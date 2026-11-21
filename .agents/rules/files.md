@@ -85,3 +85,9 @@ erpc.example.com {
 The root must be readable by the proxy's user; a storage directory under `/root` is not. The internal path is reachable
 only inside `handle_response`, never from a client URL. `encode` compresses text files but not ranged answers. For an
 S3 disk there is no hand-off; Node streams it.
+
+**This machine (since 2026-11-22):** the hand-off is on. `config.yml` sets `drive.disks.local.location: /srv/erp2/files`
+(only stored files; the database, logs and jobs stay in `storage/` under `/root`, which the `caddy` user cannot read),
+`.env.local` sets `FILE_ACCEL_REDIRECT=1`, and `/etc/caddy/sites/erpc.superbai.io.caddy` has the block above with
+`root * /srv/erp2/files`. The previous site file is kept in `storage/backups/erpc.superbai.io.caddy.before-accel`.
+Never point the `local` disk back at the whole storage directory while Caddy reads it.

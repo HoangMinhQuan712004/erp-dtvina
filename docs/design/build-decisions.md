@@ -2650,3 +2650,13 @@ DigitalOcean, Auth0/Supabase) và cách Frappe làm lời mời (danh sách riê
 **Chưa kiểm.** Chưa nhận lời mời thật từ hộp thư (bấm link trong thư, đặt mật khẩu): phần đó là trang của plugin, đã có
 test server cho "Đã nhận". Chưa thử tài khoản chỉ có quyền `invite` mà không có `assign-role` trên app thật (test trang
 chưa phủ trường hợp này; server vẫn từ chối vai trò khi thiếu `assign-role`).
+
+## Caddy tự gửi tệp (2026-11-22)
+
+- Chủ dự án đồng ý cho proxy gửi tệp thay Node. Ổ `local` của app chuyển sang `/srv/erp2/files`, chỉ chứa tệp người dùng
+  tải lên và tệp xuất; database, log và trạng thái việc nền vẫn ở `storage/` dưới `/root`, user `caddy` không đọc được.
+- Bật bằng cả hai phía: `FILE_ACCEL_REDIRECT=1` trong `.env.local` và khối `handle_response` trong site Caddy
+  (`.agents/rules/files.md`). Thiếu một phía thì Node vẫn tự gửi như trước.
+- Lúc bật app chưa có tệp nào được lưu, nên không phải chuyển tệp cũ. Chưa thử được một lần tải thật qua Caddy vì app
+  chưa có loại chứng từ hay danh mục nào để đính kèm hay xuất; phía app có test (`tests/server/file-transfer.test.ts`),
+  phía Caddy dùng đúng khối đã thử với một Caddy 2.11 riêng.
