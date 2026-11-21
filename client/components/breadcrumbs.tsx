@@ -309,7 +309,17 @@ function FoldingTrail({
           list.scrollWidth > nav.clientWidth + 1 ||
           (page !== null && page.scrollWidth > page.clientWidth + 1);
         if (overflowing) {
-          fullWidthRef.current = { key: trailKey, width: list.scrollWidth };
+          // The width the trail needs is the header's plus what overflows, from the list or from the cut-off page
+          // name. Remembering only the list's width made a long name on a phone ("scheduleDefinitions" at 390px)
+          // unfold at once, since the list itself fit: fold, unfold, fold… until React stopped the page (2026-11-22).
+          const excess = Math.max(
+            list.scrollWidth - nav.clientWidth,
+            page ? page.scrollWidth - page.clientWidth : 0,
+          );
+          fullWidthRef.current = {
+            key: trailKey,
+            width: nav.clientWidth + Math.max(excess, 1),
+          };
           setFold(true);
         }
       } else if (

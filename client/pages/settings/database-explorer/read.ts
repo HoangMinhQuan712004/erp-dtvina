@@ -66,6 +66,7 @@ export type Failure =
   | 'connectionNotFound'
   | 'tableNotFound'
   | 'unavailable'
+  | 'schemaDenied'
   | 'failed';
 
 /** Maps a failed read to what the person can do about it, using the API's stable reasons rather than its message. */
@@ -75,6 +76,8 @@ export function describeFailure(error: unknown): Failure {
   if (error.status === 403) return 'forbidden';
   if (error.reason === 'CONNECTION_NOT_FOUND') return 'connectionNotFound';
   if (error.reason === 'COLLECTION_NOT_FOUND') return 'tableNotFound';
+  // The database refused the connection's own account reading its catalog: a grant on the database, not a retry.
+  if (error.reason === 'SCHEMA_READ_DENIED') return 'schemaDenied';
   if (
     error.reason === 'CONNECTION_UNAVAILABLE' ||
     error.reason === 'CONNECTION_UNREACHABLE' ||

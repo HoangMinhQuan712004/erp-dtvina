@@ -2273,6 +2273,47 @@ const zhCN: AppResource = {
   // Visual redo A2: the explanations of the Database explorer's empty states.
   databaseExplorer: {
     ...systemZhCN.databaseExplorer,
+    notice: {
+      ...systemZhCN.databaseExplorer.notice,
+      schemaDenied: '数据库不允许此连接读取其结构',
+    },
+    physical: {
+      tab: '物理结构',
+      columns: '列',
+      primaryKey: '主键',
+      indexes: '索引',
+      constraints: '约束',
+      viewDefinition: '视图定义',
+      col: {
+        name: '列',
+        type: '类型',
+        nullable: '可为空',
+        default: '默认值',
+      },
+      autoIncrement: '自增',
+      generated: '生成列',
+      unique: '唯一',
+      partial: '部分',
+      foreignKey: '外键',
+      check: '检查',
+      onDelete: '删除时 {{action}}',
+      onUpdate: '更新时 {{action}}',
+      incomplete: '数据库没有报告此表的全部信息，下方可能缺少部分内容。',
+      aspectStatus: {
+        partial: '{{aspect}}：仅部分读取',
+        unsupported: '{{aspect}}：此数据库不支持',
+      },
+      aspect: {
+        columns: '列',
+        primaryKey: '主键',
+        uniqueConstraints: '唯一约束',
+        indexes: '索引',
+        foreignKeys: '外键',
+        checkConstraints: '检查约束',
+        comments: '注释',
+        viewDefinition: '视图定义',
+      },
+    },
     guide: {
       noConnections: '这里列出应用配置中声明的数据库连接。',
       noTables: '此连接可以访问，但还没有任何表或视图。',

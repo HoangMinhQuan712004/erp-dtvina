@@ -2356,6 +2356,48 @@ const viVN: AppResource = {
   // Visual redo A2: the explanations of the Database explorer's empty states.
   databaseExplorer: {
     ...systemViVN.databaseExplorer,
+    notice: {
+      ...systemViVN.databaseExplorer.notice,
+      schemaDenied: 'Cơ sở dữ liệu không cho kết nối này đọc schema',
+    },
+    physical: {
+      tab: 'Cấu trúc vật lý',
+      columns: 'Cột',
+      primaryKey: 'Khóa chính',
+      indexes: 'Index',
+      constraints: 'Ràng buộc',
+      viewDefinition: 'Định nghĩa view',
+      col: {
+        name: 'Cột',
+        type: 'Kiểu',
+        nullable: 'Cho phép rỗng',
+        default: 'Mặc định',
+      },
+      autoIncrement: 'Tự tăng',
+      generated: 'Tự sinh',
+      unique: 'Duy nhất',
+      partial: 'Một phần',
+      foreignKey: 'Khóa ngoại',
+      check: 'Check',
+      onDelete: 'khi xoá: {{action}}',
+      onUpdate: 'khi sửa: {{action}}',
+      incomplete:
+        'Cơ sở dữ liệu không báo đủ thông tin về bảng này, nên có thể thiếu một vài phần bên dưới.',
+      aspectStatus: {
+        partial: '{{aspect}}: chỉ đọc được một phần',
+        unsupported: '{{aspect}}: cơ sở dữ liệu này không hỗ trợ',
+      },
+      aspect: {
+        columns: 'Cột',
+        primaryKey: 'Khóa chính',
+        uniqueConstraints: 'Ràng buộc duy nhất',
+        indexes: 'Index',
+        foreignKeys: 'Khóa ngoại',
+        checkConstraints: 'Ràng buộc check',
+        comments: 'Chú thích',
+        viewDefinition: 'Định nghĩa view',
+      },
+    },
     guide: {
       noConnections:
         'Trang này liệt kê các kết nối cơ sở dữ liệu khai báo trong cấu hình của ứng dụng.',

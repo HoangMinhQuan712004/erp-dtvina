@@ -713,3 +713,146 @@ it('sorts the fields by any column and explains a field search that matches noth
     await screen.findByRole('table', { name: 'Fields of orders' }),
   ).toBeVisible();
 });
+
+const physical = {
+  data: {
+    schema: {
+      formatVersion: 1,
+      name: 'orders',
+      physical: {
+        tableName: 'orders',
+        schema: 'main',
+        kind: 'table',
+        columns: [
+          {
+            columnName: 'customer_id',
+            ordinalPosition: 2,
+            dataType: 'bigInt',
+            nativeType: 'bigint',
+            nullable: true,
+            autoIncrement: false,
+          },
+          {
+            columnName: 'id',
+            ordinalPosition: 1,
+            dataType: 'bigInt',
+            nativeType: 'bigint',
+            nullable: false,
+            autoIncrement: true,
+            default: { expression: 'nextval()' },
+          },
+        ],
+        primaryKey: { name: 'orders_pkey', columns: ['id'] },
+        uniqueConstraints: [{ name: 'uq_orders_code', columns: ['code'] }],
+        indexes: [
+          {
+            name: 'ix_orders_customer',
+            keys: [
+              { columnName: 'customer_id' },
+              { columnName: 'created_at', order: 'desc' },
+            ],
+            unique: false,
+            partial: true,
+            predicate: 'deleted_at is null',
+          },
+        ],
+        foreignKeys: [
+          {
+            name: 'fk_orders_customer',
+            columns: ['customer_id'],
+            referencedCollection: { tableName: 'customers', schema: 'main' },
+            referencedColumns: ['id'],
+            onDelete: 'cascade',
+          },
+        ],
+        checkConstraints: [{ name: 'ck_total', expression: 'total >= 0' }],
+        inspection: {
+          aspects: {
+            columns: 'complete',
+            primaryKey: 'complete',
+            uniqueConstraints: 'complete',
+            indexes: 'complete',
+            foreignKeys: 'complete',
+            checkConstraints: 'unsupported',
+            comments: 'complete',
+            viewDefinition: 'complete',
+          },
+          warnings: [],
+        },
+      },
+    },
+  },
+};
+
+// Application change (2026-11-22): the physical structure tab.
+it('reads the physical structure only when its tab is opened and shows columns, keys, indexes and constraints', async () => {
+  const user = userEvent.setup();
+  const physicalReads: string[] = [];
+  await mount(({ path }) => {
+    if (path.endsWith('/connections')) return { data: [main] };
+    if (path.endsWith('/collections')) return { data: [table('orders')] };
+    if (path.endsWith('/collections/orders')) return detail('orders');
+    if (path.endsWith('/collections/orders/physicalSchema')) {
+      physicalReads.push(path);
+      return physical;
+    }
+    throw new Error(`Unexpected request: ${path}`);
+  }, '/settings/database-explorer?connection=main&table=orders');
+  await screen.findByRole('tab', { name: 'Physical structure' });
+  expect(physicalReads).toEqual([]);
+
+  await user.click(screen.getByRole('tab', { name: 'Physical structure' }));
+  const columns = await screen.findByRole('region', { name: /^Columns/ });
+  // In ordinal order, the primary key and auto increment marked.
+  const rows = within(columns).getAllByRole('row').slice(1);
+  expect(rows[0]?.cells[0]).toHaveTextContent(/^id/u);
+  expect(rows[1]?.cells[0]).toHaveTextContent(/^customer_id$/u);
+  expect(rows[0]).toHaveTextContent('Primary key');
+  expect(rows[0]).toHaveTextContent('Auto increment');
+  expect(rows[0]).toHaveTextContent('nextval()');
+  // A single-column reference is marked on its column.
+  expect(rows[1]).toHaveTextContent('customers.id');
+  expect(physicalReads).toHaveLength(1);
+
+  const indexes = screen.getByRole('region', { name: /^Indexes/ });
+  expect(indexes).toHaveTextContent('ix_orders_customer');
+  expect(indexes).toHaveTextContent('customer_id, created_at desc');
+  expect(indexes).toHaveTextContent('Partial');
+  expect(indexes).toHaveTextContent('deleted_at is null');
+  const constraints = screen.getByRole('region', { name: /^Constraints/ });
+  expect(constraints).toHaveTextContent('customer_id → customers(id)');
+  expect(constraints).toHaveTextContent('on delete cascade');
+  expect(constraints).toHaveTextContent('total >= 0');
+  expect(constraints).toHaveTextContent('uq_orders_code');
+  // What the database could not inspect is said, behind a collapsed note.
+  expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '1 inspection note' }));
+  expect(await screen.findByRole('note')).toHaveTextContent(
+    'Check constraints: not supported by this database',
+  );
+
+  // Back to the fields without reading again.
+  await user.click(screen.getByRole('tab', { name: 'Fields' }));
+  expect(await screen.findByText('orders_name')).toBeInTheDocument();
+});
+
+it('explains a database that refuses to let the connection read its schema', async () => {
+  const user = userEvent.setup();
+  await mount(({ path }) => {
+    if (path.endsWith('/connections')) return { data: [main] };
+    if (path.endsWith('/collections')) return { data: [table('orders')] };
+    if (path.endsWith('/collections/orders')) return detail('orders');
+    if (path.endsWith('/physicalSchema'))
+      return apiError(503, 'SCHEMA_READ_DENIED');
+    throw new Error(`Unexpected request: ${path}`);
+  }, '/settings/database-explorer?connection=main&table=orders');
+  await user.click(
+    await screen.findByRole('tab', { name: 'Physical structure' }),
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'The database does not let this connection read its schema',
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Retry' }),
+  ).not.toBeInTheDocument();
+});

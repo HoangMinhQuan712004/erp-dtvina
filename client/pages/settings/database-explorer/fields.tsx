@@ -9,16 +9,9 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowLeft,
   ArrowRight,
-  Braces,
-  Calendar,
   ChevronRight,
-  Fingerprint,
-  Hash,
   KeyRound,
-  Link2,
   Search,
-  ToggleRight,
-  Type,
   X,
 } from 'lucide-react';
 import { cn } from 'cn';
@@ -26,7 +19,6 @@ import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { SortIndicator } from '#components/data-table/column-header';
 import { IconTile } from '#components/icon-tile';
-import type { Tone } from '#components/tone';
 import { Badge } from '#components/ui/badge';
 import { buttonVariants } from '#components/ui/button';
 import {
@@ -41,6 +33,7 @@ import {
   InputGroupInput,
 } from '#components/ui/input-group';
 import { Skeleton } from '#components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import {
   TableBody,
   TableCell,
@@ -56,6 +49,8 @@ import {
   type FieldRow,
 } from './model.js';
 import { Name } from './name.js';
+import { PhysicalPanel } from './physical.js';
+import { TYPE_GROUPS, type TypeGroup } from './type-groups.js';
 import { describeFailure, useMediaQuery, useRead } from './read.js';
 
 /** From this width the fields show as a table; below it, as stacked blocks. */
@@ -90,6 +85,7 @@ export function FieldsPanel({
 }: FieldsPanelProps): ReactElement {
   const { t } = useTranslation();
   const wide = useMediaQuery(WIDE_QUERY);
+  const [view, setView] = useState<'fields' | 'physical'>('fields');
   // The panel is keyed by connection and table, so this read belongs to one table for its whole life.
   const detail = useRead<CollectionDetail>(`${connection}\n${table}`, () =>
     client.collection(connection, table),
@@ -184,107 +180,145 @@ export function FieldsPanel({
         ) : null}
       </div>
 
-      {detail.status === 'loading' ? (
-        <FieldsPlaceholder />
-      ) : failure ? (
-        <div className='flex flex-col items-center gap-2 pb-4'>
-          <StatusLine notice={failure} />
-          <Recovery failure={failure} onRetry={detail.reload} />
+      {/* Application change (2026-11-22): the table as the database stores it, read only when its tab is opened. */}
+      <Tabs
+        value={view}
+        onValueChange={(value) => setView(value as 'fields' | 'physical')}
+        className='flex min-w-0 flex-col gap-0 lg:min-h-0 lg:flex-1'
+      >
+        <div className='shrink-0 px-4 pt-1'>
+          <TabsList variant='line' aria-label={title ?? table}>
+            <TabsTrigger value='fields'>
+              {t('databaseExplorer.fields')}
+            </TabsTrigger>
+            <TabsTrigger value='physical'>
+              {t('databaseExplorer.physical.tab')}
+            </TabsTrigger>
+          </TabsList>
         </div>
-      ) : !rows.length ? (
-        <EmptyNotice notice='noFields' />
-      ) : (
-        <>
-          <Collapsible className='shrink-0 border-b'>
-            <div className='flex flex-wrap items-center gap-3 px-4 py-3'>
-              <InputGroup className='w-full sm:max-w-xs'>
-                <InputGroupAddon>
-                  <Search aria-hidden='true' />
-                </InputGroupAddon>
-                <InputGroupInput
-                  type='search'
-                  aria-label={t('databaseExplorer.searchFields')}
-                  placeholder={t('databaseExplorer.searchFields')}
-                  value={query}
-                  onChange={(event) => onQuery(event.target.value)}
-                />
-                {query ? (
-                  <InputGroupAddon align='inline-end'>
-                    <InputGroupButton
-                      size='icon-xs'
-                      aria-label={t('databaseExplorer.clearSearch')}
-                      title={t('databaseExplorer.clearSearch')}
-                      onClick={() => onQuery('')}
-                    >
-                      <X />
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                ) : null}
-              </InputGroup>
-              <p
-                role='status'
-                aria-live='polite'
-                className='text-xs text-muted-foreground sm:ml-auto'
-              >
-                {query.trim()
-                  ? t('databaseExplorer.fieldsMatched', {
-                      count: matched.length,
-                      total: rows.length,
-                    })
-                  : t('databaseExplorer.fieldCount', { count: rows.length })}
-              </p>
-              {warnings.length ? (
-                <CollapsibleTrigger className='flex items-center gap-1 rounded-md text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&[data-panel-open]>svg]:rotate-90'>
-                  <ChevronRight
-                    aria-hidden='true'
-                    className='size-3.5 shrink-0 transition-transform'
-                  />
-                  {t('databaseExplorer.warnings', { count: warnings.length })}
-                </CollapsibleTrigger>
-              ) : null}
+        <TabsContent
+          value='fields'
+          className='flex min-w-0 flex-col lg:min-h-0 lg:flex-1'
+        >
+          {detail.status === 'loading' ? (
+            <FieldsPlaceholder />
+          ) : failure ? (
+            <div className='flex flex-col items-center gap-2 pb-4'>
+              <StatusLine notice={failure} />
+              <Recovery failure={failure} onRetry={detail.reload} />
             </div>
-            {warnings.length ? (
-              <CollapsibleContent>
-                <div className='max-h-40 overflow-y-auto border-t bg-muted/30 px-4 py-3 text-xs text-muted-foreground'>
-                  <p className='mb-2'>
-                    {t('databaseExplorer.warningDescription')}
+          ) : !rows.length ? (
+            <EmptyNotice notice='noFields' />
+          ) : (
+            <>
+              <Collapsible className='shrink-0 border-b'>
+                <div className='flex flex-wrap items-center gap-3 px-4 py-3'>
+                  <InputGroup className='w-full sm:max-w-xs'>
+                    <InputGroupAddon>
+                      <Search aria-hidden='true' />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      type='search'
+                      aria-label={t('databaseExplorer.searchFields')}
+                      placeholder={t('databaseExplorer.searchFields')}
+                      value={query}
+                      onChange={(event) => onQuery(event.target.value)}
+                    />
+                    {query ? (
+                      <InputGroupAddon align='inline-end'>
+                        <InputGroupButton
+                          size='icon-xs'
+                          aria-label={t('databaseExplorer.clearSearch')}
+                          title={t('databaseExplorer.clearSearch')}
+                          onClick={() => onQuery('')}
+                        >
+                          <X />
+                        </InputGroupButton>
+                      </InputGroupAddon>
+                    ) : null}
+                  </InputGroup>
+                  <p
+                    role='status'
+                    aria-live='polite'
+                    className='text-xs text-muted-foreground sm:ml-auto'
+                  >
+                    {query.trim()
+                      ? t('databaseExplorer.fieldsMatched', {
+                          count: matched.length,
+                          total: rows.length,
+                        })
+                      : t('databaseExplorer.fieldCount', {
+                          count: rows.length,
+                        })}
                   </p>
-                  <ul className='list-disc pl-4 wrap-anywhere'>
-                    {warnings.map((message) => (
-                      <li key={message}>{message}</li>
-                    ))}
-                  </ul>
+                  {warnings.length ? (
+                    <CollapsibleTrigger className='flex items-center gap-1 rounded-md text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&[data-panel-open]>svg]:rotate-90'>
+                      <ChevronRight
+                        aria-hidden='true'
+                        className='size-3.5 shrink-0 transition-transform'
+                      />
+                      {t('databaseExplorer.warnings', {
+                        count: warnings.length,
+                      })}
+                    </CollapsibleTrigger>
+                  ) : null}
                 </div>
-              </CollapsibleContent>
-            ) : null}
-          </Collapsible>
-          <div className='lg:min-h-0 lg:flex-1 lg:overflow-y-auto'>
-            {matched.length ? (
-              wide ? (
-                <FieldTable
-                  table={table}
-                  rows={matched}
-                  knownTables={knownTables}
-                  tableLink={tableLink}
-                />
-              ) : (
-                <FieldList
-                  table={table}
-                  rows={matched}
-                  knownTables={knownTables}
-                  tableLink={tableLink}
-                />
-              )
-            ) : (
-              <NoMatch
-                kind='fields'
-                query={query}
-                onClear={() => onQuery('')}
-              />
-            )}
-          </div>
-        </>
-      )}
+                {warnings.length ? (
+                  <CollapsibleContent>
+                    <div className='max-h-40 overflow-y-auto border-t bg-muted/30 px-4 py-3 text-xs text-muted-foreground'>
+                      <p className='mb-2'>
+                        {t('databaseExplorer.warningDescription')}
+                      </p>
+                      <ul className='list-disc pl-4 wrap-anywhere'>
+                        {warnings.map((message) => (
+                          <li key={message}>{message}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </CollapsibleContent>
+                ) : null}
+              </Collapsible>
+              <div className='lg:min-h-0 lg:flex-1 lg:overflow-y-auto'>
+                {matched.length ? (
+                  wide ? (
+                    <FieldTable
+                      table={table}
+                      rows={matched}
+                      knownTables={knownTables}
+                      tableLink={tableLink}
+                    />
+                  ) : (
+                    <FieldList
+                      table={table}
+                      rows={matched}
+                      knownTables={knownTables}
+                      tableLink={tableLink}
+                    />
+                  )
+                ) : (
+                  <NoMatch
+                    kind='fields'
+                    query={query}
+                    onClear={() => onQuery('')}
+                  />
+                )}
+              </div>
+            </>
+          )}
+        </TabsContent>
+        <TabsContent
+          value='physical'
+          className='min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto'
+        >
+          {view === 'physical' ? (
+            <PhysicalPanel
+              client={client}
+              connection={connection}
+              table={table}
+            />
+          ) : null}
+        </TabsContent>
+      </Tabs>
     </section>
   );
 }
@@ -316,23 +350,6 @@ interface FieldCellProps {
   readonly knownTables: ReadonlySet<string> | undefined;
   readonly tableLink: (name: string) => string;
 }
-
-/** The kind of value a field holds, by its type name, for the tile before the field (visual redo A2). */
-type TypeGroup =
-  'relation' | 'number' | 'time' | 'boolean' | 'json' | 'id' | 'text';
-
-const TYPE_GROUPS: Record<
-  TypeGroup,
-  { readonly icon: typeof Type; readonly tone: Tone }
-> = {
-  relation: { icon: Link2, tone: 'magenta' },
-  number: { icon: Hash, tone: 'amber' },
-  time: { icon: Calendar, tone: 'teal' },
-  boolean: { icon: ToggleRight, tone: 'lime' },
-  json: { icon: Braces, tone: 'violet' },
-  id: { icon: Fingerprint, tone: 'slate' },
-  text: { icon: Type, tone: 'blue' },
-};
 
 function typeGroup(row: FieldRow): TypeGroup {
   if (row.relation) return 'relation';

@@ -2369,6 +2369,48 @@ const enUS = {
   // Visual redo A2: the explanations of the Database explorer's empty states.
   databaseExplorer: {
     ...systemEnUS.databaseExplorer,
+    notice: {
+      ...systemEnUS.databaseExplorer.notice,
+      schemaDenied: 'The database does not let this connection read its schema',
+    },
+    physical: {
+      tab: 'Physical structure',
+      columns: 'Columns',
+      primaryKey: 'Primary key',
+      indexes: 'Indexes',
+      constraints: 'Constraints',
+      viewDefinition: 'View definition',
+      col: {
+        name: 'Column',
+        type: 'Type',
+        nullable: 'Nullable',
+        default: 'Default',
+      },
+      autoIncrement: 'Auto increment',
+      generated: 'Generated',
+      unique: 'Unique',
+      partial: 'Partial',
+      foreignKey: 'Foreign key',
+      check: 'Check',
+      onDelete: 'on delete {{action}}',
+      onUpdate: 'on update {{action}}',
+      incomplete:
+        'The database did not report everything about this table, so some parts below may be missing.',
+      aspectStatus: {
+        partial: '{{aspect}}: partly read',
+        unsupported: '{{aspect}}: not supported by this database',
+      },
+      aspect: {
+        columns: 'Columns',
+        primaryKey: 'Primary key',
+        uniqueConstraints: 'Unique constraints',
+        indexes: 'Indexes',
+        foreignKeys: 'Foreign keys',
+        checkConstraints: 'Check constraints',
+        comments: 'Comments',
+        viewDefinition: 'View definition',
+      },
+    },
     guide: {
       noConnections:
         'The application lists here the database connections declared in its configuration.',
