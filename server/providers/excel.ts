@@ -23,6 +23,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import { channelsOf } from '../approval/notify.js';
 import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
 import { auditServiceToken } from '../audit/service.js';
+import { notificationSettingsToken } from '../notification-settings/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { excelTemplateDefinitions, ExcelNotifier } from '../excel/notify.js';
@@ -92,6 +93,10 @@ export default class ExcelProvider extends ServiceProvider<Application> {
           : {}),
         locale,
         translator,
+        settings: () =>
+          container.has(notificationSettingsToken)
+            ? container.resolve(notificationSettingsToken)
+            : undefined,
       });
       this.notifier = notifier;
       return new ExcelService({

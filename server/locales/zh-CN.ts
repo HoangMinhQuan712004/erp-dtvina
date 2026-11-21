@@ -164,6 +164,14 @@ const zhCN: AppServerResource = {
       },
     },
   },
+  notificationSettings: {
+    test: {
+      prefix: '[测试]',
+      channelTitle: '{{channel}} 渠道的测试消息',
+      channelBody: '能看到这条消息，说明 {{channel}} 渠道正常。',
+    },
+    channels: { inbox: '收件箱', push: '推送', email: '邮件' },
+  },
 };
 
 export default zhCN;

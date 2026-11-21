@@ -3,6 +3,10 @@ import type {
   NotificationTemplateDefinition,
 } from '@nocobase/app-plugin-notification/server';
 
+import type {
+  NotificationSettingsService,
+  ScenarioSpec,
+} from '../notification-settings/service.js';
 import { APP_NAMESPACE } from '../providers/audit.js';
 import type { ExcelNotice, ExcelTask, Translate } from './service.js';
 
@@ -73,7 +77,12 @@ export interface ExcelNotifierDependencies {
   readonly inbox?: string;
   readonly locale: string;
   readonly translator: (locale: string) => Promise<Translate>;
+  /** System settings › Thông báo: the switches and the rewritten words. */
+  readonly settings?: () => NotificationSettingsService | undefined;
 }
+
+export const excelScenarioId = (kind: ExcelNoticeKind): string =>
+  `erp2.excel.${kind}`;
 
 export class ExcelNotifier {
   constructor(private readonly deps: ExcelNotifierDependencies) {}
@@ -86,8 +95,10 @@ export class ExcelNotifier {
     return this.deps.locale;
   }
 
-  translator(locale = this.deps.locale): Promise<Translate> {
-    return this.deps.translator(locale);
+  async translator(locale = this.deps.locale): Promise<Translate> {
+    const base = await this.deps.translator(locale);
+    const settings = this.deps.settings?.();
+    return settings ? settings.translator(base, locale) : base;
   }
 
   /** One Inbox message per finished task; its id is the idempotency key, so a retried job sends it once. */
@@ -96,6 +107,9 @@ export class ExcelNotifier {
     const inbox = this.deps.inbox;
     if (!service || !inbox) return;
     const kind = noticeKindOf(notice.task);
+    // The Inbox is the only channel; turned off, the task page still shows the result.
+    const settings = this.deps.settings?.();
+    if (settings && !(await settings.gate(excelScenarioId(kind))).inbox) return;
     const content = renderExcelNotice(
       kind,
       variablesOf(notice.task, notice.typeTitle),
@@ -103,7 +117,7 @@ export class ExcelNotifier {
     );
     await service.send({
       idempotencyKey: `excel:${notice.task.id}:${kind}`,
-      source: { type: 'excel', referenceId: notice.task.id },
+      source: { type: excelScenarioId(kind), referenceId: notice.task.id },
       messages: {
         [inbox]: {
           to: notice.task.userId,
@@ -159,7 +173,7 @@ export function excelTemplateDefinitions(
   channels: NotificationTemplateDefinition['channels'],
 ): NotificationTemplateDefinition[] {
   return EXCEL_NOTICE_KINDS.map((kind) => ({
-    id: `erp2.excel.${kind}`,
+    id: excelScenarioId(kind),
     contributor: 'erp2',
     contributorLabel: text(
       'excel.templates.contributor',
@@ -204,6 +218,41 @@ export function excelTemplateDefinitions(
         example === 'sample' ? SAMPLE : placeholders,
         t,
       );
+    },
+  }));
+}
+
+const EXCEL_VARIABLES: Record<
+  ExcelNoticeKind,
+  readonly (keyof ExcelNoticeVariables)[]
+> = {
+  exportReady: ['type', 'rows'],
+  exportFailed: ['type'],
+  importDone: ['type', 'seq', 'rows', 'created', 'updated', 'failed'],
+  importFailed: ['type', 'seq'],
+  undoDone: ['type', 'seq', 'undone', 'skipped'],
+};
+
+/** The kinds of System settings › Thông báo (notification-settings.md); Inbox only. */
+export function excelScenarios(): ScenarioSpec[] {
+  return EXCEL_NOTICE_KINDS.map((kind) => ({
+    id: excelScenarioId(kind),
+    group: 'excel',
+    category: text('excel.templates.category', 'Excel import and export'),
+    name: text(`excel.templates.${kind}.name`, SCENARIOS[kind][0]),
+    trigger: text(`excel.templates.${kind}.trigger`, SCENARIOS[kind][1]),
+    recipients: text('excel.templates.recipients', 'The person who started it'),
+    channels: ['inbox'],
+    content: {
+      titleKey: `excel.notices.${kind}.title`,
+      bodyKey: `excel.notices.${kind}.body`,
+      variables: EXCEL_VARIABLES[kind].map((name) => ({
+        name,
+        description: text(`excel.templates.variables.${name}`, name),
+        sample: SAMPLE[name],
+      })),
+      appended: [],
+      sample: (t) => renderExcelNotice(kind, SAMPLE, t),
     },
   }));
 }

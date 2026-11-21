@@ -6,6 +6,11 @@ import type {
 import type { WebPushService } from '@nocobase/app-plugin-notification-web-push/server';
 import type { I18nRuntime } from '@nocobase/i18n';
 
+import type {
+  ChannelKey,
+  NotificationSettingsService,
+  ScenarioSpec,
+} from '../notification-settings/service.js';
 import { APP_NAMESPACE } from '../providers/audit.js';
 
 /**
@@ -25,8 +30,40 @@ export const NOTICE_KINDS = [
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
-/** The table of approval.md: everything goes to the Inbox, browser push and email, except "được duyệt" (Inbox only). */
-const INBOX_ONLY: ReadonlySet<NoticeKind> = new Set(['approved']);
+/**
+ * The table of approval.md: the channels each notice is built for. Everything goes to the Inbox, browser push and
+ * email, except "được duyệt" (Inbox only). System settings › Thông báo turns them off per kind or per channel.
+ */
+export const APPROVAL_CHANNELS: Readonly<
+  Record<NoticeKind, readonly ChannelKey[]>
+> = {
+  assigned: ['inbox', 'push', 'email'],
+  forwarded: ['inbox', 'push', 'email'],
+  consulted: ['inbox', 'push', 'email'],
+  reminder: ['inbox', 'push', 'email'],
+  returned: ['inbox', 'push', 'email'],
+  approved: ['inbox'],
+  delegation: ['inbox', 'push', 'email'],
+};
+
+export const approvalScenarioId = (kind: NoticeKind): string =>
+  `erp2.approval.${kind}`;
+
+/** The channels a notice goes through now: its table, narrowed by the settings when they are there. */
+export async function gateOf(
+  settings: NotificationSettingsService | undefined,
+  scenarioId: string,
+  built: readonly ChannelKey[],
+): Promise<Record<ChannelKey, boolean>> {
+  const open = settings
+    ? await settings.gate(scenarioId)
+    : { inbox: true, push: true, email: true };
+  return {
+    inbox: built.includes('inbox') && open.inbox,
+    push: built.includes('push') && open.push,
+    email: built.includes('email') && open.email,
+  };
+}
 
 export interface NoticeVariables {
   /** The document type's title in the message language, or its key. */
@@ -142,6 +179,8 @@ export interface NotifierDependencies {
   readonly publicOrigin?: string;
   readonly locale: string;
   readonly logger?: { warn(bindings: object, message: string): void };
+  /** System settings › Thông báo: the switches and the rewritten words. */
+  readonly settings?: () => NotificationSettingsService | undefined;
 }
 
 /** The name of the push hook: it checks again, on every attempt, that a task notice still concerns its recipient. */
@@ -166,22 +205,40 @@ export class ApprovalNotifier {
     return this.deps.locale;
   }
 
-  /** A translator in the message language; the keys are the application's server locale files. */
+  get settings(): NotificationSettingsService | undefined {
+    return this.deps.settings?.();
+  }
+
+  /**
+   * A translator in the message language; the keys are the application's server locale files, except the words an
+   * administrator rewrote in System settings › Thông báo, which answer for their keys.
+   */
   async translator(locale = this.deps.locale): Promise<Translate> {
     const i18n = this.deps.i18n();
     if (!i18n) return (key) => key;
     await i18n.ensureLocaleLoaded(locale);
     const t = i18n.i18n.getFixedT(locale, APP_NAMESPACE);
     // Plain text in every channel: names are not HTML-escaped (the email is `text`, the inbox renders as text).
-    return (key, variables) =>
+    const base: Translate = (key, variables) =>
       String(
         t(key, { ...(variables ?? {}), interpolation: { escapeValue: false } }),
       );
+    const settings = this.settings;
+    return settings ? settings.translator(base, locale) : base;
+  }
+
+  /** A translator without the rewritten words: type titles and other text that is not a notice's words. */
+  private async plainTranslator(): Promise<Translate> {
+    const i18n = this.deps.i18n();
+    if (!i18n) return (key) => key;
+    await i18n.ensureLocaleLoaded(this.deps.locale);
+    const t = i18n.i18n.getFixedT(this.deps.locale, APP_NAMESPACE);
+    return (key, variables) => String(t(key, variables ?? {}));
   }
 
   /** A type's title in the message language; its key when the server locale files do not name it. */
   async typeTitle(titleKey: string, typeKey: string): Promise<string> {
-    const t = await this.translator();
+    const t = await this.plainTranslator();
     const text = t(titleKey);
     return text && text !== titleKey ? text : typeKey;
   }
@@ -213,14 +270,20 @@ export class ApprovalNotifier {
         const content = renderNotice(notice.kind, notice.variables, t);
         const messages: Record<string, object> = {};
         const { inbox, push, email } = this.deps.channels;
-        if (inbox)
+        // Asked just before building: a notice queued before a switch went off still goes.
+        const open = await gateOf(
+          this.settings,
+          approvalScenarioId(notice.kind),
+          APPROVAL_CHANNELS[notice.kind],
+        );
+        if (inbox && open.inbox)
           messages[inbox] = {
             to: notice.userId,
             title: content.title,
             body: content.body,
             target: { type: 'route', path: notice.path },
           };
-        if (push && !INBOX_ONLY.has(notice.kind)) {
+        if (push && open.push) {
           const devices = await this.deps
             .webPush()
             ?.subscriptions.forUser(notice.userId)
@@ -245,7 +308,7 @@ export class ApprovalNotifier {
             };
         }
         const address = emails.get(notice.userId);
-        if (email && address && !INBOX_ONLY.has(notice.kind)) {
+        if (email && address && open.email) {
           const link = this.deps.publicOrigin
             ? `${this.deps.publicOrigin}${this.deps.basePath}${notice.path}`
             : undefined;
@@ -261,8 +324,9 @@ export class ApprovalNotifier {
         }
         await service.send({
           idempotencyKey: notice.key,
+          // The kind, so the log of System settings › Thông báo names it.
           source: {
-            type: 'approval',
+            type: approvalScenarioId(notice.kind),
             referenceId: notice.taskId ?? notice.key,
           },
           messages,
@@ -346,7 +410,10 @@ const SCENARIO_NAMES: Record<NoticeKind, [string, string, string]> = {
 /** The scenarios of the template directory (`.agents/rules/notification-templates.md`), one per notice kind. */
 export function templateDefinitions(
   notifier: ApprovalNotifier,
-  channels: NotificationTemplateDefinition['channels'],
+  /** The configured channels among those a kind is built for, so the directory lists what is really sent. */
+  channels: (
+    built: readonly ChannelKey[],
+  ) => ReturnType<NotificationTemplateDefinition['channels']>,
 ): NotificationTemplateDefinition[] {
   return NOTICE_KINDS.map((kind) => {
     const [name, trigger, recipients] = SCENARIO_NAMES[kind];
@@ -404,7 +471,7 @@ export function templateDefinitions(
           ),
         },
       ],
-      channels,
+      channels: () => channels(APPROVAL_CHANNELS[kind]),
       render: async (locale, example) => {
         const t = await notifier.translator(locale);
         return renderNotice(
@@ -414,5 +481,73 @@ export function templateDefinitions(
         );
       },
     } satisfies NotificationTemplateDefinition;
+  });
+}
+
+/** The variables each kind's words may use: the ones its notice fills in. */
+const KIND_VARIABLES: Record<NoticeKind, readonly (keyof NoticeVariables)[]> = {
+  assigned: ['type', 'number', 'submitter', 'from'],
+  forwarded: ['type', 'number', 'submitter', 'actor'],
+  consulted: ['type', 'number', 'submitter', 'actor'],
+  reminder: ['type', 'number', 'submitter'],
+  returned: ['type', 'number', 'submitter', 'actor'],
+  approved: ['type', 'number', 'submitter'],
+  delegation: ['from', 'start', 'end'],
+};
+
+const VARIABLE_NAMES: Record<keyof NoticeVariables, string> = {
+  type: 'Document type',
+  number: 'Document number',
+  submitter: 'Who sent it for approval',
+  actor: 'Who added, transferred, consulted or returned',
+  from: 'Who delegated',
+  start: 'Delegation start',
+  end: 'Delegation end',
+};
+
+/** The kinds of System settings › Thông báo (notification-settings.md), one per notice kind. */
+export function approvalScenarios(): ScenarioSpec[] {
+  return NOTICE_KINDS.map((kind) => {
+    const [name, trigger, recipients] = SCENARIO_NAMES[kind];
+    return {
+      id: approvalScenarioId(kind),
+      group: 'approval',
+      category: text('approval.templates.category', 'Approvals'),
+      name: text(`approval.templates.${kind}.name`, name),
+      trigger: text(`approval.templates.${kind}.trigger`, trigger),
+      recipients: text(`approval.templates.${kind}.recipients`, recipients),
+      channels: APPROVAL_CHANNELS[kind],
+      content: {
+        titleKey: `approval.notices.${kind}.title`,
+        bodyKey: `approval.notices.${kind}.body`,
+        variables: KIND_VARIABLES[kind].map((variable) => ({
+          name: variable,
+          description: text(
+            `approval.templates.variables.${variable}`,
+            VARIABLE_NAMES[variable],
+          ),
+          sample: SAMPLE[variable] ?? '',
+        })),
+        appended: [
+          ...(kind === 'assigned'
+            ? [
+                text(
+                  'notificationSettings.appended.onBehalfOf',
+                  '"(delegated by …)" when the task comes through a delegation',
+                ),
+              ]
+            : []),
+          ...(APPROVAL_CHANNELS[kind].includes('email')
+            ? [
+                text(
+                  'notificationSettings.appended.emailLink',
+                  'The link that opens it, at the end of the email',
+                ),
+              ]
+            : []),
+        ],
+        sample: (t) => renderNotice(kind, SAMPLE, t),
+      },
+    } satisfies ScenarioSpec;
   });
 }

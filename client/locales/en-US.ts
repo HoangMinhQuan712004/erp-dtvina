@@ -1,4 +1,5 @@
 import permissionAdmin from './permission-admin/en-US.js';
+import notificationSettings from './notification-settings/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
 
@@ -268,6 +269,7 @@ const enUS = {
       process: 'Document process',
       excel: 'Excel import and export',
       jobs: 'Background jobs',
+      notifications: 'Notifications',
     },
     stats: {
       label: 'Audit summary',
@@ -405,6 +407,14 @@ const enUS = {
         settingsUpdate: 'Change Excel settings',
       },
       jobs: { retry: 'Retry a failed background job' },
+      notification: {
+        scenarioSwitch: 'Switch a notice channel',
+        channelSwitch: 'Switch a channel for every notice',
+        contentUpdate: 'Change notice words',
+        contentReset: 'Restore default notice words',
+        test: 'Send a test notice',
+        retry: 'Send a delivery again',
+      },
       user: {
         disable: 'Disable user',
         enable: 'Enable user',
@@ -512,6 +522,7 @@ const enUS = {
         settings: 'Excel settings',
       },
       jobs: { backend: 'Background jobs backend' },
+      notification: { settings: 'Notification settings' },
     },
     detail: {
       sameObject: 'Other actions on this object',
@@ -674,6 +685,8 @@ const enUS = {
     },
   },
   permissionAdmin,
+  // System settings › Thông báo (docs/design/notification-settings.md).
+  notificationSettings,
   org: {
     title: 'Organization',
     description: "The unit tree with each unit's head, deputies and members",
@@ -1941,6 +1954,8 @@ const enUS = {
         submitter: 'Who sent it for approval',
         actor: 'Who added, transferred, consulted or returned',
         from: 'Who delegated',
+        start: 'Delegation start',
+        end: 'Delegation end',
       },
       assigned: {
         name: 'New approval task',

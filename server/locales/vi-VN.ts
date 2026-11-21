@@ -103,7 +103,8 @@ const viVN: AppServerResource = {
     },
     guide: {
       code: 'Khoá: mã đã có thì cập nhật, mã mới thì thêm, để trống thì hệ thống cấp mã',
-      reference: 'Khoá, bắt buộc: các dòng cùng số tham chiếu gộp thành một chứng từ',
+      reference:
+        'Khoá, bắt buộc: các dòng cùng số tham chiếu gộp thành một chứng từ',
       required: 'Bắt buộc',
       optional: 'Không bắt buộc, để trống thì giữ giá trị cũ',
       unit: 'Mã đơn vị, một trong các đơn vị của bạn',
@@ -123,7 +124,8 @@ const viVN: AppServerResource = {
       MISSING_KEY: 'Thiếu {{column}}',
       DUPLICATE_IN_FILE: 'Mã lặp lại trong file',
       DUPLICATE_KEY: 'Có nhiều bản ghi cùng khoá này',
-      KEY_NOT_VISIBLE: 'Khoá này đã có ở bản ghi nằm ngoài phạm vi bạn xem được',
+      KEY_NOT_VISIBLE:
+        'Khoá này đã có ở bản ghi nằm ngoài phạm vi bạn xem được',
       NOT_UPDATABLE: 'Bạn không được sửa bản ghi này',
       NOT_EDITABLE: 'Chứng từ không còn ở Nháp hoặc Bị trả lại ({{value}})',
       CREATE_DENIED: 'Bạn không được thêm bản ghi loại này',
@@ -163,6 +165,14 @@ const viVN: AppServerResource = {
         body: 'Hoàn tác {{undone}} bản ghi, giữ nguyên {{skipped}} bản ghi.',
       },
     },
+  },
+  notificationSettings: {
+    test: {
+      prefix: '[Thử]',
+      channelTitle: 'Tin thử của kênh {{channel}}',
+      channelBody: 'Bạn đọc được tin này nghĩa là kênh {{channel}} đang chạy.',
+    },
+    channels: { inbox: 'Hộp thư', push: 'Thông báo đẩy', email: 'Email' },
   },
 };
 

@@ -26,6 +26,7 @@ import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { organizationServiceToken } from '../organization/service.js';
+import { notificationSettingsToken } from '../notification-settings/service.js';
 import { approvalGateToken } from '../process/approval.js';
 import { processEngineToken } from '../process/engine.js';
 
@@ -64,6 +65,10 @@ export default class ApprovalProvider extends ServiceProvider<Application> {
             : undefined,
         i18n: () =>
           container.has(i18nToken) ? container.resolve(i18nToken) : undefined,
+        settings: () =>
+          container.has(notificationSettingsToken)
+            ? container.resolve(notificationSettingsToken)
+            : undefined,
         channels: channelsOf(
           config.get<NotificationConfigInput>('notification'),
         ),
@@ -129,8 +134,10 @@ export default class ApprovalProvider extends ServiceProvider<Application> {
     if (container.has(notificationTemplateRegistryToken)) {
       const registry = container.resolve(notificationTemplateRegistryToken);
       const names = notifier.channels;
-      const channels = () =>
-        [names.inbox, names.push, names.email]
+      // Only the channels a kind is built for, so the directory no longer lists email for "được duyệt".
+      const channels = (built: readonly ('inbox' | 'push' | 'email')[]) =>
+        built
+          .map((channel) => names[channel])
           .filter((name): name is string => !!name)
           .map((name) =>
             describeNotificationTemplateChannel(notification, name),

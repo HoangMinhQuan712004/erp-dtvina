@@ -16,7 +16,6 @@ export const SETTINGS_MODULE_TONES: Readonly<Record<string, Tone>> = {
   databaseExplorer: 'cyan',
   // Notifications: the module, or its template page when it is registered on its own.
   notificationManagement: 'green',
-  notificationTemplates: 'green',
   // Application change (approval.md, "Giao diện: chi tiết"): Quy trình, lime like its rail cell.
   processManagement: 'lime',
   // System settings → Việc nền (docs/design/redis-plugins.md).

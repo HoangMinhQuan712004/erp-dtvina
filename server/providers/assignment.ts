@@ -123,8 +123,9 @@ export default class AssignmentProvider extends ServiceProvider<Application> {
     if (container.has(notificationTemplateRegistryToken)) {
       const registry = container.resolve(notificationTemplateRegistryToken);
       const names = container.resolve(approvalServiceToken).notifier.channels;
-      const channels = () =>
-        [names.inbox, names.push, names.email]
+      const channels = (built: readonly ('inbox' | 'push' | 'email')[]) =>
+        built
+          .map((channel) => names[channel])
           .filter((name): name is string => !!name)
           .map((name) =>
             describeNotificationTemplateChannel(notification, name),

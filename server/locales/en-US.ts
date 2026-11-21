@@ -171,6 +171,14 @@ const enUS = {
       },
     },
   },
+  notificationSettings: {
+    test: {
+      prefix: '[Test]',
+      channelTitle: 'Test message from the {{channel}} channel',
+      channelBody: 'If you can read this, {{channel}} works.',
+    },
+    channels: { inbox: 'Inbox', push: 'Push', email: 'Email' },
+  },
 };
 
 export type AppServerResource = LocaleResource<typeof enUS>;

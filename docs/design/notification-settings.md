@@ -323,6 +323,22 @@ không gọi server mỗi phím gõ.
 và `…/templates/:templateId` chuyển sang địa chỉ mới. Hai tab đầu cần `settings notification.settings read`, tab lịch
 sử cần `page:notification.logs access`.
 
+## Đã làm ở server (2026-11-22)
+
+Khác hoặc cụ thể hơn bản thiết kế ở trên:
+
+- Công tắc và nội dung đã sửa được đọc vào bộ nhớ, đọc lại sau 5 giây; tiến trình vừa đổi thì đọc lại ngay. Tiến trình
+  khác theo kịp trong vòng 5 giây, không cần realtime. Bảng tên `notificationChannelSettings` và
+  `notificationContentOverrides`; service là `NotificationSettingsService`.
+- Không cần migration chuyển quyền trang cũ `notification.templates`: đã kiểm, chưa vai trò nào có quyền đó ngoài quản
+  trị viên không giới hạn. Trang mẫu của plugin vẫn giữ quyền của nó.
+- Kênh bắt buộc (email của lời mời) không theo công tắc chung: lời mời do plugin Users gửi qua mailer riêng.
+- Giới hạn gửi thử tính theo từng tiến trình server.
+- Gửi thử dùng khoá idempotency của plugin (`notificationTest:<người>:<khoá thao tác>`), nên bấm lại cùng khoá không gửi
+  và không tính thêm lần.
+- Biến của mỗi loại là các biến tin đó thật sự điền (ví dụ "uỷ quyền bắt đầu" có `from`, `start`, `end`). Ngoài các lỗi
+  ở mục Nội dung, tiêu đề còn không được xuống dòng.
+
 ## Kiểm tra khi làm
 
 - Route: chưa đăng nhập 401, thiếu quyền 403, đủ quyền 200 cho từng API; gửi thử không gửi được cho người khác.

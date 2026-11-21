@@ -1,4 +1,5 @@
 import permissionAdmin from './permission-admin/zh-CN.js';
+import notificationSettings from './notification-settings/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
 import systemZhCN from './system/zh-CN.js';
@@ -258,6 +259,7 @@ const zhCN: AppResource = {
       process: '单据流程',
       excel: 'Excel 导入导出',
       jobs: '后台任务',
+      notifications: '通知',
     },
     stats: {
       label: '审计概要',
@@ -393,6 +395,14 @@ const zhCN: AppResource = {
         settingsUpdate: '修改 Excel 导入导出设置',
       },
       jobs: { retry: '重试失败的后台任务' },
+      notification: {
+        scenarioSwitch: '开关通知的渠道',
+        channelSwitch: '为所有通知开关渠道',
+        contentUpdate: '修改通知文案',
+        contentReset: '恢复默认通知文案',
+        test: '发送测试通知',
+        retry: '重新发送',
+      },
       user: {
         disable: '停用用户',
         enable: '启用用户',
@@ -500,6 +510,7 @@ const zhCN: AppResource = {
         settings: 'Excel 导入导出设置',
       },
       jobs: { backend: '后台任务后端' },
+      notification: { settings: '通知设置' },
     },
     detail: {
       sameObject: '此对象上的其他操作',
@@ -650,6 +661,8 @@ const zhCN: AppResource = {
     },
   },
   permissionAdmin,
+  // System settings › Thông báo (docs/design/notification-settings.md).
+  notificationSettings,
   org: {
     title: '组织',
     description: '部门树，以及各部门的负责人、副职和成员',
@@ -1856,6 +1869,8 @@ const zhCN: AppResource = {
         submitter: '提交人',
         actor: '加签、转交、征求意见或退回的人',
         from: '委托人',
+        start: '委托开始',
+        end: '委托结束',
       },
       assigned: {
         name: '新的审批任务',

@@ -5,7 +5,16 @@ import type {
 import type { WebPushService } from '@nocobase/app-plugin-notification-web-push/server';
 import type { I18nRuntime } from '@nocobase/i18n';
 
-import type { ApprovalChannels, Translate } from '../approval/notify.js';
+import {
+  gateOf,
+  type ApprovalChannels,
+  type Translate,
+} from '../approval/notify.js';
+import type {
+  ChannelKey,
+  NotificationSettingsService,
+  ScenarioSpec,
+} from '../notification-settings/service.js';
 import { APP_NAMESPACE } from '../providers/audit.js';
 
 /**
@@ -15,6 +24,9 @@ import { APP_NAMESPACE } from '../providers/audit.js';
  * by push, and does not hide itself when the person later loses the record, the same rule as the approval notices.
  */
 export const MENTION_SCENARIO = 'erp2.recordComment.mention';
+
+/** In-app and web push; no email for mentions (too much mail for a conversation). */
+export const MENTION_CHANNELS: readonly ChannelKey[] = ['inbox', 'push'];
 
 export interface MentionVariables {
   /** The record type's title in the message language, or its key. */
@@ -69,6 +81,8 @@ export interface MentionNotifierDependencies {
   readonly basePath: string;
   readonly locale: string;
   readonly logger?: { warn(bindings: object, message: string): void };
+  /** System settings › Thông báo: the switches and the rewritten words. */
+  readonly settings?: () => NotificationSettingsService | undefined;
 }
 
 export class MentionNotifier {
@@ -94,10 +108,12 @@ export class MentionNotifier {
     await i18n.ensureLocaleLoaded(locale);
     const t = i18n.i18n.getFixedT(locale, APP_NAMESPACE);
     // Plain text in every channel: names are not HTML-escaped (the inbox renders text).
-    return (key, variables) =>
+    const base: Translate = (key, variables) =>
       String(
         t(key, { ...(variables ?? {}), interpolation: { escapeValue: false } }),
       );
+    const settings = this.deps.settings?.();
+    return settings ? settings.translator(base, locale) : base;
   }
 
   /** A type's title in the message language; its key when the server locale files do not name it. */
@@ -121,14 +137,19 @@ export class MentionNotifier {
         const content = renderMention(notice.variables, t);
         const messages: Record<string, object> = {};
         const { inbox, push } = this.deps.channels;
-        if (inbox)
+        const open = await gateOf(
+          this.deps.settings?.(),
+          MENTION_SCENARIO,
+          MENTION_CHANNELS,
+        );
+        if (inbox && open.inbox)
           messages[inbox] = {
             to: notice.userId,
             title: content.title,
             body: content.body,
             target: { type: 'route', path: notice.path },
           };
-        if (push) {
+        if (push && open.push) {
           const devices = await this.deps
             .webPush()
             ?.subscriptions.forUser(notice.userId)
@@ -149,7 +170,7 @@ export class MentionNotifier {
         if (!Object.keys(messages).length) continue;
         await service.send({
           idempotencyKey: notice.key,
-          source: { type: 'recordComment', referenceId: notice.commentId },
+          source: { type: MENTION_SCENARIO, referenceId: notice.commentId },
           messages,
         });
         delivered.push(notice.key);
@@ -242,4 +263,42 @@ export function mentionTemplateDefinition(
       return renderMention(example === 'sample' ? SAMPLE : PLACEHOLDERS, t);
     },
   } satisfies NotificationTemplateDefinition;
+}
+
+/** The kind of System settings › Thông báo (notification-settings.md). */
+export function mentionScenario(): ScenarioSpec {
+  const variable = (name: keyof MentionVariables, fallback: string) => ({
+    name,
+    description: text(`recordComments.templates.variables.${name}`, fallback),
+    sample: SAMPLE[name],
+  });
+  return {
+    id: MENTION_SCENARIO,
+    group: 'record',
+    category: text('recordComments.templates.category', 'Comments'),
+    name: text(
+      'recordComments.templates.mention.name',
+      'Mentioned in a comment',
+    ),
+    trigger: text(
+      'recordComments.templates.mention.trigger',
+      'Someone names a person with @ in a comment on a record',
+    ),
+    recipients: text(
+      'recordComments.templates.mention.recipients',
+      'Each person named who may view the record, except the author',
+    ),
+    channels: MENTION_CHANNELS,
+    content: {
+      titleKey: 'recordComments.notices.mention.title',
+      bodyKey: 'recordComments.notices.mention.body',
+      variables: [
+        variable('type', 'Record type'),
+        variable('number', 'Record number or code'),
+        variable('author', 'Who wrote the comment'),
+      ],
+      appended: [],
+      sample: (t) => renderMention(SAMPLE, t),
+    },
+  };
 }

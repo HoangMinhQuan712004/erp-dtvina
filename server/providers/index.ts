@@ -4,6 +4,7 @@ import AuditProvider from './audit.js';
 import DocumentsProvider from './documents.js';
 import ExcelProvider from './excel.js';
 import NotificationManagementProvider from './notification-management.js';
+import NotificationSettingsProvider from './notification-settings.js';
 import OrganizationProvider from './organization.js';
 import PermissionsProvider from './permissions.js';
 import ProcessProvider from './process.js';
@@ -30,6 +31,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   PermissionsProvider,
   UserAdminProvider,
   NotificationManagementProvider,
+  NotificationSettingsProvider,
   BackgroundJobsProvider,
 ];
 

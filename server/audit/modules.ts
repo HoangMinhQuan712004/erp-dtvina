@@ -25,6 +25,8 @@ export const SETTINGS_MODULES = [
   'excel',
   // Background jobs administration (System settings › Việc nền, jobs-redis plugin).
   'jobs',
+  // Notification switches, words, tests and retries (System settings › Thông báo).
+  'notifications',
 ] as const;
 export type SettingsModule = (typeof SETTINGS_MODULES)[number];
 
@@ -49,6 +51,7 @@ const ROUTE_MODULES: readonly (readonly [string, SettingsModule])[] = [
   ['/api/users', 'users'],
   ['/api/auth', 'accounts'],
   ['/api/backgroundJobs', 'jobs'],
+  ['/api/notificationSettings', 'notifications'],
 ];
 
 const settings = (module: SettingsModule): AuditPlace => ({
@@ -84,6 +87,11 @@ export function classifyAudit(
     return settings('audit');
   if (action.startsWith('jobs.') || objectType === 'jobs.backend')
     return settings('jobs');
+  if (
+    action.startsWith('notification.') ||
+    objectType === 'notification.settings'
+  )
+    return settings('notifications');
   const place = objectType ? declared(objectType) : undefined;
   if (place?.module) return place;
   if (objectType === 'apiKey') return settings('accounts');

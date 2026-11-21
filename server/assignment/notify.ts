@@ -1,10 +1,15 @@
 import type { NotificationTemplateDefinition } from '@nocobase/app-plugin-notification/server';
 
-import type {
-  ApprovalNotifier,
-  NotifierDependencies,
-  Translate,
+import {
+  gateOf,
+  type ApprovalNotifier,
+  type NotifierDependencies,
+  type Translate,
 } from '../approval/notify.js';
+import type {
+  ChannelKey,
+  ScenarioSpec,
+} from '../notification-settings/service.js';
 import { APP_NAMESPACE } from '../providers/audit.js';
 
 /**
@@ -24,19 +29,25 @@ export const WORK_NOTICE_KINDS = [
 ] as const;
 export type WorkNoticeKind = (typeof WORK_NOTICE_KINDS)[number];
 
-/** The table of assignment.md: which channels each notice uses besides the Inbox. */
-const CHANNELS: Readonly<
-  Record<WorkNoticeKind, { readonly push: boolean; readonly email: boolean }>
+/**
+ * The table of assignment.md: the channels each notice is built for. System settings › Thông báo turns them off per
+ * kind or per channel.
+ */
+export const WORK_CHANNELS: Readonly<
+  Record<WorkNoticeKind, readonly ChannelKey[]>
 > = {
-  queued: { push: true, email: false },
-  assigned: { push: true, email: true },
-  returned: { push: true, email: true },
-  takenBack: { push: false, email: false },
-  cancelled: { push: true, email: false },
-  dispatchOverdue: { push: true, email: true },
-  workOverdue: { push: true, email: true },
-  escalated: { push: true, email: true },
+  queued: ['inbox', 'push'],
+  assigned: ['inbox', 'push', 'email'],
+  returned: ['inbox', 'push', 'email'],
+  takenBack: ['inbox'],
+  cancelled: ['inbox', 'push'],
+  dispatchOverdue: ['inbox', 'push', 'email'],
+  workOverdue: ['inbox', 'push', 'email'],
+  escalated: ['inbox', 'push', 'email'],
 };
+
+export const workScenarioId = (kind: WorkNoticeKind): string =>
+  `erp2.assignment.${kind}`;
 
 export interface WorkNoticeVariables {
   /** The type to create, in the message language. */
@@ -136,9 +147,14 @@ export class WorkNotifier {
     for (const notice of notices) {
       try {
         const content = renderWorkNotice(notice.kind, notice.variables, t);
-        const rule = CHANNELS[notice.kind];
+        // Asked just before building: a notice queued before a switch went off still goes.
+        const rule = await gateOf(
+          this.approval.settings,
+          workScenarioId(notice.kind),
+          WORK_CHANNELS[notice.kind],
+        );
         const messages: Record<string, object> = {};
-        if (inbox)
+        if (inbox && rule.inbox)
           messages[inbox] = {
             to: notice.userId,
             title: content.title,
@@ -184,7 +200,10 @@ export class WorkNotifier {
         }
         await service.send({
           idempotencyKey: notice.key,
-          source: { type: 'assignment', referenceId: notice.itemId },
+          source: {
+            type: workScenarioId(notice.kind),
+            referenceId: notice.itemId,
+          },
           messages,
         });
         delivered.push(notice.key);
@@ -269,7 +288,9 @@ const SCENARIO_NAMES: Record<WorkNoticeKind, [string, string, string]> = {
 /** The scenarios of the template directory, one per notice kind. */
 export function workTemplateDefinitions(
   notifier: WorkNotifier,
-  channels: NotificationTemplateDefinition['channels'],
+  channels: (
+    built: readonly ChannelKey[],
+  ) => ReturnType<NotificationTemplateDefinition['channels']>,
 ): NotificationTemplateDefinition[] {
   const variable = (name: string, fallback: string) => ({
     name,
@@ -302,7 +323,7 @@ export function workTemplateDefinitions(
         variable('due', 'Deadline'),
         variable('actor', 'Who returned or took it back'),
       ],
-      channels,
+      channels: () => channels(WORK_CHANNELS[kind]),
       render: async (locale, example) => {
         const t = await notifier.translator(locale);
         return renderWorkNotice(
@@ -312,5 +333,59 @@ export function workTemplateDefinitions(
         );
       },
     } satisfies NotificationTemplateDefinition;
+  });
+}
+
+const WORK_VARIABLES: Record<keyof WorkNoticeVariables, string> = {
+  target: 'Document type to create',
+  source: 'Source document type',
+  number: 'Source document number',
+  unit: 'Unit',
+  due: 'Deadline',
+  actor: 'Who returned or took it back',
+};
+
+/** The kinds of System settings › Thông báo (notification-settings.md), one per notice kind. */
+export function workScenarios(): ScenarioSpec[] {
+  return WORK_NOTICE_KINDS.map((kind) => {
+    const [name, trigger, recipients] = SCENARIO_NAMES[kind];
+    return {
+      id: workScenarioId(kind),
+      group: 'assignment',
+      category: text('assignment.templates.category', 'Work assignment'),
+      name: text(`assignment.templates.${kind}.name`, name),
+      trigger: text(`assignment.templates.${kind}.trigger`, trigger),
+      recipients: text(`assignment.templates.${kind}.recipients`, recipients),
+      channels: WORK_CHANNELS[kind],
+      content: {
+        titleKey: `assignment.notices.${kind}.title`,
+        bodyKey: `assignment.notices.${kind}.body`,
+        variables: (
+          Object.keys(WORK_VARIABLES) as (keyof WorkNoticeVariables)[]
+        ).map((variable) => ({
+          name: variable,
+          description: text(
+            `assignment.templates.variables.${variable}`,
+            WORK_VARIABLES[variable],
+          ),
+          sample: SAMPLE[variable],
+        })),
+        appended: [
+          text(
+            'notificationSettings.appended.due',
+            '"Due …" when the work has a deadline',
+          ),
+          ...(WORK_CHANNELS[kind].includes('email')
+            ? [
+                text(
+                  'notificationSettings.appended.emailLink',
+                  'The link that opens it, at the end of the email',
+                ),
+              ]
+            : []),
+        ],
+        sample: (t) => renderWorkNotice(kind, SAMPLE, t),
+      },
+    } satisfies ScenarioSpec;
   });
 }

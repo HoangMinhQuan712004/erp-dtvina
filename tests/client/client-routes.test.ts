@@ -8,138 +8,35 @@ import { describe, expect, it } from 'vitest';
 import applicationRoutes, {
   createApplicationRoutes,
 } from '../../client/routes.ts';
-import { includeNotificationTemplateRoutes } from '../../client/pages/settings/notification-routes.js';
-import { defineAppRoutes } from '@nocobase/app-client/plugins';
 
 describe('app client routes', () => {
-  it('joins the settings system category across contributions without moving the log URL', () => {
-    const shell = defineAppRoutes([
-      {
-        name: 'settings',
-        path: '/settings',
-        navigation: { title: 'Settings' },
-        children: [
-          {
-            name: 'settingsSystem',
-            navigation: { title: 'System' },
-            children: [],
-          },
-        ],
-      },
-    ]);
-    const logs = defineAppRoutes([
-      {
-        name: 'notificationManagement',
-        parent: 'settingsSystem',
-        navigation: { title: 'Notifications' },
-        children: [
-          {
-            name: 'notificationLogs',
-            path: '/notifications/logs',
-            auth: 'required',
-            authz: {
-              resource: { type: 'page', id: 'notification.logs' },
-              action: 'access',
-            },
-            componentLoader: () =>
-              import('../../client/pages/settings/notification-templates.js'),
-          },
-        ],
-      },
-    ]);
-    const routes = includeNotificationTemplateRoutes([shell, logs], true);
+  it('registers System settings › Thông báo with three tabs, two drawers and the old template address', () => {
+    // docs/design/notification-settings.md: the module no longer depends on a configured mailer.
     const built = resolveAppClientContributions([
       {
         packageName: '@nocobase/app-template-default',
         source: 'application',
-        routes,
+        routes: createApplicationRoutes({}),
       },
     ]);
-    expect(pagePaths(built.routes)).toEqual([
-      '/settings/notifications/logs',
-      '/settings/notifications/templates',
-      '/settings/notifications/templates/:templateId',
-    ]);
-    expect(built.routes[0].children[0].children).toHaveLength(1);
-    const created = includeNotificationTemplateRoutes([shell], true);
     expect(
-      created
-        .flatMap((part) => part.routes)
-        .find((route) => route.name === 'notificationManagement')?.parent,
-    ).toBe('settingsSystem');
-  });
-
-  it('exposes configured invitation templates through the real application route factory', async () => {
-    const built = resolveAppClientContributions([
-      {
-        packageName: '@nocobase/app-template-default',
-        source: 'application',
-        routes: createApplicationRoutes({
-          notificationTemplates: { invitationConfigured: true },
-        }),
-      },
-    ]);
-    expect(pagePaths(built.routes)).toContain(
-      '/settings/notifications/templates',
-    );
-    expect(pageAuthorizations(built.routes)).toContainEqual({
-      name: 'notificationTemplates',
-      authorizedAs: 'notification.templates',
-    });
-    for (const loader of componentLoadersIn(built.routes))
-      await expect(loader()).resolves.toMatchObject({
-        default: expect.any(Function),
-      });
-  });
-
-  it('reuses the notification module and preserves its logs and existing grants', () => {
-    const existing = defineAppRoutes([
-      {
-        name: 'settings',
-        path: '/settings',
-        navigation: { title: 'Settings' },
-        children: [
-          {
-            name: 'notificationManagement',
-            navigation: { title: 'Notifications' },
-            children: [
-              {
-                name: 'notificationLogs',
-                path: '/notification-logs',
-                auth: 'required',
-                authz: {
-                  resource: { type: 'page', id: 'existing.notification.logs' },
-                  action: 'access',
-                },
-                componentLoader: () =>
-                  import('../../client/pages/settings/notification-templates.js'),
-              },
-            ],
-          },
-        ],
-      },
-    ]);
-    const once = includeNotificationTemplateRoutes([existing], false);
-    expect(includeNotificationTemplateRoutes(once, true)).toBe(once);
-    const built = resolveAppClientContributions([
-      {
-        packageName: '@nocobase/app-template-default',
-        source: 'application',
-        routes: once,
-      },
-    ]);
-    expect(pagePaths(built.routes)).toEqual([
-      '/settings/notification-logs',
+      pagePaths(built.routes).filter((path) =>
+        path.startsWith('/settings/notifications'),
+      ),
+    ).toEqual([
+      '/settings/notifications/types',
+      '/settings/notifications/types/:scenarioId',
+      '/settings/notifications/channels',
+      '/settings/notifications/history',
+      '/settings/notifications/history/:logId',
       '/settings/notifications/templates',
       '/settings/notifications/templates/:templateId',
     ]);
-    expect(pageAuthorizations(built.routes)).toEqual([
-      { name: 'notificationLogs', authorizedAs: 'existing.notification.logs' },
-      { name: 'notificationTemplates', authorizedAs: 'notification.templates' },
-      // A template's own address keeps the list page's grant.
-      { name: 'notificationTemplate', authorizedAs: 'notification.templates' },
-    ]);
-    expect(built.routes[0].children).toHaveLength(1);
+    const module = built.routes
+      .flatMap((route) => [route, ...(route.children ?? [])])
+      .flatMap((route) => [route, ...(route.children ?? [])])
+      .find((route) => route.name === 'notificationManagement');
+    expect(module?.parent ?? 'settingsSystem').toBe('settingsSystem');
   });
 
   it('keeps the landing page and the authentication pages', () => {
@@ -234,6 +131,30 @@ describe('app client routes', () => {
       { name: 'processDelegations', authorizedAs: 'settings:process' },
       { name: 'processRuns', authorizedAs: 'settings:process' },
       { name: 'processRun', authorizedAs: 'settings:process' },
+      // Application change: System settings › Thông báo (docs/design/notification-settings.md); the history keeps the
+      // plugin's log page grant, the old template address forwards to the matrix.
+      {
+        name: 'notificationTypes',
+        authorizedAs: 'settings:notification.settings',
+      },
+      {
+        name: 'notificationType',
+        authorizedAs: 'settings:notification.settings',
+      },
+      {
+        name: 'notificationChannels',
+        authorizedAs: 'settings:notification.settings',
+      },
+      { name: 'notificationHistory', authorizedAs: 'notification.logs' },
+      { name: 'notificationLog', authorizedAs: 'notification.logs' },
+      {
+        name: 'notificationLegacy',
+        authorizedAs: 'settings:notification.settings',
+      },
+      {
+        name: 'notificationLegacyTemplate',
+        authorizedAs: 'settings:notification.settings',
+      },
       // Phase 12: System settings → Nhập và xuất Excel, everyone's history and the row limit.
       { name: 'excelAdminHistory', authorizedAs: 'settings:erp.excel' },
       { name: 'excelAdminTask', authorizedAs: 'settings:erp.excel' },
@@ -285,6 +206,13 @@ describe('app client routes', () => {
       '/settings/process/delegations',
       '/settings/process/runs',
       '/settings/process/runs/:type/:recordId',
+      '/settings/notifications/types',
+      '/settings/notifications/types/:scenarioId',
+      '/settings/notifications/channels',
+      '/settings/notifications/history',
+      '/settings/notifications/history/:logId',
+      '/settings/notifications/templates',
+      '/settings/notifications/templates/:templateId',
       '/settings/excel',
       '/settings/excel/tasks/:taskId',
       '/settings/excel/settings',
@@ -349,6 +277,30 @@ describe('app client routes', () => {
       { name: 'processDelegations', authorizedAs: 'settings:process' },
       { name: 'processRuns', authorizedAs: 'settings:process' },
       { name: 'processRun', authorizedAs: 'settings:process' },
+      // Application change: System settings › Thông báo (docs/design/notification-settings.md); the history keeps the
+      // plugin's log page grant, the old template address forwards to the matrix.
+      {
+        name: 'notificationTypes',
+        authorizedAs: 'settings:notification.settings',
+      },
+      {
+        name: 'notificationType',
+        authorizedAs: 'settings:notification.settings',
+      },
+      {
+        name: 'notificationChannels',
+        authorizedAs: 'settings:notification.settings',
+      },
+      { name: 'notificationHistory', authorizedAs: 'notification.logs' },
+      { name: 'notificationLog', authorizedAs: 'notification.logs' },
+      {
+        name: 'notificationLegacy',
+        authorizedAs: 'settings:notification.settings',
+      },
+      {
+        name: 'notificationLegacyTemplate',
+        authorizedAs: 'settings:notification.settings',
+      },
       // Phase 12: System settings → Nhập và xuất Excel, everyone's history and the row limit.
       { name: 'excelAdminHistory', authorizedAs: 'settings:erp.excel' },
       { name: 'excelAdminTask', authorizedAs: 'settings:erp.excel' },

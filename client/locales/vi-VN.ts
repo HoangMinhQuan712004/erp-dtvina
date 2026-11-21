@@ -1,6 +1,7 @@
 import { registerGuideDictionary } from '@nocobase/app-plugin-foundation/capability-guide';
 
 import permissionAdmin from './permission-admin/vi-VN.js';
+import notificationSettings from './notification-settings/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
 import foundationUiViVN from './foundation-guide/plugin-overrides-vi-VN.json' with { type: 'json' };
@@ -269,6 +270,7 @@ const viVN: AppResource = {
       process: 'Quy trình chứng từ',
       excel: 'Nhập và xuất Excel',
       jobs: 'Việc nền',
+      notifications: 'Thông báo',
     },
     stats: {
       label: 'Tóm tắt nhật ký',
@@ -406,6 +408,14 @@ const viVN: AppResource = {
         settingsUpdate: 'Đổi cài đặt nhập và xuất Excel',
       },
       jobs: { retry: 'Chạy lại việc nền bị hỏng' },
+      notification: {
+        scenarioSwitch: 'Bật tắt kênh của một loại thông báo',
+        channelSwitch: 'Bật tắt một kênh cho mọi thông báo',
+        contentUpdate: 'Sửa nội dung thông báo',
+        contentReset: 'Dùng lại nội dung mặc định',
+        test: 'Gửi thử thông báo',
+        retry: 'Gửi lại một lần gửi',
+      },
       user: {
         disable: 'Tắt tài khoản',
         enable: 'Bật tài khoản',
@@ -513,6 +523,7 @@ const viVN: AppResource = {
         settings: 'Cài đặt nhập và xuất Excel',
       },
       jobs: { backend: 'Backend việc nền' },
+      notification: { settings: 'Cài đặt thông báo' },
     },
     detail: {
       sameObject: 'Các thao tác khác trên đối tượng này',
@@ -672,6 +683,8 @@ const viVN: AppResource = {
     },
   },
   permissionAdmin,
+  // System settings › Thông báo (docs/design/notification-settings.md).
+  notificationSettings,
   org: {
     title: 'Tổ chức',
     description: 'Cây đơn vị, trưởng, phó và thành viên của từng đơn vị',
@@ -1927,6 +1940,8 @@ const viVN: AppResource = {
         submitter: 'Người gửi duyệt',
         actor: 'Người thêm, chuyển, xin ý kiến hoặc trả lại',
         from: 'Người uỷ quyền',
+        start: 'Bắt đầu uỷ quyền',
+        end: 'Kết thúc uỷ quyền',
       },
       assigned: {
         name: 'Có việc duyệt mới',

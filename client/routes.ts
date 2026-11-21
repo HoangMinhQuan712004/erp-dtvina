@@ -5,9 +5,8 @@ import organizationRoutes from './pages/settings/organization/routes.js';
 import processRoutes from './pages/settings/process/routes.js';
 import excelRoutes from './pages/excel/routes.js';
 import backgroundJobsRoutes from './pages/settings/background-jobs/routes.js';
-import { createAppClientConfig } from '@nocobase/app-client';
 import { readAppClientRuntimeConfig } from '@nocobase/app-client/runtime';
-import { includeNotificationTemplateRoutes } from './pages/settings/notification-routes.js';
+import notificationRoutes from './pages/settings/notifications/routes.js';
 import { Home } from 'lucide-react';
 import settingsShellRoutes from './pages/settings/shell-routes.js';
 import { withTone } from '#lib/module-tone';
@@ -110,38 +109,35 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
 // The System settings shell stays registered: it shows only the modules a viewer may open, and none until the
 // application or its plugins contribute one. Business administration such as `./pages/settings/routes.js` joins it.
 export function createApplicationRoutes(
-  rawConfig: unknown = readAppClientRuntimeConfig(),
+  // Kept for callers and tests that pass the runtime configuration; no route here depends on it any longer (the
+  // notification module is no longer gated on a configured mailer, see pages/settings/notifications/routes.ts).
+  _rawConfig: unknown = readAppClientRuntimeConfig(),
 ): readonly AppClientRouteContribution[] {
-  const config = createAppClientConfig({ rawConfig });
-  return includeNotificationTemplateRoutes(
-    // Application change: Users and Permission management are registered now that the application builds business
-    // capabilities (AGENTS.md, "System settings are part of feature delivery"). Self-registration is off
-    // (docs/design/platform.md), so the template's /register page is not declared.
-    [
-      appRoutes,
-      settingsShellRoutes,
-      systemSettingsRoutes,
-      // Application change: System settings → Audit (docs/design/audit.md).
-      auditRoutes,
-      // Application change: System settings → Organisation (docs/design/organization.md).
-      organizationRoutes,
-      databaseExplorerRoutes,
-      // Application change: System settings → Document numbering (docs/design/numbering.md, phase 7).
-      numberingRoutes,
-      // Application change: System settings → Quy trình (docs/design/process.md, approval.md; phase 9 UI).
-      processRoutes,
-      // Application change: Excel import and export, the personal page and System settings → Nhập và xuất Excel
-      // (.agents/rules/import-export.md, phase 12).
-      excelRoutes,
-      // Application change: System settings → Việc nền, the Redis jobs backend (docs/design/redis-plugins.md).
-      backgroundJobsRoutes,
-    ],
-    // Application change (approval.md, "Thông báo"): approval notices are notification business too, so the
-    // template directory appears when either sender has a configured channel (server/providers/approval.ts).
-    config.get<boolean>('notificationTemplates.invitationConfigured') ===
-      true ||
-      config.get<boolean>('notificationTemplates.approvalConfigured') === true,
-  );
+  // Application change: Users and Permission management are registered now that the application builds business
+  // capabilities (AGENTS.md, "System settings are part of feature delivery"). Self-registration is off
+  // (docs/design/platform.md), so the template's /register page is not declared.
+  return [
+    appRoutes,
+    settingsShellRoutes,
+    systemSettingsRoutes,
+    // Application change: System settings → Audit (docs/design/audit.md).
+    auditRoutes,
+    // Application change: System settings → Organisation (docs/design/organization.md).
+    organizationRoutes,
+    databaseExplorerRoutes,
+    // Application change: System settings → Document numbering (docs/design/numbering.md, phase 7).
+    numberingRoutes,
+    // Application change: System settings → Quy trình (docs/design/process.md, approval.md; phase 9 UI).
+    processRoutes,
+    // Application change: System settings → Thông báo, switches, words, tests and the delivery log
+    // (docs/design/notification-settings.md, .agents/rules/notification-templates.md).
+    notificationRoutes,
+    // Application change: Excel import and export, the personal page and System settings → Nhập và xuất Excel
+    // (.agents/rules/import-export.md, phase 12).
+    excelRoutes,
+    // Application change: System settings → Việc nền, the Redis jobs backend (docs/design/redis-plugins.md).
+    backgroundJobsRoutes,
+  ];
 }
 
 const routes: readonly AppClientRouteContribution[] = createApplicationRoutes();

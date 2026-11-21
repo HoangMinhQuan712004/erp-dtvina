@@ -20,6 +20,7 @@ import { assignmentServiceToken } from '../assignment/service.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { notificationSettingsToken } from '../notification-settings/service.js';
 import { organizationServiceToken } from '../organization/service.js';
 import {
   RecordCommentService,
@@ -57,6 +58,7 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
         notifications: () => optional(notificationServiceToken),
         webPush: () => optional(webPushServiceToken),
         i18n: () => optional(i18nToken),
+        settings: () => optional(notificationSettingsToken),
         channels: channelsOf(
           config.get<NotificationConfigInput>('notification'),
         ),

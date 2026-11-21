@@ -8,6 +8,7 @@ import { clientErrorRoutes } from './client-errors.js';
 import { codeRoutes } from './codes.js';
 import { documentRoutes } from './documents.js';
 import { excelRoutes } from './excel.js';
+import { notificationSettingsRoutes } from './notification-settings.js';
 import { numberingRoutes } from './numbering.js';
 import { organizationRoutes } from './organization.js';
 import { permissionRoutes } from './permissions.js';
@@ -39,6 +40,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   userAdminRoutes,
   codeRoutes,
   backgroundJobsRoutes,
+  notificationSettingsRoutes,
 ];
 
 export default routes;

@@ -91,25 +91,31 @@ Màu phải ổn định: cùng một thứ thì ở trang nào, lần xem nào 
 
 Phân hệ và module hiện có:
 
-| Module                        | Tông                                   | Lý do chọn                                 |
-| ----------------------------- | -------------------------------------- | ------------------------------------------ |
-| Người dùng                    | blue                                   | gần màu hành động, là trang vào nhiều nhất |
-| Phân quyền                    | violet                                 | khớp tông "bảo mật" của nhật ký            |
-| Tổ chức                       | teal                                   | tách hẳn khỏi hai trang cùng nhóm          |
-| Nhật ký                       | amber                                  | gợi "theo dõi, lưu vết"                    |
-| Đánh số chứng từ              | orange                                 |                                            |
-| Quy trình                     | lime                                   | giai đoạn 9; cạnh Đánh số (orange)         |
-| App foundation                | slate                                  | trang kỹ thuật, không cần nổi              |
-| Database Explorer             | cyan                                   |                                            |
-| Việc nền                      | violet                                 | giữa Excel (teal) và Database (cyan)       |
-| Hộp thư                       | rose                                   | khớp chấm số chưa đọc                      |
-| Mẫu thông báo                 | green                                  | chọn ở đợt A2, tách khỏi Hộp thư           |
-| Trang chủ                     | green                                  | đợt A1; ở rail, không cạnh Mẫu thông báo   |
-| Tìm kiếm                      | blue                                   | đợt A1; trang `/search` và "xem tất cả"    |
-| Thông báo trình duyệt         | rose                                   | đợt A1; cùng họ thông báo với Hộp thư      |
-| Cài đặt hệ thống              | slate                                  | đợt A1; khung chứa, không cần nổi          |
-| Tính năng và tiện ích mở rộng | magenta                                | đợt A1; trang của plugin foundation        |
-| Phân hệ nghiệp vụ             | chọn khi tạo phân hệ, ghi vào bảng này |                                            |
+| Module                        | Tông                                   | Lý do chọn                                  |
+| ----------------------------- | -------------------------------------- | ------------------------------------------- |
+| Người dùng                    | blue                                   | gần màu hành động, là trang vào nhiều nhất  |
+| Phân quyền                    | violet                                 | khớp tông "bảo mật" của nhật ký             |
+| Tổ chức                       | teal                                   | tách hẳn khỏi hai trang cùng nhóm           |
+| Nhật ký                       | amber                                  | gợi "theo dõi, lưu vết"                     |
+| Đánh số chứng từ              | orange                                 |                                             |
+| Quy trình                     | lime                                   | giai đoạn 9; cạnh Đánh số (orange)          |
+| App foundation                | slate                                  | trang kỹ thuật, không cần nổi               |
+| Database Explorer             | cyan                                   |                                             |
+| Việc nền                      | violet                                 | giữa Excel (teal) và Database (cyan)        |
+| Hộp thư                       | rose                                   | khớp chấm số chưa đọc                       |
+| Thông báo (cài đặt)           | green                                  | chọn ở đợt A2, tách khỏi Hộp thư            |
+| Trang chủ                     | green                                  | đợt A1; ở rail, không cạnh module Thông báo |
+| Tìm kiếm                      | blue                                   | đợt A1; trang `/search` và "xem tất cả"     |
+| Thông báo trình duyệt         | rose                                   | đợt A1; cùng họ thông báo với Hộp thư       |
+| Cài đặt hệ thống              | slate                                  | đợt A1; khung chứa, không cần nổi           |
+| Tính năng và tiện ích mở rộng | magenta                                | đợt A1; trang của plugin foundation         |
+| Phân hệ nghiệp vụ             | chọn khi tạo phân hệ, ghi vào bảng này |                                             |
+
+Trong module Thông báo (2026-11-22, `client/pages/settings/notifications/model.ts`): ba kênh có tông cố định để cột
+ma trận, thẻ kênh, bản xem trước và lịch sử cùng một màu: Hộp thư rose (khớp trang Hộp thư), Thông báo đẩy violet,
+Email cyan. Thông báo đẩy không dùng rose như trang "Thông báo trình duyệt" vì sẽ trùng cột Hộp thư ngay bên cạnh. Năm
+nhóm loại thông báo: Duyệt chứng từ lime (khớp Quy trình), Phân việc orange, Bình luận magenta, Excel teal (khớp module
+Excel), Tài khoản blue (khớp Người dùng).
 
 Loại chứng từ và danh mục (đợt A1, bổ sung): server tính tông bằng `DocumentRegistry.toneOf` và trả trong mô tả loại
 (`GET /api/documents/:type`) và kết quả `GET /api/search` (nhóm và chứng từ khớp đúng); Ctrl+K, trang Tìm kiếm và

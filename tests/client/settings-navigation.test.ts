@@ -190,7 +190,7 @@ describe('System settings navigation', () => {
     expect(buildRouteNavigation(routes, new Set([routeKey(page)]))).toEqual([]);
   });
 
-  it('shows the notification template view as a System card once an invitation mailer is configured', () => {
+  it('shows the Notifications module as a System card whether or not a mailer is configured', () => {
     const routes = resolveAppClientContributions([
       {
         packageName: app,
@@ -212,12 +212,13 @@ describe('System settings navigation', () => {
       [
         'settingsSystem',
         [
-          ['notificationManagement', '/settings/notifications/templates'],
           ['auditManagement', '/settings/audit/events'],
           // Application change: Document numbering (docs/design/numbering.md).
           ['numberingSettings', '/settings/numbering'],
           // Application change: Quy trình (docs/design/process.md) and Excel (.agents/rules/import-export.md).
           ['processManagement', '/settings/process/definitions'],
+          // Application change: Thông báo opens on its first tab (docs/design/notification-settings.md).
+          ['notificationManagement', '/settings/notifications/types'],
           ['excelAdmin', '/settings/excel'],
           ['backgroundJobs', '/settings/background-jobs'],
           ['databaseExplorer', '/settings/database-explorer'],
@@ -261,6 +262,11 @@ it('places database browsing in System and hides its card when access is denied'
   const numbering = ['numberingSettings', '/settings/numbering'];
   // Application change: Quy trình (docs/design/process.md) and Excel (.agents/rules/import-export.md) sit in System.
   const processModule = ['processManagement', '/settings/process/definitions'];
+  // Application change: Thông báo (docs/design/notification-settings.md), registered without any configuration.
+  const notifications = [
+    'notificationManagement',
+    '/settings/notifications/types',
+  ];
   const excel = ['excelAdmin', '/settings/excel'];
   const backgroundJobs = ['backgroundJobs', '/settings/background-jobs'];
   expect(catalog(routes)).toEqual([
@@ -271,6 +277,7 @@ it('places database browsing in System and hides its card when access is denied'
         audit,
         numbering,
         processModule,
+        notifications,
         excel,
         backgroundJobs,
         ['databaseExplorer', '/settings/database-explorer'],
@@ -281,7 +288,7 @@ it('places database browsing in System and hides its card when access is denied'
     account,
     [
       'settingsSystem',
-      [audit, numbering, processModule, excel, backgroundJobs],
+      [audit, numbering, processModule, notifications, excel, backgroundJobs],
     ],
   ]);
 });
