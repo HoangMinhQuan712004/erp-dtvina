@@ -148,7 +148,7 @@ export function Breadcrumbs({
       canFold={folded.length > 0}
     >
       {(fold) => (
-        <BreadcrumbList className='flex-nowrap'>
+        <BreadcrumbList className='flex-nowrap max-md:gap-0'>
           {parent ? (
             <BreadcrumbItem className='shrink-0 md:hidden'>
               <BreadcrumbLink
@@ -214,29 +214,12 @@ export function Breadcrumbs({
                 )}
               >
                 {index === last ? (
-                  caption && caption !== level.label ? (
-                    <span className='flex min-w-0 flex-col md:contents'>
-                      <span
-                        data-slot='breadcrumb-caption'
-                        className='truncate text-xs leading-4 text-muted-foreground md:hidden'
-                      >
-                        {caption}
-                      </span>
-                      <BreadcrumbPage
-                        title={level.label}
-                        className='truncate leading-5 font-medium'
-                      >
-                        {level.label}
-                      </BreadcrumbPage>
-                    </span>
-                  ) : (
-                    <BreadcrumbPage
-                      title={level.label}
-                      className='truncate font-medium'
-                    >
-                      {level.label}
-                    </BreadcrumbPage>
-                  )
+                  <CurrentTitle
+                    label={level.label}
+                    caption={
+                      caption && caption !== level.label ? caption : undefined
+                    }
+                  />
                 ) : level.to ? (
                   <BreadcrumbLink
                     className='whitespace-nowrap'
@@ -260,6 +243,64 @@ export function Breadcrumbs({
         </BreadcrumbList>
       )}
     </FoldingTrail>
+  );
+}
+
+/**
+ * The current page's title. Application change (2026-11-22, phone header, .agents/rules/shell.md#phone-navigation):
+ * below 768px it wraps to two lines instead of being cut on one, which left ~110px at 390px and cut even short names
+ * ("Đánh số ch…"). The module caption over it gives way while the title needs both lines, so the header stays 48px
+ * (caption 16px + one 20px line, or two 20px lines). Hiding the caption does not change the title's width, so the
+ * measurement cannot loop. From 768px the title is one truncated line, which `FoldingTrail` measures.
+ */
+function CurrentTitle({
+  label,
+  caption,
+}: {
+  readonly label: string;
+  readonly caption?: string;
+}): ReactElement {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [wrapped, setWrapped] = useState(false);
+
+  useLayoutEffect(() => {
+    const page = ref.current;
+    if (!page || !caption) return;
+    const measure = () => {
+      const line = Number.parseFloat(getComputedStyle(page).lineHeight);
+      // scrollHeight is the whole text's height even while line-clamp cuts it.
+      setWrapped(line > 0 && page.scrollHeight > line * 1.5);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(page);
+    return () => observer.disconnect();
+  }, [caption, label]);
+
+  const title = (
+    <BreadcrumbPage
+      ref={ref}
+      title={label}
+      className='leading-5 font-medium max-md:line-clamp-2 max-md:text-balance md:truncate'
+    >
+      {label}
+    </BreadcrumbPage>
+  );
+  if (!caption) return title;
+  return (
+    <span className='flex min-w-0 flex-col md:contents'>
+      <span
+        data-slot='breadcrumb-caption'
+        className={cn(
+          'truncate text-xs leading-4 text-muted-foreground md:hidden',
+          wrapped && 'hidden',
+        )}
+      >
+        {caption}
+      </span>
+      {title}
+    </span>
   );
 }
 

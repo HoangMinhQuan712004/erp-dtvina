@@ -9,7 +9,7 @@ import {
 } from '@nocobase/i18n/testing';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Link, MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Breadcrumbs } from '../../client/components/breadcrumbs.js';
 import {
   RouteTreeProvider,
@@ -56,13 +56,13 @@ function Record() {
   ]);
   return null;
 }
-function trailView(access = allowed) {
+function trailView(access = allowed, caption?: string) {
   return (
     <TestI18nProvider runtime={runtime}>
       <MemoryRouter basename='/main' initialEntries={['/main/records/42']}>
         <RouteTreeProvider routes={routes} access={access}>
           <PageBreadcrumbProvider>
-            <Breadcrumbs />
+            <Breadcrumbs caption={caption} />
             <Record />
           </PageBreadcrumbProvider>
         </RouteTreeProvider>
@@ -172,6 +172,52 @@ describe('parent navigation', () => {
     expect(
       screen.getByRole('link', { name: 'Back to Completed' }),
     ).toBeInTheDocument();
+  });
+});
+
+// Phone header (2026-11-22, .agents/rules/shell.md#phone-navigation): below 768px the current title wraps to two
+// lines, and the module caption over it gives way while it does, so the header stays 48px. jsdom has no layout, so
+// the title's line height and full text height are supplied.
+describe('phone title', () => {
+  const realStyle = window.getComputedStyle.bind(window);
+  function lay(titleHeight: number) {
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      (element, pseudo) => {
+        const style = realStyle(element, pseudo);
+        return (element as HTMLElement).dataset?.slot === 'breadcrumb-page'
+          ? new Proxy(style, {
+              get: (target, key) =>
+                key === 'lineHeight' ? '20px' : Reflect.get(target, key),
+            })
+          : style;
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(
+      function (this: HTMLElement) {
+        return this.dataset.slot === 'breadcrumb-page' ? titleHeight : 0;
+      },
+    );
+  }
+  afterEach(() => vi.restoreAllMocks());
+  const caption = () =>
+    document.querySelector('[data-slot="breadcrumb-caption"]');
+
+  it('keeps the module caption over a title that fits one line', () => {
+    lay(20);
+    render(trailView(allowed, 'Sales'));
+    expect(caption()).toHaveTextContent('Sales');
+    expect(caption()).not.toHaveClass('hidden');
+  });
+  it('hides the caption while the title takes two lines, the title clamped there rather than cut on one', () => {
+    lay(40);
+    render(trailView(allowed, 'Sales'));
+    expect(caption()).toHaveClass('hidden');
+    const title = screen.getByText('A very long record name / 长记录名称');
+    expect(title).toHaveClass('max-md:line-clamp-2', 'md:truncate');
+    expect(title).toHaveAttribute(
+      'title',
+      'A very long record name / 长记录名称',
+    );
   });
 });
 

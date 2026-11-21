@@ -19,7 +19,8 @@ export function HeaderActions({
 }: HeaderActionsProps = {}): ReactElement {
   return (
     <TooltipProvider>
-      <div className='flex shrink-0 items-center gap-1'>
+      {/* No gap below 768px: the bell and avatar are 44px targets there (phone header, 2026-11-22). */}
+      <div className='flex shrink-0 items-center md:gap-1'>
         {inbox ? (
           <NotificationBell inboxPath={inbox.path} unread={inbox.unread} />
         ) : null}

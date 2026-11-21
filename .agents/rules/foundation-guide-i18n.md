@@ -11,6 +11,12 @@
 - `client/locales/vi-VN.ts` registers the dictionary with `registerGuideDictionary('vi', …)`, so it downloads only with the Vietnamese locale, which the i18n runtime loads before rendering.
 - `tests/client/foundation-guide-i18n.test.ts` reads the installed plugin's English wording and fails on untranslated strings, stale entries, changed `{{placeholders}}`, added `·` separators, or a missing patch.
 
+## Plugins the guide does not know
+
+The guide titles a declared plugin its catalog (`GUIDE_ENTRIES`) does not know with its package name, in the list, the detail page and the breadcrumb, in every language: `@nocobase/app-plugin-notification-web-push` and the application's four `@erp2/app-plugin-*-redis` plugins did. `client/locales/foundation-guide/unlisted-entries.ts` lists those packages (`UNLISTED_GUIDE_PACKAGES`) and `registerUnlistedGuideEntries(locale, wording)` adds a title, summary and scenarios for each to `guideContent(locale).entries`, the object `entryContent()` reads; the prompt and developer notes stay the guide's generic ones naming the package. The wording is in `unlisted-entries-{en-US,vi-VN,zh-CN}.json`, and each locale file (`client/locales/*.ts`) calls the function, Vietnamese after `registerGuideDictionary`. This needs no patch: `guideContent()` and `GUIDE_ENTRIES` are public exports of `@nocobase/app-plugin-foundation/capability-guide`, and the dev server's pre-bundled copy of the plugin would not see a changed patch until restarted. An id the installed guide knows keeps the guide's wording.
+
+`tests/client/foundation-guide-entries.test.ts` fails when a declared plugin the guide does not know has no wording (add it to the list and the three files), when the guide now knows one of them (remove ours), or when Vietnamese uses a Vietnamised term ("hàng đợi", "tiến trình"; queue, process and lock stay English).
+
 ## Upgrading the plugin
 
 1. `pnpm install` stops when the patch no longer applies to the new version. Run `pnpm patch @nocobase/app-plugin-foundation@<new>`, reapply the same three edits and the `locale-dictionary` files from the old patch, `pnpm patch-commit`, and delete the old patch file and its `patchedDependencies` line. If the plugin now ships Vietnamese guide wording, remove the patch, the dictionary, its registration, the test and this file instead.

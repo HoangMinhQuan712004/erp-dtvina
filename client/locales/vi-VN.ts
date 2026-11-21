@@ -5,6 +5,8 @@ import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
 import foundationUiViVN from './foundation-guide/plugin-overrides-vi-VN.json' with { type: 'json' };
 import foundationGuideViVN from './foundation-guide/vi-VN.json' with { type: 'json' };
+import { registerUnlistedGuideEntries } from './foundation-guide/unlisted-entries.js';
+import unlistedGuideViVN from './foundation-guide/unlisted-entries-vi-VN.json' with { type: 'json' };
 import systemViVN from './system/vi-VN.js';
 
 // Application change: Foundation's "Features and extensions" guide carries only English and Chinese wording. The
@@ -12,6 +14,9 @@ import systemViVN from './system/vi-VN.js';
 // registered here so it downloads only with the Vietnamese locale, before the guide renders. See
 // .agents/rules/foundation-guide-i18n.md.
 registerGuideDictionary('vi', foundationGuideViVN);
+// Plugins the guide does not know are named by package; this adds their Vietnamese names and summaries
+// (.agents/rules/foundation-guide-i18n.md#plugins-the-guide-does-not-know). After the dictionary, which it adds to.
+registerUnlistedGuideEntries('vi-VN', unlistedGuideViVN);
 
 const viVN: AppResource = {
   // The template's own copy; see `./en-US.ts`.

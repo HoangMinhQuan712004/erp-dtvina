@@ -1,0 +1,37 @@
+{
+  "app-plugin-notification-web-push": {
+    "title": "Thông báo: Web Push",
+    "summary": "Gửi thông báo tới trình duyệt và điện thoại người dùng đã đăng ký nhận, kể cả khi không mở ứng dụng.",
+    "scenarios": [
+      "Yêu cầu phê duyệt và nhắc việc tới người đang không mở ứng dụng."
+    ]
+  },
+  "erp2--app-plugin-concurrency-redis": {
+    "title": "Xử lý đồng thời trên Redis",
+    "summary": "Dùng chung lock giữa các process server qua Redis, để mỗi việc chỉ một process làm tại một thời điểm.",
+    "scenarios": [
+      "Chạy ứng dụng từ hai process server trở lên; chạy một process thì chưa cần."
+    ]
+  },
+  "erp2--app-plugin-jobs-redis": {
+    "title": "Việc nền trên Redis",
+    "summary": "Chia việc nền và lịch chạy định kỳ cho mọi process server qua Redis: việc của process đã dừng được chạy lại ở process khác, lịch không chạy trùng.",
+    "scenarios": [
+      "Nhập và xuất Excel, quét duyệt quá hạn và gửi thông báo khi ứng dụng chạy từ hai process trở lên."
+    ]
+  },
+  "erp2--app-plugin-queue-redis": {
+    "title": "Queue trên Redis",
+    "summary": "Giữ việc chờ gửi như thông báo và email trong một queue chung trên Redis cho mọi process server, giới hạn tốc độ tính chung.",
+    "scenarios": [
+      "Gửi thông báo và email khi ứng dụng chạy từ hai process trở lên."
+    ]
+  },
+  "erp2--app-plugin-realtime-redis": {
+    "title": "Cập nhật trực tiếp trên Redis",
+    "summary": "Truyền cập nhật trực tiếp qua Redis, để tin mới trong Hộp thư và thanh tiến độ hiện ngay dù người dùng nối vào process server nào.",
+    "scenarios": [
+      "Hộp thư và tiến độ Excel khi ứng dụng chạy từ hai process trở lên."
+    ]
+  }
+}

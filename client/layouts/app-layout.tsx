@@ -231,9 +231,11 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
               }
             />
             <div className='flex min-w-0 flex-1 flex-col'>
-              <LayoutHeader className='sticky top-0 z-40 justify-between gap-3'>
+              {/* Below 768px the gaps are tighter (2026-11-22, phone header): every control there is a 44px target with
+                  its own padding, and the page title needs the width. See .agents/rules/shell.md#phone-navigation. */}
+              <LayoutHeader className='sticky top-0 z-40 justify-between gap-1 md:gap-3'>
                 {/* Takes the header's free width, so the trail can measure whether every level fits (tablet layout). */}
-                <div className='flex min-w-0 flex-1 items-center gap-2'>
+                <div className='flex min-w-0 flex-1 items-center md:gap-2'>
                   <AppSidebarToggle
                     secondary={secondary}
                     phone={phoneCurrent}
@@ -242,7 +244,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                       On a phone the module's name sits over the page title (phone navigation). */}
                   <Breadcrumbs denied={denied} caption={placeName} />
                 </div>
-                <div className='flex shrink-0 items-center gap-1'>
+                <div className='flex shrink-0 items-center md:gap-1'>
                   <CommandPaletteButton />
                   <HeaderActions
                     inbox={

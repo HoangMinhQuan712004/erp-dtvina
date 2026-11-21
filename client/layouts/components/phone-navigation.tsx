@@ -379,7 +379,7 @@ export interface PhoneNavigationCurrent {
 /**
  * The header's way into navigation on a phone, in place of the sidebar button: the tile of the module on screen (its
  * icon in its tone) with a chevron, or a neutral menu tile outside every module. A dot marks unread messages. No
- * tooltip.
+ * tooltip. Its inner spacing is tight (2026-11-22) so the page title beside it has room on a 390px phone.
  */
 export function PhoneNavigationButton({
   current,
@@ -405,7 +405,7 @@ export function PhoneNavigationButton({
       }
       aria-haspopup='dialog'
       aria-expanded={openMobile}
-      className='relative h-11 shrink-0 gap-1 pr-1.5 pl-1 text-muted-foreground hover:text-foreground'
+      className='relative h-11 shrink-0 gap-0.5 pr-1 pl-1 text-muted-foreground hover:text-foreground'
       onClick={toggleSidebar}
     >
       <IconTile icon={current.icon ?? Folder} tone={current.tone} />

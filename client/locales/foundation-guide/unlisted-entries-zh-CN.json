@@ -1,0 +1,27 @@
+{
+  "app-plugin-notification-web-push": {
+    "title": "通知：Web Push",
+    "summary": "向用户已订阅的浏览器和手机发送通知，即使没有打开应用也能收到。",
+    "scenarios": ["审批请求和提醒送达没有打开应用的人。"]
+  },
+  "erp2--app-plugin-concurrency-redis": {
+    "title": "基于 Redis 的并发",
+    "summary": "通过 Redis 在服务进程之间共享锁，同一件事同一时间只由一个进程执行。",
+    "scenarios": ["应用以两个及以上服务进程运行时使用；单进程运行时不需要。"]
+  },
+  "erp2--app-plugin-jobs-redis": {
+    "title": "基于 Redis 的后台任务",
+    "summary": "通过 Redis 在服务进程之间分配后台任务和周期任务：已停止进程上的任务会在其他进程重新执行，周期任务不会重复执行。",
+    "scenarios": ["应用多进程运行时的 Excel 导入导出、审批超期扫描和通知发送。"]
+  },
+  "erp2--app-plugin-queue-redis": {
+    "title": "基于 Redis 的队列",
+    "summary": "把待发送的通知、邮件等工作放在所有服务进程共享的 Redis 队列中，限速统一计算。",
+    "scenarios": ["应用多进程运行时发送通知和邮件。"]
+  },
+  "erp2--app-plugin-realtime-redis": {
+    "title": "基于 Redis 的实时更新",
+    "summary": "通过 Redis 传递实时更新，无论用户连接哪个服务进程，收件箱新消息和进度条都会立即出现。",
+    "scenarios": ["应用多进程运行时的收件箱和 Excel 进度。"]
+  }
+}

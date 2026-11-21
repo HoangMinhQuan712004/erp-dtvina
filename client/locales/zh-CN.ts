@@ -2,6 +2,12 @@ import permissionAdmin from './permission-admin/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
 import systemZhCN from './system/zh-CN.js';
+import { registerUnlistedGuideEntries } from './foundation-guide/unlisted-entries.js';
+import unlistedGuideZhCN from './foundation-guide/unlisted-entries-zh-CN.json' with { type: 'json' };
+
+// Application change: the Foundation guide names a plugin it does not know by its package name; this adds the
+// application's wording for those plugins (.agents/rules/foundation-guide-i18n.md#plugins-the-guide-does-not-know).
+registerUnlistedGuideEntries('zh-CN', unlistedGuideZhCN);
 
 const zhCN: AppResource = {
   // The template's own copy; see `./en-US.ts`.

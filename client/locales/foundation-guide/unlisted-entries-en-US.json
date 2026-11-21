@@ -1,0 +1,37 @@
+{
+  "app-plugin-notification-web-push": {
+    "title": "Notification: Web Push",
+    "summary": "Delivers notifications to the browsers and phones people subscribed, even while the application is closed.",
+    "scenarios": [
+      "Approval requests and reminders reaching people who do not have the application open."
+    ]
+  },
+  "erp2--app-plugin-concurrency-redis": {
+    "title": "Concurrency on Redis",
+    "summary": "Shares locks between server processes through Redis, so one piece of work runs in only one process at a time.",
+    "scenarios": [
+      "Running the application in two or more server processes; one process does not need it."
+    ]
+  },
+  "erp2--app-plugin-jobs-redis": {
+    "title": "Background jobs on Redis",
+    "summary": "Shares background jobs and schedules between server processes through Redis: work from a stopped process runs again in another, and a schedule never runs twice.",
+    "scenarios": [
+      "Excel import and export, overdue approval sweeps and notifications when the application runs in two or more processes."
+    ]
+  },
+  "erp2--app-plugin-queue-redis": {
+    "title": "Queue on Redis",
+    "summary": "Keeps work waiting to be sent, such as notifications and mail, in one Redis queue for every server process, with rate limits counted together.",
+    "scenarios": [
+      "Sending notifications and mail when the application runs in two or more processes."
+    ]
+  },
+  "erp2--app-plugin-realtime-redis": {
+    "title": "Live updates on Redis",
+    "summary": "Carries live updates through Redis, so new Inbox messages and progress bars appear at once whichever server process a person is connected to.",
+    "scenarios": [
+      "The Inbox and Excel progress when the application runs in two or more processes."
+    ]
+  }
+}

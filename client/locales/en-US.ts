@@ -3,6 +3,12 @@ import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
 
 import systemEnUS from './system/en-US.js';
+import { registerUnlistedGuideEntries } from './foundation-guide/unlisted-entries.js';
+import unlistedGuideEnUS from './foundation-guide/unlisted-entries-en-US.json' with { type: 'json' };
+
+// Application change: the Foundation guide names a plugin it does not know by its package name; this adds the
+// application's wording for those plugins (.agents/rules/foundation-guide-i18n.md#plugins-the-guide-does-not-know).
+registerUnlistedGuideEntries('en-US', unlistedGuideEnUS);
 
 const enUS = {
   // The template's own copy: the shell, the sign-in pages, shared components and the homepage. Keep it in
