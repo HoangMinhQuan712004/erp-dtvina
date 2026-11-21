@@ -1,0 +1,211 @@
+# Cài đặt thông báo
+
+Trạng thái: **bản thiết kế, chờ chủ dự án duyệt** (2026-11-22). Chưa đụng code. Làm khi chủ dự án nói "làm đi".
+
+Chủ dự án yêu cầu (2026-11-22): làm lại giao diện trang "Quản lý thông báo" vì không ưng; trang phải cấu hình được; có
+cách gửi thử thông báo; bật, tắt được từng kênh Hộp thư (in-app), thông báo đẩy (web push) và email.
+
+## Hiện trạng
+
+- Trang ở Cài đặt hệ thống → Quản lý thông báo chỉ có một tab "Mẫu thông báo". Đó là block chỉ đọc của plugin
+  notification: lưới thẻ theo danh mục, mỗi thẻ có tên, câu mô tả và các chip tên kênh tiếng Anh ("in-app",
+  "web-push", "email"); bấm vào mở ngăn bên phải xem nội dung mẫu với dữ liệu giả. Plugin không có trình sửa mẫu, không
+  có API bật, tắt và không có API gửi thử; đó là chủ ý của plugin: mẫu thuộc về code.
+- Ứng dụng có 22 loại thông báo, nội dung dựng trong code của từng phần:
+
+  | Nhóm           | Loại                                                                                                                  | Kênh hiện nay                                                                                                                      |
+  | -------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+  | Tài khoản      | lời mời người dùng                                                                                                    | email                                                                                                                              |
+  | Duyệt chứng từ | có việc duyệt mới, được thêm hoặc chuyển việc, được xin ý kiến, sắp quá hạn, bị trả lại, được duyệt, uỷ quyền bắt đầu | ba kênh; "được duyệt" chỉ Hộp thư                                                                                                  |
+  | Phân việc      | vào hàng chờ, được giao, bị trả lại, bị lấy lại, bị huỷ, quá hạn nhận, quá hạn làm, chuyển lên cấp trên               | Hộp thư cho cả 8; thông báo đẩy cho 7 (trừ bị lấy lại); email cho 5 (được giao, bị trả lại, hai loại quá hạn, chuyển lên cấp trên) |
+  | Trang chứng từ | được nhắc tên trong bình luận                                                                                         | Hộp thư và thông báo đẩy                                                                                                           |
+  | Excel          | xuất xong, xuất lỗi, nhập xong, nhập lỗi, hoàn tác xong                                                               | Hộp thư                                                                                                                            |
+
+  Kênh nào dùng cho loại nào đang viết cứng trong từng notifier (`server/approval/notify.ts`,
+  `server/assignment/notify.ts`, `server/record-page/notify.ts`, `server/excel/notify.ts`, lời mời của plugin Users).
+
+- Trang mẫu hiện nói sai một chỗ: "Chứng từ được duyệt" ghi "chỉ vào Hộp thư" nhưng liệt kê đủ ba kênh, vì danh sách
+  kênh trên trang lấy từ cấu hình chung chứ không từ cái notifier thật sự gửi.
+- Kênh gửi cấu hình trong `config.yml` và `.env.local` (máy chủ email, khoá web push). Giao diện không thấy kênh nào đang
+  chạy, không có công tắc chung.
+- Plugin notification đã lưu lịch sử gửi (Notification, Delivery, Attempt) và có API đọc `GET /api/notifications/logs`
+  (quyền `page:notification.logs`), hàm `retryDelivery` cho lần gửi lỗi, và block giao diện `notification-logs-ui` trong
+  UI Registry. Ứng dụng chưa dùng phần nào.
+
+## Mục tiêu
+
+1. Nhìn một màn hình biết: có những loại thông báo nào, mỗi loại đi qua kênh nào, kênh nào đang tắt hoặc chưa cấu hình.
+2. Quản trị viên bật, tắt từng kênh cho từng loại, và tắt hẳn một kênh cho cả ứng dụng, không cần sửa code hay khởi
+   động lại.
+3. Gửi thử một loại thông báo tới chính mình, trên kênh mình chọn, thấy ngay kết quả từng kênh.
+4. Xem lịch sử gửi: gửi cho ai, kênh nào, thành công hay lỗi, gửi lại lần lỗi.
+5. Mặc định giữ nguyên hành vi hôm nay: chưa ai bật, tắt gì thì gửi đúng như bây giờ.
+
+Không làm trong đợt này (đề xuất, xem [Còn mở](#còn-mở)): sửa nội dung mẫu trên giao diện, sửa máy chủ email trên giao
+diện, mỗi người tự chọn nhận gì.
+
+## Bố cục
+
+Module "Thông báo" trong Cài đặt hệ thống, nhóm Hệ thống, ba tab theo khuôn module có tab đã dùng ở các trang khác:
+
+```text
+Thông báo
+[ Loại thông báo ]  [ Kênh gửi ]  [ Lịch sử gửi ]
+```
+
+### Tab "Loại thông báo" (mặc định)
+
+Bảng ma trận: mỗi dòng một loại thông báo, ba cột kênh, mỗi ô một công tắc. Nhóm theo danh mục, mỗi nhóm có tiêu đề với
+ô màu nhận diện của phần đó (Duyệt chứng từ, Phân việc, Excel… theo bảng màu module ở
+[visual-language.md](visual-language.md)) và số "đang bật x/y".
+
+```text
+┌───────────────────────────────────────────────────────────────────────────────────────────────┐
+│ [Tìm loại thông báo]  [Danh mục ▾]  [Chỉ loại có kênh tắt]                                     │
+├──────────────────────────────────────────────┬────────────┬────────────────┬──────────────────┤
+│ Loại thông báo                               │ ▣ Hộp thư  │ ◉ Thông báo đẩy │ ✉ Email          │
+├──────────────────────────────────────────────┴────────────┴────────────────┴──────────────────┤
+│ [■] Duyệt chứng từ                                                       đang bật 19/20      │
+│   Có việc duyệt mới                          │   [ ON ]   │     [ ON ]     │     [ ON ]       │
+│   Khi một cấp bắt đầu; gửi người duyệt       │            │                │                  │
+│   Chứng từ được duyệt                        │   [ ON ]   │       —        │       —          │
+│   ...                                                                                        │
+│ [■] Tài khoản                                                                                │
+│   Lời mời người dùng                         │     —      │       —        │  [ ON ] 🔒        │
+└───────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- Dòng: tên loại (đậm vừa), một dòng phụ "khi nào, gửi ai" màu chữ phụ. Bấm vào tên mở ngăn chi tiết.
+- Ô kênh:
+  - công tắc khi loại đó dùng được kênh đó;
+  - "—" khi loại đó không bao giờ đi qua kênh đó (code không dựng nội dung cho kênh này), có chú thích khi rê hoặc chạm;
+  - công tắc khoá kèm biểu tượng ổ khoá khi kênh là bắt buộc (lời mời chỉ có email, tắt đi thì không mời được ai);
+  - cả cột mờ, công tắc khoá, khi kênh đang tắt chung hoặc chưa cấu hình; tiêu đề cột có nhãn trạng thái màu
+    (cam "Chưa cấu hình", xám "Đang tắt") và liên kết sang tab Kênh gửi.
+- Bật, tắt lưu ngay, không có nút Lưu. Sau mỗi lần đổi hiện thông báo nhỏ "Đã tắt email cho 'Có việc duyệt mới'" kèm nút
+  Hoàn tác trong vài giây. Mọi lần đổi ghi nhật ký hệ thống.
+- Tắt kênh cuối cùng còn bật của một loại thì hỏi xác nhận: "Sau khi tắt, sẽ không ai nhận thông báo này". Riêng duyệt
+  chứng từ và phân việc, câu xác nhận nói thêm: việc vẫn hiện trong "Việc cần làm" của Hộp thư, chỉ không có tin báo.
+- Bộ lọc "Chỉ loại có kênh tắt" để rà nhanh những gì đã bị tắt.
+
+Ngăn chi tiết (mở từ phải, có địa chỉ riêng như bây giờ):
+
+- Đầu ngăn: tên, danh mục, khi nào gửi, gửi cho ai, ghi chú nghiệp vụ.
+- Ba khối xem trước, mỗi kênh một khối, dựng giống hình thật để người xem hình dung đúng: thẻ tin trong Hộp thư, khung
+  thông báo đẩy của điện thoại, khung email có tiêu đề và thân. Dữ liệu giả như hiện nay. Kênh tắt thì khối xem trước mờ
+  và ghi "Đang tắt".
+- Công tắc ba kênh lặp lại ở đây cho người đang xem một loại.
+- Nút "Gửi thử cho tôi" (xem [Gửi thử](#gửi-thử)).
+- "Chi tiết kỹ thuật" thu gọn: mã loại, phần gửi, biến dùng trong nội dung.
+
+Điện thoại và máy tính bảng:
+
+- Từ 768px: giữ bảng ma trận; cột tên co lại, câu "khi nào, gửi ai" xuống dòng.
+- Dưới 768px: mỗi loại thành một thẻ: tên, câu phụ, rồi ba dòng "▣ Hộp thư [công tắc]" có nhãn kênh đi kèm công tắc
+  (không để công tắc trơ không nhãn). Vùng chạm 44px. Ngăn chi tiết chiếm toàn màn hình.
+
+### Tab "Kênh gửi"
+
+Ba thẻ, mỗi kênh một thẻ:
+
+| Thẻ           | Hiện gì                                                                                                          |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Hộp thư       | trạng thái; số loại đang dùng kênh này; công tắc chung                                                           |
+| Thông báo đẩy | trạng thái (đã có khoá hay chưa); số thiết bị đã đăng ký nhận; số loại đang dùng; công tắc chung; gửi thử        |
+| Email         | trạng thái (đã cấu hình máy chủ gửi hay chưa, loại SMTP hay dịch vụ); số loại đang dùng; công tắc chung; gửi thử |
+
+- Không hiện mật khẩu, khoá, tên máy chủ, tài khoản đăng nhập hay địa chỉ người gửi. Chỉ "Đã cấu hình" hoặc "Chưa cấu
+  hình", và nơi cấu hình (file cấu hình của máy chủ).
+- Trạng thái màu tươi theo bảng màu trạng thái chung: xanh lá "Đang chạy", xám "Đang tắt", cam "Chưa cấu hình".
+- Công tắc chung tắt kênh cho mọi loại mà không xoá lựa chọn từng loại; bật lại thì về đúng như trước. Tắt chung phải xác
+  nhận.
+- "Gửi thử kênh" gửi một tin ngắn cố định ("Đây là tin thử của kênh Email") tới chính mình, để biết kênh còn thông không,
+  tách khỏi chuyện nội dung của loại nào.
+
+### Tab "Lịch sử gửi"
+
+Dùng API lịch sử của plugin và block `notification-logs-ui` (thêm qua shadcn CLI, chỉnh cho hợp bảng dùng chung và màu
+trạng thái):
+
+- Mỗi dòng một lần gửi: thời điểm, loại thông báo (tên đã dịch, không phải mã), người nhận, kênh, trạng thái (đã gửi,
+  đang gửi, thử lại, lỗi, không rõ) bằng nhãn màu tươi.
+- Bấm vào xem từng lần thử, lỗi đã làm sạch (không có nội dung tin hay địa chỉ người nhận, như plugin đã che).
+- Lần gửi lỗi có nút "Gửi lại" (`retryDelivery`). Trạng thái "không rõ" không có nút gửi lại, kèm câu giải thích: có thể
+  người nhận đã nhận rồi.
+- Lọc theo loại, kênh, trạng thái, khoảng thời gian; tin gửi thử có nhãn "Thử" và lọc riêng được.
+
+## Gửi thử
+
+- Chỉ gửi cho chính người bấm: Hộp thư của họ, thiết bị đã đăng ký thông báo đẩy của họ, email trong tài khoản của họ.
+  Không có ô nhập người nhận, để trang này không thành chỗ gửi tin cho người khác.
+- Hộp thoại nhỏ: chọn kênh (mặc định các kênh đang bật của loại đó; kênh chưa cấu hình không chọn được; kênh mình không
+  có đích, ví dụ chưa đăng ký thiết bị nào, ghi rõ "Bạn chưa bật thông báo đẩy trên thiết bị nào" và liên kết tới trang
+  thiết bị của mình) rồi "Gửi".
+- Nội dung: đúng hàm dựng nội dung thật của loại đó với dữ liệu giả của trang xem trước, tiêu đề có tiền tố "[Thử]".
+  Liên kết trong tin dẫn về chính loại thông báo đó trên trang cài đặt, không dẫn tới chứng từ nào.
+- Gửi thử được phép cả khi loại hoặc kênh đang tắt trong ma trận (để kiểm trước khi bật), nhưng không khi kênh chưa
+  cấu hình.
+- Kết quả hiện ngay trong hộp thoại, từng kênh một: "Đã gửi", "Lỗi: …" (lỗi đã làm sạch), "Đang gửi…" rồi tự cập nhật
+  theo lịch sử gửi. Có liên kết "Xem trong lịch sử".
+- Giới hạn: mỗi người tối đa 10 lần gửi thử mỗi 10 phút; vượt quá thì báo còn bao lâu. Mỗi lần gửi thử ghi nhật ký hệ
+  thống.
+
+## Quyền
+
+- Tab Loại thông báo và Kênh gửi: một mục cài đặt mới `notification.settings` với thao tác `read` (xem), `update` (bật,
+  tắt) và `test` (gửi thử). Quyền trang hiện có `notification.templates` gộp vào mục này; người đang có quyền trang
+  cũ được chuyển sang `read` bằng migration để không ai mất quyền xem.
+- Tab Lịch sử gửi: quyền có sẵn của plugin `page:notification.logs`; gửi lại cần `notification.settings/update`.
+- Mặc định chỉ quản trị viên không giới hạn. Không cấp cho vai trò nào khác.
+- Mọi API kiểm quyền ở server; ẩn nút trên giao diện chỉ là phụ.
+
+## Cách làm ở server
+
+- Mỗi notifier khai báo, cho từng loại: các kênh loại đó dựng được nội dung, kênh mặc định bật, kênh bắt buộc. Trang
+  mẫu và ma trận đọc từ khai báo này, nên hết chuyện trang nói một đằng, gửi một nẻo.
+- Bảng mới `notification_channel_settings`: phạm vi (`channel` cho công tắc chung, `scenario` cho từng loại), mã loại,
+  kênh, bật hay tắt, ai đổi, lúc nào. Chỉ lưu những gì khác mặc định; xoá dòng là về mặc định. Migration riêng, có `down`.
+- Một service `NotificationSwitchboard` trả lời "loại X, kênh Y có gửi không", đọc bảng trên, giữ trong bộ nhớ và làm
+  mới qua realtime khi có người đổi (ứng dụng chạy nhiều tiến trình). Các notifier hỏi service này ngay trước khi dựng
+  tin; tin đã vào hàng đợi trước lúc tắt vẫn đi.
+- API mới (đặt tên theo quy ước camelCase, `{ data }`, `apiValidator`, `describeRoute`):
+  - `GET /api/notificationSettings/scenarios`: danh sách loại, kênh dùng được, trạng thái công tắc, trạng thái kênh;
+  - `PUT /api/notificationSettings/scenarios/:scenarioId/channels/:channel` `{ enabled }`;
+  - `GET /api/notificationSettings/channels`, `PUT /api/notificationSettings/channels/:channel` `{ enabled }`;
+  - `POST /api/notificationSettings/scenarios/:scenarioId/test` `{ channels }` và `POST /api/notificationSettings/channels/:channel/test`;
+  - `POST /api/notificationSettings/deliveries/:deliveryId/retry`.
+    Ghi qua cơ chế submission chuẩn (khoá thao tác) để bấm hai lần không gửi hai lần.
+- Gửi thử dùng `notificationService.send` với khoá idempotency riêng cho mỗi lần bấm, nguồn `erp2.notification-test`,
+  để lần gửi thử nằm trong lịch sử như mọi lần gửi khác và lọc ra được.
+
+## Kiểm tra khi làm
+
+- Route: chưa đăng nhập 401, thiếu quyền 403, đủ quyền 200 cho từng API; gửi thử không gửi được cho người khác.
+- Migration: `up` và `down` trên cơ sở dữ liệu thật.
+- Notifier: loại hoặc kênh tắt thì không gửi kênh đó, kênh khác vẫn gửi; tắt chung thắng công tắc từng loại; bật lại
+  về như cũ; tiến trình khác nhận thay đổi.
+- Trang: ma trận, xác nhận khi tắt kênh cuối, hoàn tác, gửi thử và kết quả từng kênh, lịch sử và gửi lại; kiểm ở 1440,
+  1024, 768, 390 có cảm ứng.
+- Gửi thử thật trên site: Hộp thư, thông báo đẩy và email tới tài khoản quản trị.
+
+## Tham khảo đã xem
+
+| Nguồn                                                                                                                                    | Lấy gì                                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| [Shopify: sửa mẫu thông báo](https://help.shopify.com/en/manual/orders/notifications/edit-template)                                      | gửi thử chỉ tới tài khoản đang đăng nhập, dùng dữ liệu giả                    |
+| [Knock: chạy thử workflow](https://docs.knock.app/send-notifications/testing-workflows)                                                  | thử một kênh hay cả loại; từ lần gửi trong lịch sử mở lại được                |
+| [Novu: xem trước và thử trong trình sửa](https://novu.co/changelog/workflow-preview-and-testing-in-real-time-no-more-context-switching/) | xem trước và gửi thử ngay trong ngăn chi tiết, không phải đổi trang           |
+| [Courier: xem trước bằng sự kiện thử](https://www.courier.com/docs/platform/content/notification-designer/how-to-preview-notification)   | xem trước theo từng kênh, mỗi kênh một khung riêng                            |
+| [SuprSend: trung tâm tuỳ chọn thông báo](https://www.suprsend.com/post/notification-preference-center)                                   | ma trận loại × kênh hợp với 5–20 loại, 2–5 kênh; quá đó phải gom nhóm         |
+| [shadcnblocks: bảng ma trận hai kênh](https://www.shadcnblocks.com/block/settings-notifications4)                                        | dạng bảng có nhãn cột kênh, công tắc thẳng hàng                               |
+| [Linear: cài đặt thông báo](https://linear.app/docs/notifications)                                                                       | bật, tắt từng loại cho từng kênh; tách công tắc chung của kênh khỏi từng loại |
+
+## Còn mở
+
+- **Sửa nội dung mẫu trên giao diện.** Đề xuất làm đợt sau: tiêu đề và thân cho từng loại, từng kênh, từng ngôn ngữ,
+  chỉ dùng các biến có sẵn của loại đó, xem trước trước khi lưu, nút về mặc định, mỗi lần sửa ghi nhật ký. Phải đổi mọi
+  notifier sang dựng nội dung qua lớp ghi đè này nên là việc riêng.
+- **Sửa máy chủ email, khoá web push trên giao diện.** Đề xuất giữ trong file cấu hình: đưa vào giao diện là lưu bí mật
+  trong cơ sở dữ liệu và ai có quyền trang là đổi được nơi gửi thư của cả công ty.
+- **Mỗi người tự chọn nhận gì** (ví dụ tắt email "có việc duyệt mới" cho riêng mình): chưa ai yêu cầu; cấu trúc bảng trên
+  thêm phạm vi `user` được về sau.
