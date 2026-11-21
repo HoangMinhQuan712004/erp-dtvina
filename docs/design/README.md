@@ -23,7 +23,7 @@ từ hay vai trò cụ thể nào.
 | [table.md](table.md)                                 | bảng danh sách, màu trạng thái                                                    |
 | [record-page.md](record-page.md)                     | khuôn trang chi tiết                                                              |
 | [sidebar.md](sidebar.md)                             | thanh điều hướng hai tầng (đã làm)                                                |
-| [notification-settings.md](notification-settings.md) | cài đặt thông báo: bật, tắt kênh, gửi thử, lịch sử gửi (chờ duyệt)                |
+| [notification-settings.md](notification-settings.md) | cài đặt thông báo: bật, tắt kênh, sửa nội dung, gửi thử, lịch sử gửi (chờ duyệt)  |
 | [visual-language.md](visual-language.md)             | ba lớp màu, bảng màu nhận diện, thành phần dùng chung cho mọi module              |
 | [decisions-summary.md](decisions-summary.md)         | tóm tắt các quyết định khi build phần nền, để chủ dự án đọc lại một lần           |
 | [quotation.md](quotation.md)                         | đã bỏ, không dùng                                                                 |

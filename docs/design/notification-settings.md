@@ -39,10 +39,11 @@ cách gửi thử thông báo; bật, tắt được từng kênh Hộp thư (in
    động lại.
 3. Gửi thử một loại thông báo tới chính mình, trên kênh mình chọn, thấy ngay kết quả từng kênh.
 4. Xem lịch sử gửi: gửi cho ai, kênh nào, thành công hay lỗi, gửi lại lần lỗi.
-5. Mặc định giữ nguyên hành vi hôm nay: chưa ai bật, tắt gì thì gửi đúng như bây giờ.
+5. Sửa câu chữ của từng loại thông báo trên giao diện, xem trước, gửi thử bản đang sửa, về mặc định khi cần.
+6. Mặc định giữ nguyên hành vi hôm nay: chưa ai bật, tắt hay sửa gì thì gửi đúng như bây giờ.
 
-Không làm trong đợt này (đề xuất, xem [Còn mở](#còn-mở)): sửa nội dung mẫu trên giao diện, sửa máy chủ email trên giao
-diện, mỗi người tự chọn nhận gì.
+Không làm trong đợt này (đề xuất, xem [Còn mở](#còn-mở)): sửa máy chủ email, khoá web push trên giao diện; mỗi người
+tự chọn nhận gì.
 
 ## Bố cục
 
@@ -134,6 +135,61 @@ trạng thái):
   người nhận đã nhận rồi.
 - Lọc theo loại, kênh, trạng thái, khoảng thời gian; tin gửi thử có nhãn "Thử" và lọc riêng được.
 
+## Nội dung
+
+### Nội dung đang được dựng thế nào
+
+- Mỗi loại có đúng hai câu: tiêu đề và nội dung, viết sẵn trong file ngôn ngữ của server (`server/locales/*.ts`) với chỗ
+  điền dạng `{{number}}`. Ví dụ "Có việc duyệt mới": tiêu đề `Cần duyệt: {{type}} {{number}}`, nội dung
+  `{{submitter}} gửi {{type}} {{number}} cho bạn duyệt.`
+- Một hàm dựng cho mỗi phần (`renderNotice` của duyệt, tương tự ở phân việc, trang chứng từ, Excel), dùng chung cho lúc
+  gửi thật và lúc xem trước. Cùng một tiêu đề và nội dung cho cả ba kênh: Hộp thư hiện cả hai; thông báo đẩy hiện tiêu
+  đề và nội dung (điện thoại cắt bớt nếu dài); email lấy tiêu đề làm tiêu đề thư, nội dung làm thân thư dạng chữ thường
+  rồi thêm đường dẫn mở chứng từ.
+- Mọi người nhận cùng một ngôn ngữ: ngôn ngữ mặc định của ứng dụng (đang là tiếng Việt). Bản tiếng Anh, tiếng Trung
+  trong file chỉ dùng khi đổi ngôn ngữ mặc định.
+- Vài đoạn hệ thống tự ghép thêm: "(uỷ quyền từ {{from}})" khi việc duyệt đến qua uỷ quyền, "Hạn {{due}}." ở việc được
+  giao có hạn, đường dẫn cuối email.
+- Lời mời người dùng là email HTML của plugin Users, gộp mười ngôn ngữ trong một thư; không đi qua lớp này.
+
+### Sửa trên giao diện
+
+Trong ngăn chi tiết của một loại, khối "Nội dung":
+
+- Mặc định hiện câu đang dùng, có nút "Sửa". Loại nào đã sửa có nhãn "Đã sửa" ở ngăn và ở dòng trong bảng ma trận, và lọc
+  được "Chỉ loại đã sửa".
+- Khi sửa: hai ô "Tiêu đề" (một dòng) và "Nội dung" (nhiều dòng). Dưới ô là danh sách biến của loại đó, mỗi biến một chip
+  có tên dễ hiểu và giá trị mẫu, ví dụ "Số chứng từ (PTT-0142)"; bấm chip là chèn `{{number}}` vào chỗ con trỏ. Trong ô,
+  biến hiện thành nhãn có màu để không ai sửa nhầm một nửa.
+- Bên cạnh (dưới, trên điện thoại) là bản xem trước ba kênh cập nhật theo từng phím gõ với dữ liệu giả: thẻ Hộp thư,
+  khung thông báo đẩy có đánh dấu chỗ điện thoại sẽ cắt, khung email có tiêu đề thư và đường dẫn tự thêm. Các đoạn hệ
+  thống tự ghép hiện màu nhạt, ghi chú "tự thêm".
+- "Gửi thử cho tôi" khi đang sửa gửi bản chưa lưu, để thử trước rồi mới lưu.
+- "Lưu" và "Huỷ". Đóng ngăn khi còn thay đổi chưa lưu thì hỏi lại.
+- "Về mặc định": hiện câu mặc định để so, xác nhận rồi xoá bản sửa.
+- Dòng "Sửa lần cuối: tên người, lúc nào"; các lần sửa trước xem trong nhật ký hệ thống (câu cũ và câu mới).
+
+Kiểm khi lưu:
+
+- Chỉ dùng biến có trong danh sách của loại đó; gõ sai tên biến hoặc thiếu ngoặc thì báo ngay dưới ô, không cho lưu.
+- Tiêu đề không trống, tối đa 120 ký tự; nội dung không trống, tối đa 1.000 ký tự. Tiêu đề quá khoảng 50 ký tự thì chỉ
+  nhắc "điện thoại có thể cắt", vẫn cho lưu.
+- Chữ thường, không HTML, không đường dẫn tự gõ: đường dẫn mở chứng từ do hệ thống thêm, để tin không dẫn ra ngoài.
+- Thiếu biến số chứng từ hay loại chứng từ thì nhắc (người nhận khó biết tin nói về cái gì), vẫn cho lưu.
+
+### Ở server
+
+- Bảng `notification_templates_overrides`: mã loại, ngôn ngữ, tiêu đề, nội dung, ai sửa, lúc nào. Chỉ có dòng khi đã
+  sửa; "về mặc định" là xoá dòng.
+- Hàm dịch của các notifier hỏi bản sửa trước, không có thì lấy câu trong file ngôn ngữ như bây giờ. Thay biến bằng đúng
+  cách đang dùng (không chạy code, không HTML). Nếu bản sửa lỗi vì lý do nào đó thì dùng câu mặc định và ghi log, không
+  để mất tin.
+- Bản sửa giữ trong bộ nhớ, làm mới qua realtime như công tắc kênh. Trang xem trước của plugin cũng đọc qua đây nên xem
+  trước luôn đúng với cái sẽ gửi.
+- Quyền: thao tác `update` của mục `notification.settings`. Mỗi lần lưu và về mặc định ghi nhật ký hệ thống.
+- API: `GET /api/notificationSettings/scenarios/:scenarioId/content` (câu đang dùng, câu mặc định, danh sách biến),
+  `PUT …/content` `{ title, body }`, `DELETE …/content`, và gửi thử nhận thêm `{ draft: { title, body } }`.
+
 ## Gửi thử
 
 - Chỉ gửi cho chính người bấm: Hộp thư của họ, thiết bị đã đăng ký thông báo đẩy của họ, email trong tài khoản của họ.
@@ -141,7 +197,8 @@ trạng thái):
 - Hộp thoại nhỏ: chọn kênh (mặc định các kênh đang bật của loại đó; kênh chưa cấu hình không chọn được; kênh mình không
   có đích, ví dụ chưa đăng ký thiết bị nào, ghi rõ "Bạn chưa bật thông báo đẩy trên thiết bị nào" và liên kết tới trang
   thiết bị của mình) rồi "Gửi".
-- Nội dung: đúng hàm dựng nội dung thật của loại đó với dữ liệu giả của trang xem trước, tiêu đề có tiền tố "[Thử]".
+- Nội dung: đúng hàm dựng nội dung thật của loại đó (gồm bản đã sửa, hoặc bản đang sửa chưa lưu) với dữ liệu giả của
+  trang xem trước, tiêu đề có tiền tố "[Thử]".
   Liên kết trong tin dẫn về chính loại thông báo đó trên trang cài đặt, không dẫn tới chứng từ nào.
 - Gửi thử được phép cả khi loại hoặc kênh đang tắt trong ma trận (để kiểm trước khi bật), nhưng không khi kênh chưa
   cấu hình.
@@ -186,6 +243,8 @@ trạng thái):
   về như cũ; tiến trình khác nhận thay đổi.
 - Trang: ma trận, xác nhận khi tắt kênh cuối, hoàn tác, gửi thử và kết quả từng kênh, lịch sử và gửi lại; kiểm ở 1440,
   1024, 768, 390 có cảm ứng.
+- Nội dung: bản sửa dùng cho cả ba kênh và cho xem trước; biến sai bị từ chối; về mặc định trả câu cũ; bản sửa hỏng
+  thì vẫn gửi bằng câu mặc định; tiến trình khác nhận bản sửa.
 - Gửi thử thật trên site: Hộp thư, thông báo đẩy và email tới tài khoản quản trị.
 
 ## Tham khảo đã xem
@@ -202,9 +261,6 @@ trạng thái):
 
 ## Còn mở
 
-- **Sửa nội dung mẫu trên giao diện.** Đề xuất làm đợt sau: tiêu đề và thân cho từng loại, từng kênh, từng ngôn ngữ,
-  chỉ dùng các biến có sẵn của loại đó, xem trước trước khi lưu, nút về mặc định, mỗi lần sửa ghi nhật ký. Phải đổi mọi
-  notifier sang dựng nội dung qua lớp ghi đè này nên là việc riêng.
 - **Sửa máy chủ email, khoá web push trên giao diện.** Đề xuất giữ trong file cấu hình: đưa vào giao diện là lưu bí mật
   trong cơ sở dữ liệu và ai có quyền trang là đổi được nơi gửi thư của cả công ty.
 - **Mỗi người tự chọn nhận gì** (ví dụ tắt email "có việc duyệt mới" cho riêng mình): chưa ai yêu cầu; cấu trúc bảng trên
