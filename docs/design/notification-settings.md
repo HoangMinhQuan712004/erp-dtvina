@@ -128,8 +128,8 @@ Ba thẻ, mỗi kênh một thẻ:
 Dùng API lịch sử của plugin và block `notification-logs-ui` (thêm qua shadcn CLI, chỉnh cho hợp bảng dùng chung và màu
 trạng thái):
 
-- Mỗi dòng một lần gửi: thời điểm, loại thông báo (tên đã dịch, không phải mã), người nhận, kênh, trạng thái (đã gửi,
-  đang gửi, thử lại, lỗi, không rõ) bằng nhãn màu tươi.
+- Mỗi dòng một lần gửi: thời điểm, loại thông báo (tên đã dịch, không phải mã), kênh, trạng thái (đã gửi, đang gửi,
+  thử lại, lỗi, không rõ) bằng nhãn màu tươi. Không hiện người nhận: plugin cố ý không trả người nhận ra API.
 - Bấm vào xem từng lần thử, lỗi đã làm sạch (không có nội dung tin hay địa chỉ người nhận, như plugin đã che).
 - Lần gửi lỗi có nút "Gửi lại" (`retryDelivery`). Trạng thái "không rõ" không có nút gửi lại, kèm câu giải thích: có thể
   người nhận đã nhận rồi.
@@ -225,15 +225,103 @@ Kiểm khi lưu:
 - Một service `NotificationSwitchboard` trả lời "loại X, kênh Y có gửi không", đọc bảng trên, giữ trong bộ nhớ và làm
   mới qua realtime khi có người đổi (ứng dụng chạy nhiều tiến trình). Các notifier hỏi service này ngay trước khi dựng
   tin; tin đã vào hàng đợi trước lúc tắt vẫn đi.
-- API mới (đặt tên theo quy ước camelCase, `{ data }`, `apiValidator`, `describeRoute`):
-  - `GET /api/notificationSettings/scenarios`: danh sách loại, kênh dùng được, trạng thái công tắc, trạng thái kênh;
-  - `PUT /api/notificationSettings/scenarios/:scenarioId/channels/:channel` `{ enabled }`;
-  - `GET /api/notificationSettings/channels`, `PUT /api/notificationSettings/channels/:channel` `{ enabled }`;
-  - `POST /api/notificationSettings/scenarios/:scenarioId/test` `{ channels }` và `POST /api/notificationSettings/channels/:channel/test`;
-  - `POST /api/notificationSettings/deliveries/:deliveryId/retry`.
-    Ghi qua cơ chế submission chuẩn (khoá thao tác) để bấm hai lần không gửi hai lần.
+- API: xem [Hợp đồng API](#hợp-đồng-api).
 - Gửi thử dùng `notificationService.send` với khoá idempotency riêng cho mỗi lần bấm, nguồn `erp2.notification-test`,
   để lần gửi thử nằm trong lịch sử như mọi lần gửi khác và lọc ra được.
+
+## Hợp đồng API
+
+Chốt 2026-11-22 khi bắt đầu làm; server và giao diện làm song song theo đúng mục này. Mọi route dưới
+`/api/notificationSettings`, cần đăng nhập (401), lỗi theo body chuẩn với `domain: 'notificationSettings'`. Quyền là mục
+cài đặt `notification.settings`: `read` cho mọi GET, `update` cho bật, tắt, sửa nội dung, gửi lại; `test` cho gửi thử
+(403 `NOTIFICATION_SETTINGS_FORBIDDEN`). Mọi POST, PUT, DELETE cần header `Idempotency-Key` (400
+`OPERATION_KEY_REQUIRED`); cùng khoá trả lại kết quả lần đầu với `Idempotency-Replayed: true`.
+
+Kênh: `type ChannelKey = 'inbox' | 'push' | 'email'`. Chữ hiển thị (`Text`) là chuỗi hoặc `{ ns, key, defaultValue }`, như
+danh mục mẫu của plugin; giao diện dịch bằng namespace đó.
+
+```ts
+interface ScenarioChannel {
+  supported: boolean; // loại này dựng được tin cho kênh này
+  required: boolean; // không cho tắt (lời mời: email)
+  enabled: boolean; // công tắc của loại (mặc định hoặc đã đổi)
+  overridden: boolean; // khác mặc định
+  effective: boolean; // supported && enabled && kênh bật chung && kênh đã cấu hình
+}
+interface Scenario {
+  id: string; // 'erp2.approval.assigned', 'users.invitation'
+  group: 'account' | 'approval' | 'assignment' | 'record' | 'excel';
+  category: Text;
+  name: Text;
+  trigger: Text;
+  recipients: Text;
+  channels: Record<ChannelKey, ScenarioChannel>;
+  content: {
+    editable: boolean;
+    customized: boolean;
+    updatedAt: string | null;
+    updatedBy: { id: string; name: string } | null;
+  };
+}
+interface Channel {
+  channel: ChannelKey;
+  configured: boolean; // có cấu hình kênh trên máy chủ
+  enabled: boolean; // công tắc chung
+  provider: 'in-app' | 'web-push' | 'smtp' | 'resend' | 'email' | null; // loại kênh, không phải tên máy chủ
+  scenarios: { supported: number; effective: number };
+  devices?: { mine: number; total: number }; // chỉ push: thiết bị đang bật
+  myAddress?: boolean; // chỉ email: tài khoản của người hỏi có email
+  updatedAt: string | null;
+  updatedBy: { id: string; name: string } | null;
+}
+interface ScenarioContent {
+  scenarioId: string;
+  editable: boolean;
+  locale: string; // ngôn ngữ tin được gửi, ví dụ 'vi-VN'
+  title: string; // câu đang dùng (bản sửa hoặc mặc định), còn nguyên {{biến}}
+  body: string;
+  default: { title: string; body: string };
+  customized: boolean;
+  updatedAt: string | null;
+  updatedBy: { id: string; name: string } | null;
+  variables: { name: string; description: Text; sample: string }[];
+  appended: Text[]; // đoạn hệ thống tự thêm, chỉ để hiện màu nhạt
+  limits: { title: 120; body: 1000; titleWarn: 50 };
+  preview: { title: string; body: string }; // câu đang dùng với dữ liệu mẫu, kể cả đoạn tự thêm
+}
+interface TestResult {
+  notificationId: string | null; // xem trạng thái ở GET /api/notifications/logs/{id} của plugin
+  results: {
+    channel: ChannelKey;
+    status: 'queued' | 'skipped';
+    reason?: 'NOT_CONFIGURED' | 'NOT_SUPPORTED' | 'NO_DEVICE' | 'NO_EMAIL';
+  }[];
+}
+```
+
+| Route                                          | Vào                                                   | Ra                                 | Lỗi riêng                                                                                                                    |
+| ---------------------------------------------- | ----------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET /scenarios`                               |                                                       | `{ data: Scenario[] }`             |                                                                                                                              |
+| `PUT /scenarios/:scenarioId/channels/:channel` | `{ enabled: boolean }`                                | `{ data: Scenario }`               | 404 `SCENARIO_NOT_FOUND`; 400 `CHANNEL_NOT_SUPPORTED`; 409 `CHANNEL_REQUIRED`                                                |
+| `GET /channels`                                |                                                       | `{ data: Channel[] }`              |                                                                                                                              |
+| `PUT /channels/:channel`                       | `{ enabled: boolean }`                                | `{ data: Channel }`                |                                                                                                                              |
+| `GET /scenarios/:scenarioId/content`           |                                                       | `{ data: ScenarioContent }`        | 404 `SCENARIO_NOT_FOUND`                                                                                                     |
+| `PUT /scenarios/:scenarioId/content`           | `{ title, body }`                                     | `{ data: ScenarioContent }`        | 400 `CONTENT_NOT_EDITABLE`; 400 `INVALID_CONTENT` có `fieldViolations` (`title`/`body`: biến lạ, ngoặc hỏng, trống, quá dài) |
+| `DELETE /scenarios/:scenarioId/content`        |                                                       | `{ data: ScenarioContent }`        |                                                                                                                              |
+| `POST /scenarios/:scenarioId/test`             | `{ channels: ChannelKey[], draft?: { title, body } }` | `{ data: TestResult }`             | 429 `TEST_RATE_LIMITED`, `metadata.retryAfterSeconds`; 400 `INVALID_CONTENT` cho bản nháp                                    |
+| `POST /channels/:channel/test`                 |                                                       | `{ data: TestResult }`             | như trên                                                                                                                     |
+| `POST /deliveries/:deliveryId/retry`           | `{ reason?: string }`                                 | `{ data: { deliveryId, status } }` | 404 `DELIVERY_NOT_FOUND`; 409 `DELIVERY_NOT_RETRYABLE`                                                                       |
+
+Lịch sử gửi đọc thẳng API của plugin: `GET /api/notifications/logs` (phân trang con trỏ, `pageSize`, `pageToken`) và
+`GET /api/notifications/logs/{logId}`, quyền `page:notification.logs`. Mỗi dòng nhật ký có `sourceType`, `sourceReferenceId`, `idempotencyKey`, trạng thái và các lần gửi theo kênh, nhưng plugin cố ý không trả người nhận và nội dung. Từ nay tin thật của ứng dụng có `sourceType` là mã loại (`erp2.approval.assigned`…), nên giao diện hiện được tên loại; dòng cũ có `sourceType` là tên phần (`approval`, `assignment`…), hiện tên nhóm. Tin gửi thử có `sourceType: 'notificationTest'`, `sourceReferenceId` là mã loại hoặc `channel:<kênh>`.
+
+Biến trong câu viết `{{tên}}`, tên chữ và số, không dấu cách. Giao diện tự thay biến bằng `sample` để xem trước bản nháp,
+không gọi server mỗi phím gõ.
+
+Đường dẫn trang: `/settings/notifications/types` (ngăn chi tiết `/settings/notifications/types/:scenarioId`),
+`/settings/notifications/channels`, `/settings/notifications/history`. Địa chỉ cũ `/settings/notifications/templates`
+và `…/templates/:templateId` chuyển sang địa chỉ mới. Hai tab đầu cần `settings notification.settings read`, tab lịch
+sử cần `page:notification.logs access`.
 
 ## Kiểm tra khi làm
 
