@@ -410,6 +410,65 @@ describe('RecordPage', () => {
     expect(screen.getByRole('button', { name: /Change/ })).toBeInTheDocument();
   });
 
+  it('tells where the unfinished work below stands', async () => {
+    bundle = bundleOf({
+      record: { ...bundleOf().record, status: 'active' },
+      related: {
+        ...bundleOf().related,
+        pending: [
+          {
+            key: 'delivery',
+            type: 'deliveries',
+            title: 'orders.delivery',
+            percent: 40,
+            work: [
+              {
+                id: 'w1',
+                status: 'queued',
+                queueKind: 'dispatch',
+                unit: 'Team 1',
+                assignee: null,
+                dueAt: null,
+                overdue: false,
+              },
+              {
+                id: 'w2',
+                status: 'assigned',
+                queueKind: 'dispatch',
+                unit: 'Team 1',
+                assignee: 'Minh Le',
+                dueAt: '2026-11-25T03:00:00.000Z',
+                overdue: true,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    await renderPage();
+    await userEvent.click(screen.getByRole('button', { name: /Summary/ }));
+    const work = screen
+      .getAllByRole('listitem')
+      .filter((item) => item.dataset.slot === 'record-pending-work')
+      .map((item) => item.textContent);
+    expect(work).toEqual([
+      'At Team 1, waiting to be dispatched',
+      expect.stringMatching(/^Given to Minh Le, overdue since \S+/),
+    ]);
+  });
+
+  it('scrolls to and marks the comment a notice links to', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    await renderPage('/orders/r1?comment=c1');
+    const comment = await screen.findByText(/Please check/);
+    const item = comment.closest('li')!;
+    expect(item).toHaveAttribute('id', 'comment-c1');
+    expect(item).toHaveAttribute('data-target', 'true');
+    expect(item).toHaveFocus();
+    expect(scroll).toHaveBeenCalled();
+  });
+
   it('walks the list the person came from with previous and next', async () => {
     rememberSequence('orders', ['r0', 'r1', 'r2']);
     await renderPage();
@@ -506,6 +565,23 @@ describe('record page model', () => {
     expect(lines.map((line) => line.text)).toEqual([
       'recordPage.activity.changed{"field":"amount","from":"1","to":"2"}',
       'recordPage.activity.changedHidden{"field":"salary"}',
+    ]);
+  });
+
+  it('tells the work steps on the document in sentences of their own', () => {
+    const lines = activityLines(
+      {
+        id: '1',
+        occurredAt: '',
+        action: 'work.dispatch',
+        actor: { type: 'user', id: 'u', name: 'Lan' },
+        changes: null,
+      },
+      t,
+      (field) => field,
+    );
+    expect(lines.map((line) => line.text)).toEqual([
+      'recordPage.activity.actions.work.dispatch',
     ]);
   });
 

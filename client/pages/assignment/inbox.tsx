@@ -120,7 +120,10 @@ export function WorkCard({
             dateTime={item.doneAt ?? item.assignedAt ?? item.arrivedAt}
           >
             {relativeTime(
-              item.doneAt ?? item.cancelledAt ?? item.assignedAt ?? item.arrivedAt,
+              item.doneAt ??
+                item.cancelledAt ??
+                item.assignedAt ??
+                item.arrivedAt,
               i18n.language,
             )}
           </time>
@@ -165,7 +168,7 @@ export function WorkFeedList({
     <section aria-labelledby='work-feed-heading' className='space-y-1'>
       <h2
         id='work-feed-heading'
-        className='flex items-center gap-2 text-xs font-medium text-muted-foreground'
+        className='flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground uppercase'
       >
         {t('assignment.inbox.mineTitle')}
         <span className='tabular-nums'>{items.length}</span>
@@ -282,7 +285,7 @@ export function WorkViewList({
             role='tab'
             aria-selected={view === name}
             className={cn(
-              'min-h-11 rounded-md px-2 text-sm font-medium break-words transition-colors md:min-h-9',
+              'min-h-9 rounded-md px-2 text-sm font-medium break-words transition-colors pointer-coarse:min-h-11',
               view === name
                 ? 'bg-background'
                 : 'text-muted-foreground hover:text-foreground',
@@ -316,12 +319,7 @@ export function WorkViewList({
           </Button>
         </div>
       ) : view === 'queue' ? (
-        <QueueTable
-          input={input}
-          items={items}
-          units={units}
-          loaded={loaded}
-        />
+        <QueueTable input={input} items={items} units={units} loaded={loaded} />
       ) : !loaded ? (
         <div className='grid gap-2' aria-busy='true'>
           <Skeleton className='h-20 w-full' />
@@ -431,9 +429,9 @@ function QueueTable({
   // One row picked, of a step the module lets split, in a queue I dispatch.
   const splittable =
     pickedItems.length === 1 &&
-    pickedItems[0]!.splitLines &&
-    (pickedItems[0]!.lineIds?.length ?? 2) > 1 &&
-    dispatchUnits.has(pickedItems[0]!.unit?.id ?? '');
+    pickedItems[0].splitLines &&
+    (pickedItems[0].lineIds?.length ?? 2) > 1 &&
+    dispatchUnits.has(pickedItems[0].unit?.id ?? '');
   async function openSplit(item: WorkItem) {
     setBusy(true);
     try {
@@ -479,7 +477,9 @@ function QueueTable({
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value='all'>{t('assignment.queue.allUnits')}</SelectItem>
+            <SelectItem value='all'>
+              {t('assignment.queue.allUnits')}
+            </SelectItem>
             {units.map((entry) => (
               <SelectItem key={entry.id} value={entry.id}>
                 {entry.title}
@@ -500,7 +500,11 @@ function QueueTable({
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button size='sm' className='pointer-coarse:min-h-11' disabled={busy} />
+                <Button
+                  size='sm'
+                  className='pointer-coarse:min-h-11'
+                  disabled={busy}
+                />
               }
             >
               {t('assignment.queue.actions')}
@@ -516,7 +520,11 @@ function QueueTable({
                 {t('assignment.actions.dispatch')}
               </DropdownMenuItem>
               <DropdownMenuItem
-                disabled={!pickedItems.every((item) => dispatchUnits.has(item.unit?.id ?? ''))}
+                disabled={
+                  !pickedItems.every((item) =>
+                    dispatchUnits.has(item.unit?.id ?? ''),
+                  )
+                }
                 className='pointer-coarse:min-h-11'
                 onClick={() =>
                   void post(
@@ -533,7 +541,7 @@ function QueueTable({
                 <DropdownMenuItem
                   disabled={!splittable}
                   className='pointer-coarse:min-h-11'
-                  onClick={() => void openSplit(pickedItems[0]!)}
+                  onClick={() => void openSplit(pickedItems[0])}
                 >
                   <Scissors aria-hidden />
                   {t('assignment.actions.split')}
@@ -563,7 +571,9 @@ function QueueTable({
         />
       ) : (
         <table className='w-full table-fixed border-separate border-spacing-0 text-sm'>
-          <caption className='sr-only'>{t('assignment.inbox.view.queue')}</caption>
+          <caption className='sr-only'>
+            {t('assignment.inbox.view.queue')}
+          </caption>
           <thead>
             <tr className='text-left text-xs text-muted-foreground'>
               <th scope='col' className='w-11 border-b py-1.5 ps-1 font-medium'>
@@ -579,7 +589,10 @@ function QueueTable({
               <th scope='col' className='border-b py-1.5 font-medium'>
                 {t('assignment.queue.columns.work')}
               </th>
-              <th scope='col' className='w-28 border-b py-1.5 pe-1 text-right font-medium'>
+              <th
+                scope='col'
+                className='w-28 border-b py-1.5 pe-1 text-right font-medium'
+              >
                 {t('assignment.queue.columns.due')}
               </th>
             </tr>
@@ -604,7 +617,10 @@ function QueueTable({
                       <Checkbox
                         checked={checked}
                         className='pointer-coarse:size-6'
-                        aria-label={t('assignment.queue.pick', { target, source })}
+                        aria-label={t('assignment.queue.pick', {
+                          target,
+                          source,
+                        })}
                         onCheckedChange={(next) =>
                           setPicked((current) =>
                             next
@@ -618,7 +634,7 @@ function QueueTable({
                   <td className='min-w-0 border-b py-2'>
                     <button
                       type='button'
-                      className='grid w-full min-w-0 gap-0.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring'
+                      className='grid w-full min-w-0 gap-0.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11'
                       onClick={() => input.onSelect(item.id)}
                     >
                       <span className='font-medium break-words'>
@@ -663,7 +679,9 @@ function QueueTable({
                     <span className='grid justify-items-end gap-0.5'>
                       <time
                         dateTime={item.arrivedAt}
-                        title={new Date(item.arrivedAt).toLocaleString(i18n.language)}
+                        title={new Date(item.arrivedAt).toLocaleString(
+                          i18n.language,
+                        )}
                         className='text-muted-foreground tabular-nums'
                       >
                         {relativeTime(item.arrivedAt, i18n.language)}

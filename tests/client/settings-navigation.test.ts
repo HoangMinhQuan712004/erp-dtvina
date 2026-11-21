@@ -216,6 +216,9 @@ describe('System settings navigation', () => {
           ['auditManagement', '/settings/audit/events'],
           // Application change: Document numbering (docs/design/numbering.md).
           ['numberingSettings', '/settings/numbering'],
+          // Application change: Quy trình (docs/design/process.md) and Excel (.agents/rules/import-export.md).
+          ['processManagement', '/settings/process/definitions'],
+          ['excelAdmin', '/settings/excel'],
           ['databaseExplorer', '/settings/database-explorer'],
         ],
       ],
@@ -255,15 +258,24 @@ it('places database browsing in System and hides its card when access is denied'
   const audit = ['auditManagement', '/settings/audit/events'];
   // Application change: Document numbering sits in System (docs/design/numbering.md).
   const numbering = ['numberingSettings', '/settings/numbering'];
+  // Application change: Quy trình (docs/design/process.md) and Excel (.agents/rules/import-export.md) sit in System.
+  const processModule = ['processManagement', '/settings/process/definitions'];
+  const excel = ['excelAdmin', '/settings/excel'];
   expect(catalog(routes)).toEqual([
     account,
     [
       'settingsSystem',
-      [audit, numbering, ['databaseExplorer', '/settings/database-explorer']],
+      [
+        audit,
+        numbering,
+        processModule,
+        excel,
+        ['databaseExplorer', '/settings/database-explorer'],
+      ],
     ],
   ]);
   expect(catalog(routes, new Set([routeKey(page)]))).toEqual([
     account,
-    ['settingsSystem', [audit, numbering]],
+    ['settingsSystem', [audit, numbering, processModule, excel]],
   ]);
 });

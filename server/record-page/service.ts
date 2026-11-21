@@ -67,6 +67,7 @@ export interface PendingWork {
 
 /** One open work item of a pending part: the queue it waits in, or the person it was given to. */
 export interface PendingWorkItem {
+  readonly id: string;
   readonly status: 'queued' | 'assigned';
   readonly queueKind: 'dispatch' | 'pool' | null;
   readonly unit: string | null;
@@ -307,6 +308,7 @@ export class RecordPageService {
         )
         .slice(0, PENDING_WORK_CAP)
         .map((item) => ({
+          id: item.id,
           status: item.status as 'queued' | 'assigned',
           queueKind: item.queueKind,
           unit: item.holderUnitId

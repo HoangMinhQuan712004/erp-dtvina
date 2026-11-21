@@ -109,7 +109,10 @@ export class ExcelNotifier {
           to: notice.task.userId,
           title: content.title,
           body: content.body,
-          target: { type: 'route', path: `/excel/tasks/${encodeURIComponent(notice.task.id)}` },
+          target: {
+            type: 'route',
+            path: `/excel/tasks/${encodeURIComponent(notice.task.id)}`,
+          },
         },
       },
     });

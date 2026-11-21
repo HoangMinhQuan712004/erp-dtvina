@@ -36,7 +36,11 @@ export default function ExcelPage(): ReactElement {
         description={t('excel.page.description')}
         primaryAction={
           types.length
-            ? { label: t('excel.import.start'), icon: FileUpIcon, onClick: () => setPicking(true) }
+            ? {
+                label: t('excel.import.start'),
+                icon: FileUpIcon,
+                onClick: () => setPicking(true),
+              }
             : undefined
         }
       />
@@ -62,7 +66,9 @@ function TypePicker({
       <DialogContent className='sm:max-w-md'>
         <DialogHeader>
           <DialogTitle>{t('excel.import.pickTitle')}</DialogTitle>
-          <DialogDescription>{t('excel.import.pickDescription')}</DialogDescription>
+          <DialogDescription>
+            {t('excel.import.pickDescription')}
+          </DialogDescription>
         </DialogHeader>
         <ul className='flex max-h-80 flex-col gap-1 overflow-y-auto'>
           {types.map((type) => (
@@ -72,14 +78,20 @@ function TypePicker({
                 className='h-auto min-h-11 w-full justify-start text-left'
                 onClick={() => {
                   onOpenChange(false);
-                  void navigate(`/excel/import/${encodeURIComponent(type.key)}`);
+                  void navigate(
+                    `/excel/import/${encodeURIComponent(type.key)}`,
+                  );
                 }}
               >
                 <FileSpreadsheetIcon />
                 <span className='flex flex-col'>
                   <span>{t(type.title)}</span>
                   <span className='text-xs text-muted-foreground'>
-                    {t(type.kind === 'catalog' ? 'excel.import.kindCatalog' : 'excel.import.kindDocument')}
+                    {t(
+                      type.kind === 'catalog'
+                        ? 'excel.import.kindCatalog'
+                        : 'excel.import.kindDocument',
+                    )}
                   </span>
                 </span>
               </Button>

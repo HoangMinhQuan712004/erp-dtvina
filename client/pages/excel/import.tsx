@@ -1,4 +1,9 @@
-import { useApiClient, usePageBreadcrumb, useToaster } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  useApiClient,
+  usePageBreadcrumb,
+  useToaster,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -8,7 +13,14 @@ import {
   FileSpreadsheetIcon,
   FileUpIcon,
 } from 'lucide-react';
-import { useId, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react';
+import {
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactElement,
+} from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -43,8 +55,15 @@ import { SettingsError } from '../settings/shared.js';
 
 type Step = 'file' | 'preview' | 'run';
 const STEPS: readonly Step[] = ['file', 'preview', 'run'];
-const OUTCOMES: readonly PlanOutcome[] = ['created', 'updated', 'unchanged', 'failed'];
-const OUTCOME_TONE: Readonly<Record<PlanOutcome, 'success' | 'info' | 'neutral' | 'danger'>> = {
+const OUTCOMES: readonly PlanOutcome[] = [
+  'created',
+  'updated',
+  'unchanged',
+  'failed',
+];
+const OUTCOME_TONE: Readonly<
+  Record<PlanOutcome, 'success' | 'info' | 'neutral' | 'danger'>
+> = {
   created: 'success',
   updated: 'info',
   unchanged: 'neutral',
@@ -64,12 +83,25 @@ export default function ExcelImportPage(): ReactElement {
   const describe = useQuery({
     queryKey: ['documents-describe', type],
     queryFn: async ({ signal }) =>
-      (await api.request<{ data: DocumentTypeDescription }>({ path: `documents/${encodeURIComponent(type)}`, signal })).data,
+      (
+        await api.request<{ data: DocumentTypeDescription }>({
+          path: `documents/${encodeURIComponent(type)}`,
+          signal,
+        })
+      ).data,
+    // An unknown type or one the person may not open answers 4xx at once: say so instead of retrying.
+    retry: (count, error) =>
+      !(error instanceof ApiClientError && error.status < 500) && count < 3,
   });
   const settings = useQuery({
     queryKey: ['excel-settings'],
     queryFn: async ({ signal }) =>
-      (await api.request<{ data: { maxImportRows: number } }>({ path: 'excel/settings', signal })).data,
+      (
+        await api.request<{ data: { maxImportRows: number } }>({
+          path: 'excel/settings',
+          signal,
+        })
+      ).data,
   });
   const [taskId, setTaskId] = useState<string>();
   const [step, setStep] = useState<Step>('file');
@@ -77,12 +109,17 @@ export default function ExcelImportPage(): ReactElement {
   const title = description ? t(description.title) : '';
   const titles = useMemo(() => {
     const result: Record<string, string> = {};
-    for (const field of description?.fields ?? []) result[field.name] = t(field.title);
+    for (const field of description?.fields ?? [])
+      result[field.name] = t(field.title);
     for (const line of description?.lines ?? [])
-      for (const field of line.fields) result[`${line.key}.${field.name}`] = `${t(line.title)}: ${t(field.title)}`;
+      for (const field of line.fields)
+        result[`${line.key}.${field.name}`] =
+          `${t(line.title)}: ${t(field.title)}`;
     return result;
   }, [description, t]);
-  const heading = title ? t('excel.import.title', { title }) : t('excel.import.titlePlain');
+  const heading = title
+    ? t('excel.import.title', { title })
+    : t('excel.import.titlePlain');
   // The parent is the Excel page, also while the type loads or fails (frontend navigation.md).
   usePageBreadcrumb([
     { label: t('excel.page.title'), to: { pathname: '/excel', search: '' } },
@@ -98,7 +135,12 @@ export default function ExcelImportPage(): ReactElement {
         description={t('excel.import.description')}
       />
       <Stepper step={step} />
-      {describe.error ? <SettingsError error={describe.error} retry={() => void describe.refetch()} /> : null}
+      {describe.error ? (
+        <SettingsError
+          error={describe.error}
+          retry={() => void describe.refetch()}
+        />
+      ) : null}
       {!description && !describe.error ? <Loading /> : null}
       {description && step === 'file' ? (
         <FileStep
@@ -143,9 +185,16 @@ function Stepper({ step }: { readonly step: Step }): ReactElement {
   const { t } = useTranslation();
   const at = STEPS.indexOf(step);
   return (
-    <ol className='flex items-center gap-2 text-sm' aria-label={t('excel.import.steps')}>
+    <ol
+      className='flex items-center gap-2 text-sm'
+      aria-label={t('excel.import.steps')}
+    >
       {STEPS.map((item, index) => (
-        <li key={item} className='flex min-w-0 items-center gap-2' aria-current={index === at ? 'step' : undefined}>
+        <li
+          key={item}
+          className='flex min-w-0 items-center gap-2'
+          aria-current={index === at ? 'step' : undefined}
+        >
           <span
             className={cn(
               'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums',
@@ -156,10 +205,21 @@ function Stepper({ step }: { readonly step: Step }): ReactElement {
           >
             {index + 1}
           </span>
-          <span className={cn('truncate', index === at ? 'font-medium' : 'text-muted-foreground', index !== at && 'max-sm:sr-only')}>
+          <span
+            className={cn(
+              'truncate',
+              index === at ? 'font-medium' : 'text-muted-foreground',
+              index !== at && 'max-sm:sr-only',
+            )}
+          >
             {t(`excel.import.step.${item}`)}
           </span>
-          {index < STEPS.length - 1 ? <ArrowRightIcon className='size-4 shrink-0 text-muted-foreground' aria-hidden /> : null}
+          {index < STEPS.length - 1 ? (
+            <ArrowRightIcon
+              className='size-4 shrink-0 text-muted-foreground'
+              aria-hidden
+            />
+          ) : null}
         </li>
       ))}
     </ol>
@@ -183,7 +243,7 @@ function FileStep({
   const api = useApiClient();
   const toaster = useToaster();
   const inputId = useId();
-  const input = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -238,7 +298,7 @@ function FileStep({
       );
     } finally {
       setBusy(false);
-      if (input.current) input.current.value = '';
+      if (inputRef.current) inputRef.current.value = '';
     }
   };
 
@@ -266,17 +326,24 @@ function FileStep({
             busy && 'pointer-events-none opacity-70',
           )}
         >
-          <FileSpreadsheetIcon className='size-10 text-muted-foreground' aria-hidden />
-          <span className='font-medium'>{busy ? t('excel.import.reading') : t('excel.import.drop')}</span>
+          <FileSpreadsheetIcon
+            className='size-10 text-muted-foreground'
+            aria-hidden
+          />
+          <span className='font-medium'>
+            {busy ? t('excel.import.reading') : t('excel.import.drop')}
+          </span>
           <span className='text-sm text-muted-foreground'>
-            {t('excel.import.limits', { max: maxRows ? number.format(maxRows) : '…' })}
+            {t('excel.import.limits', {
+              max: maxRows ? number.format(maxRows) : '…',
+            })}
           </span>
           <span className='inline-flex h-9 items-center rounded-md border border-border bg-background px-3 text-sm font-medium'>
             {t('excel.import.choose')}
           </span>
           <input
             id={inputId}
-            ref={input}
+            ref={inputRef}
             type='file'
             accept='.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
             className='sr-only'
@@ -287,9 +354,14 @@ function FileStep({
             }}
           />
         </label>
-        {busy ? <Loading label={t('excel.import.reading')} className='min-h-10' /> : null}
+        {busy ? (
+          <Loading label={t('excel.import.reading')} className='min-h-10' />
+        ) : null}
         {problem ? (
-          <p role='alert' className='flex items-start gap-2 text-sm text-destructive'>
+          <p
+            role='alert'
+            className='flex items-start gap-2 text-sm text-destructive'
+          >
             <CircleAlertIcon className='mt-0.5 size-4 shrink-0' aria-hidden />
             {problem}
           </p>
@@ -297,8 +369,14 @@ function FileStep({
       </div>
       <aside className='flex flex-col gap-3 rounded-lg border border-border bg-card p-4 text-sm'>
         <h2 className='font-semibold'>{t('excel.import.templateTitle')}</h2>
-        <p className='text-muted-foreground'>{t('excel.import.templateHint')}</p>
-        <PendingButton busy={fetchingTemplate} variant='outline' onClick={() => void template()}>
+        <p className='text-muted-foreground'>
+          {t('excel.import.templateHint')}
+        </p>
+        <PendingButton
+          busy={fetchingTemplate}
+          variant='outline'
+          onClick={() => void template()}
+        >
           <DownloadIcon />
           {t('excel.import.template')}
         </PendingButton>
@@ -332,14 +410,17 @@ function PreviewStep({
   const toaster = useToaster();
   const { data: task } = useExcelTask(taskId);
   const counts = task?.counts ?? {};
-  const first = OUTCOMES.find((outcome) => (counts[outcome] ?? 0) > 0) ?? 'created';
+  const first =
+    OUTCOMES.find((outcome) => (counts[outcome] ?? 0) > 0) ?? 'created';
   const [tab, setTab] = useState<PlanOutcome>();
   const outcome = tab ?? first;
   const [submitAfter, setSubmitAfter] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const number = new Intl.NumberFormat(i18n.language);
   const writes = (counts.created ?? 0) + (counts.updated ?? 0);
-  const ignored = Array.isArray(task?.options.ignored) ? (task.options.ignored as string[]) : [];
+  const ignored = Array.isArray(task?.options.ignored)
+    ? (task.options.ignored as string[])
+    : [];
 
   const confirm = async () => {
     setConfirming(true);
@@ -352,7 +433,12 @@ function PreviewStep({
       onConfirmed();
     } catch (error) {
       const { reason } = refusalOf(error);
-      toaster.show({ type: 'error', title: t(`excel.errors.${reason ?? 'generic'}`, { defaultValue: t('excel.errors.generic') }) });
+      toaster.show({
+        type: 'error',
+        title: t(`excel.errors.${reason ?? 'generic'}`, {
+          defaultValue: t('excel.errors.generic'),
+        }),
+      });
     } finally {
       setConfirming(false);
     }
@@ -362,7 +448,10 @@ function PreviewStep({
   return (
     <div className='flex flex-col gap-4 pb-20 md:pb-0'>
       <p className='text-sm text-muted-foreground'>
-        {t('excel.preview.summary', { file: task.fileName ?? '', rows: number.format(task.total ?? 0) })}
+        {t('excel.preview.summary', {
+          file: task.fileName ?? '',
+          rows: number.format(task.total ?? 0),
+        })}
       </p>
       {ignored.length ? (
         <p className='flex items-start gap-2 text-sm text-(--status-warning)'>
@@ -370,15 +459,29 @@ function PreviewStep({
           {t('excel.preview.ignored', { columns: ignored.join(', ') })}
         </p>
       ) : null}
-      <Tabs value={outcome} onValueChange={(value) => setTab(value as PlanOutcome)}>
+      <Tabs
+        value={outcome}
+        onValueChange={(value) => setTab(value as PlanOutcome)}
+      >
         <ScrollTabs
           label={t('excel.preview.tabs')}
           value={outcome}
-          tabs={OUTCOMES.map((item) => ({ value: item, label: t(`excel.preview.outcome.${item}`), count: counts[item] ?? 0 }))}
+          tabs={OUTCOMES.map((item) => ({
+            value: item,
+            label: t(`excel.preview.outcome.${item}`),
+            count: counts[item] ?? 0,
+          }))}
         />
         {OUTCOMES.map((item) => (
           <TabsContent key={item} value={item} className='pt-3'>
-            {item === outcome ? <PreviewList taskId={taskId} outcome={item} titles={titles} task={task} /> : null}
+            {item === outcome ? (
+              <PreviewList
+                taskId={taskId}
+                outcome={item}
+                titles={titles}
+                task={task}
+              />
+            ) : null}
           </TabsContent>
         ))}
       </Tabs>
@@ -387,20 +490,37 @@ function PreviewStep({
           {t('excel.preview.back')}
         </Button>
         {task.hasErrors ? (
-          <Button variant='outline' onClick={() => void downloadTaskFile(api, task, 'errors')}>
+          <Button
+            variant='outline'
+            onClick={() => void downloadTaskFile(api, task, 'errors')}
+          >
             <DownloadIcon />
-            <span className='max-sm:sr-only'>{t('excel.task.downloadErrors')}</span>
+            <span className='max-sm:sr-only'>
+              {t('excel.task.downloadErrors')}
+            </span>
           </Button>
         ) : null}
         <span className='flex-1' />
         {isDocument && (counts.created ?? 0) > 0 ? (
           <Label className='flex min-h-11 items-center gap-2 text-sm font-normal'>
-            <Checkbox checked={submitAfter} onCheckedChange={(checked) => setSubmitAfter(checked === true)} />
+            <Checkbox
+              checked={submitAfter}
+              onCheckedChange={(checked) => setSubmitAfter(checked === true)}
+            />
             {t('excel.preview.submitAfter')}
           </Label>
         ) : null}
-        <PendingButton busy={confirming} disabled={!writes} onClick={() => void confirm()}>
-          {writes ? t('excel.preview.confirm', { count: writes, n: number.format(writes) }) : t('excel.preview.nothing')}
+        <PendingButton
+          busy={confirming}
+          disabled={!writes}
+          onClick={() => void confirm()}
+        >
+          {writes
+            ? t('excel.preview.confirm', {
+                count: writes,
+                n: number.format(writes),
+              })
+            : t('excel.preview.nothing')}
         </PendingButton>
       </div>
     </div>
@@ -433,29 +553,57 @@ function PreviewList({
       ).data,
     placeholderData: (previous) => previous,
   });
-  if (query.error) return <SettingsError error={query.error} retry={() => void query.refetch()} />;
+  if (query.error)
+    return (
+      <SettingsError error={query.error} retry={() => void query.refetch()} />
+    );
   if (!query.data) return <Loading />;
   const columnTitle = (key?: string) =>
-    key ? (titles[key] ?? query.data.columns.find((column) => column.key === key)?.title ?? key) : '';
+    key
+      ? (titles[key] ??
+        query.data.columns.find((column) => column.key === key)?.title ??
+        key)
+      : '';
   if (!query.data.items.length)
-    return <p className='py-6 text-center text-sm text-muted-foreground'>{t(`excel.preview.empty.${outcome}`)}</p>;
+    return (
+      <p className='py-6 text-center text-sm text-muted-foreground'>
+        {t(`excel.preview.empty.${outcome}`)}
+      </p>
+    );
   return (
     <div className='flex flex-col gap-2'>
       <ul className='flex flex-col gap-2'>
         {query.data.items.map((item) => (
-          <PreviewItem key={item.index} item={item} columnTitle={columnTitle} lineKey={query.data.columns.find((c) => c.line)?.line} />
+          <PreviewItem
+            key={item.index}
+            item={item}
+            columnTitle={columnTitle}
+            lineKey={query.data.columns.find((c) => c.line)?.line}
+          />
         ))}
       </ul>
       {query.data.total > query.data.items.length && pages * PAGE < 200 ? (
-        <Button variant='outline' className='self-start' onClick={() => setPages(pages + 1)}>
-          {t('excel.preview.more', { shown: query.data.items.length, total: query.data.total })}
-        </Button>
-      ) : query.data.total > query.data.items.length ? (
-        <p className='text-sm text-muted-foreground'>
-          {t(task.hasErrors && outcome === 'failed' ? 'excel.preview.moreInErrorFile' : 'excel.preview.moreAfter', {
+        <Button
+          variant='outline'
+          className='self-start'
+          onClick={() => setPages(pages + 1)}
+        >
+          {t('excel.preview.more', {
             shown: query.data.items.length,
             total: query.data.total,
           })}
+        </Button>
+      ) : query.data.total > query.data.items.length ? (
+        <p className='text-sm text-muted-foreground'>
+          {t(
+            task.hasErrors && outcome === 'failed'
+              ? 'excel.preview.moreInErrorFile'
+              : 'excel.preview.moreAfter',
+            {
+              shown: query.data.items.length,
+              total: query.data.total,
+            },
+          )}
         </p>
       ) : null}
     </div>
@@ -473,28 +621,42 @@ function PreviewItem({
   readonly lineKey?: string;
 }): ReactElement {
   const { t, i18n } = useTranslation();
-  const words = { yes: t('excel.values.yes'), no: t('excel.values.no'), empty: t('excel.values.empty') };
+  const words = {
+    yes: t('excel.values.yes'),
+    no: t('excel.values.no'),
+    empty: t('excel.values.empty'),
+  };
   const show = (value: unknown) => valueText(value, words, i18n.language);
   return (
     <li className='flex flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm'>
       <span className='flex flex-wrap items-center justify-between gap-2'>
         <span className='flex min-w-0 items-center gap-2'>
-          <span className='truncate font-medium'>{item.label || item.key || t('excel.preview.noKey')}</span>
+          <span className='truncate font-medium'>
+            {item.label || item.key || t('excel.preview.noKey')}
+          </span>
           <StatusBadge tone={OUTCOME_TONE[item.outcome]} size='sm'>
             {t(`excel.preview.badge.${item.outcome}`)}
           </StatusBadge>
         </span>
         <span className='text-xs text-muted-foreground tabular-nums'>
-          {t(item.rows.length > 1 ? 'excel.preview.rows' : 'excel.preview.row', { rows: rowsText(item.rows) })}
+          {t(
+            item.rows.length > 1 ? 'excel.preview.rows' : 'excel.preview.row',
+            { rows: rowsText(item.rows) },
+          )}
         </span>
       </span>
       {item.errors.length ? (
         <ul className='flex flex-col gap-1 text-destructive'>
-          {item.errors.map((error, at) => (
-            <li key={at} className='flex items-start gap-2'>
+          {item.errors.map((error) => (
+            <li
+              key={`${error.row}-${error.column ?? ''}-${error.code}`}
+              className='flex items-start gap-2'
+            >
               <CircleAlertIcon className='mt-0.5 size-4 shrink-0' aria-hidden />
               <span>
-                <span className='tabular-nums'>{t('excel.preview.row', { rows: String(error.row) })}</span>
+                <span className='tabular-nums'>
+                  {t('excel.preview.row', { rows: String(error.row) })}
+                </span>
                 {': '}
                 {t(`excel.problems.${error.code}`, {
                   column: columnTitle(error.column),
@@ -510,15 +672,24 @@ function PreviewItem({
         <dl className='grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(8rem,auto)_1fr]'>
           {item.changes.map((change) => (
             <div key={change.field} className='contents'>
-              <dt className='text-muted-foreground'>{columnTitle(change.field)}</dt>
+              <dt className='text-muted-foreground'>
+                {columnTitle(change.field)}
+              </dt>
               <dd className='flex min-w-0 flex-wrap items-center gap-1.5 max-sm:pb-1'>
                 {item.outcome === 'updated' ? (
                   <>
-                    <span className='break-all text-muted-foreground line-through'>{show(change.before)}</span>
-                    <ArrowRightIcon className='size-3.5 shrink-0 text-muted-foreground' aria-label={t('excel.preview.becomes')} />
+                    <span className='break-all text-muted-foreground line-through'>
+                      {show(change.before)}
+                    </span>
+                    <ArrowRightIcon
+                      className='size-3.5 shrink-0 text-muted-foreground'
+                      aria-label={t('excel.preview.becomes')}
+                    />
                   </>
                 ) : null}
-                <span className='font-medium break-all'>{show(change.after)}</span>
+                <span className='font-medium break-all'>
+                  {show(change.after)}
+                </span>
               </dd>
             </div>
           ))}
@@ -527,16 +698,24 @@ function PreviewItem({
       {item.lines?.length ? (
         <ul className='flex flex-col gap-1 border-t border-border pt-2'>
           {item.lines.map((line) => (
-            <li key={`${line.kind}-${line.index}`} className='flex flex-wrap gap-x-2'>
+            <li
+              key={`${line.kind}-${line.index}`}
+              className='flex flex-wrap gap-x-2'
+            >
               <span className='text-muted-foreground'>
                 {t(`excel.preview.line.${line.kind}`, { index: line.index })}
               </span>
               {line.changes.map((change) => (
                 <span key={change.field} className='break-all'>
-                  {columnTitle(lineKey ? `${lineKey}.${change.field}` : change.field)}:{' '}
+                  {columnTitle(
+                    lineKey ? `${lineKey}.${change.field}` : change.field,
+                  )}
+                  :{' '}
                   {line.kind === 'changed' ? (
                     <>
-                      <span className='text-muted-foreground line-through'>{show(change.before)}</span>
+                      <span className='text-muted-foreground line-through'>
+                        {show(change.before)}
+                      </span>
                       {' → '}
                     </>
                   ) : null}
@@ -571,7 +750,15 @@ function RunStep({
   return (
     <div className='flex max-w-2xl flex-col gap-4'>
       <TaskProgress
-        status={task.status === 'failed' ? 'failed' : done ? 'completed' : task.status === 'queued' ? 'queued' : 'running'}
+        status={
+          task.status === 'failed'
+            ? 'failed'
+            : done
+              ? 'completed'
+              : task.status === 'queued'
+                ? 'queued'
+                : 'running'
+        }
         label={t('excel.run.label', { seq: task.seq ?? '', title })}
         statusLabel={t(`excel.status.${task.status}`)}
         processed={task.processed}
@@ -592,15 +779,24 @@ function RunStep({
       />
       {done && task.counts.submitted !== undefined ? (
         <p className='text-sm text-muted-foreground'>
-          {t('excel.run.submitted', { submitted: count('submitted'), failed: count('submitFailed') })}
+          {t('excel.run.submitted', {
+            submitted: count('submitted'),
+            failed: count('submitFailed'),
+          })}
         </p>
       ) : null}
       <div className='flex flex-wrap gap-2'>
-        <Button nativeButton={false} render={<Link to={`/excel/tasks/${encodeURIComponent(task.id)}`} />}>
+        <Button
+          nativeButton={false}
+          render={<Link to={`/excel/tasks/${encodeURIComponent(task.id)}`} />}
+        >
           {t('excel.run.open')}
         </Button>
         {done && task.hasErrors ? (
-          <Button variant='outline' onClick={() => void downloadTaskFile(api, task, 'errors')}>
+          <Button
+            variant='outline'
+            onClick={() => void downloadTaskFile(api, task, 'errors')}
+          >
             <DownloadIcon />
             {t('excel.task.downloadErrors')}
           </Button>

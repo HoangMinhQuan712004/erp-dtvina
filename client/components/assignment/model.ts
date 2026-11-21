@@ -134,7 +134,10 @@ export interface WorkStep {
   readonly workDueHours: number | null;
   readonly version: number;
   readonly updatedAt: string | null;
-  readonly unitFields: readonly { readonly name: string; readonly title: string }[];
+  readonly unitFields: readonly {
+    readonly name: string;
+    readonly title: string;
+  }[];
 }
 
 export function itemsPath(input: {
@@ -148,8 +151,7 @@ export function itemsPath(input: {
   return `work/items?${query}`;
 }
 
-export const itemPath = (id: string) =>
-  `work/items/${encodeURIComponent(id)}`;
+export const itemPath = (id: string) => `work/items/${encodeURIComponent(id)}`;
 
 /** The event a work action fires, so lists outside the query cache (`useListData`) read again. */
 export const WORK_CHANGED_EVENT = 'erp2:work-changed';

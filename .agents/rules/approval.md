@@ -114,6 +114,10 @@ versions), Luồng duyệt (ordered flows per type, active switch, Lên/Xuống,
 `flows/new` with levels, groups, sources, quorum, conditions, deadlines and read-only old versions via `?version=`),
 Uỷ quyền (`delegations` action) and Lịch sử chạy (documents by type, filters, a drawer with the diagram at each step,
 follow-ups with Chạy lại and the approval progress). Every move is a button, never drag-only.
+`LifecycleDiagram` sizes itself (`autoHeight`): never put it in a fixed-height or `overflow-hidden` box, which cuts
+off the lower steps. A history entry's `$create` is the lifecycle's own first step; label it
+`process.transitions.create`. A submitted round in the Inbox names its document from the `submitted` list of that
+type, since the progress endpoint carries no number.
 
 Tablet and phone are first-class: check every page at Playwright 'iPhone 13', 'iPad (gen 7)', 'iPad (gen 7)
 landscape' and 1440 wide, element by element (nothing wider than its viewport or scroll container unless it is a

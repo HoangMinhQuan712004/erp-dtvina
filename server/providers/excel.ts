@@ -115,7 +115,7 @@ export default class ExcelProvider extends ServiceProvider<Application> {
           container.has(numberingServiceToken)
             ? container.resolve(numberingServiceToken)
             : undefined,
-        disk: () => container.resolve(driveManagerToken).use() as never,
+        disk: () => container.resolve(driveManagerToken).use(),
         translator,
         dispatch: (taskId) => this.dispatch(taskId),
         notify: (notice) => notifier.send(notice),

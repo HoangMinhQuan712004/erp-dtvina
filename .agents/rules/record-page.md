@@ -33,6 +33,10 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
 - ‹ › walk the ids `DocumentListPage` remembered for the type (`rememberSequence`, session storage, the page of the list
   the person saw). Opened from elsewhere, they are hidden.
 - Copying a link uses `copyText()` from `@nocobase/app-client`, never `navigator.clipboard`.
+- `?comment=<id>` (a mention notice through `/records/:type/:id`) scrolls to, focuses and marks that comment when it
+  is on the loaded page of comments.
+- "Chứng từ liên quan" draws each pending part's open work from the bundle (`related.pending[].work`, sentence by
+  `pendingWorkSentence`); never fetch `GET /api/work/documents/…` from the page for it.
 
 ## Attachments
 
@@ -61,7 +65,9 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
 
 The code is `server/record-page/` (`service.ts` the bundle and the activity, `comments.ts` the comments,
 `notify.ts` the mention notice), the provider `server/providers/record-page.ts`, the routes
-`server/routes/record-page.ts` and the migration `202611221000_create_record_comments`.
+`server/routes/record-page.ts` and the migration `202611221000_create_record_comments` (it shares its timestamp with
+`202611221000_create_excel`; both ran on existing databases, so neither is renamed, and the loader orders them by full
+name; give new migrations an unused timestamp).
 `tests/server/record-page.test.ts` is the example to copy.
 
 - **The bundle** `GET /api/documents/:type/records/:id/page` reads through `DocumentService` only: `get` (404 and
@@ -70,6 +76,9 @@ The code is `server/record-page/` (`service.ts` the bundle and the activity, `co
   closure up, the closure down, the registry rows and one visibility read per type met (never per document), at most
   `RELATED_CAP` (100) each way. The test measures the same query count for 1 and 10 documents below. A new block goes
   into the bundle only if it stays constant like that; otherwise it is a separate paged endpoint.
+- `related.pending[].work` is at most `PENDING_WORK_CAP` (5) open work items per unfinished part, read only when a part
+  is unfinished: `AssignmentService.ofSource` (one indexed read), the organisation snapshot and one name read. Keep it
+  constant like the rest; the full list stays `GET /api/work/documents/:type/:id` of the assignment routes.
 - `permissions` are the role's grant on this record **and** the status allowing it now (update and delete: draft or
   returned; changeOwner: not finished; cancel: cancellable status and nothing effective below; duplicate also needs
   create). Keep them in step with the service's own refusals, which stay the authority.

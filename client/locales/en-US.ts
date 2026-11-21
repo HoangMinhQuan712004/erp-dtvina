@@ -345,6 +345,7 @@ const enUS = {
         memberAdd: 'Add members',
         memberRemove: 'Remove member',
         primarySet: 'Set primary unit',
+        intake: 'Change how a unit takes work',
       },
       permission: {
         roleCreate: 'Create role',
@@ -431,6 +432,22 @@ const enUS = {
         overdue: 'Approval overdue',
         delegate: 'Move task to delegate',
       },
+      work: {
+        create: 'Make work',
+        dispatch: 'Assign work',
+        selfAssign: 'Take work to do',
+        claim: 'Claim work',
+        return: 'Give work back',
+        takeBack: 'Take work back',
+        split: 'Split work by lines',
+        done: 'Work done',
+        cancel: 'Cancel work',
+        reopen: 'Reopen work',
+        overdue: 'Work overdue',
+        escalate: 'Escalate overdue work',
+        requeue: 'Work back to the queue',
+        stepUpdate: 'Change work assignment step',
+      },
       record: {
         transition: 'Change status',
         attach: 'Attach file',
@@ -448,6 +465,7 @@ const enUS = {
     },
     objectTypes: {
       process: { parameters: 'Process parameters' },
+      work: { step: 'Work assignment step' },
       approval: {
         flow: 'Approval flow',
         delegation: 'Approval delegation',
@@ -661,7 +679,12 @@ const enUS = {
       archived: 'Archived',
       archivedAbove: 'Archived above',
     },
-    tabs: { overview: 'Overview', members: 'Members', roles: 'Roles' },
+    tabs: {
+      overview: 'Overview',
+      members: 'Members',
+      roles: 'Roles',
+      work: 'Work intake',
+    },
     tree: {
       label: 'Unit tree',
       search: 'Search name, code or head',
@@ -1933,6 +1956,308 @@ const enUS = {
       },
     },
   },
+  // Work assignment, "Phân việc" (phase 10; .agents/rules/assignment.md).
+  assignment: {
+    make: 'Create {{target}} from {{source}}',
+    retry: 'Try again',
+    cancel: 'Cancel',
+    failed: 'That did not work. Try again.',
+    overdue: 'Overdue',
+    dueIn_one: '{{count}} hour left',
+    dueIn_other: '{{count}} hours left',
+    dueLate_one: '{{count}} hour late',
+    dueLate_other: '{{count}} hours late',
+    linesCount_one: '{{count}} line',
+    linesCount_other: '{{count}} lines',
+    linesList: 'Lines {{lines}}',
+    status: {
+      queued: 'In queue',
+      assigned: 'Assigned',
+      done: 'Done',
+      cancelled: 'Cancelled',
+    },
+    fields: {
+      source: 'Source document',
+      unit: 'Unit',
+      assignee: 'Assigned to',
+      arrived: 'Arrived',
+      dispatchDue: 'Dispatch by',
+      workDue: 'Due',
+      lines: 'Lines',
+      returnReason: 'Given back because',
+    },
+    actions: {
+      label: 'Work actions',
+      create: 'Create {{target}}',
+      claim: 'Claim',
+      dispatch: 'Assign to…',
+      selfAssign: 'Do it myself',
+      split: 'Split lines',
+      giveBack: 'Give back',
+      takeBack: 'Take back',
+    },
+    done: {
+      claim: 'The work is yours.',
+      selfAssign: 'The work is yours.',
+      split: 'The lines are new work in the queue.',
+      giveBack: 'Work given back.',
+      takeBack: 'Work taken back to the queue.',
+    },
+    giveBack: {
+      title: 'Give the work back',
+      description:
+        'It goes back to the queue of the unit that gave it to you, and its dispatcher assigns it again.',
+      reason: 'Reason',
+    },
+    split: {
+      title: 'Split lines',
+      description:
+        'The lines you pick become work of their own in the same queue; the rest stay on this one.',
+      line: 'Line {{position}}',
+      picked: '{{count}} of {{total}} lines picked',
+    },
+    dispatch: {
+      title: 'Assign to…',
+      description_one: 'Pick a person or a sub-unit for this work.',
+      description_other:
+        'Pick a person or a sub-unit for these {{count}} items.',
+      search: 'Search people or units',
+      none: 'No one to assign to.',
+      units: 'Sub-units',
+      people: 'People',
+      dispatcher: 'Dispatcher',
+      openCount_one: '{{count}} open',
+      openCount_other: '{{count}} open',
+      done: 'Assigned to {{name}}.',
+      failed: 'Could not load who to assign to.',
+    },
+    inbox: {
+      kind: 'Work',
+      mineTitle: 'Assigned to me',
+      fromUnit: 'From {{unit}}',
+      back: 'Back to the list',
+      pickTitle: 'Pick a work item',
+      pickDescription: 'Its source, deadline and actions show here.',
+      failed: 'Could not load the work.',
+      more: 'Show more',
+      sourcePaused: 'Source is paused',
+      views: 'Work views',
+      view: {
+        mine: 'Mine',
+        queue: 'Queue',
+        done: 'Done',
+      },
+      empty: {
+        mine: {
+          title: 'No work assigned to you',
+          description: 'Work given to you shows here, next to your approvals.',
+        },
+        queue: {
+          title: 'The queue is empty',
+          description: 'Work waiting to be assigned in your units shows here.',
+        },
+        done: {
+          title: 'Nothing done yet',
+          description: 'Work you finished, or that was cancelled, shows here.',
+        },
+      },
+    },
+    queue: {
+      unitFilter: 'Unit',
+      allUnits: 'All units',
+      selection: 'Picked work',
+      picked_one: '{{count}} picked',
+      picked_other: '{{count}} picked',
+      actions: 'Actions',
+      oneUnit: 'Pick work of one unit to assign it together.',
+      pickAll: 'Pick all',
+      pick: 'Pick: create {{target}} from {{source}}',
+      returned: 'Given back',
+      columns: {
+        work: 'Work',
+        due: 'Arrived, due',
+      },
+    },
+    steps: {
+      title: 'Work assignment',
+      hint: 'Steps that make work for the document below. Off means anyone who may create it does so from "Create".',
+      when: 'Work is made when the source is {{status}}',
+      deadlines: 'Dispatch deadline {{dispatch}}, work deadline {{work}}',
+      hours_one: '{{count}} hour',
+      hours_other: '{{count}} hours',
+      noDeadline: 'none',
+      on: 'On',
+      off: 'Off',
+      edit: 'Edit',
+      editDescription:
+        'Whether this step makes work, where it goes, and the two deadlines.',
+      enabled: 'Make work at this step',
+      target: 'Send the work to',
+      rules: {
+        fixed: {
+          title: 'A fixed unit',
+          description: 'Every item goes to the unit picked here.',
+        },
+        field: {
+          title: 'A unit field of the source',
+          description: 'The unit chosen in a field of the source document.',
+        },
+        sourceUnit: {
+          title: 'The unit of the source',
+          description: 'The unit written on the source document.',
+        },
+        fixedTo: 'To {{unit}}',
+        fixedNone: 'To a unit not picked yet',
+        fieldOf: 'To the unit in {{field}}',
+      },
+      unit: 'Unit',
+      unitRequired: 'Pick the unit the work goes to.',
+      field: 'Unit field',
+      fieldPick: 'Pick a field',
+      fieldRequired: 'Pick the field that holds the unit.',
+      dispatchDue: 'Dispatch deadline (hours)',
+      workDue: 'Work deadline (hours)',
+      hoursHint: 'Whole hours; empty means no reminder.',
+      hoursInvalid: 'A whole number of hours from 1 to 8760.',
+      laterOnly:
+        'Changes apply to work made after saving; work already made keeps its settings.',
+      save: 'Save',
+      saved: 'Step saved.',
+    },
+    intake: {
+      mode: 'How the unit takes work',
+      hint: 'Work sent to this unit is taken this way. A change applies to work arriving later; work already waiting stays.',
+      modes: {
+        dispatch: {
+          title: 'Dispatch',
+          description:
+            'Work waits in the unit queue; a dispatcher assigns it to a member or a sub-unit.',
+        },
+        direct: {
+          title: 'Direct',
+          description: 'Every item goes straight to one person set here.',
+        },
+        auto: {
+          title: 'Automatic',
+          description:
+            'The system gives each item to a member, by turns or to whoever has the least open work.',
+        },
+        pool: {
+          title: 'Shared queue',
+          description:
+            'Every member sees the queue; whoever presses Claim first takes the work.',
+        },
+      },
+      assignee: 'Person who receives the work',
+      assigneeRequired: 'Pick the person who receives the work.',
+      assigneeHint:
+        'While they are away with an approval delegation, new work goes to their delegate.',
+      autoMode: 'Rule',
+      autoModes: {
+        roundRobin: {
+          title: 'By turns',
+          description: 'One after another, in the order below.',
+        },
+        leastOpen: {
+          title: 'Least open work',
+          description:
+            'To whoever has the fewest unfinished items of any kind; a tie goes to the first in the order below.',
+        },
+      },
+      autoAssignees: 'Who receives it',
+      autoAssigneesPicked_one: '{{count}} person picked, in this order.',
+      autoAssigneesPicked_other: '{{count}} people picked, in this order.',
+      everyMember: 'None picked: every active member, in the order below.',
+      noMembers: 'The unit has no members yet.',
+      moveUp: 'Move {{name}} up',
+      moveDown: 'Move {{name}} down',
+      dispatchers: 'Dispatchers',
+      dispatchersHint:
+        'The head and deputies dispatch by default. Add others who split the queue, handle work given back and take work back.',
+      defaultDispatcher: 'Head or deputy',
+      noLeader: 'The unit has no head or deputy.',
+      extraDispatchers: 'Other dispatchers',
+      noExtra: 'No one else',
+      save: 'Save',
+      saved: 'How the unit takes work is saved.',
+      laterOnly: 'Applies to work arriving after saving.',
+      failed: 'Could not load how this unit takes work.',
+    },
+    errors: {
+      ITEM_NOT_FOUND: 'This work is not yours, or it is gone.',
+      ITEM_TAKEN: 'Someone has already taken this work.',
+      ITEM_NOT_OPEN: 'This work is already done or cancelled.',
+      NOT_ALLOWED:
+        'Only a dispatcher of the unit holding this work can do that.',
+      REASON_REQUIRED: 'Say why you give it back.',
+      TARGET_INVALID: 'That person or unit cannot take this work.',
+      LINES_INVALID: 'Pick some of the lines, not all of them.',
+      STEP_NOT_FOUND: 'This step no longer exists.',
+      STEP_INVALID: 'Check where the work goes and the deadlines.',
+      STEP_CONFLICT: 'Someone saved this step meanwhile. It was reloaded.',
+      INTAKE_INVALID:
+        'Check the person who receives the work and the people of automatic assignment: they must be members.',
+      WORK_NOT_ASSIGNED: 'This work is assigned to someone else.',
+    },
+    templates: {
+      contributor: 'Work',
+      category: 'Work assignment',
+      businessRule:
+        'Sent whenever a process step makes work; only the document types, the source number, the unit and the deadline, never a field value.',
+      languagePolicy:
+        "Written in the application's default language for every recipient.",
+      variables: {
+        target: 'Document type to create',
+        source: 'Source document type',
+        number: 'Source document number',
+        unit: 'Unit',
+        due: 'Deadline',
+        actor: 'Who gave it back or took it back',
+      },
+      queued: {
+        name: 'New work in the queue',
+        trigger: 'Work arrives in a unit queue',
+        recipients: "The unit's dispatchers, or every member of a shared queue",
+      },
+      assigned: {
+        name: 'Work assigned',
+        trigger: 'Work is given to a person',
+        recipients: 'The person assigned',
+      },
+      returned: {
+        name: 'Work given back',
+        trigger: 'The person assigned gives the work back',
+        recipients: "The unit's dispatchers",
+      },
+      takenBack: {
+        name: 'Work taken back',
+        trigger: 'A dispatcher takes work back to assign it again (Inbox only)',
+        recipients: 'Whoever held it',
+      },
+      cancelled: {
+        name: 'Work cancelled',
+        trigger: 'The source is cancelled or closed',
+        recipients: 'Whoever held it',
+      },
+      dispatchOverdue: {
+        name: 'Work not dispatched',
+        trigger: 'Work waits in the queue past its dispatch deadline',
+        recipients: "The unit's dispatchers",
+      },
+      workOverdue: {
+        name: 'Work overdue',
+        trigger: 'Assigned work is not done by its deadline',
+        recipients: 'The person assigned',
+      },
+      escalated: {
+        name: 'Overdue work escalated',
+        trigger:
+          'Work is still not dispatched or done one deadline after the reminder',
+        recipients:
+          'The head of the unit above (dispatch) or the dispatchers (work)',
+      },
+    },
+  },
   errorCode: {
     label: 'Error code: {{code}}',
     copy: 'Copy error code',
@@ -2571,6 +2896,21 @@ const enUS = {
           comment: 'gave an opinion',
           remind: 'sent a reminder',
         },
+        work: {
+          create: 'made the follow-up work',
+          dispatch: 'dispatched the work',
+          selfAssign: 'took the work on',
+          claim: 'claimed the work',
+          return: 'gave the work back',
+          takeBack: 'took the work back',
+          split: 'split the work by lines',
+          done: 'finished the work',
+          cancel: 'cancelled the work',
+          reopen: 'reopened the work',
+          requeue: 'put the work back in the queue',
+          overdue: 'flagged the work as overdue',
+          escalate: 'escalated the overdue work',
+        },
       },
     },
   },
@@ -2674,7 +3014,8 @@ const enUS = {
       selectedLabel_one: '{{title}}: {{count}} selected row',
       selectedLabel_other: '{{title}}: {{count}} selected rows',
       dialogTitle: 'Export to Excel',
-      dialogDescription: 'The file has the rows and columns you see, in the same order.',
+      dialogDescription:
+        'The file has the rows and columns you see, in the same order.',
       background:
         'A large file is made in the background: you may close this window, the Inbox tells you when it is ready.',
       failed: 'The export stopped on an error.',
@@ -2711,10 +3052,12 @@ const enUS = {
       ruleKey: 'Matched by key: an existing key updates, a new key adds.',
       ruleEmpty: 'An empty cell keeps the current value.',
       ruleLines: 'One wrong line drops its whole document.',
-      ruleSubmitted: 'A document sent for approval or approved cannot be updated.',
+      ruleSubmitted:
+        'A document sent for approval or approved cannot be updated.',
     },
     preview: {
-      summary: '{{file}}: {{rows}} rows read. Nothing is written until you import.',
+      summary:
+        '{{file}}: {{rows}} rows read. Nothing is written until you import.',
       ignored: 'Columns not imported: {{columns}}',
       tabs: 'Preview results',
       outcome: {
@@ -2742,7 +3085,8 @@ const enUS = {
       nothing: 'Nothing to import',
       more: 'Show more ({{shown}} of {{total}})',
       moreAfter: 'Showing {{shown}} of {{total}}.',
-      moreInErrorFile: 'Showing {{shown}} of {{total}}; the error file has every one.',
+      moreInErrorFile:
+        'Showing {{shown}} of {{total}}; the error file has every one.',
       noKey: 'No key',
       row: 'Row {{rows}}',
       rows: 'Rows {{rows}}',
@@ -2777,9 +3121,12 @@ const enUS = {
     },
     run: {
       label: 'Import #{{seq}}: {{title}}',
-      result: '{{created}} added, {{updated}} updated, {{unchanged}} unchanged, {{failed}} not imported.',
-      background: 'It runs in the background: you may leave this page, the Inbox tells you when it ends.',
-      submitted: '{{submitted}} sent for approval, {{failed}} could not be sent.',
+      result:
+        '{{created}} added, {{updated}} updated, {{unchanged}} unchanged, {{failed}} not imported.',
+      background:
+        'It runs in the background: you may leave this page, the Inbox tells you when it ends.',
+      submitted:
+        '{{submitted}} sent for approval, {{failed}} could not be sent.',
       open: 'Open the import',
       again: 'Import another file',
       leave: 'Go to the history',
@@ -2808,7 +3155,8 @@ const enUS = {
       updated: '{{count}} updated',
       failed: '{{count}} not imported',
       undoneCounts: 'undone {{undone}}, left {{skipped}}',
-      failedMessage: 'It stopped on an error. Try again, or ask an administrator to look at the server log.',
+      failedMessage:
+        'It stopped on an error. Try again, or ask an administrator to look at the server log.',
     },
     undo: {
       action: 'Undo import',
@@ -2840,25 +3188,30 @@ const enUS = {
       download: 'The file could not be downloaded.',
       TASK_NOT_FOUND: 'This export or import no longer exists.',
       ACTION_DENIED: 'You may not do this on this type.',
-      KEY_SCOPE_NOT_SUPPORTED: 'Exports and imports need a signed-in session or an unrestricted API key.',
+      KEY_SCOPE_NOT_SUPPORTED:
+        'Exports and imports need a signed-in session or an unrestricted API key.',
       FILE_MISSING: 'Choose a file.',
       FILE_UNREADABLE: 'This is not an .xlsx file that can be read.',
-      FILE_LAYOUT: 'No row of the file names the template columns. Start from Download template or Export to edit.',
+      FILE_LAYOUT:
+        'No row of the file names the template columns. Start from Download template or Export to edit.',
       FILE_EMPTY: 'The file has no data rows.',
       TOO_MANY_ROWS: 'An import takes at most {{max}} rows. Split the file.',
       FILE_TOO_LARGE: 'The file is larger than {{maxMb}} MB.',
       INVALID_SETTING: 'This value is not allowed.',
-      NOT_PREVIEWED: 'This import was already run or its preview expired. Upload the file again.',
+      NOT_PREVIEWED:
+        'This import was already run or its preview expired. Upload the file again.',
       NOTHING_TO_IMPORT: 'Nothing would be added or changed.',
       NOT_UNDOABLE: 'Only a finished import can be undone, once.',
       FILE_GONE: 'The file is no longer kept.',
     },
     admin: {
       title: 'Excel import and export',
-      description: 'Everyone’s exports and imports, and the row limit of an import',
+      description:
+        'Everyone’s exports and imports, and the row limit of an import',
       historyTab: 'History',
       settingsTab: 'Settings',
-      historyDescription: 'Everyone’s exports and imports. An administrator with undo may undo anyone’s import.',
+      historyDescription:
+        'Everyone’s exports and imports. An administrator with undo may undo anyone’s import.',
       settingsDescription: 'How many rows one import takes.',
       maxRows: 'Most rows per import',
       maxRowsHint: 'From 1 to 50,000. The default is 5,000.',
@@ -2880,8 +3233,10 @@ const enUS = {
       contributor: 'Excel import and export',
       category: 'Excel import and export',
       recipients: 'The person who started it',
-      businessRule: 'Inbox only. Only the type, the counts and a link to the task, never a value of the file.',
-      languagePolicy: "Written in the application's default language for every recipient.",
+      businessRule:
+        'Inbox only. Only the type, the counts and a link to the task, never a value of the file.',
+      languagePolicy:
+        "Written in the application's default language for every recipient.",
       variables: {
         type: 'Type',
         seq: 'Import number',

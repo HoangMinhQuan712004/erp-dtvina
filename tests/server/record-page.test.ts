@@ -443,6 +443,7 @@ test('the page bundle: permissions by grant and status, a forbidden neighbour, t
         key: 'b',
         work: [
           {
+            id: workIds[1],
             status: 'queued',
             queueKind: 'dispatch',
             unit: null,
@@ -451,6 +452,7 @@ test('the page bundle: permissions by grant and status, a forbidden neighbour, t
             overdue: false,
           },
           {
+            id: workIds[0],
             status: 'assigned',
             queueKind: 'dispatch',
             unit: null,

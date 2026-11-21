@@ -1,7 +1,7 @@
 import { AppThemeProvider } from '../../client/theme/index.js';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserMenu } from '../../client/layouts/components/user-menu.tsx';
 import { renderAuthenticatedClient } from '../helpers/authenticated-client.js';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
@@ -12,14 +12,18 @@ import {
 import { useEffect, type ReactElement } from 'react';
 import { useHref } from 'react-router';
 
-// jsdom has no media queries; the real account menu includes the theme provider.
+// jsdom has no media queries; the real account menu includes the theme provider and the phone check (useIsMobile),
+// which listens with the standard addEventListener API.
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addListener() {},
     removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
   }));
 });
+afterEach(() => vi.unstubAllGlobals());
 
 async function openAccountMenu(): Promise<void> {
   act(() => screen.getByRole('button', { name: 'Open account menu' }).focus());

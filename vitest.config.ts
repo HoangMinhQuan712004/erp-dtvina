@@ -6,6 +6,25 @@ import { defineConfig } from 'vitest/config';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
+/**
+ * Application change (2026-11-21): every in-process test application reads the application root's `.env.local`
+ * (`@nocobase/app-server` loads it beneath the test's own configuration file), and this checkout keeps the real
+ * sender's `MAILERS_SYSTEM_PASSWORD` there while the rest of `mailers.system` lives in `config.yml`, which tests do not
+ * read. A password alone is an invalid mailer, so every test application failed to start. Process variables win over
+ * `.env.local`, so tests get a complete, disabled sender that can never reach the real mailbox.
+ * See .agents/rules/workspace.md.
+ */
+const testEnv = {
+  MAILERS_SYSTEM_PROVIDER: 'smtp',
+  MAILERS_SYSTEM_HOST: 'smtp.invalid',
+  MAILERS_SYSTEM_PORT: '465',
+  MAILERS_SYSTEM_SECURE: 'true',
+  MAILERS_SYSTEM_USER: 'test@example.test',
+  MAILERS_SYSTEM_PASSWORD: 'test-only',
+  MAILERS_SYSTEM_FROM: 'Test <test@example.test>',
+  MAILERS_SYSTEM_ENABLED: 'false',
+};
+
 export default defineConfig({
   test: {
     root,
@@ -14,6 +33,7 @@ export default defineConfig({
         test: {
           root,
           name: 'node',
+          env: testEnv,
           include: ['tests/{server,database,cli,project}/**/*.test.{ts,tsx}'],
         },
       }),
@@ -21,6 +41,7 @@ export default defineConfig({
         test: {
           root,
           name: 'client',
+          env: testEnv,
           environment: './tests/setup/application-environment.ts',
           include: ['tests/client/**/*.test.{ts,tsx}'],
           setupFiles: ['./tests/setup/client-config.ts'],

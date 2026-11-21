@@ -12,7 +12,13 @@ import {
   Undo2,
   UserRoundCheck,
 } from 'lucide-react';
-import { useId, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useId,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { documentTypeTone } from '#components/command-palette-model';
@@ -47,7 +53,7 @@ import {
 } from './model.js';
 
 /** Where "Lập B" and the source's number lead: the module's create page and the record page, as the routes declare. */
-export function useWorkLinks(): {
+function useWorkLinks(): {
   readonly create: (item: WorkDetail) => string | undefined;
   readonly record: (type: string, id: string, number: string | null) => string;
 } {
@@ -169,7 +175,9 @@ export function WorkPanel({
           </div>
         </div>
         <dl className='grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]'>
-          <dt className='text-muted-foreground'>{t('assignment.fields.source')}</dt>
+          <dt className='text-muted-foreground'>
+            {t('assignment.fields.source')}
+          </dt>
           <dd className='min-w-0 break-words'>
             <Link
               className='text-primary underline-offset-4 hover:underline'
@@ -210,7 +218,8 @@ export function WorkPanel({
               {relativeTime(item.arrivedAt, i18n.language)}
             </time>
           </dd>
-          {item.dueAt && (item.status === 'queued' || item.status === 'assigned') ? (
+          {item.dueAt &&
+          (item.status === 'queued' || item.status === 'assigned') ? (
             <>
               <dt className='text-muted-foreground'>
                 {t(
@@ -527,7 +536,11 @@ function ReasonDialog({
               onChange={(event) => setReason(event.target.value)}
             />
             {tried && empty ? (
-              <p id={`${id}-error`} role='alert' className='text-sm text-destructive'>
+              <p
+                id={`${id}-error`}
+                role='alert'
+                className='text-sm text-destructive'
+              >
                 {t('assignment.errors.REASON_REQUIRED')}
               </p>
             ) : null}
@@ -578,7 +591,9 @@ export function SplitDialog({
       <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-md'>
         <DialogHeader>
           <DialogTitle>{t('assignment.split.title')}</DialogTitle>
-          <DialogDescription>{t('assignment.split.description')}</DialogDescription>
+          <DialogDescription>
+            {t('assignment.split.description')}
+          </DialogDescription>
         </DialogHeader>
         <ul className='grid gap-1' aria-label={t('assignment.fields.lines')}>
           {lines.map((line) => {

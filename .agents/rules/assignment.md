@@ -1,0 +1,94 @@
+# Work assignment ("Phân việc")
+
+The design is [docs/design/assignment.md](../../docs/design/assignment.md); what was built and why it differs is in
+[build-decisions.md](../../docs/design/build-decisions.md), phase 10. The code is `server/assignment/` (`service.ts` the
+`AssignmentService`, `notify.ts` the notices and their template scenarios), the provider
+`server/providers/assignment.ts`, the API `server/routes/assignment.ts` and the migration
+`202611212200_create_assignment`. `tests/server/assignment.test.ts` covers every scenario of the plan and the
+performance budgets; it is the example to copy.
+
+## How it plugs in
+
+- `AssignmentService` is the process's `WorkGate` (`server/process/work.ts`), registered under both
+  `assignmentServiceToken` and `workGateToken`. The engine calls `afterStep` inside every step's transaction (a source
+  reaching `part.work.on` makes its item; cancelled or closed cancels its open items; a document below cancelled gives
+  its item back); `DocumentService.create` calls `prepareCreate` before its transaction and `created` inside it (the
+  item is done, even while the new document is a draft); deleting a document below calls `removed`; "Tạo ▾" asks
+  `creatable`; the draft of "Lập B" for a split item asks `itemLines`. Never write `workItems` from feature code.
+- A module opts a step in on its execution part: `process.execution.parts: [{ key, type, title, work: { on?,
+splitLines? } }]` (`on` defaults to `approved`). Nothing is made until an administrator turns the step on in
+  System settings › Quy trình › Phân việc (`workSteps`); every save is a new `workStepVersions` row and an item keeps
+  the version it was made under (its deadlines).
+- A step off, or a source naming no unit (rule `sourceUnit` or `field` with the field empty), makes no work: whoever may
+  create from the source does, as before phase 10.
+- Every change of an item runs in one short transaction that locks the source's `doc_registry` row (`engine.lock`), then
+  the item row (`work_items … FOR UPDATE`, skipped on SQLite), in that order everywhere, and writes back only if `seq`
+  is still the one read (`ITEM_TAKEN` otherwise, "đã có người nhận"). Keep that order in new code.
+- The source's `viewerUsers` (assignees of open items) and `workUnits` (every unit an open item went through) are
+  rebuilt from its open items at the end of each change (`syncSource`): that is what lets an assignee open the source
+  without Xem, and a dispatcher see the sources of the work their unit holds or gave down. `DocumentService` reads
+  `workUnits` against `dispatchedUnits()` (head, deputies and named dispatchers).
+- Round robin's position is `orgUnits.intakeCursor`, written by `OrganizationService.nextInTurn` under the unit row's
+  lock inside the item's transaction; it never raises the organisation version. "Ít việc nhất" counts the assigned items
+  of every candidate in one GROUP BY; a tie goes to the first in the unit's order (`orgUnitAutoAssignees.sortOrder`,
+  else members in the snapshot's order).
+- Giao thẳng to a person with an active approval delegation (`approvalDelegations`, matching the source or target type
+  when the delegation names types) goes to the delegate, one step only. A disabled person or delegate sends the item
+  to the unit's dispatch queue.
+- Intake reads only through the organisation snapshot (`intakeOf`, `dispatchersOf`, `dispatchedUnits`,
+  `directMembers` in `server/organization/tree.ts`); writes go through `OrganizationService.setIntake` (audited
+  `org.intake`).
+
+## Endpoints (all under `/api/work`, signed in)
+
+Someone else's item is 404 whatever the role; who may act is the person's place in the unit, never a role grant.
+
+- `GET /work/count` → `{ assigned, queue }` (one indexed statement, no transaction).
+- `GET /work/items?view=mine|queue|done&unitId=&limit=&cursor=` → `{ items, nextCursor, units }`; `units` are the
+  queues the caller works (`role` `dispatch` or `pool`) for the unit filter. Items carry `source`/`target` (type, title
+  key, tone), `unit`, `assignee`, `lineIds`, `splitLines`, `dueAt`, `overdue`, `note` (the reason it was given back).
+- `GET /work/items/:id` → the item plus `sourceStatus`, `lines` (`{ id, position }`) and `actions` (create, giveBack,
+  dispatch, selfAssign, split, claim, takeBack).
+- `POST /work/items/dispatch {itemIds, userId|unitId}`, `/work/items/selfAssign {itemIds}`, `/work/items/:id/claim`,
+  `/:id/return {reason}`, `/:id/takeBack`, `/:id/split {lineIds}`. Refusals: `ITEM_TAKEN` 409, `ITEM_NOT_OPEN`,
+  `NOT_ALLOWED` 403, `TARGET_INVALID`, `LINES_INVALID`, `REASON_REQUIRED`.
+- `GET /work/units/:unitId/candidates`: "Chia cho…" (members and dispatchers with `open`, sub-units with `mode`).
+- `GET /work/documents/:type/:id`: the work of one source for the record page (needs the right to view it).
+- `GET /work/steps?type=` (`settings:process` read), `PUT /work/steps/:stepId` (`settings:process` `assignment`,
+  `expectedVersion` → 409 `STEP_CONFLICT`).
+- `GET|PUT /work/units/:unitId/intake` (`settings:org.units` read / update).
+- Notices open `/inbox?workItem=<id>`; their key is `work:<item>:<seq>:<kind>:<user>`. Channels follow the table of
+  assignment.md (`CHANNELS` in `notify.ts`); push goes through the `erp2.assignment` `beforeSend` hook, which drops a
+  notice once the item no longer concerns its recipient.
+
+## The sweep
+
+`AssignmentService.sweep`, every minute on the `erp2.assignment` schedule: at most 500 items per pass and kind, each in
+its own transaction. Past `dueAt` it reminds the dispatchers (queued) or the assignee (assigned); past `escalateAt`
+(one more deadline) it tells the head of the unit above (queued) or the dispatchers (assigned). It also moves assigned
+work whose person left the unit that gave it or was disabled back to that unit's dispatch queue (`work.requeue`), so a
+departure takes effect within a minute, not in the organisation's write.
+
+## Audit
+
+Moves are `data` rows on the source (`work.create`, `dispatch`, `selfAssign`, `claim`, `return`, `takeBack`, `split`,
+`done`, `cancel`, `reopen`, `overdue`, `escalate`, `requeue`) with `details.workItemId`; a step save is an `admin` row
+`work.stepUpdate` (object `work.step`, module `process`); a unit's intake is `org.intake`. A new action needs its place
+in `client/pages/settings/audit/model.ts` and a name in the three client locales (`audit.actions.work.*`).
+
+## The screens
+
+- Inbox (`client/pages/assignment/inbox-registry.tsx` adds `workFeed` and `workCategory` to `INBOX_REGISTRY` in
+  `client/pages/inbox.tsx`): the work assigned to me is a feed beside the approval tasks (`?workItem=`); "Phân việc" in
+  the kind filter has the views Của tôi, Hàng chờ (only for dispatchers and pool members) and Đã xong (`?workView=`,
+  `?workUnit=`, `?workEntry=`). The Inbox shell's own tabs stay Tất cả / Cần làm, so Hàng chờ is a view of the
+  category, as approval's views are.
+- Shared components in `client/components/assignment/`: `WorkPanel` (an item with its action bar: Lập B, Trả lại,
+  Nhận, Chia cho…, Tự làm, Tách dòng, Chia lại), `DispatchDialog`, `SplitDialog`, `model.ts` (shapes, query keys,
+  `useRefreshWork`, `workRefusal`). A work item's status is a grey `StatusBadge tone='neutral'`, never the document
+  palette.
+- Tổ chức: tab "Nhận việc" of a unit (`client/pages/settings/organization/unit-intake.tsx`, tab id `work`).
+- Quy trình: section "Phân việc" on a type's page (`client/pages/settings/process/work-steps.tsx`, shown only when the
+  type has a work step).
+- `storage/ui-workflow/assignment/check-mocked.mjs` checks every screen with real-shaped data on phone, both tablets
+  and 1440, since the dev database has no document type.

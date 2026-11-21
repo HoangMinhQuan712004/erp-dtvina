@@ -42,7 +42,11 @@ import { useProcessCan } from './data.js';
  * type that can make work, whether it is on, where the work goes and its two deadlines. Reading needs
  * `settings:process` read; editing needs `assignment`. A change is a new version; work already made keeps its own.
  */
-export function WorkSteps({ type }: { readonly type: string }): ReactElement | null {
+export function WorkSteps({
+  type,
+}: {
+  readonly type: string;
+}): ReactElement | null {
   const { t } = useTranslation();
   const canEdit = useProcessCan('assignment');
   const list = useListData<{ data: readonly WorkStep[] }>(
@@ -60,7 +64,9 @@ export function WorkSteps({ type }: { readonly type: string }): ReactElement | n
           {t('assignment.steps.title')}
         </h2>
       </div>
-      <p className='text-sm text-muted-foreground'>{t('assignment.steps.hint')}</p>
+      <p className='text-sm text-muted-foreground'>
+        {t('assignment.steps.hint')}
+      </p>
       {list.error && !steps ? (
         <div className='flex flex-wrap items-center gap-2 text-sm'>
           <span className='min-w-0 flex-1 text-destructive'>
@@ -85,12 +91,14 @@ export function WorkSteps({ type }: { readonly type: string }): ReactElement | n
                 </span>
                 <span className='text-sm text-muted-foreground break-words'>
                   {t('assignment.steps.when', {
-                    status: t(`documents.statuses.${step.on}`, {
+                    status: t(`docs.statuses.${step.on}`, {
                       defaultValue: step.on,
                     }),
                   })}
                 </span>
-                <span className='text-sm break-words'>{targetText(t, step)}</span>
+                <span className='text-sm break-words'>
+                  {targetText(t, step)}
+                </span>
                 <span className='text-sm text-muted-foreground tabular-nums'>
                   {t('assignment.steps.deadlines', {
                     dispatch: hoursText(t, step.dispatchDueHours),
@@ -100,7 +108,9 @@ export function WorkSteps({ type }: { readonly type: string }): ReactElement | n
               </div>
               <div className='flex shrink-0 items-center gap-2'>
                 <span className='rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground'>
-                  {step.enabled ? t('assignment.steps.on') : t('assignment.steps.off')}
+                  {step.enabled
+                    ? t('assignment.steps.on')
+                    : t('assignment.steps.off')}
                 </span>
                 {canEdit ? (
                   <Button
@@ -136,7 +146,9 @@ export function WorkSteps({ type }: { readonly type: string }): ReactElement | n
 type Translate = ReturnType<typeof useTranslation>['t'];
 
 function hoursText(t: Translate, hours: number | null): string {
-  return hours ? t('assignment.steps.hours', { count: hours }) : t('assignment.steps.noDeadline');
+  return hours
+    ? t('assignment.steps.hours', { count: hours })
+    : t('assignment.steps.noDeadline');
 }
 
 function targetText(t: Translate, step: WorkStep): string {
@@ -145,9 +157,13 @@ function targetText(t: Translate, step: WorkStep): string {
       ? t('assignment.steps.rules.fixedTo', { unit: step.targetUnitTitle })
       : t('assignment.steps.rules.fixedNone');
   if (step.targetRule === 'field') {
-    const field = step.unitFields.find((entry) => entry.name === step.targetField);
+    const field = step.unitFields.find(
+      (entry) => entry.name === step.targetField,
+    );
     return t('assignment.steps.rules.fieldOf', {
-      field: field ? t(field.title, { defaultValue: field.name }) : (step.targetField ?? ''),
+      field: field
+        ? t(field.title, { defaultValue: field.name })
+        : (step.targetField ?? ''),
     });
   }
   return t('assignment.steps.rules.sourceUnit.title');
@@ -196,17 +212,25 @@ function StepDialog({
     targetUnitId: step.targetUnitId,
     targetUnitTitle: step.targetUnitTitle,
     targetField: step.targetField,
-    dispatchDueHours: step.dispatchDueHours ? String(step.dispatchDueHours) : '',
+    dispatchDueHours: step.dispatchDueHours
+      ? String(step.dispatchDueHours)
+      : '',
     workDueHours: step.workDueHours ? String(step.workDueHours) : '',
   });
-  const update = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
+  const update = (patch: Partial<Draft>) =>
+    setDraft((current) => ({ ...current, ...patch }));
   const dispatchHours = parseHours(draft.dispatchDueHours);
   const workHours = parseHours(draft.workDueHours);
   const missingUnit = draft.targetRule === 'fixed' && !draft.targetUnitId;
   const missingField = draft.targetRule === 'field' && !draft.targetField;
   const invalid =
-    missingUnit || missingField || dispatchHours === 'invalid' || workHours === 'invalid';
-  const rules = TARGET_RULES.filter((rule) => rule !== 'field' || step.unitFields.length);
+    missingUnit ||
+    missingField ||
+    dispatchHours === 'invalid' ||
+    workHours === 'invalid';
+  const rules = TARGET_RULES.filter(
+    (rule) => rule !== 'field' || step.unitFields.length,
+  );
 
   const save = async () => {
     setTried(true);
@@ -219,7 +243,8 @@ function StepDialog({
         json: {
           enabled: draft.enabled,
           targetRule: draft.targetRule,
-          targetUnitId: draft.targetRule === 'fixed' ? draft.targetUnitId : null,
+          targetUnitId:
+            draft.targetRule === 'fixed' ? draft.targetUnitId : null,
           targetField: draft.targetRule === 'field' ? draft.targetField : null,
           dispatchDueHours: dispatchHours,
           workDueHours: workHours,
@@ -242,8 +267,12 @@ function StepDialog({
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-lg'>
         <DialogHeader>
-          <DialogTitle>{t(step.title, { defaultValue: step.partKey })}</DialogTitle>
-          <DialogDescription>{t('assignment.steps.editDescription')}</DialogDescription>
+          <DialogTitle>
+            {t(step.title, { defaultValue: step.partKey })}
+          </DialogTitle>
+          <DialogDescription>
+            {t('assignment.steps.editDescription')}
+          </DialogDescription>
         </DialogHeader>
         <form
           className='grid gap-4'
@@ -263,16 +292,27 @@ function StepDialog({
             </Label>
           </div>
           <fieldset className='grid gap-2'>
-            <legend className='mb-1 text-sm font-medium'>{t('assignment.steps.target')}</legend>
+            <legend className='mb-1 text-sm font-medium'>
+              {t('assignment.steps.target')}
+            </legend>
             <RadioGroup
               value={draft.targetRule}
-              onValueChange={(value) => update({ targetRule: value as TargetRule })}
+              onValueChange={(value) =>
+                update({ targetRule: value as TargetRule })
+              }
               className='grid gap-0 divide-y rounded-md border'
             >
               {rules.map((rule) => (
                 <div key={rule} className='flex items-start gap-3 p-3'>
-                  <RadioGroupItem id={`${id}-${rule}`} value={rule} className='mt-0.5' />
-                  <Label htmlFor={`${id}-${rule}`} className='grid gap-0.5 font-normal'>
+                  <RadioGroupItem
+                    id={`${id}-${rule}`}
+                    value={rule}
+                    className='mt-0.5'
+                  />
+                  <Label
+                    htmlFor={`${id}-${rule}`}
+                    className='grid gap-0.5 leading-snug font-normal'
+                  >
                     <span className='font-medium'>
                       {t(`assignment.steps.rules.${rule}.title`)}
                     </span>
@@ -293,7 +333,10 @@ function StepDialog({
                 value={draft.targetUnitId}
                 valueLabel={draft.targetUnitTitle ?? undefined}
                 onChange={(unit, option) =>
-                  update({ targetUnitId: unit, targetUnitTitle: option?.path ?? null })
+                  update({
+                    targetUnitId: unit,
+                    targetUnitTitle: option?.path ?? null,
+                  })
                 }
                 invalid={tried && missingUnit}
               />
@@ -306,10 +349,14 @@ function StepDialog({
           ) : null}
           {draft.targetRule === 'field' ? (
             <div className='grid gap-1.5'>
-              <Label htmlFor={`${id}-field`}>{t('assignment.steps.field')}</Label>
+              <Label htmlFor={`${id}-field`}>
+                {t('assignment.steps.field')}
+              </Label>
               <Select
                 value={draft.targetField ?? ''}
-                onValueChange={(value) => update({ targetField: value ? String(value) : null })}
+                onValueChange={(value) =>
+                  update({ targetField: value ? String(value) : null })
+                }
               >
                 <SelectTrigger
                   id={`${id}-field`}
@@ -318,7 +365,9 @@ function StepDialog({
                 >
                   <SelectValue>
                     {(value: string) => {
-                      const field = step.unitFields.find((entry) => entry.name === value);
+                      const field = step.unitFields.find(
+                        (entry) => entry.name === value,
+                      );
                       return field
                         ? t(field.title, { defaultValue: field.name })
                         : t('assignment.steps.fieldPick');
@@ -356,7 +405,9 @@ function StepDialog({
               invalid={tried && workHours === 'invalid'}
             />
           </div>
-          <p className='text-sm text-muted-foreground'>{t('assignment.steps.laterOnly')}</p>
+          <p className='text-sm text-muted-foreground'>
+            {t('assignment.steps.laterOnly')}
+          </p>
           <DialogFooter>
             <Button type='button' variant='outline' onClick={onClose}>
               {t('assignment.cancel')}
@@ -400,9 +451,13 @@ function HoursField({
       <p
         id={`${id}-hint`}
         role={invalid ? 'alert' : undefined}
-        className={invalid ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
+        className={
+          invalid ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'
+        }
       >
-        {invalid ? t('assignment.steps.hoursInvalid') : t('assignment.steps.hoursHint')}
+        {invalid
+          ? t('assignment.steps.hoursInvalid')
+          : t('assignment.steps.hoursHint')}
       </p>
     </div>
   );

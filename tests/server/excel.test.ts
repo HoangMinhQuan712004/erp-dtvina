@@ -205,7 +205,7 @@ const heading = new Map<string, [unknown, unknown]>();
 async function fileOf(
   keys: readonly string[],
   rows: readonly Record<string, unknown>[],
-): Promise<Uint8Array> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Data');
   sheet.addRow([...keys]);
@@ -215,7 +215,11 @@ async function fileOf(
   return new Uint8Array(await workbook.xlsx.writeBuffer());
 }
 
-async function upload(session: Session, type: string, bytes: Uint8Array) {
+async function upload(
+  session: Session,
+  type: string,
+  bytes: Uint8Array<ArrayBuffer>,
+) {
   const form = new FormData();
   form.append('file', new Blob([bytes]), 'import.xlsx');
   form.append('locale', 'en-US');
@@ -452,9 +456,7 @@ test('one bad line drops the whole document; the audit has one row for the impor
     await workbookOf(await as.lan!.fetch(`/excel/tasks/${task.id}/errors`))
   ).worksheets[0]!;
   expect(rowValues(errors, 1).at(-1)).toBe('@error');
-  expect(String(rowValues(errors, 5).at(-1))).toContain(
-    'is not a number',
-  );
+  expect(String(rowValues(errors, 5).at(-1))).toContain('is not a number');
 
   const done = await runImport(as.lan!, task.id);
   expect(done).toMatchObject({
@@ -883,8 +885,17 @@ test('an export follows the data scope, filter, sort, page and columns of the li
     q: `${prefix}-tu`,
   });
   expect(searched.slice(1).map((row) => row[0])).toEqual([`${prefix}-tu`]);
+  // A sort on a field of a group Tú cannot see is refused at once, as his list refuses it, not as a failed task.
+  const hidden = await tu.fetch(
+    '/excel/types/A/exports',
+    send({ ...query, mode: 'all' }),
+  );
+  expect(hidden.status).toBe(400);
+  expect(
+    ((await hidden.json()) as { error: { reason: string } }).error.reason,
+  ).toBe('FIELD_NOT_ALLOWED');
   // Tú's scope: his own document only, whatever the filter.
-  const own = await exported(tu, { ...query, mode: 'all' });
+  const own = await exported(tu, { ...query, sort: ['title'], mode: 'all' });
   expect(own.slice(1).map((row) => row[0])).toEqual([`${prefix}-tu`]);
   // Rows picked outside his scope are not in the file either.
   const ids = (
@@ -892,10 +903,15 @@ test('an export follows the data scope, filter, sort, page and columns of the li
       await as.lan!.fetch(
         `/documents/A/records?filter=${encodeURIComponent(JSON.stringify(query.filter))}`,
       )
-    ).json()) as { data: { id: string }[] }
-  ).data.map((row) => row.id);
+    ).json()) as { data: { items: { id: string }[] } }
+  ).data.items.map((row) => row.id);
   expect(ids).toHaveLength(4);
-  const picked = await exported(tu, { ...query, mode: 'rows', ids });
+  const picked = await exported(tu, {
+    ...query,
+    sort: ['title'],
+    mode: 'rows',
+    ids,
+  });
   expect(picked.slice(1).map((row) => row[0])).toEqual([`${prefix}-tu`]);
   // Without `import` there is no "Xuất để sửa".
   expect(

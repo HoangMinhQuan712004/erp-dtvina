@@ -187,8 +187,13 @@ export const AUDIT_ACTIONS = {
     'org.memberAdd',
     'org.memberRemove',
     'org.primarySet',
+    // Phase 10 (docs/design/assignment.md): a unit's "Nhận việc".
+    'org.intake',
   ],
-  audit: ['audit.retentionUpdate', 'audit.purge'],
+  // Phase 12: an Excel export of the trail itself.
+  audit: ['audit.retentionUpdate', 'audit.purge', 'audit.export'],
+  // Phase 12 (.agents/rules/import-export.md): System settings › Nhập và xuất Excel.
+  excel: ['excel.settingsUpdate'],
   numbering: [
     'numbering.seriesCreate',
     'numbering.seriesUpdate',
@@ -208,6 +213,8 @@ export const AUDIT_ACTIONS = {
     'approval.flowDelete',
     'approval.delegationCreate',
     'approval.delegationCancel',
+    // Phase 10: Quy trình › Phân việc.
+    'work.stepUpdate',
   ],
   documents: [
     'record.create',
@@ -218,6 +225,10 @@ export const AUDIT_ACTIONS = {
     'record.changeOwner',
     'record.view',
     'record.export',
+    // Phase 12: an Excel export, import and its undo, filed under the document type or catalog.
+    'excel.export',
+    'excel.import',
+    'excel.importUndo',
     // Phase 11 (docs/design/record-page.md): comments on the record page.
     'record.comment',
     'record.commentDelete',
@@ -237,6 +248,20 @@ export const AUDIT_ACTIONS = {
     'approval.escalate',
     'approval.overdue',
     'approval.delegate',
+    // Phase 10 (docs/design/assignment.md): each move of a work item, on its source document.
+    'work.create',
+    'work.dispatch',
+    'work.selfAssign',
+    'work.claim',
+    'work.return',
+    'work.takeBack',
+    'work.split',
+    'work.done',
+    'work.cancel',
+    'work.reopen',
+    'work.overdue',
+    'work.escalate',
+    'work.requeue',
   ],
 } as const satisfies Record<string, readonly string[]>;
 

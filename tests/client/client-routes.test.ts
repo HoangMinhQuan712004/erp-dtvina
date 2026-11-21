@@ -191,6 +191,11 @@ describe('app client routes', () => {
       { name: 'search', authorizedAs: null },
       // Phase 11: the record address notices carry; it forwards to the type's record page.
       { name: 'recordForward', authorizedAs: null },
+      // Phase 12: the person's own Excel history, its task drawer and the import page; the server answers only the
+      // caller's own tasks and checks the type's import action (.agents/rules/import-export.md).
+      { name: 'excel', authorizedAs: null },
+      { name: 'excelTask', authorizedAs: null },
+      { name: 'excelImport', authorizedAs: null },
       { name: 'settingsHome', authorizedAs: null },
       ...USERS_AND_ROLES,
       // Application change: System settings → Organisation (docs/design/organization.md).
@@ -229,6 +234,10 @@ describe('app client routes', () => {
       { name: 'processDelegations', authorizedAs: 'settings:process' },
       { name: 'processRuns', authorizedAs: 'settings:process' },
       { name: 'processRun', authorizedAs: 'settings:process' },
+      // Phase 12: System settings → Nhập và xuất Excel, everyone's history and the row limit.
+      { name: 'excelAdminHistory', authorizedAs: 'settings:erp.excel' },
+      { name: 'excelAdminTask', authorizedAs: 'settings:erp.excel' },
+      { name: 'excelAdminSettings', authorizedAs: 'settings:erp.excel' },
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
     ]);
   });
@@ -272,6 +281,9 @@ describe('app client routes', () => {
       '/settings/process/delegations',
       '/settings/process/runs',
       '/settings/process/runs/:type/:recordId',
+      '/settings/excel',
+      '/settings/excel/tasks/:taskId',
+      '/settings/excel/settings',
       '/settings/database-explorer',
     ]);
     const built = resolveAppClientContributions([
@@ -288,6 +300,11 @@ describe('app client routes', () => {
       { name: 'search', authorizedAs: null },
       // Phase 11: the record address notices carry; it forwards to the type's record page.
       { name: 'recordForward', authorizedAs: null },
+      // Phase 12: the person's own Excel history, its task drawer and the import page; the server answers only the
+      // caller's own tasks and checks the type's import action (.agents/rules/import-export.md).
+      { name: 'excel', authorizedAs: null },
+      { name: 'excelTask', authorizedAs: null },
+      { name: 'excelImport', authorizedAs: null },
       { name: 'settingsHome', authorizedAs: null },
       ...USERS_AND_ROLES,
       // Application change: System settings → Organisation (docs/design/organization.md).
@@ -326,6 +343,10 @@ describe('app client routes', () => {
       { name: 'processDelegations', authorizedAs: 'settings:process' },
       { name: 'processRuns', authorizedAs: 'settings:process' },
       { name: 'processRun', authorizedAs: 'settings:process' },
+      // Phase 12: System settings → Nhập và xuất Excel, everyone's history and the row limit.
+      { name: 'excelAdminHistory', authorizedAs: 'settings:erp.excel' },
+      { name: 'excelAdminTask', authorizedAs: 'settings:erp.excel' },
+      { name: 'excelAdminSettings', authorizedAs: 'settings:erp.excel' },
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
     ]);
     for (const loader of componentLoadersIn(built.routes))

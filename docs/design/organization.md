@@ -1,6 +1,7 @@
 # Thiết kế tổ chức: đơn vị, trưởng, phó, thành viên
 
-Trạng thái: đang bàn, chưa làm. Các quyết định chốt ngày 2026-11-20.
+Trạng thái: đã làm (giai đoạn 5, 2026-11-21), giao diện làm lại sau rà soát UX cùng ngày; chỗ đi khác tài liệu này ở
+[build-decisions.md](build-decisions.md) giai đoạn 5 và "Làm lại Tổ chức". Các quyết định chốt ngày 2026-11-20.
 
 Module tổ chức cho biết mỗi người thuộc đơn vị nào và ai là trưởng, phó của từng đơn vị. Bốn nơi dùng nó:
 

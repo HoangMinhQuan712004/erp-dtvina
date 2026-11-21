@@ -1,4 +1,8 @@
-import { ApiClientError, useApiClient, type ApiClient } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  useApiClient,
+  type ApiClient,
+} from '@nocobase/app-client';
 import { useQuery } from '@tanstack/react-query';
 
 /**
@@ -81,7 +85,11 @@ export interface PlanItem {
 export interface PreviewPage {
   readonly items: readonly PlanItem[];
   readonly total: number;
-  readonly columns: readonly { readonly key: string; readonly title: string; readonly line?: string }[];
+  readonly columns: readonly {
+    readonly key: string;
+    readonly title: string;
+    readonly line?: string;
+  }[];
 }
 
 export interface ImportRecord {
@@ -93,9 +101,14 @@ export interface ImportRecord {
   readonly sort: number;
 }
 
-export const ACTIVE_STATUSES: readonly ExcelTaskStatus[] = ['queued', 'running', 'undoing'];
-export const isActive = (task: Pick<ExcelTask, 'status'> | undefined): boolean =>
-  !!task && ACTIVE_STATUSES.includes(task.status);
+export const ACTIVE_STATUSES: readonly ExcelTaskStatus[] = [
+  'queued',
+  'running',
+  'undoing',
+];
+export const isActive = (
+  task: Pick<ExcelTask, 'status'> | undefined,
+): boolean => !!task && ACTIVE_STATUSES.includes(task.status);
 
 /** The badge tone of a task's status: each its own colour (docs/design/table.md, item 4). */
 export const STATUS_TONE: Readonly<
@@ -128,7 +141,10 @@ export function useExcelTask(id: string | undefined) {
 }
 
 /** Saves a response body as a file, under the name the page gives it. */
-export async function saveStream(stream: ReadableStream<Uint8Array>, fileName: string): Promise<void> {
+export async function saveStream(
+  stream: ReadableStream<Uint8Array>,
+  fileName: string,
+): Promise<void> {
   const blob = await new Response(stream).blob();
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -142,18 +158,28 @@ export async function saveStream(stream: ReadableStream<Uint8Array>, fileName: s
 }
 
 /** Downloads a task's export or uploaded file (`file`), or an import's error file (`errors`). */
-export async function downloadTaskFile(api: ApiClient, task: ExcelTask, which: 'file' | 'errors'): Promise<void> {
+export async function downloadTaskFile(
+  api: ApiClient,
+  task: ExcelTask,
+  which: 'file' | 'errors',
+): Promise<void> {
   const name = task.fileName ?? 'export.xlsx';
   await saveStream(
-    await api.stream({ path: `excel/tasks/${encodeURIComponent(task.id)}/${which}` }),
+    await api.stream({
+      path: `excel/tasks/${encodeURIComponent(task.id)}/${which}`,
+    }),
     which === 'errors' ? name.replace(/(\.xlsx)?$/u, '-errors.xlsx') : name,
   );
 }
 
 /** The `reason` of a refusal, and its `metadata`, from the server's standard error body. */
-export function refusalOf(error: unknown): { reason?: string; metadata: Record<string, string> } {
+export function refusalOf(error: unknown): {
+  reason?: string;
+  metadata: Record<string, string>;
+} {
   if (!(error instanceof ApiClientError)) return { metadata: {} };
-  const payload = error.payload as { error?: { metadata?: Record<string, string> } } | undefined;
+  const payload = error.payload as
+    { error?: { metadata?: Record<string, string> } } | undefined;
   return { reason: error.reason, metadata: payload?.error?.metadata ?? {} };
 }
 
@@ -165,11 +191,18 @@ export function valueText(
 ): string {
   if (value === null || value === undefined || value === '') return words.empty;
   if (typeof value === 'boolean') return value ? words.yes : words.no;
-  if (typeof value === 'number') return new Intl.NumberFormat(locale).format(value);
+  if (typeof value === 'number')
+    return new Intl.NumberFormat(locale).format(value);
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value))
-    return new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
+    return new Intl.DateTimeFormat(locale, {
+      dateStyle: 'short',
+      timeZone: 'UTC',
+    }).format(new Date(`${value}T00:00:00Z`));
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/u.test(value))
-    return new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+    return new Intl.DateTimeFormat(locale, {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    }).format(new Date(value));
   if (typeof value === 'string') return value;
   return JSON.stringify(value);
 }
@@ -177,8 +210,8 @@ export function valueText(
 /** The Excel rows of a record as "4" or "4–6". */
 export function rowsText(rows: readonly number[]): string {
   if (!rows.length) return '';
-  const first = rows[0]!;
-  const last = rows[rows.length - 1]!;
+  const first = rows[0];
+  const last = rows[rows.length - 1];
   return first === last ? String(first) : `${first}–${last}`;
 }
 
@@ -189,6 +222,11 @@ export function useExcelTypes() {
     queryKey: ['excel-types'],
     staleTime: 60_000,
     queryFn: async ({ signal }) =>
-      (await api.request<{ data: ExcelType[] }>({ path: 'excel/types', signal })).data,
+      (
+        await api.request<{ data: ExcelType[] }>({
+          path: 'excel/types',
+          signal,
+        })
+      ).data,
   });
 }

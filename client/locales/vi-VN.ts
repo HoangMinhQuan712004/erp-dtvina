@@ -349,6 +349,7 @@ const viVN: AppResource = {
         memberAdd: 'Thêm thành viên',
         memberRemove: 'Bỏ thành viên',
         primarySet: 'Đặt đơn vị chính',
+        intake: 'Đổi cách nhận việc của đơn vị',
       },
       permission: {
         roleCreate: 'Tạo vai trò',
@@ -435,6 +436,22 @@ const viVN: AppResource = {
         overdue: 'Quá hạn duyệt',
         delegate: 'Chuyển việc cho người được uỷ quyền',
       },
+      work: {
+        create: 'Sinh việc',
+        dispatch: 'Chia việc',
+        selfAssign: 'Tự nhận làm',
+        claim: 'Nhận việc',
+        return: 'Trả lại việc',
+        takeBack: 'Lấy lại việc',
+        split: 'Tách dòng việc',
+        done: 'Xong việc',
+        cancel: 'Huỷ việc',
+        reopen: 'Mở lại việc',
+        overdue: 'Việc quá hạn',
+        escalate: 'Báo việc quá hạn lên trên',
+        requeue: 'Việc về hàng chờ',
+        stepUpdate: 'Sửa bước phân việc',
+      },
       record: {
         transition: 'Đổi trạng thái',
         attach: 'Đính kèm tệp',
@@ -452,6 +469,7 @@ const viVN: AppResource = {
     },
     objectTypes: {
       process: { parameters: 'Tham số quy trình' },
+      work: { step: 'Bước phân việc' },
       approval: {
         flow: 'Luồng duyệt',
         delegation: 'Uỷ quyền duyệt',
@@ -662,7 +680,12 @@ const viVN: AppResource = {
       archived: 'Đã lưu trữ',
       archivedAbove: 'Cấp trên đã lưu trữ',
     },
-    tabs: { overview: 'Tổng quan', members: 'Thành viên', roles: 'Vai trò' },
+    tabs: {
+      overview: 'Tổng quan',
+      members: 'Thành viên',
+      roles: 'Vai trò',
+      work: 'Nhận việc',
+    },
     tree: {
       label: 'Cây đơn vị',
       search: 'Tìm theo tên, mã hoặc trưởng',
@@ -1921,6 +1944,309 @@ const viVN: AppResource = {
       },
     },
   },
+  // Work assignment, "Phân việc" (phase 10; .agents/rules/assignment.md).
+  assignment: {
+    make: 'Lập {{target}} từ {{source}}',
+    retry: 'Thử lại',
+    cancel: 'Huỷ',
+    failed: 'Chưa làm được. Thử lại.',
+    overdue: 'Quá hạn',
+    dueIn_one: 'còn {{count}} giờ',
+    dueIn_other: 'còn {{count}} giờ',
+    dueLate_one: 'quá {{count}} giờ',
+    dueLate_other: 'quá {{count}} giờ',
+    linesCount_one: '{{count}} dòng',
+    linesCount_other: '{{count}} dòng',
+    linesList: 'Dòng {{lines}}',
+    status: {
+      queued: 'Trong hàng chờ',
+      assigned: 'Đã giao',
+      done: 'Xong',
+      cancelled: 'Đã huỷ',
+    },
+    fields: {
+      source: 'Chứng từ nguồn',
+      unit: 'Đơn vị',
+      assignee: 'Người được giao',
+      arrived: 'Đến lúc',
+      dispatchDue: 'Hạn chia',
+      workDue: 'Hạn làm',
+      lines: 'Các dòng',
+      returnReason: 'Lý do trả lại',
+    },
+    actions: {
+      label: 'Thao tác với việc',
+      create: 'Lập {{target}}',
+      claim: 'Nhận',
+      dispatch: 'Chia cho…',
+      selfAssign: 'Tự làm',
+      split: 'Tách dòng',
+      giveBack: 'Trả lại',
+      takeBack: 'Chia lại',
+    },
+    done: {
+      claim: 'Bạn đã nhận việc.',
+      selfAssign: 'Bạn đã nhận làm việc này.',
+      split: 'Các dòng đã chọn thành việc mới trong hàng chờ.',
+      giveBack: 'Đã trả lại việc.',
+      takeBack: 'Đã lấy việc về hàng chờ để chia lại.',
+    },
+    giveBack: {
+      title: 'Trả lại việc',
+      description:
+        'Việc về hàng chờ của đơn vị đã giao cho bạn, người điều phối của đơn vị đó sẽ chia lại.',
+      reason: 'Lý do',
+    },
+    split: {
+      title: 'Tách dòng',
+      description:
+        'Các dòng bạn chọn thành một việc riêng trong cùng hàng chờ; các dòng còn lại ở lại việc này.',
+      line: 'Dòng {{position}}',
+      picked: 'Đã chọn {{count}}/{{total}} dòng',
+    },
+    dispatch: {
+      title: 'Chia cho…',
+      description_one:
+        'Chọn người hoặc đơn vị trực thuộc nhận {{count}} việc đã chọn.',
+      description_other:
+        'Chọn người hoặc đơn vị trực thuộc nhận {{count}} việc đã chọn.',
+      search: 'Tìm người hoặc đơn vị',
+      none: 'Không có ai để chia.',
+      units: 'Đơn vị trực thuộc',
+      people: 'Người',
+      dispatcher: 'Người điều phối',
+      openCount_one: '{{count}} việc chưa xong',
+      openCount_other: '{{count}} việc chưa xong',
+      done: 'Đã chia cho {{name}}.',
+      failed: 'Chưa tải được danh sách người nhận.',
+    },
+    inbox: {
+      kind: 'Phân việc',
+      mineTitle: 'Việc giao cho tôi',
+      fromUnit: 'Từ {{unit}}',
+      back: 'Về danh sách',
+      pickTitle: 'Chọn một việc',
+      pickDescription: 'Chứng từ nguồn, hạn và các thao tác hiện ở đây.',
+      failed: 'Chưa tải được việc.',
+      more: 'Xem thêm',
+      sourcePaused: 'Nguồn đang tạm dừng',
+      views: 'Cách xem việc',
+      view: {
+        mine: 'Của tôi',
+        queue: 'Hàng chờ',
+        done: 'Đã xong',
+      },
+      empty: {
+        mine: {
+          title: 'Chưa có việc giao cho bạn',
+          description: 'Việc được giao cho bạn hiện ở đây, cạnh việc duyệt.',
+        },
+        queue: {
+          title: 'Hàng chờ trống',
+          description: 'Việc đang chờ chia ở các đơn vị của bạn hiện ở đây.',
+        },
+        done: {
+          title: 'Chưa có việc nào xong',
+          description: 'Việc bạn đã làm xong, hoặc đã bị huỷ, hiện ở đây.',
+        },
+      },
+    },
+    queue: {
+      unitFilter: 'Đơn vị',
+      allUnits: 'Mọi đơn vị',
+      selection: 'Việc đã chọn',
+      picked_one: 'Đã chọn {{count}} việc',
+      picked_other: 'Đã chọn {{count}} việc',
+      actions: 'Thao tác',
+      oneUnit: 'Chọn việc của cùng một đơn vị để chia một lần.',
+      pickAll: 'Chọn tất cả',
+      pick: 'Chọn: lập {{target}} từ {{source}}',
+      returned: 'Bị trả lại',
+      columns: {
+        work: 'Việc',
+        due: 'Đến lúc, hạn chia',
+      },
+    },
+    steps: {
+      title: 'Phân việc',
+      hint: 'Các bước sinh việc lập chứng từ phía dưới. Bước đang tắt thì ai có quyền Tạo tự lập từ nút "Tạo".',
+      when: 'Sinh việc khi nguồn ở trạng thái {{status}}',
+      deadlines: 'Hạn chia {{dispatch}}, hạn làm {{work}}',
+      hours_one: '{{count}} giờ',
+      hours_other: '{{count}} giờ',
+      noDeadline: 'không có',
+      on: 'Đang bật',
+      off: 'Đang tắt',
+      edit: 'Sửa',
+      editDescription:
+        'Bước này có sinh việc không, việc gửi về đâu, và hai hạn.',
+      enabled: 'Sinh việc ở bước này',
+      target: 'Việc gửi về',
+      rules: {
+        fixed: {
+          title: 'Một đơn vị cố định',
+          description: 'Mọi việc gửi về đơn vị chọn ở đây.',
+        },
+        field: {
+          title: 'Theo trường đơn vị trên nguồn',
+          description: 'Đơn vị được chọn ở một trường của chứng từ nguồn.',
+        },
+        sourceUnit: {
+          title: 'Đơn vị của chứng từ nguồn',
+          description: 'Đơn vị ghi trên chứng từ nguồn.',
+        },
+        fixedTo: 'Về {{unit}}',
+        fixedNone: 'Chưa chọn đơn vị',
+        fieldOf: 'Về đơn vị ở trường {{field}}',
+      },
+      unit: 'Đơn vị',
+      unitRequired: 'Chọn đơn vị nhận việc.',
+      field: 'Trường đơn vị',
+      fieldPick: 'Chọn trường',
+      fieldRequired: 'Chọn trường chứa đơn vị.',
+      dispatchDue: 'Hạn chia (giờ)',
+      workDue: 'Hạn làm (giờ)',
+      hoursHint: 'Số giờ tròn; để trống là không nhắc.',
+      hoursInvalid: 'Số giờ tròn từ 1 đến 8760.',
+      laterOnly:
+        'Thay đổi áp cho việc sinh ra sau khi lưu; việc đã có giữ cài đặt cũ.',
+      save: 'Lưu',
+      saved: 'Đã lưu bước phân việc.',
+    },
+    intake: {
+      mode: 'Cách nhận việc',
+      hint: 'Việc gửi về đơn vị này được nhận theo cách dưới đây. Đổi cách nhận chỉ áp cho việc đến sau; việc đang trong hàng chờ giữ nguyên.',
+      modes: {
+        dispatch: {
+          title: 'Điều phối',
+          description:
+            'Việc vào hàng chờ của đơn vị; người điều phối chia cho một thành viên hoặc một đơn vị trực thuộc.',
+        },
+        direct: {
+          title: 'Giao thẳng',
+          description: 'Mọi việc tự giao cho một người đặt sẵn ở đây.',
+        },
+        auto: {
+          title: 'Chia tự động',
+          description:
+            'Máy giao từng việc cho một thành viên, lần lượt từng người hoặc cho người đang ít việc nhất.',
+        },
+        pool: {
+          title: 'Hàng chờ chung',
+          description:
+            'Mọi thành viên thấy hàng chờ; ai bấm Nhận trước thì việc thành của người đó.',
+        },
+      },
+      assignee: 'Người nhận việc',
+      assigneeRequired: 'Chọn người nhận việc.',
+      assigneeHint:
+        'Khi người này đang nghỉ và có uỷ quyền duyệt, việc mới đi theo người được uỷ quyền.',
+      autoMode: 'Kiểu chia',
+      autoModes: {
+        roundRobin: {
+          title: 'Xoay vòng',
+          description: 'Lần lượt từng người, theo thứ tự bên dưới.',
+        },
+        leastOpen: {
+          title: 'Ít việc nhất',
+          description:
+            'Cho người có ít việc chưa xong nhất, tính mọi loại; bằng nhau thì người đứng trước theo thứ tự bên dưới.',
+        },
+      },
+      autoAssignees: 'Người nhận',
+      autoAssigneesPicked_one: 'Đã chọn {{count}} người, theo thứ tự này.',
+      autoAssigneesPicked_other: 'Đã chọn {{count}} người, theo thứ tự này.',
+      everyMember:
+        'Chưa chọn ai: chia cho mọi thành viên đang hoạt động, theo thứ tự bên dưới.',
+      noMembers: 'Đơn vị chưa có thành viên.',
+      moveUp: 'Đưa {{name}} lên',
+      moveDown: 'Đưa {{name}} xuống',
+      dispatchers: 'Người điều phối',
+      dispatchersHint:
+        'Trưởng và phó đơn vị mặc định là người điều phối. Thêm người khác cùng chia hàng chờ, xử lý việc bị trả lại và chia lại.',
+      defaultDispatcher: 'Trưởng hoặc phó',
+      noLeader: 'Đơn vị chưa có trưởng hay phó.',
+      extraDispatchers: 'Người điều phối thêm',
+      noExtra: 'Không có ai thêm',
+      save: 'Lưu',
+      saved: 'Đã lưu cách nhận việc.',
+      laterOnly: 'Áp cho việc đến sau khi lưu.',
+      failed: 'Chưa tải được cách nhận việc của đơn vị.',
+    },
+    errors: {
+      ITEM_NOT_FOUND: 'Việc này không phải của bạn, hoặc không còn nữa.',
+      ITEM_TAKEN: 'Việc đã có người nhận.',
+      ITEM_NOT_OPEN: 'Việc này đã xong hoặc đã huỷ.',
+      NOT_ALLOWED: 'Chỉ người điều phối của đơn vị đang giữ việc mới làm được.',
+      REASON_REQUIRED: 'Ghi lý do trả lại.',
+      TARGET_INVALID: 'Người hoặc đơn vị này không nhận được việc.',
+      LINES_INVALID: 'Chọn một số dòng, không chọn hết.',
+      STEP_NOT_FOUND: 'Bước này không còn nữa.',
+      STEP_INVALID: 'Kiểm lại nơi gửi việc và các hạn.',
+      STEP_CONFLICT: 'Có người vừa lưu bước này. Đã tải lại.',
+      INTAKE_INVALID:
+        'Kiểm lại người nhận Giao thẳng và người nhận Chia tự động: phải là thành viên của đơn vị.',
+      WORK_NOT_ASSIGNED: 'Việc này đã giao cho người khác.',
+    },
+    templates: {
+      contributor: 'Phân việc',
+      category: 'Phân việc',
+      businessRule:
+        'Gửi khi một bước quy trình sinh việc; chỉ gồm loại chứng từ, số chứng từ nguồn, đơn vị và hạn, không đưa giá trị trường nào.',
+      languagePolicy:
+        'Viết bằng ngôn ngữ mặc định của ứng dụng cho mọi người nhận.',
+      variables: {
+        target: 'Loại chứng từ cần lập',
+        source: 'Loại chứng từ nguồn',
+        number: 'Số chứng từ nguồn',
+        unit: 'Đơn vị',
+        due: 'Hạn',
+        actor: 'Người trả lại hoặc lấy lại việc',
+      },
+      queued: {
+        name: 'Có việc mới trong hàng chờ',
+        trigger: 'Việc vào hàng chờ của một đơn vị',
+        recipients:
+          'Người điều phối của đơn vị, hoặc mọi thành viên ở Hàng chờ chung',
+      },
+      assigned: {
+        name: 'Được giao việc',
+        trigger: 'Việc được giao cho một người',
+        recipients: 'Người được giao',
+      },
+      returned: {
+        name: 'Việc bị trả lại',
+        trigger: 'Người được giao trả lại việc',
+        recipients: 'Người điều phối của đơn vị',
+      },
+      takenBack: {
+        name: 'Việc bị lấy lại',
+        trigger: 'Người điều phối lấy lại việc để chia lại (chỉ Hộp thư)',
+        recipients: 'Người đang giữ việc',
+      },
+      cancelled: {
+        name: 'Việc bị huỷ',
+        trigger: 'Chứng từ nguồn bị huỷ hoặc đóng',
+        recipients: 'Người đang giữ việc',
+      },
+      dispatchOverdue: {
+        name: 'Quá hạn chia',
+        trigger: 'Việc nằm trong hàng chờ quá hạn chia',
+        recipients: 'Người điều phối của đơn vị',
+      },
+      workOverdue: {
+        name: 'Quá hạn làm',
+        trigger: 'Việc đã giao quá hạn làm mà chưa xong',
+        recipients: 'Người được giao',
+      },
+      escalated: {
+        name: 'Báo việc quá hạn lên trên',
+        trigger: 'Việc vẫn chưa chia hoặc chưa xong một hạn sau lần nhắc',
+        recipients:
+          'Trưởng đơn vị cấp trên (hạn chia) hoặc người điều phối (hạn làm)',
+      },
+    },
+  },
   errorCode: {
     label: 'Mã lỗi: {{code}}',
     copy: 'Sao chép mã lỗi',
@@ -2566,6 +2892,21 @@ const viVN: AppResource = {
           comment: 'đã cho ý kiến',
           remind: 'đã nhắc duyệt',
         },
+        work: {
+          create: 'đã sinh việc lập tiếp',
+          dispatch: 'đã chia việc',
+          selfAssign: 'đã tự nhận làm',
+          claim: 'đã nhận việc',
+          return: 'đã trả lại việc',
+          takeBack: 'đã lấy lại việc',
+          split: 'đã tách dòng việc',
+          done: 'đã xong việc',
+          cancel: 'đã huỷ việc',
+          reopen: 'đã mở lại việc',
+          requeue: 'đã đưa việc về hàng chờ',
+          overdue: 'đã báo việc quá hạn',
+          escalate: 'đã báo việc quá hạn lên cấp trên',
+        },
       },
     },
   },
@@ -2668,7 +3009,8 @@ const viVN: AppResource = {
       selectedLabel_one: '{{title}}: {{count}} dòng đã chọn',
       selectedLabel_other: '{{title}}: {{count}} dòng đã chọn',
       dialogTitle: 'Xuất Excel',
-      dialogDescription: 'File có đúng các dòng và cột bạn đang thấy, cùng thứ tự.',
+      dialogDescription:
+        'File có đúng các dòng và cột bạn đang thấy, cùng thứ tự.',
       background:
         'File lớn được tạo ở chế độ chạy nền: bạn có thể đóng cửa sổ này, Hộp thư sẽ báo khi file sẵn sàng.',
       failed: 'Lần xuất dừng vì lỗi.',
@@ -2688,7 +3030,8 @@ const viVN: AppResource = {
       kindDocument: 'Chứng từ',
       title: 'Nhập {{title}}',
       titlePlain: 'Nhập Excel',
-      description: 'Mỗi dòng được khớp theo mã: mã đã có thì cập nhật bản ghi đó, mã chưa có thì thêm mới.',
+      description:
+        'Mỗi dòng được khớp theo mã: mã đã có thì cập nhật bản ghi đó, mã chưa có thì thêm mới.',
       steps: 'Các bước nhập',
       step: { file: 'Chọn file', preview: 'Xem trước', run: 'Nhập' },
       reading: 'Đang đọc file…',
@@ -2696,17 +3039,20 @@ const viVN: AppResource = {
       limits: 'Chỉ nhận .xlsx, tối đa {{max}} dòng mỗi lần',
       choose: 'Chọn file',
       templateTitle: 'File mẫu',
-      templateHint: 'Chỉ có những cột bạn được nhập, mỗi cột có dòng hướng dẫn và ghi rõ có bắt buộc hay không.',
+      templateHint:
+        'Chỉ có những cột bạn được nhập, mỗi cột có dòng hướng dẫn và ghi rõ có bắt buộc hay không.',
       template: 'Tải file mẫu',
       templateSuffix: 'file-mau',
       rulesTitle: 'Luật nhập',
       ruleKey: 'Khớp theo mã: mã đã có thì cập nhật, mã mới thì thêm.',
       ruleEmpty: 'Ô trống nghĩa là giữ nguyên giá trị cũ.',
       ruleLines: 'Một dòng hàng lỗi thì cả chứng từ bị bỏ.',
-      ruleSubmitted: 'Chứng từ đã gửi duyệt hoặc đã duyệt thì không cập nhật được.',
+      ruleSubmitted:
+        'Chứng từ đã gửi duyệt hoặc đã duyệt thì không cập nhật được.',
     },
     preview: {
-      summary: '{{file}}: đã đọc {{rows}} dòng. Chưa ghi gì cho tới khi bạn bấm nhập.',
+      summary:
+        '{{file}}: đã đọc {{rows}} dòng. Chưa ghi gì cho tới khi bạn bấm nhập.',
       ignored: 'Các cột không được nhập: {{columns}}',
       tabs: 'Kết quả xem trước',
       outcome: {
@@ -2769,8 +3115,10 @@ const viVN: AppResource = {
     },
     run: {
       label: 'Lần nhập #{{seq}}: {{title}}',
-      result: 'Thêm {{created}}, cập nhật {{updated}}, không đổi {{unchanged}}, không nhập {{failed}}.',
-      background: 'Việc nhập chạy nền: bạn có thể rời trang này, Hộp thư sẽ báo khi xong.',
+      result:
+        'Thêm {{created}}, cập nhật {{updated}}, không đổi {{unchanged}}, không nhập {{failed}}.',
+      background:
+        'Việc nhập chạy nền: bạn có thể rời trang này, Hộp thư sẽ báo khi xong.',
       submitted: 'Đã gửi duyệt {{submitted}}, không gửi được {{failed}}.',
       open: 'Mở lần nhập',
       again: 'Nhập file khác',
@@ -2800,7 +3148,8 @@ const viVN: AppResource = {
       updated: 'cập nhật {{count}}',
       failed: 'không nhập {{count}}',
       undoneCounts: 'hoàn tác {{undone}}, giữ nguyên {{skipped}}',
-      failedMessage: 'Đã dừng vì lỗi. Thử lại, hoặc nhờ quản trị xem log của máy chủ.',
+      failedMessage:
+        'Đã dừng vì lỗi. Thử lại, hoặc nhờ quản trị xem log của máy chủ.',
     },
     undo: {
       action: 'Hoàn tác lần nhập',
@@ -2832,25 +3181,30 @@ const viVN: AppResource = {
       download: 'Không tải được file.',
       TASK_NOT_FOUND: 'Lần xuất hoặc nhập này không còn.',
       ACTION_DENIED: 'Bạn không được làm việc này trên loại này.',
-      KEY_SCOPE_NOT_SUPPORTED: 'Xuất và nhập cần phiên đăng nhập hoặc API key không giới hạn.',
+      KEY_SCOPE_NOT_SUPPORTED:
+        'Xuất và nhập cần phiên đăng nhập hoặc API key không giới hạn.',
       FILE_MISSING: 'Hãy chọn file.',
       FILE_UNREADABLE: 'Đây không phải file .xlsx đọc được.',
-      FILE_LAYOUT: 'File không có dòng nào ghi tên các cột của file mẫu. Hãy bắt đầu từ Tải file mẫu hoặc Xuất để sửa.',
+      FILE_LAYOUT:
+        'File không có dòng nào ghi tên các cột của file mẫu. Hãy bắt đầu từ Tải file mẫu hoặc Xuất để sửa.',
       FILE_EMPTY: 'File không có dòng dữ liệu nào.',
       TOO_MANY_ROWS: 'Mỗi lần nhập tối đa {{max}} dòng. Hãy chia nhỏ file.',
       FILE_TOO_LARGE: 'File lớn hơn {{maxMb}} MB.',
       INVALID_SETTING: 'Giá trị này không được phép.',
-      NOT_PREVIEWED: 'Lần nhập này đã chạy hoặc bản xem trước đã hết hạn. Hãy tải file lên lại.',
+      NOT_PREVIEWED:
+        'Lần nhập này đã chạy hoặc bản xem trước đã hết hạn. Hãy tải file lên lại.',
       NOTHING_TO_IMPORT: 'Không có gì được thêm hay thay đổi.',
       NOT_UNDOABLE: 'Chỉ hoàn tác được lần nhập đã xong, và chỉ một lần.',
       FILE_GONE: 'File không còn được lưu.',
     },
     admin: {
       title: 'Nhập và xuất Excel',
-      description: 'Lịch sử xuất, nhập của mọi người và giới hạn số dòng mỗi lần nhập',
+      description:
+        'Lịch sử xuất, nhập của mọi người và giới hạn số dòng mỗi lần nhập',
       historyTab: 'Lịch sử',
       settingsTab: 'Cài đặt',
-      historyDescription: 'Các lần xuất và nhập của mọi người. Người có quyền hoàn tác được hoàn tác lần nhập của bất kỳ ai.',
+      historyDescription:
+        'Các lần xuất và nhập của mọi người. Người có quyền hoàn tác được hoàn tác lần nhập của bất kỳ ai.',
       settingsDescription: 'Mỗi lần nhập nhận tối đa bao nhiêu dòng.',
       maxRows: 'Số dòng tối đa mỗi lần nhập',
       maxRowsHint: 'Từ 1 đến 50.000. Mặc định 5.000.',
@@ -2872,8 +3226,10 @@ const viVN: AppResource = {
       contributor: 'Nhập và xuất Excel',
       category: 'Nhập và xuất Excel',
       recipients: 'Người đã chạy',
-      businessRule: 'Chỉ gửi vào Hộp thư. Chỉ có loại, các con số và link tới lần chạy, không bao giờ có giá trị trong file.',
-      languagePolicy: 'Viết bằng ngôn ngữ mặc định của ứng dụng cho mọi người nhận.',
+      businessRule:
+        'Chỉ gửi vào Hộp thư. Chỉ có loại, các con số và link tới lần chạy, không bao giờ có giá trị trong file.',
+      languagePolicy:
+        'Viết bằng ngôn ngữ mặc định của ứng dụng cho mọi người nhận.',
       variables: {
         type: 'Loại',
         seq: 'Số lần nhập',

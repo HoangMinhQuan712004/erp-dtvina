@@ -1,6 +1,6 @@
 # Nền tảng và vận hành
 
-Trạng thái: đang bàn, chưa làm. Những quyết định kỹ thuật dùng chung cho mọi phân hệ, rút ra khi rà các plugin và gói đã
+Trạng thái: đã làm (giai đoạn 2, 2026-11-21; chỗ đi khác ở [build-decisions.md](build-decisions.md)). Những quyết định kỹ thuật dùng chung cho mọi phân hệ, rút ra khi rà các plugin và gói đã
 cài (2026-11-21).
 
 ## Máy chủ và cơ sở dữ liệu

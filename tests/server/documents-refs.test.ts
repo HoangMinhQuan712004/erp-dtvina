@@ -138,13 +138,23 @@ test('lists name people and units, and pickers answer viewers without the direct
       },
     };
   };
-  // People by name through the Users service's own search (which keeps accents), id and name only.
+  // People by name, id and name only, ignoring accents and case like every other person picker (UX review F6).
   const people = await options(
     'ownerId',
     `search=${encodeURIComponent(`Tuấn ${tag}`)}`,
   );
   expect(people.status).toBe(200);
   expect(people.body.data).toEqual([{ id: ids['Tuấn'], name: `Tuấn ${tag}` }]);
+  expect(
+    (await options('ownerId', `search=${encodeURIComponent(`TUAN ${tag}`)}`))
+      .body.data,
+  ).toEqual([{ id: ids['Tuấn'], name: `Tuấn ${tag}` }]);
+  // Without a search: enabled people by name, id and name only.
+  const everyone = (await options('ownerId', '')).body.data ?? [];
+  expect(everyone.length).toBeGreaterThanOrEqual(2);
+  expect(everyone.every((person) => Object.keys(person).length === 2)).toBe(
+    true,
+  );
   // A business person field, and the ids a link carries.
   expect(
     (await options('reviewerId', `ids=${ids.Lan},${ids['Tuấn']}`)).body.data,
@@ -166,7 +176,7 @@ test('lists name people and units, and pickers answer viewers without the direct
     'FIELD_NOT_ALLOWED',
   ]);
   expect((await options('ownerId', 'search=x', tuan)).status).toBe(403);
-  expect(
-    (await testApp.request('/documents/A/options/ownerId')).status,
-  ).toBe(401);
+  expect((await testApp.request('/documents/A/options/ownerId')).status).toBe(
+    401,
+  );
 });

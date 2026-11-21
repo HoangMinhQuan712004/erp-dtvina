@@ -633,14 +633,10 @@ function RunHeading({
         <h2 className='text-lg leading-snug font-semibold break-words'>
           {`${t(item.typeTitle, { defaultValue: item.type })} ${item.number ?? ''}`.trim()}
         </h2>
-        <div className='flex flex-wrap items-center gap-2'>
-          <StatusBadge status={runDocumentStatus(item.status)}>
-            {t(runStatusKey(item.status))}
-          </StatusBadge>
-          <span className='text-sm text-muted-foreground'>
-            {t('approval.progress.roundN', { round: item.round })}
-          </span>
-        </div>
+        {/* The round's status is the progress block's first line, right below. */}
+        <span className='text-sm text-muted-foreground'>
+          {t('approval.progress.roundN', { round: item.round })}
+        </span>
       </div>
     </div>
   );

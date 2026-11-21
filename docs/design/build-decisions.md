@@ -536,7 +536,7 @@ dùng được làm điều kiện chỉ mục. Viết lại thành `occurredAt 
   - vai trò quản trị không giới hạn không có trong danh sách để gán cho đơn vị.
   - Lệch thiết kế: organization.md nói tab này cần "Người dùng: gán vai trò". Tôi dùng quyền Vai trò, vì API gán của
     plugin kiểm đúng quyền đó. Giai đoạn 6 có route bọc riêng thì sẽ đổi về đúng như thiết kế.
-- Tab Nhận việc để giai đoạn 10, như kế hoạch.
+- Tab Nhận việc để giai đoạn 10, như kế hoạch (đã làm, xem mục giai đoạn 10).
 - **Ô chọn người** (`user-picker.tsx`) dùng chung cho trưởng, phó, thành viên:
   - tìm trên server, 20 người mỗi lần;
   - chờ 250 ms sau phím cuối mới gửi; huỷ yêu cầu cũ khi gõ tiếp;
@@ -600,6 +600,10 @@ dùng được làm điều kiện chỉ mục. Viết lại thành `occurredAt 
     tử. Cả 6 đơn vị gốc đã tắt nên không còn tác dụng;
   - 18 người dùng `uitest…@example.test`, đã tắt hết;
   - vai trò thử đã xoá.
+
+  Đọc lại database ở giai đoạn 13 (2026-11-21, chỉ đọc): có 26 đơn vị `UIT…` (năm bộ 5 đơn vị, một bộ 1); gốc
+  `UIT0a520.1` và `UIT0c512.1` đã được bật lại lúc 07:23 và 07:55 (`org.unitActivate`), nên hai bộ đó còn hiệu lực;
+  `uitest-dat-9b1c2` vẫn đang bật, 17 tài khoản `uitest…` kia đã tắt.
 
   Bản sao database trước lần chạy thử ở
   `/tmp/claude-0/-root-jobs-erp2/8d93b5d3-e372-413c-b230-862b70309cdc/scratchpad/database.before-phase5-ui.sqlite`.
@@ -976,7 +980,8 @@ server còn thiếu.
     ghi trả về, nên mã trong nhóm bị ẩn không bao giờ được gọi tên.
   - Client: `useDocumentSources(type, unitField)` thay cho đọc endpoint Tổ chức; ô trong bảng hiện tên từ `refs`.
   - Giới hạn: tìm người đi qua bộ tìm của plugin Users, bộ này phân biệt dấu ("Tuấn" ra, "tuan" không ra). Tìm đơn vị
-    thì không dấu. Muốn tìm người không dấu thì phải sửa ở plugin, nên tôi chưa làm.
+    thì không dấu. Muốn tìm người không dấu thì phải sửa ở plugin, nên tôi chưa làm. (Đã gỡ ở giai đoạn 13: endpoint
+    gợi ý dùng chỉ mục người không dấu của app, `server/users/directory.ts`, không cần sửa plugin.)
 - Kiểm: tsc client, eslint và prettier trên các file đã đổi; vitest 28 file liên quan (215 test) do session UI chạy,
   session chính chạy lại 5 file (47 test) và `document-list.test.tsx` sau khi nối `refs` (11 test, thêm test tên từ
   `refs` và không gọi endpoint Tổ chức); `tests/server/documents-refs.test.ts` mới. **Chưa kiểm trên trình duyệt** vì
@@ -1469,8 +1474,80 @@ Kế hoạch và mẫu tham khảo ở [approval.md](approval.md), phần "Giao 
 - **Kiểm tra màn hình có dữ liệu**: cơ sở dữ liệu dev chưa có loại chứng từ, nên
   `storage/ui-workflow/approval-ui/check/check-mocked.mjs` trả các endpoint duyệt và quy trình bằng phản hồi chụp từ
   server thật trên loại thử A, rồi kiểm từng phần tử ở iPhone 13, iPad dọc, iPad ngang và 1440.
+- **Hoàn thiện (2026-11-21, phiên tiếp nối)**: sơ đồ quy trình ở trang một loại và ở chi tiết lần chạy bỏ khung cao cố
+  định: khung cũ cắt mất các bước dưới, còn `LifecycleDiagram` vốn tự tính chiều cao để hiện đủ sơ đồ. Bước `$create`
+  trong lịch sử hiện là "Tạo". Chi tiết một lần gửi trong Hộp thư có tiêu đề loại và số chứng từ, lấy từ danh sách
+  "Tôi đã gửi" của loại đó (endpoint tiến trình không có số; không đổi hợp đồng của nó vì trang chứng từ đang dùng).
 - **Chưa làm được**: không vận hành được ERPNext để đối chiếu (container dừng, đăng nhập bị chặn); tham khảo dựa trên
   các mẫu đã thu.
+
+## Giai đoạn 10. Phân việc
+
+Mã ở `server/assignment/` (`service.ts` là `AssignmentService`, `notify.ts` thông báo và mẫu thông báo), provider
+`server/providers/assignment.ts`, API `server/routes/assignment.ts`, migration `202611212200_create_assignment`. Giao
+diện ở `client/components/assignment/`, `client/pages/assignment/`, tab Nhận việc
+(`client/pages/settings/organization/unit-intake.tsx`) và mục Phân việc của Quy trình
+(`client/pages/settings/process/work-steps.tsx`). Quy tắc cho agent sau ở
+[.agents/rules/assignment.md](../../.agents/rules/assignment.md).
+
+**Còn mở, tự chốt (theo kế hoạch):**
+
+- **Giao thẳng cho người đang nghỉ**: nếu người đó đang có uỷ quyền duyệt còn hiệu lực (khớp loại nguồn hoặc loại đích
+  khi uỷ quyền giới hạn loại), việc mới đi theo người được uỷ quyền, đúng một bước, không đi tiếp nếu người đó cũng uỷ
+  quyền. Không có uỷ quyền thì vào chính người đó. Người được giao (hoặc người được uỷ quyền) bị tắt tài khoản thì việc
+  vào hàng chờ Điều phối của đơn vị. Nhật ký `work.create` ghi `how: delegate`.
+- **Tách theo số lượng trong một dòng**: chưa làm. Chỉ tách theo dòng nguyên.
+- **Báo cáo khối lượng việc theo người, theo đơn vị**: chưa làm. "Chia cho…" và tab Nhận việc đã hiện số việc chưa
+  xong của từng người.
+
+**Chốt thêm khi làm:**
+
+- **Chỗ cắm**: phần thực hiện của một loại khai `work: { on?, splitLines? }` (`on` mặc định Đã duyệt). Bộ máy quy trình
+  gọi `WorkGate.afterStep` trong transaction của mỗi bước; `DocumentService.create` gọi `prepareCreate` trước
+  transaction và `created` trong đó; xoá chứng từ dưới gọi `removed`; "Tạo ▾" hỏi `creatable`.
+- **Bước chưa bật, hoặc nguồn không ghi đơn vị nào** (luật theo đơn vị nguồn hay theo trường mà trường trống, hoặc đơn
+  vị đã xoá) thì không sinh việc: ai có quyền Tạo và xem được nguồn thì tự lập, như trước giai đoạn 10.
+- **Khoá**: mọi thay đổi một việc khoá dòng `doc_registry` của nguồn rồi dòng `work_items` (`FOR UPDATE`, SQLite bỏ
+  qua), cùng thứ tự với bộ duyệt; ghi lại chỉ khi `seq` còn đúng bản đã đọc, sai thì 409 `ITEM_TAKEN` ("Việc đã có
+  người nhận"). Nhờ vậy SQLite cũng chặn được hai người bấm Nhận cùng lúc.
+- **Xoay vòng** giữ vị trí ở `orgUnits.intakeCursor`, ghi dưới khoá dòng đơn vị trong transaction của việc, không tăng
+  phiên bản tổ chức. Người ở vị trí cũ đã rời danh sách thì bắt đầu lại từ người đầu. **Ít việc nhất** đếm việc đang
+  giao (mọi loại) của mọi ứng viên trong một câu GROUP BY; bằng nhau thì theo thứ tự cố định của danh sách nhận (hoặc
+  thứ tự thành viên khi danh sách trống).
+- **Chia cho một người**: thành viên trực tiếp hoặc người điều phối của đơn vị đang giữ, đang hoạt động. **Chia cho
+  đơn vị**: chỉ đơn vị trực thuộc ngay dưới, còn hiệu lực; đơn vị đó nhận theo cách của nó.
+- **Chia lại** lấy việc về đơn vị cao nhất trên đường đi của việc mà người bấm điều phối; đường đi phía dưới bị cắt.
+- **Trả lại** luôn về hàng chờ Điều phối của đơn vị đã giao, dù đơn vị chọn cách nào, kèm lý do (bắt buộc, tối đa 500
+  ký tự); người điều phối thấy lý do trong Hàng chờ ("Bị trả lại") và ở chi tiết việc.
+- **Xong** khi chứng từ dưới được lập, kể cả Nháp. Chứng từ dưới bị huỷ hay bị xoá thì việc về Đã giao cho người cũ, hạn
+  làm tính lại từ lúc đó. Nguồn sang Tạm dừng: việc vẫn nằm đó, nhãn "Nguồn đang tạm dừng", nút Lập ẩn và server từ chối
+  lập. Nguồn Huỷ hoặc Đóng: việc chưa xong thành Đã huỷ, báo người đang giữ.
+- **Người rời đơn vị hoặc bị tắt**: không làm trong lúc ghi tổ chức (ghi tổ chức không biết tới việc), mà do lượt quét
+  mỗi phút: việc đã giao của người không còn là thành viên hay người điều phối của đơn vị đã giao, hoặc bị tắt, về hàng
+  chờ của đơn vị đó (`work.requeue`). Chậm tối đa một phút.
+- **Hạn và nhắc**: quá hạn thì nhắc (hạn chia: người điều phối; hạn làm: người được giao); quá thêm một hạn nữa thì báo
+  lên (hạn chia: trưởng đơn vị cấp trên; hạn làm: người điều phối). Mỗi lần quét tối đa 500 việc mỗi loại, mỗi việc một
+  transaction ngắn. Việc đổi chỗ thì hạn tính lại.
+- **Xem được nguồn**: `viewerUsers` của nguồn là người được giao của các việc chưa xong, `workUnits` là mọi đơn vị các
+  việc chưa xong đã đi qua; dựng lại sau mỗi thay đổi. Người điều phối (trưởng, phó, người điều phối thêm) xem nguồn qua
+  `workUnits`. Việc xong hoặc huỷ thì người đó thôi được xem qua luật này.
+- **Thông báo**: khoá `work:<việc>:<seq>:<loại>:<người>`, gửi sau commit; kênh theo bảng của assignment.md. Push qua
+  hook `erp2.assignment`, bỏ khi việc không còn liên quan tới người nhận.
+- **Hộp thư**: khung Hộp thư chỉ có hai tab Tất cả và Cần làm, nên Hàng chờ là một cách xem trong mục "Phân việc" của
+  bộ lọc loại (Của tôi, Hàng chờ, Đã xong), như ba cách xem của "Duyệt". Việc giao cho tôi là feed ở đầu, cạnh việc
+  duyệt. Hàng chờ chỉ hiện với người điều phối và thành viên đơn vị chọn Hàng chờ chung. Cột Hàng chờ gộp thành ba vì
+  cột danh sách của Hộp thư rộng 26rem: chọn, việc (nguồn, đơn vị, số dòng, bị trả lại), đến lúc và hạn chia. Menu Thao
+  tác có Chia cho…, Tự làm, Tách dòng (một việc, bước cho tách).
+- **Tab Nhận việc** ở Tổ chức: cách nhận, người nhận Giao thẳng, kiểu chia và danh sách người nhận Chia tự động (thứ
+  tự đổi bằng nút Lên/Xuống, kèm số việc chưa xong), người điều phối mặc định (trưởng, phó) và người điều phối thêm.
+  Đọc cần "Tổ chức: xem", lưu cần "Tổ chức: sửa".
+- **Khối Chứng từ liên quan** trên trang chứng từ đọc `GET /api/work/documents/:type/:id`; phần hiển thị thuộc phiên
+  trang chứng từ (giai đoạn 11).
+
+**Kiểm tra**: `tests/server/assignment.test.ts` (mọi tình huống của kế hoạch, cộng hiệu năng: đếm Hộp thư một câu, ít
+việc nhất một GROUP BY, quét 500 mỗi lượt) và `tests/database/assignment-migration.test.ts`, chạy trên SQLite và
+Postgres 17 (`erp2-spike-pg`). Màn hình kiểm bằng `storage/ui-workflow/assignment/check-mocked.mjs` (dữ liệu dạng thật
+cho `/api/work/*`, vì cơ sở dữ liệu dev chưa có loại chứng từ) ở iPhone 13, iPad dọc, iPad ngang và 1440.
 
 ## Sửa sau rà soát UX trang quản trị (2026-11-21): phần server
 
@@ -1591,12 +1668,17 @@ sửa. Giao diện do hai phiên UI làm, dựa trên các endpoint dưới đâ
 
 ### Không làm và dữ liệu thử
 
-- Không thêm cột `tone` cho đơn vị và vai trò.
+- Không thêm cột `tone` cho đơn vị và vai trò. (Đã thay bằng quyết định sau trong cùng ngày: migration
+  `202611212000_org_unit_tone` và `202611212100_role_profile_tone` thêm cột màu theo visual-language.md; đó là bản đang
+  chạy.)
 - Đã dọn qua API trên dev:
   - xoá ba người uxtest.chi, uxtest.binh, uxtest.dung và đơn vị UXT.KT.DEV, vì chúng chưa dùng;
   - giữ uxtest.an (đã đăng nhập, đang tắt);
   - giữ UXTcoty, UXT.KD, UXT.KT, UXT.RAC và tắt cả bốn, vì chúng có đơn vị con hoặc đã có người.
 - Dữ liệu `uitest…` và "Phòng N (thử …)" của phiên khác vẫn còn. Chủ dự án quyết định có xoá hay không.
+- Ghi thêm ở giai đoạn 13: phiên làm lại Người dùng tạo thêm `uxtest.lan` (nay đã tắt) và `uxtest.minh` (nay đã xoá mềm)
+  bằng `storage/ui-workflow/redo-users-permissions/flow.mjs`. Vai trò "Kiểm thử nhật ký 6k" (`audit6k`) do bản kiểm
+  trình duyệt của 6k (`storage/ui-workflow/6k-audit/check.mjs`) tạo và xoá, hai lần chạy (xoá lúc 12:09 và 12:12).
 
 ## Thay đổi ngoài kế hoạch
 
@@ -1947,8 +2029,8 @@ sửa. Giao diện do hai phiên UI làm, dựa trên các endpoint dưới đâ
   Xem, Tải xuống, Gỡ tệp (hỏi lại trước khi gỡ). Xem dùng `FilePreviewDialog` của UI Library. Không có tệp thì
   `EmptyState`.
 - Chưa làm: xoá tệp khi xoá bản ghi (chứng từ nháp bị xoá vẫn để lại tệp), dọn object mồ côi, quét virus, Range/206
-  cho video dài. Chưa kiểm được trên giao diện thật vì app chưa đăng ký loại chứng từ thật nào và khuôn `RecordPage`
-  chưa gắn khối này.
+  cho video dài. Khuôn `RecordPage` đã gắn khối này (khối "Tệp đính kèm" của cột phải, `canEdit` theo `editable`);
+  chưa kiểm được trên một loại chứng từ thật vì app chưa đăng ký loại nào, chỉ kiểm qua fixture.
 
 ## Giai đoạn 11 (server)
 
@@ -1974,7 +2056,8 @@ báo nhắc tên), provider `server/providers/record-page.ts`, route `server/rou
   huỷ khi trạng thái cho huỷ và không còn chứng từ hiệu lực phía dưới, nhân bản cần thêm quyền Tạo. `comment` luôn
   true. Server vẫn là bên quyết định cuối khi bấm.
 - **`pending` là các phần thực hiện chưa xong** lấy từ `processView.progress` (phần dưới 100%), chỉ khi chứng từ ở Đã
-  duyệt, Đang thực hiện hoặc Tạm dừng. Phần "đang ở Tổ 1, chờ chia" của giai đoạn 10 chưa gộp vào đây.
+  duyệt, Đang thực hiện hoặc Tạm dừng. Phần "đang ở Tổ 1, chờ chia" của giai đoạn 10 gộp vào sau, xem mục Giai đoạn 11
+  (khuôn trang, hoàn tất).
 - **`approval`** gọi `ApprovalService.documentSummary` của phiên làm bộ duyệt (hai truy vấn có index); không có service
   hoặc là catalog thì `{ taskId: null, hasRuns: false }`.
 - **Bảng `recordComments` dùng chung mọi loại**: `id`, `type`, `recordId`, `authorId`, `body` (`text`, route giới hạn
@@ -2018,3 +2101,113 @@ báo nhắc tên), provider `server/providers/record-page.ts`, route `server/rou
   `tests/database/record-comments-migration.test.ts` (đặt ở `tests/database/` như mọi test migration khác).
 - Chưa làm: tìm "bình luận nhắc tôi", sửa bình luận, sweep gửi lại thông báo nhắc tên lỗi, tên số của nguồn trong
   `details.sources` (chỉ có loại và id).
+
+## Giai đoạn 11 (khuôn trang, hoàn tất)
+
+Phần client là `client/components/record-page/` (`record-page.tsx` khuôn, `record-side.tsx` cột phải và khối gập,
+`record-comments.tsx`, `record-activity.tsx`, `model.ts`, `context.ts`, `use-paged-feed.ts`, `status-path.tsx`),
+`client/components/record-attachments.tsx` và trang chuyển tiếp `client/pages/records/forward.tsx`. Quy tắc cho agent
+sau ở [.agents/rules/record-page.md](../../.agents/rules/record-page.md).
+
+- **`RecordPage` là component, không phải route.** App chưa đăng ký loại chứng từ thật nào nên không có trang nào
+  dùng nó; loại giả `orders` chỉ có trong test (`tests/client/record-page.test.tsx`) và fixture trình duyệt
+  (`tests/fixtures/record-page.html`, route `/fixture/orders/:id` chỉ tồn tại trong fixture). Không thêm trang demo.
+- **Hai cột theo bề rộng của chính trang, không theo viewport**: từ 768px bề rộng trang thì cột phải 280px đứng cạnh,
+  dính dưới khối header và tự cuộn riêng; hẹp hơn thì gập thành khối "Tóm tắt" dưới header, đủ các khối theo đúng
+  thứ tự của cột phải (thêm Tệp đính kèm và Người tạo/sửa cuối, tài liệu chỉ nêu năm khối đầu). Lý do: iPad dọc 810px
+  trừ rail chỉ còn khoảng 740px, không đủ cho nội dung cộng 280px, nên nó dùng khối gập như điện thoại; iPad ngang có
+  hai cột. Đây là "dưới `md`" của tài liệu tính theo trang.
+- **Việc lập tiếp chưa xong kèm chỗ của việc** ("Lập B: đang ở Tổ 1, chờ chia"): gói dữ liệu của trang thêm
+  `related.pending[].work`, tối đa 5 việc đang mở mỗi phần (chờ trước, đã giao sau): `status` (`queued`/`assigned`),
+  `queueKind` (`dispatch` chờ chia, `pool` chờ nhận), tên đơn vị đang giữ, tên người được giao, hạn và `overdue`. Lấy
+  bằng `AssignmentService.ofSource` (một truy vấn có index), snapshot tổ chức (cache theo version) và một lần đọc tên,
+  nên số truy vấn vẫn không tăng theo chuỗi; chỉ đọc khi có phần chưa xong. Không gọi thêm
+  `GET /api/work/documents/:type/:id` từ trang: quy tắc của khuôn là khối nhẹ đi trong một lần gọi. Ai xem được chứng từ
+  nguồn thì thấy việc của nó ở đâu, đúng như route của phiên phân việc. Không sửa file của phiên phân việc.
+- **Hoạt động có câu riêng cho các bước phân việc** (`work.create`, `dispatch`, `claim`, `return`, `done`, `cancel`…):
+  dòng nhật ký của việc mang `objectType`/`objectId` là chứng từ nguồn nên đã nằm trong Hoạt động; trước đó chúng hiện
+  dạng "đã làm: Chia việc".
+- **Liên kết từ thông báo nhắc tên** `/records/<type>/<id>?comment=<id>` chuyển sang trang của loại và giữ query; khối
+  Bình luận cuộn tới, focus và tô bình luận đó khi nó nằm trong trang bình luận đã tải. Bình luận cũ hơn 20 bình luận
+  mới nhất thì chưa tự tải thêm để tìm.
+- **Hai migration cùng mốc `202611221000`** (`create_excel` của phiên Excel và `create_record_comments` của giai đoạn
+  này): giữ nguyên, không đổi tên. Cả hai đã chạy trên database dev với checksum; đổi tên làm migrator thấy một bản ghi
+  mất nguồn và chạy lại tạo bảng `recordComments` đã có. Thứ tự vẫn xác định vì loader sắp theo cả tên tệp
+  (`create_excel` trước `create_record_comments`), và hai migration không phụ thuộc nhau (bảng khác nhau, không khoá
+  ngoại). Migration sau này dùng mốc chưa ai dùng.
+- Chưa làm: tự tải thêm bình luận để tới bình luận được nhắc khi nó cũ; dùng khuôn trên một loại chứng từ thật (chờ
+  loại đầu tiên được đăng ký); "Thao tác ▾" khi có nhiều bước chính ngoài Gửi duyệt/Xác nhận/Rút lại (hiện do
+  `ApprovalSubmitActions` của phiên duyệt lo).
+
+## Giai đoạn 12. Nhập và xuất Excel
+
+Server ở `server/excel/` và `server/routes/excel.ts`, client ở `client/components/excel/`, `client/pages/excel/` và
+`client/pages/settings/excel/`. Quy tắc cho agent sau ở
+[.agents/rules/import-export.md](../../.agents/rules/import-export.md).
+
+- **Mọi lần xuất, nhập và hoàn tác là một task chạy nền** (bảng `excelTasks`, job `erp2/excel-task`), kể cả xuất một
+  trang: một đường duy nhất, client theo dõi bằng `GET /api/excel/tasks/:id` rồi tự tải. Chỉ lần xuất trên 1.000 dòng,
+  lần nhập và hoàn tác mới báo vào Hộp thư (chỉ loại, các con số và link, không có giá trị nào của file).
+- **Task chạy với danh tính của người bấm** và đi qua `DocumentService` như thao tác tay: phạm vi dữ liệu, nhóm thông
+  tin, cấp số, kiểm tra, chuỗi chứng từ, nhật ký. Quyền được đọc lại khi task chạy.
+- **Xuất kiểm truy vấn trước khi xếp hàng**: chạy truy vấn của bảng một lần với `limit: 1`, nên bộ lọc hay sắp xếp theo
+  trường của nhóm bị ẩn bị từ chối ngay (400 `FIELD_NOT_ALLOWED`, như chính bảng từ chối) thay vì thành task lỗi; số
+  đếm (khi chưa chạm trần) là tổng của task để có thanh tiến độ. Cột được yêu cầu mà người đó không đọc được thì bỏ
+  im lặng, vì bảng của họ vốn không có cột đó.
+- **"Xuất để sửa" cần thêm quyền `import`**, như tải file mẫu: cột của nó là cột người đó được nhập. Menu chỉ hiện mục
+  này khi có quyền nhập; server cũng chặn (403).
+- **File mẫu và "Xuất để sửa" cùng một bố cục**: dòng 1 ẩn chứa key trường (thứ import đọc), dòng 2 tiêu đề (`*` là bắt
+  buộc), dòng 3 hướng dẫn, dữ liệu từ dòng 4, mỗi dòng hàng một dòng Excel. Khoá là mã danh mục hoặc Số tham chiếu.
+- **Nhập: mỗi bản ghi một transaction**; dòng hàng lỗi bỏ cả chứng từ. Bản ghi đổi `updatedAt` từ lúc xem trước thì
+  không ghi (`CHANGED_SINCE_PREVIEW`). Ô dòng hàng có mặt thì thay cả bảng dòng hàng; không có ô dòng hàng nào thì để
+  nguyên dòng hàng.
+- **Hoàn tác** một lần, sau khi nhập xong, bởi người nhập (còn quyền `import`) hoặc người có `erp.excel` › `undo`. Bản
+  ghi có `updatedAt` khác dấu lúc nhập thì giữ nguyên với lý do `EDITED_SINCE`; danh mục thêm mới thì tắt, không xoá.
+- **Nhật ký**: `excel.import`, `excel.importUndo` một dòng mỗi lần, cộng dòng `record.*` của từng bản ghi, tất cả mang
+  `source: 'import'` và `importId`; `excel.export` hoặc `audit.export` một dòng mỗi lần xuất (category `export`);
+  `excel.settingsUpdate`. Các mã có trong `AUDIT_ACTIONS` (module `excel` cho cài đặt, `documents` cho phần còn lại)
+  và tên ở ba locale.
+- **Hai migration cùng mốc `202611221000`**: đã ghi ở giai đoạn 11; `tests/database/excel-migration.test.ts` giữ thứ tự
+  `create_excel` trước `create_record_comments`.
+- Trang `/excel` là trang cá nhân, vào từ menu tài khoản (sửa `user-menu.tsx`, ghi ở `.agents/rules/shell.md`); trang
+  nhập `/excel/import/:type` tự khai báo đường dẫn "Nhập và xuất Excel › Nhập <loại>" bằng `usePageBreadcrumb` vì
+  breadcrumb của route không có `parent`.
+- Chưa làm: Hoạt động của bản ghi chưa ghi "từ lần nhập #12" — dòng nhật ký đã có `source: 'import'` và `importId`,
+  nhưng `GET …/activity` (phiên trang bản ghi) chưa trả hai trường này nên client chưa viết được câu đó; ánh xạ giá trị
+  tham chiếu sai sang giá trị có sẵn như ERPNext; dừng giữa chừng một lần nhập đang chạy.
+- Đo hiệu năng (`tests/server/excel-performance.test.ts`, SQLite, máy 8 GB, 2026-11-21): xuất 100 000 dòng mất khoảng
+  56–58 giây, heap + external tăng 48,6 MB (ngưỡng 100 MB); nhập 5 000 dòng mới: xem trước 0,4 giây, cả lần nhập khoảng
+  100 giây (ngưỡng 120 giây, sát ngưỡng). Trong lúc xuất, một `GET /api/excel/tasks/:id` chờ tới 56 giây: trên SQLite
+  với jobs chạy trong cùng tiến trình, task xuất làm nghẽn các request khác. Chưa đo trên Postgres và chưa tách nguyên
+  nhân (khoá SQLite hay event loop); triển khai thật nên chạy jobs ở tiến trình riêng (`jobs.default` dùng redis).
+
+## Giai đoạn 13. Khép lại
+
+Kiểm theo phạm vi mọi file đã đổi từ commit đầu (`git diff --name-only 76cd2e7` cộng file chưa theo dõi), log ở
+`storage/ui-workflow/phase-13/`. Kết quả cho chủ dự án ở [decisions-summary.md](decisions-summary.md).
+
+- **Test đỏ của menu tài khoản** (`tests/client/user-menu-sign-out.test.tsx`, cùng nguyên nhân ở
+  `tests/client/header-hover.test.tsx`): component không lỗi. `UserMenu` dùng `useIsMobile` (hook của shadcn) từ đợt khung
+  máy tính bảng, hook này gọi `matchMedia(...).addEventListener`; hai test giả `matchMedia` chỉ có `addListener` kiểu cũ
+  nên effect ném lỗi và cả menu không render. Sửa ở test (thêm `addEventListener`/`removeEventListener`, như
+  `user-menu.test.tsx` đã làm). Tên "Open account menu" không đổi.
+- **Test không khởi động được app sau khi cấu hình email**: app test trong tiến trình đọc `.env.local` của thư mục app
+  nhưng không đọc `config.yml`, nên chỉ thấy `MAILERS_SYSTEM_PASSWORD` mà không có provider, và mọi test chạy app báo
+  cấu hình không hợp lệ. Sửa ở `vitest.config.ts`: cả hai project đặt một mailer `system` giả, đủ trường, đã tắt
+  (`smtp.invalid`), vì biến tiến trình đè `.env.local`. Test không bao giờ gửi qua hộp thư thật. Ghi ở
+  `.agents/rules/workspace.md`, cùng đường dẫn khoá lệnh nặng `/tmp/erp2-heavy.lock`.
+- **Baseline route chưa cập nhật** (`tests/client/client-routes.test.ts`, `tests/client/settings-navigation.test.ts`):
+  giai đoạn 8 và 12 thêm route mà không cập nhật danh sách ghim. Đã thêm `excel`, `excelTask`, `excelImport`
+  (`authz: 'skip'` như `pushDevices`, server tự kiểm), ba trang `settings:erp.excel`, đường dẫn `/settings/excel…`, và
+  thẻ `processManagement`, `excelAdmin` của nhóm Hệ thống.
+- **Lint**: `server/assignment/service.ts` có 21 lỗi (ép `unknown` sang chuỗi có thể ra `[object Object]`, một hàm nhận
+  callback `any`); thay bằng hàm `scalar()` chỉ nhận chuỗi và số, và `openItemsOf(tx, type, id)` có kiểu. Hoạt động trên
+  trang bản ghi dùng chỉ số mảng làm `key`; `ActivityLine` nay có `key` (tên trường, hoặc mã hành động).
+- **Tìm người không dấu trong ô lọc chứng từ**: `GET /api/documents/:type/options/:field` với trường người dùng
+  `UserDirectory` của app như mọi ô chọn người khác; tra theo `ids` vẫn qua plugin để còn đọc được người đã tắt. Test ở
+  `tests/server/documents-refs.test.ts` ("TUAN" tìm ra "Tuấn").
+- Xoá hai file sao lưu không dùng của phiên Excel trong `storage/ui-workflow/excel-import-export/scripts/`
+  (`import.backup.tsx`, bản cũ của trang nhập; `user-menu.mine.tsx`, trùng với file đang dùng). `storage/` không theo dõi
+  bằng git nên không lấy lại được.
+- Dữ liệu thử ở giai đoạn 5 và mục "Không làm và dữ liệu thử" đã ghi thêm theo database đọc lại; cột `tone` có ghi chú
+  là đã làm sau.

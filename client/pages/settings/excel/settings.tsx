@@ -22,7 +22,10 @@ export default function ExcelAdminSettings(): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const canUpdate = useCan({ resource: { type: 'settings', id: 'erp.excel' }, action: 'update' }).can;
+  const canUpdate = useCan({
+    resource: { type: 'settings', id: 'erp.excel' },
+    action: 'update',
+  }).can;
   const request = useSettingsData<{ data: ExcelSettings }>('excel/settings');
   const [draft, setDraft] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -33,7 +36,11 @@ export default function ExcelAdminSettings(): ReactElement {
   const save = async () => {
     setSaving(true);
     try {
-      await api.request({ path: 'excel/settings', method: 'PUT', json: { maxImportRows: parsed } });
+      await api.request({
+        path: 'excel/settings',
+        method: 'PUT',
+        json: { maxImportRows: parsed },
+      });
       setDraft(undefined);
       request.reload();
       toaster.show({ type: 'success', title: t('excel.admin.saved') });
@@ -44,7 +51,10 @@ export default function ExcelAdminSettings(): ReactElement {
     }
   };
   return (
-    <SettingsModulePage title={t('excel.admin.title')} description={t('excel.admin.settingsDescription')}>
+    <SettingsModulePage
+      title={t('excel.admin.title')}
+      description={t('excel.admin.settingsDescription')}
+    >
       <SettingsError error={request.error} retry={request.reload} />
       {!current && !request.error ? <Loading /> : null}
       {current ? (
@@ -63,17 +73,36 @@ export default function ExcelAdminSettings(): ReactElement {
               value={value}
               disabled={!canUpdate}
               aria-invalid={!valid || undefined}
-              onChange={(event) => setDraft(event.target.value.replace(/\D/gu, ''))}
+              onChange={(event) =>
+                setDraft(event.target.value.replace(/\D/gu, ''))
+              }
             />
-            <p className={valid ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}>
-              {valid ? t('excel.admin.maxRowsHint') : t('excel.admin.maxRowsInvalid')}
+            <p
+              className={
+                valid
+                  ? 'text-sm text-muted-foreground'
+                  : 'text-sm text-destructive'
+              }
+            >
+              {valid
+                ? t('excel.admin.maxRowsHint')
+                : t('excel.admin.maxRowsInvalid')}
             </p>
           </div>
           <p className='text-sm text-muted-foreground'>
-            {t('excel.admin.fileDays', { days: new Intl.NumberFormat(i18n.language).format(current.fileDays) })}
+            {t('excel.admin.fileDays', {
+              days: new Intl.NumberFormat(i18n.language).format(
+                current.fileDays,
+              ),
+            })}
           </p>
           {canUpdate ? (
-            <PendingButton type='submit' busy={saving} disabled={!valid || draft === undefined} className='self-start'>
+            <PendingButton
+              type='submit'
+              busy={saving}
+              disabled={!valid || draft === undefined}
+              className='self-start'
+            >
               {t('excel.admin.save')}
             </PendingButton>
           ) : null}

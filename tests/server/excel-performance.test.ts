@@ -187,7 +187,7 @@ test('export of 100,000 rows grows memory < 100 MB; import of 5,000 rows < 2 min
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Data');
   sheet.addRow(['code', 'name', 'phone']);
-  sheet.addRow(['Mã', 'Tên', 'Điện thoại']);
+  // No title row: type X's titles are untranslated keys here, so "Mã/Tên" would be read as a 5,001st row.
   for (let n = 0; n < 5000; n += 1)
     sheet.addRow([
       `N${String(n).padStart(5, '0')}`,

@@ -45,8 +45,29 @@ export interface PendingWork {
   readonly work?: readonly PendingWorkItem[];
 }
 
+/**
+ * A stable key for each chain neighbour: its id, or, for one the viewer may not open (no id), its type and its place
+ * among the hidden ones of that type.
+ */
+export function relatedKeys(
+  items: readonly RelatedItem[],
+): ReadonlyMap<RelatedItem, string> {
+  const keys = new Map<RelatedItem, string>();
+  const hidden = new Map<string, number>();
+  for (const item of items) {
+    if (item.id) keys.set(item, item.id);
+    else {
+      const seen = hidden.get(item.type) ?? 0;
+      hidden.set(item.type, seen + 1);
+      keys.set(item, `forbidden:${item.type}:${seen}`);
+    }
+  }
+  return keys;
+}
+
 /** One open work item of a pending part, as the page bundle sends it. */
 export interface PendingWorkItem {
+  readonly id: string;
   readonly status: 'queued' | 'assigned';
   readonly queueKind: 'dispatch' | 'pool' | null;
   /** The title of the unit whose queue holds it, or that gave it. */
@@ -308,9 +329,25 @@ const ACTIVITY_SENTENCES: ReadonlySet<string> = new Set([
   'approval.consult',
   'approval.comment',
   'approval.remind',
+  // Phase 10's work on this document (assignment.md, "Ghi lại"): its rows name the source document.
+  'work.create',
+  'work.dispatch',
+  'work.selfAssign',
+  'work.claim',
+  'work.return',
+  'work.takeBack',
+  'work.split',
+  'work.done',
+  'work.cancel',
+  'work.reopen',
+  'work.requeue',
+  'work.overdue',
+  'work.escalate',
 ]);
 
 export interface ActivityLine {
+  /** Stable within one row: the changed field, or the action for a row told in one sentence. */
+  readonly key: string;
   /** The sentence without the actor, such as "đã đổi Trạng thái từ Nháp sang Chờ duyệt". */
   readonly text: string;
 }
@@ -332,6 +369,7 @@ export function activityLines(
     : '';
   if (activity.action === 'record.update' && fields.length)
     return fields.map(([field, change]) => ({
+      key: field,
       text:
         change === 'hidden'
           ? t('recordPage.activity.changedHidden', { field: fieldLabel(field) })
@@ -350,6 +388,7 @@ export function activityLines(
     if (status && status !== 'hidden')
       return [
         {
+          key: 'status',
           text: t('recordPage.activity.moved', {
             from: activityValue('status', status.from, t, refs),
             to: activityValue('status', status.to, t, refs),
@@ -362,6 +401,7 @@ export function activityLines(
     if (owner && owner !== 'hidden')
       return [
         {
+          key: 'ownerId',
           text: t('recordPage.activity.ownerChanged', {
             from: activityValue('ownerId', owner.from, t, refs),
             to: activityValue('ownerId', owner.to, t, refs),
@@ -371,6 +411,7 @@ export function activityLines(
   }
   return [
     {
+      key: activity.action,
       text:
         known ||
         t('recordPage.activity.other', {
@@ -472,16 +513,22 @@ export function keptMentions(
 }
 
 /** Splits a comment's body into text and its mentions, for drawing the names as chips. */
+export type CommentPart = (
+  { kind: 'text'; text: string } | { kind: 'mention'; person: PersonRef }
+) & {
+  /** Where the part starts in the body: a stable key for drawing it. */
+  at: number;
+};
+
 export function commentParts(
   body: string,
   mentions: readonly PersonRef[],
-): ({ kind: 'text'; text: string } | { kind: 'mention'; person: PersonRef })[] {
-  if (!mentions.length) return [{ kind: 'text', text: body }];
+): CommentPart[] {
+  if (!mentions.length) return [{ kind: 'text', text: body, at: 0 }];
   const names = [...mentions].sort((a, b) => b.name.length - a.name.length);
-  const parts: (
-    { kind: 'text'; text: string } | { kind: 'mention'; person: PersonRef }
-  )[] = [];
+  const parts: CommentPart[] = [];
   let rest = body;
+  let offset = 0;
   while (rest) {
     let best: { index: number; person: PersonRef } | null = null;
     for (const person of names) {
@@ -489,13 +536,19 @@ export function commentParts(
       if (index >= 0 && (!best || index < best.index)) best = { index, person };
     }
     if (!best) {
-      parts.push({ kind: 'text', text: rest });
+      parts.push({ kind: 'text', text: rest, at: offset });
       break;
     }
     if (best.index > 0)
-      parts.push({ kind: 'text', text: rest.slice(0, best.index) });
-    parts.push({ kind: 'mention', person: best.person });
-    rest = rest.slice(best.index + best.person.name.length + 1);
+      parts.push({ kind: 'text', text: rest.slice(0, best.index), at: offset });
+    parts.push({
+      kind: 'mention',
+      person: best.person,
+      at: offset + best.index,
+    });
+    const consumed = best.index + best.person.name.length + 1;
+    rest = rest.slice(consumed);
+    offset += consumed;
   }
   return parts;
 }

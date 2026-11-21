@@ -143,6 +143,8 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/approval.md](.agents/rules/approval.md)                           | Approval flows, runs, tasks, delegation, approval APIs, notices, the sweep, approval screens and their components    |
 | [.agents/rules/users-permissions.md](.agents/rules/users-permissions.md)         | Deleting, disabling or searching accounts, account guards, role keys, bulk role changes, the permission trail        |
 | [.agents/rules/record-page.md](.agents/rules/record-page.md)                     | Building a record's page, its tabs, side blocks, comments, activity, attachments, or the page bundle endpoint        |
+| [.agents/rules/import-export.md](.agents/rules/import-export.md)                 | Excel export of a list or the audit trail, the import template, imports, previews, undo, Excel history, settings     |
+| [.agents/rules/assignment.md](.agents/rules/assignment.md)                       | Work assignment: work steps, unit intake, work items, the queue, "Lập B", the work sweep and its notices             |
 
 ## Visible and manageable role assignments
 

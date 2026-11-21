@@ -23,6 +23,7 @@ import {
 } from '../numbering/service.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { processEngineToken } from '../process/engine.js';
+import { userDirectoryToken } from '../users/directory.js';
 import { appText } from './audit.js';
 
 /** The System settings item of document numbering; reading lists patterns, updating changes any of them. */
@@ -64,6 +65,11 @@ export default class DocumentsProvider extends ServiceProvider<Application> {
           () =>
             container.has(processEngineToken)
               ? container.resolve(processEngineToken)
+              : undefined,
+          // Accent-insensitive person search for the pickers of person fields (server/users/directory.ts).
+          () =>
+            container.has(userDirectoryToken)
+              ? container.resolve(userDirectoryToken)
               : undefined,
         ),
     );

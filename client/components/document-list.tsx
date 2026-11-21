@@ -14,7 +14,8 @@ import {
   type FilterOptionSource,
 } from '#components/data-table';
 import { useRegisterListSearch } from '#components/command-palette';
-import { ExcelExportMenu, useExcelExport } from '#components/excel/export-menu';
+import { ExcelExportMenu } from '#components/excel/export-menu';
+import { useExcelExport } from '#components/excel/use-excel-export';
 import { useExcelTypes } from '#components/excel/model';
 import {
   DOCUMENT_STATUSES,
@@ -448,15 +449,20 @@ export function DocumentListPage({
   const excelType = useExcelTypes().data?.find((item) => item.key === type);
   const titles = useMemo(() => {
     const result: Record<string, string> = {};
-    for (const field of description?.fields ?? []) result[field.name] = t(field.title);
+    for (const field of description?.fields ?? [])
+      result[field.name] = t(field.title);
     for (const line of description?.lines ?? [])
-      for (const field of line.fields) result[`${line.key}.${field.name}`] = `${t(line.title)}: ${t(field.title)}`;
+      for (const field of line.fields)
+        result[`${line.key}.${field.name}`] =
+          `${t(line.title)}: ${t(field.title)}`;
     return result;
   }, [description, t]);
   const exportQuery = (visible: readonly string[]) => ({
     ...(server.length ? { filter: server } : {}),
     ...(filter.q ? { q: filter.q } : {}),
-    sort: urlTable.sortingState.map((sort) => `${sort.desc ? '-' : ''}${sort.id}`),
+    sort: urlTable.sortingState.map(
+      (sort) => `${sort.desc ? '-' : ''}${sort.id}`,
+    ),
     offset: pageIndex * pageSize,
     limit: pageSize,
     columns: visible.map((field) => ({ field, title: titles[field] ?? field })),
@@ -542,7 +548,10 @@ export function DocumentListPage({
                     type={type}
                     typeTitle={title}
                     query={exportQuery(
-                      instance.getVisibleLeafColumns().map((column) => column.id).filter((id) => id in titles),
+                      instance
+                        .getVisibleLeafColumns()
+                        .map((column) => column.id)
+                        .filter((id) => id in titles),
                     )}
                     pageRows={current ? rows.length : 0}
                     totalRows={current ? page?.total : undefined}
@@ -564,11 +573,17 @@ export function DocumentListPage({
                         {
                           mode: 'rows',
                           ids: picked.map((row) => row.original.id),
-                          columns: shown.map((field) => ({ field: field.name, title: titles[field.name] ?? field.name })),
+                          columns: shown.map((field) => ({
+                            field: field.name,
+                            title: titles[field.name] ?? field.name,
+                          })),
                           typeTitle: title,
                           locale: i18n.language,
                         },
-                        t('excel.export.selectedLabel', { title, count: picked.length }),
+                        t('excel.export.selectedLabel', {
+                          title,
+                          count: picked.length,
+                        }),
                       ),
                   },
                 ]

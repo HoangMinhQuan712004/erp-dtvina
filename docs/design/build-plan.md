@@ -44,6 +44,8 @@ Số đo gốc (giai đoạn 0, Postgres trên máy dev, một tiến trình, ch
 
 ## Giai đoạn 0. Bốn việc chạy thử của logging
 
+Trạng thái: xong (2026-11-21); kết quả ở [logging.md](logging.md#đã-thử-2026-11-21).
+
 Không bật SigNoz (chủ dự án, 2026-11-21). Dùng một bộ thu OpenTelemetry ghi ra file và một Postgres Docker nhỏ.
 
 | Việc | Làm gì                                                 | Kiểm bằng cách nào                                                                                     |
@@ -56,6 +58,8 @@ Không bật SigNoz (chủ dự án, 2026-11-21). Dùng một bộ thu OpenTelem
 Xong thì cập nhật [logging.md](logging.md): kết quả, số đo, chỗ đổi so với thiết kế.
 
 ## Giai đoạn 1. Log kỹ thuật trong app
+
+Trạng thái: xong (2026-11-21). Cảnh báo SigNoz chưa nạp vào một SigNoz đang chạy.
 
 **Làm:** `server/telemetry/instrument.ts` nạp trước server (đăng ký hook ESM, SDK, tắt gửi Logfire, OTLP tới bộ thu cạnh
 app, tắt đo knex/fs/dns/net, truy vấn chỉ đo khi có span cha, bật bộ che); lệnh dev/start/Docker/PM2 thêm `--import`;
@@ -83,6 +87,8 @@ tải tệp, realtime); `POST /api/clientErrors`; bộ bắt lỗi trình duyệ
 
 ## Giai đoạn 2. Nền tảng
 
+Trạng thái: xong (2026-11-21).
+
 **Làm:** gỡ `app-plugin-authz-sharing-rules` và `app-plugin-authz-default-access` bằng `pnpm nocobase package remove`;
 tắt tự đăng ký (`server/config/auth.ts`, ẩn trang đăng ký); chỉ quản trị tạo API key, chặn đổi API key lấy phiên;
 `@nocobase/db-postgres` vào `dependencies`; khai báo proxy tin cậy (`TRUSTED_PROXIES`); `public/manifest.webmanifest`;
@@ -93,6 +99,8 @@ tắt tự đăng ký (`server/config/auth.ts`, ẩn trang đăng ký); chỉ qu
 mở được cho quản trị, bị chặn với người thường.
 
 ## Giai đoạn 3. Nhật ký hệ thống ([audit.md](audit.md))
+
+Trạng thái: xong (2026-11-21); bản 2 làm ở 6j, 6k.
 
 **Dữ liệu:** `auditEvents` (mã snowflake dạng chuỗi, `occurredAt` mili giây, nhóm, loại người làm, người làm, tên lúc
 ghi, làm thay, hành động, loại và mã đối tượng, nhãn lúc ghi, `changes` JSON, kết quả, lý do, nguồn, IP, User-Agent,
@@ -132,6 +140,8 @@ gian và xoá theo lô. Ghi lý do vào build-decisions.md.
 
 ## Giai đoạn 4. Bảng danh sách và màu trạng thái ([table.md](table.md))
 
+Trạng thái: xong (2026-11-21). Chưa làm hàng tiêu đề dính khi cuộn dọc cả trang.
+
 **Làm:** sửa `DataTable` theo tám mục Đề xuất; sắp xếp bằng tiêu đề ba trạng thái; kéo độ rộng (tối thiểu 64 px) và thứ
 tự; dính cột qua bánh răng; hộp "Cấu hình cột" (kéo bằng chuột và bàn phím, hiện/ẩn, độ rộng, dính, Đặt lại, Cập nhật);
 chọn nhiều dòng với Shift, "N mục đã chọn", menu Thao tác; prop `tableId` bắt buộc; migration `userTableSettings` (người,
@@ -146,6 +156,8 @@ chọn đoạn qua hai trang không lẫn; điện thoại vẫn là thẻ; đ�
 hoặc kết thúc kéo (gộp trong 500 ms), không ghi mỗi pixel.
 
 ## Giai đoạn 5. Tổ chức ([organization.md](organization.md))
+
+Trạng thái: xong (2026-11-21); giao diện làm lại sau rà soát UX cùng ngày.
 
 **Dữ liệu:** `orgUnits` (mã chuỗi cố định, tên, trực thuộc, trưởng, thứ tự, đang hoạt động, các cột nhận việc thêm ở
 giai đoạn 10), `orgUnitDeputies`, `orgMemberships` (không trùng cặp; tối đa một đơn vị chính mỗi người, giữ bằng giao
@@ -171,6 +183,8 @@ ký và dòng nhật ký đổi quyền khi có thêm/bớt thành viên, trư�
 gọi nhiều nguồn trong cùng yêu cầu.
 
 ## Giai đoạn 6. Khung chứng từ, phân quyền và phạm vi dữ liệu
+
+Trạng thái: xong (2026-11-21); chưa có loại chứng từ thật, kiểm bằng loại giả trong `tests/`.
 
 Theo [permissions.md](permissions.md) và [data-scope.md](data-scope.md).
 
@@ -227,6 +241,8 @@ danh sách 20 dòng với từng phạm vi; ngân sách p95 50 ms. Nếu vượt
 lại. Tính lại mảng phạm vi khi tạo chứng từ: tối đa 3 truy vấn cho cả chuỗi.
 
 ## Giai đoạn 6+. Lọc, tìm kiếm, nhật ký bản 2 và sửa bảng dùng chung
+
+Trạng thái: xong cả 6f tới 6l (2026-11-21).
 
 Chủ dự án chốt các thiết kế dưới đây ngày 2026-11-21 và dặn làm xong trước giai đoạn 7. Thứ tự theo phụ thuộc: bảng
 dùng chung trước vì mọi giao diện sau dựng trên nó; phần server của lọc và tìm trước giao diện; tìm trong danh sách
@@ -476,6 +492,8 @@ và "Đã chốt" của table.md, sidebar.md, audit.md; liệt kê phần chưa 
 
 ## Giai đoạn 7. Đánh số chứng từ ([numbering.md](numbering.md))
 
+Trạng thái: xong cả server và trang quản trị (2026-11-21).
+
 **Dữ liệu:** `numberingSeries` (loại, mẫu, điều kiện JSON, thứ tự, đặt lại, đang dùng, đã cấp số chưa),
 `numberingCounters` (mẫu, khoá kỳ, mã đơn vị hoặc rỗng, số cuối; không trùng bộ ba), `numberingSettings` (loại, cho nhập
 số tay).
@@ -493,6 +511,8 @@ lưu; mẫu đã cấp số không xoá được; xem trước số tiếp theo 
 cuối trước khi chèn chứng từ).
 
 ## Giai đoạn 8. Quy trình chứng từ ([process.md](process.md))
+
+Trạng thái: xong (2026-11-21); giao diện Quy trình làm cùng giai đoạn 9.
 
 **Bộ máy:** dùng `@nocobase/lifecycle` cho phần duyệt chung (Nháp, Đang duyệt, Bị trả lại, Đã duyệt, Đã huỷ) và phần thực
 hiện riêng (Đang thực hiện, Tạm dừng, Hoàn tất, Đã đóng). Bước tự chuyển do hệ thống làm, ghi "Hệ thống" kèm chứng từ
@@ -524,6 +544,8 @@ lỗi 3 lần rồi Chạy lại thành công; nhân bản A đã huỷ ra số 
 
 ## Giai đoạn 9. Bộ duyệt ([approval.md](approval.md))
 
+Trạng thái: xong cả server và giao diện (2026-11-21).
+
 **Dữ liệu:** `approvalFlows`, `approvalFlowVersions` (JSON, không sửa), `approvalRuns`, `approvalTasks`,
 `approvalDelegations`; chỉ mục `approvalTasks(assigneeId, status)`, `(status, dueAt)`, `(status, remindAt)`,
 `(runId)`.
@@ -550,6 +572,8 @@ vấn; quét hạn theo lô 500.
 
 ## Giai đoạn 10. Phân việc ([assignment.md](assignment.md))
 
+Trạng thái: xong (2026-11-21). Theo kế hoạch chưa làm tách theo số lượng và báo cáo khối lượng việc.
+
 **Dữ liệu:** `workSteps` và `workStepVersions`; `workItems` (bước, nguồn, dòng, đơn vị giữ, người được giao, trạng thái,
 lúc đến, hạn chia, hạn làm, chứng từ dưới); cột nhận việc trên `orgUnits`; `orgUnitDispatchers`, `orgUnitAutoAssignees`;
 chỉ mục `workItems(holderUnitId, status)`, `(assigneeId, status)`, `(status, dueAt)`.
@@ -572,6 +596,8 @@ giao; người không được giao không thấy loại B trong "Tạo ▾"; ng
 
 ## Giai đoạn 11. Khuôn trang chi tiết ([record-page.md](record-page.md))
 
+Trạng thái: xong (2026-11-21) thành component `RecordPage`; chưa trang thật nào dùng.
+
 **Làm:** `RecordPage` (header, hàng tab theo `detailTab`, cột phải 280 px, khối gập dưới `md`); khối Tóm tắt, Thao tác
 nhanh, Tiến độ, Tiến trình duyệt, Chứng từ liên quan (kèm "Không có quyền xem" và việc chưa xong), Người phụ trách, Tệp
 đính kèm, Người tạo/sửa cuối; Bình luận (bảng `recordComments`, nhắc tên); Hoạt động (đọc từ nhật ký, câu "Lan đã đổi …").
@@ -582,6 +608,9 @@ duyệt chỉ đọc; người duyệt thấy Duyệt và Từ chối thay nút 
 **Hiệu năng:** một lần gọi lấy chứng từ kèm các khối nhẹ; Hoạt động và Bình luận tải riêng, phân trang.
 
 ## Giai đoạn 12. Nhập và xuất Excel ([permissions.md](permissions.md#5-xuất-excel))
+
+Trạng thái: xong (2026-11-21). Đạt hai ngân sách trên SQLite, nhập 5.000 dòng sát ngưỡng (khoảng 100 giây so với
+120 giây); chưa làm câu "từ lần nhập #N" trong Hoạt động, ánh xạ giá trị tham chiếu sai, dừng lần nhập đang chạy.
 
 **Làm:** thư viện `exceljs` vào `dependencies`; xuất theo phạm vi, nhóm, bộ lọc, cột đang dùng, chọn dòng/trang/toàn bộ;
 "Xuất để sửa"; nhập theo mã, xem trước cũ → mới, chạy nền có tiến độ, lịch sử nhập, hoàn tác; nhật ký một dòng cho lần
@@ -594,6 +623,9 @@ dòng bị từ chối.
 **Hiệu năng:** xuất 100.000 dòng với bộ nhớ tăng dưới 100 MB; nhập 5.000 dòng dưới 2 phút trên máy dev.
 
 ## Giai đoạn 13. Khép lại
+
+Trạng thái: xong (2026-11-21). Kết quả kiểm và phần chưa kiểm được ở
+[decisions-summary.md](decisions-summary.md) và [build-decisions.md](build-decisions.md) mục "Giai đoạn 13".
 
 Ghi [build-decisions.md](build-decisions.md); cập nhật trạng thái các tài liệu thiết kế; ghi hướng dẫn cho agent sau vào
 `.agents/rules/` kèm mục lục trong `AGENTS.md`; chạy test theo phạm vi, typecheck, lint các file đã đổi; báo những gì chưa

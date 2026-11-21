@@ -1,7 +1,8 @@
 # Thiết kế quy trình chứng từ
 
-Trạng thái: phần server đã làm (giai đoạn 8, 2026-11-21, xem build-decisions.md), phần giao diện Cài đặt hệ thống ›
-Quy trình chưa làm. Các quyết định chốt ngày 2026-11-20.
+Trạng thái: đã làm cả server (giai đoạn 8, 2026-11-21) và giao diện Cài đặt hệ thống › Quy trình (làm cùng giai đoạn
+9: các tab Quy trình, Luồng duyệt, Uỷ quyền, Lịch sử chạy; mục Phân việc ở giai đoạn 10), xem build-decisions.md. Các
+quyết định chốt ngày 2026-11-20.
 
 Quy trình trả lời câu hỏi **một chứng từ đi qua những bước nào, ai đưa nó sang bước tiếp theo, và bước đó kéo theo việc
 gì**. Các tài liệu liên quan:

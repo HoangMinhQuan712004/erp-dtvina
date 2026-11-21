@@ -1,0 +1,68 @@
+# Excel import and export
+
+The design is [docs/design/permissions.md](../../docs/design/permissions.md) sections 5 and 6 and
+[build-plan.md](../../docs/design/build-plan.md), phase 12; what was built and why is in
+[build-decisions.md](../../docs/design/build-decisions.md), "Giai đoạn 12".
+
+## Server
+
+- `exceljs` is in `dependencies`. `server/excel/service.ts` (`ExcelService`, `excelServiceToken`) holds everything;
+  `layout.ts` builds the columns, `values.ts` reads and writes cells, `notify.ts` the Inbox notices and their template
+  scenarios. Routes are `server/routes/excel.ts` under `/api/excel/*`; the audit trail's export is
+  `POST /api/audit/events/export` in `server/routes/audit.ts`, which calls `startAuditExport`.
+- Tables (migration `202611221000_create_excel`): `excelTasks` (one export, import or its undo; `seq` is "lần nhập
+  #N", unique per import), `excelImportRecords` (each record an import wrote, its values before and after and the
+  `updatedAt` stamp it left), `excelSettings` (`maxImportRows`). It shares its timestamp with
+  `202611221000_create_record_comments`; the loader orders by the whole name, so `create_excel` runs first
+  (`tests/database/excel-migration.test.ts` keeps that true). Give a new migration a timestamp nobody used.
+- Every export, import and undo is a task run in the background on the jobs service (`server/providers/excel.ts`,
+  job `erp2/excel-task`); before the jobs service starts, or without it, it runs in-process. `run()` is safe to call
+  again after a crash: an import skips the records it already remembered. The task keeps the caller's identity and
+  works through `DocumentService` as that person, so a file holds what they see and an import writes what they could
+  write by hand. Grants are read again when the task runs.
+- Export: the type's `export` action; `forEdit` ("Xuất để sửa") needs `import` too, since its columns are the
+  template's. `startExport` runs the list query once with `limit: 1` before queuing, so a filter or sort the person's
+  list refuses (`FIELD_NOT_ALLOWED` on a hidden group's field) is a 400 at once, and the count becomes the task's
+  total. Columns the client asks for that the person cannot read are dropped silently. `all` reads `MAX_SCAN` (1 000)
+  rows at a time through the streaming `WorkbookWriter`; never build a whole workbook in memory. Only an export of more
+  than 1 000 rows sends an Inbox notice.
+- Template and "Xuất để sửa" share one layout: a hidden first row of field keys (what the import reads), the titles
+  (`*` when required) and a guidance row; data from row 4, one row per line. The key is a catalog's `code` or a
+  document's `referenceNo`; a manual-number type adds `number`. A hidden or view-only group's fields are absent.
+- Import: upload previews (status `previewed`, nothing written; the plan is stored on the drive); `confirm` numbers it
+  and queues it. One record per transaction through `documents.create`/`update`, so a refused line drops its document.
+  A record whose `updatedAt` moved since the preview fails with `CHANGED_SINCE_PREVIEW`. Empty cells keep the old
+  value; line cells, when present, replace the line table. Only Nháp and Bị trả lại documents update (`NOT_EDITABLE`).
+  The row limit is `maxImportRows` (default 5 000, at most 50 000), checked before parsing rows (`TOO_MANY_ROWS` with
+  `metadata.max`).
+- Undo: once, after a finished import, by its importer while they still have `import`, or by settings item
+  `erp.excel` › `undo`. Added documents are deleted while still drafts (a catalog record is turned off); updated
+  records get their old values unless their `updatedAt` differs from the stamp (`EDITED_SINCE`). Each skipped record
+  keeps its reason (`excelImportRecords.undoReason`).
+- Audit: `excel.import` and `excel.importUndo` once per run plus the records' own `record.*` rows, all with
+  `source: 'import'` and `importId` (`withAuditOrigin`); `excel.export` / `audit.export` once per export (category
+  `export`); `excel.settingsUpdate`. A new action code goes in `client/pages/settings/audit/model.ts` and the three
+  locales (`tests/client/app-locale-coverage.test.ts`).
+- Settings item `erp.excel`: `read` (everyone's history), `undo` (anyone's import), `update` (the row limit). The hourly
+  sweep removes unconfirmed previews after a day and files after 7 days; the task stays in the history.
+
+## Client
+
+- `#components/excel/export-menu`: `ExcelExportMenu` goes in a `DataTable`'s `toolbar` (page shown, all results,
+  "Xuất để sửa" and "Nhập từ Excel…" when the person may import); picked rows export through `bulkActions`.
+  `useExcelExport()` (`#components/excel/use-excel-export`) starts a task and follows it in a dialog that downloads
+  the file when done.
+  `client/components/document-list.tsx` wires both from `GET /api/excel/types`; a list on its own page does the same.
+- Pages (`client/pages/excel/routes.ts`, registered in `client/routes.ts`): `/excel` the person's history with the task
+  drawer `tasks/:taskId` (the Inbox link), `/excel/import/:type` the three-step import, and System settings ›
+  Nhập và xuất Excel (everyone's history, the row limit). The account menu links to `/excel`
+  (`client/layouts/components/user-menu.tsx`, see [shell.md](shell.md)).
+- Copy is `excel.*` in `client/locales/*.ts`; words written into files and notices are `excel.*` in `server/locales`.
+  Problem and reason codes are translated on both sides; add a new code to both.
+
+## Tests
+
+`tests/server/excel.test.ts` covers each "Tình huống" through the routes on the fake types A and X;
+`tests/server/excel-performance.test.ts` (100 000-row export under 100 MB heap growth, 5 000-row import under 2
+minutes) is slow: run it alone, once, under the heavy lock. Run both on SQLite and on Postgres
+(`NOCOBASE_TEST_DB_DIALECT=postgres`).

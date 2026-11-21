@@ -1,6 +1,7 @@
 # Log kỹ thuật
 
-Trạng thái: đang bàn, chưa làm. Log kỹ thuật dùng để lập trình viên và người vận hành dò lỗi, xem app chạy có khoẻ
+Trạng thái: đã làm (giai đoạn 0 và 1, 2026-11-21; kết quả ở mục "Đã thử", quyết định ở
+[build-decisions.md](build-decisions.md)). Cảnh báo SigNoz chưa nạp vào một SigNoz thật. Log kỹ thuật dùng để lập trình viên và người vận hành dò lỗi, xem app chạy có khoẻ
 không. Muốn biết ai đã làm gì trong app thì xem nhật ký ([audit.md](audit.md)), không xem ở đây. Hai bên nối với nhau
 qua mã yêu cầu (`requestId`).
 

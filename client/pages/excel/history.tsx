@@ -10,7 +10,8 @@ import { isActive, type ExcelTask } from '#components/excel/model';
 import { RowActions } from '#components/row-actions';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 
-import { TaskStatus, useTaskDownload, useTaskWords } from './parts.js';
+import { useTaskDownload, useTaskWords } from './hooks.js';
+import { TaskStatus } from './parts.js';
 
 const PAGE_SIZES = [20, 50, 100] as const;
 
@@ -19,38 +20,63 @@ const PAGE_SIZES = [20, 50, 100] as const;
  * System settings. A row opens its drawer (`tasks/:taskId` under the page), which follows a running task and undoes an
  * import; the "⋮" menu downloads its files.
  */
-export function ExcelHistory({ scope }: { readonly scope: 'mine' | 'all' }): ReactElement {
+export function ExcelHistory({
+  scope,
+}: {
+  readonly scope: 'mine' | 'all';
+}): ReactElement {
   const words = useTaskWords();
   const { t } = words;
   const download = useTaskDownload();
   const navigate = useNavigate();
   const location = useLocation();
-  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 });
+  const [pagination, setPagination] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: 20,
+  });
   const path = buildListPath('excel/tasks', {
     scope,
     limit: pagination.pageSize,
     offset: pagination.pageIndex * pagination.pageSize,
   });
-  const list = useListData<{ data: ExcelTask[]; meta: { total: number } }>(path, { keepPreviousData: true });
+  const list = useListData<{ data: ExcelTask[]; meta: { total: number } }>(
+    path,
+    { keepPreviousData: true },
+  );
   const rows = list.data?.data ?? [];
   // A running task is followed here as well, so its row turns finished without a reload.
   const running = rows.some((task) => isActive(task));
   useRefreshWhile(running, list.reload);
   const open = (task: ExcelTask) =>
-    void navigate({ pathname: `tasks/${encodeURIComponent(task.id)}`, search: location.search });
+    void navigate({
+      pathname: `tasks/${encodeURIComponent(task.id)}`,
+      search: location.search,
+    });
 
   const actions = (task: ExcelTask) => (
     <RowActions
       label={t('excel.task.actions')}
       actions={[
         task.hasFile && task.kind === 'export' && task.status === 'completed'
-          ? { key: 'file', label: t('excel.task.download'), onClick: () => download(task, 'file') }
+          ? {
+              key: 'file',
+              label: t('excel.task.download'),
+              onClick: () => download(task, 'file'),
+            }
           : null,
         task.hasFile && task.kind === 'import'
-          ? { key: 'source', label: t('excel.task.downloadSource'), onClick: () => download(task, 'file') }
+          ? {
+              key: 'source',
+              label: t('excel.task.downloadSource'),
+              onClick: () => download(task, 'file'),
+            }
           : null,
         task.hasErrors
-          ? { key: 'errors', label: t('excel.task.downloadErrors'), onClick: () => download(task, 'errors') }
+          ? {
+              key: 'errors',
+              label: t('excel.task.downloadErrors'),
+              onClick: () => download(task, 'errors'),
+            }
           : null,
         { key: 'open', label: t('excel.task.open'), onClick: () => open(task) },
       ]}
@@ -66,12 +92,17 @@ export function ExcelHistory({ scope }: { readonly scope: 'mine' | 'all' }): Rea
       cell: ({ row }) => (
         <span className='flex min-w-0 flex-col'>
           <Link
-            to={{ pathname: `tasks/${encodeURIComponent(row.original.id)}`, search: location.search }}
+            to={{
+              pathname: `tasks/${encodeURIComponent(row.original.id)}`,
+              search: location.search,
+            }}
             className='truncate font-medium text-primary hover:underline'
           >
             {words.typeTitle(row.original)}
           </Link>
-          <span className='truncate text-xs text-muted-foreground'>{words.what(row.original)}</span>
+          <span className='truncate text-xs text-muted-foreground'>
+            {words.what(row.original)}
+          </span>
         </span>
       ),
     },
@@ -85,7 +116,11 @@ export function ExcelHistory({ scope }: { readonly scope: 'mine' | 'all' }): Rea
       id: 'result',
       header: t('excel.task.result'),
       meta: { label: t('excel.task.result') },
-      cell: ({ row }) => <span className='text-sm tabular-nums'>{words.result(row.original)}</span>,
+      cell: ({ row }) => (
+        <span className='text-sm tabular-nums'>
+          {words.result(row.original)}
+        </span>
+      ),
     },
     ...(scope === 'all'
       ? [
@@ -101,7 +136,11 @@ export function ExcelHistory({ scope }: { readonly scope: 'mine' | 'all' }): Rea
       id: 'createdAt',
       header: t('excel.task.createdAt'),
       meta: { label: t('excel.task.createdAt') },
-      cell: ({ row }) => <span className='tabular-nums'>{words.time(row.original.createdAt)}</span>,
+      cell: ({ row }) => (
+        <span className='tabular-nums'>
+          {words.time(row.original.createdAt)}
+        </span>
+      ),
     },
     {
       id: 'actions',
@@ -112,7 +151,11 @@ export function ExcelHistory({ scope }: { readonly scope: 'mine' | 'all' }): Rea
   ];
 
   const listState = resolveListState(
-    { data: list.data, error: list.error, isPending: list.loading && !list.data },
+    {
+      data: list.data,
+      error: list.error,
+      isPending: list.loading && !list.data,
+    },
     rows.length,
   );
   return (
@@ -136,7 +179,11 @@ export function ExcelHistory({ scope }: { readonly scope: 'mine' | 'all' }): Rea
           icon={FileSpreadsheetIcon}
           tone='teal'
           title={t('excel.history.emptyTitle')}
-          description={t(scope === 'all' ? 'excel.history.emptyAll' : 'excel.history.emptyMine')}
+          description={t(
+            scope === 'all'
+              ? 'excel.history.emptyAll'
+              : 'excel.history.emptyMine',
+          )}
         />
       }
       onRowClick={(row) => open(row.original)}
@@ -146,11 +193,18 @@ export function ExcelHistory({ scope }: { readonly scope: 'mine' | 'all' }): Rea
           <div className='flex flex-col gap-1.5 rounded-lg border border-border bg-card p-3 text-sm'>
             <span className='flex items-start justify-between gap-2'>
               <Link
-                to={{ pathname: `tasks/${encodeURIComponent(task.id)}`, search: location.search }}
+                to={{
+                  pathname: `tasks/${encodeURIComponent(task.id)}`,
+                  search: location.search,
+                }}
                 className='flex min-h-11 min-w-0 flex-col justify-center'
               >
-                <span className='truncate font-medium text-primary'>{words.typeTitle(task)}</span>
-                <span className='truncate text-xs text-muted-foreground'>{words.what(task)}</span>
+                <span className='truncate font-medium text-primary'>
+                  {words.typeTitle(task)}
+                </span>
+                <span className='truncate text-xs text-muted-foreground'>
+                  {words.what(task)}
+                </span>
               </Link>
               {card.actions}
             </span>

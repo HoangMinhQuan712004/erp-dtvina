@@ -1,6 +1,7 @@
 # Khuôn chung cho trang chi tiết
 
-Trạng thái: đang bàn, chưa làm. Mọi trang mở một bản ghi đều dùng chung khuôn này: chứng từ (bản ghi nghiệp vụ có trạng
+Trạng thái: đã làm (giai đoạn 11, 2026-11-21) thành component `RecordPage`; chưa trang thật nào dùng vì chưa có loại
+chứng từ thật (xem [build-decisions.md](build-decisions.md) giai đoạn 11). Mọi trang mở một bản ghi đều dùng chung khuôn này: chứng từ (bản ghi nghiệp vụ có trạng
 thái, đi qua duyệt) và danh mục (bản ghi dùng chung, không có trạng thái duyệt). Mỗi loại bản ghi chỉ khai báo phần riêng của nó: tên các tab, nội dung tóm tắt
 ở cột phải, các thao tác. Phần tham chiếu ERPNext bên dưới đo trên báo giá và khách hàng của ERPNext; khuôn này không phụ
 thuộc vào loại bản ghi nào.

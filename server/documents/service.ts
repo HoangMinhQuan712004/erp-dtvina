@@ -27,6 +27,7 @@ import {
 } from '../organization/tree.js';
 import type { NumberingService } from '../numbering/service.js';
 import type { ProcessEngine } from '../process/engine.js';
+import type { UserDirectory } from '../users/directory.js';
 import { DocumentProcess } from '../process/documents.js';
 import { memoizePerRequest } from '../telemetry/request-store.js';
 import { readColumnsOf } from './access.js';
@@ -345,6 +346,12 @@ export class DocumentService {
       undefined,
     /** The process (phase 8); without it documents are written as before it, with no lifecycle. */
     private readonly engine: () => ProcessEngine | undefined = () => undefined,
+    /**
+     * The accent-insensitive person index (server/users/directory.ts); without it a person picker searches through
+     * the Users plugin, whose `LIKE` keeps accents.
+     */
+    private readonly directory: () => UserDirectory | undefined = () =>
+      undefined,
   ) {
     this.process = new DocumentProcess(database, registry, chain, engine);
   }
@@ -1114,6 +1121,16 @@ export class DocumentService {
           name: unit.title,
           parentId: unit.parentId,
         }));
+    }
+    // A search ignores accents and case, as every other person picker does (UX review F6): "tran" finds "Trần".
+    const directory = this.directory();
+    if (!ids.length && directory) {
+      const { items } = await directory.options({
+        search,
+        page: 1,
+        pageSize: OPTIONS_PAGE,
+      });
+      return items.map((person) => ({ id: person.id, name: person.name }));
     }
     const service = this.users();
     if (!service) return [];

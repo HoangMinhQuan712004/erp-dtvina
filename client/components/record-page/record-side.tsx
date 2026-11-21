@@ -47,6 +47,7 @@ import {
   isStatus,
   pendingWorkSentence,
   recordPath,
+  relatedKeys,
   type PendingWork,
   type RelatedItem,
 } from './model.js';
@@ -317,7 +318,7 @@ function PendingRow({ work }: { readonly work: PendingWork }): ReactElement {
       />
       {work.work?.length ? (
         <ul className='grid gap-0.5' aria-label={title}>
-          {work.work.map((item, index) => {
+          {work.work.map((item) => {
             const sentence = pendingWorkSentence(item);
             const due = item.dueAt
               ? new Date(item.dueAt).toLocaleDateString(i18n.language, {
@@ -327,7 +328,7 @@ function PendingRow({ work }: { readonly work: PendingWork }): ReactElement {
               : null;
             return (
               <li
-                key={index}
+                key={item.id}
                 data-slot='record-pending-work'
                 className='text-xs text-muted-foreground'
               >
@@ -367,17 +368,14 @@ function RelatedBlock(): ReactElement | null {
   const { t } = useTranslation();
   const { bundle } = useRecordPage();
   const { ancestors, descendants, pending } = bundle.related;
+  const keys = relatedKeys([...ancestors, ...descendants]);
   if (!ancestors.length && !descendants.length && !pending.length) return null;
   return (
     <Block title={t('recordPage.blocks.related')}>
       {ancestors.length ? (
         <ul className='grid gap-2' aria-label={t('recordPage.related.sources')}>
-          {ancestors.map((item, index) => (
-            <RelatedRow
-              key={item.id ?? `up-${index}`}
-              item={item}
-              direction='up'
-            />
+          {ancestors.map((item) => (
+            <RelatedRow key={keys.get(item)} item={item} direction='up' />
           ))}
         </ul>
       ) : null}
@@ -386,12 +384,8 @@ function RelatedBlock(): ReactElement | null {
           className='grid gap-2'
           aria-label={t('recordPage.related.nextOnes')}
         >
-          {descendants.map((item, index) => (
-            <RelatedRow
-              key={item.id ?? `down-${index}`}
-              item={item}
-              direction='down'
-            />
+          {descendants.map((item) => (
+            <RelatedRow key={keys.get(item)} item={item} direction='down' />
           ))}
         </ul>
       ) : null}

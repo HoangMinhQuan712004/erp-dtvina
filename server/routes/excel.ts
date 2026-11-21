@@ -232,9 +232,7 @@ function download(
       .replace(/[^\x20-\x7e]/gu, '')
       .replace(/["\\]/gu, '') || 'export.xlsx';
   return new Response(
-    stream instanceof Uint8Array
-      ? stream
-      : (Readable.toWeb(stream as Readable) as unknown as ReadableStream),
+    stream instanceof Uint8Array ? stream : Readable.toWeb(stream as Readable),
     {
       headers: {
         'content-type': XLSX,
@@ -358,7 +356,7 @@ export const excelRoutes: AppApiRouteContribution<Application> =
         tags: ['Excel'],
         summary: 'Export a list to Excel',
         description:
-          'Queues an export and answers 202 with its task; poll `GET /api/excel/tasks/:id`, then download `GET /api/excel/tasks/:id/file`. `mode`: `rows` (the `ids` picked), `page` (`offset` and `limit` as the list shows) or `all` (every match of `filter`, `sort` and `q`, read 1 000 at a time). The file has the records the caller may view, the `columns` asked for that they may read (a hidden group\'s column is dropped), in that order. `forEdit` ("Xuất để sửa") writes the import template\'s layout with the data, one row per line. An export of more than 1 000 rows sends an Inbox message when ready. Needs `export` on the type.',
+          "Queues an export and answers 202 with its task; poll `GET /api/excel/tasks/:id`, then download `GET /api/excel/tasks/:id/file`. `mode`: `rows` (the `ids` picked), `page` (`offset` and `limit` as the list shows) or `all` (every match of `filter`, `sort` and `q`, read 1 000 at a time). The file has the records the caller may view, the `columns` asked for that they may read (a hidden group's column is dropped), in that order. `forEdit` (\"Xuất để sửa\") writes the import template's layout with the data, one row per line. An export of more than 1 000 rows sends an Inbox message when ready. A filter, sort or search the caller's list would refuse (a hidden group's field) is refused here, 400, before anything is queued. Needs `export` on the type, and `import` too for `forEdit`.",
         operationId: 'startExcelExport',
         responses: { '202': dataResponse(TaskSchema), ...errors },
       }),

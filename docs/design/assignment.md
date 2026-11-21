@@ -1,6 +1,9 @@
 # Phân việc
 
-Trạng thái: đang bàn, chưa làm. Khi một chứng từ cần có chứng từ phía dưới, hệ thống tạo một **việc** và gửi về một đơn
+Trạng thái: đã làm ở giai đoạn 10 (2026-11-21); những gì làm khác và các điểm tự chốt ở
+[build-decisions.md](build-decisions.md#giai-đoạn-10-phân-việc).
+
+Khi một chứng từ cần có chứng từ phía dưới, hệ thống tạo một **việc** và gửi về một đơn
 vị. Đơn vị đó nhận việc theo cách đã chọn: có người điều phối chia xuống, giao thẳng cho một người, máy tự chia, hoặc để
 ai rảnh thì nhận.
 
@@ -193,8 +196,10 @@ ký ([audit.md](audit.md)). Mỗi dòng ghi ai làm, từ đâu, sang đâu, và
   (2026-11-21).
 - Cho tách theo dòng hay không là do từng module khai báo (2026-11-21).
 
+- Giao thẳng cho người đang nghỉ thì theo uỷ quyền duyệt của họ nếu đang có (một bước), không thì vào người đó
+  (2026-11-21, giai đoạn 10).
+
 ## Còn mở
 
-- Giao thẳng cho một người mà người đó đang nghỉ: việc vẫn vào người đó, hay theo uỷ quyền của họ như bên duyệt.
-- Tách theo số lượng trong một dòng.
-- Có cần báo cáo khối lượng việc theo người và theo đơn vị không.
+- Tách theo số lượng trong một dòng: chưa làm.
+- Báo cáo khối lượng việc theo người và theo đơn vị: chưa làm.

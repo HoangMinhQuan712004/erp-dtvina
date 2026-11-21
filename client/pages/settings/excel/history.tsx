@@ -13,7 +13,10 @@ import { SettingsModulePage } from '../settings-module-page.js';
 export default function ExcelAdminHistory(): ReactElement {
   const { t } = useTranslation();
   return (
-    <SettingsModulePage title={t('excel.admin.title')} description={t('excel.admin.historyDescription')}>
+    <SettingsModulePage
+      title={t('excel.admin.title')}
+      description={t('excel.admin.historyDescription')}
+    >
       <ExcelHistory scope='all' />
       <Outlet />
     </SettingsModulePage>

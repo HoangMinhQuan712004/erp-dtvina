@@ -162,12 +162,19 @@ const DEFAULT_SETTINGS: StepSettings = {
   workDueHours: null,
 };
 
-const date = (value: unknown): Date | null =>
-  value === null || value === undefined || value === ''
-    ? null
-    : value instanceof Date
-      ? value
-      : new Date(String(value));
+/** A scalar column read back from the database as text, or `null` when empty; never `[object Object]`. */
+const scalar = (value: unknown): string | null =>
+  (typeof value === 'string' && value) ||
+  typeof value === 'number' ||
+  typeof value === 'bigint'
+    ? String(value)
+    : null;
+
+const date = (value: unknown): Date | null => {
+  if (value instanceof Date) return value;
+  const text = scalar(value);
+  return text === null ? null : new Date(text);
+};
 
 const json = (value: unknown): unknown => {
   if (typeof value !== 'string') return value;
@@ -189,7 +196,7 @@ function itemOf(row: Record<string, unknown>): WorkItem {
     stepVersionId: String(row.stepVersionId),
     sourceType: String(row.sourceType),
     sourceId: String(row.sourceId),
-    sourceNumber: row.sourceNumber ? String(row.sourceNumber) : null,
+    sourceNumber: scalar(row.sourceNumber),
     targetType: String(row.targetType),
     lineIds: Array.isArray(lines) ? lines.map(String) : null,
     status: String(row.status) as WorkStatus,
@@ -197,8 +204,8 @@ function itemOf(row: Record<string, unknown>): WorkItem {
       row.queueKind === 'dispatch' || row.queueKind === 'pool'
         ? row.queueKind
         : null,
-    holderUnitId: row.holderUnitId ? String(row.holderUnitId) : null,
-    assigneeId: row.assigneeId ? String(row.assigneeId) : null,
+    holderUnitId: scalar(row.holderUnitId),
+    assigneeId: scalar(row.assigneeId),
     unitPath: fromTokens(row.unitPath),
     seq: Number(row.seq ?? 0),
     arrivedAt: date(row.arrivedAt) ?? new Date(0),
@@ -207,9 +214,9 @@ function itemOf(row: Record<string, unknown>): WorkItem {
     escalateAt: date(row.escalateAt),
     remindedAt: date(row.remindedAt),
     escalatedAt: date(row.escalatedAt),
-    downstreamType: row.downstreamType ? String(row.downstreamType) : null,
-    downstreamId: row.downstreamId ? String(row.downstreamId) : null,
-    doneById: row.doneById ? String(row.doneById) : null,
+    downstreamType: scalar(row.downstreamType),
+    downstreamId: scalar(row.downstreamId),
+    doneById: scalar(row.doneById),
     doneAt: date(row.doneAt),
     cancelledAt: date(row.cancelledAt),
     note: typeof row.note === 'string' ? row.note : null,
@@ -334,9 +341,11 @@ export class AssignmentService implements WorkGate {
     const snapshot = await this.deps.organization().snapshot();
     return declared.map(({ id, type, part }) => {
       const row = byId.get(id);
-      const unit = row?.targetUnitId ? String(row.targetUnitId) : null;
+      const unit = scalar(row?.targetUnitId);
       return {
-        targetUnitTitle: unit ? (snapshot.units.get(unit)?.title ?? unit) : null,
+        targetUnitTitle: unit
+          ? (snapshot.units.get(unit)?.title ?? unit)
+          : null,
         id,
         sourceType: type.key,
         partKey: part.key,
@@ -347,7 +356,7 @@ export class AssignmentService implements WorkGate {
         ...(row ? settingsOf(row) : DEFAULT_SETTINGS),
         version: Number(row?.version ?? 0),
         updatedAt: row ? (date(row.updatedAt)?.toISOString() ?? null) : null,
-        updatedById: row?.updatedById ? String(row.updatedById) : null,
+        updatedById: scalar(row?.updatedById),
         unitFields: this.unitFields(type),
       };
     });
@@ -1071,17 +1080,20 @@ export class AssignmentService implements WorkGate {
     });
   }
 
-  private async openItems(
+  /** The unfinished work generated from one source document. */
+  private async openItemsOf(
     tx: DatabaseConnection,
-    where: (query: any) => any,
+    sourceType: string,
+    sourceId: string,
   ): Promise<WorkItem[]> {
-    const rows = await where(
-      tx.query
-        .selectFrom(WORK_TABLES.items)
-        .selectAll()
-        .where('status', 'in', [...OPEN]),
-    ).execute();
-    return (rows as Record<string, unknown>[]).map(itemOf);
+    const rows = await tx.query
+      .selectFrom(WORK_TABLES.items)
+      .selectAll()
+      .where('status', 'in', [...OPEN])
+      .where('sourceType', '=', sourceType)
+      .where('sourceId', '=', sourceId)
+      .execute<Record<string, unknown>>();
+    return rows.map(itemOf);
   }
 
   /** The source was cancelled or closed: its unfinished work is cancelled and whoever held it told. */
@@ -1091,9 +1103,7 @@ export class AssignmentService implements WorkGate {
     id: string,
     status: string,
   ): Promise<void> {
-    const items = await this.openItems(change.tx, (query) =>
-      query.where('sourceType', '=', typeKey).where('sourceId', '=', id),
-    );
+    const items = await this.openItemsOf(change.tx, typeKey, id);
     for (const item of items) {
       await this.lockItem(change.tx, item.id);
       const holders =
@@ -2117,8 +2127,8 @@ function settingsOf(row: Record<string, unknown>): StepSettings {
     targetRule: (TARGET_RULES as readonly string[]).includes(rule)
       ? (rule as TargetRule)
       : 'sourceUnit',
-    targetUnitId: row.targetUnitId ? String(row.targetUnitId) : null,
-    targetField: row.targetField ? String(row.targetField) : null,
+    targetUnitId: scalar(row.targetUnitId),
+    targetField: scalar(row.targetField),
     dispatchDueHours: hours(row.dispatchDueHours),
     workDueHours: hours(row.workDueHours),
   };

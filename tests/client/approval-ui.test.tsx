@@ -23,6 +23,7 @@ import type {
   TaskDetail,
 } from '../../client/components/approval/model.js';
 import enUS from '../../client/locales/en-US.js';
+import { CollectionDetail } from '../../client/pages/approval/inbox.js';
 import { readSelection } from '../../client/pages/approval/inbox-model.js';
 import {
   conditionSentence,
@@ -450,5 +451,59 @@ describe('approval inbox selection', () => {
     });
     expect(readSelection('run:only-two:parts')).toBeNull();
     expect(readSelection(null)).toBeNull();
+  });
+});
+
+describe('approval inbox round detail', () => {
+  it('names the document of a round I sent, which the progress endpoint does not carry', async () => {
+    const calls: ApiCall[] = [];
+    await renderWithApp(
+      <CollectionDetail id='run:purchaseOrder:d1:r1' onBack={vi.fn()} />,
+      {
+        route: '/',
+        namespace,
+        namespaces,
+        services,
+        fetch: answerApi((call) => {
+          calls.push(call);
+          if (call.path === 'authorization/permissions')
+            return { data: { unrestricted: true, permissions: [] } };
+          if (call.path === 'approvals/tasks')
+            return {
+              data: {
+                items: [
+                  {
+                    runId: 'r1',
+                    status: 'running',
+                    type: 'purchaseOrder',
+                    // Any application key: the server sends the type's title key.
+                    typeTitle: 'approval.inbox.title',
+                    recordId: 'd1',
+                    number: 'PO-7',
+                    round: 2,
+                    level: { index: 0, title: 'Finance' },
+                    flowTitle: 'Large purchases',
+                    submittedAt: '2026-11-21T03:00:00.000Z',
+                    endedAt: null,
+                  },
+                ],
+                nextCursor: null,
+              },
+            };
+          return { data: [] };
+        }),
+      },
+    );
+    expect(
+      await screen.findByRole('heading', {
+        name: `${enUS.approval.inbox.title} PO-7`,
+      }),
+    ).toBeInTheDocument();
+    expect(calls).toContainEqual(
+      expect.objectContaining({
+        path: 'approvals/tasks',
+        query: { view: 'submitted', type: 'purchaseOrder', limit: '50' },
+      }),
+    );
   });
 });

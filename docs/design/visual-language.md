@@ -1,7 +1,8 @@
 # Ngôn ngữ hình ảnh chung
 
 Trạng thái: chủ dự án duyệt hướng ngày 2026-11-21 và bảo viết doc, rồi bảo "làm đi". Bước 1 (token) và bước 2 (thành
-phần dùng chung) đã làm ngày 2026-11-21; bước 3 xong ngày 2026-11-21 (đợt A1 và A2); bước 4 và 5 chưa làm. Doc này áp
+phần dùng chung) đã làm ngày 2026-11-21; bước 3 xong ngày 2026-11-21 (đợt A1 và A2); bước 4 và 5 cũng đã làm cùng ngày
+(xem mục "Khi làm"). Doc này áp
 cho mọi module: Người
 dùng, Phân quyền, Tổ chức, Nhật ký, Tìm kiếm, Đánh số và mọi module sau này. Nó không phải bản vá cho riêng trang nào.
 
@@ -229,10 +230,11 @@ Thứ tự đề xuất, mỗi bước chỉ làm khi chủ dự án bảo "làm
    trình duyệt; xem `storage/ui-workflow/visual-redo-a1/design.md`. (Đợt A2 2026-11-21 đã làm phần trang
    cài đặt: tông theo tên route trong `client/pages/settings/module-tones.ts`, Nhật ký, Database Explorer, Mẫu thông
    báo và các trang đăng nhập; xem `storage/ui-workflow/visual-redo-a2/design.md`.)
-4. Làm lại ba trang Người dùng, Phân quyền, Tổ chức theo báo cáo rà soát và doc này, mỗi trang qua bước xem ít nhất 5
-   mẫu.
-5. Migration cột `tone` cho đơn vị và vai trò, cùng chỗ đổi màu trong hai trang đó. (Đơn vị: đã làm 2026-11-21, migration
-   `202611212000_org_unit_tone`, ô "Màu" trong dialog thêm và sửa đơn vị cấp cao nhất. Vai trò: chưa làm.)
+4. (Đã làm 2026-11-21) Làm lại ba trang Người dùng, Phân quyền, Tổ chức theo báo cáo rà soát và doc này, mỗi trang qua
+   bước xem ít nhất 5 mẫu; xem build-decisions.md "Làm lại Người dùng và Phân quyền" và "Làm lại Tổ chức".
+5. (Đã làm 2026-11-21) Migration cột `tone` cho đơn vị và vai trò, cùng chỗ đổi màu trong hai trang đó. Đơn vị: migration
+   `202611212000_org_unit_tone`, ô "Màu" trong dialog thêm và sửa đơn vị cấp cao nhất. Vai trò: migration
+   `202611212100_role_profile_tone`, ô Màu trong hộp thông tin vai trò (`client/pages/settings/permissions/tone-field.tsx`).
 
 ## Đã chốt khi bắt đầu bước 3 (main session, 2026-11-21)
 

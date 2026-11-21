@@ -53,14 +53,16 @@ function ActivityRow({
         />
       )}
       <div className='grid min-w-0 flex-1 gap-0.5 text-sm'>
-        {lines.map((line, index) => (
-          <p key={index} className='break-words'>
+        {lines.map((line) => (
+          <p key={line.key} className='break-words'>
             <span className='font-medium'>{actor}</span> {line.text}
           </p>
         ))}
         {activity.object &&
-        !(activity.object.type === bundle.type.key &&
-          activity.object.id === String(bundle.record.id)) ? (
+        !(
+          activity.object.type === bundle.type.key &&
+          activity.object.id === String(bundle.record.id)
+        ) ? (
           <p className='text-muted-foreground'>
             {t('recordPage.activity.onObject')}{' '}
             {activity.object.forbidden || !activity.object.id ? (

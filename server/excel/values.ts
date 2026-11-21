@@ -42,6 +42,23 @@ function dateOf(value: unknown): Date | undefined {
   return undefined;
 }
 
+/**
+ * A stored value as text: strings as they are, numbers, booleans and dates written out, anything else as JSON. Rows read
+ * back from the database are `unknown`; this keeps `[object Object]` out of a file, a label or a key.
+ */
+export function textOf(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (
+    typeof value === 'number' ||
+    typeof value === 'bigint' ||
+    typeof value === 'boolean'
+  )
+    return String(value);
+  if (value instanceof Date) return value.toISOString();
+  return JSON.stringify(value) ?? '';
+}
+
 /** Vietnam time, as the people of the application read times (approval notices do the same). */
 const TIME_ZONE_OFFSET_MS = 7 * 60 * 60 * 1000;
 
@@ -56,7 +73,7 @@ export function toCell(
   if (column.ref && typeof value === 'string') return names(column.ref, value);
   switch (column.kind) {
     case 'status':
-      return words.status(String(value));
+      return words.status(textOf(value));
     case 'boolean':
       return value === true || value === 1 || value === '1'
         ? words.yes
@@ -64,16 +81,15 @@ export function toCell(
     case 'integer':
     case 'decimal': {
       const number = typeof value === 'number' ? value : Number(value);
-      return Number.isFinite(number) ? number : String(value);
+      return Number.isFinite(number) ? number : textOf(value);
     }
     case 'date':
-      return dateOf(value) ?? String(value);
+      return dateOf(value) ?? textOf(value);
     case 'datetime': {
-      const date =
-        value instanceof Date ? value : new Date(String(value as string));
+      const date = value instanceof Date ? value : new Date(textOf(value));
       // The cell shows the local time of the people reading it; Excel has no time zone.
       return Number.isNaN(date.getTime())
-        ? String(value)
+        ? textOf(value)
         : new Date(date.getTime() + TIME_ZONE_OFFSET_MS);
     }
     default:
@@ -127,7 +143,7 @@ export function plainCell(raw: unknown): unknown {
 
 /** "1.234.567,5", "1,234,567.5", "1234567.5" and "1234567,5" all read as 1234567.5. */
 export function parseNumber(text: string): number | undefined {
-  const compact = text.replace(/[\s ]/gu, '');
+  const compact = text.replace(/[\s\u00a0]/gu, '');
   if (!compact) return undefined;
   let normalized = compact;
   const dots = (compact.match(/\./gu) ?? []).length;
@@ -214,7 +230,7 @@ export function parseCell(column: ExcelColumn, raw: unknown): Parsed {
     case 'integer':
     case 'decimal': {
       const value =
-        typeof plain === 'number' ? plain : parseNumber(String(plain));
+        typeof plain === 'number' ? plain : parseNumber(textOf(plain));
       if (value === undefined || !Number.isFinite(value))
         return { problem: 'NOT_A_NUMBER' };
       if (column.kind === 'integer' && !Number.isSafeInteger(value))
@@ -223,7 +239,7 @@ export function parseCell(column: ExcelColumn, raw: unknown): Parsed {
     }
     case 'boolean': {
       if (typeof plain === 'boolean') return { value: plain };
-      const text = String(plain).trim().toLowerCase();
+      const text = textOf(plain).trim().toLowerCase();
       if (YES.has(text)) return { value: true };
       if (NO.has(text)) return { value: false };
       return { problem: 'NOT_YES_NO' };
@@ -242,7 +258,7 @@ export function parseCell(column: ExcelColumn, raw: unknown): Parsed {
           ? plain.toISOString().slice(0, 10)
           : typeof plain === 'number'
             ? String(plain)
-            : String(plain as string).trim();
+            : textOf(plain).trim();
       if (column.maxLength && text.length > column.maxLength)
         return { problem: 'TOO_LONG' };
       return { value: text };
@@ -257,19 +273,19 @@ export function comparable(kind: ExcelValueKind, value: unknown): unknown {
     case 'integer':
     case 'decimal': {
       const number = typeof value === 'number' ? value : Number(value);
-      return Number.isFinite(number) ? number : String(value);
+      return Number.isFinite(number) ? number : textOf(value);
     }
     case 'boolean':
       return value === true || value === 1 || value === '1';
     case 'date':
       return value instanceof Date
         ? value.toISOString().slice(0, 10)
-        : String(value).slice(0, 10);
+        : textOf(value).slice(0, 10);
     case 'datetime': {
-      const date = value instanceof Date ? value : new Date(String(value));
-      return Number.isNaN(date.getTime()) ? String(value) : date.toISOString();
+      const date = value instanceof Date ? value : new Date(textOf(value));
+      return Number.isNaN(date.getTime()) ? textOf(value) : date.toISOString();
     }
     default:
-      return String(value);
+      return textOf(value);
   }
 }

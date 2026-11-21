@@ -321,12 +321,12 @@ function CommentItem({
           ) : null}
         </div>
         <p className='text-sm leading-6 whitespace-pre-wrap break-words'>
-          {commentParts(comment.body, comment.mentions).map((part, index) =>
+          {commentParts(comment.body, comment.mentions).map((part) =>
             part.kind === 'text' ? (
-              <span key={index}>{part.text}</span>
+              <span key={part.at}>{part.text}</span>
             ) : (
               <span
-                key={index}
+                key={part.at}
                 className='rounded-sm bg-primary/10 px-0.5 font-medium text-primary'
               >
                 @{part.person.name}

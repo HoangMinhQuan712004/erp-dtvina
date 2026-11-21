@@ -193,7 +193,7 @@ function IntakeForm({
               />
               <Label
                 htmlFor={`${id}-${value}`}
-                className='grid min-w-0 gap-0.5 font-normal'
+                className='grid min-w-0 gap-0.5 leading-snug font-normal'
               >
                 <span className='font-medium'>
                   {t(`assignment.intake.modes.${value}.title`)}
@@ -250,7 +250,7 @@ function IntakeForm({
                     />
                     <Label
                       htmlFor={`${id}-auto-${value}`}
-                      className='grid min-w-0 gap-0.5 font-normal'
+                      className='grid min-w-0 gap-0.5 leading-snug font-normal'
                     >
                       <span className='font-medium'>
                         {t(`assignment.intake.autoModes.${value}.title`)}
@@ -358,7 +358,10 @@ function IntakeForm({
           </div>
         ) : null}
       </Section>
-      <Section icon={UserRoundCogIcon} title={t('assignment.intake.dispatchers')}>
+      <Section
+        icon={UserRoundCogIcon}
+        title={t('assignment.intake.dispatchers')}
+      >
         <p className='text-sm text-muted-foreground'>
           {t('assignment.intake.dispatchersHint')}
         </p>

@@ -6,7 +6,10 @@ import {
 
 import { withTone } from '#lib/module-tone';
 
-const SETTINGS_READ = { resource: { type: 'settings', id: 'erp.excel' }, action: 'read' } as const;
+const SETTINGS_READ = {
+  resource: { type: 'settings', id: 'erp.excel' },
+  action: 'read',
+} as const;
 
 /**
  * Excel import and export (build-plan.md, phase 12; `.agents/rules/import-export.md`).
@@ -78,7 +81,10 @@ const excelRoutes: AppClientRouteContribution = defineAppRoutes([
         path: '/excel/settings',
         auth: 'required',
         authz: SETTINGS_READ,
-        navigation: { title: 'excel.admin.settingsTab', icon: SlidersHorizontal },
+        navigation: {
+          title: 'excel.admin.settingsTab',
+          icon: SlidersHorizontal,
+        },
         breadcrumb: { title: 'excel.admin.settingsTab' },
         componentLoader: () => import('../settings/excel/settings.js'),
       },

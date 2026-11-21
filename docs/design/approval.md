@@ -1,6 +1,7 @@
 # Thiết kế bộ duyệt dùng chung
 
-Trạng thái: phần server đã làm (giai đoạn 9, 2026-11-21, xem build-decisions.md); giao diện đang làm (mục "Giao diện: chi tiết"). Chủ dự án đã chốt hướng ngày 2026-11-20.
+Trạng thái: đã làm cả server và giao diện (giai đoạn 9, 2026-11-21, xem build-decisions.md "Bộ duyệt: phần server" và
+"Bộ duyệt: giao diện"). Chủ dự án đã chốt hướng ngày 2026-11-20.
 
 App cần **một bộ duyệt dùng chung cho mọi loại chứng từ**, đáp ứng được:
 

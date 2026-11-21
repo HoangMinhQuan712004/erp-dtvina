@@ -123,8 +123,13 @@ function Candidates({
       </div>
     );
   return (
-    <Command className='rounded-none! border-t' loop>
+    // The search box is 44px tall on touch: the primitive's group is fixed at 32px, so it is raised from here.
+    <Command
+      className='rounded-none! border-t pointer-coarse:[&_[data-slot=input-group]]:h-11!'
+      loop
+    >
       <CommandInput
+        className='pointer-coarse:h-11'
         placeholder={t('assignment.dispatch.search')}
         aria-label={t('assignment.dispatch.search')}
       />

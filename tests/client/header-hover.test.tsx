@@ -8,11 +8,13 @@ import { UserMenu } from '../../client/layouts/components/user-menu';
 import { renderAuthenticatedClient } from '../helpers/authenticated-client.js';
 
 beforeEach(() => {
-  // jsdom does not implement the media queries used by the real theme provider.
+  // jsdom does not implement the media queries used by the real theme provider and the account menu's phone check.
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addListener() {},
     removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
   }));
 });
 

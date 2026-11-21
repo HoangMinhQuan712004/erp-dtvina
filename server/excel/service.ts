@@ -43,6 +43,7 @@ import {
   numberFormat,
   parseCell,
   plainCell,
+  textOf,
   toCell,
   type ExcelColumn,
   type ExcelWords,
@@ -319,7 +320,7 @@ const LOCALES = ['vi-VN', 'en-US', 'zh-CN'];
 
 const iso = (value: unknown): string | null => {
   if (value === null || value === undefined) return null;
-  const date = value instanceof Date ? value : new Date(String(value));
+  const date = value instanceof Date ? value : new Date(textOf(value));
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
 
@@ -342,15 +343,14 @@ const keyText = (value: unknown) => {
   const text = plainCell(value);
   if (text === undefined || text === null) return '';
   return (
-    text instanceof Date
-      ? text.toISOString().slice(0, 10)
-      : String(text as string)
+    text instanceof Date ? text.toISOString().slice(0, 10) : textOf(text)
   ).trim();
 };
 
 const safeName = (text: string) =>
   text
     .normalize('NFC')
+    // eslint-disable-next-line no-control-regex -- control characters are exactly what a file name must not hold.
     .replace(/[\\/:*?"<>|\u0000-\u001f]/gu, ' ')
     .replace(/\s+/gu, ' ')
     .trim()
@@ -526,7 +526,7 @@ export class ExcelService {
           : {}),
       }),
       userId: String(row.userId),
-      ...(row.userName ? { userName: String(row.userName) } : {}),
+      ...(row.userName ? { userName: textOf(row.userName) } : {}),
       ...(options.account ? { account: options.account } : {}),
     };
   }
@@ -636,7 +636,7 @@ export class ExcelService {
       string | null;
     if (!key || !(await this.deps.disk().exists(key)))
       throw new ExcelError('FILE_GONE', 'The file is no longer kept.');
-    const name = String(row.fileName ?? 'export.xlsx');
+    const name = textOf(row.fileName) || 'export.xlsx';
     return {
       stream: await this.deps.disk().getStream(key),
       fileName:
@@ -756,8 +756,37 @@ export class ExcelService {
     const documents = this.deps.documents();
     const type = documents.type(typeKey);
     await this.assertAction(actor, type, 'export');
+    // "Xuất để sửa" is the import template with data: its columns are the ones the person may import, so it needs
+    // `import` as the template does (the menu offers it only then).
+    if (request.forEdit) await this.assertAction(actor, type, 'import');
     if ((await documents.viewScope(this.caller(actor), type)) === false)
       throw new ExcelError('ACTION_DENIED', `You may not view ${type.key}.`);
+    // The list's own checks, now: a filter, sort or search the person may not use (a field of a hidden information
+    // group, an unknown field) is refused as the list refuses it, before anything is queued, not as a failed task
+    // later. Its count, when not capped, is the export's total, so the progress has a bar from the start.
+    const probe =
+      request.mode === 'rows'
+        ? undefined
+        : await documents.list(this.caller(actor), type.key, {
+            ...(request.filter?.length ? { filter: request.filter } : {}),
+            ...(request.sort?.length ? { sort: request.sort } : {}),
+            ...(request.q ? { q: request.q } : {}),
+            limit: 1,
+          });
+    const total =
+      request.mode === 'rows'
+        ? (request.ids?.length ?? 0)
+        : probe && !probe.totalCapped
+          ? request.mode === 'page'
+            ? Math.max(
+                0,
+                Math.min(
+                  request.limit ?? 20,
+                  probe.total - (request.offset ?? 0),
+                ),
+              )
+            : probe.total
+          : null;
     const now = new Date();
     const id = await this.createTask('export', type.key, actor, {
       status: 'queued',
@@ -767,7 +796,7 @@ export class ExcelService {
         forEdit: !!request.forEdit,
         request: { ...request, locale: this.locale(request.locale) },
       },
-      total: request.mode === 'rows' ? (request.ids?.length ?? 0) : null,
+      total,
     });
     await this.deps.dispatch(id);
     return this.toTask((await this.row(id))!);
@@ -933,7 +962,7 @@ export class ExcelService {
         objectType:
           row.typeKey === AUDIT_EXPORT ? 'audit.events' : String(row.typeKey),
         objectId: id,
-        objectLabel: String(row.fileName ?? ''),
+        objectLabel: textOf(row.fileName),
         changes: {
           details: {
             mode: request.mode,
@@ -1227,7 +1256,7 @@ export class ExcelService {
     const label = (code: unknown) =>
       code === null || code === undefined
         ? null
-        : (labels[String(code)] ?? String(code));
+        : (labels[textOf(code)] ?? textOf(code));
     const sheet = workbook.addWorksheet('Audit', frozen(1));
     const columns = request.columns.length
       ? request.columns
@@ -1261,12 +1290,8 @@ export class ExcelService {
     };
     const query: AuditQuery = {
       ...request.query,
-      ...(request.query.from
-        ? { from: new Date(request.query.from as unknown as string) }
-        : {}),
-      ...(request.query.to
-        ? { to: new Date(request.query.to as unknown as string) }
-        : {}),
+      ...(request.query.from ? { from: new Date(request.query.from) } : {}),
+      ...(request.query.to ? { to: new Date(request.query.to) } : {}),
     };
     const tick = this.progress(id, () => null, report);
     let written = 0;
@@ -1288,7 +1313,7 @@ export class ExcelService {
             columns.map((column) => {
               const value = record[column.field];
               if (column.field === 'occurredAt') {
-                const date = new Date(String(value as string));
+                const date = new Date(String(value));
                 return Number.isNaN(date.getTime())
                   ? null
                   : new Date(date.getTime() + 7 * 60 * 60 * 1000);
@@ -1815,8 +1840,8 @@ export class ExcelService {
 
       // Cập nhật, or Không đổi.
       const record = match.record;
-      const label = String(
-        record[type.kind === 'catalog' ? 'code' : 'number'] ?? group.key ?? '',
+      const label = textOf(
+        record[type.kind === 'catalog' ? 'code' : 'number'] ?? group.key,
       );
       if (!match.updatable)
         return {
@@ -2070,7 +2095,7 @@ export class ExcelService {
         'FILE_GONE',
         'The plan of this import is no longer kept.',
       );
-    const bytes = await this.deps.disk().getBytes(String(row.planKey));
+    const bytes = await this.deps.disk().getBytes(textOf(row.planKey));
     return JSON.parse(Buffer.from(bytes).toString('utf8')) as StoredPlan;
   }
 
@@ -2369,9 +2394,9 @@ export class ExcelService {
           action: 'excel.import',
           objectType: typeKey,
           objectId: id,
-          objectLabel: `#${String(row.seq ?? '')}`,
+          objectLabel: `#${textOf(row.seq)}`,
           changes: {
-            details: { ...counts, fileName: String(row.fileName ?? '') },
+            details: { ...counts, fileName: textOf(row.fileName) },
           },
         }),
       );
@@ -2394,10 +2419,7 @@ export class ExcelService {
         id: randomUUID(),
         taskId,
         recordId: String(record.id),
-        label:
-          label === null || label === undefined
-            ? null
-            : String(label as string),
+        label: label === null || label === undefined ? null : textOf(label),
         action,
         before:
           action === 'updated'
@@ -2603,7 +2625,7 @@ export class ExcelService {
             action: 'excel.importUndo',
             objectType: typeKey,
             objectId: id,
-            objectLabel: `#${String(row.seq ?? '')}`,
+            objectLabel: `#${textOf(row.seq)}`,
             changes: { details: { undone, skipped } },
           }),
         );
