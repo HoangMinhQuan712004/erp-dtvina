@@ -35,8 +35,8 @@ function bellCount(unread: number): string {
 
 /**
  * The header's notification bell (docs/design/sidebar.md, "Chuông thông báo"): the unread count on the bell, and a
- * panel of the latest messages, unread ones first in weight and tint. Choosing one opens it in the inbox
- * (`?item=`), which shows it in full and marks it read; "Đọc hết" marks every message read; the footer opens the inbox.
+ * panel of the latest messages, unread ones first in weight and tint. Choosing one marks it read and opens it
+ * in the inbox (`?item=`), which shows it in full; "Đọc hết" marks every message read; the footer opens the inbox.
  * The list mounts only while the panel is open, so a closed bell costs the one unread-count query the shell already has.
  */
 export function NotificationBell({
@@ -99,6 +99,8 @@ function BellPanel({
   );
 
   function openItem(item: InboxItem): void {
+    // The inbox marks a message read when it is chosen there, not when it arrives selected through `?item=`.
+    if (!item.readAt) void actions.mark(item.id, 'read').catch(() => undefined);
     close();
     void navigate(`${inboxPath}?item=${encodeURIComponent(item.id)}`);
   }

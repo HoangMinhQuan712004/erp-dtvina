@@ -57,7 +57,9 @@ async function renderBell(unread: number, api: (call: ApiCall) => unknown) {
       fetch: answerApi(api as never),
       services: (app) => {
         const realtime = app.container.resolve(realtimeClientToken);
-        vi.spyOn(realtime, 'watch').mockReturnValue({ close: vi.fn() } as never);
+        vi.spyOn(realtime, 'watch').mockReturnValue({
+          close: vi.fn(),
+        } as never);
         vi.spyOn(realtime, 'subscribe').mockReturnValue(vi.fn());
         vi.spyOn(realtime, 'onOpen').mockReturnValue(vi.fn());
       },
@@ -72,6 +74,8 @@ function answer(list: readonly unknown[]) {
       return { data: { count: 1 } };
     if (path === 'notificationInApp/messages/markAllRead')
       return { data: { count: 1 } };
+    if (path === 'notificationInApp/messages/m1/markRead')
+      return { data: { ...messages[0], readAt: '2026-10-01T10:00:00.000Z' } };
     return new Response(null, { status: 404 });
   });
 }
@@ -107,6 +111,14 @@ it('shows the unread count, loads the latest messages only when opened, and open
   );
   await waitFor(() =>
     expect(screen.getByTestId('location')).toHaveTextContent('/inbox?item=m1'),
+  );
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'notificationInApp/messages/m1/markRead',
+        method: 'POST',
+      }),
+    ),
   );
 });
 
