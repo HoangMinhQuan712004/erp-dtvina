@@ -128,9 +128,11 @@ export function useFieldMessages(
               : 'userAdmin.errors.USER_USERNAME_CONFLICT',
             { name: holder.name },
           )
-        : field !== 'name' && violation.reason.includes('CONFLICT')
-          ? t('userAdmin.errors.identityReserved')
-          : (violation.description ?? t('userAdmin.errors.OTHER'));
+        : violation.reason === 'USERNAME_INVALID'
+          ? t('userAdmin.usernameRule')
+          : field !== 'name' && violation.reason.includes('CONFLICT')
+            ? t('userAdmin.errors.identityReserved')
+            : (violation.description ?? t('userAdmin.errors.OTHER'));
   }
   return messages;
 }

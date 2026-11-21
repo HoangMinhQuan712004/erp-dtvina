@@ -6,8 +6,15 @@ import {
   validateAppQueueConfig,
   type AppQueueConfig,
 } from '@nocobase/app-server/queue';
+import {
+  redisQueuePasswordEnvironment,
+  validateAppRedisQueueConfig,
+} from '@erp2/app-plugin-queue-redis/config';
 
-/** Single-process persistence. Without default, the built-in local configuration remains selected. */
+/**
+ * The memory backend keeps single-process persistence; config.yml adds the shared `redis` backend
+ * (@erp2/app-plugin-queue-redis) and selects it. QUEUE_REDIS_PASSWORD sets its password.
+ */
 const queue: AppConfigFactory<AppQueueConfig> = defineAppConfig({
   defaults: ({ paths }) => ({
     backends: {
@@ -17,7 +24,8 @@ const queue: AppConfigFactory<AppQueueConfig> = defineAppConfig({
       },
     },
   }),
-  validate: validateAppQueueConfig,
+  env: redisQueuePasswordEnvironment('redis'),
+  validate: [validateAppQueueConfig, validateAppRedisQueueConfig],
 });
 
 export default queue;

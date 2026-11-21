@@ -680,6 +680,77 @@ test('undo skips a record edited since and says why', async ({
   expect(audit).toHaveLength(1);
 });
 
+test("each record and the import's row of it commit together; a record changed after the preview is not written", async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { as } = await world(app, testApp, database);
+  const seed = await upload(
+    as.lan!,
+    'A',
+    await fileOf(A_KEYS, [
+      {
+        referenceNo: 'S1',
+        title: 'Một',
+        'items.product': 'P1',
+        'items.qty': 1,
+      },
+      { referenceNo: 'S1', 'items.product': 'P2', 'items.qty': 2 },
+      { referenceNo: 'S2', title: 'Hai' },
+    ]),
+  );
+  expect((await runImport(as.lan!, seed.body.data!.id)).counts).toMatchObject({
+    created: 2,
+  });
+  const rowsOf = (taskId: string) =>
+    connection.query
+      .selectFrom('excelImportRecords')
+      .select(['recordId', 'action'])
+      .where('taskId', '=', taskId)
+      .execute<{ recordId: string; action: string }>();
+  const s1 = await byReference(connection, 'S1');
+  const s2 = await byReference(connection, 'S2');
+  // One row per record written, naming it: what undo reads.
+  expect(
+    (await rowsOf(seed.body.data!.id)).map((row) => row.recordId).sort(),
+  ).toEqual([String(s1!.id), String(s2!.id)].sort());
+  expect(await linesOf(connection, String(s1!.id))).toHaveLength(2);
+
+  const update = await upload(
+    as.lan!,
+    'A',
+    await fileOf(A_KEYS, [
+      { referenceNo: 'S1', title: 'Một mới' },
+      { referenceNo: 'S2', title: 'Hai mới' },
+    ]),
+  );
+  expect(update.body.data).toMatchObject({ counts: { updated: 2 } });
+  // S1 is changed by someone else between the preview and the run.
+  await connection.query
+    .updateTable(typeA.collection)
+    .set({ title: 'Sửa tay', updatedAt: new Date(Date.now() + 60_000) })
+    .where('id', '=', String(s1!.id))
+    .execute();
+  const ran = await runImport(as.lan!, update.body.data!.id);
+  expect(ran.counts).toMatchObject({ updated: 1, failed: 1 });
+  expect(await byReference(connection, 'S1')).toMatchObject({
+    title: 'Sửa tay',
+  });
+  expect(await byReference(connection, 'S2')).toMatchObject({
+    title: 'Hai mới',
+  });
+  expect(await rowsOf(update.body.data!.id)).toEqual([
+    { recordId: String(s2!.id), action: 'updated' },
+  ]);
+  const failed = await preview(as.lan!, update.body.data!.id, 'failed');
+  expect(failed[0]).toMatchObject({
+    key: 'S1',
+    errors: [{ code: 'CHANGED_SINCE_PREVIEW' }],
+  });
+});
+
 test('5,001 rows are refused; the limit is an administrator setting', async ({
   app,
   testApp,

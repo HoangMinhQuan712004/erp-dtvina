@@ -219,6 +219,7 @@ describe('System settings navigation', () => {
           // Application change: Quy trình (docs/design/process.md) and Excel (.agents/rules/import-export.md).
           ['processManagement', '/settings/process/definitions'],
           ['excelAdmin', '/settings/excel'],
+          ['backgroundJobs', '/settings/background-jobs'],
           ['databaseExplorer', '/settings/database-explorer'],
         ],
       ],
@@ -261,6 +262,7 @@ it('places database browsing in System and hides its card when access is denied'
   // Application change: Quy trình (docs/design/process.md) and Excel (.agents/rules/import-export.md) sit in System.
   const processModule = ['processManagement', '/settings/process/definitions'];
   const excel = ['excelAdmin', '/settings/excel'];
+  const backgroundJobs = ['backgroundJobs', '/settings/background-jobs'];
   expect(catalog(routes)).toEqual([
     account,
     [
@@ -270,12 +272,16 @@ it('places database browsing in System and hides its card when access is denied'
         numbering,
         processModule,
         excel,
+        backgroundJobs,
         ['databaseExplorer', '/settings/database-explorer'],
       ],
     ],
   ]);
   expect(catalog(routes, new Set([routeKey(page)]))).toEqual([
     account,
-    ['settingsSystem', [audit, numbering, processModule, excel]],
+    [
+      'settingsSystem',
+      [audit, numbering, processModule, excel, backgroundJobs],
+    ],
   ]);
 });

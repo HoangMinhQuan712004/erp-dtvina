@@ -43,6 +43,8 @@ import {
   Building2,
   CircleSlash,
   LogIn,
+  Mail,
+  MailPlus,
   UserCheck,
   UserPlus,
   Users,
@@ -91,6 +93,9 @@ import {
   UserStateBadge,
 } from './user-admin/parts.js';
 import { ResetPasswordDialog } from './user-admin/password.js';
+import { InviteDialog } from './user-admin/invite-dialog.js';
+import type { InvitationRow } from './user-admin/invitations-model.js';
+import { Button } from '#components/ui/button';
 
 /** Columns the `erp/users` route sorts by; every data column is one of them (owner's rule 2026-11-21). */
 const SORT_COLUMNS = [
@@ -380,6 +385,25 @@ export default function UsersPage(): ReactElement {
     refreshSummary();
   }, [refreshUsers, refreshSummary]);
   const canCreate = useUserPermission('create');
+  // "Mời" (2026-11-21): the Users plugin's `invite` action, which its invitation routes check again.
+  const canInvite = useUserPermission('invite');
+  const invitations = useSettingsData<{ data: readonly InvitationRow[] }>(
+    'erp/users/invitations',
+    { active: canInvite },
+  );
+  const openInvitations = (invitations.data?.data ?? []).filter(
+    (row) => row.status === 'pending' || row.status === 'expired',
+  );
+  const pendingEmails = useMemo(
+    () =>
+      new Set(
+        (invitations.data?.data ?? [])
+          .filter((row) => row.status === 'pending')
+          .map((row) => row.email.toLowerCase()),
+      ),
+    [invitations.data],
+  );
+  const [inviting, setInviting] = useState(false);
   const canDisable = useUserPermission('disable');
   const canEnable = useUserPermission('enable');
   const canRevoke = useUserPermission('revoke-sessions');
@@ -796,6 +820,20 @@ export default function UsersPage(): ReactElement {
     return () => cancelAnimationFrame(frame);
   }, [answer]);
 
+  // Back from the invitation page: its sends and revocations change the count on the "Lời mời" button.
+  const reloadInvitations = invitations.reload;
+  const invitationsPathRef = useRef(location.pathname);
+  useEffect(() => {
+    const from = invitationsPathRef.current;
+    invitationsPathRef.current = location.pathname;
+    if (
+      canInvite &&
+      from !== location.pathname &&
+      from.endsWith('/invitations')
+    )
+      reloadInvitations();
+  }, [canInvite, location.pathname, reloadInvitations]);
+
   // Back on the list after closing a profile or a form: focus returns to the search box.
   const previousPathRef = useRef(location.pathname);
   useEffect(() => {
@@ -833,6 +871,43 @@ export default function UsersPage(): ReactElement {
               : t('settings.usersDescription')
           }
           primaryAction={create}
+          actions={
+            canInvite ? (
+              <>
+                <Button
+                  variant='outline'
+                  nativeButton={false}
+                  render={
+                    <Link
+                      to={{ pathname: 'invitations', search: location.search }}
+                    />
+                  }
+                  aria-label={
+                    openInvitations.length
+                      ? t('userAdmin.invitations.openWithCount', {
+                          count: openInvitations.length,
+                        })
+                      : undefined
+                  }
+                >
+                  <Mail aria-hidden />
+                  {t('userAdmin.invitations.title')}
+                  {openInvitations.length ? (
+                    <span
+                      aria-hidden
+                      className='rounded-sm bg-muted px-1.5 text-xs font-semibold tabular-nums text-foreground'
+                    >
+                      {openInvitations.length}
+                    </span>
+                  ) : null}
+                </Button>
+                <Button variant='outline' onClick={() => setInviting(true)}>
+                  <MailPlus aria-hidden />
+                  {t('userAdmin.invite.action')}
+                </Button>
+              </>
+            ) : undefined
+          }
           stats={
             <>
               <StatTile
@@ -1048,6 +1123,16 @@ export default function UsersPage(): ReactElement {
           onClose={() => setResetFor(undefined)}
         />
       ) : null}
+      <InviteDialog
+        open={inviting}
+        pendingEmails={pendingEmails}
+        profileHref={(userId) => `${listPath}/${userId}`}
+        listHref={`${listPath}/invitations${location.search}`}
+        onClose={(changed) => {
+          setInviting(false);
+          if (changed) invitations.reload();
+        }}
+      />
       <Outlet context={{ reload }} />
     </>
   );

@@ -21,6 +21,11 @@ const enUS = {
     homeLink: 'Go to the home page',
     inbox: 'Inbox',
     inboxUnread: 'Inbox, {{total}} unread',
+    // Application change: phone navigation in two tiers (.agents/rules/shell.md#phone-navigation).
+    phoneTitle: 'Navigation',
+    openAt: 'Open navigation, in {{module}}',
+    backToModules: 'Back to all modules',
+    unreadMessages: 'unread messages waiting',
   },
   home: {
     ...systemEnUS.home,
@@ -247,6 +252,7 @@ const enUS = {
       numbering: 'Document numbering',
       process: 'Document process',
       excel: 'Excel import and export',
+      jobs: 'Background jobs',
     },
     stats: {
       label: 'Audit summary',
@@ -383,6 +389,7 @@ const enUS = {
         importUndo: 'Undo an import',
         settingsUpdate: 'Change Excel settings',
       },
+      jobs: { retry: 'Retry a failed background job' },
       user: {
         disable: 'Disable user',
         enable: 'Enable user',
@@ -489,6 +496,7 @@ const enUS = {
       excel: {
         settings: 'Excel settings',
       },
+      jobs: { backend: 'Background jobs backend' },
     },
     detail: {
       sameObject: 'Other actions on this object',
@@ -2440,6 +2448,141 @@ const enUS = {
   },
   // Reasons the account, unit and role administration routes answer with (.agents/rules/users-permissions.md).
   userAdmin: {
+    // Invitations on the Users page (2026-11-21).
+    invite: {
+      action: 'Invite',
+      title: 'Invite people',
+      description:
+        'Each person gets an email with a link to set their name and password. The link lasts 7 days.',
+      emails: 'Email addresses',
+      emailsPlaceholder: 'ann@example.com, ben@example.com',
+      emailsHint: 'One or more addresses, one per line or separated by commas.',
+      count_one: '{{count}} address',
+      count_other: '{{count}} addresses',
+      again_one:
+        '{{emails}} already has a pending invitation. Sending adds another one.',
+      again_other:
+        '{{emails}} already have pending invitations. Sending adds more.',
+      rolesHint: 'The new account gets these roles when the person accepts.',
+      noRoles:
+        'You cannot assign roles, so the new account starts without one. Someone who can assign roles adds them in the profile.',
+      language: 'Email language',
+      languageHint: 'The page for accepting opens in this language too.',
+      submit: 'Send invitation',
+      submitMany_one: 'Send {{count}} invitation',
+      submitMany_other: 'Send {{count}} invitations',
+      errors: {
+        empty: 'Enter at least one email address.',
+        invalid_one: 'Not a valid address: {{emails}}',
+        invalid_other: 'Not valid addresses: {{emails}}',
+        tooMany: 'Invite at most {{max}} addresses at a time.',
+        role: 'Choose at least one role.',
+      },
+      resultTitle: 'Invitations created',
+      resultDescription_one:
+        'Emailed {{sent}} of {{count}} address. Use the link below to share it yourself if needed.',
+      resultDescription_other:
+        'Emailed {{sent}} of {{count}} addresses. Use the links below to share them yourself if needed.',
+      result: {
+        sent: 'Email sent.',
+        notSent:
+          'The email could not be sent. Copy the link and send it to this person yourself.',
+        closed:
+          'The invitation was closed elsewhere just now, so there is no link.',
+        existing: 'Already has an account; no invitation sent.',
+        openProfile: 'Open profile',
+      },
+      copy: 'Copy link',
+      copied: 'Copied',
+      copyFailed: 'Could not copy',
+      copyFor: 'Copy the invitation link for {{email}}',
+      more: 'Invite more',
+      done: 'Done',
+      openList: 'View invitations',
+    },
+    invitations: {
+      title: 'Invitations',
+      openWithCount_one: 'Invitations, {{count}} open',
+      openWithCount_other: 'Invitations, {{count}} open',
+      description:
+        'Invitations last 7 days. Accepted and revoked ones stay listed for 90 days.',
+      status: {
+        pending: 'Pending',
+        expired: 'Expired',
+        accepted: 'Accepted',
+        revoked: 'Revoked',
+      },
+      hints: {
+        pending: 'Valid, not yet accepted',
+        expired: 'Resend to renew',
+        closed: 'In the last 90 days',
+      },
+      columns: {
+        email: 'Invitee',
+        status: 'Status',
+        roles: 'Roles',
+        delivery: 'Email',
+        deadline: 'Validity',
+        invitedBy: 'Invited by',
+        createdAt: 'Invited on',
+      },
+      delivery: {
+        sent: 'Sent {{when}}',
+        failed: 'Delivery failed',
+        notSent: 'Not sent, link only',
+      },
+      deadline: {
+        pending: 'Until {{date}} ({{relative}})',
+        expired: 'Expired {{date}}',
+        accepted: 'Accepted {{date}}',
+        revoked: 'Revoked {{date}}',
+      },
+      acceptedAs: 'Account: {{name}}',
+      noRoles: 'None',
+      you: 'You',
+      invitedByLine: 'Invited by {{name}} on {{date}}',
+      actionsFor: 'Actions for the invitation to {{email}}',
+      actions: {
+        resend: 'Resend',
+        link: 'New link',
+        profile: 'Open profile',
+        revoke: 'Revoke',
+      },
+      confirm: {
+        resendTitle: 'Resend the invitation to {{email}}?',
+        resendHint:
+          'The new email has a new link valid for 7 more days. The link in the earlier email stops working.',
+        linkTitle: 'Create a new link for {{email}}?',
+        linkHint:
+          'No email is sent. The old link stops working; the new one lasts 7 days and you send it yourself.',
+        revokeTitle: 'Revoke the invitation to {{email}}?',
+        revokeHint:
+          'The link in the email stops working. To invite again, send a new invitation.',
+      },
+      revoked: 'Revoked the invitation to {{email}}',
+      resent: 'Resent the invitation to {{email}}',
+      resendFailed:
+        'The email to {{email}} could not be sent. Copy the new link to share it yourself.',
+      linkTitle: 'New invitation link',
+      linkHint:
+        'Send this link to {{email}} privately. Anyone with it can open the invitation page, so do not post it publicly.',
+      search: 'Search by email or inviter',
+      empty: {
+        title: 'No invitations yet',
+        description:
+          'Invite people by email; they set their name and password when they accept.',
+        filtered: 'No invitations match the filters.',
+      },
+      errors: {
+        INVITATION_CLOSED:
+          'This invitation is closed (accepted or revoked). Reload the list.',
+        INVITATION_NOT_FOUND:
+          'This invitation no longer exists. Reload the list.',
+        INVITATION_LINK_FORBIDDEN:
+          'Only the person who sent the invitation can get its link.',
+        INVALID_INVITATION: 'An address or the language is not valid.',
+      },
+    },
     errors: {
       OTHER: 'The request was refused.',
       SELF_DISABLE_NOT_ALLOWED: 'You cannot disable your own account.',
@@ -2479,6 +2622,8 @@ const enUS = {
       UNIT_NOT_FOUND: 'No longer exists',
     },
     passwordRule: '{{min}} to {{max}} characters.',
+    usernameRule:
+      '3 to 30 characters: letters without accents, digits, underscore (_) and dot (.).',
     roles: {
       save: 'Save roles',
       saved: 'Roles saved for {{name}}',
@@ -3269,6 +3414,129 @@ const enUS = {
       undoDone: {
         name: 'Excel import undone',
         trigger: 'Undoing an import finishes',
+      },
+    },
+  },
+  // System settings › Background jobs (docs/design/redis-plugins.md): the Redis jobs backend's queues, workers,
+  // schedules and failed jobs. Jargon stays in English in every language (queue, worker, backend, Redis).
+  backgroundJobs: {
+    title: 'Background jobs',
+    description:
+      'Queues, workers and schedules of the work the application runs in the background.',
+    refresh: 'Refresh',
+    updated: 'Updated {{time}}',
+    backendPicker: 'Backend',
+    facts: {
+      label: 'Backend details',
+      connected: 'Redis connected',
+      unreachable: 'Redis unreachable',
+      memory: 'Memory',
+      server: 'Server',
+      namespace: 'Namespace',
+      concurrency: 'Concurrency',
+      attempts: 'Attempts',
+      default: 'Default backend',
+    },
+    memory: {
+      title: 'Background jobs run in one process',
+      description:
+        'The memory backend runs each job inside the application process. There is no shared queue, no worker to watch and no failed job to retry, and jobs still waiting are lost when the process restarts.',
+      hint: 'To share background work between several processes, select a redis backend with {{setting}} in the configuration.',
+    },
+    defaultMemory:
+      'The default backend is memory. The redis backends below serve only the work that names them.',
+    notInspectable: {
+      title: 'This backend cannot be shown',
+      description: 'The {{adapter}} backend offers no view of its queues.',
+    },
+    unavailable: {
+      title: 'Redis cannot be reached',
+      description:
+        'Backend {{name}} at {{target}} does not answer. Jobs keep waiting until Redis is back.',
+    },
+    stats: {
+      label: 'Background jobs at a glance',
+      waiting: 'Waiting',
+      waitingHint: '{{count}} delayed',
+      active: 'Running',
+      activeHint: 'Up to {{count}} at once per worker',
+      failed: 'Failed',
+      failedHint_one: 'In {{count}} queue',
+      failedHint_other: 'In {{count}} queues',
+      failedNone: 'Nothing to retry',
+      workers: 'Workers',
+      workersHint_one: '{{count}} process',
+      workersHint_other: '{{count}} processes',
+    },
+    kinds: { jobs: 'Task', schedule: 'Schedule' },
+    queues: {
+      title: 'Queues',
+      name: 'Queue',
+      waiting: 'Waiting',
+      active: 'Running',
+      delayed: 'Delayed',
+      failed: 'Failed',
+      completed: 'Completed',
+      workers: 'Workers',
+      actions: 'Actions for {{name}}',
+      viewFailed: 'View failed jobs',
+      emptyTitle: 'No queue yet',
+      emptyDescription:
+        'A queue appears once a process starts the work that uses it.',
+      filteredDescription: 'Only queues with failed jobs are shown.',
+    },
+    schedules: {
+      title: 'Schedules',
+      rule: 'Rule',
+      repeats: 'Repeats',
+      every: 'Every {{interval}}',
+      lastRun: 'Last run',
+      nextRun: 'Next run',
+      runs: 'Runs',
+      completed: 'Completed',
+      failed: 'Failed',
+      never: 'Not run yet',
+      notPlanned: 'Not planned',
+      emptyTitle: 'No schedule',
+      emptyDescription:
+        'No process has registered a recurring job on this backend.',
+    },
+    workers: {
+      title: 'Workers',
+      process: 'Process',
+      queues: 'Queues',
+      connected: 'Connected for',
+      idle: 'Idle for',
+      emptyTitle: 'No worker connected',
+      emptyDescription:
+        'No process takes jobs from this backend. Jobs wait until a process starts.',
+    },
+    failed: {
+      title: 'Failed jobs',
+      description:
+        'Queue {{queue}}. Failed jobs are removed after the retention period, 7 days by default.',
+      attempts_one: '{{count}} attempt',
+      attempts_other: '{{count}} attempts',
+      failedAt: 'Failed {{time}}',
+      stack: 'Stack trace',
+      jobId: 'Job {{id}}',
+      retry: 'Retry',
+      retried: 'Job {{name}} is waiting again',
+      notFailed: 'This job is no longer failed',
+      retryFailed: 'The job could not be retried',
+      emptyTitle: 'No failed jobs',
+      emptyDescription: 'Every job in this queue finished or is still waiting.',
+      missingQueue: 'Choose a queue to see its failed jobs.',
+      shown: 'Showing {{shown}} of {{total}}',
+      more: 'Load more',
+      newestOnly: 'Showing the newest {{count}}.',
+    },
+    permissions: {
+      section: 'Background jobs',
+      settings: 'Background jobs',
+      actions: {
+        read: 'See queues, workers, schedules and failed jobs',
+        retry: 'Retry a failed job',
       },
     },
   },

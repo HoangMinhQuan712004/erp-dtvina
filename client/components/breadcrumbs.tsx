@@ -43,6 +43,11 @@ export interface BreadcrumbsProps {
   readonly className?: string;
   /** Route keys the viewer may not open (`useRouteNavigation`): the trail names none of them. */
   readonly denied?: ReadonlySet<string>;
+  /**
+   * Application change (phone navigation, .agents/rules/shell.md#phone-navigation): below 768px, a small line over
+   * the current title naming the module the page belongs to. Left out when it repeats the title.
+   */
+  readonly caption?: string;
 }
 
 /**
@@ -61,6 +66,7 @@ export interface BreadcrumbsProps {
 export function Breadcrumbs({
   className,
   denied,
+  caption,
 }: BreadcrumbsProps = {}): ReactElement | null {
   const trail = useRouteTrail();
   const routes = useRouteTree();
@@ -208,12 +214,29 @@ export function Breadcrumbs({
                 )}
               >
                 {index === last ? (
-                  <BreadcrumbPage
-                    title={level.label}
-                    className='truncate font-medium'
-                  >
-                    {level.label}
-                  </BreadcrumbPage>
+                  caption && caption !== level.label ? (
+                    <span className='flex min-w-0 flex-col md:contents'>
+                      <span
+                        data-slot='breadcrumb-caption'
+                        className='truncate text-xs leading-4 text-muted-foreground md:hidden'
+                      >
+                        {caption}
+                      </span>
+                      <BreadcrumbPage
+                        title={level.label}
+                        className='truncate leading-5 font-medium'
+                      >
+                        {level.label}
+                      </BreadcrumbPage>
+                    </span>
+                  ) : (
+                    <BreadcrumbPage
+                      title={level.label}
+                      className='truncate font-medium'
+                    >
+                      {level.label}
+                    </BreadcrumbPage>
+                  )
                 ) : level.to ? (
                   <BreadcrumbLink
                     className='whitespace-nowrap'

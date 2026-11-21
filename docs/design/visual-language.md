@@ -101,6 +101,7 @@ Phân hệ và module hiện có:
 | Quy trình                     | lime                                   | giai đoạn 9; cạnh Đánh số (orange)         |
 | App foundation                | slate                                  | trang kỹ thuật, không cần nổi              |
 | Database Explorer             | cyan                                   |                                            |
+| Việc nền                      | violet                                 | giữa Excel (teal) và Database (cyan)       |
 | Hộp thư                       | rose                                   | khớp chấm số chưa đọc                      |
 | Mẫu thông báo                 | green                                  | chọn ở đợt A2, tách khỏi Hộp thư           |
 | Trang chủ                     | green                                  | đợt A1; ở rail, không cạnh Mẫu thông báo   |

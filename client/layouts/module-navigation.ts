@@ -162,3 +162,94 @@ export function settingsSidebar(
 function subtree(route: AppClientRegisteredRoute): AppClientRegisteredRoute[] {
   return [route, ...(route.children ?? []).flatMap(subtree)];
 }
+
+/** A module as the phone's navigation lists it: a row of tier 1, and the pages its tier 2 shows. */
+export interface PhoneModule {
+  /** The module's route key, which tier 1 uses to say which module tier 2 shows. */
+  readonly key: string;
+  /** The rail entry: its title, icon and tone. */
+  readonly item: RouteNavigationItem;
+  /** The entries of its tier 2, as the desktop's second tier lists them. */
+  readonly entries: readonly RouteNavigationItem[];
+  /** The tier-2 entry to mark as the page on screen. */
+  readonly selectedKey: string | undefined;
+  /** Whether tier 2 draws its top-level groups as headed sections (System settings) or as collapsible groups. */
+  readonly sections: boolean;
+}
+
+export interface PhoneNavigationModel {
+  /** Top-level pages without children (Home): links in tier 1. */
+  readonly pages: readonly RouteNavigationItem[];
+  /** System settings first, then the modules in rail order: each drills into its tier 2. */
+  readonly modules: readonly PhoneModule[];
+  /** The module holding the page on screen, where the phone's navigation opens; `undefined` opens tier 1. */
+  readonly current: string | undefined;
+  /** The page on screen, to mark a top-level page in tier 1. */
+  readonly selectedKey: string | undefined;
+}
+
+/**
+ * Application change (phone navigation, docs/design/sidebar.md "Điện thoại: hai tầng"): the same two tiers as the
+ * desktop, for a screen with no room for a rail. Tier 1 lists the top-level pages as links and every module (System
+ * settings first) as a row that drills into the module's pages; tier 2 is what the desktop's module sidebar lists,
+ * with the same selection. Everything comes from the shell's permission-filtered navigation and settings catalog, so
+ * nothing here checks a permission.
+ */
+export function phoneNavigation({
+  rail,
+  foot,
+  selectedKey,
+  moduleHome,
+  settings,
+}: {
+  readonly rail: readonly RouteNavigationItem[];
+  readonly foot: readonly RouteNavigationItem[];
+  readonly selectedKey: string | undefined;
+  /** The title (translated) and icon of a module's own page, listed first in its tier 2. */
+  readonly moduleHome: {
+    readonly title: string;
+    readonly icon: AppClientRouteIcon;
+  };
+  /** System settings' tier 2 (`settingsSidebar`), when the viewer may open it. */
+  readonly settings?: {
+    readonly items: readonly RouteNavigationItem[];
+    readonly selectedKey: string | undefined;
+  };
+}): PhoneNavigationModel {
+  const modules: PhoneModule[] = [];
+  const settingsEntry = foot[0];
+  if (settingsEntry && settings && settings.items.length > 0)
+    modules.push({
+      key: routeKey(settingsEntry.route),
+      item: settingsEntry,
+      entries: settings.items,
+      selectedKey: settings.selectedKey,
+      sections: true,
+    });
+  for (const item of rail)
+    if (isModule(item))
+      modules.push({
+        key: routeKey(item.route),
+        item,
+        entries: moduleEntries(item, moduleHome.title, moduleHome.icon),
+        selectedKey,
+        sections: false,
+      });
+  const current =
+    rail.find(
+      (item) => isModule(item) && containsSelection(item, selectedKey),
+    ) ??
+    (settingsEntry && routeKey(settingsEntry.route) === selectedKey
+      ? settingsEntry
+      : undefined);
+  return {
+    selectedKey,
+    pages: rail.filter((item) => !isModule(item) && railTarget(item)),
+    modules,
+    current:
+      current &&
+      modules.some((module) => module.key === routeKey(current.route))
+        ? routeKey(current.route)
+        : undefined,
+  };
+}

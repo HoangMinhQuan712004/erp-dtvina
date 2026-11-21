@@ -32,7 +32,10 @@ import {
 import { TooltipProvider } from '#components/ui/tooltip';
 
 import { useSidebarPreference } from '../use-sidebar-preference.js';
-import { RailBrand } from './module-rail.js';
+import {
+  PhoneNavigationButton,
+  type PhoneNavigationCurrent,
+} from './phone-navigation.js';
 
 // The layouts compose shadcn's Sidebar without editing `components/ui/sidebar.tsx`, so the primitive stays as the
 // shadcn CLI writes it and can be updated from the registry. Everything the template needs differently is done here.
@@ -157,13 +160,15 @@ function useSuppressSidebarShortcut(): void {
 /**
  * Application change: the two-tier sidebar (docs/design/sidebar.md). On a desktop it is shadcn's `Sidebar` in icon mode
  * holding the module rail and, when a module is open, that module's sidebar; collapsing hides the module sidebar and
- * keeps the rail. On a phone it is a Sheet rendered here with the whole navigation as one labelled list, because the
- * rail's icons carry no labels on touch and the primitive's own mobile sheet carries an untranslated title.
+ * keeps the rail. On a phone it is a Sheet rendered here, because the rail's icons carry no labels on touch and the
+ * primitive's own mobile sheet carries an untranslated title; the App layout fills it with the two-tier
+ * `PhoneNavigation` (`phone`, .agents/rules/shell.md#phone-navigation).
  */
 export function AppSidebar({
   label,
   mobile,
   module,
+  phone,
   rail,
 }: {
   /** The accessible name of the sidebar, and the title of the phone's sheet. */
@@ -172,8 +177,13 @@ export function AppSidebar({
   readonly rail: ReactNode;
   /** Tier 2: the open module's title and menu, when the current page belongs to one. */
   readonly module?: { readonly title: string; readonly menu: ReactNode };
-  /** The phone's labelled list of every entry. */
-  readonly mobile: ReactNode;
+  /** The phone's labelled list of every entry, under a close button. */
+  readonly mobile?: ReactNode;
+  /**
+   * Application change (phone navigation, .agents/rules/shell.md#phone-navigation): the phone sheet's whole content,
+   * its own header and close button included (`PhoneNavigation`), in place of `mobile`.
+   */
+  readonly phone?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
@@ -186,11 +196,14 @@ export function AppSidebar({
   // The module drawer closes once its entry has opened another page.
   const { setOpen: setDrawerOpen } = drawer;
   useEffect(() => setDrawerOpen(false), [pathname, setDrawerOpen]);
+  // So does the phone's sheet, also when the route changes under it (the browser's or Android's back gesture).
+  useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
 
   const railLabel = t('navigation.toggle', {
     defaultValue: 'Expand or collapse navigation',
   });
   const closeRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
 
   if (isMobile)
     return (
@@ -203,9 +216,20 @@ export function AppSidebar({
           className='w-(--sidebar-width) gap-0 bg-sidebar p-0 text-sidebar-foreground'
           showCloseButton={false}
           side='left'
-          style={{ '--sidebar-width': '18rem' } as CSSProperties}
-          // Focus lands on the close button, not the brand mark, whose tooltip would otherwise pop up on opening.
-          initialFocus={closeRef}
+          style={
+            { '--sidebar-width': phone ? '20rem' : '18rem' } as CSSProperties
+          }
+          ref={sheetRef}
+          // Focus lands on the close button (a finger's opening moves it to the panel, client/lib/touch-dialog-focus.ts).
+          // The sheet no longer holds the brand mark, whose tooltip used to pop up over it on opening.
+          initialFocus={
+            phone
+              ? () =>
+                  sheetRef.current?.querySelector<HTMLElement>(
+                    '[data-navigation-close]',
+                  ) ?? true
+              : closeRef
+          }
         >
           <SheetHeader className='sr-only'>
             <SheetTitle>{label}</SheetTitle>
@@ -215,24 +239,30 @@ export function AppSidebar({
               })}
             </SheetDescription>
           </SheetHeader>
-          <div className='flex h-full w-full flex-col'>
-            <SidebarHeader className='h-12 shrink-0 flex-row items-center justify-between gap-2 px-3'>
-              <RailBrand />
-              <Button
-                ref={closeRef}
-                aria-label={t('navigation.close', {
-                  defaultValue: 'Close navigation',
-                })}
-                className='hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring dark:hover:bg-sidebar-accent'
-                onClick={() => setOpenMobile(false)}
-                size='icon'
-                variant='ghost'
-              >
-                <X />
-              </Button>
-            </SidebarHeader>
-            <SidebarContent className='app-navigation'>{mobile}</SidebarContent>
-          </div>
+          {phone ?? (
+            <div className='flex h-full w-full flex-col'>
+              <SidebarHeader className='h-12 shrink-0 flex-row items-center justify-between gap-2 px-3'>
+                <span className='min-w-0 truncate px-1 font-semibold'>
+                  {label}
+                </span>
+                <Button
+                  ref={closeRef}
+                  aria-label={t('navigation.close', {
+                    defaultValue: 'Close navigation',
+                  })}
+                  className='hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring dark:hover:bg-sidebar-accent'
+                  onClick={() => setOpenMobile(false)}
+                  size='icon'
+                  variant='ghost'
+                >
+                  <X />
+                </Button>
+              </SidebarHeader>
+              <SidebarContent className='app-navigation'>
+                {mobile}
+              </SidebarContent>
+            </div>
+          )}
         </SheetContent>
       </Sheet>
     );
@@ -358,12 +388,16 @@ function ModuleDrawer({
  */
 export function AppSidebarToggle({
   secondary = false,
+  phone,
 }: {
   readonly secondary?: boolean;
+  /** Application change (phone navigation): on a phone, the button shows the module on screen instead of a panel icon. */
+  readonly phone?: PhoneNavigationCurrent;
 }): ReactElement | null {
   const { t } = useTranslation();
   const { isMobile, state, toggleSidebar } = useSidebar();
   const drawer = useContext(ModuleDrawerContext);
+  if (isMobile && phone) return <PhoneNavigationButton current={phone} />;
   if (!isMobile && !secondary) return null;
   const collapsed = state === 'collapsed';
   // A sheet (the phone's whole navigation, or a tablet's module drawer) opens; a docked sidebar shows or hides.

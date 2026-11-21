@@ -27,8 +27,8 @@ loại giả A, B, C, D và danh mục X chỉ có trong `tests/`.
 - Giai đoạn 9, bộ duyệt: xong.
 - Giai đoạn 10, phân việc: xong; chưa làm tách theo số lượng và báo cáo khối lượng việc.
 - Giai đoạn 11, khuôn trang chi tiết: xong; chưa trang thật nào dùng.
-- Giai đoạn 12, nhập và xuất Excel: xong; xuất lớn không còn làm nghẽn request khác; nhập 5.000 dòng trên Postgres mất
-  218 giây, vượt ngân sách 120 giây, vì `@nocobase/db` (xem "Cần anh/chị xem lại" mục 3).
+- Giai đoạn 12, nhập và xuất Excel: xong; xuất lớn không còn làm nghẽn request khác. Trên Postgres: nhập 5.000 dòng
+  danh mục 29 giây, 5.000 chứng từ có dòng hàng 59 giây, xuất 100.000 dòng 16 giây (mục 3 bên dưới).
 - Giai đoạn 13, khép lại: xong (kiểm theo phạm vi, sửa test đỏ, cập nhật trạng thái các tài liệu thiết kế).
 - Ngoài kế hoạch, theo lệnh anh/chị trong ngày: Cài đặt hệ thống có sidebar tầng 2, làm lại Người dùng, Phân quyền,
   Tổ chức sau một đợt rà soát UX, ngôn ngữ hình ảnh mới cho mọi trang (đợt A1, A2), khung app cho máy tính bảng, bỏ nút
@@ -350,9 +350,9 @@ quy tắc ở [.agents/rules/import-export.md](../../.agents/rules/import-export
 - Hiệu năng (máy 8 GB, 2026-11-22): xuất 100.000 dòng mất 26 giây trên SQLite (trước 56–58 giây) và 23 giây trên
   Postgres, giữ thêm 16–19 MB bộ nhớ; trong lúc xuất, request khác chờ lâu nhất 0,14 giây (SQLite) và 0,5 giây
   (Postgres), trước là 56 giây. Nguyên nhân cũ: driver SQLite chạy đồng bộ mà việc nền không nhường event loop, cộng
-  với đọc theo offset sắp lại cả bảng mỗi trang; đã sửa cả hai. Nhập 5.000 dòng: 100 giây trên SQLite, 218 giây trên
-  Postgres (ngân sách 120 giây); phần lớn thời gian là `@nocobase/db` soi lại cấu trúc bảng trong mỗi transaction, chưa
-  sửa (xem "Cần anh/chị xem lại" mục 3). Số "bộ nhớ tăng 48,6 MB" ghi trước đây đo sai.
+  với đọc theo offset sắp lại cả bảng mỗi trang; đã sửa cả hai. Nhập 5.000 dòng: trước 100 giây trên SQLite, 218 giây trên
+  Postgres (ngân sách 120 giây), vì `@nocobase/db` soi lại cấu trúc bảng trong mỗi transaction; sau bản vá
+  `@nocobase/db` (2026-11-21) còn 65 giây và 42 giây. Số "bộ nhớ tăng 48,6 MB" ghi trước đây đo sai.
 - Chưa làm: Hoạt động của bản ghi chưa ghi "từ lần nhập #N" (nhật ký đã có mã lần nhập, endpoint Hoạt động chưa trả);
   ánh xạ giá trị tham chiếu sai sang giá trị có sẵn; dừng một lần nhập đang chạy.
 
@@ -399,6 +399,12 @@ bo góc. Thiết kế ở [visual-language.md](visual-language.md), quy tắc �
 - Khi dùng ngón tay mọi đích chạm tối thiểu 44px, dùng chuột giữ mật độ desktop. Dưới 640px hộp thoại là tấm trượt từ đáy;
   bảng không vừa thì thành thẻ (Người dùng, Nhật ký, Tổ chức dưới 1280px).
 - Breadcrumb hiện đủ cấp khi vừa, chỉ gập cấp giữa khi đo thấy tràn.
+- **Theo lệnh anh/chị (điện thoại hai tầng):** dưới 768px ngăn kéo điều hướng có hai tầng như laptop. Tầng 1 là Trang
+  chủ, Hộp thư và danh sách phân hệ (Cài đặt hệ thống đầu tiên), mỗi dòng một ô icon theo tông phân hệ; chạm phân hệ thì
+  sang tầng 2 là trang của riêng phân hệ đó, có nút "‹ Phân hệ" để quay lại. Mở khi đang ở một trang thì vào thẳng phân
+  hệ của trang đó. Nút góc trái header hiện ô icon của phân hệ đang đứng, tên phân hệ nằm trên tên trang. 10 phân hệ vừa
+  một màn iPhone không phải cuộn. Hết lỗi tooltip "Về trang chủ" bật lên khi mở. Chi tiết ở
+  [sidebar.md](sidebar.md#điện-thoại-hai-tầng).
 - Mọi thay đổi giao diện phải qua bản kiểm responsive ở iPhone 13, iPad dọc, iPad ngang có cảm ứng
   (`tests/playwright/responsive-check.mjs`).
 - Hai luật tuyệt đối của anh/chị được giữ: không ngăn thông tin bằng dấu chấm giữa, thẻ không có viền một cạnh.
@@ -409,18 +415,18 @@ Mọi ngân sách trong [build-plan.md](build-plan.md) đã đo đều đạt tr
 chỗ phải đổi cách làm mới đạt. Bảng dưới đối chiếu ngân sách với số đo p95; chi tiết ở từng giai đoạn của
 [build-decisions.md](build-decisions.md).
 
-| Chỗ                                | Ngân sách                     | Kết quả                                                                  |
-| ---------------------------------- | ----------------------------- | ------------------------------------------------------------------------ |
-| Log kỹ thuật                       | khoảng 1 ms p95               | +1 ms tuần tự, +6 ms khi 10 yêu cầu cùng lúc                             |
-| Nhật ký, 50 dòng trên 1 triệu dòng | dưới 100 ms                   | 1 tới 17 ms; tìm từ hiếm 50 ms, cộng đếm khoảng 105 ms nên đếm song song |
-| Phạm vi Cá nhân, Cùng đơn vị       | dưới 50 ms ở 100.000 chứng từ | dưới 7 ms khi có GIN trigram trên cả năm cột (không index: 95 ms)        |
-| Lọc và tìm trong danh sách         | dưới 50 ms                    | 1 tới 24 ms; từ hiếm dưới 3 ký tự 42 ms                                  |
-| Tìm kiếm chung                     | dưới 1 giây dù một loại chậm  | 548 ms trên SQLite với một loại bị làm chậm 900 ms                       |
-| Cấp số                             | thêm tối đa 2 truy vấn        | 1 câu, 2 câu khi lần đầu hoặc có số tay                                  |
-| Tiến độ khi chứng từ dưới đổi      | không tăng theo số chứng từ   | tối đa 4 câu, bằng nhau với 1 và 20 chứng từ dưới                        |
-| Gửi duyệt 4 cấp, 10 người          | tối đa 15 truy vấn            | 11                                                                       |
-| Đếm việc chờ, quét hạn             | một câu có index; lô 500      | đạt (test đếm truy vấn)                                                  |
-| Xuất 100.000 dòng, nhập 5.000 dòng | dưới 100 MB; dưới 2 phút      | xuất +16–19 MB, 23–26 s; nhập 100 s SQLite, **218 s Postgres (vượt)**    |
+| Chỗ                                | Ngân sách                     | Kết quả                                                                    |
+| ---------------------------------- | ----------------------------- | -------------------------------------------------------------------------- |
+| Log kỹ thuật                       | khoảng 1 ms p95               | +1 ms tuần tự, +6 ms khi 10 yêu cầu cùng lúc                               |
+| Nhật ký, 50 dòng trên 1 triệu dòng | dưới 100 ms                   | 1 tới 17 ms; tìm từ hiếm 50 ms, cộng đếm khoảng 105 ms nên đếm song song   |
+| Phạm vi Cá nhân, Cùng đơn vị       | dưới 50 ms ở 100.000 chứng từ | dưới 7 ms khi có GIN trigram trên cả năm cột (không index: 95 ms)          |
+| Lọc và tìm trong danh sách         | dưới 50 ms                    | 1 tới 24 ms; từ hiếm dưới 3 ký tự 42 ms                                    |
+| Tìm kiếm chung                     | dưới 1 giây dù một loại chậm  | 548 ms trên SQLite với một loại bị làm chậm 900 ms                         |
+| Cấp số                             | thêm tối đa 2 truy vấn        | 1 câu, 2 câu khi lần đầu hoặc có số tay                                    |
+| Tiến độ khi chứng từ dưới đổi      | không tăng theo số chứng từ   | tối đa 4 câu, bằng nhau với 1 và 20 chứng từ dưới                          |
+| Gửi duyệt 4 cấp, 10 người          | tối đa 15 truy vấn            | 11                                                                         |
+| Đếm việc chờ, quét hạn             | một câu có index; lô 500      | đạt (test đếm truy vấn)                                                    |
+| Xuất 100.000 dòng, nhập 5.000 dòng | dưới 100 MB; dưới 2 phút      | xuất +11–12 MB, 16 s Postgres, 23 s SQLite; nhập 29–42 s, chứng từ 59–69 s |
 
 - Hai chỗ vượt lúc đầu: trang sâu của nhật ký mất 45 giây vì điều kiện con trỏ viết bằng OR, viết lại còn 1,5 ms; bộ lọc
   "Đăng nhập sai" ở trang sâu mất 3,5 giây, thêm index (hành động, kết quả, thời gian) mới đạt.
@@ -428,8 +434,50 @@ chỗ phải đổi cách làm mới đạt. Bảng dưới đối chiếu ngân
 - **Khác thiết kế:** tính lại phạm vi cả chuỗi là 3 lần đọc cộng 2 lần ghi mỗi chứng từ đổi, không phải "tối đa 3 truy
   vấn"; chuỗi 4 chứng từ chưa tới 10 ms nên để vậy.
 - Chưa đo: MySQL với dữ liệu lớn (không có index tương đương), tìm kiếm chung với 10 loại (mới đo 5).
-- Nhập Excel 5.000 dòng trên Postgres là chỗ duy nhất vượt ngân sách (218 giây so với 120); xuất lớn trên SQLite không
-  còn làm request khác chờ (trước 56 giây, nay 0,14 giây).
+- Nhập Excel 5.000 dòng trên Postgres từng vượt ngân sách (218 giây so với 120); sau bản vá `@nocobase/db` còn 42 giây.
+  Xuất lớn trên SQLite không còn làm request khác chờ (trước 56 giây, nay dưới 0,3 giây).
+
+## Tải lên và tải xuống tệp
+
+Áp cho tệp đính kèm của chứng từ, danh mục và file Excel (tải lên để nhập, tải file xuất, file mẫu, file lỗi). Chi tiết
+và số đo ở [build-decisions.md](build-decisions.md) mục "Tải lên và tải xuống tệp", quy tắc ở
+[.agents/rules/files.md](../../.agents/rules/files.md).
+
+- Tệp tải lên được ghi thẳng ra đĩa trong lúc nhận, không còn giữ cả tệp trong bộ nhớ. Đo trên Postgres: tải lên tệp
+  100 MB trước giữ khoảng 800 MB bộ nhớ, nay khoảng 30–40 MB; 10 người cùng tải tệp 20 MB trước giữ khoảng 1 GB, nay
+  dưới 65 MB; trong lúc đó các thao tác khác của người dùng không còn bị khựng gần một giây.
+- Quyền được kiểm trước khi nhận tệp; tệp quá giới hạn bị từ chối ngay từ đầu, không phải đợi tải xong. File Excel quá
+  cỡ trước đây bị đọc hết rồi mới báo lỗi, nay bị từ chối ngay.
+- Tải xuống nhanh hơn (tệp 100 MB khoảng 150 MB/s trên máy dev), tải tiếp được khi đứt giữa chừng, và mở lại tệp đã có
+  thì trình duyệt chỉ hỏi lại server xem còn đúng không (vài chục ms) thay vì tải lại cả tệp. Mỗi lần vẫn kiểm quyền, nên
+  ai bị thu quyền thì lần sau không mở được nữa.
+- **Tự chốt:** giới hạn vẫn là 20 MB mỗi tệp, quản trị đổi được trong cấu hình; nâng giới hạn không làm tăng bộ nhớ.
+  Không gộp tệp trùng nội dung, không tạo ảnh thu nhỏ ở server, không tải lên chia nhỏ (chỉ cần khi cho phép tệp hàng
+  trăm MB).
+- **Cần anh/chị quyết:** khi chạy production có thể để Caddy tự gửi tệp (nhanh hơn nhiều, Node không phải đọc tệp). Đã
+  thử trên một Caddy riêng; muốn bật cần sửa cấu hình Caddy của site, đặt thư mục storage ở chỗ Caddy đọc được và bật
+  `FILE_ACCEL_REDIRECT=1` cho app. Chưa bật vì chưa được phép sửa Caddy.
+
+## Gửi thông báo đẩy hàng loạt
+
+Áp cho thông báo trình duyệt (web push) gửi tới nhiều thiết bị cùng lúc, ví dụ một đợt duyệt cho nhóm lớn. Chi tiết và
+số đo ở [build-decisions.md](build-decisions.md) mục "Gửi thông báo đẩy hàng loạt", quy tắc ở
+[.agents/rules/notifications.md](../../.agents/rules/notifications.md).
+
+- Trước đây mọi thông báo của app (Hộp thư, email, đẩy) đi lần lượt từng cái một, và mỗi thiết bị mở một kết nối mới tới
+  dịch vụ push. Đo trên Postgres với dịch vụ push giả lập cách 40 ms: 1.000 thiết bị mất khoảng 2 phút 40 giây, 5.000
+  thiết bị ước khoảng 13 phút; người cuối danh sách thấy tin trong Hộp thư cũng muộn chừng ấy. Nay 1.000 thiết bị khoảng
+  20 giây, 5.000 thiết bị khoảng 1,5 phút; Hộp thư xong cùng lúc.
+- Dịch vụ push báo bận (429) hoặc lỗi tạm (5xx) thì gửi lại, tối đa 3 lần, đợi đúng thời gian dịch vụ yêu cầu hoặc 15 giây.
+  Trước đây hỏng luôn. Thiết bị đã hết hạn (404/410) vẫn bị xoá như cũ.
+- Bộ nhớ không đáng kể (dưới 4 MB thêm cho 5.000 thiết bị); mã hoá từng thiết bị không làm app khựng.
+- **Còn lại:** mỗi thiết bị vẫn tốn khoảng 20 ms CPU, phần lớn ở ghi chép của plugin thông báo (khoảng 25 câu SQL mỗi
+  lần gửi), không phải ở mã hoá. Người bấm duyệt một đợt cho hàng nghìn người phải đợi app xếp hàng xong (khoảng 36 giây
+  cho 2.500 người); đợt duyệt thường vài người thì không đáng kể. Nếu sau này có thông báo cho cả công ty thì nên chuyển
+  việc xếp hàng sang chạy nền.
+- **Cần làm khi triển khai:** khai báo một backend việc nền riêng cho thông báo, chạy 8 việc cùng lúc
+  (`config.example.yml` có mẫu); thiếu nó thì vẫn chạy nhưng lần lượt như trước. Bản vá plugin web push đã chuẩn bị, phiên
+  chính commit.
 
 ## Cách làm việc trên máy này
 
@@ -479,14 +527,17 @@ Xếp theo mức nên xem trước.
    hai phút cho request của nó).
 2. Chưa có loại chứng từ thật: lọc, tìm, đánh số, quy trình, duyệt, phân việc, trang chi tiết và Excel mới chạy trên loại
    giả. Loại thật đầu tiên sẽ là lần thử thật của cả khung; nên chọn sớm.
-3. Excel (đo lại 2026-11-22 trên cả SQLite và Postgres). Xuất đã sửa: request khác chờ lâu nhất 0,14 giây trên SQLite
-   (trước 56 giây), xuất 100.000 dòng 26 giây (trước 56–58). Nhập 5.000 dòng chưa sửa được trong app: 100 giây trên
-   SQLite, **218 giây trên Postgres**, vượt ngân sách 120 giây. Khoảng ba phần tư thời gian trên Postgres là
-   `@nocobase/db` đọc lại metadata và soi lại cấu trúc bảng trong mỗi transaction (mỗi bản ghi một transaction để một
-   dòng lỗi bỏ cả chứng từ). Thử vá trong test cho transaction dùng lại kết quả đã soi: mỗi bản ghi từ 43 ms xuống
-   9 ms, tức khoảng 45 giây cho 5.000 dòng. Cần anh/chị quyết: cho vá `@nocobase/db` bằng `pnpm patch` (như bản vá
-   foundation; đụng cách cache của mọi transaction, cần `pnpm install` và khởi động lại server), hay báo lên NocoBase
-   và tạm hạ giới hạn mặc định xuống khoảng 2.500 dòng. Chi tiết ở build-decisions.md, "Giai đoạn 12".
+3. Excel, tối ưu cho Postgres theo yêu cầu của anh/chị (2026-11-21). Trên Postgres: nhập 5.000 chứng từ, mỗi chứng từ
+   2 dòng hàng, còn 59 giây (trước khoảng 4,5 phút); nhập 5.000 dòng danh mục 29 giây (trước 42); xuất 100.000 dòng 16
+   giây (trước 23,5), bộ nhớ giữ thêm khoảng 12 MB. Trên SQLite lần lượt 69, 42 và 23 giây. Nhập vẫn đi đúng đường lưu
+   tay (quy tắc, đánh số, quy trình, audit, hoàn tác). Nó chỉ bỏ những việc chỉ người đang ngồi trước màn hình cần, và
+   ghi dấu vết của lần nhập trong cùng transaction với bản ghi, nên chạy lại sau sự cố không tạo trùng. Bản vá
+   `@nocobase/db` được mở rộng: savepoint dùng chung cấu trúc bảng đã đọc, và định nghĩa collection không còn bị sao
+   chép sâu ở mỗi lần đọc. Việc này cũng làm mỗi lần lưu hay chuyển trạng thái chứng từ bằng tay nhanh hơn khoảng 50 ms.
+   Hai điều anh/chị cần biết vẫn như trước: mỗi lần nâng `@nocobase/db` phải làm lại hoặc bỏ bản vá; sau khi chạy
+   migration có DDL thô từ một tiến trình khác thì khởi động lại server. Một file 5.000 chứng từ có dòng hàng dài
+   10.000 dòng, quá giới hạn mặc định 5.000 dòng; muốn nhập cỡ đó thì nâng giới hạn trong Cài đặt › Nhập và xuất Excel.
+   Chi tiết ở build-decisions.md, "Giai đoạn 12".
 4. Sidebar tầng 2 cho Cài đặt hệ thống và các sửa trên vỏ app, theme, `DataTable` làm mỗi lần nâng cấp template tốn công
    gộp. Nếu anh/chị bỏ yêu cầu nào trong số đó thì phần gộp nhẹ đi.
 5. Múi giờ: đánh số dùng cố định giờ Việt Nam, bộ lọc ngày dùng giờ trình duyệt. Nếu có người dùng ở múi giờ khác thì cần
@@ -518,6 +569,9 @@ Xếp theo mức nên xem trước.
   tiếng Trung.
 - Index trigram chỉ kiểm khi chạy test trên Postgres; MySQL chưa đo.
 - Excel đã đo trên SQLite và Postgres (một lần mỗi bên); chưa đo khi jobs chạy ở tiến trình riêng với redis.
+- Bản vá `@nocobase/db` đã chạy trên SQLite, Postgres và MySQL 8.0 (test của bản vá, nhập và xuất Excel, tạo chứng
+  từ). Chưa chạy trên MSSQL và Oracle: máy chỉ còn khoảng 1,9 GB RAM trống, mỗi database đó cần khoảng 2 GB. Chưa chạy
+  với nhiều tiến trình server cùng lúc. Chưa đo hiệu năng nhập và xuất trên MySQL.
 - Kiểm ở giai đoạn 13 chạy theo phạm vi file đã đổi từ commit đầu, không chạy toàn bộ test; test hiệu năng không chạy lại
   (dùng số đã đo).
 

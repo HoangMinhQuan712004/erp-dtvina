@@ -62,6 +62,12 @@ describe('application config', () => {
           adapter: 'redis',
           connection: { host: '127.0.0.1', port: 6379 },
         },
+        // Notification Deliveries on a backend of their own (.agents/rules/notifications.md).
+        notifications: {
+          adapter: 'redis',
+          connection: { host: '127.0.0.1', port: 6379 },
+          concurrency: 8,
+        },
       },
     });
   });

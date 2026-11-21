@@ -34,7 +34,7 @@ export default class RecordAttachmentsProvider extends ServiceProvider<Applicati
         documents: () => container.resolve(documentServiceToken),
         files: () => container.resolve(serverFileRepositoryManagerToken),
         uploadLimit: () => drive().getUploadLimit(ATTACHMENT_DISK),
-        openStream: (disk, key) => drive().use(disk).getStream(key),
+        disk: (name) => drive().use(name),
         deleteObject: (disk, key) => drive().use(disk).delete(key),
         audit: () =>
           container.has(auditServiceToken)

@@ -289,6 +289,19 @@ const MAX_LIMIT = 200;
 /** The page of an export's scan (`list(…, { scan: true })`). */
 export const MAX_SCAN = 1000;
 
+/**
+ * Work a caller joins to a create or an update (an import's record of what it wrote): `check` sees the record as read
+ * under the transaction's lock before anything is written, `inTransaction` runs after the write and the audit row, in
+ * the same transaction, so the caller's rows and the record commit or roll back together. Either may throw to refuse.
+ */
+export interface DocumentWriteHooks {
+  readonly check?: (before: DocumentRecord) => void;
+  readonly inTransaction?: (
+    tx: DatabaseConnection,
+    saved: DocumentRecord,
+  ) => Promise<void>;
+}
+
 /** OR of scopes; `false` when there is none, `true` when one is unrestricted. */
 function anyScope(scopes: readonly (Scope | false)[]): Scope | false {
   const present = scopes.filter((scope): scope is Scope => scope !== false);
@@ -1586,6 +1599,7 @@ export class DocumentService {
     input: CreateDocumentInput,
     /** Kept on the audit row: the document this one duplicates. */
     origin?: { readonly duplicateOf: string },
+    hooks?: DocumentWriteHooks,
   ): Promise<DocumentRecord> {
     const type = this.type(typeKey);
     if ((await this.roleScope(caller, type, 'create')) === false)
@@ -1816,9 +1830,13 @@ export class DocumentService {
             ...sourceKeys.map((sourceKey) => ({ key: sourceKey })),
             ...(prepared?.links ?? []),
           ]);
-          await this.chain.recompute(tx, [key, ...above]);
+          // A document linked to nothing has no chain beyond itself: its registry row already holds its own scope, so
+          // reading its (empty) ancestors and descendants again would change nothing.
+          if (above.length) await this.chain.recompute(tx, [key, ...above]);
           if (prepared) {
-            await this.process.writeLines(tx, type, id, prepared);
+            await this.process.writeLines(tx, type, id, prepared, {
+              creating: true,
+            });
             record.lines = linesOf(type, prepared);
           }
           // The sources start, or move their progress (process.md, "Phần thực hiện").
@@ -1865,7 +1883,9 @@ export class DocumentService {
               : {}),
           },
         });
-        return this.stripInternal(record);
+        const saved = this.stripInternal(record);
+        await hooks?.inTransaction?.(tx, saved);
+        return saved;
       });
     try {
       return await save();
@@ -1927,6 +1947,7 @@ export class DocumentService {
     input: Readonly<Record<string, unknown>>,
     /** Line tables to replace (phase 8): each one given is written anew, with its quantities checked again. */
     lines?: DocumentLinesInput,
+    hooks?: DocumentWriteHooks,
   ): Promise<DocumentRecord> {
     const type = this.type(typeKey);
     const values = this.validate(type, input, false);
@@ -1943,6 +1964,7 @@ export class DocumentService {
     return this.guarded(() =>
       this.database.connection().transaction(async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, 'update');
+        hooks?.check?.(before);
         this.assertGroupsWritable(type, levels, Object.keys(values));
         if (
           type.kind === 'document' &&
@@ -2012,13 +2034,15 @@ export class DocumentService {
             ...(written ? { details: { lines: Object.keys(written) } } : {}),
           },
         });
-        return this.stripInternal({
+        const saved = this.stripInternal({
           ...before,
           ...values,
           updatedById: caller.userId,
           updatedAt: now,
           ...(written ? { lines: written } : {}),
         });
+        await hooks?.inTransaction?.(tx, saved);
+        return saved;
       }),
     );
   }

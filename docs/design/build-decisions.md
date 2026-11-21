@@ -2197,30 +2197,104 @@ Server ở `server/excel/` và `server/routes/excel.ts`, client ở `client/comp
   `commit()` (khoảng 17 MB cho 100 000 dòng), nên "xuất theo luồng" ở đây là ghi từng dòng chứ chưa phải đẩy file ra dần.
 - Số đo sau khi sửa (`EXCEL_PERF_OUT`, 2026-11-22, mỗi CSDL chạy một lần):
 
-  | 100 000 dòng xuất, 5 000 dòng nhập | SQLite trước | SQLite sau | Postgres sau |
-  | ---------------------------------- | ------------ | ---------- | ------------ |
-  | Thời gian xuất                     | 56–58 s      | 26,1 s     | 22,9 s       |
-  | Bộ nhớ giữ thêm khi xuất           | chưa đo đúng | 16,4 MB    | 18,7 MB      |
-  | Event loop bị giữ lâu nhất         | khoảng 56 s  | 0,84 s     | 0,39 s       |
-  | Request khác chờ lâu nhất          | 56 s         | 0,14 s     | 0,52 s       |
-  | Xem trước khi nhập                 | 0,4 s        | 0,5 s      | 0,4 s        |
-  | Nhập 5 000 dòng                    | khoảng 100 s | 99,8 s     | 218,5 s      |
+  | 100 000 dòng xuất, 5 000 dòng nhập | SQLite trước | SQLite sau | Postgres sau | SQLite có vá db | Postgres có vá db |
+  | ---------------------------------- | ------------ | ---------- | ------------ | --------------- | ----------------- |
+  | Thời gian xuất                     | 56–58 s      | 26,1 s     | 22,9 s       | 25,6 s          | 23,5 s            |
+  | Bộ nhớ giữ thêm khi xuất           | chưa đo đúng | 16,4 MB    | 18,7 MB      | 16,3 MB         | 11,7 MB           |
+  | Event loop bị giữ lâu nhất         | khoảng 56 s  | 0,84 s     | 0,39 s       | 0,75 s          | 0,28 s            |
+  | Request khác chờ lâu nhất          | 56 s         | 0,14 s     | 0,52 s       | 0,24 s          | 0,51 s            |
+  | Xem trước khi nhập                 | 0,4 s        | 0,5 s      | 0,4 s        | 0,5 s           | 0,5 s             |
+  | Nhập 5 000 dòng                    | khoảng 100 s | 99,8 s     | 218,5 s      | 64,9 s          | 41,7 s            |
+
+  Hai cột "có vá db" đo ngày 2026-11-21 sau bản vá `@nocobase/db` ở dưới, mỗi CSDL một lần.
 
   Lần giữ event loop lâu nhất còn lại là câu đọc mọi id (100 000 dòng) cộng phần dựng dòng của repository.
 
-- **Nhập: nguyên nhân nằm ở `@nocobase/db` 1.0.0-beta.29, chưa sửa.** Profile 300–500 dòng: mỗi bản ghi là một
-  transaction (để một dòng hàng lỗi bỏ cả chứng từ), và mỗi transaction tạo một `KnexDatabaseConnection` mới với
-  `CollectionRegistry` mới, bộ nhớ đệm rỗng. Nên mỗi bản ghi đọc lại metadata và soi lại cấu trúc mọi bảng nó chạm
-  (bảng loại, `auditEvents`): 2 lần soi một bản ghi, khoảng 33 ms trên Postgres (trong 43 ms một bản ghi) và khoảng
-  3–5 ms trên SQLite, nơi mỗi COMMIT còn tốn khoảng 4 ms fsync và dòng `excelImportRecords` ghi ngoài transaction tốn
-  thêm một fsync. Phần của app (quyền, đánh số, audit, kiểm hợp lệ) chỉ vài ms. Thử một bản vá chỉ trong process test
-  (registry của transaction dùng lại kết quả của registry trước, xoá khi có invalidate): Postgres từ 43 ms xuống 9 ms
-  một bản ghi (300 dòng: 13,0 s xuống 2,7 s), SQLite giảm khoảng 40% (500 dòng: 11,3 s xuống 6,9 s), giữ nguyên mọi
-  đảm bảo. Không tự áp: đó là đổi cách cache của tầng database cho mọi transaction trong app (cần `pnpm patch
-@nocobase/db` như bản vá foundation, `pnpm install` và khởi động lại dev server), và phải thiết kế đúng việc làm mới
-  cache giữa nhiều tiến trình (bảng phiên bản `__nocobase_collection_metadata_cache_*`). Gộp nhiều bản ghi vào một
-  transaction không giúp: savepoint cũng tạo connection và registry mới. Đặt dòng `excelImportRecords` vào cùng
-  transaction cũng không: trên Postgres nó thêm một lần soi bảng (khoảng 17 ms).
+- **Nhập: nguyên nhân nằm ở `@nocobase/db` 1.0.0-beta.29, đã vá (chủ dự án chọn, 2026-11-21).** Profile 300–500
+  dòng: mỗi bản ghi là một transaction (để một dòng hàng lỗi bỏ cả chứng từ), và mỗi transaction tạo một
+  `KnexDatabaseConnection` mới với `CollectionRegistry` mới, bộ nhớ đệm rỗng. Nên mỗi bản ghi đọc lại metadata và soi
+  lại cấu trúc mọi bảng nó chạm (bảng loại, `auditEvents`): 2 lần soi một bản ghi, khoảng 33 ms trên Postgres (trong
+  43 ms một bản ghi) và khoảng 3–5 ms trên SQLite, nơi mỗi COMMIT còn tốn khoảng 4 ms fsync. Phần của app (quyền, đánh
+  số, audit, kiểm hợp lệ) chỉ vài ms.
+- **Bản vá** `patches/@nocobase__db@1.0.0-beta.29.patch` (khai trong `patchedDependencies` của `pnpm-workspace.yaml`,
+  chi tiết ở `.agents/rules/database.md`): mỗi connection gốc giữ một bộ kết quả phân giải collection dùng chung cho
+  các transaction của nó, không chia giữa các connection hay tiến trình. Transaction chỉ dùng lại kết quả đọc dưới
+  đúng phiên bản metadata nó đọc (bảng `__nocobase_collection_metadata_cache_*`, cùng luật với naming snapshot sẵn
+  có), và chỉ khi nó cùng các transaction bao ngoài chưa invalidate gì hay chạy DDL. Kết quả nó tự nạp chỉ được công
+  bố sau COMMIT ngoài cùng, khi phiên bản đọc lại ngay trước COMMIT không đổi và registry gốc không bị invalidate từ
+  lúc nạp; rollback và savepoint không công bố gì. Mọi invalidate của registry gốc (migration, thay đổi metadata hay
+  builder đã commit, `disconnect`, reset) và mọi lần chạy schema operation (cả trong transaction rồi rollback, vì
+  MySQL commit DDL ngay) xoá sạch bộ dùng chung. Không che: DDL thô qua `connection.client()` ngoài migration (vốn đã
+  không tới cache của registry gốc; gọi `collections.invalidate(name)`), và DDL thô do tiến trình khác chạy (khởi động
+  lại server, như registry gốc vốn cần). Đổi phiên bản `@nocobase/db` thì phải làm lại hoặc bỏ bản vá; cách làm và
+  bản nháp issue gửi upstream ở `.agents/rules/database.md`.
+- **Kiểm:** `tests/database/collection-cache-patch.test.ts` (10 test: dùng lại; migration thêm cột bằng builder rồi
+  bằng DDL thô, mỗi lần một transaction ghi cột mới; builder ở gốc và trong transaction; DDL trong transaction bị
+  rollback và trong savepoint bị rollback; metadata đổi; invalidate giữa transaction; transaction đồng thời;
+  rollback không công bố). Tắt việc xoá bộ dùng chung thì bước DDL thô hỏng (`Field "rawNote" does not exist`).
+  SQLite: test server documents*, excel, process, approval, assignment, audit*, organization*, permissions*,
+  record-page*, numbering*, authorization-assignment-safety cùng `tests/database` (42 file, 184 test). Postgres: excel,
+  documents* và `tests/database` (28 file, 76 test). Test hiệu năng qua trên cả hai.
+- Gộp nhiều bản ghi vào một transaction không giúp: mỗi bản ghi phải đứng riêng để một dòng lỗi chỉ bỏ chứng từ của
+  nó.
+
+### Đợt tối ưu nhập và xuất cho Postgres (2026-11-21)
+
+Chủ dự án yêu cầu nhập và xuất nhanh nhất có thể trên Postgres (CSDL chạy thật). Đo bằng cách đếm từng câu SQL theo
+bản ghi và lấy CPU profile quanh task, trên cả loại chứng từ A (2 dòng hàng mỗi chứng từ) chứ không chỉ danh mục X.
+
+- **Savepoint đọc lại cấu trúc bảng.** Mỗi lần lưu chứng từ, lifecycle mở một savepoint, và bản vá cũ không cho
+  savepoint dùng chung: mỗi chứng từ đọc lại metadata và soi lại 2 bảng (khoảng 55 ms một chứng từ trên Postgres, cả
+  khi lưu tay). Nay savepoint bắt đầu từ chỉ mục tên và phiên bản metadata của transaction bao ngoài, đọc trước những
+  gì transaction bao ngoài đã phân giải, và khi RELEASE thì giao phần nó tự nạp cho transaction bao ngoài, chỉ công bố
+  sau COMMIT ngoài cùng. Mọi luật xoá cũ giữ nguyên (DDL, phiên bản metadata, rollback không công bố gì).
+- **Bỏ bản sao sâu ở mỗi lần đọc định nghĩa collection.** `collections.get()` từng `structuredClone` cả kết quả phân
+  giải ở mỗi lần gọi (khoảng 1,6 ms một bản ghi). Nay kết quả được sao một lần lúc nạp rồi đóng băng sâu, `get()` trả
+  thẳng bản đóng băng; `getResolution()`, `getPhysical()`, `scan()` vẫn trả bản sao. Đã rà mọi package `@nocobase` và
+  app: không chỗ nào sửa định nghĩa nhận được; nếu sau này có, nó ném `TypeError` thay vì lặng lẽ sửa bản riêng.
+- **Chế độ nhập.** Nhập đi đúng đường lưu tay: quy tắc nghiệp vụ, đánh số, lifecycle, sổ chuỗi chứng từ, audit đều
+  chạy. Chỉ bỏ việc chỉ người đang ngồi trước màn hình cần:
+  - dòng `excelImportRecords` ghi trong chính transaction của bản ghi (`DocumentWriteHooks.inTransaction`): mỗi bản ghi
+    một lần COMMIT, và bản ghi cùng dấu vết của lần nhập về nó cùng còn hoặc cùng mất, nên chạy lại sau sự cố không thể
+    ghi một bản ghi hai lần. Riêng "gửi duyệt sau khi nhập" vẫn ghi dòng đó sau bước gửi, vì bước gửi đổi bản ghi;
+  - cập nhật so `updatedAt` với dấu thời gian lúc xem trước ngay trên dòng mà lệnh cập nhật đọc dưới khoá
+    (`DocumentWriteHooks.check`), thay cho một lần đọc cả bản ghi trước đó;
+  - mọi lần tạo chứng từ (cả lưu tay): không xoá dòng hàng của chứng từ vừa tạo (chưa thể có), không tính lại phạm vi
+    chuỗi của chứng từ không nối với gì (dòng sổ của nó đã mang đúng phạm vi).
+    Tham số quy trình vẫn đọc ở mỗi chứng từ: chứng từ giữ phiên bản tham số đang hiệu lực lúc nó được tạo.
+- **Xuất.** Đọc trang kế tiếp trong lúc ghi trang hiện tại, và nhường event loop đầu mỗi trang để câu đọc đó tới được
+  database trước khi phần ghi (chạy đồng bộ) bắt đầu. Mỗi cột một đối tượng style dùng chung cho mọi ô: exceljs nhớ
+  style theo đối tượng, trước đây mỗi ô một style mới nên phải dựng và so lại. Vẫn đọc mọi id theo thứ tự một lần rồi
+  đọc theo lô 200 id, và vẫn ghi file từng dòng.
+- **Câu SQL mỗi bản ghi** (Postgres): chứng từ A từ 26 xuống 14, danh mục X từ 7,7 xuống 7,6 (lần COMMIT tách riêng
+  của dòng nhập không còn, nhưng câu INSERT của nó vẫn có).
+- **Số đo** (`EXCEL_PERF_OUT`, mỗi CSDL một lần, cùng máy 8 GB). Cột "trước" của xuất và nhập danh mục là lần đo sau
+  bản vá đầu. Cột "trước" của nhập chứng từ là ước tính từ mẫu đo (300 chứng từ trên Postgres: 53,8 ms một chứng từ;
+  50 chứng từ trên SQLite: 35,7 ms), vì ca test 5.000 chứng từ mới được thêm trong đợt này:
+
+  | Ca đo                                   | SQLite trước | SQLite sau | Postgres trước | Postgres sau |
+  | --------------------------------------- | ------------ | ---------- | -------------- | ------------ |
+  | Xuất 100 000 dòng                       | 25,6 s       | 23,2 s     | 23,5 s         | 16,3 s       |
+  | Bộ nhớ giữ thêm khi xuất                | 16,3 MB      | 11,0 MB    | 11,7 MB        | 11,5 MB      |
+  | Event loop bị giữ lâu nhất khi xuất     | 0,75 s       | 0,81 s     | 0,28 s         | 0,28 s       |
+  | Request khác chờ lâu nhất khi xuất      | 0,24 s       | 0,08 s     | 0,51 s         | 0,24 s       |
+  | Nhập 5 000 dòng danh mục X              | 64,9 s       | 41,6 s     | 41,7 s         | 29,3 s       |
+  | Nhập 5 000 chứng từ A, 10 000 dòng hàng | khoảng 180 s | 69,4 s     | khoảng 270 s   | 59,2 s       |
+
+  Ngân sách của ca chứng từ là 2 phút như ca danh mục. File 5.000 chứng từ có 10.000 dòng, quá giới hạn mặc định
+  5.000 dòng (giới hạn đếm dòng, không đếm bản ghi), nên test nâng `maxImportRows` lên 10.000 trước khi tải lên.
+
+- **Còn lại trên Postgres.** Chứng từ: khoảng 12 ms một chứng từ, phần lớn là chờ 14 câu SQL lần lượt (BEGIN, phiên
+  bản metadata, SAVEPOINT, chứng từ, lịch sử chuyển trạng thái, RELEASE, bộ đếm số, tham số quy trình, sổ chuỗi, dòng
+  hàng, audit, dòng nhập, COMMIT). Xuất: khoảng 30% thời gian còn chờ database; phần CPU chia đều cho exceljs, tầng
+  repository (sao chép bộ lọc 200 id, đổi kiểu ngày giờ) và knex. Trên SQLite mỗi COMMIT còn tốn một lần fsync.
+- **Kiểm:** `tests/database/collection-cache-patch.test.ts` thêm 6 test (savepoint đọc của transaction bao ngoài;
+  công bố sau COMMIT ngoài cùng; savepoint hoặc transaction ngoài rollback không công bố gì; DDL và metadata trong
+  savepoint; định nghĩa đóng băng). `tests/server/excel.test.ts` thêm "each record and the import's row of it commit
+  together; a record changed after the preview is not written". `tests/server/excel-performance.test.ts` thêm ca 5.000
+  chứng từ A. SQLite: test server documents*, excel, process, approval, assignment, audit*, organization*,
+  permissions*, record-page*, numbering*, authorization-assignment-safety và `tests/database` (42 file, 191 test).
+  Postgres: excel, documents* và `tests/database` (28 file, 83 test). Test hiệu năng qua trên cả hai.
 
 ## Giai đoạn 13. Khép lại
 
@@ -2334,3 +2408,245 @@ Hai mục của [decisions-summary.md](decisions-summary.md), "Cần anh/chị x
 ## Vá plugin thông báo đẩy (2026-11-21)
 
 Chủ dự án đồng ý vá. Plugin `@nocobase/app-plugin-notification-web-push` bản 0.1.0-beta.9 (bản mới nhất) từ chối mọi lần đăng ký thiết bị với 400 "invalid fields": schema `strictObject` không có trường `expirationTime` mà `PushSubscription.toJSON()` của Chrome, Edge, Firefox và Safari luôn gửi. Bản vá `patches/@nocobase__app-plugin-notification-web-push@0.1.0-beta.9.patch` nhận trường này (number hoặc null, không bắt buộc) và chỉ lưu endpoint và keys. Đã kiểm: bộ kiểm của plugin nhận gói kiểu Chromium; gửi thật qua `https://erpc.superbai.io` trả 200 rồi xoá thiết bị thử. Bỏ bản vá khi NocoBase phát hành bản sửa.
+
+## Thông báo đẩy dễ nhận ra (2026-11-21)
+
+Chủ sở hữu thấy thông báo trình duyệt chỉ có tiêu đề "Thông báo thử nghiệm", không biết của app nào, bấm vào không có gì xảy ra. Đã sửa:
+
+- `server/plugins.ts` gọi `defineWebPushPlugin({ title, icon, badge, openLabel, laterLabel })`: biểu tượng app (`public/assets/icon-192.png`), badge trắng trên nền trong suốt cho thanh trạng thái Android (`public/assets/badge-96.png`, sinh bởi `scripts/make-app-icons.mjs`), hai nút "Mở" và "Để sau" trên trình duyệt hỗ trợ (Chrome, Edge; iPhone không có). Nhãn nút viết bằng tiếng Việt vì file chạy nền là một script tĩnh cho cả app; tiêu đề và nội dung thông báo thật vẫn theo ngôn ngữ người nhận.
+- Bản vá plugin `patches/@nocobase__app-plugin-notification-web-push@0.1.0-beta.9.patch` thêm: tuỳ chọn `badge`, `openLabel`, `laterLabel`, `timestamp`; bản gửi thử có nội dung ("Thông báo đã bật" + "Thiết bị này sẽ nhận thông báo của ứng dụng. Bấm để mở ứng dụng."); sửa lỗi bấm vào thông báo không làm gì khi tab app mở từ trước lúc đăng ký (trình duyệt từ chối `navigate()` với tab file chạy nền chưa điều khiển, lỗi không được bắt). Giờ: đưa tab lên trước, chuyển trang nếu được, không thì gửi `webPush.open` cho tab tự mở (`client/lib/push-open.ts`, chỉ nhận URL cùng origin); không đưa tab lên được thì mở cửa sổ mới.
+- Màu, font, bố cục thông báo do hệ điều hành vẽ, app không đổi được. Dòng "Google Chrome" đổi thành tên app khi người dùng cài app (PWA).
+- Kiểm thử: `tests/server/push-worker.test.ts`, `tests/client/push-open.test.ts`.
+
+## Lock concurrency trên Redis (2026-11-21)
+
+Chủ dự án muốn plugin riêng tương đương gói thương mại `@nocobase/app-plugin-concurrency-redis`. Đã làm
+`@erp2/app-plugin-concurrency-redis` (`packages/app-plugin-concurrency-redis/`); thiết kế đầy đủ ở
+[redis-plugins.md](redis-plugins.md), mục "Concurrency trên Redis".
+
+- Một Redis, không Redlock. Lấy `SET NX PX`, trả và gia hạn bằng Lua so token, gia hạn tự động mỗi ttl/3 cho cả Lock và
+  Executor. TTL mặc định 30 s, gửi Redis tối thiểu 1 s. Lỗi Redis làm lượt lấy thất bại, không bao giờ coi là đã giữ.
+- Không Token riêng: đăng ký adapter `redis` vào `concurrencyServiceToken` của plugin gốc. Đã đăng ký plugin trong
+  `server/plugins.ts`; `config.yml` vẫn chọn `memory`, phiên chính bật Redis sau khi rà soát.
+- Đánh số chứng từ và nhận việc giữ khoá dòng database (như Frappe làm với naming series); hiện không chỗ nào trong ứng
+  dụng gọi dịch vụ concurrency, nên bật Redis không đổi hành vi của chúng. Hai bộ test đó đã chạy lại nguyên vẹn với
+  Redis được chọn và đều đạt.
+
+## Việc nền trên Redis (2026-11-21)
+
+Chủ dự án muốn plugin riêng tương đương gói thương mại `@nocobase/app-plugin-jobs-redis`. Đã làm
+`@erp2/app-plugin-jobs-redis` (`packages/app-plugin-jobs-redis/`); thiết kế đầy đủ ở [redis-plugins.md](redis-plugins.md),
+mục "Jobs trên Redis".
+
+- Port mã Redis mã nguồn mở của `@nocobase/jobs` trước commit `a0b45681ee` sang hợp đồng hiện tại (bullmq 6.3.6, ioredis
+  5.11.1); đăng ký adapter `redis` vào `jobExecutorServiceToken` gốc. Không consumer nào đổi code.
+- Thiết kế vận hành theo Frappe: trang quản trị kiểu `RQ Job` / `RQ Worker` / `Scheduled Job Type`, ghi lần chạy cuối
+  của mỗi lịch, worker đặt tên `hostname:pid`, retention việc hỏng 7 ngày. Không lấy khử trùng theo `job_id`, giới hạn
+  số việc chờ, dừng job từ trang quản trị hay tắt lịch toàn cục.
+- Plugin không có route hay quyền; ứng dụng sở hữu `/api/backgroundJobs/*`, settings item `jobs.backend` (`read`,
+  `retry`), module audit `jobs`. Việc hỏng hiện không kèm payload.
+- Đã đăng ký plugin trong `server/plugins.ts`; `config.yml` vẫn chọn memory, phiên chính bật Redis sau khi rà soát.
+  Route, provider và test của trang quản trị đã viết và test xong ngoài `server/`, chờ phiên chính đưa vào; trang client
+  chưa làm.
+
+## Realtime và queue trên Redis (2026-11-21)
+
+Chủ dự án muốn plugin riêng tương đương gói thương mại `@nocobase/app-plugin-realtime-redis` và
+`@nocobase/app-plugin-queue-redis`. Đã làm `@erp2/app-plugin-realtime-redis` (`packages/app-plugin-realtime-redis/`) và
+`@erp2/app-plugin-queue-redis` (`packages/app-plugin-queue-redis/`); thiết kế ở [redis-plugins.md](redis-plugins.md),
+mục "Realtime trên Redis" và "Queue trên Redis".
+
+- Port mã mã nguồn mở trước khi tách gói (realtime `f28f1e85f8^`, queue `5ce4a7c307^`) sang hợp đồng hiện tại; giữ
+  nguyên channel và định danh key để tương thích dữ liệu. Không Token riêng: đăng ký vào `realtimeBrokerRegistryToken`
+  và `queueServiceToken` của host. Pin ioredis 5.11.1, bullmq 6.3.6.
+- Lấy từ Frappe: phát/enqueue sau commit (quy tắc ở ranh giới nghiệp vụ), bỏ qua tin hỏng. Không lấy: một channel chung
+  cho mọi site, delay nối lại cố định và mất sự kiện im lặng (dùng jitter có trần và `resync`), nuốt lỗi khi phát, queue
+  có tên với timeout riêng.
+- Session đăng nhập đang ở caching memory nên nhiều replica cần sticky routing; ghi vào Skill, rules và doc.
+- Chưa đăng ký vào `server/plugins.ts` và chưa đổi `config.yml`: theo yêu cầu, phiên chính đăng ký và khởi động lại một
+  lần sau khi rà soát để không làm dev server khởi động lại nhiều lần.
+
+## Tải lên và tải xuống tệp (2026-11-21)
+
+Chủ dự án duyệt việc làm upload và download nhanh, an toàn bộ nhớ khi chạy production trên Postgres: tệp đính kèm của
+bản ghi và file Excel (upload để nhập, tải file xuất, file mẫu, file lỗi). Code chung ở `server/shared/file-transfer.ts`;
+quy tắc ở [.agents/rules/files.md](../../.agents/rules/files.md).
+
+**Đo trước.** `tests/server/file-transfer-performance.test.ts` chạy app qua đúng adapter HTTP của `pnpm start`, client
+nằm ở tiến trình con (đọc tệp từ đĩa, băm phần nhận được) nên bộ nhớ đo được là của server. Bộ nhớ "giữ" là heap cộng
+buffer ngoài heap, lấy mẫu mỗi 100 ms sau một lần gc cưỡng bức. Giới hạn disk nâng lên 100 MiB trong test để đo tệp lớn
+nhất quản trị có thể cho phép. Postgres, máy dev 7,8 GB dùng chung, loopback:
+
+| Trường hợp                                | Trước                      | Sau                                                   |
+| ----------------------------------------- | -------------------------- | ----------------------------------------------------- |
+| Upload 20 MB, bộ nhớ giữ                  | 109 MB                     | 20 MB                                                 |
+| Upload 100 MB, bộ nhớ giữ                 | 800 MB                     | 29–41 MB                                              |
+| 10 upload 20 MB cùng lúc, bộ nhớ giữ      | 1.001 MB                   | 34–62 MB                                              |
+| Event loop bị chặn lâu nhất (100 MB)      | 704 ms                     | 110 ms cùng cách đo; 16 ms đo riêng                   |
+| Event loop bị chặn lâu nhất (10 × 20)     | 458 ms                     | 132 ms cùng cách đo; 41 ms đo riêng                   |
+| Upload 101 MB vượt giới hạn, Excel        | đọc hết, giữ 404 MB, 400   | 413 sau 38 ms, không đọc body                         |
+| Download 100 MB                           | 68 MB/s, giữ 54 MB         | 90 MB/s cùng cách đo, 149 MB/s đo riêng; giữ 25–34 MB |
+| 10 download 20 MB cùng lúc                | 103 MB/s                   | 152 MB/s cùng cách đo; 192 MB/s đo riêng              |
+| `Range` 1 MB cuối của tệp 100 MB          | 200, gửi 100 MB, 980 ms    | 206, gửi 1 MB, 27 ms                                  |
+| Hỏi lại tệp 20 MB đã có (`If-None-Match`) | 200, gửi lại 20 MB, 175 ms | 304, 24 ms                                            |
+| Upload 100 MB, tốc độ                     | 48 MB/s                    | 38 MB/s cùng cách đo; 77 MB/s đo riêng                |
+
+Số "trước" về tốc độ đo trong lúc lấy mẫu bộ nhớ (mỗi lần gc cưỡng bức dừng loop khoảng 100 ms); số "sau" có cả hai: cùng
+cách đo để so, và đo riêng không lấy mẫu. Upload chậm hơn chút ở cùng cách đo vì tệp được ghi hai lần (tệp tạm rồi
+storage); vẫn nhanh hơn nhiều so với đường truyền internet thật, đổi lại bộ nhớ không còn tăng theo kích thước tệp.
+
+**Nguyên nhân.** `parseBody()`/`formData()` đọc cả body vào bộ nhớ rồi mới tách multipart, mỗi tệp thành nhiều bản sao
+(khoảng 8 lần kích thước); việc tách chạy đồng bộ nên chặn mọi request khác. Upload Excel còn không có giới hạn body:
+101 MB bị đọc hết rồi mới báo quá cỡ. `bodyLimit` của Hono, với body không khai `Content-Length`, cũng gom cả body vào
+bộ nhớ. Download không có Range, validator hay 304.
+
+**Đã làm.**
+
+- Upload: kiểm quyền trước (đính kèm: `update` và trạng thái sửa được; Excel: quyền `import` của loại, thêm ở route trước
+  khi đọc body), rồi `receiveUpload` tách multipart theo luồng (`busboy` 1.6.0, dependency server) và ghi phần tệp ra
+  tệp tạm ở thư mục tạm của hệ thống. `Content-Length` khai quá giới hạn cộng 64 KiB vỏ thì 413 ngay; body không khai độ
+  dài bị cắt khi vượt; tệp đúng bằng giới hạn được nhận. Handler nhận `File` đọc từ đĩa (`fs.openAsBlob`), nên kiểm
+  allowlist, chữ ký đầu tệp và `uploadOne` của File Repository vẫn như cũ. Quét macro VBA của tệp Office đọc theo từng
+  khúc có phần gối, không giữ cả tệp. Tệp tạm luôn bị xoá trong `finally`; tên tệp đọc theo UTF-8.
+- Download: `sendStoredFile` sau khi route đã kiểm quyền. `ETag` mạnh (đính kèm: id tệp, vì tệp đã lưu không bao giờ bị
+  ghi đè; file Excel: băm key, độ dài, giờ sửa), `Last-Modified`, `Accept-Ranges`, `Content-Length`. `If-None-Match`
+  hoặc `If-Modified-Since` khớp thì 304; một khoảng `Range` thì 206 qua đọc có khoảng của Drive, quá cuối thì 416,
+  `If-Range` cũ hoặc nhiều khoảng thì trả cả tệp. Thân trả về là luồng kéo: chỉ đọc khúc tiếp khi socket nhận xong khúc
+  trước.
+- `Cache-Control: private, no-cache` thay `private, no-store`: trình duyệt được giữ bản sao nhưng mỗi lần dùng phải hỏi
+  lại server, nên quyền bị thu hồi có hiệu lực ngay ở lần sau, còn bản sao còn đúng chỉ tốn một 304.
+- `Content-Disposition` có tên ASCII dự phòng (bỏ dấu tiếng Việt) và tên UTF-8.
+- Excel: `ExcelService.file()` trả key thay vì luồng đã mở; route lấy độ dài và giờ sửa qua `getMetaData` rồi dùng
+  chung `sendStoredFile`. Quá giới hạn là 413 `FILE_TOO_LARGE` (domain `excel`, `metadata.maxMb`), trước là 400. File
+  mẫu tạo trong bộ nhớ, có thêm `Content-Length`.
+- Proxy gửi tệp thay Node (tuỳ chọn production): chỉ khi proxy báo nó làm được (`X-Sendfile-Type: X-Accel-Redirect` trên
+  request) và app cho phép (`FILE_ACCEL_REDIRECT=1`), với tệp ở disk `fs`. App vẫn kiểm quyền như thường rồi trả 200 rỗng
+  kèm `X-Accel-Redirect: /<disk>/<key>`; proxy tự đọc tệp và tự xử lý Range, ETag, 304. Cần cả hai phía nên cấu hình một
+  phía không làm hỏng download. Cấu hình Caddy ở files.md; đã thử bằng một Caddy 2.11 riêng trên cổng tạm: 200 đúng byte,
+  206, 304, header từ app giữ nguyên, header giả từ client bị ghi đè, khoảng 1 GB/s cho tệp 100 MB.
+- Caddy đang chạy trên máy này (`/etc/caddy/sites/erpc.superbai.io.caddy`, chỉ đọc, không sửa) là `encode zstd gzip` và
+  `reverse_proxy 127.0.0.1:13100`: chuyển body theo luồng, không giới hạn kích thước body, không gom response. `encode`
+  chỉ nén kiểu văn bản và không nén câu trả lời 206.
+
+**Không làm.**
+
+- Không gộp tệp trùng nội dung theo hash: mỗi tệp đính kèm thuộc đúng một bản ghi, xoá và audit theo dòng; gộp sẽ cần đếm
+  tham chiếu khi xoá.
+- Không tạo thumbnail ở server: khối Tệp đính kèm xem trước ở trình duyệt.
+- Không upload chia khúc hay resumable: giới hạn mặc định 20 MiB vừa một request. Nếu nâng giới hạn lên hàng trăm MB thì
+  cần, vì request timeout của Node là 10 phút.
+- Không mount route nội dung công khai của plugin File, không có URL tệp công khai: mọi tệp đều riêng tư.
+- Không pnpm patch plugin File: app không mount route upload của plugin, mọi upload đi qua route của app.
+
+**Chưa kiểm.** Offload chưa chạy với app thật sau Caddy (cần sửa Caddy và đặt storage ở chỗ user `caddy` đọc được;
+storage hiện ở `/root/...`, quyền 700). Chưa đo qua internet thật. Upload vẫn ghi đĩa hai lần (tạm rồi storage) vì
+`uploadOne` nhận `File`, không nhận đường dẫn.
+
+## Gửi thông báo đẩy hàng loạt (2026-11-22)
+
+Đo việc gửi web push khi một sự kiện phải tới 200, 1.000 và 5.000 thiết bị, rồi sửa chỗ nghẽn. Quy tắc ở
+[.agents/rules/notifications.md](../../.agents/rules/notifications.md).
+
+**Cách đo.** `tests/server/web-push-performance.test.ts` đi đúng đường của app: `ApprovalNotifier.deliver` gửi mỗi người
+một notice (Hộp thư cộng mọi thiết bị đang bật, mỗi người hai thiết bị), plugin thông báo tạo một Delivery cho mỗi người
+nhận và chạy từng Delivery bằng một job, kênh web push mã hoá (ECDH, AES-128-GCM, chữ ký VAPID) rồi POST. Dịch vụ push là
+một server HTTPS giả chạy ở tiến trình con (`tests/server/push-fake-service.mjs`) với chứng chỉ sinh cho mỗi lần chạy;
+subscription là khoá P-256 giả trên tên host push thật, agent https của test nối tên đó vào server giả, nên allow-list
+endpoint và kiểm TLS của plugin vẫn chạy và không có gì ra ngoài máy. `PUSH_PERF_RTT_MS=40` giả lập dịch vụ ở xa: mỗi
+request đợi một vòng, mỗi kết nối mới đợi thêm hai vòng (TCP, TLS 1.3). Bộ nhớ đo ở lượt thứ hai, gc cưỡng bức mỗi
+250 ms. Postgres, jobs memory, máy dev dùng chung; số dao động khoảng 20% giữa các lần chạy.
+
+| Trường hợp (Postgres)                         | Trước                           | Sau                           |
+| --------------------------------------------- | ------------------------------- | ----------------------------- |
+| 200 thiết bị, RTT 40 ms, xong hết             | 31,7 s                          | 4,4 s                         |
+| 1.000 thiết bị, RTT 40 ms, xong hết           | 158 s                           | 19,9 s                        |
+| 5.000 thiết bị, RTT 40 ms, xong hết           | khoảng 13 phút (ước, 6,3 lần/s) | 89 s                          |
+| 1.000 thiết bị, RTT 40 ms, jobs Redis         |                                 | 21 s                          |
+| 200 / 1.000 / 5.000 thiết bị, RTT 0, xong hết | 8,5 s / 45 s / 182 s            | 4,5 s / 17,8 s / 91 s         |
+| Hộp thư của người cuối, 1.000 thiết bị RTT 40 | 158 s (đợi sau mọi lần đẩy)     | 19,8 s                        |
+| Request song song tới dịch vụ push            | 1                               | tối đa 6 (giới hạn 8)         |
+| Kết nối TLS mở, 5.000 thiết bị                | 5.000                           | 10–11                         |
+| CPU của app, 5.000 thiết bị                   | 127 s                           | 100–102 s                     |
+| Event loop bị chặn lâu nhất, 5.000 thiết bị   | 72 ms                           | 42 ms (RTT 0), 90 ms (RTT 40) |
+| Bộ nhớ giữ thêm, 5.000 thiết bị               | 3,6 MB                          | dưới 1 MB                     |
+| 429 có `Retry-After: 1`                       | hỏng sau 1 lần                  | 3 lần, cách nhau khoảng 1 s   |
+| 503                                           | hỏng sau 1 lần                  | 3 lần, cách nhau 15 s         |
+| 404 / 410                                     | xoá thiết bị                    | xoá thiết bị                  |
+
+Thời gian người gọi đợi xếp hàng (approval chạy `deliver` trong `afterCommit`, request đợi nó): RTT 40, 500 người, trước
+4,3 s, sau 7,9 s; 2.500 người sau 36 s. Ở RTT 0 việc xếp hàng chia CPU với các job đang gửi nên chậm hơn trước (2.500
+người 38 s thành 91 s).
+
+**Chỗ nghẽn.**
+
+- Delivery chạy trên `jobs.default` với concurrency 1 mỗi tiến trình: cả app gửi từng cái một, mỗi lần đẩy đợi trọn vòng
+  mạng tới dịch vụ push, và tin Hộp thư của người sau xếp sau mọi lần đẩy của người trước.
+- Transport của plugin huỷ response ngay khi có status, làm đóng socket: mỗi thiết bị một kết nối TCP và TLS mới, thêm
+  hai vòng mạng và một lần bắt tay TLS.
+- `notification.retry` mặc định 1 lần: 429 và 5xx hỏng luôn; `Retry-After` bị bỏ qua.
+- Mỗi Delivery khoảng 25 câu SQL và 3 transaction (claim, attempt, kết thúc, đọc lại trạng thái), khoảng 20 ms CPU trên
+  Postgres, gần hết ở tầng query của `@nocobase/db` và knex. Mã hoá chỉ khoảng 1 ms mỗi thiết bị (0,3 ms là chữ ký VAPID).
+  Ở RTT 0 đây là giới hạn: một tiến trình được khoảng 55 lần gửi mỗi giây, dù chạy song song bao nhiêu.
+- SQLite (chỉ dùng khi dev): driver đồng bộ nên cả đợt xếp hàng chặn event loop (5,5 s cho 500 người) và chạy song song
+  không nhanh hơn (1.000 thiết bị 46 s thành 41 s).
+
+**Đã sửa.**
+
+- `server/config/notification.ts`: `retry` 3 lần, cách 15 s; `retryAfterMs` của provider thay khoảng cách đó.
+- Backend jobs riêng cho thông báo, concurrency 8, cùng adapter với `jobs.default` (Redis ở production), chọn bằng
+  `notification.jobs`. Không nâng concurrency của backend chung vì nó cũng chạy xuất và nhập Excel, việc giữ nhiều bộ nhớ.
+  8 vẫn nằm trong pool Postgres (10). Đây là cấu hình triển khai: `config.example.yml` có mẫu, `config.yml` của máy dev
+  chưa đổi.
+- Bản vá plugin web push (chuẩn bị trong thư mục patch đang mở, phiên chính commit): đọc rồi bỏ body của response để kết
+  nối quay lại pool keep-alive, giới hạn 16 KiB; ký VAPID một lần cho mỗi origin dịch vụ push, dùng 12 giờ, ký lại khi còn
+  1 giờ; `sendPushRequest` trả `{ status, retryAfterMs }` (`sendPush` giữ nguyên), service chuyển `retryAfterMs` cho 429
+  và 5xx, trần 1 giờ; 404/410 vẫn xoá thiết bị, nay báo loại lỗi `recipient`.
+- Đã thử xếp hàng nhiều notice cùng lúc trong `ApprovalNotifier.deliver` (4 cùng lúc): không nhanh hơn vì việc đó là CPU
+  của chính tiến trình, nên bỏ.
+
+**Chưa làm, đề xuất.** Việc xếp hàng cho hàng nghìn người nên chạy thành job riêng thay vì trong request của người duyệt
+(sweep đã gửi lại notice chưa gửi, và key idempotency giữ mỗi notice chỉ có hiệu lực một lần). Phần 25 câu SQL mỗi Delivery
+là của plugin thông báo và của tầng query; giảm nó cần sửa upstream (gom các lần đọc lại trạng thái, gửi theo lô), không vá
+ở đây. Tách nhiều tiến trình với jobs Redis nhân thông lượng theo số tiến trình.
+
+Kiểm thử: `tests/server/push-transport.test.ts` (dùng lại kết nối và chữ ký, `Retry-After`, kết quả cho 404/410/429/5xx;
+cần bản vá), `tests/server/web-push-performance.test.ts` (chậm, chạy riêng dưới khoá; đầu file liệt kê biến môi trường).
+
+## Mời người dùng (2026-11-21)
+
+Trước đây quản trị viên chỉ mời được qua API của plugin Users. Giờ trang Cài đặt hệ thống › Người dùng có nút "Mời" và
+trang con "Lời mời". Đã xem 11 mẫu (GitHub, Vercel, Linear, Slack, Notion, Atlassian, Stripe, GitLab, Figma,
+DigitalOcean, Auth0/Supabase) và cách Frappe làm lời mời (danh sách riêng, bốn trạng thái, gửi lại và huỷ đều hỏi lại).
+
+- **Chỗ đặt.** Đầu trang Người dùng có hai nút viền: "Lời mời" (kèm số lời mời chưa đóng) và "Mời"; nút chính vẫn là
+  "Người dùng mới". Danh sách lời mời là trang con `settings/users/invitations` phủ lên danh sách người dùng, như hồ sơ,
+  nên quay lại vẫn giữ bộ lọc. Không trộn lời mời vào bảng người dùng: bảng đó đếm và lọc tài khoản, lời mời chưa phải
+  tài khoản.
+- **Hộp thoại Mời.** Nhập nhiều email một lúc (mỗi dòng một địa chỉ hoặc ngăn bằng dấu phẩy, tối đa 50), vai trò ban
+  đầu (chỉ khi có quyền gán vai trò; mặc định là vai trò mặc định của scope, vì nhận lời mời chỉ gán đúng các vai trò lưu
+  trên lời mời), ngôn ngữ thư (mặc định ngôn ngữ đang dùng). Báo trước khi địa chỉ đã có lời mời đang chờ. Gửi xong,
+  hộp thoại đổi sang kết quả từng địa chỉ: đã gửi thư, chưa gửi được (kèm link để chép), hoặc đã có tài khoản (link
+  sang hồ sơ). Trên điện thoại là bottom sheet.
+- **Trang Lời mời.** Bốn ô số lọc theo trạng thái: Đang chờ, Hết hạn, Đã nhận, Đã thu hồi; ô tìm theo email hoặc người
+  mời. Cột: người được mời (kèm tài khoản đã tạo khi đã nhận), trạng thái, vai trò, email (đã gửi lúc nào, gửi không
+  được, chỉ có link), thời hạn hoặc ngày đóng, người mời, ngày mời. Dưới `xl` là thẻ. Mỗi dòng có menu: Gửi lại, Tạo link
+  mới (chỉ người đã gửi, theo luật của plugin), Thu hồi; lời mời đã nhận chỉ có "Mở hồ sơ". Cả ba thao tác đều hỏi lại
+  và nói rõ link cũ ngừng hoạt động, hạn tính lại 7 ngày.
+- **Màu trạng thái** lấy từ bảng màu ở [table.md](table.md) mục 4 theo nghĩa, không thêm màu mới: Đang chờ vàng (như
+  Đang duyệt), Hết hạn cam (như Bị trả lại: cần làm lại), Đã nhận xanh lá (như Hoàn tất), Đã thu hồi đỏ (như Đã huỷ).
+- **Quyền.** Nút Mời và trang Lời mời theo quyền `invite` của plugin Users (ô "Mời" trong ma trận quyền, mục Người
+  dùng), không theo `create`: plugin kiểm `invite` ở mọi route lời mời, cộng `assign-role` khi lời mời có vai trò.
+- **Server.** Plugin đã có đủ gửi, gửi lại, tạo link, thu hồi và trang nhận lời mời; app dùng nguyên. Chỉ thêm một route
+  đọc `GET /api/erp/users/invitations` (`server/users/invitations.ts`), vì danh sách của plugin bỏ lời mời đã nhận và đã
+  thu hồi. Route đọc bảng `userInvitations` của plugin, giữ lời mời đã đóng trong 90 ngày (tối đa 200), không bao giờ trả
+  token hay link. Không ghi vào bảng đó.
+- **Email** đi qua mailer `system` (Gmail SMTP) đã cấu hình; ghi chú cũ "chưa có mailer" trong
+  `.agents/rules/users-permissions.md` đã sửa.
+- Kiểm thử: `tests/server/user-invitations.test.ts`, `tests/client/user-invitations.test.tsx`.
+- Đã thử trên app thật: mời ba địa chỉ thử `teamdev+invite-check-…@superbai.io` qua giao diện, thư đi thật (cột Email
+  "Đã gửi"), vai trò Thành viên, ngôn ngữ tiếng Việt; thấy trong danh sách là "Đang chờ" rồi thu hồi cả ba, giờ là "Đã
+  thu hồi". Ba dòng này tự rời danh sách sau 90 ngày; plugin không có thao tác xoá lời mời.
+
+**Chưa kiểm.** Chưa nhận lời mời thật từ hộp thư (bấm link trong thư, đặt mật khẩu): phần đó là trang của plugin, đã có
+test server cho "Đã nhận". Chưa thử tài khoản chỉ có quyền `invite` mà không có `assign-role` trên app thật (test trang
+chưa phủ trường hợp này; server vẫn từ chối vai trò khi thiếu `assign-role`).

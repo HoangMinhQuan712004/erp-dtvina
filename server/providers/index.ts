@@ -12,6 +12,7 @@ import RecordPageProvider from './record-page.js';
 import TableSettingsProvider from './table-settings.js';
 import SubmissionProvider from './submission.js';
 import UserAdminProvider from './user-admin.js';
+import BackgroundJobsProvider from './background-jobs.js';
 import type { ApplicationServiceProviderConstructor } from '@nocobase/app-server/application';
 
 const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
@@ -29,6 +30,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   PermissionsProvider,
   UserAdminProvider,
   NotificationManagementProvider,
+  BackgroundJobsProvider,
 ];
 
 export default serviceProviders;

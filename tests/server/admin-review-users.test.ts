@@ -446,6 +446,28 @@ test('creating and editing name the field, the holder and the password rule', as
     },
   });
 
+  // A username outside the Authentication plugin's rule is a 400 on the field, not the plugin's 500.
+  const badUsername = await admin.fetch(
+    '/erp/users',
+    send({
+      name: 'Tên sai',
+      email: 'bad-username@example.test',
+      username: 'co-gach-ngang',
+      password: 'abcdefgh1',
+    }),
+  );
+  expect(badUsername.status).toBe(400);
+  expect(
+    await json<{
+      error: { reason: string; fieldViolations: { field: string }[] };
+    }>(badUsername),
+  ).toMatchObject({
+    error: {
+      reason: 'USERNAME_INVALID',
+      fieldViolations: [{ field: 'username' }],
+    },
+  });
+
   const created = await admin.fetch(
     '/erp/users',
     send({

@@ -1,0 +1,5 @@
+{
+  "name": "@erp2/realtime-redis-test-app",
+  "private": true,
+  "type": "module"
+}

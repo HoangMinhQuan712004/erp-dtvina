@@ -1,12 +1,9 @@
-import { Readable } from 'node:stream';
-
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
-import { limitBytes } from '@nocobase/app-plugin-file/server';
+import { fileTooLarge, limitBytes } from '@nocobase/app-plugin-file/server';
 import type { Application } from '@nocobase/app-server/application';
 import {
   ApiError,
-  apiErrorHandler,
   apiErrorResponse,
   apiValidator,
   dataResponse,
@@ -16,7 +13,6 @@ import {
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import {
@@ -27,6 +23,7 @@ import {
   type AttachmentErrorReason,
   type WritableRecord,
 } from '../documents/attachments.js';
+import { receiveUpload, sendStoredFile } from '../shared/file-transfer.js';
 import { callerOf, translate } from './documents.js';
 
 const STATUS: Record<
@@ -81,9 +78,6 @@ const errors = {
   '404': apiErrorResponse(404),
   '500': apiErrorResponse(500),
 };
-/** What the multipart envelope adds around the file; the file itself is checked against the disk's limit. */
-const MULTIPART_OVERHEAD = 64 * 1024;
-
 const PATH = '/documents/:type/records/:id/attachments';
 
 /**
@@ -138,7 +132,7 @@ export const recordAttachmentRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary: 'Attach a file to a record',
         description:
-          "`multipart/form-data` with one `file`. Needs the record's `update` (403) and a draft or returned document, or a catalog record that is on (400 `NOT_EDITABLE`); checked before the body is read. A file over the disk's limit is 413 `FILE_TOO_LARGE` (domain `file`); executables, scripts, HTML and SVG are 400 `FILE_TYPE_NOT_ALLOWED`; a record holding the maximum is 400 `ATTACHMENTS_FULL`.",
+          "`multipart/form-data` with one `file`. Needs the record's `update` (403) and a draft or returned document, or a catalog record that is on (400 `NOT_EDITABLE`); checked before the body is read. The body is streamed to a temporary file, never held in memory. A declared `Content-Length` over the disk's limit (plus 64 KiB for the envelope) is 413 `BODY_TOO_LARGE` before anything is read; a file over the limit is 413 `FILE_TOO_LARGE` (domain `file`, `metadata.maxFileSizeMb`); executables, scripts, HTML and SVG are 400 `FILE_TYPE_NOT_ALLOWED`; a record holding the maximum is 400 `ATTACHMENTS_FULL`.",
         operationId: 'attachRecordFile',
         requestBody: {
           required: true,
@@ -175,65 +169,37 @@ export const recordAttachmentRoutes: AppApiRouteContribution<Application> =
         );
         await next();
       },
-      (context, next) =>
-        bodyLimit({
-          maxSize: limitBytes(attachments().uploadLimit) + MULTIPART_OVERHEAD,
-          onError: (failed) =>
-            apiErrorHandler(
-              new ApiError({
-                status: 'INVALID_ARGUMENT',
-                reason: 'BODY_TOO_LARGE',
-                domain: 'file',
-                httpStatus: 413,
-                message: 'Upload request body is too large.',
-              }),
-              failed,
-            ),
-        })(context, next),
       async (context) => {
         const target = writable.get(context);
         if (!target)
           throw new Error('Upload reached its handler unauthorized.');
-        if (
-          !context.req
-            .header('content-type')
-            ?.toLowerCase()
-            .startsWith('multipart/form-data;')
-        )
-          throw new ApiError({
-            status: 'INVALID_ARGUMENT',
-            reason: 'UNSUPPORTED_MEDIA_TYPE',
-            domain: 'file',
-            httpStatus: 415,
-            message: 'Expected multipart/form-data.',
-          });
-        let body: Record<string, unknown>;
+        const limit = attachments().uploadLimit;
+        // Streamed to a temporary file as it arrives (build-decisions.md, "Tải lên và tải xuống tệp"); the disk-backed
+        // File goes through the same checks and the File Repository's `uploadOne` as before.
+        const upload = await receiveUpload(context, {
+          maxFileBytes: limitBytes(limit),
+          maxFields: 4,
+          tooLarge: () => fileTooLarge(limit),
+        });
         try {
-          body = await context.req.parseBody({ all: true });
-        } catch (cause) {
-          throw new ApiError({
-            status: 'INVALID_ARGUMENT',
-            reason: 'INVALID_MULTIPART',
-            domain: 'file',
-            message: 'Invalid multipart body.',
-            cause,
-          });
+          const file = upload.file;
+          if (!file || upload.fileCount !== 1)
+            throw new ApiError({
+              status: 'INVALID_ARGUMENT',
+              reason: 'INVALID_FILE',
+              domain: 'file',
+              message: 'Exactly one File is required.',
+              fieldViolations: [
+                { field: 'file', description: 'Exactly one file.' },
+              ],
+            });
+          const attached = await run(() =>
+            attachments().attach(callerOf(context), target, file),
+          );
+          return context.json({ data: attached }, 201);
+        } finally {
+          await upload.dispose();
         }
-        const file = body.file;
-        if (!(file instanceof File))
-          throw new ApiError({
-            status: 'INVALID_ARGUMENT',
-            reason: 'INVALID_FILE',
-            domain: 'file',
-            message: 'Exactly one File is required.',
-            fieldViolations: [
-              { field: 'file', description: 'Exactly one file.' },
-            ],
-          });
-        const attached = await run(() =>
-          attachments().attach(callerOf(context), target, file),
-        );
-        return context.json({ data: attached }, 201);
       },
     );
 
@@ -272,7 +238,7 @@ export const recordAttachmentRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary: "Download a record's file",
         description:
-          'The bytes, as an attachment with `nosniff` and a sandbox Content-Security-Policy. Whoever views the record may download; 404 otherwise, and for a file of another record. Same-origin previews send the session cookie.',
+          'The bytes, as an attachment with `nosniff` and a sandbox Content-Security-Policy. Whoever views the record may download; 404 otherwise, and for a file of another record. `ETag` (the file id; stored files never change) and `Last-Modified` with `Cache-Control: private, no-cache`: a matching `If-None-Match` or `If-Modified-Since` is 304 after the same check. One `Range` is 206 (416 past the end; `If-Range` honoured). Same-origin previews send the session cookie.',
         operationId: 'downloadRecordFile',
         responses: {
           '200': {
@@ -283,29 +249,36 @@ export const recordAttachmentRoutes: AppApiRouteContribution<Application> =
               },
             },
           },
+          '206': { description: 'The requested byte range.' },
+          '304': { description: "The caller's copy is current." },
+          '416': { description: 'The range starts past the end.' },
           ...errors,
         },
       }),
       apiValidator('param', FileParams),
       async (context) => {
         const { type, id, fileId } = context.req.valid('param');
-        const { file, body } = await run(() =>
+        const { file, disk } = await run(() =>
           attachments().open(callerOf(context), type, id, fileId),
         );
-        // The allowlist's type for the extension, never the one the browser sent at upload (decisions #10).
-        context.header('Content-Type', servedContentType(file.ext));
-        context.header('Content-Length', String(Number(file.size)));
-        context.header('Cache-Control', 'private, no-store');
-        context.header('X-Content-Type-Options', 'nosniff');
-        context.header(
-          'Content-Security-Policy',
-          "sandbox; default-src 'none'",
+        return sendStoredFile(
+          context,
+          {
+            disk: file.disk,
+            key: file.key,
+            size: Number(file.size),
+            // A stored attachment never changes: a new upload is a new row with a new id.
+            version: file.id,
+            lastModified: new Date(file.createdAt),
+            filename: file.filename,
+            // The allowlist's type for the extension, never the one the browser sent at upload (decisions #10).
+            contentType: servedContentType(file.ext),
+            headers: {
+              'Content-Security-Policy': "sandbox; default-src 'none'",
+            },
+          },
+          disk,
         );
-        context.header(
-          'Content-Disposition',
-          `attachment; filename*=UTF-8''${encodeURIComponent(file.filename).replace(/['()*]/gu, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}`,
-        );
-        return context.body(Readable.toWeb(body) as ReadableStream);
       },
     );
 

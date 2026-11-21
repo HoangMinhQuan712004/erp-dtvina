@@ -1,0 +1,8 @@
+{
+  "extends": "@nocobase/dev-config/tsconfig/server-library.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist"
+  },
+  "include": ["config/**/*.ts", "server/**/*.ts"]
+}

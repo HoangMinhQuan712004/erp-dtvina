@@ -6,7 +6,7 @@ import type {
   Authorization,
   AuthorizationContext,
 } from '@nocobase/app-plugin-authorization/server';
-import type { DatabaseManager } from '@nocobase/db';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import {
   createServiceToken,
   type ServiceToken,
@@ -96,6 +96,9 @@ export type ExcelErrorReason =
   | 'FILE_GONE'
   | 'KEY_SCOPE_NOT_SUPPORTED'
   | 'INVALID_SETTING';
+
+/** An update's record changed since the preview: refused before anything is written. */
+class ChangedSincePreview extends Error {}
 
 export class ExcelError extends Error {
   constructor(
@@ -628,7 +631,7 @@ export class ExcelService {
     id: string,
     which: 'file' | 'errors',
     viewer: { userId: string; readsAll: boolean },
-  ): Promise<{ stream: NodeJS.ReadableStream; fileName: string }> {
+  ): Promise<{ key: string; fileName: string }> {
     const row = await this.row(id);
     if (!row || (!viewer.readsAll && row.userId !== viewer.userId))
       throw new ExcelError('TASK_NOT_FOUND', `There is no task ${id}.`);
@@ -637,8 +640,10 @@ export class ExcelService {
     if (!key || !(await this.deps.disk().exists(key)))
       throw new ExcelError('FILE_GONE', 'The file is no longer kept.');
     const name = textOf(row.fileName) || 'export.xlsx';
+    // The key on the default disk, not an open stream: the route answers Range and conditional requests from it
+    // (`server/shared/file-transfer.ts`).
     return {
-      stream: await this.deps.disk().getStream(key),
+      key,
       fileName:
         which === 'errors' ? name.replace(/(\.xlsx)?$/u, '-errors.xlsx') : name,
     };
@@ -1135,10 +1140,26 @@ export class ExcelService {
       () => (request.mode === 'rows' ? (request.ids?.length ?? null) : null),
       report,
     );
+    // One style object per column, given to every cell of it: exceljs keys the styles it has seen by object, so the
+    // style of a cell is looked up instead of rendered and compared again for each of the 100 000 x columns cells.
+    const styles = columns.map((column) => {
+      const numFmt = numberFormat(column);
+      return numFmt ? { numFmt } : {};
+    });
+    const addRow = (values: unknown[]) => {
+      const row = sheet.addRow(values);
+      row.eachCell((cell, at) => {
+        cell.style = styles[at - 1]!;
+      });
+      row.commit();
+    };
     const writePage = async (
       items: readonly DocumentRecord[],
       refs: DocumentRefs,
     ) => {
+      // Lets the read of the next page reach the database before this one is written: writing is synchronous, so
+      // without it that read would only be sent once the whole page was done.
+      await yieldToEventLoop();
       if (request.forEdit) await this.loadUsernames(items, columns, usernames);
       const lines =
         lineKey && items.length
@@ -1160,18 +1181,16 @@ export class ExcelService {
                   ? toCell(column, item[column.field], words, name)
                   : null,
             );
-            sheet.addRow(values).commit();
+            addRow(values);
           });
         else
-          sheet
-            .addRow(
-              columns.map((column) =>
-                column.line
-                  ? null
-                  : toCell(column, item[column.field], words, name),
-              ),
-            )
-            .commit();
+          addRow(
+            columns.map((column) =>
+              column.line
+                ? null
+                : toCell(column, item[column.field], words, name),
+            ),
+          );
         written += 1;
       }
       await tick(written);
@@ -1181,17 +1200,29 @@ export class ExcelService {
       ...(request.sort?.length ? { sort: request.sort } : {}),
       ...(request.q ? { q: request.q } : {}),
     };
-    if (request.mode === 'rows') {
-      const ids = [...new Set(request.ids ?? [])];
-      for (let at = 0; at < ids.length; at += 200) {
-        const page = await documents.list(
+    // Pages by id, the next one read while this one is written (on PostgreSQL the read waits on the database while
+    // the file is being built; SQLite's driver is synchronous, so there it changes nothing).
+    const byIds = async (ids: readonly string[]) => {
+      const read = (at: number) => {
+        const pending = documents.list(
           caller,
           typeKey,
           { ...base, ids: ids.slice(at, at + 200), limit: 200 },
           { scan: true },
         );
+        // Awaited below; this keeps a failure while the previous page is written from going unhandled.
+        pending.catch(() => undefined);
+        return pending;
+      };
+      let next = ids.length ? read(0) : undefined;
+      for (let at = 0; next; at += 200) {
+        const page = await next;
+        next = at + 200 < ids.length ? read(at + 200) : undefined;
         await writePage(page.items, page.refs);
       }
+    };
+    if (request.mode === 'rows') {
+      await byIds([...new Set(request.ids ?? [])]);
     } else if (request.mode === 'page') {
       const page = await documents.list(caller, typeKey, {
         ...base,
@@ -1219,15 +1250,7 @@ export class ExcelService {
       ).items.map((item) => String(item.id));
       await tick(0);
       // 200 ids a read: `list` takes no more (an OR of 1 000 ids is past SQLite's expression depth).
-      for (let at = 0; at < ids.length; at += 200) {
-        const page = await documents.list(
-          caller,
-          typeKey,
-          { ...base, ids: ids.slice(at, at + 200), limit: 200 },
-          { scan: true },
-        );
-        await writePage(page.items, page.refs);
-      }
+      await byIds(ids);
     }
     sheet.commit();
     await tick(written, true);
@@ -2285,20 +2308,45 @@ export class ExcelService {
         const write = item.write!;
         try {
           if (item.outcome === 'created') {
-            const record = await documents.create(caller, typeKey, {
-              values: write.values,
-              ...(write.code ? { code: write.code } : {}),
-              ...(write.number ? { number: write.number } : {}),
-              ...(write.referenceNo ? { referenceNo: write.referenceNo } : {}),
-              ...(write.unitId ? { unitId: write.unitId } : {}),
-              ...(lineKey && write.lines
+            // Without "submit after", the import's row is written in the record's own transaction: one commit per
+            // record, and a crash can no longer leave a record the import does not know it wrote (and would write
+            // again on resume). Submitting changes the record after, so that path records it after the submit.
+            const together = !(options.submitAfter && type.kind === 'document');
+            const record = await documents.create(
+              caller,
+              typeKey,
+              {
+                values: write.values,
+                ...(write.code ? { code: write.code } : {}),
+                ...(write.number ? { number: write.number } : {}),
+                ...(write.referenceNo
+                  ? { referenceNo: write.referenceNo }
+                  : {}),
+                ...(write.unitId ? { unitId: write.unitId } : {}),
+                ...(lineKey && write.lines
+                  ? {
+                      lines: {
+                        [lineKey]: write.lines.map((values) => ({ values })),
+                      },
+                    }
+                  : {}),
+              },
+              undefined,
+              together
                 ? {
-                    lines: {
-                      [lineKey]: write.lines.map((values) => ({ values })),
-                    },
+                    inTransaction: (tx, saved) =>
+                      this.remember(
+                        id,
+                        item,
+                        'created',
+                        saved,
+                        saved,
+                        write,
+                        tx,
+                      ),
                   }
-                : {}),
-            });
+                : undefined,
+            );
             let after = record;
             if (options.submitAfter && type.kind === 'document')
               try {
@@ -2313,20 +2361,14 @@ export class ExcelService {
               } catch {
                 submitFailed += 1;
               }
-            await this.remember(id, item, 'created', record, after, write);
+            if (!together)
+              await this.remember(id, item, 'created', record, after, write);
           } else {
-            const current = await documents.get(
-              caller,
-              typeKey,
-              item.recordId!,
-            );
-            if (write.stamp && iso(current.updatedAt) !== write.stamp) {
-              item.outcome = 'failed';
-              item.errors = [
-                { row: item.rows[0], code: 'CHANGED_SINCE_PREVIEW' },
-              ];
-            } else {
-              const record = await documents.update(
+            // The record as the update reads it under its lock is the one compared with the preview, and the import's
+            // row commits with the change: no separate read before, no separate write after.
+            let before: DocumentRecord | undefined;
+            try {
+              await documents.update(
                 caller,
                 typeKey,
                 item.recordId!,
@@ -2334,15 +2376,30 @@ export class ExcelService {
                 lineKey && write.lines
                   ? { [lineKey]: write.lines.map((values) => ({ values })) }
                   : undefined,
+                {
+                  check: (current) => {
+                    before = current;
+                    if (write.stamp && iso(current.updatedAt) !== write.stamp)
+                      throw new ChangedSincePreview();
+                  },
+                  inTransaction: (tx, saved) =>
+                    this.remember(
+                      id,
+                      item,
+                      'updated',
+                      { ...before, ...saved },
+                      saved,
+                      write,
+                      tx,
+                    ),
+                },
               );
-              await this.remember(
-                id,
-                item,
-                'updated',
-                { ...current, ...record },
-                record,
-                write,
-              );
+            } catch (error) {
+              if (!(error instanceof ChangedSincePreview)) throw error;
+              item.outcome = 'failed';
+              item.errors = [
+                { row: item.rows[0], code: 'CHANGED_SINCE_PREVIEW' },
+              ];
             }
           }
         } catch (error) {
@@ -2434,9 +2491,11 @@ export class ExcelService {
     record: DocumentRecord,
     after: DocumentRecord,
     write: PlanWrite,
+    /** The record's own transaction, when the row commits with it. */
+    tx?: DatabaseConnection,
   ) {
     const label = record.number ?? record.code ?? item.key;
-    await this.connection.query
+    await (tx ?? this.connection).query
       .insertInto('excelImportRecords')
       .values({
         id: randomUUID(),

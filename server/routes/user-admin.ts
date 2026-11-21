@@ -40,6 +40,14 @@ import { guardError } from '../users/account-guard.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { inNoUnit, neverSignedIn } from '../users/list-columns.js';
 import { countUsers } from '../users/sorted-list.js';
+import {
+  CLOSED_DAYS,
+  CLOSED_LIMIT,
+  listInvitationHistory,
+} from '../users/invitations.js';
+
+/** Better Auth's default username rule, which the Authentication plugin keeps. */
+const USERNAME_RULE = /^[a-zA-Z0-9_.]{3,30}$/;
 
 /**
  * `/api/erp/users/*`: what the Users page needs beyond the Users plugin's own routes (UX review 2026-11-21, F1–F3,
@@ -213,6 +221,21 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
         reason: string;
       }[] = [];
       const holders: Record<string, unknown> = {};
+      // The Authentication plugin's username rule (Better Auth defaults): 3 to 30 characters, a-z A-Z 0-9 _ .
+      // Checked here so a bad value is a 400 on the field instead of the plugin's 500.
+      if (input.username && !USERNAME_RULE.test(input.username)) {
+        const description =
+          'A username has 3 to 30 characters: letters without accents, digits, "_" and ".".';
+        throw new ApiError({
+          status: 'INVALID_ARGUMENT',
+          reason: 'USERNAME_INVALID',
+          domain: 'users',
+          message: description,
+          fieldViolations: [
+            { field: 'username', reason: 'USERNAME_INVALID', description },
+          ],
+        });
+      }
       const canRead = await authzOf(context)
         .can({ resource: USERS, action: 'read' })
         .catch(() => false);
@@ -371,6 +394,45 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
           : [...value];
 
     router.use('/erp/users/*', auth.required(), authz.middleware());
+
+    const InvitationOut = z.object({
+      id: z.string(),
+      email: z.string(),
+      status: z.enum(['pending', 'expired', 'accepted', 'revoked']),
+      invitedBy: z.object({ id: z.string(), name: z.string() }),
+      roleScopes: z.record(z.string(), RoleValue),
+      external: z.boolean(),
+      delivery: z.enum(['sent', 'failed', 'notSent']),
+      sentAt: z.string().nullable(),
+      expiresAt: z.string(),
+      createdAt: z.string(),
+      locale: z.string().nullable(),
+      acceptedAt: z.string().nullable(),
+      acceptedUser: z.object({ id: z.string(), name: z.string() }).nullable(),
+      closedAt: z.string().nullable(),
+    });
+    // The Users page's invitation list (2026-11-21): the plugin's open invitations plus the ones closed lately, which
+    // its own `GET /api/users/invitations` leaves out. Sending, resending and revoking stay the plugin's routes.
+    router.get(
+      '/erp/users/invitations',
+      requires('invite'),
+      describeRoute({
+        tags: ['Users'],
+        summary: 'Invitations for the Users page, open and lately closed',
+        description: `Pending and expired invitations from the Users plugin, then those accepted or revoked in the last ${CLOSED_DAYS} days (at most ${CLOSED_LIMIT}, newest first). \`delivery\` tells whether the email went out (\`sent\`), failed (\`failed\`) or was not sent (\`notSent\`); no token or link is ever returned. Requires \`user\` invite, as the plugin's list does.`,
+        operationId: 'listErpUserInvitations',
+        responses: {
+          '200': dataResponse(z.array(InvitationOut)),
+          ...errors,
+        },
+      }),
+      async (context) => {
+        const open = await management().listInvitations();
+        return context.json({
+          data: await listInvitationHistory(database.connection(), open),
+        });
+      },
+    );
 
     router.get(
       '/erp/users/summary',

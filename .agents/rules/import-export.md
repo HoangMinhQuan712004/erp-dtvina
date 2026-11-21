@@ -30,16 +30,32 @@ The design is [docs/design/permissions.md](../../docs/design/permissions.md) sec
   total. Columns the client asks for that the person cannot read are dropped silently. `all` reads every matching id
   in the list's order once (`documents.list(…, { idsOnly: true })`), then the rows 200 ids at a time (`list` takes no
   more; an OR of 1 000 ids is past SQLite's expression depth). Reading by offset re-sorted the table for every page.
-  A ranked search (words, no sort) still reads by offset, `MAX_SCAN` (1 000) rows a page. Rows go through the
+  The next page is read while the current one is written (`byIds`): `writePage` yields first so that read reaches
+  the database before the synchronous writing starts; on PostgreSQL that hides most of the wait. Each column has one
+  style object shared by all its cells (`addRow`): exceljs remembers styles by object, so a fresh style per cell was
+  rendered and compared again for every cell. A ranked search (words, no sort) still reads by offset, `MAX_SCAN`
+  (1 000) rows a page. Rows go through the
   `WorkbookWriter` and are committed row by row; exceljs 4.4 still keeps the sheet until `commit()` (about 17 MB for
   100 000 rows), so never hold the rows themselves as well. Only an export of more than 1 000 rows sends an Inbox
   notice.
 - Template and "Xuất để sửa" share one layout: a hidden first row of field keys (what the import reads), the titles
   (`*` when required) and a guidance row; data from row 4, one row per line. The key is a catalog's `code` or a
   document's `referenceNo`; a manual-number type adds `number`. A hidden or view-only group's fields are absent.
+- The import upload checks `import` on the type before reading the body, then streams it through `receiveUpload`
+  ([files.md](files.md)); over the disk's limit is 413 `FILE_TOO_LARGE` (domain `excel`, `metadata.maxMb`). Task
+  files (`GET /api/excel/tasks/:id/file|errors`) go out through `sendStoredFile` (`ExcelService.file` returns the key,
+  not a stream): length, validators, 304 and Range.
 - Import: upload previews (status `previewed`, nothing written; the plan is stored on the drive); `confirm` numbers it
   and queues it. One record per transaction through `documents.create`/`update`, so a refused line drops its document.
-  A record whose `updatedAt` moved since the preview fails with `CHANGED_SINCE_PREVIEW`. Empty cells keep the old
+  The import's `excelImportRecords` row is written inside that transaction through `DocumentWriteHooks.inTransaction`,
+  so a record and the import's knowledge of it commit together (a resume cannot write a record twice) and each record
+  costs one commit. The exception is "submit after": the submit changes the record again, so its row is written after
+  the submit, as before. An update compares `updatedAt` with the preview's stamp in `DocumentWriteHooks.check`, on the
+  row the update itself reads under its lock (no separate read first); a moved stamp fails with
+  `CHANGED_SINCE_PREVIEW` and writes nothing. The import takes the same path as an interactive save otherwise: rules,
+  numbering, lifecycle, chain registry and audit all run. What it saves is work only a person at the screen needs:
+  re-reading the record after the save, and (for every create, interactive too) deleting lines a new document cannot
+  have and recomputing the chain scope of a document linked to nothing. Empty cells keep the old
   value; line cells, when present, replace the line table. Only Nháp and Bị trả lại documents update (`NOT_EDITABLE`).
   The row limit is `maxImportRows` (default 5 000, at most 50 000), checked before parsing rows (`TOO_MANY_ROWS` with
   `metadata.max`).
@@ -72,11 +88,16 @@ The design is [docs/design/permissions.md](../../docs/design/permissions.md) sec
 
 `tests/server/excel.test.ts` covers each "Tình huống" through the routes on the fake types A and X;
 `tests/server/excel-performance.test.ts` (100 000-row export under 100 MB of retained heap growth, sampled after a
-forced collection, with the event loop and another request held under 2 s; 5 000-row import under 2 minutes) is slow:
+forced collection, with the event loop and another request held under 2 s; 5 000 catalog rows imported under 2
+minutes; 5 000 documents of type A with 2 lines each imported under 2 minutes) is slow:
 run it alone, once, under the heavy lock. `EXCEL_PERF_OUT=<file>` writes its numbers, since a passing test's console
 is not shown. Run both on SQLite and on Postgres (`NOCOBASE_TEST_DB_DIALECT=postgres`).
 
-An import's time is mostly `@nocobase/db`, not this code: every transaction builds a fresh Collection registry, so
-each record's transaction reads the metadata and inspects every table it touches again (about 33 ms a record on
-Postgres, about 5 ms on SQLite, where each commit's fsync adds about 4 ms). Measure before blaming the import's own
-steps; see build-decisions.md, "Giai đoạn 12", for the numbers and the proposed fix.
+An import's time used to be mostly `@nocobase/db`: every transaction built a fresh Collection registry and inspected
+every table it touched again (about 33 ms a record on Postgres). The application now patches `@nocobase/db` so
+transactions share those resolutions, savepoints included; see [database.md](database.md). To see where an import or
+export spends its time, count statements per record (knex `query` / `query-response` events on
+`await connection.client()`) and take a CPU profile (`node:inspector/promises`, `Profiler.start`) around the task;
+a statement's time measured that way includes the time the process was busy before it read the reply. Measure before
+blaming the import's own steps;
+build-decisions.md, "Giai đoạn 12", has the numbers before and after.

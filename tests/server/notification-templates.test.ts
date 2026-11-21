@@ -36,9 +36,11 @@ describe('configured Default', () => {
     ...common,
     config: {
       ...common.config,
+      // Not `system`: vitest.config.ts supplies a disabled `system` sender through MAILERS_SYSTEM_* for every test
+      // application, and process variables win over this configuration.
       mailers: {
-        default: 'system',
-        system: {
+        default: 'synthetic',
+        synthetic: {
           provider: 'smtp',
           host: '127.0.0.1',
           port: 9,
@@ -76,7 +78,7 @@ describe('configured Default', () => {
           localeMode: 'separate',
           channels: [
             expect.objectContaining({
-              name: 'system',
+              name: 'synthetic',
               type: 'email',
               configured: true,
               enabled: true,

@@ -19,6 +19,8 @@ export const SETTINGS_MODULE_TONES: Readonly<Record<string, Tone>> = {
   notificationTemplates: 'green',
   // Application change (approval.md, "Giao diện: chi tiết"): Quy trình, lime like its rail cell.
   processManagement: 'lime',
+  // System settings → Việc nền (docs/design/redis-plugins.md).
+  backgroundJobs: 'violet',
 };
 
 /** The tone of the first listed route name, or `undefined` when none is a known module. */

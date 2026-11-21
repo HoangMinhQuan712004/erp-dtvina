@@ -1,0 +1,77 @@
+{
+  "name": "@erp2/app-plugin-queue-redis",
+  "private": true,
+  "displayName": "Hàng đợi dùng chung qua Redis",
+  "description": "Hàng đợi việc chờ gửi (thông báo, email…) dùng chung cho mọi tiến trình server qua Redis, giới hạn tốc độ tính chung.",
+  "version": "0.0.1",
+  "type": "module",
+  "prettier": "@nocobase/dev-config/prettier",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "sideEffects": false,
+  "exports": {
+    "./server": {
+      "types": "./server/index.ts",
+      "import": "./server/index.ts"
+    },
+    "./config": {
+      "types": "./config/index.ts",
+      "import": "./config/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "skills"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "import": "./dist/server/index.js"
+      },
+      "./config": {
+        "types": "./dist/config/index.d.ts",
+        "import": "./dist/config/index.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run --project node",
+    "test:redis": "node ./scripts/test-redis.mjs",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix --max-warnings 0",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "fix": "pnpm lint:fix && pnpm format"
+  },
+  "peerDependencies": {
+    "@nocobase/app-server": "5.0.0-beta.8",
+    "@nocobase/queue": "1.0.0-beta.11",
+    "@nocobase/service-provider": "0.0.2-beta.2"
+  },
+  "devDependencies": {
+    "@nocobase/app-testing": "0.1.0-beta.9",
+    "@nocobase/db": "1.0.0-beta.29",
+    "@nocobase/db-sqlite": "0.1.0-beta.6",
+    "@nocobase/dev-config": "0.1.0-beta.25",
+    "@types/node": "24.19.2",
+    "eslint": "10.15.0",
+    "prettier": "3.10.1",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "dependencies": {
+    "bullmq": "6.3.6",
+    "ioredis": "5.11.1"
+  }
+}

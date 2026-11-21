@@ -1,5 +1,6 @@
 import {
   defineAppConfig,
+  envString,
   type AppConfigFactory,
 } from '@nocobase/app-server/config';
 import {
@@ -7,7 +8,10 @@ import {
   type AppJobsConfig,
 } from '@nocobase/app-server/jobs';
 
-/** Single-process persistence. Without default, the built-in local configuration remains selected. */
+/**
+ * The memory backend keeps single-process persistence; config.yml adds the shared Redis backends `redis` and
+ * `notifications` (@erp2/app-plugin-jobs-redis) and selects them. Their passwords come from the environment.
+ */
 const jobs: AppConfigFactory<AppJobsConfig> = defineAppConfig({
   defaults: ({ paths }) => ({
     backends: {
@@ -17,6 +21,23 @@ const jobs: AppConfigFactory<AppJobsConfig> = defineAppConfig({
       },
     },
   }),
+  env: {
+    JOBS_REDIS_PASSWORD: envString('backends.redis.connection.password', {
+      description:
+        'Password of the Redis server behind jobs.backends.redis, when that backend is configured.',
+      secret: true,
+      required: false,
+    }),
+    JOBS_NOTIFICATIONS_REDIS_PASSWORD: envString(
+      'backends.notifications.connection.password',
+      {
+        description:
+          'Password of the Redis server behind jobs.backends.notifications (notification Deliveries), when configured.',
+        secret: true,
+        required: false,
+      },
+    ),
+  },
   validate: validateAppJobsConfig,
 });
 

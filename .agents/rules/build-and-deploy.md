@@ -44,6 +44,20 @@ The application build generates `.manifest.json` in each compiled migrations and
 
 TypeScript and compiled JavaScript use the same source checksum for migration history, while the loader separately verifies emitted JavaScript. Marked JavaScript requires its manifest. For a database with old raw JavaScript checksums, first run the compiled representation with matching original output; verified legacy hashes are converted under the task lock. Unreproducible old output remains an error. Never edit historical migrations, and never edit the history table by hand, to resolve an upgrade failure; `pnpm nocobase db repair` is the supported way to realign a checksum you can account for, and `pnpm nocobase db redo` the way to re-run a migration whose branch is still unmerged.
 
+## Files behind the proxy
+
+Downloads stream from Node unless the proxy takes them over (`FILE_ACCEL_REDIRECT=1` plus the proxy's
+`X-Sendfile-Type: X-Accel-Redirect`); the Caddy block, the storage permissions and the body limits are in
+[files.md](files.md).
+
+## Notifications to many people
+
+Without `notification.jobs`, every Inbox item, email and web push of a process goes out one at a time. A deployment
+that notifies large groups declares a `notifications` jobs backend with `concurrency: 8` on its default adapter and
+selects it with `notification.jobs: notifications` (`config.example.yml` shows both); the server must reach the push
+services (`fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com`, `*.notify.windows.com`) over
+HTTPS. See [notifications.md](notifications.md).
+
 ## Server start log
 
 `pnpm dev` owns the ready banner and public URL; `APP_SERVER_START_LOG=false` suppresses the underlying listener announcement through the `env` of `server/config/server.ts`. Keep that mapping when editing deployment environment settings. Request starts, request headers and config diagnostics use DEBUG; the normal INFO output contains completion summaries. See the shared application development Skill for hosted logging and upgrade limits.

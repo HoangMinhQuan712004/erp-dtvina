@@ -235,8 +235,9 @@ test('upload, list, download and remove a file, with the audit rows', async ({
   const content = await as.viewer!.fetch(apiPath(file.contentUrl));
   expect(content.status).toBe(200);
   expect(new Uint8Array(await content.arrayBuffer())).toEqual(bytes);
-  expect(content.headers.get('content-disposition')).toContain(
-    "attachment; filename*=UTF-8''b%C3%A1o%20gi%C3%A1.txt",
+  // An ASCII fallback for old clients, then the UTF-8 name (RFC 6266).
+  expect(content.headers.get('content-disposition')).toBe(
+    'attachment; filename="bao gia.txt"; filename*=UTF-8\'\'b%C3%A1o%20gi%C3%A1.txt',
   );
   expect(content.headers.get('x-content-type-options')).toBe('nosniff');
   // The type comes from the allowlist, not from what the browser declared.

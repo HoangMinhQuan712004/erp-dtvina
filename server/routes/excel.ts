@@ -1,4 +1,4 @@
-import { Readable } from 'node:stream';
+import { createHash } from 'node:crypto';
 
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
@@ -28,6 +28,11 @@ import {
   type ExcelActor,
   type ExcelErrorReason,
 } from '../excel/service.js';
+import {
+  attachmentDisposition,
+  receiveUpload,
+  sendStoredFile,
+} from '../shared/file-transfer.js';
 import { Condition, translate } from './documents.js';
 
 const STATUS: Record<
@@ -222,25 +227,17 @@ const errors = {
 const XLSX =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-function download(
-  stream: NodeJS.ReadableStream | Uint8Array,
-  fileName: string,
-): Response {
-  const ascii =
-    fileName
-      .normalize('NFD')
-      .replace(/[^\x20-\x7e]/gu, '')
-      .replace(/["\\]/gu, '') || 'export.xlsx';
-  return new Response(
-    stream instanceof Uint8Array ? stream : Readable.toWeb(stream as Readable),
-    {
-      headers: {
-        'content-type': XLSX,
-        'content-disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
-        'cache-control': 'no-store',
-      },
+/** A workbook built for this request (the import template): its bytes with their length. */
+function download(bytes: Uint8Array, fileName: string): Response {
+  return new Response(bytes, {
+    headers: {
+      'content-type': XLSX,
+      'content-length': String(bytes.byteLength),
+      'content-disposition': attachmentDisposition(fileName),
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
     },
-  );
+  });
 }
 
 const fileResponse = {
@@ -385,62 +382,98 @@ export const excelRoutes: AppApiRouteContribution<Application> =
       apiValidator('param', TypeParams),
       async (context) => {
         const { type } = context.req.valid('param');
-        const body = await context.req.parseBody();
-        const file = body.file;
-        if (!(file instanceof File))
-          throw new ApiError({
-            status: 'INVALID_ARGUMENT',
-            reason: 'FILE_MISSING',
-            domain: 'excel',
-            message:
-              'Send the workbook as the `file` field of a multipart form.',
-            fieldViolations: [{ field: 'file', description: 'Required.' }],
-          });
+        // `import` on the type before the body is read, as the attachments check `update` first; the service checks
+        // it again when it runs.
+        const definition = app.container
+          .resolve(documentRegistryToken)
+          .get(type);
+        if (definition) {
+          const decision = await authzOf(context)
+            .authorize({
+              resource: { type: 'composite', id: definition.compositeId },
+              action: 'import',
+            })
+            .catch(() => ({ effect: 'deny' as const }));
+          if (decision.effect === 'deny')
+            throw new ApiError({
+              status: STATUS.ACTION_DENIED,
+              reason: 'ACTION_DENIED',
+              domain: 'excel',
+              message: `You may not import ${type}.`,
+            });
+        }
         const limit = app.container.has(driveManagerToken)
           ? app.container.resolve(driveManagerToken).getUploadLimit()
               .maxFileSizeMb
           : 20;
-        if (file.size > limit * 1024 * 1024)
-          throw new ApiError({
+        const tooLarge = () =>
+          new ApiError({
             status: 'INVALID_ARGUMENT',
             reason: 'FILE_TOO_LARGE',
             domain: 'excel',
+            httpStatus: 413,
             message: `The file is larger than ${limit} MB.`,
             metadata: { maxMb: String(limit) },
           });
-        let titles: Record<string, string> | undefined;
-        if (typeof body.titles === 'string' && body.titles) {
-          const parsed = Titles.safeParse(
-            (() => {
-              try {
-                return JSON.parse(body.titles) as unknown;
-              } catch {
-                return undefined;
-              }
-            })(),
+        // Streamed to a temporary file, refused at once when the declared length is over the limit; only the
+        // workbook's own bytes are then read for the reader (build-decisions.md, "Tải lên và tải xuống tệp").
+        const upload = await receiveUpload(context, {
+          maxFileBytes: limit * 1024 * 1024,
+          maxFields: 8,
+          maxFieldBytes: 256 * 1024,
+          tooLarge,
+          bodyTooLarge: tooLarge,
+        });
+        try {
+          const body = upload.fields;
+          const file = upload.file;
+          if (!file)
+            throw new ApiError({
+              status: 'INVALID_ARGUMENT',
+              reason: 'FILE_MISSING',
+              domain: 'excel',
+              message:
+                'Send the workbook as the `file` field of a multipart form.',
+              fieldViolations: [{ field: 'file', description: 'Required.' }],
+            });
+          let titles: Record<string, string> | undefined;
+          if (typeof body.titles === 'string' && body.titles) {
+            const parsed = Titles.safeParse(
+              (() => {
+                try {
+                  return JSON.parse(body.titles) as unknown;
+                } catch {
+                  return undefined;
+                }
+              })(),
+            );
+            if (parsed.success) titles = parsed.data;
+          }
+          const wanted = locale.safeParse(body.locale);
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const task = await excelTranslate(() =>
+            excel().preview(
+              actorOf(context),
+              type,
+              {
+                name: file.name || 'import.xlsx',
+                bytes,
+              },
+              {
+                ...(titles ? { titles } : {}),
+                ...(wanted.success && wanted.data
+                  ? { locale: wanted.data }
+                  : {}),
+                ...(typeof body.typeTitle === 'string'
+                  ? { typeTitle: body.typeTitle.slice(0, 120) }
+                  : {}),
+              },
+            ),
           );
-          if (parsed.success) titles = parsed.data;
+          return context.json({ data: task }, 201);
+        } finally {
+          await upload.dispose();
         }
-        const wanted = locale.safeParse(body.locale);
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const task = await excelTranslate(() =>
-          excel().preview(
-            actorOf(context),
-            type,
-            {
-              name: file.name || 'import.xlsx',
-              bytes,
-            },
-            {
-              ...(titles ? { titles } : {}),
-              ...(wanted.success && wanted.data ? { locale: wanted.data } : {}),
-              ...(typeof body.typeTitle === 'string'
-                ? { typeTitle: body.typeTitle.slice(0, 120) }
-                : {}),
-            },
-          ),
-        );
-        return context.json({ data: task }, 201);
       },
     );
 
@@ -511,7 +544,12 @@ export const excelRoutes: AppApiRouteContribution<Application> =
             which === 'file'
               ? 'downloadExcelTaskFile'
               : 'downloadExcelTaskErrors',
-          responses: { '200': fileResponse, ...errors },
+          responses: {
+            '200': fileResponse,
+            '206': { description: 'The requested byte range.' },
+            '304': { description: "The caller's copy is current." },
+            ...errors,
+          },
         }),
         apiValidator('param', TaskParams),
         async (context) => {
@@ -519,7 +557,34 @@ export const excelRoutes: AppApiRouteContribution<Application> =
           const file = await excelTranslate(async () =>
             excel().file(id, which, await viewer(context)),
           );
-          return download(file.stream, file.fileName);
+          const drive = app.container.resolve(driveManagerToken);
+          const disk = drive.use();
+          // The default disk's name, for a proxy that sends the file itself: Drive caches one Disk per name.
+          const diskName =
+            Object.keys(drive.limits).find(
+              (name) => drive.use(name) === disk,
+            ) ?? 'local';
+          const meta = await disk.getMetaData(file.key);
+          const lastModified = meta.lastModified ?? new Date(0);
+          return sendStoredFile(
+            context,
+            {
+              disk: diskName,
+              key: file.key,
+              size: meta.contentLength,
+              // A task's file is written once; the key, its length and its time name that version.
+              version: createHash('sha256')
+                .update(
+                  `${file.key}\0${meta.contentLength}\0${lastModified.getTime()}`,
+                )
+                .digest('base64url')
+                .slice(0, 32),
+              lastModified,
+              filename: file.fileName,
+              contentType: XLSX,
+            },
+            disk,
+          );
         },
       );
 

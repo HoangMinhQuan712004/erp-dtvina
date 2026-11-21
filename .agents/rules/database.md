@@ -1,0 +1,63 @@
+# The patched `@nocobase/db`: shared Collection resolutions
+
+`@nocobase/db` 1.0.0-beta.29 builds a new `CollectionRegistry`, with an empty cache, for every transaction and savepoint. Each transaction therefore read the metadata document and inspected the physical table again for every Collection it touched: about 17 ms per inspection on PostgreSQL, and two per record in an Excel import, one transaction per record. A 5 000-row import took 218 s on PostgreSQL against a 120 s budget. The owner chose to patch the package (2026-11-21) rather than lower the import limit.
+
+## What the patch does
+
+`patches/@nocobase__db@1.0.0-beta.29.patch`, declared under `patchedDependencies` in `pnpm-workspace.yaml`, edits three `dist/src` files. Each edit is marked `PATCH` and the header comment in `collection/registry/registry.js` explains it.
+
+- Each root `KnexDatabaseConnection` owns one `SharedCollectionResolutions`. Its transactions and savepoints read it. Nothing is shared across connections, tenants or processes.
+- A transaction registry takes a shared resolution only when all of these hold:
+  - its metadata binding was prepared before BEGIN and the naming cache generation is still current, which is the rule the naming snapshot already follows;
+  - the entry was read under the metadata version this transaction reads;
+  - neither the transaction nor an enclosing one has invalidated anything or executed schema operations.
+- A savepoint starts from its enclosing transaction's naming index and metadata version, and reads what the enclosing transactions already resolved (their local cache and pending loads) before the shared set. This matters because `@nocobase/lifecycle` opens a savepoint inside every document save: without it each save re-read the metadata and inspected two tables again (about 55 ms a document on PostgreSQL).
+- A transaction's own resolutions are published only after the outermost COMMIT. A released savepoint hands its loads to the enclosing transaction, which publishes them with its own; a rolled-back savepoint hands over nothing. Before the outermost COMMIT the metadata version is re-read; entries whose version changed are dropped. An entry is also dropped if any root invalidation happened since it was loaded. A rollback publishes nothing.
+- A resolution is cloned once when it is loaded and then deep-frozen, and `collections.get()` returns that frozen definition instead of a `structuredClone` per call (about 1.6 ms a record in an import). `getResolution()`, `getPhysical()` and `scan()` still return copies. Searching every `@nocobase` package and the application found no caller that mutates what `get()` returns: they read fields, filter, spread or serialise it. Should one appear, the mutation now throws a `TypeError` in strict-mode code rather than silently changing a private copy; copy the definition first (`structuredClone`) at that call site.
+- Everything shared is dropped by:
+  - any invalidation of the root registry: a committed metadata or builder change, a migration or rollback run (the migrator invalidates everything after it), `disconnect()` or `resetManagedSchema()`;
+  - any schema operation executed through the connection's schema adapter. This includes a transaction that ran one, both at COMMIT and at rollback, because MySQL commits DDL at once.
+
+## What it does not cover
+
+- **Raw DDL through `connection.client()` outside a migration.** It was already invisible to the root registry's cache upstream. Call `connection.collections.invalidate(name)` after it. Inside a migration the migrator's invalidation covers it.
+- **Raw DDL from another process,** such as a migration run by a separate CLI while the server is up. Builder and metadata changes are safe because they change the metadata version that every transaction reads. Raw DDL leaves that version unchanged, so restart the server after such a migration, as the root registry already required.
+
+## Tests
+
+`tests/database/collection-cache-patch.test.ts` covers:
+
+- reuse;
+- a migration through the builder, then one by raw DDL, each followed by a transaction writing the new column;
+- builder changes at the root and inside a transaction;
+- a rolled-back DDL transaction and a rolled-back savepoint;
+- metadata changes;
+- an invalidation during a transaction;
+- concurrent transactions;
+- a rolled-back transaction publishing nothing;
+- savepoints: reading the enclosing transaction's resolutions, publishing a released savepoint's loads only after the outermost COMMIT, a rolled-back savepoint or outer transaction publishing nothing, DDL and metadata changes inside a savepoint;
+- the frozen definition from `get()` and the copy from `getResolution()`.
+
+With `SharedCollectionResolutions.clear()` turned into a no-op, the raw-DDL step fails with `Field "rawNote" does not exist`. Run the test on SQLite and on PostgreSQL. It also passes on MySQL 8.0 (2026-11-21, with the Excel and documents server suites); MSSQL and Oracle are not verified yet. MySQL, OceanBase and Oracle commit DDL at once, so a schema change inside a transaction survives its rollback there with or without the patch: the two rollback-DDL tests then assert only the cleared shared set and a fresh resolution (`ddlCommitsAtOnce`). To run on a dialect, start one throwaway container and set the variables of `@nocobase/db-testing`'s README with `NOCOBASE_TEST_DB_DIALECT`; `storage/ui-workflow/excel-import-export/scripts/dialect-run.sh` does this for mysql, mssql and oracle and removes the container afterwards.
+
+## Upgrading `@nocobase/db`
+
+The patch must be re-made or dropped on every `@nocobase/db` upgrade. `pnpm install` stops when it no longer applies.
+
+1. If the new version shares resolutions with transaction registries itself (look for a cache handed from the root connection to `new CollectionRegistry` in `database/internal/knex/connection.js`), delete the patch file and its `patchedDependencies` line, keep the test, and run it.
+2. Otherwise:
+   - run `pnpm patch @nocobase/db@<new>`;
+   - reapply the hunks of the old patch by hand (every one is marked `PATCH`);
+   - run `pnpm patch-commit`;
+   - delete the old patch file and its line;
+   - run the test on both databases, then the Excel performance test.
+
+## Upstream issue (draft, not filed)
+
+> **Transactions re-inspect every Collection: `CollectionRegistry` cache is per connection, and each transaction is a new connection**
+>
+> In 1.0.0-beta.29 `KnexDatabaseConnection.transaction()` builds a new connection, and with it a `CollectionRegistry` with an empty cache. Every Repository call in a transaction therefore reads the metadata document and inspects the table again (on PostgreSQL several `pg_catalog` queries, about 17 ms per Collection). Many small transactions, such as an import writing one record per transaction for all-or-nothing semantics, spend most of their time there: 5 000 records took 218 s on PostgreSQL.
+>
+> Savepoints make it worse: a Repository write that opens a savepoint (as `@nocobase/lifecycle` does inside every document save) builds another empty registry, so a document save re-reads two Collections even inside a transaction that already resolved them. And `CollectionRegistry.get()` deep-clones the cached resolution on every call (`structuredClone`), about 1.6 ms per record written.
+>
+> Suggestion: share resolved Collections from the root connection with its transaction registries, and let a savepoint read its enclosing transaction's. Key them by the metadata cache version that `DatabaseCollectionMetadataStore` already reads in a transaction for the naming snapshot. Publish a transaction's resolutions only after the outermost commit, and only if the version is unchanged and no invalidation happened. Drop everything shared on any root invalidation or on schema execution. Freeze the cached resolution once instead of cloning it per `get()`. We run this as a local patch; numbers and tests are available.

@@ -44,6 +44,8 @@ const MB = 1024 * 1024;
 setFlagsFromString('--expose_gc');
 const gc = runInNewContext('gc') as () => void;
 /** The numbers, for the record (`EXCEL_PERF_OUT=<file>`): a passing test's console is not shown. */
+/** The app and its database live for the whole file: the fake types are registered once. */
+let registered: Promise<unknown> | undefined;
 const numbers: Record<string, unknown> = {
   dialect: process.env.NOCOBASE_TEST_DB_DIALECT ?? 'sqlite',
 };
@@ -73,7 +75,7 @@ test('export of 100,000 rows grows memory < 100 MB; import of 5,000 rows < 2 min
   database,
   connection,
 }) => {
-  await registerFakeTypes(app, database);
+  await (registered ??= registerFakeTypes(app, database));
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const username = `perf${randomUUID().replaceAll('-', '').slice(0, 6)}`;
   const created = await admin.fetch(
@@ -266,6 +268,115 @@ test('export of 100,000 rows grows memory < 100 MB; import of 5,000 rows < 2 min
     counts: { created: 5000, failed: 0 },
   });
   Object.assign(numbers, { previewMs, importMs });
+  if (process.env.EXCEL_PERF_OUT)
+    writeFileSync(process.env.EXCEL_PERF_OUT, JSON.stringify(numbers, null, 2));
+  expect(importMs).toBeLessThan(120_000);
+}, 900_000);
+
+test('import of 5,000 documents of type A, 2 lines each, < 2 min', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  await (registered ??= registerFakeTypes(app, database));
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const username = `perfa${randomUUID().replaceAll('-', '').slice(0, 6)}`;
+  const created = await admin.fetch(
+    '/users',
+    send({
+      name: 'Perf A',
+      username,
+      email: `${username}@example.test`,
+      password: 'Member-test-123!',
+    }),
+  );
+  const userId = ((await created.json()) as { data: { id: string } }).data.id;
+  const authz = app.container.resolve(authorizationToken);
+  await authz.permissionSets.create({
+    key: 'perfA',
+    grants: [
+      {
+        resource: { type: 'composite', id: 'doc.A' },
+        actions: ['view', 'create', 'update', 'import', 'group.N1.edit'].map(
+          (action) => ({
+            action,
+            policy: {
+              type: 'composite',
+              scopes: ['view', 'update', 'group.N1.edit'].includes(action)
+                ? { records: 'erp.all' }
+                : {},
+            },
+          }),
+        ),
+      },
+    ] as never,
+  });
+  await authz.permissionSets.assign({
+    permissionSet: 'perfA',
+    subject: { type: 'user', id: userId },
+  });
+  const session = await signIn(testApp, {
+    username,
+    password: 'Member-test-123!',
+  });
+
+  // Each document: a header row with its first line, and a row with its second line (one transaction per document,
+  // through its lifecycle, numbering, chain registry, audit and the import's own record).
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Data');
+  sheet.addRow([
+    'referenceNo',
+    'title',
+    'amount',
+    'items.product',
+    'items.qty',
+  ]);
+  for (let n = 0; n < 5000; n += 1) {
+    sheet.addRow([`R${n}`, `Đơn hàng ${n}`, n, 'P1', 2]);
+    sheet.addRow([`R${n}`, null, null, 'P2', 3]);
+  }
+  const bytes = new Uint8Array(await workbook.xlsx.writeBuffer());
+  // 10 000 rows: past the default limit of 5 000 rows, which counts rows, not records.
+  expect(
+    (
+      await admin.fetch(
+        '/excel/settings',
+        send({ maxImportRows: 10_000 }, 'PUT'),
+      )
+    ).status,
+  ).toBe(200);
+  const started = Date.now();
+  const form = new FormData();
+  form.append('file', new Blob([bytes]), 'perf-a.xlsx');
+  const uploaded = await session.fetch('/excel/types/A/imports', {
+    method: 'POST',
+    headers: {
+      origin: 'http://localhost',
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
+    body: form,
+  });
+  expect(uploaded.status).toBe(201);
+  const importId = ((await uploaded.json()) as { data: { id: string } }).data
+    .id;
+  const previewMs = Date.now() - started;
+  expect(
+    (await session.fetch(`/excel/imports/${importId}/confirm`, send({})))
+      .status,
+  ).toBe(202);
+  const imported = await waitTask(session, importId, 600_000);
+  const importMs = Date.now() - started;
+  console.info(
+    `excel import: 5000 documents with 10000 lines, preview ${previewMs} ms, total ${importMs} ms`,
+  );
+  expect(imported).toMatchObject({
+    status: 'completed',
+    counts: { created: 5000, failed: 0 },
+  });
+  Object.assign(numbers, {
+    documentPreviewMs: previewMs,
+    documentImportMs: importMs,
+  });
   if (process.env.EXCEL_PERF_OUT)
     writeFileSync(process.env.EXCEL_PERF_OUT, JSON.stringify(numbers, null, 2));
   expect(importMs).toBeLessThan(120_000);

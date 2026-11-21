@@ -18,6 +18,7 @@ import { searchRoutes } from './search.js';
 import { tableSettingsRoutes } from './table-settings.js';
 import { userAdminRoutes } from './user-admin.js';
 import { usersListRoutes } from './users-list.js';
+import { backgroundJobsRoutes } from './background-jobs.js';
 
 const routes: readonly AppRouteContribution<Application>[] = [
   clientErrorRoutes,
@@ -37,6 +38,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   usersListRoutes,
   userAdminRoutes,
   codeRoutes,
+  backgroundJobsRoutes,
 ];
 
 export default routes;

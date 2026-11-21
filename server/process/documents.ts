@@ -219,19 +219,24 @@ export class DocumentProcess {
     return { lines: prepared, links };
   }
 
-  /** Writes the prepared lines of a document; a line key present replaces all its rows. */
+  /**
+   * Writes the prepared lines of a document; a line key present replaces all its rows. `creating`: the document was
+   * inserted in this transaction, so it has no rows to remove yet.
+   */
   async writeLines(
     tx: DatabaseConnection,
     type: DocumentType,
     documentId: string,
     prepared: PreparedLines,
+    options: { readonly creating?: boolean } = {},
   ): Promise<void> {
     for (const [key, rows] of Object.entries(prepared.lines)) {
       const line = type.lines.find((item) => item.key === key)!;
-      await tx.query
-        .deleteFrom(line.collection)
-        .where('documentId', '=', documentId)
-        .execute();
+      if (!options.creating)
+        await tx.query
+          .deleteFrom(line.collection)
+          .where('documentId', '=', documentId)
+          .execute();
       for (let at = 0; at < rows.length; at += 200)
         await tx.query
           .insertInto(line.collection)

@@ -52,6 +52,9 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
 - The File plugin's own routes are **not** mounted for these files: its content route under `accessPath` is public to
   anyone holding the UUID. `contentUrl` is the authorized `…/:fileId/content` with the base path; it sends
   `attachment`, `nosniff` and a sandbox CSP, and same-origin previews carry the session cookie.
+- Upload and download go through `server/shared/file-transfer.ts` ([files.md](files.md)): the body is streamed to a
+  temporary file, the download has `ETag` (the file id), `Last-Modified`, `Cache-Control: private, no-cache`, 304 and
+  Range/206, all after the record check.
 - Only `ALLOWED_ATTACHMENT_TYPES` (`server/documents/attachments.ts`) is accepted: PDF, Office and OpenDocument without
   macros, RTF, TXT, CSV, common images, ZIP/7z/RAR, EML/MSG. Anything else is 400 `FILE_TYPE_NOT_ALLOWED`, and so is a
   declared type that is active content (HTML, SVG, any XML, scripts, executables, `macroEnabled` Office), bytes that are

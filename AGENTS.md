@@ -141,10 +141,14 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/numbering.md](.agents/rules/numbering.md)                         | Numbering documents and catalog codes, patterns, counters, typed numbers, or the numbering settings API              |
 | [.agents/rules/process.md](.agents/rules/process.md)                             | Declaring a type's process, execution parts, parameters, follow-up actions, steps or progress, and the approval seam |
 | [.agents/rules/approval.md](.agents/rules/approval.md)                           | Approval flows, runs, tasks, delegation, approval APIs, notices, the sweep, approval screens and their components    |
-| [.agents/rules/users-permissions.md](.agents/rules/users-permissions.md)         | Deleting, disabling or searching accounts, account guards, role keys, bulk role changes, the permission trail        |
+| [.agents/rules/users-permissions.md](.agents/rules/users-permissions.md)         | Deleting, disabling, searching or inviting accounts, account guards, role keys, bulk role changes, the trail         |
 | [.agents/rules/record-page.md](.agents/rules/record-page.md)                     | Building a record's page, its tabs, side blocks, comments, activity, attachments, or the page bundle endpoint        |
 | [.agents/rules/import-export.md](.agents/rules/import-export.md)                 | Excel export of a list or the audit trail, the import template, imports, previews, undo, Excel history, settings     |
+| [.agents/rules/files.md](.agents/rules/files.md)                                 | Any endpoint that receives or sends a stored file, upload limits, Range/304, a proxy sending files (Caddy)           |
+| [.agents/rules/notifications.md](.agents/rules/notifications.md)                 | Notices to many people, the notification jobs backend, concurrency and retry, the patched Web Push transport         |
 | [.agents/rules/assignment.md](.agents/rules/assignment.md)                       | Work assignment: work steps, unit intake, work items, the queue, "Lập B", the work sweep and its notices             |
+| [.agents/rules/redis-plugins.md](.agents/rules/redis-plugins.md)                 | Application-owned Redis backends (locks, jobs, queues, realtime): registration, config, limits, tests                |
+| [.agents/rules/database.md](.agents/rules/database.md)                           | The patched `@nocobase/db` (shared Collection resolutions), raw DDL, or upgrading `@nocobase/db`                     |
 
 ## Visible and manageable role assignments
 

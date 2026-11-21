@@ -131,6 +131,9 @@ auth:
     storeSessionInDatabase: true
 
 notification:
+  # The jobs backend Deliveries run on, by name; left out, jobs.default, one Delivery at a time per process. With many
+  # recipients, declare a `notifications` backend (see jobs below) and select it here.
+  # jobs: notifications
   # provider remains a compatibility alias for type; both must match when supplied.
   channels:
     inbox:
@@ -205,6 +208,14 @@ snowflake:
 #         host: 127.0.0.1
 #         port: 6379
 #       # namespace: my-app # defaults to the application name; set it when deployments share one Redis
+#     # Notification Deliveries (Inbox, email, web push) on a backend of their own, several at a time per process;
+#     # select it with notification.jobs: notifications. See .agents/rules/notifications.md.
+#     notifications:
+#       adapter: redis
+#       connection:
+#         host: 127.0.0.1
+#         port: 6379
+#       concurrency: 8
 
 # The jobs configuration the Scheduler plugin's schedules run on, by name. Left out, they follow jobs.default.
 # scheduler:

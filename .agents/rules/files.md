@@ -1,0 +1,87 @@
+# Uploading and downloading files
+
+Read this before adding an endpoint that receives or sends a stored file, changing the attachment or Excel file routes,
+changing upload limits, or putting the application behind a proxy that should send files itself. Why it is built this
+way, with the numbers before and after, is in [build-decisions.md](../../docs/design/build-decisions.md), "Tải lên và
+tải xuống tệp".
+
+## The shared module
+
+`server/shared/file-transfer.ts` holds both directions; the attachment routes (`server/routes/record-attachments.ts`)
+and the Excel routes (`server/routes/excel.ts`) use it. A new file endpoint uses it too: never `context.req.parseBody()`
+or `formData()` for a file (they hold the whole body, several times over, before anything can refuse it), never Hono's
+`bodyLimit` on an upload (it buffers a body sent without `Content-Length`), and never `Readable.toWeb(stream)` as a
+download body.
+
+- `receiveUpload(context, { maxFileBytes, tooLarge, bodyTooLarge?, maxFields?, maxFieldBytes?, fileField? })` parses
+  the multipart body as it arrives (`busboy`, a server dependency) and writes the one file part to a temporary file in
+  `os.tmpdir()` (`TMPDIR`). It returns a disk-backed `File` (`fs.openAsBlob`), the text fields and `dispose()`; call
+  `dispose()` in a `finally`. 415 `UNSUPPORTED_MEDIA_TYPE` when not multipart; 413 from the declared `Content-Length`
+  before a byte is read (`bodyTooLarge`, default `BODY_TOO_LARGE`, domain `file`); 413 `tooLarge()` as soon as the
+  file passes the limit while streaming; 400 `INVALID_MULTIPART` for a broken body. The envelope may add 64 KiB
+  (`MULTIPART_OVERHEAD`). File names are read as UTF-8.
+- Authorize before calling it: the route's own check runs first, so an unauthorized caller gets 401/403 whatever it
+  declares, and nothing is written to disk for it. The attachment upload checks `update` and the editable state in a
+  middleware before the handler; the Excel import checks the type's `import` in the handler before reading.
+- `sendStoredFile(context, file, disk)` answers a file the route has already authorized: `ETag` (strong, from
+  `file.version`), `Last-Modified`, `Cache-Control: private, no-cache`, `Accept-Ranges: bytes`, `nosniff`,
+  `Content-Disposition: attachment` with an ASCII fallback and the UTF-8 name (`attachmentDisposition`), plus
+  `file.headers`. A matching `If-None-Match` (or `If-Modified-Since` without it) is 304; one `Range` is 206 through the
+  Drive's ranged read (`getStream(key, { range })`), past the end 416, a stale `If-Range` or several ranges the whole
+  file. The body is pulled chunk by chunk as the socket drains.
+- `version` must change whenever the bytes do. An attachment uses its id (stored files are never rewritten; a new
+  upload is a new row); an Excel task file uses a hash of key, length and modification time.
+- Check the stored object exists before calling it (`RecordAttachmentService.open` does): once headers are sent a
+  missing file can no longer become a 404.
+
+## Limits
+
+- Attachments and Excel imports use the destination disk's `drive.disks.<name>.maxFileSizeMb` (default 20 MiB).
+  Attachments answer 413 `FILE_TOO_LARGE` (domain `file`, `metadata.maxFileSizeMb`); an Excel import answers 413
+  `FILE_TOO_LARGE` (domain `excel`, `metadata.maxMb`), for the declared length and for the streamed file alike.
+- Raising the limit costs disk, not memory: an upload holds about one chunk in memory whatever its size. An Excel
+  import still reads its workbook whole for the reader, so its memory grows with the file.
+- The proxy in front must allow the same body size plus the envelope (Caddy has no limit unless `request_body` sets
+  one), and the Node server's request timeout is 10 minutes: at 1 Mbit/s that is about 70 MiB. If `api.bodyLimit` is
+  ever set in `config.yml`, keep it above the largest upload: it applies to every `/api` request and is Hono's
+  buffering `bodyLimit`.
+
+## Production: let the proxy send the files
+
+With nothing configured, Node streams every download (Range and 304 included). A proxy can take the sending over, for
+files on a local (`fs`) disk only: it tells the application it can (`X-Sendfile-Type: X-Accel-Redirect` on the proxied
+request) and the application allows it (`FILE_ACCEL_REDIRECT=1` in its environment). Both are needed, so a proxy
+configured alone or an application configured alone keeps Node streaming. The application then checks access as always
+and answers an empty 200 with `X-Accel-Redirect: /<disk>/<key>` and the headers above; the proxy serves
+`<disk root>/<key>` with its own Range, ETag and 304 handling. A refused request (401/403/404) never carries the header.
+
+For Caddy (the proxy on this machine; checked with a throwaway Caddy 2.11 instance), the site block becomes:
+
+```caddyfile
+erpc.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:13100 {
+		# Overrides whatever a client sent in this header.
+		header_up X-Sendfile-Type X-Accel-Redirect
+		@accel header X-Accel-Redirect /local/*
+		handle_response @accel {
+			# The `local` disk's location (the application's storage directory), readable by the caddy user.
+			root * /srv/erp2/storage
+			rewrite * {rp.header.X-Accel-Redirect}
+			uri strip_prefix /local
+			header {
+				Content-Disposition {rp.header.Content-Disposition}
+				Content-Security-Policy {rp.header.Content-Security-Policy}
+				Content-Type {rp.header.Content-Type}
+				Cache-Control {rp.header.Cache-Control}
+				X-Content-Type-Options nosniff
+			}
+			file_server
+		}
+	}
+}
+```
+
+The root must be readable by the proxy's user; a storage directory under `/root` is not. The internal path is reachable
+only inside `handle_response`, never from a client URL. `encode` compresses text files but not ranged answers. For an
+S3 disk there is no hand-off; Node streams it.

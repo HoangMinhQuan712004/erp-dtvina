@@ -99,8 +99,8 @@ trang quản trị nằm dưới **một** icon trên thanh phân hệ, và tran
 - Mục được đánh dấu là module chứa trang đang mở, kể cả khi đang ở trang con hay hộp thoại của nó (ví dụ ngăn kéo
   người dùng trong Phân quyền).
 - Module nhiều phần vẫn chia tab trong trang, không tách thành mục con trên tầng 2.
-- Thu gọn, màn hình hẹp và bàn phím như tầng 2 của phân hệ. Trên điện thoại ngăn menu giữ một mục Cài đặt hệ thống
-  như cũ.
+- Thu gọn, màn hình hẹp và bàn phím như tầng 2 của phân hệ. Trên điện thoại Cài đặt hệ thống là một dòng của tầng 1,
+  chạm vào thì sang tầng 2 của nó (mục [Điện thoại: hai tầng](#điện-thoại-hai-tầng)).
 - Mục "Cấu hình" trong từng phân hệ nghiệp vụ là các danh mục nghiệp vụ dùng riêng trong phân hệ đó. Không đưa người
   dùng, phân quyền hay quy trình vào đây; những thứ đó vẫn thuộc Cài đặt hệ thống.
 
@@ -170,13 +170,82 @@ mỗi từ đều phải có, khớp đúng số chứng từ đứng đầu.
   sang danh sách của loại đó.
 - Mỗi lần tìm dùng cột `searchText` có index ở tầng một, không quét bảng.
 
+## Điện thoại: hai tầng
+
+Trạng thái: **đã làm** (2026-11-21, theo lệnh chủ dự án: "thanh trên và giao diện điện thoại rất khó chịu; sau này 10
+phân hệ, mỗi phân hệ 5 module, tìm và cuộn sẽ rất lâu; tách thành hai tầng như laptop"). Cách dựng ghi ở
+`.agents/rules/shell.md`, mục Phone navigation. Áp dưới 768px; máy tính bảng (768–1279px) vẫn là thanh icon cộng ngăn
+kéo của phân hệ, desktop không đổi.
+
+Trước đây nút ở header mở một ngăn kéo phẳng: Trang chủ, Hộp thư, rồi mọi module của Cài đặt hệ thống, và mỗi phân hệ
+nghiệp vụ sau này sẽ đổ hết trang vào cùng danh sách đó. Với 10 phân hệ × 5 trang là hơn 60 dòng phải cuộn.
+
+### Header
+
+```text
+┌──────────────────────────────────────────────┐
+│ [▣⌄]  ←  Cài đặt hệ thống           🔍   (SA) │
+│          Người dùng                           │
+└──────────────────────────────────────────────┘
+```
+
+- Nút điều hướng ở góc trái, 44px: ô icon 32px của phân hệ đang đứng, đúng icon và tông của nó, cạnh một mũi tên xuống.
+  Nhìn là biết đang ở phân hệ nào và biết chạm vào thì mở ra. Ngoài mọi phân hệ (Trang chủ, Hộp thư, Tìm kiếm…) ô là
+  icon menu màu slate, để ô nhà kèm mũi tên không bị hiểu là "về trang chủ".
+- Có thư chưa đọc thì ô có một chấm xanh, vì điện thoại không có thanh icon để hiện chấm của Hộp thư.
+- Cột tiêu đề: dòng nhỏ tên phân hệ ở trên, tên trang ở dưới. Trang sâu hơn vẫn có mũi tên về trang cha như cũ, nằm
+  thành một cột riêng 44px bên trái cột tiêu đề, nên header vẫn cao 48px.
+- Bên phải giữ nút Tìm kiếm (mở bảng lệnh toàn màn hình) và avatar.
+
+### Tầng 1: danh sách phân hệ
+
+- Đầu ngăn kéo: chữ "Điều hướng" và nút đóng 44px. Không còn ô logo, nên không còn tooltip "Về trang chủ" bật lên.
+- Trang chủ và Hộp thư (kèm số chưa đọc, quá 99 thì "99+") là link.
+- Dưới tiêu đề nhỏ "Phân hệ": Cài đặt hệ thống trước, rồi các phân hệ theo thứ tự của thanh icon. Mỗi dòng cao 44px, có ô
+  icon 32px theo tông của phân hệ và mũi tên phải. Chạm vào thì sang tầng 2, trang chưa đổi.
+- Phân hệ chứa trang đang mở được đánh dấu như mục đang chọn của tầng 2 (ô trắng, viền mảnh, chữ đậm).
+- Danh sách này luôn có màu cho từng dòng, khác thanh icon desktop chỉ tô ô đang mở: ở đây mỗi dòng có nhãn chữ và màu
+  giúp nhận ra phân hệ nhanh hơn, theo yêu cầu của chủ dự án.
+- Mười phân hệ cộng Trang chủ, Hộp thư và Cài đặt là 13 dòng, khoảng 660px, vừa một màn iPhone 13 không phải cuộn.
+
+### Tầng 2: trang của một phân hệ
+
+- Hàng đầu: nút "‹ Phân hệ" (quay lại tầng 1, có chữ để không phải đoán) và nút đóng.
+- Dưới đó là ô icon và tên phân hệ, chữ 17px đậm.
+- Danh sách là đúng danh sách tầng 2 trên desktop: "Trang chủ" của phân hệ trước, rồi các trang và nhóm gập; Cài đặt hệ
+  thống có "Tổng quan" và các nhóm có tiêu đề. Trang đang mở được đánh dấu.
+
+### Hành vi
+
+- Mở ngăn kéo khi đang ở một trang thuộc phân hệ thì vào thẳng tầng 2 của phân hệ đó, trang hiện tại được đánh dấu. Ngoài
+  mọi phân hệ thì mở tầng 1. Lần mở nào cũng tính lại từ trang đang đứng, không nhớ chỗ đã duyệt lần trước.
+- Vào tầng 2 thì focus sang nút quay lại; quay lại thì focus về dòng phân hệ vừa rời. Tầng 2 trượt vào 150ms, tắt khi
+  người dùng chọn giảm chuyển động.
+- Chọn một trang thì đổi trang và đóng ngăn kéo. Esc đóng hẳn. Trang đổi dưới ngăn kéo (nút back của trình duyệt) cũng
+  đóng nó. Kéo cửa sổ rộng quá 768px thì ngăn kéo đóng.
+- Chỉ dùng cây điều hướng đã lọc quyền của shell: trang không được mở thì không có dòng, phân hệ rỗng không có dòng.
+  Quyền đổi khi ngăn kéo đang mở mà phân hệ đang xem biến mất thì về tầng 1.
+
+### Tham khảo đã xem
+
+- Desk của Frappe trên điện thoại (đọc code): tiêu đề trang là nút mở một tấm từ đáy, hàng ô phân hệ cuộn ngang ở trên,
+  danh sách trang của phân hệ ở dưới, chạm ô thì đổi danh sách tại chỗ. Lấy ý "đổi phân hệ không chuyển trang" và dòng
+  cao cho ngón tay. Không lấy hàng ô cuộn ngang: 10 phân hệ trên 390px chỉ thấy khoảng 5, phần còn lại phải vuốt mới thấy.
+- Odoo (burger menu trên điện thoại): ngăn kéo chỉ chứa mục của ứng dụng đang mở, chia nhóm bằng tiêu đề.
+- Power Apps / Dynamics 365: ba cấp ứng dụng, khu vực, trang; thanh điều hướng chỉ liệt kê trang của khu vực đang mở và
+  ghi tên khu vực hiện tại.
+- Shopify Polaris Navigation: ở màn nhỏ chạm mục cha thì mở mục con chứ không chuyển trang; chạm mục lá thì đóng.
+- iOS Settings: drill-in, nút quay lại có chữ ở góc trái, tiêu đề tầng hiện tại, dòng có ô icon màu và mũi tên phải.
+- Material navigation drawer: ngăn kéo modal ở màn hẹp, nhóm bằng tiêu đề nhỏ. Mục đang chọn ở đây là hình chữ nhật bo
+  góc, không phải viên thuốc.
+
 ## Trạng thái
 
 - **Thu gọn:** chỉ ẩn tầng 2; thanh icon luôn còn. Nút thu gọn ở đầu header (chỉ hiện khi có phân hệ đang mở) và
   tay nắm ở mép sidebar. Không có phím tắt: template chặn Ctrl+B vì đó là phím in đậm của trình soạn thảo. Trình
   duyệt nhớ lựa chọn này.
-- **Màn hình hẹp** (dưới `md`): ẩn cả hai tầng. Nút menu ở header mở một ngăn kéo liệt kê mọi mục có nhãn chữ (hộp
-  thư ngay sau mục đầu, kèm số chưa đọc và số việc đang chờ), vì tooltip của icon không dùng được trên màn hình cảm ứng.
+- **Màn hình hẹp** (dưới `md`): không có thanh icon; hai tầng nằm trong một ngăn kéo có nhãn chữ, xem mục
+  [Điện thoại: hai tầng](#điện-thoại-hai-tầng).
 - **Bàn phím:** Tab đi từ thanh icon sang sidebar rồi vào trang. Mũi tên lên xuống trong mỗi tầng. Focus là viền
   xanh 2px, như các nút khác.
 - **Đang tải hoặc từ chối quyền:** giữ khung sidebar, chỉ phần nội dung hiện trạng thái. Đây là hành vi hiện tại
@@ -202,3 +271,5 @@ mỗi từ đều phải có, khớp đúng số chứng từ đứng đầu.
   tối đa 8 kết quả trong bảng lệnh và 5 kết quả mỗi loại.
 - Cài đặt hệ thống có tầng 2 (chủ dự án, 2026-11-21): "Tổng quan" mở trang thẻ, rồi các nhóm và module của trang thẻ.
   Đi khác skill settings-navigation của template ở đúng một điểm là có sidebar cho phần cài đặt.
+- Điện thoại hai tầng (chủ dự án, 2026-11-21): ngăn kéo có tầng 1 là danh sách phân hệ, tầng 2 là trang của một phân
+  hệ; nút điều hướng ở header hiện ô icon theo tông của phân hệ đang đứng. Mục [Điện thoại: hai tầng](#điện-thoại-hai-tầng).

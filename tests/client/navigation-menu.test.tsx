@@ -108,6 +108,8 @@ function shell(
 }
 
 beforeEach(() => {
+  // A desktop window: the module sidebar docks only from 1280px (tablet layout); jsdom's default is 1024px.
+  vi.stubGlobal('innerWidth', 1440);
   localStorage.clear();
   vi.stubGlobal('matchMedia', () => ({
     matches: false,

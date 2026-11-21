@@ -36,6 +36,16 @@ const systemSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
         presentation: { kind: 'dialog', title: 'settings.newUser' },
         componentLoader: () => import('./user-form.js'),
       },
+      // Invitations (2026-11-21, build-decisions.md "Mời người dùng"): a child page over the list, like the profile,
+      // so the list keeps its filters. The Users plugin's `invite` action guards it, as it guards the plugin's routes.
+      // Declared before `:userId`, which would otherwise match the segment.
+      {
+        name: 'settingsUserInvitations',
+        path: 'invitations',
+        authz: { resource: { type: 'user', id: '*' }, action: 'invite' },
+        breadcrumb: { title: 'userAdmin.invitations.title' },
+        componentLoader: () => import('./user-admin/invitations.js'),
+      },
       // The person's profile (redo 2026-11-21, storage/ui-workflow/redo-users-permissions/design.md §3.2): a child
       // page over the list, so the list keeps its filters and scroll. The same profile opens from Phân quyền.
       {

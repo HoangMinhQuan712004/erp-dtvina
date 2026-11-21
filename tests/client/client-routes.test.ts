@@ -238,6 +238,9 @@ describe('app client routes', () => {
       { name: 'excelAdminHistory', authorizedAs: 'settings:erp.excel' },
       { name: 'excelAdminTask', authorizedAs: 'settings:erp.excel' },
       { name: 'excelAdminSettings', authorizedAs: 'settings:erp.excel' },
+      // System settings → Việc nền, the Redis jobs backend (docs/design/redis-plugins.md).
+      { name: 'backgroundJobs', authorizedAs: 'settings:jobs.backend' },
+      { name: 'backgroundJobsFailed', authorizedAs: 'settings:jobs.backend' },
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
     ]);
   });
@@ -257,6 +260,7 @@ describe('app client routes', () => {
       '/settings',
       '/settings/users',
       '/settings/users/create',
+      '/settings/users/invitations',
       '/settings/users/:userId',
       '/settings/users/:userId/edit',
       '/settings/permissions',
@@ -284,6 +288,8 @@ describe('app client routes', () => {
       '/settings/excel',
       '/settings/excel/tasks/:taskId',
       '/settings/excel/settings',
+      '/settings/background-jobs',
+      '/settings/background-jobs/failed',
       '/settings/database-explorer',
     ]);
     const built = resolveAppClientContributions([
@@ -347,6 +353,9 @@ describe('app client routes', () => {
       { name: 'excelAdminHistory', authorizedAs: 'settings:erp.excel' },
       { name: 'excelAdminTask', authorizedAs: 'settings:erp.excel' },
       { name: 'excelAdminSettings', authorizedAs: 'settings:erp.excel' },
+      // System settings → Việc nền, the Redis jobs backend (docs/design/redis-plugins.md).
+      { name: 'backgroundJobs', authorizedAs: 'settings:jobs.backend' },
+      { name: 'backgroundJobsFailed', authorizedAs: 'settings:jobs.backend' },
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
     ]);
     for (const loader of componentLoadersIn(built.routes))
@@ -367,6 +376,7 @@ describe('app client routes', () => {
 const USERS_AND_ROLES = [
   { name: 'settingsUsers', authorizedAs: 'user:*' },
   { name: 'settingsUserCreate', authorizedAs: 'user:*' },
+  { name: 'settingsUserInvitations', authorizedAs: 'user:*' },
   { name: 'settingsUser', authorizedAs: 'user:*' },
   { name: 'settingsUserEdit', authorizedAs: 'user:*' },
   {

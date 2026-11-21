@@ -132,7 +132,47 @@ function tile(image, size) {
   return out;
 }
 
+/**
+ * The notification badge Android shows in the status bar: only the alpha channel counts, so the mark is drawn white on
+ * a transparent square with a small margin (web push, docs/design/build-decisions.md "Thông báo đẩy dễ nhận ra").
+ */
+function badge(image, size) {
+  const inner = Math.round(size * 0.84);
+  const scale = Math.max(image.width, image.height) / inner;
+  const drawnWidth = Math.round(image.width / scale);
+  const drawnHeight = Math.round(image.height / scale);
+  const left = Math.floor((size - drawnWidth) / 2);
+  const top = Math.floor((size - drawnHeight) / 2);
+  const out = Buffer.alloc(size * size * 4, 0);
+  for (let y = 0; y < drawnHeight; y += 1)
+    for (let x = 0; x < drawnWidth; x += 1) {
+      let [a, n] = [0, 0];
+      for (
+        let sy = Math.floor(y * scale);
+        sy < Math.min(image.height, Math.floor((y + 1) * scale));
+        sy += 1
+      )
+        for (
+          let sx = Math.floor(x * scale);
+          sx < Math.min(image.width, Math.floor((x + 1) * scale));
+          sx += 1
+        ) {
+          a += image.pixels[(sy * image.width + sx) * 4 + 3];
+          n += 1;
+        }
+      if (!n) continue;
+      const target = ((top + y) * size + left + x) * 4;
+      out[target] = 255;
+      out[target + 1] = 255;
+      out[target + 2] = 255;
+      out[target + 3] = Math.round(a / n);
+    }
+  return out;
+}
+
 const image = decode(source);
+writeFileSync(new URL('badge-96.png', root), encode(96, 96, badge(image, 96)));
+console.log('public/assets/badge-96.png 96x96');
 for (const [name, size] of [
   ['apple-touch-icon.png', 180],
   ['icon-192.png', 192],

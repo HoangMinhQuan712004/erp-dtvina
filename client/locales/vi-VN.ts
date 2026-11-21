@@ -25,6 +25,10 @@ const viVN: AppResource = {
     homeLink: 'Về trang chủ',
     inbox: 'Hộp thư',
     inboxUnread: 'Hộp thư, {{total}} chưa đọc',
+    phoneTitle: 'Điều hướng',
+    openAt: 'Mở điều hướng, đang ở {{module}}',
+    backToModules: 'Quay lại danh sách phân hệ',
+    unreadMessages: 'có thư chưa đọc',
   },
   home: {
     ...systemViVN.home,
@@ -251,6 +255,7 @@ const viVN: AppResource = {
       numbering: 'Đánh số chứng từ',
       process: 'Quy trình chứng từ',
       excel: 'Nhập và xuất Excel',
+      jobs: 'Việc nền',
     },
     stats: {
       label: 'Tóm tắt nhật ký',
@@ -387,6 +392,7 @@ const viVN: AppResource = {
         importUndo: 'Hoàn tác lần nhập',
         settingsUpdate: 'Đổi cài đặt nhập và xuất Excel',
       },
+      jobs: { retry: 'Chạy lại việc nền bị hỏng' },
       user: {
         disable: 'Tắt tài khoản',
         enable: 'Bật tài khoản',
@@ -493,6 +499,7 @@ const viVN: AppResource = {
       excel: {
         settings: 'Cài đặt nhập và xuất Excel',
       },
+      jobs: { backend: 'Backend việc nền' },
     },
     detail: {
       sameObject: 'Các thao tác khác trên đối tượng này',
@@ -2429,6 +2436,139 @@ const viVN: AppResource = {
   },
   // Reasons the account, unit and role administration routes answer with (.agents/rules/users-permissions.md).
   userAdmin: {
+    // Invitations on the Users page (2026-11-21).
+    invite: {
+      action: 'Mời',
+      title: 'Mời người dùng',
+      description:
+        'Người được mời nhận thư có link để tự đặt tên và mật khẩu. Link có hạn 7 ngày.',
+      emails: 'Email người được mời',
+      emailsPlaceholder: 'an@congty.vn, binh@congty.vn',
+      emailsHint:
+        'Một hoặc nhiều địa chỉ, mỗi dòng một địa chỉ hoặc ngăn bằng dấu phẩy.',
+      count_one: '{{count}} địa chỉ',
+      count_other: '{{count}} địa chỉ',
+      again_one:
+        '{{emails}} đã có lời mời đang chờ. Gửi nữa sẽ tạo thêm lời mời mới.',
+      again_other:
+        '{{emails}} đã có lời mời đang chờ. Gửi nữa sẽ tạo thêm lời mời mới.',
+      rolesHint:
+        'Tài khoản mới nhận các vai trò này khi người đó nhận lời mời.',
+      noRoles:
+        'Bạn không có quyền gán vai trò, nên tài khoản mới chưa có vai trò nào. Người có quyền gán sau ở hồ sơ.',
+      language: 'Ngôn ngữ của thư mời',
+      languageHint: 'Trang nhận lời mời cũng mở bằng ngôn ngữ này.',
+      submit: 'Gửi lời mời',
+      submitMany_one: 'Gửi {{count}} lời mời',
+      submitMany_other: 'Gửi {{count}} lời mời',
+      errors: {
+        empty: 'Nhập ít nhất một email.',
+        invalid_one: 'Địa chỉ không hợp lệ: {{emails}}',
+        invalid_other: 'Địa chỉ không hợp lệ: {{emails}}',
+        tooMany: 'Mỗi lần mời tối đa {{max}} địa chỉ.',
+        role: 'Chọn ít nhất một vai trò.',
+      },
+      resultTitle: 'Đã tạo lời mời',
+      resultDescription_one:
+        'Đã gửi thư cho {{sent}} trong {{count}} địa chỉ. Link bên dưới để gửi riêng khi cần.',
+      resultDescription_other:
+        'Đã gửi thư cho {{sent}} trong {{count}} địa chỉ. Link bên dưới để gửi riêng khi cần.',
+      result: {
+        sent: 'Đã gửi email.',
+        notSent: 'Chưa gửi được email. Chép link và gửi riêng cho người này.',
+        closed: 'Lời mời vừa bị đóng ở nơi khác, không có link.',
+        existing: 'Đã có tài khoản, không gửi lời mời.',
+        openProfile: 'Mở hồ sơ',
+      },
+      copy: 'Chép link',
+      copied: 'Đã chép',
+      copyFailed: 'Không chép được',
+      copyFor: 'Chép link mời cho {{email}}',
+      more: 'Mời thêm',
+      done: 'Xong',
+      openList: 'Xem lời mời',
+    },
+    invitations: {
+      title: 'Lời mời',
+      openWithCount_one: 'Lời mời, {{count}} chưa đóng',
+      openWithCount_other: 'Lời mời, {{count}} chưa đóng',
+      description:
+        'Lời mời có hạn 7 ngày. Lời mời đã nhận hoặc đã thu hồi được giữ ở đây 90 ngày.',
+      status: {
+        pending: 'Đang chờ',
+        expired: 'Hết hạn',
+        accepted: 'Đã nhận',
+        revoked: 'Đã thu hồi',
+      },
+      hints: {
+        pending: 'Còn hạn, chưa nhận',
+        expired: 'Gửi lại để gia hạn',
+        closed: 'Trong 90 ngày qua',
+      },
+      columns: {
+        email: 'Người được mời',
+        status: 'Trạng thái',
+        roles: 'Vai trò',
+        delivery: 'Email',
+        deadline: 'Thời hạn',
+        invitedBy: 'Người mời',
+        createdAt: 'Ngày mời',
+      },
+      delivery: {
+        sent: 'Đã gửi {{when}}',
+        failed: 'Gửi không được',
+        notSent: 'Chưa gửi, chỉ có link',
+      },
+      deadline: {
+        pending: 'Đến {{date}} ({{relative}})',
+        expired: 'Hết hạn {{date}}',
+        accepted: 'Nhận {{date}}',
+        revoked: 'Thu hồi {{date}}',
+      },
+      acceptedAs: 'Tài khoản: {{name}}',
+      noRoles: 'Không có',
+      you: 'Bạn',
+      invitedByLine: 'Mời bởi {{name}} ngày {{date}}',
+      actionsFor: 'Thao tác cho lời mời {{email}}',
+      actions: {
+        resend: 'Gửi lại',
+        link: 'Tạo link mới',
+        profile: 'Mở hồ sơ',
+        revoke: 'Thu hồi',
+      },
+      confirm: {
+        resendTitle: 'Gửi lại lời mời cho {{email}}?',
+        resendHint:
+          'Thư mới có link mới và hạn thêm 7 ngày. Link trong thư cũ ngừng hoạt động.',
+        linkTitle: 'Tạo link mới cho {{email}}?',
+        linkHint:
+          'Không gửi email. Link cũ ngừng hoạt động; link mới có hạn 7 ngày và bạn tự gửi cho người này.',
+        revokeTitle: 'Thu hồi lời mời gửi {{email}}?',
+        revokeHint:
+          'Link trong thư không dùng được nữa. Muốn mời lại thì gửi lời mời mới.',
+      },
+      revoked: 'Đã thu hồi lời mời gửi {{email}}',
+      resent: 'Đã gửi lại lời mời cho {{email}}',
+      resendFailed:
+        'Chưa gửi được thư cho {{email}}. Chép link mới để gửi riêng.',
+      linkTitle: 'Link mời mới',
+      linkHint:
+        'Gửi link này riêng cho {{email}}. Ai có link đều mở được trang nhận lời mời, nên đừng đăng ở nơi công khai.',
+      search: 'Tìm theo email hoặc người mời',
+      empty: {
+        title: 'Chưa có lời mời nào',
+        description:
+          'Mời người mới bằng email; họ tự đặt tên và mật khẩu khi nhận lời mời.',
+        filtered: 'Không có lời mời nào khớp bộ lọc.',
+      },
+      errors: {
+        INVITATION_CLOSED:
+          'Lời mời này đã đóng (đã nhận hoặc đã thu hồi). Tải lại danh sách.',
+        INVITATION_NOT_FOUND: 'Không còn lời mời này. Tải lại danh sách.',
+        INVITATION_LINK_FORBIDDEN: 'Chỉ người gửi lời mời mới lấy được link.',
+        INVALID_INVITATION: 'Có địa chỉ hoặc ngôn ngữ không hợp lệ.',
+      },
+    },
     errors: {
       OTHER: 'Yêu cầu bị từ chối.',
       SELF_DISABLE_NOT_ALLOWED: 'Bạn không thể tắt tài khoản của chính mình.',
@@ -2469,6 +2609,8 @@ const viVN: AppResource = {
       UNIT_NOT_FOUND: 'Không còn nữa',
     },
     passwordRule: 'Từ {{min}} đến {{max}} ký tự.',
+    usernameRule:
+      'Từ 3 đến 30 ký tự: chữ không dấu, chữ số, dấu gạch dưới (_) và dấu chấm (.).',
     roles: {
       save: 'Lưu vai trò',
       saved: 'Đã lưu vai trò của {{name}}',
@@ -3262,6 +3404,127 @@ const viVN: AppResource = {
       undoDone: {
         name: 'Đã hoàn tác lần nhập Excel',
         trigger: 'Việc hoàn tác một lần nhập xong',
+      },
+    },
+  },
+  // Cài đặt hệ thống › Việc nền (docs/design/redis-plugins.md). Thuật ngữ giữ tiếng Anh: queue, worker, backend.
+  backgroundJobs: {
+    title: 'Việc nền',
+    description: 'Queue, worker và lịch của những việc ứng dụng chạy nền.',
+    refresh: 'Làm mới',
+    updated: 'Cập nhật lúc {{time}}',
+    backendPicker: 'Backend',
+    facts: {
+      label: 'Thông tin backend',
+      connected: 'Đã nối Redis',
+      unreachable: 'Không nối được Redis',
+      memory: 'Memory',
+      server: 'Máy chủ',
+      namespace: 'Namespace',
+      concurrency: 'Concurrency',
+      attempts: 'Số lần thử',
+      default: 'Backend mặc định',
+    },
+    memory: {
+      title: 'Việc nền chạy trong một process',
+      description:
+        'Backend memory chạy từng việc ngay trong process của ứng dụng: không có queue dùng chung, không có worker để theo dõi và không có việc hỏng để chạy lại. Việc còn đang chờ sẽ mất khi process khởi động lại.',
+      hint: 'Muốn nhiều process dùng chung việc nền, chọn backend redis bằng {{setting}} trong cấu hình.',
+    },
+    defaultMemory:
+      'Backend mặc định là memory. Các backend redis dưới đây chỉ chạy những việc chọn chúng.',
+    notInspectable: {
+      title: 'Không xem được backend này',
+      description: 'Backend {{adapter}} không cho xem queue của nó.',
+    },
+    unavailable: {
+      title: 'Không nối được Redis',
+      description:
+        'Backend {{name}} ở {{target}} không trả lời. Việc vẫn chờ cho tới khi Redis hoạt động lại.',
+    },
+    stats: {
+      label: 'Tổng quan việc nền',
+      waiting: 'Đang chờ',
+      waitingHint: '{{count}} việc hẹn giờ',
+      active: 'Đang chạy',
+      activeHint: 'Tối đa {{count}} việc một lúc mỗi worker',
+      failed: 'Hỏng',
+      failedHint_one: 'Trong {{count}} queue',
+      failedHint_other: 'Trong {{count}} queue',
+      failedNone: 'Không có việc cần chạy lại',
+      workers: 'Worker',
+      workersHint_one: '{{count}} process',
+      workersHint_other: '{{count}} process',
+    },
+    kinds: { jobs: 'Việc', schedule: 'Lịch' },
+    queues: {
+      title: 'Queue',
+      name: 'Queue',
+      waiting: 'Đang chờ',
+      active: 'Đang chạy',
+      delayed: 'Hẹn giờ',
+      failed: 'Hỏng',
+      completed: 'Xong',
+      workers: 'Worker',
+      actions: 'Thao tác với {{name}}',
+      viewFailed: 'Xem việc hỏng',
+      emptyTitle: 'Chưa có queue',
+      emptyDescription:
+        'Queue hiện ra khi một process bắt đầu chạy việc dùng nó.',
+      filteredDescription: 'Chỉ hiện các queue có việc hỏng.',
+    },
+    schedules: {
+      title: 'Lịch',
+      rule: 'Quy tắc',
+      repeats: 'Lặp lại',
+      every: 'Mỗi {{interval}}',
+      lastRun: 'Lần chạy cuối',
+      nextRun: 'Lần chạy tới',
+      runs: 'Số lần chạy',
+      completed: 'Xong',
+      failed: 'Hỏng',
+      never: 'Chưa chạy',
+      notPlanned: 'Chưa có lịch',
+      emptyTitle: 'Chưa có lịch',
+      emptyDescription:
+        'Chưa process nào đăng ký việc định kỳ trên backend này.',
+    },
+    workers: {
+      title: 'Worker',
+      process: 'Process',
+      queues: 'Queue',
+      connected: 'Đã nối',
+      idle: 'Rảnh',
+      emptyTitle: 'Không có worker nào đang nối',
+      emptyDescription:
+        'Không process nào nhận việc từ backend này. Việc sẽ chờ cho tới khi có process chạy.',
+    },
+    failed: {
+      title: 'Việc hỏng',
+      description:
+        'Queue {{queue}}. Việc hỏng bị xoá sau thời hạn lưu, mặc định 7 ngày.',
+      attempts_one: 'Đã thử {{count}} lần',
+      attempts_other: 'Đã thử {{count}} lần',
+      failedAt: 'Hỏng {{time}}',
+      stack: 'Stack trace',
+      jobId: 'Việc {{id}}',
+      retry: 'Chạy lại',
+      retried: 'Việc {{name}} đã về hàng chờ',
+      notFailed: 'Việc này không còn hỏng',
+      retryFailed: 'Không chạy lại được việc này',
+      emptyTitle: 'Không có việc hỏng',
+      emptyDescription: 'Mọi việc trong queue này đã xong hoặc vẫn đang chờ.',
+      missingQueue: 'Chọn một queue để xem việc hỏng của nó.',
+      shown: 'Đang hiện {{shown}} trên {{total}}',
+      more: 'Xem thêm',
+      newestOnly: 'Chỉ hiện {{count}} việc mới nhất.',
+    },
+    permissions: {
+      section: 'Việc nền',
+      settings: 'Việc nền',
+      actions: {
+        read: 'Xem queue, worker, lịch và việc hỏng',
+        retry: 'Chạy lại việc hỏng',
       },
     },
   },

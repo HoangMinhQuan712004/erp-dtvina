@@ -23,6 +23,8 @@ export const SETTINGS_MODULES = [
   'audit',
   // Excel import and export settings (phase 12); an export or import of a type stays in that type's module.
   'excel',
+  // Background jobs administration (System settings › Việc nền, jobs-redis plugin).
+  'jobs',
 ] as const;
 export type SettingsModule = (typeof SETTINGS_MODULES)[number];
 
@@ -46,6 +48,7 @@ const ROUTE_MODULES: readonly (readonly [string, SettingsModule])[] = [
   ['/api/erp/users', 'users'],
   ['/api/users', 'users'],
   ['/api/auth', 'accounts'],
+  ['/api/backgroundJobs', 'jobs'],
 ];
 
 const settings = (module: SettingsModule): AuditPlace => ({
@@ -79,6 +82,8 @@ export function classifyAudit(
     return settings('process');
   if (action.startsWith('audit.') || objectType === 'audit.retention')
     return settings('audit');
+  if (action.startsWith('jobs.') || objectType === 'jobs.backend')
+    return settings('jobs');
   const place = objectType ? declared(objectType) : undefined;
   if (place?.module) return place;
   if (objectType === 'apiKey') return settings('accounts');

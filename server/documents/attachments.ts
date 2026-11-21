@@ -1,4 +1,4 @@
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 
 import {
   assertFileUploadSize,
@@ -13,6 +13,7 @@ import {
 } from '@nocobase/service-provider';
 
 import type { AuditService } from '../audit/service.js';
+import type { StoredFileDisk } from '../shared/file-transfer.js';
 import { EDITABLE_STATUSES } from './registry.js';
 import {
   DocumentError,
@@ -121,7 +122,7 @@ const SIGNATURES: Readonly<Record<string, readonly (readonly number[])[]>> = {
   rtf: [[0x7b, 0x5c, 0x72, 0x74, 0x66]],
 };
 
-/** Office and OpenDocument files, read whole for a VBA project (at most the disk's upload limit, 20 MiB). */
+/** Office and OpenDocument files, scanned for a VBA project chunk by chunk (never held whole). */
 const OFFICE_EXTENSIONS: ReadonlySet<string> = new Set([
   'doc',
   'docx',
@@ -172,6 +173,28 @@ const MACRO_MARKERS = [
   utf16('_VBA_PROJECT'),
   ascii('Basic/script-lc.xml'),
 ];
+
+/** The longest marker, less one byte: what a chunk keeps of the previous one so a marker split between them is found. */
+const MARKER_OVERLAP =
+  Math.max(...MACRO_MARKERS.map((marker) => marker.length)) - 1;
+
+/** Whether any of `needles` occurs in the file, read as a stream with a small overlap between chunks. */
+async function streamContains(
+  file: Blob,
+  needles: readonly Uint8Array[],
+): Promise<boolean> {
+  let carry = new Uint8Array(0);
+  for await (const chunk of Readable.fromWeb(
+    file.stream() as import('node:stream/web').ReadableStream<Uint8Array>,
+  ) as AsyncIterable<Uint8Array>) {
+    const window = new Uint8Array(carry.length + chunk.length);
+    window.set(carry);
+    window.set(chunk, carry.length);
+    if (needles.some((needle) => contains(window, needle))) return true;
+    carry = window.slice(Math.max(0, window.length - MARKER_OVERLAP));
+  }
+  return false;
+}
 
 function contains(haystack: Uint8Array, needle: Uint8Array): boolean {
   const first = needle[0];
@@ -268,7 +291,10 @@ export interface RecordAttachmentDependencies {
   readonly files: () => ServerFileRepositoryManager;
   /** The disk's upload limit (`drive.disks.local.maxFileSizeMb`, 20 MiB by default). */
   readonly uploadLimit: () => DriveUploadLimit;
-  readonly openStream: (disk: string, key: string) => Promise<Readable>;
+  /** A Drive disk by name, to check and stream a stored object (ranged reads included). */
+  readonly disk: (name: string) => StoredFileDisk & {
+    exists(key: string): Promise<boolean>;
+  };
   readonly deleteObject: (disk: string, key: string) => Promise<void>;
   readonly audit: () => AuditService | undefined;
   readonly users: () => UserAdministrationService | undefined;
@@ -383,11 +409,11 @@ export class RecordAttachmentService {
     const signatures = SIGNATURES[ext];
     if (signatures && !signatures.some((bytes) => startsWith(head, bytes)))
       throw refuse(`The file's content is not a .${ext} file.`);
-    if (OFFICE_EXTENSIONS.has(ext)) {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      if (MACRO_MARKERS.some((marker) => contains(bytes, marker)))
-        throw refuse('Office files with macros cannot be attached.');
-    }
+    if (
+      OFFICE_EXTENSIONS.has(ext) &&
+      (await streamContains(file, MACRO_MARKERS))
+    )
+      throw refuse('Office files with macros cannot be attached.');
   }
 
   /** Stores the file, its row and the audit row in one transaction; a failure removes the stored object. */
@@ -532,13 +558,16 @@ export class RecordAttachmentService {
     });
   }
 
-  /** The file and its bytes, to whoever views the record; 404 for a file of another record. */
+  /**
+   * The file and the disk that holds it, to whoever views the record; 404 for a file of another record and for a row
+   * whose stored object is gone (checked here, before any header is sent).
+   */
   async open(
     caller: DocumentCaller,
     type: string,
     id: string,
     fileId: string,
-  ): Promise<{ file: AttachmentRow; body: Readable }> {
+  ): Promise<{ file: AttachmentRow; disk: StoredFileDisk }> {
     await this.viewable(caller, type, id);
     const file = await this.deps.database
       .connection()
@@ -549,10 +578,10 @@ export class RecordAttachmentService {
       .where('recordId', '=', id)
       .executeTakeFirst<AttachmentRow>();
     if (!file) throw notFound(fileId);
-    const body = await this.deps.openStream(file.disk, file.key).catch(() => {
+    const disk = this.deps.disk(file.disk);
+    if (!(await disk.exists(file.key).catch(() => false)))
       throw notFound(fileId);
-    });
-    return { file, body };
+    return { file, disk };
   }
 
   contentUrl(type: string, id: string, fileId: string): string {

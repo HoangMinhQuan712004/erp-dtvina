@@ -3,7 +3,7 @@ import {
   useInboxRefresh,
   useInboxUnreadCount,
 } from '@nocobase/app-plugin-notification-in-app/client/inbox';
-import { House, Inbox, LayoutGrid } from 'lucide-react';
+import { House, LayoutGrid, Menu } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { matchPath, Outlet, useLocation } from 'react-router';
@@ -14,6 +14,7 @@ import {
   CommandPaletteProvider,
 } from '#components/command-palette';
 import { SETTINGS_HOME } from '#lib/navigation-transform';
+import { routeTone } from '#lib/module-tone';
 
 import { RouteTreeProvider } from '../routing/route-context.js';
 import { RouteLeaveBoundary } from '../routing/route-leave-boundary.js';
@@ -30,8 +31,13 @@ import { HeaderActions } from './components/header-actions.js';
 import { ModuleRail } from './components/module-rail.js';
 import { NavigationMenu } from './components/navigation-menu.js';
 import {
+  PhoneNavigation,
+  type PhoneNavigationCurrent,
+} from './components/phone-navigation.js';
+import {
   findRoute,
   moduleEntries,
+  phoneNavigation,
   settingsSidebar,
   splitShellNavigation,
 } from './module-navigation.js';
@@ -41,7 +47,6 @@ import {
   routeKey,
   useRouteNavigation,
   selectedNavigationId,
-  type RouteNavigationItem,
 } from '../routing/route-navigation.js';
 
 export interface AppLayoutProps {
@@ -90,9 +95,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   const settingsEntry = foot.find(
     (item) => routeKey(item.route) === selectedKey,
   );
-  const settingsHome = settingsEntry
-    ? findRoute(routes, SETTINGS_HOME)
-    : undefined;
+  const settingsHomeRoute = findRoute(routes, SETTINGS_HOME);
   const settingsOverview = t('navigation.settingsOverview', {
     defaultValue: 'Overview',
   });
@@ -100,11 +103,14 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
     () => buildSettingsCatalog(routes, denied),
     [routes, denied],
   );
-  const settingsTier = useMemo(
+  // System settings' second tier, built whenever the viewer may open it: the desktop shows it on a settings page, the
+  // phone's navigation lets the person drill into it from anywhere.
+  const settingsOpenable = foot.length > 0;
+  const settingsNavigation = useMemo(
     () =>
-      settingsHome
+      settingsHomeRoute && settingsOpenable
         ? settingsSidebar(
-            settingsHome,
+            settingsHomeRoute,
             settingsCatalog,
             (matchRouteTree(routes, pathname) ?? []).map(
               (match) => match.route,
@@ -113,59 +119,44 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
             { title: settingsOverview, icon: LayoutGrid },
           )
         : undefined,
-    [settingsHome, settingsCatalog, routes, pathname, settingsOverview],
+    [
+      settingsHomeRoute,
+      settingsOpenable,
+      settingsCatalog,
+      routes,
+      pathname,
+      settingsOverview,
+    ],
   );
+  const settingsTier = settingsEntry ? settingsNavigation : undefined;
   const settingsTitle = settingsEntry?.route.navigation?.title ?? '';
   const secondary = Boolean(activeModule ?? settingsTier);
 
-  // The phone's sheet lists everything with labels, the inbox right after the first entry.
-  const mobileItems = inboxRoute
-    ? [
-        ...menuItems.slice(0, 1),
-        {
-          route: {
-            ...inboxRoute,
-            navigation: {
-              title: t('navigation.inbox', { defaultValue: 'Inbox' }),
-              icon: Inbox,
-            },
-          },
-          children: [],
-        },
-        ...menuItems.slice(1),
-      ]
-    : menuItems;
-  // Application change (tablet layout, .agents/rules/shell.md#tablet-layout): the phone has no second tier, so its
-  // sheet lists System settings as a section of its modules (the overview first), one tap away rather than through
-  // the card home.
-  const settingsHomeRoute = findRoute(routes, SETTINGS_HOME);
-  const footKeys = new Set(foot.map((item) => routeKey(item.route)));
-  const phoneItems = mobileItems.map((item): RouteNavigationItem =>
-    settingsHomeRoute && footKeys.has(routeKey(item.route))
-      ? {
-          route: item.route,
-          section: true,
-          children: [
-            {
-              route: {
-                ...settingsHomeRoute,
-                navigation: { title: settingsOverview, icon: LayoutGrid },
-              },
-              children: [],
-            },
-            ...settingsCatalog.flatMap((category) =>
-              category.modules.map((module) => ({
-                route: {
-                  ...module.target,
-                  navigation: module.route.navigation,
-                },
-                children: [],
-              })),
-            ),
-          ],
-        }
-      : item,
-  );
+  // Application change (phone navigation, .agents/rules/shell.md#phone-navigation): below 768px the sheet has the
+  // desktop's two tiers, a list of modules that drills into one module's pages, instead of every page in one list.
+  const phoneModel = phoneNavigation({
+    rail,
+    foot,
+    selectedKey,
+    moduleHome: { title: moduleHome, icon: House },
+    settings: settingsNavigation,
+  });
+  const placeEntry = activeModule ?? settingsEntry;
+  const placeTitle = placeEntry?.route.navigation?.title ?? '';
+  const { t: tPlace } = useTranslation(placeEntry?.route.packageName);
+  const placeName = placeEntry
+    ? tPlace(placeTitle, { defaultValue: placeTitle })
+    : '';
+  // The header's way into navigation shows the module on screen in its tone; outside every module (Home, the inbox,
+  // search) a neutral menu icon, so a house with a chevron is not read as "go home".
+  const phoneCurrent: PhoneNavigationCurrent = placeEntry
+    ? {
+        title: placeName,
+        icon: placeEntry.route.navigation?.icon,
+        tone: routeTone(placeEntry.route),
+        unread: unread > 0,
+      }
+    : { title: '', icon: Menu, tone: 'slate', unread: unread > 0 };
 
   return (
     // The shell owns the business route tree used by its pages and navigation.
@@ -222,12 +213,20 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                       }
                     : undefined
               }
-              mobile={
-                <NavigationMenu
-                  badges={inboxRoute ? { [inboxRoute.name]: unread } : {}}
-                  items={phoneItems}
+              phone={
+                <PhoneNavigation
+                  model={phoneModel}
+                  inbox={
+                    inboxRoute
+                      ? {
+                          path: inboxRoute.path,
+                          name: inboxRoute.name,
+                          active: inboxActive,
+                          unread,
+                        }
+                      : undefined
+                  }
                   label={navigationLabel}
-                  selectedKey={settingsTier?.selectedKey ?? selectedKey}
                 />
               }
             />
@@ -235,9 +234,13 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
               <LayoutHeader className='sticky top-0 z-40 justify-between gap-3'>
                 {/* Takes the header's free width, so the trail can measure whether every level fits (tablet layout). */}
                 <div className='flex min-w-0 flex-1 items-center gap-2'>
-                  <AppSidebarToggle secondary={secondary} />
-                  {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`). */}
-                  <Breadcrumbs denied={denied} />
+                  <AppSidebarToggle
+                    secondary={secondary}
+                    phone={phoneCurrent}
+                  />
+                  {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`).
+                      On a phone the module's name sits over the page title (phone navigation). */}
+                  <Breadcrumbs denied={denied} caption={placeName} />
                 </div>
                 <div className='flex shrink-0 items-center gap-1'>
                   <CommandPaletteButton />

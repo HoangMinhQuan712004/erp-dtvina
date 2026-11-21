@@ -1,0 +1,985 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ColumnDef } from '@tanstack/react-table';
+import {
+  ActivityIcon,
+  CalendarClockIcon,
+  CpuIcon,
+  HourglassIcon,
+  ListTreeIcon,
+  RefreshCwIcon,
+  ServerCogIcon,
+  ServerIcon,
+  TriangleAlertIcon,
+  type LucideIcon,
+} from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { Link, Outlet, useSearchParams } from 'react-router';
+
+import { CellStack, DataTable } from '#components/data-table';
+import { EmptyState } from '#components/empty-state';
+import { IconTile } from '#components/icon-tile';
+import { Loading } from '#components/loading';
+import { RowActions } from '#components/row-actions';
+import { StatStrip, StatTile } from '#components/stat-tile';
+import { StatusBadge } from '#components/status-badge';
+import { ToneChip, ToneChipList } from '#components/tone-chip';
+import type { Tone } from '#components/tone';
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from '#components/ui/alert';
+import { Button } from '#components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
+import { relativeTime } from '#extensions/nocobase-inbox/model';
+import { useListData } from '#hooks/use-list-data';
+
+import { SettingsModulePage } from '../settings-module-page.js';
+import { SettingsError } from '../shared.js';
+import {
+  backendPath,
+  durationText,
+  firstLine,
+  OVERVIEW_PATH,
+  pickBackend,
+  processesOf,
+  REFRESH_MS,
+  schedulesOf,
+  statusOf,
+  totalsOf,
+  type JobsBackend,
+  type JobsBackendStatus,
+  type JobsOverview,
+  type JobsProcess,
+  type JobsQueue,
+  type ScheduleRow,
+} from './model.js';
+
+/** What the failed-jobs drawer reads from the page through the outlet. */
+export interface BackgroundJobsOutlet {
+  /** Reads the backend again, after a retry. */
+  readonly refresh: () => void;
+  /** The scope a queue serves, for the drawer's description; undefined until the backend is read. */
+  readonly scopeOf: (queue: string) => string | undefined;
+}
+
+const KIND_TONES: Readonly<Record<JobsQueue['kind'], Tone>> = {
+  jobs: 'blue',
+  schedule: 'amber',
+};
+
+/**
+ * System settings → Việc nền (docs/design/redis-plugins.md, "Trang Việc nền"). Modelled on ERPNext's RQ Job, RQ Worker
+ * and Scheduled Job Type pages and on Sidekiq, Horizon, Bull Board and Hangfire dashboards, in this application's
+ * visual language: the backend's state and four figures under the header, then queues, schedules and worker
+ * processes. Read-only apart from retrying a failed job in the drawer. It reads the backend again every 15 seconds
+ * while the tab is visible. On the memory backend it says that work runs in one process, with nothing to watch or retry.
+ */
+export default function BackgroundJobsPage(): ReactElement {
+  const { t } = useTranslation();
+  const overview = useListData<{ data: JobsOverview }>(OVERVIEW_PATH);
+  const [search, setSearch] = useSearchParams();
+  const data = overview.data?.data;
+  const backend = data ? pickBackend(data, search.get('backend')) : undefined;
+  // One outlet for the whole page, so the drawer does not remount while the overview and the backend load.
+  const reloadRef = useRef<() => void>(undefined);
+  const [queues, setQueues] = useState<readonly JobsQueue[]>([]);
+  const { reload: reloadOverview } = overview;
+  const refresh = useCallback(() => {
+    if (reloadRef.current) reloadRef.current();
+    else reloadOverview();
+  }, [reloadOverview]);
+  const outlet = useMemo<BackgroundJobsOutlet>(
+    () => ({
+      refresh,
+      scopeOf: (name) => queues.find((queue) => queue.name === name)?.scope,
+    }),
+    [refresh, queues],
+  );
+  return (
+    <SettingsModulePage
+      title={t('backgroundJobs.title')}
+      description={t('backgroundJobs.description')}
+      icon={ServerCogIcon}
+    >
+      <SettingsError error={overview.error} retry={overview.reload} />
+      {!data && !overview.error ? <Loading /> : null}
+      {data && !backend ? <NoRedisBackend overview={data} /> : null}
+      {data && backend ? (
+        <BackendView
+          key={backend.name}
+          overview={data}
+          backend={backend}
+          reloadRef={reloadRef}
+          onQueues={setQueues}
+          onPick={(name) =>
+            setSearch(
+              (current) => {
+                const next = new URLSearchParams(current);
+                next.set('backend', name);
+                return next;
+              },
+              { replace: true },
+            )
+          }
+        />
+      ) : null}
+      <Outlet context={outlet} />
+    </SettingsModulePage>
+  );
+}
+
+/** The memory case: one process, no queue, nothing to retry; or a backend whose adapter offers no view. */
+function NoRedisBackend({
+  overview,
+}: {
+  readonly overview: JobsOverview;
+}): ReactElement {
+  const { t } = useTranslation();
+  const memory = overview.defaultAdapter === 'memory';
+  return (
+    <div className='flex flex-col gap-4'>
+      <FactsRow
+        items={[
+          {
+            key: 'status',
+            value: (
+              <StatusBadge tone='neutral'>
+                {memory
+                  ? t('backgroundJobs.facts.memory')
+                  : overview.defaultAdapter}
+              </StatusBadge>
+            ),
+          },
+          {
+            key: 'default',
+            label: t('backgroundJobs.facts.default'),
+            value: overview.defaultName ?? overview.defaultAdapter,
+          },
+        ]}
+      />
+      {memory ? (
+        <EmptyState
+          icon={CpuIcon}
+          tone='violet'
+          title={t('backgroundJobs.memory.title')}
+          description={t('backgroundJobs.memory.description')}
+          action={
+            <p className='max-w-md text-sm text-pretty text-muted-foreground'>
+              <MemoryHint />
+            </p>
+          }
+        />
+      ) : (
+        <EmptyState
+          icon={ServerCogIcon}
+          tone='violet'
+          title={t('backgroundJobs.notInspectable.title')}
+          description={t('backgroundJobs.notInspectable.description', {
+            adapter: overview.defaultAdapter,
+          })}
+        />
+      )}
+    </div>
+  );
+}
+
+/** "… select a redis backend with `jobs.default: redis` in the configuration": the setting set in code type. */
+function MemoryHint(): ReactElement {
+  const { t } = useTranslation();
+  const marker = '\u0000';
+  const [before, after = ''] = t('backgroundJobs.memory.hint', {
+    setting: marker,
+  }).split(marker);
+  return (
+    <>
+      {before}
+      <code className='rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground'>
+        jobs.default: redis
+      </code>
+      {after}
+    </>
+  );
+}
+
+interface Fact {
+  readonly key: string;
+  readonly label?: string;
+  readonly value: ReactNode;
+}
+
+/** The backend's state and settings as label and value pairs; wraps on a phone, never separated by dots. */
+function FactsRow({
+  items,
+}: {
+  readonly items: readonly Fact[];
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <dl
+      aria-label={t('backgroundJobs.facts.label')}
+      className='flex flex-wrap items-center gap-x-6 gap-y-2 text-sm'
+    >
+      {items.map((item) => (
+        <div key={item.key} className='flex min-w-0 items-center gap-2'>
+          {item.label ? (
+            <dt className='text-muted-foreground'>{item.label}</dt>
+          ) : (
+            <dt className='sr-only'>{t('backgroundJobs.facts.label')}</dt>
+          )}
+          <dd className='min-w-0 font-medium break-all'>{item.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function BackendView({
+  overview,
+  backend,
+  reloadRef,
+  onQueues,
+  onPick,
+}: {
+  readonly overview: JobsOverview;
+  readonly backend: JobsBackend;
+  readonly reloadRef: { current: (() => void) | undefined };
+  readonly onQueues: (queues: readonly JobsQueue[]) => void;
+  readonly onPick: (name: string) => void;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const status = useListData<{ data: JobsBackendStatus }>(
+    backendPath(backend.name),
+    { keepPreviousData: true },
+  );
+  const [failedOnly, setFailedOnly] = useState(false);
+  const current = status.data?.data;
+  // When the shown figures were asked for: the first read, then each refresh (the button or the 15-second timer).
+  const [updatedAt, setUpdatedAt] = useState(() => new Date());
+  const { reload: read } = status;
+  const reload = useCallback(() => {
+    setUpdatedAt(new Date());
+    read();
+  }, [read]);
+  // ERPNext's RQ Job list reads again every 15 seconds; a hidden tab does not.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') reload();
+    }, REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [reload]);
+  const unreachable = statusOf(status.error) === 503;
+  const queues = useMemo(() => current?.queues ?? [], [current]);
+  const totals = useMemo(() => totalsOf(queues), [queues]);
+  useEffect(() => {
+    reloadRef.current = reload;
+    return () => {
+      reloadRef.current = undefined;
+    };
+  }, [reload, reloadRef]);
+  useEffect(() => onQueues(queues), [queues, onQueues]);
+  return (
+    <div className='flex flex-col gap-8'>
+      <div className='flex flex-col gap-4'>
+        <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
+          <FactsRow
+            items={[
+              {
+                key: 'status',
+                value: unreachable ? (
+                  <StatusBadge tone='danger'>
+                    {t('backgroundJobs.facts.unreachable')}
+                  </StatusBadge>
+                ) : current ? (
+                  <StatusBadge tone='success'>
+                    {t('backgroundJobs.facts.connected')}
+                  </StatusBadge>
+                ) : (
+                  <StatusBadge tone='neutral'>Redis</StatusBadge>
+                ),
+              },
+              {
+                key: 'server',
+                label: t('backgroundJobs.facts.server'),
+                value: backend.target,
+              },
+              {
+                key: 'namespace',
+                label: t('backgroundJobs.facts.namespace'),
+                value: backend.namespace,
+              },
+              {
+                key: 'concurrency',
+                label: t('backgroundJobs.facts.concurrency'),
+                value: backend.concurrency,
+              },
+              {
+                key: 'attempts',
+                label: t('backgroundJobs.facts.attempts'),
+                value: backend.attempts,
+              },
+            ]}
+          />
+          <div className='flex flex-wrap items-center gap-3'>
+            {overview.backends.length > 1 ? (
+              <Select
+                items={overview.backends.map((each) => ({
+                  value: each.name,
+                  label: each.name,
+                }))}
+                value={backend.name}
+                onValueChange={(next) => {
+                  if (next) onPick(String(next));
+                }}
+              >
+                <SelectTrigger
+                  aria-label={t('backgroundJobs.backendPicker')}
+                  className='w-full sm:w-48'
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {overview.backends.map((each) => (
+                    <SelectItem key={each.name} value={each.name}>
+                      {each.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+            {updatedAt ? (
+              <span className='text-sm text-muted-foreground'>
+                {t('backgroundJobs.updated', {
+                  time: updatedAt.toLocaleTimeString(i18n.language),
+                })}
+              </span>
+            ) : null}
+            <Button variant='outline' onClick={reload}>
+              <RefreshCwIcon aria-hidden />
+              {t('backgroundJobs.refresh')}
+            </Button>
+          </div>
+        </div>
+        {overview.defaultAdapter === 'memory' ? (
+          <Alert>
+            <AlertDescription>
+              {t('backgroundJobs.defaultMemory')}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {unreachable ? (
+          <Alert variant='destructive'>
+            <TriangleAlertIcon aria-hidden />
+            <AlertTitle>{t('backgroundJobs.unavailable.title')}</AlertTitle>
+            <AlertDescription>
+              {t('backgroundJobs.unavailable.description', {
+                name: backend.name,
+                target: backend.target,
+              })}
+            </AlertDescription>
+            <AlertAction>
+              <Button variant='outline' onClick={reload}>
+                {t('backgroundJobs.refresh')}
+              </Button>
+            </AlertAction>
+          </Alert>
+        ) : (
+          <SettingsError error={status.error} retry={reload} />
+        )}
+        {current ? (
+          <StatStrip label={t('backgroundJobs.stats.label')}>
+            <StatTile
+              icon={HourglassIcon}
+              tone='blue'
+              label={t('backgroundJobs.stats.waiting')}
+              value={totals.waiting}
+              hint={t('backgroundJobs.stats.waitingHint', {
+                count: totals.delayed,
+              })}
+            />
+            <StatTile
+              icon={ActivityIcon}
+              tone='cyan'
+              label={t('backgroundJobs.stats.active')}
+              value={totals.active}
+              hint={t('backgroundJobs.stats.activeHint', {
+                count: backend.concurrency,
+              })}
+            />
+            <StatTile
+              icon={TriangleAlertIcon}
+              tone='rose'
+              label={t('backgroundJobs.stats.failed')}
+              value={totals.failed}
+              hint={
+                totals.failed > 0
+                  ? t('backgroundJobs.stats.failedHint', {
+                      count: totals.failedQueues,
+                    })
+                  : t('backgroundJobs.stats.failedNone')
+              }
+              pressed={failedOnly}
+              onPressedChange={
+                totals.failed > 0 || failedOnly ? setFailedOnly : undefined
+              }
+            />
+            <StatTile
+              icon={ServerIcon}
+              tone='violet'
+              label={t('backgroundJobs.stats.workers')}
+              value={totals.workers}
+              hint={t('backgroundJobs.stats.workersHint', {
+                count: totals.processes,
+              })}
+            />
+          </StatStrip>
+        ) : null}
+      </div>
+      {!current && !status.error ? <Loading /> : null}
+      {current ? (
+        <>
+          <QueuesSection
+            backend={backend.name}
+            queues={queues}
+            failedOnly={failedOnly}
+            onClearFilter={() => setFailedOnly(false)}
+          />
+          <SchedulesSection queues={queues} />
+          <WorkersSection queues={queues} />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function SectionTitle({
+  icon,
+  tone,
+  title,
+  count,
+}: {
+  readonly icon: LucideIcon;
+  readonly tone: Tone;
+  readonly title: string;
+  readonly count: number;
+}): ReactElement {
+  const { i18n } = useTranslation();
+  return (
+    <h2 className='flex items-center gap-2 text-base font-semibold'>
+      <IconTile icon={icon} tone={tone} size={24} />
+      <span>{title}</span>
+      <span className='text-sm font-normal text-muted-foreground tabular-nums'>
+        {new Intl.NumberFormat(i18n.language).format(count)}
+      </span>
+    </h2>
+  );
+}
+
+/** A relative time ("3 minutes ago", "in 20 seconds") with the full date and time on hover. */
+function When({ at }: { readonly at: string }): ReactElement {
+  const { i18n } = useTranslation();
+  return (
+    <time
+      dateTime={at}
+      title={new Date(at).toLocaleString(i18n.language)}
+      className='whitespace-nowrap'
+    >
+      {relativeTime(at, i18n.language)}
+    </time>
+  );
+}
+
+function Count({
+  value,
+  danger = false,
+}: {
+  readonly value: number;
+  readonly danger?: boolean;
+}): ReactElement {
+  const { i18n } = useTranslation();
+  const text = new Intl.NumberFormat(i18n.language).format(value);
+  if (danger && value > 0)
+    return (
+      <StatusBadge tone='danger' size='sm'>
+        {text}
+      </StatusBadge>
+    );
+  return (
+    <span
+      className={
+        value === 0 ? 'text-muted-foreground tabular-nums' : 'tabular-nums'
+      }
+    >
+      {text}
+    </span>
+  );
+}
+
+function failedLink(backend: string, queue: JobsQueue): string {
+  const query = new URLSearchParams({ backend, queue: queue.name });
+  return `failed?${query.toString()}`;
+}
+
+function QueuesSection({
+  backend,
+  queues,
+  failedOnly,
+  onClearFilter,
+}: {
+  readonly backend: string;
+  readonly queues: readonly JobsQueue[];
+  readonly failedOnly: boolean;
+  readonly onClearFilter: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const shown = useMemo(
+    () =>
+      failedOnly ? queues.filter((queue) => queue.counts.failed > 0) : queues,
+    [queues, failedOnly],
+  );
+  const kindChip = (queue: JobsQueue) => (
+    <ToneChip tone={KIND_TONES[queue.kind]}>
+      {t(`backgroundJobs.kinds.${queue.kind}`)}
+    </ToneChip>
+  );
+  const actions = (queue: JobsQueue) => (
+    <RowActions
+      label={t('backgroundJobs.queues.actions', { name: queue.scope })}
+      actions={[
+        queue.counts.failed > 0 && {
+          key: 'failed',
+          label: t('backgroundJobs.queues.viewFailed'),
+          render: <Link to={failedLink(backend, queue)} />,
+        },
+      ]}
+    />
+  );
+  const number = (
+    id: keyof JobsQueue['counts'],
+    header: string,
+    danger = false,
+  ): ColumnDef<JobsQueue> => ({
+    id,
+    header,
+    accessorFn: (queue) => queue.counts[id],
+    meta: { align: 'end' },
+    cell: ({ row }) => (
+      <Count value={row.original.counts[id]} danger={danger} />
+    ),
+  });
+  const columns: ColumnDef<JobsQueue>[] = [
+    {
+      id: 'name',
+      header: t('backgroundJobs.queues.name'),
+      accessorFn: (queue) => queue.scope,
+      cell: ({ row }) => (
+        <span className='flex min-w-0 items-center gap-2'>
+          <span className='min-w-0 break-all'>{row.original.scope}</span>
+          {kindChip(row.original)}
+        </span>
+      ),
+    },
+    {
+      id: 'waiting',
+      header: t('backgroundJobs.queues.waiting'),
+      accessorFn: (queue) => queue.counts.waiting + queue.counts.prioritized,
+      meta: { align: 'end' },
+      cell: ({ row }) => (
+        <Count
+          value={row.original.counts.waiting + row.original.counts.prioritized}
+        />
+      ),
+    },
+    number('active', t('backgroundJobs.queues.active')),
+    number('delayed', t('backgroundJobs.queues.delayed')),
+    number('failed', t('backgroundJobs.queues.failed'), true),
+    number('completed', t('backgroundJobs.queues.completed')),
+    {
+      id: 'workers',
+      header: t('backgroundJobs.queues.workers'),
+      accessorFn: (queue) => queue.workers.length,
+      meta: { align: 'end' },
+      cell: ({ row }) => <Count value={row.original.workers.length} />,
+    },
+    {
+      id: 'actions',
+      header: () => <span className='sr-only'>{t('settings.actions')}</span>,
+      enableSorting: false,
+      cell: ({ row }) => actions(row.original),
+    },
+  ];
+  return (
+    <section className='flex flex-col gap-3' aria-labelledby='jobs-queues'>
+      <div id='jobs-queues'>
+        <SectionTitle
+          icon={ListTreeIcon}
+          tone='blue'
+          title={t('backgroundJobs.queues.title')}
+          count={queues.length}
+        />
+      </div>
+      <DataTable<JobsQueue>
+        tableId='settings.backgroundJobs.queues'
+        columns={columns}
+        data={shown}
+        getRowId={(queue) => queue.name}
+        pagination={false}
+        filtered={failedOnly}
+        onClearFilters={onClearFilter}
+        emptyState={
+          <EmptyState
+            icon={ListTreeIcon}
+            tone='blue'
+            title={t('backgroundJobs.queues.emptyTitle')}
+            description={t('backgroundJobs.queues.emptyDescription')}
+          />
+        }
+        noResultsState={
+          <EmptyState
+            variant='filtered'
+            icon={ListTreeIcon}
+            tone='blue'
+            description={t('backgroundJobs.queues.filteredDescription')}
+            onClearFilters={onClearFilter}
+          />
+        }
+        renderCard={(row, parts) => {
+          const queue = row.original;
+          return (
+            <div className='flex items-start gap-3 rounded-lg border bg-card p-3 text-sm'>
+              <div className='flex min-w-0 flex-1 flex-col gap-2'>
+                <span className='flex flex-wrap items-center gap-2'>
+                  <span className='font-semibold break-all'>{queue.scope}</span>
+                  {kindChip(queue)}
+                </span>
+                <dl className='grid grid-cols-3 gap-x-3 gap-y-1'>
+                  {(
+                    [
+                      [
+                        'waiting',
+                        queue.counts.waiting + queue.counts.prioritized,
+                      ],
+                      ['active', queue.counts.active],
+                      ['failed', queue.counts.failed],
+                      ['delayed', queue.counts.delayed],
+                      ['completed', queue.counts.completed],
+                      ['workers', queue.workers.length],
+                    ] as const
+                  ).map(([key, value]) => (
+                    <div key={key} className='flex flex-col'>
+                      <dt className='text-xs text-muted-foreground'>
+                        {t(`backgroundJobs.queues.${key}`)}
+                      </dt>
+                      <dd>
+                        <Count value={value} danger={key === 'failed'} />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+              {parts.actions}
+            </div>
+          );
+        }}
+      />
+    </section>
+  );
+}
+
+function RepeatsText({
+  schedule,
+}: {
+  readonly schedule: ScheduleRow;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  if (schedule.every !== undefined)
+    return (
+      <span>
+        {t('backgroundJobs.schedules.every', {
+          interval: durationText(schedule.every / 1000, i18n.language),
+        })}
+      </span>
+    );
+  return (
+    <span className='flex flex-wrap items-center gap-2'>
+      <code className='font-mono text-xs'>{schedule.cron ?? ''}</code>
+      {schedule.tz ? (
+        <span className='min-w-0 break-all text-muted-foreground'>
+          {schedule.tz}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function LastRun({
+  schedule,
+}: {
+  readonly schedule: ScheduleRow;
+}): ReactElement {
+  const { t } = useTranslation();
+  const last = schedule.lastRun;
+  if (!last)
+    return (
+      <span className='text-muted-foreground'>
+        {t('backgroundJobs.schedules.never')}
+      </span>
+    );
+  return (
+    <span className='flex min-w-0 flex-col gap-1'>
+      <span className='flex flex-wrap items-center gap-2'>
+        <StatusBadge
+          tone={last.outcome === 'completed' ? 'success' : 'danger'}
+          size='sm'
+        >
+          {t(`backgroundJobs.schedules.${last.outcome}`)}
+        </StatusBadge>
+        <When at={last.finishedAt} />
+      </span>
+      {last.error ? (
+        <span
+          className='line-clamp-2 text-xs break-words text-muted-foreground'
+          title={last.error}
+        >
+          {firstLine(last.error)}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function NextRun({
+  schedule,
+}: {
+  readonly schedule: ScheduleRow;
+}): ReactElement {
+  const { t } = useTranslation();
+  return schedule.nextRunAt ? (
+    <When at={schedule.nextRunAt} />
+  ) : (
+    <span className='text-muted-foreground'>
+      {t('backgroundJobs.schedules.notPlanned')}
+    </span>
+  );
+}
+
+function SchedulesSection({
+  queues,
+}: {
+  readonly queues: readonly JobsQueue[];
+}): ReactElement {
+  const { t } = useTranslation();
+  const rows = useMemo(() => schedulesOf(queues), [queues]);
+  const columns: ColumnDef<ScheduleRow>[] = [
+    {
+      id: 'rule',
+      header: t('backgroundJobs.schedules.rule'),
+      accessorFn: (row) => row.id,
+      cell: ({ row }) => (
+        <CellStack
+          primary={row.original.jobName}
+          secondary={row.original.scope}
+        />
+      ),
+    },
+    {
+      id: 'repeats',
+      header: t('backgroundJobs.schedules.repeats'),
+      accessorFn: (row) => row.every ?? row.cron ?? '',
+      cell: ({ row }) => <RepeatsText schedule={row.original} />,
+    },
+    {
+      id: 'lastRun',
+      header: t('backgroundJobs.schedules.lastRun'),
+      accessorFn: (row) => row.lastRun?.finishedAt ?? '',
+      cell: ({ row }) => <LastRun schedule={row.original} />,
+    },
+    {
+      id: 'nextRun',
+      header: t('backgroundJobs.schedules.nextRun'),
+      accessorFn: (row) => row.nextRunAt ?? '',
+      cell: ({ row }) => <NextRun schedule={row.original} />,
+    },
+    {
+      id: 'runs',
+      header: t('backgroundJobs.schedules.runs'),
+      accessorFn: (row) => row.iterationCount ?? 0,
+      meta: { align: 'end' },
+      cell: ({ row }) => <Count value={row.original.iterationCount ?? 0} />,
+    },
+  ];
+  return (
+    <section className='flex flex-col gap-3' aria-labelledby='jobs-schedules'>
+      <div id='jobs-schedules'>
+        <SectionTitle
+          icon={CalendarClockIcon}
+          tone='amber'
+          title={t('backgroundJobs.schedules.title')}
+          count={rows.length}
+        />
+      </div>
+      <DataTable<ScheduleRow>
+        tableId='settings.backgroundJobs.schedules'
+        columns={columns}
+        data={rows}
+        getRowId={(row) => row.id}
+        pagination={false}
+        actionsColumnId={null}
+        emptyState={
+          <EmptyState
+            icon={CalendarClockIcon}
+            tone='amber'
+            title={t('backgroundJobs.schedules.emptyTitle')}
+            description={t('backgroundJobs.schedules.emptyDescription')}
+          />
+        }
+        renderCard={(row) => (
+          <div className='flex flex-col gap-2 rounded-lg border bg-card p-3 text-sm'>
+            <span className='flex min-w-0 flex-col'>
+              <span className='font-semibold break-all'>
+                {row.original.jobName}
+              </span>
+              <span className='text-muted-foreground break-all'>
+                {row.original.scope}
+              </span>
+            </span>
+            <RepeatsText schedule={row.original} />
+            <dl className='grid grid-cols-2 gap-x-3 gap-y-1'>
+              <div className='flex min-w-0 flex-col gap-0.5'>
+                <dt className='text-xs text-muted-foreground'>
+                  {t('backgroundJobs.schedules.lastRun')}
+                </dt>
+                <dd>
+                  <LastRun schedule={row.original} />
+                </dd>
+              </div>
+              <div className='flex min-w-0 flex-col gap-0.5'>
+                <dt className='text-xs text-muted-foreground'>
+                  {t('backgroundJobs.schedules.nextRun')}
+                </dt>
+                <dd>
+                  <NextRun schedule={row.original} />
+                </dd>
+              </div>
+            </dl>
+          </div>
+        )}
+      />
+    </section>
+  );
+}
+
+function WorkersSection({
+  queues,
+}: {
+  readonly queues: readonly JobsQueue[];
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const rows = useMemo(() => processesOf(queues), [queues]);
+  const chips = (row: JobsProcess, max: number) => (
+    <ToneChipList
+      label={t('backgroundJobs.workers.queues')}
+      max={max}
+      items={row.scopes.map((scope) => ({
+        key: scope,
+        label: scope,
+        tone: 'slate',
+      }))}
+    />
+  );
+  const columns: ColumnDef<JobsProcess>[] = [
+    {
+      id: 'process',
+      header: t('backgroundJobs.workers.process'),
+      accessorFn: (row) => row.process,
+      cell: ({ row }) => (
+        <span className='font-mono text-xs break-all'>
+          {row.original.process}
+        </span>
+      ),
+    },
+    {
+      id: 'queues',
+      header: t('backgroundJobs.workers.queues'),
+      accessorFn: (row) => row.scopes.length,
+      cell: ({ row }) => chips(row.original, 2),
+    },
+    {
+      id: 'connected',
+      header: t('backgroundJobs.workers.connected'),
+      accessorFn: (row) => row.ageSeconds,
+      cell: ({ row }) => durationText(row.original.ageSeconds, i18n.language),
+    },
+    {
+      id: 'idle',
+      header: t('backgroundJobs.workers.idle'),
+      accessorFn: (row) => row.idleSeconds,
+      cell: ({ row }) => durationText(row.original.idleSeconds, i18n.language),
+    },
+  ];
+  return (
+    <section className='flex flex-col gap-3' aria-labelledby='jobs-workers'>
+      <div id='jobs-workers'>
+        <SectionTitle
+          icon={ServerIcon}
+          tone='violet'
+          title={t('backgroundJobs.workers.title')}
+          count={rows.length}
+        />
+      </div>
+      <DataTable<JobsProcess>
+        tableId='settings.backgroundJobs.workers'
+        columns={columns}
+        data={rows}
+        getRowId={(row) => row.process}
+        pagination={false}
+        actionsColumnId={null}
+        emptyState={
+          <EmptyState
+            icon={ServerIcon}
+            tone='violet'
+            title={t('backgroundJobs.workers.emptyTitle')}
+            description={t('backgroundJobs.workers.emptyDescription')}
+          />
+        }
+        renderCard={(row) => (
+          <div className='flex flex-col gap-2 rounded-lg border bg-card p-3 text-sm'>
+            <span className='font-mono text-xs font-semibold break-all'>
+              {row.original.process}
+            </span>
+            {chips(row.original, 3)}
+            <dl className='grid grid-cols-2 gap-x-3 gap-y-1'>
+              <div className='flex flex-col'>
+                <dt className='text-xs text-muted-foreground'>
+                  {t('backgroundJobs.workers.connected')}
+                </dt>
+                <dd>{durationText(row.original.ageSeconds, i18n.language)}</dd>
+              </div>
+              <div className='flex flex-col'>
+                <dt className='text-xs text-muted-foreground'>
+                  {t('backgroundJobs.workers.idle')}
+                </dt>
+                <dd>{durationText(row.original.idleSeconds, i18n.language)}</dd>
+              </div>
+            </dl>
+          </div>
+        )}
+      />
+    </section>
+  );
+}

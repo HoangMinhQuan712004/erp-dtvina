@@ -19,9 +19,26 @@ What the Users and Phân quyền pages call beyond the plugins' own routes. Why 
   system administrator changes a system administrator's account; 403). Others are 400 FAILED_PRECONDITION.
 - Search ignores accents and case everywhere people are searched: `/erp/users?q=`, `/erp/permissions/users?search=`,
   `/erp/permissions/userOptions`, `/org/userOptions`. Use `userDirectoryToken`; never add a `LIKE` search of your own.
-- Not supported by the Authentication plugin, so not built: forcing a password change at next sign-in, and email
-  invitations (no mailer is configured; the plugin's link invitations work). The password generator belongs in the
-  client.
+- Not supported by the Authentication plugin, so not built: forcing a password change at next sign-in. The password
+  generator belongs in the client.
+
+## Invitations (2026-11-21)
+
+- Sending, resending, a new link and revoking are the Users plugin's own routes (`POST /api/users/invitations`,
+  `POST /api/users/invitations/:id/resend?sendEmail=`, `DELETE /api/users/invitations/:id`) through `UsersClient`; the
+  public accept page `/invite/:token` is the plugin's. Never rebuild them. Permission: the plugin's `invite` action on
+  `user:*` ("Mời" in the matrix), plus `assign-role` when the invitation carries roles; the Mời button and the
+  invitation page follow `invite`, not `create`.
+- Email goes out through `mailers.system` (Gmail SMTP in `config.yml`; the plugin picks `mailers.default`). The
+  `notification.channels.systemEmail` channel uses the same mailer. Links use `app.publicOrigin` plus the base path.
+- The only application route is `GET /api/erp/users/invitations` (`server/users/invitations.ts`): the plugin's open
+  list plus rows accepted or revoked in the last 90 days (at most 200), read from the plugin's `userInvitations`
+  table, with `delivery` (`sent`/`failed`/`notSent`), `acceptedUser`, `closedAt`, `external` and never a token. The
+  plugin's own list drops closed rows. Read-only: never write that table; recheck its columns on a plugin upgrade.
+- A link comes back only to the original inviter, only for an invitation without plugin `data` (`external`), right
+  after sending or from resend. Resend and "Tạo link mới" both mint a new token: the old link stops working and the
+  7-day validity restarts. Accepting applies only the roles stored on the invitation (no scope default), so the dialog
+  starts from the scope's `defaultValue`.
 
 ## Endpoints (all under `/api`, session required; permissions are the Users plugin's `user:*` actions)
 
@@ -38,6 +55,7 @@ What the Users and Phân quyền pages call beyond the plugins' own routes. Why 
 | `POST /erp/users/delete`                                | delete                             | `{userIds}`                                                                                                                                                    | same rows plus `deleted`                                                                                                                                                                                |
 | `DELETE /erp/users/:userId`                             | delete                             |                                                                                                                                                                | 204; used: 400 `USER_IN_USE`, `metadata.reasons`; guards                                                                                                                                                |
 | `POST /erp/users/disable`, `/enable`, `/revokeSessions` | disable / enable / revoke-sessions | `{userIds}`                                                                                                                                                    | `[{id, ok, reason?}]`, one refusal does not stop the rest                                                                                                                                               |
+| `GET /erp/users/invitations`                            | invite                             |                                                                                                                                                                | open invitations then those closed in 90 days (≤200); see Invitations above                                                                                                                             |
 | plugin `POST /api/users/:userId/disable` etc.           | as the plugin                      |                                                                                                                                                                | the guards answer before the plugin when they refuse                                                                                                                                                    |
 
 ## Roles (`settings:authorization.permission-sets`)
@@ -81,6 +99,11 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
 - Dialogs are bottom sheets on phones: add `PHONE_SHEET` from `#lib/phone-sheet`. A tab strip that can overflow uses
   `#components/scroll-tabs`.
 - The person's own row hides disable and delete; the server guards remain the authority.
+- Invitations: `user-admin/invite-dialog.tsx` (`InviteDialog`, `InviteLink`), `user-admin/invitations.tsx` (the child
+  page `settings/users/invitations`, route `settingsUserInvitations`, `tableId` `settings.users.invitations`, URL keys
+  `invitationStatus` and `invitationQ` so the Users list keys stay untouched) and `user-admin/invitations-model.ts`
+  (status colours: pending `review`, expired `returned`, accepted `completed`, revoked `cancelled`). The Users header
+  shows "Lời mời" with the open count and "Mời" to holders of `invite`.
 
 ## Copy
 
@@ -96,4 +119,5 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
 
 `tests/server/admin-review-users.test.ts`, `tests/server/admin-review-org.test.ts`, `tests/server/user-search.test.ts`
 (10 000 people timing), `tests/database/admin-review-migration.test.ts`, `tests/server/permission-trail-routes.test.ts`,
-`tests/server/authorization-assignment-safety.test.ts`.
+`tests/server/authorization-assignment-safety.test.ts`, `tests/server/user-invitations.test.ts`,
+`tests/client/user-invitations.test.tsx`.

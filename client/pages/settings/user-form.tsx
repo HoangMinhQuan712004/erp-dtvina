@@ -305,6 +305,10 @@ function UserEditor(): ReactElement {
     for (const violation of violations) {
       const field = violation.field;
       if (field !== 'email' && field !== 'username') continue;
+      if (violation.reason === 'USERNAME_INVALID') {
+        result.username = t('userAdmin.usernameRule');
+        continue;
+      }
       const holder = holders[field]?.name;
       result[field] = holder
         ? t(
@@ -332,6 +336,13 @@ function UserEditor(): ReactElement {
       return t('settings.required');
     if (name === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email))
       return t('settings.invalidEmail');
+    // The Authentication plugin's username rule; the server answers the same as a field violation.
+    if (
+      name === 'username' &&
+      fields.username.trim() &&
+      !/^[a-zA-Z0-9_.]{3,30}$/.test(fields.username.trim())
+    )
+      return t('userAdmin.usernameRule');
     if (
       name === 'password' &&
       creating &&

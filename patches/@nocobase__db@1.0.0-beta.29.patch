@@ -1,0 +1,378 @@
+diff --git a/dist/src/collection/registry/registry.js b/dist/src/collection/registry/registry.js
+index 15d044bf95a01a159bc33ba2da3f8faa607a3d0e..0bfa4223da21b9e13f61c4e0512c54a0d319e964 100644
+--- a/dist/src/collection/registry/registry.js
++++ b/dist/src/collection/registry/registry.js
+@@ -6,6 +6,47 @@ import { CollectionNamingIndex } from './naming-index.js';
+ import { CollectionRelationValidator } from './relation-validator.js';
+ /** Metadata records read per page while diagnosing. */
+ const DIAGNOSE_PAGE_SIZE = 200;
++/*
++ * PATCH (erp2, patches/@nocobase__db@1.0.0-beta.29.patch; see .agents/rules/database.md).
++ * Every transaction builds a new KnexDatabaseConnection and with it a CollectionRegistry whose cache is empty, so each
++ * transaction read the metadata document and inspected the physical table again for every Collection it touched
++ * (about 17 ms each on PostgreSQL; an import of 5,000 records, one transaction each, spent most of its time there).
++ * A transaction registry now reuses resolutions that earlier committed transactions of the same root connection made,
++ * under the same rules the naming snapshot already follows: only for a transaction bound before BEGIN whose metadata
++ * cache generation is current, only for the metadata version this transaction reads, never once anything in the
++ * transaction (or an enclosing one) invalidated, inspected-then-changed or executed schema operations, and published
++ * only after the outermost commit when no invalidation of the root registry happened since the resolution was loaded.
++ * Any invalidation of the root registry (a committed schema or metadata change, migrations, disconnect, reset) drops
++ * everything shared. A savepoint reads what its enclosing transactions resolved, and on RELEASE hands its own loads to
++ * the enclosing transaction, which publishes them with its own. Resolutions are cloned once when loaded and deep-frozen,
++ * so `get()` returns the cached definition instead of a structured clone per call (no caller mutates it; a mutation
++ * now throws instead of silently changing a private copy). `getResolution()`, `getPhysical()` and `scan()` still clone. Upstream should own this: share the root registry's cache with transaction registries, keyed by
++ * the metadata version, and drop this patch.
++ */
++/** PATCH: a private, deep-frozen copy of a resolution, made once when it is loaded. */
++function freezeResolution(result) {
++    const copy = structuredClone(result);
++    const stack = [copy];
++    while (stack.length) {
++        const value = stack.pop();
++        if (value && typeof value === 'object' && !Object.isFrozen(value)) {
++            Object.freeze(value);
++            for (const key of Object.keys(value))
++                stack.push(value[key]);
++        }
++    }
++    return copy;
++}
++/** Resolutions shared by the transactions of one root connection; owned by its registry. */
++export class SharedCollectionResolutions {
++    generation = 0;
++    /** name -> { version, result }: the metadata version the resolution was read under. */
++    entries = new Map();
++    clear() {
++        this.generation += 1;
++        this.entries.clear();
++    }
++}
+ export class CollectionRegistry {
+     options;
+     cache = new Map();
+@@ -16,6 +57,14 @@ export class CollectionRegistry {
+     namingIndexPromise;
+     initializationPromise;
+     relationValidator;
++    /** PATCH: the registry of the connection that opened this transaction (a savepoint's enclosing transaction). */
++    enclosing;
++    /** PATCH: set once this transaction invalidated anything or ran schema operations. */
++    sharingDisabled = false;
++    /** PATCH: schema operations ran in this transaction or one of its savepoints. */
++    schemaTouched = false;
++    /** PATCH: resolutions this transaction loaded, published after the outermost commit. */
++    pendingShares = new Map();
+     constructor(options) {
+         this.options = options;
+         this.resolver = options.resolver ?? new CollectionResolver();
+@@ -35,7 +84,8 @@ export class CollectionRegistry {
+         await this.initializationPromise;
+     }
+     async get(name) {
+-        return (await this.getResolution(name))?.collection;
++        // PATCH: the frozen cached definition, not a clone per call (see the note at the top).
++        return (await this.getResolutionInternal(name))?.collection;
+     }
+     /** Resolve Query's relative table identifiers without treating them as logical names. */
+     async getForQuery(name) {
+@@ -62,10 +112,39 @@ export class CollectionRegistry {
+         const loading = this.inFlight.get(name);
+         if (loading)
+             return loading;
++        // PATCH: reuse what a committed transaction resolved under the same metadata version.
++        let version;
++        let sharedGeneration;
++        if (this.canShare()) {
++            await this.namingIndex();
++            version = this.options.metadataStore.observedVersion;
++            sharedGeneration = this.options.shared.generation;
++            const entry = version === undefined ? undefined : this.options.shared.entries.get(name);
++            if (entry && entry.version === version && this.canShare() && !this.cache.has(name)) {
++                this.cache.set(name, entry.result);
++                return entry.result;
++            }
++            // PATCH: a savepoint takes what its enclosing transactions resolved (their view is its view).
++            for (let registry = this.enclosing; registry && registry.options.sharedRole === 'reader'; registry = registry.enclosing) {
++                const known = registry.cache.get(name) ?? registry.pendingShares.get(name)?.result;
++                if (known && this.canShare() && !this.cache.has(name)) {
++                    this.cache.set(name, known);
++                    return known;
++                }
++            }
++            const again = this.cache.get(name) ?? this.inFlight.get(name);
++            if (again)
++                return again;
++        }
+         const token = this.generationToken(name);
+-        const promise = this.load(name).then((result) => {
++        const promise = this.load(name).then((loaded) => {
++            // PATCH: frozen once here instead of cloned on every get.
++            const result = loaded ? freezeResolution(loaded) : loaded;
+             if (result && this.sameGeneration(name, token)) {
+                 this.cache.set(name, result);
++                if (version !== undefined && this.canShare()) {
++                    this.pendingShares.set(name, { version, generation: sharedGeneration, result });
++                }
+             }
+             return result;
+         });
+@@ -142,7 +221,8 @@ export class CollectionRegistry {
+                 context: index,
+             });
+             if (this.sameGeneration(identity.name, token)) {
+-                this.cache.set(identity.name, result);
++                // PATCH: the cache holds frozen resolutions only (get() returns them as they are).
++                this.cache.set(identity.name, freezeResolution(result));
+             }
+             yield structuredClone(result.collection);
+         }
+@@ -151,7 +231,84 @@ export class CollectionRegistry {
+         this.invalidate(name);
+         return this.get(name);
+     }
++    /** PATCH: whether this transaction registry may read or publish shared resolutions. */
++    canShare() {
++        if (this.options.sharedRole !== 'reader' || !this.options.shared || this.sharingDisabled)
++            return false;
++        if (this.generation !== 0 || this.collectionGenerations.size > 0)
++            return false;
++        return !this.enclosing || this.enclosing.options.sharedRole === 'owner' || this.enclosing.canShare();
++    }
++    /** PATCH: schema operations ran here: drop what is shared, and the transaction (and enclosing ones) stop sharing. */
++    schemaExecuted() {
++        this.options.shared?.clear();
++        for (let registry = this; registry && registry.options.sharedRole === 'reader'; registry = registry.enclosing) {
++            registry.schemaTouched = true;
++            registry.disableSharing();
++        }
++    }
++    /** PATCH: resolutions this transaction makes are not shared, nor shared ones read. */
++    disableSharing() {
++        this.sharingDisabled = true;
++        this.pendingShares.clear();
++    }
++    /** PATCH: before COMMIT; keeps only resolutions made under the metadata version the transaction ends with. */
++    async confirmShares() {
++        if (this.pendingShares.size === 0)
++            return;
++        const store = this.options.metadataStore;
++        if (!this.canShare() || typeof store.readCurrentVersion !== 'function') {
++            this.pendingShares.clear();
++            return;
++        }
++        const version = await store.readCurrentVersion();
++        for (const [name, pending] of this.pendingShares) {
++            if (pending.version !== version)
++                this.pendingShares.delete(name);
++        }
++    }
++    /** PATCH: a savepoint starts from its enclosing transaction's naming index and metadata version. */
++    inheritFrom(enclosing) {
++        const store = enclosing.options.metadataStore;
++        if (!enclosing.canShare() || !enclosing.namingIndexPromise || store.observedVersion === undefined)
++            return;
++        this.namingIndexPromise = enclosing.namingIndexPromise;
++        this.options.metadataStore.observedVersion = store.observedVersion;
++    }
++    /** PATCH: on RELEASE, a savepoint's own loads join this transaction's, published after the outermost COMMIT. */
++    absorbShares(savepoint) {
++        if (!this.canShare() || !savepoint.canShare()) {
++            savepoint.pendingShares.clear();
++            return;
++        }
++        for (const [name, pending] of savepoint.pendingShares) {
++            if (!this.pendingShares.has(name))
++                this.pendingShares.set(name, pending);
++            if (!this.cache.has(name))
++                this.cache.set(name, pending.result);
++        }
++        savepoint.pendingShares.clear();
++    }
++    /** PATCH: after the outermost COMMIT; nothing is published once the root registry was invalidated since. */
++    publishShares() {
++        const shared = this.options.shared;
++        if (shared && this.canShare()) {
++            for (const [name, pending] of this.pendingShares) {
++                if (pending.generation === shared.generation)
++                    shared.entries.set(name, { version: pending.version, result: pending.result });
++            }
++        }
++        this.pendingShares.clear();
++    }
++    /** PATCH: an owner drops what it shares; a transaction stops sharing. */
++    dropShared() {
++        if (this.options.sharedRole === 'owner')
++            this.options.shared?.clear();
++        else
++            this.disableSharing();
++    }
+     invalidate(input) {
++        this.dropShared();
+         if (typeof input === 'string') {
+             this.bumpCollectionGeneration(input);
+             this.cache.delete(input);
+@@ -171,6 +328,7 @@ export class CollectionRegistry {
+         this.invalidateAll();
+     }
+     invalidateAll() {
++        this.dropShared();
+         invalidateMetadataNamingSnapshot(this.options.metadataStore);
+         this.generation += 1;
+         this.collectionGenerations.clear();
+diff --git a/dist/src/database/internal/knex/connection.js b/dist/src/database/internal/knex/connection.js
+index afa9b8666a165b72675614dae83a98276aac6a8f..de91b77f4f17aedcfdc96f62f60998ba4b999670 100644
+--- a/dist/src/database/internal/knex/connection.js
++++ b/dist/src/database/internal/knex/connection.js
+@@ -1,5 +1,5 @@
+ import { CollectionBuilder } from '../../../collection/builder/builder.js';
+-import { CollectionRegistry } from '../../../collection/registry/registry.js';
++import { CollectionRegistry, SharedCollectionResolutions, } from '../../../collection/registry/registry.js';
+ import { RegistryMetadataDocumentValidator } from '../../../collection/registry/metadata-validator.js';
+ import { CollectionMetadataService } from '../../../metadata/service.js';
+ import { DatabaseCollectionMetadataStore } from '../../../metadata/internal/database-document-store.js';
+@@ -47,6 +47,8 @@ export class KnexDatabaseConnection {
+     knexInstance;
+     config;
+     metadataStore;
++    /** PATCH (see collection/registry/registry.js): resolutions shared by this root connection's transactions. */
++    sharedResolutions;
+     constructor(name, sourceConfig, metadataStore, knexInstance, transactionInvalidations = undefined, dialectDriver = undefined, transactionCallbacks = undefined, 
+     /** Owned by the root connection and shared with all its transactions. */
+     mutationRegistry = new RepositoryMutationRegistry(), 
+@@ -108,7 +110,9 @@ export class KnexDatabaseConnection {
+             dialect: this.dialect,
+             capabilities: this.capabilities,
+             runtime: this.runtime,
+-        }), this.dialect, this.capabilities), {
++        }), this.dialect, this.capabilities,
++        // PATCH: schema operations drop shared resolutions and stop the transaction sharing.
++        () => this.collections?.schemaExecuted?.()), {
+             connectionName: this.name,
+             mode: this.schemaManagement,
+         });
+@@ -116,10 +120,16 @@ export class KnexDatabaseConnection {
+             underscored: this.config.naming?.underscored,
+             tablePrefix: this.config.naming?.tablePrefix,
+         }), (name) => collections.getForQuery(name), this.runtime);
++        // PATCH: one shared set per root connection; never across connections.
++        this.sharedResolutions = rootConnection
++            ? rootConnection.sharedResolutions
++            : new SharedCollectionResolutions();
+         const collections = new CollectionRegistry({
+             inspector: this.schemaInspector,
+             metadataStore: this.metadataStore,
+             naming: this.config.naming,
++            shared: this.sharedResolutions,
++            sharedRole: rootConnection ? 'reader' : 'owner',
+             isInternalPhysicalCollection: (identity) => isNocoBaseInternalTable(identity.tableName) ||
+                 (this.config.internalTables?.includes(identity.tableName) ?? false) ||
+                 (this.metadataStore instanceof DatabaseCollectionMetadataStore &&
+@@ -271,19 +281,35 @@ export class KnexDatabaseConnection {
+         const callbacks = new TransactionCallbacks(this.transactionCallbacks);
+         const report = (error, phase) => this.reportTransactionCallbackError(error, phase);
+         let result;
++        let transactionConnection;
+         try {
+             result = await client.transaction(async (trx) => {
+                 const metadataStore = bindMetadataTransaction
+                     ? bindMetadataTransaction(trx)
+                     : (stagedMetadata = new TransactionCollectionMetadataStore(this.metadataStore));
+                 const connection = new KnexDatabaseConnection(this.name, this.sourceConfig, metadataStore, trx, invalidations, this.dialectDriver, callbacks, this.mutationRegistry, this.rootConnection ?? this);
++                // PATCH: only a binding prepared before BEGIN may share (as the naming snapshot); savepoints see
++                // what their enclosing transaction invalidated, and start from its naming index and version.
++                connection.collections.enclosing = this.collections;
++                if (!bindMetadataTransaction)
++                    connection.collections.disableSharing();
++                else if (this.rootConnection)
++                    connection.collections.inheritFrom(this.collections);
++                transactionConnection = connection;
+                 const transactionResult = await fn(connection);
++                // PATCH: the outermost transaction confirms the version of everything it publishes, its savepoints'
++                // loads included.
++                if (!this.rootConnection)
++                    await connection.collections.confirmShares();
+                 await invalidations.validateRelations(connection.collections);
+                 await stagedMetadata?.commit();
+                 return transactionResult;
+             });
+         }
+         catch (error) {
++            // PATCH: DDL is not transactional everywhere (MySQL commits it at once): drop what is shared.
++            if (transactionConnection?.collections.schemaTouched)
++                this.sharedResolutions.clear();
+             await stagedMetadata?.rollbackCommitted();
+             invalidations.clear();
+             await callbacks.rollback(error, report);
+@@ -294,6 +320,18 @@ export class KnexDatabaseConnection {
+         // the root Registry as well, not just this transaction's own.
+         this.transactionInvalidations?.absorb(invalidations);
+         invalidations.apply(this.collections);
++        // PATCH: committed; only the outermost transaction publishes, a released savepoint hands its loads to its
++        // enclosing transaction. A transaction that ran schema operations drops everything shared again, now that
++        // its changes are visible.
++        if (!this.rootConnection) {
++            if (transactionConnection?.collections.schemaTouched)
++                this.sharedResolutions.clear();
++            else
++                transactionConnection?.collections.publishShares();
++        }
++        else if (transactionConnection) {
++            this.collections.absorbShares(transactionConnection.collections);
++        }
+         if (callbacks.parent) {
+             callbacks.release();
+         }
+@@ -430,13 +468,16 @@ class LazySchemaAdapter {
+     dialect;
+     capabilities;
+     adapter;
+-    constructor(resolveClient, createAdapter, dialect, capabilities) {
++    onExecute;
++    constructor(resolveClient, createAdapter, dialect, capabilities, onExecute) {
+         this.resolveClient = resolveClient;
+         this.createAdapter = createAdapter;
+         this.dialect = dialect;
+         this.capabilities = capabilities;
++        this.onExecute = onExecute;
+     }
+     async execute(operations) {
++        this.onExecute?.();
+         return (await this.resolveAdapter()).execute(operations);
+     }
+     async compile(operations) {
+diff --git a/dist/src/metadata/internal/database-document-store.js b/dist/src/metadata/internal/database-document-store.js
+index 69933567c4613886232b33fb3dfabd6f24f4588a..b67c402244e58986b78352730032745b777756dd 100644
+--- a/dist/src/metadata/internal/database-document-store.js
++++ b/dist/src/metadata/internal/database-document-store.js
+@@ -19,6 +19,8 @@ export class DatabaseCollectionMetadataStore {
+     cacheInitialized = false;
+     transactionGeneration;
+     versionTableName;
++    /** PATCH (see collection/registry/registry.js): the metadata version this transaction binding read. */
++    observedVersion;
+     get tableName() {
+         return this.options.tableName ?? DEFAULT_COLLECTION_METADATA_TABLE;
+     }
+@@ -237,6 +239,7 @@ export class DatabaseCollectionMetadataStore {
+             if (generation !== undefined &&
+                 generation === this.namingCache.generation) {
+                 const version = await this.readVersion(client);
++                this.observedVersion = version;
+                 const cached = this.namingCache.snapshots.get(version);
+                 if (cached && generation === this.namingCache.generation)
+                     return cached;
+@@ -270,6 +273,14 @@ export class DatabaseCollectionMetadataStore {
+         }
+         return snapshot;
+     }
++    /** PATCH: the version as this binding sees it now, or undefined when this binding may not share. */
++    async readCurrentVersion() {
++        if (this.transactionGeneration === undefined ||
++            this.transactionGeneration !== this.namingCache.generation ||
++            !this.cacheInitialized)
++            return undefined;
++        return this.readVersion(await this.options.resolveClient());
++    }
+     async readVersion(knex) {
+         const row = (await this.table(knex, this.versionTableName)
+             .select('version')
