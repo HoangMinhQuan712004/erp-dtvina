@@ -16,8 +16,10 @@ import {
   runDocumentStatus,
   runStatusKey,
   taskStatusKey,
+  tasksPath,
   taskTone,
   type SubmittedItem,
+  type TaskPage,
   type TaskItem,
 } from '#components/approval/model';
 import { ApprovalTaskPanel } from '#components/approval/task-panel';
@@ -37,6 +39,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { Switch } from '#components/ui/switch';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 import type { InboxCollectionInput } from '#extensions/nocobase-inbox/model';
+import { useListData } from '#hooks/use-list-data';
 import { cn } from '#lib/utils';
 
 import { DelegationDialog, DelegationList } from './delegations.js';
@@ -581,6 +584,11 @@ export function CollectionDetail({
   return (
     <div className='grid content-start gap-4 p-4'>
       <BackHeader onBack={onBack} />
+      <RunHeading
+        type={selection.type}
+        recordId={selection.recordId}
+        runId={selection.runId}
+      />
       <section className='grid gap-3 rounded-lg border p-3'>
         <h2 className='flex items-center gap-2 text-sm font-semibold'>
           <IconTile icon={ListChecks} tone='lime' size={24} />
@@ -592,6 +600,48 @@ export function CollectionDetail({
           runId={selection.runId}
         />
       </section>
+    </div>
+  );
+}
+
+/**
+ * Which document a round I sent belongs to: the progress endpoint carries no number, and a notice opens the round
+ * without its list card on a phone. Read from my submitted rounds of that type; nothing shows when the round is not
+ * among the latest ones.
+ */
+function RunHeading({
+  type,
+  recordId,
+  runId,
+}: {
+  readonly type: string;
+  readonly recordId: string;
+  readonly runId: string;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const rounds = useListData<{ data: TaskPage<SubmittedItem> }>(
+    tasksPath({ view: 'submitted', type }),
+  );
+  const item = rounds.data?.data.items.find(
+    (round) => round.runId === runId && round.recordId === recordId,
+  );
+  if (!item) return null;
+  return (
+    <div className='flex min-w-0 items-start gap-3'>
+      <IconTile icon={Inbox} tone={documentTypeTone(item.type)} size={40} />
+      <div className='grid min-w-0 flex-1 gap-1'>
+        <h2 className='text-lg leading-snug font-semibold break-words'>
+          {`${t(item.typeTitle, { defaultValue: item.type })} ${item.number ?? ''}`.trim()}
+        </h2>
+        <div className='flex flex-wrap items-center gap-2'>
+          <StatusBadge status={runDocumentStatus(item.status)}>
+            {t(runStatusKey(item.status))}
+          </StatusBadge>
+          <span className='text-sm text-muted-foreground'>
+            {t('approval.progress.roundN', { round: item.round })}
+          </span>
+        </div>
+      </div>
     </div>
   );
 }

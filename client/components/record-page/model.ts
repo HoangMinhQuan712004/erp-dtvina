@@ -41,8 +41,34 @@ export interface PendingWork {
   readonly title: string;
   readonly percent: number;
   readonly creatable?: boolean;
-  /** Where the work stands, such as the unit holding it ("đang ở Tổ 1, chờ chia"), when the server knows. */
-  readonly note?: string | null;
+  /** Where the part's open work stands when the step is assigned ("Lập B: đang ở Tổ 1, chờ chia"); empty without. */
+  readonly work?: readonly PendingWorkItem[];
+}
+
+/** One open work item of a pending part, as the page bundle sends it. */
+export interface PendingWorkItem {
+  readonly status: 'queued' | 'assigned';
+  readonly queueKind: 'dispatch' | 'pool' | null;
+  /** The title of the unit whose queue holds it, or that gave it. */
+  readonly unit: string | null;
+  readonly assignee: string | null;
+  readonly dueAt: string | null;
+  readonly overdue: boolean;
+}
+
+/** The translation key and values of the sentence for one open work item ("đang ở Tổ 1, chờ chia"). */
+export function pendingWorkSentence(item: PendingWorkItem): {
+  readonly key: string;
+  readonly values: Readonly<Record<string, string>>;
+} {
+  if (item.status === 'assigned')
+    return item.assignee
+      ? { key: 'recordPage.work.assigned', values: { name: item.assignee } }
+      : { key: 'recordPage.work.assignedSomeone', values: {} };
+  const wait = item.queueKind === 'pool' ? 'claim' : 'dispatch';
+  return item.unit
+    ? { key: `recordPage.work.queued.${wait}`, values: { unit: item.unit } }
+    : { key: `recordPage.work.queuedNoUnit.${wait}`, values: {} };
 }
 
 export interface ProcessTransition {

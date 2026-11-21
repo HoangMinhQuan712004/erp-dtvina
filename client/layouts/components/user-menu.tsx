@@ -12,7 +12,13 @@ import {
   rememberDevice,
   unsubscribeDevice,
 } from '@nocobase/app-plugin-notification-web-push/client';
-import { BellRing, ChevronLeft, LogOut, UserRound } from 'lucide-react';
+import {
+  BellRing,
+  ChevronLeft,
+  FileSpreadsheet,
+  LogOut,
+  UserRound,
+} from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link, useHref } from 'react-router';
 
@@ -153,6 +159,12 @@ export function UserMenu(): ReactElement {
             >
               <BellRing className='size-4' />
               {t('pushDevices.menu')}
+            </DropdownMenuItem>
+            {/* Application change (phase 12): the person's own Excel exports and imports, a personal page like the
+            device page. See .agents/rules/import-export.md. */}
+            <DropdownMenuItem render={<Link to='/excel' />} className='gap-2'>
+              <FileSpreadsheet className='size-4' />
+              {t('excel.page.menu')}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem

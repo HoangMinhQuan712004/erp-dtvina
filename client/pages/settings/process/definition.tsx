@@ -283,7 +283,8 @@ function Diagram({
     [canConfigure, description, onConfigure, t],
   );
   return (
-    <div className='h-[26rem] min-w-0 overflow-hidden rounded-md border bg-background max-sm:h-[22rem]'>
+    // The diagram sizes itself to show every step at the available width (autoHeight); a fixed box cut its bottom off.
+    <div className='min-w-0'>
       <LifecycleDiagram
         description={description}
         presentation='process'
@@ -295,7 +296,6 @@ function Diagram({
         }
         endLabel={t('process.admin.definition.end')}
         configuration={configuration}
-        className='h-full'
       />
     </div>
   );

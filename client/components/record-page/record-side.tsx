@@ -45,6 +45,7 @@ import type { OrgPerson } from '../../pages/settings/organization/model.js';
 import {
   FINISHED_STATUSES,
   isStatus,
+  pendingWorkSentence,
   recordPath,
   type PendingWork,
   type RelatedItem,
@@ -306,7 +307,7 @@ function RelatedRow({
 }
 
 function PendingRow({ work }: { readonly work: PendingWork }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const title = t(work.title, { defaultValue: work.title });
   return (
     <li className='grid gap-1 text-sm'>
@@ -314,8 +315,48 @@ function PendingRow({ work }: { readonly work: PendingWork }): ReactElement {
         label={t('recordPage.progress.part', { title })}
         percent={work.percent}
       />
-      {work.note ? (
-        <p className='text-xs text-muted-foreground'>{work.note}</p>
+      {work.work?.length ? (
+        <ul className='grid gap-0.5' aria-label={title}>
+          {work.work.map((item, index) => {
+            const sentence = pendingWorkSentence(item);
+            const due = item.dueAt
+              ? new Date(item.dueAt).toLocaleDateString(i18n.language, {
+                  day: '2-digit',
+                  month: '2-digit',
+                })
+              : null;
+            return (
+              <li
+                key={index}
+                data-slot='record-pending-work'
+                className='text-xs text-muted-foreground'
+              >
+                {t(sentence.key, sentence.values)}
+                {due ? (
+                  <>
+                    {', '}
+                    <time
+                      dateTime={item.dueAt ?? undefined}
+                      title={new Date(item.dueAt!).toLocaleString(
+                        i18n.language,
+                      )}
+                      className={cn(
+                        item.overdue && 'font-medium text-destructive',
+                      )}
+                    >
+                      {t(
+                        item.overdue
+                          ? 'recordPage.work.overdue'
+                          : 'recordPage.work.due',
+                        { date: due },
+                      )}
+                    </time>
+                  </>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
       ) : null}
     </li>
   );

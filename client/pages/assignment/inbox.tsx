@@ -7,17 +7,20 @@ import {
   ClipboardList,
   Hand,
   RotateCcw,
+  Scissors,
   UserRoundCheck,
 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
-import { WorkPanel } from '#components/assignment/work-panel';
+import { SplitDialog, WorkPanel } from '#components/assignment/work-panel';
 import { DispatchDialog } from '#components/assignment/dispatch-dialog';
 import {
   hoursLeft,
+  itemPath,
   workRefusal,
   workTitleParts,
   WORK_VIEWS,
+  type WorkDetail,
   type WorkItem,
   type WorkQueueUnit,
   type WorkView,
@@ -386,6 +389,8 @@ function QueueTable({
   const selectedEntry = params.get('workEntry');
   const [picked, setPicked] = useState<readonly string[]>([]);
   const [dispatching, setDispatching] = useState(false);
+  // "Tách dòng" reads the item's lines first, then opens the dialog with them.
+  const [splitting, setSplitting] = useState<WorkDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const dispatchUnits = new Set(
     units.filter((entry) => entry.role === 'dispatch').map((entry) => entry.id),
@@ -402,17 +407,47 @@ function QueueTable({
     setPicked([]);
     refresh();
   };
-  async function post(path: string, json: Record<string, unknown>, done: string) {
+  async function post(
+    path: string,
+    json: Record<string, unknown>,
+    done: string,
+  ): Promise<boolean> {
     setBusy(true);
     try {
       await api.request({ path, method: 'POST', json });
       toaster.show({ type: 'success', title: t(done) });
       changed();
+      return true;
     } catch (error) {
       const refusal = workRefusal(error);
       toaster.show({ type: 'error', title: t(refusal.key) });
       if (refusal.reason === 'ITEM_TAKEN' || refusal.reason === 'ITEM_NOT_OPEN')
         changed();
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  // One row picked, of a step the module lets split, in a queue I dispatch.
+  const splittable =
+    pickedItems.length === 1 &&
+    pickedItems[0]!.splitLines &&
+    (pickedItems[0]!.lineIds?.length ?? 2) > 1 &&
+    dispatchUnits.has(pickedItems[0]!.unit?.id ?? '');
+  async function openSplit(item: WorkItem) {
+    setBusy(true);
+    try {
+      const reply = await api.request<{ data: WorkDetail }>({
+        path: itemPath(item.id),
+      });
+      if (reply.data.actions.split) setSplitting(reply.data);
+      else
+        toaster.show({
+          type: 'error',
+          title: t('assignment.errors.LINES_INVALID'),
+        });
+    } catch (error) {
+      toaster.show({ type: 'error', title: t(workRefusal(error).key) });
     } finally {
       setBusy(false);
     }
@@ -494,6 +529,16 @@ function QueueTable({
                 <UserRoundCheck aria-hidden />
                 {t('assignment.actions.selfAssign')}
               </DropdownMenuItem>
+              {pickedItems.some((item) => item.splitLines) ? (
+                <DropdownMenuItem
+                  disabled={!splittable}
+                  className='pointer-coarse:min-h-11'
+                  onClick={() => void openSplit(pickedItems[0]!)}
+                >
+                  <Scissors aria-hidden />
+                  {t('assignment.actions.split')}
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
           {!sameUnit && present.length > 1 ? (
@@ -632,6 +677,26 @@ function QueueTable({
           </tbody>
         </table>
       )}
+      {splitting ? (
+        <SplitDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setSplitting(null);
+          }}
+          lines={splitting.lines}
+          busy={busy}
+          onSubmit={async (lineIds) => {
+            if (
+              await post(
+                `${itemPath(splitting.id)}/split`,
+                { lineIds },
+                'assignment.done.split',
+              )
+            )
+              setSplitting(null);
+          }}
+        />
+      ) : null}
       {sameUnit && pickedUnits[0] ? (
         <DispatchDialog
           open={dispatching}

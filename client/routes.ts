@@ -3,6 +3,7 @@ import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js
 import numberingRoutes from './pages/settings/numbering/routes.js';
 import organizationRoutes from './pages/settings/organization/routes.js';
 import processRoutes from './pages/settings/process/routes.js';
+import excelRoutes from './pages/excel/routes.js';
 import { createAppClientConfig } from '@nocobase/app-client';
 import { readAppClientRuntimeConfig } from '@nocobase/app-client/runtime';
 import { includeNotificationTemplateRoutes } from './pages/settings/notification-routes.js';
@@ -128,6 +129,9 @@ export function createApplicationRoutes(
       numberingRoutes,
       // Application change: System settings → Quy trình (docs/design/process.md, approval.md; phase 9 UI).
       processRoutes,
+      // Application change: Excel import and export, the personal page and System settings → Nhập và xuất Excel
+      // (.agents/rules/import-export.md, phase 12).
+      excelRoutes,
     ],
     // Application change (approval.md, "Thông báo"): approval notices are notification business too, so the
     // template directory appears when either sender has a configured channel (server/providers/approval.ts).

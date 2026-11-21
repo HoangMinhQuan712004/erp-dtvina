@@ -4,6 +4,7 @@ import {
 } from '@nocobase/service-provider';
 
 import type { ApprovalService } from '../approval/service.js';
+import type { AssignmentService } from '../assignment/service.js';
 import type {
   AuditEventRow,
   AuditGroupVisibility,
@@ -26,6 +27,7 @@ import {
   type RelatedDocument,
 } from '../documents/service.js';
 import type { DocumentTone } from '../documents/tone.js';
+import type { OrganizationService } from '../organization/service.js';
 import type { RecordCommentService } from './comments.js';
 
 /**
@@ -56,7 +58,25 @@ export interface PendingWork {
   /** The part's title, a translation key. */
   readonly title: string;
   readonly percent: number;
+  /**
+   * Where the part's open work stands when the step is assigned (assignment.md, "Giao diện": "Lập B: đang ở Tổ 1,
+   * chờ chia"), at most {@link PENDING_WORK_CAP} items, waiting ones first; empty without assignment.
+   */
+  readonly work: readonly PendingWorkItem[];
 }
+
+/** One open work item of a pending part: the queue it waits in, or the person it was given to. */
+export interface PendingWorkItem {
+  readonly status: 'queued' | 'assigned';
+  readonly queueKind: 'dispatch' | 'pool' | null;
+  readonly unit: string | null;
+  readonly assignee: string | null;
+  readonly dueAt: string | null;
+  readonly overdue: boolean;
+}
+
+/** The open work items shown under one pending part; the inbox has the rest. */
+export const PENDING_WORK_CAP = 5;
 
 export interface RecordPageBundle {
   readonly record: DocumentRecord;
@@ -142,6 +162,13 @@ export interface RecordPageDependencies {
   readonly comments: () => RecordCommentService;
   readonly audit: () => AuditService | undefined;
   readonly approval: () => ApprovalService | undefined;
+  /** Phase 11 (finish): the open work below a pending part, when the assignment session's service is registered. */
+  readonly work?: () => AssignmentService | undefined;
+  readonly organization?: () => OrganizationService | undefined;
+  /** People's names by id, in one read. */
+  readonly people?: (
+    ids: readonly string[],
+  ) => Promise<ReadonlyMap<string, string>>;
 }
 
 export class RecordPageService {
@@ -197,7 +224,7 @@ export class RecordPageService {
         (await can('cancel')),
       comment: true,
     };
-    const pending: PendingWork[] =
+    const parts: Omit<PendingWork, 'work'>[] =
       process && isStatus(status, WORKING)
         ? process.progress
             .filter((part) => part.percent < 100)
@@ -213,6 +240,7 @@ export class RecordPageService {
               };
             })
         : [];
+    const pending = await this.withWork(typeKey, id, parts);
     const approvalService = isDocument ? this.deps.approval() : undefined;
     const approval = approvalService
       ? await approvalService.documentSummary(caller.userId, typeKey, id)
@@ -238,6 +266,59 @@ export class RecordPageService {
       approval: { taskId: approval.taskId, hasRuns: approval.hasRuns },
       commentCount: await this.deps.comments().count(typeKey, id),
     };
+  }
+
+  /**
+   * The open work items of each pending part (assignment.md, "Giao diện"). Constant in reads: the items of this
+   * source in one indexed read, the organisation snapshot (cached by version) and the assignees' names in one read.
+   * Whoever may view the source sees where its work stands, as `GET /api/work/documents/:type/:id` shows it.
+   */
+  private async withWork(
+    typeKey: string,
+    id: string,
+    parts: readonly Omit<PendingWork, 'work'>[],
+  ): Promise<PendingWork[]> {
+    const service = parts.length ? this.deps.work?.() : undefined;
+    const open = service
+      ? (await service.ofSource(typeKey, id)).filter(
+          (item) => item.status === 'queued' || item.status === 'assigned',
+        )
+      : [];
+    if (!open.length) return parts.map((part) => ({ ...part, work: [] }));
+    const snapshot = await this.deps.organization?.()?.snapshot();
+    const assignees = [
+      ...new Set(
+        open.flatMap((item) => (item.assigneeId ? [item.assigneeId] : [])),
+      ),
+    ];
+    const names = assignees.length
+      ? ((await this.deps.people?.(assignees)) ?? new Map<string, string>())
+      : new Map<string, string>();
+    const now = Date.now();
+    const order = { queued: 0, assigned: 1 } as const;
+    return parts.map((part) => ({
+      ...part,
+      work: open
+        .filter((item) => item.targetType === part.type)
+        .sort(
+          (a, b) =>
+            order[a.status as 'queued' | 'assigned'] -
+            order[b.status as 'queued' | 'assigned'],
+        )
+        .slice(0, PENDING_WORK_CAP)
+        .map((item) => ({
+          status: item.status as 'queued' | 'assigned',
+          queueKind: item.queueKind,
+          unit: item.holderUnitId
+            ? (snapshot?.units.get(item.holderUnitId)?.title ?? null)
+            : null,
+          assignee: item.assigneeId
+            ? (names.get(item.assigneeId) ?? null)
+            : null,
+          dueAt: item.dueAt?.toISOString() ?? null,
+          overdue: item.dueAt !== null && item.dueAt.getTime() < now,
+        })),
+    }));
   }
 
   /**

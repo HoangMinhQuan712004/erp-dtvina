@@ -1,4 +1,4 @@
-import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, usePageBreadcrumb, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -82,13 +82,19 @@ export default function ExcelImportPage(): ReactElement {
       for (const field of line.fields) result[`${line.key}.${field.name}`] = `${t(line.title)}: ${t(field.title)}`;
     return result;
   }, [description, t]);
+  const heading = title ? t('excel.import.title', { title }) : t('excel.import.titlePlain');
+  // The parent is the Excel page, also while the type loads or fails (frontend navigation.md).
+  usePageBreadcrumb([
+    { label: t('excel.page.title'), to: { pathname: '/excel', search: '' } },
+    { label: heading },
+  ]);
 
   return (
     <PageContainer>
       <PageHeader
         icon={FileUpIcon}
         tone={SHELL_PAGE_TONES.excel}
-        title={title ? t('excel.import.title', { title }) : t('excel.import.titlePlain')}
+        title={heading}
         description={t('excel.import.description')}
       />
       <Stepper step={step} />

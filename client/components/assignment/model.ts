@@ -30,6 +30,8 @@ export interface WorkItem {
   };
   readonly target: WorkTypeRef;
   readonly lineIds: readonly string[] | null;
+  /** Whether the module lets this work be split by lines. */
+  readonly splitLines: boolean;
   readonly unit: { readonly id: string; readonly title: string } | null;
   readonly assignee: { readonly id: string; readonly name: string } | null;
   readonly arrivedAt: string;
@@ -57,7 +59,6 @@ export interface WorkActions {
 /** One item with what the viewer may do on it now (`GET /api/work/items/:id`). */
 export interface WorkDetail extends WorkItem {
   readonly sourceStatus: string | null;
-  readonly splitLines: boolean;
   /** The source lines the item covers, in the source's order; `position` is the line's place in the source. */
   readonly lines: readonly { readonly id: string; readonly position: number }[];
   readonly actions: WorkActions;

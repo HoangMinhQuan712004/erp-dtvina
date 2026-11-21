@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from 'react';
+import { useSearchParams } from 'react-router';
 import { cn } from 'cn';
 
 import { PersonAvatar } from '#components/person-avatar';
@@ -262,13 +263,32 @@ function Composer({
 function CommentItem({
   comment,
   onDelete,
+  target = false,
 }: {
   readonly comment: RecordComment;
   readonly onDelete: (comment: RecordComment) => void;
+  /** The comment a notice links to (`?comment=<id>`): scrolled to, focused and marked once it has loaded. */
+  readonly target?: boolean;
 }): ReactElement {
   const { t, i18n } = useTranslation();
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!target || !ref.current) return;
+    ref.current.scrollIntoView?.({ block: 'center' });
+    ref.current.focus({ preventScroll: true });
+  }, [target]);
   return (
-    <li className='flex min-w-0 gap-3' data-slot='record-comment'>
+    <li
+      ref={ref}
+      id={`comment-${comment.id}`}
+      tabIndex={target ? -1 : undefined}
+      data-target={target || undefined}
+      className={cn(
+        'flex min-w-0 gap-3 rounded-lg outline-none',
+        target && '-mx-2 bg-primary/5 p-2 ring-2 ring-primary/30',
+      )}
+      data-slot='record-comment'
+    >
       <PersonAvatar
         id={comment.author.id}
         name={comment.author.name}
@@ -339,6 +359,8 @@ export function RecordComments({
   const api = useApiClient();
   const toaster = useToaster();
   const headingId = useId();
+  const [searchParams] = useSearchParams();
+  const targetId = searchParams.get('comment');
   const feed = usePagedFeed<RecordComment>(
     `${recordPath(type, recordId)}/comments`,
   );
@@ -430,6 +452,7 @@ export function RecordComments({
               key={comment.id}
               comment={comment}
               onDelete={setDoomed}
+              target={comment.id === targetId}
             />
           ))}
         </ul>

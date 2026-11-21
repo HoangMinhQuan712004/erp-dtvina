@@ -763,3 +763,233 @@ test('the audit trail exports to Excel with the filter of the list', async ({
     ).status,
   ).toBe(403);
 });
+
+test('an export follows the data scope, filter, sort, page and columns of the list', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { admin, as } = await world(app, testApp, database);
+  // Tú sees only what he made (`erp.personal`) and may export it, not import.
+  const username = `tu${randomUUID().replaceAll('-', '').slice(0, 6)}`;
+  const made = await admin.fetch(
+    '/users',
+    send({
+      name: 'tu',
+      username,
+      email: `${username}@example.test`,
+      password: PASSWORD,
+    }),
+  );
+  expect(made.status).toBe(201);
+  const tuId = ((await made.json()) as { data: { id: string } }).data.id;
+  expect(
+    (await admin.fetch('/org/units/u1/members', send({ userIds: [tuId] })))
+      .status,
+  ).toBe(200);
+  const authz = app.container.resolve(authorizationToken);
+  await authz.permissionSets.create({
+    key: 'personalExport',
+    grants: [
+      {
+        resource: { type: 'composite', id: 'doc.A' },
+        actions: [
+          {
+            action: 'view',
+            policy: { type: 'composite', scopes: { records: 'erp.personal' } },
+          },
+          { action: 'create', policy: { type: 'composite', scopes: {} } },
+          { action: 'export', policy: { type: 'composite', scopes: {} } },
+        ],
+      },
+    ] as never,
+  });
+  await authz.permissionSets.assign({
+    permissionSet: 'personalExport',
+    subject: { type: 'user', id: tuId },
+  });
+  const tu = await signIn(testApp, { username, password: PASSWORD });
+
+  const prefix = `SC${randomUUID().slice(0, 4)}`;
+  for (const [title, amount] of [
+    [`${prefix}-a`, 10],
+    [`${prefix}-b`, 30],
+    [`${prefix}-c`, 20],
+  ] as const)
+    expect(
+      (
+        await as.lan!.fetch(
+          '/documents/A/records',
+          send({ values: { title, amount } }),
+        )
+      ).status,
+    ).toBe(201);
+  expect(
+    (
+      await tu.fetch(
+        '/documents/A/records',
+        send({ values: { title: `${prefix}-tu` } }),
+      )
+    ).status,
+  ).toBe(201);
+
+  const exported = async (session: Session, body: Record<string, unknown>) => {
+    const started = await session.fetch('/excel/types/A/exports', send(body));
+    expect(started.status).toBe(202);
+    const task = await waitTask(
+      session,
+      ((await started.json()) as { data: Task }).data.id,
+    );
+    expect(task.status).toBe('completed');
+    const sheet = (
+      await workbookOf(await session.fetch(`/excel/tasks/${task.id}/file`))
+    ).worksheets[0]!;
+    return Array.from({ length: sheet.rowCount }, (_, at) =>
+      rowValues(sheet, at + 1),
+    );
+  };
+  const query = {
+    filter: [{ field: 'title', op: 'contains', value: prefix }],
+    sort: ['-amount'],
+    columns: [
+      { field: 'title', title: 'Title' },
+      { field: 'amount', title: 'Amount' },
+    ],
+  };
+  // Every match, in the list's order, with only the columns shown, in their order.
+  const all = await exported(as.lan!, { ...query, mode: 'all' });
+  expect(all[0]).toEqual(['Title', 'Amount']);
+  expect(all.slice(1).map((row) => row[0])).toEqual([
+    `${prefix}-b`,
+    `${prefix}-c`,
+    `${prefix}-a`,
+    `${prefix}-tu`,
+  ]);
+  // The page shown: the same query, offset and limit.
+  const page = await exported(as.lan!, {
+    ...query,
+    mode: 'page',
+    offset: 1,
+    limit: 2,
+  });
+  expect(page.slice(1).map((row) => row[0])).toEqual([
+    `${prefix}-c`,
+    `${prefix}-a`,
+  ]);
+  // The search box narrows it as the list does.
+  const searched = await exported(as.lan!, {
+    ...query,
+    mode: 'all',
+    q: `${prefix}-tu`,
+  });
+  expect(searched.slice(1).map((row) => row[0])).toEqual([`${prefix}-tu`]);
+  // Tú's scope: his own document only, whatever the filter.
+  const own = await exported(tu, { ...query, mode: 'all' });
+  expect(own.slice(1).map((row) => row[0])).toEqual([`${prefix}-tu`]);
+  // Rows picked outside his scope are not in the file either.
+  const ids = (
+    (await (
+      await as.lan!.fetch(
+        `/documents/A/records?filter=${encodeURIComponent(JSON.stringify(query.filter))}`,
+      )
+    ).json()) as { data: { id: string }[] }
+  ).data.map((row) => row.id);
+  expect(ids).toHaveLength(4);
+  const picked = await exported(tu, { ...query, mode: 'rows', ids });
+  expect(picked.slice(1).map((row) => row[0])).toEqual([`${prefix}-tu`]);
+  // Without `import` there is no "Xuất để sửa".
+  expect(
+    (
+      await tu.fetch(
+        '/excel/types/A/exports',
+        send({ mode: 'all', forEdit: true }),
+      )
+    ).status,
+  ).toBe(403);
+});
+
+test('the preview shows lines old → new, and a catalog row is matched by its code', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { as } = await world(app, testApp, database);
+  const reference = `L${randomUUID().slice(0, 6)}`;
+  const seed = await upload(
+    as.lan!,
+    'A',
+    await fileOf(A_KEYS, [
+      {
+        referenceNo: reference,
+        title: 'Hàng',
+        'items.product': 'P1',
+        'items.qty': 1,
+      },
+      { referenceNo: reference, 'items.product': 'P2', 'items.qty': 5 },
+      { referenceNo: reference, 'items.product': 'P3', 'items.qty': 7 },
+    ]),
+  );
+  await runImport(as.lan!, seed.body.data!.id);
+  // Line 2 changes its quantity and line 3 is gone; line 1 stays as it was.
+  const update = await upload(
+    as.lan!,
+    'A',
+    await fileOf(A_KEYS, [
+      { referenceNo: reference, 'items.product': 'P1', 'items.qty': 1 },
+      { referenceNo: reference, 'items.product': 'P2', 'items.qty': 4 },
+    ]),
+  );
+  const [item] = await preview(as.lan!, update.body.data!.id, 'updated');
+  expect(item).toMatchObject({
+    key: reference,
+    outcome: 'updated',
+    changes: [],
+  });
+  expect(item!.lines).toEqual([
+    expect.objectContaining({
+      index: 2,
+      kind: 'changed',
+      changes: [{ field: 'qty', before: 5, after: 4 }],
+    }),
+    expect.objectContaining({ index: 3, kind: 'removed' }),
+  ]);
+  await runImport(as.lan!, update.body.data!.id);
+  const document = await byReference(connection, reference);
+  expect(
+    (await linesOf(connection, String(document!.id))).map((line) => [
+      line.product,
+      Number(line.qty),
+    ]),
+  ).toEqual([
+    ['P1', 1],
+    ['P2', 4],
+  ]);
+
+  // A catalog: a code already there updates that record, a new code adds one with that code.
+  const code = `C${randomUUID().slice(0, 6)}`;
+  const first = await upload(
+    as.lan!,
+    'X',
+    await fileOf(['code', 'name'], [{ code, name: 'Tên cũ' }]),
+  );
+  expect(first.body.data?.counts).toMatchObject({ created: 1 });
+  await runImport(as.lan!, first.body.data!.id);
+  const second = await upload(
+    as.lan!,
+    'X',
+    await fileOf(
+      ['code', 'name'],
+      [
+        { code, name: 'Tên mới' },
+        { code: `${code}-2`, name: 'Thêm' },
+      ],
+    ),
+  );
+  expect(second.body.data?.counts).toMatchObject({ created: 1, updated: 1 });
+  const [changed] = await preview(as.lan!, second.body.data!.id, 'updated');
+  expect(changed).toMatchObject({
+    key: code,
+    changes: [{ field: 'name', before: 'Tên cũ', after: 'Tên mới' }],
+  });
+});

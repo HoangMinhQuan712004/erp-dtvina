@@ -85,7 +85,7 @@ export function WorkSteps({ type }: { readonly type: string }): ReactElement | n
                 </span>
                 <span className='text-sm text-muted-foreground break-words'>
                   {t('assignment.steps.when', {
-                    status: t(`process.transitions.${step.on}`, {
+                    status: t(`documents.statuses.${step.on}`, {
                       defaultValue: step.on,
                     }),
                   })}

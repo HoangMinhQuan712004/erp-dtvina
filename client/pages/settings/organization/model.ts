@@ -440,7 +440,8 @@ export function orgErrorKey(error: unknown): string | undefined {
 }
 
 /** The tabs of a selected unit, in order; the tab lives in `?tab=`. */
-export const DETAIL_TABS = ['overview', 'members', 'roles'] as const;
+// 'work' is the unit's "Nhận việc" (assignment.md, phase 10).
+export const DETAIL_TABS = ['overview', 'members', 'roles', 'work'] as const;
 export type DetailTab = (typeof DETAIL_TABS)[number];
 
 export type CodeProblem = 'EMPTY' | 'TOO_LONG' | 'BAD_START' | 'BAD_CHARACTERS';

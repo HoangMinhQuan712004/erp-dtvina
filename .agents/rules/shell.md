@@ -57,7 +57,9 @@ Features and extensions belongs in System settings under the System category, al
 - a Browser notifications item linking to `/account/push-devices` (`client/pages/account/push-devices.tsx`, which mounts the plugin's `PushPreferences`);
 - sign-out first calls the plugin's `unsubscribeDevice` and stops with a localized toast if it fails, as the plugin requires, so a shared computer stops receiving the previous person's notifications. A 404 (device already removed elsewhere) is treated as already removed.
 
-Keep both when upgrading the shell. Server side: `server/config/push.ts` is wired into `server/config/index.ts`, `push.privateKey` in `config.yml` is the persistent VAPID key (changing it makes every browser subscribe again), and `notification.channels.webPush` has `type: web-push`. Push only subscribes over HTTPS or on localhost.
+A third item, marked `Application change (phase 12)`, links to `/excel`, the person's own Excel exports and imports ([import-export.md](import-export.md)).
+
+Keep all three when upgrading the shell. Server side: `server/config/push.ts` is wired into `server/config/index.ts`, `push.privateKey` in `config.yml` is the persistent VAPID key (changing it makes every browser subscribe again), and `notification.channels.webPush` has `type: web-push`. Push only subscribes over HTTPS or on localhost.
 
 ## Brand watermark
 

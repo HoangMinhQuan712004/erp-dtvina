@@ -16,9 +16,11 @@ import { ServiceProvider, type ServiceToken } from '@nocobase/service-provider';
 
 import { channelsOf } from '../approval/notify.js';
 import { approvalServiceToken } from '../approval/service.js';
+import { assignmentServiceToken } from '../assignment/service.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { organizationServiceToken } from '../organization/service.js';
 import {
   RecordCommentService,
   recordCommentServiceToken,
@@ -90,6 +92,20 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
           comments: () => container.resolve(recordCommentServiceToken),
           audit: () => optional(auditServiceToken),
           approval: () => optional(approvalServiceToken),
+          work: () => optional(assignmentServiceToken),
+          organization: () => optional(organizationServiceToken),
+          people: async (ids) => {
+            const users = optional(userAdministrationServiceToken);
+            const names = new Map<string, string>();
+            if (!users || !ids.length) return names;
+            const page = await users.list({
+              userIds: [...ids],
+              pageSize: ids.length,
+              kind: 'all',
+            });
+            for (const user of page.items) names.set(user.id, user.name);
+            return names;
+          },
         }),
     );
   }

@@ -550,8 +550,8 @@ function ReasonDialog({
   );
 }
 
-/** "Tách dòng": the lines picked become an item of their own; some, never all. */
-function SplitDialog({
+/** "Tách dòng": the lines picked become an item of their own; some, never all. Hàng chờ's actions open it too. */
+export function SplitDialog({
   open,
   onOpenChange,
   lines,

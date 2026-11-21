@@ -397,6 +397,77 @@ test('the page bundle: permissions by grant and status, a forbidden neighbour, t
   // Without N1, its fields are not on the record.
   expect(hung.record).not.toHaveProperty('amount');
 
+  // Where the part's work stands (assignment.md, "Giao diện"): one item waiting in a queue to be dispatched, one given
+  // to Khoa and past its deadline, and a finished one that is not shown. Rows written directly: phase 10's own flow
+  // is tested in assignment.test.ts.
+  const now = new Date();
+  const item = (id: string, values: Record<string, unknown>) => ({
+    id,
+    stepId: 'A.b',
+    stepVersionId: 'v1',
+    sourceType: 'A',
+    sourceId: docs.a,
+    sourceNumber: null,
+    targetType: 'B',
+    lineIds: null,
+    queueKind: 'dispatch',
+    holderUnitId: null,
+    assigneeId: null,
+    unitPath: null,
+    seq: 1,
+    arrivedAt: now,
+    createdAt: now,
+    updatedAt: now,
+    ...values,
+  });
+  const workIds = [randomUUID(), randomUUID(), randomUUID()];
+  await connection.query
+    .insertInto('workItems')
+    .values([
+      item(workIds[0]!, {
+        status: 'assigned',
+        assigneeId: w.ids.khoa,
+        assignedAt: now,
+        dueAt: new Date(now.getTime() - 3_600_000),
+      }),
+      item(workIds[1]!, { status: 'queued' }),
+      item(workIds[2]!, { status: 'done', doneAt: now }),
+    ])
+    .execute();
+  try {
+    const working = (
+      await api<Bundle>(w.as.lan, `/documents/A/records/${docs.a}/page`)
+    ).body.data!;
+    expect(working.related.pending).toEqual([
+      expect.objectContaining({
+        key: 'b',
+        work: [
+          {
+            status: 'queued',
+            queueKind: 'dispatch',
+            unit: null,
+            assignee: null,
+            dueAt: null,
+            overdue: false,
+          },
+          {
+            status: 'assigned',
+            queueKind: 'dispatch',
+            unit: null,
+            assignee: 'Người khoa',
+            dueAt: expect.any(String),
+            overdue: true,
+          },
+        ],
+      }),
+    ]);
+  } finally {
+    await connection.query
+      .deleteFrom('workItems')
+      .where('id', 'in', workIds)
+      .execute();
+  }
+
   // B's page names A above it.
   const b = (await api<Bundle>(w.as.lan, `/documents/B/records/${docs.b}/page`))
     .body.data!;

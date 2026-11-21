@@ -39,7 +39,9 @@ const excelRoutes: AppClientRouteContribution = defineAppRoutes([
     auth: 'required',
     name: 'excelImport',
     path: '/excel/import/:type',
-    breadcrumb: { title: 'excel.import.titlePlain', parent: '/excel' },
+    // The trail "Nhập và xuất Excel › Nhập <loại>" is set by the page (`usePageBreadcrumb`): a route breadcrumb
+    // names no parent outside its URL tree.
+    breadcrumb: { title: 'excel.import.titlePlain' },
     componentLoader: () => import('./import.js'),
   },
   {

@@ -35,6 +35,7 @@ import {
   type OrgUnitRow,
 } from './model.js';
 import type { UnitActions } from './unit-actions.js';
+import { UnitIntakeTab } from './unit-intake.js';
 import { UnitMembers } from './unit-members.js';
 import { UnitMenu } from './unit-menu.js';
 import { UnitRoles } from './unit-roles.js';
@@ -342,6 +343,15 @@ export function UnitDetail({
             ) : null}
           </TabsContent>
         ) : null}
+        <TabsContent value='work' className='pt-4'>
+          {shownTab === 'work' ? (
+            <UnitIntakeTab
+              key={unit.id}
+              unit={unit}
+              canUpdate={canUpdate && unit.active}
+            />
+          ) : null}
+        </TabsContent>
       </Tabs>
     </div>
   );

@@ -83,7 +83,8 @@ export default function ProcessRunDrawer(): ReactElement {
   const transitionTitle = (name: string) =>
     t(
       description?.transitions.find((item) => item.name === name)?.title ??
-        `process.transitions.${name}`,
+        // `$create` is the lifecycle's own first entry, not a declared step.
+        `process.transitions.${name === '$create' ? 'create' : name}`,
       {
         defaultValue: name,
       },
@@ -263,7 +264,8 @@ export default function ProcessRunDrawer(): ReactElement {
             }
             renderDiagram={({ current, history }) =>
               description ? (
-                <div className='h-[22rem] min-w-0 overflow-hidden rounded-md border bg-background'>
+                // Sized by the diagram itself (autoHeight), so every step shows.
+                <div className='min-w-0'>
                   <LifecycleDiagram
                     description={description}
                     presentation='process'
@@ -281,7 +283,6 @@ export default function ProcessRunDrawer(): ReactElement {
                       from: entry.from,
                       to: entry.to,
                     }))}
-                    className='h-full'
                   />
                 </div>
               ) : (

@@ -233,6 +233,13 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
           tone: toneOf(item.targetType),
         },
         lineIds: item.lineIds,
+        // Whether the module lets this work be split by lines ("Tách dòng" in Hàng chờ's actions).
+        splitLines: Boolean(
+          registry
+            .get(item.sourceType)
+            ?.processModel.parts.find((part) => part.type === item.targetType)
+            ?.work?.splitLines,
+        ),
         unit: item.holderUnitId
           ? {
               id: item.holderUnitId,
