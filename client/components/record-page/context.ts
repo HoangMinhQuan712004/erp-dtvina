@@ -1,0 +1,54 @@
+import type { LucideIcon } from 'lucide-react';
+import { createContext, useContext, type ReactNode } from 'react';
+
+import type { RecordPageBundle } from './model.js';
+
+/** One number of "Tóm tắt", declared by the type (record-page.md, block 1). */
+export interface RecordSummaryItem {
+  readonly label: string;
+  readonly value: ReactNode;
+}
+
+/** An icon of "Thao tác nhanh": the label is its tooltip and its accessible name. */
+export interface RecordQuickAction {
+  readonly key: string;
+  readonly label: string;
+  readonly icon: LucideIcon;
+  readonly onSelect: () => void;
+  readonly disabled?: boolean;
+}
+
+/** What a record page tells everything inside it: the tab contents, the blocks and the type's own pieces. */
+export interface RecordPageContextValue {
+  readonly bundle: RecordPageBundle;
+  /** The record's name as the header and "Tóm tắt" show it. */
+  readonly title: ReactNode;
+  readonly summary: readonly RecordSummaryItem[];
+  readonly quickActions: readonly RecordQuickAction[];
+  /**
+   * The person may change the record now: their permission and, for a document, a draft or a returned one. A
+   * document in review (Chờ duyệt) or later reads only (record-page.md, "Xem và sửa").
+   */
+  readonly editable: boolean;
+  /** The field errors of the last save, by field; the type's form shows each beside its field. */
+  readonly errors: Readonly<Record<string, string>>;
+  /** Reads the record and its blocks again, such as after a step. */
+  readonly reload: () => void;
+  /** Changes after every reload, for blocks that read on their own (Tiến trình duyệt). */
+  readonly refreshKey: number;
+  /** The page of another record, or the search page when its type has no record page yet. */
+  readonly linkTo: (type: string, id: string, number?: string | null) => string;
+  /** A field's name as a person reads it. */
+  readonly fieldLabel: (field: string) => string;
+}
+
+export const RecordPageContext = createContext<RecordPageContextValue | null>(
+  null,
+);
+
+/** Inside a record page's tabs and blocks: the record and what the page knows about it. */
+export function useRecordPage(): RecordPageContextValue {
+  const value = useContext(RecordPageContext);
+  if (!value) throw new Error('useRecordPage() is used outside a RecordPage.');
+  return value;
+}

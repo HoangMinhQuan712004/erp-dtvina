@@ -1,0 +1,1695 @@
+import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { Knex } from 'knex';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
+
+import type { AuditService } from '../audit/service.js';
+import { CODE_PATTERN, LEGACY_UNIT_CODE_PATTERN } from '../shared/codes.js';
+import { memoizePerRequest } from '../telemetry/request-store.js';
+import {
+  ancestorsOf,
+  AUTO_MODES,
+  buildSnapshot,
+  INTAKE_MODES,
+  type AutoMode,
+  type IntakeMode,
+  createsCycle,
+  descendantsOf,
+  type OrgMembership,
+  type OrgSnapshot,
+  type OrgUnit,
+} from './tree.js';
+
+export const ORG_TABLES = {
+  units: 'orgUnits',
+  deputies: 'orgUnitDeputies',
+  memberships: 'orgMemberships',
+  state: 'orgState',
+  dispatchers: 'orgUnitDispatchers',
+  autoAssignees: 'orgUnitAutoAssignees',
+} as const;
+/** The unit row is locked through the transaction's knex by its physical name (round robin's position). */
+const UNITS_TABLE = 'org_units';
+
+/**
+ * A unit code as it may name an existing unit: codes made before the shared rule may hold capitals. A new code follows
+ * `CODE_PATTERN` (server/shared/codes.ts); a code never changes once created.
+ */
+export const UNIT_CODE_PATTERN = LEGACY_UNIT_CODE_PATTERN;
+
+export type OrgErrorReason =
+  | 'UNIT_NOT_FOUND'
+  | 'UNIT_EXISTS'
+  | 'INVALID_UNIT_CODE'
+  | 'PARENT_NOT_FOUND'
+  | 'PARENT_CYCLE'
+  | 'USER_NOT_FOUND'
+  | 'MEMBER_NOT_FOUND'
+  | 'HEAD_IS_DEPUTY'
+  | 'MOVE_TARGET_INVALID'
+  | 'PRIMARY_NOT_UNIQUE'
+  | 'INTAKE_INVALID';
+
+/** A refusal the routes turn into an `ApiError` with this reason, which the page translates. */
+export class OrgError extends Error {
+  constructor(
+    readonly reason: OrgErrorReason,
+    message: string,
+    /** The input field the refusal is about, for a field violation. */
+    readonly field?: string,
+  ) {
+    super(message);
+    this.name = 'OrgError';
+  }
+}
+
+export interface CreateUnitInput {
+  readonly id: string;
+  readonly title: string;
+  readonly parentId?: string | null;
+  readonly headId?: string | null;
+  readonly deputyIds?: readonly string[];
+  readonly sortOrder?: number;
+  /** One of the identity tone names, or null to hash it from the code; the route checks the name. */
+  readonly tone?: string | null;
+}
+
+export interface UpdateUnitInput {
+  readonly title?: string;
+  readonly parentId?: string | null;
+  readonly headId?: string | null;
+  readonly deputyIds?: readonly string[];
+  readonly sortOrder?: number;
+  readonly tone?: string | null;
+}
+
+/** What a write did: the users whose inherited access may have changed, already notified to refresh. */
+export interface OrgWriteResult {
+  readonly changedUsers: readonly string[];
+  /**
+   * When the write made a unit someone's primary unit: the primary unit it replaced, per person (null when they had
+   * none), so the page can say which unit stopped being primary (UX review F22).
+   */
+  readonly replacedPrimary?: readonly {
+    readonly userId: string;
+    readonly unitId: string | null;
+    readonly title: string | null;
+  }[];
+}
+
+/** Where a moved unit goes, relative to `targetId`: as its last child, or just before or after it among its siblings. */
+export type MovePosition = 'into' | 'before' | 'after';
+
+/** One unit of a person, as `setUserUnits` replaces them. */
+export interface UserUnitInput {
+  readonly unitId: string;
+  readonly primary?: boolean;
+  readonly title?: string | null;
+}
+
+/** Why a unit cannot be deleted: it is or was in use (build-decisions.md, "Sửa sau rà soát UX", deletion policy). */
+export type UnitUseReason =
+  | 'HAS_CHILDREN'
+  | 'HAS_PEOPLE'
+  | 'HAD_PEOPLE'
+  | 'HAS_ROLE_ASSIGNMENTS'
+  | 'HAS_DOCUMENTS'
+  | 'HAS_NUMBER_COUNTERS'
+  | 'HAS_WORK'
+  | 'UNIT_NOT_FOUND';
+
+export interface UnitDeletion {
+  readonly id: string;
+  readonly title: string | null;
+  readonly deletable: boolean;
+  readonly reasons: readonly UnitUseReason[];
+  /** For a unit that cannot be deleted: whether it can still be turned off instead. */
+  readonly archivable: boolean;
+}
+
+interface PermissionNotifier {
+  withTransaction(transaction: DatabaseConnection): {
+    notifyAssignmentsChanged(subject: {
+      type: string;
+      id: string;
+    }): Promise<void>;
+    listAssignments(): Promise<
+      readonly { subject: { type: string; id: string } }[]
+    >;
+  };
+}
+
+const truthy = (value: unknown) =>
+  value === true || value === 1 || value === '1';
+
+/** Whether a unit's own trail row shows it once had a member, a head or a deputy. */
+function hadPeople(action: string, changes: unknown): boolean {
+  let value = changes;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value) as unknown;
+    } catch {
+      return false;
+    }
+  }
+  const parsed = (value ?? {}) as {
+    fields?: Record<string, { to?: unknown }>;
+    rows?: Record<string, { added?: readonly unknown[] }>;
+  };
+  if (action === 'org.memberAdd')
+    return Boolean(parsed.rows?.members?.added?.length);
+  return (
+    Boolean(parsed.fields?.headId?.to) ||
+    Boolean(parsed.rows?.deputies?.added?.length)
+  );
+}
+
+/** A unit as the database returns it; SQLite answers booleans as 0 and 1. */
+interface UnitRecord {
+  readonly id: string;
+  readonly title: string;
+  readonly parentId: string | null;
+  readonly headId: string | null;
+  readonly sortOrder: number | string | null;
+  readonly active: boolean | number | string;
+  readonly tone?: string | null;
+  readonly intakeMode?: string | null;
+  readonly intakeAssigneeId?: string | null;
+  readonly intakeAutoMode?: string | null;
+}
+
+const unitRow = (row: UnitRecord): OrgUnit => ({
+  id: row.id,
+  title: row.title,
+  parentId: row.parentId ?? null,
+  headId: row.headId ?? null,
+  sortOrder: Number(row.sortOrder ?? 0),
+  active: truthy(row.active),
+  tone: typeof row.tone === 'string' && row.tone ? row.tone : null,
+  ...(row.intakeMode
+    ? {
+        intake: {
+          mode: (INTAKE_MODES as readonly string[]).includes(row.intakeMode)
+            ? (row.intakeMode as IntakeMode)
+            : 'dispatch',
+          assigneeId: row.intakeAssigneeId ?? null,
+          autoMode: (AUTO_MODES as readonly string[]).includes(
+            row.intakeAutoMode ?? '',
+          )
+            ? (row.intakeAutoMode as AutoMode)
+            : null,
+        },
+      }
+    : {}),
+});
+
+/** What `setIntake` takes: the whole intake of a unit (assignment.md, tab "Nhận việc"). */
+export interface IntakeInput {
+  readonly mode: IntakeMode;
+  readonly assigneeId?: string | null;
+  readonly autoMode?: AutoMode | null;
+  /** Dispatchers besides the head and deputies. */
+  readonly dispatcherIds?: readonly string[];
+  /** Who Chia tự động deals to, in order; empty for every member. */
+  readonly autoAssigneeIds?: readonly string[];
+}
+
+/**
+ * The organisation (docs/design/organization.md). Reads come from one in-memory snapshot per version: a request reads
+ * the version row once and reloads the tree only when another write raised it. Every write runs in one transaction that
+ * raises the version, records the audit trail and asks the affected users' clients to refresh after the commit.
+ */
+export class OrganizationService {
+  private cached?: OrgSnapshot;
+
+  constructor(
+    private readonly database: DatabaseManager,
+    private readonly audit: () => AuditService | undefined,
+    private readonly users: () => UserAdministrationService | undefined,
+    private readonly permissions: () => PermissionNotifier | undefined,
+  ) {}
+
+  /** The current snapshot: at most one version read per request, and a reload only after a write. */
+  snapshot(): Promise<OrgSnapshot> {
+    return memoizePerRequest('erp2.org.snapshot', async () => {
+      const connection = this.database.connection();
+      const version = await this.versionOf(connection);
+      if (this.cached?.version === version) return this.cached;
+      const snapshot = await this.load(connection, version);
+      // Another request may have loaded a newer one meanwhile; keep the newest.
+      if (!this.cached || this.cached.version <= snapshot.version)
+        this.cached = snapshot;
+      return snapshot;
+    });
+  }
+
+  /**
+   * The snapshot last loaded, without a read: for code that may not query, such as the audit row written inside a
+   * caller's transaction. Current after any `snapshot()` of the same request; undefined before the first load.
+   */
+  peek(): OrgSnapshot | undefined {
+    return this.cached;
+  }
+
+  /** A fresh snapshot read through `connection`, for checks inside a transaction; never cached. */
+  async snapshotIn(connection: DatabaseConnection): Promise<OrgSnapshot> {
+    return this.load(connection, await this.versionOf(connection));
+  }
+
+  private async versionOf(connection: DatabaseConnection): Promise<number> {
+    const row = await connection.query
+      .selectFrom(ORG_TABLES.state)
+      .select('version')
+      .where('id', '=', 1)
+      .executeTakeFirst<{ version: unknown }>();
+    return Number(row?.version ?? 0);
+  }
+
+  private async load(
+    connection: DatabaseConnection,
+    version: number,
+  ): Promise<OrgSnapshot> {
+    const [units, deputies, memberships, dispatchers, autoAssignees] =
+      await Promise.all([
+        connection.query
+          .selectFrom(ORG_TABLES.units)
+          .select([
+            'id',
+            'title',
+            'parentId',
+            'headId',
+            'sortOrder',
+            'active',
+            'tone',
+            'intakeMode',
+            'intakeAssigneeId',
+            'intakeAutoMode',
+          ])
+          .execute<UnitRecord>(),
+        connection.query
+          .selectFrom(ORG_TABLES.deputies)
+          .select(['unitId', 'userId'])
+          .execute<{ unitId: unknown; userId: unknown }>(),
+        connection.query
+          .selectFrom(ORG_TABLES.memberships)
+          .select(['unitId', 'userId', 'isPrimary', 'title'])
+          .execute<{
+            unitId: unknown;
+            userId: unknown;
+            isPrimary: unknown;
+            title: unknown;
+          }>(),
+        connection.query
+          .selectFrom(ORG_TABLES.dispatchers)
+          .select(['unitId', 'userId'])
+          .execute<{ unitId: unknown; userId: unknown }>(),
+        connection.query
+          .selectFrom(ORG_TABLES.autoAssignees)
+          .select(['unitId', 'userId', 'sortOrder'])
+          .execute<{ unitId: unknown; userId: unknown; sortOrder: unknown }>(),
+      ]);
+    return buildSnapshot({
+      dispatchers: dispatchers.map((row) => ({
+        unitId: String(row.unitId),
+        userId: String(row.userId),
+      })),
+      autoAssignees: autoAssignees.map((row) => ({
+        unitId: String(row.unitId),
+        userId: String(row.userId),
+        sortOrder: Number(row.sortOrder ?? 0),
+      })),
+      version,
+      units: units.map(unitRow),
+      deputies: deputies.map((row) => ({
+        unitId: String(row.unitId),
+        userId: String(row.userId),
+      })),
+      memberships: memberships.map((row): OrgMembership => ({
+        unitId: String(row.unitId),
+        userId: String(row.userId),
+        isPrimary: truthy(row.isPrimary),
+        title: typeof row.title === 'string' && row.title ? row.title : null,
+      })),
+    });
+  }
+
+  private async bumpVersion(transaction: DatabaseConnection): Promise<void> {
+    const current = await this.versionOf(transaction);
+    const updated = await transaction.query
+      .updateTable(ORG_TABLES.state)
+      .set({ version: current + 1 })
+      .where('id', '=', 1)
+      .execute();
+    if (!updated.updatedCount)
+      await transaction.query
+        .insertInto(ORG_TABLES.state)
+        .values({ id: 1, version: current + 1 })
+        .execute();
+  }
+
+  /** Users that exist and are enabled, checked through the transaction; otherwise `USER_NOT_FOUND`. */
+  private async assertUsers(
+    transaction: DatabaseConnection,
+    ids: readonly string[],
+  ): Promise<void> {
+    const service = this.users()?.withConnection(transaction);
+    if (!service) return;
+    for (const id of new Set(ids)) {
+      const user = await service.get(id);
+      if (!user || user.disabledAt)
+        throw new OrgError('USER_NOT_FOUND', `User ${id} does not exist.`);
+    }
+  }
+
+  private unitOf(snapshot: OrgSnapshot, id: string): OrgUnit {
+    const unit = snapshot.units.get(id);
+    if (!unit) throw new OrgError('UNIT_NOT_FOUND', `Unit ${id} not found.`);
+    return unit;
+  }
+
+  /** People whose inherited access follows the units given: members, heads and deputies of each. */
+  private peopleOf(snapshot: OrgSnapshot, unitIds: Iterable<string>): string[] {
+    const people = new Set<string>();
+    for (const id of unitIds) {
+      for (const row of snapshot.members.get(id) ?? []) people.add(row.userId);
+      for (const user of snapshot.deputies.get(id) ?? []) people.add(user);
+      const head = snapshot.units.get(id)?.headId;
+      if (head) people.add(head);
+    }
+    return [...people];
+  }
+
+  /** Raises the version and asks each user's clients to reload their permissions once the transaction commits. */
+  private async finish(
+    transaction: DatabaseConnection,
+    changedUsers: Iterable<string>,
+  ): Promise<OrgWriteResult> {
+    await this.bumpVersion(transaction);
+    const users = [...new Set(changedUsers)];
+    const notifier = this.permissions()?.withTransaction(transaction);
+    if (notifier)
+      for (const id of users)
+        await notifier.notifyAssignmentsChanged({ type: 'user', id });
+    return { changedUsers: users };
+  }
+
+  private async record(
+    transaction: DatabaseConnection,
+    input: Parameters<AuditService['record']>[1],
+  ): Promise<void> {
+    await this.audit()?.record(transaction, input);
+  }
+
+  /** Display names of people, read through the transaction in pages of 100; an unknown id is left out. */
+  private async namesIn(
+    transaction: DatabaseConnection,
+    ids: Iterable<string>,
+  ): Promise<Map<string, string>> {
+    const wanted = [...new Set(ids)];
+    const names = new Map<string, string>();
+    const service = this.users()?.withConnection(transaction);
+    if (!service) return names;
+    for (let at = 0; at < wanted.length; at += 100) {
+      const page = await service.list({
+        userIds: wanted.slice(at, at + 100),
+        kind: 'all',
+        pageSize: 100,
+      });
+      for (const user of page.items) names.set(user.id, user.name);
+    }
+    return names;
+  }
+
+  /**
+   * One trail row per person whose roles may change because of a unit's members, head or deputies. The row names the
+   * person (`objectLabel`) and the unit, so the permission trail reads "An: became deputy of Phòng 2" (UX review F20).
+   */
+  private async recordAccessChange(
+    transaction: DatabaseConnection,
+    unit: OrgUnit,
+    changes: readonly { userId: string; change: string }[],
+  ): Promise<void> {
+    if (!changes.length) return;
+    const names = await this.namesIn(
+      transaction,
+      changes.map((item) => item.userId),
+    );
+    for (const { userId, change } of changes)
+      await this.record(transaction, {
+        category: 'admin',
+        action: 'permission.orgChange',
+        objectType: 'user',
+        objectId: userId,
+        ...(names.has(userId) ? { objectLabel: names.get(userId) } : {}),
+        changes: {
+          details: { unitId: unit.id, unitTitle: unit.title, change },
+        },
+        links: [{ type: 'orgUnit', id: unit.id }],
+      });
+  }
+
+  private async writeDeputies(
+    transaction: DatabaseConnection,
+    unitId: string,
+    added: readonly string[],
+    removed: readonly string[],
+  ): Promise<void> {
+    for (const userId of removed)
+      await transaction.query
+        .deleteFrom(ORG_TABLES.deputies)
+        .where('unitId', '=', unitId)
+        .where('userId', '=', userId)
+        .execute();
+    for (const userId of added)
+      await transaction.query
+        .insertInto(ORG_TABLES.deputies)
+        .values({ unitId, userId })
+        .execute();
+  }
+
+  /** A person cannot head a unit and deputise in it at once (UX review F12). */
+  private assertHeadNotDeputy(
+    headId: string | null | undefined,
+    deputyIds: readonly string[],
+  ): void {
+    if (headId && deputyIds.includes(headId))
+      throw new OrgError(
+        'HEAD_IS_DEPUTY',
+        'The head of a unit cannot also be one of its deputies.',
+        'deputyIds',
+      );
+  }
+
+  async createUnit(input: CreateUnitInput): Promise<OrgWriteResult> {
+    if (!CODE_PATTERN.test(input.id))
+      throw new OrgError(
+        'INVALID_UNIT_CODE',
+        'The unit code is not valid.',
+        'id',
+      );
+    this.assertHeadNotDeputy(input.headId, input.deputyIds ?? []);
+    return this.database.connection().transaction(async (transaction) => {
+      const snapshot = await this.snapshotIn(transaction);
+      // Codes are unique ignoring case: data scopes match `|code|` with LIKE, which ignores case on SQLite and MySQL
+      // (server/documents/registry.ts, `INTERNAL_COLUMNS`), so `P1` and `p1` would share a scope there.
+      const lower = input.id.toLowerCase();
+      if ([...snapshot.units.keys()].some((id) => id.toLowerCase() === lower))
+        throw new OrgError('UNIT_EXISTS', `Unit ${input.id} already exists.`);
+      const parentId = input.parentId ?? null;
+      if (parentId !== null && !snapshot.units.has(parentId))
+        throw new OrgError('PARENT_NOT_FOUND', `Unit ${parentId} not found.`);
+      const deputies = [...new Set(input.deputyIds ?? [])];
+      await this.assertUsers(transaction, [
+        ...(input.headId ? [input.headId] : []),
+        ...deputies,
+      ]);
+      const now = new Date();
+      const unit: OrgUnit = {
+        id: input.id,
+        title: input.title,
+        parentId,
+        headId: input.headId ?? null,
+        sortOrder: input.sortOrder ?? 0,
+        active: true,
+        tone: input.tone ?? null,
+      };
+      await transaction.query
+        .insertInto(ORG_TABLES.units)
+        .values({ ...unit, createdAt: now, updatedAt: now })
+        .execute();
+      await this.writeDeputies(transaction, unit.id, deputies, []);
+      await this.record(transaction, {
+        category: 'admin',
+        action: 'org.unitCreate',
+        objectType: 'orgUnit',
+        objectId: unit.id,
+        objectLabel: unit.title,
+        changes: {
+          fields: {
+            title: { from: null, to: unit.title },
+            parentId: { from: null, to: unit.parentId },
+            headId: { from: null, to: unit.headId },
+            ...(unit.tone ? { tone: { from: null, to: unit.tone } } : {}),
+          },
+          ...(deputies.length
+            ? {
+                rows: {
+                  deputies: { added: deputies, removed: [], changed: [] },
+                },
+              }
+            : {}),
+        },
+      });
+      const people = [...(unit.headId ? [unit.headId] : []), ...deputies];
+      await this.recordAccessChange(transaction, unit, [
+        ...(unit.headId ? [{ userId: unit.headId, change: 'headAdded' }] : []),
+        ...deputies.map((userId) => ({ userId, change: 'deputyAdded' })),
+      ]);
+      return this.finish(transaction, people);
+    });
+  }
+
+  async updateUnit(
+    id: string,
+    input: UpdateUnitInput,
+  ): Promise<OrgWriteResult> {
+    return this.database.connection().transaction(async (transaction) => {
+      const snapshot = await this.snapshotIn(transaction);
+      const before = this.unitOf(snapshot, id);
+      const parentId =
+        input.parentId === undefined ? before.parentId : input.parentId;
+      if (parentId !== before.parentId) {
+        if (parentId !== null && !snapshot.units.has(parentId))
+          throw new OrgError('PARENT_NOT_FOUND', `Unit ${parentId} not found.`);
+        if (createsCycle(snapshot, id, parentId))
+          throw new OrgError(
+            'PARENT_CYCLE',
+            'A unit cannot sit under itself or under a unit below it.',
+          );
+      }
+      const headId = input.headId === undefined ? before.headId : input.headId;
+      const oldDeputies = snapshot.deputies.get(id) ?? [];
+      const newDeputies =
+        input.deputyIds === undefined
+          ? oldDeputies
+          : [...new Set(input.deputyIds)];
+      // Checked on the result, so naming the deputy head without dropping them from the deputies is refused too. Only
+      // when the head or the deputies change: a unit saved that way before the rule keeps its other fields editable.
+      if (input.headId !== undefined || input.deputyIds !== undefined)
+        this.assertHeadNotDeputy(headId, newDeputies);
+      const addedDeputies = newDeputies.filter((u) => !oldDeputies.includes(u));
+      const removedDeputies = oldDeputies.filter(
+        (u) => !newDeputies.includes(u),
+      );
+      await this.assertUsers(transaction, [
+        ...(headId && headId !== before.headId ? [headId] : []),
+        ...addedDeputies,
+      ]);
+      const after: OrgUnit = {
+        ...before,
+        title: input.title ?? before.title,
+        parentId,
+        headId,
+        sortOrder: input.sortOrder ?? before.sortOrder,
+        tone: input.tone === undefined ? (before.tone ?? null) : input.tone,
+      };
+      const fields: Record<string, { from: unknown; to: unknown }> = {};
+      for (const key of ['title', 'parentId', 'headId', 'sortOrder'] as const)
+        if (before[key] !== after[key])
+          fields[key] = { from: before[key], to: after[key] };
+      if ((before.tone ?? null) !== after.tone)
+        fields.tone = { from: before.tone ?? null, to: after.tone };
+      if (
+        !Object.keys(fields).length &&
+        !addedDeputies.length &&
+        !removedDeputies.length
+      )
+        return { changedUsers: [] };
+      await transaction.query
+        .updateTable(ORG_TABLES.units)
+        .set({
+          title: after.title,
+          parentId: after.parentId,
+          headId: after.headId,
+          sortOrder: after.sortOrder,
+          tone: after.tone ?? null,
+          updatedAt: new Date(),
+        })
+        .where('id', '=', id)
+        .execute();
+      await this.writeDeputies(transaction, id, addedDeputies, removedDeputies);
+      await this.record(transaction, {
+        category: 'admin',
+        action: fields.parentId ? 'org.unitMove' : 'org.unitUpdate',
+        objectType: 'orgUnit',
+        objectId: id,
+        objectLabel: after.title,
+        changes: {
+          ...(Object.keys(fields).length ? { fields } : {}),
+          ...(addedDeputies.length || removedDeputies.length
+            ? {
+                rows: {
+                  deputies: {
+                    added: addedDeputies,
+                    removed: removedDeputies,
+                    changed: [],
+                  },
+                },
+              }
+            : {}),
+        },
+      });
+      const accessChanges = [
+        ...(before.headId !== after.headId && before.headId
+          ? [{ userId: before.headId, change: 'headRemoved' }]
+          : []),
+        ...(before.headId !== after.headId && after.headId
+          ? [{ userId: after.headId, change: 'headAdded' }]
+          : []),
+        ...addedDeputies.map((userId) => ({ userId, change: 'deputyAdded' })),
+        ...removedDeputies.map((userId) => ({
+          userId,
+          change: 'deputyRemoved',
+        })),
+      ];
+      await this.recordAccessChange(transaction, after, accessChanges);
+      const changed = new Set(accessChanges.map((item) => item.userId));
+      // A move changes what every person of the subtree inherits, and the scope of the heads and deputies above.
+      if (fields.parentId)
+        for (const user of this.peopleOf(snapshot, [
+          id,
+          ...descendantsOf(snapshot, id),
+          ...ancestorsOf(snapshot, id),
+          ...(parentId ? [parentId, ...ancestorsOf(snapshot, parentId)] : []),
+        ]))
+          changed.add(user);
+      return this.finish(transaction, changed);
+    });
+  }
+
+  /** Turns a unit on or off. Its subtree follows without its rows changing (organization.md, "Không xoá, chỉ tắt"). */
+  async setActive(id: string, active: boolean): Promise<OrgWriteResult> {
+    return this.database.connection().transaction(async (transaction) => {
+      const snapshot = await this.snapshotIn(transaction);
+      const unit = this.unitOf(snapshot, id);
+      if (unit.active === active) return { changedUsers: [] };
+      await transaction.query
+        .updateTable(ORG_TABLES.units)
+        .set({ active, updatedAt: new Date() })
+        .where('id', '=', id)
+        .execute();
+      await this.record(transaction, {
+        category: 'admin',
+        action: active ? 'org.unitActivate' : 'org.unitDeactivate',
+        objectType: 'orgUnit',
+        objectId: id,
+        objectLabel: unit.title,
+        changes: { fields: { active: { from: !active, to: active } } },
+      });
+      return this.finish(
+        transaction,
+        this.peopleOf(snapshot, [
+          id,
+          ...descendantsOf(snapshot, id),
+          ...ancestorsOf(snapshot, id),
+        ]),
+      );
+    });
+  }
+
+  /** The primary unit a person has now, as the replaced-primary entry of a write result. */
+  private previousPrimary(
+    snapshot: OrgSnapshot,
+    userId: string,
+    newPrimary: string,
+  ): { userId: string; unitId: string | null; title: string | null } | null {
+    const current = (snapshot.membershipsOf.get(userId) ?? []).find(
+      (row) => row.isPrimary,
+    );
+    if (current?.unitId === newPrimary) return null;
+    return {
+      userId,
+      unitId: current?.unitId ?? null,
+      title: current
+        ? (snapshot.units.get(current.unitId)?.title ?? current.unitId)
+        : null,
+    };
+  }
+
+  /**
+   * Adds members. `primary` makes the unit their primary one, clearing any other; `title` sets their job title in the
+   * unit (also for people already in it). The result names, per person, the primary unit this replaced (F22).
+   */
+  async addMembers(
+    unitId: string,
+    userIds: readonly string[],
+    primary = false,
+    title?: string | null,
+  ): Promise<OrgWriteResult> {
+    return this.database.connection().transaction(async (transaction) => {
+      const snapshot = await this.snapshotIn(transaction);
+      const unit = this.unitOf(snapshot, unitId);
+      const current = new Map(
+        (snapshot.members.get(unitId) ?? []).map((row) => [row.userId, row]),
+      );
+      const wanted = [...new Set(userIds)];
+      const added = wanted.filter((id) => !current.has(id));
+      await this.assertUsers(transaction, added);
+      const now = new Date();
+      const replacedPrimary: NonNullable<
+        OrgWriteResult['replacedPrimary']
+      >[number][] = [];
+      for (const userId of added) {
+        // The first unit of a person becomes their primary one.
+        const first = !(snapshot.membershipsOf.get(userId) ?? []).length;
+        const isPrimary = primary || first;
+        if (isPrimary) {
+          const replaced = this.previousPrimary(snapshot, userId, unitId);
+          if (replaced?.unitId) replacedPrimary.push(replaced);
+          await this.clearPrimary(transaction, userId);
+        }
+        await transaction.query
+          .insertInto(ORG_TABLES.memberships)
+          .values({
+            unitId,
+            userId,
+            isPrimary,
+            title: title ?? null,
+            createdAt: now,
+          })
+          .execute();
+      }
+      const kept = wanted.filter((id) => current.has(id));
+      const madePrimary = primary
+        ? kept.filter((id) => !current.get(id)!.isPrimary)
+        : [];
+      for (const userId of madePrimary) {
+        const replaced = this.previousPrimary(snapshot, userId, unitId);
+        if (replaced?.unitId) replacedPrimary.push(replaced);
+        await this.markPrimary(transaction, unitId, userId);
+      }
+      const retitled =
+        title === undefined
+          ? []
+          : kept.filter((id) => (current.get(id)!.title ?? null) !== title);
+      for (const userId of retitled)
+        await transaction.query
+          .updateTable(ORG_TABLES.memberships)
+          .set({ title })
+          .where('unitId', '=', unitId)
+          .where('userId', '=', userId)
+          .execute();
+      if (!added.length && !madePrimary.length && !retitled.length)
+        return { changedUsers: [], replacedPrimary: [] };
+      await this.record(transaction, {
+        category: 'admin',
+        action: 'org.memberAdd',
+        objectType: 'orgUnit',
+        objectId: unitId,
+        objectLabel: unit.title,
+        changes: {
+          rows: {
+            members: {
+              added,
+              removed: [],
+              changed: retitled.map((id) => ({
+                id,
+                fields: {
+                  title: { from: current.get(id)!.title ?? null, to: title },
+                },
+              })),
+            },
+          },
+          ...(primary || replacedPrimary.length
+            ? { details: { primary, madePrimary, replacedPrimary } }
+            : {}),
+        },
+      });
+      await this.recordAccessChange(
+        transaction,
+        unit,
+        added.map((userId) => ({ userId, change: 'memberAdded' })),
+      );
+      return {
+        ...(await this.finish(transaction, added)),
+        replacedPrimary,
+      };
+    });
+  }
+
+  /** Removes one member; see {@link removeMembers}. */
+  async removeMember(unitId: string, userId: string): Promise<OrgWriteResult> {
+    return this.removeMembers(unitId, [userId]);
+  }
+
+  /**
+   * Removes people from a unit in one transaction. A person keeps a primary unit while they belong anywhere: when the
+   * unit was their primary one, the earliest remaining unit takes over. Refused with `MEMBER_NOT_FOUND` when one of
+   * them is not a member, so a stale page changes nothing.
+   */
+  async removeMembers(
+    unitId: string,
+    userIds: readonly string[],
+  ): Promise<OrgWriteResult> {
+    return this.database.connection().transaction(async (transaction) => {
+      const snapshot = await this.snapshotIn(transaction);
+      const unit = this.unitOf(snapshot, unitId);
+      const members = new Map(
+        (snapshot.members.get(unitId) ?? []).map((row) => [row.userId, row]),
+      );
+      const removed = [...new Set(userIds)];
+      const missing = removed.find((id) => !members.has(id));
+      if (missing !== undefined)
+        throw new OrgError(
+          'MEMBER_NOT_FOUND',
+          `${missing} is not a member of this unit.`,
+        );
+      for (const userId of removed)
+        await this.dropMembership(
+          transaction,
+          snapshot,
+          unitId,
+          userId,
+          members.get(userId)!.isPrimary,
+        );
+      await this.record(transaction, {
+        category: 'admin',
+        action: 'org.memberRemove',
+        objectType: 'orgUnit',
+        objectId: unitId,
+        objectLabel: unit.title,
+        changes: {
+          rows: { members: { added: [], removed, changed: [] } },
+        },
+      });
+      await this.recordAccessChange(
+        transaction,
+        unit,
+        removed.map((userId) => ({ userId, change: 'memberRemoved' })),
+      );
+      return this.finish(transaction, removed);
+    });
+  }
+
+  /** Deletes one membership row; a primary one hands primary to the person's earliest remaining unit. */
+  private async dropMembership(
+    transaction: DatabaseConnection,
+    snapshot: OrgSnapshot,
+    unitId: string,
+    userId: string,
+    wasPrimary: boolean,
+    alsoLeaving: ReadonlySet<string> = new Set(),
+  ): Promise<void> {
+    await transaction.query
+      .deleteFrom(ORG_TABLES.memberships)
+      .where('unitId', '=', unitId)
+      .where('userId', '=', userId)
+      .execute();
+    if (!wasPrimary) return;
+    const next = (snapshot.membershipsOf.get(userId) ?? []).find(
+      (row) => row.unitId !== unitId && !alsoLeaving.has(row.unitId),
+    );
+    if (next) await this.markPrimary(transaction, next.unitId, userId);
+  }
+
+  /** Sets a member's job title in a unit; null clears it. Recorded as a change of the unit's members. */
+  async setMemberTitle(
+    unitId: string,
+    userId: string,
+    title: string | null,
+  ): Promise<OrgWriteResult> {
+    return this.database.connection().transaction(async (transaction) => {
+      const snapshot = await this.snapshotIn(transaction);
+      const unit = this.unitOf(snapshot, unitId);
+      const membership = (snapshot.members.get(unitId) ?? []).find(
+        (row) => row.userId === userId,
+      );
+      if (!membership)
+        throw new OrgError('MEMBER_NOT_FOUND', 'Not a member of this unit.');
+      if ((membership.title ?? null) === title) return { changedUsers: [] };
+      await transaction.query
+        .updateTable(ORG_TABLES.memberships)
+        .set({ title })
+        .where('unitId', '=', unitId)
+        .where('userId', '=', userId)
+        .execute();
+      await this.record(transaction, {
+        category: 'admin',
+        action: 'org.unitUpdate',
+        objectType: 'orgUnit',
+        objectId: unitId,
+        objectLabel: unit.title,
+        changes: {
+          rows: {
+            members: {
+              added: [],
+              removed: [],
+              changed: [
+                {
+                  id: userId,
+                  fields: {
+                    title: { from: membership.title ?? null, to: title },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      });
+      // A title is for display: nobody's roles change.
+      await this.bumpVersion(transaction);
+      return { changedUsers: [] };
+    });
+  }
+
+  /**
+   * Replaces the units one person belongs to, from the Users page (UX review F2): units added, removed, retitled and
+   * the primary one, in one transaction, each recorded as the Tổ chức page records it. With no unit marked primary the
+   * current primary unit stays when it is kept, else the first unit listed becomes primary.
+   */
+  async setUserUnits(
+    userId: string,
+    units: readonly UserUnitInput[],
+  ): Promise<OrgWriteResult> {
+    return this.database.connection().transaction(async (transaction) => {
+      const snapshot = await this.snapshotIn(transaction);
+      const wanted = new Map<string, UserUnitInput>();
+      for (const item of units) wanted.set(item.unitId, item);
+      for (const id of wanted.keys()) this.unitOf(snapshot, id);
+      const marked = [...wanted.values()].filter((item) => item.primary);
+      if (marked.length > 1)
+        throw new OrgError(
+          'PRIMARY_NOT_UNIQUE',
+          'A person has one primary unit.',
+          'units',
+        );
+      const current = new Map(
+        (snapshot.membershipsOf.get(userId) ?? []).map((row) => [
+          row.unitId,
+          row,
+        ]),
+      );
+      const added = [...wanted.keys()].filter((id) => !current.has(id));
+      const removed = [...current.keys()].filter((id) => !wanted.has(id));
+      if (added.length) await this.assertUsers(transaction, [userId]);
+      const keptPrimary = [...current.values()].find(
+        (row) => row.isPrimary && wanted.has(row.unitId),
+      )?.unitId;
+      const primary = wanted.size
+        ? (marked[0]?.unitId ?? keptPrimary ?? [...wanted.keys()][0])
+        : null;
+      const replaced =
+        primary !== null
+          ? this.previousPrimary(snapshot, userId, primary)
+          : null;
+      const now = new Date();
+      const removedSet = new Set(removed);
+      for (const unitId of removed)
+        await this.dropMembership(
+          transaction,
+          snapshot,
+          unitId,
+          userId,
+          false,
+          removedSet,
+        );
+      for (const unitId of added)
+        await transaction.query
+          .insertInto(ORG_TABLES.memberships)
+          .values({
+            unitId,
+            userId,
+            isPrimary: false,
+            title: wanted.get(unitId)!.title ?? null,
+            createdAt: now,
+          })
+          .execute();
+      const retitled = [...wanted.values()].filter(
+        (item) =>
+          current.has(item.unitId) &&
+          item.title !== undefined &&
+          (current.get(item.unitId)!.title ?? null) !== (item.title ?? null),
+      );
+      for (const item of retitled)
+        await transaction.query
+          .updateTable(ORG_TABLES.memberships)
+          .set({ title: item.title ?? null })
+          .where('unitId', '=', item.unitId)
+          .where('userId', '=', userId)
+          .execute();
+      if (primary !== null)
+        await this.markPrimary(transaction, primary, userId);
+
+      for (const unitId of added) {
+        const unit = snapshot.units.get(unitId)!;
+        await this.record(transaction, {
+          category: 'admin',
+          action: 'org.memberAdd',
+          objectType: 'orgUnit',
+          objectId: unitId,
+          objectLabel: unit.title,
+          changes: {
+            rows: { members: { added: [userId], removed: [], changed: [] } },
+          },
+        });
+        await this.recordAccessChange(transaction, unit, [
+          { userId, change: 'memberAdded' },
+        ]);
+      }
+      for (const unitId of removed) {
+        const unit = snapshot.units.get(unitId)!;
+        await this.record(transaction, {
+          category: 'admin',
+          action: 'org.memberRemove',
+          objectType: 'orgUnit',
+          objectId: unitId,
+          objectLabel: unit.title,
+          changes: {
+            rows: { members: { added: [], removed: [userId], changed: [] } },
+          },
+        });
+        await this.recordAccessChange(transaction, unit, [
+          { userId, change: 'memberRemoved' },
+        ]);
+      }
+      for (const item of retitled) {
+        const unit = snapshot.units.get(item.unitId)!;
+        await this.record(transaction, {
+          category: 'admin',
+          action: 'org.unitUpdate',
+          objectType: 'orgUnit',
+          objectId: unit.id,
+          objectLabel: unit.title,
+          changes: {
+            rows: {
+              members: {
+                added: [],
+                removed: [],
+                changed: [
+                  {
+                    id: userId,
+                    fields: {
+                      title: {
+                        from: current.get(item.unitId)!.title ?? null,
+                        to: item.title ?? null,
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        });
+      }
+      const before =
+        [...current.values()].find((row) => row.isPrimary)?.unitId ?? null;
+      if (primary !== null && primary !== before) {
+        await this.record(transaction, {
+          category: 'admin',
+          action: 'org.primarySet',
+          objectType: 'user',
+          objectId: userId,
+          objectLabel: primary
+            ? (snapshot.units.get(primary)?.title ?? primary)
+            : undefined,
+          changes: { fields: { primaryUnitId: { from: before, to: primary } } },
+        });
+      }
+      const changed = added.length || removed.length ? [userId] : [];
+      return {
+        ...(await this.finish(transaction, changed)),
+        replacedPrimary: replaced?.unitId ? [replaced] : [],
+      };
+    });
+  }
+
+  /** Makes `unitId` the person's primary unit; the previous one stops being primary in the same transaction. */
+  async setPrimary(unitId: string, userId: string): Promise<OrgWriteResult> {
+    return this.database.connection().transaction(async (transaction) => {
+      const snapshot = await this.snapshotIn(transaction);
+      const unit = this.unitOf(snapshot, unitId);
+      const memberships = snapshot.membershipsOf.get(userId) ?? [];
+      const target = memberships.find((row) => row.unitId === unitId);
+      if (!target)
+        throw new OrgError('MEMBER_NOT_FOUND', 'Not a member of this unit.');
+      if (target.isPrimary) return { changedUsers: [], replacedPrimary: [] };
+      const replaced = this.previousPrimary(snapshot, userId, unitId);
+      const previous = replaced?.unitId ?? null;
+      await this.markPrimary(transaction, unitId, userId);
+      await this.record(transaction, {
+        category: 'admin',
+        action: 'org.primarySet',
+        objectType: 'user',
+        objectId: userId,
+        objectLabel: unit.title,
+        changes: { fields: { primaryUnitId: { from: previous, to: unitId } } },
+      });
+      // The primary unit decides defaults, not access: nobody's roles change.
+      await this.bumpVersion(transaction);
+      return {
+        changedUsers: [],
+        replacedPrimary: replaced?.unitId ? [replaced] : [],
+      };
+    });
+  }
+
+  /**
+   * Moves a unit (UX review F11): `into` makes it the last child of `targetId` (null: the last root); `before` and
+   * `after` put it next to `targetId` among that unit's siblings. The siblings are renumbered 10, 20, 30… in their new
+   * order, so the order is stored rather than left to names. A unit cannot go into itself or below itself.
+   */
+  async moveUnit(
+    id: string,
+    targetId: string | null,
+    position: MovePosition,
+  ): Promise<OrgWriteResult> {
+    return this.database.connection().transaction(async (transaction) => {
+      const snapshot = await this.snapshotIn(transaction);
+      const before = this.unitOf(snapshot, id);
+      if (targetId === id)
+        throw new OrgError(
+          'MOVE_TARGET_INVALID',
+          'A unit cannot be moved next to or into itself.',
+          'targetId',
+        );
+      if (targetId === null && position !== 'into')
+        throw new OrgError(
+          'MOVE_TARGET_INVALID',
+          'Before and after need a unit to stand next to.',
+          'targetId',
+        );
+      const target = targetId === null ? null : snapshot.units.get(targetId);
+      if (targetId !== null && !target)
+        throw new OrgError('PARENT_NOT_FOUND', `Unit ${targetId} not found.`);
+      const parentId =
+        position === 'into' ? targetId : (target!.parentId ?? null);
+      if (parentId !== before.parentId && createsCycle(snapshot, id, parentId))
+        throw new OrgError(
+          'PARENT_CYCLE',
+          'A unit cannot sit under itself or under a unit below it.',
+        );
+      const siblings = (snapshot.children.get(parentId ?? '') ?? []).filter(
+        (child) => child !== id,
+      );
+      const at =
+        position === 'into'
+          ? siblings.length
+          : siblings.indexOf(targetId!) + (position === 'after' ? 1 : 0);
+      const ordered = [...siblings.slice(0, at), id, ...siblings.slice(at)];
+      const now = new Date();
+      const reordered: string[] = [];
+      for (const [index, child] of ordered.entries()) {
+        const sortOrder = (index + 1) * 10;
+        const unit = snapshot.units.get(child)!;
+        if (child === id) {
+          if (unit.sortOrder === sortOrder && unit.parentId === parentId)
+            continue;
+          await transaction.query
+            .updateTable(ORG_TABLES.units)
+            .set({ parentId, sortOrder, updatedAt: now })
+            .where('id', '=', id)
+            .execute();
+          continue;
+        }
+        if (unit.sortOrder === sortOrder) continue;
+        reordered.push(child);
+        await transaction.query
+          .updateTable(ORG_TABLES.units)
+          .set({ sortOrder, updatedAt: now })
+          .where('id', '=', child)
+          .execute();
+      }
+      const newOrder = (ordered.indexOf(id) + 1) * 10;
+      const moved = parentId !== before.parentId;
+      if (!moved && newOrder === before.sortOrder && !reordered.length)
+        return { changedUsers: [] };
+      await this.record(transaction, {
+        category: 'admin',
+        action: moved ? 'org.unitMove' : 'org.unitUpdate',
+        objectType: 'orgUnit',
+        objectId: id,
+        objectLabel: before.title,
+        changes: {
+          fields: {
+            ...(moved
+              ? { parentId: { from: before.parentId, to: parentId } }
+              : {}),
+            ...(newOrder !== before.sortOrder
+              ? { sortOrder: { from: before.sortOrder, to: newOrder } }
+              : {}),
+          },
+          details: {
+            position,
+            targetId,
+            ...(reordered.length ? { reordered } : {}),
+          },
+        },
+      });
+      if (!moved) {
+        await this.bumpVersion(transaction);
+        return { changedUsers: [] };
+      }
+      // As `updateUnit`: a move changes what the subtree inherits and the scope of the heads and deputies above.
+      return this.finish(
+        transaction,
+        this.peopleOf(snapshot, [
+          id,
+          ...descendantsOf(snapshot, id),
+          ...ancestorsOf(snapshot, id),
+          ...(parentId ? [parentId, ...ancestorsOf(snapshot, parentId)] : []),
+        ]),
+      );
+    });
+  }
+
+  /**
+   * Whether each unit could be deleted, and why not (owner's policy, 2026-11-21: a record never used is deleted for
+   * real; a used one is only turned off). A unit is used when it has sub-units (outside the same request), has or had
+   * members, a head or deputies, holds a role, or is named by a document or a number counter. `connection` is the
+   * transaction that deletes, so the answer cannot go stale between check and delete.
+   */
+  async unitDeletions(
+    ids: readonly string[],
+    transaction?: DatabaseConnection,
+  ): Promise<UnitDeletion[]> {
+    const connection = transaction ?? this.database.connection();
+    const snapshot = transaction
+      ? await this.snapshotIn(transaction)
+      : await this.snapshot();
+    const wanted = [...new Set(ids)];
+    const known = wanted.filter((id) => snapshot.units.has(id));
+    const reasons = new Map<string, Set<UnitUseReason>>(
+      wanted.map((id) => [id, new Set<UnitUseReason>()]),
+    );
+    const add = (id: string, reason: UnitUseReason) =>
+      reasons.get(id)?.add(reason);
+    for (const id of wanted)
+      if (!snapshot.units.has(id)) add(id, 'UNIT_NOT_FOUND');
+    for (const id of known) {
+      const unit = snapshot.units.get(id)!;
+      if (
+        (snapshot.members.get(id) ?? []).length ||
+        (snapshot.deputies.get(id) ?? []).length ||
+        unit.headId
+      )
+        add(id, 'HAS_PEOPLE');
+    }
+    if (known.length) {
+      // Past members, heads and deputies: the unit's own trail rows, and the person rows that link it.
+      const history = await connection.query
+        .selectFrom('auditEvents')
+        .select(['objectId', 'action', 'changes'])
+        .where('objectType', '=', 'orgUnit')
+        .where('objectId', 'in', known)
+        .where('action', 'in', [
+          'org.unitCreate',
+          'org.unitUpdate',
+          'org.memberAdd',
+        ])
+        .execute<{ objectId: string; action: string; changes: unknown }>();
+      for (const row of history)
+        if (hadPeople(row.action, row.changes)) add(row.objectId, 'HAD_PEOPLE');
+      const linked = await connection.query
+        .selectFrom('auditLinks')
+        .select(['objectId'])
+        .where('objectType', '=', 'orgUnit')
+        .where('objectId', 'in', known)
+        .execute<{ objectId: string }>();
+      for (const row of linked) add(row.objectId, 'HAD_PEOPLE');
+      const documents = await connection.query
+        .selectFrom('docRegistry')
+        .select(['unitId'])
+        .where('unitId', 'in', known)
+        .groupBy('unitId')
+        .execute<{ unitId: string }>();
+      for (const row of documents) add(row.unitId, 'HAS_DOCUMENTS');
+      const counters = await connection.query
+        .selectFrom('numberingCounters')
+        .select(['unitKey'])
+        .where('unitKey', 'in', known)
+        .groupBy('unitKey')
+        .execute<{ unitKey: string }>();
+      for (const row of counters) add(row.unitKey, 'HAS_NUMBER_COUNTERS');
+      // Work it holds or held (assignment.md): its trail names the unit.
+      const work = await connection.query
+        .selectFrom('workItems')
+        .select(['holderUnitId'])
+        .where('holderUnitId', 'in', known)
+        .groupBy('holderUnitId')
+        .execute<{ holderUnitId: string }>();
+      for (const row of work) add(row.holderUnitId, 'HAS_WORK');
+      const assignments = await this.permissions()
+        ?.withTransaction(connection)
+        .listAssignments();
+      for (const row of assignments ?? [])
+        if (row.subject.type === 'org.unit')
+          add(row.subject.id, 'HAS_ROLE_ASSIGNMENTS');
+    }
+    // A unit whose sub-units are all being deleted with it may go; one with a sub-unit staying may not.
+    const deletable = new Set(known.filter((id) => !reasons.get(id)!.size));
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const id of [...deletable])
+        if (
+          (snapshot.children.get(id) ?? []).some(
+            (child) => !deletable.has(child),
+          )
+        ) {
+          deletable.delete(id);
+          add(id, 'HAS_CHILDREN');
+          changed = true;
+        }
+    }
+    for (const id of known)
+      if (!deletable.has(id) && (snapshot.children.get(id) ?? []).length)
+        add(id, 'HAS_CHILDREN');
+    return wanted.map((id) => {
+      const unit = snapshot.units.get(id);
+      return {
+        id,
+        title: unit?.title ?? null,
+        deletable: deletable.has(id),
+        reasons: [...(reasons.get(id) ?? [])],
+        archivable: Boolean(unit) && !deletable.has(id),
+      };
+    });
+  }
+
+  /**
+   * Deletes the units that were never used, all in one transaction, children before parents; the others are reported
+   * with their reasons and left as they are. Each deleted unit leaves an `org.unitDelete` row with what it was.
+   */
+  async deleteUnits(
+    ids: readonly string[],
+  ): Promise<(UnitDeletion & { readonly deleted: boolean })[]> {
+    return this.database.connection().transaction(async (transaction) => {
+      const snapshot = await this.snapshotIn(transaction);
+      const results = await this.unitDeletions(ids, transaction);
+      const doomed = new Set(
+        results.filter((item) => item.deletable).map((item) => item.id),
+      );
+      // Deepest first, so no unit is deleted while a child still points at it.
+      const depth = (id: string) => ancestorsOf(snapshot, id).length;
+      for (const id of [...doomed].sort((a, b) => depth(b) - depth(a))) {
+        const unit = snapshot.units.get(id)!;
+        for (const table of [ORG_TABLES.dispatchers, ORG_TABLES.autoAssignees])
+          await transaction.query
+            .deleteFrom(table)
+            .where('unitId', '=', id)
+            .execute();
+        await transaction.query
+          .deleteFrom(ORG_TABLES.units)
+          .where('id', '=', id)
+          .execute();
+        await this.record(transaction, {
+          category: 'admin',
+          action: 'org.unitDelete',
+          objectType: 'orgUnit',
+          objectId: id,
+          objectLabel: unit.title,
+          changes: {
+            snapshot: {
+              id,
+              title: unit.title,
+              parentId: unit.parentId,
+              sortOrder: unit.sortOrder,
+              active: unit.active,
+            },
+          },
+        });
+      }
+      if (doomed.size) await this.bumpVersion(transaction);
+      return results.map((item) => ({ ...item, deleted: doomed.has(item.id) }));
+    });
+  }
+
+  /**
+   * Takes a person out of the organisation inside the caller's transaction, when their account is deleted: every
+   * membership, deputy seat and head position goes, each recorded as the Tổ chức page records it. Returns the people
+   * whose access may change; the caller notifies them after commit.
+   */
+  async detachPersonIn(
+    transaction: DatabaseConnection,
+    userId: string,
+  ): Promise<readonly string[]> {
+    const snapshot = await this.snapshotIn(transaction);
+    const memberships = snapshot.membershipsOf.get(userId) ?? [];
+    const headed = snapshot.headOf.get(userId) ?? [];
+    const deputised = snapshot.deputyOf.get(userId) ?? [];
+    // Named dispatcher or auto-assignee seats go with the account, without a trail row each: they are intake settings.
+    for (const table of [ORG_TABLES.dispatchers, ORG_TABLES.autoAssignees])
+      await transaction.query
+        .deleteFrom(table)
+        .where('userId', '=', userId)
+        .execute();
+    if (!memberships.length && !headed.length && !deputised.length) return [];
+    for (const row of memberships) {
+      await transaction.query
+        .deleteFrom(ORG_TABLES.memberships)
+        .where('unitId', '=', row.unitId)
+        .where('userId', '=', userId)
+        .execute();
+      const unit = snapshot.units.get(row.unitId);
+      if (!unit) continue;
+      await this.record(transaction, {
+        category: 'admin',
+        action: 'org.memberRemove',
+        objectType: 'orgUnit',
+        objectId: unit.id,
+        objectLabel: unit.title,
+        changes: {
+          rows: { members: { added: [], removed: [userId], changed: [] } },
+        },
+      });
+      await this.recordAccessChange(transaction, unit, [
+        { userId, change: 'memberRemoved' },
+      ]);
+    }
+    for (const unitId of headed) {
+      await transaction.query
+        .updateTable(ORG_TABLES.units)
+        .set({ headId: null, updatedAt: new Date() })
+        .where('id', '=', unitId)
+        .execute();
+      const unit = snapshot.units.get(unitId)!;
+      await this.record(transaction, {
+        category: 'admin',
+        action: 'org.unitUpdate',
+        objectType: 'orgUnit',
+        objectId: unitId,
+        objectLabel: unit.title,
+        changes: { fields: { headId: { from: userId, to: null } } },
+      });
+      await this.recordAccessChange(transaction, unit, [
+        { userId, change: 'headRemoved' },
+      ]);
+    }
+    for (const unitId of deputised) {
+      await this.writeDeputies(transaction, unitId, [], [userId]);
+      const unit = snapshot.units.get(unitId)!;
+      await this.record(transaction, {
+        category: 'admin',
+        action: 'org.unitUpdate',
+        objectType: 'orgUnit',
+        objectId: unitId,
+        objectLabel: unit.title,
+        changes: {
+          rows: { deputies: { added: [], removed: [userId], changed: [] } },
+        },
+      });
+      await this.recordAccessChange(transaction, unit, [
+        { userId, change: 'deputyRemoved' },
+      ]);
+    }
+    await this.bumpVersion(transaction);
+    return [userId];
+  }
+
+  /**
+   * Sets how a unit takes work (assignment.md, tab "Nhận việc"): its mode, the person of Giao thẳng, the rule and the
+   * people of Chia tự động, and the dispatchers besides the head and deputies. Applies to work arriving after it; an
+   * item already in the queue stays. One transaction, the version raised and an `org.intake` row on the unit.
+   */
+  async setIntake(unitId: string, input: IntakeInput): Promise<OrgWriteResult> {
+    return this.database.connection().transaction(async (transaction) => {
+      const snapshot = await this.snapshotIn(transaction);
+      const unit = this.unitOf(snapshot, unitId);
+      const before = intakeSnapshot(snapshot, unitId);
+      const dispatcherIds = [...new Set(input.dispatcherIds ?? [])];
+      const autoAssigneeIds = [...new Set(input.autoAssigneeIds ?? [])];
+      const assigneeId =
+        input.mode === 'direct' ? (input.assigneeId ?? null) : null;
+      if (input.mode === 'direct' && !assigneeId)
+        throw new OrgError(
+          'INTAKE_INVALID',
+          'Giao thẳng needs the person every item goes to.',
+          'assigneeId',
+        );
+      const autoMode =
+        input.mode === 'auto' ? (input.autoMode ?? 'roundRobin') : null;
+      await this.assertUsers(transaction, [
+        ...(assigneeId && assigneeId !== before.assigneeId ? [assigneeId] : []),
+        ...dispatcherIds.filter((id) => !before.dispatcherIds.includes(id)),
+        ...autoAssigneeIds.filter((id) => !before.autoAssigneeIds.includes(id)),
+      ]);
+      // Chia tự động deals only to members: a person named who is not one would never be chosen.
+      const members = new Set(
+        (snapshot.members.get(unitId) ?? []).map((row) => row.userId),
+      );
+      const outsider = autoAssigneeIds.find((id) => !members.has(id));
+      if (input.mode === 'auto' && outsider)
+        throw new OrgError(
+          'INTAKE_INVALID',
+          `User ${outsider} is not a member of the unit.`,
+          'autoAssigneeIds',
+        );
+      const after = {
+        mode: input.mode,
+        assigneeId,
+        autoMode,
+        dispatcherIds,
+        autoAssigneeIds: input.mode === 'auto' ? autoAssigneeIds : [],
+      };
+      const fields: Record<string, { from: unknown; to: unknown }> = {};
+      for (const key of ['mode', 'assigneeId', 'autoMode'] as const)
+        if (before[key] !== after[key])
+          fields[key] = { from: before[key], to: after[key] };
+      const listChange = (from: readonly string[], to: readonly string[]) => ({
+        added: to.filter((id) => !from.includes(id)),
+        removed: from.filter((id) => !to.includes(id)),
+        changed: [],
+      });
+      const dispatchers = listChange(before.dispatcherIds, after.dispatcherIds);
+      const sameOrder =
+        before.autoAssigneeIds.join('|') === after.autoAssigneeIds.join('|');
+      const auto = listChange(before.autoAssigneeIds, after.autoAssigneeIds);
+      if (
+        !Object.keys(fields).length &&
+        !dispatchers.added.length &&
+        !dispatchers.removed.length &&
+        sameOrder
+      )
+        return { changedUsers: [] };
+      await transaction.query
+        .updateTable(ORG_TABLES.units)
+        .set({
+          intakeMode: after.mode,
+          intakeAssigneeId: after.assigneeId,
+          intakeAutoMode: after.autoMode,
+          updatedAt: new Date(),
+        })
+        .where('id', '=', unitId)
+        .execute();
+      const now = new Date();
+      if (dispatchers.added.length || dispatchers.removed.length) {
+        await transaction.query
+          .deleteFrom(ORG_TABLES.dispatchers)
+          .where('unitId', '=', unitId)
+          .execute();
+        for (const userId of after.dispatcherIds)
+          await transaction.query
+            .insertInto(ORG_TABLES.dispatchers)
+            .values({ unitId, userId, createdAt: now })
+            .execute();
+      }
+      if (!sameOrder) {
+        await transaction.query
+          .deleteFrom(ORG_TABLES.autoAssignees)
+          .where('unitId', '=', unitId)
+          .execute();
+        let order = 0;
+        for (const userId of after.autoAssigneeIds)
+          await transaction.query
+            .insertInto(ORG_TABLES.autoAssignees)
+            .values({
+              unitId,
+              userId,
+              sortOrder: (order += 10),
+              createdAt: now,
+            })
+            .execute();
+      }
+      await this.record(transaction, {
+        category: 'admin',
+        action: 'org.intake',
+        objectType: 'orgUnit',
+        objectId: unitId,
+        objectLabel: unit.title,
+        changes: {
+          ...(Object.keys(fields).length ? { fields } : {}),
+          rows: {
+            ...(dispatchers.added.length || dispatchers.removed.length
+              ? { dispatchers }
+              : {}),
+            ...(!sameOrder ? { autoAssignees: auto } : {}),
+          },
+        },
+      });
+      // A dispatcher sees the source documents of the unit's unfinished work: their reads change.
+      return this.finish(transaction, [
+        ...dispatchers.added,
+        ...dispatchers.removed,
+      ]);
+    });
+  }
+
+  /**
+   * Round robin's next person (assignment.md, "Chia tự động"): the one after the unit's position among `candidates`,
+   * in their order, written back as the new position under the unit row's lock, inside the caller's transaction, so
+   * two items arriving together go to two people. Never raises the version: the position is not structure.
+   */
+  async nextInTurn(
+    transaction: DatabaseConnection,
+    unitId: string,
+    candidates: readonly string[],
+  ): Promise<string | undefined> {
+    if (!candidates.length) return undefined;
+    let row: { intakeCursor?: unknown } | undefined;
+    if (transaction.dialect === 'sqlite')
+      row = await transaction.query
+        .selectFrom(ORG_TABLES.units)
+        .select(['intakeCursor'])
+        .where('id', '=', unitId)
+        .executeTakeFirst<{ intakeCursor: unknown }>();
+    else {
+      const knex = await transaction.client<Knex>();
+      row = (await knex(UNITS_TABLE)
+        .select({ intakeCursor: 'intake_cursor' })
+        .where('id', unitId)
+        .forUpdate()
+        .first()) as { intakeCursor?: unknown } | undefined;
+    }
+    const last = typeof row?.intakeCursor === 'string' ? row.intakeCursor : '';
+    const at = candidates.indexOf(last);
+    const next = candidates[(at + 1) % candidates.length];
+    await transaction.query
+      .updateTable(ORG_TABLES.units)
+      .set({ intakeCursor: next })
+      .where('id', '=', unitId)
+      .execute();
+    return next;
+  }
+
+  private async clearPrimary(
+    transaction: DatabaseConnection,
+    userId: string,
+  ): Promise<void> {
+    await transaction.query
+      .updateTable(ORG_TABLES.memberships)
+      .set({ isPrimary: false })
+      .where('userId', '=', userId)
+      .execute();
+  }
+
+  private async markPrimary(
+    transaction: DatabaseConnection,
+    unitId: string,
+    userId: string,
+  ): Promise<void> {
+    await this.clearPrimary(transaction, userId);
+    await transaction.query
+      .updateTable(ORG_TABLES.memberships)
+      .set({ isPrimary: true })
+      .where('unitId', '=', unitId)
+      .where('userId', '=', userId)
+      .execute();
+  }
+}
+
+export const organizationServiceToken: ServiceToken<OrganizationService> =
+  createServiceToken<OrganizationService>('erp2.organization');
+
+/** A unit's intake as `setIntake` compares it. */
+function intakeSnapshot(snapshot: OrgSnapshot, unitId: string) {
+  const intake = snapshot.units.get(unitId)?.intake;
+  return {
+    mode: intake?.mode ?? 'dispatch',
+    assigneeId: intake?.assigneeId ?? null,
+    autoMode: intake?.autoMode ?? null,
+    dispatcherIds: [...(snapshot.dispatchers.get(unitId) ?? [])],
+    autoAssigneeIds: [...(snapshot.autoAssignees.get(unitId) ?? [])],
+  };
+}

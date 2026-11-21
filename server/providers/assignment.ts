@@ -1,0 +1,170 @@
+import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
+import {
+  describeNotificationTemplateChannel,
+  notificationServiceToken,
+  notificationTemplateRegistryToken,
+  type NotificationConfigInput,
+} from '@nocobase/app-plugin-notification/server';
+import { webPushServiceToken } from '@nocobase/app-plugin-notification-web-push/server';
+import type { Application } from '@nocobase/app-server/application';
+import type { AppIdentityConfig } from '@nocobase/app-server/config';
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+import { loggingToken } from '@nocobase/app-server/logging';
+import { databaseManagerToken } from '@nocobase/db';
+import { ServiceProvider } from '@nocobase/service-provider';
+
+import { approvalServiceToken } from '../approval/service.js';
+import {
+  WORK_PUSH_HOOK,
+  WorkNotifier,
+  workTemplateDefinitions,
+} from '../assignment/notify.js';
+import {
+  AssignmentService,
+  assignmentServiceToken,
+} from '../assignment/service.js';
+import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
+import { auditServiceToken } from '../audit/service.js';
+import { documentRegistryToken } from '../documents/registry.js';
+import { organizationServiceToken } from '../organization/service.js';
+import { processEngineToken } from '../process/engine.js';
+import { workGateToken } from '../process/work.js';
+
+const SWEEP_MS = 60_000;
+
+/**
+ * Work assignment, "Phân việc" (build-plan.md, phase 10; docs/design/assignment.md): the service behind the process's
+ * `WorkGate`, its notices on the channels the approval notices use, their scenarios in the template directory, and
+ * the sweep of deadlines and of people who left or were disabled, every minute.
+ */
+export default class AssignmentProvider extends ServiceProvider<Application> {
+  readonly name = 'erp2/assignment';
+  private readonly releases: (() => void)[] = [];
+  private schedule?: { shutdown(): Promise<void> };
+
+  override register(): void {
+    const container = this.app.container;
+    const config = this.app.config;
+    container.singleton(assignmentServiceToken, () => {
+      const app = config.get<AppIdentityConfig>('app');
+      const logger = container.has(loggingToken)
+        ? container.resolve(loggingToken).getLogger('assignment')
+        : undefined;
+      const notifier = new WorkNotifier(
+        container.resolve(approvalServiceToken).notifier,
+        {
+          notifications: () =>
+            container.has(notificationServiceToken)
+              ? container.resolve(notificationServiceToken)
+              : undefined,
+          webPush: () =>
+            container.has(webPushServiceToken)
+              ? container.resolve(webPushServiceToken)
+              : undefined,
+          users: () =>
+            container.has(userAdministrationServiceToken)
+              ? container.resolve(userAdministrationServiceToken)
+              : undefined,
+          basePath: app?.publicBasePath ?? '',
+          ...(app?.publicOrigin ? { publicOrigin: app.publicOrigin } : {}),
+          ...(logger
+            ? {
+                logger: {
+                  warn: (bindings: object, message: string) =>
+                    logger.warn(bindings, message),
+                },
+              }
+            : {}),
+        },
+      );
+      return new AssignmentService({
+        database: container.resolve(databaseManagerToken),
+        registry: container.resolve(documentRegistryToken),
+        organization: () => container.resolve(organizationServiceToken),
+        users: () =>
+          container.has(userAdministrationServiceToken)
+            ? container.resolve(userAdministrationServiceToken)
+            : undefined,
+        audit: () =>
+          container.has(auditServiceToken)
+            ? container.resolve(auditServiceToken)
+            : undefined,
+        engine: () => container.resolve(processEngineToken),
+        notifier,
+      });
+    });
+    container.singleton(workGateToken, () =>
+      container.resolve(assignmentServiceToken),
+    );
+  }
+
+  override async boot(): Promise<void> {
+    const container = this.app.container;
+    const service = container.resolve(assignmentServiceToken);
+    const notification =
+      this.app.config.get<NotificationConfigInput>('notification');
+    // A work notice is pushed only while the item still concerns its recipient.
+    if (container.has(webPushServiceToken))
+      this.releases.push(
+        container
+          .resolve(webPushServiceToken)
+          .beforeSend(WORK_PUSH_HOOK, async (input) => {
+            const context = input.message.beforeSend?.context as
+              { itemId?: string } | undefined;
+            if (!context?.itemId) return {};
+            return (await service.stillOpenFor(
+              context.itemId,
+              input.device.userId,
+            ))
+              ? {}
+              : false;
+          }),
+      );
+    if (container.has(notificationTemplateRegistryToken)) {
+      const registry = container.resolve(notificationTemplateRegistryToken);
+      const names = container.resolve(approvalServiceToken).notifier.channels;
+      const channels = () =>
+        [names.inbox, names.push, names.email]
+          .filter((name): name is string => !!name)
+          .map((name) =>
+            describeNotificationTemplateChannel(notification, name),
+          );
+      for (const definition of workTemplateDefinitions(
+        service.notifier,
+        channels,
+      ))
+        this.releases.push(registry.register(definition));
+    }
+    if (container.has(auditServiceToken))
+      container.resolve(auditServiceToken).registerObjectType({
+        type: 'work.step',
+        subsystem: SETTINGS_SUBSYSTEM,
+        module: 'process',
+      });
+  }
+
+  override async start(): Promise<void> {
+    const container = this.app.container;
+    if (!container.has(jobExecutorServiceToken)) return;
+    const service = container.resolve(assignmentServiceToken);
+    const schedule = container
+      .resolve(jobExecutorServiceToken)
+      .getScheduleExecutor('erp2.assignment');
+    await schedule.addJob({
+      name: 'assignment-sweep',
+      options: { every: SWEEP_MS },
+      payload: {},
+      execute: async () => {
+        await service.sweep();
+      },
+    });
+    await schedule.setup();
+    this.schedule = schedule;
+  }
+
+  override async shutdown(): Promise<void> {
+    for (const release of this.releases.splice(0)) release();
+    await this.schedule?.shutdown();
+    this.schedule = undefined;
+  }
+}

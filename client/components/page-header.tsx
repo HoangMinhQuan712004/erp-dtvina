@@ -1,0 +1,195 @@
+import type { ComponentType, ReactElement, ReactNode } from 'react';
+import { cn } from 'cn';
+
+import { IconTile } from '#components/icon-tile';
+import { StatStrip } from '#components/stat-tile';
+import type { Tone } from '#components/tone';
+import { Button } from '#components/ui/button';
+
+type IconComponent = ComponentType<{ readonly className?: string }>;
+
+/** The one primary action of a page, which a phone collapses to a 44px icon button named by its label. */
+export interface PageHeaderPrimaryAction {
+  /** The visible label from 640px up and the accessible name of the icon button on a phone. */
+  readonly label: string;
+  readonly icon: IconComponent;
+  readonly onClick?: () => void;
+  /** The element the action renders as, such as `<Link to='new' />` for a child route. */
+  readonly render?: ReactElement;
+  readonly disabled?: boolean;
+}
+
+export interface PageHeaderProps {
+  readonly title: ReactNode;
+  /**
+   * A short line about the page, shown in full at every width: a clamped description cut sentences mid-word on phones
+   * (owner review 2026-11-21, no ellipsis in a header). Keep it to one or two sentences; put longer guidance in an `Alert`.
+   */
+  readonly description?: ReactNode;
+  /** A small label above the title, such as the workspace or section. Shown from 640px up; phones leave it out. */
+  readonly eyebrow?: ReactNode;
+  /**
+   * Page-level actions: from 640px at the right of the title row; on a phone a row of their own under the description,
+   * so neither the title nor the description is squeezed. Keep one primary action and put the rest in a menu; prefer
+   * `primaryAction`, which a phone keeps in the title row as an icon button.
+   */
+  readonly actions?: ReactNode;
+  /**
+   * The page's one primary action, last on the right (visual-language.md, "Đầu trang"). From 640px it is a labelled
+   * button; on a phone a 44px icon button whose accessible name is the label. Other actions stay in `actions`.
+   */
+  readonly primaryAction?: PageHeaderPrimaryAction;
+  /** The module's icon, drawn as a 40px tile in `tone` before the title (application change, visual-language.md). */
+  readonly icon?: IconComponent;
+  /** The module's identity tone for `icon`; `slate` when the module has none yet. */
+  readonly tone?: Tone;
+  /** Three or four `StatTile`s under the header, in a `StatStrip` that wraps into as many columns as fit. */
+  readonly stats?: ReactNode;
+}
+
+/**
+ * The heading of a page: its only `h1`, an optional description, and the actions that apply to the whole page.
+ *
+ * Application change (docs/design/visual-language.md): the UI Library item gained `icon`/`tone` (the module tile),
+ * `primaryAction` (collapsing to an icon button on a phone) and `stats` (the stat strip). Without them it renders as
+ * the library's header, so existing pages are unchanged; keep these props when reconciling a template upgrade.
+ */
+export function PageHeader({
+  actions,
+  description,
+  eyebrow,
+  title,
+  primaryAction,
+  icon,
+  tone = 'slate',
+  stats,
+}: PageHeaderProps): ReactElement {
+  // One grid for every width (owner review 2026-11-21: on a phone and a tablet the description wrapped beside a
+  // floating action, or was cut): row 1 holds the tile, the title and the actions; the description has a row of its
+  // own below, in full, under the title from 640px and across the whole width on a phone. On a phone `actions` take a
+  // row of their own under the description, while `primaryAction` stays in the title row as a 44px icon button.
+  const hasActions = Boolean(actions || primaryAction);
+  const header = (
+    <header
+      data-slot='page-header'
+      className={cn(
+        'grid items-center gap-x-3 gap-y-1 sm:gap-x-4',
+        icon
+          ? 'grid-cols-[auto_minmax(0,1fr)_auto]'
+          : 'grid-cols-[minmax(0,1fr)_auto]',
+      )}
+    >
+      {icon ? (
+        <IconTile
+          icon={icon}
+          tone={tone}
+          size={40}
+          className='col-start-1 row-start-1'
+        />
+      ) : null}
+      <div
+        className={cn(
+          'row-start-1 min-w-0',
+          icon ? 'col-start-2' : 'col-start-1',
+        )}
+      >
+        {eyebrow ? (
+          <div className='mb-1 hidden items-center gap-2 text-xs font-medium text-muted-foreground sm:flex'>
+            {eyebrow}
+          </div>
+        ) : null}
+        <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em] break-words'>
+          {title}
+        </h1>
+      </div>
+      {description ? (
+        <p
+          className={cn(
+            'col-span-full row-start-2 max-w-2xl text-sm leading-6 text-pretty text-muted-foreground',
+            icon && 'sm:col-[2/-1]',
+          )}
+        >
+          {description}
+        </p>
+      ) : null}
+      {hasActions ? (
+        <div
+          data-slot='page-header-actions'
+          className={cn(
+            'col-span-full row-start-3 flex max-w-full flex-wrap items-center gap-2 pt-2',
+            'sm:col-[-2/-1] sm:row-start-1 sm:flex-nowrap sm:justify-end sm:pt-0',
+            // A phone shows only the compact primary action, in the title row: an empty row would only add a gap.
+            !actions && 'max-sm:hidden',
+          )}
+        >
+          {actions}
+          {primaryAction ? <PrimaryAction action={primaryAction} /> : null}
+        </div>
+      ) : null}
+      {primaryAction ? (
+        <CompactPrimaryAction
+          action={primaryAction}
+          className='col-[-2/-1] row-start-1 justify-self-end sm:hidden'
+        />
+      ) : null}
+    </header>
+  );
+  if (!stats) return header;
+  return (
+    <div className='space-y-4'>
+      {header}
+      <StatStrip>{stats}</StatStrip>
+    </div>
+  );
+}
+
+/**
+ * The same action at two widths, each a plain button with its own size: `hidden` removes the other one from the
+ * accessibility tree as well as from view. From 640px a labelled button in the actions row.
+ */
+function PrimaryAction({
+  action,
+}: {
+  readonly action: PageHeaderPrimaryAction;
+}): ReactElement {
+  const Icon = action.icon;
+  return (
+    <Button
+      data-slot='page-primary-action'
+      className='max-sm:hidden'
+      onClick={action.onClick}
+      render={action.render}
+      nativeButton={action.render === undefined}
+      disabled={action.disabled}
+    >
+      <Icon />
+      {action.label}
+    </Button>
+  );
+}
+
+/** On a phone: a 44px icon button in the title row, named by the action's label. */
+function CompactPrimaryAction({
+  action,
+  className,
+}: {
+  readonly action: PageHeaderPrimaryAction;
+  readonly className?: string;
+}): ReactElement {
+  const Icon = action.icon;
+  return (
+    <Button
+      data-slot='page-primary-action-compact'
+      size='icon'
+      className={cn('size-[2.75rem]', className)}
+      aria-label={action.label}
+      title={action.label}
+      onClick={action.onClick}
+      render={action.render}
+      nativeButton={action.render === undefined}
+      disabled={action.disabled}
+    >
+      <Icon className='size-5' />
+    </Button>
+  );
+}

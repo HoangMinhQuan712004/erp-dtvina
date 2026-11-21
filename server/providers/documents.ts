@@ -1,0 +1,150 @@
+import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import { databaseManagerToken } from '@nocobase/db';
+import { ServiceProvider } from '@nocobase/service-provider';
+
+import { auditServiceToken } from '../audit/service.js';
+import {
+  registerDataScopes,
+  registerDocumentType,
+} from '../documents/access.js';
+import { DocumentChain } from '../documents/chain.js';
+import {
+  DocumentRegistry,
+  documentRegistryToken,
+} from '../documents/registry.js';
+import { GlobalSearch, globalSearchToken } from '../documents/global-search.js';
+import { DocumentService, documentServiceToken } from '../documents/service.js';
+import { documentModule, SETTINGS_SUBSYSTEM } from '../audit/modules.js';
+import {
+  NumberingService,
+  numberingServiceToken,
+} from '../numbering/service.js';
+import { organizationServiceToken } from '../organization/service.js';
+import { processEngineToken } from '../process/engine.js';
+import { appText } from './audit.js';
+
+/** The System settings item of document numbering; reading lists patterns, updating changes any of them. */
+export const NUMBERING_SETTINGS = {
+  id: 'numbering.series',
+  actions: ['read', 'update'],
+} as const;
+
+/**
+ * The document framework (build-plan.md, phase 6). Feature providers add their types to `documentRegistryToken` in
+ * their own `register` or `boot`; each type becomes a composite resource `doc.<key>`, an audit object type and a row
+ * of the role page, whenever it registers.
+ */
+export default class DocumentsProvider extends ServiceProvider<Application> {
+  readonly name = 'erp2/documents';
+  private readonly releases: (() => void)[] = [];
+
+  override register(): void {
+    const container = this.app.container;
+    container.singleton(documentRegistryToken, () => new DocumentRegistry());
+    container.singleton(
+      documentServiceToken,
+      () =>
+        new DocumentService(
+          container.resolve(databaseManagerToken),
+          container.resolve(documentRegistryToken),
+          new DocumentChain(container.resolve(documentRegistryToken)),
+          () => container.resolve(organizationServiceToken),
+          () =>
+            container.has(auditServiceToken)
+              ? container.resolve(auditServiceToken)
+              : undefined,
+          () =>
+            container.has(userAdministrationServiceToken)
+              ? container.resolve(userAdministrationServiceToken)
+              : undefined,
+          () => container.resolve(numberingServiceToken),
+          // The process (phase 8, server/providers/process.ts); absent, documents have no lifecycle.
+          () =>
+            container.has(processEngineToken)
+              ? container.resolve(processEngineToken)
+              : undefined,
+        ),
+    );
+    container.singleton(
+      numberingServiceToken,
+      () =>
+        new NumberingService(
+          container.resolve(databaseManagerToken),
+          container.resolve(documentRegistryToken),
+          () =>
+            container.has(auditServiceToken)
+              ? container.resolve(auditServiceToken)
+              : undefined,
+        ),
+    );
+    container.singleton(
+      globalSearchToken,
+      () =>
+        new GlobalSearch(
+          container.resolve(databaseManagerToken),
+          container.resolve(documentRegistryToken),
+          () => container.resolve(documentServiceToken),
+        ),
+    );
+  }
+
+  override async boot(): Promise<void> {
+    const container = this.app.container;
+    const registry = container.resolve(documentRegistryToken);
+    const audit = container.has(auditServiceToken)
+      ? container.resolve(auditServiceToken)
+      : undefined;
+    if (container.has(authorizationToken)) {
+      const authz = container.resolve(authorizationToken);
+      this.releases.push(
+        ...registerDataScopes(authz, registry, () =>
+          container.resolve(organizationServiceToken),
+        ),
+      );
+      this.releases.push(
+        registry.subscribe((type) => registerDocumentType(authz, type)),
+      );
+      // "Đánh số chứng từ: xem / sửa" (numbering.md, "Quyền"), a System settings item of its own.
+      authz.ui.sections.add({
+        name: 'erp2.numbering',
+        title: appText('numbering.permissions.section'),
+        parent: 'administration',
+      });
+      authz.settings.add({
+        id: NUMBERING_SETTINGS.id,
+        title: appText(`numbering.permissions.${NUMBERING_SETTINGS.id}`),
+        actions: NUMBERING_SETTINGS.actions.map((name) => ({
+          name,
+          title: appText(`numbering.permissions.actions.${name}`),
+        })),
+      });
+      authz.ui.place(
+        { type: 'settings', id: NUMBERING_SETTINGS.id },
+        { section: 'erp2.numbering' },
+      );
+    }
+    if (audit)
+      this.releases.push(
+        registry.subscribe((type) =>
+          audit.registerObjectType({
+            type: type.key,
+            fieldGroups: Object.fromEntries(type.groupOf),
+            // Its rows belong to the type's subsystem and module (audit.md, "Theo phân hệ và module").
+            subsystem: type.subsystem,
+            module: documentModule(type.key),
+          }),
+        ),
+      );
+    audit?.registerObjectType({
+      type: 'numbering.series',
+      subsystem: SETTINGS_SUBSYSTEM,
+      module: 'numbering',
+    });
+  }
+
+  override async shutdown(): Promise<void> {
+    for (const release of this.releases.splice(0)) release();
+  }
+}

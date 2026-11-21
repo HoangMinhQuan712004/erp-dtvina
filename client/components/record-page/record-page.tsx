@@ -1,0 +1,1071 @@
+import {
+  copyText,
+  createUuid,
+  useApiClient,
+  usePageBreadcrumb,
+  useToaster,
+} from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  FileText,
+  Link2,
+  Lock,
+  MoreHorizontal,
+  Plus,
+  Save,
+  Trash2,
+  XCircle,
+  type LucideIcon,
+} from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { cn } from 'cn';
+
+import { ApprovalDecisionBar } from '#components/approval/decision-bar';
+import { taskPath, type TaskDetail } from '#components/approval/model';
+import { ApprovalSubmitActions } from '#components/approval/submit-actions';
+import { documentTypeTone } from '#components/command-palette-model';
+import { IconTile } from '#components/icon-tile';
+import { ScrollTabs } from '#components/scroll-tabs';
+import { StatusBadge } from '#components/status-badge';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
+import { Button } from '#components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import { Label } from '#components/ui/label';
+import { Skeleton } from '#components/ui/skeleton';
+import { Tabs, TabsContent } from '#components/ui/tabs';
+import { Textarea } from '#components/ui/textarea';
+import { useListData } from '#hooks/use-list-data';
+import { useIsMobile } from '#hooks/use-mobile';
+import { resolveDocumentLinks, searchPagePath } from '#lib/document-links';
+
+import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
+import { usePageLeave } from '../../routing/route-leave-boundary.js';
+import { routeKey } from '../../routing/route-navigation.js';
+import {
+  RecordPageContext,
+  type RecordPageContextValue,
+  type RecordQuickAction,
+  type RecordSummaryItem,
+} from './context.js';
+import {
+  bundlePath,
+  fieldErrorsOf,
+  isEditable,
+  isStatus,
+  neighboursOf,
+  recordPath,
+  resolveTab,
+  tabsWithErrors,
+  type RecordPageBundle,
+} from './model.js';
+import { RecordActivityFeed } from './record-activity.js';
+import { RecordComments } from './record-comments.js';
+import { RecordSideColumn, RecordSummaryFold } from './record-side.js';
+import { StatusPath } from './status-path.js';
+
+/** The page width from which the side column stands beside the content (48rem; plan.md, "Layout"). */
+const WIDE_PX = 768;
+
+/** One tab of a record page. */
+export interface RecordTab {
+  readonly value: string;
+  readonly label: string;
+  /** The fields the tab holds, so a failed save marks the tab of each field (`<line>` covers its line fields). */
+  readonly fields?: readonly string[];
+  /** A tab with nothing to show is left out (record-page.md, "Hàng tab"). */
+  readonly hidden?: boolean;
+  readonly content: ReactNode | ((page: RecordPageContextValue) => ReactNode);
+}
+
+/** An entry of the "…" menu, added by the type before Xoá. */
+export interface RecordMenuItem {
+  readonly key: string;
+  readonly label: string;
+  readonly icon?: LucideIcon;
+  readonly onSelect: () => void;
+  readonly disabled?: boolean;
+}
+
+/** A type that can be made next from this record ("Tạo ▾"). */
+export interface RecordCreateItem {
+  readonly key: string;
+  readonly label: string;
+  readonly to: string;
+}
+
+export interface RecordPageProps {
+  /** The registered type's key. */
+  readonly type: string;
+  readonly recordId: string;
+  /** The type's tabs; the first holds the everyday information and every required field. */
+  readonly tabs: readonly RecordTab[];
+  /** The record's name in the header; by default its number, code or name. */
+  readonly title?: (bundle: RecordPageBundle) => ReactNode;
+  /** The few numbers of "Tóm tắt", such as an amount and a due date. */
+  readonly summary?: (bundle: RecordPageBundle) => readonly RecordSummaryItem[];
+  /** The type's icons in "Thao tác nhanh", after Sao chép liên kết; only what the viewer may do. */
+  readonly quickActions?: (
+    bundle: RecordPageBundle,
+  ) => readonly RecordQuickAction[];
+  /** Buttons of the current status before ‹ › (record-page.md, header). */
+  readonly secondaryActions?: (page: RecordPageContextValue) => ReactNode;
+  /** The type's entries of the "…" menu, before Xoá. */
+  readonly menuItems?: (bundle: RecordPageBundle) => readonly RecordMenuItem[];
+  /**
+   * "Tạo ▾": the types made next from this one that the viewer may create. By default the execution parts the
+   * process offers whose type has a create page, linked with `?source=<type>:<id>`.
+   */
+  readonly createItems?: (
+    bundle: RecordPageBundle,
+  ) => readonly RecordCreateItem[];
+  /** A field's name for "Hoạt động"; by default the common column names, else the field's key. */
+  readonly fieldLabel?: (field: string) => string;
+  /** The page of another record of this type: ‹ ›, Nhân bản. */
+  readonly recordHref: (id: string) => string;
+  /** The type's list: the breadcrumb's parent, and where Xoá goes. */
+  readonly list?: { readonly label: string; readonly to: string };
+  /** The type's form has changes not saved yet: "Chưa lưu", Lưu as the main button, and leaving asks. */
+  readonly dirty?: boolean;
+  /**
+   * Saves the type's form. A rejection with field violations marks their tabs and moves to the first; the page reads
+   * the record again after a save that resolves.
+   */
+  readonly onSave?: () => Promise<void>;
+  /** Drops the form's changes when the person leaves without saving. */
+  readonly onDiscard?: () => void;
+}
+
+/** The common columns' names (`documents.columns.*`); a type passes `fieldLabel` for its own fields. */
+const COMMON_FIELDS = new Set([
+  'number',
+  'referenceNo',
+  'unitId',
+  'ownerId',
+  'createdById',
+  'updatedById',
+  'status',
+  'createdAt',
+  'updatedAt',
+  'code',
+  'active',
+]);
+
+function defaultTitle(record: RecordPageBundle['record']): string {
+  for (const key of ['number', 'code', 'name', 'title'])
+    if (typeof record[key] === 'string' && record[key]) return record[key];
+  return String(record.id);
+}
+
+/** The links of other records, through the routes the viewer may open (`#lib/document-links`). */
+function useLinkTo(): (
+  type: string,
+  id: string,
+  number?: string | null,
+) => string {
+  const routes = useRouteTree();
+  const { denied } = useRouteAccess();
+  const links = useMemo(
+    () => resolveDocumentLinks(routes, denied, routeKey),
+    [routes, denied],
+  );
+  return useCallback(
+    (type, id, number) =>
+      links.recordPath(type, id) ?? searchPagePath(number ?? id, type),
+    [links],
+  );
+}
+
+function useCreateLinks(): (type: string) => string | undefined {
+  const routes = useRouteTree();
+  const { denied } = useRouteAccess();
+  const links = useMemo(
+    () => resolveDocumentLinks(routes, denied, routeKey),
+    [routes, denied],
+  );
+  return useCallback(
+    (type) => links.creates.find((entry) => entry.type === type)?.path,
+    [links],
+  );
+}
+
+/**
+ * Keeps two lengths on the page's root for the sticky side column: the height of the sticky header block, and the
+ * height of the scroller the page sits in (the shell's `main`), so the column fits under the header and scrolls on
+ * its own. Also reports whether the page is wide enough for the side column.
+ */
+function usePageFrame(): {
+  readonly attachRoot: (node: HTMLDivElement | null) => void;
+  readonly attachSticky: (node: HTMLDivElement | null) => void;
+  readonly wide: boolean;
+} {
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const [sticky, setSticky] = useState<HTMLDivElement | null>(null);
+  const [wide, setWide] = useState(false);
+  useLayoutEffect(() => {
+    if (!root) return;
+    let scroller: HTMLElement | null = root.parentElement;
+    while (
+      scroller &&
+      !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)
+    )
+      scroller = scroller.parentElement;
+    const lengths = () => {
+      if (sticky)
+        root.style.setProperty(
+          '--record-sticky-height',
+          `${sticky.offsetHeight}px`,
+        );
+      if (scroller)
+        root.style.setProperty(
+          '--record-viewport-height',
+          `${scroller.clientHeight}px`,
+        );
+    };
+    lengths();
+    if (typeof ResizeObserver === 'undefined') return;
+    // The observer reports every size once when it starts, before the first paint, so `wide` is right on screen.
+    const observer = new ResizeObserver(() => {
+      setWide(root.clientWidth >= WIDE_PX);
+      lengths();
+    });
+    observer.observe(root);
+    if (sticky) observer.observe(sticky);
+    if (scroller) observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [root, sticky]);
+  return { attachRoot: setRoot, attachSticky: setSticky, wide };
+}
+
+/** Asks for the reason Huỷ, Đóng and Tạm dừng keep (process.md, "Huỷ, đóng, xoá"). */
+function ReasonDialog({
+  step,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  readonly step: {
+    readonly name: string;
+    readonly label: string;
+    readonly required: boolean;
+  } | null;
+  readonly busy: boolean;
+  readonly onCancel: () => void;
+  readonly onConfirm: (reason: string) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('');
+  return (
+    <Dialog
+      open={step !== null}
+      onOpenChange={(open) => !open && !busy && onCancel()}
+    >
+      <DialogContent className='sm:max-w-md'>
+        <DialogHeader>
+          <DialogTitle>{step?.label}</DialogTitle>
+          <DialogDescription>
+            {t('recordPage.reason.description')}
+          </DialogDescription>
+        </DialogHeader>
+        <div className='grid gap-2'>
+          <Label htmlFor='record-step-reason'>
+            {t(
+              step?.required
+                ? 'recordPage.reason.required'
+                : 'recordPage.reason.optional',
+            )}
+          </Label>
+          <Textarea
+            id='record-step-reason'
+            value={reason}
+            maxLength={500}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </div>
+        <DialogFooter>
+          <Button variant='outline' onClick={onCancel} disabled={busy}>
+            {t('recordPage.cancel')}
+          </Button>
+          <Button
+            variant={step?.name === 'cancel' ? 'destructive' : 'default'}
+            disabled={busy || (step?.required === true && !reason.trim())}
+            onClick={() => onConfirm(reason.trim())}
+          >
+            {step?.label}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The steps of the execution part and Huỷ, offered in "…" when allowed (record-page.md, header). */
+const MENU_STEPS: Readonly<Record<string, { required: boolean }>> = {
+  pause: { required: false },
+  resume: { required: false },
+  close: { required: true },
+};
+
+function LoadingPage(): ReactElement {
+  return (
+    <div className='grid gap-4 p-4 sm:p-6' aria-busy='true'>
+      <Skeleton className='h-10 w-72 max-w-full' />
+      <Skeleton className='h-9 w-full' />
+      <Skeleton className='h-48 w-full' />
+    </div>
+  );
+}
+
+function ErrorPage({
+  error,
+  retry,
+  list,
+}: {
+  readonly error: unknown;
+  readonly retry: () => void;
+  readonly list?: RecordPageProps['list'];
+}): ReactElement {
+  const { t } = useTranslation();
+  const status = (error as { status?: number } | null)?.status;
+  const key =
+    status === 404 ? 'notFound' : status === 403 ? 'forbidden' : 'failed';
+  return (
+    <div role='alert' className='grid max-w-xl gap-3 p-4 sm:p-6'>
+      <h1 className='font-heading text-xl font-semibold'>
+        {t(`recordPage.errors.${key}.title`)}
+      </h1>
+      <p className='text-sm text-muted-foreground'>
+        {t(`recordPage.errors.${key}.description`)}
+      </p>
+      <div className='flex flex-wrap gap-2'>
+        {key === 'failed' ? (
+          <Button variant='outline' onClick={retry}>
+            {t('recordPage.retry')}
+          </Button>
+        ) : null}
+        {list ? (
+          <Button
+            variant='outline'
+            render={<Link to={list.to} />}
+            nativeButton={false}
+          >
+            {t('recordPage.backToList', { list: list.label })}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The shared page of one record (docs/design/record-page.md): a sticky header with the status and the actions, the
+ * type's tabs (the open one in `detailTab` of the URL), the 280px side column, and Bình luận and Hoạt động under every
+ * tab. Below 48rem of page width the side column folds into one block under the header. The same page views and edits:
+ * a draft or a returned document is editable when the person may update it; anything else reads only. One request
+ * (`GET …/page`) returns the record with the side column's light blocks; comments and activity read on their own.
+ */
+export function RecordPage(props: RecordPageProps): ReactElement {
+  const { type, recordId, list } = props;
+  const bundle = useListData<{ data: RecordPageBundle }>(
+    bundlePath(type, recordId),
+    {
+      keepPreviousData: true,
+    },
+  );
+  const data = bundle.data?.data;
+  usePageBreadcrumb(
+    list
+      ? [
+          { label: list.label, to: list.to },
+          ...(data
+            ? [
+                {
+                  label: String(defaultTitle(data.record)),
+                  to: props.recordHref(recordId),
+                },
+              ]
+            : []),
+        ]
+      : [],
+  );
+  if (bundle.error && !data)
+    return <ErrorPage error={bundle.error} retry={bundle.reload} list={list} />;
+  if (!data) return <LoadingPage />;
+  return (
+    <LoadedRecordPage {...props} data={data} reloadBundle={bundle.reload} />
+  );
+}
+
+function LoadedRecordPage({
+  type,
+  recordId,
+  tabs: givenTabs,
+  title: titleOf,
+  summary: summaryOf,
+  quickActions: quickActionsOf,
+  secondaryActions,
+  menuItems,
+  createItems,
+  fieldLabel: givenFieldLabel,
+  recordHref,
+  list,
+  dirty = false,
+  onSave,
+  onDiscard,
+  data,
+  reloadBundle,
+}: RecordPageProps & {
+  readonly data: RecordPageBundle;
+  readonly reloadBundle: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const navigate = useNavigate();
+  const phone = useIsMobile();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkTo = useLinkTo();
+  const createPath = useCreateLinks();
+  const { attachRoot, attachSticky, wide } = usePageFrame();
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  const [saving, setSaving] = useState(false);
+  const [step, setStep] = useState<{
+    name: string;
+    label: string;
+    required: boolean;
+  } | null>(null);
+  const [stepBusy, setStepBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const requestRef = useRef<string | null>(null);
+
+  const editable = isEditable(data);
+  const leave = usePageLeave(dirty && editable, saving, onDiscard);
+  const reload = useCallback(() => {
+    reloadBundle();
+    setRefreshKey((key) => key + 1);
+  }, [reloadBundle]);
+
+  const tabs = useMemo(
+    () => givenTabs.filter((tab) => !tab.hidden),
+    [givenTabs],
+  );
+  const activeTab = resolveTab(searchParams.get('detailTab'), tabs);
+  const failedTabs = useMemo(
+    () => tabsWithErrors(tabs, errors),
+    [tabs, errors],
+  );
+  const showTab = useCallback(
+    (value: string) => {
+      // Switching tabs is not leaving: the guard lets this one navigation through.
+      leave.allow();
+      setSearchParams(
+        (params) => {
+          const next = new URLSearchParams(params);
+          if (value === tabs[0]?.value) next.delete('detailTab');
+          else next.set('detailTab', value);
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [leave, setSearchParams, tabs],
+  );
+
+  const save = useCallback(async () => {
+    if (!onSave || saving) return;
+    setSaving(true);
+    try {
+      await onSave();
+      setErrors({});
+      toaster.show({ type: 'success', title: t('recordPage.saved') });
+      reload();
+    } catch (error) {
+      const fields = fieldErrorsOf(error);
+      setErrors(fields);
+      // A field failing in a tab not on screen: move to the first tab with an error (record-page.md, "Hàng tab").
+      const failed = tabsWithErrors(tabs, fields);
+      if (failed.length && !failed.includes(activeTab)) showTab(failed[0]);
+      const reason = (error as { reason?: string } | null)?.reason;
+      toaster.show({
+        type: 'error',
+        title: Object.keys(fields).length
+          ? t('recordPage.saveInvalid')
+          : reason
+            ? t(`docs.errors.${reason}`, {
+                defaultValue: t('recordPage.saveFailed'),
+              })
+            : t('recordPage.saveFailed'),
+      });
+    } finally {
+      setSaving(false);
+    }
+  }, [onSave, saving, toaster, t, reload, tabs, activeTab, showTab]);
+  // Ctrl+S (⌘S) saves while there is something to save.
+  useEffect(() => {
+    if (!onSave || !editable) return;
+    const handler = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        if (dirty) void save();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onSave, editable, dirty, save]);
+
+  const task = useListData<{ data: TaskDetail }>(
+    data.approval.taskId ? taskPath(data.approval.taskId) : '',
+    { active: Boolean(data.approval.taskId) },
+  );
+  const taskDetail = data.approval.taskId ? task.data?.data : undefined;
+
+  const record = data.record;
+  const title = titleOf ? titleOf(data) : defaultTitle(record);
+  const fieldLabel = useCallback(
+    (field: string) =>
+      givenFieldLabel?.(field) ??
+      (COMMON_FIELDS.has(field) ? t(`documents.columns.${field}`) : field),
+    [givenFieldLabel, t],
+  );
+  const context: RecordPageContextValue = {
+    bundle: data,
+    title,
+    summary: summaryOf?.(data) ?? [],
+    quickActions: quickActionsOf?.(data) ?? [],
+    editable,
+    errors,
+    reload,
+    refreshKey,
+    linkTo,
+    fieldLabel,
+  };
+
+  const status = record.status;
+  const neighbours = neighboursOf(type, recordId);
+  const tone = documentTypeTone(type, data.type.tone);
+  const process = data.process;
+  const isDocument = data.type.kind === 'document';
+  const creates =
+    createItems?.(data) ??
+    (isStatus(status) && (status === 'approved' || status === 'active')
+      ? (process?.progress ?? []).flatMap((part) => {
+          const path =
+            part.creatable === false ? undefined : createPath(part.type);
+          return path
+            ? [
+                {
+                  key: part.key,
+                  label: t(part.title, { defaultValue: part.title }),
+                  to: `${path}?${new URLSearchParams({ source: `${type}:${recordId}` })}`,
+                },
+              ]
+            : [];
+        })
+      : []);
+  const menuSteps = (process?.transitions ?? []).filter(
+    (item) => item.allowed && item.name in MENU_STEPS,
+  );
+  const canCancel =
+    data.permissions.cancel &&
+    (process?.transitions ?? []).some(
+      (item) => item.name === 'cancel' && item.allowed,
+    );
+  const canDelete =
+    data.permissions.delete && (data.type.kind === 'catalog' || editable);
+
+  async function runStep(name: string, reason: string): Promise<void> {
+    setStepBusy(true);
+    requestRef.current ??= createUuid();
+    try {
+      if (name === 'cancel')
+        await api.request({
+          path: `${recordPath(type, recordId)}/cancel`,
+          method: 'POST',
+          json: { reason },
+        });
+      else
+        await api.request({
+          path: `${recordPath(type, recordId)}/transitions/${name}`,
+          method: 'POST',
+          json: {
+            ...(reason ? { reason } : {}),
+            expectVersion: process?.version,
+            requestId: requestRef.current,
+          },
+        });
+      toaster.show({
+        type: 'success',
+        title: t('recordPage.stepDone', { step: step?.label ?? name }),
+      });
+      setStep(null);
+      reload();
+    } catch (error) {
+      const why = (error as { reason?: string } | null)?.reason;
+      toaster.show({
+        type: 'error',
+        title: why
+          ? t(`docs.errors.${why}`, {
+              defaultValue: t('recordPage.stepFailed'),
+            })
+          : t('recordPage.stepFailed'),
+      });
+    } finally {
+      requestRef.current = null;
+      setStepBusy(false);
+    }
+  }
+
+  async function duplicate(): Promise<void> {
+    try {
+      const response = await api.request<{ data: { id: string } }>({
+        path: `${recordPath(type, recordId)}/duplicate`,
+        method: 'POST',
+        json: {},
+      });
+      toaster.show({ type: 'success', title: t('recordPage.duplicated') });
+      void navigate(recordHref(String(response.data.id)));
+    } catch (error) {
+      const why = (error as { reason?: string } | null)?.reason;
+      toaster.show({
+        type: 'error',
+        title: why
+          ? t(`docs.errors.${why}`, {
+              defaultValue: t('recordPage.duplicateFailed'),
+            })
+          : t('recordPage.duplicateFailed'),
+      });
+    }
+  }
+
+  async function remove(): Promise<void> {
+    setDeleting(true);
+    try {
+      await api.request({ path: recordPath(type, recordId), method: 'DELETE' });
+      toaster.show({ type: 'success', title: t('recordPage.deleted') });
+      leave.allow();
+      void navigate(list?.to ?? '/');
+    } catch (error) {
+      const why = (error as { reason?: string } | null)?.reason;
+      toaster.show({
+        type: 'error',
+        title: why
+          ? t(`docs.errors.${why}`, {
+              defaultValue: t('recordPage.deleteFailed'),
+            })
+          : t('recordPage.deleteFailed'),
+      });
+    } finally {
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  }
+
+  function copyLink(): void {
+    void copyText(window.location.href).then((copied) =>
+      toaster.show(
+        copied
+          ? { type: 'success', title: t('recordPage.actions.linkCopied') }
+          : { type: 'error', title: t('recordPage.actions.copyFailed') },
+      ),
+    );
+  }
+
+  // The main action (record-page.md): an approver decides; unsaved changes save; else the process's next step.
+  const approver = Boolean(taskDetail);
+  let primary: ReactNode = null;
+  if (approver && taskDetail)
+    primary = phone ? null : (
+      <ApprovalDecisionBar
+        task={taskDetail}
+        variant='compact'
+        onDecided={reload}
+      />
+    );
+  else if (editable && dirty && onSave)
+    primary = (
+      <Button
+        onClick={() => void save()}
+        disabled={saving}
+        data-slot='record-save'
+      >
+        <Save aria-hidden />
+        {t('recordPage.save')}
+      </Button>
+    );
+  else if (isDocument && process)
+    primary = (
+      <ApprovalSubmitActions
+        type={type}
+        recordId={recordId}
+        onChanged={reload}
+        key={refreshKey}
+      />
+    );
+
+  const typeItems = menuItems?.(data) ?? [];
+  const menu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant='outline'
+            size='icon'
+            aria-label={t('recordPage.more')}
+          />
+        }
+      >
+        <MoreHorizontal />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='w-auto min-w-48'>
+        {phone
+          ? creates.map((item) => (
+              <DropdownMenuItem
+                key={`create-${item.key}`}
+                render={<Link to={item.to} />}
+              >
+                <Plus />
+                {t('recordPage.createNamed', { type: item.label })}
+              </DropdownMenuItem>
+            ))
+          : null}
+        {data.permissions.duplicate ? (
+          <DropdownMenuItem onClick={() => void duplicate()}>
+            <Copy />
+            {t('docs.actions.duplicate')}
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem onClick={copyLink}>
+          <Link2 />
+          {t('recordPage.actions.copyLink')}
+        </DropdownMenuItem>
+        {menuSteps.map((item) => (
+          <DropdownMenuItem
+            key={item.name}
+            onClick={() =>
+              setStep({
+                name: item.name,
+                label: t(`docs.actions.${item.name}`, {
+                  defaultValue: item.title ?? item.name,
+                }),
+                required: MENU_STEPS[item.name].required,
+              })
+            }
+          >
+            {t(`docs.actions.${item.name}`, {
+              defaultValue: item.title ?? item.name,
+            })}
+          </DropdownMenuItem>
+        ))}
+        {canCancel ? (
+          <DropdownMenuItem
+            onClick={() =>
+              setStep({
+                name: 'cancel',
+                label: t('docs.actions.cancel'),
+                required: true,
+              })
+            }
+          >
+            <XCircle />
+            {t('docs.actions.cancel')}
+          </DropdownMenuItem>
+        ) : null}
+        {typeItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <DropdownMenuItem
+              key={item.key}
+              onClick={item.onSelect}
+              disabled={item.disabled}
+            >
+              {Icon ? <Icon /> : null}
+              {item.label}
+            </DropdownMenuItem>
+          );
+        })}
+        {canDelete ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant='destructive'
+              onClick={() => setConfirmDelete(true)}
+            >
+              <Trash2 />
+              {t('docs.actions.delete')}
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  const header = (
+    <header
+      data-slot='record-header'
+      className='grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 px-4 pt-3 pb-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-6'
+    >
+      <IconTile
+        icon={FileText}
+        tone={tone}
+        size={40}
+        className='row-span-1 max-sm:hidden'
+      />
+      <div className='min-w-0 sm:col-start-2'>
+        <p className='text-xs text-muted-foreground'>
+          {list ? (
+            <Link
+              to={list.to}
+              className='hover:text-foreground hover:underline underline-offset-4'
+            >
+              {t(data.type.title, { defaultValue: list.label })}
+            </Link>
+          ) : (
+            t(data.type.title)
+          )}
+        </p>
+        <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+          <h1 className='min-w-0 font-heading text-xl font-semibold tracking-[-0.02em] break-words sm:text-2xl'>
+            {title}
+          </h1>
+          <StatusPath status={status} process={process} />
+          {dirty && editable ? (
+            <StatusBadge tone='warning' size='sm' data-slot='record-unsaved'>
+              {t('recordPage.unsaved')}
+            </StatusBadge>
+          ) : null}
+        </div>
+      </div>
+      <div
+        data-slot='record-header-actions'
+        // On a phone the actions stay beside the title (a row of their own wasted a screen line).
+        className='flex flex-wrap items-center justify-end gap-2 self-start'
+      >
+        <span className='contents max-sm:hidden'>
+          {secondaryActions?.(context)}
+        </span>
+        {creates.length && !phone ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant='outline' />}>
+              <Plus aria-hidden />
+              {t('recordPage.create')}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end' className='w-auto min-w-44'>
+              {creates.map((item) => (
+                <DropdownMenuItem key={item.key} render={<Link to={item.to} />}>
+                  {item.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+        {neighbours.previous || neighbours.next ? (
+          <span className='flex items-center gap-1 max-sm:hidden'>
+            <Button
+              variant='outline'
+              size='icon'
+              aria-label={t('recordPage.previous')}
+              title={t('recordPage.previous')}
+              disabled={!neighbours.previous}
+              render={
+                neighbours.previous ? (
+                  <Link to={recordHref(neighbours.previous)} />
+                ) : undefined
+              }
+              nativeButton={!neighbours.previous}
+            >
+              <ChevronLeft />
+            </Button>
+            <Button
+              variant='outline'
+              size='icon'
+              aria-label={t('recordPage.next')}
+              title={t('recordPage.next')}
+              disabled={!neighbours.next}
+              render={
+                neighbours.next ? (
+                  <Link to={recordHref(neighbours.next)} />
+                ) : undefined
+              }
+              nativeButton={!neighbours.next}
+            >
+              <ChevronRight />
+            </Button>
+          </span>
+        ) : null}
+        {menu}
+        {primary}
+      </div>
+    </header>
+  );
+
+  return (
+    <RecordPageContext.Provider value={context}>
+      <div
+        ref={attachRoot}
+        data-slot='record-page'
+        data-wide={wide || undefined}
+        className='min-h-full'
+      >
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) => showTab(String(value))}
+        >
+          <div
+            ref={attachSticky}
+            data-slot='record-sticky'
+            className='sticky top-0 z-20 bg-background'
+          >
+            {header}
+            <div className='px-2 sm:px-4'>
+              <ScrollTabs
+                label={t('recordPage.tabs')}
+                value={activeTab}
+                tabs={tabs.map((tab) => ({
+                  value: tab.value,
+                  label: failedTabs.includes(tab.value) ? (
+                    <>
+                      {tab.label}
+                      <span
+                        aria-hidden
+                        data-slot='record-tab-error'
+                        className='size-2 rounded-full bg-destructive'
+                      />
+                      <span className='sr-only'>
+                        {t('recordPage.tabHasError')}
+                      </span>
+                    </>
+                  ) : (
+                    tab.label
+                  ),
+                }))}
+              />
+            </div>
+          </div>
+          <div
+            className={cn('grid', wide && 'grid-cols-[minmax(0,1fr)_280px]')}
+          >
+            <div className='grid min-w-0 content-start gap-6 p-4 sm:p-6'>
+              {!wide ? <RecordSummaryFold /> : null}
+              {isDocument &&
+              !editable &&
+              data.permissions.update &&
+              status === 'review' ? (
+                <p
+                  data-slot='record-read-only'
+                  className='flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground'
+                >
+                  <Lock className='size-4 shrink-0' aria-hidden />
+                  {t('recordPage.readOnlyReview')}
+                </p>
+              ) : null}
+              {taskDetail && phone ? (
+                // On a phone the decision is a bar at the bottom, where the thumb reaches it.
+                <ApprovalDecisionBar
+                  task={taskDetail}
+                  sticky
+                  onDecided={reload}
+                />
+              ) : null}
+              {tabs.map((tab) => (
+                <TabsContent
+                  key={tab.value}
+                  value={tab.value}
+                  keepMounted
+                  className='min-w-0'
+                >
+                  {typeof tab.content === 'function'
+                    ? tab.content(context)
+                    : tab.content}
+                </TabsContent>
+              ))}
+              <RecordComments
+                type={type}
+                recordId={recordId}
+                canComment={data.permissions.comment}
+                count={data.commentCount}
+              />
+              <RecordActivityFeed
+                type={type}
+                recordId={recordId}
+                refreshKey={refreshKey}
+              />
+            </div>
+            {wide ? <RecordSideColumn /> : null}
+          </div>
+        </Tabs>
+      </div>
+      {leave.dialog}
+      <ReasonDialog
+        key={step?.name ?? 'none'}
+        step={step}
+        busy={stepBusy}
+        onCancel={() => setStep(null)}
+        onConfirm={(reason) => step && void runStep(step.name, reason)}
+      />
+      <AlertDialog
+        open={confirmDelete}
+        onOpenChange={(open) => !open && !deleting && setConfirmDelete(false)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('recordPage.deleteTitle', { title: defaultTitle(record) })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('recordPage.deleteDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>
+              {t('recordPage.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant='destructive'
+              disabled={deleting}
+              onClick={() => void remove()}
+            >
+              {t('docs.actions.delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </RecordPageContext.Provider>
+  );
+}

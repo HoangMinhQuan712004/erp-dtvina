@@ -1,0 +1,42 @@
+import type { Application } from '@nocobase/app-server/application';
+import type { AppRouteContribution } from '@nocobase/app-server/router';
+
+import { approvalRoutes } from './approval.js';
+import { assignmentRoutes } from './assignment.js';
+import { auditRoutes } from './audit.js';
+import { clientErrorRoutes } from './client-errors.js';
+import { codeRoutes } from './codes.js';
+import { documentRoutes } from './documents.js';
+import { excelRoutes } from './excel.js';
+import { numberingRoutes } from './numbering.js';
+import { organizationRoutes } from './organization.js';
+import { permissionRoutes } from './permissions.js';
+import { processRoutes } from './process.js';
+import { recordAttachmentRoutes } from './record-attachments.js';
+import { recordPageRoutes } from './record-page.js';
+import { searchRoutes } from './search.js';
+import { tableSettingsRoutes } from './table-settings.js';
+import { userAdminRoutes } from './user-admin.js';
+import { usersListRoutes } from './users-list.js';
+
+const routes: readonly AppRouteContribution<Application>[] = [
+  clientErrorRoutes,
+  auditRoutes,
+  tableSettingsRoutes,
+  organizationRoutes,
+  documentRoutes,
+  excelRoutes,
+  recordAttachmentRoutes,
+  recordPageRoutes,
+  searchRoutes,
+  numberingRoutes,
+  processRoutes,
+  approvalRoutes,
+  assignmentRoutes,
+  permissionRoutes,
+  usersListRoutes,
+  userAdminRoutes,
+  codeRoutes,
+];
+
+export default routes;

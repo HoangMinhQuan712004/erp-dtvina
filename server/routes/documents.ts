@@ -1,0 +1,691 @@
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import {
+  authorizationToken,
+  type AuthorizationContext,
+} from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import {
+  ApiError,
+  apiErrorResponse,
+  apiValidator,
+  dataResponse,
+  defineApiRoutes,
+  describeRoute,
+  emptyResponse,
+  resolver,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { Hono, type Context } from 'hono';
+import { z } from 'zod';
+
+import { ChainError } from '../documents/chain.js';
+import { DOCUMENT_TONES } from '../documents/tone.js';
+import { NumberingError, numberingStatus } from '../numbering/service.js';
+import {
+  DocumentError,
+  documentServiceToken,
+  type DocumentCaller,
+  type DocumentErrorReason,
+} from '../documents/service.js';
+
+const STATUS: Record<
+  DocumentErrorReason,
+  | 'NOT_FOUND'
+  | 'INVALID_ARGUMENT'
+  | 'FAILED_PRECONDITION'
+  | 'PERMISSION_DENIED'
+  | 'ABORTED'
+  | 'ALREADY_EXISTS'
+> = {
+  DOC_TYPE_NOT_FOUND: 'NOT_FOUND',
+  DOC_NOT_FOUND: 'NOT_FOUND',
+  SOURCE_NOT_FOUND: 'NOT_FOUND',
+  ACTION_DENIED: 'PERMISSION_DENIED',
+  GROUP_NOT_EDITABLE: 'PERMISSION_DENIED',
+  FIELD_NOT_ALLOWED: 'INVALID_ARGUMENT',
+  FIELD_NOT_FILTERABLE: 'INVALID_ARGUMENT',
+  INVALID_VALUE: 'INVALID_ARGUMENT',
+  SOURCE_NOT_ALLOWED: 'INVALID_ARGUMENT',
+  UNIT_NOT_ALLOWED: 'INVALID_ARGUMENT',
+  OWNER_NOT_FOUND: 'INVALID_ARGUMENT',
+  NOT_EDITABLE: 'FAILED_PRECONDITION',
+  NOT_CANCELLABLE: 'FAILED_PRECONDITION',
+  HAS_EFFECTIVE_DESCENDANTS: 'FAILED_PRECONDITION',
+  HAS_DESCENDANTS: 'FAILED_PRECONDITION',
+  OWNER_LOCKED: 'FAILED_PRECONDITION',
+  SOURCE_NOT_READY: 'FAILED_PRECONDITION',
+  CHAIN_TOO_DEEP: 'FAILED_PRECONDITION',
+  NUMBER_TAKEN: 'ALREADY_EXISTS',
+  CONFLICT: 'ABORTED',
+  INVALID_STEP: 'FAILED_PRECONDITION',
+  NOTHING_BELOW: 'FAILED_PRECONDITION',
+  RULE_REJECTED: 'FAILED_PRECONDITION',
+  TRANSITION_NOT_FOUND: 'NOT_FOUND',
+  LINE_NOT_ALLOWED: 'INVALID_ARGUMENT',
+  QUANTITY_EXCEEDED: 'FAILED_PRECONDITION',
+  APPROVERS_NOT_FOUND: 'FAILED_PRECONDITION',
+  APPROVAL_DECIDED: 'FAILED_PRECONDITION',
+  NOT_SUBMITTER: 'PERMISSION_DENIED',
+  WORK_NOT_ASSIGNED: 'PERMISSION_DENIED',
+};
+
+/** The service's refusals as API errors whose `reason` the client translates; anything else propagates. */
+export async function translate<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (caught) {
+    if (caught instanceof NumberingError)
+      throw new ApiError({
+        status: numberingStatus(caught.reason),
+        reason: caught.reason,
+        domain: 'numbering',
+        message: caught.message,
+        ...(caught.field
+          ? {
+              fieldViolations: [
+                { field: caught.field, description: caught.message },
+              ],
+            }
+          : {}),
+      });
+    const error =
+      caught instanceof ChainError
+        ? new DocumentError(caught.reason, caught.message)
+        : caught;
+    if (error instanceof DocumentError)
+      throw new ApiError({
+        status: STATUS[error.reason],
+        reason: error.reason,
+        domain: 'documents',
+        message: error.message,
+        ...(error.field
+          ? {
+              fieldViolations: [
+                { field: error.field, description: error.message },
+              ],
+            }
+          : {}),
+      });
+    throw caught;
+  }
+}
+
+export function callerOf(context: Context): DocumentCaller {
+  const authz = (context.var as unknown as { authz: AuthorizationContext })
+    .authz;
+  const principal = authz.identity.principal;
+  if (principal.type !== 'user')
+    throw new ApiError({
+      status: 'PERMISSION_DENIED',
+      reason: 'USER_REQUIRED',
+      domain: 'documents',
+      message: 'Documents are read and written by people.',
+    });
+  return { authz, userId: principal.id };
+}
+
+const typeKey = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,47}$/u);
+const recordId = z.string().min(1).max(64);
+const TypeParams = z.object({ type: typeKey }).strict();
+const OptionParams = z
+  .object({
+    type: typeKey,
+    field: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/u),
+  })
+  .strict();
+const OptionQuery = z
+  .object({
+    search: z.string().max(100).optional(),
+    ids: z.string().max(7000).optional(),
+  })
+  .strict();
+const RefsSchema = z.object({
+  users: z.record(z.string(), z.string()),
+  units: z.record(z.string(), z.string()),
+});
+const RecordParams = z.object({ type: typeKey, id: recordId }).strict();
+const scalar = z.union([
+  z.string().max(1000),
+  z.number(),
+  z.boolean(),
+  z.null(),
+]);
+/** One filter condition; the Excel export takes the list's (server/routes/excel.ts). */
+export const Condition = z
+  .object({
+    /** A field, or `<line>.<field>` for a line table. */
+    field: z.string().min(1).max(113),
+    op: z.enum([
+      'eq',
+      'ne',
+      'contains',
+      'gt',
+      'gte',
+      'lt',
+      'lte',
+      'empty',
+      'notEmpty',
+      'in',
+      'notIn',
+    ]),
+    /** A list for `in` and `notIn`; `@me` on a person field is the caller. */
+    value: z.union([scalar, z.array(z.string().max(200)).max(100)]).optional(),
+    /** On a unit field: include every unit below. */
+    descendants: z.boolean().optional(),
+  })
+  .strict();
+const ListQuery = z
+  .object({
+    /** A JSON array of conditions, joined with AND. */
+    filter: z.string().max(8000).optional(),
+    /** Comma-separated fields, `-` for descending. */
+    sort: z.string().max(500).optional(),
+    q: z.string().max(200).optional(),
+    limit: z.coerce.number().int().min(1).max(200).optional(),
+    offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
+  })
+  .strict();
+const values = z.record(z.string().max(64), z.unknown());
+/** Line tables by key; each line its values and, created from a source, the source line it takes from. */
+const LinesInput = z.record(
+  z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/u),
+  z
+    .array(
+      z
+        .object({
+          values,
+          source: z
+            .object({ type: typeKey, id: recordId, lineId: recordId })
+            .strict()
+            .optional(),
+        })
+        .strict(),
+    )
+    .max(500),
+);
+const CreateInput = z
+  .object({
+    values,
+    unitId: z.string().min(1).max(64).optional(),
+    ownerId: z.string().min(1).max(64).optional(),
+    referenceNo: z.string().max(100).nullable().optional(),
+    /** A number typed by hand, where the type takes one; leave it out to have it issued. */
+    number: z.string().max(64).nullable().optional(),
+    code: z.string().max(100).nullable().optional(),
+    sources: z
+      .array(z.object({ type: typeKey, id: recordId }).strict())
+      .max(100)
+      .optional(),
+    lines: LinesInput.optional(),
+    /** The work item this document does ("Lập B" in the Inbox); found from the sources when left out. */
+    workItemId: recordId.optional(),
+  })
+  .strict();
+const UpdateInput = z
+  .object({ values: values.optional(), lines: LinesInput.optional() })
+  .strict();
+const DraftInput = z
+  .object({
+    sources: z
+      .array(z.object({ type: typeKey, id: recordId }).strict())
+      .min(1)
+      .max(100),
+    /** "Lập B" of a work item split by lines: the draft holds only its lines. */
+    workItemId: recordId.optional(),
+  })
+  .strict();
+const StepParams = z
+  .object({
+    type: typeKey,
+    id: recordId,
+    transition: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/u),
+  })
+  .strict();
+const StepInput = z
+  .object({
+    /** Huỷ and Đóng need one; Tạm dừng takes one. */
+    reason: z.string().trim().min(1).max(500).optional(),
+    /** The `version` the page showed, so a step taken on a stale page is refused with 409. */
+    expectVersion: z.number().int().min(0).optional(),
+    /** Sent again for the retry of the same click, it changes nothing the second time. */
+    requestId: z.string().min(1).max(200).optional(),
+  })
+  .strict();
+const CancelInput = z
+  .object({ reason: z.string().trim().min(1).max(500) })
+  .strict();
+const OwnerInput = z.object({ ownerId: z.string().min(1).max(64) }).strict();
+
+const DocumentRecordSchema = z.record(z.string(), z.unknown());
+const DescribedFieldSchema = z.object({
+  name: z.string(),
+  type: z.enum([
+    'string',
+    'text',
+    'integer',
+    'decimal',
+    'boolean',
+    'date',
+    'datetime',
+  ]),
+  title: z.string(),
+  common: z.boolean(),
+  filterable: z.boolean(),
+  searchable: z.boolean(),
+  ref: z.enum(['user', 'unit']).optional(),
+  group: z.string().optional(),
+});
+const errors = {
+  '400': apiErrorResponse(400),
+  '401': apiErrorResponse(401),
+  '403': apiErrorResponse(403),
+  '404': apiErrorResponse(404),
+  '500': apiErrorResponse(500),
+};
+
+function parseFilter(raw: string | undefined) {
+  if (!raw) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = undefined;
+  }
+  const result = z.array(Condition).max(50).safeParse(parsed);
+  if (!result.success)
+    throw new ApiError({
+      status: 'INVALID_ARGUMENT',
+      reason: 'INVALID_FILTER',
+      domain: 'documents',
+      message:
+        'filter must be a JSON array of { field, op, value, descendants? } conditions.',
+      fieldViolations: [{ field: 'filter', description: 'Invalid filter.' }],
+    });
+  return result.data;
+}
+
+/**
+ * `/api/documents/:type/records`: the generic endpoints of every registered document type and catalog
+ * (build-plan.md, phase 6). Each one asks the person's roles through the type's composite `doc.<type>`; a record
+ * outside the scope answers 404.
+ */
+export const documentRoutes: AppApiRouteContribution<Application> =
+  defineApiRoutes((app) => {
+    const router = new Hono();
+    const auth = app.container.resolve(authenticationToken);
+    const authz = app.container.resolve(authorizationToken);
+    const documents = () => app.container.resolve(documentServiceToken);
+
+    router.use('/documents/*', auth.required(), authz.middleware());
+
+    router.get(
+      '/documents/:type',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Describe a document type for its list',
+        description:
+          'The common columns and the business fields the caller can read (fields of hidden information groups are left out), with which of them filter (`filterable`) and search (`searchable`), what an id field holds (`ref`: user or unit, so `@me` and sub-units apply), and the line tables. Titles are translation keys. 403 without view on the type.',
+        operationId: 'describeDocumentType',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              key: z.string(),
+              kind: z.enum(['document', 'catalog']),
+              title: z.string(),
+              subsystem: z.string(),
+              tone: z.enum(DOCUMENT_TONES),
+              statuses: z.array(z.string()),
+              fields: z.array(DescribedFieldSchema),
+              lines: z.array(
+                z.object({
+                  key: z.string(),
+                  title: z.string(),
+                  fields: z.array(DescribedFieldSchema),
+                }),
+              ),
+            }),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', TypeParams),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const description = await translate(() =>
+          documents().describe(callerOf(context), type),
+        );
+        return context.json({ data: description });
+      },
+    );
+
+    router.get(
+      '/documents/:type/options/:field',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Choices of a person or unit field',
+        description:
+          "For the field's filter and editor, to anyone whose role may view the type, without the Users or Organisation permission: enabled people by name (id and name only), or active units by title, twenty at a time; `ids` (comma-separated, at most 100) names values a link carries, disabled people and inactive units included. 400 `FIELD_NOT_ALLOWED` when the field holds neither; a field of a hidden information group is refused like a filter on it.",
+        operationId: 'listDocumentRefOptions',
+        responses: {
+          '200': dataResponse(
+            z.array(
+              z.object({
+                id: z.string(),
+                name: z.string(),
+                parentId: z.string().nullable().optional(),
+              }),
+            ),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', OptionParams),
+      apiValidator('query', OptionQuery),
+      async (context) => {
+        const { type, field } = context.req.valid('param');
+        const { search, ids } = context.req.valid('query');
+        const options = await translate(() =>
+          documents().refOptions(callerOf(context), type, field, {
+            search,
+            ids: ids
+              ?.split(',')
+              .map((item) => item.trim())
+              .filter(Boolean),
+          }),
+        );
+        return context.json({ data: options });
+      },
+    );
+
+    router.get(
+      '/documents/:type/records',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'List the records of a document type the caller may view',
+        description:
+          "Records within the view scope of the caller's roles, or reached through approval, assignment or coordination. Fields of hidden information groups are absent and cannot be filtered or sorted on. `filter` is a JSON array of conditions joined with AND: `{ field, op, value }`, `op` one of eq, ne, contains, gt, gte, lt, lte, empty, notEmpty, in, notIn (a list of at most 100). Only fields the type declares filterable (and the common status, number, createdAt, ownerId, unitId; code and active on catalogs) are accepted, otherwise 400 `FIELD_NOT_FILTERABLE`. `<line>.<field>` matches records with at least one such line. `@me` on a person field is the caller; `descendants: true` on a unit field includes the units below. `q` searches the number and reference (code on catalogs) and the fields the type declares searchable, without accents or case; every word must appear. Without `sort`, a search lists the exact number first, then records with a searched field starting with `q`, then the rest. `refs` names the people and units the page's id fields hold.",
+        operationId: 'listDocuments',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              items: z.array(DocumentRecordSchema),
+              total: z.number(),
+              totalCapped: z.boolean(),
+              refs: RefsSchema,
+            }),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('query', ListQuery),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const query = context.req.valid('query');
+        const page = await translate(() =>
+          documents().list(callerOf(context), type, {
+            filter: parseFilter(query.filter),
+            sort: query.sort
+              ?.split(',')
+              .map((item) => item.trim())
+              .filter(Boolean),
+            q: query.q,
+            limit: query.limit,
+            offset: query.offset,
+          }),
+        );
+        return context.json({ data: page });
+      },
+    );
+
+    router.get(
+      '/documents/:type/records/:id',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Read one record',
+        description:
+          "404 when the record does not exist or lies outside the caller's scope. `meta.refs` names the people and units its id fields hold.",
+        operationId: 'getDocument',
+        responses: {
+          '200': {
+            description:
+              'The record, and the names of the people and units it refers to.',
+            content: {
+              'application/json': {
+                schema: resolver(
+                  z.object({
+                    data: DocumentRecordSchema,
+                    meta: z.object({ refs: RefsSchema }),
+                  }),
+                ),
+              },
+            },
+          },
+          ...errors,
+        },
+      }),
+      apiValidator('param', RecordParams),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const record = await translate(() =>
+          documents().get(callerOf(context), type, id),
+        );
+        return context.json({
+          data: record,
+          meta: { refs: await documents().refsFor(type, [record]) },
+        });
+      },
+    );
+
+    router.post(
+      '/documents/:type/records',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Create a record, optionally from source documents',
+        description:
+          'A source must be viewable and approved or in progress, and declared as a source of the type. The record joins the chain of its sources.',
+        operationId: 'createDocument',
+        responses: { '201': dataResponse(DocumentRecordSchema), ...errors },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('json', CreateInput),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const input = context.req.valid('json');
+        const record = await translate(() =>
+          documents().create(callerOf(context), type, input),
+        );
+        return context.json({ data: record }, 201);
+      },
+    );
+
+    router.patch(
+      '/documents/:type/records/:id',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Edit a draft or returned record',
+        description:
+          'Fields of an information group need the group at "view and edit". 409 when the record changed meanwhile.',
+        operationId: 'updateDocument',
+        responses: {
+          '200': dataResponse(DocumentRecordSchema),
+          '409': apiErrorResponse(409),
+          ...errors,
+        },
+      }),
+      apiValidator('param', RecordParams),
+      apiValidator('json', UpdateInput),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const { values: changes, lines } = context.req.valid('json');
+        const record = await translate(() =>
+          documents().update(callerOf(context), type, id, changes ?? {}, lines),
+        );
+        return context.json({ data: record });
+      },
+    );
+
+    router.delete(
+      '/documents/:type/records/:id',
+      describeRoute({
+        tags: ['Documents'],
+        summary:
+          'Delete a draft or returned document, or turn off a catalog record',
+        operationId: 'deleteDocument',
+        responses: { '204': emptyResponse('Deleted.'), ...errors },
+      }),
+      apiValidator('param', RecordParams),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        await translate(() => documents().remove(callerOf(context), type, id));
+        return context.body(null, 204);
+      },
+    );
+
+    router.post(
+      '/documents/:type/records/:id/cancel',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Cancel a document with a reason',
+        description: 'Refused while an effective document is below it.',
+        operationId: 'cancelDocument',
+        responses: { '204': emptyResponse('Cancelled.'), ...errors },
+      }),
+      apiValidator('param', RecordParams),
+      apiValidator('json', CancelInput),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const { reason } = context.req.valid('json');
+        await translate(() =>
+          documents().cancel(callerOf(context), type, id, reason),
+        );
+        return context.body(null, 204);
+      },
+    );
+
+    router.put(
+      '/documents/:type/records/:id/owner',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Change the owner of a record',
+        description:
+          "Until the document is finished. The chain's personal scopes follow the new owner.",
+        operationId: 'changeDocumentOwner',
+        responses: { '204': emptyResponse('Changed.'), ...errors },
+      }),
+      apiValidator('param', RecordParams),
+      apiValidator('json', OwnerInput),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const { ownerId } = context.req.valid('json');
+        await translate(() =>
+          documents().changeOwner(callerOf(context), type, id, ownerId),
+        );
+        return context.body(null, 204);
+      },
+    );
+
+    router.post(
+      '/documents/:type/draft',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'What a document created from sources starts with',
+        description:
+          "Nothing is saved. The header fields the type copies from its sources, the default lines (what remains of each tracked source line, drafts below it included) and, per source line, its quantity, what is already taken, what remains and the limit the source's overrun parameter allows. Needs create on the type and view on each source; a source must be approved or in progress.",
+        operationId: 'draftDocumentFromSources',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('json', DraftInput),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const { sources, workItemId } = context.req.valid('json');
+        const draft = await translate(() =>
+          documents().draftFrom(callerOf(context), type, sources, workItemId),
+        );
+        return context.json({ data: draft });
+      },
+    );
+
+    router.get(
+      '/documents/:type/records/:id/process',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'The process of one document',
+        description:
+          'Its step and `version` (send it back as `expectVersion`), the steps the caller may fire now with what stands in the way (`blockers`; `permitted` says whether the roles give the action), the log of every step, the follow-up actions and their attempts, the progress of each part and the parameters of the version the document keeps. 404 outside the view scope.',
+        operationId: 'getDocumentProcess',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', RecordParams),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const view = await translate(() =>
+          documents().processView(callerOf(context), type, id),
+        );
+        return context.json({ data: view });
+      },
+    );
+
+    router.post(
+      '/documents/:type/records/:id/transitions/:transition',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Fire a step of a document',
+        description:
+          "submit (Gửi duyệt) and withdraw (Rút lại) need the submit action, cancel the cancel action and a reason, pause, resume and close the actions of those names on a type with an execution part; close needs a reason. The system's steps answer 400 `INVALID_STEP`; a step the status does not allow too; a rule of the type or a document below answers 400 with its reason; a stale `expectVersion` 409.",
+        operationId: 'fireDocumentTransition',
+        responses: {
+          '200': dataResponse(
+            z.object({ status: z.string(), lifecycleVersion: z.number() }),
+          ),
+          '409': apiErrorResponse(409),
+          ...errors,
+        },
+      }),
+      apiValidator('param', StepParams),
+      apiValidator('json', StepInput),
+      async (context) => {
+        const { type, id, transition } = context.req.valid('param');
+        const input = context.req.valid('json');
+        const step = await translate(() =>
+          documents().transition(
+            callerOf(context),
+            type,
+            id,
+            transition,
+            input,
+          ),
+        );
+        return context.json({ data: step });
+      },
+    );
+
+    router.post(
+      '/documents/:type/records/:id/duplicate',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Duplicate a document',
+        description:
+          'A new record with the fields the caller may write and the lines of this one: a new number, Nháp, the caller as owner in their unit, the current parameters and no source. Needs duplicate on this record and create on the type.',
+        operationId: 'duplicateDocument',
+        responses: { '201': dataResponse(DocumentRecordSchema), ...errors },
+      }),
+      apiValidator('param', RecordParams),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const record = await translate(() =>
+          documents().duplicate(callerOf(context), type, id),
+        );
+        return context.json({ data: record }, 201);
+      },
+    );
+
+    return router;
+  });

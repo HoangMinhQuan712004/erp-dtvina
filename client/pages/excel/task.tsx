@@ -1,0 +1,213 @@
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useQueryClient } from '@tanstack/react-query';
+import { Undo2Icon } from 'lucide-react';
+import { useState, type ReactElement } from 'react';
+import { useParams } from 'react-router';
+
+import { isActive, refusalOf, useExcelTask, type ExcelTask, type ImportRecord } from '#components/excel/model';
+import { Loading } from '#components/loading';
+import { PendingButton } from '#components/pending-button';
+import { RouteDrawer } from '#components/route-drawer';
+import { TaskProgress, type TaskProgressStatus } from '#components/task-progress';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
+import { Button } from '#components/ui/button';
+import { buildListPath, useListData } from '#hooks/use-list-data';
+
+import { SettingsError } from '../settings/shared.js';
+import { TaskStatus, useTaskDownload, useTaskWords } from './parts.js';
+
+const progressStatus = (task: ExcelTask): TaskProgressStatus =>
+  task.status === 'undoing' || task.status === 'running'
+    ? 'running'
+    : task.status === 'queued'
+      ? 'queued'
+      : task.status === 'failed'
+        ? 'failed'
+        : 'completed';
+
+/**
+ * One export or import (`tasks/:taskId` under the Excel page and under System settings): its progress while it runs,
+ * what it did, its files, and for an import the records it added or changed and "Hoàn tác lần nhập". Undo leaves a
+ * record someone edited since, and says why for each one.
+ */
+export default function ExcelTaskDrawer(): ReactElement {
+  const { taskId = '' } = useParams();
+  const words = useTaskWords();
+  const { t } = words;
+  const { data: task, error, refetch } = useExcelTask(taskId);
+  return (
+    <RouteDrawer title={task ? `${words.typeTitle(task)}: ${words.what(task)}` : t('excel.task.title')} className='sm:max-w-xl'>
+      {error ? (
+        <SettingsError error={error} retry={() => void refetch()} />
+      ) : task ? (
+        <TaskBody task={task} onChanged={() => void refetch()} />
+      ) : (
+        <Loading />
+      )}
+    </RouteDrawer>
+  );
+}
+
+function TaskBody({ task, onChanged }: { readonly task: ExcelTask; readonly onChanged: () => void }): ReactElement {
+  const words = useTaskWords();
+  const { t } = words;
+  const download = useTaskDownload();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const queries = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const [undoing, setUndoing] = useState(false);
+  const undo = async () => {
+    setUndoing(true);
+    try {
+      await api.request({ path: `excel/imports/${encodeURIComponent(task.id)}/undo`, method: 'POST', json: {} });
+      setConfirming(false);
+      onChanged();
+      void queries.invalidateQueries({ queryKey: ['excel-task', task.id] });
+    } catch (error) {
+      const { reason } = refusalOf(error);
+      toaster.show({ type: 'error', title: t(`excel.errors.${reason ?? 'generic'}`, { defaultValue: t('excel.errors.generic') }) });
+    } finally {
+      setUndoing(false);
+    }
+  };
+  const showProgress = isActive(task);
+  return (
+    <div className='flex flex-col gap-5'>
+      <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm'>
+        <dt className='text-muted-foreground'>{t('excel.task.status')}</dt>
+        <dd>
+          <TaskStatus task={task} />
+        </dd>
+        {words.result(task) ? (
+          <>
+            <dt className='text-muted-foreground'>{t('excel.task.result')}</dt>
+            <dd className='tabular-nums'>{words.result(task)}</dd>
+          </>
+        ) : null}
+        {task.fileName ? (
+          <>
+            <dt className='text-muted-foreground'>{t('excel.task.file')}</dt>
+            <dd className='break-all'>{task.fileName}</dd>
+          </>
+        ) : null}
+        <dt className='text-muted-foreground'>{t('excel.task.user')}</dt>
+        <dd>{task.userName ?? task.userId}</dd>
+        <dt className='text-muted-foreground'>{t('excel.task.createdAt')}</dt>
+        <dd className='tabular-nums'>{words.time(task.createdAt)}</dd>
+        {task.finishedAt ? (
+          <>
+            <dt className='text-muted-foreground'>{t('excel.task.finishedAt')}</dt>
+            <dd className='tabular-nums'>{words.time(task.finishedAt)}</dd>
+          </>
+        ) : null}
+      </dl>
+      {showProgress || task.status === 'failed' ? (
+        <TaskProgress
+          status={progressStatus(task)}
+          label={words.what(task)}
+          statusLabel={t(`excel.status.${task.status}`)}
+          processed={task.processed}
+          total={task.total}
+          continuesInBackground
+          message={task.status === 'failed' ? t('excel.task.failedMessage') : undefined}
+        />
+      ) : null}
+      <div className='flex flex-wrap gap-2'>
+        {task.kind === 'export' && task.hasFile && task.status === 'completed' ? (
+          <Button onClick={() => download(task, 'file')}>{t('excel.task.download')}</Button>
+        ) : null}
+        {task.kind === 'import' && task.hasFile ? (
+          <Button variant='outline' onClick={() => download(task, 'file')}>
+            {t('excel.task.downloadSource')}
+          </Button>
+        ) : null}
+        {task.hasErrors ? (
+          <Button variant='outline' onClick={() => download(task, 'errors')}>
+            {t('excel.task.downloadErrors')}
+          </Button>
+        ) : null}
+        {task.kind === 'import' && task.status === 'completed' ? (
+          <Button variant='outline' onClick={() => setConfirming(true)}>
+            <Undo2Icon />
+            {t('excel.undo.action')}
+          </Button>
+        ) : null}
+      </div>
+      {task.kind === 'import' && task.seq ? <ImportRecords task={task} /> : null}
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('excel.undo.title', { seq: task.seq ?? '' })}</AlertDialogTitle>
+            <AlertDialogDescription>{t('excel.undo.description')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('excel.cancel')}</AlertDialogCancel>
+            <PendingButton busy={undoing} onClick={() => void undo()}>
+              {t('excel.undo.confirm')}
+            </PendingButton>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+/** What the import did to each record, and once undone, whether each was undone or why it was left. */
+function ImportRecords({ task }: { readonly task: ExcelTask }): ReactElement | null {
+  const { t } = useTaskWords();
+  const [filter, setFilter] = useState<'all' | 'skipped'>('all');
+  const path = buildListPath(`excel/imports/${encodeURIComponent(task.id)}/records`, {
+    limit: 200,
+    undo: filter === 'skipped' ? 'skipped' : undefined,
+    // Read again when the undo ends.
+    v: task.status,
+  });
+  const list = useListData<{ data: ImportRecord[]; meta: { total: number } }>(path, { keepPreviousData: true });
+  const rows = list.data?.data ?? [];
+  return (
+    <section className='flex flex-col gap-2'>
+      <div className='flex items-center justify-between gap-2'>
+        <h3 className='text-sm font-semibold'>{t('excel.records.title', { count: list.data?.meta.total ?? 0 })}</h3>
+        {task.status === 'undone' && task.counts.skipped ? (
+          <Button
+            variant='ghost'
+            size='sm'
+            aria-pressed={filter === 'skipped'}
+            onClick={() => setFilter(filter === 'skipped' ? 'all' : 'skipped')}
+          >
+            {filter === 'skipped' ? t('excel.records.showAll') : t('excel.records.showSkipped')}
+          </Button>
+        ) : null}
+      </div>
+      {list.loading && !list.data ? <Loading /> : null}
+      <ul className='flex flex-col divide-y divide-border rounded-lg border border-border'>
+        {rows.map((record) => (
+          <li key={record.recordId} className='flex flex-col gap-0.5 px-3 py-2 text-sm'>
+            <span className='flex items-center justify-between gap-2'>
+              <span className='truncate font-medium'>{record.label ?? record.recordId}</span>
+              <span className='shrink-0 text-xs text-muted-foreground'>
+                {t(`excel.records.${record.action}`)}
+              </span>
+            </span>
+            {record.undo ? (
+              <span className={record.undo === 'skipped' ? 'text-xs text-(--status-warning)' : 'text-xs text-muted-foreground'}>
+                {record.undo === 'done'
+                  ? t('excel.records.undone')
+                  : t(`excel.records.skipped.${record.undoReason ?? 'REJECTED'}`)}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

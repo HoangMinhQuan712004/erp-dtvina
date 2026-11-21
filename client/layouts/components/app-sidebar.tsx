@@ -1,0 +1,393 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { PanelLeft, X } from 'lucide-react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { useLocation } from 'react-router';
+
+import { Button } from '#components/ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '#components/ui/sheet';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarHeader,
+  SidebarProvider,
+  SidebarRail,
+  useSidebar,
+} from '#components/ui/sidebar';
+import { TooltipProvider } from '#components/ui/tooltip';
+
+import { useSidebarPreference } from '../use-sidebar-preference.js';
+import { RailBrand } from './module-rail.js';
+
+// The layouts compose shadcn's Sidebar without editing `components/ui/sidebar.tsx`, so the primitive stays as the
+// shadcn CLI writes it and can be updated from the registry. Everything the template needs differently is done here.
+
+/**
+ * The page keeps at least this much width beside a docked module sidebar (Application change, tablet layout,
+ * .agents/rules/shell.md#tablet-layout), so the sidebar docks from a 1280px window up. Below that (an iPad in either
+ * orientation, a 1024px window) docking would push pages into their narrow layouts (a 1080px iPad kept only 798px), so
+ * the rail stays and the module's list opens in a drawer from the header button.
+ */
+const MIN_CONTENT_WIDTH = 998;
+/** The expanded two-tier width in rem plus its two hairlines, as `--sidebar-width` below. */
+const DOCKED_SIDEBAR_REM = 3.5 + 14;
+const DOCKED_SIDEBAR_HAIRLINES = 2;
+
+function dockedSnapshot(): boolean {
+  if (typeof window === 'undefined') return true;
+  const rem =
+    Number.parseFloat(getComputedStyle(document.documentElement).fontSize) ||
+    16;
+  return (
+    window.innerWidth - (DOCKED_SIDEBAR_REM * rem + DOCKED_SIDEBAR_HAIRLINES) >=
+    MIN_CONTENT_WIDTH
+  );
+}
+
+function subscribeToWidth(notify: () => void): () => void {
+  window.addEventListener('resize', notify);
+  return () => window.removeEventListener('resize', notify);
+}
+
+/** Whether the open module's sidebar fits beside the page, leaving it `MIN_CONTENT_WIDTH`. */
+function useModuleSidebarDocked(): boolean {
+  return useSyncExternalStore(subscribeToWidth, dockedSnapshot, () => true);
+}
+
+interface ModuleDrawerState {
+  readonly docked: boolean;
+  readonly open: boolean;
+  readonly setOpen: (open: boolean) => void;
+}
+
+const ModuleDrawerContext = createContext<ModuleDrawerState>({
+  docked: true,
+  open: false,
+  setOpen: () => {},
+});
+
+/**
+ * The shell's sidebar state: shadcn's provider, with the desktop icon mode kept in the shared sidebar preference
+ * (`use-sidebar-preference.ts`) so every layout of this application opens it the same way. Whether the phone's sheet is
+ * open stays local to the layout.
+ *
+ * Application change (tablet layout): where the module sidebar does not fit (`useModuleSidebarDocked`), the sidebar
+ * shows the rail only, whatever the preference says, and the header button and the edge open the module's drawer
+ * instead. The preference is neither read nor written there, so a wide window opens the way the person left it.
+ */
+export function AppSidebarProvider({
+  children,
+  secondary = false,
+}: {
+  readonly children: ReactNode;
+  /** A module's sidebar shows beside the rail (the two-tier shell). */
+  readonly secondary?: boolean;
+}): ReactElement {
+  const [collapsed, setCollapsed] = useSidebarPreference();
+  const docked = useModuleSidebarDocked();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  useSuppressSidebarShortcut();
+  // A drawer left open must not come back once the window is wide enough to dock the sidebar (state adjusted while
+  // rendering, as React recommends over an effect).
+  const [wasDocked, setWasDocked] = useState(docked);
+  if (wasDocked !== docked) {
+    setWasDocked(docked);
+    if (docked) setDrawerOpen(false);
+  }
+  return (
+    <ModuleDrawerContext.Provider
+      value={{ docked, open: drawerOpen, setOpen: setDrawerOpen }}
+    >
+      <SidebarProvider
+        open={docked ? !collapsed : false}
+        onOpenChange={(open) =>
+          docked ? setCollapsed(!open) : setDrawerOpen(open)
+        }
+        className='h-svh bg-background'
+        // Application change (docs/design/sidebar.md): the collapsed width is the 56px module rail plus the sidebar's
+        // edge; expanded, the rail, its hairline and the 224px module sidebar. Without an open module only the rail
+        // shows. In rem, so Compact and Spacious share the density (the provider's documented width override).
+        style={
+          {
+            '--sidebar-width': secondary
+              ? 'calc(3.5rem + 14rem + 2px)'
+              : 'calc(3.5rem + 1px)',
+            '--sidebar-width-icon': 'calc(3.5rem + 1px)',
+          } as CSSProperties
+        }
+      >
+        {/* Icon-mode labels appear as soon as the pointer reaches an entry, like the header's hints. */}
+        <TooltipProvider delay={0}>{children}</TooltipProvider>
+      </SidebarProvider>
+    </ModuleDrawerContext.Provider>
+  );
+}
+
+/**
+ * shadcn's provider toggles the sidebar on Ctrl/Cmd+B from a `window` keydown listener. The template has no such
+ * shortcut (it is bold in every rich-text editor), so a `document` listener in the bubble phase stops the event
+ * before it reaches `window`. Whatever is focused, an editor included, still receives the key first.
+ */
+function useSuppressSidebarShortcut(): void {
+  useEffect(() => {
+    const stop = (event: KeyboardEvent) => {
+      if (event.key === 'b' && (event.metaKey || event.ctrlKey))
+        event.stopPropagation();
+    };
+    document.addEventListener('keydown', stop);
+    return () => document.removeEventListener('keydown', stop);
+  }, []);
+}
+
+/**
+ * Application change: the two-tier sidebar (docs/design/sidebar.md). On a desktop it is shadcn's `Sidebar` in icon mode
+ * holding the module rail and, when a module is open, that module's sidebar; collapsing hides the module sidebar and
+ * keeps the rail. On a phone it is a Sheet rendered here with the whole navigation as one labelled list, because the
+ * rail's icons carry no labels on touch and the primitive's own mobile sheet carries an untranslated title.
+ */
+export function AppSidebar({
+  label,
+  mobile,
+  module,
+  rail,
+}: {
+  /** The accessible name of the sidebar, and the title of the phone's sheet. */
+  readonly label: string;
+  /** Tier 1: the module rail. */
+  readonly rail: ReactNode;
+  /** Tier 2: the open module's title and menu, when the current page belongs to one. */
+  readonly module?: { readonly title: string; readonly menu: ReactNode };
+  /** The phone's labelled list of every entry. */
+  readonly mobile: ReactNode;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { isMobile, openMobile, setOpenMobile } = useSidebar();
+  const drawer = useContext(ModuleDrawerContext);
+  const { pathname } = useLocation();
+  // A sheet left open on a phone must not reappear when the window narrows again after widening.
+  useEffect(() => {
+    if (!isMobile && openMobile) setOpenMobile(false);
+  }, [isMobile, openMobile, setOpenMobile]);
+  // The module drawer closes once its entry has opened another page.
+  const { setOpen: setDrawerOpen } = drawer;
+  useEffect(() => setDrawerOpen(false), [pathname, setDrawerOpen]);
+
+  const railLabel = t('navigation.toggle', {
+    defaultValue: 'Expand or collapse navigation',
+  });
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  if (isMobile)
+    return (
+      <Sheet open={openMobile} onOpenChange={setOpenMobile}>
+        {/* The attributes and classes of the primitive's own mobile branch, so `sidebar-*` styles apply alike. */}
+        <SheetContent
+          data-sidebar='sidebar'
+          data-slot='sidebar'
+          data-mobile='true'
+          className='w-(--sidebar-width) gap-0 bg-sidebar p-0 text-sidebar-foreground'
+          showCloseButton={false}
+          side='left'
+          style={{ '--sidebar-width': '18rem' } as CSSProperties}
+          // Focus lands on the close button, not the brand mark, whose tooltip would otherwise pop up on opening.
+          initialFocus={closeRef}
+        >
+          <SheetHeader className='sr-only'>
+            <SheetTitle>{label}</SheetTitle>
+            <SheetDescription>
+              {t('navigation.description', {
+                defaultValue: 'Go to a page of this application.',
+              })}
+            </SheetDescription>
+          </SheetHeader>
+          <div className='flex h-full w-full flex-col'>
+            <SidebarHeader className='h-12 shrink-0 flex-row items-center justify-between gap-2 px-3'>
+              <RailBrand />
+              <Button
+                ref={closeRef}
+                aria-label={t('navigation.close', {
+                  defaultValue: 'Close navigation',
+                })}
+                className='hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring dark:hover:bg-sidebar-accent'
+                onClick={() => setOpenMobile(false)}
+                size='icon'
+                variant='ghost'
+              >
+                <X />
+              </Button>
+            </SidebarHeader>
+            <SidebarContent className='app-navigation'>{mobile}</SidebarContent>
+          </div>
+        </SheetContent>
+      </Sheet>
+    );
+
+  return (
+    <Sidebar
+      collapsible='icon'
+      role='complementary'
+      aria-label={label}
+      // The primitive stacks its inner column; the two tiers sit side by side (shadcn's nested-sidebar pattern).
+      className='*:data-[sidebar=sidebar]:flex-row'
+    >
+      <div
+        className={
+          module
+            ? 'h-full border-r border-sidebar-border group-data-[collapsible=icon]:border-r-0'
+            : 'h-full'
+        }
+      >
+        {rail}
+      </div>
+      {module && !drawer.docked ? (
+        <ModuleDrawer
+          title={module.title}
+          open={drawer.open}
+          onOpenChange={drawer.setOpen}
+        >
+          {module.menu}
+        </ModuleDrawer>
+      ) : null}
+      {module && drawer.docked ? (
+        <div
+          data-slot='app-module-sidebar'
+          className='flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden'
+        >
+          <div className='app-module-header'>
+            <span className='truncate'>{module.title}</span>
+          </div>
+          <SidebarContent className='app-navigation'>
+            {module.menu}
+          </SidebarContent>
+        </div>
+      ) : null}
+      {/* The primitive's edge handle, only while there is a module sidebar to show or hide; its built-in label is
+          untranslated, and the props given here replace it. */}
+      {module && drawer.docked ? (
+        <SidebarRail aria-label={railLabel} title={railLabel} />
+      ) : null}
+    </Sidebar>
+  );
+}
+
+/**
+ * Application change (tablet layout): the open module's list where its sidebar does not fit, as a sheet from the left
+ * over the page, with the module's title, a close button, and the same rows as the docked sidebar at touch height.
+ * Choosing a row closes it, even one for the page already open.
+ */
+function ModuleDrawer({
+  title,
+  open,
+  onOpenChange,
+  children,
+}: {
+  readonly title: string;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly children: ReactNode;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        data-sidebar='sidebar'
+        data-slot='sidebar'
+        data-mobile='true'
+        data-module-drawer='true'
+        // 20rem: the sheet's own `w-3/4` is set under `data-[side=left]`, so the width is given under it too.
+        className='gap-0 bg-sidebar p-0 text-sidebar-foreground data-[side=left]:w-80'
+        showCloseButton={false}
+        side='left'
+      >
+        <SheetHeader className='sr-only'>
+          <SheetTitle>{title}</SheetTitle>
+          <SheetDescription>
+            {t('navigation.description', {
+              defaultValue: 'Go to a page of this application.',
+            })}
+          </SheetDescription>
+        </SheetHeader>
+        <div
+          className='flex h-full w-full flex-col'
+          onClickCapture={(event) => {
+            if ((event.target as Element).closest('a[href]'))
+              onOpenChange(false);
+          }}
+        >
+          <SidebarHeader className='h-14 shrink-0 flex-row items-center justify-between gap-2 px-3'>
+            <span className='min-w-0 truncate text-base font-semibold'>
+              {title}
+            </span>
+            <Button
+              aria-label={t('navigation.close', {
+                defaultValue: 'Close navigation',
+              })}
+              className='size-11 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+              onClick={() => onOpenChange(false)}
+              size='icon'
+              variant='ghost'
+            >
+              <X />
+            </Button>
+          </SidebarHeader>
+          <SidebarContent className='app-navigation'>{children}</SidebarContent>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/**
+ * The header's sidebar button: opens the sheet on a phone, and on a desktop shows or hides the open module's sidebar.
+ * With no module open there is nothing to hide, so the desktop shows no button (and no divider after it).
+ */
+export function AppSidebarToggle({
+  secondary = false,
+}: {
+  readonly secondary?: boolean;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const { isMobile, state, toggleSidebar } = useSidebar();
+  const drawer = useContext(ModuleDrawerContext);
+  if (!isMobile && !secondary) return null;
+  const collapsed = state === 'collapsed';
+  // A sheet (the phone's whole navigation, or a tablet's module drawer) opens; a docked sidebar shows or hides.
+  const opensSheet = isMobile || !drawer.docked;
+  const label = opensSheet
+    ? t('navigation.open', { defaultValue: 'Open navigation' })
+    : collapsed
+      ? t('navigation.expand', { defaultValue: 'Expand navigation' })
+      : t('navigation.collapse', { defaultValue: 'Collapse navigation' });
+  return (
+    <>
+      <Button
+        aria-label={label}
+        aria-pressed={opensSheet ? undefined : collapsed}
+        aria-expanded={!isMobile && !drawer.docked ? drawer.open : undefined}
+        // 32px under a mouse, 44px under a finger (Application change, tablet layout).
+        className='size-8 text-muted-foreground hover:text-foreground pointer-coarse:size-11'
+        onClick={toggleSidebar}
+        size='icon'
+        variant='ghost'
+      >
+        <PanelLeft />
+      </Button>
+      <div className='h-4 w-px shrink-0 bg-border' />
+    </>
+  );
+}

@@ -1,0 +1,55 @@
+# Document numbering
+
+The design is [docs/design/numbering.md](../../docs/design/numbering.md); what was built and why is in
+[build-decisions.md](../../docs/design/build-decisions.md), phase 7. The code is `server/numbering/` (`pattern.ts`
+pure, `service.ts` the `NumberingService` behind `numberingServiceToken`) and `server/routes/numbering.ts`.
+
+## A type's numbers
+
+- Every document type and catalog is numbered; nothing to register. Declare `numbering: { pattern, reset, dateField }`
+  on the type only to change the defaults (document `<KEY>-{YYYY}-{#####}` reset yearly, catalog `<KEY>{#####}` never).
+  `dateField` names a `date` or `datetime` field the period is read from; the creation time otherwise. The default
+  pattern row `<type>:default` is created the first time the type needs a number; administrators add others.
+- A document table has `number` and `numberingSeriesId`; a catalog table has `code` with a **unique index**
+  (`c.unique(['code'], { name: 'uq_<table>_code' })`), which also serves the `code` filter. The registry's unique
+  `(type, number)` guards documents. Never drop these: they are the last guard against a repeated number.
+- Numbers are issued only by `DocumentService.create`. Anything else that creates records of a type (import, copy) goes
+  through it; never write `number` or `code` yourself. A number never changes after it is issued.
+
+## Inside the save
+
+- `plan(type, values)` runs **before** the transaction (reads patterns and settings through a 30 s cache);
+  `issue(tx, plan)` runs **inside** it as the last step before the insert, so the counter's row lock is held briefly.
+  Do not move `plan` into the transaction: on SQLite a read through the root connection inside a transaction waits
+  forever.
+- `issue` adds one statement (two when the type ever had typed numbers or on a pattern's first number). It talks to
+  `numbering_counters`, `numbering_series` and `doc_registry` through `tx.client<Knex>()` with their physical names,
+  because a query-builder statement on a collection first reads that collection's metadata inside the transaction
+  (seven statements on SQLite). A migration that renames those tables or columns must update the names in
+  `service.ts`. `tests/server/numbering.test.ts` checks the count.
+- Typed numbers: `assertManualAllowed` before the transaction, `useManual(tx, …)` inside. Catalogs take a typed code by
+  default, documents do not, until an administrator changes it.
+- A unique violation on create becomes `NUMBER_TAKEN` (409) and forgets the type's cache.
+
+## Patterns
+
+- Substitution codes are the open list `NUMBERING_TOKENS` in `pattern.ts`; add one (such as `{CN}`) there with the date
+  parts it shows and whether it counts per entity, as `{DV}` (the unit id) does.
+- A pattern starts with fixed text, has exactly one `{###…}`, shows the period it resets by, and its fixed prefix may
+  not start, or be started by, another pattern's of the same type. A pattern that issued a number keeps its text and
+  reset and is never deleted.
+- Administration changes write an audit row with object type `numbering.series` (module `numbering` of System
+  settings) in the same transaction. Permissions: settings item `numbering.series`, `read` and `update`.
+
+## The administration page
+
+- System settings › Document numbering is `client/pages/settings/numbering/`: route `/settings/numbering` (settings
+  item `numbering.series`, `read`), the type in `?type=`, the day and unit the next numbers are read for in `?date=`
+  and `?unit=`. Dialogs are child routes that need `update`: `new`, `:seriesId/edit`, `:seriesId/next`.
+- Every refusal reason maps to a field in `model.ts` (`REASON_FIELDS`) and reads from `numbering.errors.*`; a new reason
+  needs both, or it shows at the top of the form. The pattern preview is `POST …/preview`, debounced 300 ms.
+- The pattern list is in try-order and is reordered with the grip (from 1024px) or Move up/down in each row's menu, so
+  its columns do not sort. Type, field and subsystem titles from the server are translated only when the key exists
+  (`useKnownText`), otherwise shown as written.
+- The dev application registers no document type, so the browser check (`storage/ui-workflow/numbering-ui/responsive.mjs`)
+  mocks `/api/numbering/*`; `tests/client/numbering-page.test.tsx` covers the page against answered API calls.

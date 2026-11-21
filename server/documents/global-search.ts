@@ -1,0 +1,233 @@
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
+import type { Knex } from 'knex';
+
+import type { DocumentRegistry, DocumentType } from './registry.js';
+import type { DocumentTone } from './tone.js';
+import {
+  DocumentError,
+  type DocumentCaller,
+  type DocumentRecord,
+  type DocumentService,
+} from './service.js';
+
+/**
+ * The search of Ctrl+K and of the search page (sidebar.md, "Tìm kiếm chung"; build-plan.md, phase 6l). It runs the
+ * list read of every type the caller may view with `q`, so data scopes and hidden groups apply exactly as in the lists;
+ * there is no shared search index to keep in step with permissions.
+ *
+ * Types run in parallel on PostgreSQL, each in its own read transaction with a local `statement_timeout`, so a slow
+ * type is really stopped; on SQLite, which has one connection, one after another. A type past its time is reported as
+ * not loaded and the others still answer.
+ */
+
+export const GLOBAL_SEARCH_PER_TYPE = 5;
+export const GLOBAL_SEARCH_TIMEOUT_MS = 500;
+
+export interface GlobalSearchItem {
+  readonly id: string;
+  readonly number: string | null;
+  /** The first searchable field, else the number or code. */
+  readonly label: string | null;
+  readonly status: string | null;
+  readonly createdAt: unknown;
+}
+
+export interface GlobalSearchGroup {
+  readonly type: string;
+  readonly kind: DocumentType['kind'];
+  readonly title: string;
+  readonly subsystem: string;
+  /** The type's identity tone (`DocumentRegistry.toneOf`). */
+  readonly tone: DocumentTone;
+  /** `timeout`: the type did not answer in time; open its list to search it. */
+  readonly state: 'ok' | 'timeout' | 'error';
+  readonly items: readonly GlobalSearchItem[];
+  readonly total: number;
+  readonly totalCapped: boolean;
+}
+
+export interface GlobalSearchResult {
+  /** Documents whose number is exactly the query, that the caller may open ("Mở chứng từ"). */
+  readonly exact: readonly (GlobalSearchItem & {
+    readonly type: string;
+    readonly tone: DocumentTone;
+  })[];
+  readonly groups: readonly GlobalSearchGroup[];
+}
+
+class Timeout extends Error {}
+
+export class GlobalSearch {
+  constructor(
+    private readonly database: DatabaseManager,
+    private readonly registry: DocumentRegistry,
+    private readonly documents: () => DocumentService,
+    private readonly timeoutMs = GLOBAL_SEARCH_TIMEOUT_MS,
+  ) {}
+
+  /** Types searched; `slow` lets a test make one type wait (it receives the connection the type reads through). */
+  slow?: (type: string, connection: DatabaseConnection) => Promise<void>;
+
+  private itemOf(type: DocumentType, row: DocumentRecord): GlobalSearchItem {
+    const text = (value: unknown) =>
+      typeof value === 'string' && value ? value : null;
+    const number = text(type.kind === 'document' ? row.number : row.code);
+    return {
+      id: String(row.id),
+      number,
+      label:
+        text(type.searchFields[0] ? row[type.searchFields[0]] : null) ?? number,
+      status: text(row.status),
+      createdAt: row.createdAt ?? null,
+    };
+  }
+
+  /**
+   * One type's list read under the time limit; `undefined` when the caller may not view it. A person with no role on
+   * the type may still view the records they approve or are shown (automatic sources), so the type is searched.
+   */
+  private async searchType(
+    caller: DocumentCaller,
+    type: DocumentType,
+    q: string,
+    limit: number,
+  ): Promise<GlobalSearchGroup | undefined> {
+    const base = {
+      type: type.key,
+      kind: type.kind,
+      title: type.title,
+      subsystem: type.subsystem,
+      tone: this.registry.toneOf(type),
+    };
+    const read = async (connection?: DatabaseConnection) => {
+      if (connection && this.slow) await this.slow(type.key, connection);
+      return this.documents().list(
+        caller,
+        type.key,
+        { q, limit },
+        connection ? { connection } : {},
+      );
+    };
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Timeout()), this.timeoutMs);
+    });
+    try {
+      const work =
+        this.database.connection().dialect === 'postgres'
+          ? this.database.connection().transaction(async (tx) => {
+              // The database stops the query itself; the timer only answers the caller in time.
+              await (
+                await tx.client<Knex>()
+              ).raw(
+                `SET LOCAL statement_timeout = ${Math.max(1, Math.floor(this.timeoutMs))}`,
+              );
+              return read(tx);
+            })
+          : read(this.slow ? this.database.connection() : undefined);
+      work.catch(() => undefined);
+      const page = await Promise.race([work, deadline]);
+      return {
+        ...base,
+        state: 'ok',
+        items: page.items.map((row) => this.itemOf(type, row)),
+        total: page.total,
+        totalCapped: page.totalCapped,
+      };
+    } catch (error) {
+      if (error instanceof DocumentError && error.reason === 'ACTION_DENIED')
+        return undefined;
+      const timedOut =
+        error instanceof Timeout ||
+        // PostgreSQL: "canceling statement due to statement timeout".
+        (error as { code?: string } | undefined)?.code === '57014';
+      return {
+        ...base,
+        state: timedOut ? 'timeout' : 'error',
+        items: [],
+        total: 0,
+        totalCapped: false,
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async search(
+    caller: DocumentCaller,
+    q: string,
+    limit = GLOBAL_SEARCH_PER_TYPE,
+  ): Promise<GlobalSearchResult> {
+    const types = this.registry
+      .list()
+      .filter((type) => type.globalSearch !== false);
+    const parallel = this.database.connection().dialect === 'postgres';
+    const groups: (GlobalSearchGroup | undefined)[] = parallel
+      ? await Promise.all(
+          types.map((type) => this.searchType(caller, type, q, limit)),
+        )
+      : [];
+    if (!parallel)
+      for (const type of types)
+        groups.push(await this.searchType(caller, type, q, limit));
+    // Only groups with results, or that did not answer: the palette and the tabs show nothing for an empty type.
+    const found = groups.filter(
+      (group): group is GlobalSearchGroup =>
+        group !== undefined && (group.state !== 'ok' || group.total > 0),
+    );
+    return { exact: await this.exact(caller, q, types), groups: found };
+  }
+
+  /** The documents numbered exactly `q`, through each type's own list read, so no refusal is ever recorded. */
+  private async exact(
+    caller: DocumentCaller,
+    q: string,
+    types: readonly DocumentType[],
+  ): Promise<(GlobalSearchItem & { type: string; tone: DocumentTone })[]> {
+    const number = q.trim();
+    if (!number || number.length > 64) return [];
+    const searchable = new Map(types.map((type) => [type.key, type]));
+    // Numbers are written in capitals and typed in any case: the text as typed, then in capitals; one index probe each.
+    const entries = (
+      await Promise.all(
+        [...new Set([number, number.toUpperCase()])].map((candidate) =>
+          this.documents().findByNumber(candidate),
+        ),
+      )
+    )
+      .flat()
+      .filter(
+        (entry, index, all) =>
+          searchable.has(entry.type) &&
+          all.findIndex((other) => other.key === entry.key) === index,
+      );
+    const result: (GlobalSearchItem & { type: string; tone: DocumentTone })[] =
+      [];
+    for (const entry of entries.slice(0, 5)) {
+      const type = searchable.get(entry.type)!;
+      const page = await this.documents()
+        .list(caller, type.key, {
+          filter: [
+            { field: 'number', op: 'eq', value: entry.number ?? number },
+          ],
+          limit: 5,
+        })
+        .catch(() => undefined);
+      const row = page?.items.find((item) => item.id === entry.recordId);
+      if (row)
+        result.push({
+          type: type.key,
+          tone: this.registry.toneOf(type),
+          ...this.itemOf(type, row),
+        });
+    }
+    return result;
+  }
+}
+
+export const globalSearchToken: ServiceToken<GlobalSearch> =
+  createServiceToken<GlobalSearch>('erp2.globalSearch');

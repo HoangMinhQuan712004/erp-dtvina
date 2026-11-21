@@ -1,0 +1,1817 @@
+import type { ListState } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  Settings2Icon,
+  XIcon,
+} from 'lucide-react';
+import { ListFeedback, ListFeedbackActions } from '#components/list-feedback';
+import { RefreshIndicator } from '#components/loading';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
+import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import { useTableSettings } from '#hooks/use-table-settings';
+import {
+  type Column,
+  type ColumnDef,
+  type PaginationState,
+  type OnChangeFn,
+  type ColumnMeta,
+  type RowData,
+  type ColumnFiltersState,
+  type Header,
+  type Row,
+  type RowSelectionState,
+  type SortingState,
+  type Table as TableInstance,
+  type VisibilityState,
+  flexRender,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from '@tanstack/react-table';
+import {
+  type ComponentProps,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type ReactElement,
+  type ReactNode,
+  Fragment,
+  useEffect,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+
+import { SortIndicator } from './column-header.js';
+import { ColumnSettingsDialog } from './column-settings-dialog.js';
+import {
+  clampWidth,
+  resolveColumns,
+  selectionRange,
+  toSettings,
+  type ResolvedColumns,
+} from './column-settings.js';
+import { DataTableFilterSheet, DataTableInlineFilters } from './filters.js';
+import {
+  DataTableConditionSheet,
+  DataTableFilterPopover,
+} from './filter-popover.js';
+import {
+  useConditionController,
+  type DataTableConditions,
+} from './use-condition-controller.js';
+import { DataTableQuickFilters } from './quick-filters.js';
+import { DataTablePagination, type DataTablePageBounds } from './pagination.js';
+import { DataTableSortMenu } from './sort-menu.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#components/ui/table';
+import { cn } from 'cn';
+
+/** One action on the selected rows, in the "Actions" menu that replaces the header row while rows are selected. */
+export interface DataTableBulkAction<TData> {
+  readonly key: string;
+  readonly label: ReactNode;
+  readonly onSelect: (rows: readonly Row<TData>[]) => void | Promise<void>;
+  /** Placed last, after a line, in red, and asked about before it runs. */
+  readonly destructive?: {
+    readonly title: ReactNode;
+    readonly description?: ReactNode;
+    readonly confirmLabel: ReactNode;
+  };
+}
+
+export interface DataTableProps<TData, TValue = unknown> {
+  /**
+   * The table's stable id, such as `settings.users`: each person's column order, widths, hidden and pinned columns are
+   * saved under it on the server (docs/design/table.md). `null` keeps them for the current view only, for a table with
+   * no lasting identity such as one inside a dialog. Changing an id drops what people saved under the old one.
+   */
+  readonly tableId: string | null;
+  readonly columns: ColumnDef<TData, TValue>[];
+  readonly data: readonly TData[];
+  readonly manualPagination?: boolean;
+  readonly rowCount?: number;
+  readonly paginationState?: PaginationState;
+  readonly onPaginationChange?: OnChangeFn<PaginationState>;
+  readonly manualSorting?: boolean;
+  readonly sortingState?: SortingState;
+  readonly onSortingChange?: OnChangeFn<SortingState>;
+  readonly showSelectedCount?: boolean;
+  /**
+   * The current request is in flight. With rows of the current query and permission scope this is a background
+   * refresh: rows stay and a delayed refresh indicator appears. Without them the body shows the loading state.
+   * Explicit false pauses loading feedback for an unresolved, inactive query; omitting it uses listState.
+   */
+  readonly loading?: boolean;
+  /**
+   * The current query's stable identity, such as its request path. When it
+   * changes the loading and refresh feedback restart their display delay;
+   * the table, its rows' geometry and its controls stay mounted.
+   */
+  readonly loadingIdentity?: unknown;
+  readonly listState?: ListState;
+  readonly onRetry?: () => void;
+  readonly onClearFilters?: () => void;
+  /**
+   * The host's own search or filters are applied, such as `hasFilters` for a
+   * list that filters through the URL. With `onClearFilters`, the toolbar then
+   * shows "Clear filters" beside the page's controls while results are shown,
+   * not only when nothing matched (mobile.md M4.2).
+   */
+  readonly filtered?: boolean;
+  readonly emptyAction?: ReactNode;
+  readonly className?: string;
+  /**
+   * The list's search box. It leads the toolbar row and takes its remaining width, on phones as on desktop
+   * (mobile.md M4.1).
+   */
+  readonly search?: ReactNode;
+  /**
+   * The list's filters, each a `DataTableFilter` with its label. From the `md` breakpoint up they sit inline after
+   * the search box; on a phone they collapse into one icon "Filters" button on the search row that opens a bottom
+   * sheet, named and badged with `filterCount` (mobile.md M4.2). Do not also render filters in `toolbar`.
+   */
+  readonly filters?: ReactNode;
+  /** How many of `filters` are applied, for the phone's "Filters, 2 applied" name and badge. */
+  readonly filterCount?: number;
+  /**
+   * A `DataTableFilter` that scopes the whole list, such as the audit trail's "Subsystem / module": it leads the
+   * desktop toolbar, before the search box, and heads the phone's filter sheet (docs/design/audit.md). Count it in
+   * `filterCount`.
+   */
+  readonly leadingFilter?: ReactNode;
+  /**
+   * A list paged by cursor rather than by offset: whether a page comes before and after, from the server, and what the
+   * foot says when the count is capped (`DataTablePageBounds`). Use with `manualPagination`.
+   */
+  readonly pageBounds?: DataTablePageBounds;
+  /**
+   * The advanced filter (docs/design/table.md, "Lọc nâng cao"): the fields a person may filter on and the applied
+   * conditions. On desktop it adds the fields marked `quick` to the toolbar and a "Filter" button whose popover lists
+   * every condition, the quick ones included; on a phone the conditions are rows of the filter sheet, sent with
+   * "Apply". Use `useTableFilterUrlState` to keep them on the URL.
+   */
+  readonly conditions?: DataTableConditions;
+  /**
+   * What the body says when a search or filter matched nothing, such as naming the search text, in place of the plain
+   * "No results"; `noResultsAction` follows it, such as "Clear search and filters" (table.md, "Tìm trong danh sách",
+   * item 7).
+   */
+  readonly noResults?: ReactNode;
+  readonly noResultsAction?: ReactNode;
+  /**
+   * A whole body for an empty list or for a search or filter that matched nothing, such as an `EmptyState`
+   * (visual-language.md, "Trạng thái trống"), drawn instead of the one-line "No results" feedback. Application addition
+   * (visual redo A2); without them the body is unchanged.
+   */
+  readonly emptyState?: ReactNode;
+  readonly noResultsState?: ReactNode;
+  /**
+   * A short note about the results, such as "37 repairs". It ends the toolbar row from the `md` breakpoint up and sits
+   * above the pagination on a phone, so it never takes a row of its own above the first card (mobile.md M1.1).
+   */
+  readonly summary?: ReactNode;
+  /**
+   * The translated label of a sortable column, as its header shows it. With it, phone cards get the icon "Sort"
+   * menu on the search row by themselves (`DataTableSortMenu`), offering the columns `sortableColumns` allows; do
+   * not render another one in `toolbar`.
+   */
+  readonly getColumnLabel?: (column: Column<TData, unknown>) => ReactNode;
+  /**
+   * Rendered on the toolbar row after the search, filters and phone sort, and handed the table instance, for other
+   * list controls such as `DataTableViewOptions`, an export, or bulk actions while rows are selected.
+   */
+  readonly toolbar?: (table: TableInstance<TData>) => ReactNode;
+  /** Shown in the table body when no row survives filtering. */
+  readonly emptyMessage?: ReactNode;
+  /** Set to `false` to render every row and hide the pagination footer. */
+  readonly pagination?: boolean;
+  readonly pageSize?: number;
+  readonly pageSizeOptions?: readonly number[];
+  readonly getRowId?: (
+    row: TData,
+    index: number,
+    parent?: Row<TData>,
+  ) => string;
+  readonly onRowClick?: (row: Row<TData>) => void;
+  /**
+   * Renders one row as a compact card. When given, screens narrower than the
+   * `md` breakpoint (768px) show the rows as a list of these cards instead of
+   * table rows, keeping the same states, selection and pagination. Sorting has
+   * no column headers there: pass `getColumnLabel` for the phone "Sort" menu. A
+   * card opens its record through its own link or button; `onRowClick` applies
+   * to table rows only.
+   *
+   * The second argument holds the row's actions: the cell of the
+   * `actionsColumnId` column, the same "…" menu the desktop row shows
+   * (mobile.md M3.1). Place `card.actions` where the card's layout wants it;
+   * a card that does not read it gets it in its top-right corner, so a card
+   * never silently drops the row's actions.
+   */
+  readonly renderCard?: (
+    row: Row<TData>,
+    card: DataTableCardParts,
+  ) => ReactNode;
+  /**
+   * The id of the row actions column, `'actions'` by default, whose cell each
+   * phone card shows as well (see `renderCard`). `null` leaves the cards
+   * without it, for a list whose cards deliberately carry none (case (a), (b)
+   * or (c) of mobile.md M3.1).
+   */
+  readonly actionsColumnId?: string | null;
+  /**
+   * Where the cards take over from the table: below `md` (phones, the default), or below `xl` for a list whose
+   * columns fit neither tablet orientation beside the sidebar (Users, 2026-11-21: tablet and phone are first-class).
+   */
+  readonly cardsBelow?: 'md' | 'xl';
+  /**
+   * The id of the row selection column, `'select'` by default. Cards have no
+   * header row, so on phones its header (the "select all on this page"
+   * checkbox the page defines, with its own permission, disabled and
+   * indeterminate states) renders above the cards with a visible label.
+   */
+  readonly selectionColumnId?: string;
+  /**
+   * The column ids the URL and the endpoint accept for sorting, such as the
+   * `sortColumns` given to `useTableUrlState`, which passes this on when its
+   * result is spread into the table. Every other column then offers no sort,
+   * in its header or in `DataTableSortMenu`, so no control writes a sort the
+   * list would ignore. Omit it to keep each column's own `enableSorting`.
+   */
+  readonly sortableColumns?: readonly string[];
+  /**
+   * The actions a person may run on several rows at once. With it the table gets a checkbox column, Shift-click
+   * selects a range on the page, and while rows are selected the header row reads "N selected" with an "Actions" menu
+   * (docs/design/table.md, "Chọn nhiều dòng"). Return only the actions the viewer is allowed; an empty list, or no
+   * prop, means no checkboxes.
+   */
+  readonly bulkActions?: (
+    rows: readonly Row<TData>[],
+  ) => readonly DataTableBulkAction<TData>[];
+}
+
+export interface DataTableCardParts {
+  /** The row's actions cell, or `null` when the table has no visible actions column. */
+  readonly actions: ReactNode;
+}
+
+/** The id TanStack Table gives a column definition. */
+function columnId<TData, TValue>(
+  column: ColumnDef<TData, TValue>,
+): string | undefined {
+  if (column.id) return column.id;
+  if ('accessorKey' in column && typeof column.accessorKey === 'string')
+    return column.accessorKey.replaceAll('.', '_');
+  return typeof column.header === 'string' ? column.header : undefined;
+}
+
+function limitSorting<TData, TValue>(
+  columns: readonly ColumnDef<TData, TValue>[],
+  sortable: readonly string[],
+): ColumnDef<TData, TValue>[] {
+  return columns.map((column) => {
+    const id = columnId(column);
+    const limited = {
+      ...column,
+      enableSorting:
+        column.enableSorting !== false &&
+        id !== undefined &&
+        sortable.includes(id),
+    };
+    return 'columns' in column && column.columns
+      ? { ...limited, columns: limitSorting(column.columns, sortable) }
+      : limited;
+  });
+}
+
+declare module '@tanstack/react-table' {
+  /**
+   * What a column definition may tell the table (`meta` of a column): its name in "Column settings" when the header
+   * is not plain text, and `align: 'end'` for a number column, which sits on the right (docs/design/table.md, item 3).
+   * `plain` keeps a first column that is not the record's name, such as a log's time, in the ordinary cell weight.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- TanStack's declaration takes these parameters.
+  interface ColumnMeta<TData extends RowData, TValue> {
+    readonly label?: string;
+    readonly align?: 'start' | 'end';
+    readonly plain?: boolean;
+    /** Hidden until a person shows it in "Column settings", such as a log's secondary columns. */
+    readonly defaultHidden?: boolean;
+  }
+}
+const metaOf = (
+  column: Column<unknown, unknown>,
+): ColumnMeta<unknown, unknown> => column.columnDef.meta ?? {};
+
+/** The header cell's own content under the sort button, for the settings dialog when no label is given. */
+function plainHeader(column: Column<unknown, unknown>): string | undefined {
+  const header = column.columnDef.header;
+  return typeof header === 'string' ? header : undefined;
+}
+
+/** Below the `md` breakpoint, the width `useIsMobile` and the sidebar also use. */
+const PHONE_QUERY = '(max-width: 767px)';
+
+function phoneMedia(): MediaQueryList | undefined {
+  return typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function'
+    ? window.matchMedia(PHONE_QUERY)
+    : undefined;
+}
+
+/** Below the `xl` breakpoint: phones and tablets in either orientation. */
+const TABLET_QUERY = '(max-width: 1279px)';
+
+function tabletMedia(): MediaQueryList | undefined {
+  return typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function'
+    ? window.matchMedia(TABLET_QUERY)
+    : undefined;
+}
+
+/** Whether the viewport is phone-sized, read on the first render so a phone never flashes the table. */
+function useIsPhone(enabled: boolean, query = phoneMedia): boolean {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const media = enabled ? query() : undefined;
+      if (typeof media?.addEventListener !== 'function') return () => {};
+      media.addEventListener('change', onChange);
+      return () => media.removeEventListener('change', onChange);
+    },
+    [enabled, query],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => enabled && query()?.matches === true,
+    () => false,
+  );
+}
+
+/**
+ * A table driven by TanStack Table with client-side sorting, filtering, column
+ * visibility, row selection and pagination, composed from the shadcn `Table`
+ * primitive the way the shadcn Data Table guide describes.
+ *
+ * Column definitions decide what each feature does: sort through
+ * `DataTableColumnHeader`, filter from the `toolbar` with
+ * `table.getColumn(id)?.setFilterValue(...)`, and select rows with a display
+ * column that renders a `Checkbox`.
+ */
+export function DataTable<TData, TValue = unknown>({
+  tableId,
+  columns,
+  data,
+  className,
+  toolbar,
+  emptyMessage,
+  pagination = true,
+  pageSize = 10,
+  pageSizeOptions,
+  getRowId,
+  onRowClick,
+  manualPagination = false,
+  rowCount,
+  paginationState,
+  onPaginationChange,
+  manualSorting = false,
+  sortingState,
+  onSortingChange,
+  showSelectedCount = true,
+  loading,
+  loadingIdentity,
+  listState,
+  onRetry,
+  onClearFilters,
+  filtered = false,
+  emptyAction,
+  search,
+  filters,
+  filterCount = 0,
+  leadingFilter,
+  pageBounds,
+  conditions,
+  noResults,
+  noResultsAction,
+  emptyState,
+  noResultsState,
+  summary,
+  getColumnLabel,
+  renderCard,
+  actionsColumnId = 'actions',
+  cardsBelow = 'md',
+  selectionColumnId = 'select',
+  sortableColumns,
+  bulkActions,
+}: DataTableProps<TData, TValue>): ReactElement {
+  const { t } = useTranslation();
+  const phone = useIsPhone(
+    renderCard !== undefined ||
+      filters !== undefined ||
+      conditions !== undefined,
+  );
+  const conditionController = useConditionController(conditions);
+  const tablet = useIsPhone(
+    renderCard !== undefined && cardsBelow === 'xl',
+    tabletMedia,
+  );
+  const cards = (cardsBelow === 'xl' ? tablet : phone) && renderCard;
+  const tableData = useMemo(() => [...data], [data]);
+  const selectable = bulkActions !== undefined;
+  // Compare by content: hosts usually pass a new array literal on every render.
+  const sortableKey = sortableColumns?.join('\u0000');
+  const tableColumns = useMemo(
+    () =>
+      sortableKey === undefined
+        ? columns
+        : limitSorting(columns, sortableKey ? sortableKey.split('\u0000') : []),
+    [columns, sortableKey],
+  );
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  // A new page or query starts with nothing selected, so no hidden row is ever acted on.
+  const [selectionData, setSelectionData] = useState(tableData);
+  if (selectionData !== tableData) {
+    setSelectionData(tableData);
+    if (Object.keys(rowSelection).length) setRowSelection({});
+  }
+  const anchorRef = useRef<string | undefined>(undefined);
+
+  // The checkbox column of a table with bulk actions, ahead of the host's columns.
+  const withSelection = useMemo<ColumnDef<TData, TValue>[]>(
+    () =>
+      selectable
+        ? [
+            {
+              id: selectionColumnId,
+              enableSorting: false,
+              enableHiding: false,
+              header: ({ table: instance }) => (
+                <Checkbox
+                  aria-label={t('dataTable.selectPage')}
+                  checked={instance.getIsAllPageRowsSelected()}
+                  indeterminate={
+                    instance.getIsSomePageRowsSelected() &&
+                    !instance.getIsAllPageRowsSelected()
+                  }
+                  onCheckedChange={(checked) => {
+                    anchorRef.current = undefined;
+                    instance.toggleAllPageRowsSelected(checked);
+                  }}
+                />
+              ),
+              cell: ({ row, table: instance }) => (
+                <Checkbox
+                  aria-label={t('dataTable.selectRow')}
+                  checked={row.getIsSelected()}
+                  // The row's own click opens the record; the checkbox only selects.
+                  onClick={(event) => event.stopPropagation()}
+                  onCheckedChange={(checked, details) => {
+                    const shift = (details.event as MouseEvent | undefined)
+                      ?.shiftKey;
+                    if (shift && anchorRef.current !== undefined) {
+                      const range = selectionRange(
+                        instance.getRowModel().rows.map((item) => item.id),
+                        anchorRef.current,
+                        row.id,
+                      );
+                      instance.setRowSelection((old) => {
+                        const next = { ...old };
+                        for (const id of range)
+                          if (checked) next[id] = true;
+                          else delete next[id];
+                        return next;
+                      });
+                    } else row.toggleSelected(checked);
+                    anchorRef.current = row.id;
+                  }}
+                />
+              ),
+            } satisfies ColumnDef<TData, TValue>,
+            ...tableColumns,
+          ]
+        : tableColumns,
+    [selectable, selectionColumnId, t, tableColumns],
+  );
+
+  // Columns a person may arrange: every leaf except the checkbox and the row actions, which keep their places.
+  const declared = useMemo(
+    () =>
+      withSelection
+        .flatMap((column) =>
+          'columns' in column && column.columns ? column.columns : [column],
+        )
+        .map((column) => columnId(column))
+        .filter(
+          (id): id is string =>
+            id !== undefined &&
+            id !== selectionColumnId &&
+            id !== actionsColumnId,
+        ),
+    [withSelection, selectionColumnId, actionsColumnId],
+  );
+  const hasActionsColumn = withSelection.some(
+    (column) => columnId(column) === actionsColumnId,
+  );
+  // Columns the code hides until a person shows them, such as the audit trail's device and source.
+  const defaultHiddenKey = withSelection
+    .flatMap((column) =>
+      'columns' in column && column.columns ? column.columns : [column],
+    )
+    .filter((column) => column.meta?.defaultHidden)
+    .map((column) => columnId(column))
+    .filter((id): id is string => id !== undefined)
+    .join('\u0000');
+  const defaultHidden = useMemo(
+    () => (defaultHiddenKey ? defaultHiddenKey.split('\u0000') : []),
+    [defaultHiddenKey],
+  );
+  const { settings, save } = useTableSettings(tableId);
+  const resolved = useMemo(
+    () => resolveColumns(declared, settings, defaultHidden),
+    [declared, settings, defaultHidden],
+  );
+  const persist = useCallback(
+    (next: ResolvedColumns) => save(toSettings(declared, next, defaultHidden)),
+    [declared, save, defaultHidden],
+  );
+  // A width being dragged shows at once and is saved when the drag ends.
+  const [dragWidth, setDragWidth] = useState<{ id: string; width: number }>();
+  const widths = useMemo(
+    () =>
+      dragWidth
+        ? { ...resolved.widths, [dragWidth.id]: dragWidth.width }
+        : resolved.widths,
+    [resolved.widths, dragWidth],
+  );
+  const columnOrder = useMemo(
+    () => [
+      ...(selectable ? [selectionColumnId] : []),
+      // A pinned column keeps its place; it sticks to the left edge only once scrolling reaches it (table.md, item 3).
+      ...resolved.order,
+      ...(hasActionsColumn && actionsColumnId ? [actionsColumnId] : []),
+    ],
+    [
+      selectable,
+      selectionColumnId,
+      resolved.order,
+      hasActionsColumn,
+      actionsColumnId,
+    ],
+  );
+  const visibility = useMemo<VisibilityState>(
+    () => ({
+      ...Object.fromEntries([...resolved.hidden].map((id) => [id, false])),
+      ...columnVisibility,
+    }),
+    [resolved.hidden, columnVisibility],
+  );
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // TanStack Table hands back one mutable instance that the React Compiler
+  // cannot memoize, so it skips compiling this component; the table is still
+  // correct without it.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const table = useReactTable({
+    data: tableData,
+    columns: withSelection,
+    manualPagination,
+    // Controlled hosts own URL page resets and correction after writes.
+    autoResetPageIndex: paginationState === undefined,
+    rowCount,
+    manualSorting,
+    ...(onPaginationChange ? { onPaginationChange } : {}),
+    getRowId,
+    state: {
+      sorting: sortingState ?? sorting,
+      columnFilters,
+      columnVisibility: visibility,
+      columnOrder,
+      rowSelection,
+      ...(paginationState ? { pagination: paginationState } : {}),
+    },
+    initialState: { pagination: { pageSize } },
+    onSortingChange: onSortingChange ?? setSorting,
+    onColumnFiltersChange: setColumnFilters,
+    onColumnVisibilityChange: (updater) =>
+      setColumnVisibility((old) =>
+        typeof updater === 'function'
+          ? updater({ ...visibility, ...old })
+          : updater,
+      ),
+    onRowSelectionChange: setRowSelection,
+    enableRowSelection: selectable || undefined,
+    getCoreRowModel: getCoreRowModel(),
+    ...(!manualSorting ? { getSortedRowModel: getSortedRowModel() } : {}),
+    getFilteredRowModel: getFilteredRowModel(),
+    ...(pagination && !manualPagination
+      ? { getPaginationRowModel: getPaginationRowModel() }
+      : {}),
+  });
+
+  const rows = table.getRowModel().rows;
+  // Another page of a client-paged table starts with nothing selected as well.
+  const pageIndex = table.getState().pagination.pageIndex;
+  const [selectionPage, setSelectionPage] = useState(pageIndex);
+  if (selectionPage !== pageIndex) {
+    setSelectionPage(pageIndex);
+    anchorRef.current = undefined;
+    if (Object.keys(rowSelection).length) setRowSelection({});
+  }
+  const selectedRows = selectable ? table.getSelectedRowModel().rows : [];
+  const actions = selectedRows.length
+    ? (bulkActions?.(selectedRows) ?? [])
+    : [];
+  const pinnedIds = resolved.order.filter(
+    (id) => resolved.pinned.has(id) && table.getColumn(id)?.getIsVisible(),
+  );
+  const firstColumn = table
+    .getVisibleLeafColumns()
+    .find(
+      (column) =>
+        column.id !== selectionColumnId && column.id !== actionsColumnId,
+    );
+  const firstDataColumn =
+    firstColumn && !metaOf(firstColumn as Column<unknown, unknown>).plain
+      ? firstColumn.id
+      : undefined;
+  const labelOf = (id: string): ReactNode => {
+    const column = table.getColumn(id);
+    if (!column) return id;
+    const own = metaOf(column as Column<unknown, unknown>).label;
+    if (own !== undefined) return own;
+    const host = getColumnLabel?.(column);
+    if (host !== undefined && host !== null) return host;
+    const plain = plainHeader(column as Column<unknown, unknown>);
+    if (plain !== undefined) return plain;
+    // Otherwise the header the table shows, such as a `DataTableColumnHeader` title.
+    const header = table.getFlatHeaders().find((item) => item.column.id === id);
+    return header
+      ? flexRender(column.columnDef.header, header.getContext())
+      : id;
+  };
+  const phoneSort =
+    cards && getColumnLabel !== undefined ? getColumnLabel : undefined;
+  const selectionHeader = cards
+    ? table
+        .getHeaderGroups()
+        .at(-1)
+        ?.headers.find(
+          (header) =>
+            header.column.id === selectionColumnId &&
+            header.column.getIsVisible(),
+        )
+    : undefined;
+  const requestedState =
+    (listState === 'ready' && rows.length === 0
+      ? columnFilters.length > 0
+        ? 'no-results'
+        : 'empty'
+      : listState) ??
+    (loading && data.length === 0
+      ? 'loading'
+      : rows.length
+        ? 'ready'
+        : columnFilters.length
+          ? 'no-results'
+          : 'empty');
+  const state =
+    (requestedState === 'empty' || requestedState === 'no-results') &&
+    ((manualPagination && columnFilters.length === 0 && (rowCount ?? 0) > 0) ||
+      (!manualPagination && table.getPrePaginationRowModel().rows.length > 0))
+      ? 'loading'
+      : requestedState;
+  const clearFilters = () => {
+    table.resetColumnFilters();
+    table.setPageIndex(0);
+    onClearFilters?.();
+  };
+  // The host's applied search or filters keep "Clear filters" beside its controls while rows show.
+  const clearsWithResults = filtered && onClearFilters !== undefined;
+  const hasStateActions =
+    (state === 'no-results' &&
+      (columnFilters.length > 0 || onClearFilters !== undefined)) ||
+    (clearsWithResults &&
+      state !== 'forbidden' &&
+      state !== 'unauthenticated') ||
+    ((state === 'failed' || state === 'refresh-failed') &&
+      onRetry !== undefined) ||
+    state === 'unauthenticated';
+  const showRows =
+    rows.length > 0 && (state === 'ready' || state === 'refresh-failed');
+  const showFeedback = !showRows || state === 'refresh-failed';
+  // Every visible column, and the trailing gear cell of a table without a row actions column.
+  const headerColumnCount =
+    Math.max(1, table.getVisibleLeafColumns().length) +
+    (hasActionsColumn ? 0 : 1);
+  const showPagination =
+    pagination &&
+    (state === 'ready' || (state === 'refresh-failed' && rows.length > 0));
+  // A new query hides the previous rows at once; keep their body and footer
+  // geometry while it loads so the page below does not jump.
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const cardListRef = useRef<HTMLUListElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
+  const [reserved, setReserved] = useState<{
+    readonly body: number;
+    readonly footer: number;
+  }>();
+  if (!showRows && state !== 'loading' && reserved !== undefined)
+    setReserved(undefined);
+  useEffect(() => {
+    const body = bodyRef.current ?? cardListRef.current;
+    if (!showRows || !body || typeof ResizeObserver === 'undefined') return;
+    const footer = footerRef.current;
+    const observer = new ResizeObserver(() => {
+      const next = {
+        body: body.offsetHeight,
+        footer: footer?.offsetHeight ?? 0,
+      };
+      setReserved((old) =>
+        old?.body === next.body && old.footer === next.footer ? old : next,
+      );
+    });
+    observer.observe(body);
+    if (footer) observer.observe(footer);
+    return () => observer.disconnect();
+  }, [showRows, showPagination, cards]);
+  const reserving = state === 'loading' && reserved !== undefined;
+
+  // Pinned columns stick at the sum of the widths before them, measured, since a column without a set width takes
+  // its content's width.
+  const headerRef = useRef<HTMLTableSectionElement>(null);
+  const pinnedKey = [selectable ? selectionColumnId : '', ...pinnedIds].join(
+    '\u0000',
+  );
+  const selecting = selectedRows.length > 0;
+  const [pinnedLeft, setPinnedLeft] = useState<
+    Readonly<Record<string, number>>
+  >({});
+  useEffect(() => {
+    const head = headerRef.current;
+    const ids = pinnedKey.split('\u0000').filter(Boolean);
+    if (!head || ids.length < 2 || typeof ResizeObserver === 'undefined')
+      return;
+    const measure = () => {
+      const next: Record<string, number> = {};
+      let left = 0;
+      for (const id of ids) {
+        const cell = head.querySelector<HTMLElement>(
+          `[data-column="${globalThis.CSS.escape(id)}"]`,
+        );
+        if (!cell) continue;
+        next[id] = left;
+        left += cell.offsetWidth;
+      }
+      setPinnedLeft((old) =>
+        Object.keys(next).length === Object.keys(old).length &&
+        Object.entries(next).every(([id, value]) => old[id] === value)
+          ? old
+          : next,
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const cell of head.querySelectorAll('th')) observer.observe(cell);
+    return () => observer.disconnect();
+  }, [pinnedKey, showRows, selecting]);
+  // A table wider than its place (a portrait tablet, many columns) scrolls sideways on purpose: the container is
+  // marked `data-scroll-x` and keeps its bar in view (`scroll-shown`), and two buttons above the table move it a
+  // screen back or forward, since a touch screen hides scrollbars (responsive review 2026-11-21). The pinned gear
+  // column's line marks where the columns pass under.
+  const [scrollable, setScrollable] = useState({ back: false, forward: false });
+  const scrollColumns = (direction: 1 | -1) => {
+    const container = headerRef.current?.closest<HTMLElement>(
+      '[data-slot="table-container"]',
+    );
+    container?.scrollBy({
+      left: direction * container.clientWidth * 0.8,
+      behavior: 'smooth',
+    });
+  };
+  useEffect(() => {
+    const container = headerRef.current?.closest<HTMLElement>(
+      '[data-slot="table-container"]',
+    );
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const mark = () => {
+      const wide = container.scrollWidth > container.clientWidth + 1;
+      if (wide) container.dataset.scrollX = 'true';
+      else delete container.dataset.scrollX;
+      container.classList.toggle('scroll-shown', wide);
+      const back = wide && container.scrollLeft > 1;
+      const forward =
+        wide &&
+        container.scrollLeft + container.clientWidth <
+          container.scrollWidth - 1;
+      setScrollable((old) =>
+        old.back === back && old.forward === forward ? old : { back, forward },
+      );
+    };
+    mark();
+    const observer = new ResizeObserver(mark);
+    observer.observe(container);
+    const table = container.firstElementChild;
+    if (table) observer.observe(table);
+    container.addEventListener('scroll', mark, { passive: true });
+    return () => {
+      observer.disconnect();
+      container.removeEventListener('scroll', mark);
+    };
+  }, [showRows]);
+  const pinnedStyle = (id: string): CSSProperties | undefined =>
+    pinnedIds.length && (pinnedIds.includes(id) || id === selectionColumnId)
+      ? { left: pinnedLeft[id] ?? 0 }
+      : undefined;
+  // The last column pinned to the left draws the thin line where the scrolling columns pass under it.
+  const pinnedEdge = pinnedIds.at(-1);
+  const pinnedOf = (id: string): Pinned | undefined =>
+    id === pinnedEdge
+      ? 'start-edge'
+      : pinnedIds.includes(id) || (id === selectionColumnId && pinnedIds.length)
+        ? 'start'
+        : id === actionsColumnId
+          ? 'end'
+          : undefined;
+
+  // Application change, at the owner's request (2026-11-21, docs/design/table.md item 2): every column keeps a width
+  // of its own, so dragging one column changes that column only and the table is as wide as its columns. A column
+  // without a saved width takes the width the browser first gives it, measured once the rows show; after that the
+  // table switches to a fixed layout, and a trailing filler cell takes whatever room is left (or the table scrolls).
+  // The measurement is redone when the visible columns change or the table's own width changes (a window resized, the
+  // sidebar opened), so paging does not make columns jump but a resize never leaves stale widths. When the measured
+  // columns are wider than the table, the widest columns without a saved width are capped until they fit (never below
+  // MIN_FLEX_WIDTH), so a desktop table wraps or truncates its long cells instead of scrolling sideways; chip lists
+  // wrap. Only widths a person set by dragging can make it scroll (responsive review 2026-11-21: the Users table
+  // measured 1116px in a 1094px place at 1440).
+  const visibleIds = table.getVisibleLeafColumns().map((column) => column.id);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [placeWidth, setPlaceWidth] = useState(0);
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper || typeof ResizeObserver === 'undefined') return;
+    const read = () => {
+      const next = Math.round(wrapper.clientWidth);
+      setPlaceWidth((old) => (Math.abs(old - next) > 1 ? next : old));
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(wrapper);
+    return () => observer.disconnect();
+  }, [cards]);
+  const measureKey = `${visibleIds.join('\u0000')}\u0001${placeWidth}`;
+  const [measured, setMeasured] = useState<{
+    key: string;
+    widths: Readonly<Record<string, number>>;
+  }>();
+  const fixedLayout = measured?.key === measureKey;
+  useLayoutEffect(() => {
+    const head = headerRef.current;
+    if (!head || !showRows || selecting || cards || fixedLayout) return;
+    const next: Record<string, number> = {};
+    for (const cell of head.querySelectorAll<HTMLElement>(
+      'tr:last-child > th[data-column]',
+    ))
+      next[cell.dataset.column!] = cell.offsetWidth;
+    // A table not laid out yet (hidden, or a test document) measures zero; it keeps the automatic layout.
+    if (!visibleIds.every((id) => (next[id] ?? 0) > 0)) return;
+    const place = wrapperRef.current?.clientWidth ?? 0;
+    const flexible = visibleIds.filter(
+      (id) =>
+        widths[id] === undefined &&
+        declared.includes(id) &&
+        id !== selectionColumnId &&
+        id !== actionsColumnId,
+    );
+    setMeasured({
+      key: measureKey,
+      widths: { ...next, ...fitColumns(next, flexible, place) },
+    });
+  }, [
+    showRows,
+    selecting,
+    cards,
+    fixedLayout,
+    measureKey,
+    visibleIds,
+    widths,
+    declared,
+    selectionColumnId,
+    actionsColumnId,
+  ]);
+  const widthOf = (id: string): number | undefined =>
+    widths[id] ?? (fixedLayout ? measured?.widths[id] : undefined);
+  // The filler stands before the row actions column, which stays at the right edge, or before the gear cell.
+  const fillerBefore = hasActionsColumn ? actionsColumnId : 'settings';
+  const filler = fixedLayout ? (
+    <TableHead aria-hidden data-slot='data-table-filler' className='p-0' />
+  ) : null;
+  const fillerCell = fixedLayout ? (
+    <TableCell aria-hidden data-slot='data-table-filler' className='p-0' />
+  ) : null;
+  const columnSpan = headerColumnCount + (fixedLayout ? 1 : 0);
+  const colgroup = fixedLayout ? (
+    <colgroup>
+      {[...visibleIds, ...(hasActionsColumn ? [] : ['settings'])].flatMap(
+        (id) => [
+          ...(id === fillerBefore ? [<col key='data-table-filler' />] : []),
+          <col
+            key={id}
+            style={{
+              width:
+                id === 'settings' ? (measured?.widths[id] ?? 40) : widthOf(id),
+            }}
+          />,
+        ],
+      )}
+    </colgroup>
+  ) : null;
+
+  // Dragging a header across the others moves its column (table.md, "Kéo cột"); the keyboard does it in
+  // "Column settings". Plain pointer events: a drag context per table would add a live region to every list.
+  const [drop, setDrop] = useState<ColumnDrop>();
+  // The drag's listeners were made with the render it started in; the drop it ends on is read from here.
+  const dropRef = useRef<ColumnDrop | undefined>(undefined);
+  const columnDrag: ColumnDrag = {
+    move(from, x) {
+      const head = headerRef.current;
+      if (!head) return;
+      let next: ColumnDrop | undefined;
+      for (const cell of head.querySelectorAll<HTMLElement>(
+        'th[data-movable]',
+      )) {
+        const rect = cell.getBoundingClientRect();
+        const id = cell.dataset.column;
+        if (id === undefined || x < rect.left || x > rect.right) continue;
+        next = { from, to: id, after: x > rect.left + rect.width / 2 };
+      }
+      dropRef.current = next;
+      setDrop((old) =>
+        old?.from === next?.from &&
+        old?.to === next?.to &&
+        old?.after === next?.after
+          ? old
+          : next,
+      );
+    },
+    end(cancelled) {
+      const target = dropRef.current;
+      dropRef.current = undefined;
+      setDrop(undefined);
+      if (cancelled || !target || target.from === target.to) return;
+      const order = resolved.order.filter((id) => id !== target.from);
+      const at = order.indexOf(target.to);
+      if (at < 0) return;
+      order.splice(target.after ? at + 1 : at, 0, target.from);
+      persist({ ...resolved, order });
+    },
+  };
+  const settingsButton = (
+    <Button
+      variant='ghost'
+      size='icon-sm'
+      data-slot='data-table-settings'
+      aria-label={t('dataTable.columns.title')}
+      onClick={(event) => {
+        event.stopPropagation();
+        setSettingsOpen(true);
+      }}
+    >
+      <Settings2Icon />
+    </Button>
+  );
+
+  return (
+    <div className={cn('flex flex-col gap-4', className)}>
+      {toolbar ||
+      hasStateActions ||
+      search !== undefined ||
+      filters !== undefined ||
+      leadingFilter !== undefined ||
+      conditions !== undefined ||
+      summary != null ||
+      phoneSort ? (
+        // One row on every width (mobile.md M4.1): the search box takes the remaining width, then the filters (or the
+        // phone's Filters button) and the phone's Sort button. Only transient actions such as Clear wrap below.
+        <div
+          data-slot='data-table-toolbar'
+          className='flex flex-wrap items-center gap-2'
+        >
+          {leadingFilter !== undefined && !phone ? (
+            <DataTableInlineFilters>{leadingFilter}</DataTableInlineFilters>
+          ) : null}
+          {search !== undefined ? (
+            <div className='flex min-w-0 flex-1 basis-40 md:max-w-sm'>
+              {search}
+            </div>
+          ) : null}
+          {conditions !== undefined ? (
+            phone ? (
+              <DataTableConditionSheet
+                controller={conditionController}
+                extraCount={filterCount}
+              >
+                {leadingFilter}
+                {filters}
+              </DataTableConditionSheet>
+            ) : (
+              <>
+                {filters === undefined ? null : (
+                  <DataTableInlineFilters>{filters}</DataTableInlineFilters>
+                )}
+                <DataTableQuickFilters controller={conditionController} />
+                <DataTableFilterPopover controller={conditionController} />
+              </>
+            )
+          ) : filters === undefined &&
+            leadingFilter === undefined ? null : phone ? (
+            <DataTableFilterSheet count={filterCount}>
+              {leadingFilter}
+              {filters}
+            </DataTableFilterSheet>
+          ) : (
+            <DataTableInlineFilters>{filters}</DataTableInlineFilters>
+          )}
+          {phoneSort ? (
+            <DataTableSortMenu
+              table={table}
+              compact
+              getColumnLabel={phoneSort}
+            />
+          ) : null}
+          {toolbar?.(table)}
+          {summary != null ? (
+            <span
+              data-slot='data-table-summary'
+              className='ml-auto hidden text-sm text-muted-foreground md:inline'
+            >
+              {summary}
+            </span>
+          ) : null}
+          <ListFeedbackActions
+            state={state}
+            onClear={
+              columnFilters.length > 0 || onClearFilters
+                ? clearFilters
+                : undefined
+            }
+            filtered={clearsWithResults}
+            onRetry={onRetry}
+            busy={loading}
+          />
+        </div>
+      ) : null}
+      {cards ? (
+        <div className='relative'>
+          <RefreshIndicator
+            pending={Boolean(loading && showRows && state !== 'refresh-failed')}
+            identity={loadingIdentity}
+          />
+          {showFeedback ? (
+            <div
+              className='rounded-lg border'
+              style={
+                reserving && reserved.body > 0
+                  ? { height: reserved.body }
+                  : undefined
+              }
+            >
+              {state !== 'loading' || loading !== false ? (
+                <TableFeedback
+                  emptyState={emptyState}
+                  noResultsState={noResultsState}
+                  state={state}
+                  identity={loadingIdentity}
+                  empty={emptyMessage}
+                  emptyAction={emptyAction}
+                  noResults={noResults}
+                  noResultsAction={noResultsAction}
+                />
+              ) : null}
+            </div>
+          ) : null}
+          {showRows && selectionHeader ? (
+            // Select all on this page stays available without the table header (mobile.md M3.2).
+            <label
+              data-slot='data-table-card-select-all'
+              className='mb-2 flex items-center gap-3 rounded-lg border px-4 py-2 text-sm'
+            >
+              {flexRender(
+                selectionHeader.column.columnDef.header,
+                selectionHeader.getContext(),
+              )}
+              {/* Visible and clickable, but not read out: the header checkbox carries its own name, and a label's text
+                  would be added to it (Base UI names a checkbox by its enclosing label), reading it twice. */}
+              <span aria-hidden='true'>
+                {t('dataTable.selectPage', {
+                  defaultValue: 'Select all on this page',
+                })}
+              </span>
+            </label>
+          ) : null}
+          {showRows ? (
+            <ul
+              ref={cardListRef}
+              aria-busy={loading}
+              className={cn('flex flex-col gap-2', showFeedback && 'mt-2')}
+            >
+              {rows.map((row) => (
+                <DataTableCard
+                  key={row.id}
+                  row={row}
+                  render={cards}
+                  actionsColumnId={actionsColumnId}
+                />
+              ))}
+            </ul>
+          ) : null}
+          {showRows && selectedRows.length ? (
+            // Cards have no header row to turn into the selection bar, so the bar sticks to the bottom of the screen
+            // while cards are selected: count, bulk actions, clear. It sits after the list in the flow, so at the end
+            // of the list it rests below the last card instead of covering it (responsive review 2026-11-21).
+            <div
+              data-slot='data-table-card-selection-bar'
+              className='sticky bottom-0 z-10 mt-2 rounded-lg border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-sm'
+            >
+              <SelectionBar
+                count={selectedRows.length}
+                actions={actions}
+                rows={selectedRows}
+                onDone={() => table.resetRowSelection()}
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        // No frame around the table: the header bar and thin row rules carry it (docs/design/table.md, item 1).
+        <div ref={wrapperRef} className='relative' data-slot='data-table'>
+          {scrollable.back || scrollable.forward ? (
+            <div
+              data-slot='data-table-scroll-buttons'
+              className='mb-1 flex justify-end gap-1'
+            >
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                disabled={!scrollable.back}
+                aria-label={t('dataTable.scrollColumnsBack')}
+                title={t('dataTable.scrollColumnsBack')}
+                onClick={() => scrollColumns(-1)}
+              >
+                <ChevronLeftIcon />
+              </Button>
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                disabled={!scrollable.forward}
+                aria-label={t('dataTable.scrollColumnsForward')}
+                title={t('dataTable.scrollColumnsForward')}
+                onClick={() => scrollColumns(1)}
+              >
+                <ChevronRightIcon />
+              </Button>
+            </div>
+          ) : null}
+          {/* A retry after a refresh failure is announced by its own toolbar button. */}
+          <RefreshIndicator
+            pending={Boolean(loading && showRows && state !== 'refresh-failed')}
+            identity={loadingIdentity}
+          />
+          {/* Only retained rows are busy; a loading body owns its own busy region and status. */}
+          <Table
+            aria-busy={loading && showRows}
+            className={fixedLayout ? 'table-fixed' : undefined}
+          >
+            {colgroup}
+            <TableHeader ref={headerRef}>
+              {selectedRows.length ? (
+                <TableRow data-slot='data-table-selection-bar'>
+                  {table
+                    .getHeaderGroups()
+                    .at(-1)
+                    ?.headers.filter(
+                      (header) => header.column.id === selectionColumnId,
+                    )
+                    .map((header) => (
+                      <TableHead
+                        key={header.id}
+                        data-column={header.column.id}
+                        data-pinned={pinnedOf(header.column.id)}
+                        style={pinnedStyle(header.column.id)}
+                      >
+                        {flexRender(
+                          header.column.columnDef.header,
+                          header.getContext(),
+                        )}
+                      </TableHead>
+                    ))}
+                  <TableHead colSpan={columnSpan - 1}>
+                    <SelectionBar
+                      count={selectedRows.length}
+                      actions={actions}
+                      rows={selectedRows}
+                      onDone={() => table.resetRowSelection()}
+                    />
+                  </TableHead>
+                </TableRow>
+              ) : (
+                table.getHeaderGroups().map((headerGroup, groupIndex, all) => (
+                  <TableRow key={headerGroup.id}>
+                    {headerGroup.headers.map((header) => {
+                      const id = header.column.id;
+                      const leaf = groupIndex === all.length - 1;
+                      const configurable = leaf && declared.includes(id);
+                      return (
+                        <Fragment key={header.id}>
+                          {id === fillerBefore ? filler : null}
+                          <HeaderCell
+                            header={header}
+                            configurable={configurable}
+                            width={widthOf(id)}
+                            pinned={pinnedOf(id)}
+                            style={pinnedStyle(id)}
+                            align={
+                              metaOf(header.column as Column<unknown, unknown>)
+                                .align
+                            }
+                            drop={
+                              drop?.to === id && drop.from !== id
+                                ? drop.after
+                                  ? 'after'
+                                  : 'before'
+                                : undefined
+                            }
+                            dragged={drop?.from === id}
+                            drag={columnDrag}
+                            onSort={() => cycleSort(header.column)}
+                            onResize={(width) => setDragWidth({ id, width })}
+                            onResizeEnd={(width) => {
+                              setDragWidth(undefined);
+                              persist({
+                                ...resolved,
+                                widths: { ...resolved.widths, [id]: width },
+                              });
+                            }}
+                            settings={
+                              leaf && id === actionsColumnId
+                                ? settingsButton
+                                : undefined
+                            }
+                          />
+                        </Fragment>
+                      );
+                    })}
+                    {!hasActionsColumn && groupIndex === all.length - 1
+                      ? filler
+                      : null}
+                    {!hasActionsColumn && groupIndex === all.length - 1 ? (
+                      <TableHead
+                        data-column='settings'
+                        data-pinned='end'
+                        className='w-10'
+                      >
+                        {settingsButton}
+                      </TableHead>
+                    ) : null}
+                  </TableRow>
+                ))
+              )}
+            </TableHeader>
+            <TableBody ref={bodyRef}>
+              {showFeedback ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={columnSpan}
+                    className='p-0'
+                    style={
+                      reserving && reserved.body > 0
+                        ? { height: reserved.body }
+                        : undefined
+                    }
+                  >
+                    {/* Readiness may stay unresolved while the parent query is paused. */}
+                    {state !== 'loading' || loading !== false ? (
+                      <TableFeedback
+                        emptyState={emptyState}
+                        noResultsState={noResultsState}
+                        state={state}
+                        identity={loadingIdentity}
+                        empty={emptyMessage}
+                        emptyAction={emptyAction}
+                        noResults={noResults}
+                        noResultsAction={noResultsAction}
+                      />
+                    ) : null}
+                  </TableCell>
+                </TableRow>
+              ) : null}
+              {showRows
+                ? rows.map((row) => (
+                    <TableRow
+                      key={row.id}
+                      data-state={row.getIsSelected() ? 'selected' : undefined}
+                      className={onRowClick ? 'cursor-pointer' : undefined}
+                      onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    >
+                      {row.getVisibleCells().map((cell) => {
+                        const id = cell.column.id;
+                        const width = widthOf(id);
+                        const align = metaOf(
+                          cell.column as Column<unknown, unknown>,
+                        ).align;
+                        return (
+                          <Fragment key={cell.id}>
+                            {id === fillerBefore ? fillerCell : null}
+                            <TableCell
+                              data-column={id}
+                              data-pinned={pinnedOf(id)}
+                              data-first={id === firstDataColumn || undefined}
+                              className={cn(
+                                align === 'end' && 'text-right tabular-nums',
+                                width !== undefined &&
+                                  declared.includes(id) &&
+                                  'truncate',
+                              )}
+                              style={{
+                                ...widthStyle(width),
+                                ...pinnedStyle(id),
+                              }}
+                            >
+                              {flexRender(
+                                cell.column.columnDef.cell,
+                                cell.getContext(),
+                              )}
+                            </TableCell>
+                          </Fragment>
+                        );
+                      })}
+                      {hasActionsColumn ? null : (
+                        <>
+                          {fillerCell}
+                          <TableCell data-column='settings' data-pinned='end' />
+                        </>
+                      )}
+                    </TableRow>
+                  ))
+                : null}
+            </TableBody>
+          </Table>
+          <ColumnSettingsDialog
+            open={settingsOpen}
+            onOpenChange={setSettingsOpen}
+            resolved={resolved}
+            measured={fixedLayout ? measured?.widths : undefined}
+            labelOf={labelOf}
+            canHide={(id) => table.getColumn(id)?.getCanHide() !== false}
+            onUpdate={(next) => {
+              // The dialog's choices replace any column the View menu hid for this session.
+              setColumnVisibility({});
+              persist(next);
+            }}
+            onReset={() => {
+              setColumnVisibility({});
+              save(null);
+            }}
+          />
+        </div>
+      )}
+      {summary != null && showRows ? (
+        <p className='text-sm text-muted-foreground md:hidden'>{summary}</p>
+      ) : null}
+      {showPagination || (pagination && reserving) ? (
+        <div ref={footerRef} data-slot='data-table-footer'>
+          <DataTablePagination
+            table={table}
+            pageSizeOptions={pageSizeOptions}
+            showSelectedCount={showSelectedCount}
+            // A toolbar `summary` already says how many rows there are; the foot does not repeat it.
+            showRowCount={summary == null}
+            disabled={loading || !showPagination}
+            countPending={!showPagination}
+            pageBounds={pageBounds}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * One phone card: the host's `renderCard` and the row's actions cell (mobile.md M3.1). Actions the card does not
+ * place itself go to its top-right corner, with room kept for them so they never cover its text.
+ */
+function DataTableCard<TData>({
+  row,
+  render,
+  actionsColumnId,
+}: {
+  readonly row: Row<TData>;
+  readonly render: NonNullable<DataTableProps<TData>['renderCard']>;
+  readonly actionsColumnId: string | null;
+}): ReactElement {
+  const cell =
+    actionsColumnId === null
+      ? undefined
+      : row
+          .getVisibleCells()
+          .find((candidate) => candidate.column.id === actionsColumnId);
+  // Phone tap targets are at least 32px (M8.1), even when the row's cell uses a smaller icon button.
+  const actions = cell ? (
+    <div
+      data-slot='data-table-card-actions'
+      className='flex shrink-0 items-center gap-1 [&_button]:min-h-8 [&_button]:min-w-8 [&_a]:min-h-8'
+    >
+      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+    </div>
+  ) : null;
+  let placed = actions === null;
+  const content = render(row, {
+    get actions() {
+      placed = true;
+      return actions;
+    },
+  });
+  return (
+    <li
+      data-slot='data-table-card'
+      data-state={row.getIsSelected() ? 'selected' : undefined}
+      className={placed ? undefined : 'relative [&>*:first-child]:pr-14'}
+    >
+      {content}
+      {placed ? null : <div className='absolute top-2 right-2'>{actions}</div>}
+    </li>
+  );
+}
+
+/** A header being dragged over the others: which column moves, and to which side of which one. */
+interface ColumnDrop {
+  readonly from: string;
+  readonly to: string;
+  readonly after: boolean;
+}
+interface ColumnDrag {
+  readonly move: (from: string, clientX: number) => void;
+  readonly end: (cancelled: boolean) => void;
+}
+
+/** Where a cell sticks: with the columns pinned left (the last of them marked), or with the row actions on the right. */
+type Pinned = 'start' | 'start-edge' | 'end';
+
+/** Three states on click: ascending, descending, then back to the list's own order (docs/design/table.md, item 1). */
+function cycleSort<TData>(column: Column<TData, unknown>): void {
+  const current = column.getIsSorted();
+  if (current === false) column.toggleSorting(false);
+  else if (current === 'asc') column.toggleSorting(true);
+  else column.clearSorting();
+}
+
+/** The narrowest a column without a saved width is capped to when the table must fit its place. */
+const MIN_FLEX_WIDTH = 96;
+
+/**
+ * Caps the widest `flexible` columns at one shared width so that every measured column fits `place`, never below
+ * `MIN_FLEX_WIDTH`; returns only the columns it changed. A table that cannot fit even then keeps the floor and
+ * scrolls sideways.
+ */
+function fitColumns(
+  measured: Readonly<Record<string, number>>,
+  flexible: readonly string[],
+  place: number,
+): Record<string, number> {
+  const total = Object.values(measured).reduce((sum, width) => sum + width, 0);
+  if (place <= 0 || total <= place || flexible.length === 0) return {};
+  const fixed = total - flexible.reduce((sum, id) => sum + measured[id], 0);
+  const room = place - fixed;
+  // Lower the cap from the widest flexible column down until the flexible columns fit the room left.
+  const sorted = flexible.map((id) => measured[id]).sort((a, b) => b - a);
+  let cap = MIN_FLEX_WIDTH;
+  for (let i = 0; i < sorted.length; i += 1) {
+    const narrower = sorted.slice(i + 1).reduce((sum, width) => sum + width, 0);
+    const candidate = (room - narrower) / (i + 1);
+    if (candidate >= (sorted[i + 1] ?? 0)) {
+      cap = Math.max(MIN_FLEX_WIDTH, Math.floor(candidate));
+      break;
+    }
+  }
+  const fitted: Record<string, number> = {};
+  for (const id of flexible)
+    if (measured[id] > cap) fitted[id] = Math.max(MIN_FLEX_WIDTH, cap);
+  return fitted;
+}
+
+function widthStyle(width: number | undefined): CSSProperties | undefined {
+  return width === undefined
+    ? undefined
+    : { width, minWidth: width, maxWidth: width };
+}
+
+/** One header cell: sorts on click, moves by drag, and resizes from its right edge by pointer or arrow keys. */
+function HeaderCell<TData>({
+  header,
+  configurable,
+  width,
+  pinned,
+  style,
+  align,
+  drop,
+  dragged,
+  drag,
+  onSort,
+  onResize,
+  onResizeEnd,
+  settings,
+}: {
+  readonly header: Header<TData, unknown>;
+  readonly configurable: boolean;
+  readonly width: number | undefined;
+  readonly pinned: Pinned | undefined;
+  readonly style: CSSProperties | undefined;
+  readonly align: 'start' | 'end' | undefined;
+  readonly drop: 'before' | 'after' | undefined;
+  readonly dragged: boolean;
+  readonly drag: ColumnDrag;
+  readonly onSort: () => void;
+  readonly onResize: (width: number) => void;
+  readonly onResizeEnd: (width: number) => void;
+  readonly settings: ReactNode;
+}): ReactElement {
+  const { t } = useTranslation();
+  const column = header.column;
+  // A pinned column keeps its place; it moves only in "Column settings".
+  const movable = configurable && pinned === undefined;
+  const cellRef = useRef<HTMLTableCellElement | null>(null);
+  // A drag ends with a click on the header it started from; that click must not also sort.
+  const movedRef = useRef(false);
+  const startMove = (event: ReactPointerEvent<HTMLTableCellElement>) => {
+    if (!movable || event.button !== 0) return;
+    const startX = event.clientX;
+    movedRef.current = false;
+    const move = (next: PointerEvent) => {
+      if (!movedRef.current && Math.abs(next.clientX - startX) < 6) return;
+      movedRef.current = true;
+      drag.move(column.id, next.clientX);
+    };
+    const finish = (cancelled: boolean) => () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      if (movedRef.current) drag.end(cancelled);
+    };
+    const up = finish(false);
+    const cancel = finish(true);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+  };
+  const sorted = column.getCanSort() ? column.getIsSorted() : false;
+  const content = header.isPlaceholder
+    ? null
+    : flexRender(column.columnDef.header, header.getContext());
+  const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const startX = event.clientX;
+    const startWidth = cellRef.current?.offsetWidth ?? width ?? 120;
+    let latest = startWidth;
+    const move = (moved: PointerEvent) => {
+      latest = clampWidth(startWidth + moved.clientX - startX);
+      onResize(latest);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      onResizeEnd(latest);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+  return (
+    <TableHead
+      ref={cellRef}
+      colSpan={header.colSpan}
+      data-column={column.id}
+      data-pinned={pinned}
+      data-movable={movable || undefined}
+      data-dragging={dragged || undefined}
+      data-drop={drop}
+      aria-sort={
+        column.getCanSort()
+          ? sorted === 'asc'
+            ? 'ascending'
+            : sorted === 'desc'
+              ? 'descending'
+              : 'none'
+          : undefined
+      }
+      className={cn(
+        'group/head relative',
+        align === 'end' && 'text-right',
+        movable && 'cursor-grab active:cursor-grabbing',
+      )}
+      style={{ ...widthStyle(width), ...style }}
+      onPointerDown={startMove}
+    >
+      {column.getCanSort() ? (
+        // Owner's request (2026-11-21): no ▾ sort menu beside the name; clicking the name cycles the sort.
+        <button
+          type='button'
+          data-slot='data-table-sort'
+          className={cn(
+            'group/sort inline-flex max-w-full min-w-0 items-center gap-1 text-left',
+            align === 'end' && 'flex-row-reverse text-right',
+          )}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (movedRef.current) {
+              movedRef.current = false;
+              return;
+            }
+            onSort();
+          }}
+        >
+          <span className='truncate'>{content}</span>
+          <SortIndicator direction={sorted} />
+        </button>
+      ) : settings ? (
+        <span className='flex items-center justify-end'>
+          <span className='sr-only'>{content}</span>
+          {settings}
+        </span>
+      ) : configurable ? (
+        <span title={t('dataTable.notSortable')}>{content}</span>
+      ) : (
+        content
+      )}
+      {configurable ? (
+        // Pointer only and hidden from assistive technology, so the header's name stays the column's name; the
+        // keyboard sets a width in "Column settings".
+        <div
+          aria-hidden
+          title={t('dataTable.columns.resize')}
+          data-slot='data-table-resize'
+          className='absolute inset-y-1 -right-1 z-10 w-2 cursor-col-resize touch-none rounded-full'
+          onPointerDown={startResize}
+          onClick={(event) => event.stopPropagation()}
+        />
+      ) : null}
+    </TableHead>
+  );
+}
+
+/**
+ * The header row while rows are selected: "N selected", the "Actions" menu of what the viewer may do to them, and a
+ * way out (docs/design/table.md, "Chọn nhiều dòng"). A destructive action is last, after a line, and asks first.
+ */
+function SelectionBar<TData>({
+  count,
+  actions,
+  rows,
+  onDone,
+}: {
+  readonly count: number;
+  readonly actions: readonly DataTableBulkAction<TData>[];
+  readonly rows: readonly Row<TData>[];
+  readonly onDone: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [confirm, setConfirm] = useState<DataTableBulkAction<TData>>();
+  const [busy, setBusy] = useState(false);
+  const run = async (action: DataTableBulkAction<TData>) => {
+    setBusy(true);
+    try {
+      await action.onSelect(rows);
+      onDone();
+    } finally {
+      setBusy(false);
+      setConfirm(undefined);
+    }
+  };
+  const safe = actions.filter((action) => !action.destructive);
+  const destructive = actions.filter((action) => action.destructive);
+  return (
+    <div className='flex items-center gap-3'>
+      <span className='font-semibold' aria-live='polite'>
+        {t('dataTable.selected', { count })}
+      </span>
+      {actions.length ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant='outline' size='sm' disabled={busy} />}
+          >
+            {t('dataTable.bulkActions')}
+            <ChevronDownIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='start' className='w-auto min-w-40'>
+            {safe.map((action) => (
+              <DropdownMenuItem
+                key={action.key}
+                onClick={() => void run(action)}
+              >
+                {action.label}
+              </DropdownMenuItem>
+            ))}
+            {safe.length && destructive.length ? (
+              <DropdownMenuSeparator />
+            ) : null}
+            {destructive.map((action) => (
+              <DropdownMenuItem
+                key={action.key}
+                variant='destructive'
+                onClick={() => setConfirm(action)}
+              >
+                {action.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      <Button variant='ghost' size='sm' className='ml-auto' onClick={onDone}>
+        <XIcon />
+        {t('dataTable.clearSelection')}
+      </Button>
+      <AlertDialog
+        open={confirm !== undefined}
+        onOpenChange={(open) => {
+          if (!open && !busy) setConfirm(undefined);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirm?.destructive?.title}</AlertDialogTitle>
+            {confirm?.destructive?.description ? (
+              <AlertDialogDescription>
+                {confirm.destructive.description}
+              </AlertDialogDescription>
+            ) : null}
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>
+              {t('dataTable.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant='destructive'
+              disabled={busy}
+              onClick={() => {
+                if (confirm) void run(confirm);
+              }}
+            >
+              {confirm?.destructive?.confirmLabel}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+/**
+ * The body of a list that shows no rows: the host's own `emptyState` or `noResultsState` when it gave one, otherwise
+ * the shared one-line feedback.
+ */
+function TableFeedback({
+  emptyState,
+  noResultsState,
+  ...props
+}: ComponentProps<typeof ListFeedback> & {
+  readonly emptyState?: ReactNode;
+  readonly noResultsState?: ReactNode;
+}): ReactElement {
+  if (props.state === 'empty' && emptyState !== undefined)
+    return <>{emptyState}</>;
+  if (props.state === 'no-results' && noResultsState !== undefined)
+    return <>{noResultsState}</>;
+  return <ListFeedback {...props} />;
+}

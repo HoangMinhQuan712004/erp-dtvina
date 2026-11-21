@@ -1,0 +1,94 @@
+import { useApiClient } from '@nocobase/app-client';
+import { useEffect, useRef, useState } from 'react';
+
+import { buildListPath, useListData } from '#hooks/use-list-data';
+
+import type { Paged } from './model.js';
+
+const PAGE_SIZE = 20;
+
+interface Extra<T> {
+  /** The first page these belong to: a new first page (a reload) starts them again. */
+  readonly base: unknown;
+  /** Written here after the first page was read, newest first. */
+  readonly added: readonly T[];
+  /** Removed here since the first page was read. */
+  readonly removed: readonly string[];
+  /** The pages read after the first. */
+  readonly older: readonly T[];
+  /** The cursor after `older`; `undefined` until a further page is read. */
+  readonly next: string | null | undefined;
+}
+
+/**
+ * A record page's feed (comments, activity), newest first, twenty at a time: the first page through `useListData`,
+ * the older ones on request. `refreshKey` reads the first page again, such as after a save or a step.
+ */
+export function usePagedFeed<T extends { readonly id: string }>(
+  path: string,
+  refreshKey?: unknown,
+) {
+  const api = useApiClient();
+  const first = useListData<{ data: Paged<T> }>(
+    buildListPath(path, { limit: PAGE_SIZE }),
+    { keepPreviousData: true },
+  );
+  const { reload } = first;
+  const initialRef = useRef(true);
+  useEffect(() => {
+    if (initialRef.current) {
+      initialRef.current = false;
+      return;
+    }
+    reload();
+  }, [refreshKey, reload]);
+  const base = first.data;
+  const [extra, setExtra] = useState<Extra<T> | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  const own: Extra<T> =
+    extra && extra.base === base
+      ? extra
+      : { base, added: [], removed: [], older: [], next: undefined };
+  const items = base
+    ? [...own.added, ...base.data.items, ...own.older].filter(
+        (item) => !own.removed.includes(item.id),
+      )
+    : null;
+  const next =
+    own.next !== undefined ? own.next : (base?.data.nextCursor ?? null);
+
+  async function loadMore(): Promise<void> {
+    if (!next) return;
+    setLoading(true);
+    try {
+      const response = await api.request<{ data: Paged<T> }>({
+        path,
+        query: { limit: PAGE_SIZE, cursor: next },
+      });
+      setExtra({
+        ...own,
+        older: [...own.older, ...response.data.items],
+        next: response.data.nextCursor,
+      });
+      setMoreFailed(false);
+    } catch {
+      setMoreFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return {
+    items,
+    next,
+    loading,
+    /** The first page could not be read. */
+    failed: Boolean(first.error) && !base,
+    moreFailed,
+    retry: reload,
+    loadMore,
+    prepend: (item: T) => setExtra({ ...own, added: [item, ...own.added] }),
+    remove: (id: string) => setExtra({ ...own, removed: [...own.removed, id] }),
+  };
+}

@@ -1,0 +1,235 @@
+import type {
+  AppClientRegisteredRoute,
+  AppClientRouteIcon,
+} from '@nocobase/app-client/plugins';
+
+import { TONES, toneOf, type Tone } from '#components/tone';
+import { declaredTone } from '#lib/module-tone';
+import { SETTINGS_HOME } from '#lib/navigation-transform';
+import { foldSearchText, matchesSearch, searchWords } from '#lib/search-text';
+
+import {
+  buildRouteNavigation,
+  buildSettingsCatalog,
+  routeKey,
+  type RouteNavigationItem,
+} from '../routing/route-navigation.js';
+
+/**
+ * What the command palette lists without asking the server (docs/design/sidebar.md, "Tìm kiếm chung"): the pages of
+ * the menu the viewer may open, built from the shell's permission-filtered navigation (`buildRouteNavigation`, the
+ * tree the sidebar draws) and System settings' catalog (`buildSettingsCatalog`, the tree its second tier draws), so
+ * page permissions are never worked out a second time here.
+ */
+export interface PalettePage {
+  /** The route key of the page the entry opens. */
+  readonly key: string;
+  /** Route keys that count as being on this page, for remembering visits (a settings module's tabs). */
+  readonly matchKeys: readonly string[];
+  readonly path: string;
+  /** Translated. */
+  readonly title: string;
+  /** Where the page sits, translated: its module, or System settings and its category. */
+  readonly context: readonly string[];
+  readonly icon?: AppClientRouteIcon;
+  /**
+   * The identity tone of the module the page belongs to (visual-language.md: "trang theo tông module"): its own
+   * declared tone, else the tone of the nearest module above it, else slate.
+   */
+  readonly tone: Tone;
+}
+
+/** Translates a route's title in the route's own package namespace. */
+export type RouteTitle = (title: string, packageName: string) => string;
+
+function findRouteByName(
+  routes: readonly AppClientRegisteredRoute[],
+  name: string,
+): AppClientRegisteredRoute | undefined {
+  for (const route of routes) {
+    if (route.name === name) return route;
+    const nested = findRouteByName(route.children ?? [], name);
+    if (nested) return nested;
+  }
+  return undefined;
+}
+
+function subtreeKeys(route: AppClientRegisteredRoute): string[] {
+  return [
+    ...(route.componentLoader ? [routeKey(route)] : []),
+    ...(route.children ?? []).flatMap(subtreeKeys),
+  ];
+}
+
+export function palettePages(
+  routes: readonly AppClientRegisteredRoute[],
+  denied: ReadonlySet<string>,
+  title: RouteTitle,
+  extra: readonly PalettePage[] = [],
+): PalettePage[] {
+  const pages: PalettePage[] = [];
+  const seen = new Set<string>();
+  const add = (page: PalettePage) => {
+    if (seen.has(page.key)) return;
+    seen.add(page.key);
+    pages.push(page);
+  };
+  const named = (route: AppClientRegisteredRoute) =>
+    route.navigation
+      ? title(route.navigation.title, route.packageName)
+      : undefined;
+
+  const walk = (
+    items: readonly RouteNavigationItem[],
+    context: readonly string[],
+    inherited: Tone,
+  ) => {
+    for (const item of items) {
+      const name = named(item.route);
+      const tone = declaredTone(item.route) ?? inherited;
+      if (item.route.componentLoader && name)
+        add({
+          key: routeKey(item.route),
+          matchKeys: [routeKey(item.route)],
+          path: item.route.path,
+          title: name,
+          context,
+          icon: item.route.navigation?.icon,
+          tone,
+        });
+      walk(item.children, name ? [...context, name] : context, tone);
+    }
+  };
+  walk(buildRouteNavigation(routes, denied), [], 'slate');
+  for (const page of extra) add(page);
+
+  // System settings is one menu entry; its modules are pages of the second tier.
+  const homeRoute = findRouteByName(routes, SETTINGS_HOME);
+  const settingsHome = homeRoute
+    ? pages.find((page) => page.key === routeKey(homeRoute))
+    : undefined;
+  for (const category of buildSettingsCatalog(routes, denied)) {
+    const categoryTitle = named(category.route);
+    for (const module of category.modules) {
+      const name = named(module.route);
+      if (!name) continue;
+      add({
+        key: routeKey(module.target),
+        matchKeys: subtreeKeys(module.route),
+        path: module.target.path,
+        title: name,
+        context: [
+          ...(settingsHome ? [settingsHome.title] : []),
+          ...(categoryTitle ? [categoryTitle] : []),
+        ],
+        icon: module.route.navigation?.icon,
+        tone: declaredTone(module.route) ?? 'slate',
+      });
+    }
+  }
+  return pages;
+}
+
+/**
+ * The pages whose title holds every word of the query, without accents: titles that start with the query first, then
+ * the rest, each in menu order.
+ */
+export function matchPages(
+  pages: readonly PalettePage[],
+  query: string,
+  limit = 8,
+): PalettePage[] {
+  if (!searchWords(query).length) return [];
+  const folded = foldSearchText(query.trim());
+  const matched = pages.filter((page) => matchesSearch(page.title, query));
+  const starts = matched.filter((page) =>
+    foldSearchText(page.title).startsWith(folded),
+  );
+  return [...starts, ...matched.filter((page) => !starts.includes(page))].slice(
+    0,
+    limit,
+  );
+}
+
+/** The page the location is on: of the entries whose keys it matched, the deepest match. */
+export function currentPage(
+  pages: readonly PalettePage[],
+  matchedKeys: readonly string[],
+): PalettePage | undefined {
+  for (let index = matchedKeys.length - 1; index >= 0; index -= 1) {
+    const key = matchedKeys[index];
+    const page =
+      pages.find((candidate) => candidate.key === key) ??
+      pages.find((candidate) => candidate.matchKeys.includes(key));
+    if (page) return page;
+  }
+  return undefined;
+}
+
+/** What `GET /api/search` answers. */
+export interface SearchItem {
+  readonly id: string;
+  readonly number: string | null;
+  readonly label: string | null;
+  readonly status: string | null;
+  readonly createdAt: unknown;
+}
+
+export interface SearchGroup {
+  readonly type: string;
+  readonly kind: 'document' | 'catalog';
+  /** A translation key. */
+  readonly title: string;
+  readonly subsystem: string;
+  /** The type's identity tone, resolved by the server: its own, its subsystem's, or hashed from its key. */
+  readonly tone?: Tone;
+  readonly state: 'ok' | 'timeout' | 'error';
+  readonly items: readonly SearchItem[];
+  readonly total: number;
+  readonly totalCapped: boolean;
+}
+
+export interface SearchResult {
+  readonly exact: readonly (SearchItem & {
+    readonly type: string;
+    readonly tone?: Tone;
+  })[];
+  readonly groups: readonly SearchGroup[];
+}
+
+/**
+ * The identity tone of a document type or catalog (visual-language.md: "danh mục theo tông loại"): the tone the server
+ * resolved for it (`DocumentRegistry.toneOf`: the type's declared tone, else its subsystem's, else a hash of its key),
+ * as `GET /api/search` and the type description carry it. Without one, such as a recent document remembered before
+ * tones were sent or a create entry, it is hashed from the key exactly as the server hashes, so the tile still matches.
+ */
+export function documentTypeTone(type: string, resolved?: string | null): Tone {
+  return TONES.includes(resolved as Tone) ? (resolved as Tone) : toneOf(type);
+}
+
+/** The palette's results per type. */
+export const SEARCH_PER_TYPE = 5;
+/** "Chứng từ và danh mục" shows at most this many rows. */
+export const PALETTE_DOCUMENTS = 8;
+
+/**
+ * The palette's "best" document rows: the server ranks each type's results, so the rows are taken rank by rank across
+ * the types (every type's first result, then every second one…), until `limit`. Taking types in order instead would
+ * let the first type fill the group.
+ */
+export function bestDocuments(
+  groups: readonly SearchGroup[],
+  limit = PALETTE_DOCUMENTS,
+): { readonly group: SearchGroup; readonly item: SearchItem }[] {
+  const rows: { group: SearchGroup; item: SearchItem }[] = [];
+  const answered = groups.filter((group) => group.state === 'ok');
+  for (let rank = 0; rows.length < limit; rank += 1) {
+    const round = answered.filter((group) => rank < group.items.length);
+    if (!round.length) break;
+    for (const group of round) {
+      if (rows.length >= limit) break;
+      rows.push({ group, item: group.items[rank] });
+    }
+  }
+  return rows;
+}

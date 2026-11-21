@@ -1,0 +1,117 @@
+# Documents, catalogs, chains and data scope
+
+The design is [docs/design/data-scope.md](../../docs/design/data-scope.md) and
+[docs/design/permissions.md](../../docs/design/permissions.md); what was built and why it differs is in
+[build-decisions.md](../../docs/design/build-decisions.md), phase 6.
+
+## Declaring a type
+
+- Declare each document type or catalog with `defineDocumentType()` and add it to `documentRegistryToken` from the
+  feature's provider. Sources must be registered **before** the type that names them (that rule keeps the type graph
+  acyclic), so register a subsystem's types in chain order.
+- Give the type its identity tone (docs/design/visual-language.md, "Gán màu cho từng thứ"): `tone` in the definition
+  (one of `DOCUMENT_TONES`, `server/documents/tone.ts`), or none to take its subsystem's. A feature that adds a
+  subsystem declares that subsystem's tone once with `registry.declareSubsystemTone(subsystem, tone)`, the same tone as
+  the subsystem's module on the rail (`withTone`); give a type its own tone when two types of one subsystem sit side by
+  side. Without either the tone is hashed from the key, exactly as the client's `toneOf`. `registry.toneOf(type)`
+  resolves it; the type description and `GET /api/search` (groups and exact items) carry it, and the client draws it
+  through `documentTypeTone(type, tone)`. The tone lives in code, not in the type's table, so it needs no migration.
+- Registration creates the composite `doc.<key>` (standard actions, the type's own actions, `group.<g>.view|edit` per
+  information group), its row on the role page and its audit object type. Never write grants on its collection by hand.
+- Read and write records through `documentServiceToken` or `/api/documents/:type/records`. Never query a document
+  table around the service: the service applies the role scope, the automatic sources, hidden groups and the status
+  rules together.
+
+## The table of a type
+
+Its migration (self-contained, like every migration) spells out the common columns next to the type's own fields:
+`number`, `numberingSeriesId`, `referenceNo`, `unitId`, `ownerId`, `createdById`, `updatedById`, `status`, `createdAt`, `updatedAt` and five
+`text` scope lists `scopeUsers`, `scopeUnits`, `viewerUsers`, `approverUsers`, `workUnits` (catalogs: `code`, `active`
+and no lists or status; see `DOCUMENT_COLUMNS` / `CATALOG_COLUMNS` in `server/documents/registry.ts` and the fixture
+`tests/server/documents-fixture.ts`).
+
+- **A catalog table has a unique index on `code`** (`c.unique(['code'], { name: 'uq_<table>_code' })`), which also
+  serves the `code` filter: the last guard of numbering ([numbering.md](numbering.md)). Documents are guarded by the
+  registry's unique `(type, number)`.
+
+- The lists are `|id1|id2|` text, sorted and unique (`toTokens`), because a record-access scope accepts plain
+  conditions only, never `$json*`; a scope is `LIKE '%|id|%'`. Only `chain.recompute` writes `scopeUsers`/`scopeUnits`.
+- **On PostgreSQL the migration must add a trigram GIN index on each of the five lists**; without them a personal list
+  takes 65–95 ms at 100 000 rows, with them 6 ms (scripts/bench/scope.mjs). The framework migration enables
+  `pg_trgm`. In the type's migration:
+
+  ```ts
+  if (connection.dialect === 'postgres') {
+    const knex = await connection.client<Knex>();
+    for (const column of [
+      'scope_users',
+      'scope_units',
+      'viewer_users',
+      'approver_users',
+      'work_units',
+    ])
+      await knex.raw(
+        `CREATE INDEX ix_<table>_${column} ON <physical table> USING gin (${column} gin_trgm_ops)`,
+      );
+  }
+  ```
+
+  Spell out the physical table and column names the builder generated (snake case with `underscored`), and drop the
+  indexes in `down`. Name the operator class with the schema of the `pg_trgm` extension
+  (`SELECT extnamespace::regnamespace FROM pg_extension WHERE extname = 'pg_trgm'`): it need not be on the
+  connection's search path, as in an isolated test schema (see `202611211500_audit_v2.ts`).
+
+## Filters and line tables (phase 6g)
+
+- A list filters only on the common columns (`DOCUMENT_FILTERABLE`: status, number, createdAt, ownerId, unitId;
+  `CATALOG_FILTERABLE`: code, active, createdAt, ownerId) and on fields declared `filterable: true`; anything else is
+  400 `FIELD_NOT_FILTERABLE`. Mark the fields the type shows in its list. Sorting is not limited by `filterable`.
+- `ref: 'user' | 'unit'` on a string field that holds an id: `@me` then means the caller, and a unit condition with
+  `descendants: true` takes every unit below from the organisation snapshot (no query). `ownerId`, `createdById`,
+  `updatedById` and `unitId` are refs already.
+- `in` / `notIn` take a list of at most 100 strings; `notIn` keeps rows with no value.
+- A line table is declared in `lines` (key = the relation name). The document collection's migration declares a
+  `hasMany` named after the key to the line collection; a filter `<key>.<field>` becomes `EXISTS` over that relation
+  and only narrows the document scope. One collection, document or line, belongs to one type.
+- **Every filterable column needs an index in the migration**, led by that column; each line table needs an index on
+  its foreign key and on each filterable field (led by it, the foreign key second). On PostgreSQL a free-text field
+  (string or text without a ref, filtered with "contains") also needs a trigram GIN index on `lower(column)`, because
+  the repository compiles "contains" as `lower(col) like lower(?)`:
+  `CREATE INDEX ix_<table>_<column>_trgm ON <physical table> USING gin (lower(<column>) gin_trgm_ops)`.
+  `tests/server/documents-indexes.test.ts` checks every registered type against its real indexes.
+
+## Search (phase 6h)
+
+- Every document and catalog table has a `searchText` `text` column (in `DOCUMENT_COLUMNS` / `CATALOG_COLUMNS` and
+  `INTERNAL_COLUMNS`: never returned, never filtered on directly). The service writes it in the same statement as the
+  values on create and update: `|number|referenceNo|<searchable fields>|` (catalogs `|code|…|`), each part through
+  `normalizeSearch` (no accents, "đ" as "d", lower case). See `server/documents/search.ts`.
+- Declare `searchable: true` on the string or text fields a person types to find a record (name, title, partner name).
+  Not on a field of an information group (refused), not on a ref, not on a line field.
+- **Anything else that writes the number, the reference, the code or a searchable field must rewrite `searchText` with
+  `searchTextOf(type, record)` in the same statement** — the numbering of a later phase included.
+- Changing which fields are searchable on a type that has data needs a backfill of `searchText` in a new migration,
+  spelled out in SQL for the columns of that moment (a migration never imports the evolving declaration).
+- On PostgreSQL the migration adds `CREATE INDEX ix_<table>_search_text ON <physical table> USING gin (search_text
+gin_trgm_ops)`; `tests/server/documents-indexes.test.ts` checks it when it runs on PostgreSQL.
+
+## Global search (phase 6l)
+
+- `GET /api/search` (`server/documents/global-search.ts`) runs `DocumentService.list` with `q` on every registered type
+  the caller may view, so it needs nothing per type; set `globalSearch: false` on a type that should stay out of
+  Ctrl+K. Never add a shared search table: it would have to recompute every scope.
+- `list` takes an optional connection (`{ connection }`) so global search can read inside a transaction with a local
+  `statement_timeout` on PostgreSQL; any other caller leaves it out.
+
+## Rules the service keeps
+
+- 404 for a record outside the view scope, 403 when visible but the action is not granted; a denied row in the audit
+  trail only for a record that exists.
+- Resolve authorization and the organisation snapshot before opening a write transaction: on SQLite the transaction
+  holds the only connection, and a read through the root connection inside it waits forever. Write standalone audit
+  rows after the transaction ends.
+- List totals are capped at `TOTAL_CAP` (1 000, `totalCapped`); show "1 000+".
+- Approvers (`approverUsers`) see every information group of their document; viewers (`viewerUsers`) and coordinators
+  (`workUnits`) see what their roles show.
+- `authz.can()` is false for a conditional (database) decision. To ask "has this group or action at all", use
+  `authorize()` and accept anything but `deny`.

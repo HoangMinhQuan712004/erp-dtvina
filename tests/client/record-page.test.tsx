@@ -1,0 +1,566 @@
+// Phase 11 (build-plan.md, docs/design/record-page.md): the shared record page, started from
+// tests/client/page-harness.test.tsx. The page reads its bundle, the comments and the activity through the real API
+// client; the test answers those requests. A fixture type `orders` stands in for a real document type: the application
+// registers no demo type, so this page exists only here.
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState, type ReactElement } from 'react';
+import { Link, Route, Routes, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  activityLines,
+  commentParts,
+  foldSystemRuns,
+  keptMentions,
+  mentionQuery,
+  rememberSequence,
+  statusSteps,
+  tabsWithErrors,
+  type RecordActivity,
+  type RecordPageBundle,
+} from '../../client/components/record-page/model.js';
+import { RecordPage } from '../../client/components/record-page/record-page.js';
+
+import enUS from '../../client/locales/en-US.js';
+import { RouteLeaveBoundary } from '../../client/routing/route-leave-boundary.js';
+import { ApiClientError } from '@nocobase/app-client';
+import packageMetadata from '../../package.json' with { type: 'json' };
+
+const copy = {
+  ...enUS,
+  orders: { title: 'Orders', delivery: 'Deliveries', quote: 'Quote' },
+};
+
+function bundleOf(overrides: Partial<RecordPageBundle> = {}): RecordPageBundle {
+  return {
+    record: {
+      id: 'r1',
+      number: 'SO-001',
+      status: 'draft',
+      ownerId: 'u-1',
+      createdById: 'u-1',
+      updatedById: 'u-2',
+      createdAt: '2026-11-20T03:00:00.000Z',
+      updatedAt: '2026-11-21T03:00:00.000Z',
+    },
+    refs: { users: { 'u-1': 'Lan Tran', 'u-2': 'Minh Le' }, units: {} },
+    type: {
+      key: 'orders',
+      kind: 'document',
+      title: 'orders.title',
+      tone: 'sky',
+      subsystem: 'sales',
+    },
+    permissions: {
+      update: true,
+      delete: true,
+      duplicate: true,
+      changeOwner: true,
+      cancel: true,
+      comment: true,
+    },
+    process: { status: 'draft', version: 1, transitions: [], history: [] },
+    related: {
+      ancestors: [
+        {
+          type: 'quotes',
+          typeTitle: 'orders.quote',
+          tone: null,
+          id: null,
+          number: null,
+          status: null,
+          forbidden: true,
+        },
+      ],
+      descendants: [
+        {
+          type: 'deliveries',
+          typeTitle: 'orders.delivery',
+          tone: null,
+          id: 'd1',
+          number: 'DL-7',
+          status: 'active',
+          forbidden: false,
+        },
+      ],
+      pending: [],
+    },
+    approval: { taskId: null, hasRuns: false },
+    commentCount: 1,
+    ...overrides,
+  };
+}
+
+let bundle: RecordPageBundle;
+const activity: RecordActivity[] = [
+  {
+    id: 'a1',
+    occurredAt: '2026-11-21T03:00:00.000Z',
+    action: 'record.transition',
+    actor: { type: 'user', id: 'u-1', name: 'Lan Tran' },
+    onBehalfOf: null,
+    reason: null,
+    changes: { fields: { status: { from: 'draft', to: 'review' } } },
+  },
+  {
+    id: 'a2',
+    occurredAt: '2026-11-20T03:00:00.000Z',
+    action: 'record.update',
+    actor: { type: 'user', id: 'u-2', name: 'Minh Le' },
+    onBehalfOf: null,
+    reason: null,
+    changes: { fields: { salary: 'hidden' } },
+  },
+];
+const api = vi.fn(({ method, path }: ApiCall) => {
+  if (method === 'GET' && path === 'documents/orders/records/r1/page')
+    return { data: bundle };
+  if (method === 'GET' && path === 'documents/orders/records/r1/comments')
+    return {
+      data: {
+        items: [
+          {
+            id: 'c1',
+            author: { id: 'u-2', name: 'Minh Le' },
+            body: 'Please check @Lan Tran',
+            mentions: [{ id: 'u-1', name: 'Lan Tran' }],
+            createdAt: '2026-11-21T02:00:00.000Z',
+            updatedAt: '2026-11-21T02:00:00.000Z',
+            mine: false,
+          },
+        ],
+        nextCursor: null,
+      },
+    };
+  if (method === 'POST' && path === 'documents/orders/records/r1/comments')
+    return new Response(
+      JSON.stringify({
+        data: {
+          id: 'c2',
+          author: { id: 'u-9', name: 'Me' },
+          body: 'Thanks @Lan Tran',
+          mentions: [{ id: 'u-1', name: 'Lan Tran' }],
+          createdAt: '2026-11-21T04:00:00.000Z',
+          updatedAt: '2026-11-21T04:00:00.000Z',
+          mine: true,
+        },
+      }),
+      { status: 201, headers: { 'content-type': 'application/json' } },
+    );
+  if (method === 'GET' && path === 'documents/orders/records/r1/activity')
+    return { data: { items: activity, nextCursor: null } };
+  if (method === 'GET' && path === 'documents/orders/options/ownerId')
+    return { data: [{ id: 'u-1', name: 'Lan Tran' }] };
+  if (
+    method === 'GET' &&
+    path.startsWith('documents/orders/records/r1/attachments')
+  )
+    return { data: { items: [] } };
+  if (method === 'GET' && path === 'approvals/tasks/t1')
+    return {
+      data: {
+        taskId: 't1',
+        runId: 'run1',
+        type: 'orders',
+        typeTitle: 'orders.title',
+        round: 1,
+        submitter: { id: 'u-1', name: 'Lan Tran' },
+        submittedAt: '2026-11-21T03:00:00.000Z',
+        delegatedFrom: null,
+        addedBy: null,
+        decidedAt: null,
+        recordId: 'r1',
+        number: 'SO-001',
+        kind: 'original',
+        status: 'pending',
+        comment: null,
+        dueAt: null,
+        level: {
+          index: 0,
+          title: 'Manager',
+          returnTo: 'submitter',
+          allowAdd: false,
+          allowTransfer: false,
+        },
+        actions: { approve: true, reject: true },
+        returnTargets: [],
+        document: null,
+      },
+    };
+  return new Response(null, { status: 404 });
+});
+
+/** The headers of each request by method and path, which `ApiCall` leaves out (the comment's operation key). */
+const sentHeaders = new Map<string, Headers>();
+const answer = answerApi(api);
+const recordingFetch = (request: Request): Promise<Response> => {
+  const path = new URL(request.url).pathname.replace(/^.*?\/api\//, '');
+  sentHeaders.set(`${request.method} ${path}`, request.headers);
+  return answer(request);
+};
+
+function Probe(): ReactElement {
+  const location = useLocation();
+  return (
+    <output data-testid='location'>{`${location.pathname}${location.search}`}</output>
+  );
+}
+
+/** A type page as a real one would be: its form state lifted, its save through the documents API. */
+function OrdersPage({
+  save,
+}: {
+  readonly save?: () => Promise<void>;
+}): ReactElement {
+  const [note, setNote] = useState('');
+  const [dirty, setDirty] = useState(false);
+  return (
+    <RecordPage
+      type='orders'
+      recordId='r1'
+      recordHref={(id) => `/orders/${id}`}
+      list={{ label: 'Orders', to: '/orders' }}
+      dirty={dirty}
+      onSave={async () => {
+        await (save ?? (() => Promise.resolve()))();
+        setDirty(false);
+      }}
+      onDiscard={() => setDirty(false)}
+      summary={() => [{ label: 'Amount', value: '12,500' }]}
+      tabs={[
+        {
+          value: 'details',
+          label: 'Details',
+          fields: ['customer'],
+          content: (page) => (
+            <label>
+              Note
+              <input
+                value={note}
+                readOnly={!page.editable}
+                onChange={(event) => {
+                  setNote(event.target.value);
+                  setDirty(true);
+                }}
+              />
+            </label>
+          ),
+        },
+        {
+          value: 'terms',
+          label: 'Terms',
+          fields: ['paymentTerms', 'lines'],
+          content: <p>Terms tab</p>,
+        },
+        { value: 'empty', label: 'Empty', hidden: true, content: null },
+      ]}
+    />
+  );
+}
+
+async function renderPage(route = '/orders/r1', save?: () => Promise<void>) {
+  const view = await renderWithApp(
+    <RouteLeaveBoundary hidden={false}>
+      <Probe />
+      <Link to='/elsewhere'>Elsewhere</Link>
+      <Routes>
+        <Route path='/orders/:id' element={<OrdersPage save={save} />} />
+        <Route path='/elsewhere' element={<p>Another page</p>} />
+      </Routes>
+    </RouteLeaveBoundary>,
+    {
+      route,
+      namespace: packageMetadata.name,
+      namespaces: { [packageMetadata.name]: copy },
+      fetch: recordingFetch,
+    },
+  );
+  await screen.findByRole('heading', { level: 1, name: 'SO-001' });
+  return view;
+}
+
+beforeEach(() => {
+  api.mockClear();
+  bundle = bundleOf();
+  sessionStorage.clear();
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('RecordPage', () => {
+  it('shows the record from one bundle call, with its status, tabs, comments and activity', async () => {
+    await renderPage();
+    expect(
+      screen.getByRole('button', { name: /Status Draft: show the steps/ }),
+    ).toBeInTheDocument();
+    const tabs = screen.getByRole('tablist', { name: 'Record sections' });
+    expect(
+      within(tabs)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent),
+    ).toEqual(['Details', 'Terms']);
+    expect(await screen.findByText('Please check')).toBeInTheDocument();
+    expect(screen.getByText('@Lan Tran')).toBeInTheDocument();
+    expect(
+      await screen.findByText('moved the status from Draft to In review', {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
+    // A field of a group the viewer may not see: the fact, not the values.
+    expect(
+      screen.getByText('changed salary', { exact: false }),
+    ).toBeInTheDocument();
+    const reads = api.mock.calls.map(([call]) => `${call.method} ${call.path}`);
+    expect(
+      reads.filter((read) => read === 'GET documents/orders/records/r1/page'),
+    ).toHaveLength(1);
+    expect(reads).not.toContain('GET documents/orders/records/r1');
+  });
+
+  it('opens the tab named in detailTab and writes the tab to the URL', async () => {
+    await renderPage('/orders/r1?detailTab=terms');
+    expect(screen.getByRole('tab', { name: 'Terms' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await userEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/orders\/r1$/);
+    await userEvent.click(screen.getByRole('tab', { name: 'Terms' }));
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/orders/r1?detailTab=terms',
+    );
+  });
+
+  it('marks unsaved changes, switches tabs freely, and asks before leaving', async () => {
+    await renderPage();
+    await userEvent.type(screen.getByLabelText('Note'), 'x');
+    expect(screen.getByText('Not saved')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Terms' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('detailTab=terms');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'Elsewhere' }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/orders/r1');
+  });
+
+  it('marks the hidden tab of a failed field and moves to it', async () => {
+    const save = () =>
+      Promise.reject(
+        new ApiClientError('Invalid', {
+          status: 400,
+          reason: 'INVALID_VALUE',
+          method: 'PUT',
+          url: 'documents/orders/records/r1',
+          payload: {
+            error: {
+              fieldViolations: [
+                { field: 'lines.quantity', description: 'Too many' },
+              ],
+            },
+          },
+        }),
+      );
+    await renderPage('/orders/r1', save);
+    await userEvent.type(screen.getByLabelText('Note'), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const terms = await screen.findByRole('tab', {
+      name: /Terms.*has an error/,
+    });
+    await waitFor(() => expect(terms).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getByTestId('location')).toHaveTextContent('detailTab=terms');
+  });
+
+  it('reads a document in review only, and gives an approver Approve and Reject instead of the main button', async () => {
+    bundle = bundleOf({
+      record: { ...bundleOf().record, status: 'review' },
+      approval: { taskId: 't1', hasRuns: true },
+    });
+    await renderPage();
+    expect(
+      screen.getByText(
+        'This document is waiting for approval, so it can only be viewed.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Note')).toHaveAttribute('readonly');
+    expect(
+      await screen.findByRole('button', { name: 'Approve' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('folds the side column on a narrow page: related documents, a forbidden one and the owner', async () => {
+    await renderPage();
+    await userEvent.click(screen.getByRole('button', { name: /Summary/ }));
+    expect(screen.getByText('No permission to view')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'DL-7' })).toBeInTheDocument();
+    expect(screen.getAllByText('Lan Tran').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /Change/ })).toBeInTheDocument();
+  });
+
+  it('walks the list the person came from with previous and next', async () => {
+    rememberSequence('orders', ['r0', 'r1', 'r2']);
+    await renderPage();
+    expect(screen.getByLabelText('Previous record')).toHaveAttribute(
+      'href',
+      '/orders/r0',
+    );
+    expect(screen.getByLabelText('Next record')).toHaveAttribute(
+      'href',
+      '/orders/r2',
+    );
+  });
+
+  it('sends a comment with its mention and an operation key', async () => {
+    await renderPage();
+    const box = await screen.findByRole('combobox', {
+      name: 'Write a comment',
+    });
+    await userEvent.type(box, 'Thanks @La');
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Lan Tran/ }),
+    );
+    expect(box).toHaveValue('Thanks @Lan Tran ');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('Thanks');
+    const post = api.mock.calls
+      .map(([call]) => call)
+      .find(
+        (call) =>
+          call.method === 'POST' &&
+          call.path === 'documents/orders/records/r1/comments',
+      );
+    expect(post?.json).toEqual({ body: 'Thanks @Lan Tran', mentions: ['u-1'] });
+    expect(
+      sentHeaders
+        .get('POST documents/orders/records/r1/comments')
+        ?.get('Idempotency-Key'),
+    ).toBeTruthy();
+  });
+
+  it('says a record is not there without telling whether it exists', async () => {
+    api.mockImplementationOnce(
+      () =>
+        new Response(JSON.stringify({ error: { reason: 'DOC_NOT_FOUND' } }), {
+          status: 404,
+        }),
+    );
+    await renderWithApp(
+      <Routes>
+        <Route path='/orders/:id' element={<OrdersPage />} />
+      </Routes>,
+      {
+        route: '/orders/r1',
+        namespace: packageMetadata.name,
+        namespaces: { [packageMetadata.name]: copy },
+        fetch: answerApi(api),
+      },
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Record not found' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Back to Orders').closest('a')).toHaveAttribute(
+      'href',
+      '/orders',
+    );
+  });
+});
+
+describe('record page model', () => {
+  const t = (key: string, options?: Record<string, unknown>) =>
+    `${key}${options ? JSON.stringify(options) : ''}`;
+
+  it('finds the tabs that hold failed fields, line fields included', () => {
+    const tabs = [
+      { value: 'a', fields: ['customer'] },
+      { value: 'b', fields: ['lines'] },
+    ];
+    expect(tabsWithErrors(tabs, { 'lines.qty': 'x' })).toEqual(['b']);
+    expect(tabsWithErrors(tabs, {})).toEqual([]);
+  });
+
+  it('writes one sentence per changed field and hides values of a hidden group', () => {
+    const lines = activityLines(
+      {
+        id: '1',
+        occurredAt: '',
+        action: 'record.update',
+        actor: { type: 'user', id: 'u', name: 'Lan' },
+        changes: { fields: { amount: { from: 1, to: 2 }, salary: 'hidden' } },
+      },
+      t,
+      (field) => field,
+    );
+    expect(lines.map((line) => line.text)).toEqual([
+      'recordPage.activity.changed{"field":"amount","from":"1","to":"2"}',
+      'recordPage.activity.changedHidden{"field":"salary"}',
+    ]);
+  });
+
+  it('folds runs of three or more system rows', () => {
+    const row = (id: string, type: string): RecordActivity => ({
+      id,
+      occurredAt: '',
+      action: 'record.transition',
+      actor: { type, id: null, name: null },
+      changes: null,
+    });
+    const folded = foldSystemRuns([
+      row('1', 'user'),
+      row('2', 'system'),
+      row('3', 'system'),
+      row('4', 'system'),
+      row('5', 'user'),
+    ]);
+    expect(folded.map((entry) => entry.kind)).toEqual(['row', 'run', 'row']);
+    expect(
+      foldSystemRuns([row('1', 'system'), row('2', 'system')]).map(
+        (entry) => entry.kind,
+      ),
+    ).toEqual(['row', 'row']);
+  });
+
+  it('reads the mention at the caret and keeps only names still in the text', () => {
+    expect(mentionQuery('Hi @La', 6)).toEqual({ start: 3, query: 'La' });
+    expect(mentionQuery('mail@x', 6)).toBeNull();
+    expect(mentionQuery('Hi @Lan Tran', 12)).toBeNull();
+    expect(
+      keptMentions('Hi @Lan', [
+        { id: '1', name: 'Lan' },
+        { id: '2', name: 'Minh' },
+      ]),
+    ).toEqual([{ id: '1', name: 'Lan' }]);
+    expect(
+      commentParts('a @Lan b', [{ id: '1', name: 'Lan' }]).map(
+        (part) => part.kind,
+      ),
+    ).toEqual(['text', 'mention', 'text']);
+  });
+
+  it('draws the road with the side states the document went through', () => {
+    const steps = statusSteps('returned', [
+      { id: '1', transition: 'submit', from: 'draft', to: 'review', at: '' },
+      { id: '2', transition: 'return', from: 'review', to: 'returned', at: '' },
+    ]);
+    expect(steps.map((step) => `${step.status}:${step.state}`)).toEqual([
+      'draft:done',
+      'review:done',
+      'returned:current',
+      'approved:next',
+      'active:next',
+      'completed:next',
+    ]);
+  });
+});

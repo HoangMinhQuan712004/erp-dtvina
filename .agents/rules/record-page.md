@@ -1,0 +1,95 @@
+# Record page
+
+The design is [docs/design/record-page.md](../../docs/design/record-page.md); what was built and why it differs is in
+[build-decisions.md](../../docs/design/build-decisions.md), phase 11.
+
+## Client
+
+- Every page that opens one document or catalog record renders `RecordPage` from
+  `#components/record-page/record-page`. It is a component, not a route: the type's record route renders it with its
+  own tabs. Never build a second record layout.
+- The type passes only what is its own: `tabs` (each with the `fields` it holds, so a failed save marks the tab of each
+  field; a line key covers `<line>.<field>`), `summary` (the few numbers of "Tóm tắt"), `quickActions`, `menuItems`
+  (before Xoá), `secondaryActions`, `createItems` (default: the process's execution parts whose type has a create
+  page, linked with `?source=<type>:<id>`), `fieldLabel` for its own fields in Hoạt động, `recordHref` and `list`.
+- The form state lives in the type's page: pass `dirty`, `onSave` (reject with the `ApiClientError` so field
+  violations reach the tabs) and `onDiscard`. The page shows "Chưa lưu", makes Lưu the main button, saves on Ctrl+S and
+  asks before leaving through `usePageLeave`. Tab switches call `leave.allow()` first: they are not leaving.
+- `useRecordPage()` inside a tab gives the bundle, `editable` (update permission and, for a document, draft or
+  returned; a document in review and later reads only), `errors` by field, `reload()` and `linkTo()`. Draw every field
+  read-only when `editable` is false; the server refuses anyway (`NOT_EDITABLE`).
+- The open tab is `detailTab` in the URL, written with `replace`; the first tab has no parameter. Hidden tabs
+  (`hidden: true`) are left out.
+- Data: one `GET /api/documents/:type/records/:id/page` for the record and the side column's light blocks; comments
+  and activity read on their own, twenty at a time (`usePagedFeed`). Do not add per-block requests for what the bundle
+  can carry; extend the bundle on the server instead.
+- Layout follows the page's own width, not the viewport: from 768px of page width the 280px side column stands beside
+  the content (sticky under the header block, scrolling on its own); below that it folds into "Tóm tắt" under the
+  header. `usePageFrame` measures the sticky block and the shell's scroller into `--record-sticky-height` and
+  `--record-viewport-height`.
+- An approver's pending task (`approval.taskId` in the bundle) replaces the main button with the approval session's
+  `ApprovalDecisionBar` (`variant='compact'` in the header; the `sticky` block at the bottom on a phone). Otherwise a
+  document with a process shows `ApprovalSubmitActions` (Gửi duyệt / Xác nhận / Rút lại) while nothing is unsaved.
+- ‹ › walk the ids `DocumentListPage` remembered for the type (`rememberSequence`, session storage, the page of the list
+  the person saw). Opened from elsewhere, they are hidden.
+- Copying a link uses `copyText()` from `@nocobase/app-client`, never `navigator.clipboard`.
+
+## Attachments
+
+- A record's files are `recordAttachments` (migration `202611221100`), one File Repository collection for every
+  document type and catalog, keyed by (`type`, `recordId`); `uploadedById` and the record are stamped by the upload's
+  Policy `create.defaults`, never sent by the browser. Domain logic is `RecordAttachmentService`
+  (`server/documents/attachments.ts`); routes are `server/routes/record-attachments.ts`.
+- `GET|POST /api/documents/:type/records/:id/attachments`, `DELETE …/:fileId`, `GET …/:fileId/content`. Listing and
+  downloading need view on the record (`DocumentService.get`, 404 outside the scope); adding and removing need
+  `canAct(…, 'update')` (403) and the same editable state as an edit (document draft or returned, catalog record on;
+  otherwise `400 FAILED_PRECONDITION` `NOT_EDITABLE`), checked before the body is read. Audit rows `record.attach` /
+  `record.detach` (category `data`, file name in `changes.details`).
+- The File plugin's own routes are **not** mounted for these files: its content route under `accessPath` is public to
+  anyone holding the UUID. `contentUrl` is the authorized `…/:fileId/content` with the base path; it sends
+  `attachment`, `nosniff` and a sandbox CSP, and same-origin previews carry the session cookie.
+- Executables (by extension, MIME type, or a PE/ELF/Mach-O header), scripts, HTML and SVG are 400
+  `FILE_TYPE_NOT_ALLOWED`; XML stays allowed for e-invoices. Size is the `local` disk's `maxFileSizeMb` (413
+  `FILE_TOO_LARGE`, domain `file`); a record holds at most 100 files (`ATTACHMENTS_FULL`). Removing a file deletes its
+  row, then the stored object (a failure only warns).
+- The client block is `RecordAttachments({ type, recordId, canEdit, className })` from
+  `#components/record-attachments`: it loads its own list, uploads one request per file ("+" or drop), previews through
+  the UI Library's `FilePreviewDialog` and removes after a confirmation. Pass `canEdit` from `useRecordPage().editable`.
+- Deleting a record does not remove its attachments yet; a later cleanup must go through this service.
+
+## Server
+
+The code is `server/record-page/` (`service.ts` the bundle and the activity, `comments.ts` the comments,
+`notify.ts` the mention notice), the provider `server/providers/record-page.ts`, the routes
+`server/routes/record-page.ts` and the migration `202611221000_create_record_comments`.
+`tests/server/record-page.test.ts` is the example to copy.
+
+- **The bundle** `GET /api/documents/:type/records/:id/page` reads through `DocumentService` only: `get` (404 and
+  the denied row outside the scope), `refsFor`, `processView`, `related` and `canAct` per permission, then
+  `ApprovalService.documentSummary` and the comment count. Its cost does not grow with the chain: `related` reads the
+  closure up, the closure down, the registry rows and one visibility read per type met (never per document), at most
+  `RELATED_CAP` (100) each way. The test measures the same query count for 1 and 10 documents below. A new block goes
+  into the bundle only if it stays constant like that; otherwise it is a separate paged endpoint.
+- `permissions` are the role's grant on this record **and** the status allowing it now (update and delete: draft or
+  returned; changeOwner: not finished; cancel: cancellable status and nothing effective below; duplicate also needs
+  create). Keep them in step with the service's own refusals, which stay the authority.
+- A chain neighbour the caller may not open keeps its type only: `forbidden: true` with `id`, `number` and `status`
+  null. `DocumentService.canView` and `viewable` check without the denied audit row; use them for checks made about
+  someone other than the caller, `get` for the caller's own reads.
+- **Comments** (`recordComments`): whoever may view the record may read and write its comments, with no action of
+  their own on the role page. `POST` requires `Idempotency-Key` and runs through `executeIdempotentMutation` (the
+  comment, its audit row `record.comment` and the receipt in one transaction); only the author deletes, softly
+  (`deletedAt`), audited `record.commentDelete`. The audit rows carry the comment's id, never its text. `mentions` is
+  the `|id|id|` token list, so "comments that mention me" is a plain `LIKE`.
+- **Mentions** are told after the commit, once (not on a replay), to each person named but the author who may view the
+  record, judged with that person's own roles (`authz.for` with `subjects.resolveFor`) and automatic sources. Key
+  `comment:<commentId>:mention:<userId>`; channels are the in-app and web push ones of `channelsOf` (no email); the
+  text is the author, the type title and the number, never the comment. The target is
+  `/records/<type>/<id>?comment=<commentId>`, which the client resolves to the type's record page. A failed send is logged, not retried (no sweep).
+  The scenario `erp2.recordComment.mention` is in the template directory with synthetic preview; its metadata keys are
+  `recordComments.templates.*` in the client locales, its text `recordComments.notices.mention` in `server/locales`.
+- **Activity** reads `AuditService.list` on the record with `includeLinked` (rows of other documents its steps caused),
+  successful rows only, masked with the audit routes' own `groupVisibility` (role groups; an approver's extra groups
+  on the document are not applied here). A row about another document the caller may not open is dropped; a `cause`,
+  `details.sources` or `details.duplicateOf` naming one keeps only its type (`forbidden`). One visibility read per type
+  met on the page. A masked field reads `'hidden'`.

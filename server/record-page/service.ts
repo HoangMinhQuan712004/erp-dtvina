@@ -1,0 +1,439 @@
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
+
+import type { ApprovalService } from '../approval/service.js';
+import type {
+  AuditEventRow,
+  AuditGroupVisibility,
+  AuditService,
+} from '../audit/service.js';
+import {
+  CANCELLABLE_STATUSES,
+  EDITABLE_STATUSES,
+  FINISHED_STATUSES,
+  type DocumentRegistry,
+  type DocumentStatus,
+} from '../documents/registry.js';
+import {
+  DocumentError,
+  type DocumentCaller,
+  type DocumentProcessView,
+  type DocumentRecord,
+  type DocumentRefs,
+  type DocumentService,
+  type RelatedDocument,
+} from '../documents/service.js';
+import type { DocumentTone } from '../documents/tone.js';
+import type { RecordCommentService } from './comments.js';
+
+/**
+ * The record page's server side (record-page.md; build-plan.md, phase 11): the one call that opens a record with the
+ * light blocks of its right column, and its "Hoạt động" read from the audit trail. Everything goes through
+ * `DocumentService`, which applies the role scope, the automatic sources and the hidden groups; nothing here reads a
+ * document table.
+ */
+
+export interface RecordPagePermissions {
+  /** Each is the role's grant on this very record and the status allowing it now, so a button shown works. */
+  readonly update: boolean;
+  readonly delete: boolean;
+  readonly duplicate: boolean;
+  readonly changeOwner: boolean;
+  readonly cancel: boolean;
+  /** Whoever may view a record may comment on it. */
+  readonly comment: boolean;
+}
+
+/** A part of the execution still to be done (record-page.md, "Chứng từ liên quan": "Lập B 60%"). */
+export interface PendingWork {
+  readonly key: string;
+  /** The type the part is done by, its title (a translation key) and tone. */
+  readonly type: string;
+  readonly typeTitle: string;
+  readonly tone: DocumentTone | null;
+  /** The part's title, a translation key. */
+  readonly title: string;
+  readonly percent: number;
+}
+
+export interface RecordPageBundle {
+  readonly record: DocumentRecord;
+  readonly refs: DocumentRefs;
+  readonly type: {
+    readonly key: string;
+    readonly kind: 'document' | 'catalog';
+    readonly title: string;
+    readonly tone: DocumentTone;
+    readonly subsystem: string;
+  };
+  readonly permissions: RecordPagePermissions;
+  readonly process: DocumentProcessView | null;
+  readonly related: {
+    readonly ancestors: readonly RelatedDocument[];
+    readonly descendants: readonly RelatedDocument[];
+    readonly truncated: boolean;
+    readonly pending: readonly PendingWork[];
+  };
+  readonly approval: {
+    readonly taskId: string | null;
+    readonly hasRuns: boolean;
+  };
+  readonly commentCount: number;
+}
+
+/** A field change as the viewer may read it; `hidden` when it is in an information group the viewer lacks. */
+export type ActivityField =
+  { readonly from: unknown; readonly to: unknown } | 'hidden';
+
+/** A document another one names: the cause of an automatic step, or the record a linked row is on. */
+export interface ActivityDocument {
+  readonly type: string;
+  /** Null, like the number, when the viewer may not open it. */
+  readonly id: string | null;
+  readonly number: string | null;
+  readonly forbidden: boolean;
+}
+
+export interface Activity {
+  readonly id: string;
+  readonly occurredAt: string;
+  readonly action: string;
+  readonly category: string;
+  readonly actor: {
+    readonly type: 'user' | 'system';
+    readonly id: string | null;
+    readonly name: string | null;
+  };
+  readonly onBehalfOf: {
+    readonly id: string;
+    readonly name: string | null;
+  } | null;
+  /** The reason given, such as Huỷ's. */
+  readonly reason: string | null;
+  readonly changes: {
+    readonly fields?: Readonly<Record<string, ActivityField>>;
+    readonly rows?: Readonly<Record<string, unknown>>;
+    readonly details?: Readonly<Record<string, unknown>>;
+  } | null;
+  /** "Hệ thống chuyển … do chứng từ B-001": the document whose step caused this automatic one. */
+  readonly cause?: ActivityDocument;
+  /** Set on a row about another document that names this one (its cause); absent on the record's own rows. */
+  readonly object?: ActivityDocument;
+}
+
+export interface ActivityPage {
+  readonly items: readonly Activity[];
+  readonly nextCursor: string | null;
+}
+
+export const MAX_ACTIVITY_PAGE = 50;
+
+/** Statuses in which unfinished parts are work waiting to be done. */
+const WORKING: readonly DocumentStatus[] = ['approved', 'active', 'paused'];
+
+const isStatus = (value: unknown, list: readonly DocumentStatus[]) =>
+  typeof value === 'string' && (list as readonly string[]).includes(value);
+
+export interface RecordPageDependencies {
+  readonly documents: () => DocumentService;
+  readonly registry: () => DocumentRegistry;
+  readonly comments: () => RecordCommentService;
+  readonly audit: () => AuditService | undefined;
+  readonly approval: () => ApprovalService | undefined;
+}
+
+export class RecordPageService {
+  constructor(private readonly deps: RecordPageDependencies) {}
+
+  /**
+   * `GET /documents/:type/records/:id/page`. 404 outside the view scope, exactly as reading the record. The reads do
+   * not grow with the chain: the record and its lines, the names, the process, three chain reads and one per type
+   * met, one per permission whose scope is conditional, two approval reads and one count.
+   */
+  async bundle(
+    caller: DocumentCaller,
+    typeKey: string,
+    id: string,
+  ): Promise<RecordPageBundle> {
+    const documents = this.deps.documents();
+    const registry = this.deps.registry();
+    const record = await documents.get(caller, typeKey, id);
+    const type = documents.type(typeKey);
+    const refs = await documents.refsFor(typeKey, [record]);
+    const isDocument = type.kind === 'document';
+    const process = isDocument
+      ? await documents.processView(caller, typeKey, id).catch((error) => {
+          if (
+            error instanceof DocumentError &&
+            error.reason === 'TRANSITION_NOT_FOUND'
+          )
+            return null;
+          throw error;
+        })
+      : null;
+    const related = await documents.related(caller, typeKey, id);
+    const status = record.status;
+    const can = (action: string) => documents.canAct(caller, type, id, action);
+    const permissions: RecordPagePermissions = {
+      update:
+        (!isDocument || isStatus(status, EDITABLE_STATUSES)) &&
+        (await can('update')),
+      delete:
+        (isDocument
+          ? isStatus(status, EDITABLE_STATUSES)
+          : record.active !== false) && (await can('delete')),
+      duplicate:
+        (await documents.roleScope(caller, type, 'create')) !== false &&
+        (await can('duplicate')),
+      changeOwner:
+        !(isDocument && isStatus(status, FINISHED_STATUSES)) &&
+        (await can('changeOwner')),
+      cancel:
+        isDocument &&
+        isStatus(status, CANCELLABLE_STATUSES) &&
+        !related.effectiveBelow &&
+        (await can('cancel')),
+      comment: true,
+    };
+    const pending: PendingWork[] =
+      process && isStatus(status, WORKING)
+        ? process.progress
+            .filter((part) => part.percent < 100)
+            .map((part) => {
+              const doneBy = registry.get(part.type);
+              return {
+                key: part.key,
+                type: part.type,
+                typeTitle: doneBy?.title ?? part.type,
+                tone: doneBy ? registry.toneOf(doneBy) : null,
+                title: part.title,
+                percent: part.percent,
+              };
+            })
+        : [];
+    const approvalService = isDocument ? this.deps.approval() : undefined;
+    const approval = approvalService
+      ? await approvalService.documentSummary(caller.userId, typeKey, id)
+      : { taskId: null, hasRuns: false };
+    return {
+      record,
+      refs,
+      type: {
+        key: type.key,
+        kind: type.kind,
+        title: type.title,
+        tone: registry.toneOf(type),
+        subsystem: type.subsystem,
+      },
+      permissions,
+      process,
+      related: {
+        ancestors: related.ancestors,
+        descendants: related.descendants,
+        truncated: related.truncated,
+        pending,
+      },
+      approval: { taskId: approval.taskId, hasRuns: approval.hasRuns },
+      commentCount: await this.deps.comments().count(typeKey, id),
+    };
+  }
+
+  /**
+   * "Hoạt động": the record's audit rows and the rows of other documents that name it (an automatic step it caused),
+   * newest first, successful ones only: a refusal is a security matter for the audit page, not for everyone who may
+   * view the record. Values of information groups the viewer lacks are masked exactly as on the audit page. A row
+   * about another document the viewer may not open is left out, and a cause the viewer may not open keeps only its
+   * type, so the page never names a record its viewer could not find.
+   */
+  async activity(
+    caller: DocumentCaller,
+    typeKey: string,
+    id: string,
+    visible: AuditGroupVisibility,
+    input: { readonly cursor?: string; readonly limit?: number } = {},
+  ): Promise<ActivityPage> {
+    const documents = this.deps.documents();
+    await documents.get(caller, typeKey, id);
+    const audit = this.deps.audit();
+    if (!audit) return { items: [], nextCursor: null };
+    const page = await audit.list(
+      {
+        objectType: typeKey,
+        objectId: id,
+        includeLinked: true,
+        results: ['success'],
+        sort: 'time',
+        order: 'desc',
+        ...(input.cursor ? { cursor: input.cursor } : {}),
+        limit: Math.min(Math.max(input.limit ?? 20, 1), MAX_ACTIVITY_PAGE),
+      },
+      visible,
+    );
+    const own = (row: { objectType: string | null; objectId: string | null }) =>
+      row.objectType === typeKey && row.objectId === id;
+    // Every other document the page names, by type: one visibility read per type, never one per row.
+    const named = new Map<string, Set<string>>();
+    const name = (type: unknown, recordId: unknown) => {
+      if (typeof type !== 'string' || typeof recordId !== 'string') return;
+      if (type === typeKey && recordId === id) return;
+      if (!named.has(type)) named.set(type, new Set());
+      named.get(type)!.add(recordId);
+    };
+    for (const row of page.data) {
+      if (!own(row)) name(row.objectType, row.objectId);
+      const cause = causeOf(row);
+      if (cause) name(cause.type, cause.id);
+      for (const item of documentsIn(row)) name(item.type, item.id);
+    }
+    const open = new Set<string>([`${typeKey}:${id}`]);
+    for (const [type, ids] of named) {
+      if (!this.deps.registry().get(type)) continue;
+      for (const item of await documents.viewable(caller, type, [...ids]))
+        open.add(`${type}:${item}`);
+    }
+    const reference = (
+      type: string,
+      recordId: string,
+      number: string | null,
+    ): ActivityDocument =>
+      open.has(`${type}:${recordId}`)
+        ? { type, id: recordId, number, forbidden: false }
+        : { type, id: null, number: null, forbidden: true };
+    const items: Activity[] = [];
+    for (const row of page.data) {
+      if (!own(row) && !open.has(`${row.objectType}:${row.objectId}`)) continue;
+      const cause = causeOf(row);
+      const activity = activityOf(row);
+      // The sources a record was made from and the record it duplicates, checked like the cause.
+      const details = activity.changes?.details;
+      const rewritten =
+        details && ('sources' in details || 'duplicateOf' in details)
+          ? {
+              ...activity,
+              changes: {
+                ...activity.changes,
+                details: {
+                  ...details,
+                  ...(Array.isArray(details.sources)
+                    ? {
+                        sources: documentsIn(row)
+                          .filter((item) => item.kind === 'source')
+                          .map((item) => reference(item.type, item.id, null)),
+                      }
+                    : {}),
+                  ...(typeof details.duplicateOf === 'string' && row.objectType
+                    ? {
+                        duplicateOf: reference(
+                          row.objectType,
+                          details.duplicateOf,
+                          null,
+                        ),
+                      }
+                    : {}),
+                },
+              },
+            }
+          : activity;
+      items.push({
+        ...rewritten,
+        ...(cause
+          ? { cause: reference(cause.type, cause.id, cause.number) }
+          : {}),
+        ...(own(row)
+          ? {}
+          : {
+              object: reference(
+                row.objectType!,
+                row.objectId!,
+                row.objectLabel,
+              ),
+            }),
+      });
+    }
+    return { items, nextCursor: page.nextCursor };
+  }
+}
+
+/** The document whose step caused an automatic one (`changes.details.cause`, server/process/engine.ts). */
+function causeOf(
+  row: AuditEventRow,
+): { type: string; id: string; number: string | null } | undefined {
+  const cause = row.changes?.details?.cause;
+  if (!cause || typeof cause !== 'object' || Array.isArray(cause))
+    return undefined;
+  const { type, id, number } = cause as Record<string, unknown>;
+  if (typeof type !== 'string' || typeof id !== 'string') return undefined;
+  return { type, id, number: typeof number === 'string' ? number : null };
+}
+
+/** The documents a row's details name besides its cause: the sources of a creation, the original of a duplicate. */
+function documentsIn(
+  row: AuditEventRow,
+): { kind: 'source' | 'duplicateOf'; type: string; id: string }[] {
+  const details = row.changes?.details;
+  if (!details) return [];
+  const found: { kind: 'source' | 'duplicateOf'; type: string; id: string }[] =
+    [];
+  if (Array.isArray(details.sources))
+    for (const source of details.sources as unknown[]) {
+      const { type, id } = (source ?? {}) as Record<string, unknown>;
+      if (typeof type === 'string' && typeof id === 'string')
+        found.push({ kind: 'source', type, id });
+    }
+  if (typeof details.duplicateOf === 'string' && row.objectType)
+    found.push({
+      kind: 'duplicateOf',
+      type: row.objectType,
+      id: details.duplicateOf,
+    });
+  return found;
+}
+
+/** A masked audit row as the page reads it; the cause leaves `details` for its own, visibility-checked, field. */
+function activityOf(row: AuditEventRow): Activity {
+  const changes = row.changes;
+  let fields: Record<string, ActivityField> | undefined;
+  if (changes?.fields) {
+    fields = {};
+    for (const [field, change] of Object.entries(changes.fields)) {
+      const from = change.from as { hidden?: unknown } | null;
+      fields[field] =
+        from && typeof from === 'object' && 'hidden' in from
+          ? 'hidden'
+          : { from: change.from, to: change.to };
+    }
+  }
+  let details: Record<string, unknown> | undefined;
+  if (changes?.details) {
+    const { cause: _cause, ...rest } = changes.details;
+    if (Object.keys(rest).length) details = rest;
+  }
+  return {
+    id: row.id,
+    occurredAt: row.occurredAt,
+    action: row.action,
+    category: row.category,
+    actor: {
+      type: row.actorType,
+      id: row.actorType === 'system' ? null : row.actorId,
+      name: row.actorType === 'system' ? null : row.actorName,
+    },
+    onBehalfOf: row.onBehalfOfId
+      ? { id: row.onBehalfOfId, name: row.onBehalfOfName }
+      : null,
+    reason: row.reason,
+    changes:
+      fields || details || changes?.rows
+        ? {
+            ...(fields ? { fields } : {}),
+            ...(changes?.rows ? { rows: changes.rows } : {}),
+            ...(details ? { details } : {}),
+          }
+        : null,
+  };
+}
+
+export const recordPageServiceToken: ServiceToken<RecordPageService> =
+  createServiceToken<RecordPageService>('erp2.recordPage');

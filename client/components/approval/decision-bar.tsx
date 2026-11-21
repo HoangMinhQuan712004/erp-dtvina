@@ -1,0 +1,632 @@
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  ArrowRightLeft,
+  Check,
+  MessageCircleQuestion,
+  MoreHorizontal,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
+import { useId, useState, type ReactElement } from 'react';
+
+import { Button } from '#components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import { Label } from '#components/ui/label';
+import { Textarea } from '#components/ui/textarea';
+import { cn } from '#lib/utils';
+
+import { UserPicker } from '../../pages/settings/organization/user-picker.js';
+import type { OrgPerson } from '../../pages/settings/organization/model.js';
+import { ChoiceSelect } from './choice-select.js';
+import { refusalOf, taskPath, type TaskDetail } from './model.js';
+
+type PeopleAction = 'consult' | 'addAfter' | 'addWith' | 'transfer';
+
+/**
+ * What an approver does on a task (approval.md, "Thao tác của người duyệt"): an optional comment, then Duyệt and Từ chối
+ * side by side, and the level's extra actions in a menu. A consultation only answers Đồng ý or Không đồng ý. Rejecting
+ * asks for a reason, and for where it goes back when the level lets the approver choose. `sticky` pins the bar to the
+ * bottom of the screen on touch and narrow screens, where the thumb reaches it. `variant="compact"` is the record page's
+ * header from 640px (phase 11): the buttons alone, side by side; Duyệt, Đồng ý and Không đồng ý then open a dialog for
+ * the optional comment, and Từ chối asks its reason as always. Từ chối and Không đồng ý use the destructive variant: the
+ * theme draws every labelled outline button in Action Blue, which would make them read like Duyệt.
+ */
+export function ApprovalDecisionBar({
+  task,
+  onDecided,
+  sticky = false,
+  variant = 'block',
+  className,
+}: {
+  readonly task: TaskDetail;
+  /** After a decision (or after finding someone decided first): read the task and the progress again. */
+  readonly onDecided: () => void;
+  readonly sticky?: boolean;
+  readonly variant?: 'block' | 'compact';
+  readonly className?: string;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const commentId = useId();
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [people, setPeople] = useState<PeopleAction | null>(null);
+  const [confirming, setConfirming] = useState<CommentAction | null>(null);
+  const compact = variant === 'compact';
+  const { actions } = task;
+  const consult = actions.answer;
+  const decides = actions.approve || actions.reject || consult;
+  const extras = (
+    ['consult', 'addAfter', 'addWith', 'transfer'] as const
+  ).filter((name) => actions[name]);
+  if (!decides && !extras.length) return null;
+
+  async function send(
+    action: string,
+    json: Record<string, unknown>,
+    done: string,
+  ): Promise<boolean> {
+    setBusy(true);
+    try {
+      await api.request({
+        path: `${taskPath(task.taskId)}/${action}`,
+        method: 'POST',
+        json,
+      });
+      toaster.show({ type: 'success', title: t(done) });
+      setComment('');
+      onDecided();
+      return true;
+    } catch (error) {
+      const refusal = refusalOf(error);
+      toaster.show({
+        type: 'error',
+        title: t(refusal.key ?? 'approval.decide.failed'),
+      });
+      // Someone decided first, or the task moved on: show what it is now.
+      if (refusal.reason === 'TASK_NOT_PENDING') onDecided();
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const trimmed = comment.trim();
+  /** Block: send at once with the comment typed in the bar. Compact: ask for the comment first. */
+  function decide(action: CommentAction): void {
+    if (compact) setConfirming(action);
+    else void send(...COMMENT_ACTIONS[action](trimmed));
+  }
+  return (
+    <div
+      className={cn(
+        compact
+          ? 'flex flex-wrap items-center gap-2'
+          : 'grid gap-2 border-t bg-background p-3',
+        !compact &&
+          sticky &&
+          'sticky bottom-0 z-10 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-1px_0_var(--border)]',
+        className,
+      )}
+      role='group'
+      aria-label={t('approval.decide.label')}
+    >
+      {decides && !compact ? (
+        <>
+          <Label htmlFor={commentId} className='sr-only'>
+            {t('approval.decide.comment')}
+          </Label>
+          <Textarea
+            id={commentId}
+            value={comment}
+            onChange={(event) => setComment(event.target.value)}
+            placeholder={t('approval.decide.commentPlaceholder')}
+            maxLength={2000}
+            rows={2}
+            className='min-h-11 resize-y'
+            disabled={busy}
+          />
+        </>
+      ) : null}
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-2',
+          compact ? 'justify-start' : 'justify-end',
+        )}
+      >
+        {extras.length ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant='outline'
+                  className={cn(
+                    'pointer-coarse:min-h-11',
+                    !compact && 'me-auto',
+                  )}
+                  disabled={busy}
+                />
+              }
+            >
+              <MoreHorizontal aria-hidden />
+              {t('approval.decide.more')}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='start' className='w-auto min-w-56'>
+              {extras.map((name) => (
+                <DropdownMenuItem
+                  key={name}
+                  className='pointer-coarse:min-h-11'
+                  onClick={() => setPeople(name)}
+                >
+                  <ExtraIcon name={name} />
+                  {t(`approval.decide.${name}`)}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+        {consult ? (
+          <>
+            <Button
+              variant='destructive'
+              className='pointer-coarse:min-h-11'
+              disabled={busy}
+              onClick={() => decide('disagree')}
+            >
+              <X aria-hidden />
+              {t('approval.decide.disagree')}
+            </Button>
+            <Button
+              className='min-w-28 pointer-coarse:min-h-11'
+              disabled={busy}
+              onClick={() => decide('agree')}
+            >
+              <Check aria-hidden />
+              {t('approval.decide.agree')}
+            </Button>
+          </>
+        ) : null}
+        {actions.reject ? (
+          <Button
+            variant='destructive'
+            className='pointer-coarse:min-h-11'
+            disabled={busy}
+            onClick={() => setRejecting(true)}
+          >
+            <X aria-hidden />
+            {t('approval.decide.reject')}
+          </Button>
+        ) : null}
+        {actions.approve ? (
+          <Button
+            className='min-w-28 pointer-coarse:min-h-11'
+            disabled={busy}
+            onClick={() => decide('approve')}
+          >
+            <Check aria-hidden />
+            {t('approval.decide.approve')}
+          </Button>
+        ) : null}
+      </div>
+      <RejectDialog
+        open={rejecting}
+        task={task}
+        initialReason={trimmed}
+        busy={busy}
+        onOpenChange={setRejecting}
+        onReject={async (json) => {
+          if (await send('reject', json, 'approval.decide.rejected'))
+            setRejecting(false);
+        }}
+      />
+      <CommentDialog
+        action={confirming}
+        busy={busy}
+        onOpenChange={(open) => !open && setConfirming(null)}
+        onSend={async (action, text) => {
+          if (await send(...COMMENT_ACTIONS[action](text))) setConfirming(null);
+        }}
+      />
+      <PeopleDialog
+        action={people}
+        busy={busy}
+        onOpenChange={(open) => !open && setPeople(null)}
+        onSend={async (action, json) => {
+          if (await send(action, json, `approval.decide.${action}Done`))
+            setPeople(null);
+        }}
+      />
+    </div>
+  );
+}
+
+type CommentAction = 'approve' | 'agree' | 'disagree';
+
+/** The call each decision makes, with an optional comment: path segment, body, success message. */
+const COMMENT_ACTIONS: Record<
+  CommentAction,
+  (comment: string) => [string, Record<string, unknown>, string]
+> = {
+  approve: (comment) => [
+    'approve',
+    comment ? { comment } : {},
+    'approval.decide.approved',
+  ],
+  agree: (comment) => [
+    'answer',
+    { agree: true, ...(comment ? { comment } : {}) },
+    'approval.decide.answered',
+  ],
+  disagree: (comment) => [
+    'answer',
+    { agree: false, ...(comment ? { comment } : {}) },
+    'approval.decide.answered',
+  ],
+};
+
+/** The compact bar's step before Duyệt, Đồng ý or Không đồng ý: an optional comment, then the decision itself. */
+function CommentDialog({
+  action,
+  busy,
+  onOpenChange,
+  onSend,
+}: {
+  readonly action: CommentAction | null;
+  readonly busy: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly onSend: (action: CommentAction, comment: string) => Promise<void>;
+}): ReactElement {
+  const { t } = useTranslation();
+  const commentId = useId();
+  const [comment, setComment] = useState('');
+  const [shown, setShown] = useState<CommentAction | null>(action);
+  // A new decision starts with an empty comment; the last one stays while the dialog closes.
+  if (action && action !== shown) {
+    setShown(action);
+    setComment('');
+  }
+  const current = action ?? shown ?? 'approve';
+  return (
+    <Dialog open={action !== null} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t(`approval.decide.${current}Title`)}</DialogTitle>
+          <DialogDescription>
+            {t('approval.decide.commentHint')}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id={`${commentId}-form`}
+          className='grid gap-2'
+          onSubmit={(event) => {
+            event.preventDefault();
+            void onSend(current, comment.trim());
+          }}
+        >
+          <Label htmlFor={commentId}>{t('approval.decide.comment')}</Label>
+          <Textarea
+            id={commentId}
+            value={comment}
+            onChange={(event) => setComment(event.target.value)}
+            placeholder={t('approval.decide.commentPlaceholder')}
+            maxLength={2000}
+            rows={3}
+            autoFocus
+          />
+        </form>
+        <DialogFooter>
+          <Button
+            variant='outline'
+            className='pointer-coarse:min-h-11'
+            onClick={() => onOpenChange(false)}
+            disabled={busy}
+          >
+            {t('approval.decide.cancel')}
+          </Button>
+          <Button
+            type='submit'
+            form={`${commentId}-form`}
+            variant={current === 'disagree' ? 'destructive' : 'default'}
+            className='pointer-coarse:min-h-11'
+            disabled={busy}
+          >
+            {t(`approval.decide.${current}`)}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ExtraIcon({ name }: { readonly name: PeopleAction }): ReactElement {
+  const Icon =
+    name === 'consult'
+      ? MessageCircleQuestion
+      : name === 'addAfter'
+        ? UserPlus
+        : name === 'addWith'
+          ? Users
+          : ArrowRightLeft;
+  return <Icon aria-hidden />;
+}
+
+function RejectDialog({
+  open,
+  task,
+  initialReason,
+  busy,
+  onOpenChange,
+  onReject,
+}: {
+  readonly open: boolean;
+  readonly task: TaskDetail;
+  readonly initialReason: string;
+  readonly busy: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly onReject: (json: Record<string, unknown>) => Promise<void>;
+}): ReactElement {
+  const { t } = useTranslation();
+  const reasonId = useId();
+  const targetId = useId();
+  const [reason, setReason] = useState(initialReason);
+  const [target, setTarget] = useState('submitter');
+  const [tried, setTried] = useState(false);
+  const choose = task.returnTargets.length > 0;
+  const missing = !reason.trim();
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          setReason(initialReason);
+          setTarget('submitter');
+          setTried(false);
+        }
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('approval.decide.rejectTitle')}</DialogTitle>
+          <DialogDescription>
+            {t(
+              `approval.decide.returnTo.${task.level?.returnTo ?? 'submitter'}`,
+              {
+                defaultValue: t('approval.decide.returnTo.submitter'),
+              },
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id={`${reasonId}-form`}
+          className='grid gap-4'
+          onSubmit={(event) => {
+            event.preventDefault();
+            setTried(true);
+            if (missing) return;
+            void onReject({
+              reason: reason.trim(),
+              ...(choose
+                ? {
+                    returnTo:
+                      target === 'submitter' ? 'submitter' : Number(target),
+                  }
+                : {}),
+            });
+          }}
+        >
+          <div className='grid gap-2'>
+            <Label htmlFor={reasonId}>{t('approval.decide.reason')}</Label>
+            <Textarea
+              id={reasonId}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              maxLength={2000}
+              rows={4}
+              aria-invalid={tried && missing}
+              aria-describedby={
+                tried && missing ? `${reasonId}-error` : undefined
+              }
+              autoFocus
+            />
+            {tried && missing ? (
+              <p id={`${reasonId}-error`} className='text-sm text-destructive'>
+                {t('approval.errors.REASON_REQUIRED')}
+              </p>
+            ) : null}
+          </div>
+          {choose ? (
+            <div className='grid gap-2'>
+              <Label htmlFor={targetId}>
+                {t('approval.decide.sendBackTo')}
+              </Label>
+              <ChoiceSelect
+                id={targetId}
+                value={target}
+                onChange={setTarget}
+                options={[
+                  {
+                    value: 'submitter',
+                    label: t('approval.decide.toSubmitter'),
+                  },
+                  ...task.returnTargets.map((level) => ({
+                    value: String(level.index),
+                    label: t('approval.decide.toLevel', {
+                      index: level.index + 1,
+                      title: level.title,
+                    }),
+                  })),
+                ]}
+              />
+            </div>
+          ) : null}
+        </form>
+        <DialogFooter>
+          <Button
+            variant='outline'
+            className='pointer-coarse:min-h-11'
+            onClick={() => onOpenChange(false)}
+            disabled={busy}
+          >
+            {t('approval.decide.cancel')}
+          </Button>
+          <Button
+            type='submit'
+            form={`${reasonId}-form`}
+            variant='destructive'
+            className='pointer-coarse:min-h-11'
+            disabled={busy}
+          >
+            {t('approval.decide.reject')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PeopleDialog({
+  action,
+  busy,
+  onOpenChange,
+  onSend,
+}: {
+  readonly action: PeopleAction | null;
+  readonly busy: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly onSend: (
+    action: PeopleAction,
+    json: Record<string, unknown>,
+  ) => Promise<void>;
+}): ReactElement {
+  const { t } = useTranslation();
+  const noteId = useId();
+  const [chosen, setChosen] = useState<OrgPerson[]>([]);
+  const [note, setNote] = useState('');
+  const [tried, setTried] = useState(false);
+  const [shown, setShown] = useState<PeopleAction | null>(action);
+  // Keep the last action while the dialog closes, so its words do not change mid-animation.
+  if (action && action !== shown) {
+    setShown(action);
+    setChosen([]);
+    setNote('');
+    setTried(false);
+  }
+  const current = action ?? shown ?? 'consult';
+  const single = current === 'addAfter' || current === 'transfer';
+  const needsNote = current === 'transfer';
+  const takesNote = current === 'consult' || current === 'transfer';
+  const missingPeople = chosen.length === 0;
+  const missingNote = needsNote && !note.trim();
+  return (
+    <Dialog open={action !== null} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t(`approval.decide.${current}`)}</DialogTitle>
+          <DialogDescription>
+            {t(`approval.decide.${current}Hint`)}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id={`${noteId}-form`}
+          className='grid gap-4'
+          onSubmit={(event) => {
+            event.preventDefault();
+            setTried(true);
+            if (missingPeople || missingNote) return;
+            const trimmed = note.trim();
+            const json: Record<string, unknown> =
+              current === 'consult'
+                ? {
+                    userIds: chosen.map((person) => person.id),
+                    ...(trimmed ? { comment: trimmed } : {}),
+                  }
+                : current === 'addWith'
+                  ? { userIds: chosen.map((person) => person.id) }
+                  : current === 'addAfter'
+                    ? { userId: chosen[0].id }
+                    : { userId: chosen[0].id, reason: trimmed };
+            void onSend(current, json);
+          }}
+        >
+          <div className='grid gap-2'>
+            <UserPicker
+              label={t(
+                single ? 'approval.decide.person' : 'approval.decide.people',
+              )}
+              multiple={!single}
+              value={chosen}
+              onChange={(next) => setChosen(single ? next.slice(-1) : next)}
+              source='approvals/userOptions'
+              invalid={tried && missingPeople}
+            />
+            {tried && missingPeople ? (
+              <p className='text-sm text-destructive'>
+                {t('approval.decide.pickSomeone')}
+              </p>
+            ) : null}
+          </div>
+          {takesNote ? (
+            <div className='grid gap-2'>
+              <Label htmlFor={noteId}>
+                {t(
+                  needsNote
+                    ? 'approval.decide.reason'
+                    : 'approval.decide.question',
+                )}
+              </Label>
+              <Textarea
+                id={noteId}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                maxLength={2000}
+                rows={3}
+                aria-invalid={tried && missingNote}
+              />
+              {tried && missingNote ? (
+                <p className='text-sm text-destructive'>
+                  {t('approval.errors.REASON_REQUIRED')}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </form>
+        <DialogFooter>
+          <Button
+            variant='outline'
+            className='pointer-coarse:min-h-11'
+            onClick={() => onOpenChange(false)}
+            disabled={busy}
+          >
+            {t('approval.decide.cancel')}
+          </Button>
+          <Button
+            type='submit'
+            form={`${noteId}-form`}
+            className='pointer-coarse:min-h-11'
+            disabled={busy}
+          >
+            {t(`approval.decide.${current}Submit`)}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,0 +1,552 @@
+import { ApiClientError } from '@nocobase/app-client';
+
+import {
+  DOCUMENT_STATUSES,
+  type DocumentStatus,
+} from '#components/document-status';
+import type { DocumentRecord } from '#components/document-list';
+import type { Tone } from '#components/tone';
+
+/**
+ * The record page as the browser reads it (docs/design/record-page.md, .agents/rules/record-page.md). One call,
+ * `GET /api/documents/:type/records/:id/page`, returns the record with every light block of the side column; the
+ * comments and the activity read separately, a page at a time, so the record shows before them.
+ */
+
+export interface PersonRef {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** A chain neighbour: the caller may view it, or only learns that it exists ("Không có quyền xem"). */
+export interface RelatedItem {
+  readonly type: string;
+  /** A translation key in the application namespace. */
+  readonly typeTitle: string;
+  readonly tone: Tone | null;
+  /** 1 for a direct neighbour, more for one further along the chain. */
+  readonly depth?: number;
+  readonly id: string | null;
+  readonly number: string | null;
+  readonly status: string | null;
+  readonly forbidden: boolean;
+}
+
+/** Work below this document not finished yet, such as "Lập B 60%". */
+export interface PendingWork {
+  readonly key: string;
+  readonly type: string;
+  readonly typeTitle?: string;
+  /** A translation key or plain text. */
+  readonly title: string;
+  readonly percent: number;
+  readonly creatable?: boolean;
+  /** Where the work stands, such as the unit holding it ("đang ở Tổ 1, chờ chia"), when the server knows. */
+  readonly note?: string | null;
+}
+
+export interface ProcessTransition {
+  readonly name: string;
+  readonly title?: string;
+  readonly to?: readonly string[];
+  readonly action?: string;
+  readonly permitted: boolean;
+  readonly allowed: boolean;
+  readonly blockers: readonly {
+    readonly code: string;
+    readonly message: string;
+  }[];
+}
+
+export interface RecordProcess {
+  readonly status: string;
+  readonly version: number;
+  readonly submitLabel?: 'submit' | 'confirm';
+  readonly transitions: readonly ProcessTransition[];
+  readonly history?: readonly {
+    readonly id: string;
+    readonly transition: string;
+    readonly from: string | null;
+    readonly to: string;
+    readonly at: string;
+  }[];
+  readonly progress?: readonly {
+    readonly key: string;
+    readonly type: string;
+    readonly title: string;
+    readonly percent: number;
+    readonly creatable?: boolean;
+  }[];
+}
+
+export interface RecordPermissions {
+  readonly update: boolean;
+  readonly delete: boolean;
+  readonly duplicate: boolean;
+  readonly changeOwner: boolean;
+  readonly cancel: boolean;
+  readonly comment: boolean;
+}
+
+export interface RecordPageBundle {
+  readonly record: DocumentRecord;
+  readonly refs?: {
+    readonly users?: Readonly<Record<string, string>>;
+    readonly units?: Readonly<Record<string, string>>;
+  };
+  readonly type: {
+    readonly key: string;
+    readonly kind: 'document' | 'catalog';
+    readonly title: string;
+    readonly tone: Tone;
+    readonly subsystem?: string;
+  };
+  readonly permissions: RecordPermissions;
+  readonly process: RecordProcess | null;
+  readonly related: {
+    readonly ancestors: readonly RelatedItem[];
+    readonly descendants: readonly RelatedItem[];
+    /** The chain was cut at the server's limit: more documents exist than listed. */
+    readonly truncated?: boolean;
+    readonly pending: readonly PendingWork[];
+  };
+  readonly approval: {
+    readonly taskId: string | null;
+    readonly hasRuns: boolean;
+  };
+  readonly commentCount: number;
+}
+
+export interface RecordComment {
+  readonly id: string;
+  readonly author: PersonRef;
+  readonly body: string;
+  readonly mentions: readonly PersonRef[];
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly mine: boolean;
+}
+
+export type ActivityFieldChange =
+  { readonly from: unknown; readonly to: unknown } | 'hidden';
+
+export interface RecordActivity {
+  readonly id: string;
+  readonly occurredAt: string;
+  readonly action: string;
+  readonly actor: {
+    readonly type: string;
+    readonly id: string | null;
+    readonly name: string | null;
+  };
+  readonly onBehalfOf?: {
+    readonly id: string;
+    readonly name: string | null;
+  } | null;
+  readonly changes: {
+    readonly fields?: Readonly<Record<string, ActivityFieldChange>>;
+    readonly details?: Readonly<Record<string, unknown>>;
+  } | null;
+  /** The document that caused an automatic step; `forbidden` when the viewer may not view it. */
+  readonly cause?: ActivityDocument | null;
+  /** The other document a linked row is about, when it is not this record. */
+  readonly object?: ActivityDocument | null;
+  readonly reason?: string | null;
+}
+
+export interface Paged<T> {
+  readonly items: readonly T[];
+  readonly nextCursor: string | null;
+}
+
+export function recordPath(type: string, id: string): string {
+  return `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(id)}`;
+}
+
+export function bundlePath(type: string, id: string): string {
+  return `${recordPath(type, id)}/page`;
+}
+
+/** The statuses a person may edit in (server: `EDITABLE_STATUSES`); every other status reads only. */
+export const EDITABLE_STATUSES: readonly DocumentStatus[] = [
+  'draft',
+  'returned',
+];
+
+/** The statuses after which nothing changes hands any more: the owner is locked (record-page.md, block 6). */
+export const FINISHED_STATUSES: readonly DocumentStatus[] = [
+  'completed',
+  'closed',
+  'cancelled',
+];
+
+export function isStatus(value: unknown): value is DocumentStatus {
+  return DOCUMENT_STATUSES.includes(value as DocumentStatus);
+}
+
+/** Whether the person may change the record now: their permission and, for a document, its status. */
+export function isEditable(bundle: RecordPageBundle): boolean {
+  if (!bundle.permissions.update) return false;
+  if (bundle.type.kind === 'catalog') return true;
+  const status = bundle.record.status;
+  return isStatus(status) && EDITABLE_STATUSES.includes(status);
+}
+
+/**
+ * A failed save's field violations by field (`ApiError.fieldViolations`, documents.ts `translate`). A record page
+ * marks the tabs holding these fields and moves to the first; the type's form shows each message beside its field.
+ */
+export function fieldErrorsOf(
+  error: unknown,
+): Readonly<Record<string, string>> {
+  if (!(error instanceof ApiClientError)) return {};
+  const payload = (error.payload ?? {}) as {
+    error?: {
+      fieldViolations?: readonly { field?: string; description?: string }[];
+    };
+  };
+  const result: Record<string, string> = {};
+  for (const violation of payload.error?.fieldViolations ?? [])
+    if (violation.field && !(violation.field in result))
+      result[violation.field] = violation.description ?? '';
+  return result;
+}
+
+/** A tab holds a field when its `fields` name it, or a line field `<line>.<field>` of a line it names. */
+function holds(fields: readonly string[], field: string): boolean {
+  return fields.some((name) => name === field || field.startsWith(`${name}.`));
+}
+
+/** The tabs with an error, in declaration order. */
+export function tabsWithErrors(
+  tabs: readonly {
+    readonly value: string;
+    readonly fields?: readonly string[];
+  }[],
+  errors: Readonly<Record<string, string>>,
+): string[] {
+  const failed = Object.keys(errors);
+  if (!failed.length) return [];
+  return tabs
+    .filter((tab) => failed.some((field) => holds(tab.fields ?? [], field)))
+    .map((tab) => tab.value);
+}
+
+/** The tab to show: the URL's when it is one of the visible tabs, else the first. */
+export function resolveTab(
+  requested: string | null,
+  tabs: readonly { readonly value: string }[],
+): string {
+  return tabs.some((tab) => tab.value === requested)
+    ? requested!
+    : (tabs[0]?.value ?? '');
+}
+
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+/** A value of an activity's field change as a person reads it. */
+export function activityValue(
+  field: string,
+  value: unknown,
+  t: Translate,
+  refs?: RecordPageBundle['refs'],
+): string {
+  if (value === null || value === undefined || value === '')
+    return t('recordPage.activity.emptyValue');
+  if (field === 'status' && isStatus(value)) return t(`docs.statuses.${value}`);
+  if (typeof value === 'string') {
+    const person = refs?.users?.[value];
+    if (person && /(Id|By)$/.test(field)) return person;
+    const unit = refs?.units?.[value];
+    if (unit && /unit/i.test(field)) return unit;
+    return value.length > 80 ? `${value.slice(0, 79)}…` : value;
+  }
+  if (typeof value === 'boolean')
+    return t(value ? 'recordPage.activity.yes' : 'recordPage.activity.no');
+  if (typeof value === 'number') return String(value);
+  return t('recordPage.activity.changedValue');
+}
+
+/** The actions with a sentence of their own (`recordPage.activity.actions.*`); others read "đã làm: <action>". */
+const ACTIVITY_SENTENCES: ReadonlySet<string> = new Set([
+  'record.create',
+  'record.delete',
+  'record.view',
+  'record.export',
+  'record.comment',
+  'record.commentDelete',
+  'record.attach',
+  'record.detach',
+  'approval.approve',
+  'approval.reject',
+  'approval.consult',
+  'approval.comment',
+  'approval.remind',
+]);
+
+export interface ActivityLine {
+  /** The sentence without the actor, such as "đã đổi Trạng thái từ Nháp sang Chờ duyệt". */
+  readonly text: string;
+}
+
+/**
+ * The sentences of one activity row (record-page.md, "Hoạt động"): one per changed field, or one for the action.
+ * The actor is drawn separately, so a screen reader and the eye read "Lan" then the sentence. A field of a hidden
+ * information group reads "đã đổi Lương" without values (audit.md, "Nhóm thông tin nhạy cảm").
+ */
+export function activityLines(
+  activity: RecordActivity,
+  t: Translate,
+  fieldLabel: (field: string) => string,
+  refs?: RecordPageBundle['refs'],
+): ActivityLine[] {
+  const fields = Object.entries(activity.changes?.fields ?? {});
+  const known = ACTIVITY_SENTENCES.has(activity.action)
+    ? t(`recordPage.activity.actions.${activity.action}`)
+    : '';
+  if (activity.action === 'record.update' && fields.length)
+    return fields.map(([field, change]) => ({
+      text:
+        change === 'hidden'
+          ? t('recordPage.activity.changedHidden', { field: fieldLabel(field) })
+          : t('recordPage.activity.changed', {
+              field: fieldLabel(field),
+              from: activityValue(field, change.from, t, refs),
+              to: activityValue(field, change.to, t, refs),
+            }),
+    }));
+  if (
+    (activity.action === 'record.transition' ||
+      activity.action === 'record.cancel') &&
+    fields.length
+  ) {
+    const status = activity.changes?.fields?.status;
+    if (status && status !== 'hidden')
+      return [
+        {
+          text: t('recordPage.activity.moved', {
+            from: activityValue('status', status.from, t, refs),
+            to: activityValue('status', status.to, t, refs),
+          }),
+        },
+      ];
+  }
+  if (activity.action === 'record.changeOwner') {
+    const owner = activity.changes?.fields?.ownerId;
+    if (owner && owner !== 'hidden')
+      return [
+        {
+          text: t('recordPage.activity.ownerChanged', {
+            from: activityValue('ownerId', owner.from, t, refs),
+            to: activityValue('ownerId', owner.to, t, refs),
+          }),
+        },
+      ];
+  }
+  return [
+    {
+      text:
+        known ||
+        t('recordPage.activity.other', {
+          action: t(`audit.actions.${activity.action}`, {
+            defaultValue: activity.action,
+          }),
+        }),
+    },
+  ];
+}
+
+/** "Hệ thống" for a system step, the person otherwise; someone acting for another names both. */
+export function activityActor(activity: RecordActivity, t: Translate): string {
+  if (activity.actor.type === 'system') return t('recordPage.activity.system');
+  const name = activity.actor.name ?? t('recordPage.activity.someone');
+  return activity.onBehalfOf
+    ? t('recordPage.activity.onBehalfOf', {
+        name,
+        other: activity.onBehalfOf.name ?? t('recordPage.activity.someone'),
+      })
+    : name;
+}
+
+/** The document that caused an automatic step: from the row's cause, or from `changes.details.cause`. */
+export function activityCause(
+  activity: RecordActivity,
+): ActivityDocument | null {
+  // The server resolves the cause and hides one the viewer may not view; the raw details are not read here.
+  return activity.cause ?? null;
+}
+
+export interface ActivityDocument {
+  readonly type: string;
+  readonly id: string | null;
+  readonly number: string | null;
+  readonly forbidden: boolean;
+}
+
+/**
+ * Runs of system rows between people's rows fold into one line (Linear, Attio): what the people did stays readable.
+ * Returns the activity as entries, each one row or a run of at least `min` system rows.
+ */
+export function foldSystemRuns(
+  items: readonly RecordActivity[],
+  min = 3,
+): (
+  | { kind: 'row'; item: RecordActivity }
+  | { kind: 'run'; items: RecordActivity[] }
+)[] {
+  const result: (
+    | { kind: 'row'; item: RecordActivity }
+    | { kind: 'run'; items: RecordActivity[] }
+  )[] = [];
+  let run: RecordActivity[] = [];
+  const flush = () => {
+    if (run.length >= min) result.push({ kind: 'run', items: run });
+    else for (const item of run) result.push({ kind: 'row', item });
+    run = [];
+  };
+  for (const item of items) {
+    if (item.actor.type === 'system') run.push(item);
+    else {
+      flush();
+      result.push({ kind: 'row', item });
+    }
+  }
+  flush();
+  return result;
+}
+
+/**
+ * The mention being typed at the caret: the text after the last "@" that starts a word, when no space follows it
+ * yet. `null` when the caret is not in a mention.
+ */
+export function mentionQuery(
+  text: string,
+  caret: number,
+): { start: number; query: string } | null {
+  const before = text.slice(0, caret);
+  const at = before.lastIndexOf('@');
+  if (at < 0) return null;
+  if (at > 0 && !/\s/.test(before[at - 1])) return null;
+  const query = before.slice(at + 1);
+  if (/[\s@]/.test(query) || query.length > 40) return null;
+  return { start: at, query };
+}
+
+/** The people still named in the text: a picked mention whose "@Name" the person deleted is dropped. */
+export function keptMentions(
+  text: string,
+  picked: readonly PersonRef[],
+): PersonRef[] {
+  const seen = new Set<string>();
+  return picked.filter((person) => {
+    if (seen.has(person.id) || !text.includes(`@${person.name}`)) return false;
+    seen.add(person.id);
+    return true;
+  });
+}
+
+/** Splits a comment's body into text and its mentions, for drawing the names as chips. */
+export function commentParts(
+  body: string,
+  mentions: readonly PersonRef[],
+): ({ kind: 'text'; text: string } | { kind: 'mention'; person: PersonRef })[] {
+  if (!mentions.length) return [{ kind: 'text', text: body }];
+  const names = [...mentions].sort((a, b) => b.name.length - a.name.length);
+  const parts: (
+    { kind: 'text'; text: string } | { kind: 'mention'; person: PersonRef }
+  )[] = [];
+  let rest = body;
+  while (rest) {
+    let best: { index: number; person: PersonRef } | null = null;
+    for (const person of names) {
+      const index = rest.indexOf(`@${person.name}`);
+      if (index >= 0 && (!best || index < best.index)) best = { index, person };
+    }
+    if (!best) {
+      parts.push({ kind: 'text', text: rest });
+      break;
+    }
+    if (best.index > 0)
+      parts.push({ kind: 'text', text: rest.slice(0, best.index) });
+    parts.push({ kind: 'mention', person: best.person });
+    rest = rest.slice(best.index + best.person.name.length + 1);
+  }
+  return parts;
+}
+
+/** The ids of the list the person came from, in its order, for ‹ › (record-page.md, header). */
+const SEQUENCE_KEY = 'erp2.recordSequence';
+
+export function rememberSequence(type: string, ids: readonly string[]): void {
+  try {
+    sessionStorage.setItem(
+      `${SEQUENCE_KEY}:${type}`,
+      JSON.stringify(ids.slice(0, 200)),
+    );
+  } catch {
+    // Storage may be unavailable (private mode): ‹ › then stay hidden.
+  }
+}
+
+export function neighboursOf(
+  type: string,
+  id: string,
+): { previous: string | null; next: string | null } {
+  try {
+    const raw = sessionStorage.getItem(`${SEQUENCE_KEY}:${type}`);
+    const ids = raw ? (JSON.parse(raw) as unknown) : null;
+    if (!Array.isArray(ids)) return { previous: null, next: null };
+    const index = ids.indexOf(id);
+    if (index < 0) return { previous: null, next: null };
+    return {
+      previous:
+        typeof ids[index - 1] === 'string' ? (ids[index - 1] as string) : null,
+      next:
+        typeof ids[index + 1] === 'string' ? (ids[index + 1] as string) : null,
+    };
+  } catch {
+    return { previous: null, next: null };
+  }
+}
+
+/** The road a document takes when nothing goes wrong (process.md, "Trạng thái"). */
+const MAIN_PATH: readonly DocumentStatus[] = [
+  'draft',
+  'review',
+  'approved',
+  'active',
+  'completed',
+];
+
+/**
+ * The steps of the document's road for the status popover: the main road, plus each side state (returned, paused,
+ * closed, cancelled) the document is in or went through, placed after the step it left from.
+ */
+export function statusSteps(
+  current: DocumentStatus,
+  history: RecordProcess['history'] = [],
+): { status: DocumentStatus; state: 'done' | 'current' | 'next' }[] {
+  const visited = new Set<string>(
+    history.flatMap((entry) => [entry.from ?? '', entry.to]),
+  );
+  visited.add(current);
+  const steps: DocumentStatus[] = [...MAIN_PATH];
+  for (const side of ['returned', 'paused', 'closed', 'cancelled'] as const) {
+    if (!visited.has(side)) continue;
+    const from = [...history]
+      .reverse()
+      .find((entry) => entry.to === side)?.from;
+    const after = from && isStatus(from) ? steps.indexOf(from) : -1;
+    steps.splice(after >= 0 ? after + 1 : steps.length, 0, side);
+  }
+  const currentIndex = steps.indexOf(current);
+  return steps.map((status, index) => ({
+    status,
+    state:
+      status === current
+        ? 'current'
+        : visited.has(status) || index < currentIndex
+          ? 'done'
+          : 'next',
+  }));
+}

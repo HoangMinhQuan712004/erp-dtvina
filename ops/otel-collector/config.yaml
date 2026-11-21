@@ -1,0 +1,162 @@
+# The collector beside the application (docs/design/logging.md, "Đổi máy SigNoz chỉ cần sửa một chỗ").
+#
+# - Receives traces and metrics from the application's SDK over OTLP/HTTP on a port that only the application reaches.
+# - Reads the application's JSON log files from storage/logs, so the application keeps its own log writer.
+# - Adds the installation labels to everything it forwards: customer, project, environment, host name and server IP.
+# - Forwards everything to SigNoz at SIGNOZ_OTLP_ENDPOINT, the one place to change when SigNoz moves to another server,
+#   and keeps what it could not send on disk until SigNoz is back.
+#
+# The required labels are checked by docker compose before the collector starts (ops/docker-compose.yml), because the
+# collector itself would start with an empty label.
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  file_storage/queue:
+    directory: /var/lib/otelcol/queue
+    create_directory: true
+    timeout: 10s
+    compaction:
+      on_start: true
+      on_rebound: true
+      directory: /var/lib/otelcol/queue
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+  filelog/app:
+    include: [/app/storage/logs/*.log]
+    start_at: end
+    include_file_path: false
+    include_file_name: true
+    storage: file_storage/queue
+    max_log_size: 64KiB
+    operators:
+      - type: json_parser
+        parse_from: body
+        parse_to: attributes
+        on_error: send_quiet
+        timestamp:
+          parse_from: attributes.time
+          layout_type: gotime
+          layout: '2006-01-02T15:04:05.999Z07:00'
+        severity:
+          parse_from: attributes.level
+          mapping:
+            trace: 10
+            debug: 20
+            info: 30
+            warn: 40
+            error: 50
+            fatal: 60
+      - type: trace_parser
+        if: attributes.trace_id != nil
+        trace_id:
+          parse_from: attributes.trace_id
+        span_id:
+          parse_from: attributes.span_id
+        trace_flags:
+          parse_from: attributes.trace_flags
+      - type: move
+        if: attributes.msg != nil
+        from: attributes.msg
+        to: body
+      - type: remove
+        if: attributes.time != nil
+        field: attributes.time
+      - type: remove
+        if: attributes.trace_id != nil
+        field: attributes.trace_id
+      - type: remove
+        if: attributes.span_id != nil
+        field: attributes.span_id
+      - type: remove
+        if: attributes.trace_flags != nil
+        field: attributes.trace_flags
+
+connectors:
+  # Error log lines become the metric `erp.log.errors`, so the "error logged in 5 minutes" alert is a metric alert like
+  # the others and keeps the installation labels.
+  count/errors:
+    logs:
+      erp.log.errors:
+        description: Log lines at error level or above.
+        conditions:
+          - severity_number >= SEVERITY_NUMBER_ERROR
+
+processors:
+  memory_limiter:
+    check_interval: 2s
+    limit_mib: 200
+    spike_limit_mib: 50
+  resourcedetection/system:
+    detectors: [system]
+    system:
+      hostname_sources: [os]
+  resource/installation:
+    attributes:
+      - { key: erp.customer, value: '${env:ERP_CUSTOMER}', action: upsert }
+      - { key: erp.project, value: '${env:ERP_PROJECT}', action: upsert }
+      - {
+          key: deployment.environment,
+          value: '${env:ERP_ENVIRONMENT}',
+          action: upsert,
+        }
+      - { key: erp.server_ip, value: '${env:ERP_SERVER_IP}', action: upsert }
+  resource/log-service:
+    attributes:
+      - { key: service.name, value: erp2, action: insert }
+  batch:
+    send_batch_size: 1024
+    timeout: 5s
+
+exporters:
+  otlphttp/signoz:
+    endpoint: '${env:SIGNOZ_OTLP_ENDPOINT}'
+    headers:
+      signoz-access-token: '${env:SIGNOZ_ACCESS_TOKEN:-}'
+    timeout: 10s
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 60s
+      # Data waiting longer than this is dropped, so a long SigNoz outage cannot fill the disk.
+      max_elapsed_time: 6h
+    sending_queue:
+      enabled: true
+      storage: file_storage/queue
+      queue_size: 5000
+
+service:
+  extensions: [health_check, file_storage/queue]
+  telemetry:
+    logs:
+      level: warn
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors:
+        [memory_limiter, resourcedetection/system, resource/installation, batch]
+      exporters: [otlphttp/signoz]
+    metrics:
+      receivers: [otlp]
+      processors:
+        [memory_limiter, resourcedetection/system, resource/installation, batch]
+      exporters: [otlphttp/signoz]
+    logs:
+      receivers: [filelog/app]
+      processors:
+        [
+          memory_limiter,
+          resourcedetection/system,
+          resource/log-service,
+          resource/installation,
+          batch,
+        ]
+      exporters: [otlphttp/signoz, count/errors]
+    metrics/log-errors:
+      receivers: [count/errors]
+      processors: [batch]
+      exporters: [otlphttp/signoz]

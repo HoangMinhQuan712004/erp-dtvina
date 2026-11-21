@@ -1,0 +1,21 @@
+{{/* Alert email (docs/design/logging.md, "Nội dung email cảnh báo"). No business content, user names, request bodies
+     or stacks: only the installation, the alert and links into SigNoz. Times are Vietnam time. */}}
+{{ range .Alerts }}
+<table cellpadding="4" style="border-collapse:collapse;font-family:sans-serif;font-size:14px">
+  <tr><td>Khách hàng</td><td>{{ index .Labels "erp.customer" }}</td></tr>
+  <tr><td>Dự án</td><td>{{ index .Labels "erp.project" }}</td></tr>
+  <tr><td>Môi trường</td><td>{{ index .Labels "deployment.environment" }}</td></tr>
+  <tr><td>Máy chủ</td><td>{{ index .Labels "host.name" }}{{ with index .Labels "erp.server_ip" }} ({{ . }}){{ end }}</td></tr>
+  <tr><td>Phiên bản</td><td>{{ index .Labels "service.version" }}</td></tr>
+  <tr><td>Cảnh báo</td><td>{{ .Annotations.summary }}</td></tr>
+  <tr><td>Giá trị</td><td>{{ .Annotations.value }} (ngưỡng {{ index .Annotations "threshold.value" }})</td></tr>
+  <tr><td>Bắt đầu lúc</td><td>{{ date "02/01/2006 15:04" (tz "Asia/Ho_Chi_Minh" .StartsAt) }} (giờ Việt Nam)</td></tr>
+  {{ if eq .Status "resolved" }}
+  <tr><td>Hết lúc</td><td>{{ date "02/01/2006 15:04" (tz "Asia/Ho_Chi_Minh" .EndsAt) }}, kéo dài {{ .EndsAt.Sub .StartsAt }}</td></tr>
+  {{ end }}
+  {{ with .Annotations.related_traces }}<tr><td>Ví dụ lỗi</td><td><a href="{{ . }}">Mở các trace liên quan</a></td></tr>{{ end }}
+  {{ with .Annotations.related_logs }}<tr><td>Log</td><td><a href="{{ . }}">Mở log liên quan</a></td></tr>{{ end }}
+  <tr><td>Xem chi tiết</td><td><a href="{{ .GeneratorURL }}">Cảnh báo trong SigNoz</a></td></tr>
+</table>
+<br>
+{{ end }}

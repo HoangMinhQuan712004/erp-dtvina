@@ -1,0 +1,1 @@
+{{ if eq .Status "resolved" }}[Đã hết] {{ else }}{{ if eq .CommonLabels.severity "critical" }}[Nghiêm trọng] {{ else }}[Cảnh báo] {{ end }}{{ end }}{{ index .CommonLabels "erp.customer" }} / {{ index .CommonLabels "erp.project" }} / {{ index .CommonLabels "deployment.environment" }}: {{ .CommonAnnotations.summary }}

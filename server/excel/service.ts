@@ -1,0 +1,2715 @@
+import { randomUUID } from 'node:crypto';
+import { PassThrough } from 'node:stream';
+
+import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
+import type {
+  Authorization,
+  AuthorizationContext,
+} from '@nocobase/app-plugin-authorization/server';
+import type { DatabaseManager } from '@nocobase/db';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
+import ExcelJS from 'exceljs';
+
+import {
+  withAuditOrigin,
+  type AuditGroupVisibility,
+  type AuditQuery,
+  type AuditService,
+} from '../audit/service.js';
+import {
+  EDITABLE_STATUSES,
+  type DocumentRegistry,
+  type DocumentType,
+} from '../documents/registry.js';
+import {
+  coerce,
+  DocumentError,
+  MAX_SCAN,
+  type DocumentCaller,
+  type DocumentFilterCondition,
+  type DocumentRecord,
+  type DocumentRefs,
+  type DocumentService,
+} from '../documents/service.js';
+import type { NumberingService } from '../numbering/service.js';
+import type { OrganizationService } from '../organization/service.js';
+import { requestTelemetryStore } from '../telemetry/request-store.js';
+import { displayColumns, editColumns, type Titles } from './layout.js';
+import {
+  comparable,
+  numberFormat,
+  parseCell,
+  plainCell,
+  toCell,
+  type ExcelColumn,
+  type ExcelWords,
+} from './values.js';
+
+/**
+ * Excel export and import (docs/design/permissions.md, "Xuất Excel" and "Nhập Excel"; build-plan.md, phase 12;
+ * `.agents/rules/import-export.md`). Every read and write goes through the document service with the person's own
+ * authorization, so the file holds exactly what they see and an import writes exactly what they could write by hand.
+ */
+
+export const EXCEL_SETTINGS = {
+  id: 'erp.excel',
+  actions: ['read', 'undo', 'update'],
+} as const;
+
+/** The default of "Mặc định tối đa 5.000 dòng mỗi lần; quản trị chỉnh được". */
+export const DEFAULT_MAX_ROWS = 5000;
+/** What an administrator may set it to. */
+export const MAX_ROWS_LIMIT = 50_000;
+/** The `typeKey` of an export of the audit trail. */
+export const AUDIT_EXPORT = '@audit';
+/** A preview nobody confirmed is removed after a day; files of finished tasks after this many days. */
+const PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
+export const FILE_TTL_DAYS = 7;
+/** How often a running task writes its progress. */
+const PROGRESS_EVERY_MS = 700;
+
+export type ExcelTaskKind = 'export' | 'import';
+export type ExcelTaskStatus =
+  | 'queued'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'previewed'
+  | 'undoing'
+  | 'undone';
+
+export type ExcelErrorReason =
+  | 'TASK_NOT_FOUND'
+  | 'ACTION_DENIED'
+  | 'FILE_UNREADABLE'
+  | 'FILE_LAYOUT'
+  | 'FILE_EMPTY'
+  | 'TOO_MANY_ROWS'
+  | 'FILE_TOO_LARGE'
+  | 'NOT_PREVIEWED'
+  | 'NOTHING_TO_IMPORT'
+  | 'NOT_UNDOABLE'
+  | 'FILE_GONE'
+  | 'KEY_SCOPE_NOT_SUPPORTED'
+  | 'INVALID_SETTING';
+
+export class ExcelError extends Error {
+  constructor(
+    readonly reason: ExcelErrorReason,
+    message: string,
+    readonly metadata?: Readonly<Record<string, string>>,
+  ) {
+    super(message);
+    this.name = 'ExcelError';
+  }
+}
+
+/** Why a row of an import is not imported, or a record not undone; the client and the error file name each one. */
+export type ImportProblem =
+  | 'MISSING_KEY'
+  | 'DUPLICATE_IN_FILE'
+  | 'DUPLICATE_KEY'
+  | 'KEY_NOT_VISIBLE'
+  | 'NOT_UPDATABLE'
+  | 'NOT_EDITABLE'
+  | 'CREATE_DENIED'
+  | 'REQUIRED'
+  | 'INVALID'
+  | 'NOT_A_NUMBER'
+  | 'NOT_A_WHOLE_NUMBER'
+  | 'NOT_A_DATE'
+  | 'NOT_A_DATETIME'
+  | 'NOT_YES_NO'
+  | 'TOO_LONG'
+  | 'REF_NOT_FOUND'
+  | 'UNIT_NOT_ALLOWED'
+  | 'LINE_FAILED'
+  | 'CHANGED_SINCE_PREVIEW'
+  | 'REJECTED';
+
+export type UndoProblem =
+  | 'EDITED_SINCE'
+  | 'DELETE_DENIED'
+  | 'NOT_DRAFT'
+  | 'SUBMITTED'
+  | 'NOT_FOUND'
+  | 'HAS_DESCENDANTS'
+  | 'REJECTED';
+
+export interface ExcelTask {
+  readonly id: string;
+  readonly kind: ExcelTaskKind;
+  /** An import's number, "lần nhập #12"; null until it runs, and for exports. */
+  readonly seq: number | null;
+  readonly typeKey: string;
+  readonly status: ExcelTaskStatus;
+  readonly userId: string;
+  readonly userName: string | null;
+  readonly fileName: string | null;
+  /** The written export, or the uploaded import file, can be downloaded. */
+  readonly hasFile: boolean;
+  readonly hasErrors: boolean;
+  readonly total: number | null;
+  readonly processed: number;
+  readonly counts: Readonly<Record<string, number>>;
+  /** Export: `mode`, `forEdit`. Import: `submitAfter`, `ignored` (columns of the file the import does not take). */
+  readonly options: Readonly<Record<string, unknown>>;
+  readonly message: string | null;
+  readonly createdAt: string;
+  readonly startedAt: string | null;
+  readonly finishedAt: string | null;
+  readonly undoneAt: string | null;
+  readonly undoneById: string | null;
+}
+
+export interface PlanChange {
+  readonly field: string;
+  readonly before: unknown;
+  readonly after: unknown;
+}
+
+export interface PlanLine {
+  /** 1-based, as "Dòng 2". */
+  readonly index: number;
+  readonly kind: 'added' | 'changed' | 'removed';
+  readonly changes: readonly PlanChange[];
+}
+
+export interface PlanProblem {
+  /** The Excel row, as the person sees it in their file. */
+  readonly row: number;
+  readonly column?: string;
+  readonly code: ImportProblem;
+  readonly value?: string;
+}
+
+export type PlanOutcome = 'created' | 'updated' | 'unchanged' | 'failed';
+
+/** One record of an import: a catalog row, or the rows of one reference number. */
+export interface PlanItem {
+  readonly index: number;
+  readonly key: string | null;
+  readonly rows: readonly number[];
+  outcome: PlanOutcome;
+  readonly recordId?: string;
+  /** The number or code of the record it updates. */
+  readonly label?: string;
+  readonly changes: readonly PlanChange[];
+  readonly lines?: readonly PlanLine[];
+  errors: PlanProblem[];
+}
+
+interface PlanWrite {
+  readonly values: Record<string, unknown>;
+  readonly code?: string;
+  readonly number?: string;
+  readonly referenceNo?: string;
+  readonly unitId?: string;
+  /** The whole first line table as it should be, or undefined to leave the lines alone. */
+  readonly lines?: Record<string, unknown>[];
+  /** What the fields and lines were at the preview, for the record of the import and its undo. */
+  readonly before?: Record<string, unknown>;
+  readonly beforeLines?: Record<string, unknown>[];
+  /** `updatedAt` of the record at the preview: a later one means it changed before the import ran. */
+  readonly stamp?: string;
+}
+
+interface StoredPlanItem extends PlanItem {
+  readonly write?: PlanWrite;
+}
+
+interface StoredPlan {
+  readonly typeKey: string;
+  readonly columns: readonly ExcelColumn[];
+  readonly line?: string;
+  readonly items: StoredPlanItem[];
+  /** The cells of every data row by Excel row, for the error file. */
+  readonly cells: Record<string, unknown[]>;
+}
+
+interface StoredIdentity {
+  readonly principal: { readonly type: string; readonly id: string };
+  readonly subjects?: readonly { readonly type: string; readonly id: string }[];
+}
+
+/** Who a task runs for: their identity as the request had it, their name, and their language. */
+export interface ExcelActor {
+  readonly authz: AuthorizationContext;
+  readonly userId: string;
+  readonly userName?: string;
+  readonly account?: string;
+}
+
+export interface ExportRequest {
+  /** `rows`: the ids picked; `page`: the page as shown; `all`: every match of the filter. */
+  readonly mode: 'rows' | 'page' | 'all';
+  readonly ids?: readonly string[];
+  readonly filter?: readonly DocumentFilterCondition[];
+  readonly sort?: readonly string[];
+  readonly q?: string;
+  readonly offset?: number;
+  readonly limit?: number;
+  /** The columns of the table, in order, with their titles. */
+  readonly columns?: readonly {
+    readonly field: string;
+    readonly title?: string;
+  }[];
+  /** "Xuất để sửa": the import template's layout, with the data. */
+  readonly forEdit?: boolean;
+  readonly titles?: Titles;
+  /** The type's title for the file name and the sheet. */
+  readonly typeTitle?: string;
+  readonly locale?: string;
+}
+
+export interface AuditExportRequest {
+  readonly query: AuditQuery;
+  readonly columns: readonly {
+    readonly field: string;
+    readonly title: string;
+  }[];
+  /** Words of codes (actions, categories, modules, results, sources) as the page shows them. */
+  readonly labels?: Readonly<Record<string, string>>;
+  readonly locale?: string;
+}
+
+export type Translate = (
+  key: string,
+  variables?: Record<string, string>,
+) => string;
+
+export interface ExcelNotice {
+  readonly task: ExcelTask;
+  readonly typeTitle: string;
+}
+
+export interface ExcelDependencies {
+  readonly database: DatabaseManager;
+  readonly registry: DocumentRegistry;
+  readonly documents: () => DocumentService;
+  readonly authorization: () => Authorization | undefined;
+  readonly audit: () => AuditService | undefined;
+  readonly users: () => UserAdministrationService | undefined;
+  readonly organization: () => OrganizationService;
+  readonly numbering: () => NumberingService | undefined;
+  /** The drive disk the files live on. */
+  readonly disk: () => {
+    put(key: string, contents: string | Uint8Array): Promise<void>;
+    putStream(key: string, contents: NodeJS.ReadableStream): Promise<void>;
+    getStream(key: string): Promise<NodeJS.ReadableStream>;
+    getBytes(key: string): Promise<Uint8Array>;
+    delete(key: string): Promise<void>;
+    exists(key: string): Promise<boolean>;
+  };
+  readonly translator: (locale: string) => Promise<Translate>;
+  /** Queues a task to run in the background (the jobs service); runs it at once without one. */
+  readonly dispatch: (taskId: string) => Promise<void>;
+  readonly notify?: (notice: ExcelNotice) => Promise<void>;
+  readonly defaultLocale: string;
+  readonly logger?: {
+    warn(bindings: object, message: string): void;
+    error(bindings: object, message: string): void;
+  };
+}
+
+const LOCALES = ['vi-VN', 'en-US', 'zh-CN'];
+
+const iso = (value: unknown): string | null => {
+  if (value === null || value === undefined) return null;
+  const date = value instanceof Date ? value : new Date(String(value));
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+};
+
+const json = <T>(value: unknown, fallback: T): T => {
+  if (value === null || value === undefined) return fallback;
+  if (typeof value === 'string')
+    try {
+      return JSON.parse(value) as T;
+    } catch {
+      return fallback;
+    }
+  return value as T;
+};
+
+/** Plain JSON for the plan and the stored options: dates as ISO text. */
+const plain = (value: unknown): unknown =>
+  value instanceof Date ? value.toISOString() : value;
+
+const keyText = (value: unknown) => {
+  const text = plainCell(value);
+  if (text === undefined || text === null) return '';
+  return (
+    text instanceof Date
+      ? text.toISOString().slice(0, 10)
+      : String(text as string)
+  ).trim();
+};
+
+const safeName = (text: string) =>
+  text
+    .normalize('NFC')
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .slice(0, 80) || 'export';
+
+const stamp = (date: Date) => {
+  const local = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${local.getUTCFullYear()}${p(local.getUTCMonth() + 1)}${p(local.getUTCDate())}-${p(local.getUTCHours())}${p(local.getUTCMinutes())}`;
+};
+
+export class ExcelService {
+  constructor(private readonly deps: ExcelDependencies) {}
+
+  private get connection() {
+    return this.deps.database.connection();
+  }
+
+  // ---------------------------------------------------------------- tasks
+
+  private toTask(row: Record<string, unknown>): ExcelTask {
+    const options = json<Record<string, unknown>>(row.options, {});
+    // The identity and the request a task runs with stay on the server.
+    const {
+      identity: _identity,
+      request: _request,
+      titles: _titles,
+      labels: _labels,
+      ...shown
+    } = options;
+    return {
+      id: String(row.id),
+      kind: row.kind as ExcelTaskKind,
+      seq: row.seq === null || row.seq === undefined ? null : Number(row.seq),
+      typeKey: String(row.typeKey),
+      status: row.status as ExcelTaskStatus,
+      userId: String(row.userId),
+      userName: (row.userName as string | null) ?? null,
+      fileName: (row.fileName as string | null) ?? null,
+      hasFile: !!row.fileKey,
+      hasErrors: !!row.errorFileKey,
+      total:
+        row.total === null || row.total === undefined
+          ? null
+          : Number(row.total),
+      processed: Number(row.processed ?? 0),
+      counts: json<Record<string, number>>(row.counts, {}),
+      options: shown,
+      message: (row.message as string | null) ?? null,
+      createdAt: iso(row.createdAt) ?? new Date(0).toISOString(),
+      startedAt: iso(row.startedAt),
+      finishedAt: iso(row.finishedAt),
+      undoneAt: iso(row.undoneAt),
+      undoneById: (row.undoneById as string | null) ?? null,
+    };
+  }
+
+  private async row(id: string): Promise<Record<string, unknown> | undefined> {
+    const rows = await this.connection.query
+      .selectFrom('excelTasks')
+      .selectAll()
+      .where('id', '=', id)
+      .execute<Record<string, unknown>>();
+    return rows[0];
+  }
+
+  private async patch(
+    id: string,
+    values: Record<string, unknown>,
+  ): Promise<void> {
+    await this.connection.query
+      .updateTable('excelTasks')
+      .set(
+        Object.fromEntries(
+          Object.entries(values).map(([key, value]) => [
+            key,
+            value !== null &&
+            typeof value === 'object' &&
+            !(value instanceof Date)
+              ? JSON.stringify(value)
+              : value,
+          ]),
+        ),
+      )
+      .where('id', '=', id)
+      .execute();
+  }
+
+  /** One task, for the person who ran it or someone who reads every task; 404 otherwise. */
+  async get(
+    id: string,
+    viewer: { userId: string; readsAll: boolean },
+  ): Promise<ExcelTask> {
+    const row = await this.row(id);
+    if (!row || (!viewer.readsAll && row.userId !== viewer.userId))
+      throw new ExcelError('TASK_NOT_FOUND', `There is no task ${id}.`);
+    return this.toTask(row);
+  }
+
+  /** The history: the person's own tasks, or everyone's for a reader of all; newest first. */
+  async list(
+    query: {
+      readonly kind?: ExcelTaskKind;
+      readonly typeKey?: string;
+      readonly userId?: string;
+      readonly limit?: number;
+      readonly offset?: number;
+    },
+    viewer: { userId: string; readsAll: boolean },
+  ): Promise<{ items: ExcelTask[]; total: number }> {
+    let statement = this.connection.query.selectFrom('excelTasks');
+    // A preview nobody confirmed is not history.
+    statement = statement.where('status', '!=', 'previewed');
+    if (!viewer.readsAll)
+      statement = statement.where('userId', '=', viewer.userId);
+    else if (query.userId)
+      statement = statement.where('userId', '=', query.userId);
+    if (query.kind) statement = statement.where('kind', '=', query.kind);
+    if (query.typeKey)
+      statement = statement.where('typeKey', '=', query.typeKey);
+    const limit = Math.min(Math.max(query.limit ?? 20, 1), 100);
+    const rows = await statement
+      .selectAll()
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .limit(limit)
+      .offset(Math.max(query.offset ?? 0, 0))
+      .execute<Record<string, unknown>>();
+    const counted = await statement
+      .select((eb) => [eb.fn.countAll().as('count')])
+      .execute<{ count: number | string }>();
+    return {
+      items: rows.map((row) => this.toTask(row)),
+      total: Number(counted[0]?.count ?? 0),
+    };
+  }
+
+  private identityOf(actor: ExcelActor): StoredIdentity {
+    const identity = actor.authz.identity;
+    // A scoped API key narrows every check by functions that cannot be kept for the background run.
+    if (identity.keyScope)
+      throw new ExcelError(
+        'KEY_SCOPE_NOT_SUPPORTED',
+        'Exports and imports run in the background and need a session or an unscoped key.',
+      );
+    return {
+      principal: { type: identity.principal.type, id: identity.principal.id },
+      ...(identity.subjects
+        ? {
+            subjects: identity.subjects.map((item) => ({
+              type: item.type,
+              id: item.id,
+            })),
+          }
+        : {}),
+    };
+  }
+
+  /** The person a task runs for, rebuilt from the identity kept with it; their grants are read again now. */
+  private actorOf(row: Record<string, unknown>): ExcelActor {
+    const options = json<{ identity?: StoredIdentity; account?: string }>(
+      row.options,
+      {},
+    );
+    const authorization = this.deps.authorization();
+    if (!authorization || !options.identity)
+      throw new Error('The task has no identity to run with.');
+    return {
+      authz: authorization.for({
+        principal: { ...options.identity.principal },
+        ...(options.identity.subjects
+          ? { subjects: [...options.identity.subjects] }
+          : {}),
+      }),
+      userId: String(row.userId),
+      ...(row.userName ? { userName: String(row.userName) } : {}),
+      ...(options.account ? { account: options.account } : {}),
+    };
+  }
+
+  /** Runs `work` as the person: their name on every audit row, their grants read once per task. */
+  private as<T>(actor: ExcelActor, work: () => Promise<T>): Promise<T> {
+    return requestTelemetryStore.run(
+      {
+        caller: () => ({
+          userId: actor.userId,
+          ...(actor.userName ? { userName: actor.userName } : {}),
+          ...(actor.account ? { account: actor.account } : {}),
+        }),
+        requestId: randomUUID(),
+      },
+      work,
+    );
+  }
+
+  private caller(actor: ExcelActor): DocumentCaller {
+    return { authz: actor.authz, userId: actor.userId };
+  }
+
+  private locale(value: string | undefined): string {
+    return value && LOCALES.includes(value) ? value : this.deps.defaultLocale;
+  }
+
+  private async words(
+    locale: string,
+  ): Promise<{ t: Translate; words: ExcelWords }> {
+    const t = await this.deps.translator(locale);
+    return {
+      t,
+      words: {
+        yes: t('excel.values.yes'),
+        no: t('excel.values.no'),
+        status: (status) => t(`excel.status.${status}`),
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- settings
+
+  async maxRows(): Promise<number> {
+    const rows = await this.connection.query
+      .selectFrom('excelSettings')
+      .select(['value'])
+      .where('key', '=', 'maxImportRows')
+      .execute<{ value: unknown }>();
+    const value = Number(json<unknown>(rows[0]?.value, DEFAULT_MAX_ROWS));
+    return Number.isSafeInteger(value) && value > 0 ? value : DEFAULT_MAX_ROWS;
+  }
+
+  async settings(): Promise<{ maxImportRows: number; fileDays: number }> {
+    return { maxImportRows: await this.maxRows(), fileDays: FILE_TTL_DAYS };
+  }
+
+  async saveSettings(
+    input: { readonly maxImportRows: number },
+    actor: { userId: string },
+  ): Promise<{ maxImportRows: number; fileDays: number }> {
+    const value = input.maxImportRows;
+    if (!Number.isSafeInteger(value) || value < 1 || value > MAX_ROWS_LIMIT)
+      throw new ExcelError(
+        'INVALID_SETTING',
+        `maxImportRows must be a whole number from 1 to ${MAX_ROWS_LIMIT}.`,
+      );
+    const before = await this.maxRows();
+    await this.connection.transaction(async (tx) => {
+      await tx.query
+        .deleteFrom('excelSettings')
+        .where('key', '=', 'maxImportRows')
+        .execute();
+      await tx.query
+        .insertInto('excelSettings')
+        .values({
+          key: 'maxImportRows',
+          value: JSON.stringify(value),
+          updatedById: actor.userId,
+          updatedAt: new Date(),
+        })
+        .execute();
+      if (before !== value)
+        await this.deps.audit()?.record(tx, {
+          category: 'admin',
+          action: 'excel.settingsUpdate',
+          objectType: 'excel.settings',
+          objectId: 'maxImportRows',
+          changes: { fields: { maxImportRows: { from: before, to: value } } },
+        });
+    });
+    return this.settings();
+  }
+
+  // ---------------------------------------------------------------- files
+
+  /** The file of a task to download: the export, the uploaded import, or the error file. */
+  async file(
+    id: string,
+    which: 'file' | 'errors',
+    viewer: { userId: string; readsAll: boolean },
+  ): Promise<{ stream: NodeJS.ReadableStream; fileName: string }> {
+    const row = await this.row(id);
+    if (!row || (!viewer.readsAll && row.userId !== viewer.userId))
+      throw new ExcelError('TASK_NOT_FOUND', `There is no task ${id}.`);
+    const key = (which === 'file' ? row.fileKey : row.errorFileKey) as
+      string | null;
+    if (!key || !(await this.deps.disk().exists(key)))
+      throw new ExcelError('FILE_GONE', 'The file is no longer kept.');
+    const name = String(row.fileName ?? 'export.xlsx');
+    return {
+      stream: await this.deps.disk().getStream(key),
+      fileName:
+        which === 'errors' ? name.replace(/(\.xlsx)?$/u, '-errors.xlsx') : name,
+    };
+  }
+
+  /**
+   * Removes previews nobody confirmed after a day, and the files of tasks older than {@link FILE_TTL_DAYS} (the task
+   * stays in the history, its download says the file is gone). Run by the hourly sweep.
+   */
+  async sweep(now = new Date()): Promise<{ previews: number; files: number }> {
+    const previews = await this.connection.query
+      .selectFrom('excelTasks')
+      .select(['id', 'fileKey', 'planKey', 'errorFileKey'])
+      .where('status', '=', 'previewed')
+      .where('createdAt', '<', new Date(now.getTime() - PREVIEW_TTL_MS))
+      .limit(500)
+      .execute<Record<string, string | null>>();
+    for (const row of previews) {
+      await this.removeFiles([row.fileKey, row.planKey, row.errorFileKey]);
+      await this.connection.query
+        .deleteFrom('excelTasks')
+        .where('id', '=', String(row.id))
+        .execute();
+    }
+    const old = await this.connection.query
+      .selectFrom('excelTasks')
+      .select(['id', 'fileKey', 'planKey', 'errorFileKey'])
+      .where('status', 'in', ['completed', 'failed', 'undone'])
+      .where(
+        'createdAt',
+        '<',
+        new Date(now.getTime() - FILE_TTL_DAYS * 24 * 60 * 60 * 1000),
+      )
+      .where((eb) =>
+        eb.or([
+          eb('fileKey', 'is not', null),
+          eb('errorFileKey', 'is not', null),
+        ]),
+      )
+      .limit(500)
+      .execute<Record<string, string | null>>();
+    for (const row of old) {
+      // An import's plan stays: undo reads the records it wrote, not the plan.
+      await this.removeFiles([row.fileKey, row.errorFileKey]);
+      await this.patch(String(row.id), { fileKey: null, errorFileKey: null });
+    }
+    return { previews: previews.length, files: old.length };
+  }
+
+  private async removeFiles(keys: readonly (string | null | undefined)[]) {
+    for (const key of keys)
+      if (key)
+        await this.deps
+          .disk()
+          .delete(key)
+          .catch(() => undefined);
+  }
+
+  // ---------------------------------------------------------------- export
+
+  private async createTask(
+    kind: ExcelTaskKind,
+    typeKey: string,
+    actor: ExcelActor,
+    values: {
+      status: ExcelTaskStatus;
+      fileName?: string;
+      options: Record<string, unknown>;
+      total?: number | null;
+    },
+  ): Promise<string> {
+    const id = randomUUID();
+    await this.connection.query
+      .insertInto('excelTasks')
+      .values({
+        id,
+        kind,
+        seq: null,
+        typeKey,
+        status: values.status,
+        userId: actor.userId,
+        userName: actor.userName ?? null,
+        fileName: values.fileName ?? null,
+        fileKey: null,
+        errorFileKey: null,
+        planKey: null,
+        options: JSON.stringify({
+          ...values.options,
+          identity: this.identityOf(actor),
+          ...(actor.account ? { account: actor.account } : {}),
+        }),
+        total: values.total ?? null,
+        processed: 0,
+        counts: JSON.stringify({}),
+        message: null,
+        createdAt: new Date(),
+        startedAt: null,
+        finishedAt: null,
+        undoneAt: null,
+        undoneById: null,
+      })
+      .execute();
+    return id;
+  }
+
+  /**
+   * "Xuất Excel" of a list (permissions.md, item 5): checks the `export` action, then queues the task. The file is
+   * written in the background, page by page, so a large export grows memory by one page.
+   */
+  async startExport(
+    actor: ExcelActor,
+    typeKey: string,
+    request: ExportRequest,
+  ): Promise<ExcelTask> {
+    const documents = this.deps.documents();
+    const type = documents.type(typeKey);
+    await this.assertAction(actor, type, 'export');
+    if ((await documents.viewScope(this.caller(actor), type)) === false)
+      throw new ExcelError('ACTION_DENIED', `You may not view ${type.key}.`);
+    const now = new Date();
+    const id = await this.createTask('export', type.key, actor, {
+      status: 'queued',
+      fileName: `${safeName(request.typeTitle ?? type.key)}-${stamp(now)}.xlsx`,
+      options: {
+        mode: request.mode,
+        forEdit: !!request.forEdit,
+        request: { ...request, locale: this.locale(request.locale) },
+      },
+      total: request.mode === 'rows' ? (request.ids?.length ?? 0) : null,
+    });
+    await this.deps.dispatch(id);
+    return this.toTask((await this.row(id))!);
+  }
+
+  /** "Xuất Excel" of the audit trail: the filter of the list, every match, in the background. */
+  async startAuditExport(
+    actor: ExcelActor,
+    request: AuditExportRequest,
+  ): Promise<ExcelTask> {
+    await actor.authz.require({
+      resource: { type: 'settings', id: 'audit.events' },
+      action: 'export',
+    });
+    const now = new Date();
+    const id = await this.createTask('export', AUDIT_EXPORT, actor, {
+      status: 'queued',
+      fileName: `audit-${stamp(now)}.xlsx`,
+      options: {
+        mode: 'all',
+        forEdit: false,
+        request: {
+          ...request,
+          query: {
+            ...request.query,
+            ...(request.query.from ? { from: iso(request.query.from) } : {}),
+            ...(request.query.to ? { to: iso(request.query.to) } : {}),
+          },
+          locale: this.locale(request.locale),
+        },
+      },
+    });
+    await this.deps.dispatch(id);
+    return this.toTask((await this.row(id))!);
+  }
+
+  private async assertAction(
+    actor: ExcelActor,
+    type: DocumentType,
+    action: string,
+  ) {
+    const decision = await actor.authz.authorize({
+      resource: { type: 'composite', id: type.compositeId },
+      action,
+    });
+    if (decision.effect === 'deny')
+      throw new ExcelError(
+        'ACTION_DENIED',
+        `You may not ${action} ${type.key}.`,
+      );
+  }
+
+  /** Runs a queued task: an export, an import, or an undo. Called by the job; safe to call again after a crash. */
+  async run(
+    id: string,
+    progress?: (percent: number) => Promise<void>,
+  ): Promise<void> {
+    const row = await this.row(id);
+    if (!row) return;
+    const status = row.status as ExcelTaskStatus;
+    if (status !== 'queued' && status !== 'running' && status !== 'undoing')
+      return;
+    const actor = this.actorOf(row);
+    try {
+      await this.as(actor, async () => {
+        if (row.kind === 'export') await this.runExport(row, actor, progress);
+        else if (status === 'undoing') await this.runUndo(row, actor, progress);
+        else await this.runImport(row, actor, progress);
+      });
+    } catch (error) {
+      this.deps.logger?.error(
+        { taskId: id, error: (error as Error).message },
+        'excel task failed',
+      );
+      await this.patch(id, {
+        status: status === 'undoing' ? 'completed' : 'failed',
+        message: String((error as Error).message ?? error).slice(0, 1000),
+        finishedAt: new Date(),
+      });
+      await this.notifyFinished(id);
+    }
+  }
+
+  private progress(
+    id: string,
+    total: () => number | null,
+    report?: (percent: number) => Promise<void>,
+  ) {
+    let last = 0;
+    return async (processed: number, force = false) => {
+      const now = Date.now();
+      if (!force && now - last < PROGRESS_EVERY_MS) return;
+      last = now;
+      await this.patch(id, { processed });
+      const all = total();
+      if (report && all)
+        await report(Math.min(99, Math.floor((processed / all) * 100))).catch(
+          () => undefined,
+        );
+    };
+  }
+
+  private async runExport(
+    row: Record<string, unknown>,
+    actor: ExcelActor,
+    report?: (percent: number) => Promise<void>,
+  ): Promise<void> {
+    const id = String(row.id);
+    const options = json<{ request: ExportRequest & AuditExportRequest }>(
+      row.options,
+      {
+        request: { mode: 'all' } as ExportRequest & AuditExportRequest,
+      },
+    );
+    const request = options.request;
+    await this.patch(id, {
+      status: 'running',
+      startedAt: new Date(),
+      processed: 0,
+    });
+    const key = `excel/exports/${id}.xlsx`;
+    const stream = new PassThrough();
+    const upload = this.deps.disk().putStream(key, stream);
+    const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
+      stream,
+      useStyles: true,
+      useSharedStrings: false,
+    });
+    let rows: number;
+    try {
+      rows =
+        row.typeKey === AUDIT_EXPORT
+          ? await this.writeAudit(workbook, id, actor, request, report)
+          : await this.writeDocuments(
+              workbook,
+              id,
+              String(row.typeKey),
+              actor,
+              request,
+              report,
+            );
+      await workbook.commit();
+    } catch (error) {
+      stream.destroy(error as Error);
+      await upload.catch(() => undefined);
+      await this.removeFiles([key]);
+      throw error;
+    }
+    await upload;
+    await this.patch(id, {
+      status: 'completed',
+      fileKey: key,
+      processed: rows,
+      total: rows,
+      counts: { rows },
+      finishedAt: new Date(),
+    });
+    const audit = this.deps.audit();
+    if (audit)
+      await audit.recordStandalone({
+        category: 'export',
+        action: row.typeKey === AUDIT_EXPORT ? 'audit.export' : 'excel.export',
+        objectType:
+          row.typeKey === AUDIT_EXPORT ? 'audit.events' : String(row.typeKey),
+        objectId: id,
+        objectLabel: String(row.fileName ?? ''),
+        changes: {
+          details: {
+            mode: request.mode,
+            forEdit: !!request.forEdit,
+            rows,
+            ...(request.filter?.length ? { filter: request.filter } : {}),
+            ...(request.q ? { q: request.q } : {}),
+          },
+        },
+      });
+    await this.notifyFinished(id);
+  }
+
+  /** Header rows of a sheet: a hidden row of field keys (what an import reads), the titles, and the guidance. */
+  private writeHeader(
+    sheet: ExcelJS.Worksheet,
+    columns: readonly ExcelColumn[],
+    edit: boolean,
+    t: Translate,
+    words: ExcelWords,
+  ) {
+    sheet.columns = columns.map((column) => ({
+      key: column.key,
+      width: Math.min(
+        Math.max(column.title.length + 4, column.kind === 'text' ? 40 : 14),
+        60,
+      ),
+      ...(numberFormat(column)
+        ? { style: { numFmt: numberFormat(column) } }
+        : {}),
+    }));
+    if (edit) {
+      const keys = sheet.addRow(columns.map((column) => column.key));
+      keys.hidden = true;
+      keys.commit?.();
+    }
+    const titles = sheet.addRow(
+      columns.map((column) =>
+        edit && column.required ? `${column.title} *` : column.title,
+      ),
+    );
+    titles.font = { bold: true };
+    titles.commit?.();
+    if (edit) {
+      const guide = sheet.addRow(
+        columns.map((column) => this.guidance(column, t, words)),
+      );
+      guide.font = { italic: true, color: { argb: 'FF6B7280' } };
+      guide.alignment = { wrapText: true, vertical: 'top' };
+      guide.commit?.();
+    }
+  }
+
+  /** The guidance under a column: required or not, then the form a value takes. */
+  private guidance(
+    column: ExcelColumn,
+    t: Translate,
+    words: ExcelWords,
+  ): string {
+    const need = column.isKey
+      ? t(
+          column.field === 'code'
+            ? 'excel.guide.code'
+            : 'excel.guide.reference',
+        )
+      : column.required
+        ? t('excel.guide.required')
+        : t('excel.guide.optional');
+    const form = column.ref
+      ? t(column.ref === 'unit' ? 'excel.guide.unit' : 'excel.guide.user')
+      : column.kind === 'boolean'
+        ? t('excel.guide.boolean', { yes: words.yes, no: words.no })
+        : column.kind === 'date'
+          ? t('excel.guide.date')
+          : column.kind === 'datetime'
+            ? t('excel.guide.datetime')
+            : column.kind === 'integer'
+              ? t('excel.guide.integer')
+              : column.kind === 'decimal'
+                ? t('excel.guide.decimal')
+                : column.maxLength
+                  ? t('excel.guide.text', { max: String(column.maxLength) })
+                  : t('excel.guide.textFree');
+    return `${need}. ${form}`;
+  }
+
+  /** "Có / Không" lists on the yes-or-no columns of an editable sheet (permissions.md, "Trường có giá trị cố định"). */
+  private addLists(
+    sheet: ExcelJS.Worksheet,
+    columns: readonly ExcelColumn[],
+    words: ExcelWords,
+    firstRow: number,
+  ) {
+    const validations = (
+      sheet as unknown as {
+        dataValidations?: {
+          add(range: string, value: ExcelJS.DataValidation): void;
+        };
+      }
+    ).dataValidations;
+    if (!validations) return;
+    columns.forEach((column, index) => {
+      if (column.kind !== 'boolean') return;
+      const letter = columnLetter(index + 1);
+      validations.add(`${letter}${firstRow}:${letter}${firstRow + 100_000}`, {
+        type: 'list',
+        allowBlank: true,
+        formulae: [`"${words.yes},${words.no}"`],
+      });
+    });
+  }
+
+  private async writeDocuments(
+    workbook: ExcelJS.stream.xlsx.WorkbookWriter,
+    id: string,
+    typeKey: string,
+    actor: ExcelActor,
+    request: ExportRequest,
+    report?: (percent: number) => Promise<void>,
+  ): Promise<number> {
+    const documents = this.deps.documents();
+    const caller = this.caller(actor);
+    const type = documents.type(typeKey);
+    // The person's grants are read again now: an export allowed when queued may be refused when it runs.
+    await this.assertAction(actor, type, 'export');
+    const { t, words } = await this.words(this.locale(request.locale));
+    const titles = request.titles ?? {};
+    let columns: ExcelColumn[];
+    if (request.forEdit) {
+      const access = await documents.fieldAccess(caller, typeKey);
+      columns = editColumns(type, access.writable, titles, {
+        manualNumber: await this.manualNumber(type),
+        keyTitle: t(
+          type.kind === 'catalog'
+            ? 'excel.columns.code'
+            : 'excel.columns.referenceNo',
+        ),
+        numberTitle: t('excel.columns.number'),
+        unitTitle: t('excel.columns.unitId'),
+      });
+    } else {
+      const description = await documents.describe(caller, typeKey);
+      columns = displayColumns(type, description.fields, request.columns ?? []);
+    }
+    const sheet = workbook.addWorksheet(
+      safeName(request.typeTitle ?? type.key).slice(0, 31),
+      frozen(request.forEdit ? 3 : 1),
+    );
+    this.writeHeader(sheet, columns, !!request.forEdit, t, words);
+    if (request.forEdit) this.addLists(sheet, columns, words, 4);
+    const usernames = new Map<string, string>();
+    const names =
+      (refs: DocumentRefs) => (ref: 'user' | 'unit', value: string) => {
+        if (request.forEdit)
+          return ref === 'user' ? (usernames.get(value) ?? value) : value;
+        return (
+          (ref === 'user' ? refs.users[value] : refs.units[value]) ?? value
+        );
+      };
+    const lineKey = request.forEdit
+      ? columns.find((column) => column.line)?.line
+      : undefined;
+    let written = 0;
+    const tick = this.progress(
+      id,
+      () => (request.mode === 'rows' ? (request.ids?.length ?? null) : null),
+      report,
+    );
+    const writePage = async (
+      items: readonly DocumentRecord[],
+      refs: DocumentRefs,
+    ) => {
+      if (request.forEdit) await this.loadUsernames(items, columns, usernames);
+      const lines =
+        lineKey && items.length
+          ? await documents.process.readLines(
+              this.connection,
+              type,
+              items.map((item) => String(item.id)),
+            )
+          : undefined;
+      const name = names(refs);
+      for (const item of items) {
+        const own = lines?.get(String(item.id))?.[lineKey!] ?? [];
+        if (request.forEdit && lineKey && own.length)
+          own.forEach((line, index) => {
+            const values = columns.map((column) =>
+              column.line
+                ? toCell(column, line[column.field], words, name)
+                : index === 0 || column.isKey
+                  ? toCell(column, item[column.field], words, name)
+                  : null,
+            );
+            sheet.addRow(values).commit();
+          });
+        else
+          sheet
+            .addRow(
+              columns.map((column) =>
+                column.line
+                  ? null
+                  : toCell(column, item[column.field], words, name),
+              ),
+            )
+            .commit();
+        written += 1;
+      }
+      await tick(written);
+    };
+    const base = {
+      ...(request.filter ? { filter: request.filter } : {}),
+      ...(request.sort?.length ? { sort: request.sort } : {}),
+      ...(request.q ? { q: request.q } : {}),
+    };
+    if (request.mode === 'rows') {
+      const ids = [...new Set(request.ids ?? [])];
+      for (let at = 0; at < ids.length; at += 200) {
+        const page = await documents.list(
+          caller,
+          typeKey,
+          { ...base, ids: ids.slice(at, at + 200), limit: 200 },
+          { scan: true },
+        );
+        await writePage(page.items, page.refs);
+      }
+    } else if (request.mode === 'page') {
+      const page = await documents.list(caller, typeKey, {
+        ...base,
+        limit: Math.min(request.limit ?? 20, 200),
+        offset: request.offset ?? 0,
+      });
+      await writePage(page.items, page.refs);
+    } else
+      for (let offset = 0; ; offset += MAX_SCAN) {
+        const page = await documents.list(
+          caller,
+          typeKey,
+          { ...base, limit: MAX_SCAN, offset },
+          { scan: true },
+        );
+        await writePage(page.items, page.refs);
+        if (page.items.length < MAX_SCAN) break;
+      }
+    sheet.commit();
+    await tick(written, true);
+    return written;
+  }
+
+  /** Usernames (else emails) of the people an editable export names, read once per page. */
+  private async loadUsernames(
+    items: readonly DocumentRecord[],
+    columns: readonly ExcelColumn[],
+    known: Map<string, string>,
+  ) {
+    const users = this.deps.users();
+    if (!users) return;
+    const ids = new Set<string>();
+    for (const column of columns)
+      if (column.ref === 'user' && !column.line)
+        for (const item of items) {
+          const value = item[column.field];
+          if (typeof value === 'string' && value && !known.has(value))
+            ids.add(value);
+        }
+    const list = [...ids];
+    for (let at = 0; at < list.length; at += 100) {
+      const page = await users.list({
+        userIds: list.slice(at, at + 100),
+        pageSize: 100,
+        kind: 'all',
+      });
+      for (const user of page.items)
+        known.set(user.id, user.username || user.email);
+    }
+  }
+
+  private async writeAudit(
+    workbook: ExcelJS.stream.xlsx.WorkbookWriter,
+    id: string,
+    actor: ExcelActor,
+    request: AuditExportRequest,
+    report?: (percent: number) => Promise<void>,
+  ): Promise<number> {
+    const audit = this.deps.audit();
+    if (!audit) return 0;
+    await actor.authz.require({
+      resource: { type: 'settings', id: 'audit.events' },
+      action: 'export',
+    });
+    const labels = request.labels ?? {};
+    const label = (code: unknown) =>
+      code === null || code === undefined
+        ? null
+        : (labels[String(code)] ?? String(code));
+    const sheet = workbook.addWorksheet('Audit', frozen(1));
+    const columns = request.columns.length
+      ? request.columns
+      : [
+          { field: 'occurredAt', title: 'occurredAt' },
+          { field: 'actorName', title: 'actorName' },
+          { field: 'action', title: 'action' },
+          { field: 'objectLabel', title: 'objectLabel' },
+        ];
+    sheet.columns = columns.map((column) => ({
+      key: column.field,
+      width: column.field === 'changes' ? 60 : 20,
+      ...(column.field === 'occurredAt'
+        ? { style: { numFmt: 'dd/mm/yyyy hh:mm:ss' } }
+        : {}),
+    }));
+    const head = sheet.addRow(columns.map((column) => column.title));
+    head.font = { bold: true };
+    head.commit();
+    const visibility: AuditGroupVisibility = async (objectType, group) => {
+      for (const action of [`group.${group}.view`, `group.${group}.edit`]) {
+        const decision = await actor.authz
+          .authorize({
+            resource: { type: 'composite', id: `doc.${objectType}` },
+            action,
+          })
+          .catch(() => ({ effect: 'deny' as const }));
+        if (decision.effect !== 'deny') return true;
+      }
+      return false;
+    };
+    const query: AuditQuery = {
+      ...request.query,
+      ...(request.query.from
+        ? { from: new Date(request.query.from as unknown as string) }
+        : {}),
+      ...(request.query.to
+        ? { to: new Date(request.query.to as unknown as string) }
+        : {}),
+    };
+    const tick = this.progress(id, () => null, report);
+    let written = 0;
+    let cursor: string | undefined;
+    for (;;) {
+      const page = await audit.list(
+        {
+          ...query,
+          ...(cursor ? { cursor } : {}),
+          direction: 'next',
+          limit: 100,
+        },
+        visibility,
+      );
+      for (const event of page.data) {
+        const record = event as unknown as Record<string, unknown>;
+        sheet
+          .addRow(
+            columns.map((column) => {
+              const value = record[column.field];
+              if (column.field === 'occurredAt') {
+                const date = new Date(String(value as string));
+                return Number.isNaN(date.getTime())
+                  ? null
+                  : new Date(date.getTime() + 7 * 60 * 60 * 1000);
+              }
+              if (
+                [
+                  'action',
+                  'category',
+                  'module',
+                  'subsystem',
+                  'result',
+                  'source',
+                ].includes(column.field)
+              )
+                return label(value);
+              if (value === null || value === undefined) return null;
+              return typeof value === 'object'
+                ? JSON.stringify(value).slice(0, 32_000)
+                : (value as string | number);
+            }),
+          )
+          .commit();
+        written += 1;
+      }
+      await tick(written);
+      if (!page.nextCursor || !page.data.length) break;
+      cursor = page.nextCursor;
+    }
+    sheet.commit();
+    return written;
+  }
+
+  private async manualNumber(type: DocumentType): Promise<boolean> {
+    if (type.kind !== 'document') return false;
+    const numbering = this.deps.numbering();
+    if (!numbering) return false;
+    try {
+      return (await numbering.state(type.key)).manualNumber;
+    } catch {
+      return false;
+    }
+  }
+
+  // ---------------------------------------------------------------- template
+
+  /** "Tải file mẫu": the columns the person may import, with guidance and the yes-or-no lists, and no data. */
+  async template(
+    actor: ExcelActor,
+    typeKey: string,
+    options: { titles?: Titles; typeTitle?: string; locale?: string },
+  ): Promise<{ buffer: Uint8Array; fileName: string }> {
+    const documents = this.deps.documents();
+    const type = documents.type(typeKey);
+    await this.assertAction(actor, type, 'import');
+    const { t, words } = await this.words(this.locale(options.locale));
+    const access = await documents.fieldAccess(this.caller(actor), typeKey);
+    const columns = editColumns(type, access.writable, options.titles ?? {}, {
+      manualNumber: await this.manualNumber(type),
+      keyTitle: t(
+        type.kind === 'catalog'
+          ? 'excel.columns.code'
+          : 'excel.columns.referenceNo',
+      ),
+      numberTitle: t('excel.columns.number'),
+      unitTitle: t('excel.columns.unitId'),
+    });
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet(
+      safeName(options.typeTitle ?? type.key).slice(0, 31),
+      frozen(3),
+    );
+    this.writeHeader(sheet, columns, true, t, words);
+    this.addLists(sheet, columns, words, 4);
+    const buffer = new Uint8Array(await workbook.xlsx.writeBuffer());
+    return {
+      buffer,
+      fileName: `${safeName(options.typeTitle ?? type.key)}-${t('excel.templateSuffix')}.xlsx`,
+    };
+  }
+
+  // ---------------------------------------------------------------- import: preview
+
+  /**
+   * "Tải file lên" and "Xem trước" (permissions.md, "Các bước", items 2 and 3): reads the file, matches each record by
+   * its key, and marks it Thêm mới, Cập nhật (with old → new), Không đổi or Lỗi. Nothing is written yet; the plan is
+   * kept with the task until the person confirms.
+   */
+  async preview(
+    actor: ExcelActor,
+    typeKey: string,
+    file: { readonly name: string; readonly bytes: Uint8Array },
+    options: {
+      readonly titles?: Titles;
+      readonly locale?: string;
+      readonly typeTitle?: string;
+    },
+  ): Promise<ExcelTask> {
+    const documents = this.deps.documents();
+    const caller = this.caller(actor);
+    const type = documents.type(typeKey);
+    await this.assertAction(actor, type, 'import');
+    const locale = this.locale(options.locale);
+    const { t, words } = await this.words(locale);
+    const access = await documents.fieldAccess(caller, typeKey);
+    const layout = editColumns(type, access.writable, options.titles ?? {}, {
+      manualNumber: await this.manualNumber(type),
+      keyTitle: t(
+        type.kind === 'catalog'
+          ? 'excel.columns.code'
+          : 'excel.columns.referenceNo',
+      ),
+      numberTitle: t('excel.columns.number'),
+      unitTitle: t('excel.columns.unitId'),
+    });
+    const workbook = new ExcelJS.Workbook();
+    try {
+      await workbook.xlsx.load(
+        Buffer.from(file.bytes) as unknown as ExcelJS.Buffer,
+      );
+    } catch {
+      throw new ExcelError(
+        'FILE_UNREADABLE',
+        'The file is not an Excel workbook (.xlsx).',
+      );
+    }
+    const sheet = workbook.worksheets[0];
+    if (!sheet)
+      throw new ExcelError('FILE_EMPTY', 'The workbook has no sheet.');
+    const found = this.findHeader(sheet, layout, t, words);
+    if (!found)
+      throw new ExcelError(
+        'FILE_LAYOUT',
+        'No row of the file names the columns of the template; start from "Tải file mẫu" or "Xuất để sửa".',
+      );
+    const { columns, positions, firstRow, ignored } = found;
+    const dataRows: { row: number; cells: unknown[] }[] = [];
+    const last = sheet.actualRowCount ? sheet.rowCount : 0;
+    const max = await this.maxRows();
+    for (let number = firstRow; number <= last; number += 1) {
+      const excelRow = sheet.getRow(number);
+      const cells = positions.map((position) =>
+        plainCell(excelRow.getCell(position).value),
+      );
+      if (
+        cells.every(
+          (cell) =>
+            cell === undefined ||
+            cell === null ||
+            (typeof cell === 'string' && !cell.trim()),
+        )
+      )
+        continue;
+      dataRows.push({ row: number, cells });
+      if (dataRows.length > max) break;
+    }
+    if (dataRows.length > max)
+      throw new ExcelError(
+        'TOO_MANY_ROWS',
+        `An import takes at most ${max} rows; split the file.`,
+        { max: String(max) },
+      );
+    if (!dataRows.length)
+      throw new ExcelError('FILE_EMPTY', 'The file has no data rows.');
+
+    const plan = await this.plan(
+      actor,
+      type,
+      columns,
+      dataRows,
+      access.writable,
+    );
+    const counts = countsOf(plan.items);
+    const id = await this.createTask('import', type.key, actor, {
+      status: 'previewed',
+      fileName: safeName(file.name.replace(/\.xlsx$/iu, '')) + '.xlsx',
+      options: {
+        submitAfter: false,
+        ignored,
+        locale,
+        ...(options.typeTitle ? { typeTitle: options.typeTitle } : {}),
+      },
+      total: dataRows.length,
+    });
+    const fileKey = `excel/imports/${id}/source.xlsx`;
+    const planKey = `excel/imports/${id}/plan.json`;
+    await this.deps.disk().put(fileKey, file.bytes);
+    await this.deps.disk().put(planKey, JSON.stringify(plan));
+    const errorFileKey = counts.failed
+      ? await this.writeErrors(id, plan, t)
+      : null;
+    await this.patch(id, { fileKey, planKey, errorFileKey, counts });
+    return this.toTask((await this.row(id))!);
+  }
+
+  /**
+   * Finds the row naming the columns: the hidden row of keys of a template, else a row of titles (a file typed from
+   * scratch with the same headings). Columns of the file the person may not write are ignored and reported.
+   */
+  private findHeader(
+    sheet: ExcelJS.Worksheet,
+    layout: readonly ExcelColumn[],
+    t: Translate,
+    words: ExcelWords,
+  ):
+    | {
+        columns: ExcelColumn[];
+        positions: number[];
+        firstRow: number;
+        ignored: string[];
+      }
+    | undefined {
+    const byKey = new Map(
+      layout.map((column) => [column.key.toLowerCase(), column]),
+    );
+    const byTitle = new Map(
+      layout.flatMap((column) => [
+        [column.title.toLowerCase(), column],
+        [`${column.title} *`.toLowerCase(), column],
+      ]),
+    );
+    const guides = new Set(
+      layout.map((column) => this.guidance(column, t, words).toLowerCase()),
+    );
+    for (let number = 1; number <= Math.min(sheet.rowCount, 6); number += 1) {
+      const row = sheet.getRow(number);
+      const columns: ExcelColumn[] = [];
+      const positions: number[] = [];
+      const ignored: string[] = [];
+      let byKeys = false;
+      row.eachCell({ includeEmpty: false }, (cell, position) => {
+        const text = keyText(cell.value).toLowerCase();
+        if (!text) return;
+        const keyed = byKey.get(text);
+        const column = keyed ?? byTitle.get(text);
+        if (keyed) byKeys = true;
+        if (column && !columns.includes(column)) {
+          columns.push(column);
+          positions.push(position);
+        } else if (!column) ignored.push(keyText(cell.value));
+      });
+      if (!columns.some((column) => column.isKey)) continue;
+      let firstRow = number + 1;
+      // Under the keys: the titles, then the guidance; under typed titles, maybe the guidance.
+      for (let skip = 0; skip < 2; skip += 1) {
+        const next = sheet.getRow(firstRow);
+        const texts = positions.map((position) =>
+          keyText(next.getCell(position).value).toLowerCase(),
+        );
+        const header =
+          texts.some(
+            (text) => text && (byTitle.has(text) || guides.has(text)),
+          ) &&
+          texts.every((text) => !text || byTitle.has(text) || guides.has(text));
+        if (!header) break;
+        firstRow += 1;
+      }
+      void byKeys;
+      return { columns, positions, firstRow, ignored };
+    }
+    return undefined;
+  }
+
+  /** The plan of an import: one item per record, with its outcome, its changes and its problems. */
+  private async plan(
+    actor: ExcelActor,
+    type: DocumentType,
+    columns: readonly ExcelColumn[],
+    dataRows: readonly { row: number; cells: unknown[] }[],
+    writable: readonly string[],
+  ): Promise<StoredPlan> {
+    const documents = this.deps.documents();
+    const caller = this.caller(actor);
+    const keyIndex = columns.findIndex((column) => column.isKey);
+    const lineKey = columns.find((column) => column.line)?.line;
+    const cells: Record<string, unknown[]> = {};
+    for (const item of dataRows)
+      cells[String(item.row)] = item.cells.map(plain);
+
+    // Groups: a catalog row is a record; the rows of one reference number are one document.
+    const groups: {
+      key: string | null;
+      rows: { row: number; cells: unknown[] }[];
+    }[] = [];
+    const byKey = new Map<string, (typeof groups)[number]>();
+    for (const item of dataRows) {
+      const key = keyText(item.cells[keyIndex]) || null;
+      if (type.kind === 'document' && key) {
+        const group = byKey.get(key);
+        if (group) group.rows.push(item);
+        else {
+          const created = { key, rows: [item] };
+          byKey.set(key, created);
+          groups.push(created);
+        }
+      } else groups.push({ key, rows: [item] });
+    }
+
+    const existing = await documents.importLookup(
+      caller,
+      type.key,
+      groups.map((group) => group.key).filter((key): key is string => !!key),
+    );
+    const canCreate =
+      (
+        await actor.authz.authorize({
+          resource: { type: 'composite', id: type.compositeId },
+          action: 'create',
+        })
+      ).effect !== 'deny';
+    const snapshot = await this.deps.organization().snapshot();
+    const myUnits = new Set(
+      (snapshot.membershipsOf.get(actor.userId) ?? [])
+        .map((membership) => membership.unitId)
+        .filter((unitId) => snapshot.effective.has(unitId)),
+    );
+    const people = await this.resolvePeople(columns, dataRows);
+    const writableSet = new Set(writable);
+    const seenCodes = new Set<string>();
+
+    const items: StoredPlanItem[] = groups.map((group, index) => {
+      const errors: PlanProblem[] = [];
+      const rows = group.rows.map((item) => item.row);
+      const first = group.rows[0];
+      // Every cell, parsed; problems are the row's.
+      const read = (
+        item: { row: number; cells: unknown[] },
+        column: ExcelColumn,
+        position: number,
+      ) => {
+        const parsed = parseCell(column, item.cells[position]);
+        if ('problem' in parsed) {
+          errors.push({
+            row: item.row,
+            column: column.key,
+            code: parsed.problem,
+            value: keyText(item.cells[position]),
+          });
+          return undefined;
+        }
+        if (parsed.empty) return undefined;
+        let value = parsed.value;
+        if (column.ref === 'unit') {
+          const unit = [...snapshot.units.keys()].find(
+            (id) => id.toLowerCase() === String(value).toLowerCase(),
+          );
+          if (!unit) {
+            errors.push({
+              row: item.row,
+              column: column.key,
+              code: 'REF_NOT_FOUND',
+              value: String(value),
+            });
+            return undefined;
+          }
+          value = unit;
+        } else if (column.ref === 'user') {
+          const id = people.get(String(value).toLowerCase());
+          if (!id) {
+            errors.push({
+              row: item.row,
+              column: column.key,
+              code: 'REF_NOT_FOUND',
+              value: String(value),
+            });
+            return undefined;
+          }
+          value = id;
+        }
+        if (!column.line && column.field in type.fields) {
+          try {
+            value = coerce(type.fields[column.field], column.field, value);
+          } catch (error) {
+            if (error instanceof DocumentError)
+              errors.push({
+                row: item.row,
+                column: column.key,
+                code: 'INVALID',
+                value: keyText(item.cells[position]),
+              });
+            else throw error;
+            return undefined;
+          }
+        }
+        return value;
+      };
+      const header: Record<string, unknown> = {};
+      columns.forEach((column, position) => {
+        if (column.line || column.isKey) return;
+        const value = read(first, column, position);
+        if (value !== undefined) header[column.field] = value;
+      });
+      // Lines: one per row with any line cell; left alone when no row has one.
+      let fileLines: Record<string, unknown>[] | undefined;
+      if (lineKey) {
+        const lineColumns = columns
+          .map((column, position) => ({ column, position }))
+          .filter(({ column }) => column.line === lineKey);
+        const lines: Record<string, unknown>[] = [];
+        for (const item of group.rows) {
+          const values: Record<string, unknown> = {};
+          let any = false;
+          for (const { column, position } of lineColumns) {
+            const value = read(item, column, position);
+            if (value !== undefined) {
+              values[column.field] = value;
+              any = true;
+            } else if (!parseCell(column, item.cells[position]).empty)
+              any = true;
+          }
+          if (any) lines.push(values);
+        }
+        if (lines.length) fileLines = lines;
+      }
+
+      const base = { index, key: group.key, rows };
+      const failed = (
+        code: ImportProblem,
+        column?: string,
+      ): StoredPlanItem => ({
+        ...base,
+        outcome: 'failed',
+        changes: [],
+        errors: [
+          ...errors,
+          { row: first.row, ...(column ? { column } : {}), code },
+        ],
+      });
+
+      if (type.kind === 'document' && !group.key)
+        return failed('MISSING_KEY', 'referenceNo');
+      if (type.kind === 'catalog' && group.key) {
+        const lower = group.key.toLowerCase();
+        if (seenCodes.has(lower)) return failed('DUPLICATE_IN_FILE', 'code');
+        seenCodes.add(lower);
+      }
+      const match = group.key ? existing.get(group.key) : undefined;
+      if (match && match.ids.length > 1)
+        return failed('DUPLICATE_KEY', columns[keyIndex].key);
+      if (match?.hidden)
+        return failed('KEY_NOT_VISIBLE', columns[keyIndex].key);
+
+      if (!match) {
+        // Thêm mới.
+        if (!canCreate) return failed('CREATE_DENIED');
+        for (const column of columns)
+          if (
+            column.required &&
+            !column.line &&
+            !column.isKey &&
+            header[column.field] === undefined
+          )
+            errors.push({
+              row: first.row,
+              column: column.key,
+              code: 'REQUIRED',
+            });
+        for (const [name, definition] of Object.entries(type.fields))
+          if (
+            definition.required &&
+            writableSet.has(name) &&
+            header[name] === undefined &&
+            !columns.some((column) => column.field === name && !column.line)
+          )
+            errors.push({ row: first.row, column: name, code: 'REQUIRED' });
+        const unitId = header.unitId as string | undefined;
+        if (unitId && !myUnits.has(unitId))
+          errors.push({
+            row: first.row,
+            column: 'unitId',
+            code: 'UNIT_NOT_ALLOWED',
+            value: unitId,
+          });
+        if (lineKey && fileLines)
+          for (const [name, definition] of Object.entries(type.lines[0].fields))
+            if (definition.required)
+              fileLines.forEach((line, at) => {
+                if (line[name] === undefined)
+                  errors.push({
+                    row: group.rows[at]?.row ?? first.row,
+                    column: `${lineKey}.${name}`,
+                    code: 'REQUIRED',
+                  });
+              });
+        if (errors.length)
+          return { ...base, outcome: 'failed', changes: [], errors };
+        const { unitId: _unit, number, ...values } = header;
+        const changes = Object.entries(values).map(([field, after]) => ({
+          field,
+          before: null,
+          after: plain(after),
+        }));
+        return {
+          ...base,
+          outcome: 'created',
+          changes,
+          ...(fileLines
+            ? {
+                lines: fileLines.map((line, at) => ({
+                  index: at + 1,
+                  kind: 'added' as const,
+                  changes: Object.entries(line).map(([field, after]) => ({
+                    field,
+                    before: null,
+                    after: plain(after),
+                  })),
+                })),
+              }
+            : {}),
+          errors: [],
+          write: {
+            values: mapValues(values, plain),
+            ...(type.kind === 'catalog' && group.key
+              ? { code: group.key }
+              : {}),
+            ...(type.kind === 'document' ? { referenceNo: group.key! } : {}),
+            ...(typeof number === 'string' && number ? { number } : {}),
+            ...(unitId ? { unitId } : {}),
+            ...(fileLines
+              ? { lines: fileLines.map((line) => mapValues(line, plain)) }
+              : {}),
+          },
+        };
+      }
+
+      // Cập nhật, or Không đổi.
+      const record = match.record;
+      const label = String(
+        record[type.kind === 'catalog' ? 'code' : 'number'] ?? group.key ?? '',
+      );
+      if (!match.updatable)
+        return {
+          ...failed('NOT_UPDATABLE'),
+          recordId: String(record.id),
+          label,
+        };
+      if (
+        type.kind === 'document' &&
+        !(EDITABLE_STATUSES as readonly string[]).includes(
+          String(record.status),
+        )
+      )
+        return {
+          ...base,
+          outcome: 'failed',
+          recordId: String(record.id),
+          label,
+          changes: [],
+          errors: [
+            ...errors,
+            {
+              row: first.row,
+              code: 'NOT_EDITABLE',
+              value: String(record.status),
+            },
+          ],
+        };
+      if (errors.length)
+        return {
+          ...base,
+          outcome: 'failed',
+          recordId: String(record.id),
+          label,
+          changes: [],
+          errors,
+        };
+      const changes: PlanChange[] = [];
+      const values: Record<string, unknown> = {};
+      const before: Record<string, unknown> = {};
+      for (const [field, after] of Object.entries(header)) {
+        if (field === 'unitId' || field === 'number') continue; // Fixed once the record exists.
+        const definition = type.fields[field];
+        if (!definition) continue;
+        const old = comparable(definition.type, record[field]);
+        const next = comparable(definition.type, after);
+        if (old === next) continue;
+        changes.push({
+          field,
+          before: plain(record[field] ?? null),
+          after: plain(after),
+        });
+        values[field] = plain(after);
+        before[field] = plain(record[field] ?? null);
+      }
+      let lineChanges: PlanLine[] | undefined;
+      let writeLines: Record<string, unknown>[] | undefined;
+      let beforeLines: Record<string, unknown>[] | undefined;
+      if (lineKey && fileLines) {
+        const definitions = type.lines[0].fields;
+        const current = (
+          (
+            record.lines as
+              Record<string, Record<string, unknown>[]> | undefined
+          )?.[lineKey] ?? []
+        ).map((line) =>
+          Object.fromEntries(
+            Object.keys(definitions).map((name) => [
+              name,
+              plain(line[name] ?? null),
+            ]),
+          ),
+        );
+        const merged: Record<string, unknown>[] = [];
+        const diff: PlanLine[] = [];
+        fileLines.forEach((line, at) => {
+          const old = current[at];
+          if (!old) {
+            merged.push(mapValues(line, plain));
+            diff.push({
+              index: at + 1,
+              kind: 'added',
+              changes: Object.entries(line).map(([field, after]) => ({
+                field,
+                before: null,
+                after: plain(after),
+              })),
+            });
+            return;
+          }
+          const next = { ...old, ...mapValues(line, plain) };
+          const lineDiff = Object.keys(line)
+            .filter(
+              (field) =>
+                comparable(definitions[field].type, old[field]) !==
+                comparable(definitions[field].type, line[field]),
+            )
+            .map((field) => ({
+              field,
+              before: old[field] ?? null,
+              after: plain(line[field]),
+            }));
+          merged.push(next);
+          if (lineDiff.length)
+            diff.push({ index: at + 1, kind: 'changed', changes: lineDiff });
+        });
+        for (let at = fileLines.length; at < current.length; at += 1)
+          diff.push({ index: at + 1, kind: 'removed', changes: [] });
+        if (diff.length) {
+          lineChanges = diff;
+          writeLines = merged;
+          beforeLines = current;
+        }
+      }
+      if (!changes.length && !lineChanges)
+        return {
+          ...base,
+          outcome: 'unchanged',
+          recordId: String(record.id),
+          label,
+          changes: [],
+          errors: [],
+        };
+      return {
+        ...base,
+        outcome: 'updated',
+        recordId: String(record.id),
+        label,
+        changes,
+        ...(lineChanges ? { lines: lineChanges } : {}),
+        errors: [],
+        write: {
+          values,
+          before,
+          ...(writeLines ? { lines: writeLines, beforeLines } : {}),
+          ...(iso(record.updatedAt) ? { stamp: iso(record.updatedAt)! } : {}),
+        },
+      };
+    });
+    return {
+      typeKey: type.key,
+      columns,
+      ...(lineKey ? { line: lineKey } : {}),
+      items,
+      cells,
+    };
+  }
+
+  /** The people the file names, by username or email (any case): one search per distinct name. */
+  private async resolvePeople(
+    columns: readonly ExcelColumn[],
+    dataRows: readonly { row: number; cells: unknown[] }[],
+  ): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    const users = this.deps.users();
+    const wanted = new Set<string>();
+    columns.forEach((column, position) => {
+      if (column.ref !== 'user') return;
+      for (const item of dataRows) {
+        const text = keyText(item.cells[position]);
+        if (text) wanted.add(text.toLowerCase());
+      }
+    });
+    if (!users) return result;
+    for (const name of [...wanted].slice(0, 500)) {
+      const page = await users.list({
+        search: name,
+        pageSize: 20,
+        kind: 'all',
+      });
+      const match = page.items.find(
+        (user) =>
+          user.username?.toLowerCase() === name ||
+          user.email.toLowerCase() === name,
+      );
+      if (match && !match.disabledAt) result.set(name, match.id);
+    }
+    return result;
+  }
+
+  /** The rows that will not be imported, as the template, with a column saying why (permissions.md, item 5). */
+  private async writeErrors(
+    id: string,
+    plan: StoredPlan,
+    t: Translate,
+  ): Promise<string | null> {
+    const failed = plan.items.filter((item) => item.outcome === 'failed');
+    if (!failed.length) return null;
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet(
+      t('excel.errorSheet').slice(0, 31),
+      frozen(3),
+    );
+    const { words } = await this.words(this.deps.defaultLocale);
+    this.writeHeader(
+      sheet,
+      [
+        ...plan.columns,
+        {
+          key: '@error',
+          field: '@error',
+          kind: 'text',
+          title: t('excel.errorColumn'),
+        },
+      ],
+      true,
+      t,
+      words,
+    );
+    const titleOf = (key: string | undefined) =>
+      key
+        ? (plan.columns.find((column) => column.key === key)?.title ?? key)
+        : '';
+    for (const item of failed)
+      for (const row of item.rows) {
+        const messages = item.errors
+          .filter(
+            (error) =>
+              error.row === row ||
+              (error.row === item.rows[0] && row === item.rows[0]),
+          )
+          .map((error) =>
+            t(`excel.problems.${error.code}`, {
+              column: titleOf(error.column),
+              value: error.value ?? '',
+            }),
+          );
+        const cells = plan.cells[String(row)] ?? [];
+        const values = plan.columns.map((_, at) => {
+          const value = cells[at];
+          return value === undefined
+            ? null
+            : (value as string | number | boolean);
+        });
+        sheet.addRow([
+          ...values,
+          messages.join('; ') ||
+            t('excel.problems.LINE_FAILED', { column: '', value: '' }),
+        ]);
+      }
+    const key = `excel/imports/${id}/errors.xlsx`;
+    await this.deps
+      .disk()
+      .put(key, new Uint8Array(await workbook.xlsx.writeBuffer()));
+    return key;
+  }
+
+  private async readPlan(row: Record<string, unknown>): Promise<StoredPlan> {
+    if (!row.planKey)
+      throw new ExcelError(
+        'FILE_GONE',
+        'The plan of this import is no longer kept.',
+      );
+    const bytes = await this.deps.disk().getBytes(String(row.planKey));
+    return JSON.parse(Buffer.from(bytes).toString('utf8')) as StoredPlan;
+  }
+
+  /** A page of the preview, by outcome; the values to write stay on the server. */
+  async previewItems(
+    id: string,
+    viewer: { userId: string; readsAll: boolean },
+    query: {
+      readonly outcome?: PlanOutcome;
+      readonly limit?: number;
+      readonly offset?: number;
+    },
+  ): Promise<{
+    items: PlanItem[];
+    total: number;
+    columns: { key: string; title: string; line?: string }[];
+  }> {
+    const row = await this.row(id);
+    if (
+      !row ||
+      row.kind !== 'import' ||
+      (!viewer.readsAll && row.userId !== viewer.userId)
+    )
+      throw new ExcelError('TASK_NOT_FOUND', `There is no import ${id}.`);
+    const plan = await this.readPlan(row);
+    const matching = plan.items.filter(
+      (item) => !query.outcome || item.outcome === query.outcome,
+    );
+    const offset = Math.max(query.offset ?? 0, 0);
+    const limit = Math.min(Math.max(query.limit ?? 50, 1), 200);
+    return {
+      items: matching
+        .slice(offset, offset + limit)
+        .map(({ write: _write, ...item }) => item),
+      total: matching.length,
+      columns: plan.columns.map((column) => ({
+        key: column.key,
+        title: column.title,
+        ...(column.line ? { line: column.line } : {}),
+      })),
+    };
+  }
+
+  // ---------------------------------------------------------------- import: run
+
+  /** "Xác nhận" (item 4): numbers the import and queues it. Only a previewed import, once. */
+  async confirm(
+    id: string,
+    actor: ExcelActor,
+    options: { readonly submitAfter?: boolean },
+  ): Promise<ExcelTask> {
+    const row = await this.row(id);
+    if (!row || row.kind !== 'import' || row.userId !== actor.userId)
+      throw new ExcelError('TASK_NOT_FOUND', `There is no import ${id}.`);
+    if (row.status !== 'previewed')
+      throw new ExcelError(
+        'NOT_PREVIEWED',
+        'This import has already been confirmed.',
+      );
+    const counts = json<Record<string, number>>(row.counts, {});
+    if (!(counts.created ?? 0) && !(counts.updated ?? 0))
+      throw new ExcelError(
+        'NOTHING_TO_IMPORT',
+        'No row of the file adds or changes anything.',
+      );
+    const documents = this.deps.documents();
+    await this.assertAction(
+      actor,
+      documents.type(String(row.typeKey)),
+      'import',
+    );
+    const stored = json<Record<string, unknown>>(row.options, {});
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await this.connection.transaction(async (tx) => {
+          const top = await tx.query
+            .selectFrom('excelTasks')
+            .select((eb) => [eb.fn.max('seq').as('top')])
+            .where('kind', '=', 'import')
+            .execute<{ top: number | string | null }>();
+          const seq = Number(top[0]?.top ?? 0) + 1;
+          const result = await tx.query
+            .updateTable('excelTasks')
+            .set({
+              seq,
+              status: 'queued',
+              options: JSON.stringify({
+                ...stored,
+                submitAfter: !!options.submitAfter,
+              }),
+            })
+            .where('id', '=', id)
+            .where('status', '=', 'previewed')
+            .execute();
+          const count: unknown =
+            result && typeof result === 'object'
+              ? Reflect.get(result, 'updatedCount')
+              : undefined;
+          if (typeof count === 'number' && count === 0)
+            throw new ExcelError(
+              'NOT_PREVIEWED',
+              'This import has already been confirmed.',
+            );
+        });
+        break;
+      } catch (error) {
+        // Two imports confirmed at once may take the same number; the unique index refuses one, which tries again.
+        if (error instanceof ExcelError || attempt >= 4) throw error;
+      }
+    }
+    await this.deps.dispatch(id);
+    return this.toTask((await this.row(id))!);
+  }
+
+  private async runImport(
+    row: Record<string, unknown>,
+    actor: ExcelActor,
+    report?: (percent: number) => Promise<void>,
+  ): Promise<void> {
+    const id = String(row.id);
+    const documents = this.deps.documents();
+    const caller = this.caller(actor);
+    const typeKey = String(row.typeKey);
+    const type = documents.type(typeKey);
+    const options = json<{ submitAfter?: boolean; locale?: string }>(
+      row.options,
+      {},
+    );
+    const plan = await this.readPlan(row);
+    await this.patch(id, {
+      status: 'running',
+      startedAt: row.startedAt ?? new Date(),
+    });
+    await this.assertAction(actor, type, 'import');
+    // Records a run before a crash already wrote: not written twice.
+    const done = new Set(
+      (
+        await this.connection.query
+          .selectFrom('excelImportRecords')
+          .select(['sort'])
+          .where('taskId', '=', id)
+          .execute<{ sort: number }>()
+      ).map((item) => Number(item.sort)),
+    );
+    const work = plan.items.filter(
+      (item) => item.outcome === 'created' || item.outcome === 'updated',
+    );
+    const rowsOf = (items: readonly PlanItem[]) =>
+      items.reduce((sum, item) => sum + item.rows.length, 0);
+    const total = rowsOf(plan.items);
+    let processed = rowsOf(
+      plan.items.filter(
+        (item) => item.outcome !== 'created' && item.outcome !== 'updated',
+      ),
+    );
+    const tick = this.progress(id, () => total, report);
+    let submitted = 0;
+    let submitFailed = 0;
+    const lineKey = plan.line;
+    await withAuditOrigin({ source: 'import', importId: id }, async () => {
+      for (const item of work) {
+        processed += item.rows.length;
+        if (done.has(item.index)) continue;
+        const write = item.write!;
+        try {
+          if (item.outcome === 'created') {
+            const record = await documents.create(caller, typeKey, {
+              values: write.values,
+              ...(write.code ? { code: write.code } : {}),
+              ...(write.number ? { number: write.number } : {}),
+              ...(write.referenceNo ? { referenceNo: write.referenceNo } : {}),
+              ...(write.unitId ? { unitId: write.unitId } : {}),
+              ...(lineKey && write.lines
+                ? {
+                    lines: {
+                      [lineKey]: write.lines.map((values) => ({ values })),
+                    },
+                  }
+                : {}),
+            });
+            let after = record;
+            if (options.submitAfter && type.kind === 'document')
+              try {
+                await documents.transition(
+                  caller,
+                  typeKey,
+                  String(record.id),
+                  'submit',
+                );
+                submitted += 1;
+                after = await documents.get(caller, typeKey, String(record.id));
+              } catch {
+                submitFailed += 1;
+              }
+            await this.remember(id, item, 'created', record, after, write);
+          } else {
+            const current = await documents.get(
+              caller,
+              typeKey,
+              item.recordId!,
+            );
+            if (write.stamp && iso(current.updatedAt) !== write.stamp) {
+              item.outcome = 'failed';
+              item.errors = [
+                { row: item.rows[0], code: 'CHANGED_SINCE_PREVIEW' },
+              ];
+            } else {
+              const record = await documents.update(
+                caller,
+                typeKey,
+                item.recordId!,
+                write.values,
+                lineKey && write.lines
+                  ? { [lineKey]: write.lines.map((values) => ({ values })) }
+                  : undefined,
+              );
+              await this.remember(
+                id,
+                item,
+                'updated',
+                { ...current, ...record },
+                record,
+                write,
+              );
+            }
+          }
+        } catch (error) {
+          // One record, one transaction: a refused line drops the whole document (permissions.md, "Luật").
+          item.outcome = 'failed';
+          item.errors = [
+            {
+              row: item.rows[0],
+              ...(error instanceof DocumentError && error.field
+                ? { column: error.field }
+                : {}),
+              code:
+                error instanceof DocumentError
+                  ? error.reason === 'NOT_EDITABLE'
+                    ? 'NOT_EDITABLE'
+                    : error.reason === 'UNIT_NOT_ALLOWED'
+                      ? 'UNIT_NOT_ALLOWED'
+                      : 'REJECTED'
+                  : 'REJECTED',
+              value:
+                error instanceof Error
+                  ? error.message.slice(0, 200)
+                  : undefined,
+            },
+          ];
+          if (!(error instanceof DocumentError))
+            this.deps.logger?.warn(
+              {
+                taskId: id,
+                index: item.index,
+                error: (error as Error).message,
+              },
+              'excel import row failed',
+            );
+        }
+        await tick(processed);
+      }
+    });
+    const counts = {
+      ...countsOf(plan.items),
+      ...(options.submitAfter ? { submitted, submitFailed } : {}),
+    };
+    const runFailed = plan.items.some(
+      (item) =>
+        item.outcome === 'failed' &&
+        item.errors.some(
+          (error) =>
+            error.code === 'CHANGED_SINCE_PREVIEW' ||
+            error.code === 'REJECTED' ||
+            error.code === 'NOT_EDITABLE' ||
+            error.code === 'UNIT_NOT_ALLOWED',
+        ),
+    );
+    let errorFileKey = row.errorFileKey as string | null;
+    if (runFailed) {
+      await this.deps.disk().put(String(row.planKey), JSON.stringify(plan));
+      const { t } = await this.words(this.locale(options.locale));
+      errorFileKey = await this.writeErrors(id, plan, t);
+    }
+    await this.patch(id, {
+      status: 'completed',
+      processed: total,
+      counts,
+      errorFileKey,
+      finishedAt: new Date(),
+    });
+    const audit = this.deps.audit();
+    if (audit)
+      await withAuditOrigin({ source: 'import', importId: id }, () =>
+        audit.recordStandalone({
+          category: 'data',
+          action: 'excel.import',
+          objectType: typeKey,
+          objectId: id,
+          objectLabel: `#${String(row.seq ?? '')}`,
+          changes: {
+            details: { ...counts, fileName: String(row.fileName ?? '') },
+          },
+        }),
+      );
+    await this.notifyFinished(id);
+  }
+
+  /** The record an import wrote, for its history and its undo. */
+  private async remember(
+    taskId: string,
+    item: PlanItem,
+    action: 'created' | 'updated',
+    record: DocumentRecord,
+    after: DocumentRecord,
+    write: PlanWrite,
+  ) {
+    const label = record.number ?? record.code ?? item.key;
+    await this.connection.query
+      .insertInto('excelImportRecords')
+      .values({
+        id: randomUUID(),
+        taskId,
+        recordId: String(record.id),
+        label:
+          label === null || label === undefined
+            ? null
+            : String(label as string),
+        action,
+        before:
+          action === 'updated'
+            ? JSON.stringify({
+                values: write.before ?? {},
+                ...(write.beforeLines ? { lines: write.beforeLines } : {}),
+              })
+            : null,
+        after: JSON.stringify({
+          values: write.values,
+          ...(write.lines ? { lines: write.lines } : {}),
+        }),
+        stamp: iso(after.updatedAt),
+        undo: null,
+        undoReason: null,
+        sort: item.index,
+      })
+      .execute();
+  }
+
+  // ---------------------------------------------------------------- undo
+
+  /** "Hoàn tác lần nhập": queues it. The importer while they may still import, or an administrator. */
+  async startUndo(
+    id: string,
+    actor: ExcelActor,
+    admin: boolean,
+  ): Promise<ExcelTask> {
+    const row = await this.row(id);
+    if (
+      !row ||
+      row.kind !== 'import' ||
+      (!admin && row.userId !== actor.userId)
+    )
+      throw new ExcelError('TASK_NOT_FOUND', `There is no import ${id}.`);
+    if (row.status !== 'completed')
+      throw new ExcelError(
+        'NOT_UNDOABLE',
+        'Only a finished import can be undone, once.',
+      );
+    if (!admin)
+      await this.assertAction(
+        actor,
+        this.deps.documents().type(String(row.typeKey)),
+        'import',
+      );
+    const options = json<Record<string, unknown>>(row.options, {});
+    const result = await this.connection.query
+      .updateTable('excelTasks')
+      .set({
+        status: 'undoing',
+        undoneById: actor.userId,
+        // The undo runs as the person who asked for it.
+        options: JSON.stringify({
+          ...options,
+          undoIdentity: this.identityOf(actor),
+          undoName: actor.userName ?? null,
+          undoAccount: actor.account ?? null,
+        }),
+      })
+      .where('id', '=', id)
+      .where('status', '=', 'completed')
+      .execute();
+    void result;
+    await this.deps.dispatch(id);
+    return this.toTask((await this.row(id))!);
+  }
+
+  private async runUndo(
+    row: Record<string, unknown>,
+    importer: ExcelActor,
+    report?: (percent: number) => Promise<void>,
+  ): Promise<void> {
+    const id = String(row.id);
+    const options = json<{
+      undoIdentity?: StoredIdentity;
+      undoName?: string | null;
+      undoAccount?: string | null;
+    }>(row.options, {});
+    const authorization = this.deps.authorization();
+    const actor: ExcelActor =
+      options.undoIdentity && authorization
+        ? {
+            authz: authorization.for({
+              principal: { ...options.undoIdentity.principal },
+              ...(options.undoIdentity.subjects
+                ? { subjects: [...options.undoIdentity.subjects] }
+                : {}),
+            }),
+            userId: options.undoIdentity.principal.id,
+            ...(options.undoName ? { userName: options.undoName } : {}),
+            ...(options.undoAccount ? { account: options.undoAccount } : {}),
+          }
+        : importer;
+    await this.as(actor, async () => {
+      const documents = this.deps.documents();
+      const caller = this.caller(actor);
+      const typeKey = String(row.typeKey);
+      const records = await this.connection.query
+        .selectFrom('excelImportRecords')
+        .selectAll()
+        .where('taskId', '=', id)
+        .orderBy('sort', 'desc')
+        .execute<Record<string, unknown>>();
+      const total = records.length;
+      const tick = this.progress(id, () => total, report);
+      let processed = 0;
+      let undone = 0;
+      let skipped = 0;
+      await this.patch(id, { processed: 0, total });
+      await withAuditOrigin({ source: 'import', importId: id }, async () => {
+        for (const record of records) {
+          processed += 1;
+          if (record.undo) {
+            if (record.undo === 'done') undone += 1;
+            else skipped += 1;
+            continue;
+          }
+          let outcome:
+            { undo: 'done' } | { undo: 'skipped'; reason: UndoProblem };
+          try {
+            const current = await documents.get(
+              caller,
+              typeKey,
+              String(record.recordId),
+            );
+            if (record.stamp && iso(current.updatedAt) !== record.stamp)
+              outcome = { undo: 'skipped', reason: 'EDITED_SINCE' };
+            else if (record.action === 'created') {
+              if (current.status !== undefined && current.status !== 'draft')
+                outcome = { undo: 'skipped', reason: 'NOT_DRAFT' };
+              else {
+                await documents.remove(
+                  caller,
+                  typeKey,
+                  String(record.recordId),
+                );
+                outcome = { undo: 'done' };
+              }
+            } else {
+              const before = json<{
+                values?: Record<string, unknown>;
+                lines?: Record<string, unknown>[];
+              }>(record.before, {});
+              const lineKey = documents.type(typeKey).lines[0]?.key;
+              await documents.update(
+                caller,
+                typeKey,
+                String(record.recordId),
+                before.values ?? {},
+                before.lines && lineKey
+                  ? { [lineKey]: before.lines.map((values) => ({ values })) }
+                  : undefined,
+              );
+              outcome = { undo: 'done' };
+            }
+          } catch (error) {
+            const reason: UndoProblem =
+              error instanceof DocumentError
+                ? error.reason === 'DOC_NOT_FOUND'
+                  ? 'NOT_FOUND'
+                  : error.reason === 'ACTION_DENIED' &&
+                      record.action === 'created'
+                    ? 'DELETE_DENIED'
+                    : error.reason === 'NOT_EDITABLE'
+                      ? 'SUBMITTED'
+                      : error.reason === 'HAS_DESCENDANTS' ||
+                          error.reason === 'HAS_EFFECTIVE_DESCENDANTS'
+                        ? 'HAS_DESCENDANTS'
+                        : 'REJECTED'
+                : 'REJECTED';
+            outcome = { undo: 'skipped', reason };
+          }
+          await this.connection.query
+            .updateTable('excelImportRecords')
+            .set({
+              undo: outcome.undo,
+              undoReason: outcome.undo === 'skipped' ? outcome.reason : null,
+            })
+            .where('id', '=', String(record.id))
+            .execute();
+          if (outcome.undo === 'done') undone += 1;
+          else skipped += 1;
+          await tick(processed);
+        }
+      });
+      const counts = {
+        ...json<Record<string, number>>(row.counts, {}),
+        undone,
+        skipped,
+      };
+      await this.patch(id, {
+        status: 'undone',
+        processed: total,
+        counts,
+        undoneAt: new Date(),
+      });
+      const audit = this.deps.audit();
+      if (audit)
+        await withAuditOrigin({ source: 'import', importId: id }, () =>
+          audit.recordStandalone({
+            category: 'data',
+            action: 'excel.importUndo',
+            objectType: typeKey,
+            objectId: id,
+            objectLabel: `#${String(row.seq ?? '')}`,
+            changes: { details: { undone, skipped } },
+          }),
+        );
+    });
+    await this.notifyFinished(id);
+  }
+
+  /** The records of an import: what it did to each, and, once undone, whether each was undone or why not. */
+  async importRecords(
+    id: string,
+    viewer: { userId: string; readsAll: boolean },
+    query: {
+      readonly undo?: 'done' | 'skipped';
+      readonly limit?: number;
+      readonly offset?: number;
+    },
+  ): Promise<{ items: Record<string, unknown>[]; total: number }> {
+    const row = await this.row(id);
+    if (
+      !row ||
+      row.kind !== 'import' ||
+      (!viewer.readsAll && row.userId !== viewer.userId)
+    )
+      throw new ExcelError('TASK_NOT_FOUND', `There is no import ${id}.`);
+    let statement = this.connection.query
+      .selectFrom('excelImportRecords')
+      .where('taskId', '=', id);
+    if (query.undo) statement = statement.where('undo', '=', query.undo);
+    const rows = await statement
+      .select(['recordId', 'label', 'action', 'undo', 'undoReason', 'sort'])
+      .orderBy('sort', 'asc')
+      .limit(Math.min(Math.max(query.limit ?? 50, 1), 200))
+      .offset(Math.max(query.offset ?? 0, 0))
+      .execute<Record<string, unknown>>();
+    const counted = await statement
+      .select((eb) => [eb.fn.countAll().as('count')])
+      .execute<{ count: number | string }>();
+    return { items: rows, total: Number(counted[0]?.count ?? 0) };
+  }
+
+  private async notifyFinished(id: string) {
+    if (!this.deps.notify) return;
+    const row = await this.row(id);
+    if (!row) return;
+    const task = this.toTask(row);
+    // An export of a page or of picked rows is downloaded at once; only the long ones go to the Inbox.
+    if (
+      task.kind === 'export' &&
+      task.status === 'completed' &&
+      (task.counts.rows ?? 0) <= 1000
+    )
+      return;
+    const options = json<{
+      request?: { typeTitle?: string };
+      typeTitle?: string;
+    }>(row.options, {});
+    await this.deps
+      .notify({
+        task,
+        typeTitle:
+          options.typeTitle ?? options.request?.typeTitle ?? task.typeKey,
+      })
+      .catch((error: Error) =>
+        this.deps.logger?.warn(
+          { taskId: id, error: error.message },
+          'excel notice not sent',
+        ),
+      );
+  }
+}
+
+function countsOf(items: readonly PlanItem[]): Record<string, number> {
+  const counts: Record<string, number> = {
+    created: 0,
+    updated: 0,
+    unchanged: 0,
+    failed: 0,
+  };
+  for (const item of items) counts[item.outcome] += 1;
+  return counts;
+}
+
+function mapValues(
+  values: Record<string, unknown>,
+  map: (value: unknown) => unknown,
+) {
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [key, map(value)]),
+  );
+}
+
+/** Rows that stay in view (the streamed sheet takes them only when it is added). */
+function frozen(rows: number): Partial<ExcelJS.AddWorksheetOptions> {
+  return { views: [{ state: 'frozen', ySplit: rows, xSplit: 0 }] };
+}
+
+function columnLetter(index: number): string {
+  let result = '';
+  let rest = index;
+  while (rest > 0) {
+    const mod = (rest - 1) % 26;
+    result = String.fromCharCode(65 + mod) + result;
+    rest = Math.floor((rest - 1) / 26);
+  }
+  return result;
+}
+
+export const excelServiceToken: ServiceToken<ExcelService> =
+  createServiceToken<ExcelService>('erp2/excel-service');

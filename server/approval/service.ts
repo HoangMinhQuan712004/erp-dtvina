@@ -1,0 +1,3367 @@
+import { randomUUID } from 'node:crypto';
+
+import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
+import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import { SYSTEM_ACTOR } from '@nocobase/lifecycle';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
+import type { Knex } from 'knex';
+
+import type { AuditEventInput, AuditService } from '../audit/service.js';
+import {
+  docKey,
+  fromTokens,
+  toTokens,
+  type DocumentRegistry,
+  type DocumentType,
+} from '../documents/registry.js';
+import { DocumentError } from '../documents/service.js';
+import type { OrganizationService } from '../organization/service.js';
+import {
+  headAtLevel,
+  primaryUnitOf,
+  type OrgSnapshot,
+} from '../organization/tree.js';
+import type {
+  ApprovalFlowSummary,
+  ApprovalGate,
+  SubmitPlan,
+} from '../process/approval.js';
+import type { ProcessEngine } from '../process/engine.js';
+import {
+  conditionFields,
+  conditionsHold,
+  FlowDefinitionError,
+  normalizeFlow,
+  parseFlow,
+  type FlowDefinition,
+} from './flow.js';
+import {
+  formatTime,
+  type ApprovalNotifier,
+  type Notice,
+  type NoticeKind,
+} from './notify.js';
+import { candidatesOf, groupMembers, roleHolders } from './sources.js';
+import {
+  activeMember,
+  decisionOf,
+  groupOutcome,
+  levelOf,
+  MEMBER_KINDS,
+  OPEN_TASK,
+  parseState,
+  type RunGroup,
+  type RunLevel,
+  type RunState,
+  type TaskRow,
+} from './state.js';
+
+export const APPROVAL_TABLES = {
+  flows: 'approvalFlows',
+  versions: 'approvalFlowVersions',
+  runs: 'approvalRuns',
+  tasks: 'approvalTasks',
+  delegations: 'approvalDelegations',
+} as const;
+/** The run row is locked through the transaction's knex by its physical name (`.agents/rules/approval.md`). */
+const RUNS_TABLE = 'approval_runs';
+/** The default flow sorts after every other: "Mỗi loại chứng từ phải có đúng một luồng mặc định ... nằm cuối." */
+const DEFAULT_SORT = 1_000_000;
+const SWEEP_BATCH = 500;
+const HOUR_MS = 60 * 60 * 1000;
+/** A notice still unsent this long after its task was created is sent again by the sweep. */
+const RESEND_AFTER_MS = 60_000;
+
+export type ApprovalErrorReason =
+  | 'DOC_TYPE_NOT_FOUND'
+  | 'DOC_NOT_FOUND'
+  | 'TASK_NOT_FOUND'
+  | 'TASK_NOT_PENDING'
+  | 'NOT_ALLOWED'
+  | 'SELF_APPROVAL'
+  | 'USER_NOT_FOUND'
+  | 'RETURN_TARGET_INVALID'
+  | 'REASON_REQUIRED'
+  | 'NOT_INVOLVED'
+  | 'FLOW_NOT_FOUND'
+  | 'FLOW_INVALID'
+  | 'FLOW_CONFLICT'
+  | 'FLOW_DEFAULT'
+  | 'FLOW_USED'
+  | 'FLOW_ORDER_INVALID'
+  | 'DELEGATION_NOT_FOUND'
+  | 'DELEGATION_INVALID'
+  | 'DELEGATION_OVERLAP';
+
+export class ApprovalError extends Error {
+  constructor(
+    readonly reason: ApprovalErrorReason,
+    message: string,
+    readonly field?: string,
+  ) {
+    super(message);
+    this.name = 'ApprovalError';
+  }
+}
+
+export interface ApprovalDependencies {
+  readonly database: DatabaseManager;
+  readonly registry: DocumentRegistry;
+  readonly organization: () => OrganizationService;
+  readonly authz: () => AppAuthorization;
+  readonly users: () => UserAdministrationService | undefined;
+  readonly audit: () => AuditService | undefined;
+  readonly engine: () => ProcessEngine;
+  readonly notifier: ApprovalNotifier;
+}
+
+interface FlowRow {
+  readonly id: string;
+  readonly type: string;
+  readonly title: string;
+  readonly sort: number;
+  readonly isDefault: boolean;
+  readonly active: boolean;
+  readonly version: number;
+  readonly versionId: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+/** Names by id for what a flow definition names (`getFlow`, `getFlowVersion`). */
+export interface FlowRefs {
+  readonly users: Readonly<Record<string, string>>;
+  readonly units: Readonly<Record<string, string>>;
+}
+
+interface VersionRow {
+  readonly id: string;
+  readonly flowId: string;
+  readonly version: number;
+  readonly title: string;
+  readonly definition: FlowDefinition;
+  readonly savedById: string | null;
+  readonly savedAt: string;
+}
+
+interface RunRow {
+  readonly id: string;
+  readonly type: string;
+  readonly recordId: string;
+  readonly round: number;
+  readonly number: string | null;
+  readonly flowId: string | null;
+  readonly flowVersionId: string | null;
+  readonly flowTitle: string | null;
+  state: RunState;
+  level: number | null;
+  status: string;
+  readonly submitterId: string;
+  readonly submittedAt: string;
+  endedAt: Date | string | null;
+  returnedLevel: number | null;
+  readonly notifiedAt: string | null;
+}
+
+/** What Gửi duyệt was planned to open, carried from `prepareSubmit` to `openRun`. */
+export interface ApprovalPlan extends SubmitPlan {
+  readonly approval: {
+    readonly type: string;
+    readonly recordId: string;
+    readonly submitterId: string;
+    readonly updatedAt: string | null;
+    /** The round it opens: the latest one's next. The unique index refuses a second writer of the same round. */
+    readonly round: number;
+    readonly number: string | null;
+    readonly flow: RunState['flow'];
+    readonly levels: RunLevel[];
+  } | null;
+}
+
+interface NoticeSpec {
+  readonly key: string;
+  readonly kind: NoticeKind;
+  readonly userId: string;
+  readonly type: string;
+  readonly number: string | null;
+  readonly submitterId: string;
+  readonly actorId?: string;
+  readonly fromId?: string;
+  readonly start?: Date;
+  readonly end?: Date;
+  readonly path: string;
+  readonly taskId?: string;
+  readonly runId?: string;
+  readonly delegationId?: string;
+}
+
+/** One change to a run, inside its transaction: what to write back and what to tell afterwards. */
+interface Work {
+  readonly tx: DatabaseConnection;
+  readonly type: DocumentType;
+  readonly run: RunRow;
+  readonly now: Date;
+  readonly notices: NoticeSpec[];
+  readonly approvers: Set<string>;
+  /** Levels started in this change whose tasks are not written yet: nothing to read for them. */
+  readonly fresh: Set<string>;
+  /** The document, when the change already read it (Gửi duyệt). */
+  document?: Record<string, unknown>;
+  transition?: 'approve' | 'return' | 'reject';
+  /** Who returned it, for the submitter's notice. */
+  returnedBy?: string;
+}
+
+const iso = (value: unknown): string =>
+  value instanceof Date ? value.toISOString() : String(value);
+const isoOrNull = (value: unknown): string | null =>
+  value === null || value === undefined ? null : iso(value);
+const time = (value: unknown): number =>
+  value === null || value === undefined ? Number.NaN : Date.parse(iso(value));
+const json = (value: unknown): unknown =>
+  typeof value === 'string' ? (JSON.parse(value) as unknown) : value;
+const bool = (value: unknown): boolean =>
+  value === true || value === 1 || value === '1' || value === 'true';
+
+function flowOf(row: Record<string, unknown>): FlowRow {
+  return {
+    id: String(row.id),
+    type: String(row.type),
+    title: String(row.title),
+    sort: Number(row.sort),
+    isDefault: bool(row.isDefault),
+    active: bool(row.active),
+    version: Number(row.version),
+    versionId: String(row.versionId),
+    createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt),
+  };
+}
+
+function versionOf(row: Record<string, unknown>): VersionRow {
+  return {
+    id: String(row.id),
+    flowId: String(row.flowId),
+    version: Number(row.version),
+    title: String(row.title),
+    definition: parseFlow(row.definition),
+    savedById: typeof row.savedById === 'string' ? row.savedById : null,
+    savedAt: iso(row.savedAt),
+  };
+}
+
+function runOf(row: Record<string, unknown>): RunRow {
+  return {
+    id: String(row.id),
+    type: String(row.type),
+    recordId: String(row.recordId),
+    round: Number(row.round),
+    number: typeof row.number === 'string' ? row.number : null,
+    flowId: typeof row.flowId === 'string' ? row.flowId : null,
+    flowVersionId:
+      typeof row.flowVersionId === 'string' ? row.flowVersionId : null,
+    flowTitle: typeof row.flowTitle === 'string' ? row.flowTitle : null,
+    state: parseState(row.state),
+    level:
+      row.level === null || row.level === undefined ? null : Number(row.level),
+    status: String(row.status),
+    submitterId: String(row.submitterId),
+    submittedAt: iso(row.submittedAt),
+    endedAt: (row.endedAt as Date | string | null) ?? null,
+    returnedLevel:
+      row.returnedLevel === null || row.returnedLevel === undefined
+        ? null
+        : Number(row.returnedLevel),
+    notifiedAt: isoOrNull(row.notifiedAt),
+  };
+}
+
+function taskOf(row: Record<string, unknown>): TaskRow {
+  return {
+    ...(row as unknown as TaskRow),
+    level: Number(row.level),
+    pass: Number(row.pass),
+  };
+}
+
+const taskPath = (taskId: string) => `/inbox?approvalTask=${taskId}`;
+/** A round I sent, in the Inbox's approval view: `run:<type>:<record>:<run>`, so the page reads its progress at once. */
+const runPath = (run: {
+  readonly id: string;
+  readonly type: string;
+  readonly recordId: string;
+}) =>
+  `/inbox?kind=approval&approvalItem=${encodeURIComponent(`run:${run.type}:${run.recordId}:${run.id}`)}`;
+
+/**
+ * The approval engine (approval.md; build-plan.md, phase 9), behind the process's `ApprovalGate`: the flows an
+ * administrator configures per document type, the run each Gửi duyệt opens with its snapshot of levels and approvers,
+ * the tasks of each person, their decisions and the steps they cause on the document, delegation, deadlines and the
+ * notices. Every change to a run holds the document's registry row and then the run's row until it commits, so two
+ * decisions on one run, or a decision and a Huỷ, take turns.
+ */
+export class ApprovalService implements ApprovalGate {
+  /** Flow versions never change, so one read per process is enough. */
+  private readonly versionCache = new Map<string, VersionRow>();
+
+  constructor(private readonly deps: ApprovalDependencies) {}
+
+  /** The sender of the notices, for the provider's template directory and push hook. */
+  get notifier(): ApprovalNotifier {
+    return this.deps.notifier;
+  }
+
+  private get database() {
+    return this.deps.database;
+  }
+
+  private documentType(key: string): DocumentType {
+    const type = this.deps.registry.get(key);
+    if (!type || type.kind !== 'document')
+      throw new ApprovalError(
+        'DOC_TYPE_NOT_FOUND',
+        `There is no document type ${key}.`,
+      );
+    return type;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Flows (System settings › Quy trình, tab Luồng duyệt)
+  // ---------------------------------------------------------------------------------------------------------------
+
+  private async flowRows(
+    connection: DatabaseConnection,
+    typeKey: string,
+  ): Promise<FlowRow[]> {
+    const rows = await connection.query
+      .selectFrom(APPROVAL_TABLES.flows)
+      .selectAll()
+      .where('type', '=', typeKey)
+      .orderBy('sort')
+      .orderBy('id')
+      .execute<Record<string, unknown>>();
+    return rows.map(flowOf);
+  }
+
+  private async versionsById(
+    connection: DatabaseConnection,
+    ids: readonly string[],
+  ): Promise<Map<string, VersionRow>> {
+    const result = new Map<string, VersionRow>();
+    const missing: string[] = [];
+    for (const id of ids) {
+      const cached = this.versionCache.get(id);
+      if (cached) result.set(id, cached);
+      else missing.push(id);
+    }
+    if (missing.length) {
+      const rows = await connection.query
+        .selectFrom(APPROVAL_TABLES.versions)
+        .selectAll()
+        .where('id', 'in', missing)
+        .execute<Record<string, unknown>>();
+      for (const row of rows) {
+        const version = versionOf(row);
+        this.versionCache.set(version.id, version);
+        result.set(version.id, version);
+      }
+    }
+    return result;
+  }
+
+  /** The flows of a type in the order they are tried, each with its current definition. */
+  async listFlows(typeKey: string): Promise<
+    (FlowRow & {
+      readonly definition: FlowDefinition;
+      readonly levelCount: number;
+    })[]
+  > {
+    this.documentType(typeKey);
+    const connection = this.database.connection();
+    const flows = await this.flowRows(connection, typeKey);
+    const versions = await this.versionsById(
+      connection,
+      flows.map((flow) => flow.versionId),
+    );
+    return flows.map((flow) => {
+      const definition = versions.get(flow.versionId)?.definition ?? {
+        conditions: [],
+        levels: [],
+      };
+      return { ...flow, definition, levelCount: definition.levels.length };
+    });
+  }
+
+  async getFlow(id: string): Promise<
+    FlowRow & {
+      readonly definition: FlowDefinition;
+      readonly versions: readonly Omit<VersionRow, 'definition'>[];
+      readonly used: boolean;
+      readonly refs: FlowRefs;
+    }
+  > {
+    const connection = this.database.connection();
+    const row = await connection.query
+      .selectFrom(APPROVAL_TABLES.flows)
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst<Record<string, unknown>>();
+    if (!row)
+      throw new ApprovalError('FLOW_NOT_FOUND', 'This flow no longer exists.');
+    const flow = flowOf(row);
+    const versions = (
+      await connection.query
+        .selectFrom(APPROVAL_TABLES.versions)
+        .selectAll()
+        .where('flowId', '=', id)
+        .orderBy('version', 'desc')
+        .execute<Record<string, unknown>>()
+    ).map(versionOf);
+    const used = !!(await connection.query
+      .selectFrom(APPROVAL_TABLES.runs)
+      .select(['id'])
+      .where('flowId', '=', id)
+      .limit(1)
+      .executeTakeFirst());
+    const definition = versions.find((version) => version.id === flow.versionId)
+      ?.definition ?? { conditions: [], levels: [] };
+    const savers = await this.names(
+      versions.flatMap((version) =>
+        version.savedById ? [version.savedById] : [],
+      ),
+    );
+    return {
+      ...flow,
+      definition,
+      versions: versions.map(({ definition: _definition, ...rest }) => ({
+        ...rest,
+        savedByName: rest.savedById
+          ? (savers.get(rest.savedById) ?? null)
+          : null,
+      })),
+      used,
+      refs: await this.flowRefs(definition, flow.type),
+    };
+  }
+
+  /**
+   * The names the editor shows for the people and units a definition names by id (user sources, unit sources, the
+   * chain's stop, unit and person conditions), so it reads "Phòng Kế toán" rather than an id.
+   */
+  async flowRefs(
+    definition: FlowDefinition,
+    typeKey: string,
+  ): Promise<FlowRefs> {
+    const userIds = new Set<string>();
+    const unitIds = new Set<string>();
+    const type = this.deps.registry.get(typeKey);
+    const fields = type ? conditionFields(type) : {};
+    const conditions = [
+      ...definition.conditions,
+      ...definition.levels.flatMap((level) => level.conditions),
+    ];
+    for (const condition of conditions) {
+      const values = Array.isArray(condition.value)
+        ? condition.value
+        : condition.value === undefined
+          ? []
+          : [condition.value];
+      for (const value of values)
+        if (typeof value === 'string') {
+          const ref = fields[condition.field]?.ref;
+          if (ref === 'unit') unitIds.add(value);
+          if (ref === 'user') userIds.add(value);
+        }
+    }
+    for (const level of definition.levels)
+      for (const group of level.groups)
+        for (const source of group.sources) {
+          if (source.kind === 'user')
+            for (const id of source.userIds) userIds.add(id);
+          if (source.kind === 'unitHead' || source.kind === 'unitDeputies')
+            unitIds.add(source.unitId);
+          if (source.kind === 'headChain' && source.stopAt)
+            unitIds.add(source.stopAt);
+        }
+    const names = await this.names([...userIds]);
+    const units = unitIds.size
+      ? (await this.deps.organization().snapshot()).units
+      : new Map<string, { readonly title: string }>();
+    return {
+      users: Object.fromEntries(names),
+      units: Object.fromEntries(
+        [...unitIds].flatMap((id) => {
+          const unit = units.get(id);
+          return unit ? [[id, unit.title]] : [];
+        }),
+      ),
+    };
+  }
+
+  async getFlowVersion(
+    flowId: string,
+    version: number,
+  ): Promise<VersionRow & { readonly refs: FlowRefs }> {
+    const row = await this.database
+      .connection()
+      .query.selectFrom(APPROVAL_TABLES.versions)
+      .selectAll()
+      .where('flowId', '=', flowId)
+      .where('version', '=', version)
+      .executeTakeFirst<Record<string, unknown>>();
+    if (!row)
+      throw new ApprovalError(
+        'FLOW_NOT_FOUND',
+        'This flow version does not exist.',
+      );
+    const found = versionOf(row);
+    // A version row does not repeat its flow's type.
+    const type = (
+      await this.database
+        .connection()
+        .query.selectFrom(APPROVAL_TABLES.flows)
+        .select(['type'])
+        .where('id', '=', flowId)
+        .executeTakeFirst<{ type: string }>()
+    )?.type;
+    return {
+      ...found,
+      refs: await this.flowRefs(found.definition, type ?? ''),
+    };
+  }
+
+  private normalize(
+    type: DocumentType,
+    definition: unknown,
+    isDefault: boolean,
+  ): FlowDefinition {
+    try {
+      return normalizeFlow(definition, type, { isDefault });
+    } catch (error) {
+      if (error instanceof FlowDefinitionError)
+        throw new ApprovalError(
+          'FLOW_INVALID',
+          error.message,
+          error.field ? `definition.${error.field}` : 'definition',
+        );
+      throw error;
+    }
+  }
+
+  private async insertVersion(
+    tx: DatabaseConnection,
+    flowId: string,
+    version: number,
+    title: string,
+    definition: FlowDefinition,
+    userId: string,
+  ): Promise<string> {
+    const id = randomUUID();
+    await tx.query
+      .insertInto(APPROVAL_TABLES.versions)
+      .values({
+        id,
+        flowId,
+        version,
+        title,
+        definition: JSON.stringify(definition),
+        savedById: userId,
+        savedAt: new Date(),
+      })
+      .execute();
+    return id;
+  }
+
+  private async insertFlow(
+    tx: DatabaseConnection,
+    input: {
+      readonly type: string;
+      readonly title: string;
+      readonly sort: number;
+      readonly isDefault: boolean;
+      readonly definition: FlowDefinition;
+      readonly userId: string;
+    },
+  ): Promise<string> {
+    const id = randomUUID();
+    const versionId = await this.insertVersion(
+      tx,
+      id,
+      1,
+      input.title,
+      input.definition,
+      input.userId,
+    );
+    const now = new Date();
+    await tx.query
+      .insertInto(APPROVAL_TABLES.flows)
+      .values({
+        id,
+        type: input.type,
+        title: input.title,
+        sort: input.sort,
+        isDefault: input.isDefault,
+        active: true,
+        version: 1,
+        versionId,
+        createdById: input.userId,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .execute();
+    return id;
+  }
+
+  private flowAudit(
+    tx: DatabaseConnection,
+    action: string,
+    flow: {
+      readonly id: string;
+      readonly title: string;
+      readonly type: string;
+    },
+    userId: string,
+    changes: AuditEventInput['changes'],
+  ) {
+    return this.deps.audit()?.record(tx, {
+      category: 'admin',
+      action,
+      objectType: 'approval.flow',
+      objectId: flow.id,
+      objectLabel: `${flow.type}: ${flow.title}`,
+      actor: { type: 'user', id: userId },
+      ...(changes ? { changes } : {}),
+    });
+  }
+
+  /**
+   * A new flow of a type, tried before the default. The type's first flow brings its default along (no conditions, no
+   * levels: documents still approve at once until an administrator gives it levels). Saving `isDefault` edits the
+   * default's levels instead: the default exists once per type.
+   */
+  async createFlow(
+    userId: string,
+    input: {
+      readonly type: string;
+      readonly title: string;
+      readonly definition: unknown;
+    },
+  ): Promise<string> {
+    const type = this.documentType(input.type);
+    const definition = this.normalize(type, input.definition, false);
+    const defaultTitle = await this.defaultTitle();
+    return this.database.connection().transaction(async (tx) => {
+      const flows = await this.flowRows(tx, type.key);
+      if (!flows.some((flow) => flow.isDefault)) {
+        const id = await this.insertFlow(tx, {
+          type: type.key,
+          title: defaultTitle,
+          sort: DEFAULT_SORT,
+          isDefault: true,
+          definition: { conditions: [], levels: [] },
+          userId,
+        });
+        await this.flowAudit(
+          tx,
+          'approval.flowCreate',
+          { id, title: defaultTitle, type: type.key },
+          userId,
+          { details: { isDefault: true, levels: 0 } },
+        );
+      }
+      const sort =
+        Math.max(
+          0,
+          ...flows.filter((flow) => !flow.isDefault).map((flow) => flow.sort),
+        ) + 10;
+      const id = await this.insertFlow(tx, {
+        type: type.key,
+        title: input.title,
+        sort,
+        isDefault: false,
+        definition,
+        userId,
+      });
+      await this.flowAudit(
+        tx,
+        'approval.flowCreate',
+        { id, title: input.title, type: type.key },
+        userId,
+        {
+          details: {
+            levels: definition.levels.length,
+            conditions: definition.conditions.length,
+          },
+        },
+      );
+      return id;
+    });
+  }
+
+  /** The default flow of a type, created (empty) when the type has none yet. */
+  async ensureDefaultFlow(userId: string, typeKey: string): Promise<string> {
+    const type = this.documentType(typeKey);
+    const defaultTitle = await this.defaultTitle();
+    return this.database.connection().transaction(async (tx) => {
+      const found = (await this.flowRows(tx, type.key)).find(
+        (flow) => flow.isDefault,
+      );
+      if (found) return found.id;
+      const id = await this.insertFlow(tx, {
+        type: type.key,
+        title: defaultTitle,
+        sort: DEFAULT_SORT,
+        isDefault: true,
+        definition: { conditions: [], levels: [] },
+        userId,
+      });
+      await this.flowAudit(
+        tx,
+        'approval.flowCreate',
+        { id, title: defaultTitle, type: type.key },
+        userId,
+        { details: { isDefault: true, levels: 0 } },
+      );
+      return id;
+    });
+  }
+
+  private async defaultTitle(): Promise<string> {
+    return (await this.deps.notifier.translator())(
+      'approval.flows.defaultTitle',
+    );
+  }
+
+  /**
+   * Saves a flow. A new definition is a new version ("Mỗi lần quản trị lưu một luồng là tạo một phiên bản mới"); runs
+   * already open keep the version they took. `expectedVersion` is the version the page showed: a newer one is 409.
+   */
+  async updateFlow(
+    userId: string,
+    id: string,
+    input: {
+      readonly title?: string;
+      readonly active?: boolean;
+      readonly definition?: unknown;
+      readonly expectedVersion: number;
+    },
+  ): Promise<{ readonly version: number }> {
+    const current = await this.getFlow(id);
+    const type = this.documentType(current.type);
+    if (current.isDefault && input.active === false)
+      throw new ApprovalError(
+        'FLOW_DEFAULT',
+        'The default flow is always in use.',
+        'active',
+      );
+    const definition =
+      input.definition === undefined
+        ? undefined
+        : this.normalize(type, input.definition, current.isDefault);
+    return this.database.connection().transaction(async (tx) => {
+      const row = await tx.query
+        .selectFrom(APPROVAL_TABLES.flows)
+        .selectAll()
+        .where('id', '=', id)
+        .executeTakeFirst<Record<string, unknown>>();
+      if (!row)
+        throw new ApprovalError(
+          'FLOW_NOT_FOUND',
+          'This flow no longer exists.',
+        );
+      const flow = flowOf(row);
+      if (flow.version !== input.expectedVersion)
+        throw new ApprovalError(
+          'FLOW_CONFLICT',
+          'The flow was changed meanwhile. Reload it.',
+        );
+      const title = input.title?.trim() || flow.title;
+      const before = this.versionCache.get(flow.versionId)?.definition;
+      let version = flow.version;
+      let versionId = flow.versionId;
+      if (definition || title !== flow.title) {
+        version += 1;
+        versionId = await this.insertVersion(
+          tx,
+          id,
+          version,
+          title,
+          definition ?? before ?? current.definition,
+          userId,
+        );
+      }
+      const active = input.active ?? flow.active;
+      const updated = await tx.query
+        .updateTable(APPROVAL_TABLES.flows)
+        .set({ title, active, version, versionId, updatedAt: new Date() })
+        .where('id', '=', id)
+        .where('version', '=', flow.version)
+        .execute();
+      if ((updated.updatedCount ?? 1) === 0)
+        throw new ApprovalError(
+          'FLOW_CONFLICT',
+          'The flow was changed meanwhile. Reload it.',
+        );
+      const fields: Record<string, { from: unknown; to: unknown }> = {};
+      if (title !== flow.title) fields.title = { from: flow.title, to: title };
+      if (active !== flow.active)
+        fields.active = { from: flow.active, to: active };
+      await this.flowAudit(
+        tx,
+        'approval.flowUpdate',
+        { id, title, type: flow.type },
+        userId,
+        {
+          fields,
+          details: {
+            version,
+            previous: flow.version,
+            ...(definition
+              ? {
+                  levels: {
+                    from: current.definition.levels.length,
+                    to: definition.levels.length,
+                  },
+                }
+              : {}),
+          },
+        },
+      );
+      return { version };
+    });
+  }
+
+  /** The order flows are tried in: every flow of the type but the default, each once. */
+  async orderFlows(
+    userId: string,
+    typeKey: string,
+    ids: readonly string[],
+  ): Promise<void> {
+    const type = this.documentType(typeKey);
+    await this.database.connection().transaction(async (tx) => {
+      const flows = (await this.flowRows(tx, type.key)).filter(
+        (flow) => !flow.isDefault,
+      );
+      const known = new Set(flows.map((flow) => flow.id));
+      if (
+        ids.length !== flows.length ||
+        new Set(ids).size !== ids.length ||
+        ids.some((id) => !known.has(id))
+      )
+        throw new ApprovalError(
+          'FLOW_ORDER_INVALID',
+          'List every flow of the type except the default, each once.',
+          'ids',
+        );
+      for (const [index, id] of ids.entries())
+        await tx.query
+          .updateTable(APPROVAL_TABLES.flows)
+          .set({ sort: (index + 1) * 10, updatedAt: new Date() })
+          .where('id', '=', id)
+          .execute();
+      await this.deps.audit()?.record(tx, {
+        category: 'admin',
+        action: 'approval.flowOrder',
+        objectType: 'approval.flow',
+        objectId: type.key,
+        objectLabel: type.key,
+        actor: { type: 'user', id: userId },
+        changes: {
+          details: {
+            from: flows.map((flow) => flow.id),
+            to: [...ids],
+          },
+        },
+      });
+    });
+  }
+
+  /** A flow never used is deleted; one that ran is turned off instead. The default stays. */
+  async deleteFlow(userId: string, id: string): Promise<void> {
+    const flow = await this.getFlow(id);
+    if (flow.isDefault)
+      throw new ApprovalError('FLOW_DEFAULT', 'The default flow stays.');
+    if (flow.used)
+      throw new ApprovalError(
+        'FLOW_USED',
+        'Documents went through this flow; turn it off instead.',
+      );
+    await this.database.connection().transaction(async (tx) => {
+      await tx.query
+        .deleteFrom(APPROVAL_TABLES.versions)
+        .where('flowId', '=', id)
+        .execute();
+      await tx.query
+        .deleteFrom(APPROVAL_TABLES.flows)
+        .where('id', '=', id)
+        .execute();
+      await this.flowAudit(tx, 'approval.flowDelete', flow, userId, {
+        details: { version: flow.version },
+      });
+    });
+  }
+
+  async flowsOf(typeKey: string): Promise<readonly ApprovalFlowSummary[]> {
+    if (!this.deps.registry.get(typeKey)) return [];
+    return (await this.flowRows(this.database.connection(), typeKey)).map(
+      (flow) => ({ id: flow.id, title: flow.title, active: flow.active }),
+    );
+  }
+
+  /** "Xác nhận" while no flow in use has a level: then Gửi duyệt approves at once whatever the document holds. */
+  async submitLabel(typeKey: string): Promise<'submit' | 'confirm'> {
+    if (!this.deps.registry.get(typeKey)) return 'confirm';
+    const flows = await this.listFlows(typeKey);
+    return flows.some((flow) => flow.active && flow.levelCount > 0)
+      ? 'submit'
+      : 'confirm';
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Gửi duyệt: plan before the transaction, open the run inside it
+  // ---------------------------------------------------------------------------------------------------------------
+
+  private async eligibility(
+    ids: readonly string[],
+  ): Promise<(userId: string) => boolean> {
+    const users = this.deps.users();
+    if (!users) return () => true;
+    const unique = [...new Set(ids)];
+    const enabled = new Set<string>();
+    for (let at = 0; at < unique.length; at += 100) {
+      const page = await users.list({
+        userIds: unique.slice(at, at + 100),
+        pageSize: 100,
+        kind: 'person',
+      });
+      for (const user of page.items) if (!user.disabledAt) enabled.add(user.id);
+    }
+    return (id) => enabled.has(id);
+  }
+
+  private async latestRun(
+    connection: DatabaseConnection,
+    typeKey: string,
+    recordId: string,
+  ): Promise<RunRow | undefined> {
+    const row = await connection.query
+      .selectFrom(APPROVAL_TABLES.runs)
+      .selectAll()
+      .where('type', '=', typeKey)
+      .where('recordId', '=', recordId)
+      .orderBy('round', 'desc')
+      .limit(1)
+      .executeTakeFirst<Record<string, unknown>>();
+    return row ? runOf(row) : undefined;
+  }
+
+  /**
+   * Which flow applies, which of its levels, and who approves at each (approval.md, "Chọn luồng", "Điều kiện xét lúc
+   * nào", "Chụp luồng"). A resubmission after a level set to "tới thẳng cấp này" returned it keeps the flow version
+   * and the levels before that one as they were. Reads through the root connection: it runs before the transaction.
+   */
+  async prepareSubmit(input: {
+    readonly type: string;
+    readonly record: Readonly<Record<string, unknown>>;
+    readonly userId: string;
+  }): Promise<ApprovalPlan> {
+    const type = this.deps.registry.get(input.type);
+    const recordId = String(input.record.id);
+    if (!type || type.kind !== 'document')
+      return { target: 'approved', approval: null };
+    const connection = this.database.connection();
+    const flows = (await this.flowRows(connection, type.key)).filter(
+      (flow) => flow.active,
+    );
+    if (!flows.length) return { target: 'approved', approval: null };
+    const snapshot = await this.deps.organization().snapshot();
+    const previous = await this.latestRun(connection, type.key, recordId);
+    let resumeAt: number | undefined;
+    let chosen:
+      { flow: RunState['flow']; definition: FlowDefinition } | undefined;
+    if (
+      previous &&
+      previous.status === 'returned' &&
+      previous.returnedLevel !== null &&
+      previous.flowVersionId &&
+      previous.state.levels[previous.returnedLevel]?.resubmit === 'resume'
+    ) {
+      const version = (
+        await this.versionsById(connection, [previous.flowVersionId])
+      ).get(previous.flowVersionId);
+      if (version) {
+        resumeAt = previous.returnedLevel;
+        chosen = { flow: previous.state.flow, definition: version.definition };
+      }
+    }
+    if (!chosen) {
+      const versions = await this.versionsById(
+        connection,
+        flows.map((flow) => flow.versionId),
+      );
+      for (const flow of flows) {
+        const version = versions.get(flow.versionId);
+        if (!version) continue;
+        if (
+          flow.isDefault ||
+          conditionsHold(version.definition.conditions, input.record, snapshot)
+        ) {
+          chosen = {
+            flow: {
+              id: flow.id,
+              title: flow.title,
+              version: flow.version,
+              versionId: flow.versionId,
+            },
+            definition: version.definition,
+          };
+          break;
+        }
+      }
+    }
+    if (!chosen) return { target: 'approved', approval: null };
+    const holders = new Map<string, Promise<ReadonlySet<string>>>();
+    const context = {
+      snapshot,
+      record: input.record,
+      submitterId: input.userId,
+      holders: (role: string) => {
+        let found = holders.get(role);
+        if (!found) {
+          found = roleHolders(this.deps.authz(), snapshot, role);
+          holders.set(role, found);
+        }
+        return found;
+      },
+    };
+    const definitions = chosen.definition.levels;
+    // One directory read for everybody any running level could name.
+    const candidates: string[] = [];
+    for (const [index, level] of definitions.entries())
+      if (
+        (resumeAt === undefined || index >= resumeAt) &&
+        conditionsHold(level.conditions, input.record, snapshot)
+      )
+        for (const group of level.groups)
+          candidates.push(...(await candidatesOf(group, context)));
+    const eligible = await this.eligibility(candidates);
+    const levels: RunLevel[] = [];
+    for (const [index, definition] of definitions.entries()) {
+      if (resumeAt !== undefined && index < resumeAt) {
+        const before = previous!.state.levels[index];
+        levels.push(
+          before
+            ? {
+                ...before,
+                status: before.status === 'skipped' ? 'skipped' : 'carried',
+              }
+            : levelOf(definition, index, [], 'skipped', 'condition'),
+        );
+        continue;
+      }
+      if (!conditionsHold(definition.conditions, input.record, snapshot)) {
+        levels.push(levelOf(definition, index, [], 'skipped', 'condition'));
+        continue;
+      }
+      const groups: RunGroup[] = [];
+      for (const [g, group] of definition.groups.entries()) {
+        const members = await groupMembers(group, context, eligible);
+        if (!members.length && group.whenEmpty === 'error')
+          throw new DocumentError(
+            'APPROVERS_NOT_FOUND',
+            `Level “${definition.title}”, group ${g + 1}: nobody can approve it.`,
+          );
+        groups.push({
+          index: g,
+          ...(group.title ? { title: group.title } : {}),
+          mode: group.mode,
+          ...(group.quorum !== undefined ? { quorum: group.quorum } : {}),
+          members,
+          status: members.length ? 'open' : 'skipped',
+        });
+      }
+      if (groups.every((group) => group.status === 'skipped')) {
+        if (definition.whenEmpty === 'error')
+          throw new DocumentError(
+            'APPROVERS_NOT_FOUND',
+            `Level “${definition.title}”: nobody can approve it.`,
+          );
+        levels.push(levelOf(definition, index, groups, 'skipped', 'empty'));
+        continue;
+      }
+      levels.push(levelOf(definition, index, groups, 'waiting'));
+    }
+    return {
+      target: levels.some((level) => level.status === 'waiting')
+        ? 'review'
+        : 'approved',
+      approval: {
+        type: type.key,
+        recordId,
+        submitterId: input.userId,
+        updatedAt: isoOrNull(input.record.updatedAt),
+        number:
+          typeof input.record.number === 'string' ? input.record.number : null,
+        round: (previous?.round ?? 0) + 1,
+        flow: chosen.flow,
+        levels,
+      },
+    };
+  }
+
+  /** Writes the run Gửi duyệt planned, in its transaction, and starts its first level. */
+  async openRun(
+    tx: DatabaseConnection,
+    plan: SubmitPlan,
+    step: {
+      readonly type: string;
+      readonly id: string;
+      readonly userId: string;
+    },
+  ): Promise<void> {
+    const approval = (plan as ApprovalPlan).approval;
+    if (!approval) return;
+    const type = this.documentType(step.type);
+    const document = await tx.query
+      .selectFrom(type.collection)
+      .selectAll()
+      .where('id', '=', step.id)
+      .executeTakeFirst<Record<string, unknown>>();
+    // The plan read the document before the transaction: an edit in between would make its conditions stale.
+    if (!document || isoOrNull(document.updatedAt) !== approval.updatedAt)
+      throw new DocumentError(
+        'CONFLICT',
+        'The document changed meanwhile; reload it.',
+      );
+    const now = new Date();
+    const running = plan.target === 'review';
+    const run: RunRow = {
+      id: randomUUID(),
+      type: type.key,
+      recordId: step.id,
+      round: approval.round,
+      number:
+        typeof document.number === 'string' ? document.number : approval.number,
+      flowId: approval.flow.id,
+      flowVersionId: approval.flow.versionId,
+      flowTitle: approval.flow.title,
+      state: { flow: approval.flow, levels: approval.levels },
+      level: null,
+      status: running ? 'running' : 'approved',
+      submitterId: step.userId,
+      submittedAt: now.toISOString(),
+      endedAt: running ? null : now,
+      returnedLevel: null,
+      notifiedAt: running ? null : now.toISOString(),
+    };
+    await tx.query
+      .insertInto(APPROVAL_TABLES.runs)
+      .values({
+        ...run,
+        state: JSON.stringify(run.state),
+        submittedAt: now,
+        // Approved at once: nobody to tell.
+        notifiedAt: running ? null : now,
+      })
+      .execute();
+    if (!running) return;
+    const work = this.work(tx, type, run, now);
+    work.document = document;
+    const first = run.state.levels.find((level) => level.status === 'waiting');
+    this.activate(work, first!);
+    await this.progress(work);
+    await this.finish(work);
+  }
+
+  /** Rút lại: only the submitter, and only while nobody at any level decided (approval.md, "Luật chung"). */
+  async guard(
+    connection: DatabaseConnection,
+    step: {
+      readonly type: string;
+      readonly id: string;
+      readonly transition: string;
+      readonly actorId: string;
+    },
+  ): Promise<true | { readonly code: string; readonly message: string }> {
+    if (step.transition !== 'withdraw') return true;
+    const run = await this.latestRun(connection, step.type, step.id);
+    if (!run || run.status !== 'running') return true;
+    if (run.submitterId !== step.actorId)
+      return {
+        code: 'NOT_SUBMITTER',
+        message: 'Only the person who sent it may withdraw it.',
+      };
+    const decided = await connection.query
+      .selectFrom(APPROVAL_TABLES.tasks)
+      .select(['id'])
+      .where('runId', '=', run.id)
+      .where('status', 'in', ['approved', 'rejected'])
+      .limit(1)
+      .executeTakeFirst();
+    return decided
+      ? {
+          code: 'APPROVAL_DECIDED',
+          message:
+            'Someone has decided already; it can no longer be withdrawn.',
+        }
+      : true;
+  }
+
+  /** Rút lại and Huỷ while the run is open end it: its open tasks become "Không cần quyết", or "Đã huỷ" on Huỷ. */
+  async afterStep(
+    tx: DatabaseConnection,
+    step: {
+      readonly type: string;
+      readonly id: string;
+      readonly transition: string;
+      readonly from: string | null;
+      readonly to: string;
+    },
+  ): Promise<void> {
+    if (step.transition !== 'withdraw' && step.transition !== 'cancel') return;
+    if (step.from !== 'review') return;
+    const run = await this.latestRun(tx, step.type, step.id);
+    if (!run || run.status !== 'running') return;
+    await this.lockRun(tx, run.id);
+    const withdrawn = step.transition === 'withdraw';
+    await this.closeOpen(tx, run.id, withdrawn ? 'notNeeded' : 'cancelled');
+    const level = run.level === null ? undefined : run.state.levels[run.level];
+    if (level && level.status === 'active') level.status = 'waiting';
+    await tx.query
+      .updateTable(APPROVAL_TABLES.runs)
+      .set({
+        status: withdrawn ? 'withdrawn' : 'cancelled',
+        level: null,
+        endedAt: new Date(),
+        state: JSON.stringify(run.state),
+      })
+      .where('id', '=', run.id)
+      .execute();
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The engine: levels, groups, tasks
+  // ---------------------------------------------------------------------------------------------------------------
+
+  private work(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    run: RunRow,
+    now: Date,
+  ): Work {
+    return {
+      tx,
+      type,
+      run,
+      now,
+      notices: [],
+      approvers: new Set(),
+      fresh: new Set(),
+    };
+  }
+
+  private async lockRun(tx: DatabaseConnection, runId: string): Promise<void> {
+    if (tx.dialect === 'sqlite') return;
+    const knex = await tx.client<Knex>();
+    await knex(RUNS_TABLE).select('id').where('id', runId).forUpdate();
+  }
+
+  /**
+   * Runs `change` on a run inside one transaction: the document's registry row, then the run's row, are locked first,
+   * and the run is read again under the lock. What the change decided is written back, the document moved, and the
+   * notices sent once it commits.
+   */
+  private async withRun<T>(
+    head: {
+      readonly runId: string;
+      readonly type: string;
+      readonly recordId: string;
+    },
+    change: (work: Work) => Promise<T>,
+  ): Promise<T> {
+    const type = this.documentType(head.type);
+    return this.database.connection().transaction(async (tx) => {
+      await this.deps.engine().lock(tx, [docKey(type.key, head.recordId)]);
+      await this.lockRun(tx, head.runId);
+      const row = await tx.query
+        .selectFrom(APPROVAL_TABLES.runs)
+        .selectAll()
+        .where('id', '=', head.runId)
+        .executeTakeFirst<Record<string, unknown>>();
+      if (!row)
+        throw new ApprovalError(
+          'TASK_NOT_FOUND',
+          'This task no longer exists.',
+        );
+      const work = this.work(tx, type, runOf(row), new Date());
+      const result = await change(work);
+      await this.finish(work);
+      return result;
+    });
+  }
+
+  private async levelTasks(work: Work, level: RunLevel): Promise<TaskRow[]> {
+    if (work.fresh.has(`${level.index}:${level.pass}`)) return [];
+    const rows = await work.tx.query
+      .selectFrom(APPROVAL_TABLES.tasks)
+      .selectAll()
+      .where('runId', '=', work.run.id)
+      .where('level', '=', level.index)
+      .where('pass', '=', level.pass)
+      .orderBy('createdAt')
+      .orderBy('id')
+      .execute<Record<string, unknown>>();
+    return rows.map(taskOf);
+  }
+
+  private activate(work: Work, level: RunLevel): void {
+    level.status = 'active';
+    level.pass += 1;
+    level.approved = [];
+    for (const group of level.groups)
+      if (group.members.length) group.status = 'open';
+    work.run.level = level.index;
+    work.fresh.add(`${level.index}:${level.pass}`);
+  }
+
+  /** Who each person's new tasks go to now: their delegate, one step, unless the delegate sent the document. */
+  private async delegates(
+    work: Work,
+    userIds: readonly string[],
+  ): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    if (!userIds.length) return result;
+    const rows = await work.tx.query
+      .selectFrom(APPROVAL_TABLES.delegations)
+      .select(['fromUserId', 'toUserId', 'types', 'createdAt'])
+      .where('fromUserId', 'in', [...new Set(userIds)])
+      .where('cancelledAt', 'is', null)
+      .where('startsAt', '<=', work.now)
+      .where('endsAt', '>', work.now)
+      .orderBy('createdAt')
+      .execute<Record<string, unknown>>();
+    for (const row of rows) {
+      const types = json(row.types);
+      if (Array.isArray(types) && !types.includes(work.type.key)) continue;
+      const to = String(row.toUserId);
+      // "Vẫn giữ luật không tự duyệt. Nếu X chính là người gửi chứng từ thì việc giữ lại cho người uỷ quyền."
+      if (to === work.run.submitterId) continue;
+      result.set(String(row.fromUserId), to);
+    }
+    return result;
+  }
+
+  private replaceMember(level: RunLevel, from: string, to: string): void {
+    for (const group of level.groups) {
+      const at = group.members.indexOf(from);
+      if (at < 0) continue;
+      if (group.members.includes(to)) group.members.splice(at, 1);
+      else group.members[at] = to;
+    }
+  }
+
+  private approvedBefore(work: Work, level: RunLevel): Set<string> {
+    const result = new Set<string>();
+    for (const other of work.run.state.levels)
+      if (
+        other.index < level.index &&
+        (other.status === 'passed' || other.status === 'carried')
+      )
+        for (const id of other.approved) result.add(id);
+    return result;
+  }
+
+  /**
+   * Creates tasks at a level: delegation applied (approval.md, "Uỷ quyền duyệt"), a person who approved an earlier
+   * level approved at once ("Người duyệt trùng"), the reminder and deadline of the level set, and the notice staged.
+   */
+  private async createTasks(
+    work: Work,
+    level: RunLevel,
+    entries: readonly {
+      readonly assigneeId: string;
+      readonly kind: string;
+      readonly parentId?: string;
+      readonly addedById?: string;
+      readonly status?: 'queued';
+      readonly delegatedFromId?: string;
+    }[],
+    existing: readonly TaskRow[],
+  ): Promise<TaskRow[]> {
+    if (!entries.length) return [];
+    const delegates = await this.delegates(
+      work,
+      entries
+        .filter((entry) => !entry.delegatedFromId)
+        .map((entry) => entry.assigneeId),
+    );
+    const approvedBefore = this.approvedBefore(work, level);
+    const holders = new Set(
+      existing
+        .filter(
+          (task) =>
+            (MEMBER_KINDS as readonly string[]).includes(task.kind) &&
+            task.status !== 'transferred',
+        )
+        .map((task) => task.assigneeId),
+    );
+    const created: TaskRow[] = [];
+    for (const entry of entries) {
+      let assigneeId = entry.assigneeId;
+      let delegatedFromId = entry.delegatedFromId ?? null;
+      const delegate = delegates.get(assigneeId);
+      if (delegate && !entry.delegatedFromId) {
+        delegatedFromId = assigneeId;
+        if ((MEMBER_KINDS as readonly string[]).includes(entry.kind))
+          this.replaceMember(level, assigneeId, delegate);
+        assigneeId = delegate;
+      }
+      const member = (MEMBER_KINDS as readonly string[]).includes(entry.kind);
+      if (member && holders.has(assigneeId)) continue;
+      if (member) holders.add(assigneeId);
+      const auto =
+        member && approvedBefore.has(assigneeId) ? 'previousLevel' : null;
+      const status = auto ? 'approved' : (entry.status ?? 'pending');
+      const due = status === 'pending';
+      const task: TaskRow = {
+        id: randomUUID(),
+        runId: work.run.id,
+        type: work.type.key,
+        recordId: work.run.recordId,
+        level: level.index,
+        pass: level.pass,
+        assigneeId,
+        kind: entry.kind,
+        parentId: entry.parentId ?? null,
+        addedById: entry.addedById ?? null,
+        delegatedFromId,
+        status,
+        comment: null,
+        auto,
+        decidedAt: auto ? work.now : null,
+        dueAt:
+          due && level.dueAfterHours !== null
+            ? new Date(work.now.getTime() + level.dueAfterHours * HOUR_MS)
+            : null,
+        remindAt:
+          due && level.remindAfterHours !== null
+            ? new Date(work.now.getTime() + level.remindAfterHours * HOUR_MS)
+            : null,
+        remindedAt: null,
+        overdueHandledAt: null,
+        notifiedAt: null,
+        createdAt: work.now,
+      };
+      created.push(task);
+      work.approvers.add(assigneeId);
+      if (status === 'pending') this.stageTask(work, task);
+    }
+    if (created.length) {
+      await work.tx.query
+        .insertInto(APPROVAL_TABLES.tasks)
+        .values(created.map((task) => ({ ...task })))
+        .execute();
+      work.fresh.delete(`${level.index}:${level.pass}`);
+    }
+    return created;
+  }
+
+  private stageTask(work: Work, task: TaskRow): void {
+    const kind: NoticeKind =
+      task.kind === 'consult'
+        ? 'consulted'
+        : task.kind === 'original'
+          ? 'assigned'
+          : 'forwarded';
+    work.notices.push({
+      key: `approval:task:${task.id}`,
+      kind,
+      userId: task.assigneeId,
+      type: work.type.key,
+      number: work.run.number,
+      submitterId: work.run.submitterId,
+      ...(task.addedById ? { actorId: task.addedById } : {}),
+      ...(task.delegatedFromId ? { fromId: task.delegatedFromId } : {}),
+      path: taskPath(task.id),
+      taskId: task.id,
+    });
+  }
+
+  /** The tasks a level owes now: every member of an open group, or the next of a sequential one. */
+  private async ensureTasks(
+    work: Work,
+    level: RunLevel,
+    tasks: readonly TaskRow[],
+  ): Promise<TaskRow[]> {
+    const wanted: string[] = [];
+    for (const group of level.groups) {
+      if (group.status !== 'open') continue;
+      const members =
+        group.mode === 'sequential'
+          ? [activeMember(group, tasks)].filter(
+              (id): id is string => id !== undefined,
+            )
+          : group.members;
+      for (const member of members)
+        if (decisionOf(member, tasks) === 'none' && !wanted.includes(member))
+          wanted.push(member);
+    }
+    return this.createTasks(
+      work,
+      level,
+      wanted.map((assigneeId) => ({ assigneeId, kind: 'original' })),
+      tasks,
+    );
+  }
+
+  private async setStatus(
+    work: Work,
+    ids: readonly string[],
+    status: string,
+  ): Promise<void> {
+    if (!ids.length) return;
+    await work.tx.query
+      .updateTable(APPROVAL_TABLES.tasks)
+      .set({ status, decidedAt: work.now })
+      .where('id', 'in', [...ids])
+      .execute();
+  }
+
+  /** Every open task of a run, ended: "Không cần quyết", or "Đã huỷ" when the document is cancelled. */
+  private async closeOpen(
+    tx: DatabaseConnection,
+    runId: string,
+    status: 'notNeeded' | 'cancelled',
+    level?: { readonly index: number; readonly pass: number },
+  ): Promise<void> {
+    let query = tx.query
+      .updateTable(APPROVAL_TABLES.tasks)
+      .set({ status, decidedAt: new Date() })
+      .where('runId', '=', runId)
+      .where('status', 'in', [...OPEN_TASK]);
+    if (level)
+      query = query
+        .where('level', '=', level.index)
+        .where('pass', '=', level.pass);
+    await query.execute();
+  }
+
+  /**
+   * Moves the run on from where its tasks are (approval.md, "Luật của nhóm"): a group passes or fails by its mode, a
+   * level passes when every group passed and fails as soon as one cannot pass any more; a passed level hands over to
+   * the next level that applies, the last one approves the document; a failed one returns it as the level says.
+   */
+  private async progress(work: Work, returnTo?: number | 'submitter') {
+    for (let guard = 0; guard < 200; guard += 1) {
+      if (work.run.status !== 'running' || work.run.level === null) return;
+      const level = work.run.state.levels[work.run.level];
+      const outcome = await this.evaluate(work, level);
+      if (outcome === 'open') return;
+      if (outcome === 'passed') {
+        const tasks = await this.levelTasks(work, level);
+        level.status = 'passed';
+        level.approved = [
+          ...new Set(
+            tasks
+              .filter(
+                (task) => task.status === 'approved' && task.kind !== 'consult',
+              )
+              .map((task) => task.assigneeId),
+          ),
+        ];
+        await this.closeOpen(work.tx, work.run.id, 'notNeeded', level);
+        const next = work.run.state.levels.find(
+          (other) => other.index > level.index && other.status === 'waiting',
+        );
+        if (next) {
+          this.activate(work, next);
+          continue;
+        }
+        work.run.status = 'approved';
+        work.run.level = null;
+        work.run.endedAt = work.now;
+        work.transition = 'approve';
+        work.notices.push({
+          key: `approval:run:${work.run.id}:approved`,
+          kind: 'approved',
+          userId: work.run.submitterId,
+          type: work.type.key,
+          number: work.run.number,
+          submitterId: work.run.submitterId,
+          path: runPath(work.run),
+          runId: work.run.id,
+        });
+        return;
+      }
+      if (!(await this.rejectLevel(work, level, returnTo))) return;
+      returnTo = undefined;
+    }
+  }
+
+  /** One pass over a level's groups; creates the tasks it owes and ends those no longer needed. */
+  private async evaluate(
+    work: Work,
+    level: RunLevel,
+  ): Promise<'passed' | 'rejected' | 'open'> {
+    for (let guard = 0; guard < 50; guard += 1) {
+      const tasks = await this.levelTasks(work, level);
+      let open = false;
+      for (const group of level.groups) {
+        if (group.status === 'skipped' || !group.members.length) {
+          group.status = 'skipped';
+          continue;
+        }
+        const outcome = groupOutcome(
+          group,
+          group.members.map((member) => decisionOf(member, tasks)),
+        );
+        group.status = outcome;
+        if (outcome === 'rejected') return 'rejected';
+        if (outcome === 'open') open = true;
+      }
+      if (!open) return 'passed';
+      const created = await this.ensureTasks(work, level, tasks);
+      // "Nhóm qua sớm thì việc của người còn chờ trong nhóm sang Không cần quyết", unless another open group needs them.
+      const needed = new Set(
+        level.groups
+          .filter((group) => group.status === 'open')
+          .flatMap((group) => group.members),
+      );
+      const stale = tasks.filter(
+        (task) =>
+          (OPEN_TASK as readonly string[]).includes(task.status) &&
+          (MEMBER_KINDS as readonly string[]).includes(task.kind) &&
+          !needed.has(task.assigneeId),
+      );
+      const staleIds = new Set(stale.map((task) => task.id));
+      const children = tasks.filter(
+        (task) =>
+          task.parentId !== null &&
+          staleIds.has(task.parentId) &&
+          (OPEN_TASK as readonly string[]).includes(task.status),
+      );
+      await this.setStatus(
+        work,
+        [...staleIds, ...children.map((task) => task.id)],
+        'notNeeded',
+      );
+      if (!created.some((task) => task.auto)) return 'open';
+    }
+    return 'open';
+  }
+
+  /** "Khi từ chối thì trả về"; true when the run goes on at an earlier level. */
+  private async rejectLevel(
+    work: Work,
+    level: RunLevel,
+    returnTo?: number | 'submitter',
+  ): Promise<boolean> {
+    level.status = 'rejected';
+    if (level.returnTo === 'end') {
+      await this.closeOpen(work.tx, work.run.id, 'cancelled');
+      work.run.status = 'rejected';
+      work.run.level = null;
+      work.run.endedAt = work.now;
+      work.transition = 'reject';
+      return false;
+    }
+    await this.closeOpen(work.tx, work.run.id, 'notNeeded', level);
+    const passed = (other: RunLevel) =>
+      other.index < level.index &&
+      (other.status === 'passed' || other.status === 'carried');
+    let target: RunLevel | undefined;
+    if (level.returnTo === 'previous')
+      target = work.run.state.levels.filter(passed).at(-1);
+    else if (level.returnTo === 'choose' && typeof returnTo === 'number')
+      target = work.run.state.levels.find(
+        (other) => other.index === returnTo && passed(other),
+      );
+    if (!target) {
+      work.run.status = 'returned';
+      work.run.returnedLevel = level.index;
+      work.run.level = null;
+      work.run.endedAt = work.now;
+      work.transition = 'return';
+      work.notices.push({
+        key: `approval:run:${work.run.id}:returned`,
+        kind: 'returned',
+        userId: work.run.submitterId,
+        type: work.type.key,
+        number: work.run.number,
+        submitterId: work.run.submitterId,
+        ...(work.returnedBy ? { actorId: work.returnedBy } : {}),
+        path: runPath(work.run),
+        runId: work.run.id,
+      });
+      return false;
+    }
+    for (const other of work.run.state.levels)
+      if (
+        other.index >= target.index &&
+        other.index <= level.index &&
+        other.status !== 'skipped'
+      ) {
+        other.status = 'waiting';
+        other.approved = [];
+      }
+    this.activate(work, target);
+    return true;
+  }
+
+  /** Writes the run back, adds the new approvers to the document's view list, moves the document, schedules notices. */
+  private async finish(work: Work): Promise<void> {
+    await work.tx.query
+      .updateTable(APPROVAL_TABLES.runs)
+      .set({
+        state: JSON.stringify(work.run.state),
+        level: work.run.level,
+        status: work.run.status,
+        endedAt: work.run.endedAt,
+        returnedLevel: work.run.returnedLevel,
+      })
+      .where('id', '=', work.run.id)
+      .execute();
+    if (work.approvers.size || work.transition) {
+      const document =
+        work.document ??
+        (await work.tx.query
+          .selectFrom(work.type.collection)
+          .selectAll()
+          .where('id', '=', work.run.recordId)
+          .executeTakeFirst<Record<string, unknown>>());
+      if (document && work.approvers.size) {
+        // "Người đang hoặc đã được giao duyệt tự động xem được chứng từ": the list only grows.
+        const current = fromTokens(document.approverUsers);
+        const next = toTokens([...current, ...work.approvers]);
+        if (next !== (document.approverUsers ?? ''))
+          await work.tx.query
+            .updateTable(work.type.collection)
+            .set({ approverUsers: next })
+            .where('id', '=', work.run.recordId)
+            .execute();
+      }
+      if (document && work.transition)
+        await this.deps
+          .engine()
+          .fire(work.tx, work.type, document, work.transition, {
+            actor: SYSTEM_ACTOR,
+            input: { approvalRun: work.run.id },
+          });
+    }
+    const notices = work.notices.splice(0);
+    if (notices.length)
+      work.tx.afterCommit(async () => {
+        await this.deliver(notices);
+      });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // What an approver does (approval.md, "Thao tác của người duyệt")
+  // ---------------------------------------------------------------------------------------------------------------
+
+  private async taskHead(taskId: string): Promise<TaskRow | undefined> {
+    const row = await this.database
+      .connection()
+      .query.selectFrom(APPROVAL_TABLES.tasks)
+      .selectAll()
+      .where('id', '=', taskId)
+      .executeTakeFirst<Record<string, unknown>>();
+    return row ? taskOf(row) : undefined;
+  }
+
+  /** The caller's own task; anybody else's reads as not found ("Server kiểm theo việc duyệt, không theo vai trò"). */
+  private async ownTask(userId: string, taskId: string): Promise<TaskRow> {
+    const task = await this.taskHead(taskId);
+    if (!task || task.assigneeId !== userId)
+      throw new ApprovalError('TASK_NOT_FOUND', 'This task is not yours.');
+    return task;
+  }
+
+  /** The task read again under the run's lock, still pending at the level running now. */
+  private async liveTask(
+    work: Work,
+    taskId: string,
+    statuses: readonly string[] = ['pending'],
+  ): Promise<{ task: TaskRow; level: RunLevel }> {
+    const row = await work.tx.query
+      .selectFrom(APPROVAL_TABLES.tasks)
+      .selectAll()
+      .where('id', '=', taskId)
+      .executeTakeFirst<Record<string, unknown>>();
+    const task = row ? taskOf(row) : undefined;
+    const level =
+      work.run.level === null
+        ? undefined
+        : work.run.state.levels[work.run.level];
+    if (
+      !task ||
+      !level ||
+      work.run.status !== 'running' ||
+      !statuses.includes(task.status) ||
+      task.level !== level.index ||
+      task.pass !== level.pass
+    )
+      throw new ApprovalError(
+        'TASK_NOT_PENDING',
+        'This task has been decided or is no longer needed.',
+      );
+    return { task, level };
+  }
+
+  private async markTask(
+    work: Work,
+    task: TaskRow,
+    status: string,
+    comment: string | null,
+    auto: string | null = null,
+  ): Promise<void> {
+    const result = await work.tx.query
+      .updateTable(APPROVAL_TABLES.tasks)
+      .set({
+        status,
+        comment,
+        decidedAt: work.now,
+        ...(auto ? { auto } : {}),
+      })
+      .where('id', '=', task.id)
+      .where('status', '=', task.status)
+      .execute();
+    // Two clicks on one task: the second finds it decided ("chỉ một lần có hiệu lực").
+    if ((result.updatedCount ?? 1) === 0)
+      throw new ApprovalError(
+        'TASK_NOT_PENDING',
+        'This task has been decided or is no longer needed.',
+      );
+    task.status = status;
+  }
+
+  private async recordAction(
+    work: Work,
+    action: string,
+    task: TaskRow | undefined,
+    actor: { readonly userId?: string },
+    details: Record<string, unknown>,
+    reason?: string | null,
+  ): Promise<void> {
+    const level =
+      task === undefined ? undefined : work.run.state.levels[task.level];
+    await this.deps.audit()?.record(work.tx, {
+      category: 'data',
+      action,
+      objectType: work.type.key,
+      objectId: work.run.recordId,
+      ...(work.run.number ? { objectLabel: work.run.number } : {}),
+      ...(reason ? { reason: reason.slice(0, 500) } : {}),
+      actor: actor.userId
+        ? { type: 'user', id: actor.userId }
+        : { type: 'system' },
+      ...(task?.delegatedFromId && actor.userId
+        ? { onBehalfOf: { id: task.delegatedFromId } }
+        : {}),
+      changes: {
+        details: {
+          runId: work.run.id,
+          round: work.run.round,
+          ...(level ? { level: level.index, levelTitle: level.title } : {}),
+          ...(task ? { taskId: task.id } : {}),
+          ...details,
+        },
+      },
+    });
+  }
+
+  /** Duyệt, kèm ý kiến tuỳ ý. */
+  async approve(
+    userId: string,
+    taskId: string,
+    input: { readonly comment?: string },
+  ): Promise<void> {
+    const head = await this.ownTask(userId, taskId);
+    await this.withRun(head, async (work) => {
+      const { task } = await this.liveTask(work, taskId);
+      if (task.kind === 'consult')
+        throw new ApprovalError(
+          'NOT_ALLOWED',
+          'Answer a consultation with Đồng ý or Không đồng ý.',
+        );
+      await this.decide(work, task, 'approved', input.comment?.trim() || null, {
+        userId,
+      });
+    });
+  }
+
+  /** Từ chối, bắt ghi lý do; `returnTo` picks the level when the level lets the rejecter choose. */
+  async reject(
+    userId: string,
+    taskId: string,
+    input: {
+      readonly reason: string;
+      readonly returnTo?: number | 'submitter';
+    },
+  ): Promise<void> {
+    const reason = input.reason?.trim();
+    if (!reason)
+      throw new ApprovalError('REASON_REQUIRED', 'Give a reason.', 'reason');
+    const head = await this.ownTask(userId, taskId);
+    await this.withRun(head, async (work) => {
+      const { task, level } = await this.liveTask(work, taskId);
+      if (task.kind === 'consult')
+        throw new ApprovalError(
+          'NOT_ALLOWED',
+          'Answer a consultation with Đồng ý or Không đồng ý.',
+        );
+      if (input.returnTo !== undefined && input.returnTo !== 'submitter') {
+        const target = work.run.state.levels[input.returnTo];
+        if (
+          level.returnTo !== 'choose' ||
+          !target ||
+          target.index >= level.index ||
+          (target.status !== 'passed' && target.status !== 'carried')
+        )
+          throw new ApprovalError(
+            'RETURN_TARGET_INVALID',
+            'Return it to the submitter or to a level it passed.',
+            'returnTo',
+          );
+      }
+      work.returnedBy = userId;
+      await this.decide(
+        work,
+        task,
+        'rejected',
+        reason,
+        { userId },
+        input.returnTo,
+      );
+    });
+  }
+
+  private async decide(
+    work: Work,
+    task: TaskRow,
+    status: 'approved' | 'rejected',
+    comment: string | null,
+    actor: { readonly userId?: string },
+    returnTo?: number | 'submitter',
+    auto: string | null = null,
+  ): Promise<void> {
+    const level = work.run.state.levels[task.level];
+    await this.markTask(work, task, status, comment, auto);
+    // "Thêm người sau tôi": once I approved, it is their turn.
+    if (status === 'approved') {
+      const queued = (await this.levelTasks(work, level)).filter(
+        (other) => other.parentId === task.id && other.status === 'queued',
+      );
+      for (const next of queued) {
+        const dueAt =
+          level.dueAfterHours !== null
+            ? new Date(work.now.getTime() + level.dueAfterHours * HOUR_MS)
+            : null;
+        const remindAt =
+          level.remindAfterHours !== null
+            ? new Date(work.now.getTime() + level.remindAfterHours * HOUR_MS)
+            : null;
+        await work.tx.query
+          .updateTable(APPROVAL_TABLES.tasks)
+          .set({ status: 'pending', dueAt, remindAt, createdAt: work.now })
+          .where('id', '=', next.id)
+          .execute();
+        this.stageTask(work, { ...next, status: 'pending' });
+      }
+    }
+    await this.recordAction(
+      work,
+      status === 'approved' ? 'approval.approve' : 'approval.reject',
+      task,
+      actor,
+      {
+        ...(auto ? { auto } : {}),
+        ...(returnTo !== undefined ? { returnTo } : {}),
+      },
+      status === 'rejected' ? comment : null,
+    );
+    await this.progress(work, returnTo);
+  }
+
+  private async eligibleTargets(
+    userIds: readonly string[],
+    task: TaskRow,
+    runSubmitter: () => Promise<string>,
+  ): Promise<string[]> {
+    const unique = [...new Set(userIds)];
+    const submitter = await runSubmitter();
+    for (const id of unique) {
+      if (id === submitter)
+        throw new ApprovalError(
+          'SELF_APPROVAL',
+          'The person who sent the document never approves it.',
+          'userIds',
+        );
+      if (id === task.assigneeId)
+        throw new ApprovalError(
+          'NOT_ALLOWED',
+          'You hold this task already.',
+          'userIds',
+        );
+    }
+    const eligible = await this.eligibility(unique);
+    const missing = unique.filter((id) => !eligible(id));
+    if (missing.length)
+      throw new ApprovalError(
+        'USER_NOT_FOUND',
+        'Someone chosen does not exist or is turned off.',
+        'userIds',
+      );
+    return unique;
+  }
+
+  private submitterOf(runId: string) {
+    return async () =>
+      String(
+        (
+          await this.database
+            .connection()
+            .query.selectFrom(APPROVAL_TABLES.runs)
+            .select(['submitterId'])
+            .where('id', '=', runId)
+            .executeTakeFirst<{ submitterId: string }>()
+        )?.submitterId,
+      );
+  }
+
+  /** Thêm người "trước tôi": they give an opinion, Đồng ý or Không đồng ý; my task waits until they all answered. */
+  async consult(
+    userId: string,
+    taskId: string,
+    input: { readonly userIds: readonly string[]; readonly comment?: string },
+  ): Promise<void> {
+    const head = await this.ownTask(userId, taskId);
+    const targets = await this.eligibleTargets(
+      input.userIds,
+      head,
+      this.submitterOf(head.runId),
+    );
+    await this.withRun(head, async (work) => {
+      const { task, level } = await this.liveTask(work, taskId);
+      if (!level.allowAdd || task.kind === 'consult')
+        throw new ApprovalError(
+          'NOT_ALLOWED',
+          'This level does not let you add people.',
+        );
+      await this.markTask(work, task, 'waiting', input.comment?.trim() || null);
+      await this.createTasks(
+        work,
+        level,
+        targets.map((assigneeId) => ({
+          assigneeId,
+          kind: 'consult',
+          parentId: task.id,
+          addedById: userId,
+        })),
+        [],
+      );
+      await this.recordAction(
+        work,
+        'approval.consult',
+        task,
+        { userId },
+        {
+          userIds: targets,
+        },
+        input.comment,
+      );
+    });
+  }
+
+  /** The answer of a consultation; the asker's task comes back once every answer is in. */
+  async answer(
+    userId: string,
+    taskId: string,
+    input: { readonly agree: boolean; readonly comment?: string },
+  ): Promise<void> {
+    const head = await this.ownTask(userId, taskId);
+    await this.withRun(head, async (work) => {
+      const { task, level } = await this.liveTask(work, taskId);
+      if (task.kind !== 'consult')
+        throw new ApprovalError(
+          'NOT_ALLOWED',
+          'This task is not a consultation.',
+        );
+      await this.markTask(
+        work,
+        task,
+        input.agree ? 'agreed' : 'disagreed',
+        input.comment?.trim() || null,
+      );
+      const tasks = await this.levelTasks(work, level);
+      const waiting = tasks.some(
+        (other) =>
+          other.parentId === task.parentId &&
+          other.kind === 'consult' &&
+          other.status === 'pending',
+      );
+      if (!waiting && task.parentId)
+        await work.tx.query
+          .updateTable(APPROVAL_TABLES.tasks)
+          .set({ status: 'pending' })
+          .where('id', '=', task.parentId)
+          .where('status', '=', 'waiting')
+          .execute();
+      await this.recordAction(
+        work,
+        'approval.answer',
+        task,
+        { userId },
+        {
+          agree: input.agree,
+        },
+        input.comment,
+      );
+    });
+  }
+
+  /** Thêm người "sau tôi": a step right after me in the same level; their turn comes when I approve. */
+  async addAfter(
+    userId: string,
+    taskId: string,
+    input: { readonly userId: string },
+  ): Promise<void> {
+    const head = await this.ownTask(userId, taskId);
+    const [target] = await this.eligibleTargets(
+      [input.userId],
+      head,
+      this.submitterOf(head.runId),
+    );
+    await this.withRun(head, async (work) => {
+      const { task, level } = await this.liveTask(work, taskId);
+      if (!level.allowAdd || task.kind === 'consult')
+        throw new ApprovalError(
+          'NOT_ALLOWED',
+          'This level does not let you add people.',
+        );
+      await this.createTasks(
+        work,
+        level,
+        [
+          {
+            assigneeId: target,
+            kind: 'after',
+            parentId: task.id,
+            addedById: userId,
+            status: 'queued',
+          },
+        ],
+        [],
+      );
+      await this.recordAction(
+        work,
+        'approval.addAfter',
+        task,
+        { userId },
+        {
+          userId: target,
+        },
+      );
+    });
+  }
+
+  /** Thêm người "cùng tôi": they join my groups and decide by each group's mode. */
+  async addWith(
+    userId: string,
+    taskId: string,
+    input: { readonly userIds: readonly string[] },
+  ): Promise<void> {
+    const head = await this.ownTask(userId, taskId);
+    const targets = await this.eligibleTargets(
+      input.userIds,
+      head,
+      this.submitterOf(head.runId),
+    );
+    await this.withRun(head, async (work) => {
+      const { task, level } = await this.liveTask(work, taskId);
+      if (
+        !level.allowAdd ||
+        !(MEMBER_KINDS as readonly string[]).includes(task.kind)
+      )
+        throw new ApprovalError(
+          'NOT_ALLOWED',
+          'This level does not let you add people.',
+        );
+      const groups = level.groups.filter(
+        (group) => group.status === 'open' && group.members.includes(userId),
+      );
+      for (const group of groups) {
+        let at = group.members.indexOf(userId) + 1;
+        for (const target of targets)
+          if (!group.members.includes(target))
+            group.members.splice(at++, 0, target);
+      }
+      const tasks = await this.levelTasks(work, level);
+      const parallel = groups.some((group) => group.mode !== 'sequential');
+      if (parallel)
+        await this.createTasks(
+          work,
+          level,
+          targets.map((assigneeId) => ({
+            assigneeId,
+            kind: 'with',
+            addedById: userId,
+          })),
+          tasks,
+        );
+      await this.recordAction(
+        work,
+        'approval.addWith',
+        task,
+        { userId },
+        {
+          userIds: targets,
+        },
+      );
+      await this.progress(work);
+    });
+  }
+
+  /** Chuyển: the task goes to someone else for good; mine reads "Đã chuyển", with who and why. */
+  async transfer(
+    userId: string,
+    taskId: string,
+    input: { readonly userId: string; readonly reason: string },
+  ): Promise<void> {
+    const reason = input.reason?.trim();
+    if (!reason)
+      throw new ApprovalError('REASON_REQUIRED', 'Give a reason.', 'reason');
+    const head = await this.ownTask(userId, taskId);
+    const [target] = await this.eligibleTargets(
+      [input.userId],
+      head,
+      this.submitterOf(head.runId),
+    );
+    await this.withRun(head, async (work) => {
+      const { task, level } = await this.liveTask(work, taskId);
+      if (
+        !level.allowTransfer ||
+        !(MEMBER_KINDS as readonly string[]).includes(task.kind)
+      )
+        throw new ApprovalError(
+          'NOT_ALLOWED',
+          'This level does not let you transfer.',
+        );
+      await this.moveTask(work, level, task, target, 'transfer', reason, {
+        userId,
+      });
+      await this.recordAction(
+        work,
+        'approval.transfer',
+        task,
+        { userId },
+        {
+          to: target,
+        },
+        reason,
+      );
+      await this.progress(work);
+    });
+  }
+
+  private async moveTask(
+    work: Work,
+    level: RunLevel,
+    task: TaskRow,
+    target: string,
+    kind: 'transfer' | 'escalate',
+    reason: string | null,
+    actor: { readonly userId?: string },
+    delegatedFromId?: string,
+  ): Promise<void> {
+    await this.markTask(work, task, 'transferred', reason);
+    const tasks = await this.levelTasks(work, level);
+    await this.setStatus(
+      work,
+      tasks
+        .filter(
+          (other) =>
+            other.parentId === task.id &&
+            (OPEN_TASK as readonly string[]).includes(other.status),
+        )
+        .map((other) => other.id),
+      'notNeeded',
+    );
+    this.replaceMember(level, task.assigneeId, target);
+    await this.createTasks(
+      work,
+      level,
+      [
+        {
+          assigneeId: target,
+          kind,
+          ...(actor.userId ? { addedById: actor.userId } : {}),
+          ...(delegatedFromId ? { delegatedFromId } : {}),
+        },
+      ],
+      tasks.filter((other) => other.id !== task.id),
+    );
+  }
+
+  /** Cho ý kiến: a note without a decision, in the document's activity. People of its approval only. */
+  async comment(
+    userId: string,
+    typeKey: string,
+    recordId: string,
+    text: string,
+  ): Promise<void> {
+    const type = this.documentType(typeKey);
+    const comment = text.trim();
+    if (!comment)
+      throw new ApprovalError(
+        'REASON_REQUIRED',
+        'Write the comment.',
+        'comment',
+      );
+    const connection = this.database.connection();
+    const run = await this.latestRun(connection, type.key, recordId);
+    const involved =
+      run &&
+      (run.submitterId === userId ||
+        !!(await connection.query
+          .selectFrom(APPROVAL_TABLES.tasks)
+          .select(['id'])
+          .where('type', '=', type.key)
+          .where('recordId', '=', recordId)
+          .where('assigneeId', '=', userId)
+          .limit(1)
+          .executeTakeFirst()));
+    if (!run || !involved)
+      throw new ApprovalError(
+        'NOT_INVOLVED',
+        'Only the people of its approval comment here.',
+      );
+    await this.deps.audit()?.recordStandalone({
+      category: 'data',
+      action: 'approval.comment',
+      objectType: type.key,
+      objectId: recordId,
+      ...(run.number ? { objectLabel: run.number } : {}),
+      reason: comment.slice(0, 500),
+      actor: { type: 'user', id: userId },
+      changes: { details: { runId: run.id, round: run.round } },
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Delegation (approval.md, "Uỷ quyền duyệt")
+  // ---------------------------------------------------------------------------------------------------------------
+
+  async listDelegations(filter: {
+    readonly userId?: string;
+    readonly includeEnded?: boolean;
+  }): Promise<Record<string, unknown>[]> {
+    let query = this.database
+      .connection()
+      .query.selectFrom(APPROVAL_TABLES.delegations)
+      .selectAll()
+      .orderBy('startsAt', 'desc')
+      .orderBy('id')
+      .limit(200);
+    if (filter.userId)
+      query = query.where((eb) =>
+        eb.or([
+          eb('fromUserId', '=', filter.userId!),
+          eb('toUserId', '=', filter.userId!),
+        ]),
+      );
+    if (!filter.includeEnded)
+      query = query
+        .where('cancelledAt', 'is', null)
+        .where('endsAt', '>', new Date());
+    const rows = await query.execute<Record<string, unknown>>();
+    const names = await this.names(
+      rows.flatMap((row) => [String(row.fromUserId), String(row.toUserId)]),
+    );
+    const now = Date.now();
+    return rows.map((row) => ({
+      id: String(row.id),
+      fromUserId: String(row.fromUserId),
+      fromName: names.get(String(row.fromUserId)) ?? null,
+      toUserId: String(row.toUserId),
+      toName: names.get(String(row.toUserId)) ?? null,
+      startsAt: iso(row.startsAt),
+      endsAt: iso(row.endsAt),
+      types: (json(row.types) as string[] | null) ?? null,
+      moveExisting: bool(row.moveExisting),
+      createdById: String(row.createdById),
+      startedAt: isoOrNull(row.startedAt),
+      cancelledAt: isoOrNull(row.cancelledAt),
+      state: row.cancelledAt
+        ? 'cancelled'
+        : time(row.endsAt) <= now
+          ? 'ended'
+          : time(row.startsAt) <= now
+            ? 'active'
+            : 'scheduled',
+    }));
+  }
+
+  /**
+   * "Từ ngày giờ A đến ngày giờ B, việc duyệt của tôi giao cho X", by the person or, with `delegations`, by an
+   * administrator for them. Two delegations of one person never overlap. One that starts now starts at once.
+   */
+  async createDelegation(
+    actorId: string,
+    input: {
+      readonly fromUserId: string;
+      readonly toUserId: string;
+      readonly startsAt: Date;
+      readonly endsAt: Date;
+      readonly types?: readonly string[] | null;
+      readonly moveExisting?: boolean;
+    },
+  ): Promise<string> {
+    if (input.fromUserId === input.toUserId)
+      throw new ApprovalError(
+        'DELEGATION_INVALID',
+        'Delegate to someone else.',
+        'toUserId',
+      );
+    if (
+      Number.isNaN(input.startsAt.getTime()) ||
+      Number.isNaN(input.endsAt.getTime()) ||
+      input.endsAt <= input.startsAt ||
+      input.endsAt.getTime() <= Date.now()
+    )
+      throw new ApprovalError(
+        'DELEGATION_INVALID',
+        'It ends after it starts, and in the future.',
+        'endsAt',
+      );
+    for (const key of input.types ?? []) this.documentType(key);
+    const eligible = await this.eligibility([input.fromUserId, input.toUserId]);
+    if (!eligible(input.toUserId))
+      throw new ApprovalError(
+        'USER_NOT_FOUND',
+        'There is no such person, or they are turned off.',
+        'toUserId',
+      );
+    if (!eligible(input.fromUserId))
+      throw new ApprovalError(
+        'USER_NOT_FOUND',
+        'There is no such person, or they are turned off.',
+        'fromUserId',
+      );
+    const id = randomUUID();
+    await this.database.connection().transaction(async (tx) => {
+      const overlap = await tx.query
+        .selectFrom(APPROVAL_TABLES.delegations)
+        .select(['id'])
+        .where('fromUserId', '=', input.fromUserId)
+        .where('cancelledAt', 'is', null)
+        .where('startsAt', '<', input.endsAt)
+        .where('endsAt', '>', input.startsAt)
+        .limit(1)
+        .executeTakeFirst();
+      if (overlap)
+        throw new ApprovalError(
+          'DELEGATION_OVERLAP',
+          'Another delegation of this person covers part of that time.',
+          'startsAt',
+        );
+      await tx.query
+        .insertInto(APPROVAL_TABLES.delegations)
+        .values({
+          id,
+          fromUserId: input.fromUserId,
+          toUserId: input.toUserId,
+          startsAt: input.startsAt,
+          endsAt: input.endsAt,
+          types: input.types?.length ? JSON.stringify([...input.types]) : null,
+          moveExisting: input.moveExisting ?? false,
+          createdById: actorId,
+          createdAt: new Date(),
+          startedAt: null,
+          cancelledAt: null,
+        })
+        .execute();
+      await this.deps.audit()?.record(tx, {
+        category: 'admin',
+        action: 'approval.delegationCreate',
+        objectType: 'approval.delegation',
+        objectId: id,
+        actor: { type: 'user', id: actorId },
+        changes: {
+          details: {
+            fromUserId: input.fromUserId,
+            toUserId: input.toUserId,
+            startsAt: input.startsAt.toISOString(),
+            endsAt: input.endsAt.toISOString(),
+            types: input.types ?? null,
+            moveExisting: input.moveExisting ?? false,
+          },
+        },
+      });
+    });
+    if (input.startsAt.getTime() <= Date.now()) await this.startDelegation(id);
+    return id;
+  }
+
+  async delegation(id: string): Promise<Record<string, unknown> | undefined> {
+    return await this.database
+      .connection()
+      .query.selectFrom(APPROVAL_TABLES.delegations)
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst<Record<string, unknown>>();
+  }
+
+  /** Ends a delegation now. Tasks it moved stay with X ("Hết hạn uỷ quyền: việc đã chuyển vẫn ở chỗ X"). */
+  async cancelDelegation(actorId: string, id: string): Promise<void> {
+    await this.database.connection().transaction(async (tx) => {
+      const result = await tx.query
+        .updateTable(APPROVAL_TABLES.delegations)
+        .set({ cancelledAt: new Date() })
+        .where('id', '=', id)
+        .where('cancelledAt', 'is', null)
+        .execute();
+      if ((result.updatedCount ?? 0) === 0)
+        throw new ApprovalError(
+          'DELEGATION_NOT_FOUND',
+          'This delegation does not exist or ended already.',
+        );
+      await this.deps.audit()?.record(tx, {
+        category: 'admin',
+        action: 'approval.delegationCancel',
+        objectType: 'approval.delegation',
+        objectId: id,
+        actor: { type: 'user', id: actorId },
+      });
+    });
+  }
+
+  /**
+   * A delegation reaches its start: X is told, and when it says so the tasks pending for the person move to X, each
+   * noted "uỷ quyền từ A" and told. Runs once (`startedAt`), from the request that created it or from the sweep.
+   */
+  async startDelegation(id: string): Promise<void> {
+    const connection = this.database.connection();
+    const row = await this.delegation(id);
+    if (!row || row.startedAt || row.cancelledAt) return;
+    const claimed = await connection.query
+      .updateTable(APPROVAL_TABLES.delegations)
+      .set({ startedAt: new Date() })
+      .where('id', '=', id)
+      .where('startedAt', 'is', null)
+      .execute();
+    if ((claimed.updatedCount ?? 0) === 0) return;
+    const from = String(row.fromUserId);
+    const to = String(row.toUserId);
+    const types = json(row.types) as string[] | null;
+    if (bool(row.moveExisting)) {
+      let query = connection.query
+        .selectFrom(APPROVAL_TABLES.tasks)
+        .selectAll()
+        .where('assigneeId', '=', from)
+        .where('status', '=', 'pending')
+        .where('kind', 'in', [...MEMBER_KINDS]);
+      if (types?.length) query = query.where('type', 'in', types);
+      const pending = (await query.execute<Record<string, unknown>>()).map(
+        taskOf,
+      );
+      for (const head of pending) {
+        await this.withRun(head, async (work) => {
+          if (work.run.submitterId === to) return;
+          const { task, level } = await this.liveTask(work, head.id).catch(
+            () => ({ task: undefined, level: undefined }),
+          );
+          if (!task || !level || task.assigneeId !== from) return;
+          await this.moveTask(
+            work,
+            level,
+            task,
+            to,
+            'transfer',
+            null,
+            {},
+            from,
+          );
+          await this.recordAction(
+            work,
+            'approval.delegate',
+            task,
+            {},
+            {
+              from,
+              to,
+              delegationId: id,
+            },
+          );
+          await this.progress(work);
+        }).catch(() => undefined);
+      }
+    }
+    await this.deliver([
+      {
+        key: `approval:delegation:${id}`,
+        kind: 'delegation',
+        userId: to,
+        type: '',
+        number: null,
+        submitterId: from,
+        fromId: from,
+        start: new Date(iso(row.startsAt)),
+        end: new Date(iso(row.endsAt)),
+        path: '/inbox?kind=approval&approvalView=pending',
+        delegationId: id,
+      },
+    ]);
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The sweep: reminders, deadlines, unsent notices, delegations starting (every minute, 500 at a time)
+  // ---------------------------------------------------------------------------------------------------------------
+
+  async sweep(now = new Date()): Promise<{
+    readonly reminded: number;
+    readonly overdue: number;
+    readonly resent: number;
+    readonly delegations: number;
+  }> {
+    const connection = this.database.connection();
+    const remind = (
+      await connection.query
+        .selectFrom(APPROVAL_TABLES.tasks)
+        .selectAll()
+        .where('status', '=', 'pending')
+        .where('remindAt', '<=', now)
+        .where('remindedAt', 'is', null)
+        .orderBy('remindAt')
+        .limit(SWEEP_BATCH)
+        .execute<Record<string, unknown>>()
+    ).map(taskOf);
+    const reminders: NoticeSpec[] = [];
+    if (remind.length) {
+      const runs = await this.runsById(remind.map((task) => task.runId));
+      await connection.transaction(async (tx) => {
+        await tx.query
+          .updateTable(APPROVAL_TABLES.tasks)
+          .set({ remindedAt: now })
+          .where(
+            'id',
+            'in',
+            remind.map((task) => task.id),
+          )
+          .where('remindedAt', 'is', null)
+          .execute();
+        for (const task of remind) {
+          const run = runs.get(task.runId);
+          if (!run) continue;
+          reminders.push({
+            key: `approval:task:${task.id}:remind`,
+            kind: 'reminder',
+            userId: task.assigneeId,
+            type: task.type,
+            number: run.number,
+            submitterId: run.submitterId,
+            path: taskPath(task.id),
+            taskId: task.id,
+          });
+          await this.deps.audit()?.record(tx, {
+            category: 'data',
+            action: 'approval.remind',
+            objectType: task.type,
+            objectId: task.recordId,
+            ...(run.number ? { objectLabel: run.number } : {}),
+            actor: { type: 'system' },
+            changes: {
+              details: {
+                runId: run.id,
+                taskId: task.id,
+                userId: task.assigneeId,
+              },
+            },
+          });
+        }
+      });
+      await this.deliver(reminders);
+    }
+
+    const due = (
+      await connection.query
+        .selectFrom(APPROVAL_TABLES.tasks)
+        .selectAll()
+        .where('status', '=', 'pending')
+        .where('dueAt', '<=', now)
+        .where('overdueHandledAt', 'is', null)
+        .orderBy('dueAt')
+        .limit(SWEEP_BATCH)
+        .execute<Record<string, unknown>>()
+    ).map(taskOf);
+    if (due.length) {
+      const snapshot = await this.deps.organization().snapshot();
+      for (const task of due)
+        await this.overdue(task, snapshot, now).catch(() => undefined);
+    }
+
+    const unsent = (
+      await connection.query
+        .selectFrom(APPROVAL_TABLES.tasks)
+        .selectAll()
+        .where('status', '=', 'pending')
+        .where('notifiedAt', 'is', null)
+        .where('createdAt', '<=', new Date(now.getTime() - RESEND_AFTER_MS))
+        .limit(SWEEP_BATCH)
+        .execute<Record<string, unknown>>()
+    ).map(taskOf);
+    const ended = (
+      await connection.query
+        .selectFrom(APPROVAL_TABLES.runs)
+        .selectAll()
+        .where('status', 'in', ['approved', 'returned'])
+        .where('notifiedAt', 'is', null)
+        .where('endedAt', '<=', new Date(now.getTime() - RESEND_AFTER_MS))
+        .limit(SWEEP_BATCH)
+        .execute<Record<string, unknown>>()
+    ).map(runOf);
+    const resend: NoticeSpec[] = [];
+    if (unsent.length) {
+      const runs = await this.runsById(unsent.map((task) => task.runId));
+      for (const task of unsent) {
+        const run = runs.get(task.runId);
+        if (!run) continue;
+        resend.push({
+          key: `approval:task:${task.id}`,
+          kind:
+            task.kind === 'consult'
+              ? 'consulted'
+              : task.kind === 'original'
+                ? 'assigned'
+                : 'forwarded',
+          userId: task.assigneeId,
+          type: task.type,
+          number: run.number,
+          submitterId: run.submitterId,
+          ...(task.addedById ? { actorId: task.addedById } : {}),
+          ...(task.delegatedFromId ? { fromId: task.delegatedFromId } : {}),
+          path: taskPath(task.id),
+          taskId: task.id,
+        });
+      }
+    }
+    for (const run of ended)
+      resend.push({
+        key: `approval:run:${run.id}:${run.status}`,
+        kind: run.status === 'approved' ? 'approved' : 'returned',
+        userId: run.submitterId,
+        type: run.type,
+        number: run.number,
+        submitterId: run.submitterId,
+        path: runPath(run),
+        runId: run.id,
+      });
+    if (resend.length) await this.deliver(resend);
+
+    const starting = await connection.query
+      .selectFrom(APPROVAL_TABLES.delegations)
+      .select(['id'])
+      .where('startedAt', 'is', null)
+      .where('cancelledAt', 'is', null)
+      .where('startsAt', '<=', now)
+      .where('endsAt', '>', now)
+      .limit(SWEEP_BATCH)
+      .execute<{ id: string }>();
+    for (const row of starting)
+      await this.startDelegation(String(row.id)).catch(() => undefined);
+    return {
+      reminded: remind.length,
+      overdue: due.length,
+      resent: resend.length,
+      delegations: starting.length,
+    };
+  }
+
+  private async runsById(ids: readonly string[]): Promise<Map<string, RunRow>> {
+    const result = new Map<string, RunRow>();
+    const unique = [...new Set(ids)];
+    for (let at = 0; at < unique.length; at += SWEEP_BATCH) {
+      const rows = await this.database
+        .connection()
+        .query.selectFrom(APPROVAL_TABLES.runs)
+        .selectAll()
+        .where('id', 'in', unique.slice(at, at + SWEEP_BATCH))
+        .execute<Record<string, unknown>>();
+      for (const row of rows) {
+        const run = runOf(row);
+        result.set(run.id, run);
+      }
+    }
+    return result;
+  }
+
+  /** "Quá M giờ thì làm một trong bốn việc": nothing, the approver's head, approve, or reject. */
+  private async overdue(
+    head: TaskRow,
+    snapshot: OrgSnapshot,
+    now: Date,
+  ): Promise<void> {
+    // The head of the approver's main unit, read before the transaction (organization.md, "Cấp trên").
+    const unit = primaryUnitOf(snapshot, head.assigneeId);
+    const [superior] = unit
+      ? headAtLevel(snapshot, unit, 1, head.assigneeId)
+      : [];
+    const eligible = superior
+      ? await this.eligibility([superior])
+      : () => false;
+    await this.withRun(head, async (work) => {
+      const { task, level } = await this.liveTask(work, head.id);
+      if (task.overdueHandledAt || time(task.dueAt) > now.getTime()) return;
+      await work.tx.query
+        .updateTable(APPROVAL_TABLES.tasks)
+        .set({ overdueHandledAt: now })
+        .where('id', '=', task.id)
+        .execute();
+      const action = level.onOverdue;
+      if (action === 'approve')
+        await this.decide(
+          work,
+          task,
+          'approved',
+          null,
+          {},
+          undefined,
+          'overdue',
+        );
+      else if (action === 'reject')
+        await this.decide(
+          work,
+          task,
+          'rejected',
+          null,
+          {},
+          undefined,
+          'overdue',
+        );
+      else if (
+        action === 'escalate' &&
+        superior &&
+        superior !== work.run.submitterId &&
+        eligible(superior)
+      ) {
+        await this.moveTask(work, level, task, superior, 'escalate', null, {});
+        await this.recordAction(
+          work,
+          'approval.escalate',
+          task,
+          {},
+          {
+            to: superior,
+          },
+        );
+        await this.progress(work);
+      } else
+        await this.recordAction(
+          work,
+          'approval.overdue',
+          task,
+          {},
+          {
+            action,
+          },
+        );
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Notices
+  // ---------------------------------------------------------------------------------------------------------------
+
+  private async names(ids: readonly string[]): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    const users = this.deps.users();
+    const unique = [...new Set(ids.filter(Boolean))];
+    if (!users || !unique.length) return result;
+    for (let at = 0; at < unique.length; at += 100) {
+      const page = await users.list({
+        userIds: unique.slice(at, at + 100),
+        pageSize: 100,
+        kind: 'all',
+      });
+      for (const user of page.items) result.set(user.id, user.name);
+    }
+    return result;
+  }
+
+  /** Builds the notices' text (names, the type's title) and hands them over; marks what was accepted as sent. */
+  private async deliver(specs: readonly NoticeSpec[]): Promise<void> {
+    if (!specs.length) return;
+    const notifier = this.deps.notifier;
+    const names = await this.names(
+      specs.flatMap((spec) => [
+        spec.submitterId,
+        spec.actorId ?? '',
+        spec.fromId ?? '',
+      ]),
+    );
+    const titles = new Map<string, string>();
+    for (const spec of specs)
+      if (spec.type && !titles.has(spec.type)) {
+        const type = this.deps.registry.get(spec.type);
+        titles.set(
+          spec.type,
+          type ? await notifier.typeTitle(type.title, type.key) : spec.type,
+        );
+      }
+    const notices: Notice[] = specs.map((spec) => ({
+      key: spec.key,
+      kind: spec.kind,
+      userId: spec.userId,
+      path: spec.path,
+      ...(spec.taskId ? { taskId: spec.taskId } : {}),
+      variables: {
+        type: titles.get(spec.type) ?? spec.type,
+        number: spec.number ?? '',
+        submitter: names.get(spec.submitterId) ?? '',
+        ...(spec.actorId ? { actor: names.get(spec.actorId) ?? '' } : {}),
+        ...(spec.fromId ? { from: names.get(spec.fromId) ?? '' } : {}),
+        ...(spec.start
+          ? { start: formatTime(spec.start, notifier.locale) }
+          : {}),
+        ...(spec.end ? { end: formatTime(spec.end, notifier.locale) } : {}),
+      },
+    }));
+    const delivered = new Set(await notifier.deliver(notices));
+    const now = new Date();
+    const taskIds = specs
+      .filter(
+        (spec) =>
+          spec.taskId &&
+          delivered.has(spec.key) &&
+          spec.key === `approval:task:${spec.taskId}`,
+      )
+      .map((spec) => spec.taskId!);
+    const runIds = specs
+      .filter((spec) => spec.runId && delivered.has(spec.key))
+      .map((spec) => spec.runId!);
+    const connection = this.database.connection();
+    if (taskIds.length)
+      await connection.query
+        .updateTable(APPROVAL_TABLES.tasks)
+        .set({ notifiedAt: now })
+        .where('id', 'in', taskIds)
+        .execute();
+    if (runIds.length)
+      await connection.query
+        .updateTable(APPROVAL_TABLES.runs)
+        .set({ notifiedAt: now })
+        .where('id', 'in', runIds)
+        .execute();
+  }
+
+  /** The web push hook: a task notice is pushed only while the task is still the recipient's to decide. */
+  async stillPending(taskId: string, userId: string): Promise<boolean> {
+    const task = await this.taskHead(taskId);
+    return !!task && task.assigneeId === userId && task.status === 'pending';
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Views (the Inbox's "Việc duyệt", the "Tiến trình duyệt" block)
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /** The number on the Inbox icon: one indexed count of the person's pending tasks. */
+  async pendingCount(userId: string): Promise<number> {
+    const row = await this.database
+      .connection()
+      .query.selectFrom(APPROVAL_TABLES.tasks)
+      .select((eb) => [eb.fn.countAll().as('count')])
+      .where('assigneeId', '=', userId)
+      .where('status', '=', 'pending')
+      .executeTakeFirst<{ count: number | string }>();
+    return Number(row?.count ?? 0);
+  }
+
+  /**
+   * "Chờ tôi duyệt" (pending), "Tôi đã xử lý" (handled) and "Tôi đã gửi" (submitted), newest first, filtered by type
+   * and by overdue. `cursor` is the opaque `meta.nextCursor` of the page before.
+   */
+  async inbox(
+    userId: string,
+    input: {
+      readonly view: 'pending' | 'handled' | 'submitted';
+      readonly type?: string;
+      readonly overdue?: boolean;
+      readonly limit?: number;
+      readonly cursor?: string;
+    },
+  ): Promise<{
+    items: Record<string, unknown>[];
+    nextCursor: string | null;
+  }> {
+    const limit = Math.min(Math.max(input.limit ?? 20, 1), 100);
+    const connection = this.database.connection();
+    const now = new Date();
+    const after = input.cursor ? decodeCursor(input.cursor) : undefined;
+    if (input.view === 'submitted') {
+      let query = connection.query
+        .selectFrom(APPROVAL_TABLES.runs)
+        .selectAll()
+        .where('submitterId', '=', userId)
+        .orderBy('submittedAt', 'desc')
+        .orderBy('id', 'desc')
+        .limit(limit + 1);
+      if (input.type) query = query.where('type', '=', input.type);
+      if (after)
+        query = query.where((eb) =>
+          eb.or([
+            eb('submittedAt', '<', after.at),
+            eb.and([eb('submittedAt', '=', after.at), eb('id', '<', after.id)]),
+          ]),
+        );
+      const runs = (await query.execute<Record<string, unknown>>()).map(runOf);
+      const page = runs.slice(0, limit);
+      const pending = page.filter((run) => run.status === 'running');
+      return {
+        items: page.map((run) => ({
+          runId: run.id,
+          type: run.type,
+          typeTitle: this.deps.registry.get(run.type)?.title ?? run.type,
+          recordId: run.recordId,
+          number: run.number,
+          round: run.round,
+          flowTitle: run.flowTitle,
+          status: run.status,
+          level:
+            run.level === null
+              ? null
+              : {
+                  index: run.level,
+                  title: run.state.levels[run.level]?.title ?? null,
+                },
+          submittedAt: run.submittedAt,
+          endedAt: isoOrNull(run.endedAt),
+          waiting: pending.includes(run),
+        })),
+        nextCursor:
+          runs.length > limit
+            ? encodeCursor(page.at(-1)!.submittedAt, page.at(-1)!.id)
+            : null,
+      };
+    }
+    const handled = input.view === 'handled';
+    const order = handled ? 'decidedAt' : 'createdAt';
+    let query = connection.query
+      .selectFrom(APPROVAL_TABLES.tasks)
+      .selectAll()
+      .where('assigneeId', '=', userId)
+      .orderBy(order, 'desc')
+      .orderBy('id', 'desc')
+      .limit(limit + 1);
+    query = handled
+      ? query
+          .where('status', 'in', [
+            'approved',
+            'rejected',
+            'transferred',
+            'agreed',
+            'disagreed',
+          ])
+          .where('auto', 'is', null)
+      : query.where('status', '=', 'pending');
+    if (input.type) query = query.where('type', '=', input.type);
+    if (input.overdue) query = query.where('dueAt', '<', now);
+    if (after)
+      query = query.where((eb) =>
+        eb.or([
+          eb(order, '<', after.at),
+          eb.and([eb(order, '=', after.at), eb('id', '<', after.id)]),
+        ]),
+      );
+    const tasks = (await query.execute<Record<string, unknown>>()).map(taskOf);
+    const page = tasks.slice(0, limit);
+    const runs = await this.runsById(page.map((task) => task.runId));
+    const names = await this.names([
+      ...[...runs.values()].map((run) => run.submitterId),
+      ...page.flatMap((task) => [
+        task.delegatedFromId ?? '',
+        task.addedById ?? '',
+      ]),
+    ]);
+    return {
+      items: page.map((task) => {
+        const run = runs.get(task.runId);
+        const level = run?.state.levels[task.level];
+        return {
+          taskId: task.id,
+          kind: task.kind,
+          status: task.status,
+          type: task.type,
+          typeTitle: this.deps.registry.get(task.type)?.title ?? task.type,
+          recordId: task.recordId,
+          number: run?.number ?? null,
+          round: run?.round ?? null,
+          runStatus: run?.status ?? null,
+          level: level ? { index: level.index, title: level.title } : null,
+          submitter: run
+            ? { id: run.submitterId, name: names.get(run.submitterId) ?? null }
+            : null,
+          delegatedFrom: task.delegatedFromId
+            ? {
+                id: task.delegatedFromId,
+                name: names.get(task.delegatedFromId) ?? null,
+              }
+            : null,
+          addedBy: task.addedById
+            ? { id: task.addedById, name: names.get(task.addedById) ?? null }
+            : null,
+          comment: task.comment,
+          dueAt: isoOrNull(task.dueAt),
+          overdue:
+            task.status === 'pending' &&
+            task.dueAt !== null &&
+            time(task.dueAt) < now.getTime(),
+          createdAt: iso(task.createdAt),
+          decidedAt: isoOrNull(task.decidedAt),
+        };
+      }),
+      nextCursor:
+        tasks.length > limit
+          ? encodeCursor(iso(page.at(-1)![order]), page.at(-1)!.id)
+          : null,
+    };
+  }
+
+  /** One of my tasks with what I may do on it now; the document itself is read by the route, as me. */
+  async task(userId: string, taskId: string): Promise<Record<string, unknown>> {
+    const task = await this.ownTask(userId, taskId);
+    const run = (await this.runsById([task.runId])).get(task.runId)!;
+    const level = run.state.levels[task.level];
+    const live =
+      run.status === 'running' &&
+      run.level === task.level &&
+      level?.pass === task.pass;
+    const pending = live && task.status === 'pending';
+    const member = (MEMBER_KINDS as readonly string[]).includes(task.kind);
+    const names = await this.names(
+      [run.submitterId, task.delegatedFromId, task.addedById].filter(
+        (id): id is string => Boolean(id),
+      ),
+    );
+    const person = (id: string | null) =>
+      id ? { id, name: names.get(id) ?? null } : null;
+    return {
+      taskId: task.id,
+      runId: run.id,
+      type: task.type,
+      typeTitle: this.documentType(task.type).title,
+      round: run.round,
+      submitter: person(run.submitterId),
+      submittedAt: run.submittedAt,
+      delegatedFrom: person(task.delegatedFromId),
+      addedBy: person(task.addedById),
+      decidedAt: isoOrNull(task.decidedAt),
+      recordId: task.recordId,
+      number: run.number,
+      kind: task.kind,
+      status: task.status,
+      comment: task.comment,
+      dueAt: isoOrNull(task.dueAt),
+      level: level
+        ? {
+            index: level.index,
+            title: level.title,
+            returnTo: level.returnTo,
+            allowAdd: level.allowAdd,
+            allowTransfer: level.allowTransfer,
+          }
+        : null,
+      actions: {
+        approve: pending && task.kind !== 'consult',
+        reject: pending && task.kind !== 'consult',
+        answer: pending && task.kind === 'consult',
+        consult: pending && !!level?.allowAdd && task.kind !== 'consult',
+        addAfter: pending && !!level?.allowAdd && task.kind !== 'consult',
+        addWith: pending && !!level?.allowAdd && member,
+        transfer: pending && !!level?.allowTransfer && member,
+      },
+      // The levels a rejecter set to "chọn cấp" may send it back to.
+      returnTargets:
+        pending && level?.returnTo === 'choose'
+          ? run.state.levels
+              .filter(
+                (other) =>
+                  other.index < level.index &&
+                  (other.status === 'passed' || other.status === 'carried'),
+              )
+              .map((other) => ({ index: other.index, title: other.title }))
+          : [],
+    };
+  }
+
+  /** Whether the person holds or held a task on a document, or sent it: the progress block needs no other right. */
+  async involved(
+    userId: string,
+    typeKey: string,
+    recordId: string,
+  ): Promise<boolean> {
+    const connection = this.database.connection();
+    const task = await connection.query
+      .selectFrom(APPROVAL_TABLES.tasks)
+      .select(['id'])
+      .where('type', '=', typeKey)
+      .where('recordId', '=', recordId)
+      .where('assigneeId', '=', userId)
+      .limit(1)
+      .executeTakeFirst();
+    return !!task;
+  }
+
+  /**
+   * "Tiến trình duyệt": every round of a document, newest first, each level with its groups, every person with their
+   * result and time, and the skipped levels with why. The caller checked the person may view the document.
+   */
+  /**
+   * The approval facts a record page needs before drawing (phase 11, RecordPage): whether the document was ever sent
+   * (`hasRuns`, so the "Tiến trình duyệt" block can stay hidden), and the caller's own pending task on its running round
+   * (`taskId`, so the header offers Duyệt and Từ chối in place of the main button). Two indexed reads.
+   */
+  async documentSummary(
+    userId: string,
+    typeKey: string,
+    recordId: string,
+  ): Promise<{ readonly hasRuns: boolean; readonly taskId: string | null }> {
+    const connection = this.database.connection();
+    const run = await connection.query
+      .selectFrom(APPROVAL_TABLES.runs)
+      .select(['id', 'status'])
+      .where('type', '=', typeKey)
+      .where('recordId', '=', recordId)
+      .orderBy('round', 'desc')
+      .limit(1)
+      .executeTakeFirst<{ id: string; status: string }>();
+    if (!run) return { hasRuns: false, taskId: null };
+    if (run.status !== 'running') return { hasRuns: true, taskId: null };
+    const task = await connection.query
+      .selectFrom(APPROVAL_TABLES.tasks)
+      .select(['id'])
+      .where('runId', '=', run.id)
+      .where('assigneeId', '=', userId)
+      .where('status', '=', 'pending')
+      .orderBy('createdAt')
+      .limit(1)
+      .executeTakeFirst<{ id: string }>();
+    return { hasRuns: true, taskId: task?.id ?? null };
+  }
+
+  async documentProgress(
+    typeKey: string,
+    recordId: string,
+  ): Promise<Record<string, unknown>[]> {
+    const connection = this.database.connection();
+    const runs = (
+      await connection.query
+        .selectFrom(APPROVAL_TABLES.runs)
+        .selectAll()
+        .where('type', '=', typeKey)
+        .where('recordId', '=', recordId)
+        .orderBy('round', 'desc')
+        .execute<Record<string, unknown>>()
+    ).map(runOf);
+    if (!runs.length) return [];
+    const tasks = (
+      await connection.query
+        .selectFrom(APPROVAL_TABLES.tasks)
+        .selectAll()
+        .where(
+          'runId',
+          'in',
+          runs.map((run) => run.id),
+        )
+        .orderBy('createdAt')
+        .orderBy('id')
+        .execute<Record<string, unknown>>()
+    ).map(taskOf);
+    const names = await this.names([
+      ...runs.map((run) => run.submitterId),
+      ...runs.flatMap((run) =>
+        run.state.levels.flatMap((level) =>
+          level.groups.flatMap((group) => group.members),
+        ),
+      ),
+      ...tasks.flatMap((task) => [
+        task.assigneeId,
+        task.addedById ?? '',
+        task.delegatedFromId ?? '',
+      ]),
+    ]);
+    const person = (id: string | null) =>
+      id ? { id, name: names.get(id) ?? null } : null;
+    return runs.map((run) => ({
+      runId: run.id,
+      round: run.round,
+      flowTitle: run.flowTitle,
+      flowVersion: run.state.flow.version,
+      status: run.status,
+      submitter: person(run.submitterId),
+      submittedAt: run.submittedAt,
+      endedAt: isoOrNull(run.endedAt),
+      currentLevel: run.level,
+      levels: run.state.levels.map((level) => {
+        const own = tasks.filter(
+          (task) => task.runId === run.id && task.level === level.index,
+        );
+        return {
+          index: level.index,
+          key: level.key,
+          title: level.title,
+          status: level.status,
+          skipReason: level.skipReason ?? null,
+          pass: level.pass,
+          groups: level.groups.map((group) => ({
+            index: group.index,
+            title: group.title ?? null,
+            mode: group.mode,
+            quorum: group.quorum ?? null,
+            status: group.status,
+            members: group.members.map((id) => person(id)),
+          })),
+          tasks: own.map((task) => ({
+            taskId: task.id,
+            pass: task.pass,
+            assignee: person(task.assigneeId),
+            kind: task.kind,
+            parentId: task.parentId,
+            addedBy: person(task.addedById),
+            delegatedFrom: person(task.delegatedFromId),
+            status: task.status,
+            auto: task.auto,
+            comment: task.comment,
+            dueAt: isoOrNull(task.dueAt),
+            decidedAt: isoOrNull(task.decidedAt),
+            createdAt: iso(task.createdAt),
+          })),
+        };
+      }),
+    }));
+  }
+}
+
+function encodeCursor(at: string, id: string): string {
+  return Buffer.from(JSON.stringify([at, id])).toString('base64url');
+}
+
+function decodeCursor(cursor: string): { at: Date; id: string } | undefined {
+  try {
+    const [at, id] = JSON.parse(
+      Buffer.from(cursor, 'base64url').toString('utf8'),
+    ) as [string, string];
+    const date = new Date(at);
+    if (typeof id !== 'string' || Number.isNaN(date.getTime()))
+      return undefined;
+    return { at: date, id };
+  } catch {
+    return undefined;
+  }
+}
+
+export const approvalServiceToken: ServiceToken<ApprovalService> =
+  createServiceToken<ApprovalService>('erp2.approval');

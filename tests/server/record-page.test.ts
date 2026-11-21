@@ -1,0 +1,803 @@
+// @vitest-environment node
+import { randomUUID } from 'node:crypto';
+import { expect, vi } from 'vitest';
+import { createAppTest } from '@nocobase/app-testing/server';
+import {
+  signIn,
+  DEFAULT_ADMIN_CREDENTIALS,
+} from '@nocobase/app-plugin-authentication/testing';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
+import type { Application } from '@nocobase/app-server/application';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+
+import { auditServiceToken } from '../../server/audit/service.js';
+import { createStandaloneServer } from '../../server/standalone.js';
+import {
+  FAKE_TYPES,
+  registerFakeTypes,
+  setAutomatic,
+  setStatus,
+} from './documents-fixture.js';
+
+/**
+ * The record page's server side (build-plan.md, phase 11; record-page.md) on the fake types A, B and catalog X: the
+ * one-call bundle with a chain neighbour the caller may not open, comments with paging, deletion and mentions, and
+ * the activity with a hidden information group.
+ */
+// Sessions and the chain are built by the first test that runs; slow on a loaded machine.
+vi.setConfig({ testTimeout: 300_000 });
+
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    // Mention notices go to the Inbox; push and email are not configured here.
+    notification: { channels: { inbox: { type: 'in-app' } } },
+  },
+});
+
+const headers = (key: string | null = `${Date.now()}.${randomUUID()}`) => ({
+  'content-type': 'application/json',
+  origin: 'http://localhost',
+  ...(key ? { 'Idempotency-Key': key } : {}),
+});
+const send = (body: unknown, method = 'POST', key?: string | null) => ({
+  method,
+  headers: headers(key),
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+type Session = Awaited<ReturnType<typeof signIn>>;
+const PASSWORD = 'Member-test-123!';
+const typeA = FAKE_TYPES[0]!;
+
+interface Reply<T = unknown> {
+  status: number;
+  headers: Headers;
+  body: {
+    data?: T;
+    error?: { reason: string; fieldViolations?: { field: string }[] };
+  };
+}
+async function api<T = Record<string, unknown>>(
+  session: Session,
+  path: string,
+  body?: unknown,
+  method = body === undefined ? 'GET' : 'POST',
+  key?: string | null,
+): Promise<Reply<T>> {
+  const response = await session.fetch(
+    path,
+    method === 'GET' ? undefined : send(body, method, key),
+  );
+  const text = await response.text();
+  return {
+    status: response.status,
+    headers: response.headers,
+    body: (text ? JSON.parse(text) : {}) as Reply<T>['body'],
+  };
+}
+
+const NAMES = ['lan', 'khoa', 'hung', 'mai', 'binh', 'tam'] as const;
+type Name = (typeof NAMES)[number];
+interface World {
+  admin: Session;
+  as: Record<Name, Session>;
+  ids: Record<Name, string>;
+}
+let built: Promise<World> | undefined;
+/** Records the tests build on each other. */
+const docs: Record<string, string> = {};
+
+/**
+ * Lan and Khoa write A, B and X; Hùng views every A but not its group N1, and no B; Mai views every A with N1; Tâm
+ * views every B and no A; Bình has no role at all.
+ */
+function world(
+  app: Application,
+  testApp: Parameters<typeof signIn>[0],
+  database: DatabaseManager,
+): Promise<World> {
+  built ??= (async () => {
+    await registerFakeTypes(app, database);
+    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    const ids = {} as Record<Name, string>;
+    const usernames = {} as Record<Name, string>;
+    for (const name of NAMES) {
+      const username = `${name}${randomUUID().replaceAll('-', '').slice(0, 6)}`;
+      const response = await admin.fetch(
+        '/users',
+        send({
+          name: `Người ${name}`,
+          username,
+          email: `${username}@example.test`,
+          password: PASSWORD,
+        }),
+      );
+      expect(response.status).toBe(201);
+      ids[name] = ((await response.json()) as { data: { id: string } }).data.id;
+      usernames[name] = username;
+    }
+    const authz = app.container.resolve(authorizationToken);
+    const grant = (type: string, actions: Record<string, string | null>) => ({
+      resource: { type: 'composite', id: `doc.${type}` },
+      actions: Object.entries(actions).map(([action, scope]) => ({
+        action,
+        policy: { type: 'composite', scopes: scope ? { records: scope } : {} },
+      })),
+    });
+    const personal = 'erp.personal';
+    const all = 'erp.all';
+    const sets: Record<string, unknown[]> = {
+      writer: [
+        grant('A', {
+          view: personal,
+          create: null,
+          update: personal,
+          delete: personal,
+          submit: personal,
+          cancel: personal,
+          duplicate: personal,
+          changeOwner: personal,
+          'group.N1.edit': all,
+        }),
+        grant('B', { view: personal, create: null, update: personal }),
+        grant('X', { view: all, create: null, update: all }),
+      ],
+      reader: [grant('A', { view: all })],
+      groupReader: [grant('A', { view: all, 'group.N1.view': all })],
+      bReader: [grant('B', { view: all })],
+    };
+    for (const [key, grants] of Object.entries(sets))
+      await authz.permissionSets.create({ key, grants: grants as never });
+    const assign = (set: string, user: string) =>
+      authz.permissionSets.assign({
+        permissionSet: set,
+        subject: { type: 'user', id: user },
+      });
+    await assign('writer', ids.lan);
+    await assign('writer', ids.khoa);
+    await assign('reader', ids.hung);
+    await assign('groupReader', ids.mai);
+    await assign('bReader', ids.tam);
+    const as = {} as Record<Name, Session>;
+    for (const name of NAMES)
+      as[name] = await signIn(testApp, {
+        username: usernames[name],
+        password: PASSWORD,
+      });
+    return { admin, as, ids };
+  })();
+  return built;
+}
+
+async function create(
+  session: Session,
+  type: string,
+  values: Record<string, unknown>,
+  sources: { type: string; id: string }[] = [],
+): Promise<string> {
+  const reply = await api<{ id: string }>(
+    session,
+    `/documents/${type}/records`,
+    {
+      values,
+      sources,
+    },
+  );
+  expect({ status: reply.status, error: reply.body.error }).toMatchObject({
+    status: 201,
+  });
+  return reply.body.data!.id;
+}
+
+/** A, made by Lan, with B-1 made from it by Khoa once A is approved. */
+async function chain(
+  world: World,
+  connection: DatabaseConnection,
+): Promise<void> {
+  if (docs.a) return;
+  const { as, ids } = world;
+  const a = await create(as.lan, 'A', { title: 'Trang A', amount: 100 });
+  // A field change of group N1 while A is a draft: the activity masks it for Hùng.
+  const edit = await api(
+    as.lan,
+    `/documents/A/records/${a}`,
+    { values: { amount: 200 } },
+    'PATCH',
+  );
+  expect(edit.status).toBe(200);
+  docs.draftPage = JSON.stringify(
+    (
+      await api<Record<string, unknown>>(
+        as.lan,
+        `/documents/A/records/${a}/page`,
+      )
+    ).body.data,
+  );
+  await setStatus(connection, typeA, a, 'approved');
+  // Khoa is given the work "create B from A", which lets him view its source (phase 10 stands in).
+  await setAutomatic(connection, typeA, a, { viewerUsers: [ids.khoa] });
+  const b = await create(as.khoa, 'B', { title: 'B một' }, [
+    { type: 'A', id: a },
+  ]);
+  await setAutomatic(connection, typeA, a, { viewerUsers: [] });
+  Object.assign(docs, { a, b });
+}
+
+interface Bundle {
+  record: Record<string, unknown>;
+  type: Record<string, unknown>;
+  permissions: Record<string, boolean>;
+  process: Record<string, unknown> | null;
+  related: {
+    ancestors: Record<string, unknown>[];
+    descendants: Record<string, unknown>[];
+    truncated: boolean;
+    pending: Record<string, unknown>[];
+  };
+  approval: { taskId: string | null; hasRuns: boolean };
+  commentCount: number;
+}
+
+test('routes need a session, and the record’s view scope: 404 outside it', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const w = await world(app, testApp, database);
+  await chain(w, connection);
+  const base = `/documents/A/records/${docs.a}`;
+  for (const path of [`${base}/page`, `${base}/comments`, `${base}/activity`])
+    expect((await testApp.request(path)).status).toBe(401);
+  expect(
+    (
+      await testApp.request(`${base}/comments`, {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({ body: 'x' }),
+      })
+    ).status,
+  ).toBe(401);
+  expect(
+    (await testApp.request(`${base}/comments/x`, { method: 'DELETE' })).status,
+  ).toBe(401);
+  // Bình has no role on A: every route answers as if the record did not exist.
+  for (const path of [`${base}/page`, `${base}/comments`, `${base}/activity`])
+    expect((await api(w.as.binh, path)).status).toBe(404);
+  expect(
+    (await api(w.as.binh, `${base}/comments`, { body: 'xin chào' })).status,
+  ).toBe(404);
+  expect(
+    (await api(w.as.binh, `${base}/comments/x`, undefined, 'DELETE')).status,
+  ).toBe(404);
+  // A record that does not exist, and a type that does not exist.
+  expect(
+    (await api(w.as.lan, `/documents/A/records/${randomUUID()}/page`)).status,
+  ).toBe(404);
+  expect(
+    (await api(w.as.lan, `/documents/Nope/records/${docs.a}/page`)).status,
+  ).toBe(404);
+  // The refusal of a record that exists is in the audit trail, as for reading it.
+  const audit = app.container.resolve(auditServiceToken);
+  const denied = await audit.list(
+    { action: 'access.denied', objectType: 'A', objectId: docs.a, limit: 5 },
+    () => true,
+  );
+  expect(
+    denied.data.some(
+      (row) => row.actorId === w.ids.binh && row.result === 'denied',
+    ),
+  ).toBe(true);
+});
+
+test('the page bundle: permissions by grant and status, a forbidden neighbour, the parts still to do', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const w = await world(app, testApp, database);
+  await chain(w, connection);
+  // While A was a draft, Lan could do everything her role gives.
+  const draft = JSON.parse(docs.draftPage!) as Bundle;
+  expect(draft.permissions).toEqual({
+    update: true,
+    delete: true,
+    duplicate: true,
+    changeOwner: true,
+    cancel: true,
+    comment: true,
+  });
+  expect(draft.related).toMatchObject({
+    ancestors: [],
+    descendants: [],
+    pending: [],
+  });
+
+  const lan = await api<Bundle>(
+    w.as.lan,
+    `/documents/A/records/${docs.a}/page`,
+  );
+  expect(lan.status).toBe(200);
+  const page = lan.body.data!;
+  expect(page.record).toMatchObject({ id: docs.a, title: 'Trang A' });
+  expect(Number(page.record.amount)).toBe(200);
+  expect(page.type).toEqual({
+    key: 'A',
+    kind: 'document',
+    title: 'tests.docs.A',
+    tone: expect.any(String),
+    subsystem: 'test',
+  });
+  // Approved with B below: no longer editable, nor cancellable while B stands.
+  expect(page.permissions).toEqual({
+    update: false,
+    delete: false,
+    duplicate: true,
+    changeOwner: true,
+    cancel: false,
+    comment: true,
+  });
+  // B below moved A on to in progress; the process is the one `GET …/process` reads.
+  expect(page.process).toMatchObject({
+    status: page.record.status,
+    lifecycle: 'doc.A.v1',
+  });
+  expect(page.related.ancestors).toEqual([]);
+  expect(page.related.descendants).toEqual([
+    expect.objectContaining({
+      type: 'B',
+      typeTitle: 'tests.docs.B',
+      tone: expect.any(String),
+      depth: 1,
+      id: docs.b,
+      status: 'draft',
+      forbidden: false,
+    }),
+  ]);
+  // "Lập B": the part of A done by Bs, not finished.
+  expect(page.related.pending).toEqual([
+    expect.objectContaining({
+      key: 'b',
+      type: 'B',
+      percent: expect.any(Number),
+    }),
+  ]);
+  expect(page.approval).toEqual({ taskId: null, hasRuns: false });
+  expect(page.commentCount).toBe(0);
+
+  // Hùng views A but no B: B is there, without anything that identifies it.
+  const hung = (
+    await api<Bundle>(w.as.hung, `/documents/A/records/${docs.a}/page`)
+  ).body.data!;
+  expect(hung.related.descendants).toEqual([
+    {
+      type: 'B',
+      typeTitle: 'tests.docs.B',
+      tone: expect.any(String),
+      depth: 1,
+      id: null,
+      number: null,
+      status: null,
+      forbidden: true,
+    },
+  ]);
+  expect(JSON.stringify(hung.related)).not.toContain(docs.b);
+  expect(hung.permissions).toEqual({
+    update: false,
+    delete: false,
+    duplicate: false,
+    changeOwner: false,
+    cancel: false,
+    comment: true,
+  });
+  // Without N1, its fields are not on the record.
+  expect(hung.record).not.toHaveProperty('amount');
+
+  // B's page names A above it.
+  const b = (await api<Bundle>(w.as.lan, `/documents/B/records/${docs.b}/page`))
+    .body.data!;
+  expect(b.related.ancestors).toEqual([
+    expect.objectContaining({
+      type: 'A',
+      id: docs.a,
+      forbidden: false,
+      depth: 1,
+    }),
+  ]);
+
+  // A catalog record: no process, no chain, no approval.
+  const x = await create(w.as.lan, 'X', { name: 'Khách một' });
+  const catalog = (
+    await api<Bundle>(w.as.lan, `/documents/X/records/${x}/page`)
+  ).body.data!;
+  expect(catalog).toMatchObject({
+    type: { key: 'X', kind: 'catalog', tone: 'violet' },
+    process: null,
+    related: { ancestors: [], descendants: [], truncated: false, pending: [] },
+    approval: { taskId: null, hasRuns: false },
+    permissions: { update: true, delete: false, cancel: false, comment: true },
+  });
+});
+
+test('the page costs the same number of queries with 1 and with 10 documents below', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const w = await world(app, testApp, database);
+  await chain(w, connection);
+  const a = await create(w.as.lan, 'A', { title: 'Đếm truy vấn' });
+  await setStatus(connection, typeA, a, 'approved');
+  await setAutomatic(connection, typeA, a, { viewerUsers: [w.ids.khoa] });
+  await create(w.as.khoa, 'B', { title: 'B 0' }, [{ type: 'A', id: a }]);
+  const knex = await connection.client<{
+    on(event: 'query', listener: () => void): void;
+    off(event: 'query', listener: () => void): void;
+  }>();
+  const measureOnce = async (session: Session) => {
+    let count = 0;
+    const listener = () => {
+      count += 1;
+    };
+    knex.on('query', listener);
+    const reply = await api<Bundle>(session, `/documents/A/records/${a}/page`);
+    knex.off('query', listener);
+    expect(reply.status).toBe(200);
+    return { count, below: reply.body.data!.related.descendants.length };
+  };
+  // The fewest of three: a plugin cache expiring under a loaded machine adds queries to one run, not to all three.
+  const measure = async (session: Session) => {
+    const runs = [
+      await measureOnce(session),
+      await measureOnce(session),
+      await measureOnce(session),
+    ];
+    return runs.reduce((best, run) => (run.count < best.count ? run : best));
+  };
+  await measure(w.as.lan);
+  const one = await measure(w.as.lan);
+  expect(one.below).toBe(1);
+  for (let index = 1; index < 10; index += 1)
+    await create(w.as.khoa, 'B', { title: `B ${index}` }, [
+      { type: 'A', id: a },
+    ]);
+  const ten = await measure(w.as.lan);
+  expect(ten).toEqual({ count: one.count, below: 10 });
+  // Hùng sees the ten as forbidden at the same cost.
+  await measure(w.as.hung);
+  const forbidden = await measure(w.as.hung);
+  expect(forbidden.below).toBe(10);
+  expect(forbidden.count).toBeLessThanOrEqual(one.count);
+});
+
+test('comments: written by whoever may view, newest first by keyset, deleted by the author only', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const w = await world(app, testApp, database);
+  await chain(w, connection);
+  const path = `/documents/A/records/${docs.a}/comments`;
+  // Input is checked: an empty comment, an unknown person.
+  const empty = await api(w.as.lan, path, { body: '   ' });
+  expect(empty.status).toBe(400);
+  expect(empty.body.error?.fieldViolations?.[0]?.field).toBe('body');
+  const unknown = await api(w.as.lan, path, {
+    body: 'ai đây?',
+    mentions: [randomUUID()],
+  });
+  expect(unknown.status).toBe(400);
+  expect(unknown.body.error?.reason).toBe('MENTION_NOT_FOUND');
+  expect((await api(w.as.lan, path, { body: 'x'.repeat(4001) })).status).toBe(
+    400,
+  );
+  // A comment needs an operation key; the same key answers the first comment again.
+  const keyless = await api(
+    w.as.lan,
+    path,
+    { body: 'không khoá' },
+    'POST',
+    null,
+  );
+  expect(keyless.status).toBe(400);
+  expect(keyless.body.error?.reason).toBe('OPERATION_KEY_REQUIRED');
+  const key = `${Date.now()}.${randomUUID()}`;
+  const first = await api<{ id: string }>(
+    w.as.lan,
+    path,
+    { body: '  Bình luận một  ' },
+    'POST',
+    key,
+  );
+  expect(first.status).toBe(201);
+  expect(first.body.data).toMatchObject({
+    body: 'Bình luận một',
+    author: { id: w.ids.lan, name: 'Người lan' },
+    mentions: [],
+    mine: true,
+  });
+  const again = await api<{ id: string }>(
+    w.as.lan,
+    path,
+    { body: '  Bình luận một  ' },
+    'POST',
+    key,
+  );
+  expect(again.status).toBe(201);
+  expect(again.headers.get('Idempotency-Replayed')).toBe('true');
+  expect(again.body.data!.id).toBe(first.body.data!.id);
+  // Hùng views A, so he may comment on it.
+  const second = await api<{ id: string }>(w.as.hung, path, { body: 'Hai' });
+  expect(second.status).toBe(201);
+  const third = await api<{ id: string }>(w.as.lan, path, { body: 'Ba' });
+  expect(third.status).toBe(201);
+
+  type Page = {
+    items: { id: string; body: string; mine: boolean }[];
+    nextCursor: string | null;
+  };
+  const one = (await api<Page>(w.as.lan, `${path}?limit=2`)).body.data!;
+  expect(one.items.map((item) => item.body)).toEqual(['Ba', 'Hai']);
+  expect(one.items.map((item) => item.mine)).toEqual([true, false]);
+  expect(one.nextCursor).toEqual(expect.any(String));
+  const two = (
+    await api<Page>(
+      w.as.lan,
+      `${path}?limit=2&cursor=${encodeURIComponent(one.nextCursor!)}`,
+    )
+  ).body.data!;
+  expect(two.items.map((item) => item.body)).toEqual(['Bình luận một']);
+  expect(two.nextCursor).toBeNull();
+  expect((await api(w.as.lan, `${path}?cursor=nonsense`)).status).toBe(400);
+  expect((await api(w.as.lan, `${path}?limit=51`)).status).toBe(400);
+
+  // Only the author deletes, softly.
+  const notMine = await api(
+    w.as.hung,
+    `${path}/${third.body.data!.id}`,
+    undefined,
+    'DELETE',
+  );
+  expect(notMine.status).toBe(403);
+  expect(notMine.body.error?.reason).toBe('NOT_COMMENT_AUTHOR');
+  expect(
+    (await api(w.as.lan, `${path}/${third.body.data!.id}`, undefined, 'DELETE'))
+      .status,
+  ).toBe(204);
+  expect(
+    (await api(w.as.lan, `${path}/${third.body.data!.id}`, undefined, 'DELETE'))
+      .status,
+  ).toBe(404);
+  const after = (await api<Page>(w.as.lan, path)).body.data!;
+  expect(after.items.map((item) => item.body)).toEqual([
+    'Hai',
+    'Bình luận một',
+  ]);
+  const row = await connection.query
+    .selectFrom('recordComments')
+    .select(['deletedAt'])
+    .where('id', '=', third.body.data!.id)
+    .executeTakeFirst<{ deletedAt: unknown }>();
+  expect(row?.deletedAt).not.toBeNull();
+  expect(
+    (await api<Bundle>(w.as.lan, `/documents/A/records/${docs.a}/page`)).body
+      .data!.commentCount,
+  ).toBe(2);
+  // The audit rows name the comment, never its text.
+  const audit = app.container.resolve(auditServiceToken);
+  const rows = await audit.list(
+    {
+      objectType: 'A',
+      objectId: docs.a,
+      actions: ['record.comment', 'record.commentDelete'],
+      limit: 10,
+    },
+    () => true,
+  );
+  expect(rows.data.map((item) => item.action).sort()).toEqual([
+    'record.comment',
+    'record.comment',
+    'record.comment',
+    'record.commentDelete',
+  ]);
+  expect(JSON.stringify(rows.data)).not.toContain('Bình luận một');
+  expect(rows.data[0]!.changes?.details).toMatchObject({
+    commentId: expect.any(String),
+  });
+});
+
+test('a mention tells only the people named who may view the record, without the text', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const w = await world(app, testApp, database);
+  await chain(w, connection);
+  const notifications = app.container.resolve(notificationServiceToken);
+  const sent = vi.spyOn(notifications, 'send');
+  try {
+    const reply = await api<{
+      id: string;
+      mentions: { id: string; name: string }[];
+    }>(w.as.lan, `/documents/A/records/${docs.a}/comments`, {
+      body: 'Bí mật 123 456, @mai @binh xem giúp',
+      mentions: [w.ids.mai, w.ids.binh, w.ids.lan],
+    });
+    expect(reply.status).toBe(201);
+    const comment = reply.body.data!;
+    expect(comment.mentions.map((person) => person.name).sort()).toEqual([
+      'Người binh',
+      'Người lan',
+      'Người mai',
+    ]);
+    const keys = sent.mock.calls.map(([input]) => input.idempotencyKey);
+    // Mai may view A; Bình may not; Lan wrote it.
+    expect(keys).toContain(`comment:${comment.id}:mention:${w.ids.mai}`);
+    expect(keys).not.toContain(`comment:${comment.id}:mention:${w.ids.binh}`);
+    expect(keys).not.toContain(`comment:${comment.id}:mention:${w.ids.lan}`);
+    const notice = sent.mock.calls.find(
+      ([input]) =>
+        input.idempotencyKey === `comment:${comment.id}:mention:${w.ids.mai}`,
+    )![0];
+    expect(notice.messages).toEqual({
+      inbox: {
+        to: w.ids.mai,
+        title: expect.stringContaining('Người lan'),
+        body: expect.stringContaining('Người lan'),
+        target: {
+          type: 'route',
+          path: `/records/A/${docs.a}?comment=${comment.id}`,
+        },
+      },
+    });
+    expect(JSON.stringify(notice)).not.toContain('Bí mật');
+    expect(JSON.stringify(notice)).not.toContain('123 456');
+    // No denied row for Bình: the check was made about him, not by him.
+    const audit = app.container.resolve(auditServiceToken);
+    const denied = await audit.list(
+      {
+        action: 'access.denied',
+        actorId: w.ids.lan,
+        objectId: docs.a,
+        limit: 5,
+      },
+      () => true,
+    );
+    expect(denied.data).toEqual([]);
+  } finally {
+    sent.mockRestore();
+  }
+  // The scenario is in the template directory, with a synthetic preview.
+  const directory = await api(w.admin, '/notifications/templates');
+  expect(directory.status).toBe(200);
+  expect(JSON.stringify(directory.body.data)).toContain(
+    'erp2.recordComment.mention',
+  );
+});
+
+test('activity: masked groups, the cause of an automatic step, and nothing about a document the viewer cannot open', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const w = await world(app, testApp, database);
+  await chain(w, connection);
+  // What the process engine writes when B moves A on (server/process/engine.ts): on A, caused by B, linking B.
+  const audit = app.container.resolve(auditServiceToken);
+  await audit.recordStandalone({
+    category: 'data',
+    action: 'record.transition',
+    objectType: 'A',
+    objectId: docs.a,
+    objectLabel: 'A-AUTO',
+    actor: { type: 'system' },
+    changes: {
+      fields: { status: { from: 'approved', to: 'active' } },
+      details: {
+        transition: 'start',
+        cause: { type: 'B', id: docs.b, number: 'B-001' },
+      },
+    },
+    links: [{ type: 'B', id: docs.b }],
+  });
+  type Item = {
+    action: string;
+    actor: { type: string; id: string | null; name: string | null };
+    changes: {
+      fields?: Record<string, unknown>;
+      details?: Record<string, unknown>;
+    } | null;
+    cause?: Record<string, unknown>;
+    object?: Record<string, unknown>;
+  };
+  type Page = { items: Item[]; nextCursor: string | null };
+  const activity = (session: Session, type: string, id: string, query = '') =>
+    api<Page>(session, `/documents/${type}/records/${id}/activity${query}`);
+
+  const lan = (await activity(w.as.lan, 'A', docs.a!)).body.data!;
+  const update = lan.items.find((item) => item.action === 'record.update')!;
+  expect(update.actor).toEqual({
+    type: 'user',
+    id: w.ids.lan,
+    name: 'Người lan',
+  });
+  expect(update.changes?.fields?.amount).toEqual({
+    from: expect.anything(),
+    to: expect.anything(),
+  });
+  const automatic = lan.items.find(
+    (item) => item.action === 'record.transition',
+  )!;
+  expect(automatic).toMatchObject({
+    actor: { type: 'system', id: null, name: null },
+    changes: {
+      fields: { status: { from: 'approved', to: 'active' } },
+      details: { transition: 'start' },
+    },
+    cause: { type: 'B', id: docs.b, number: 'B-001', forbidden: false },
+  });
+  expect(automatic.changes?.details).not.toHaveProperty('cause');
+  expect(automatic).not.toHaveProperty('object');
+  expect(lan.items.some((item) => item.action === 'record.create')).toBe(true);
+
+  // Hùng: N1 is hidden, and B, which he cannot open, keeps only its type.
+  const hung = (await activity(w.as.hung, 'A', docs.a!)).body.data!;
+  expect(
+    hung.items.find((item) => item.action === 'record.update')!.changes?.fields
+      ?.amount,
+  ).toBe('hidden');
+  expect(
+    hung.items.find((item) => item.action === 'record.transition')!.cause,
+  ).toEqual({ type: 'B', id: null, number: null, forbidden: true });
+  expect(JSON.stringify(hung)).not.toContain('B-001');
+  // Refusals stay on the audit page.
+  expect(hung.items.some((item) => item.action === 'access.denied')).toBe(
+    false,
+  );
+
+  // On B, the row about A it caused appears for Lan, who may open A, and not for Tâm, who may not.
+  const onB = (await activity(w.as.lan, 'B', docs.b!)).body.data!;
+  expect(
+    onB.items.find((item) => item.action === 'record.transition')?.object,
+  ).toEqual({ type: 'A', id: docs.a, number: 'A-AUTO', forbidden: false });
+  const tam = (await activity(w.as.tam, 'B', docs.b!)).body.data!;
+  // B was made from A: the source is named only by its type for Tâm, fully for Lan.
+  expect(
+    tam.items.find((item) => item.action === 'record.create')?.changes?.details
+      ?.sources,
+  ).toEqual([{ type: 'A', id: null, number: null, forbidden: true }]);
+  expect(
+    onB.items.find((item) => item.action === 'record.create')?.changes?.details
+      ?.sources,
+  ).toEqual([{ type: 'A', id: docs.a, number: null, forbidden: false }]);
+  expect(tam.items.some((item) => item.action === 'record.transition')).toBe(
+    false,
+  );
+  expect(JSON.stringify(tam)).not.toContain(docs.a);
+
+  // Paging by keyset.
+  const first = (await activity(w.as.lan, 'A', docs.a!, '?limit=1')).body.data!;
+  expect(first.items).toHaveLength(1);
+  expect(first.nextCursor).toEqual(expect.any(String));
+  const next = (
+    await activity(
+      w.as.lan,
+      'A',
+      docs.a!,
+      `?limit=1&cursor=${encodeURIComponent(first.nextCursor!)}`,
+    )
+  ).body.data!;
+  expect(next.items).toHaveLength(1);
+  expect(next.items[0]).not.toEqual(first.items[0]);
+  expect((await activity(w.as.lan, 'A', docs.a!, '?limit=51')).status).toBe(
+    400,
+  );
+});

@@ -1,0 +1,64 @@
+# Document process
+
+The design is [docs/design/process.md](../../docs/design/process.md) (with [approval.md](../../docs/design/approval.md)
+for phase 9); what was built and why is in [build-decisions.md](../../docs/design/build-decisions.md), phase 8. The code
+is `server/process/`, the provider `server/providers/process.ts` and the settings API `server/routes/process.ts`; a
+document's own steps are on `server/routes/documents.ts`. `tests/server/process.test.ts` covers every scenario and is
+the example to copy.
+
+The role page shows the settings item `process` (`PROCESS_SETTINGS`) with titles `appText('process.permissions.*')`,
+resolved from `client/locales/*.ts` in the `erp2` namespace. A new action on it needs
+`process.permissions.actions.<name>` in en-US, vi-VN and zh-CN, or the matrix shows a humanized key;
+`tests/server/permission-titles.test.ts` fails until it exists.
+
+## Declaring a type's process
+
+- Every document type gets the approval part (Nháp, Đang duyệt, Bị trả lại, Đã duyệt, Đã huỷ) without declaring
+  anything. A catalog cannot have a process.
+- Declare `process.execution.parts` only when documents are created from this one: one part per downstream type,
+  `{ key, type, title, overrun? }`. `title` is a translation key. A type with an execution part gets the actions
+  `pause`, `resume` and `close` on the role page automatically.
+- The downstream type declares how it copies from the source in `process.from.<sourceType>`: `fields` (target field ←
+  source field) and, to track quantities, `lines: { line, from, fields, quantity: { from, to } }`. The source must be
+  in the type's `sources`, the quantity fields must be numeric; the registry refuses the type otherwise.
+- `process.parameters` declares the type's tunable values (`percent`, `number`, `integer`, `days`, `boolean`, with
+  `default`, `min`, `max`); `overrun` on a part names one of them. `bindings: [{ state } | { transition }]` places a
+  parameter on the diagram (a part's overrun parameter defaults to the `active` step); the type detail sends them as
+  `diagram.description.parameterConfiguration` (`diagramParameterConfiguration`), and the settings page opens the
+  parameters dialog from the diagram. Never read a parameter from anywhere but
+  `engine.parameters.valuesFor(connection, type, record.paramVersionId)`: a document runs on the version it was
+  created under.
+- `process.rules.<transition>` adds a business check; return `false` or `{ code, message }` to refuse.
+- `process.followUps` are work a step causes (`{ name, on, title, retry?, timeoutMs?, run(ctx) }`). They run after
+  commit, in the background, with retries, and must be idempotent: `ctx` carries the idempotency key, and a run may be
+  repeated by "Chạy lại". Resolve services through `ctx.resolve(token)`; never open the step's transaction again.
+- Changing the steps of a type that has documents means a new `process.version` with the old one kept in
+  `process.previous`: a document stays on the lifecycle named in its `processDefinition`. Versions are only ever added.
+
+## The type's migration
+
+A document table needs, besides the columns of [documents.md](documents.md): `statusChangedAt` (`datetimeTz`,
+nullable), `processDefinition` (`string(100)`, nullable), and per execution part `progress<Part>` (`decimal(7, 2)`,
+nullable, with an index, since the list filters and sorts by it). A line table that is copied or tracked needs
+`sort` (`integer`, nullable). The lifecycle tables and `processParameterVersions` come from
+`202611211800_create_process`; do not create them again.
+
+## Changing state
+
+- Never write `status`, `statusChangedAt`, `lifecycleVersion` or `processDefinition` yourself, and never call
+  `setStatus`-style updates outside tests. Steps go through `DocumentService.transition` (or `cancel`); creation goes
+  through `DocumentService.create`, which locks the sources, checks what remains, links lines and starts the record on
+  its lifecycle in one transaction.
+- Automatic steps (start, revert, complete, reopen) come from `engine.settle` after a downstream document changes
+  category; do not fire them from feature code. They are audited as the system with the cause.
+- Statements inside the save use `tx.client<Knex>()` with physical names (`doc_registry`, `doc_links`), as numbering
+  does; a migration renaming those must update `server/process/progress.ts`. Keep `settle` at a constant number of
+  statements; the test measures it.
+
+## Approval flows (phase 9)
+
+The approval engine is the registered `ApprovalGate` (`server/process/approval.ts`); see
+[approval.md](approval.md). `prepareSubmit` decides before the step's transaction whether Gửi duyệt goes to review or
+straight to approved, `openRun` writes the run inside it, `guard` refuses Rút lại, and `afterStep` ends the run on Rút
+lại and Huỷ. The system fires `approve`, `return` and `reject` with `SYSTEM_ACTOR`. Without a flow on the type, Gửi
+duyệt approves at once and is labelled "Xác nhận".

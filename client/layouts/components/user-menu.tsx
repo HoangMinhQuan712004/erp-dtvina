@@ -1,0 +1,223 @@
+import { useAuthenticationErrorResolver } from '@nocobase/app-plugin-authentication/client/actions';
+import {
+  ApiClientError,
+  getAvatarInitials,
+  useApiClient,
+  useToaster,
+  type ApiClient,
+} from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
+import {
+  rememberDevice,
+  unsubscribeDevice,
+} from '@nocobase/app-plugin-notification-web-push/client';
+import { BellRing, ChevronLeft, LogOut, UserRound } from 'lucide-react';
+import { useState, type ReactElement } from 'react';
+import { Link, useHref } from 'react-router';
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+
+import { useIsMobile } from '#hooks/use-mobile';
+
+import { ThemeSettings } from '../../theme/index.js';
+import { LanguageSwitcher } from './language-switcher.js';
+
+/**
+ * Application change (Web Push): removes this browser's push subscription before sign-out. A device already removed
+ * from another browser answers 404; forget it locally and still unsubscribe the browser, so sign-out is not blocked.
+ */
+async function unsubscribePushDevice(
+  api: Pick<ApiClient, 'request'>,
+  base: string,
+  userId: string,
+): Promise<void> {
+  try {
+    await unsubscribeDevice(api, base, userId);
+  } catch (error) {
+    if (!(error instanceof ApiClientError && error.status === 404)) throw error;
+    rememberDevice(base, userId, null);
+    await unsubscribeDevice(api, base, userId);
+  }
+}
+
+export function UserMenu(): ReactElement {
+  const {
+    client,
+    session,
+    isPending: isLoading,
+    refresh,
+  } = useAuthentication();
+  const identity = session?.user
+    ? {
+        id: session.user.id,
+        fullName: session.user.name,
+        email: session.user.email,
+        avatar: session.user.image ?? undefined,
+      }
+    : null;
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  // Application change (tablet layout): on a phone the language and theme choices replace the menu's rows (a drill-in)
+  // instead of opening a flyout over them. `null` is the menu itself.
+  const isMobile = useIsMobile();
+  const [panel, setPanel] = useState<'language' | 'theme' | null>(null);
+  const { t } = useTranslation();
+  const toaster = useToaster();
+  const resolveError = useAuthenticationErrorResolver();
+  const api = useApiClient();
+  const appBase = useHref('/');
+
+  const name =
+    identity?.fullName ||
+    identity?.email ||
+    t('account.fallback', { defaultValue: 'Account' });
+  const initials = getAvatarInitials(name, {
+    cjk: Boolean(identity?.fullName),
+  });
+
+  return (
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (!open) setPanel(null);
+      }}
+    >
+      <DropdownMenuTrigger
+        openOnHover
+        delay={0}
+        aria-label={t('account.openMenu', {
+          defaultValue: 'Open account menu',
+        })}
+        // Application change: a 32px avatar at the right of the 48px header (docs/design/sidebar.md).
+        className='flex size-8 cursor-pointer items-center justify-center rounded-full border border-border bg-background/60 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-11'
+      >
+        {identity?.avatar ? (
+          <img
+            src={identity.avatar}
+            alt=''
+            className='size-full rounded-full object-cover'
+          />
+        ) : (
+          <span className='grid size-full place-items-center rounded-full bg-muted text-xs font-medium text-muted-foreground'>
+            {isLoading ? <UserRound className='size-4' /> : initials}
+          </span>
+        )}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='w-64'>
+        <div className='px-2 py-1.5'>
+          <p className='truncate text-sm font-medium'>{name}</p>
+          {identity?.email ? (
+            <p className='truncate text-xs text-muted-foreground'>
+              {identity.email}
+            </p>
+          ) : null}
+        </div>
+        <DropdownMenuSeparator />
+        {isMobile && panel ? (
+          <>
+            <DropdownMenuItem
+              className='gap-2 font-medium'
+              closeOnClick={false}
+              onClick={() => setPanel(null)}
+            >
+              <ChevronLeft aria-hidden='true' className='size-4' />
+              {panel === 'theme'
+                ? t('appearance.title', { defaultValue: 'Theme' })
+                : t('actions.language', { defaultValue: 'Language' })}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {panel === 'theme' ? (
+              <ThemeSettings inline />
+            ) : (
+              <LanguageSwitcher inline />
+            )}
+          </>
+        ) : (
+          <>
+            <LanguageSwitcher
+              onOpen={isMobile ? () => setPanel('language') : undefined}
+            />
+            <ThemeSettings
+              onOpen={isMobile ? () => setPanel('theme') : undefined}
+            />
+            {/* Application change (Web Push): the template's account menu has no slot for personal pages, so the entry
+            to the device page is added here. See .agents/rules/shell.md#web-push-in-the-account-menu. */}
+            <DropdownMenuItem
+              render={<Link to='/account/push-devices' />}
+              className='gap-2'
+            >
+              <BellRing className='size-4' />
+              {t('pushDevices.menu')}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              disabled={isLoggingOut}
+              onClick={() => {
+                void (async () => {
+                  setIsLoggingOut(true);
+                  try {
+                    // Application change (Web Push): remove this browser's push subscription first, so a shared
+                    // computer stops receiving the previous person's notifications. The plugin asks sign-out to stop
+                    // when this fails.
+                    if (session?.user) {
+                      try {
+                        await unsubscribePushDevice(
+                          api,
+                          appBase,
+                          session.user.id,
+                        );
+                      } catch {
+                        toaster.show({
+                          type: 'error',
+                          title: t('pushDevices.signOutFailed'),
+                        });
+                        return;
+                      }
+                    }
+                    // Better Auth returns API failures as data rather than throwing.
+                    const result = await client.signOut();
+                    if (result.error) {
+                      toaster.show({
+                        type: 'error',
+                        title:
+                          resolveError(result.error)?.message ??
+                          t('account.signOutFailed', {
+                            defaultValue:
+                              'Unable to sign out. Please try again.',
+                          }),
+                      });
+                      return;
+                    }
+                    await refresh();
+                  } catch (error) {
+                    toaster.show({
+                      type: 'error',
+                      title:
+                        resolveError(error)?.message ??
+                        t('account.signOutFailed', {
+                          defaultValue: 'Unable to sign out. Please try again.',
+                        }),
+                    });
+                  } finally {
+                    setIsLoggingOut(false);
+                  }
+                })();
+              }}
+              className='gap-2'
+            >
+              <LogOut className='size-4' />
+              {isLoggingOut
+                ? t('account.signingOut', { defaultValue: 'Signing out…' })
+                : t('account.signOut', { defaultValue: 'Sign out' })}
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

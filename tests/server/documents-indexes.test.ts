@@ -1,0 +1,139 @@
+// @vitest-environment node
+import { expect } from 'vitest';
+import { createAppTest } from '@nocobase/app-testing/server';
+import type { DatabaseConnection } from '@nocobase/db';
+
+import { createStandaloneServer } from '../../server/standalone.js';
+import {
+  documentRegistryToken,
+  type DocumentType,
+} from '../../server/documents/registry.js';
+import { filterableColumns, registerFakeTypes } from './documents-fixture.js';
+
+/**
+ * Every column a list filters on has an index (build-plan.md, phase 6g; `.agents/rules/documents.md`): each registered
+ * type's filterable fields, and each line table's foreign key and filterable fields. On PostgreSQL, text fields that
+ * filter with "contains" also need a trigram GIN index on `lower(column)`, which is what the repository compiles, and
+ * the search column `searchText` a trigram GIN index of its own.
+ *
+ * The application registers its real types at start; the fake ones are added afterwards to check the check itself.
+ */
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+  },
+});
+
+const snake = (name: string) =>
+  name.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`);
+
+async function missingIndexes(
+  connection: DatabaseConnection,
+  type: DocumentType,
+): Promise<string[]> {
+  const missing: string[] = [];
+  const check = async (
+    collection: string,
+    columns: readonly { name: string; text: boolean }[],
+  ) => {
+    const physical = await connection.collections.getPhysical(collection);
+    if (!physical) {
+      missing.push(`${collection}: no table`);
+      return;
+    }
+    for (const column of columns) {
+      const name = snake(column.name);
+      const led = physical.indexes.some(
+        (index) => index.keys[0]?.columnName === name,
+      );
+      if (!led) missing.push(`${collection}.${column.name}`);
+      if (column.text && connection.dialect === 'postgres') {
+        const trigram = physical.indexes.some(
+          (index) =>
+            index.method === 'gin' &&
+            index.keys.some((key) => key.expression?.includes(name)),
+        );
+        if (!trigram) missing.push(`${collection}.${column.name} (trigram)`);
+      }
+    }
+  };
+  const isText = (field?: { type: string }) =>
+    field?.type === 'string' || field?.type === 'text';
+  await check(
+    type.collection,
+    filterableColumns(type).map((name) => ({
+      name,
+      // Free text gets "contains"; ids, codes and statuses are chosen from lists.
+      text:
+        isText(type.fields[name]) &&
+        !type.fields[name]?.ref &&
+        !['status', 'number', 'code', 'ownerId', 'unitId'].includes(name),
+    })),
+  );
+  // The search column (phase 6h): "contains" on it needs a trigram GIN on PostgreSQL; nothing to check elsewhere.
+  if (connection.dialect === 'postgres') {
+    const physical = await connection.collections.getPhysical(type.collection);
+    const trigram = physical?.indexes.some(
+      (index) =>
+        index.method === 'gin' &&
+        index.keys.some(
+          (key) =>
+            key.columnName === 'search_text' ||
+            key.expression?.includes('search_text'),
+        ),
+    );
+    if (!trigram) missing.push(`${type.collection}.searchText (trigram)`);
+  }
+  const definition = await connection.collections.get(type.collection);
+  for (const line of type.lines) {
+    const relation = definition?.fields?.find(
+      (field) => field.name === line.key,
+    );
+    const foreignKey =
+      relation && 'foreignKey' in relation ? relation.foreignKey : undefined;
+    if (!foreignKey) {
+      missing.push(`${type.collection}.${line.key}: no hasMany relation`);
+      continue;
+    }
+    await check(line.collection, [
+      { name: foreignKey, text: false },
+      ...Object.entries(line.fields)
+        .filter(([, field]) => field.filterable)
+        .map(([name, field]) => ({
+          name,
+          text: isText(field) && !field.ref,
+        })),
+    ]);
+  }
+  return missing;
+}
+
+test('every filterable column of every registered type has an index', async ({
+  app,
+  database,
+  connection,
+}) => {
+  const registry = app.container.resolve(documentRegistryToken);
+  for (const type of registry.list())
+    expect({
+      type: type.key,
+      missing: await missingIndexes(connection, type),
+    }).toEqual({
+      type: type.key,
+      missing: [],
+    });
+  // The check finds what it should on the fakes: indexed as the rule asks, apart from Postgres-only trigram indexes.
+  const fakes = await registerFakeTypes(app, database);
+  for (const type of fakes)
+    expect(await missingIndexes(connection, type)).toEqual([]);
+  // And reports a filterable column without one.
+  const a = fakes[0]!;
+  expect(
+    await missingIndexes(connection, {
+      ...a,
+      fields: { ...a.fields, price: { ...a.fields.price!, filterable: true } },
+    }),
+  ).toEqual(['testDocA.price']);
+});

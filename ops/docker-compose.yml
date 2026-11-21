@@ -1,0 +1,59 @@
+# The application and the collector beside it (docs/design/logging.md). SigNoz has its own install files and is not
+# part of this file, whether it runs on this server or another.
+#
+#   ERP_CUSTOMER="Công ty X" ERP_PROJECT="ERP X giai đoạn 1" ERP_ENVIRONMENT=production ERP_SERVER_IP=10.0.0.5 \
+#   SIGNOZ_OTLP_ENDPOINT=http://signoz-host:4318 docker compose -f ops/docker-compose.yml up -d
+#
+# Put the values in ops/.env instead of the command line for a real installation. A missing installation label stops
+# `docker compose` before anything starts and names the variable, so no data reaches SigNoz without its source.
+
+name: erp2
+
+x-installation-labels: &installation-labels
+  ERP_CUSTOMER: ${ERP_CUSTOMER:?set ERP_CUSTOMER, the customer this installation belongs to}
+  ERP_PROJECT: ${ERP_PROJECT:?set ERP_PROJECT, the project name}
+  ERP_ENVIRONMENT: ${ERP_ENVIRONMENT:?set ERP_ENVIRONMENT, for example production or staging}
+  ERP_SERVER_IP: ${ERP_SERVER_IP:?set ERP_SERVER_IP, the server address operators reach it by}
+
+services:
+  app:
+    build:
+      context: ..
+    image: ${ERP_IMAGE:-erp2:latest}
+    restart: unless-stopped
+    depends_on:
+      otel-collector:
+        condition: service_started
+    environment:
+      APP_SERVER_HOST: 0.0.0.0
+      APP_SERVER_PORT: ${APP_SERVER_PORT:-13000}
+      # The application always sends to the collector beside it; moving SigNoz never changes the application.
+      OTEL_COLLECTOR_ENDPOINT: http://otel-collector:4318
+      OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-false}
+    ports:
+      - '${APP_PUBLISH:-127.0.0.1:13000}:${APP_SERVER_PORT:-13000}'
+    volumes:
+      - ../config.yml:/app/config.yml:ro
+      - app-storage:/app/storage
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.118.0
+    restart: unless-stopped
+    command: ['--config', '/etc/otelcol/config.yaml']
+    environment:
+      <<: *installation-labels
+      SIGNOZ_OTLP_ENDPOINT: ${SIGNOZ_OTLP_ENDPOINT:?set SIGNOZ_OTLP_ENDPOINT, the SigNoz OTLP/HTTP address}
+      # Required once SigNoz runs on another server, together with an https endpoint.
+      SIGNOZ_ACCESS_TOKEN: ${SIGNOZ_ACCESS_TOKEN:-}
+    # The OTLP port is reachable only inside this compose network, by the application.
+    expose:
+      - '4318'
+    volumes:
+      - ./otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+      - app-storage:/app/storage:ro
+      - otel-queue:/var/lib/otelcol/queue
+    mem_limit: 256m
+
+volumes:
+  app-storage:
+  otel-queue:

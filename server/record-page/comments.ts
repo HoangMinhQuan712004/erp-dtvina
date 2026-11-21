@@ -1,0 +1,419 @@
+import { randomUUID } from 'node:crypto';
+
+import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
+import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
+import { executeIdempotentMutation } from '@nocobase/app-server/router';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
+
+import type { AuditService } from '../audit/service.js';
+import { fromTokens, toTokens } from '../documents/registry.js';
+import type {
+  DocumentCaller,
+  DocumentRecord,
+  DocumentService,
+} from '../documents/service.js';
+import {
+  recordPath,
+  type MentionNotice,
+  type MentionNotifier,
+} from './notify.js';
+
+/**
+ * Comments on a record (record-page.md, "Bình luận"; build-plan.md, phase 11), in `recordComments`. Anyone who may
+ * view a record may read and write its comments: a comment is a conversation about what the person already sees, so
+ * it needs no action of its own on the role page. Only the author deletes a comment, softly. A person named with @
+ * is told after the commit when they may view the record too; nobody else learns that the record exists.
+ */
+export const COMMENTS_TABLE = 'recordComments';
+export const MAX_COMMENT_LENGTH = 4000;
+export const MAX_MENTIONS = 20;
+export const MAX_COMMENT_PAGE = 50;
+
+export type RecordCommentErrorReason =
+  | 'COMMENT_NOT_FOUND'
+  | 'NOT_COMMENT_AUTHOR'
+  | 'MENTION_NOT_FOUND'
+  | 'INVALID_CURSOR';
+
+export class RecordCommentError extends Error {
+  constructor(
+    readonly reason: RecordCommentErrorReason,
+    message: string,
+    readonly field?: string,
+  ) {
+    super(message);
+    this.name = 'RecordCommentError';
+  }
+}
+
+export interface RecordComment {
+  readonly id: string;
+  readonly author: { readonly id: string; readonly name: string };
+  readonly body: string;
+  readonly mentions: readonly { readonly id: string; readonly name: string }[];
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  /** Written by the caller: the page offers Xoá. */
+  readonly mine: boolean;
+}
+
+export interface RecordCommentPage {
+  readonly items: readonly RecordComment[];
+  readonly nextCursor: string | null;
+}
+
+interface CommentRow {
+  readonly id: string;
+  readonly authorId: string;
+  readonly body: string;
+  readonly mentions: string | null;
+  readonly createdAt: Date | string;
+  readonly updatedAt: Date | string;
+}
+
+const iso = (value: Date | string) => new Date(value).toISOString();
+
+function encodeCursor(row: { createdAt: Date | string; id: string }): string {
+  return Buffer.from(JSON.stringify([iso(row.createdAt), row.id])).toString(
+    'base64url',
+  );
+}
+
+function decodeCursor(cursor: string): { createdAt: Date; id: string } {
+  try {
+    const [time, id] = JSON.parse(
+      Buffer.from(cursor, 'base64url').toString('utf8'),
+    ) as unknown[];
+    const createdAt = new Date(String(time));
+    if (typeof id === 'string' && id && !Number.isNaN(createdAt.getTime()))
+      return { createdAt, id };
+  } catch {
+    // Answered below.
+  }
+  throw new RecordCommentError(
+    'INVALID_CURSOR',
+    'The cursor is not one this list gave.',
+    'cursor',
+  );
+}
+
+/** The number of a document, the code of a catalog record: how the audit trail and the notices name it. */
+export function recordLabel(record: DocumentRecord): string | undefined {
+  for (const name of ['number', 'code'])
+    if (typeof record[name] === 'string' && record[name]) return record[name];
+  return undefined;
+}
+
+export interface RecordCommentDependencies {
+  readonly database: DatabaseManager;
+  readonly documents: () => DocumentService;
+  readonly authz: () => AppAuthorization;
+  readonly users: () => UserAdministrationService | undefined;
+  readonly audit: () => AuditService | undefined;
+  readonly notifier: MentionNotifier;
+  /** Scopes operation keys the way the standard writes do (server/providers/submission.ts). */
+  readonly appName: string;
+}
+
+export class RecordCommentService {
+  constructor(private readonly deps: RecordCommentDependencies) {}
+
+  get notifier(): MentionNotifier {
+    return this.deps.notifier;
+  }
+
+  /** The comments not deleted: one indexed count, for the page's heading. */
+  async count(type: string, recordId: string): Promise<number> {
+    const row = await this.deps.database
+      .connection()
+      .query.selectFrom(COMMENTS_TABLE)
+      .select((eb) => [eb.fn.countAll().as('count')])
+      .where('type', '=', type)
+      .where('recordId', '=', recordId)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst<{ count: number | string }>();
+    return Number(row?.count ?? 0);
+  }
+
+  /** Newest first, `limit` at a time; pass `nextCursor` back as `cursor`. 404 outside the view scope. */
+  async list(
+    caller: DocumentCaller,
+    type: string,
+    recordId: string,
+    input: { readonly cursor?: string; readonly limit?: number } = {},
+  ): Promise<RecordCommentPage> {
+    await this.deps.documents().get(caller, type, recordId);
+    const limit = Math.min(Math.max(input.limit ?? 20, 1), MAX_COMMENT_PAGE);
+    let query = this.deps.database
+      .connection()
+      .query.selectFrom(COMMENTS_TABLE)
+      .select(['id', 'authorId', 'body', 'mentions', 'createdAt', 'updatedAt'])
+      .where('type', '=', type)
+      .where('recordId', '=', recordId)
+      .where('deletedAt', 'is', null)
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .limit(limit + 1);
+    if (input.cursor) {
+      const after = decodeCursor(input.cursor);
+      query = query.where((eb) =>
+        eb.or([
+          eb('createdAt', '<', after.createdAt),
+          eb.and([
+            eb('createdAt', '=', after.createdAt),
+            eb('id', '<', after.id),
+          ]),
+        ]),
+      );
+    }
+    const rows = await query.execute<CommentRow>();
+    const page = rows.slice(0, limit);
+    const names = await this.names(
+      page.flatMap((row) => [row.authorId, ...fromTokens(row.mentions)]),
+    );
+    return {
+      items: page.map((row) => this.view(row, names, caller.userId)),
+      nextCursor:
+        rows.length > limit && page.length
+          ? encodeCursor(page[page.length - 1])
+          : null,
+    };
+  }
+
+  /**
+   * Writes a comment under the caller's operation key: the comment and its audit row in one transaction with the
+   * receipt, so a retried click answers the first comment again (`replayed`) instead of writing a second one. The
+   * people named are told after the commit, only on the first execution.
+   */
+  async create(
+    caller: DocumentCaller,
+    type: string,
+    recordId: string,
+    input: { readonly body: string; readonly mentions?: readonly string[] },
+    operationKey: string,
+  ): Promise<{ comment: RecordComment; replayed: boolean }> {
+    const documents = this.deps.documents();
+    // The view scope first (404 and the denied row outside it), then the input, then the write.
+    const record = await documents.get(caller, type, recordId);
+    const body = input.body.trim();
+    const mentionIds = [...new Set(input.mentions ?? [])].sort();
+    const people = await this.people(mentionIds);
+    const missing = mentionIds.filter((id) => !people.has(id));
+    if (missing.length)
+      throw new RecordCommentError(
+        'MENTION_NOT_FOUND',
+        `No enabled person ${missing.join(', ')}.`,
+        'mentions',
+      );
+    // Names come before the transaction: on SQLite it holds the only connection.
+    const names = await this.names([caller.userId, ...mentionIds]);
+    const label = recordLabel(record);
+    const connection = this.deps.database.connection();
+    const result = await executeIdempotentMutation<RecordComment>({
+      connection,
+      key: operationKey,
+      principal: `${this.deps.appName}:${caller.userId}`,
+      operation: `recordComments.create:${type}:${recordId}`,
+      input: { body, mentions: mentionIds },
+      // The view scope was checked above, for the first attempt and for a replay alike.
+      authorize: () => undefined,
+      // A replayed comment is one on the record the caller may still view, written by the caller.
+      authorizeReplay: () => undefined,
+      execute: async (tx: DatabaseConnection) => {
+        const now = new Date();
+        const id = randomUUID();
+        const row: CommentRow = {
+          id,
+          authorId: caller.userId,
+          body,
+          mentions: mentionIds.length ? toTokens(mentionIds) : null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        await tx.query
+          .insertInto(COMMENTS_TABLE)
+          .values({ ...row, type, recordId, deletedAt: null })
+          .execute();
+        // The comment's id, never its text: the audit trail outlives a deleted comment.
+        await this.deps.audit()?.record(tx, {
+          category: 'data',
+          action: 'record.comment',
+          objectType: type,
+          objectId: recordId,
+          ...(label ? { objectLabel: label } : {}),
+          changes: {
+            details: { commentId: id, mentions: mentionIds.length },
+          },
+        });
+        return this.view(row, names, caller.userId);
+      },
+    });
+    if (!result.replayed)
+      await this.notify(caller, type, recordId, label, result.data);
+    return { comment: result.data, replayed: result.replayed };
+  }
+
+  /** Xoá: the author only (403 otherwise), softly; the audit row keeps the comment's id. */
+  async remove(
+    caller: DocumentCaller,
+    type: string,
+    recordId: string,
+    commentId: string,
+  ): Promise<void> {
+    const record = await this.deps.documents().get(caller, type, recordId);
+    const connection = this.deps.database.connection();
+    const row = await connection.query
+      .selectFrom(COMMENTS_TABLE)
+      .select(['id', 'authorId'])
+      .where('id', '=', commentId)
+      .where('type', '=', type)
+      .where('recordId', '=', recordId)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst<{ id: string; authorId: string }>();
+    if (!row)
+      throw new RecordCommentError(
+        'COMMENT_NOT_FOUND',
+        `Comment ${commentId} was not found.`,
+      );
+    if (row.authorId !== caller.userId)
+      throw new RecordCommentError(
+        'NOT_COMMENT_AUTHOR',
+        'Only the author deletes a comment.',
+      );
+    const label = recordLabel(record);
+    await connection.transaction(async (tx) => {
+      const now = new Date();
+      await tx.query
+        .updateTable(COMMENTS_TABLE)
+        .set({ deletedAt: now, updatedAt: now })
+        .where('id', '=', commentId)
+        .where('deletedAt', 'is', null)
+        .execute();
+      await this.deps.audit()?.record(tx, {
+        category: 'data',
+        action: 'record.commentDelete',
+        objectType: type,
+        objectId: recordId,
+        ...(label ? { objectLabel: label } : {}),
+        changes: { details: { commentId } },
+      });
+    });
+  }
+
+  /**
+   * The notices of one new comment: each person named but the author, when that person may view the record, judged
+   * with their own roles and automatic sources (no denied row is written for those who may not).
+   */
+  private async notify(
+    caller: DocumentCaller,
+    type: string,
+    recordId: string,
+    label: string | undefined,
+    comment: RecordComment,
+  ): Promise<void> {
+    const notifier = this.deps.notifier;
+    const targets = comment.mentions.filter(
+      (person) => person.id !== caller.userId,
+    );
+    if (!targets.length || !notifier.configured) return;
+    const documents = this.deps.documents();
+    const authz = this.deps.authz();
+    const recipients: string[] = [];
+    for (const person of targets) {
+      const principal = { type: 'user', id: person.id } as const;
+      const context = authz.for({
+        principal,
+        subjects: [
+          { type: 'authenticated', id: '*' },
+          ...(await authz.subjects.resolveFor(principal)),
+        ],
+      });
+      if (
+        await documents.canView(
+          { authz: context, userId: person.id },
+          type,
+          recordId,
+        )
+      )
+        recipients.push(person.id);
+    }
+    if (!recipients.length) return;
+    const typeTitle = await notifier.typeTitle(
+      documents.type(type).title,
+      type,
+    );
+    const notices: MentionNotice[] = recipients.map((userId) => ({
+      key: `comment:${comment.id}:mention:${userId}`,
+      userId,
+      commentId: comment.id,
+      variables: {
+        type: typeTitle,
+        number: label ?? '',
+        author: comment.author.name,
+      },
+      path: recordPath(type, recordId, comment.id),
+    }));
+    await notifier.deliver(notices);
+  }
+
+  /** Enabled people among `ids`, in one read per hundred. */
+  private async people(ids: readonly string[]): Promise<Set<string>> {
+    const found = new Set<string>();
+    const users = this.deps.users();
+    if (!users || !ids.length) return found;
+    for (let at = 0; at < ids.length; at += 100) {
+      const batch = ids.slice(at, at + 100);
+      const page = await users.list({
+        userIds: batch,
+        pageSize: batch.length,
+        kind: 'person',
+      });
+      for (const user of page.items) if (!user.disabledAt) found.add(user.id);
+    }
+    return found;
+  }
+
+  /** Names of people and service accounts, disabled ones too: an old comment keeps its author's name. */
+  private async names(ids: readonly string[]): Promise<Map<string, string>> {
+    const names = new Map<string, string>();
+    const users = this.deps.users();
+    const unique = [...new Set(ids)];
+    if (!users || !unique.length) return names;
+    for (let at = 0; at < unique.length; at += 100) {
+      const batch = unique.slice(at, at + 100);
+      const page = await users.list({
+        userIds: batch,
+        pageSize: batch.length,
+        kind: 'all',
+      });
+      for (const user of page.items) names.set(user.id, user.name);
+    }
+    return names;
+  }
+
+  private view(
+    row: CommentRow,
+    names: ReadonlyMap<string, string>,
+    viewerId: string,
+  ): RecordComment {
+    return {
+      id: row.id,
+      author: { id: row.authorId, name: names.get(row.authorId) ?? '' },
+      body: row.body,
+      mentions: fromTokens(row.mentions).map((id) => ({
+        id,
+        name: names.get(id) ?? '',
+      })),
+      createdAt: iso(row.createdAt),
+      updatedAt: iso(row.updatedAt),
+      mine: row.authorId === viewerId,
+    };
+  }
+}
+
+export const recordCommentServiceToken: ServiceToken<RecordCommentService> =
+  createServiceToken<RecordCommentService>('erp2.recordComments');

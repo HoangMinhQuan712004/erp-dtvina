@@ -1,0 +1,40 @@
+.auth-brand-panel {
+  background: var(--auth-brand-background);
+  background-image: radial-gradient(
+    ellipse at top right,
+    color-mix(in srgb, var(--auth-brand-highlight) 8%, transparent),
+    transparent 65%
+  );
+}
+
+/* Application change: the template gave dark-mode sign-in pages their own palette (primary #526bc7 and a blue-grey
+   ground). It is removed so they follow the selected theme's dark tokens from DESIGN.md, as application pages do.
+   See .agents/rules/shell.md#sign-in-brand-panel. */
+
+.dark .auth-page > aside {
+  border-color: transparent;
+}
+
+.dark .auth-page [data-slot='input'],
+.dark .auth-page [data-slot='input-group'] {
+  background-color: var(--card);
+}
+
+.dark .auth-page [data-slot='input-group'] input {
+  background-color: transparent;
+}
+
+/* Keep login controls comfortable while tightening the form's vertical rhythm. */
+.auth-login-page main header {
+  margin-bottom: calc(var(--spacing) * 6);
+}
+
+.auth-login-page form > [data-slot='field-group'] {
+  gap: calc(var(--spacing) * 4);
+}
+
+.auth-login-page form [data-slot='input'],
+.auth-login-page form [data-slot='input-group'],
+.auth-login-page form button[type='submit'] {
+  height: calc(var(--spacing) * 10);
+}

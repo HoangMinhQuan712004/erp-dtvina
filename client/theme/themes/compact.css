@@ -1,0 +1,521 @@
+/*
+ * compact: colors, fonts, corners and shadows follow DESIGN.md (single Action Blue accent, near-black ink on
+ * white cards over a parchment page, hairline borders, no shadows on cards, buttons or inputs).
+ * Compact keeps the template density (16px body, tighter spacing) for data-heavy ERP screens.
+ * Floating surfaces (menus, popovers, dialogs) keep shadow-md and above so they still separate from the page.
+ * Application change (2026-11-21): the --tone-* identity layer is added on purpose (docs/design/visual-language.md)
+ * for icon tiles, avatars, chips, stat tiles and charts; DESIGN.md still governs the action layer. Keep it on upgrade.
+ */
+:root[data-theme='compact'],
+.theme-preview[data-theme='compact'] {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable',
+    'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-serif:
+    ui-serif, Georgia, Cambria, 'Times New Roman', 'Songti SC', SimSun, serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
+    'Courier New', monospace;
+  --font-heading:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter Variable',
+    'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --spacing: 0.225rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.2 / 0.875);
+  --text-base: 1rem;
+  --text-base--line-height: calc(1.4 / 1);
+  --text-lg: 1.125rem;
+  --text-lg--line-height: calc(1.6 / 1.125);
+  --text-xl: 1.25rem;
+  --text-xl--line-height: calc(1.6 / 1.25);
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: calc(1.8 / 1.5);
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: calc(2.1 / 1.875);
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: calc(2.3 / 2.25);
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 1;
+  --text-6xl: 3.75rem;
+  --text-6xl--line-height: 1;
+  --text-7xl: 4.5rem;
+  --text-7xl--line-height: 1;
+  --text-8xl: 6rem;
+  --text-8xl--line-height: 1;
+  --text-9xl: 8rem;
+  --text-9xl--line-height: 1;
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg:
+    0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl:
+    0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  --radius: 0.8rem;
+  /* Every control (buttons of every variant, fields, selects, toggles, segmented tabs) shares this corner: rounded
+     rectangles, not pills (owner order 2026-11-21; DESIGN.md "Application change: control shape"). */
+  --radius-control: 0.5rem;
+  /* The working canvas is white (DESIGN.md `canvas`); parchment is the sidebar, --muted and --secondary. */
+  --background: #ffffff;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --card-foreground: #1d1d1f;
+  --popover: #ffffff;
+  --popover-foreground: #1d1d1f;
+  --primary: #0066cc;
+  --auth-brand-background: #1d1d1f;
+  --auth-brand-highlight: #2997ff;
+  --auth-brand-muted: #cccccc;
+  --status-success: rgb(21 112 70);
+  --status-success-background: rgb(236 249 241);
+  --status-warning: rgb(150 79 10);
+  --status-warning-background: rgb(255 246 229);
+  /* A document's status, each its own bright colour (docs/design/table.md, item 4): the base, and the
+     text drawn on the base mixed into the card at --status-mix. */
+  --status-mix: 18%;
+  --status-draft: #0ea5e9;
+  --status-draft-foreground: #075985;
+  --status-review: #eab308;
+  --status-review-foreground: #854d0e;
+  --status-returned: #f97316;
+  --status-returned-foreground: #9a3412;
+  --status-approved: #6366f1;
+  --status-approved-foreground: #3730a3;
+  --status-active: #a855f7;
+  --status-active-foreground: #6b21a8;
+  --status-paused: #ec4899;
+  --status-paused-foreground: #9d174d;
+  --status-completed: #22c55e;
+  --status-completed-foreground: #166534;
+  --status-closed: #14b8a6;
+  --status-closed-foreground: #115e59;
+  --status-cancelled: #ef4444;
+  --status-cancelled-foreground: #991b1b;
+  /* The identity layer (docs/design/visual-language.md): ten tones of the same lightness plus a neutral slate for
+     modules, units, roles, people, document types and action types. A tone carries no good or bad meaning and never
+     colours a button or a link. The base fills charts and data marks; -surface is the base mixed into the card at
+     --tone-mix (icon tiles, avatars, chips); -foreground is the text and icon on that surface, held at 6:1 by
+     tests/client/tone-palette.test.ts; -border is the base at 30% for a chip that sits on a tinted ground. */
+  --tone-mix: 14%;
+  --tone-blue: #3b82f6;
+  --tone-blue-surface: color-mix(
+    in srgb,
+    var(--tone-blue) var(--tone-mix),
+    var(--card)
+  );
+  --tone-blue-foreground: #1e40af;
+  --tone-blue-border: color-mix(in srgb, var(--tone-blue) 30%, var(--card));
+  --tone-cyan: #06b6d4;
+  --tone-cyan-surface: color-mix(
+    in srgb,
+    var(--tone-cyan) var(--tone-mix),
+    var(--card)
+  );
+  --tone-cyan-foreground: #155e75;
+  --tone-cyan-border: color-mix(in srgb, var(--tone-cyan) 30%, var(--card));
+  --tone-teal: #14b8a6;
+  --tone-teal-surface: color-mix(
+    in srgb,
+    var(--tone-teal) var(--tone-mix),
+    var(--card)
+  );
+  --tone-teal-foreground: #115e59;
+  --tone-teal-border: color-mix(in srgb, var(--tone-teal) 30%, var(--card));
+  --tone-green: #22c55e;
+  --tone-green-surface: color-mix(
+    in srgb,
+    var(--tone-green) var(--tone-mix),
+    var(--card)
+  );
+  --tone-green-foreground: #166534;
+  --tone-green-border: color-mix(in srgb, var(--tone-green) 30%, var(--card));
+  --tone-lime: #84cc16;
+  --tone-lime-surface: color-mix(
+    in srgb,
+    var(--tone-lime) var(--tone-mix),
+    var(--card)
+  );
+  --tone-lime-foreground: #3f6212;
+  --tone-lime-border: color-mix(in srgb, var(--tone-lime) 30%, var(--card));
+  --tone-amber: #f59e0b;
+  --tone-amber-surface: color-mix(
+    in srgb,
+    var(--tone-amber) var(--tone-mix),
+    var(--card)
+  );
+  --tone-amber-foreground: #92400e;
+  --tone-amber-border: color-mix(in srgb, var(--tone-amber) 30%, var(--card));
+  --tone-orange: #f97316;
+  --tone-orange-surface: color-mix(
+    in srgb,
+    var(--tone-orange) var(--tone-mix),
+    var(--card)
+  );
+  --tone-orange-foreground: #9a3412;
+  --tone-orange-border: color-mix(in srgb, var(--tone-orange) 30%, var(--card));
+  --tone-rose: #f43f5e;
+  --tone-rose-surface: color-mix(
+    in srgb,
+    var(--tone-rose) var(--tone-mix),
+    var(--card)
+  );
+  --tone-rose-foreground: #9f1239;
+  --tone-rose-border: color-mix(in srgb, var(--tone-rose) 30%, var(--card));
+  --tone-magenta: #d946ef;
+  --tone-magenta-surface: color-mix(
+    in srgb,
+    var(--tone-magenta) var(--tone-mix),
+    var(--card)
+  );
+  --tone-magenta-foreground: #86198f;
+  --tone-magenta-border: color-mix(
+    in srgb,
+    var(--tone-magenta) 30%,
+    var(--card)
+  );
+  --tone-violet: #8b5cf6;
+  --tone-violet-surface: color-mix(
+    in srgb,
+    var(--tone-violet) var(--tone-mix),
+    var(--card)
+  );
+  --tone-violet-foreground: #5b21b6;
+  --tone-violet-border: color-mix(in srgb, var(--tone-violet) 30%, var(--card));
+  --tone-slate: #64748b;
+  --tone-slate-surface: color-mix(
+    in srgb,
+    var(--tone-slate) var(--tone-mix),
+    var(--card)
+  );
+  --tone-slate-foreground: #334155;
+  --tone-slate-border: color-mix(in srgb, var(--tone-slate) 30%, var(--card));
+  /* The audit trail's action types (docs/design/audit.md, build-plan.md 6k), now names for identity tones
+     (visual-language.md): data cyan, export magenta, security violet, administration lime. */
+  --audit-data: var(--tone-cyan);
+  --audit-data-foreground: var(--tone-cyan-foreground);
+  --audit-export: var(--tone-magenta);
+  --audit-export-foreground: var(--tone-magenta-foreground);
+  --audit-security: var(--tone-violet);
+  --audit-security-foreground: var(--tone-violet-foreground);
+  --audit-admin: var(--tone-lime);
+  --audit-admin-foreground: var(--tone-lime-foreground);
+  --primary-foreground: #ffffff;
+  --secondary: #f5f5f7;
+  --secondary-foreground: #333333;
+  --muted: #f5f5f7;
+  --muted-foreground: #6e6e73;
+  --accent: #edf3fa;
+  --accent-foreground: #0066cc;
+  --hover: color-mix(in srgb, var(--muted) 70%, var(--card));
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: rgb(0 0 0 / 8%);
+  --input: #e0e0e0;
+  --ring: #0071e3;
+  /* Chart series follow the identity tones (visual-language.md): blue, amber, teal, rose, violet. */
+  --chart-1: var(--tone-blue);
+  --chart-2: var(--tone-amber);
+  --chart-3: var(--tone-teal);
+  --chart-4: var(--tone-rose);
+  --chart-5: var(--tone-violet);
+  /* Two-tier shell (docs/design/sidebar.md): the rail and the module sidebar sit on parchment, a step off the white
+     working canvas (DESIGN.md: white is the dominant canvas, parchment the alternating region); the selected entry is
+     a white cell and the hover a faint ink tint, so blue stays for focus and actions. */
+  --sidebar: #f5f5f7;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--card);
+  --sidebar-primary-foreground: var(--foreground);
+  --sidebar-accent: color-mix(in srgb, var(--foreground) 6%, var(--sidebar));
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+:root.dark[data-theme='compact'],
+:root.dark .theme-preview[data-theme='compact'] {
+  --background: #161617;
+  --foreground: #f5f5f7;
+  --card: #1d1d1f;
+  --card-foreground: #ffffff;
+  --popover: #1d1d1f;
+  --popover-foreground: #ffffff;
+  --primary: #2997ff;
+  --status-success: rgb(119 216 160);
+  --status-success-background: rgb(23 49 37);
+  --status-warning: rgb(242 190 103);
+  --status-warning-background: rgb(57 43 24);
+  /* A document's status, each its own bright colour (docs/design/table.md, item 4): the base, and the
+     text drawn on the base mixed into the card at --status-mix. */
+  --status-mix: 24%;
+  --status-draft: #0ea5e9;
+  --status-draft-foreground: #7dd3fc;
+  --status-review: #eab308;
+  --status-review-foreground: #fde047;
+  --status-returned: #f97316;
+  --status-returned-foreground: #fdba74;
+  --status-approved: #6366f1;
+  --status-approved-foreground: #a5b4fc;
+  --status-active: #a855f7;
+  --status-active-foreground: #d8b4fe;
+  --status-paused: #ec4899;
+  --status-paused-foreground: #f9a8d4;
+  --status-completed: #22c55e;
+  --status-completed-foreground: #86efac;
+  --status-closed: #14b8a6;
+  --status-closed-foreground: #5eead4;
+  --status-cancelled: #ef4444;
+  --status-cancelled-foreground: #fca5a5;
+  --tone-mix: 22%;
+  --tone-blue: #3b82f6;
+  --tone-blue-surface: color-mix(
+    in srgb,
+    var(--tone-blue) var(--tone-mix),
+    var(--card)
+  );
+  --tone-blue-foreground: #93c5fd;
+  --tone-blue-border: color-mix(in srgb, var(--tone-blue) 30%, var(--card));
+  --tone-cyan: #06b6d4;
+  --tone-cyan-surface: color-mix(
+    in srgb,
+    var(--tone-cyan) var(--tone-mix),
+    var(--card)
+  );
+  --tone-cyan-foreground: #67e8f9;
+  --tone-cyan-border: color-mix(in srgb, var(--tone-cyan) 30%, var(--card));
+  --tone-teal: #14b8a6;
+  --tone-teal-surface: color-mix(
+    in srgb,
+    var(--tone-teal) var(--tone-mix),
+    var(--card)
+  );
+  --tone-teal-foreground: #5eead4;
+  --tone-teal-border: color-mix(in srgb, var(--tone-teal) 30%, var(--card));
+  --tone-green: #22c55e;
+  --tone-green-surface: color-mix(
+    in srgb,
+    var(--tone-green) var(--tone-mix),
+    var(--card)
+  );
+  --tone-green-foreground: #86efac;
+  --tone-green-border: color-mix(in srgb, var(--tone-green) 30%, var(--card));
+  --tone-lime: #84cc16;
+  --tone-lime-surface: color-mix(
+    in srgb,
+    var(--tone-lime) var(--tone-mix),
+    var(--card)
+  );
+  --tone-lime-foreground: #bef264;
+  --tone-lime-border: color-mix(in srgb, var(--tone-lime) 30%, var(--card));
+  --tone-amber: #f59e0b;
+  --tone-amber-surface: color-mix(
+    in srgb,
+    var(--tone-amber) var(--tone-mix),
+    var(--card)
+  );
+  --tone-amber-foreground: #fcd34d;
+  --tone-amber-border: color-mix(in srgb, var(--tone-amber) 30%, var(--card));
+  --tone-orange: #f97316;
+  --tone-orange-surface: color-mix(
+    in srgb,
+    var(--tone-orange) var(--tone-mix),
+    var(--card)
+  );
+  --tone-orange-foreground: #fdba74;
+  --tone-orange-border: color-mix(in srgb, var(--tone-orange) 30%, var(--card));
+  --tone-rose: #f43f5e;
+  --tone-rose-surface: color-mix(
+    in srgb,
+    var(--tone-rose) var(--tone-mix),
+    var(--card)
+  );
+  --tone-rose-foreground: #fda4af;
+  --tone-rose-border: color-mix(in srgb, var(--tone-rose) 30%, var(--card));
+  --tone-magenta: #d946ef;
+  --tone-magenta-surface: color-mix(
+    in srgb,
+    var(--tone-magenta) var(--tone-mix),
+    var(--card)
+  );
+  --tone-magenta-foreground: #f0abfc;
+  --tone-magenta-border: color-mix(
+    in srgb,
+    var(--tone-magenta) 30%,
+    var(--card)
+  );
+  --tone-violet: #8b5cf6;
+  --tone-violet-surface: color-mix(
+    in srgb,
+    var(--tone-violet) var(--tone-mix),
+    var(--card)
+  );
+  --tone-violet-foreground: #c4b5fd;
+  --tone-violet-border: color-mix(in srgb, var(--tone-violet) 30%, var(--card));
+  --tone-slate: #64748b;
+  --tone-slate-surface: color-mix(
+    in srgb,
+    var(--tone-slate) var(--tone-mix),
+    var(--card)
+  );
+  --tone-slate-foreground: #cbd5e1;
+  --tone-slate-border: color-mix(in srgb, var(--tone-slate) 30%, var(--card));
+  --audit-data: var(--tone-cyan);
+  --audit-data-foreground: var(--tone-cyan-foreground);
+  --audit-export: var(--tone-magenta);
+  --audit-export-foreground: var(--tone-magenta-foreground);
+  --audit-security: var(--tone-violet);
+  --audit-security-foreground: var(--tone-violet-foreground);
+  --audit-admin: var(--tone-lime);
+  --audit-admin-foreground: var(--tone-lime-foreground);
+  --primary-foreground: #1d1d1f;
+  --secondary: #2a2a2c;
+  --secondary-foreground: #f5f5f7;
+  --muted: #2a2a2c;
+  --muted-foreground: #a1a1a6;
+  --accent: #1f2a38;
+  --accent-foreground: #6ab4ff;
+  --hover: color-mix(in srgb, var(--muted) 70%, var(--card));
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: #2997ff;
+  /* Chart series follow the identity tones (visual-language.md): blue, amber, teal, rose, violet. */
+  --chart-1: var(--tone-blue);
+  --chart-2: var(--tone-amber);
+  --chart-3: var(--tone-teal);
+  --chart-4: var(--tone-rose);
+  --chart-5: var(--tone-violet);
+  /* Two-tier shell (docs/design/sidebar.md): the rail and the module sidebar sit one step above the page (#1d1d1f on
+     #161617), the selected entry one step further (#2a2a2c), the hover a faint ink tint. */
+  --sidebar: #1d1d1f;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: #2a2a2c;
+  --sidebar-primary-foreground: var(--foreground);
+  --sidebar-accent: color-mix(in srgb, var(--foreground) 6%, var(--sidebar));
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+/* The Switch track is fixed in pixels while its thumb follows `--spacing`, so this preset's
+   smaller spacing leaves the checked knob short of the end. The literal values equal 4.6/8
+   (sm 3.5/6) times the default spacing; deriving the track from the token restores the
+   geometry. A descendant selector, so the token comparison only sees the declarations above. */
+:root[data-theme='compact'] [data-slot='switch'][data-size='default'],
+.theme-preview[data-theme='compact'] [data-slot='switch'][data-size='default'] {
+  width: calc(var(--spacing) * 8);
+  height: calc(var(--spacing) * 4.6);
+}
+
+:root[data-theme='compact'] [data-slot='switch'][data-size='sm'],
+.theme-preview[data-theme='compact'] [data-slot='switch'][data-size='sm'] {
+  width: calc(var(--spacing) * 6);
+  height: calc(var(--spacing) * 3.5);
+}
+
+/* Recharts draws a pie from fixed-pixel radii (`innerRadius={50}`) while the chart box height
+   follows `--spacing`, so this preset leaves the ring visibly thinner. Rendering the pie's
+   subtree at the spacious density restores the ring and the legend it sits beside; `:has`
+   limits the override to pie charts, leaving the h-72 trend chart scaled. */
+:root[data-theme='compact'] [data-slot='chart']:has(.recharts-pie),
+.theme-preview[data-theme='compact'] [data-slot='chart']:has(.recharts-pie) {
+  --spacing: 0.25rem;
+}
+
+/* Application change (owner order 2026-11-21, "pill buttons look bad, even on a phone"): controls are rounded
+   rectangles on one corner, --radius-control, instead of DESIGN.md's pills. Every `buttonVariants()` result
+   (`group/button`: Buttons and Links styled as buttons, every variant and size; icon-only ones become rounded
+   squares) and the field-like controls share it, so they read as one family: inputs, textareas, select and combobox
+   triggers, input groups (the search field), toggles and the segmented tab list. Side padding is the primitive's
+   again; the pill padding is gone. A button inside an input group and a tab inside a segmented list take the corner
+   less their 3px inset, so the corners stay concentric. Multi-line ghost buttons (`h-auto`) keep the primitive's
+   corner. Status badges stay pills and avatars stay round: they are not controls. Unlayered, so it replaces the
+   primitives' `rounded-*` utilities without editing them. A descendant selector, so the token comparison only sees
+   the declarations above. */
+:root[data-theme='compact']
+  :is(
+    .group\/button:not(.h-auto),
+    [data-slot='input'],
+    [data-slot='textarea'],
+    [data-slot='select-trigger'],
+    [data-slot='combobox-trigger'],
+    [data-slot='input-group'],
+    [data-slot='toggle'],
+    [data-slot='tabs-list']:not([data-variant='line'])
+  ),
+.theme-preview[data-theme='compact']
+  :is(
+    .group\/button:not(.h-auto),
+    [data-slot='input'],
+    [data-slot='textarea'],
+    [data-slot='select-trigger'],
+    [data-slot='combobox-trigger'],
+    [data-slot='input-group'],
+    [data-slot='toggle'],
+    [data-slot='tabs-list']:not([data-variant='line'])
+  ) {
+  border-radius: var(--radius-control);
+}
+
+:root[data-theme='compact']
+  :is(
+    [data-slot='input-group'] .group\/button:not(.h-auto),
+    [data-slot='tabs-list']:not([data-variant='line'])
+      [data-slot='tabs-trigger']
+  ),
+.theme-preview[data-theme='compact']
+  :is(
+    [data-slot='input-group'] .group\/button:not(.h-auto),
+    [data-slot='tabs-list']:not([data-variant='line'])
+      [data-slot='tabs-trigger']
+  ) {
+  border-radius: calc(var(--radius-control) - 3px);
+}
+
+/* DESIGN.md `button-secondary-pill`, without the pill: the outline action is a ghost button in Action Blue —
+   transparent fill, primary border and label — so it pairs with the primary button. Hovered or open, it takes the
+   accent tint the menus use (#0066cc on #edf3fa is 4.98:1; #6ab4ff on #1f2a38 is 6.63:1 in dark). Only buttons with a
+   label get it: the labelled sizes carry a `px-*` class, while icon-only sizes (`icon`, `icon-xs`, …) have none and
+   keep the neutral border, so toolbars and row actions stay quiet. An invalid field's destructive border is left to
+   the primitive, and a combobox trigger drawn as an outline Button is a field, not an action, so it keeps the
+   neutral border like an input (owner order 2026-11-21). A descendant selector, so the token comparison only sees the declarations above. */
+:root[data-theme='compact']
+  .group\/button.border-border.bg-background:is(.px-2, .px-2\.5):not(
+    [aria-invalid='true'],
+    [role='combobox']
+  ),
+.theme-preview[data-theme='compact']
+  .group\/button.border-border.bg-background:is(.px-2, .px-2\.5):not(
+    [aria-invalid='true'],
+    [role='combobox']
+  ) {
+  border-color: var(--primary);
+  background-color: transparent;
+  color: var(--primary);
+}
+
+:root[data-theme='compact']
+  .group\/button.border-border.bg-background:is(.px-2, .px-2\.5):not(
+    [aria-invalid='true'],
+    [role='combobox']
+  ):hover,
+.theme-preview[data-theme='compact']
+  .group\/button.border-border.bg-background:is(.px-2, .px-2\.5):not(
+    [aria-invalid='true'],
+    [role='combobox']
+  ):hover,
+:root[data-theme='compact']
+  .group\/button.border-border.bg-background:is(.px-2, .px-2\.5):not(
+    [aria-invalid='true'],
+    [role='combobox']
+  )[aria-expanded='true'],
+.theme-preview[data-theme='compact']
+  .group\/button.border-border.bg-background:is(.px-2, .px-2\.5):not(
+    [aria-invalid='true'],
+    [role='combobox']
+  )[aria-expanded='true'] {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}

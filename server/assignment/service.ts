@@ -1,0 +1,2146 @@
+import { randomUUID } from 'node:crypto';
+
+import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
+import type { Knex } from 'knex';
+
+import { formatTime } from '../approval/notify.js';
+import type { AuditService } from '../audit/service.js';
+import {
+  docKey,
+  fromTokens,
+  toTokens,
+  type DocumentRegistry,
+  type DocumentType,
+} from '../documents/registry.js';
+import { DocumentError } from '../documents/service.js';
+import type { OrganizationService } from '../organization/service.js';
+import {
+  directMembers,
+  dispatchedUnits,
+  dispatchersOf,
+  intakeOf,
+  type OrgSnapshot,
+} from '../organization/tree.js';
+import type { ProcessPartDefinition } from '../process/declaration.js';
+import type { ProcessEngine } from '../process/engine.js';
+import type { WorkCreatePlan, WorkGate } from '../process/work.js';
+import type { WorkNotice, WorkNoticeKind, WorkNotifier } from './notify.js';
+
+export const WORK_TABLES = {
+  steps: 'workSteps',
+  versions: 'workStepVersions',
+  items: 'workItems',
+} as const;
+/** The item row is locked through the transaction's knex by its physical name. */
+const ITEMS_TABLE = 'work_items';
+const DELEGATIONS = 'approvalDelegations';
+const HOUR_MS = 60 * 60 * 1000;
+const SWEEP_BATCH = 500;
+/** At most this many hours for a deadline: a year. */
+export const MAX_DUE_HOURS = 8760;
+
+export const WORK_STATUSES = [
+  'queued',
+  'assigned',
+  'done',
+  'cancelled',
+] as const;
+export type WorkStatus = (typeof WORK_STATUSES)[number];
+const OPEN: readonly WorkStatus[] = ['queued', 'assigned'];
+export const TARGET_RULES = ['fixed', 'field', 'sourceUnit'] as const;
+export type TargetRule = (typeof TARGET_RULES)[number];
+
+export type WorkErrorReason =
+  | 'ITEM_NOT_FOUND'
+  | 'ITEM_TAKEN'
+  | 'ITEM_NOT_OPEN'
+  | 'NOT_ALLOWED'
+  | 'REASON_REQUIRED'
+  | 'TARGET_INVALID'
+  | 'LINES_INVALID'
+  | 'STEP_NOT_FOUND'
+  | 'STEP_INVALID'
+  | 'STEP_CONFLICT';
+
+/** A refusal the routes turn into an `ApiError` with this reason. */
+export class WorkError extends Error {
+  constructor(
+    readonly reason: WorkErrorReason,
+    message: string,
+    readonly field?: string,
+  ) {
+    super(message);
+    this.name = 'WorkError';
+  }
+}
+
+export interface WorkDependencies {
+  readonly database: DatabaseManager;
+  readonly registry: DocumentRegistry;
+  readonly organization: () => OrganizationService;
+  readonly users: () => UserAdministrationService | undefined;
+  readonly audit: () => AuditService | undefined;
+  readonly engine: () => ProcessEngine;
+  readonly notifier: WorkNotifier;
+}
+
+/** What an administrator sets on a step in Quy trình › Phân việc. */
+export interface StepSettings {
+  readonly enabled: boolean;
+  readonly targetRule: TargetRule;
+  readonly targetUnitId: string | null;
+  readonly targetField: string | null;
+  readonly dispatchDueHours: number | null;
+  readonly workDueHours: number | null;
+}
+
+/** A step as Quy trình lists it: what the module declared and what is set. */
+export interface WorkStepView extends StepSettings {
+  readonly id: string;
+  readonly sourceType: string;
+  readonly partKey: string;
+  readonly targetType: string;
+  readonly title: string;
+  /** The source status that makes the work. */
+  readonly on: string;
+  readonly splitLines: boolean;
+  /** 0 while never saved. */
+  readonly version: number;
+  readonly updatedAt: string | null;
+  readonly updatedById: string | null;
+  /** The title of the fixed unit, for the page. */
+  readonly targetUnitTitle: string | null;
+  /** The source's string fields that hold a unit id, for the rule "theo trường". */
+  readonly unitFields: readonly {
+    readonly name: string;
+    readonly title: string;
+  }[];
+}
+
+export interface WorkItem {
+  id: string;
+  stepId: string;
+  stepVersionId: string;
+  sourceType: string;
+  sourceId: string;
+  sourceNumber: string | null;
+  targetType: string;
+  lineIds: string[] | null;
+  status: WorkStatus;
+  queueKind: 'dispatch' | 'pool' | null;
+  holderUnitId: string | null;
+  assigneeId: string | null;
+  unitPath: string[];
+  seq: number;
+  arrivedAt: Date;
+  assignedAt: Date | null;
+  dueAt: Date | null;
+  escalateAt: Date | null;
+  remindedAt: Date | null;
+  escalatedAt: Date | null;
+  downstreamType: string | null;
+  downstreamId: string | null;
+  doneById: string | null;
+  doneAt: Date | null;
+  cancelledAt: Date | null;
+  note: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const DEFAULT_SETTINGS: StepSettings = {
+  enabled: false,
+  targetRule: 'sourceUnit',
+  targetUnitId: null,
+  targetField: null,
+  dispatchDueHours: null,
+  workDueHours: null,
+};
+
+const date = (value: unknown): Date | null =>
+  value === null || value === undefined || value === ''
+    ? null
+    : value instanceof Date
+      ? value
+      : new Date(String(value));
+
+const json = (value: unknown): unknown => {
+  if (typeof value !== 'string') return value;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return undefined;
+  }
+};
+
+const truthy = (value: unknown) =>
+  value === true || value === 1 || value === '1';
+
+function itemOf(row: Record<string, unknown>): WorkItem {
+  const lines = json(row.lineIds);
+  return {
+    id: String(row.id),
+    stepId: String(row.stepId),
+    stepVersionId: String(row.stepVersionId),
+    sourceType: String(row.sourceType),
+    sourceId: String(row.sourceId),
+    sourceNumber: row.sourceNumber ? String(row.sourceNumber) : null,
+    targetType: String(row.targetType),
+    lineIds: Array.isArray(lines) ? lines.map(String) : null,
+    status: String(row.status) as WorkStatus,
+    queueKind:
+      row.queueKind === 'dispatch' || row.queueKind === 'pool'
+        ? row.queueKind
+        : null,
+    holderUnitId: row.holderUnitId ? String(row.holderUnitId) : null,
+    assigneeId: row.assigneeId ? String(row.assigneeId) : null,
+    unitPath: fromTokens(row.unitPath),
+    seq: Number(row.seq ?? 0),
+    arrivedAt: date(row.arrivedAt) ?? new Date(0),
+    assignedAt: date(row.assignedAt),
+    dueAt: date(row.dueAt),
+    escalateAt: date(row.escalateAt),
+    remindedAt: date(row.remindedAt),
+    escalatedAt: date(row.escalatedAt),
+    downstreamType: row.downstreamType ? String(row.downstreamType) : null,
+    downstreamId: row.downstreamId ? String(row.downstreamId) : null,
+    doneById: row.doneById ? String(row.doneById) : null,
+    doneAt: date(row.doneAt),
+    cancelledAt: date(row.cancelledAt),
+    note: typeof row.note === 'string' ? row.note : null,
+    createdAt: date(row.createdAt) ?? new Date(0),
+    updatedAt: date(row.updatedAt) ?? new Date(0),
+  };
+}
+
+/** The columns written back on every change of an item (the rest never change). */
+function mutable(item: WorkItem): Record<string, unknown> {
+  return {
+    lineIds: item.lineIds ? JSON.stringify(item.lineIds) : null,
+    status: item.status,
+    queueKind: item.queueKind,
+    holderUnitId: item.holderUnitId,
+    assigneeId: item.assigneeId,
+    unitPath: pathTokens(item.unitPath),
+    seq: item.seq,
+    arrivedAt: item.arrivedAt,
+    assignedAt: item.assignedAt,
+    dueAt: item.dueAt,
+    escalateAt: item.escalateAt,
+    remindedAt: item.remindedAt,
+    escalatedAt: item.escalatedAt,
+    downstreamType: item.downstreamType,
+    downstreamId: item.downstreamId,
+    doneById: item.doneById,
+    doneAt: item.doneAt,
+    cancelledAt: item.cancelledAt,
+    note: item.note,
+    updatedAt: item.updatedAt,
+  };
+}
+
+/** What one change of items needs: its transaction, the organisation, the time, and what it owes after commit. */
+interface Change {
+  readonly tx: DatabaseConnection;
+  readonly snapshot: OrgSnapshot;
+  readonly now: Date;
+  readonly notices: WorkNotice[];
+  /** Sources whose `viewerUsers` and `workUnits` follow the change. */
+  readonly sources: Map<string, { type: string; id: string }>;
+  /** Users found active (not disabled), memoised per change. */
+  readonly active: Map<string, boolean>;
+  readonly actorId: string | null;
+  /** Step settings by version id, memoised per change. */
+  readonly settings: Map<string, StepSettings>;
+}
+
+/**
+ * Work assignment, "Phân việc" (docs/design/assignment.md; build-plan.md, phase 10; `.agents/rules/assignment.md`).
+ * A source reaching a step makes an item; the item goes to a unit, which takes it in one of four ways, nested through
+ * its sub-units; it is done when the document below is created, cancelled with its source, and back in its queue when
+ * its assignee returns it, leaves the unit or is disabled. Every change runs in one short transaction that locks the
+ * source's registry row and then the item's row, writes the trail on the source and sends its notices after commit.
+ */
+export class AssignmentService implements WorkGate {
+  constructor(private readonly deps: WorkDependencies) {}
+
+  get notifier(): WorkNotifier {
+    return this.deps.notifier;
+  }
+
+  private get database(): DatabaseManager {
+    return this.deps.database;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Steps (Quy trình › Phân việc)
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /** The parts of registered types that can make work, by step id `<sourceType>.<partKey>`. */
+  private declaredSteps(
+    sourceType?: string,
+  ): { id: string; type: DocumentType; part: ProcessPartDefinition }[] {
+    const result: {
+      id: string;
+      type: DocumentType;
+      part: ProcessPartDefinition;
+    }[] = [];
+    for (const type of this.deps.registry.list()) {
+      if (type.kind !== 'document') continue;
+      if (sourceType && type.key !== sourceType) continue;
+      for (const part of type.processModel.parts)
+        if (part.work && this.deps.registry.get(part.type))
+          result.push({ id: `${type.key}.${part.key}`, type, part });
+    }
+    return result;
+  }
+
+  private declared(stepId: string): {
+    type: DocumentType;
+    part: ProcessPartDefinition;
+  } {
+    const found = this.declaredSteps().find((step) => step.id === stepId);
+    if (!found)
+      throw new WorkError('STEP_NOT_FOUND', `No work step ${stepId}.`);
+    return found;
+  }
+
+  private unitFields(type: DocumentType) {
+    return Object.entries(type.fields)
+      .filter(([, field]) => field.type === 'string' && field.ref === 'unit')
+      .map(([name, field]) => ({ name, title: field.title }));
+  }
+
+  /** The work steps of a type (or of every type), with what is set on each. */
+  async steps(sourceType?: string): Promise<WorkStepView[]> {
+    const declared = this.declaredSteps(sourceType);
+    if (!declared.length) return [];
+    const rows = await this.database
+      .connection()
+      .query.selectFrom(WORK_TABLES.steps)
+      .selectAll()
+      .where(
+        'id',
+        'in',
+        declared.map((step) => step.id),
+      )
+      .execute<Record<string, unknown>>();
+    const byId = new Map(rows.map((row) => [String(row.id), row]));
+    const snapshot = await this.deps.organization().snapshot();
+    return declared.map(({ id, type, part }) => {
+      const row = byId.get(id);
+      const unit = row?.targetUnitId ? String(row.targetUnitId) : null;
+      return {
+        targetUnitTitle: unit ? (snapshot.units.get(unit)?.title ?? unit) : null,
+        id,
+        sourceType: type.key,
+        partKey: part.key,
+        targetType: part.type,
+        title: part.title,
+        on: part.work?.on ?? 'approved',
+        splitLines: Boolean(part.work?.splitLines),
+        ...(row ? settingsOf(row) : DEFAULT_SETTINGS),
+        version: Number(row?.version ?? 0),
+        updatedAt: row ? (date(row.updatedAt)?.toISOString() ?? null) : null,
+        updatedById: row?.updatedById ? String(row.updatedById) : null,
+        unitFields: this.unitFields(type),
+      };
+    });
+  }
+
+  /**
+   * Saves a step as a new version (assignment.md: "Mỗi lần lưu là một phiên bản"); items already made keep theirs.
+   * `expectedVersion` guards two administrators saving at once.
+   */
+  async saveStep(
+    userId: string,
+    stepId: string,
+    input: StepSettings,
+    expectedVersion?: number,
+  ): Promise<WorkStepView> {
+    const { type } = this.declared(stepId);
+    const snapshot = await this.deps.organization().snapshot();
+    const settings: StepSettings = {
+      enabled: input.enabled,
+      targetRule: input.targetRule,
+      targetUnitId:
+        input.targetRule === 'fixed' ? (input.targetUnitId ?? null) : null,
+      targetField:
+        input.targetRule === 'field' ? (input.targetField ?? null) : null,
+      dispatchDueHours: input.dispatchDueHours ?? null,
+      workDueHours: input.workDueHours ?? null,
+    };
+    if (settings.targetRule === 'fixed') {
+      if (!settings.targetUnitId || !snapshot.units.has(settings.targetUnitId))
+        throw new WorkError(
+          'STEP_INVALID',
+          'Pick the unit the work is sent to.',
+          'targetUnitId',
+        );
+    }
+    if (
+      settings.targetRule === 'field' &&
+      !this.unitFields(type).some(
+        (field) => field.name === settings.targetField,
+      )
+    )
+      throw new WorkError(
+        'STEP_INVALID',
+        'Pick a unit field of the source.',
+        'targetField',
+      );
+    for (const key of ['dispatchDueHours', 'workDueHours'] as const) {
+      const value = settings[key];
+      if (
+        value !== null &&
+        (!Number.isInteger(value) || value < 1 || value > MAX_DUE_HOURS)
+      )
+        throw new WorkError(
+          'STEP_INVALID',
+          `A deadline is a whole number of hours from 1 to ${MAX_DUE_HOURS}.`,
+          key,
+        );
+    }
+    await this.database.connection().transaction(async (tx) => {
+      const row = await tx.query
+        .selectFrom(WORK_TABLES.steps)
+        .selectAll()
+        .where('id', '=', stepId)
+        .executeTakeFirst<Record<string, unknown>>();
+      const version = Number(row?.version ?? 0);
+      if (expectedVersion !== undefined && expectedVersion !== version)
+        throw new WorkError(
+          'STEP_CONFLICT',
+          'Someone saved this step meanwhile; reload it.',
+        );
+      const before = row ? settingsOf(row) : DEFAULT_SETTINGS;
+      const fields: Record<string, { from: unknown; to: unknown }> = {};
+      for (const key of Object.keys(settings) as (keyof StepSettings)[])
+        if (before[key] !== settings[key])
+          fields[key] = { from: before[key], to: settings[key] };
+      if (row && !Object.keys(fields).length) return;
+      const now = new Date();
+      const versionId = randomUUID();
+      await tx.query
+        .insertInto(WORK_TABLES.versions)
+        .values({
+          id: versionId,
+          stepId,
+          version: version + 1,
+          definition: JSON.stringify(settings),
+          savedById: userId,
+          savedAt: now,
+        })
+        .execute();
+      const values = {
+        ...settings,
+        version: version + 1,
+        versionId,
+        updatedById: userId,
+        updatedAt: now,
+      };
+      if (row)
+        await tx.query
+          .updateTable(WORK_TABLES.steps)
+          .set(values)
+          .where('id', '=', stepId)
+          .where('version', '=', version)
+          .execute();
+      else {
+        const { part } = this.declared(stepId);
+        await tx.query
+          .insertInto(WORK_TABLES.steps)
+          .values({
+            id: stepId,
+            sourceType: type.key,
+            partKey: part.key,
+            targetType: part.type,
+            ...values,
+          })
+          .execute();
+      }
+      await this.deps.audit()?.record(tx, {
+        category: 'admin',
+        action: 'work.stepUpdate',
+        objectType: 'work.step',
+        objectId: stepId,
+        objectLabel: stepId,
+        changes: { fields, details: { version: version + 1 } },
+      });
+    });
+    return (await this.steps(type.key)).find((step) => step.id === stepId)!;
+  }
+
+  /** The current settings and version id of a step, read in `tx`; undefined while never saved. */
+  private async currentStep(
+    tx: DatabaseConnection,
+    stepId: string,
+  ): Promise<(StepSettings & { versionId: string }) | undefined> {
+    const row = await tx.query
+      .selectFrom(WORK_TABLES.steps)
+      .selectAll()
+      .where('id', '=', stepId)
+      .executeTakeFirst<Record<string, unknown>>();
+    return row
+      ? { ...settingsOf(row), versionId: String(row.versionId) }
+      : undefined;
+  }
+
+  /** The settings of the version an item was made under. */
+  private async settingsFor(
+    change: Change,
+    versionId: string,
+  ): Promise<StepSettings> {
+    const known = change.settings.get(versionId);
+    if (known) return known;
+    const row = await change.tx.query
+      .selectFrom(WORK_TABLES.versions)
+      .select(['definition'])
+      .where('id', '=', versionId)
+      .executeTakeFirst<{ definition: unknown }>();
+    const parsed = (json(row?.definition) ?? {}) as Partial<StepSettings>;
+    const settings = { ...DEFAULT_SETTINGS, ...parsed };
+    change.settings.set(versionId, settings);
+    return settings;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Moving an item
+  // ---------------------------------------------------------------------------------------------------------------
+
+  private async change<T>(
+    actorId: string | null,
+    run: (change: Change) => Promise<T>,
+    options: { readonly snapshot?: OrgSnapshot } = {},
+  ): Promise<T> {
+    // The organisation is read before the transaction: on SQLite the transaction holds the only connection.
+    const snapshot =
+      options.snapshot ?? (await this.deps.organization().snapshot());
+    return this.database.connection().transaction(async (tx) => {
+      const change = this.newChange(tx, snapshot, actorId);
+      const result = await run(change);
+      await this.finish(change);
+      return result;
+    });
+  }
+
+  private newChange(
+    tx: DatabaseConnection,
+    snapshot: OrgSnapshot,
+    actorId: string | null,
+  ): Change {
+    return {
+      tx,
+      snapshot,
+      now: new Date(),
+      notices: [],
+      sources: new Map(),
+      active: new Map(),
+      actorId,
+      settings: new Map(),
+    };
+  }
+
+  /** The sources' access columns, then the notices once the transaction commits. */
+  private async finish(change: Change): Promise<void> {
+    for (const source of change.sources.values())
+      await this.syncSource(change.tx, source.type, source.id);
+    change.sources.clear();
+    const notices = change.notices.splice(0);
+    if (notices.length)
+      change.tx.afterCommit(async () => {
+        await this.deps.notifier.deliver(notices);
+      });
+  }
+
+  /**
+   * The source's `viewerUsers` (the people its unfinished work is assigned to) and `workUnits` (every unit its
+   * unfinished work went through, which its dispatchers coordinate), rebuilt from its open items (data-scope.md, "Luật
+   * tự động"). One read and at most one write.
+   */
+  private async syncSource(
+    tx: DatabaseConnection,
+    typeKey: string,
+    id: string,
+  ): Promise<void> {
+    const type = this.deps.registry.get(typeKey);
+    if (!type) return;
+    const items = await tx.query
+      .selectFrom(WORK_TABLES.items)
+      .select(['status', 'assigneeId', 'unitPath'])
+      .where('sourceType', '=', typeKey)
+      .where('sourceId', '=', id)
+      .where('status', 'in', [...OPEN])
+      .execute<Record<string, unknown>>();
+    const viewers = toTokens(
+      items
+        .filter((row) => row.status === 'assigned' && row.assigneeId)
+        .map((row) => String(row.assigneeId)),
+    );
+    const units = toTokens(items.flatMap((row) => fromTokens(row.unitPath)));
+    const current = await tx.query
+      .selectFrom(type.collection)
+      .select(['viewerUsers', 'workUnits'])
+      .where('id', '=', id)
+      .executeTakeFirst<{ viewerUsers: unknown; workUnits: unknown }>();
+    if (!current) return;
+    if (
+      (current.viewerUsers ?? '') === viewers &&
+      (current.workUnits ?? '') === units
+    )
+      return;
+    await tx.query
+      .updateTable(type.collection)
+      .set({ viewerUsers: viewers, workUnits: units })
+      .where('id', '=', id)
+      .execute();
+  }
+
+  private async lockItem(tx: DatabaseConnection, id: string): Promise<void> {
+    if (tx.dialect === 'sqlite') return;
+    const knex = await tx.client<Knex>();
+    await knex(ITEMS_TABLE).select('id').where('id', id).forUpdate();
+  }
+
+  /** The item read again under the source's and its own lock, in that order everywhere (as approval runs). */
+  private async lockedItem(change: Change, id: string): Promise<WorkItem> {
+    const head = await change.tx.query
+      .selectFrom(WORK_TABLES.items)
+      .select(['sourceType', 'sourceId'])
+      .where('id', '=', id)
+      .executeTakeFirst<{ sourceType: string; sourceId: string }>();
+    if (!head) throw new WorkError('ITEM_NOT_FOUND', 'This work is gone.');
+    await this.deps
+      .engine()
+      .lock(change.tx, [docKey(head.sourceType, head.sourceId)]);
+    await this.lockItem(change.tx, id);
+    const row = await change.tx.query
+      .selectFrom(WORK_TABLES.items)
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst<Record<string, unknown>>();
+    if (!row) throw new WorkError('ITEM_NOT_FOUND', 'This work is gone.');
+    const item = itemOf(row);
+    // A person acting reads someone else's item as not found, whatever they try (as the routes read it).
+    if (change.actorId && !this.canSee(change.snapshot, change.actorId, item))
+      throw new WorkError('ITEM_NOT_FOUND', 'This work is not yours.');
+    return item;
+  }
+
+  /**
+   * Writes an item back; the update matches only the version read, so two people acting on one item at once see the
+   * second one refused (`ITEM_TAKEN`: "đã có người nhận").
+   */
+  private async save(change: Change, item: WorkItem): Promise<void> {
+    const seen = item.seq;
+    item.seq = seen + 1;
+    item.updatedAt = change.now;
+    const result = await change.tx.query
+      .updateTable(WORK_TABLES.items)
+      .set(mutable(item))
+      .where('id', '=', item.id)
+      .where('seq', '=', seen)
+      .execute();
+    if ((result.updatedCount ?? 1) === 0)
+      throw new WorkError(
+        'ITEM_TAKEN',
+        'Someone else acted on this work meanwhile.',
+      );
+    change.sources.set(docKey(item.sourceType, item.sourceId), {
+      type: item.sourceType,
+      id: item.sourceId,
+    });
+  }
+
+  private async insert(change: Change, item: WorkItem): Promise<void> {
+    await change.tx.query
+      .insertInto(WORK_TABLES.items)
+      .values({
+        id: item.id,
+        stepId: item.stepId,
+        stepVersionId: item.stepVersionId,
+        sourceType: item.sourceType,
+        sourceId: item.sourceId,
+        sourceNumber: item.sourceNumber,
+        targetType: item.targetType,
+        createdAt: item.createdAt,
+        ...mutable(item),
+      })
+      .execute();
+    change.sources.set(docKey(item.sourceType, item.sourceId), {
+      type: item.sourceType,
+      id: item.sourceId,
+    });
+  }
+
+  /** Whether each person exists and is not disabled; one read per change for the people not seen yet. */
+  private async activeUsers(
+    change: Change,
+    ids: readonly string[],
+  ): Promise<Set<string>> {
+    const missing = [...new Set(ids)].filter((id) => !change.active.has(id));
+    const service = this.deps.users()?.withConnection(change.tx);
+    if (missing.length && service)
+      for (let at = 0; at < missing.length; at += 100) {
+        const page = await service.list({
+          userIds: missing.slice(at, at + 100),
+          pageSize: 100,
+          kind: 'all',
+        });
+        const found = new Map(page.items.map((user) => [user.id, user]));
+        for (const id of missing.slice(at, at + 100))
+          change.active.set(id, !!found.get(id) && !found.get(id)!.disabledAt);
+      }
+    else for (const id of missing) change.active.set(id, true);
+    return new Set(ids.filter((id) => change.active.get(id)));
+  }
+
+  private record(
+    change: Change,
+    item: WorkItem,
+    action: string,
+    details: Record<string, unknown>,
+    reason?: string | null,
+  ): Promise<unknown> {
+    return (
+      this.deps.audit()?.record(change.tx, {
+        category: 'data',
+        action,
+        objectType: item.sourceType,
+        objectId: item.sourceId,
+        ...(item.sourceNumber ? { objectLabel: item.sourceNumber } : {}),
+        ...(reason ? { reason: reason.slice(0, 500) } : {}),
+        actor: change.actorId
+          ? { type: 'user', id: change.actorId }
+          : { type: 'system' },
+        changes: {
+          details: {
+            workItemId: item.id,
+            targetType: item.targetType,
+            ...(item.lineIds ? { lineIds: item.lineIds } : {}),
+            ...details,
+          },
+        },
+      }) ?? Promise.resolve()
+    );
+  }
+
+  private async notice(
+    change: Change,
+    item: WorkItem,
+    kind: WorkNoticeKind,
+    userIds: readonly string[],
+    extra: { actorName?: string } = {},
+  ): Promise<void> {
+    const people = [...new Set(userIds)].filter(
+      (id) => id && id !== change.actorId,
+    );
+    if (!people.length) return;
+    const notifier = this.deps.notifier;
+    const target = this.deps.registry.get(item.targetType);
+    const source = this.deps.registry.get(item.sourceType);
+    const variables = {
+      target: target
+        ? await notifier.typeTitle(target.title, target.key)
+        : item.targetType,
+      source: source
+        ? await notifier.typeTitle(source.title, source.key)
+        : item.sourceType,
+      number: item.sourceNumber ?? '',
+      unit: item.holderUnitId
+        ? (change.snapshot.units.get(item.holderUnitId)?.title ??
+          item.holderUnitId)
+        : '',
+      due: item.dueAt ? formatTime(item.dueAt, notifier.locale) : '',
+      actor: extra.actorName ?? '',
+    };
+    for (const userId of people)
+      change.notices.push({
+        key: `work:${item.id}:${item.seq}:${kind}:${userId}`,
+        kind,
+        userId,
+        variables,
+        path: `/inbox?workItem=${encodeURIComponent(item.id)}`,
+        itemId: item.id,
+      });
+  }
+
+  /** The person's name for a notice, from the users service; the id when unknown. */
+  private async nameOf(change: Change, userId: string): Promise<string> {
+    const service = this.deps.users()?.withConnection(change.tx);
+    const page = await service?.list({
+      userIds: [userId],
+      pageSize: 1,
+      kind: 'all',
+    });
+    return page?.items[0]?.name ?? userId;
+  }
+
+  private deadline(now: Date, hours: number | null) {
+    if (!hours) return { dueAt: null, escalateAt: null };
+    return {
+      dueAt: new Date(now.getTime() + hours * HOUR_MS),
+      escalateAt: new Date(now.getTime() + 2 * hours * HOUR_MS),
+    };
+  }
+
+  /** Puts an item in a unit's queue (`dispatch` or `pool`). */
+  private async enqueue(
+    change: Change,
+    item: WorkItem,
+    unitId: string,
+    kind: 'dispatch' | 'pool',
+    options: { readonly notify?: boolean } = {},
+  ): Promise<void> {
+    const settings = await this.settingsFor(change, item.stepVersionId);
+    const due = this.deadline(change.now, settings.dispatchDueHours);
+    item.status = 'queued';
+    item.queueKind = kind;
+    item.holderUnitId = unitId;
+    item.assigneeId = null;
+    item.assignedAt = null;
+    if (!item.unitPath.includes(unitId)) item.unitPath.push(unitId);
+    item.arrivedAt = change.now;
+    item.dueAt = due.dueAt;
+    item.escalateAt = due.escalateAt;
+    item.remindedAt = null;
+    item.escalatedAt = null;
+    if (options.notify === false) return;
+    await this.notice(
+      change,
+      { ...item, seq: item.seq + 1 },
+      'queued',
+      kind === 'pool'
+        ? [
+            ...directMembers(change.snapshot, unitId),
+            ...dispatchersOf(change.snapshot, unitId),
+          ]
+        : dispatchersOf(change.snapshot, unitId),
+    );
+  }
+
+  /** Gives an item to a person; `unitId` is the unit that gives it. */
+  private async give(
+    change: Change,
+    item: WorkItem,
+    unitId: string,
+    userId: string,
+  ): Promise<void> {
+    const settings = await this.settingsFor(change, item.stepVersionId);
+    const due = this.deadline(change.now, settings.workDueHours);
+    item.status = 'assigned';
+    item.queueKind = null;
+    item.holderUnitId = unitId;
+    item.assigneeId = userId;
+    if (!item.unitPath.includes(unitId)) item.unitPath.push(unitId);
+    item.assignedAt = change.now;
+    item.dueAt = due.dueAt;
+    item.escalateAt = due.escalateAt;
+    item.remindedAt = null;
+    item.escalatedAt = null;
+    await this.notice(change, { ...item, seq: item.seq + 1 }, 'assigned', [
+      userId,
+    ]);
+  }
+
+  /** Who a person's new work goes to while they are away: their approval delegate, one step (build-decisions.md). */
+  private async delegateOf(
+    change: Change,
+    userId: string,
+    item: WorkItem,
+  ): Promise<string> {
+    const rows = await change.tx.query
+      .selectFrom(DELEGATIONS)
+      .select(['toUserId', 'types', 'createdAt'])
+      .where('fromUserId', '=', userId)
+      .where('cancelledAt', 'is', null)
+      .where('startsAt', '<=', change.now)
+      .where('endsAt', '>', change.now)
+      .orderBy('createdAt')
+      .execute<Record<string, unknown>>();
+    let to = userId;
+    for (const row of rows) {
+      const types = json(row.types);
+      if (
+        Array.isArray(types) &&
+        !types.includes(item.sourceType) &&
+        !types.includes(item.targetType)
+      )
+        continue;
+      to = String(row.toUserId);
+    }
+    return to;
+  }
+
+  /**
+   * Sends an item to a unit, which takes it its own way (assignment.md, "Bốn cách nhận việc"): Điều phối and Hàng chờ
+   * chung queue it, Giao thẳng gives it to the person set (or their delegate), Chia tự động deals it to a member. A
+   * unit that cannot give it to anyone queues it for its dispatchers.
+   */
+  private async route(
+    change: Change,
+    item: WorkItem,
+    unitId: string,
+  ): Promise<{ how: string; to: string | null }> {
+    const intake = intakeOf(change.snapshot, unitId);
+    if (intake.mode === 'pool') {
+      await this.enqueue(change, item, unitId, 'pool');
+      return { how: 'pool', to: null };
+    }
+    if (intake.mode === 'direct' && intake.assigneeId) {
+      const person = await this.delegateOf(change, intake.assigneeId, item);
+      if ((await this.activeUsers(change, [person])).has(person)) {
+        await this.give(change, item, unitId, person);
+        return {
+          how: person === intake.assigneeId ? 'direct' : 'delegate',
+          to: person,
+        };
+      }
+    }
+    if (intake.mode === 'auto') {
+      const listed = change.snapshot.autoAssignees.get(unitId) ?? [];
+      const members = new Set(directMembers(change.snapshot, unitId));
+      const named = (
+        listed.length ? listed : directMembers(change.snapshot, unitId)
+      ).filter((id) => members.has(id));
+      const active = await this.activeUsers(change, named);
+      const candidates = named.filter((id) => active.has(id));
+      const person =
+        intake.autoMode === 'leastOpen'
+          ? await this.leastOpen(change.tx, candidates)
+          : await this.deps
+              .organization()
+              .nextInTurn(change.tx, unitId, candidates);
+      if (person) {
+        await this.give(change, item, unitId, person);
+        return { how: intake.autoMode ?? 'roundRobin', to: person };
+      }
+    }
+    await this.enqueue(change, item, unitId, 'dispatch');
+    return { how: 'dispatch', to: null };
+  }
+
+  /**
+   * The candidate with the fewest unfinished items of any kind, the first in their fixed order on a tie (assignment.md,
+   * "ít việc nhất"). One grouped statement.
+   */
+  private async leastOpen(
+    tx: DatabaseConnection,
+    candidates: readonly string[],
+  ): Promise<string | undefined> {
+    if (!candidates.length) return undefined;
+    const counts = await this.openCounts(tx, candidates);
+    let best: string | undefined;
+    for (const id of candidates)
+      if (best === undefined || (counts.get(id) ?? 0) < (counts.get(best) ?? 0))
+        best = id;
+    return best;
+  }
+
+  /** Unfinished items assigned to each person, of any kind. One grouped statement on (assigneeId, status). */
+  async openCounts(
+    connection: DatabaseConnection,
+    userIds: readonly string[],
+  ): Promise<Map<string, number>> {
+    const result = new Map<string, number>();
+    if (!userIds.length) return result;
+    const rows = await connection.query
+      .selectFrom(WORK_TABLES.items)
+      .select((eb) => ['assigneeId', eb.fn.countAll().as('count')])
+      .where('assigneeId', 'in', [...new Set(userIds)])
+      .where('status', '=', 'assigned')
+      .groupBy('assigneeId')
+      .execute<{ assigneeId: string; count: unknown }>();
+    for (const row of rows)
+      result.set(String(row.assigneeId), Number(row.count));
+    return result;
+  }
+
+  /** The unit a step sends a source's work to, or null when the source names none. */
+  private targetUnit(
+    settings: StepSettings,
+    record: Readonly<Record<string, unknown>>,
+    snapshot: OrgSnapshot,
+  ): string | null {
+    const id =
+      settings.targetRule === 'fixed'
+        ? settings.targetUnitId
+        : settings.targetRule === 'field'
+          ? settings.targetField
+            ? record[settings.targetField]
+            : null
+          : record.unitId;
+    return typeof id === 'string' && id && snapshot.units.has(id) ? id : null;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The process's side (WorkGate)
+  // ---------------------------------------------------------------------------------------------------------------
+
+  async afterStep(
+    tx: DatabaseConnection,
+    step: Parameters<WorkGate['afterStep']>[1],
+  ): Promise<void> {
+    const type = this.deps.registry.get(step.type);
+    if (!type || type.kind !== 'document') return;
+    const makes = type.processModel.parts.filter(
+      (part) => part.work && (part.work.on ?? 'approved') === step.to,
+    );
+    const ends = step.to === 'cancelled' || step.to === 'closed';
+    const below = step.to === 'cancelled' && type.sources.length > 0;
+    if (!makes.length && !ends && !below) return;
+    // Inside the step's transaction: the organisation is read through it, never through the root connection.
+    const snapshot = await this.deps.organization().snapshotIn(tx);
+    const change = this.newChange(tx, snapshot, null);
+    for (const part of makes) await this.make(change, type, part, step);
+    if (ends) await this.cancelOf(change, step.type, step.id, step.to);
+    if (below) await this.reopenFor(change, step.type, step.id);
+    await this.finish(change);
+  }
+
+  /** A source reached a step: its item, once, sent where the step says. */
+  private async make(
+    change: Change,
+    type: DocumentType,
+    part: ProcessPartDefinition,
+    step: Parameters<WorkGate['afterStep']>[1],
+  ): Promise<void> {
+    const stepId = `${type.key}.${part.key}`;
+    const settings = await this.currentStep(change.tx, stepId);
+    if (!settings?.enabled) return;
+    const existing = await change.tx.query
+      .selectFrom(WORK_TABLES.items)
+      .select(['id'])
+      .where('sourceType', '=', type.key)
+      .where('sourceId', '=', step.id)
+      .where('stepId', '=', stepId)
+      .executeTakeFirst();
+    // A source coming back to the step (a document below cancelled) does not make its work again.
+    if (existing) return;
+    change.settings.set(settings.versionId, settings);
+    const number =
+      typeof step.record.number === 'string' && step.record.number
+        ? step.record.number
+        : null;
+    const item: WorkItem = {
+      id: randomUUID(),
+      stepId,
+      stepVersionId: settings.versionId,
+      sourceType: type.key,
+      sourceId: step.id,
+      sourceNumber: number,
+      targetType: part.type,
+      lineIds: null,
+      status: 'queued',
+      queueKind: 'dispatch',
+      holderUnitId: null,
+      assigneeId: null,
+      unitPath: [],
+      seq: 0,
+      arrivedAt: change.now,
+      assignedAt: null,
+      dueAt: null,
+      escalateAt: null,
+      remindedAt: null,
+      escalatedAt: null,
+      downstreamType: null,
+      downstreamId: null,
+      doneById: null,
+      doneAt: null,
+      cancelledAt: null,
+      note: null,
+      createdAt: change.now,
+      updatedAt: change.now,
+    };
+    const unitId = this.targetUnit(settings, step.record, change.snapshot);
+    // A source naming no unit (no unit, or one gone) makes no work: whoever may create from it does, as without
+    // assignment (build-decisions.md, phase 10).
+    if (!unitId) return;
+    const routed = await this.route(change, item, unitId);
+    await this.insert(change, item);
+    await this.record(change, item, 'work.create', {
+      stepId,
+      unitId,
+      how: routed.how,
+      ...(routed.to ? { assigneeId: routed.to } : {}),
+    });
+  }
+
+  private async openItems(
+    tx: DatabaseConnection,
+    where: (query: any) => any,
+  ): Promise<WorkItem[]> {
+    const rows = await where(
+      tx.query
+        .selectFrom(WORK_TABLES.items)
+        .selectAll()
+        .where('status', 'in', [...OPEN]),
+    ).execute();
+    return (rows as Record<string, unknown>[]).map(itemOf);
+  }
+
+  /** The source was cancelled or closed: its unfinished work is cancelled and whoever held it told. */
+  private async cancelOf(
+    change: Change,
+    typeKey: string,
+    id: string,
+    status: string,
+  ): Promise<void> {
+    const items = await this.openItems(change.tx, (query) =>
+      query.where('sourceType', '=', typeKey).where('sourceId', '=', id),
+    );
+    for (const item of items) {
+      await this.lockItem(change.tx, item.id);
+      const holders =
+        item.status === 'assigned' && item.assigneeId
+          ? [item.assigneeId]
+          : item.holderUnitId
+            ? dispatchersOf(change.snapshot, item.holderUnitId)
+            : [];
+      item.status = 'cancelled';
+      item.cancelledAt = change.now;
+      item.dueAt = null;
+      item.escalateAt = null;
+      await this.save(change, item);
+      await this.notice(change, item, 'cancelled', holders);
+      await this.record(change, item, 'work.cancel', { sourceStatus: status });
+    }
+  }
+
+  /** A document below was cancelled or deleted: its item is the assignee's again (assignment.md). */
+  private async reopenFor(
+    change: Change,
+    typeKey: string,
+    id: string,
+  ): Promise<void> {
+    const rows = await change.tx.query
+      .selectFrom(WORK_TABLES.items)
+      .selectAll()
+      .where('downstreamType', '=', typeKey)
+      .where('downstreamId', '=', id)
+      .where('status', '=', 'done')
+      .execute<Record<string, unknown>>();
+    for (const row of rows.map(itemOf)) {
+      await this.lockItem(change.tx, row.id);
+      const settings = await this.settingsFor(change, row.stepVersionId);
+      const due = this.deadline(change.now, settings.workDueHours);
+      row.status = 'assigned';
+      row.assigneeId = row.assigneeId ?? row.doneById;
+      row.downstreamType = null;
+      row.downstreamId = null;
+      row.doneAt = null;
+      row.doneById = null;
+      row.dueAt = due.dueAt;
+      row.escalateAt = due.escalateAt;
+      row.remindedAt = null;
+      row.escalatedAt = null;
+      await this.save(change, row);
+      await this.record(change, row, 'work.reopen', {
+        downstream: { type: typeKey, id },
+      });
+    }
+  }
+
+  async removed(
+    tx: DatabaseConnection,
+    document: { readonly type: string; readonly id: string },
+  ): Promise<void> {
+    const found = await tx.query
+      .selectFrom(WORK_TABLES.items)
+      .select(['id'])
+      .where('downstreamType', '=', document.type)
+      .where('downstreamId', '=', document.id)
+      .executeTakeFirst();
+    if (!found) return;
+    const change = this.newChange(
+      tx,
+      await this.deps.organization().snapshotIn(tx),
+      null,
+    );
+    await this.reopenFor(change, document.type, document.id);
+    await this.finish(change);
+  }
+
+  /** Whether the person may create `target` from this item: its assignee, or a dispatcher of the unit queuing it. */
+  private holds(snapshot: OrgSnapshot, userId: string, item: WorkItem) {
+    if (item.status === 'assigned' || item.status === 'done')
+      return item.assigneeId === userId;
+    if (item.status === 'queued' && item.holderUnitId)
+      return dispatchersOf(snapshot, item.holderUnitId).includes(userId);
+    return false;
+  }
+
+  private async itemsOf(
+    connection: DatabaseConnection,
+    source: { readonly type: string; readonly id: string },
+    target: string,
+  ): Promise<WorkItem[]> {
+    const rows = await connection.query
+      .selectFrom(WORK_TABLES.items)
+      .selectAll()
+      .where('sourceType', '=', source.type)
+      .where('sourceId', '=', source.id)
+      .where('targetType', '=', target)
+      .execute<Record<string, unknown>>();
+    return rows.map(itemOf);
+  }
+
+  async prepareCreate(input: {
+    readonly userId: string;
+    readonly type: string;
+    readonly sources: readonly { readonly type: string; readonly id: string }[];
+    readonly workItemId?: string;
+  }): Promise<WorkCreatePlan | undefined> {
+    const snapshot = await this.deps.organization().snapshot();
+    const connection = this.database.connection();
+    const itemIds: string[] = [];
+    const chosenLines: (string[] | null)[] = [];
+    for (const source of input.sources) {
+      const items = await this.itemsOf(connection, source, input.type);
+      if (!items.length) continue;
+      const mine = items.filter((item) =>
+        this.holds(snapshot, input.userId, item),
+      );
+      const open = mine.filter((item) => OPEN.includes(item.status));
+      if (
+        input.workItemId &&
+        items.some((item) => item.id === input.workItemId)
+      ) {
+        const chosen = open.find((item) => item.id === input.workItemId);
+        if (!chosen)
+          throw new DocumentError(
+            'WORK_NOT_ASSIGNED',
+            'This work is not yours to do.',
+          );
+        itemIds.push(chosen.id);
+        chosenLines.push(chosen.lineIds);
+        continue;
+      }
+      // Assigned to me first, then a queue I dispatch (doing it myself, "Tự làm").
+      const chosen = open.find((item) => item.status === 'assigned') ?? open[0];
+      if (chosen) {
+        itemIds.push(chosen.id);
+        chosenLines.push(chosen.lineIds);
+      } else if (!mine.length)
+        throw new DocumentError(
+          'WORK_NOT_ASSIGNED',
+          `Only the person assigned may create ${input.type} from this document.`,
+        );
+    }
+    if (!itemIds.length) return undefined;
+    // Items split by lines bound what the document takes; an item of the whole source does not.
+    const covered = chosenLines.every((lines) => lines !== null)
+      ? [...new Set(chosenLines.flatMap((lines) => lines ?? []))]
+      : undefined;
+    return {
+      itemIds,
+      userId: input.userId,
+      ...(covered && input.sources.length === 1 ? { lineIds: covered } : {}),
+    };
+  }
+
+  async created(
+    tx: DatabaseConnection,
+    plan: WorkCreatePlan,
+    document: {
+      readonly type: string;
+      readonly id: string;
+      readonly number: string | null;
+    },
+  ): Promise<void> {
+    const snapshot = await this.deps.organization().snapshotIn(tx);
+    const change = this.newChange(tx, snapshot, plan.userId);
+    for (const id of plan.itemIds) {
+      await this.lockItem(tx, id);
+      const row = await tx.query
+        .selectFrom(WORK_TABLES.items)
+        .selectAll()
+        .where('id', '=', id)
+        .executeTakeFirst<Record<string, unknown>>();
+      const item = row ? itemOf(row) : undefined;
+      if (
+        !item ||
+        !OPEN.includes(item.status) ||
+        !this.holds(snapshot, plan.userId, item)
+      )
+        throw new DocumentError(
+          'WORK_NOT_ASSIGNED',
+          'This work was given to someone else meanwhile.',
+        );
+      const self = item.status === 'queued';
+      if (self && item.holderUnitId) {
+        item.unitPath = item.unitPath.includes(item.holderUnitId)
+          ? item.unitPath
+          : [...item.unitPath, item.holderUnitId];
+        item.assignedAt = change.now;
+      }
+      item.status = 'done';
+      item.queueKind = null;
+      item.assigneeId = plan.userId;
+      item.downstreamType = document.type;
+      item.downstreamId = document.id;
+      item.doneById = plan.userId;
+      item.doneAt = change.now;
+      item.dueAt = null;
+      item.escalateAt = null;
+      await this.save(change, item);
+      await this.record(change, item, 'work.done', {
+        downstream: { type: document.type, id: document.id },
+        ...(document.number ? { downstreamNumber: document.number } : {}),
+        ...(self ? { self: true } : {}),
+      });
+    }
+    await this.finish(change);
+  }
+
+  async creatable(
+    userId: string,
+    source: { readonly type: string; readonly id: string },
+    target: string,
+  ): Promise<boolean> {
+    const items = await this.itemsOf(
+      this.database.connection(),
+      source,
+      target,
+    );
+    if (!items.length) return true;
+    const snapshot = await this.deps.organization().snapshot();
+    return items.some(
+      (item) =>
+        item.status !== 'cancelled' && this.holds(snapshot, userId, item),
+    );
+  }
+
+  async itemLines(
+    userId: string,
+    workItemId: string,
+    source: { readonly type: string; readonly id: string },
+  ): Promise<readonly string[] | undefined> {
+    const row = await this.database
+      .connection()
+      .query.selectFrom(WORK_TABLES.items)
+      .selectAll()
+      .where('id', '=', workItemId)
+      .executeTakeFirst<Record<string, unknown>>();
+    const item = row ? itemOf(row) : undefined;
+    if (
+      !item ||
+      item.sourceType !== source.type ||
+      item.sourceId !== source.id ||
+      !this.holds(await this.deps.organization().snapshot(), userId, item)
+    )
+      return undefined;
+    return item.lineIds ?? undefined;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // What people do (the Inbox and its queue)
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /** Whether the person may see an item: its assignee, a dispatcher of a unit on its way, or a member of its pool. */
+  canSee(snapshot: OrgSnapshot, userId: string, item: WorkItem): boolean {
+    if (item.assigneeId === userId || item.doneById === userId) return true;
+    const led = new Set(dispatchedUnits(snapshot, userId));
+    if (item.unitPath.some((unit) => led.has(unit))) return true;
+    if (item.holderUnitId && led.has(item.holderUnitId)) return true;
+    // A shared queue's members see its work, so the second to press Nhận is told who was first.
+    return (
+      !!item.holderUnitId &&
+      (item.queueKind === 'pool' ||
+        intakeOf(snapshot, item.holderUnitId).mode === 'pool') &&
+      directMembers(snapshot, item.holderUnitId).includes(userId)
+    );
+  }
+
+  /** The item if the person may see it; anybody else's reads as not found. */
+  async visibleItem(userId: string, id: string): Promise<WorkItem> {
+    const row = await this.database
+      .connection()
+      .query.selectFrom(WORK_TABLES.items)
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst<Record<string, unknown>>();
+    const item = row ? itemOf(row) : undefined;
+    if (
+      !item ||
+      !this.canSee(await this.deps.organization().snapshot(), userId, item)
+    )
+      throw new WorkError('ITEM_NOT_FOUND', 'This work is not yours.');
+    return item;
+  }
+
+  private assertDispatcher(
+    snapshot: OrgSnapshot,
+    userId: string,
+    unitId: string | null,
+  ): void {
+    if (!unitId || !dispatchersOf(snapshot, unitId).includes(userId))
+      throw new WorkError(
+        'NOT_ALLOWED',
+        'Only a dispatcher of the unit holding this work may do that.',
+      );
+  }
+
+  private assertQueued(item: WorkItem): void {
+    if (item.status !== 'queued')
+      throw new WorkError(
+        item.status === 'assigned' ? 'ITEM_TAKEN' : 'ITEM_NOT_OPEN',
+        item.status === 'assigned'
+          ? 'Someone has already taken this work.'
+          : 'This work is no longer open.',
+      );
+  }
+
+  /** "Chia cho…": to a member (or dispatcher) of the unit holding it, or to a sub-unit, which takes it its own way. */
+  async dispatch(
+    userId: string,
+    itemIds: readonly string[],
+    target: { readonly userId?: string; readonly unitId?: string },
+  ): Promise<void> {
+    if (!target.userId === !target.unitId)
+      throw new WorkError(
+        'TARGET_INVALID',
+        'Give the work to one person or one unit.',
+      );
+    await this.change(userId, async (change) => {
+      for (const id of [...new Set(itemIds)]) {
+        const item = await this.lockedItem(change, id);
+        this.assertQueued(item);
+        this.assertDispatcher(change.snapshot, userId, item.holderUnitId);
+        const unit = item.holderUnitId!;
+        if (target.userId) {
+          const allowed = new Set([
+            ...directMembers(change.snapshot, unit),
+            ...dispatchersOf(change.snapshot, unit),
+          ]);
+          if (
+            !allowed.has(target.userId) ||
+            !(await this.activeUsers(change, [target.userId])).has(
+              target.userId,
+            )
+          )
+            throw new WorkError(
+              'TARGET_INVALID',
+              'The person is not an active member of the unit.',
+              'userId',
+            );
+          await this.give(change, item, unit, target.userId);
+          await this.save(change, item);
+          await this.record(change, item, 'work.dispatch', {
+            from: unit,
+            to: { userId: target.userId },
+          });
+        } else {
+          const child = target.unitId!;
+          if (
+            change.snapshot.units.get(child)?.parentId !== unit ||
+            !change.snapshot.effective.has(child)
+          )
+            throw new WorkError(
+              'TARGET_INVALID',
+              'The unit is not an active unit directly under this one.',
+              'unitId',
+            );
+          const routed = await this.route(change, item, child);
+          await this.save(change, item);
+          await this.record(change, item, 'work.dispatch', {
+            from: unit,
+            to: { unitId: child },
+            how: routed.how,
+            ...(routed.to ? { assigneeId: routed.to } : {}),
+          });
+        }
+      }
+    });
+  }
+
+  /** "Tự làm": a dispatcher takes the work. */
+  async selfAssign(userId: string, itemIds: readonly string[]): Promise<void> {
+    await this.change(userId, async (change) => {
+      for (const id of [...new Set(itemIds)]) {
+        const item = await this.lockedItem(change, id);
+        this.assertQueued(item);
+        this.assertDispatcher(change.snapshot, userId, item.holderUnitId);
+        await this.give(change, item, item.holderUnitId!, userId);
+        await this.save(change, item);
+        await this.record(change, item, 'work.selfAssign', {
+          unitId: item.holderUnitId,
+        });
+      }
+    });
+  }
+
+  /** "Nhận" in a shared queue: the first to click gets it; the second is told it is taken. */
+  async claim(userId: string, itemId: string): Promise<void> {
+    await this.change(userId, async (change) => {
+      const item = await this.lockedItem(change, itemId);
+      // Anybody outside the unit reads it as not found; a member who comes second is told it is taken.
+      if (
+        !item.holderUnitId ||
+        !directMembers(change.snapshot, item.holderUnitId).includes(userId)
+      )
+        throw new WorkError('ITEM_NOT_FOUND', 'This work is not yours.');
+      this.assertQueued(item);
+      const unit = item.holderUnitId;
+      if (
+        item.queueKind !== 'pool' ||
+        !unit ||
+        !directMembers(change.snapshot, unit).includes(userId)
+      )
+        throw new WorkError(
+          'NOT_ALLOWED',
+          'Only a member of a shared queue may claim its work.',
+        );
+      await this.give(change, item, unit, userId);
+      await this.save(change, item);
+      await this.record(change, item, 'work.claim', { unitId: unit });
+    });
+  }
+
+  /** "Trả lại": back to the queue of the unit that gave it, with a reason; its dispatchers split it by hand. */
+  async giveBack(
+    userId: string,
+    itemId: string,
+    reason: string,
+  ): Promise<void> {
+    const text = reason.trim();
+    if (!text) throw new WorkError('REASON_REQUIRED', 'Say why.', 'reason');
+    await this.change(userId, async (change) => {
+      const item = await this.lockedItem(change, itemId);
+      if (item.status !== 'assigned' || item.assigneeId !== userId)
+        throw new WorkError(
+          'ITEM_NOT_OPEN',
+          'This work is no longer yours to return.',
+        );
+      const unit = item.holderUnitId!;
+      item.note = text.slice(0, 500);
+      await this.enqueue(change, item, unit, 'dispatch', { notify: false });
+      await this.notice(
+        change,
+        { ...item, seq: item.seq + 1 },
+        'returned',
+        dispatchersOf(change.snapshot, unit),
+        { actorName: await this.nameOf(change, userId) },
+      );
+      await this.save(change, item);
+      await this.record(change, item, 'work.return', { unitId: unit }, text);
+    });
+  }
+
+  /**
+   * "Chia lại": a dispatcher of a unit the work went through takes it back into that unit's queue, from the person or
+   * sub-unit holding it, to give it again.
+   */
+  async takeBack(userId: string, itemId: string): Promise<void> {
+    await this.change(userId, async (change) => {
+      const item = await this.lockedItem(change, itemId);
+      if (!OPEN.includes(item.status))
+        throw new WorkError('ITEM_NOT_OPEN', 'This work is no longer open.');
+      const led = new Set(dispatchedUnits(change.snapshot, userId));
+      // The highest unit of its way the person dispatches: a head takes it back from below.
+      const unit = item.unitPath.find((id) => led.has(id));
+      if (!unit || (item.status === 'queued' && item.holderUnitId === unit))
+        throw new WorkError(
+          'NOT_ALLOWED',
+          'Only a dispatcher of a unit above the work may take it back.',
+        );
+      const holders =
+        item.status === 'assigned' && item.assigneeId
+          ? [item.assigneeId]
+          : item.holderUnitId
+            ? dispatchersOf(change.snapshot, item.holderUnitId)
+            : [];
+      const from = {
+        unitId: item.holderUnitId,
+        userId: item.status === 'assigned' ? item.assigneeId : null,
+      };
+      item.unitPath = item.unitPath.slice(0, item.unitPath.indexOf(unit) + 1);
+      await this.enqueue(change, item, unit, 'dispatch', { notify: false });
+      await this.notice(
+        change,
+        { ...item, seq: item.seq + 1 },
+        'takenBack',
+        holders,
+        {
+          actorName: await this.nameOf(change, userId),
+        },
+      );
+      await this.save(change, item);
+      await this.record(change, item, 'work.takeBack', { from, to: unit });
+    });
+  }
+
+  /** The source lines an item covers, in the source's order. */
+  private async linesOf(
+    connection: DatabaseConnection,
+    item: WorkItem,
+  ): Promise<{ id: string; position: number }[]> {
+    const target = this.deps.registry.get(item.targetType);
+    const source = this.deps.registry.get(item.sourceType);
+    const from = target?.processModel.from[item.sourceType]?.lines?.from;
+    const table = source?.lines.find((line) => line.key === from);
+    if (!table) return [];
+    const rows = await connection.query
+      .selectFrom(table.collection)
+      .selectAll()
+      .where('documentId', '=', item.sourceId)
+      .orderBy('sort')
+      .orderBy('id')
+      .execute<Record<string, unknown>>();
+    const own = item.lineIds ? new Set(item.lineIds) : undefined;
+    // `position`: the line's place among all the source's lines, 1-based, which is how people name it ("Dòng 2").
+    return rows
+      .map((row, index) => ({ id: String(row.id), position: index + 1 }))
+      .filter((row) => !own || own.has(row.id));
+  }
+
+  /** "Tách dòng": the lines picked become an item of their own, in the same queue; the rest stay on this one. */
+  async split(
+    userId: string,
+    itemId: string,
+    lineIds: readonly string[],
+  ): Promise<string> {
+    return this.change(userId, async (change) => {
+      const item = await this.lockedItem(change, itemId);
+      this.assertQueued(item);
+      this.assertDispatcher(change.snapshot, userId, item.holderUnitId);
+      const source = this.deps.registry.get(item.sourceType);
+      const part = source?.processModel.parts.find(
+        (candidate) => candidate.type === item.targetType,
+      );
+      if (!part?.work?.splitLines)
+        throw new WorkError(
+          'LINES_INVALID',
+          'This work cannot be split by lines.',
+        );
+      const lines = (await this.linesOf(change.tx, item)).map(
+        (line) => line.id,
+      );
+      const picked = [...new Set(lineIds)];
+      if (
+        !picked.length ||
+        picked.length >= lines.length ||
+        picked.some((id) => !lines.includes(id))
+      )
+        throw new WorkError(
+          'LINES_INVALID',
+          'Pick some, not all, of the lines of this work.',
+          'lineIds',
+        );
+      const rest = lines.filter((id) => !picked.includes(id));
+      const piece: WorkItem = {
+        ...item,
+        id: randomUUID(),
+        lineIds: picked,
+        unitPath: [...item.unitPath],
+        seq: 0,
+        createdAt: change.now,
+        updatedAt: change.now,
+      };
+      item.lineIds = rest;
+      await this.save(change, item);
+      await this.insert(change, piece);
+      await this.record(change, item, 'work.split', {
+        newItemId: piece.id,
+        lineIds: rest,
+        splitLineIds: picked,
+      });
+      return piece.id;
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Reading
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /** The Inbox icon's work counts: assigned to me, and waiting in the queues I work. Indexed counts, no transaction. */
+  async counts(userId: string): Promise<{ assigned: number; queue: number }> {
+    const snapshot = await this.deps.organization().snapshot();
+    const { dispatch, pool } = this.queueUnits(snapshot, userId);
+    // One grouped statement: mine on (assigneeId, status), the queues on (holderUnitId, status).
+    const rows = await this.database
+      .connection()
+      .query.selectFrom(WORK_TABLES.items)
+      .select((eb) => ['status', eb.fn.countAll().as('count')])
+      .where((eb) =>
+        eb.or([
+          eb.and([
+            eb('assigneeId', '=', userId),
+            eb('status', '=', 'assigned'),
+          ]),
+          ...(dispatch.length
+            ? [
+                eb.and([
+                  eb('status', '=', 'queued'),
+                  eb('holderUnitId', 'in', dispatch),
+                ]),
+              ]
+            : []),
+          ...(pool.length
+            ? [
+                eb.and([
+                  eb('status', '=', 'queued'),
+                  eb('holderUnitId', 'in', pool),
+                  eb('queueKind', '=', 'pool'),
+                ]),
+              ]
+            : []),
+        ]),
+      )
+      .groupBy('status')
+      .execute<{ status: string; count: unknown }>();
+    const of = (status: string) =>
+      Number(rows.find((row) => row.status === status)?.count ?? 0);
+    return { assigned: of('assigned'), queue: of('queued') };
+  }
+
+  /** Units whose queue the person works: the ones they dispatch, and the shared queues they are a member of. */
+  queueUnits(
+    snapshot: OrgSnapshot,
+    userId: string,
+  ): { dispatch: string[]; pool: string[] } {
+    const dispatch = [...dispatchedUnits(snapshot, userId)];
+    const pool = (snapshot.membershipsOf.get(userId) ?? [])
+      .map((row) => row.unitId)
+      .filter((id) => snapshot.effective.has(id) && !dispatch.includes(id));
+    return { dispatch, pool };
+  }
+
+  /**
+   * A page of items: `mine` (assigned to me, open), `done` (done or cancelled, that I held), `queue` (waiting in the
+   * queues I work, optionally of one unit). Newest arrival first, by cursor.
+   */
+  async list(
+    userId: string,
+    options: {
+      readonly view: 'mine' | 'queue' | 'done';
+      readonly unitId?: string;
+      readonly limit?: number;
+      readonly cursor?: string;
+    },
+  ): Promise<{ items: WorkItem[]; nextCursor: string | null }> {
+    const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
+    const snapshot = await this.deps.organization().snapshot();
+    let query = this.database
+      .connection()
+      .query.selectFrom(WORK_TABLES.items)
+      .selectAll();
+    if (options.view === 'mine')
+      query = query
+        .where('assigneeId', '=', userId)
+        .where('status', '=', 'assigned');
+    else if (options.view === 'done')
+      query = query
+        .where('assigneeId', '=', userId)
+        .where('status', 'in', ['done', 'cancelled']);
+    else {
+      const units = this.queueUnits(snapshot, userId);
+      const wanted = options.unitId;
+      const dispatch = units.dispatch.filter((id) => !wanted || id === wanted);
+      const pool = units.pool.filter((id) => !wanted || id === wanted);
+      if (!dispatch.length && !pool.length)
+        return { items: [], nextCursor: null };
+      query = query
+        .where('status', '=', 'queued')
+        .where((eb) =>
+          eb.or([
+            ...(dispatch.length ? [eb('holderUnitId', 'in', dispatch)] : []),
+            ...(pool.length
+              ? [
+                  eb.and([
+                    eb('holderUnitId', 'in', pool),
+                    eb('queueKind', '=', 'pool'),
+                  ]),
+                ]
+              : []),
+          ]),
+        );
+    }
+    const column = options.view === 'queue' ? 'arrivedAt' : 'updatedAt';
+    const cursor = parseCursor(options.cursor);
+    if (cursor)
+      query = query.where((eb) =>
+        eb.or([
+          eb(column, '<', cursor.at),
+          eb.and([eb(column, '=', cursor.at), eb('id', '<', cursor.id)]),
+        ]),
+      );
+    const rows = await query
+      .orderBy(column, 'desc')
+      .orderBy('id', 'desc')
+      .limit(limit + 1)
+      .execute<Record<string, unknown>>();
+    const items = rows.slice(0, limit).map(itemOf);
+    const last = items.at(-1);
+    return {
+      items,
+      nextCursor:
+        rows.length > limit && last
+          ? `${(options.view === 'queue' ? last.arrivedAt : last.updatedAt).toISOString()}|${last.id}`
+          : null,
+    };
+  }
+
+  /**
+   * Who "Chia cho…" offers for one unit: its active members and dispatchers with their unfinished work, and its active
+   * sub-units with their intake. One grouped count.
+   */
+  async candidates(
+    userId: string,
+    unitId: string,
+  ): Promise<{
+    people: { id: string; name: string; open: number; dispatcher: boolean }[];
+    units: { id: string; title: string; mode: string }[];
+  }> {
+    const snapshot = await this.deps.organization().snapshot();
+    this.assertDispatcher(snapshot, userId, unitId);
+    const dispatchers = dispatchersOf(snapshot, unitId);
+    const ids = [
+      ...new Set([...directMembers(snapshot, unitId), ...dispatchers]),
+    ];
+    const connection = this.database.connection();
+    const service = this.deps.users();
+    const people: { id: string; name: string; disabled: boolean }[] = [];
+    for (let at = 0; at < ids.length; at += 100) {
+      const page = await service?.list({
+        userIds: ids.slice(at, at + 100),
+        pageSize: 100,
+        kind: 'all',
+      });
+      for (const user of page?.items ?? [])
+        people.push({
+          id: user.id,
+          name: user.name,
+          disabled: !!user.disabledAt,
+        });
+    }
+    const counts = await this.openCounts(
+      connection,
+      people.map((person) => person.id),
+    );
+    return {
+      people: people
+        .filter((person) => !person.disabled)
+        .map((person) => ({
+          id: person.id,
+          name: person.name,
+          open: counts.get(person.id) ?? 0,
+          dispatcher: dispatchers.includes(person.id),
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'vi')),
+      units: (snapshot.children.get(unitId) ?? [])
+        .filter((id) => snapshot.effective.has(id))
+        .map((id) => ({
+          id,
+          title: snapshot.units.get(id)!.title,
+          mode: intakeOf(snapshot, id).mode,
+        })),
+    };
+  }
+
+  /** One item for the Inbox: what the person may do with it now, its lines and the source's state. */
+  async detail(userId: string, id: string) {
+    const item = await this.visibleItem(userId, id);
+    const snapshot = await this.deps.organization().snapshot();
+    const connection = this.database.connection();
+    const source = this.deps.registry.get(item.sourceType);
+    const sourceRow = source
+      ? await connection.query
+          .selectFrom(source.collection)
+          .select(['status'])
+          .where('id', '=', item.sourceId)
+          .executeTakeFirst<{ status: string }>()
+      : undefined;
+    const part = source?.processModel.parts.find(
+      (candidate) => candidate.type === item.targetType,
+    );
+    const dispatcher =
+      !!item.holderUnitId &&
+      dispatchersOf(snapshot, item.holderUnitId).includes(userId);
+    const led = new Set(dispatchedUnits(snapshot, userId));
+    const takeBackUnit = item.unitPath.find((unit) => led.has(unit));
+    const open = OPEN.includes(item.status);
+    const sourceStatus = sourceRow?.status ?? null;
+    const sourceReady =
+      sourceStatus === 'approved' || sourceStatus === 'active';
+    const lines = await this.linesOf(connection, item);
+    return {
+      item,
+      sourceStatus,
+      splitLines: Boolean(part?.work?.splitLines),
+      lines,
+      actions: {
+        create:
+          open &&
+          sourceReady &&
+          (item.status === 'assigned'
+            ? item.assigneeId === userId
+            : dispatcher),
+        giveBack: item.status === 'assigned' && item.assigneeId === userId,
+        dispatch: item.status === 'queued' && dispatcher,
+        selfAssign: item.status === 'queued' && dispatcher,
+        split:
+          item.status === 'queued' &&
+          dispatcher &&
+          Boolean(part?.work?.splitLines) &&
+          lines.length > 1,
+        claim:
+          item.status === 'queued' &&
+          item.queueKind === 'pool' &&
+          !!item.holderUnitId &&
+          directMembers(snapshot, item.holderUnitId).includes(userId),
+        takeBack:
+          open &&
+          !!takeBackUnit &&
+          !(item.status === 'queued' && item.holderUnitId === takeBackUnit),
+      },
+    };
+  }
+
+  /** The work of one source, for its page's "Chứng từ liên quan" (unfinished first), when the person may view it. */
+  async ofSource(typeKey: string, id: string): Promise<WorkItem[]> {
+    const rows = await this.database
+      .connection()
+      .query.selectFrom(WORK_TABLES.items)
+      .selectAll()
+      .where('sourceType', '=', typeKey)
+      .where('sourceId', '=', id)
+      .orderBy('createdAt')
+      .orderBy('id')
+      .execute<Record<string, unknown>>();
+    return rows.map(itemOf);
+  }
+
+  /** Whether a work notice should still be pushed: the item is open and the person still concerned. */
+  async stillOpenFor(itemId: string, userId: string): Promise<boolean> {
+    const row = await this.database
+      .connection()
+      .query.selectFrom(WORK_TABLES.items)
+      .selectAll()
+      .where('id', '=', itemId)
+      .executeTakeFirst<Record<string, unknown>>();
+    if (!row) return false;
+    const item = itemOf(row);
+    return (
+      item.status === 'cancelled' ||
+      (OPEN.includes(item.status) &&
+        this.canSee(await this.deps.organization().snapshot(), userId, item))
+    );
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The sweep: deadlines, and people who left or were disabled
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /**
+   * Every minute (assignment.md, "Hạn và nhắc"; build-plan.md: "mỗi lần tối đa 500 việc"): past its deadline an item
+   * reminds its dispatchers (queued) or its assignee (assigned); one deadline later it goes to the head of the unit
+   * above (queued) or the dispatchers (assigned). An assigned item whose person left the unit or was disabled goes
+   * back to the unit's queue. Each item its own short transaction.
+   */
+  async sweep(now = new Date()): Promise<{
+    reminded: number;
+    escalated: number;
+    requeued: number;
+  }> {
+    const connection = this.database.connection();
+    const due = await connection.query
+      .selectFrom(WORK_TABLES.items)
+      .select(['id'])
+      .where('status', 'in', [...OPEN])
+      .where('dueAt', '<=', now)
+      .where('remindedAt', 'is', null)
+      .orderBy('dueAt')
+      .limit(SWEEP_BATCH)
+      .execute<{ id: string }>();
+    let reminded = 0;
+    for (const { id } of due)
+      reminded += await this.change(null, async (change) => {
+        const item = await this.lockedItem(change, id);
+        if (!OPEN.includes(item.status) || item.remindedAt || !item.dueAt)
+          return 0;
+        if (item.dueAt > now) return 0;
+        item.remindedAt = now;
+        await this.notice(
+          change,
+          { ...item, seq: item.seq + 1 },
+          item.status === 'queued' ? 'dispatchOverdue' : 'workOverdue',
+          item.status === 'queued'
+            ? item.holderUnitId
+              ? dispatchersOf(change.snapshot, item.holderUnitId)
+              : []
+            : item.assigneeId
+              ? [item.assigneeId]
+              : [],
+        );
+        await this.save(change, item);
+        await this.record(change, item, 'work.overdue', {
+          stage: item.status === 'queued' ? 'dispatch' : 'work',
+        });
+        return 1;
+      });
+    const late = await connection.query
+      .selectFrom(WORK_TABLES.items)
+      .select(['id'])
+      .where('status', 'in', [...OPEN])
+      .where('escalateAt', '<=', now)
+      .where('escalatedAt', 'is', null)
+      .orderBy('escalateAt')
+      .limit(SWEEP_BATCH)
+      .execute<{ id: string }>();
+    let escalated = 0;
+    for (const { id } of late)
+      escalated += await this.change(null, async (change) => {
+        const item = await this.lockedItem(change, id);
+        if (
+          !OPEN.includes(item.status) ||
+          item.escalatedAt ||
+          !item.escalateAt ||
+          item.escalateAt > now
+        )
+          return 0;
+        item.escalatedAt = now;
+        item.remindedAt ??= now;
+        const unit = item.holderUnitId;
+        const parent = unit
+          ? change.snapshot.units.get(unit)?.parentId
+          : undefined;
+        const recipients =
+          item.status === 'queued'
+            ? parent
+              ? [change.snapshot.units.get(parent)?.headId ?? '']
+              : []
+            : unit
+              ? dispatchersOf(change.snapshot, unit)
+              : [];
+        await this.notice(
+          change,
+          { ...item, seq: item.seq + 1 },
+          'escalated',
+          recipients.filter(Boolean),
+        );
+        await this.save(change, item);
+        await this.record(change, item, 'work.escalate', {
+          stage: item.status === 'queued' ? 'dispatch' : 'work',
+          to: recipients.filter(Boolean),
+        });
+        return 1;
+      });
+    return { reminded, escalated, requeued: await this.requeueDeparted() };
+  }
+
+  /**
+   * Assigned work whose person is no longer a member or dispatcher of the unit that gave it, or is disabled, goes back
+   * to that unit's queue (assignment.md). One grouped read of who holds what, then one transaction per item moved.
+   */
+  async requeueDeparted(): Promise<number> {
+    const snapshot = await this.deps.organization().snapshot();
+    const connection = this.database.connection();
+    const pairs = await connection.query
+      .selectFrom(WORK_TABLES.items)
+      .select(['assigneeId', 'holderUnitId'])
+      .where('status', '=', 'assigned')
+      .groupBy(['assigneeId', 'holderUnitId'])
+      .execute<{ assigneeId: string; holderUnitId: string | null }>();
+    if (!pairs.length) return 0;
+    const people = [...new Set(pairs.map((pair) => String(pair.assigneeId)))];
+    const disabled = new Set<string>();
+    const service = this.deps.users();
+    if (service)
+      for (let at = 0; at < people.length; at += 100) {
+        const page = await service.list({
+          userIds: people.slice(at, at + 100),
+          pageSize: 100,
+          kind: 'all',
+        });
+        const found = new Map(page.items.map((user) => [user.id, user]));
+        for (const id of people.slice(at, at + 100))
+          if (!found.get(id) || found.get(id)!.disabledAt) disabled.add(id);
+      }
+    const gone = pairs.filter((pair) => {
+      const unit = pair.holderUnitId;
+      if (!unit) return false;
+      if (disabled.has(String(pair.assigneeId))) return true;
+      return !(
+        directMembers(snapshot, unit).includes(String(pair.assigneeId)) ||
+        dispatchersOf(snapshot, unit).includes(String(pair.assigneeId))
+      );
+    });
+    let moved = 0;
+    for (const pair of gone) {
+      const ids = await connection.query
+        .selectFrom(WORK_TABLES.items)
+        .select(['id'])
+        .where('assigneeId', '=', pair.assigneeId)
+        .where('holderUnitId', '=', pair.holderUnitId)
+        .where('status', '=', 'assigned')
+        .limit(SWEEP_BATCH)
+        .execute<{ id: string }>();
+      for (const { id } of ids)
+        moved += await this.change(
+          null,
+          async (change) => {
+            const item = await this.lockedItem(change, id);
+            if (
+              item.status !== 'assigned' ||
+              item.assigneeId !== pair.assigneeId
+            )
+              return 0;
+            await this.enqueue(change, item, item.holderUnitId!, 'dispatch');
+            await this.save(change, item);
+            await this.record(change, item, 'work.requeue', {
+              from: { userId: pair.assigneeId },
+              reason: disabled.has(String(pair.assigneeId))
+                ? 'disabled'
+                : 'left',
+            });
+            return 1;
+          },
+          { snapshot },
+        );
+    }
+    return moved;
+  }
+}
+
+function settingsOf(row: Record<string, unknown>): StepSettings {
+  const rule = String(row.targetRule);
+  const hours = (value: unknown) =>
+    value === null || value === undefined ? null : Number(value);
+  return {
+    enabled: truthy(row.enabled),
+    targetRule: (TARGET_RULES as readonly string[]).includes(rule)
+      ? (rule as TargetRule)
+      : 'sourceUnit',
+    targetUnitId: row.targetUnitId ? String(row.targetUnitId) : null,
+    targetField: row.targetField ? String(row.targetField) : null,
+    dispatchDueHours: hours(row.dispatchDueHours),
+    workDueHours: hours(row.workDueHours),
+  };
+}
+
+/** The units an item went through, in order (the way down matters to "Chia lại"); the same `|a|b|` form as tokens. */
+function pathTokens(units: readonly string[]): string {
+  const list = units.filter(Boolean);
+  return list.length ? `|${list.join('|')}|` : '';
+}
+
+function parseCursor(
+  cursor: string | undefined,
+): { at: Date; id: string } | undefined {
+  if (!cursor) return undefined;
+  const at = cursor.indexOf('|');
+  if (at < 0) return undefined;
+  const time = new Date(cursor.slice(0, at));
+  return Number.isNaN(time.getTime())
+    ? undefined
+    : { at: time, id: cursor.slice(at + 1) };
+}
+
+export const assignmentServiceToken: ServiceToken<AssignmentService> =
+  createServiceToken<AssignmentService>('erp2.assignment');

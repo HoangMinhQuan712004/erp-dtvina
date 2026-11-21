@@ -1,0 +1,88 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { Check, ChevronDown } from 'lucide-react';
+import type { ReactElement } from 'react';
+import { cn } from 'cn';
+
+import { StatusBadge } from '#components/status-badge';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from '#components/ui/popover';
+
+import { isStatus, statusSteps, type RecordProcess } from './model.js';
+
+/**
+ * The status badge of a record page's header (record-page.md, "Nhãn trạng thái bấm được"): it opens the document's
+ * road, with the steps done ticked and the current one marked. A catalog, or a status outside the document palette,
+ * shows the badge alone.
+ */
+export function StatusPath({
+  status,
+  process,
+}: {
+  readonly status: unknown;
+  readonly process: RecordProcess | null;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (!isStatus(status)) return null;
+  const label = t(`docs.statuses.${status}`);
+  if (!process)
+    return (
+      <StatusBadge status={status} data-slot='record-status'>
+        {label}
+      </StatusBadge>
+    );
+  const steps = statusSteps(status, process.history);
+  return (
+    <Popover>
+      <PopoverTrigger
+        data-slot='record-status'
+        aria-label={t('recordPage.status.open', { status: label })}
+        className='inline-flex shrink-0 items-center rounded-(--radius-control) outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5'
+      >
+        <StatusBadge status={status} className='cursor-pointer gap-1'>
+          {label}
+          <ChevronDown className='size-3' aria-hidden />
+        </StatusBadge>
+      </PopoverTrigger>
+      <PopoverContent align='start' className='w-64'>
+        <PopoverTitle className='text-sm font-medium'>
+          {t('recordPage.status.title')}
+        </PopoverTitle>
+        <ol className='grid gap-0.5' aria-label={t('recordPage.status.title')}>
+          {steps.map((step) => (
+            <li
+              key={step.status}
+              aria-current={step.state === 'current' ? 'step' : undefined}
+              className={cn(
+                'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm',
+                step.state === 'current' && 'bg-muted font-medium',
+                step.state === 'next' && 'text-muted-foreground',
+              )}
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  'grid size-5 shrink-0 place-items-center rounded-full border',
+                  step.state === 'done' &&
+                    'border-transparent bg-(--status-completed) text-(--status-completed-foreground)',
+                  step.state === 'current' && 'border-2 border-foreground',
+                )}
+              >
+                {step.state === 'done' ? <Check className='size-3' /> : null}
+              </span>
+              <span className='min-w-0 flex-1'>
+                {t(`docs.statuses.${step.status}`)}
+              </span>
+              <span className='sr-only'>
+                {t(`recordPage.status.${step.state}`)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </PopoverContent>
+    </Popover>
+  );
+}

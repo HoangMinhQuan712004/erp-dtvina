@@ -1,0 +1,1054 @@
+import { useListLocation } from '#hooks/use-list-location';
+import { RecordLink } from '#components/record-link';
+import { BackButton } from '#components/back-button';
+import { safeReturnTo } from '../../lib/return-to.js';
+import {
+  readTableUrlState,
+  useTableUrlState,
+} from '#hooks/use-table-url-state';
+import {
+  DataTable,
+  DataTableColumnHeader,
+  DataTableSearch,
+  type DataTableBulkAction,
+} from '#components/data-table';
+import type { ColumnDef, Row } from '@tanstack/react-table';
+import {
+  useRolePermission,
+  useSettingsData,
+  useUserPermission,
+} from './hooks.js';
+import {
+  resolveListState,
+  useApiClient,
+  useSubmission,
+  useToaster,
+} from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  UsersClient,
+  type UsersOptions,
+} from '@nocobase/app-plugin-users/client/user-client';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useEffect,
+  type ReactElement,
+} from 'react';
+import { Link, Outlet, useLocation, useResolvedPath } from 'react-router';
+import {
+  Building2,
+  CircleSlash,
+  LogIn,
+  UserCheck,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { StatTile } from '#components/stat-tile';
+import { EmptyState } from '#components/empty-state';
+import { RowActions } from '#components/row-actions';
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '#components/ui/select';
+import { ConfirmAction, SettingsError } from './shared.js';
+import {
+  BulkResultDialog,
+  BulkRoleDialog,
+  BulkUnitDialog,
+  DeleteUsersDialog,
+} from './user-admin/bulk.js';
+import {
+  runBulk,
+  useRoleCatalog,
+  useSelfId,
+  useUnitTone,
+  type BulkPerson,
+  type ResultRow,
+} from './user-admin/hooks.js';
+import { useRoleTone } from './permissions/data.js';
+import {
+  formatDate,
+  refusalKey,
+  rolesIn,
+  type ErpUser,
+  type UsersSummary,
+} from './user-admin/model.js';
+import {
+  LastActive,
+  PositionChip,
+  RoleChips,
+  UnitChip,
+  UserCell,
+  UserStateBadge,
+} from './user-admin/parts.js';
+import { ResetPasswordDialog } from './user-admin/password.js';
+
+/** Columns the `erp/users` route sorts by; every data column is one of them (owner's rule 2026-11-21). */
+const SORT_COLUMNS = [
+  'name',
+  'username',
+  'email',
+  'primaryUnit',
+  'roles',
+  'status',
+  'lastSignInAt',
+  'createdAt',
+];
+
+type SingleAction = 'disable' | 'enable' | 'revokeSessions';
+
+/** The row's own menu (components.md, RowActions): every action the viewer may run on this person. */
+function UserActions({
+  user,
+  self,
+  onDone,
+  onResetPassword,
+  onDelete,
+}: {
+  readonly user: ErpUser;
+  readonly self: boolean;
+  readonly onDone: () => void;
+  readonly onResetPassword: (user: ErpUser) => void;
+  readonly onDelete: (user: ErpUser) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const location = useLocation();
+  const client = useMemo(() => new UsersClient(api), [api]);
+  const canUpdate = useUserPermission('update', user.id);
+  const canDisable = useUserPermission('disable', user.id);
+  const canEnable = useUserPermission('enable', user.id);
+  const canRevoke = useUserPermission('revoke-sessions', user.id);
+  const canReset = useUserPermission('reset-password', user.id);
+  const canDelete = useUserPermission('delete', user.id);
+  const [action, setAction] = useState<SingleAction>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const submission = useSubmission();
+  const run = async () => {
+    if (!action) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const outcome = await submission.run(
+        { action, id: user.id },
+        async (key) => {
+          await client[action](user.id, key);
+          return true;
+        },
+      );
+      if (!outcome) return;
+      toaster.show({
+        type: 'success',
+        title: t(`settings.userActionSaved.${action}`, { name: user.name }),
+      });
+      setAction(undefined);
+      onDone();
+    } catch (next) {
+      setError(next);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const refusal = refusalKey(error);
+  return (
+    <>
+      <RowActions
+        label={t('settings.actionsFor', { name: user.name })}
+        actions={[
+          canUpdate && {
+            key: 'edit',
+            label: t('userAdmin.actions.edit'),
+            render: (
+              <Link
+                to={{ pathname: `${user.id}/edit`, search: location.search }}
+              />
+            ),
+          },
+          canReset && {
+            key: 'resetPassword',
+            label: t('userAdmin.actions.resetPassword'),
+            onClick: () => onResetPassword(user),
+          },
+          canRevoke && {
+            key: 'revokeSessions',
+            label: t('settings.revokeSessions'),
+            onClick: () => setAction('revokeSessions'),
+          },
+          Boolean(user.disabledAt) &&
+            canEnable && {
+              key: 'enable',
+              label: t('userAdmin.actions.enable'),
+              onClick: () => setAction('enable'),
+            },
+          !user.disabledAt &&
+            canDisable &&
+            !self && {
+              key: 'disable',
+              label: t('userAdmin.actions.disable'),
+              destructive: true,
+              onClick: () => setAction('disable'),
+            },
+          canDelete &&
+            !self && {
+              key: 'delete',
+              label: t('userAdmin.actions.delete'),
+              destructive: true,
+              onClick: () => onDelete(user),
+            },
+        ]}
+      />
+      <ConfirmAction
+        open={Boolean(action)}
+        destructive={action !== 'enable'}
+        title={t(
+          `settings.${action === 'disable' ? 'disableTitle' : action === 'enable' ? 'enableTitle' : 'revokeTitle'}`,
+          { name: user.name },
+        )}
+        description={t(
+          action === 'disable'
+            ? 'settings.disableHint'
+            : action === 'enable'
+              ? 'settings.enableHint'
+              : self
+                ? 'userAdmin.actions.revokeSelfHint'
+                : 'settings.revokeHint',
+        )}
+        error={
+          error ? (
+            refusal ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {t(refusal)}
+              </p>
+            ) : (
+              <SettingsError error={error} inline />
+            )
+          ) : undefined
+        }
+        confirmLabel={t(
+          action === 'enable'
+            ? 'userAdmin.actions.enable'
+            : action === 'disable'
+              ? 'userAdmin.actions.disable'
+              : 'settings.revokeSessions',
+        )}
+        busy={busy || submission.submitting}
+        onCancel={() => {
+          setAction(undefined);
+          setError(undefined);
+        }}
+        onConfirm={() => void run()}
+      />
+    </>
+  );
+}
+
+/** The name as a link to the profile, which needs the read permission on that person; otherwise plain text. */
+function ProfileName({ user }: { readonly user: ErpUser }): ReactElement {
+  const location = useLocation();
+  const canRead = useUserPermission('read', user.id);
+  if (!canRead) return <>{user.name}</>;
+  return (
+    <RecordLink
+      // Its 44px hit area under a finger comes from the shared touch rules in client/styles.css.
+      to={{ pathname: user.id, search: location.search }}
+    >
+      {user.name}
+    </RecordLink>
+  );
+}
+
+type Dialog =
+  | { kind: 'unit'; people: BulkPerson[] }
+  | { kind: 'role'; mode: 'add' | 'remove'; people: BulkPerson[] }
+  | { kind: 'delete'; people: BulkPerson[] };
+
+/**
+ * System settings → Người dùng (redo 2026-11-21, storage/ui-workflow/redo-users-permissions/design.md): the module
+ * header with four figures that filter the list, the person rows (UX review F4), bulk actions on selected rows (F2),
+ * deletion by the "never used" policy (F1) and the profile as a child page (F5). Disabled accounts are the archive and
+ * stay out of the default view; the "Active" tile is that default filter.
+ */
+export default function UsersPage(): ReactElement {
+  const { t, i18n } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const { params, setParams, active } = useListLocation();
+  const location = useLocation();
+  const listPath = useResolvedPath('.').pathname;
+  const searchRef = useRef<HTMLDivElement>(null);
+  const selfId = useSelfId();
+  const roles = useRoleCatalog();
+  const unitTone = useUnitTone();
+  const roleTone = useRoleTone();
+  const options = useSettingsData<{ data: UsersOptions }>('users/options');
+  const roleScopes = useMemo(
+    () => options.data?.data.roleScopes ?? [],
+    [options.data],
+  );
+  const returnTo = safeReturnTo(params.get('returnTo'));
+  const roleScope = params.get('roleScope') ?? '';
+  const role = params.get('role') ?? '';
+  const status = params.get('status') ?? 'enabled';
+  const unitFilter = params.get('unit') === 'none' ? 'none' : '';
+  const signInFilter = params.get('signIn') === 'never' ? 'never' : '';
+  const query = params.get('q') ?? '';
+  const { paginationState, sortingState } = readTableUrlState(params, {
+    defaultPageSize: 20,
+    pageSizeOptions: [20, 50, 100],
+    sortColumns: SORT_COLUMNS,
+  });
+  const page = paginationState.pageIndex + 1;
+  const pageSize = paginationState.pageSize;
+  const setFilter = useCallback(
+    (changes: Record<string, string | undefined>) =>
+      setParams(
+        (old) => {
+          const next = new URLSearchParams(old);
+          for (const [key, value] of Object.entries(changes))
+            if (value) next.set(key, value);
+            else next.delete(key);
+          next.delete('page');
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  const remote = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+    ...(query ? { q: query } : {}),
+    ...(status !== 'all' ? { status } : {}),
+    ...(unitFilter ? { unit: unitFilter } : {}),
+    ...(signInFilter ? { signIn: signInFilter } : {}),
+    ...(roleScope ? { roleScope } : {}),
+    ...(role ? { role } : {}),
+    ...(sortingState[0]
+      ? {
+          sort: sortingState[0].id,
+          order: sortingState[0].desc ? 'desc' : 'asc',
+        }
+      : {}),
+  });
+  // `erp/users` is application-owned: the Users plugin's list plus organisation and sign-in columns, every column
+  // sortable, accent-insensitive search (.agents/rules/users-permissions.md).
+  const requestPath = `erp/users?${remote}`;
+  const request = useSettingsData<{
+    data: readonly ErpUser[];
+    meta: { total: number };
+  }>(requestPath, { keepPreviousData: true, active });
+  const summary = useSettingsData<{ data: UsersSummary }>('erp/users/summary', {
+    keepPreviousData: true,
+    active,
+  });
+  const hasCurrentResponse = request.path === requestPath;
+  const tableState = useTableUrlState({
+    active,
+    revision: request.revision,
+    defaultPageSize: 20,
+    pageSizeOptions: [20, 50, 100],
+    sortColumns: SORT_COLUMNS,
+    rowCount:
+      hasCurrentResponse && !request.loading && !request.error
+        ? request.data?.meta.total
+        : undefined,
+  });
+  const clearFilters = () =>
+    setFilter({
+      q: undefined,
+      status: undefined,
+      unit: undefined,
+      signIn: undefined,
+      roleScope: undefined,
+      role: undefined,
+    });
+  const refreshUsers = request.reload;
+  const refreshSummary = summary.reload;
+  const reload = useCallback(() => {
+    refreshUsers();
+    refreshSummary();
+  }, [refreshUsers, refreshSummary]);
+  const canCreate = useUserPermission('create');
+  const canDisable = useUserPermission('disable');
+  const canEnable = useUserPermission('enable');
+  const canRevoke = useUserPermission('revoke-sessions');
+  const canDelete = useUserPermission('delete');
+  const canOrg = useCan({
+    resource: { type: 'settings', id: 'org.units' },
+    action: 'update',
+  }).can;
+  const canRoleAssign = useRolePermission('assign');
+  const rows = request.data?.data ?? [];
+  const filtered =
+    Boolean(query || roleScope || role || unitFilter || signInFilter) ||
+    status !== 'enabled';
+  const listState = resolveListState(
+    {
+      data: hasCurrentResponse ? request.data : undefined,
+      error: tableState.error ?? request.error,
+      isPending: request.loading && !hasCurrentResponse,
+    },
+    hasCurrentResponse ? (request.data?.meta.total ?? rows.length) : 0,
+    filtered,
+  );
+
+  // Dialogs opened from a row or from the selection bar. A bulk action's promise settles when its dialog closes, so
+  // the rows stay selected while the dialog is open and clear once the work is done.
+  const [dialog, setDialog] = useState<Dialog>();
+  const settleRef = useRef<(() => void) | undefined>(undefined);
+  const open = (next: Dialog) =>
+    new Promise<void>((resolve) => {
+      settleRef.current?.();
+      settleRef.current = resolve;
+      setDialog(next);
+    });
+  const closeDialog = (changed: boolean) => {
+    setDialog(undefined);
+    settleRef.current?.();
+    settleRef.current = undefined;
+    if (changed) reload();
+  };
+  const [resetFor, setResetFor] = useState<ErpUser>();
+  const [results, setResults] = useState<{
+    title: string;
+    rows: ResultRow[];
+  }>();
+  const people = (list: readonly Row<ErpUser>[]): BulkPerson[] =>
+    list.map((row) => ({
+      id: row.original.id,
+      name: row.original.name,
+      disabledAt: row.original.disabledAt,
+    }));
+  const bulk = async (
+    action: 'disable' | 'enable' | 'revokeSessions',
+    list: readonly Row<ErpUser>[],
+  ) => {
+    try {
+      const outcome = await runBulk(
+        (path, json) => api.request({ path, method: 'POST', json }),
+        action,
+        people(list),
+      );
+      const failed = outcome.filter((row) => !row.ok).length;
+      if (failed)
+        setResults({
+          title: t(`userAdmin.bulk.${action}Result`),
+          rows: outcome,
+        });
+      else
+        toaster.show({
+          type: 'success',
+          title: t(`userAdmin.bulk.${action}Done`, { count: outcome.length }),
+        });
+    } catch (error) {
+      toaster.show({
+        type: 'error',
+        title: t(refusalKey(error) ?? 'settings.failed'),
+      });
+    } finally {
+      reload();
+    }
+  };
+  const selfIn = (list: readonly Row<ErpUser>[]) =>
+    list.some((row) => row.original.id === selfId);
+  const bulkActions = (
+    list: readonly Row<ErpUser>[],
+  ): readonly DataTableBulkAction<ErpUser>[] => {
+    const count = list.length;
+    const anyDisabled = list.some((row) => row.original.disabledAt);
+    const anyEnabled = list.some((row) => !row.original.disabledAt);
+    return [
+      ...(canOrg
+        ? [
+            {
+              key: 'unit',
+              label: t('userAdmin.bulk.unit'),
+              onSelect: (selected: readonly Row<ErpUser>[]) =>
+                open({ kind: 'unit', people: people(selected) }),
+            },
+          ]
+        : []),
+      ...(canRoleAssign
+        ? [
+            {
+              key: 'roleAdd',
+              label: t('userAdmin.bulk.roleAdd'),
+              onSelect: (selected: readonly Row<ErpUser>[]) =>
+                open({ kind: 'role', mode: 'add', people: people(selected) }),
+            },
+            {
+              key: 'roleRemove',
+              label: t('userAdmin.bulk.roleRemove'),
+              onSelect: (selected: readonly Row<ErpUser>[]) =>
+                open({
+                  kind: 'role',
+                  mode: 'remove',
+                  people: people(selected),
+                }),
+            },
+          ]
+        : []),
+      ...(canEnable && anyDisabled
+        ? [
+            {
+              key: 'enable',
+              label: t('userAdmin.bulk.enable'),
+              onSelect: (selected: readonly Row<ErpUser>[]) =>
+                bulk(
+                  'enable',
+                  selected.filter((row) => row.original.disabledAt),
+                ),
+            },
+          ]
+        : []),
+      ...(canDelete
+        ? [
+            {
+              key: 'delete',
+              label: t('userAdmin.bulk.delete'),
+              onSelect: (selected: readonly Row<ErpUser>[]) =>
+                open({ kind: 'delete', people: people(selected) }),
+            },
+          ]
+        : []),
+      ...(canRevoke
+        ? [
+            {
+              key: 'revokeSessions',
+              label: t('settings.revokeSessions'),
+              onSelect: (selected: readonly Row<ErpUser>[]) =>
+                bulk('revokeSessions', selected),
+              destructive: {
+                title: t('userAdmin.bulk.revokeTitle', { count }),
+                description: t(
+                  selfIn(list)
+                    ? 'userAdmin.bulk.revokeSelfHint'
+                    : 'userAdmin.bulk.revokeHint',
+                ),
+                confirmLabel: t('settings.revokeSessions'),
+              },
+            },
+          ]
+        : []),
+      ...(canDisable && anyEnabled
+        ? [
+            {
+              key: 'disable',
+              label: t('userAdmin.bulk.disable'),
+              onSelect: (selected: readonly Row<ErpUser>[]) =>
+                bulk(
+                  'disable',
+                  selected.filter((row) => !row.original.disabledAt),
+                ),
+              destructive: {
+                title: t('userAdmin.bulk.disableTitle', { count }),
+                description: t(
+                  selfIn(list)
+                    ? 'userAdmin.bulk.disableSelfHint'
+                    : 'userAdmin.bulk.disableHint',
+                ),
+                confirmLabel: t('userAdmin.bulk.disable'),
+              },
+            },
+          ]
+        : []),
+    ];
+  };
+
+  const roleText = useCallback(
+    (option: { label: string; labelI18nKey?: string; labelI18nNs?: string }) =>
+      option.labelI18nKey
+        ? t(option.labelI18nKey, {
+            ns: option.labelI18nNs,
+            defaultValue: option.label,
+          })
+        : option.label,
+    [t],
+  );
+  const roleChoices = roleScopes.flatMap((scope) =>
+    scope.options.map((option) => ({
+      value: JSON.stringify([scope.key, option.value]),
+      label: roleText(option),
+    })),
+  );
+  const selectedRole =
+    roleScope && role ? JSON.stringify([roleScope, role]) : 'all';
+  if (
+    selectedRole !== 'all' &&
+    !roleChoices.some((option) => option.value === selectedRole)
+  )
+    roleChoices.push({ value: selectedRole, label: role });
+
+  const columns = useMemo<ColumnDef<ErpUser>[]>(
+    () => [
+      {
+        id: 'name',
+        accessorFn: (user) => user.name,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('userAdmin.columns.person')}
+          />
+        ),
+        meta: { label: t('userAdmin.columns.person') },
+        enableHiding: false,
+        cell: ({ row }) => (
+          <UserCell
+            id={row.original.id}
+            name={row.original.name}
+            username={row.original.username}
+            email={row.original.email}
+            nameSlot={<ProfileName user={row.original} />}
+          >
+            {row.original.id === selfId ? (
+              <span className='text-xs font-normal text-muted-foreground'>
+                {t('userAdmin.you')}
+              </span>
+            ) : null}
+          </UserCell>
+        ),
+      },
+      {
+        id: 'username',
+        accessorFn: (user) => user.username ?? '',
+        header: t('settings.username'),
+        meta: { label: t('settings.username'), defaultHidden: true },
+        cell: ({ row }) => row.original.username ?? '',
+      },
+      {
+        id: 'email',
+        accessorFn: (user) => user.email,
+        header: t('settings.email'),
+        meta: { label: t('settings.email'), defaultHidden: true },
+        cell: ({ row }) => row.original.email,
+      },
+      {
+        id: 'primaryUnit',
+        accessorFn: (user) => user.primaryUnit?.title ?? '',
+        header: t('userAdmin.columns.unit'),
+        meta: { label: t('userAdmin.columns.unit') },
+        cell: ({ row }) => {
+          const user = row.original;
+          if (!user.primaryUnit)
+            return (
+              <span className='text-muted-foreground'>
+                {t('userAdmin.noUnit')}
+              </span>
+            );
+          const more = (user.unitCount ?? 1) - 1;
+          return (
+            <span className='flex min-w-0 flex-col items-start gap-0.5'>
+              <span className='flex min-w-0 items-center gap-1'>
+                <UnitChip
+                  id={user.primaryUnit.id}
+                  title={user.primaryUnit.title}
+                  tone={unitTone}
+                />
+                {more > 0 ? (
+                  <span
+                    className='text-xs text-muted-foreground'
+                    title={t('userAdmin.moreUnits', { count: more })}
+                  >
+                    +{more}
+                  </span>
+                ) : null}
+              </span>
+              {user.jobTitle ||
+              user.position === 'head' ||
+              user.position === 'deputy' ? (
+                <span className='flex min-w-0 items-center gap-1 text-xs text-muted-foreground'>
+                  {user.jobTitle ? (
+                    <span className='truncate'>{user.jobTitle}</span>
+                  ) : null}
+                  <PositionChip position={user.position} />
+                </span>
+              ) : null}
+            </span>
+          );
+        },
+      },
+      {
+        id: 'roles',
+        accessorFn: (user) => rolesIn(user).length,
+        header: t('userAdmin.columns.roles'),
+        meta: { label: t('userAdmin.columns.roles') },
+        cell: ({ row }) => (
+          // One chip and "+N" keep the seven columns inside a 1440px screen; the popover lists the rest.
+          <RoleChips
+            keys={rolesIn(row.original)}
+            title={roles.title}
+            tone={roleTone}
+            max={1}
+          />
+        ),
+      },
+      {
+        id: 'status',
+        accessorFn: (user) => (user.disabledAt ? 1 : 0),
+        header: t('settings.status'),
+        meta: { label: t('settings.status') },
+        cell: ({ row }) => <UserStateBadge user={row.original} />,
+      },
+      {
+        id: 'lastSignInAt',
+        accessorFn: (user) => user.lastSignInAt ?? '',
+        header: t('userAdmin.columns.lastSignIn'),
+        meta: { label: t('userAdmin.columns.lastSignIn') },
+        cell: ({ row }) => <LastActive iso={row.original.lastSignInAt} />,
+      },
+      {
+        id: 'createdAt',
+        accessorFn: (user) => user.createdAt,
+        header: t('userAdmin.columns.created'),
+        // In the profile's facts; shown here on demand from the column settings.
+        meta: { label: t('userAdmin.columns.created'), defaultHidden: true },
+        cell: ({ row }) => (
+          <span className='whitespace-nowrap tabular-nums'>
+            {formatDate(row.original.createdAt, i18n.language)}
+          </span>
+        ),
+      },
+      {
+        id: 'actions',
+        header: () => <span className='sr-only'>{t('settings.actions')}</span>,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <UserActions
+            user={row.original}
+            self={row.original.id === selfId}
+            onDone={() => {
+              restoreFocusRef.current = true;
+              reload();
+            }}
+            onResetPassword={setResetFor}
+            onDelete={(user) =>
+              void open({
+                kind: 'delete',
+                people: [
+                  { id: user.id, name: user.name, disabledAt: user.disabledAt },
+                ],
+              })
+            }
+          />
+        ),
+      },
+    ],
+    // `open` is stable in behaviour (it only sets state and keeps the resolver in a ref).
+    [t, i18n.language, reload, roles.title, unitTone, roleTone, selfId],
+  );
+
+  const figures = summary.data?.data;
+  const toggle =
+    (key: 'status' | 'unit' | 'signIn', value: string) =>
+    (pressed: boolean) => {
+      if (key === 'status')
+        setFilter({
+          status: pressed ? (value === 'enabled' ? undefined : value) : 'all',
+        });
+      else setFilter({ [key]: pressed ? value : undefined });
+    };
+  const create = canCreate
+    ? {
+        label: t('settings.newUser'),
+        icon: UserPlus,
+        render: <Link to={{ pathname: 'create', search: location.search }} />,
+      }
+    : undefined;
+  const filterNames = [
+    query ? t('userAdmin.filters.search', { q: query }) : null,
+    status === 'disabled'
+      ? t('userAdmin.stats.disabled')
+      : status === 'all'
+        ? null
+        : t('userAdmin.stats.active'),
+    unitFilter ? t('userAdmin.stats.noUnit') : null,
+    signInFilter ? t('userAdmin.stats.neverSignedIn') : null,
+    role
+      ? (roleChoices.find((item) => item.value === selectedRole)?.label ?? role)
+      : null,
+  ].filter(Boolean);
+
+  // A row action that removes its row from the filtered list (disable under "Active") would drop focus on the page
+  // body; once the refreshed rows arrive, focus goes to the search box instead.
+  const restoreFocusRef = useRef(false);
+  const answer = request.data;
+  useEffect(() => {
+    if (!restoreFocusRef.current) return;
+    const frame = requestAnimationFrame(() => {
+      restoreFocusRef.current = false;
+      if (
+        document.activeElement === document.body ||
+        !document.activeElement?.isConnected
+      )
+        searchRef.current?.querySelector('input')?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [answer]);
+
+  // Back on the list after closing a profile or a form: focus returns to the search box.
+  const previousPathRef = useRef(location.pathname);
+  useEffect(() => {
+    const returned =
+      previousPathRef.current !== location.pathname &&
+      location.pathname === listPath;
+    previousPathRef.current = location.pathname;
+    if (!returned) return;
+    const frame = requestAnimationFrame(() => {
+      if (
+        document.activeElement === document.body ||
+        !document.activeElement?.isConnected
+      )
+        searchRef.current?.querySelector('input')?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [listPath, location.pathname]);
+
+  return (
+    <>
+      <PageContainer>
+        {returnTo && (
+          <BackButton to={returnTo}>{t('settings.backToSource')}</BackButton>
+        )}
+        <PageHeader
+          icon={Users}
+          tone='blue'
+          title={t('settings.users')}
+          description={
+            figures
+              ? t('userAdmin.list.description', {
+                  total: figures.total,
+                  week: figures.createdThisWeek,
+                })
+              : t('settings.usersDescription')
+          }
+          primaryAction={create}
+          stats={
+            <>
+              <StatTile
+                icon={UserCheck}
+                tone='green'
+                label={t('userAdmin.stats.active')}
+                value={figures?.enabled ?? '–'}
+                hint={
+                  figures
+                    ? t('userAdmin.stats.activeHint', { total: figures.total })
+                    : undefined
+                }
+                pressed={status === 'enabled'}
+                onPressedChange={toggle('status', 'enabled')}
+              />
+              <StatTile
+                icon={Building2}
+                tone='teal'
+                label={t('userAdmin.stats.noUnit')}
+                value={figures?.withoutUnit ?? '–'}
+                hint={t('userAdmin.stats.noUnitHint')}
+                pressed={Boolean(unitFilter)}
+                onPressedChange={toggle('unit', 'none')}
+              />
+              <StatTile
+                icon={LogIn}
+                tone='amber'
+                label={t('userAdmin.stats.neverSignedIn')}
+                value={figures?.neverSignedIn ?? '–'}
+                hint={t('userAdmin.stats.neverSignedInHint')}
+                pressed={Boolean(signInFilter)}
+                onPressedChange={toggle('signIn', 'never')}
+              />
+              <StatTile
+                icon={CircleSlash}
+                tone='rose'
+                label={t('userAdmin.stats.disabled')}
+                value={figures?.disabled ?? '–'}
+                hint={t('userAdmin.stats.disabledHint')}
+                pressed={status === 'disabled'}
+                onPressedChange={toggle('status', 'disabled')}
+              />
+            </>
+          }
+        />
+        <SettingsError error={summary.error} retry={summary.reload} />
+        <SettingsError error={options.error} retry={options.reload} />
+        {Boolean(role) !== Boolean(roleScope) ? (
+          // A link with only half of the role filter: say so rather than quietly dropping it.
+          <p role='alert' className='text-sm text-destructive'>
+            {t('settings.roleFilterIncomplete')}
+          </p>
+        ) : null}
+        <DataTable<ErpUser>
+          // A new id for the redesigned columns (2026-11-21): widths saved for the old name/email columns would squeeze
+          // the person column, which now carries two lines.
+          tableId='settings.users.people'
+          // Seven columns do not fit a tablet beside the sidebar: cards up to `xl`.
+          cardsBelow='xl'
+          columns={columns}
+          data={rows}
+          getRowId={(row) => row.id}
+          manualPagination
+          rowCount={request.data?.meta.total ?? 0}
+          {...tableState}
+          manualSorting
+          sortableColumns={SORT_COLUMNS}
+          loading={active && request.loading}
+          loadingIdentity={requestPath}
+          listState={listState}
+          onRetry={request.reload}
+          onClearFilters={clearFilters}
+          // Selection only for a viewer who may run at least one bulk action; a reader gets no checkboxes.
+          bulkActions={
+            canOrg ||
+            canRoleAssign ||
+            canDisable ||
+            canEnable ||
+            canRevoke ||
+            canDelete
+              ? bulkActions
+              : undefined
+          }
+          search={
+            <div ref={searchRef} className='w-full sm:w-96'>
+              <DataTableSearch
+                value={query}
+                onSearch={(value) =>
+                  setFilter({ q: value.trim() || undefined })
+                }
+                label={t('settings.userSearch')}
+                placeholder={t('userAdmin.search')}
+              />
+            </div>
+          }
+          filters={
+            <Select
+              items={[
+                { value: 'all', label: t('settings.allRoles') },
+                ...roleChoices,
+              ]}
+              value={selectedRole}
+              onValueChange={(value) => {
+                if (!value) return;
+                if (value === 'all')
+                  setFilter({ roleScope: undefined, role: undefined });
+                else {
+                  const [scope, key] = JSON.parse(String(value)) as [
+                    string,
+                    string,
+                  ];
+                  setFilter({ roleScope: scope, role: key });
+                }
+              }}
+            >
+              <SelectTrigger aria-label={t('settings.roleFilter')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width)'>
+                {[
+                  { value: 'all', label: t('settings.allRoles') },
+                  ...roleChoices,
+                ].map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          }
+          filterCount={role ? 1 : 0}
+          filtered={filtered}
+          emptyState={
+            <EmptyState
+              icon={Users}
+              tone='blue'
+              title={t('userAdmin.empty.title')}
+              description={t('userAdmin.empty.description')}
+            />
+          }
+          noResultsState={
+            <EmptyState
+              variant='filtered'
+              icon={Users}
+              tone='blue'
+              description={t('userAdmin.empty.filtered', {
+                filters: filterNames.join(', '),
+              })}
+              onClearFilters={clearFilters}
+            />
+          }
+          // A phone shows each person as a card, the row menu at its corner (mobile.md M3.1).
+          renderCard={(row, parts) => (
+            <div className='flex flex-col gap-2 rounded-lg border bg-card p-3 text-sm'>
+              <div className='flex items-start gap-2'>
+                <div className='min-w-0 flex-1'>
+                  <UserCell
+                    id={row.original.id}
+                    name={row.original.name}
+                    username={row.original.username}
+                    email={row.original.email}
+                    nameSlot={<ProfileName user={row.original} />}
+                  />
+                </div>
+                {parts.actions}
+              </div>
+              <div className='flex flex-wrap items-center gap-1.5'>
+                <UserStateBadge user={row.original} size='sm' />
+                {row.original.primaryUnit ? (
+                  <UnitChip
+                    id={row.original.primaryUnit.id}
+                    title={row.original.primaryUnit.title}
+                    tone={unitTone}
+                  />
+                ) : null}
+                <RoleChips
+                  keys={rolesIn(row.original)}
+                  title={roles.title}
+                  tone={roleTone}
+                  max={1}
+                />
+              </div>
+              <span className='text-xs text-muted-foreground'>
+                {t('userAdmin.columns.lastSignIn')}{' '}
+                <LastActive iso={row.original.lastSignInAt} />
+              </span>
+            </div>
+          )}
+        />
+      </PageContainer>
+      <BulkUnitDialog
+        people={dialog?.kind === 'unit' ? dialog.people : undefined}
+        onClose={closeDialog}
+      />
+      <BulkRoleDialog
+        people={dialog?.kind === 'role' ? dialog.people : undefined}
+        mode={dialog?.kind === 'role' ? dialog.mode : 'add'}
+        onClose={closeDialog}
+      />
+      <DeleteUsersDialog
+        people={dialog?.kind === 'delete' ? dialog.people : undefined}
+        onClose={closeDialog}
+      />
+      <BulkResultDialog
+        title={results?.title ?? ''}
+        rows={results?.rows}
+        onClose={() => setResults(undefined)}
+      />
+      {resetFor ? (
+        <ResetPasswordDialog
+          user={resetFor}
+          open
+          onClose={() => setResetFor(undefined)}
+        />
+      ) : null}
+      <Outlet context={{ reload }} />
+    </>
+  );
+}

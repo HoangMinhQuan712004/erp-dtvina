@@ -1,0 +1,765 @@
+// @vitest-environment node
+import { randomUUID } from 'node:crypto';
+import { expect } from 'vitest';
+import ExcelJS from 'exceljs';
+import { createAppTest } from '@nocobase/app-testing/server';
+import {
+  signIn,
+  DEFAULT_ADMIN_CREDENTIALS,
+} from '@nocobase/app-plugin-authentication/testing';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+
+import { createStandaloneServer } from '../../server/standalone.js';
+import {
+  FAKE_TYPES,
+  registerFakeTypes,
+  setStatus,
+} from './documents-fixture.js';
+
+/**
+ * The "Tình huống" of build-plan.md, phase 12 (permissions.md, "Xuất Excel" and "Nhập Excel"), through the routes, on
+ * the fake type A (lines `items`, group N1 = amount, price) and catalog X. Lan may write N1; Hùng may not see it.
+ */
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+  },
+});
+const headers = () => ({
+  origin: 'http://localhost',
+  'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+});
+const send = (body: unknown, method = 'POST') => ({
+  method,
+  headers: { 'content-type': 'application/json', ...headers() },
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+type Session = Awaited<ReturnType<typeof signIn>>;
+const PASSWORD = 'Member-test-123!';
+const typeA = FAKE_TYPES[0]!;
+
+interface Task {
+  id: string;
+  status: string;
+  counts: Record<string, number>;
+  hasErrors: boolean;
+  seq: number | null;
+}
+interface World {
+  admin: Session;
+  ids: Record<string, string>;
+  as: Record<string, Session>;
+}
+let built: Promise<World> | undefined;
+
+function world(
+  app: Application,
+  testApp: Parameters<typeof signIn>[0],
+  database: DatabaseManager,
+) {
+  built ??= (async () => {
+    await registerFakeTypes(app, database);
+    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    const ids: Record<string, string> = {};
+    const usernames: Record<string, string> = {};
+    for (const name of ['lan', 'hung', 'mai']) {
+      const username = `${name}${randomUUID().replaceAll('-', '').slice(0, 6)}`;
+      const response = await admin.fetch(
+        '/users',
+        send({
+          name,
+          username,
+          email: `${username}@example.test`,
+          password: PASSWORD,
+        }),
+      );
+      expect(response.status).toBe(201);
+      ids[name] = ((await response.json()) as { data: { id: string } }).data.id;
+      usernames[name] = username;
+    }
+    expect(
+      (await admin.fetch('/org/units', send({ id: 'u1', title: 'Đơn vị 1' })))
+        .status,
+    ).toBe(201);
+    expect(
+      (
+        await admin.fetch(
+          '/org/units/u1/members',
+          send({ userIds: [ids.lan!, ids.hung!, ids.mai!] }),
+        )
+      ).status,
+    ).toBe(200);
+    const authz = app.container.resolve(authorizationToken);
+    const grant = (type: string, actions: Record<string, string | null>) => ({
+      resource: { type: 'composite', id: `doc.${type}` },
+      actions: Object.entries(actions).map(([action, scope]) => ({
+        action,
+        policy: { type: 'composite', scopes: scope ? { records: scope } : {} },
+      })),
+    });
+    const sets: Record<string, unknown[]> = {
+      importer: [
+        grant('A', {
+          view: 'erp.all',
+          create: null,
+          update: 'erp.all',
+          delete: 'erp.all',
+          export: null,
+          import: null,
+          'group.N1.edit': 'erp.all',
+        }),
+        grant('X', {
+          view: 'erp.all',
+          create: null,
+          update: 'erp.all',
+          delete: 'erp.all',
+          export: null,
+          import: null,
+        }),
+      ],
+      noGroup: [
+        grant('A', {
+          view: 'erp.all',
+          create: null,
+          update: 'erp.all',
+          export: null,
+          import: null,
+        }),
+      ],
+      viewer: [grant('A', { view: 'erp.all' })],
+    };
+    for (const [key, grants] of Object.entries(sets))
+      await authz.permissionSets.create({ key, grants: grants as never });
+    for (const [set, user] of [
+      ['importer', ids.lan!],
+      ['noGroup', ids.hung!],
+      ['viewer', ids.mai!],
+    ] as const)
+      await authz.permissionSets.assign({
+        permissionSet: set,
+        subject: { type: 'user', id: user },
+      });
+    const as: Record<string, Session> = {};
+    for (const name of Object.keys(ids))
+      as[name] = await signIn(testApp, {
+        username: usernames[name]!,
+        password: PASSWORD,
+      });
+    for (const type of ['A', 'X']) {
+      const template = await as.lan!.fetch(
+        `/excel/types/${type}/template`,
+        send({ locale: 'en-US' }),
+      );
+      const sheet = (await workbookOf(template)).worksheets[0]!;
+      rowValues(sheet, 1).forEach((key, at) =>
+        heading.set(String(key), [
+          rowValues(sheet, 2)[at],
+          rowValues(sheet, 3)[at],
+        ]),
+      );
+    }
+    return { admin, ids, as };
+  })();
+  return built;
+}
+
+async function waitTask(
+  session: Session,
+  id: string,
+  timeout = 60_000,
+): Promise<Task> {
+  const started = Date.now();
+  for (;;) {
+    const response = await session.fetch(`/excel/tasks/${id}`);
+    expect(response.status).toBe(200);
+    const task = ((await response.json()) as { data: Task }).data;
+    if (!['queued', 'running', 'undoing'].includes(task.status)) return task;
+    if (Date.now() - started > timeout)
+      throw new Error(`Task ${id} still ${task.status}.`);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
+async function workbookOf(response: Response): Promise<ExcelJS.Workbook> {
+  expect(response.status).toBe(200);
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(
+    Buffer.from(await response.arrayBuffer()) as unknown as ExcelJS.Buffer,
+  );
+  return workbook;
+}
+
+const rowValues = (sheet: ExcelJS.Worksheet, number: number) =>
+  (sheet.getRow(number).values as unknown[])
+    .slice(1)
+    .map((value) => (value === undefined ? null : value));
+
+/** The titles and guidance of the templates of A and X, by column key, as the server writes them. */
+const heading = new Map<string, [unknown, unknown]>();
+
+/** A file in the template's layout: the hidden row of keys, the titles, the guidance, then `rows` by key. */
+async function fileOf(
+  keys: readonly string[],
+  rows: readonly Record<string, unknown>[],
+): Promise<Uint8Array> {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Data');
+  sheet.addRow([...keys]);
+  sheet.addRow(keys.map((key) => heading.get(key)?.[0] ?? key));
+  sheet.addRow(keys.map((key) => heading.get(key)?.[1] ?? null));
+  for (const row of rows) sheet.addRow(keys.map((key) => row[key] ?? null));
+  return new Uint8Array(await workbook.xlsx.writeBuffer());
+}
+
+async function upload(session: Session, type: string, bytes: Uint8Array) {
+  const form = new FormData();
+  form.append('file', new Blob([bytes]), 'import.xlsx');
+  form.append('locale', 'en-US');
+  const response = await session.fetch(`/excel/types/${type}/imports`, {
+    method: 'POST',
+    headers: headers(),
+    body: form,
+  });
+  return {
+    status: response.status,
+    body: (await response.json()) as {
+      data?: Task;
+      error?: { reason: string; metadata?: Record<string, string> };
+    },
+  };
+}
+
+async function preview(session: Session, id: string, outcome?: string) {
+  const response = await session.fetch(
+    `/excel/imports/${id}/preview${outcome ? `?outcome=${outcome}` : ''}`,
+  );
+  expect(response.status).toBe(200);
+  return (
+    (await response.json()) as {
+      data: {
+        items: {
+          key: string;
+          outcome: string;
+          recordId?: string;
+          changes: { field: string; before: unknown; after: unknown }[];
+          lines?: { index: number; kind: string }[];
+          errors: { row: number; column?: string; code: string }[];
+        }[];
+      };
+    }
+  ).data.items;
+}
+
+async function runImport(
+  session: Session,
+  id: string,
+  body: Record<string, unknown> = {},
+) {
+  const response = await session.fetch(
+    `/excel/imports/${id}/confirm`,
+    send(body),
+  );
+  expect(response.status).toBe(202);
+  return waitTask(session, id);
+}
+
+async function byReference(
+  connection: DatabaseConnection,
+  referenceNo: string,
+) {
+  const rows = await connection.query
+    .selectFrom(typeA.collection)
+    .selectAll()
+    .where('referenceNo', '=', referenceNo)
+    .execute<Record<string, unknown>>();
+  return rows[0];
+}
+
+async function linesOf(connection: DatabaseConnection, documentId: string) {
+  return connection.query
+    .selectFrom(typeA.lines![0]!.collection)
+    .selectAll()
+    .where('documentId', '=', documentId)
+    .orderBy('sort', 'asc')
+    .execute<Record<string, unknown>>();
+}
+
+const A_KEYS = [
+  'referenceNo',
+  'unitId',
+  'title',
+  'amount',
+  'price',
+  'note',
+  'reviewerId',
+  'items.product',
+  'items.qty',
+  'items.remark',
+];
+
+test('routes: 401 without a session, 403 without import or export on the type', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { as } = await world(app, testApp, database);
+  const anonymous = await testApp.request('/excel/tasks');
+  expect(anonymous.status).toBe(401);
+  expect(
+    (await as.mai!.fetch('/excel/types/A/template', send({}))).status,
+  ).toBe(403);
+  expect(
+    (await as.mai!.fetch('/excel/types/A/exports', send({ mode: 'all' })))
+      .status,
+  ).toBe(403);
+  expect(
+    (
+      await upload(
+        as.mai!,
+        'A',
+        await fileOf(A_KEYS, [{ referenceNo: 'M1', title: 'x' }]),
+      )
+    ).status,
+  ).toBe(403);
+  // Settings of everyone's history: the settings item, not a type's import.
+  expect((await as.lan!.fetch('/excel/tasks?scope=all')).status).toBe(403);
+  expect(
+    (await as.lan!.fetch('/excel/settings', send({ maxImportRows: 10 }, 'PUT')))
+      .status,
+  ).toBe(403);
+  // The picker lists only what the person may export or import.
+  const types = (
+    (await (await as.hung!.fetch('/excel/types')).json()) as {
+      data: { key: string; import: boolean }[];
+    }
+  ).data;
+  expect(types.map((type) => type.key)).toEqual(['A']);
+});
+
+test('a hidden group column is absent from the template and from the export', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { as } = await world(app, testApp, database);
+  const keysOf = async (session: Session) => {
+    const sheet = (
+      await workbookOf(
+        await session.fetch(
+          '/excel/types/A/template',
+          send({ locale: 'en-US' }),
+        ),
+      )
+    ).worksheets[0]!;
+    expect(sheet.getRow(1).hidden).toBe(true);
+    return rowValues(sheet, 1);
+  };
+  expect(await keysOf(as.lan!)).toEqual(A_KEYS);
+  const hung = await keysOf(as.hung!);
+  expect(hung).not.toContain('amount');
+  expect(hung).not.toContain('price');
+  expect(hung).toContain('title');
+
+  const created = await as.lan!.fetch(
+    '/documents/A/records',
+    send({ values: { title: 'G-1', amount: 42, price: 3 } }),
+  );
+  expect(created.status).toBe(201);
+  const id = ((await created.json()) as { data: { id: string } }).data.id;
+  const columns = ['number', 'title', 'amount', 'price'].map((field) => ({
+    field,
+    title: field.toUpperCase(),
+  }));
+  for (const [session, expected] of [
+    [as.lan!, ['NUMBER', 'TITLE', 'AMOUNT', 'PRICE']],
+    [as.hung!, ['NUMBER', 'TITLE']],
+  ] as const) {
+    const started = await session.fetch(
+      '/excel/types/A/exports',
+      send({ mode: 'rows', ids: [id], columns }),
+    );
+    expect(started.status).toBe(202);
+    const task = await waitTask(
+      session,
+      ((await started.json()) as { data: Task }).data.id,
+    );
+    expect(task).toMatchObject({ status: 'completed', counts: { rows: 1 } });
+    const sheet = (
+      await workbookOf(await session.fetch(`/excel/tasks/${task.id}/file`))
+    ).worksheets[0]!;
+    expect(rowValues(sheet, 1)).toEqual(expected);
+    expect(rowValues(sheet, 2)[1]).toBe('G-1');
+    if (expected.length === 4) expect(rowValues(sheet, 2)[2]).toBe(42);
+  }
+  // Someone else's task is not theirs to read.
+  const lanTasks = (
+    (await (await as.lan!.fetch('/excel/tasks?kind=export')).json()) as {
+      data: Task[];
+    }
+  ).data;
+  expect((await as.hung!.fetch(`/excel/tasks/${lanTasks[0]!.id}`)).status).toBe(
+    404,
+  );
+});
+
+test('one bad line drops the whole document; the audit has one row for the import and one per record', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { as } = await world(app, testApp, database);
+  const file = await fileOf(A_KEYS, [
+    {
+      referenceNo: 'R1',
+      title: 'Đơn R1',
+      amount: 100,
+      'items.product': 'P1',
+      'items.qty': 2,
+    },
+    { referenceNo: 'R1', 'items.product': 'P2', 'items.qty': 3 },
+    {
+      referenceNo: 'R2',
+      title: 'Đơn R2',
+      'items.product': 'P1',
+      'items.qty': 1,
+    },
+    { referenceNo: 'R2', 'items.product': 'P2', 'items.qty': 'abc' },
+    { referenceNo: 'R3', title: 'Đơn R3' },
+  ]);
+  const uploaded = await upload(as.lan!, 'A', file);
+  expect(uploaded.status).toBe(201);
+  const task = uploaded.body.data!;
+  expect(task).toMatchObject({
+    status: 'previewed',
+    counts: { created: 2, failed: 1, updated: 0 },
+    hasErrors: true,
+  });
+  const failed = await preview(as.lan!, task.id, 'failed');
+  expect(failed).toHaveLength(1);
+  expect(failed[0]).toMatchObject({
+    key: 'R2',
+    errors: [{ row: 7, column: 'items.qty', code: 'NOT_A_NUMBER' }],
+  });
+  // Nothing is written by the preview.
+  expect(await byReference(connection, 'R1')).toBeUndefined();
+  // The error file: the template's layout, with the reason in the last column.
+  const errors = (
+    await workbookOf(await as.lan!.fetch(`/excel/tasks/${task.id}/errors`))
+  ).worksheets[0]!;
+  expect(rowValues(errors, 1).at(-1)).toBe('@error');
+  expect(String(rowValues(errors, 5).at(-1))).toContain(
+    'is not a number',
+  );
+
+  const done = await runImport(as.lan!, task.id);
+  expect(done).toMatchObject({
+    status: 'completed',
+    counts: { created: 2, failed: 1 },
+  });
+  expect(done.seq).toBeGreaterThan(0);
+  // Confirmed once only.
+  expect(
+    (await as.lan!.fetch(`/excel/imports/${task.id}/confirm`, send({}))).status,
+  ).toBe(400);
+  const r1 = await byReference(connection, 'R1');
+  expect(r1).toMatchObject({ title: 'Đơn R1', status: 'draft' });
+  expect(Number(r1!.amount)).toBe(100);
+  expect(
+    (await linesOf(connection, String(r1!.id))).map((line) => [
+      line.product,
+      Number(line.qty),
+    ]),
+  ).toEqual([
+    ['P1', 2],
+    ['P2', 3],
+  ]);
+  expect(await byReference(connection, 'R2')).toBeUndefined();
+
+  const audit = await connection.query
+    .selectFrom('auditEvents')
+    .select(['action', 'source', 'objectId'])
+    .where('importId', '=', task.id)
+    .execute<{ action: string; source: string; objectId: string }>();
+  expect(audit.filter((row) => row.action === 'excel.import')).toHaveLength(1);
+  expect(
+    audit
+      .filter((row) => row.action !== 'excel.import')
+      .map((row) => row.action)
+      .sort(),
+  ).toEqual(['record.create', 'record.create']);
+  expect(new Set(audit.map((row) => row.source))).toEqual(new Set(['import']));
+  // The history lists it with its number; a person sees only their own.
+  const history = (
+    (await (await as.lan!.fetch('/excel/tasks?kind=import')).json()) as {
+      data: Task[];
+    }
+  ).data;
+  expect(history.map((item) => item.id)).toContain(task.id);
+  const hungHistory = (
+    (await (await as.hung!.fetch('/excel/tasks?kind=import')).json()) as {
+      data: Task[];
+    }
+  ).data;
+  expect(hungHistory.map((item) => item.id)).not.toContain(task.id);
+});
+
+test('an empty cell keeps the old value; a document sent for approval is not updated', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { as } = await world(app, testApp, database);
+  const seed = await upload(
+    as.lan!,
+    'A',
+    await fileOf(A_KEYS, [
+      {
+        referenceNo: 'E1',
+        title: 'Cũ',
+        note: 'giữ nguyên',
+        amount: 5,
+        'items.product': 'P1',
+        'items.qty': 1,
+      },
+      { referenceNo: 'E2', title: 'Gửi duyệt', note: 'n' },
+    ]),
+  );
+  await runImport(as.lan!, seed.body.data!.id);
+  const e2 = await byReference(connection, 'E2');
+  await setStatus(connection, typeA, String(e2!.id), 'review');
+
+  // "Xuất để sửa": the template's layout with the data, so the file goes back as it came.
+  const e1 = await byReference(connection, 'E1');
+  const started = await as.lan!.fetch(
+    '/excel/types/A/exports',
+    send({ mode: 'rows', ids: [String(e1!.id)], forEdit: true }),
+  );
+  const exported = await waitTask(
+    as.lan!,
+    ((await started.json()) as { data: Task }).data.id,
+  );
+  const sheet = (
+    await workbookOf(await as.lan!.fetch(`/excel/tasks/${exported.id}/file`))
+  ).worksheets[0]!;
+  expect(rowValues(sheet, 1)).toEqual(A_KEYS);
+  expect(rowValues(sheet, 4).slice(0, 3)).toEqual(['E1', 'u1', 'Cũ']);
+
+  const update = await upload(
+    as.lan!,
+    'A',
+    await fileOf(A_KEYS, [
+      { referenceNo: 'E1', title: 'Mới' },
+      { referenceNo: 'E2', title: 'Không được' },
+    ]),
+  );
+  expect(update.body.data).toMatchObject({
+    counts: { updated: 1, failed: 1, created: 0 },
+  });
+  const items = await preview(as.lan!, update.body.data!.id);
+  expect(items.find((item) => item.key === 'E1')).toMatchObject({
+    outcome: 'updated',
+    changes: [{ field: 'title', before: 'Cũ', after: 'Mới' }],
+  });
+  // No line cell: the lines are left alone.
+  expect(items.find((item) => item.key === 'E1')?.lines).toBeUndefined();
+  expect(items.find((item) => item.key === 'E2')).toMatchObject({
+    outcome: 'failed',
+    errors: [{ code: 'NOT_EDITABLE' }],
+  });
+  await runImport(as.lan!, update.body.data!.id);
+  const after = await byReference(connection, 'E1');
+  expect(after).toMatchObject({ title: 'Mới', note: 'giữ nguyên' });
+  expect(Number(after!.amount)).toBe(5);
+  expect(await linesOf(connection, String(after!.id))).toHaveLength(1);
+  expect(await byReference(connection, 'E2')).toMatchObject({
+    title: 'Gửi duyệt',
+  });
+
+  // A file whose rows change nothing is "Không đổi", and cannot be confirmed.
+  const same = await upload(
+    as.lan!,
+    'A',
+    await fileOf(A_KEYS, [{ referenceNo: 'E1', title: 'Mới' }]),
+  );
+  expect(same.body.data).toMatchObject({ counts: { unchanged: 1 } });
+  expect(
+    (
+      await as.lan!.fetch(
+        `/excel/imports/${same.body.data!.id}/confirm`,
+        send({}),
+      )
+    ).status,
+  ).toBe(400);
+});
+
+test('undo skips a record edited since and says why', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { as } = await world(app, testApp, database);
+  const seed = await upload(
+    as.lan!,
+    'A',
+    await fileOf(A_KEYS, [{ referenceNo: 'U0', title: 'Trước' }]),
+  );
+  await runImport(as.lan!, seed.body.data!.id);
+  const imported = await upload(
+    as.lan!,
+    'A',
+    await fileOf(A_KEYS, [
+      { referenceNo: 'U0', title: 'Sau' },
+      { referenceNo: 'U1', title: 'Mới 1' },
+      { referenceNo: 'U2', title: 'Mới 2' },
+    ]),
+  );
+  const task = await runImport(as.lan!, imported.body.data!.id);
+  expect(task.counts).toMatchObject({ created: 2, updated: 1 });
+  const u2 = await byReference(connection, 'U2');
+  // Someone edits U2 after the import.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(
+    (
+      await as.hung!.fetch(
+        `/documents/A/records/${String(u2!.id)}`,
+        send({ values: { title: 'Sửa tay' } }, 'PATCH'),
+      )
+    ).status,
+  ).toBe(200);
+  // Not someone else's import to undo.
+  expect(
+    (await as.hung!.fetch(`/excel/imports/${task.id}/undo`, send({}))).status,
+  ).toBe(404);
+
+  expect(
+    (await as.lan!.fetch(`/excel/imports/${task.id}/undo`, send({}))).status,
+  ).toBe(202);
+  const undone = await waitTask(as.lan!, task.id);
+  expect(undone).toMatchObject({
+    status: 'undone',
+    counts: { undone: 2, skipped: 1 },
+  });
+  expect(await byReference(connection, 'U0')).toMatchObject({ title: 'Trước' });
+  expect(await byReference(connection, 'U1')).toBeUndefined();
+  expect(await byReference(connection, 'U2')).toMatchObject({
+    title: 'Sửa tay',
+  });
+  const skipped = (
+    (await (
+      await as.lan!.fetch(`/excel/imports/${task.id}/records?undo=skipped`)
+    ).json()) as {
+      data: { recordId: string; undoReason: string }[];
+    }
+  ).data;
+  expect(skipped).toEqual([
+    expect.objectContaining({
+      recordId: String(u2!.id),
+      undoReason: 'EDITED_SINCE',
+    }),
+  ]);
+  // Once.
+  expect(
+    (await as.lan!.fetch(`/excel/imports/${task.id}/undo`, send({}))).status,
+  ).toBe(400);
+  const audit = await connection.query
+    .selectFrom('auditEvents')
+    .select(['action'])
+    .where('importId', '=', task.id)
+    .where('action', '=', 'excel.importUndo')
+    .execute();
+  expect(audit).toHaveLength(1);
+});
+
+test('5,001 rows are refused; the limit is an administrator setting', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { as, admin } = await world(app, testApp, database);
+  const rows = Array.from({ length: 5001 }, (_, index) => ({
+    code: `K${index}`,
+    name: `Tên ${index}`,
+  }));
+  const refused = await upload(
+    as.lan!,
+    'X',
+    await fileOf(['code', 'name'], rows),
+  );
+  expect(refused.status).toBe(400);
+  expect(refused.body.error).toMatchObject({
+    reason: 'TOO_MANY_ROWS',
+    metadata: { max: '5000' },
+  });
+  const accepted = await upload(
+    as.lan!,
+    'X',
+    await fileOf(['code', 'name'], rows.slice(0, 5000)),
+  );
+  expect(accepted.status).toBe(201);
+  expect(accepted.body.data?.counts).toMatchObject({ created: 5000 });
+
+  expect(
+    (await admin.fetch('/excel/settings', send({ maxImportRows: 10 }, 'PUT')))
+      .status,
+  ).toBe(200);
+  const small = await upload(
+    as.lan!,
+    'X',
+    await fileOf(['code', 'name'], rows.slice(0, 11)),
+  );
+  expect(small.body.error).toMatchObject({
+    reason: 'TOO_MANY_ROWS',
+    metadata: { max: '10' },
+  });
+  expect(
+    (await admin.fetch('/excel/settings', send({ maxImportRows: 5000 }, 'PUT')))
+      .status,
+  ).toBe(200);
+});
+
+test('the audit trail exports to Excel with the filter of the list', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { admin, as } = await world(app, testApp, database);
+  const started = await admin.fetch(
+    '/audit/events/export?actions=excel.import',
+    send({
+      columns: [
+        { field: 'occurredAt', title: 'Time' },
+        { field: 'action', title: 'Action' },
+      ],
+      labels: { 'excel.import': 'Nhập Excel' },
+    }),
+  );
+  expect(started.status).toBe(202);
+  const task = await waitTask(
+    admin,
+    ((await started.json()) as { data: Task }).data.id,
+  );
+  expect(task.status).toBe('completed');
+  const sheet = (
+    await workbookOf(await admin.fetch(`/excel/tasks/${task.id}/file`))
+  ).worksheets[0]!;
+  expect(rowValues(sheet, 1)).toEqual(['Time', 'Action']);
+  expect(task.counts.rows).toBeGreaterThan(0);
+  for (let row = 2; row <= task.counts.rows! + 1; row += 1)
+    expect(rowValues(sheet, row)[1]).toBe('Nhập Excel');
+  // Without the export action of the audit settings.
+  expect(
+    (
+      await as.lan!.fetch(
+        '/audit/events/export',
+        send({ columns: [{ field: 'action', title: 'A' }] }),
+      )
+    ).status,
+  ).toBe(403);
+});

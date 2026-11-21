@@ -1,0 +1,392 @@
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import {
+  ApiError,
+  apiErrorResponse,
+  apiValidator,
+  dataResponse,
+  defineApiRoutes,
+  describeRoute,
+  emptyResponse,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { Hono, type MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+
+import { AuditCursorError } from '../audit/service.js';
+import { DOCUMENT_TONES } from '../documents/tone.js';
+import {
+  MAX_COMMENT_LENGTH,
+  MAX_COMMENT_PAGE,
+  MAX_MENTIONS,
+  RecordCommentError,
+  recordCommentServiceToken,
+  type RecordCommentErrorReason,
+} from '../record-page/comments.js';
+import {
+  MAX_ACTIVITY_PAGE,
+  recordPageServiceToken,
+} from '../record-page/service.js';
+import { groupVisibility } from './audit.js';
+import { callerOf, translate as translateDocuments } from './documents.js';
+
+const STATUS: Record<
+  RecordCommentErrorReason,
+  'NOT_FOUND' | 'PERMISSION_DENIED' | 'INVALID_ARGUMENT'
+> = {
+  COMMENT_NOT_FOUND: 'NOT_FOUND',
+  NOT_COMMENT_AUTHOR: 'PERMISSION_DENIED',
+  MENTION_NOT_FOUND: 'INVALID_ARGUMENT',
+  INVALID_CURSOR: 'INVALID_ARGUMENT',
+};
+
+/** The documents service's refusals as the record routes answer them, then the comments' own. */
+async function translate<T>(work: () => Promise<T>): Promise<T> {
+  return translateDocuments(async () => {
+    try {
+      return await work();
+    } catch (caught) {
+      if (caught instanceof RecordCommentError)
+        throw new ApiError({
+          status: STATUS[caught.reason],
+          reason: caught.reason,
+          domain: 'documents',
+          message: caught.message,
+          ...(caught.field
+            ? {
+                fieldViolations: [
+                  { field: caught.field, description: caught.message },
+                ],
+              }
+            : {}),
+        });
+      if (caught instanceof AuditCursorError)
+        throw new ApiError({
+          status: 'INVALID_ARGUMENT',
+          reason: 'INVALID_CURSOR',
+          domain: 'documents',
+          message: caught.message,
+          fieldViolations: [{ field: 'cursor', description: caught.message }],
+        });
+      throw caught;
+    }
+  });
+}
+
+const typeKey = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,47}$/u);
+const recordId = z.string().min(1).max(64);
+const RecordParams = z.object({ type: typeKey, id: recordId }).strict();
+const CommentParams = z
+  .object({ type: typeKey, id: recordId, commentId: z.string().min(1).max(64) })
+  .strict();
+const pageQuery = (max: number) =>
+  z.object({
+    /** `nextCursor` of the page before. */
+    cursor: z.string().max(1000).optional(),
+    limit: z.coerce.number().int().min(1).max(max).optional(),
+  });
+const CommentInput = z
+  .object({
+    body: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_COMMENT_LENGTH)
+      .meta({ description: 'Plain text, trimmed; at most 4 000 characters.' }),
+    mentions: z
+      .array(z.string().min(1).max(64))
+      .max(MAX_MENTIONS)
+      .optional()
+      .meta({ description: 'Ids of the enabled people named with @.' }),
+  })
+  .strict();
+
+const Person = z.object({ id: z.string(), name: z.string() });
+const CommentSchema = z
+  .object({
+    id: z.string(),
+    author: Person,
+    body: z.string(),
+    mentions: z.array(Person),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+    mine: z.boolean(),
+  })
+  .meta({ ref: 'RecordComment' });
+const RelatedItem = z
+  .object({
+    type: z.string(),
+    typeTitle: z.string(),
+    tone: z.enum(DOCUMENT_TONES).nullable(),
+    depth: z.number(),
+    id: z.string().nullable(),
+    number: z.string().nullable(),
+    status: z.string().nullable(),
+    forbidden: z.boolean(),
+  })
+  .meta({ ref: 'RecordRelatedItem' });
+const PendingWork = z.object({
+  key: z.string(),
+  type: z.string(),
+  typeTitle: z.string(),
+  tone: z.enum(DOCUMENT_TONES).nullable(),
+  title: z.string(),
+  percent: z.number(),
+});
+const RecordPageSchema = z.object({
+  record: z.record(z.string(), z.unknown()),
+  refs: z.object({
+    users: z.record(z.string(), z.string()),
+    units: z.record(z.string(), z.string()),
+  }),
+  type: z.object({
+    key: z.string(),
+    kind: z.enum(['document', 'catalog']),
+    title: z.string(),
+    tone: z.enum(DOCUMENT_TONES),
+    subsystem: z.string(),
+  }),
+  permissions: z.object({
+    update: z.boolean(),
+    delete: z.boolean(),
+    duplicate: z.boolean(),
+    changeOwner: z.boolean(),
+    cancel: z.boolean(),
+    comment: z.boolean(),
+  }),
+  /** `GET …/process` of the same record; null for a catalog. */
+  process: z.record(z.string(), z.unknown()).nullable(),
+  related: z.object({
+    ancestors: z.array(RelatedItem),
+    descendants: z.array(RelatedItem),
+    truncated: z.boolean(),
+    pending: z.array(PendingWork),
+  }),
+  approval: z.object({ taskId: z.string().nullable(), hasRuns: z.boolean() }),
+  commentCount: z.number(),
+});
+const ActivityDocument = z.object({
+  type: z.string(),
+  id: z.string().nullable(),
+  number: z.string().nullable(),
+  forbidden: z.boolean(),
+});
+const ActivitySchema = z
+  .object({
+    id: z.string(),
+    occurredAt: z.string(),
+    action: z.string(),
+    category: z.string(),
+    actor: z.object({
+      type: z.enum(['user', 'system']),
+      id: z.string().nullable(),
+      name: z.string().nullable(),
+    }),
+    onBehalfOf: z
+      .object({ id: z.string(), name: z.string().nullable() })
+      .nullable(),
+    reason: z.string().nullable(),
+    changes: z
+      .object({
+        fields: z
+          .record(
+            z.string(),
+            z.union([
+              z.literal('hidden'),
+              // The values as the audit trail kept them: any JSON a field can hold.
+              z.object({ from: z.unknown(), to: z.unknown() }),
+            ]),
+          )
+          .optional(),
+        // Line rows added, removed and changed, as the audit trail kept them.
+        rows: z.record(z.string(), z.unknown()).optional(),
+        // What the action kept besides fields, such as the step's name or a comment's id.
+        details: z.record(z.string(), z.unknown()).optional(),
+      })
+      .nullable(),
+    cause: ActivityDocument.optional(),
+    object: ActivityDocument.optional(),
+  })
+  .meta({ ref: 'RecordActivity' });
+
+const errors = {
+  '400': apiErrorResponse(400),
+  '401': apiErrorResponse(401),
+  '403': apiErrorResponse(403),
+  '404': apiErrorResponse(404),
+  '500': apiErrorResponse(500),
+};
+
+const BASE = '/documents/:type/records/:id';
+
+/**
+ * The record page's endpoints (build-plan.md, phase 11; docs/design/record-page.md): the one call that opens a
+ * record, its comments and its activity. Each needs the right to view the record (404 outside the view scope, with
+ * the denied row of the audit trail, exactly as reading it); deleting a comment is the author's alone.
+ */
+export const recordPageRoutes: AppApiRouteContribution<Application> =
+  defineApiRoutes((app) => {
+    const router = new Hono();
+    const auth = app.container.resolve(authenticationToken);
+    const authz = app.container.resolve(authorizationToken);
+    const pages = () => app.container.resolve(recordPageServiceToken);
+    const comments = () => app.container.resolve(recordCommentServiceToken);
+    const identity = authz.middleware();
+    // The documents routes resolve the same context on `/documents/*` when they run first; resolve it only once.
+    const authorization: MiddlewareHandler = async (context, next) =>
+      (context.var as { authz?: unknown }).authz
+        ? next()
+        : identity(context as Parameters<typeof identity>[0], next);
+    for (const path of [
+      `${BASE}/page`,
+      `${BASE}/comments`,
+      `${BASE}/comments/*`,
+      `${BASE}/activity`,
+    ])
+      router.use(path, auth.required(), authorization);
+
+    router.get(
+      `${BASE}/page`,
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Open a record with the blocks of its page',
+        description:
+          "One call for the record page: the record as `GET …/records/:id` reads it and the names its id fields hold; the type's key, kind, title key, tone and subsystem; which of update, delete, duplicate, changeOwner and cancel the caller may do on it now (the role's grant on this record and its status; cancel also needs nothing effective below); the process as `GET …/process` (null for a catalog); the documents above and below (at most 100 each way, nearest first), one the caller may not open with `forbidden` and no id, number or status; the parts still to be done with their progress while the document is approved, in progress or paused; the caller's pending approval task on it, whether it went through approval, and the number of comments. 404 outside the view scope.",
+        operationId: 'getRecordPage',
+        responses: { '200': dataResponse(RecordPageSchema), ...errors },
+      }),
+      apiValidator('param', RecordParams),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const bundle = await translate(() =>
+          pages().bundle(callerOf(context), type, id),
+        );
+        return context.json({ data: bundle });
+      },
+    );
+
+    router.get(
+      `${BASE}/comments`,
+      describeRoute({
+        tags: ['Documents'],
+        summary: "List a record's comments",
+        description: `Newest first, \`limit\` at a time (default 20, at most ${MAX_COMMENT_PAGE}); pass \`nextCursor\` back as \`cursor\`, null on the last page. Deleted comments are left out. \`mine\` marks the caller's own. Needs the right to view the record (404 outside it).`,
+        operationId: 'listRecordComments',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              items: z.array(CommentSchema),
+              nextCursor: z.string().nullable(),
+            }),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', RecordParams),
+      apiValidator('query', pageQuery(MAX_COMMENT_PAGE)),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const query = context.req.valid('query');
+        const page = await translate(() =>
+          comments().list(callerOf(context), type, id, query),
+        );
+        return context.json({ data: page });
+      },
+    );
+
+    router.post(
+      `${BASE}/comments`,
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Comment on a record',
+        description: `Anyone who may view the record may comment on it (404 outside the view scope). \`mentions\` names at most ${MAX_MENTIONS} enabled people (400 \`MENTION_NOT_FOUND\` otherwise); each one but the author who may view the record is told in the Inbox (and by browser push), with who wrote and on which record, never the text. Requires an \`Idempotency-Key\` header (400 \`OPERATION_KEY_REQUIRED\`): the same key answers the first comment again with \`Idempotency-Replayed: true\`.`,
+        operationId: 'createRecordComment',
+        responses: {
+          '201': dataResponse(CommentSchema, 'The comment.'),
+          '409': apiErrorResponse(
+            409,
+            'The operation key belongs to another request (`OPERATION_CONFLICT`).',
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', RecordParams),
+      apiValidator('json', CommentInput),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const input = context.req.valid('json');
+        const key = context.req.header('Idempotency-Key');
+        if (!key)
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'OPERATION_KEY_REQUIRED',
+            domain: 'app',
+            message: 'A comment requires an Idempotency-Key header.',
+          });
+        const result = await translate(() =>
+          comments().create(callerOf(context), type, id, input, key),
+        );
+        if (result.replayed) context.header('Idempotency-Replayed', 'true');
+        return context.json({ data: result.comment }, 201);
+      },
+    );
+
+    router.delete(
+      `${BASE}/comments/:commentId`,
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Delete one of your comments',
+        description:
+          'Only the author deletes a comment (403 `NOT_COMMENT_AUTHOR`); it disappears from the list, and the audit trail keeps its id. 404 outside the view scope or for a comment that is not there.',
+        operationId: 'deleteRecordComment',
+        responses: { '204': emptyResponse('Deleted.'), ...errors },
+      }),
+      apiValidator('param', CommentParams),
+      async (context) => {
+        const { type, id, commentId } = context.req.valid('param');
+        await translate(() =>
+          comments().remove(callerOf(context), type, id, commentId),
+        );
+        return context.body(null, 204);
+      },
+    );
+
+    router.get(
+      `${BASE}/activity`,
+      describeRoute({
+        tags: ['Documents'],
+        summary: "A record's activity",
+        description: `The audit rows of the record and of the documents whose automatic step it caused, successful ones only, newest first, \`limit\` at a time (default 20, at most ${MAX_ACTIVITY_PAGE}); pass \`nextCursor\` back as \`cursor\`. A field of an information group the caller lacks reads \`hidden\`. \`cause\` is the document that caused an automatic step; \`object\` the other document a row is about. A document the caller may not open is \`forbidden\`, without id or number, and a row about one is left out. Needs the right to view the record only (404 outside it).`,
+        operationId: 'listRecordActivity',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              items: z.array(ActivitySchema),
+              nextCursor: z.string().nullable(),
+            }),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', RecordParams),
+      apiValidator('query', pageQuery(MAX_ACTIVITY_PAGE)),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const query = context.req.valid('query');
+        const caller = callerOf(context);
+        const page = await translate(() =>
+          pages().activity(
+            caller,
+            type,
+            id,
+            groupVisibility(caller.authz),
+            query,
+          ),
+        );
+        return context.json({ data: page });
+      },
+    );
+
+    return router;
+  });

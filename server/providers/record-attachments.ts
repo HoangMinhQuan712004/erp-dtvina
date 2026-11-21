@@ -1,0 +1,57 @@
+import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
+import { serverFileRepositoryManagerToken } from '@nocobase/app-plugin-file/server';
+import type { Application } from '@nocobase/app-server/application';
+import { driveManagerToken } from '@nocobase/app-server/drive';
+import { loggingToken } from '@nocobase/app-server/logging';
+import { databaseManagerToken } from '@nocobase/db';
+import { ServiceProvider } from '@nocobase/service-provider';
+
+import { auditServiceToken } from '../audit/service.js';
+import {
+  ATTACHMENT_DISK,
+  RecordAttachmentService,
+  recordAttachmentServiceToken,
+} from '../documents/attachments.js';
+import { documentServiceToken } from '../documents/service.js';
+
+/**
+ * Record attachments (record-page.md, "Tệp đính kèm dùng plugin File sẵn có"; build-plan.md, phase 11): the File
+ * plugin stores the bytes and the metadata row, this service decides who may list, download, add and remove them.
+ */
+export default class RecordAttachmentsProvider extends ServiceProvider<Application> {
+  readonly name = 'erp2/record-attachments';
+
+  override register(): void {
+    const container = this.app.container;
+    const app = this.app;
+    container.singleton(recordAttachmentServiceToken, () => {
+      const logger = container.has(loggingToken)
+        ? container.resolve(loggingToken).getLogger('record-attachments')
+        : undefined;
+      const drive = () => container.resolve(driveManagerToken);
+      return new RecordAttachmentService({
+        database: container.resolve(databaseManagerToken),
+        documents: () => container.resolve(documentServiceToken),
+        files: () => container.resolve(serverFileRepositoryManagerToken),
+        uploadLimit: () => drive().getUploadLimit(ATTACHMENT_DISK),
+        openStream: (disk, key) => drive().use(disk).getStream(key),
+        deleteObject: (disk, key) => drive().use(disk).delete(key),
+        audit: () =>
+          container.has(auditServiceToken)
+            ? container.resolve(auditServiceToken)
+            : undefined,
+        users: () =>
+          container.has(userAdministrationServiceToken)
+            ? container.resolve(userAdministrationServiceToken)
+            : undefined,
+        basePath: () => app.publicBasePath,
+        ...(logger
+          ? {
+              warn: (bindings: object, message: string) =>
+                logger.warn(bindings, message),
+            }
+          : {}),
+      });
+    });
+  }
+}

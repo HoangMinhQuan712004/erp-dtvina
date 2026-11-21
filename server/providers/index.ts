@@ -1,0 +1,34 @@
+import ApprovalProvider from './approval.js';
+import AssignmentProvider from './assignment.js';
+import AuditProvider from './audit.js';
+import DocumentsProvider from './documents.js';
+import ExcelProvider from './excel.js';
+import NotificationManagementProvider from './notification-management.js';
+import OrganizationProvider from './organization.js';
+import PermissionsProvider from './permissions.js';
+import ProcessProvider from './process.js';
+import RecordAttachmentsProvider from './record-attachments.js';
+import RecordPageProvider from './record-page.js';
+import TableSettingsProvider from './table-settings.js';
+import SubmissionProvider from './submission.js';
+import UserAdminProvider from './user-admin.js';
+import type { ApplicationServiceProviderConstructor } from '@nocobase/app-server/application';
+
+const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
+  SubmissionProvider,
+  AuditProvider,
+  TableSettingsProvider,
+  OrganizationProvider,
+  DocumentsProvider,
+  RecordAttachmentsProvider,
+  ProcessProvider,
+  ApprovalProvider,
+  AssignmentProvider,
+  RecordPageProvider,
+  ExcelProvider,
+  PermissionsProvider,
+  UserAdminProvider,
+  NotificationManagementProvider,
+];
+
+export default serviceProviders;

@@ -1,0 +1,228 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useNamespace, useTranslation } from '@nocobase/i18n/client';
+import { useCallback, useMemo } from 'react';
+
+import type { Tone } from '#components/tone';
+import { unitToneOf } from '#components/unit-tone';
+
+import { useSettingsData } from '../hooks.js';
+
+import {
+  SETTINGS_SUBSYSTEM,
+  type AuditEvent,
+  type AuditModule,
+  type AuditResult,
+} from './model.js';
+
+export const RESULT_TONE: Record<
+  AuditResult,
+  'success' | 'warning' | 'danger'
+> = {
+  success: 'success',
+  denied: 'danger',
+  error: 'warning',
+};
+
+/** The readable names of the codes an audit row stores; an unknown code reads as itself. */
+export function useAuditLabels() {
+  const { t, i18n } = useTranslation();
+  // `exists` looks in the namespace the page is rendered in, the one `t` resolves against.
+  const namespace = useNamespace();
+  const language = i18n.language;
+  // Date before time in every language (vi-VN would otherwise put the time first), the full year, seconds kept.
+  const format = useMemo(() => {
+    const date = new Intl.DateTimeFormat(language, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+    const clock = new Intl.DateTimeFormat(language, {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    });
+    return {
+      format: (value: Date) => `${date.format(value)} ${clock.format(value)}`,
+      date: (value: Date) => date.format(value),
+      clock: (value: Date) => clock.format(value),
+    };
+  }, [language]);
+  // Codes come from every module that writes the trail, including ones added later: a code without a translation
+  // reads as itself rather than as a missing key.
+  const known = useCallback(
+    (key: string, code: string) =>
+      i18n.exists(key, namespace ? { ns: namespace } : undefined)
+        ? t(key)
+        : code,
+    [i18n, namespace, t],
+  );
+  const action = useCallback(
+    (code: string) => known(`audit.actions.${code}`, code),
+    [known],
+  );
+  const objectType = useCallback(
+    (code: string) => known(`audit.objectTypes.${code}`, code),
+    [known],
+  );
+  // An API key call reads as the key, with its owner under it (audit.md, "Ai làm, thuộc đơn vị nào").
+  const actor = useCallback(
+    (event: AuditEvent) =>
+      event.actorType === 'system'
+        ? t('audit.system')
+        : (event.apiKeyName ??
+          event.actorName ??
+          event.actorAccount ??
+          t('audit.unknownUser')),
+    [t],
+  );
+  /**
+   * The second line under the actor: the account, or the key's owner for an API key. The unit is not repeated here; it
+   * has its own column as a chip (visual redo A2).
+   */
+  const actorDetail = useCallback((event: AuditEvent): string | undefined => {
+    if (event.actorType === 'system') return undefined;
+    return (
+      (event.apiKeyName
+        ? (event.actorName ?? event.actorAccount)
+        : event.actorAccount) ?? undefined
+    );
+  }, []);
+  const subsystem = useCallback(
+    (key: string) =>
+      key === SETTINGS_SUBSYSTEM
+        ? t('audit.subsystems.settings')
+        : known(`docs.subsystems.${key}`, key),
+    [known, t],
+  );
+  /** "Subsystem › Module" of a row, with the module's title from `GET /api/audit/modules` when it is there. */
+  const place = useCallback(
+    (
+      event: Pick<AuditEvent, 'subsystem' | 'module'>,
+      modules: readonly AuditModule[],
+    ): { subsystem?: string; module?: string } => {
+      const found = modules.find((entry) => entry.module === event.module);
+      const subsystemKey = event.subsystem ?? found?.subsystem;
+      const moduleTitle = found
+        ? known(found.title, event.module ?? '')
+        : event.module
+          ? known(`audit.modules.${event.module}`, event.module)
+          : undefined;
+      return {
+        subsystem: subsystemKey ? subsystem(subsystemKey) : undefined,
+        module: moduleTitle,
+      };
+    },
+    [known, subsystem],
+  );
+  const device = useCallback(
+    (event: AuditEvent) =>
+      [
+        event.deviceType && event.deviceType !== 'other'
+          ? known(`audit.deviceTypes.${event.deviceType}`, event.deviceType)
+          : undefined,
+        event.os,
+        event.browser,
+      ].filter(Boolean),
+    [known],
+  );
+  const time = useCallback(
+    (value: string) => format.format(new Date(value)),
+    [format],
+  );
+  /** The time of day and the date apart, for a cell that shows them on two lines. */
+  const timeParts = useCallback(
+    (value: string) => ({
+      clock: format.clock(new Date(value)),
+      date: format.date(new Date(value)),
+    }),
+    [format],
+  );
+  // One object per language and translation, so lists that depend on it are not rebuilt on every render.
+  return useMemo(
+    () => ({
+      t,
+      known,
+      action,
+      objectType,
+      actor,
+      actorDetail,
+      subsystem,
+      place,
+      device,
+      time,
+      timeParts,
+    }),
+    [
+      t,
+      known,
+      action,
+      objectType,
+      actor,
+      actorDetail,
+      subsystem,
+      place,
+      device,
+      time,
+      timeParts,
+    ],
+  );
+}
+
+/** Where the person page of an actor lives, when the viewer may open it (audit.md, "Ai làm, thuộc đơn vị nào"). */
+export function useActorHref(): (event: AuditEvent) => string | undefined {
+  const canReadUsers = useCan({
+    resource: { type: 'user', id: '*' },
+    action: 'read',
+  }).can;
+  const canOpenPermissions = useCan({
+    resource: { type: 'settings', id: 'authorization.permission-sets' },
+    action: 'read',
+  }).can;
+  return useCallback(
+    (event: AuditEvent) =>
+      canReadUsers &&
+      canOpenPermissions &&
+      event.actorType === 'user' &&
+      event.actorId &&
+      !event.apiKeyName
+        ? `/settings/permissions/users/${encodeURIComponent(event.actorId)}`
+        : undefined,
+    [canReadUsers, canOpenPermissions],
+  );
+}
+
+/**
+ * The tone of a unit chip: the tone of the top-level unit above it, read from the organisation tree when the viewer may
+ * read it (`settings:org.units`), otherwise hashed from the unit itself (`unitToneOf`).
+ */
+export function useUnitTone(): (unitId: string) => Tone {
+  const canReadTree = useCan({
+    resource: { type: 'settings', id: 'org.units' },
+    action: 'read',
+  }).can;
+  const tree = useSettingsData<{
+    data: readonly { id: string; parentId: string | null }[] | null;
+  }>('org/units', { active: canReadTree });
+  const parents = useMemo(() => {
+    const units = canReadTree ? tree.data?.data : undefined;
+    return new Map((units ?? []).map((unit) => [unit.id, unit.parentId]));
+  }, [canReadTree, tree.data]);
+  return useCallback(
+    (unitId: string) =>
+      unitToneOf(unitId, parents.size ? (id) => parents.get(id) : undefined),
+    [parents],
+  );
+}
+
+/**
+ * The identity tone of each action type (docs/design/visual-language.md, "Bảng màu nhận diện"): data cyan, export
+ * magenta, security violet, administration lime, the same hues the `--audit-*` aliases name. A type is an identity, not a
+ * status: its tile is a square and its label a small-cornered chip, never a pill.
+ */
+export const CATEGORY_TONE: Record<AuditEvent['category'], Tone> = {
+  data: 'cyan',
+  export: 'magenta',
+  security: 'violet',
+  admin: 'lime',
+};
