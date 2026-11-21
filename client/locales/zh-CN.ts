@@ -34,13 +34,6 @@ const zhCN: AppResource = {
     read: '已读',
     openInbox: '打开收件箱',
   },
-  home: {
-    ...systemZhCN.home,
-    // Application change: the homepage shows the product name and its tagline as separate pieces instead of the
-    // system copy's dotted `home.platform` line (owner rule 2026-11-20: no dot separators).
-    platformName: 'NocoBase',
-    platformTagline: 'AI 原生应用平台',
-  },
   // Application change (UI redesign 2026-11-21): the day field `#components/date-picker`.
   datePicker: {
     ...systemZhCN.datePicker,

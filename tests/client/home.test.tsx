@@ -6,8 +6,7 @@ import {
   type AuthorizationSnapshot,
 } from '@nocobase/app-plugin-authorization/client';
 import { act, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import packageMetadata from '../../package.json' with { type: 'json' };
 import enUS from '../../client/locales/en-US.js';
@@ -53,40 +52,20 @@ function renderHome(
   });
 }
 
-const writeText = vi.fn<(text: string) => Promise<void>>();
-const clipboard = { fail: false };
-
-/** `userEvent.setup()` installs a clipboard stub of its own, so the mock goes in after it. */
-function setup(): ReturnType<typeof userEvent.setup> {
-  const user = userEvent.setup();
-  writeText
-    .mockReset()
-    .mockImplementation(() =>
-      clipboard.fail ? Promise.reject(new Error('denied')) : Promise.resolve(),
-    );
-  Object.defineProperty(navigator, 'clipboard', {
-    configurable: true,
-    value: { writeText },
-  });
-  return user;
-}
-
 describe('home page', () => {
-  beforeEach(() => {
-    clipboard.fail = false;
-  });
-
-  it('tells people to build by asking their coding agent', async () => {
+  it('opens on its own header, without the template introduction to building with an agent', async () => {
     await renderHome();
 
-    // Visual redo A1: the page header (title Home, today's date) is the page's heading; the agent introduction follows.
     expect(
       screen.getByRole('heading', { level: 1, name: enUS.navigation.home }),
     ).toBeInTheDocument();
+    // Removed at the owner's request (2026-11-22): the people using the application are not the ones building it.
     expect(
-      screen.getByRole('heading', { level: 2, name: enUS.home.title }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(enUS.home.steps.describe.title)).toBeVisible();
+      screen.queryByRole('heading', { name: enUS.home.title }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: enUS.home.prompt.copy }),
+    ).not.toBeInTheDocument();
   });
 
   it('features capabilities from the shared guide catalog, each linking to its entry', async () => {
@@ -173,22 +152,5 @@ describe('home page', () => {
       await authorization.snapshot();
     });
     expectDescriptionsOnly();
-  });
-
-  it('reports a copy the browser refuses', async () => {
-    clipboard.fail = true;
-    const user = setup();
-    const view = await renderHome();
-
-    await user.click(
-      screen.getAllByRole('button', { name: enUS.home.prompt.copy })[0],
-    );
-
-    expect(view.toasts()).toEqual([
-      expect.objectContaining({
-        type: 'error',
-        title: enUS.home.prompt.copyFailed,
-      }),
-    ]);
   });
 });

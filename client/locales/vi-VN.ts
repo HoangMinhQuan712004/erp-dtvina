@@ -45,13 +45,6 @@ const viVN: AppResource = {
     read: 'Đã đọc',
     openInbox: 'Mở hộp thư',
   },
-  home: {
-    ...systemViVN.home,
-    // Application change: the homepage shows the product name and its tagline as separate pieces instead of the
-    // system copy's dotted `home.platform` line (owner rule 2026-11-20: no dot separators).
-    platformName: 'NocoBase',
-    platformTagline: 'Nền tảng ứng dụng thuần AI',
-  },
   // Application change (UI redesign 2026-11-21): the day field `#components/date-picker`.
   datePicker: {
     ...systemViVN.datePicker,

@@ -43,13 +43,6 @@ const enUS = {
     read: 'Read',
     openInbox: 'Open the inbox',
   },
-  home: {
-    ...systemEnUS.home,
-    // Application change: the homepage shows the product name and its tagline as separate pieces instead of the
-    // system copy's dotted `home.platform` line (owner rule 2026-11-20: no dot separators).
-    platformName: 'NocoBase',
-    platformTagline: 'AI-native application platform',
-  },
   // Application change (UI redesign 2026-11-21): the day field `#components/date-picker`.
   datePicker: {
     ...systemEnUS.datePicker,
