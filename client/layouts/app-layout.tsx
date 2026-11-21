@@ -244,7 +244,11 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                 </div>
                 <div className='flex shrink-0 items-center gap-1'>
                   <CommandPaletteButton />
-                  <HeaderActions />
+                  <HeaderActions
+                    inbox={
+                      inboxRoute ? { path: inboxRoute.path, unread } : undefined
+                    }
+                  />
                 </div>
               </LayoutHeader>
               <main className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden'>

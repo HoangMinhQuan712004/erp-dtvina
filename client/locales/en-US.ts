@@ -27,6 +27,22 @@ const enUS = {
     backToModules: 'Back to all modules',
     unreadMessages: 'unread messages waiting',
   },
+  // Application change (2026-11-22): the header's notification bell (docs/design/sidebar.md, "Chuông thông báo").
+  notificationBell: {
+    label: 'Notifications',
+    labelUnread: 'Notifications, {{total}} unread',
+    title: 'Notifications',
+    unreadSummary: '{{total}} unread',
+    allRead: 'All caught up',
+    readAll: 'Mark all read',
+    empty: 'No notifications yet',
+    emptyHint:
+      'Approvals, assigned work and system messages will show up here.',
+    loadFailed: 'Notifications could not be loaded. Try again in a moment.',
+    unread: 'Unread',
+    read: 'Read',
+    openInbox: 'Open the inbox',
+  },
   home: {
     ...systemEnUS.home,
     // Application change: the homepage shows the product name and its tagline as separate pieces instead of the

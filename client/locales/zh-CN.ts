@@ -20,6 +20,20 @@ const zhCN: AppResource = {
     backToModules: '返回全部模块',
     unreadMessages: '有未读消息',
   },
+  notificationBell: {
+    label: '通知',
+    labelUnread: '通知，{{total}} 条未读',
+    title: '通知',
+    unreadSummary: '{{total}} 条未读',
+    allRead: '全部已读',
+    readAll: '全部标为已读',
+    empty: '暂无通知',
+    emptyHint: '待审批、分派的工作和系统消息会显示在这里。',
+    loadFailed: '无法加载通知，请稍后重试。',
+    unread: '未读',
+    read: '已读',
+    openInbox: '打开收件箱',
+  },
   home: {
     ...systemZhCN.home,
     // Application change: the homepage shows the product name and its tagline as separate pieces instead of the

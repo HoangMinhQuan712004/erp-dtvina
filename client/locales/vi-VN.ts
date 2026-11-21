@@ -30,6 +30,21 @@ const viVN: AppResource = {
     backToModules: 'Quay lại danh sách phân hệ',
     unreadMessages: 'có thư chưa đọc',
   },
+  notificationBell: {
+    label: 'Thông báo',
+    labelUnread: 'Thông báo, {{total}} chưa đọc',
+    title: 'Thông báo',
+    unreadSummary: '{{total}} chưa đọc',
+    allRead: 'Đã đọc hết',
+    readAll: 'Đọc hết',
+    empty: 'Chưa có thông báo nào',
+    emptyHint:
+      'Việc cần duyệt, việc được giao và tin của hệ thống sẽ hiện ở đây.',
+    loadFailed: 'Không tải được thông báo. Thử lại sau giây lát.',
+    unread: 'Chưa đọc',
+    read: 'Đã đọc',
+    openInbox: 'Mở hộp thư',
+  },
   home: {
     ...systemViVN.home,
     // Application change: the homepage shows the product name and its tagline as separate pieces instead of the

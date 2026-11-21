@@ -239,6 +239,27 @@ nghiệp vụ sau này sẽ đổ hết trang vào cùng danh sách đó. Với 
 - Material navigation drawer: ngăn kéo modal ở màn hẹp, nhóm bằng tiêu đề nhỏ. Mục đang chọn ở đây là hình chữ nhật bo
   góc, không phải viên thuốc.
 
+## Chuông thông báo (2026-11-22)
+
+Chủ dự án yêu cầu một cái chuông ở góc phải đầu trang để nhận thông báo. Chuông nằm bên trái ảnh đại diện, có mặt ở mọi
+cỡ màn hình; ô Hộp thư trên thanh phân hệ vẫn giữ.
+
+- Trên chuông là số tin chưa đọc trong một viên tròn màu hồng của Hộp thư, quá 9 thì ghi "9+"; đọc hết thì không có số.
+  Tên đọc cho trình đọc màn hình: "Thông báo, N chưa đọc".
+- Bấm chuông mở một bảng rộng tối đa 24rem (trên điện thoại gần bằng chiều ngang màn hình): đầu bảng có tiêu đề, số chưa
+  đọc và nút "Đọc hết"; giữa là 8 tin mới nhất, tin chưa đọc chữ đậm, nền hồng nhạt và chấm hồng bên trái; cuối bảng là
+  "Mở hộp thư". Danh sách chỉ tải khi mở bảng, nên chuông đóng không tốn thêm yêu cầu nào ngoài số chưa đọc vốn có.
+- Bấm một tin thì mở đúng tin đó trong Hộp thư (`/inbox?item=`), nơi hiện đầy đủ, có nút xử lý và đánh dấu đã đọc.
+- Chưa có tin: một ô chuông hồng, "Chưa có thông báo nào" và một câu nói sẽ có gì ở đây.
+- Số chưa đọc và danh sách cập nhật ngay khi có tin mới, qua kênh realtime mà Hộp thư đang dùng.
+
+Tham khảo cách đặt chuông và bảng tin ở các sản phẩm quen thuộc: GitHub (chấm báo trên chuông, bấm vào là tới hộp
+thư), Linear (tin chưa đọc đậm hơn, mở tin là tới trang của nó), Jira (bảng thả xuống có "đánh dấu đã đọc hết" ở đầu),
+Vercel (bảng gọn, liên kết "xem tất cả" ở chân), Slack (số đếm trên biểu tượng, quá ngưỡng thì rút gọn) và ERPNext (chuông
+ở thanh trên cùng, cạnh ảnh đại diện). Thiết kế ở đây là của mình: màu, kích thước và cách đánh dấu theo hệ màu sẵn có.
+
+Mã: `client/layouts/components/notification-bell.tsx`, gắn qua `HeaderActions`; test `tests/client/notification-bell.test.tsx`.
+
 ## Trạng thái
 
 - **Thu gọn:** chỉ ẩn tầng 2; thanh icon luôn còn. Nút thu gọn ở đầu header (chỉ hiện khi có phân hệ đang mở) và

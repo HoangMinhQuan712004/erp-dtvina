@@ -58,7 +58,11 @@ export default createAppViteConfig(async (environment) => {
         ? {
             hmr: {
               ...(viteHmrHost ? { host: viteHmrHost } : {}),
-              clientPort: viteDevPort,
+              // Application change (2026-11-22): behind the HTTPS proxy the browser cannot reach Vite's own port, so
+              // APP_VITE_HMR_CLIENT_PORT (443 on this machine) sends the reload channel through the proxy, which
+              // routes `vite-hmr` WebSockets to Vite. Unset, it stays Vite's port. See .agents/rules/shell.md.
+              clientPort:
+                numberFromEnv(env.APP_VITE_HMR_CLIENT_PORT) ?? viteDevPort,
             },
           }
         : {}),
