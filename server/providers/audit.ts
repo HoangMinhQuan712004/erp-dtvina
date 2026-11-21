@@ -35,6 +35,9 @@ function unitsOf(snapshot: OrgSnapshot, userId: string) {
 }
 
 /** The audit trail (docs/design/audit.md): its service, its settings items and the daily retention job. */
+/** How often notes left in the audit outbox are moved to the trail. */
+const OUTBOX_SWEEP_MS = 60_000;
+
 export default class AuditProvider extends ServiceProvider<Application> {
   readonly name = 'erp2/audit';
   private retentionJob?: ScheduleExecutor;
@@ -99,9 +102,25 @@ export default class AuditProvider extends ServiceProvider<Application> {
       },
     });
     await this.retentionJob.setup();
+    // The audit outbox (decisions-summary.md #1): notes of plugin-answered actions a crash or a failed write left.
+    this.outboxJob = this.app.container
+      .resolve(jobExecutorServiceToken)
+      .getScheduleExecutor('erp2.audit-outbox');
+    await this.outboxJob.addJob({
+      name: 'sweep',
+      options: { every: OUTBOX_SWEEP_MS },
+      payload: {},
+      execute: async () => {
+        await audit.sweepOutbox();
+      },
+    });
+    await this.outboxJob.setup();
   }
+
+  private outboxJob?: ScheduleExecutor;
 
   override async shutdown(): Promise<void> {
     await this.retentionJob?.shutdown();
+    await this.outboxJob?.shutdown();
   }
 }

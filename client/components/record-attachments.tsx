@@ -159,6 +159,13 @@ interface Pending {
 }
 
 /**
+ * The file picker offers what the server's allowlist takes (`ALLOWED_ATTACHMENT_TYPES` in
+ * server/documents/attachments.ts); a dropped file is still checked there, which stays the authority.
+ */
+const ACCEPTED_EXTENSIONS =
+  '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.csv,.png,.jpg,.jpeg,.gif,.webp,.bmp,.tif,.tiff,.heic,.heif,.zip,.7z,.rar,.eml,.msg';
+
+/**
  * "Tệp đính kèm" of a record page (record-page.md, block 7): the record's files newest first, each with a tile by
  * kind (a thumbnail for an image), its size, who added it and when; a click previews it through the UI Library's
  * `FilePreviewDialog`, the "⋮" menu downloads or removes it. "+" (and dropping files on the block) adds files one
@@ -487,6 +494,7 @@ export function RecordAttachments({
               type='file'
               multiple
               hidden
+              accept={ACCEPTED_EXTENSIONS}
               data-testid='record-attachments-input'
               onChange={(event) => {
                 const chosen = [...(event.target.files ?? [])];

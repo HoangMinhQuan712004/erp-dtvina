@@ -51,6 +51,9 @@ nullable, with an index, since the list filters and sorts by it). A line table t
   its lifecycle in one transaction.
 - Automatic steps (start, revert, complete, reopen) come from `engine.settle` after a downstream document changes
   category; do not fire them from feature code. They are audited as the system with the cause.
+- A part by quantity whose source has nothing to measure (no lines, or every quantity 0) is full once one counted
+  downstream document exists, like a part by count (docs/design/process.md, "Hoàn tất"): 100%, so the record completes;
+  cancelling it brings 0% back. Do not special-case such a record as "never complete".
 - Statements inside the save use `tx.client<Knex>()` with physical names (`doc_registry`, `doc_links`), as numbering
   does; a migration renaming those must update `server/process/progress.ts`. Keep `settle` at a constant number of
   statements; the test measures it.

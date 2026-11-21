@@ -8,8 +8,10 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
+import { driveManagerToken } from '@nocobase/app-server/drive';
 import type { DatabaseManager } from '@nocobase/db';
 
+import { documentServiceToken } from '../../server/documents/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   FAKE_TYPES,
@@ -29,6 +31,15 @@ const test = createAppTest({
   },
 });
 const ORIGIN = 'http://localhost';
+const PDF = '%PDF-1.4\n%test\n';
+const ascii = (text: string) => new TextEncoder().encode(text);
+/** The first bytes of a zip (OOXML) and of an OLE file (legacy Office), followed by `rest`. */
+const zipWith = (rest: string) =>
+  new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...ascii(rest)]);
+const oleWith = (rest: Uint8Array) =>
+  new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, ...rest]);
+const utf16 = (text: string) =>
+  Uint8Array.from([...text].flatMap((char) => [char.charCodeAt(0), 0]));
 const json = (body: unknown) => ({
   method: 'POST',
   headers: {
@@ -101,7 +112,12 @@ function world(
     await authz.permissionSets.create({
       key: 'attEditor',
       grants: [
-        grant('A', { view: 'erp.all', create: null, update: 'erp.all' }),
+        grant('A', {
+          view: 'erp.all',
+          create: null,
+          update: 'erp.all',
+          delete: 'erp.all',
+        }),
         grant('X', { view: 'erp.all', create: null, update: 'erp.all' }),
       ] as never,
     });
@@ -223,6 +239,8 @@ test('upload, list, download and remove a file, with the audit rows', async ({
     "attachment; filename*=UTF-8''b%C3%A1o%20gi%C3%A1.txt",
   );
   expect(content.headers.get('x-content-type-options')).toBe('nosniff');
+  // The type comes from the allowlist, not from what the browser declared.
+  expect(content.headers.get('content-type')).toBe('text/plain; charset=utf-8');
   expect(content.headers.get('content-security-policy')).toContain('sandbox');
 
   // Another record's path does not reach this file.
@@ -371,7 +389,7 @@ test('a document in review or approved takes no files; a turned-off catalog reco
     (
       await as.editor!.fetch(
         base('X', catalog),
-        upload(new File(['c'], 'contract.pdf', { type: 'application/pdf' })),
+        upload(new File([PDF], 'contract.pdf', { type: 'application/pdf' })),
       )
     ).status,
   ).toBe(201);
@@ -382,7 +400,7 @@ test('a document in review or approved takes no files; a turned-off catalog reco
     .execute();
   const off = await as.editor!.fetch(
     base('X', catalog),
-    upload(new File(['c'], 'late.pdf', { type: 'application/pdf' })),
+    upload(new File([PDF], 'late.pdf', { type: 'application/pdf' })),
   );
   expect(off.status).toBe(400);
   expect(await reasonOf(off)).toBe('NOT_EDITABLE');
@@ -404,11 +422,50 @@ test('executables and active content are refused before anything is stored', asy
     new File([new Uint8Array([0x4d, 0x5a, 0x90, 0x00])], 'invoice.pdf', {
       type: 'application/pdf',
     }),
+    // XML is rendered by a browser (and can carry XSLT or SVG): refused by name and by type.
+    new File(['<?xml version="1.0"?><HDon/>'], 'einvoice.xml', {
+      type: 'text/xml',
+    }),
+    new File(['plain'], 'note.txt', { type: 'application/xml' }),
+    // Markup behind a text name.
+    new File(['  <!DOCTYPE html><script>alert(1)</script>'], 'readme.txt', {
+      type: 'text/plain',
+    }),
+    // Macro-enabled Office by name, by type, and hidden in a .docx or a legacy .xls.
+    new File([zipWith('word/document.xml')], 'macro.docm', {
+      type: 'application/octet-stream',
+    }),
+    new File([zipWith('xl/workbook.xml')], 'macro.xlsm', {
+      type: 'application/vnd.ms-excel.sheet.macroEnabled.12',
+    }),
+    new File([zipWith('xl/workbook.xml')], 'book.xlsx', {
+      type: 'application/vnd.ms-excel.sheet.macroEnabled.12',
+    }),
+    new File(
+      [zipWith('word/document.xml word/vbaProject.bin')],
+      'renamed.docx',
+      {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      },
+    ),
+    new File([oleWith(utf16('_VBA_PROJECT_CUR'))], 'legacy.xls', {
+      type: 'application/vnd.ms-excel',
+    }),
+    // Not on the allowlist, or not what its name says.
+    new File(['data'], 'dump.dat', { type: 'application/octet-stream' }),
+    new File(['not a png'], 'photo.png', { type: 'image/png' }),
   ];
   for (const file of refused) {
     const response = await as.editor!.fetch(base('A', record), upload(file));
-    expect(response.status).toBe(400);
-    expect(await reasonOf(response)).toBe('FILE_TYPE_NOT_ALLOWED');
+    expect({
+      name: file.name,
+      status: response.status,
+      reason: await reasonOf(response),
+    }).toEqual({
+      name: file.name,
+      status: 400,
+      reason: 'FILE_TYPE_NOT_ALLOWED',
+    });
   }
   const rows = await connection.query
     .selectFrom('recordAttachments')
@@ -416,6 +473,29 @@ test('executables and active content are refused before anything is stored', asy
     .where('recordId', '=', record)
     .execute();
   expect(rows).toEqual([]);
+
+  // What the allowlist keeps: a PDF, an Office file without macros, a picture, a CSV.
+  const kept = [
+    new File([PDF], 'contract.pdf', { type: 'application/pdf' }),
+    new File([zipWith('word/document.xml')], 'letter.docx', {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    }),
+    new File(
+      [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a])],
+      'photo.png',
+      {
+        type: 'image/png',
+      },
+    ),
+    new File(['a,b\n1,2\n'], 'rows.csv', { type: '' }),
+  ];
+  for (const file of kept) {
+    const response = await as.editor!.fetch(base('A', record), upload(file));
+    expect({ name: file.name, status: response.status }).toEqual({
+      name: file.name,
+      status: 201,
+    });
+  }
 
   // A body without a file, or not multipart at all.
   const empty = await as.editor!.fetch(base('A', record), {
@@ -426,4 +506,63 @@ test('executables and active content are refused before anything is stored', asy
   expect(empty.status).toBe(400);
   const notMultipart = await as.editor!.fetch(base('A', record), json({}));
   expect(notMultipart.status).toBe(415);
+});
+
+test('deleting a document deletes its files: rows with the record, stored objects after the commit', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { as } = await world(app, testApp, database);
+  const drive = app.container.resolve(driveManagerToken);
+  const filesOf = (record: string) =>
+    connection.query
+      .selectFrom('recordAttachments')
+      .select(['id', 'disk', 'key'])
+      .where('type', '=', 'A')
+      .where('recordId', '=', record)
+      .execute<{ id: string; disk: string; key: string }>();
+  const attach = async (record: string, name: string) => {
+    const response = await as.editor!.fetch(
+      base('A', record),
+      upload(new File([PDF], name, { type: 'application/pdf' })),
+    );
+    expect(response.status).toBe(201);
+  };
+  const remove = (record: string) =>
+    as.editor!.fetch(`/documents/A/records/${record}`, {
+      method: 'DELETE',
+      headers: { origin: ORIGIN, 'Idempotency-Key': randomUUID() },
+    });
+
+  // A failure later in the deleting transaction keeps the record, its rows and its objects.
+  const kept = await create(as.editor!, 'A', { title: 'Delete fails' });
+  await attach(kept, 'kept.pdf');
+  const [keptFile] = await filesOf(kept);
+  const release = app.container
+    .resolve(documentServiceToken)
+    .onRemoved(async () => {
+      throw new Error('a later step failed');
+    });
+  try {
+    expect((await remove(kept)).status).toBeGreaterThanOrEqual(500);
+  } finally {
+    release();
+  }
+  expect(await filesOf(kept)).toHaveLength(1);
+  expect(await drive.use(keptFile!.disk).exists(keptFile!.key)).toBe(true);
+
+  // A draft deleted for real: its two files go, rows and objects.
+  const doomed = await create(as.editor!, 'A', { title: 'Delete me' });
+  await attach(doomed, 'one.pdf');
+  await attach(doomed, 'two.pdf');
+  const stored = await filesOf(doomed);
+  expect(stored).toHaveLength(2);
+  expect((await remove(doomed)).status).toBe(204);
+  expect(await filesOf(doomed)).toEqual([]);
+  for (const file of stored)
+    await expect.poll(() => drive.use(file.disk).exists(file.key)).toBe(false);
+  // The other record's file is untouched.
+  expect(await drive.use(keptFile!.disk).exists(keptFile!.key)).toBe(true);
 });

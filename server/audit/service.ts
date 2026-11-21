@@ -264,6 +264,24 @@ export type AuditGroupVisibility = (
 type Select = ReturnType<DatabaseConnection['query']['selectFrom']>;
 
 export const AUDIT_TABLE = 'auditEvents';
+/** Notes of plugin-answered actions not yet in the trail (migration 202611221200). */
+export const AUDIT_OUTBOX_TABLE = 'auditOutbox';
+/** A note younger than this may still be settled by its own request; the sweep leaves it alone. */
+export const OUTBOX_GRACE_MS = 2 * 60_000;
+/** The reason of a row the sweep wrote without the plugin's answer: the action was asked, its outcome is not known. */
+export const OUTCOME_UNKNOWN = 'OUTCOME_UNKNOWN';
+
+/** One row as the outbox keeps it: the built `auditEvents` row and its links. */
+export interface AuditOutboxEntry {
+  readonly row: AuditEventRow;
+  readonly links: readonly { readonly type: string; readonly id: string }[];
+}
+
+/** A note {@link AuditService.prepare} wrote, to be settled after the plugin answers. */
+export interface AuditPending {
+  readonly id: string;
+  readonly occurredAt: string;
+}
 export const AUDIT_RETENTION_TABLE = 'auditRetention';
 const MAX_PAGE = 100;
 export const AUDIT_TOTAL_CAP = 1000;
@@ -527,12 +545,30 @@ export class AuditService {
     connection: DatabaseConnection,
     input: AuditEventInput,
   ): Promise<string> {
+    const row = await this.buildFor(connection, input);
+    await this.insertRow(connection, { row, links: input.links ?? [] });
+    return row.id;
+  }
+
+  /** {@link build} with the API key's name, read through `connection`. */
+  private async buildFor(
+    connection: DatabaseConnection,
+    input: AuditEventInput,
+    id?: string,
+  ): Promise<AuditEventRow> {
     const caller = requestTelemetryStore.getStore()?.caller?.();
     const apiKeyName =
       caller?.apiKey && caller.sessionId
         ? await this.apiKeyName(connection, caller.sessionId)
         : undefined;
     const row = this.build(input, new Date(), apiKeyName);
+    return id ? { ...row, id } : row;
+  }
+
+  private async insertRow(
+    connection: DatabaseConnection,
+    { row, links: given }: AuditOutboxEntry,
+  ): Promise<void> {
     await connection.query
       .insertInto(AUDIT_TABLE)
       .values({
@@ -543,7 +579,7 @@ export class AuditService {
       .execute();
     const links = [
       ...new Map(
-        (input.links ?? [])
+        given
           .filter((link) => link.type && link.id)
           .map((link) => [
             `${link.type}\u0000${link.id}`,
@@ -561,7 +597,140 @@ export class AuditService {
         .insertInto(AUDIT_LINKS_TABLE)
         .values(links)
         .execute();
-    return row.id;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The outbox (decisions-summary.md #1): the trail of what a plugin answers on its own route
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /**
+   * Notes, before a plugin handles a request, the row it will be recorded as (`provisional`, built now while the
+   * request's caller, address and agent are known), so a crash or a failed write after the plugin's own commit still
+   * leaves a trace the sweep moves to the trail. Throws when the note cannot be written.
+   */
+  async prepare(input: AuditEventInput): Promise<AuditPending> {
+    await this.actorUnits?.warm().catch(() => undefined);
+    const connection = this.database.connection();
+    const row = await this.buildFor(connection, input);
+    const provisional: AuditOutboxEntry = { row, links: input.links ?? [] };
+    await connection.query
+      .insertInto(AUDIT_OUTBOX_TABLE)
+      .values({
+        id: row.id,
+        provisional: JSON.stringify(provisional),
+        final: null,
+        createdAt: new Date(row.occurredAt),
+      })
+      .execute();
+    return { id: row.id, occurredAt: row.occurredAt };
+  }
+
+  /**
+   * After the plugin answered: writes `inputs` (none when it changed nothing, as a refused admin write) and removes
+   * the note, in one transaction. The first row takes the note's id. When that fails, the rows are kept on the note,
+   * so the sweep writes them with their real outcome; when even that fails, the sweep writes the provisional row as
+   * "outcome unknown". Never throws: the plugin's answer stands.
+   */
+  async settle(
+    pending: AuditPending,
+    inputs: readonly AuditEventInput[],
+    onError?: (error: unknown) => void,
+  ): Promise<void> {
+    let entries: AuditOutboxEntry[] = [];
+    let built = false;
+    try {
+      await this.actorUnits?.warm().catch(() => undefined);
+      const connection = this.database.connection();
+      entries = [];
+      for (const [index, input] of inputs.entries())
+        entries.push({
+          row: await this.buildFor(
+            connection,
+            input,
+            index === 0 ? pending.id : undefined,
+          ),
+          links: input.links ?? [],
+        });
+      built = true;
+      await connection.transaction(async (tx) => {
+        for (const entry of entries) await this.insertRow(tx, entry);
+        await tx.query
+          .deleteFrom(AUDIT_OUTBOX_TABLE)
+          .where('id', '=', pending.id)
+          .execute();
+      });
+    } catch (error) {
+      onError?.(error);
+      // Rows only partly built are not kept: the sweep then writes the provisional row as "outcome unknown".
+      if (!built) return;
+      await this.database
+        .connection()
+        .query.updateTable(AUDIT_OUTBOX_TABLE)
+        .set({ final: JSON.stringify(entries) })
+        .where('id', '=', pending.id)
+        .execute()
+        .catch((cause: unknown) => onError?.(cause));
+    }
+  }
+
+  /**
+   * Moves the notes older than `olderThanMs` to the trail, oldest first, each in its own transaction: the rows
+   * recorded after the plugin answered, or the provisional row as `error` `OUTCOME_UNKNOWN` when the request never
+   * got that far. A row already in the trail (moved before a crash) is not written twice. Returns how many notes were
+   * moved.
+   */
+  async sweepOutbox(
+    olderThanMs = OUTBOX_GRACE_MS,
+    limit = 200,
+  ): Promise<number> {
+    const connection = this.database.connection();
+    const notes = await connection.query
+      .selectFrom(AUDIT_OUTBOX_TABLE)
+      .select(['id', 'provisional', 'final'])
+      .where('createdAt', '<', new Date(Date.now() - olderThanMs))
+      .orderBy('createdAt')
+      .orderBy('id')
+      .limit(limit)
+      .execute<{ id: string; provisional: string; final: string | null }>();
+    for (const note of notes) {
+      const final = note.final
+        ? (JSON.parse(note.final) as AuditOutboxEntry[])
+        : null;
+      const provisional = JSON.parse(note.provisional) as AuditOutboxEntry;
+      const entries: AuditOutboxEntry[] =
+        final && final.length
+          ? final
+          : final
+            ? []
+            : [
+                {
+                  row: {
+                    ...provisional.row,
+                    result: 'error',
+                    reason: OUTCOME_UNKNOWN,
+                  },
+                  links: provisional.links,
+                },
+              ];
+      await connection.transaction(async (tx) => {
+        const ids = entries.map((entry) => entry.row.id);
+        const written = ids.length
+          ? await tx.query
+              .selectFrom(AUDIT_TABLE)
+              .select(['id'])
+              .where('id', 'in', ids)
+              .execute<{ id: string }>()
+          : [];
+        const done = new Set(written.map((row) => row.id));
+        for (const entry of entries)
+          if (!done.has(entry.row.id)) await this.insertRow(tx, entry);
+        await tx.query
+          .deleteFrom(AUDIT_OUTBOX_TABLE)
+          .where('id', '=', note.id)
+          .execute();
+      });
+    }
+    return notes.length;
   }
 
   /** Writes a row outside any business transaction: a refusal or a failed sign-in, which change nothing. */

@@ -159,9 +159,16 @@ describe('RecordAttachments', () => {
       );
     const view = await render(true);
     await screen.findByText('Quotation.pdf');
+    // The picker offers only the server's allowlist (no SVG, XML or macro-enabled Office)…
+    const input = screen.getByTestId('record-attachments-input');
+    const accepted = input.getAttribute('accept')?.split(',') ?? [];
+    expect(accepted).toEqual(expect.arrayContaining(['.pdf', '.docx', '.png']));
+    for (const ext of ['.svg', '.xml', '.html', '.docm', '.xlsm'])
+      expect(accepted).not.toContain(ext);
+    // …and the server still judges the content (a .pdf that is not one).
     await userEvent.upload(
-      screen.getByTestId('record-attachments-input'),
-      new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }),
+      input,
+      new File(['<svg/>'], 'logo.pdf', { type: 'application/pdf' }),
     );
     await waitFor(() =>
       expect(view.toasts()).toEqual([
@@ -169,7 +176,7 @@ describe('RecordAttachments', () => {
           type: 'error',
           title: copy.errors.FILE_TYPE_NOT_ALLOWED.replace(
             '{{name}}',
-            'logo.svg',
+            'logo.pdf',
           ),
         }),
       ]),

@@ -6,7 +6,7 @@ import {
 } from '@nocobase/app-plugin-file/server';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
 import type { DriveUploadLimit } from '@nocobase/drive';
-import type { DatabaseManager } from '@nocobase/db';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import {
   createServiceToken,
   type ServiceToken,
@@ -35,77 +35,172 @@ const UNMOUNTED_ACCESS_PATH = '/uploads/record-attachments';
 export const MAX_ATTACHMENTS = 100;
 
 /**
- * Executables, scripts and active web content (HTML, SVG, XHTML) are refused whatever the browser says they are; the
- * download route also sends `attachment`, `nosniff` and a sandbox CSP. XML stays allowed: e-invoices are XML.
+ * The file types a record may hold (decisions-summary.md #10, hardening 2026-11-22): an allowlist by extension, each
+ * with the one content type it is served as. Anything else is refused, which covers executables, scripts, HTML, SVG,
+ * XML (a browser renders it and runs what it embeds) and the macro-enabled Office formats (`.docm`, `.xlsm`,
+ * `.pptm`, `.dotm`, `.xltm`, `.potm`, `.xlam`, `.ppam`, `.sldm`…). The download route serves the type from this map,
+ * never the one the browser sent, with `attachment`, `nosniff` and a sandbox CSP. To accept another type, add it here
+ * with its content signature below; never relax the macro and active-content checks.
  */
-const BLOCKED_EXTENSIONS = new Set([
-  'exe',
-  'dll',
-  'com',
-  'bat',
-  'cmd',
-  'msi',
-  'msp',
-  'scr',
-  'pif',
-  'cpl',
-  'hta',
-  'lnk',
-  'reg',
-  'vb',
-  'vbs',
-  'vbe',
-  'js',
-  'jse',
-  'mjs',
-  'cjs',
-  'wsf',
-  'wsh',
-  'ps1',
-  'psm1',
-  'sh',
-  'bash',
-  'jar',
-  'apk',
-  'app',
-  'dmg',
-  'pkg',
-  'deb',
-  'rpm',
-  'iso',
-  'html',
-  'htm',
-  'xhtml',
-  'shtml',
-  'svg',
-  'svgz',
-]);
-const BLOCKED_MIME = [
+export const ALLOWED_ATTACHMENT_TYPES: Readonly<Record<string, string>> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  odt: 'application/vnd.oasis.opendocument.text',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  odp: 'application/vnd.oasis.opendocument.presentation',
+  rtf: 'application/rtf',
+  txt: 'text/plain; charset=utf-8',
+  csv: 'text/csv; charset=utf-8',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  bmp: 'image/bmp',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  zip: 'application/zip',
+  '7z': 'application/x-7z-compressed',
+  rar: 'application/vnd.rar',
+  eml: 'message/rfc822',
+  msg: 'application/vnd.ms-outlook',
+};
+
+/** Content types a browser could render as a page or run, refused whatever the extension says. */
+const ACTIVE_MIME = [
   /^text\/html\b/u,
   /^application\/xhtml\+xml\b/u,
   /^image\/svg\+xml\b/u,
-  /^(text|application)\/(x-)?javascript\b/u,
-  /^text\/ecmascript\b/u,
+  /^(text|application)\/(.+\+)?xml\b/u,
+  /^(text|application)\/(x-)?(java|ecma)script\b/u,
   /^application\/x-(msdownload|msdos-program|ms-installer|sh|executable|elf|mach-binary)\b/u,
   /^application\/vnd\.microsoft\.portable-executable\b/u,
   /^application\/java-archive\b/u,
+  /^application\/vnd\.ms-[a-z0-9.-]*macroenabled/u,
 ];
+
+const ZIP = [0x50, 0x4b, 0x03, 0x04];
+const OLE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+/** The bytes a file of each type starts with; a type without an entry (text, csv, heic…) is not checked by content. */
+const SIGNATURES: Readonly<Record<string, readonly (readonly number[])[]>> = {
+  pdf: [[0x25, 0x50, 0x44, 0x46]],
+  docx: [ZIP],
+  xlsx: [ZIP],
+  pptx: [ZIP],
+  odt: [ZIP],
+  ods: [ZIP],
+  odp: [ZIP],
+  zip: [ZIP, [0x50, 0x4b, 0x05, 0x06]],
+  doc: [OLE],
+  xls: [OLE],
+  ppt: [OLE],
+  msg: [OLE],
+  png: [[0x89, 0x50, 0x4e, 0x47]],
+  jpg: [[0xff, 0xd8, 0xff]],
+  jpeg: [[0xff, 0xd8, 0xff]],
+  gif: [[0x47, 0x49, 0x46, 0x38]],
+  webp: [[0x52, 0x49, 0x46, 0x46]],
+  bmp: [[0x42, 0x4d]],
+  tif: [
+    [0x49, 0x49, 0x2a, 0x00],
+    [0x4d, 0x4d, 0x00, 0x2a],
+  ],
+  tiff: [
+    [0x49, 0x49, 0x2a, 0x00],
+    [0x4d, 0x4d, 0x00, 0x2a],
+  ],
+  '7z': [[0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]],
+  rar: [[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07]],
+  rtf: [[0x7b, 0x5c, 0x72, 0x74, 0x66]],
+};
+
+/** Office and OpenDocument files, read whole for a VBA project (at most the disk's upload limit, 20 MiB). */
+const OFFICE_EXTENSIONS: ReadonlySet<string> = new Set([
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'ppt',
+  'pptx',
+  'odt',
+  'ods',
+  'odp',
+]);
+
+const startsWith = (head: Uint8Array, bytes: readonly number[]) =>
+  bytes.every((byte, index) => head[index] === byte);
+
 /** Windows PE (`MZ`), ELF and Mach-O, read from the first bytes. */
 function isExecutable(head: Uint8Array): boolean {
   if (head[0] === 0x4d && head[1] === 0x5a) return true;
-  if (
-    head[0] === 0x7f &&
-    head[1] === 0x45 &&
-    head[2] === 0x4c &&
-    head[3] === 0x46
-  )
-    return true;
+  if (startsWith(head, [0x7f, 0x45, 0x4c, 0x46])) return true;
   const word =
     ((head[0] ?? 0) << 24) |
     ((head[1] ?? 0) << 16) |
     ((head[2] ?? 0) << 8) |
     (head[3] ?? 0);
   return [0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe].includes(word >>> 0);
+}
+
+/** Markup at the start of a text file (after a BOM and blanks): HTML, XML or SVG under another name. */
+function startsWithMarkup(head: Uint8Array): boolean {
+  const text = new TextDecoder('utf-8', { fatal: false })
+    .decode(head)
+    .replace(/^\uFEFF/u, '')
+    .trimStart()
+    .toLowerCase();
+  return /^<(\?xml|!doctype|html|svg|script|head|body|iframe)\b/u.test(text);
+}
+
+const ascii = (text: string) => new TextEncoder().encode(text);
+const utf16 = (text: string) =>
+  Uint8Array.from([...text].flatMap((char) => [char.charCodeAt(0), 0]));
+/**
+ * A VBA project inside an Office file: `vbaProject.bin` in an OOXML or OpenDocument zip (a `.docm` renamed `.docx`),
+ * or the `_VBA_PROJECT` stream of a legacy `.doc`/`.xls`/`.ppt` (its directory names are UTF-16).
+ */
+const MACRO_MARKERS = [
+  ascii('vbaProject.bin'),
+  ascii('vbaProjectSignature.bin'),
+  utf16('_VBA_PROJECT'),
+  ascii('Basic/script-lc.xml'),
+];
+
+function contains(haystack: Uint8Array, needle: Uint8Array): boolean {
+  const first = needle[0];
+  const last = haystack.length - needle.length;
+  for (
+    let at = haystack.indexOf(first);
+    at >= 0 && at <= last;
+    at = haystack.indexOf(first, at + 1)
+  ) {
+    let index = 1;
+    while (index < needle.length && haystack[at + index] === needle[index])
+      index += 1;
+    if (index === needle.length) return true;
+  }
+  return false;
+}
+
+/** The lower-case extension of a file name, without the path. */
+export function attachmentExtension(filename: string): string {
+  const name = filename.split(/[\\/]/u).pop() ?? '';
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+}
+
+/** The content type a stored file is served as: the allowlist's, `application/octet-stream` for anything older. */
+export function servedContentType(ext: string): string {
+  return (
+    ALLOWED_ATTACHMENT_TYPES[ext.toLowerCase()] ?? 'application/octet-stream'
+  );
 }
 
 export type AttachmentErrorReason =
@@ -262,22 +357,37 @@ export class RecordAttachmentService {
     return { type, id, ...(label ? { label } : {}) };
   }
 
-  /** Refuses an executable or active file before any byte is stored. */
+  /**
+   * Refuses, before any byte is stored, a file whose extension is not on the allowlist, whose declared type is active
+   * content, whose bytes do not match its extension or are an executable or markup, and an Office file that carries a
+   * VBA project.
+   */
   async assertAllowed(file: File): Promise<void> {
     assertFileUploadSize(file, this.deps.uploadLimit());
-    const name = file.name.split(/[\\/]/u).pop() ?? '';
-    const dot = name.lastIndexOf('.');
-    const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
-    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-    if (
-      BLOCKED_EXTENSIONS.has(ext) ||
-      BLOCKED_MIME.some((pattern) => pattern.test(file.type.toLowerCase())) ||
-      isExecutable(head)
-    )
-      throw new AttachmentError(
-        'FILE_TYPE_NOT_ALLOWED',
-        'Executables, scripts and HTML or SVG files cannot be attached.',
+    const ext = attachmentExtension(file.name);
+    const refuse = (message: string) =>
+      new AttachmentError('FILE_TYPE_NOT_ALLOWED', message);
+    if (!Object.hasOwn(ALLOWED_ATTACHMENT_TYPES, ext))
+      throw refuse(
+        'This type of file cannot be attached; use PDF, Office without macros, images, text, CSV or an archive.',
       );
+    if (ACTIVE_MIME.some((pattern) => pattern.test(file.type.toLowerCase())))
+      throw refuse(
+        'Active content (HTML, SVG, XML, scripts, macros) cannot be attached.',
+      );
+    const head = new Uint8Array(await file.slice(0, 512).arrayBuffer());
+    if (isExecutable(head) || startsWithMarkup(head))
+      throw refuse(
+        'Executables and markup cannot be attached, whatever their name.',
+      );
+    const signatures = SIGNATURES[ext];
+    if (signatures && !signatures.some((bytes) => startsWith(head, bytes)))
+      throw refuse(`The file's content is not a .${ext} file.`);
+    if (OFFICE_EXTENSIONS.has(ext)) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (MACRO_MARKERS.some((marker) => contains(bytes, marker)))
+        throw refuse('Office files with macros cannot be attached.');
+    }
   }
 
   /** Stores the file, its row and the audit row in one transaction; a failure removes the stored object. */
@@ -387,6 +497,41 @@ export class RecordAttachmentService {
     });
   }
 
+  /**
+   * The record is being deleted (`DocumentService.onRemoved`, inside its transaction): its file rows go with it, so a
+   * rollback keeps both; the stored objects are removed after the commit (a failure only warns and leaves an orphan
+   * object, never a row without a record). The record's `record.delete` audit row stands for them; the count is
+   * logged.
+   */
+  async removeAllOf(
+    tx: DatabaseConnection,
+    record: { readonly type: string; readonly id: string },
+  ): Promise<void> {
+    const rows = await tx.query
+      .selectFrom(ATTACHMENTS_COLLECTION)
+      .select(['id', 'disk', 'key'])
+      .where('type', '=', record.type)
+      .where('recordId', '=', record.id)
+      .execute<Pick<AttachmentRow, 'id' | 'disk' | 'key'>>();
+    if (!rows.length) return;
+    await tx.query
+      .deleteFrom(ATTACHMENTS_COLLECTION)
+      .where('type', '=', record.type)
+      .where('recordId', '=', record.id)
+      .execute();
+    tx.afterCommit(async () => {
+      for (const row of rows)
+        await this.deps
+          .deleteObject(row.disk, row.key)
+          .catch((cause: unknown) => {
+            this.deps.warn?.(
+              { err: cause, disk: row.disk, key: row.key, ...record },
+              'A file of a deleted record could not be removed from storage.',
+            );
+          });
+    });
+  }
+
   /** The file and its bytes, to whoever views the record; 404 for a file of another record. */
   async open(
     caller: DocumentCaller,
@@ -434,7 +579,10 @@ export class RecordAttachmentService {
       id: row.id,
       filename: row.filename,
       ext: row.ext,
-      mimeType: row.mimeType,
+      // A file stored before the allowlist with a type outside it lists as plain bytes.
+      mimeType: Object.hasOwn(ALLOWED_ATTACHMENT_TYPES, row.ext.toLowerCase())
+        ? row.mimeType
+        : 'application/octet-stream',
       size: Number(row.size),
       uploadedBy: {
         id: row.uploadedById,

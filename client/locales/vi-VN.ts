@@ -337,6 +337,9 @@ const viVN: AppResource = {
       API_KEY_ADMIN_ONLY: 'Chỉ quản trị được quản lý API key',
       API_KEY_SESSION_LIST_FORBIDDEN: 'API key không được xem danh sách phiên',
       INVALID_CSRF_ORIGIN: 'Yêu cầu đến từ trang không tin cậy',
+      OUTCOME_UNKNOWN:
+        'Đã gửi yêu cầu nhưng không ghi được kết quả (máy chủ dừng hoặc lỗi khi ghi nhật ký)',
+      EXCEPTION: 'Máy chủ lỗi khi xử lý',
     },
     actions: {
       org: {
@@ -2964,7 +2967,7 @@ const viVN: AppResource = {
     errors: {
       NOT_EDITABLE: 'Chỉ thay đổi tệp được khi bản ghi còn sửa được.',
       FILE_TYPE_NOT_ALLOWED:
-        'Không đính kèm được {{name}}: không nhận chương trình, script, tệp HTML hay SVG.',
+        'Không đính kèm được {{name}}: chỉ nhận PDF, Word, Excel, PowerPoint không có macro, ảnh, văn bản, CSV và tệp nén; nội dung tệp phải đúng với đuôi tệp.',
       FILE_TOO_LARGE: '{{name}} lớn hơn {{size}} MB.',
       ATTACHMENTS_FULL: 'Bản ghi này đã đủ số tệp tối đa.',
       ACTION_DENIED: 'Bạn không có quyền thay đổi tệp của bản ghi này.',

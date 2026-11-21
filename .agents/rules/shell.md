@@ -59,7 +59,7 @@ Features and extensions belongs in System settings under the System category, al
 
 A third item, marked `Application change (phase 12)`, links to `/excel`, the person's own Excel exports and imports ([import-export.md](import-export.md)).
 
-Keep all three when upgrading the shell. Server side: `server/config/push.ts` is wired into `server/config/index.ts`, `push.privateKey` in `config.yml` is the persistent VAPID key (changing it makes every browser subscribe again), and `notification.channels.webPush` has `type: web-push`. Push only subscribes over HTTPS or on localhost.
+Keep all three when upgrading the shell. Server side: `server/config/push.ts` is wired into `server/config/index.ts`, `push.privateKey` in `config.yml` is the persistent VAPID key (changing it makes every browser subscribe again), and `notification.channels.webPush` has `type: web-push`. Push only subscribes over HTTPS or on localhost. `@nocobase/app-plugin-notification-web-push@0.1.0-beta.9` is patched (`patches/`, `pnpm-workspace.yaml` `patchedDependencies`): its strict subscription schema rejected the `expirationTime` every browser's `PushSubscription.toJSON()` sends, so no browser could subscribe (400 "invalid fields"). The patch accepts the field and stores only endpoint and keys. Drop the patch when an upstream release accepts it; re-create it on a plugin upgrade otherwise.
 
 ## Brand watermark
 

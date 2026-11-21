@@ -176,10 +176,17 @@ async function create(
   type: string,
   values: Record<string, unknown>,
   sources: { type: string; id: string }[] = [],
+  lines?: Record<
+    string,
+    {
+      values: Record<string, unknown>;
+      source?: { type: string; id: string; lineId: string };
+    }[]
+  >,
 ): Promise<string> {
   const response = await session.fetch(
     `/documents/${type}/records`,
-    send({ values, sources }),
+    send({ values, sources, ...(lines ? { lines } : {}) }),
   );
   const body = (await response.json()) as {
     data: { id: string };
@@ -223,21 +230,40 @@ test('scenario 1: the chain opens B-12 to Lan and A-001 to Hùng without N1', as
   connection,
 }) => {
   const { as, ids } = await world(app, testApp, database);
-  const a001 = await create(as.lan!, 'A', {
-    title: 'A-001',
-    amount: 100,
-    price: 5,
-    note: 'n',
-  });
+  // A-001 has a line of 10 and B-12 takes 3 of it, so A-001 stays in progress and later scenarios still create Bs from
+  // it. With nothing left to take, its counted B would complete it (process.md, "Hoàn tất"; tests/server/process.test.ts).
+  const a001 = await create(
+    as.lan!,
+    'A',
+    { title: 'A-001', amount: 100, price: 5, note: 'n' },
+    [],
+    { items: [{ values: { product: 'P1', qty: 10 } }] },
+  );
   // A role grants nothing on a record it cannot see: Hùng has no A-001 yet.
   expect((await read(as.hung!, 'A', a001)).status).toBe(404);
   await setStatus(connection, typeA, a001, 'approved');
   // Phase 10 stands in: Hùng is given the work "create B from A-001", which lets him view its source.
   await setAutomatic(connection, typeA, a001, { viewerUsers: [ids.hung!] });
   expect((await read(as.hung!, 'A', a001)).status).toBe(200);
-  const b12 = await create(as.hung!, 'B', { title: 'B-12', qty: 3 }, [
-    { type: 'A', id: a001 },
-  ]);
+  const a001Line = await connection.query
+    .selectFrom('testDocALines')
+    .select(['id'])
+    .where('documentId', '=', a001)
+    .executeTakeFirstOrThrow<{ id: string }>();
+  const b12 = await create(
+    as.hung!,
+    'B',
+    { title: 'B-12', qty: 3 },
+    [{ type: 'A', id: a001 }],
+    {
+      items: [
+        {
+          values: { product: 'P1', qty: 3 },
+          source: { type: 'A', id: a001, lineId: a001Line.id },
+        },
+      ],
+    },
+  );
   // The work is done; the chain keeps A-001 in Hùng's personal scope.
   await setAutomatic(connection, typeA, a001, { viewerUsers: [] });
 

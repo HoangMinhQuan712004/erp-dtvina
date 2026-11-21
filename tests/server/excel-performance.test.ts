@@ -1,5 +1,9 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { Readable } from 'node:stream';
 import { expect } from 'vitest';
 import ExcelJS from 'exceljs';
@@ -35,6 +39,14 @@ const send = (body: unknown, method = 'POST') => ({
   body: JSON.stringify(body),
 });
 const MB = 1024 * 1024;
+// Memory is measured after a forced collection: what the export holds, not the garbage V8 has not collected yet (the
+// heap saws between 180 and 590 MB of garbage during a fast export while what it holds stays under 20 MB).
+setFlagsFromString('--expose_gc');
+const gc = runInNewContext('gc') as () => void;
+/** The numbers, for the record (`EXCEL_PERF_OUT=<file>`): a passing test's console is not shown. */
+const numbers: Record<string, unknown> = {
+  dialect: process.env.NOCOBASE_TEST_DB_DIALECT ?? 'sqlite',
+};
 
 async function waitTask(
   session: Awaited<ReturnType<typeof signIn>>,
@@ -133,13 +145,28 @@ test('export of 100,000 rows grows memory < 100 MB; import of 5,000 rows < 2 min
       )
       .execute();
 
+  gc();
   const baseline = process.memoryUsage();
   let peak = baseline;
   const sampler = setInterval(() => {
+    gc();
     const usage = process.memoryUsage();
     if (usage.heapUsed + usage.external > peak.heapUsed + peak.external)
       peak = usage;
-  }, 25);
+  }, 500);
+  // Another request while the export runs, and the longest the event loop was held.
+  const delay = monitorEventLoopDelay({ resolution: 10 });
+  delay.enable();
+  const waits: number[] = [];
+  let exporting = true;
+  const other = (async () => {
+    while (exporting) {
+      const at = performance.now();
+      await (await admin.fetch('/excel/settings')).arrayBuffer();
+      waits.push(performance.now() - at);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  })();
   const exportStarted = Date.now();
   const started = await session.fetch(
     '/excel/types/X/exports',
@@ -158,11 +185,16 @@ test('export of 100,000 rows grows memory < 100 MB; import of 5,000 rows < 2 min
   const exported = await waitTask(session, exportId, 400_000);
   clearInterval(sampler);
   const exportMs = Date.now() - exportStarted;
+  exporting = false;
+  await other;
+  delay.disable();
+  const loopMaxMs = Math.round(delay.max / 1e6);
+  const otherMaxMs = Math.round(Math.max(...waits));
   const grew =
     (peak.heapUsed + peak.external - baseline.heapUsed - baseline.external) /
     MB;
   console.info(
-    `excel export: 100000 rows in ${exportMs} ms; heap+external grew ${grew.toFixed(1)} MB; rss ${(
+    `excel export: 100000 rows in ${exportMs} ms; retained heap+external grew ${grew.toFixed(1)} MB; event loop held ${loopMaxMs} ms at most; rss ${(
       (peak.rss - baseline.rss) /
       MB
     ).toFixed(1)} MB`,
@@ -171,7 +203,17 @@ test('export of 100,000 rows grows memory < 100 MB; import of 5,000 rows < 2 min
     status: 'completed',
     counts: { rows: 100_000 },
   });
+  Object.assign(numbers, {
+    exportMs,
+    exportRetainedGrowthMb: Number(grew.toFixed(1)),
+    exportLoopMaxMs: loopMaxMs,
+    exportOtherRequestMaxMs: otherMaxMs,
+    exportOtherRequests: waits.length,
+  });
   expect(grew).toBeLessThan(100);
+  // The longest hold is the one read of every id in order (about 0.9 s for 100 000 rows on SQLite).
+  expect(loopMaxMs).toBeLessThan(2000);
+  expect(otherMaxMs).toBeLessThan(2000);
   // The file has every row (read back in streaming mode, so the check does not hold it all either).
   const response = await session.fetch(`/excel/tasks/${exportId}/file`);
   expect(response.status).toBe(200);
@@ -223,5 +265,8 @@ test('export of 100,000 rows grows memory < 100 MB; import of 5,000 rows < 2 min
     status: 'completed',
     counts: { created: 5000, failed: 0 },
   });
+  Object.assign(numbers, { previewMs, importMs });
+  if (process.env.EXCEL_PERF_OUT)
+    writeFileSync(process.env.EXCEL_PERF_OUT, JSON.stringify(numbers, null, 2));
   expect(importMs).toBeLessThan(120_000);
 }, 900_000);

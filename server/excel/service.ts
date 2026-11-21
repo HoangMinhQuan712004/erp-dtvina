@@ -887,6 +887,10 @@ export class ExcelService {
   ) {
     let last = 0;
     return async (processed: number, force = false) => {
+      // Called after every page (export) and every record (import, undo). On SQLite the driver is synchronous, so a
+      // task that only awaits queries never lets the event loop take another request: a 100 000-row export held
+      // every request for its whole minute. Yielding here bounds the wait to one page or one record.
+      await yieldToEventLoop();
       const now = Date.now();
       if (!force && now - last < PROGRESS_EVERY_MS) return;
       last = now;
@@ -1195,7 +1199,8 @@ export class ExcelService {
         offset: request.offset ?? 0,
       });
       await writePage(page.items, page.refs);
-    } else
+    } else if (request.q && !request.sort?.length)
+      // A ranked search builds its order page by page: read it by offset.
       for (let offset = 0; ; offset += MAX_SCAN) {
         const page = await documents.list(
           caller,
@@ -1206,6 +1211,24 @@ export class ExcelService {
         await writePage(page.items, page.refs);
         if (page.items.length < MAX_SCAN) break;
       }
+    else {
+      // Every id in order once, then the rows by id a page at a time: reading by offset sorted the whole table again
+      // for every page (60 s for 100 000 rows on SQLite, each page holding the event loop for up to 0.9 s).
+      const ids = (
+        await documents.list(caller, typeKey, base, { idsOnly: true })
+      ).items.map((item) => String(item.id));
+      await tick(0);
+      // 200 ids a read: `list` takes no more (an OR of 1 000 ids is past SQLite's expression depth).
+      for (let at = 0; at < ids.length; at += 200) {
+        const page = await documents.list(
+          caller,
+          typeKey,
+          { ...base, ids: ids.slice(at, at + 200), limit: 200 },
+          { scan: true },
+        );
+        await writePage(page.items, page.refs);
+      }
+    }
     sheet.commit();
     await tick(written, true);
     return written;
@@ -2735,3 +2758,8 @@ function columnLetter(index: number): string {
 
 export const excelServiceToken: ServiceToken<ExcelService> =
   createServiceToken<ExcelService>('erp2/excel-service');
+
+/** Lets timers and I/O (other requests) run before the task goes on; `setImmediate` runs after the poll phase. */
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}

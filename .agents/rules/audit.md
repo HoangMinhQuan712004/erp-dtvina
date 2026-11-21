@@ -23,6 +23,22 @@ from `server/audit/http-middleware.ts`.
 - `searchText` is `|name|account|key|object label|ip|` through `normalizeAuditSearch` (no accents, `%`, `_` and `|`
   as spaces, so search words never need a LIKE escape).
 
+## Actions the plugins answer (the outbox)
+
+- `server/audit/http-middleware.ts` records what the plugins do on their own routes (sign-in, sign-out, password and
+  session changes, `/api/users`, `/api/auth/api-key/`, `/api/authorization/`, role assignments). The plugins own their
+  transactions, so these rows go through `auditOutbox` (migration `202611221200`): `audit.prepare(input)` before
+  `next()` writes the provisional row (built then, with the request's caller, address and agent);
+  `audit.settle(pending, rows)` after the answer writes the rows (the first takes the note's id) and deletes the note in
+  one transaction. A failed settle keeps the built rows on the note (`final`); the sweep (`sweepOutbox`, every minute,
+  notes older than two minutes) writes them, or the provisional row as `error` `OUTCOME_UNKNOWN` when there is no
+  `final`, and never writes an id twice. A 5xx answer with nothing recorded is written as `error` `HTTP 5xx`.
+- When `prepare` fails, an administration or password change is refused with 503 `AUDIT_UNAVAILABLE` before the plugin
+  runs; sign-in and sign-out go ahead and write afterwards with `recordStandalone`. Refusals (`403`) change nothing and
+  are written once, after the answer, without the outbox.
+- A new plugin route to audit: add it to the middleware's tables so it gets a provisional row; never write its row only
+  after `next()`. The app's own routes keep writing in their own transaction with `audit.record(tx, …)`.
+
 ## Reading
 
 - `GET /api/audit/events` pages by keyset. A sort is one of `AUDIT_SORTS`; rows are ordered by (column, time, id) in
@@ -34,6 +50,10 @@ from `server/audit/http-middleware.ts`.
 - Lists (`categories`, `actorIds`, `actions`, `unitIds`) are comma-separated, at most 100 values; units include their
   sub-units from the organisation snapshot unless `unitDescendants=false`.
 - `GET /api/audit/modules` lists the declared modules that have rows, one index probe each, kept for a minute.
+- The filters' pickers use `GET /api/audit/options/people` (`UserDirectory`, disabled people included) and
+  `GET /api/audit/options/units` (organisation snapshot, archived units included, with `parentId`): `?search=` matched
+  word by word without accents, twenty results, id and name only, on `settings:audit.events` read alone. Never point an
+  audit picker at `/api/erp/users` or `/api/org/units`: a viewer with only the audit permission is refused there.
 
 ## The page (phase 6k, client/pages/settings/audit/)
 

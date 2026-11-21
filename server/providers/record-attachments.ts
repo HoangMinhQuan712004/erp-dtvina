@@ -54,4 +54,21 @@ export default class RecordAttachmentsProvider extends ServiceProvider<Applicati
       });
     });
   }
+
+  private release?: () => void;
+
+  /** Deleting a document deletes its files (decisions-summary.md #10): rows in the same transaction, objects after. */
+  override async boot(): Promise<void> {
+    const container = this.app.container;
+    if (!container.has(documentServiceToken)) return;
+    const attachments = container.resolve(recordAttachmentServiceToken);
+    this.release = container
+      .resolve(documentServiceToken)
+      .onRemoved((tx, record) => attachments.removeAllOf(tx, record));
+  }
+
+  override async shutdown(): Promise<void> {
+    this.release?.();
+    this.release = undefined;
+  }
 }

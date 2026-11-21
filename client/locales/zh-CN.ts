@@ -325,6 +325,8 @@ const zhCN: AppResource = {
       API_KEY_ADMIN_ONLY: '只有管理员可以管理 API key',
       API_KEY_SESSION_LIST_FORBIDDEN: 'API key 不能查看会话列表',
       INVALID_CSRF_ORIGIN: '请求来自不受信任的页面',
+      OUTCOME_UNKNOWN: '已发出请求，但结果未能记录（服务器停止或写入日志失败）',
+      EXCEPTION: '服务器处理时出错',
     },
     actions: {
       org: {
@@ -2844,7 +2846,7 @@ const zhCN: AppResource = {
     errors: {
       NOT_EDITABLE: '只有记录可编辑时才能更改文件。',
       FILE_TYPE_NOT_ALLOWED:
-        '无法添加 {{name}}：不允许程序、脚本、HTML 和 SVG 文件。',
+        '无法添加 {{name}}：仅允许 PDF、不含宏的 Word/Excel/PowerPoint、图片、文本、CSV 和压缩包，且文件内容须与扩展名一致。',
       FILE_TOO_LARGE: '{{name}} 超过 {{size}} MB。',
       ATTACHMENTS_FULL: '此记录的文件数已达上限。',
       ACTION_DENIED: '你无权更改此记录的文件。',

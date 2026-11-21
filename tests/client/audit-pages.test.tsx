@@ -113,6 +113,8 @@ async function renderEvents(
   const calls: Record<string, string>[] = [];
   // The stat strip counts with one-row reads of the same endpoint; they are kept apart from the list's reads.
   const statCalls: Record<string, string>[] = [];
+  // Lookups of people and units (the tree is also read for unit tones when the viewer may read it).
+  const lookups: { path: string; query: Record<string, string> }[] = [];
   await renderWithApp(
     <>
       <Routes>
@@ -132,9 +134,20 @@ async function renderEvents(
           return { data: { unrestricted: true, permissions: [] } };
         if (call.path.startsWith('me/tableSettings/')) return { data: null };
         if (call.path === 'audit/modules') return { data: modules };
-        if (call.path === 'erp/users')
+        if (
+          call.path.startsWith('audit/options/') ||
+          call.path === 'erp/users' ||
+          call.path === 'org/units'
+        )
+          lookups.push({
+            path: call.path,
+            query: (call.query ?? {}) as Record<string, string>,
+          });
+        if (call.path === 'audit/options/people')
+          return { data: [{ id: 'u9', name: 'Minh' }] };
+        if (call.path === 'audit/options/units')
           return {
-            data: [{ id: 'u9', name: 'Minh', email: 'minh@example.com' }],
+            data: [{ id: 'd1', name: 'Phòng Kế toán', parentId: null }],
           };
         if (call.path.startsWith('audit/events/'))
           return { data: event(call.path.split('/').at(-1)!) };
@@ -148,7 +161,7 @@ async function renderEvents(
     },
   );
   const table = await screen.findByRole('table');
-  return { calls, statCalls, table };
+  return { calls, statCalls, lookups, table };
 }
 
 const headers = (table: HTMLElement) =>
@@ -447,6 +460,30 @@ describe('audit trail', () => {
     await user.click(screen.getByRole('combobox', { name: 'Performed by' }));
     await user.click(await screen.findByRole('option', { name: 'Me' }));
     await waitFor(() => expect(calls.at(-1)?.actorIds).toBe('@me'));
+  });
+
+  it("picks a person through the audit's own lookup, searching on the server", async () => {
+    const user = userEvent.setup();
+    const { calls, lookups, table } = await renderEvents(
+      '/settings/audit/events',
+      () => page([event('e1')]),
+    );
+    await within(table).findAllByText('Sign in');
+    await user.click(screen.getByRole('combobox', { name: 'Performed by' }));
+    await user.type(
+      await screen.findByRole('combobox', { name: 'Search Performed by' }),
+      'minh',
+    );
+    await waitFor(() =>
+      expect(lookups).toContainEqual({
+        path: 'audit/options/people',
+        query: { search: 'minh' },
+      }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'Minh' }));
+    await waitFor(() => expect(calls.at(-1)?.actorIds).toBe('u9'));
+    // The Users list is never asked: a viewer with only the audit permission may not read it.
+    expect(lookups.map((call) => call.path)).not.toContain('erp/users');
   });
 
   it('explains an empty trail, and an empty filter with a way to clear it', async () => {

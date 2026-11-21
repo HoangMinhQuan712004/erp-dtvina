@@ -20,12 +20,20 @@ The design is [docs/design/permissions.md](../../docs/design/permissions.md) sec
   again after a crash: an import skips the records it already remembered. The task keeps the caller's identity and
   works through `DocumentService` as that person, so a file holds what they see and an import writes what they could
   write by hand. Grants are read again when the task runs.
+- A task shares the event loop with every request, and SQLite's driver (better-sqlite3) is synchronous: a loop that
+  only awaits queries never lets another request in. Every loop of a task calls its progress `tick`, which yields with
+  `setImmediate` first; keep that in any new loop (a page, a record), or a long export or import freezes the app again
+  (`tests/server/excel.test.ts`, "other requests stay fast while a large export runs").
 - Export: the type's `export` action; `forEdit` ("Xuất để sửa") needs `import` too, since its columns are the
   template's. `startExport` runs the list query once with `limit: 1` before queuing, so a filter or sort the person's
   list refuses (`FIELD_NOT_ALLOWED` on a hidden group's field) is a 400 at once, and the count becomes the task's
-  total. Columns the client asks for that the person cannot read are dropped silently. `all` reads `MAX_SCAN` (1 000)
-  rows at a time through the streaming `WorkbookWriter`; never build a whole workbook in memory. Only an export of more
-  than 1 000 rows sends an Inbox notice.
+  total. Columns the client asks for that the person cannot read are dropped silently. `all` reads every matching id
+  in the list's order once (`documents.list(…, { idsOnly: true })`), then the rows 200 ids at a time (`list` takes no
+  more; an OR of 1 000 ids is past SQLite's expression depth). Reading by offset re-sorted the table for every page.
+  A ranked search (words, no sort) still reads by offset, `MAX_SCAN` (1 000) rows a page. Rows go through the
+  `WorkbookWriter` and are committed row by row; exceljs 4.4 still keeps the sheet until `commit()` (about 17 MB for
+  100 000 rows), so never hold the rows themselves as well. Only an export of more than 1 000 rows sends an Inbox
+  notice.
 - Template and "Xuất để sửa" share one layout: a hidden first row of field keys (what the import reads), the titles
   (`*` when required) and a guidance row; data from row 4, one row per line. The key is a catalog's `code` or a
   document's `referenceNo`; a manual-number type adds `number`. A hidden or view-only group's fields are absent.
@@ -63,6 +71,12 @@ The design is [docs/design/permissions.md](../../docs/design/permissions.md) sec
 ## Tests
 
 `tests/server/excel.test.ts` covers each "Tình huống" through the routes on the fake types A and X;
-`tests/server/excel-performance.test.ts` (100 000-row export under 100 MB heap growth, 5 000-row import under 2
-minutes) is slow: run it alone, once, under the heavy lock. Run both on SQLite and on Postgres
-(`NOCOBASE_TEST_DB_DIALECT=postgres`).
+`tests/server/excel-performance.test.ts` (100 000-row export under 100 MB of retained heap growth, sampled after a
+forced collection, with the event loop and another request held under 2 s; 5 000-row import under 2 minutes) is slow:
+run it alone, once, under the heavy lock. `EXCEL_PERF_OUT=<file>` writes its numbers, since a passing test's console
+is not shown. Run both on SQLite and on Postgres (`NOCOBASE_TEST_DB_DIALECT=postgres`).
+
+An import's time is mostly `@nocobase/db`, not this code: every transaction builds a fresh Collection registry, so
+each record's transaction reads the metadata and inspects every table it touches again (about 33 ms a record on
+Postgres, about 5 ms on SQLite, where each commit's fsync adds about 4 ms). Measure before blaming the import's own
+steps; see build-decisions.md, "Giai đoạn 12", for the numbers and the proposed fix.

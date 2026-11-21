@@ -77,7 +77,7 @@ const permissions = (grants: readonly string[]) => ({
     unrestricted: false,
     permissions: grants.map((grant) => {
       const [type, id, action] = grant.split(':');
-      return { resource: { type, id }, action, effect: 'allow' };
+      return { resource: { type, id }, actions: [action] };
     }),
   },
 });
@@ -266,6 +266,74 @@ it('lets a viewer with read only look, without adding, editing, dragging or the 
   expect(
     within(screen.getByRole('tree')).getAllByRole('treeitem')[0],
   ).toHaveAttribute('draggable', 'false');
+});
+
+it('hides the Roles tab from a viewer with the Roles permission but not "Gán vai trò" of Users', async () => {
+  // The Roles permission alone, as the tab used to need: no tab.
+  await renderPage('/settings/organization?unit=p2', () => ({ data: [] }), [
+    'settings:org.units:read',
+    'settings:authorization.permission-sets:read',
+    'settings:authorization.permission-sets:assign',
+  ]);
+  await within(
+    await screen.findByRole('region', { name: 'Selected unit' }),
+  ).findByRole('heading', { name: 'Unit p2' });
+  expect(screen.queryByRole('tab', { name: 'Roles' })).not.toBeInTheDocument();
+});
+
+it('lists and gives a unit its roles through the unit roles endpoint', async () => {
+  const user = userEvent.setup();
+  let held = [{ key: 'm1', title: 'Members', tone: null, everyone: true }];
+  const calls = await renderPage(
+    '/settings/organization?unit=p2',
+    (call) => {
+      if (call.path === 'erp/permissions/units/p2/roles')
+        return {
+          data: {
+            held,
+            assignable: [{ key: 'r1', title: 'Sales', tone: null }],
+          },
+        };
+      if (
+        call.path === 'erp/permissions/units/p2/roles/r1' &&
+        call.method === 'PUT'
+      ) {
+        held = [
+          ...held,
+          { key: 'r1', title: 'Sales', tone: null, everyone: false },
+        ];
+        return { data: { held, assignable: [] } };
+      }
+      return { data: [] };
+    },
+    ['settings:org.units:read', 'user:*:assign-role'],
+  );
+  await user.click(await screen.findByRole('tab', { name: 'Roles' }));
+  const panel = screen.getByRole('tabpanel');
+  // A role every signed-in person holds is shown without a way to take it.
+  expect(await within(panel).findByText('Members')).toBeInTheDocument();
+  expect(
+    within(panel).queryByRole('button', { name: 'Revoke' }),
+  ).not.toBeInTheDocument();
+  await user.click(
+    within(panel).getByRole('combobox', { name: 'Choose a role' }),
+  );
+  await user.click(await screen.findByRole('option', { name: 'Sales' }));
+  await user.click(
+    within(panel).getByRole('button', { name: 'Assign to unit' }),
+  );
+  expect(await within(panel).findByText('Sales')).toBeInTheDocument();
+  expect(
+    calls.some(
+      (call) =>
+        call.path === 'erp/permissions/units/p2/roles/r1' &&
+        call.method === 'PUT',
+    ),
+  ).toBe(true);
+  // The Authorization plugin's own assignment routes are no longer used.
+  expect(
+    calls.some((call) => call.path.startsWith('authorization/permissionSets')),
+  ).toBe(false);
 });
 
 it('suggests the code from the name, never rewrites a typed one, and goes on with the same parent', async () => {

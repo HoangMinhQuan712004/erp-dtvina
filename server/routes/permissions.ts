@@ -19,6 +19,7 @@ import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
 import { DOCUMENT_IDENTITY_TONES } from '../documents/tone.js';
+import { ORG_SETTINGS } from '../providers/organization.js';
 import { PERMISSION_LOG_SETTINGS } from '../providers/permissions.js';
 import { CODE_RULE } from '../shared/codes.js';
 import { assertCode } from './organization.js';
@@ -30,6 +31,7 @@ import {
 
 const ROLES = { type: 'settings', id: 'authorization.permission-sets' };
 const USERS = { type: 'user', id: '*' };
+const ORG = { type: 'settings', id: ORG_SETTINGS.id };
 const LOG: { type: string; id: string } = {
   type: 'settings',
   id: PERMISSION_LOG_SETTINGS.id,
@@ -113,6 +115,12 @@ const requiresAny = (
 // The shared code rule is checked by the handler, so the answer names the characters it does not accept (F9).
 const roleKey = z.string().max(200);
 const KeyParams = z.object({ key: z.string().min(1).max(120) }).strict();
+const UnitRoleParams = z
+  .object({
+    unitId: z.string().min(1).max(64),
+    key: z.string().min(1).max(120),
+  })
+  .strict();
 const UserParams = z.object({ userId: z.string().min(1).max(64) }).strict();
 const scope = z.enum(['erp.all', 'erp.unit', 'erp.personal']);
 const TypeAccess = z
@@ -505,6 +513,72 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
       }),
       async (context) => context.json({ data: await service().units() }),
     );
+
+    // The Roles tab of the Organisation page (organization.md): "Người dùng: gán vai trò" (`user:*` assign-role), on a
+    // page that already needs the Organisation read. Not the Roles permission: giving a unit a role is assigning
+    // people their roles. Writes go through the same service as the Permissions page, trail rows in its transaction.
+    const unitRoleChecks = [
+      { resource: ORG, action: 'read' },
+      { resource: USERS, action: 'assign-role' },
+    ] as const;
+    const UnitRoleSchema = z.object({
+      key: z.string(),
+      title: z.unknown(),
+      tone: z.string().nullable(),
+    });
+    const UnitRolesSchema = z.object({
+      held: z.array(UnitRoleSchema.extend({ everyone: z.boolean() })),
+      assignable: z.array(UnitRoleSchema),
+    });
+
+    router.get(
+      '/erp/permissions/units/:unitId/roles',
+      requires(...unitRoleChecks),
+      describeRoute({
+        tags: ['Permissions'],
+        summary: 'Roles a unit holds, and roles it may be given',
+        description:
+          "Its members and the members of every unit below receive them. A role every signed-in person holds is `everyone: true`. Roles that skip authorization are never assignable. Requires `settings:org.units` read and the Users plugin's `user:*` assign-role.",
+        operationId: 'getErpUnitRoles',
+        responses: { '200': dataResponse(UnitRolesSchema), ...errors },
+      }),
+      apiValidator('param', UnitRoleParams.pick({ unitId: true })),
+      async (context) => {
+        const { unitId } = context.req.valid('param');
+        return context.json({
+          data: await translate(() => service().unitRoles(unitId)),
+        });
+      },
+    );
+
+    for (const [method, held] of [
+      ['put', true],
+      ['delete', false],
+    ] as const)
+      router[method](
+        '/erp/permissions/units/:unitId/roles/:key',
+        requires(...unitRoleChecks),
+        describeRoute({
+          tags: ['Permissions'],
+          summary: held ? 'Give a unit a role' : 'Take a role from a unit',
+          description: `${
+            held
+              ? 'Idempotent. 403 `ROLE_PROTECTED` for a role that skips authorization.'
+              : 'Idempotent; a role every signed-in person holds stays.'
+          } One trail row on the role, linked to the unit. Requires \`settings:org.units\` read and \`user:*\` assign-role.`,
+          operationId: held ? 'assignErpUnitRole' : 'revokeErpUnitRole',
+          responses: { '200': dataResponse(UnitRolesSchema), ...errors },
+        }),
+        apiValidator('param', UnitRoleParams),
+        async (context) => {
+          const { unitId, key } = context.req.valid('param');
+          return context.json({
+            data: await translate(() =>
+              service().changeUnitRole(actorOf(context), unitId, key, held),
+            ),
+          });
+        },
+      );
 
     router.get(
       '/erp/permissions/userOptions',

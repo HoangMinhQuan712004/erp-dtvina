@@ -52,14 +52,22 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
 - The File plugin's own routes are **not** mounted for these files: its content route under `accessPath` is public to
   anyone holding the UUID. `contentUrl` is the authorized `…/:fileId/content` with the base path; it sends
   `attachment`, `nosniff` and a sandbox CSP, and same-origin previews carry the session cookie.
-- Executables (by extension, MIME type, or a PE/ELF/Mach-O header), scripts, HTML and SVG are 400
-  `FILE_TYPE_NOT_ALLOWED`; XML stays allowed for e-invoices. Size is the `local` disk's `maxFileSizeMb` (413
+- Only `ALLOWED_ATTACHMENT_TYPES` (`server/documents/attachments.ts`) is accepted: PDF, Office and OpenDocument without
+  macros, RTF, TXT, CSV, common images, ZIP/7z/RAR, EML/MSG. Anything else is 400 `FILE_TYPE_NOT_ALLOWED`, and so is a
+  declared type that is active content (HTML, SVG, any XML, scripts, executables, `macroEnabled` Office), bytes that are
+  an executable or start with markup, bytes that do not match the extension's signature, and an Office file holding a
+  VBA project (`vbaProject.bin`, `_VBA_PROJECT`, OpenDocument Basic), even renamed. XML e-invoices go zipped or as PDF.
+  The download's `Content-Type` comes from the allowlist (`servedContentType`), never from the upload; the file
+  picker's `accept` lists the same extensions (keep both in step). Size is the `local` disk's `maxFileSizeMb` (413
   `FILE_TOO_LARGE`, domain `file`); a record holds at most 100 files (`ATTACHMENTS_FULL`). Removing a file deletes its
   row, then the stored object (a failure only warns).
+- Deleting a document deletes its files: `DocumentService.onRemoved` runs `removeAllOf` inside the deleting transaction
+  (rows go with the record, a rollback keeps both) and the stored objects are deleted after the commit. A catalog record
+  is only turned off, so it keeps its files. Anything else that hangs off a document and must go with it uses the same
+  hook.
 - The client block is `RecordAttachments({ type, recordId, canEdit, className })` from
   `#components/record-attachments`: it loads its own list, uploads one request per file ("+" or drop), previews through
   the UI Library's `FilePreviewDialog` and removes after a confirmation. Pass `canEdit` from `useRecordPage().editable`.
-- Deleting a record does not remove its attachments yet; a later cleanup must go through this service.
 
 ## Server
 

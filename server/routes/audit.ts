@@ -39,6 +39,15 @@ import { excelServiceToken, type ExcelActor } from '../excel/service.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { descendantsOf } from '../organization/tree.js';
 import { AUDIT_SETTINGS } from '../providers/audit.js';
+import { normalizeSearch, searchWords } from '../documents/search.js';
+import { userDirectoryToken } from '../users/directory.js';
+
+/** The audit filters' pickers: twenty choices a search. */
+const OPTIONS_PAGE = 20;
+const OptionQuery = z
+  .object({ search: z.string().trim().max(100).optional() })
+  .strict();
+const OptionSchema = z.object({ id: z.string(), name: z.string() });
 
 interface RequestAuthorization {
   require(request: {
@@ -415,6 +424,84 @@ export const auditRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         await authzOf(context).require({ resource: events, action: 'read' });
         return context.json({ data: await modules() });
+      },
+    );
+
+    // The person and unit pickers of the audit filters, on the audit permission alone: borrowing the Users list or the
+    // organisation tree left a viewer with only the audit permission unable to pick anyone (build-decisions.md, 6k).
+    // Id and name only, never an email; disabled people and archived units included, because their rows stay.
+    router.get(
+      '/audit/options/people',
+      describeRoute({
+        tags: ['Audit'],
+        summary: 'People to filter audit events by',
+        description:
+          'Twenty by name, matching every word of `search` in the name, account or email without accents or case; disabled people included. Id and name only. Requires `settings:audit.events` read.',
+        operationId: 'listAuditPeopleOptions',
+        responses: {
+          '200': dataResponse(z.array(OptionSchema)),
+          '401': apiErrorResponse(401),
+          '403': apiErrorResponse(403),
+          '500': apiErrorResponse(500),
+        },
+      }),
+      apiValidator('query', OptionQuery),
+      async (context) => {
+        await authzOf(context).require({ resource: events, action: 'read' });
+        const { search } = context.req.valid('query');
+        const { items } = await app.container
+          .resolve(userDirectoryToken)
+          .options({
+            search,
+            includeDisabled: true,
+            page: 1,
+            pageSize: OPTIONS_PAGE,
+          });
+        return context.json({
+          data: items.map((person) => ({ id: person.id, name: person.name })),
+        });
+      },
+    );
+
+    router.get(
+      '/audit/options/units',
+      describeRoute({
+        tags: ['Audit'],
+        summary: 'Units to filter audit events by',
+        description:
+          'Twenty by their sort order, matching every word of `search` in the title or code without accents or case; archived units included. `parentId` gives the chip its tone. Requires `settings:audit.events` read.',
+        operationId: 'listAuditUnitOptions',
+        responses: {
+          '200': dataResponse(
+            z.array(OptionSchema.extend({ parentId: z.string().nullable() })),
+          ),
+          '401': apiErrorResponse(401),
+          '403': apiErrorResponse(403),
+          '500': apiErrorResponse(500),
+        },
+      }),
+      apiValidator('query', OptionQuery),
+      async (context) => {
+        await authzOf(context).require({ resource: events, action: 'read' });
+        const words = searchWords(context.req.valid('query').search);
+        const snapshot = await app.container
+          .resolve(organizationServiceToken)
+          .snapshot();
+        return context.json({
+          data: [...snapshot.units.values()]
+            .filter((unit) =>
+              words.every((word) =>
+                normalizeSearch(`${unit.title} ${unit.id}`).includes(word),
+              ),
+            )
+            .sort((a, b) => a.sortOrder - b.sortOrder)
+            .slice(0, OPTIONS_PAGE)
+            .map((unit) => ({
+              id: unit.id,
+              name: unit.title,
+              parentId: unit.parentId,
+            })),
+        });
       },
     );
 

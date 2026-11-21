@@ -23,6 +23,7 @@ import {
   AttachmentError,
   MAX_ATTACHMENTS,
   recordAttachmentServiceToken,
+  servedContentType,
   type AttachmentErrorReason,
   type WritableRecord,
 } from '../documents/attachments.js';
@@ -291,7 +292,8 @@ export const recordAttachmentRoutes: AppApiRouteContribution<Application> =
         const { file, body } = await run(() =>
           attachments().open(callerOf(context), type, id, fileId),
         );
-        context.header('Content-Type', file.mimeType);
+        // The allowlist's type for the extension, never the one the browser sent at upload (decisions #10).
+        context.header('Content-Type', servedContentType(file.ext));
         context.header('Content-Length', String(Number(file.size)));
         context.header('Cache-Control', 'private, no-store');
         context.header('X-Content-Type-Options', 'nosniff');

@@ -333,6 +333,9 @@ const enUS = {
       API_KEY_ADMIN_ONLY: 'Only an administrator manages API keys',
       API_KEY_SESSION_LIST_FORBIDDEN: 'An API key cannot list sessions',
       INVALID_CSRF_ORIGIN: 'The request came from an untrusted page',
+      OUTCOME_UNKNOWN:
+        'The request was made but its outcome was not recorded (the server stopped or the audit write failed)',
+      EXCEPTION: 'The server failed while handling it',
     },
     actions: {
       org: {
@@ -2968,7 +2971,7 @@ const enUS = {
     errors: {
       NOT_EDITABLE: 'Files can change only while the record can be edited.',
       FILE_TYPE_NOT_ALLOWED:
-        '{{name}} cannot be attached: programs, scripts, HTML and SVG files are not allowed.',
+        '{{name}} cannot be attached: only PDF, Word, Excel and PowerPoint without macros, images, text, CSV and archives are allowed, and the content must match the file extension.',
       FILE_TOO_LARGE: '{{name}} is larger than {{size}} MB.',
       ATTACHMENTS_FULL: 'This record already holds the most files it can.',
       ACTION_DENIED: 'You may not change the files of this record.',

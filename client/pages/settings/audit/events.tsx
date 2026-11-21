@@ -264,67 +264,31 @@ function ModulePicker({
   );
 }
 
-/** People by name or account, through the Users list (it needs the Users read permission). */
-function usePeopleSource(): FilterOptionSource {
+/**
+ * People and units for the filters, from the audit's own lookups (`GET /api/audit/options/people|units`), which need
+ * only the audit permission: a viewer without the Users or Organisation read still picks them. Both search without
+ * accents or case on the server; disabled people and archived units are offered, because their rows stay.
+ */
+function useAuditOptionSource(kind: 'people' | 'units'): FilterOptionSource {
   const api = useApiClient();
   return useMemo(
     () => ({
       search: async (text, signal) => {
         const result = await api.request<{
-          data: {
-            id: string;
-            name: string;
-            username?: string;
-            email: string;
-          }[];
+          data: { id: string; name: string }[];
         }>({
-          path: 'erp/users',
-          query: {
-            pageSize: '20',
-            sort: 'name',
-            order: 'asc',
-            ...(text ? { q: text } : {}),
-          },
+          path: `audit/options/${kind}`,
+          query: text.trim() ? { search: text.trim().slice(0, 100) } : {},
           signal,
         });
-        return result.data.map((user) => ({
-          value: user.id,
-          label: user.name || user.username || user.email,
+        return result.data.map((item) => ({
+          value: item.id,
+          label: item.name,
         }));
       },
     }),
-    [api],
+    [api, kind],
   );
-}
-
-/** Units by title without accents, from the organisation tree (it needs the Organization read permission). */
-function useUnitSource(): FilterOptionSource {
-  const api = useApiClient();
-  return useMemo(() => {
-    // The tree is read once per page and searched here; a failed read is tried again on the next search.
-    const cache: { units?: Promise<{ id: string; title: string }[]> } = {};
-    const load = () => {
-      const units = api
-        .request<{ data: { id: string; title: string }[] }>({
-          path: 'org/units',
-        })
-        .then((result) => result.data);
-      units.catch(() => {
-        delete cache.units;
-      });
-      return units;
-    };
-    return {
-      search: async (text) => {
-        cache.units ??= load();
-        const words = fold(text.trim());
-        return (await cache.units)
-          .filter((unit) => fold(unit.title).includes(words))
-          .slice(0, 20)
-          .map((unit) => ({ value: unit.id, label: unit.title }));
-      },
-    };
-  }, [api]);
 }
 
 /** The actor's units when the row was written, the primary one first; rows from before units were recorded have one. */
@@ -478,8 +442,8 @@ export default function AuditEventsPage(): ReactElement {
     () => modulesRequest.data?.data ?? [],
     [modulesRequest.data],
   );
-  const people = usePeopleSource();
-  const units = useUnitSource();
+  const people = useAuditOptionSource('people');
+  const units = useAuditOptionSource('units');
   // From the URL itself rather than from `state`, so the memo below depends on plain values (React Compiler).
   const moduleParam = params.get('module')?.trim() ?? '';
   const subsystemParam = params.get('subsystem')?.trim() ?? '';

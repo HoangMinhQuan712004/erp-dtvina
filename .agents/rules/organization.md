@@ -73,8 +73,13 @@ field carry `fieldViolations[].field`.
 - Settings item `org.units` (read, update) guards `/api/org/...` and the page `/settings/organization`.
 - Role subjects: `org.unit` (members of the unit and of every unit below), `org.head` and `org.deputy` (fixed `*`).
   They resolve from the snapshot on each request, so an appointment takes effect from the next request.
-- The page's "Unit roles" tab still uses the authorization plugin's assignment routes; phase 6 moves it to the
-  application's audited `/api/erp/permissions/*` routes.
+- The unit's Roles tab needs `R` plus the Users action `user:*` `assign-role` ("Người dùng: gán vai trò",
+  docs/design/organization.md), never the Roles permission. It reads and writes through
+  `GET /api/erp/permissions/units/:unitId/roles` (`{held: [{key, title, tone, everyone}], assignable}`) and
+  `PUT`/`DELETE …/roles/:key`, which answer the same shape. They go through `PermissionService.changeUnitRole`, so the
+  permission trail is written in the transaction and a repeated assign writes nothing. An unrestricted role is 403
+  `ROLE_PROTECTED`, an unknown unit 400 `UNIT_NOT_FOUND`; `everyone` roles (held by `authenticated`) cannot be removed
+  here. Tests: `tests/server/unit-roles-audit-lookups.test.ts`.
 
 ## Tests
 

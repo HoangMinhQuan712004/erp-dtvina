@@ -27,7 +27,8 @@ loại giả A, B, C, D và danh mục X chỉ có trong `tests/`.
 - Giai đoạn 9, bộ duyệt: xong.
 - Giai đoạn 10, phân việc: xong; chưa làm tách theo số lượng và báo cáo khối lượng việc.
 - Giai đoạn 11, khuôn trang chi tiết: xong; chưa trang thật nào dùng.
-- Giai đoạn 12, nhập và xuất Excel: xong; nhập 5.000 dòng sát ngân sách, xuất lớn trên SQLite làm nghẽn request khác.
+- Giai đoạn 12, nhập và xuất Excel: xong; xuất lớn không còn làm nghẽn request khác; nhập 5.000 dòng trên Postgres mất
+  218 giây, vượt ngân sách 120 giây, vì `@nocobase/db` (xem "Cần anh/chị xem lại" mục 3).
 - Giai đoạn 13, khép lại: xong (kiểm theo phạm vi, sửa test đỏ, cập nhật trạng thái các tài liệu thiết kế).
 - Ngoài kế hoạch, theo lệnh anh/chị trong ngày: Cài đặt hệ thống có sidebar tầng 2, làm lại Người dùng, Phân quyền,
   Tổ chức sau một đợt rà soát UX, ngôn ngữ hình ảnh mới cho mọi trang (đợt A1, A2), khung app cho máy tính bảng, bỏ nút
@@ -71,9 +72,11 @@ transaction của thao tác. Thiết kế ở [audit.md](audit.md), quy tắc ch
   cấp một bản cài có nhật ký lớn nên chạy ngoài giờ.
 - **Khác thiết kế:** cột Thiết bị sắp theo loại thiết bị rồi thời gian, bỏ trình duyệt khỏi khoá sắp.
 - Dòng ghi khi tiến trình chưa nạp ảnh chụp tổ chức thì không có đơn vị (thực tế ảnh chụp nạp ở lần kiểm quyền đầu).
-- Còn thiếu, đã ghi lại: endpoint liệt kê mã thao tác, lookup người và đơn vị riêng cho nhật ký (đang mượn endpoint của
-  Người dùng và Tổ chức, nên người chỉ có quyền Nhật ký không chọn được), mã `authorization.*` mất tên thao tác thật,
-  nhãn đối tượng của thời hạn lưu ghi bằng tiếng Anh.
+- Ô chọn người và đơn vị trong bộ lọc nhật ký có lookup riêng (`/api/audit/options/people` và `/units`), chỉ cần quyền
+  xem Nhật ký. Tìm không dấu, trả id và tên, có cả người đã tắt và đơn vị đã lưu trữ vì dòng nhật ký của họ vẫn còn
+  (giai đoạn 13).
+- Còn thiếu, đã ghi lại: endpoint liệt kê mã thao tác, mã `authorization.*` mất tên thao tác thật, nhãn đối tượng của
+  thời hạn lưu ghi bằng tiếng Anh.
 
 ## Nền tảng
 
@@ -127,9 +130,9 @@ Thiết kế ở [organization.md](organization.md), quy tắc ở
   "mọi phó", nhưng vẫn tính vào phạm vi "Cùng đơn vị".
 - **Tự chốt:** ô chọn người của trang Tổ chức chỉ cần quyền "Tổ chức: sửa", không cần quyền xem Người dùng; nó chỉ trả tên
   và email của người đang bật.
-- **Khác thiết kế, vẫn còn:** organization.md nói tab Vai trò của đơn vị cần "Người dùng: gán vai trò"; bản build dùng
-  quyền Vai trò vì route gán của plugin kiểm quyền đó. Giai đoạn 6 định đổi lại khi có route bọc, nhưng tab này giữ
-  route của plugin (middleware nhật ký đã ghi các lần gán).
+- Tab Vai trò của đơn vị cần "Người dùng: gán vai trò" cùng quyền xem Tổ chức, đúng organization.md. Từ giai đoạn 13 tab
+  đọc và gán qua route của app (`/api/erp/permissions/units/:unitId/roles`), không còn dùng route của plugin cần quyền
+  Vai trò. Vai trò toàn quyền không gán được cho đơn vị; mỗi lần gán hay gỡ ghi một dòng vết phân quyền.
 - Mã đơn vị và mã vai trò dùng chung một quy tắc (chữ không dấu, số, `.`, `-`, `_`, tối đa 64, không trùng kể cả khác
   hoa thường). Cho phép chữ hoa vì dữ liệu dev đang dùng "KT".
 - Sau rà soát UX: trưởng không được đồng thời là phó của chính đơn vị; mỗi chỗ làm có chức danh; chuyển đơn vị trước,
@@ -226,8 +229,9 @@ kế ở [process.md](process.md), quy tắc ở [.agents/rules/process.md](../.
 - Lập B từ A khoá dòng của A rồi tính số còn lại trừ mọi chứng từ chưa huỷ kể cả nháp; hai người cùng lập thì người sau
   bị 400 `QUANTITY_EXCEEDED`. Cho phép vượt là tham số phần trăm, đọc theo phiên bản tham số của chính A.
 - Tiến độ lưu thành cột trên chứng từ (`progress<Phần>`), lọc và sắp được, cập nhật khi chứng từ dưới đổi nhóm.
-- **Khác thiết kế:** phần theo số lượng mà chứng từ nguồn không có gì để đo thì tiến độ 0 và không bao giờ tự Hoàn tất,
-  người dùng phải Đóng. Nếu không, A không có dòng sẽ tự Hoàn tất ngay khi có một B và không lập tiếp được.
+- Phần theo số lượng mà chứng từ nguồn không có gì để đo (không dòng, hoặc mọi dòng số lượng 0) thì đủ khi có một B được
+  tính, như phần theo số chứng từ: tiến độ 100% và A tự Hoàn tất, đúng process.md "Hoàn tất: mọi phần việc đã đủ". Huỷ
+  B đó thì tiến độ về 0 và A quay về Đã duyệt. Sửa ở giai đoạn 13; trước đó tiến độ đứng ở 0 và người dùng phải Đóng.
 - Huỷ kiểm phía dưới trước trạng thái, để lý do là "còn chứng từ hiệu lực phía dưới". Đóng cần ít nhất một chứng từ dưới
   chưa huỷ. Huỷ và Đóng bắt buộc lý do.
 - **Khác thiết kế:** tham số có phiên bản ở bảng riêng `processParameterVersions`, không dùng phần tham số của thư viện
@@ -343,10 +347,12 @@ quy tắc ở [.agents/rules/import-export.md](../../.agents/rules/import-export
   hệ thống dùng cùng cơ chế.
 - Xuất kiểm truy vấn trước khi xếp hàng, nên lọc hay sắp theo trường bị ẩn bị từ chối ngay như ở bảng. Nhật ký một dòng
   cho mỗi lần nhập, hoàn tác hay xuất, cộng một dòng cho mỗi bản ghi, mang nguồn `import` và mã lần nhập.
-- Hiệu năng đo trên SQLite, máy 8 GB: xuất 100.000 dòng mất khoảng 56–58 giây, bộ nhớ tăng 48,6 MB (ngân sách 100 MB);
-  nhập 5.000 dòng mất khoảng 100 giây so với ngân sách 120 giây, sát ngưỡng (xem trước chỉ 0,4 giây). Trong lúc xuất
-  lớn trên SQLite, một request khác phải chờ khoảng 56 giây vì việc nền chạy cùng tiến trình. Chạy thật nên để jobs ở
-  tiến trình riêng với redis (`jobs.default`); chưa đo trên Postgres.
+- Hiệu năng (máy 8 GB, 2026-11-22): xuất 100.000 dòng mất 26 giây trên SQLite (trước 56–58 giây) và 23 giây trên
+  Postgres, giữ thêm 16–19 MB bộ nhớ; trong lúc xuất, request khác chờ lâu nhất 0,14 giây (SQLite) và 0,5 giây
+  (Postgres), trước là 56 giây. Nguyên nhân cũ: driver SQLite chạy đồng bộ mà việc nền không nhường event loop, cộng
+  với đọc theo offset sắp lại cả bảng mỗi trang; đã sửa cả hai. Nhập 5.000 dòng: 100 giây trên SQLite, 218 giây trên
+  Postgres (ngân sách 120 giây); phần lớn thời gian là `@nocobase/db` soi lại cấu trúc bảng trong mỗi transaction, chưa
+  sửa (xem "Cần anh/chị xem lại" mục 3). Số "bộ nhớ tăng 48,6 MB" ghi trước đây đo sai.
 - Chưa làm: Hoạt động của bản ghi chưa ghi "từ lần nhập #N" (nhật ký đã có mã lần nhập, endpoint Hoạt động chưa trả);
   ánh xạ giá trị tham chiếu sai sang giá trị có sẵn; dừng một lần nhập đang chạy.
 
@@ -414,16 +420,16 @@ chỗ phải đổi cách làm mới đạt. Bảng dưới đối chiếu ngân
 | Tiến độ khi chứng từ dưới đổi      | không tăng theo số chứng từ   | tối đa 4 câu, bằng nhau với 1 và 20 chứng từ dưới                        |
 | Gửi duyệt 4 cấp, 10 người          | tối đa 15 truy vấn            | 11                                                                       |
 | Đếm việc chờ, quét hạn             | một câu có index; lô 500      | đạt (test đếm truy vấn)                                                  |
-| Xuất 100.000 dòng, nhập 5.000 dòng | dưới 100 MB; dưới 2 phút      | +48,6 MB trong 56–58 giây; nhập khoảng 100 giây (SQLite, sát ngưỡng)     |
+| Xuất 100.000 dòng, nhập 5.000 dòng | dưới 100 MB; dưới 2 phút      | xuất +16–19 MB, 23–26 s; nhập 100 s SQLite, **218 s Postgres (vượt)**    |
 
 - Hai chỗ vượt lúc đầu: trang sâu của nhật ký mất 45 giây vì điều kiện con trỏ viết bằng OR, viết lại còn 1,5 ms; bộ lọc
   "Đăng nhập sai" ở trang sâu mất 3,5 giây, thêm index (hành động, kết quả, thời gian) mới đạt.
 - Mỗi request có kiểm quyền tốn thêm một câu đọc phiên bản cây tổ chức; ngân sách "tối đa 2 truy vấn cho tổ chức" giữ được.
 - **Khác thiết kế:** tính lại phạm vi cả chuỗi là 3 lần đọc cộng 2 lần ghi mỗi chứng từ đổi, không phải "tối đa 3 truy
   vấn"; chuỗi 4 chứng từ chưa tới 10 ms nên để vậy.
-- Chưa đo: MySQL với dữ liệu lớn (không có index tương đương), tìm kiếm chung với 10 loại (mới đo 5), Excel trên
-  Postgres.
-- Excel là chỗ duy nhất có dấu hiệu đáng lo: lúc xuất 100.000 dòng trên SQLite, request khác chờ khoảng 56 giây.
+- Chưa đo: MySQL với dữ liệu lớn (không có index tương đương), tìm kiếm chung với 10 loại (mới đo 5).
+- Nhập Excel 5.000 dòng trên Postgres là chỗ duy nhất vượt ngân sách (218 giây so với 120); xuất lớn trên SQLite không
+  còn làm request khác chờ (trước 56 giây, nay 0,14 giây).
 
 ## Cách làm việc trên máy này
 
@@ -464,24 +470,38 @@ này đặt ra sau khi máy treo và OOM killer chạy ba lần trong ngày 2026
 
 Xếp theo mức nên xem trước.
 
-1. Nhật ký của các thao tác do plugin trả lời (đăng nhập, mật khẩu, tạo sửa người dùng qua API gốc, API key) ghi sau
-   transaction, có thể mất dòng khi lỗi. Muốn chặt hơn thì phải bọc các route đó bằng route của app.
+1. Đã làm chặt (2026-11-22): nhật ký của các thao tác do plugin trả lời (đăng nhập, mật khẩu, tạo sửa người dùng qua
+   API gốc, API key, gán vai trò) không còn mất khi lỗi. Trước khi plugin chạy, app ghi một dòng chờ vào `auditOutbox`;
+   plugin trả lời xong thì dòng nhật ký thật được ghi và dòng chờ bị xoá trong cùng một transaction. Ghi lỗi hay máy chủ
+   dừng giữa chừng thì việc quét mỗi phút chuyển dòng chờ vào nhật ký, kèm kết quả nếu đã biết, không thì ghi "Không rõ
+   kết quả". Không ghi được dòng chờ thì thao tác quản trị và đổi mật khẩu bị từ chối (503) trước khi plugin chạy; đăng
+   nhập, đăng xuất vẫn cho qua. Còn lại: khi có lỗi, dòng nhật ký có thể trễ tới khoảng ba phút (dòng chờ được để yên
+   hai phút cho request của nó).
 2. Chưa có loại chứng từ thật: lọc, tìm, đánh số, quy trình, duyệt, phân việc, trang chi tiết và Excel mới chạy trên loại
    giả. Loại thật đầu tiên sẽ là lần thử thật của cả khung; nên chọn sớm.
-3. Excel trên SQLite: một lần xuất lớn làm request khác chờ khoảng 56 giây, và nhập 5.000 dòng mất khoảng 100 giây so với
-   ngân sách 120 giây. Trước khi chạy thật nên dùng Postgres, chạy jobs ở tiến trình riêng với redis, rồi đo lại; nếu
-   vẫn sát ngưỡng thì hạ giới hạn mặc định 5.000 dòng hoặc nhập theo lô lớn hơn.
+3. Excel (đo lại 2026-11-22 trên cả SQLite và Postgres). Xuất đã sửa: request khác chờ lâu nhất 0,14 giây trên SQLite
+   (trước 56 giây), xuất 100.000 dòng 26 giây (trước 56–58). Nhập 5.000 dòng chưa sửa được trong app: 100 giây trên
+   SQLite, **218 giây trên Postgres**, vượt ngân sách 120 giây. Khoảng ba phần tư thời gian trên Postgres là
+   `@nocobase/db` đọc lại metadata và soi lại cấu trúc bảng trong mỗi transaction (mỗi bản ghi một transaction để một
+   dòng lỗi bỏ cả chứng từ). Thử vá trong test cho transaction dùng lại kết quả đã soi: mỗi bản ghi từ 43 ms xuống
+   9 ms, tức khoảng 45 giây cho 5.000 dòng. Cần anh/chị quyết: cho vá `@nocobase/db` bằng `pnpm patch` (như bản vá
+   foundation; đụng cách cache của mọi transaction, cần `pnpm install` và khởi động lại server), hay báo lên NocoBase
+   và tạm hạ giới hạn mặc định xuống khoảng 2.500 dòng. Chi tiết ở build-decisions.md, "Giai đoạn 12".
 4. Sidebar tầng 2 cho Cài đặt hệ thống và các sửa trên vỏ app, theme, `DataTable` làm mỗi lần nâng cấp template tốn công
    gộp. Nếu anh/chị bỏ yêu cầu nào trong số đó thì phần gộp nhẹ đi.
 5. Múi giờ: đánh số dùng cố định giờ Việt Nam, bộ lọc ngày dùng giờ trình duyệt. Nếu có người dùng ở múi giờ khác thì cần
    một cài đặt múi giờ chung.
 6. Chỉ vai trò gốc tạo được API key, chưa có quyền riêng.
-7. Tiến độ của phần theo số lượng khi nguồn không có dòng là 0 và không tự Hoàn tất (khác process.md).
-8. Bình luận không có quyền riêng: ai xem được bản ghi thì bình luận được.
-9. Giao thẳng cho người đang nghỉ đi theo uỷ quyền duyệt; người rời đơn vị thì việc về hàng chờ chậm tới một phút.
-10. Tệp đính kèm cho phép XML và Office có macro, 20 MiB mỗi tệp, và chưa xoá khi xoá bản ghi.
-11. Tab Vai trò ở trang Tổ chức vẫn cần quyền Vai trò thay cho "Người dùng: gán vai trò" như organization.md.
-12. Người chỉ có quyền Nhật ký không chọn được người và đơn vị trong bộ lọc, vì ô chọn mượn endpoint của trang khác.
+7. Bình luận không có quyền riêng: ai xem được bản ghi thì bình luận được.
+8. Giao thẳng cho người đang nghỉ đi theo uỷ quyền duyệt; người rời đơn vị thì việc về hàng chờ chậm tới một phút.
+9. Đã làm chặt (2026-11-22): tệp đính kèm chỉ nhận danh sách cho phép (PDF, Word/Excel/PowerPoint và OpenDocument
+   không macro, RTF, TXT, CSV, ảnh thường, ZIP/7z/RAR, EML/MSG). Chặn XML, SVG, HTML, script, chương trình và mọi định
+   dạng Office có macro. Kiểm theo đuôi, theo kiểu tệp trình duyệt khai, theo vài byte đầu (phải đúng loại), và tìm dự án
+   VBA bên trong tệp Office kể cả khi đã đổi đuôi. Tải về luôn là `attachment`, `nosniff`, CSP sandbox, với kiểu nội dung
+   lấy từ danh sách cho phép. Xoá chứng từ thì xoá dòng tệp trong cùng transaction và xoá tệp trong kho sau khi commit;
+   danh mục "xoá" là tắt nên giữ tệp, bật lại vẫn còn. Còn lại: vẫn 20 MiB mỗi tệp (cấu hình disk `local`); hoá đơn điện
+   tử XML phải nén ZIP hoặc kèm bản PDF; xoá tệp trong kho lỗi thì chỉ ghi cảnh báo, chưa dọn tệp mồ côi; bình luận của
+   chứng từ đã xoá vẫn nằm trong bảng.
 
 ## Chưa kiểm được
 
@@ -497,7 +517,7 @@ Xếp theo mức nên xem trước.
 - Nhật ký: chưa thấy "Hơn 1.000 dòng" trên trình duyệt (database dev chỉ vài trăm dòng), chưa xem bản tiếng Anh và
   tiếng Trung.
 - Index trigram chỉ kiểm khi chạy test trên Postgres; MySQL chưa đo.
-- Excel chưa đo trên Postgres; số đo SQLite ở mục Nhập và xuất Excel.
+- Excel đã đo trên SQLite và Postgres (một lần mỗi bên); chưa đo khi jobs chạy ở tiến trình riêng với redis.
 - Kiểm ở giai đoạn 13 chạy theo phạm vi file đã đổi từ commit đầu, không chạy toàn bộ test; test hiệu năng không chạy lại
   (dùng số đã đo).
 

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { expect } from 'vitest';
 import ExcelJS from 'exceljs';
 import { createAppTest } from '@nocobase/app-testing/server';
@@ -1009,3 +1010,80 @@ test('the preview shows lines old → new, and a catalog row is matched by its c
     changes: [{ field: 'name', before: 'Tên cũ', after: 'Tên mới' }],
   });
 });
+
+test('other requests stay fast while a large export runs', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  // On SQLite the driver is synchronous: an export that only awaited queries held every other request until it
+  // finished (56 s for 100 000 rows; 2.7 s for these 20 000), and reading by offset re-sorted the table for every page.
+  const { as, ids } = await world(app, testApp, database);
+  const now = new Date();
+  const ROWS = 20_000;
+  for (let at = 0; at < ROWS; at += 500)
+    await connection.query
+      .insertInto('testCatalogX')
+      .values(
+        Array.from({ length: 500 }, (_, index) => {
+          const n = at + index;
+          return {
+            id: randomUUID(),
+            code: `LOOP${String(n).padStart(6, '0')}`,
+            active: true,
+            ownerId: ids.lan!,
+            createdById: ids.lan!,
+            updatedById: ids.lan!,
+            searchText: `loop ${n}`,
+            name: `Khách hàng số ${n} có tên khá dài để giống dữ liệu thật`,
+            phone: `09${String(n).padStart(8, '0')}`,
+            createdAt: now,
+            updatedAt: now,
+          };
+        }),
+      )
+      .execute();
+  try {
+    const delay = monitorEventLoopDelay({ resolution: 10 });
+    const started = await as.lan!.fetch(
+      '/excel/types/X/exports',
+      send({
+        mode: 'all',
+        filter: [{ field: 'code', op: 'contains', value: 'LOOP' }],
+        columns: [
+          { field: 'code', title: 'Mã' },
+          { field: 'name', title: 'Tên' },
+        ],
+      }),
+    );
+    expect(started.status).toBe(202);
+    const id = ((await started.json()) as { data: { id: string } }).data.id;
+    delay.enable();
+    // Another request, again and again while the export runs: each answers within a bound, not after the export.
+    const waits: number[] = [];
+    let task: Task;
+    for (;;) {
+      const at = performance.now();
+      const response = await as.hung!.fetch('/excel/tasks');
+      expect(response.status).toBe(200);
+      waits.push(performance.now() - at);
+      task = (
+        (await (await as.lan!.fetch(`/excel/tasks/${id}`)).json()) as {
+          data: Task;
+        }
+      ).data;
+      if (!['queued', 'running'].includes(task.status)) break;
+    }
+    delay.disable();
+    expect(task).toMatchObject({ status: 'completed', counts: { rows: ROWS } });
+    expect(waits.length).toBeGreaterThan(3);
+    expect(Math.max(...waits)).toBeLessThan(1000);
+    expect(delay.max / 1e6).toBeLessThan(1000);
+  } finally {
+    await connection.query
+      .deleteFrom('testCatalogX')
+      .where('code', 'like', 'LOOP%')
+      .execute();
+  }
+}, 180_000);

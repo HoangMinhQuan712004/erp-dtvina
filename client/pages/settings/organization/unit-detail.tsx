@@ -53,7 +53,6 @@ export function UnitDetail({
   onSelect,
   onBack,
   canUpdate,
-  canReadRoles,
   canAssignRoles,
   actions,
   reload,
@@ -66,7 +65,7 @@ export function UnitDetail({
   /** A phone shows the detail in place of the tree; this goes back to it. */
   readonly onBack?: () => void;
   readonly canUpdate: boolean;
-  readonly canReadRoles: boolean;
+  /** "Người dùng: gán vai trò": shows the Roles tab and allows changing it (organization.md). */
   readonly canAssignRoles: boolean;
   readonly actions: UnitActions;
   readonly reload: () => void;
@@ -77,7 +76,7 @@ export function UnitDetail({
   const activeChildren = children.filter((child) => child.effective);
   const total = totalMembers(tree, unit.id);
   const ancestors = ancestorsOf(tree, unit.id).reverse();
-  const tabs = DETAIL_TABS.filter((item) => item !== 'roles' || canReadRoles);
+  const tabs = DETAIL_TABS.filter((item) => item !== 'roles' || canAssignRoles);
   const shownTab = tabs.includes(tab) ? tab : 'overview';
 
   return (
@@ -336,10 +335,10 @@ export function UnitDetail({
             />
           ) : null}
         </TabsContent>
-        {canReadRoles ? (
+        {canAssignRoles ? (
           <TabsContent value='roles' className='pt-4'>
             {shownTab === 'roles' ? (
-              <UnitRoles key={unit.id} unit={unit} canAssign={canAssignRoles} />
+              <UnitRoles key={unit.id} unit={unit} />
             ) : null}
           </TabsContent>
         ) : null}

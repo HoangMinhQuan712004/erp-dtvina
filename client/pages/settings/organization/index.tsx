@@ -43,7 +43,7 @@ import {
 import { useIsMobile } from '#hooks/use-mobile';
 import { searchWords } from '#lib/search-text';
 
-import { useRolePermission, useSettingsData } from '../hooks.js';
+import { useSettingsData, useUserPermission } from '../hooks.js';
 import { SettingsError } from '../shared.js';
 import {
   buildTree,
@@ -104,8 +104,8 @@ export default function OrganizationPage(): ReactElement {
   // A finger cannot drag a tree row; the row menu's Move to, Move up and Move down do the same (owner rule 2026-11-21).
   const coarse = useMediaQuery('(pointer: coarse)');
   const canUpdate = useCan({ resource: ORG_SETTINGS, action: 'update' }).can;
-  const canReadRoles = useRolePermission('read');
-  const canAssignRoles = useRolePermission('assign');
+  // The Roles tab, to see and to change (organization.md): the Users permission "Gán vai trò", not the Roles one.
+  const canAssignRoles = useUserPermission('assign-role');
   const request = useSettingsData<{ data: OrgUnitRow[] }>('org/units', true);
   // People counted once across the organisation; the Units tile falls back to memberships until it answers.
   const summary = useSettingsData<{
@@ -326,7 +326,6 @@ export default function OrganizationPage(): ReactElement {
       onSelect={openUnit}
       onBack={singlePane ? () => select(undefined) : undefined}
       canUpdate={canUpdate}
-      canReadRoles={canReadRoles}
       canAssignRoles={canAssignRoles}
       actions={actions}
       reload={reload}

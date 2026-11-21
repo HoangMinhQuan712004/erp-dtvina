@@ -1,0 +1,36 @@
+diff --git a/dist/server/subscriptions.d.ts b/dist/server/subscriptions.d.ts
+index bc69c6ab7ceb7e39a82f62f29c0910c41d82599f..0cfd6ee6d0d1be4ce7a428c8e77e26644639e6d9 100644
+--- a/dist/server/subscriptions.d.ts
++++ b/dist/server/subscriptions.d.ts
+@@ -7,6 +7,7 @@ export interface SubscriptionInputValue {
+     locale: string;
+     subscription: {
+         endpoint: string;
++        expirationTime?: number | null;
+         keys: {
+             p256dh: string;
+             auth: string;
+diff --git a/dist/server/subscriptions.js b/dist/server/subscriptions.js
+index 707925b6d73bdb9d6ce2473bbea5cd73ed9256ff..22f8ee1a9191c74984d659fd405ef9a1c65ae2f3 100644
+--- a/dist/server/subscriptions.js
++++ b/dist/server/subscriptions.js
+@@ -6,6 +6,9 @@ export const SubscriptionInput = z.strictObject({
+     locale: z.string().trim().min(1).max(100),
+     subscription: z.strictObject({
+         endpoint: z.string().url().max(4096),
++        // ERP patch: PushSubscription.toJSON() in Chrome, Edge, Firefox and Safari always carries expirationTime
++        // (usually null); the strict schema rejected every real browser with "invalid fields". Accepted, not stored.
++        expirationTime: z.number().nullable().optional(),
+         keys: z.strictObject({
+             p256dh: z.string().regex(/^[\w-]{87}$/u),
+             auth: z.string().regex(/^[\w-]{22}$/u),
+@@ -65,8 +68,8 @@ export function createSubscriptions(connection, secrets) {
+             if (!secrets.ready)
+                 throw new PushError('unavailable');
+             const subscription = {
+-                ...input.subscription,
+                 endpoint: validateEndpoint(input.subscription.endpoint).href,
++                keys: input.subscription.keys,
+             };
+             const endpointHash = createHash('sha256')
+                 .update(subscription.endpoint)

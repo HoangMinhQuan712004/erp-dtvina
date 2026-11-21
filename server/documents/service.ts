@@ -121,6 +121,12 @@ export class DocumentError extends Error {
 /** What a person may see of one information group (data-scope.md: Ẩn, Xem, Xem và sửa). */
 export type GroupLevel = 'hidden' | 'view' | 'edit';
 
+/** Told inside the deleting transaction that a document is gone (`DocumentService.onRemoved`). */
+export type DocumentRemovedHook = (
+  tx: DatabaseConnection,
+  record: { readonly type: string; readonly id: string },
+) => Promise<void>;
+
 /** The request's authorization and the person it is for. */
 export interface DocumentCaller {
   readonly authz: AuthorizationContext;
@@ -358,6 +364,18 @@ export class DocumentService {
 
   /** Lines, sources and steps of documents (phase 8, server/process/documents.ts). */
   readonly process: DocumentProcess;
+
+  private readonly removedHooks = new Set<DocumentRemovedHook>();
+
+  /**
+   * Runs `hook` inside the transaction that deletes a document (a draft or returned one, `remove`), after its row is
+   * gone, so what hangs off the record goes with it or the deletion rolls back. A catalog record is only turned off
+   * and keeps everything. Returns the unregistration.
+   */
+  onRemoved(hook: DocumentRemovedHook): () => void {
+    this.removedHooks.add(hook);
+    return () => this.removedHooks.delete(hook);
+  }
 
   type(key: string): DocumentType {
     const type = this.registry.get(key);
@@ -872,6 +890,12 @@ export class DocumentService {
        * the export stops at the first short page.
        */
       readonly scan?: boolean;
+      /**
+       * Every matching id in the list's order, as `items` of `{ id }` (an export of everything, phase 12): one sorted
+       * read instead of a page per offset, which re-sorted the whole table for each page. Not for a ranked search (a
+       * search without a sort), whose order is built page by page.
+       */
+      readonly idsOnly?: boolean;
     } = {},
   ): Promise<DocumentPage> {
     const type = this.type(typeKey);
@@ -946,6 +970,46 @@ export class DocumentService {
       options.scan ? MAX_SCAN : MAX_LIMIT,
     );
     const offset = Math.max(query.offset ?? 0, 0);
+    if (options.idsOnly) {
+      if (words.length && !query.sort?.length)
+        throw new Error('idsOnly cannot follow a ranked search.');
+      const ids = (await connection
+        .repository(type.collection)
+        .withPolicy(
+          this.policy(
+            scope,
+            [
+              ...new Set([
+                'id',
+                ...sort.map((item) => item.field),
+                ...searchColumns,
+                ...targets
+                  .filter((target) => !target.line)
+                  .map((target) => target.column),
+              ]),
+            ],
+            relations,
+          ),
+        )
+        .findMany({
+          ...(filtered ? { filter: where() } : {}),
+          sort: (s) => [
+            ...sort.map((item) =>
+              item.descending
+                ? s.field(item.field).desc()
+                : s.field(item.field).asc(),
+            ),
+            s.field('id').asc(),
+          ],
+        })) as DocumentRecord[];
+      const items: DocumentRecord[] = ids.map((row) => ({ id: row.id }));
+      return {
+        items,
+        total: items.length,
+        totalCapped: false,
+        refs: { users: {}, units: {} },
+      };
+    }
     const find = async (
       filter: FilterAst | undefined,
       skip: number,
@@ -2002,6 +2066,8 @@ export class DocumentService {
             );
           await this.chain.recompute(tx, above);
           await this.engine()?.workGate()?.removed(tx, { type: type.key, id });
+          for (const hook of this.removedHooks)
+            await hook(tx, { type: type.key, id });
           await this.process.settle(
             tx,
             sources.map((source) => docKey(source.type, source.id)),

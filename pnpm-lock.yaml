@@ -6,6 +6,7 @@ settings:
 
 patchedDependencies:
   '@nocobase/app-plugin-foundation@0.1.0-beta.20': e53ad54f08a4bfa1405427bd50522f176349a551cd0fc795b54f1728d0d47fd7
+  '@nocobase/app-plugin-notification-web-push@0.1.0-beta.9': b9ad7c7ae97310635dc71db7da7f65deb29cfb7e507a39da415a3f74c6717abe
 
 importers:
 
@@ -61,7 +62,7 @@ importers:
         version: 1.0.0-beta.20(@nocobase/app-plugin-notification@2.0.0-beta.9(1cd964bcc035ce44987e5ac829cee8dd))(@nocobase/app-server@5.0.0-beta.8(83601a6fe40ee1b43442f644c2a53a6c))(@nocobase/i18n@2.0.0-beta.2(hono@4.13.19)(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(@nocobase/service-provider@0.0.2-beta.2)
       '@nocobase/app-plugin-notification-web-push':
         specifier: 0.1.0-beta.9
-        version: 0.1.0-beta.9(0f4606ca2b85cba2fcae2df2261d5d53)
+        version: 0.1.0-beta.9(patch_hash=b9ad7c7ae97310635dc71db7da7f65deb29cfb7e507a39da415a3f74c6717abe)(0f4606ca2b85cba2fcae2df2261d5d53)
       '@nocobase/app-plugin-scheduler':
         specifier: 1.0.0-beta.25
         version: 1.0.0-beta.25(c00e835da7cfa77196943929556a1321)
@@ -10492,7 +10493,7 @@ snapshots:
     transitivePeerDependencies:
       - '@react-email/render'
 
-  '@nocobase/app-plugin-notification-web-push@0.1.0-beta.9(0f4606ca2b85cba2fcae2df2261d5d53)':
+  '@nocobase/app-plugin-notification-web-push@0.1.0-beta.9(patch_hash=b9ad7c7ae97310635dc71db7da7f65deb29cfb7e507a39da415a3f74c6717abe)(0f4606ca2b85cba2fcae2df2261d5d53)':
     dependencies:
       '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@nocobase/app-client': 4.0.0-beta.11(@noble/hashes@2.3.0)(@nocobase/i18n@2.0.0-beta.2(hono@4.13.19)(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(@nocobase/repository-input@0.1.0-beta.3)(@nocobase/service-provider@0.0.2-beta.2)(@tanstack/react-query@5.108.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-i18next@17.1.13(i18next@26.7.2(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(react-router@7.18.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)

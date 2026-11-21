@@ -50,6 +50,10 @@ import {
   type LockedEntry,
 } from './progress.js';
 
+/** Whether a document below counts for a part (Đã duyệt or later): the document-level link, not a line's. */
+const countedBelow = (rows: readonly BelowRow[]): boolean =>
+  rows.some((row) => row.sourceLineId === null && row.counted > 0);
+
 /** The document whose change moved another one: kept on the automatic step's log entry and its audit row. */
 export interface ProcessCause {
   readonly type: string;
@@ -481,7 +485,8 @@ export class ProcessEngine {
       const rows = below.filter((row) => row.type === part.type);
       if (this.tracksLines(type, part.type)) {
         // By quantity: what the counted documents below took of each line, at most the line's quantity. A document
-        // with nothing to measure (no line, or all zero) is never done by it; it is closed by hand.
+        // with nothing to measure (no line, or all zero) is done as a part by count is: once a document below counts
+        // (process.md, "Hoàn tất: mọi phần việc đã đủ"; the stored progress is 0 or 100).
         const lines = quantities.get(`${part.key}|${id}`);
         let total = 0;
         let done = 0;
@@ -490,14 +495,15 @@ export class ProcessEngine {
           const row = rows.find((item) => item.sourceLineId === lineId);
           done += Math.min(row?.done ?? 0, quantity);
         }
-        progress[part.key] = total > 0 ? round((done / total) * 100, 2) : 0;
+        progress[part.key] =
+          total > 0
+            ? round((done / total) * 100, 2)
+            : countedBelow(rows)
+              ? 100
+              : 0;
       } else
         // By count: done once a document below counts.
-        progress[part.key] = rows.some(
-          (row) => row.sourceLineId === null && row.counted > 0,
-        )
-          ? 100
-          : 0;
+        progress[part.key] = countedBelow(rows) ? 100 : 0;
     }
     const changed: Record<string, number> = {};
     for (const part of parts) {

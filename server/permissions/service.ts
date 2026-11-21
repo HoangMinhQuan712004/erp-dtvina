@@ -124,6 +124,19 @@ export interface RoleSummary {
   readonly deletable: boolean;
 }
 
+/** A role as the Roles tab of a unit names it. */
+export interface UnitRole {
+  readonly key: string;
+  readonly title: Title;
+  readonly tone: string | null;
+}
+
+export interface UnitRoles {
+  /** Held by the unit; `everyone` when it comes from every signed-in person, not from the unit. */
+  readonly held: readonly (UnitRole & { readonly everyone: boolean })[];
+  readonly assignable: readonly UnitRole[];
+}
+
 interface RoleProfile {
   readonly description: string | null;
   readonly tone: string | null;
@@ -1032,6 +1045,88 @@ export class PermissionAdminService {
       heads: current.some((row) => row.subject.type === ORG_SUBJECTS.head),
       deputies: current.some((row) => row.subject.type === ORG_SUBJECTS.deputy),
     });
+  }
+
+  /**
+   * The roles a unit holds (its members and the members of every unit below receive them) and the roles that may be
+   * given to it, for the Roles tab of the Organisation page (organization.md: "Người dùng: gán vai trò"). A role
+   * every signed-in person holds is listed as `everyone`, without a way to take it from the unit. Roles that skip
+   * authorization are never offered to a unit.
+   */
+  async unitRoles(unitId: string): Promise<UnitRoles> {
+    const snapshot = await this.organization().snapshot();
+    if (!snapshot.units.has(unitId))
+      throw new PermissionAdminError(
+        'UNIT_NOT_FOUND',
+        `No unit ${unitId}.`,
+        'unitId',
+      );
+    const roles = await this.listRoles();
+    const rows = await this.sets.listAssignments();
+    const own = new Set(
+      rows
+        .filter(
+          (row) =>
+            row.subject.type === ORG_SUBJECTS.unit && row.subject.id === unitId,
+        )
+        .map((row) => row.permissionSet),
+    );
+    const everyone = new Set(
+      rows
+        .filter((row) => row.subject.type === 'authenticated')
+        .map((row) => row.permissionSet),
+    );
+    const brief = (role: RoleSummary) => ({
+      key: role.key,
+      title: role.title,
+      tone: role.tone,
+    });
+    return {
+      held: roles
+        .filter((role) => own.has(role.key) || everyone.has(role.key))
+        .map((role) => ({ ...brief(role), everyone: !own.has(role.key) })),
+      assignable: roles
+        .filter(
+          (role) =>
+            !role.unrestricted && !own.has(role.key) && !everyone.has(role.key),
+        )
+        .map(brief),
+    };
+  }
+
+  /**
+   * Gives a role to a unit or takes it from it, leaving the role's other holders as they are: the same transaction and
+   * trail rows as replacing the role's assignments.
+   */
+  async changeUnitRole(
+    actor: PermissionActor,
+    unitId: string,
+    key: string,
+    held: boolean,
+  ): Promise<UnitRoles> {
+    await this.setOf(key);
+    if (held && this.sets.protection(key)?.unrestricted)
+      throw new PermissionAdminError(
+        'ROLE_PROTECTED',
+        `Role ${key} cannot be given to a unit.`,
+      );
+    const current = await this.sets.listAssignments(key);
+    const units = new Set(
+      current
+        .filter((row) => row.subject.type === ORG_SUBJECTS.unit)
+        .map((row) => row.subject.id),
+    );
+    if (held) units.add(unitId);
+    else units.delete(unitId);
+    await this.setAssignments(actor, key, {
+      users: current
+        .filter((row) => row.subject.type === 'user')
+        .map((row) => row.subject.id),
+      units: [...units],
+      heads: current.some((row) => row.subject.type === ORG_SUBJECTS.head),
+      deputies: current.some((row) => row.subject.type === ORG_SUBJECTS.deputy),
+    });
+    return this.unitRoles(unitId);
   }
 
   /** Every role's matrix at once, for "So sánh vai trò": one read of the sets, no request per role. */

@@ -534,8 +534,8 @@ dùng được làm điều kiện chỉ mục. Viết lại thành `occurredAt 
     ký đổi quyền, như kế hoạch;
   - vai trò mặc định mọi người đều có thì hiện "Mặc định cho mọi người", không có nút thu hồi;
   - vai trò quản trị không giới hạn không có trong danh sách để gán cho đơn vị.
-  - Lệch thiết kế: organization.md nói tab này cần "Người dùng: gán vai trò". Tôi dùng quyền Vai trò, vì API gán của
-    plugin kiểm đúng quyền đó. Giai đoạn 6 có route bọc riêng thì sẽ đổi về đúng như thiết kế.
+  - Lệch thiết kế lúc đó: organization.md nói tab này cần "Người dùng: gán vai trò". Tôi dùng quyền Vai trò, vì API gán
+    của plugin kiểm đúng quyền đó. Đã sửa về đúng thiết kế ở giai đoạn 13 (xem mục đó).
 - Tab Nhận việc để giai đoạn 10, như kế hoạch (đã làm, xem mục giai đoạn 10).
 - **Ô chọn người** (`user-picker.tsx`) dùng chung cho trưởng, phó, thành viên:
   - tìm trên server, 20 người mỗi lần;
@@ -814,7 +814,8 @@ Thiết kế chi tiết, bản duyệt thiết kế và các tiêu chí D1–D30
   nút "Quản lý tài khoản", ngăn kéo có nút "Sửa tài khoản". Lý do: chuyển các route con của trang Users sang đây sẽ đổi
   mã trang của chúng. Đơn vị của người đó sửa ở trang Tổ chức.
 - **Tab Vai trò ở trang Tổ chức** (`unit-roles.tsx`) giữ nguyên. Nó gán qua route của plugin, và middleware đã ghi
-  các lần gán đó vào nhật ký đổi quyền.
+  các lần gán đó vào nhật ký đổi quyền. (Giai đoạn 13 chuyển nó sang route của app để kiểm đúng "Người dùng: gán vai
+  trò".)
 - **Hoãn:** xem trước "Đổi đơn vị chính", tức cho biết quyền của người đó sẽ đổi ra sao trước khi lưu.
 - **Bổ sung khi kiểm trên trình duyệt:**
   - tên vai trò người dùng gõ được hiện nguyên văn, không đưa qua `t()`;
@@ -1291,9 +1292,9 @@ số, `documents.ts` phần dòng và nguồn mà `DocumentService` gọi, `appr
   câu đọc nguồn và một câu đọc dòng theo dõi mỗi loại nguồn, không phụ thuộc số chứng từ phía dưới. Đo bằng test: số câu
   trong `settle` khi lập thêm B với 1 và với 20 B phía dưới bằng nhau và không quá 4 (tối thiểu của 3 lần). Các câu này
   đi thẳng knex với tên vật lý, như phần đánh số.
-- **Khác process.md một chỗ, có chủ ý:** phần theo số lượng mà chứng từ nguồn không có gì để đo (không có dòng, hoặc
-  tổng 0) thì tiến độ là 0 và không bao giờ tự Hoàn tất; người dùng Đóng nó. Nếu tính là xong ngay khi có một B đã
-  duyệt thì A không có dòng sẽ tự Hoàn tất rồi không lập tiếp được nữa, trái với cách các màn khác đang dùng.
+- **Khác process.md một chỗ lúc đó (đã sửa ở giai đoạn 13):** phần theo số lượng mà chứng từ nguồn không có gì để đo
+  (không có dòng, hoặc tổng 0) thì tiến độ là 0 và không bao giờ tự Hoàn tất; người dùng Đóng nó. Giai đoạn 13 làm đúng
+  process.md: phần đó đủ khi có một B được tính.
 - **Bước tự động.** Sau mỗi thay đổi phía dưới: Đã duyệt có chứng từ phía dưới chưa huỷ (kể cả nháp) → Bắt đầu; Đang
   thực hiện không còn chứng từ nào chưa huỷ → Về Đã duyệt, mọi phần 100% → Hoàn tất; Hoàn tất mà một phần tụt dưới 100%
   → Mở lại (rồi Về Đã duyệt nếu không còn gì). Tạm dừng thì không tự đổi (huỷ một B lúc tạm dừng vẫn Tạm dừng). Tiếp tục
@@ -2175,11 +2176,51 @@ Server ở `server/excel/` và `server/routes/excel.ts`, client ở `client/comp
 - Chưa làm: Hoạt động của bản ghi chưa ghi "từ lần nhập #12" — dòng nhật ký đã có `source: 'import'` và `importId`,
   nhưng `GET …/activity` (phiên trang bản ghi) chưa trả hai trường này nên client chưa viết được câu đó; ánh xạ giá trị
   tham chiếu sai sang giá trị có sẵn như ERPNext; dừng giữa chừng một lần nhập đang chạy.
-- Đo hiệu năng (`tests/server/excel-performance.test.ts`, SQLite, máy 8 GB, 2026-11-21): xuất 100 000 dòng mất khoảng
-  56–58 giây, heap + external tăng 48,6 MB (ngưỡng 100 MB); nhập 5 000 dòng mới: xem trước 0,4 giây, cả lần nhập khoảng
-  100 giây (ngưỡng 120 giây, sát ngưỡng). Trong lúc xuất, một `GET /api/excel/tasks/:id` chờ tới 56 giây: trên SQLite
-  với jobs chạy trong cùng tiến trình, task xuất làm nghẽn các request khác. Chưa đo trên Postgres và chưa tách nguyên
-  nhân (khoá SQLite hay event loop); triển khai thật nên chạy jobs ở tiến trình riêng (`jobs.default` dùng redis).
+- Đo hiệu năng lần đầu (SQLite, máy 8 GB, 2026-11-21): xuất 100 000 dòng 56–58 giây, nhập 5 000 dòng khoảng 100 giây,
+  và trong lúc xuất một request khác chờ 56 giây. Con số "bộ nhớ tăng 48,6 MB" của lần đó không đúng: bộ đếm bộ nhớ là
+  một `setInterval` cũng bị chặn suốt lúc xuất, nên chỉ đo được lúc đầu và lúc cuối.
+- **Nguyên nhân request khác phải chờ: event loop bị chặn, không phải khoá SQLite.** Đo bằng `monitorEventLoopDelay`:
+  xuất 20 000 dòng trên SQLite giữ event loop liền 2,7 giây (cả lần xuất), nhập 500 dòng giữ liền 9,9 giây. Driver
+  SQLite (better-sqlite3) chạy đồng bộ, nên một task chỉ `await` truy vấn thì không bao giờ nhường cho request khác;
+  không có transaction nào giữ lâu (đọc trang không mở transaction). Trên Postgres driver bất đồng bộ nên không bị
+  (tối đa 73 ms). Sửa: `tick` tiến độ, được gọi sau mỗi trang (xuất) và mỗi bản ghi (nhập, hoàn tác), nhường event loop
+  bằng `setImmediate` trước. Test "other requests stay fast while a large export runs" (20 000 dòng) yêu cầu request
+  khác và độ trễ event loop dưới 1 giây; bỏ phần sửa thì test hỏng ở 2,5 giây.
+- **Xuất 100 000 dòng chậm vì đọc theo offset.** Mỗi trang 1 000 dòng sắp xếp lại cả bảng (dữ liệu đo có cùng
+  `createdAt`, nên phải sắp cả 100 000 dòng theo `id` mỗi trang; sắp theo một cột không có index cũng vậy): 53 trong 60
+  giây là SQLite, mỗi trang giữ event loop tới 0,9 giây. Sửa: `documents.list(…, { idsOnly: true })` đọc mọi id theo
+  đúng thứ tự một lần (cùng phạm vi, bộ lọc, ô tìm, cách sắp), rồi đọc dòng theo từng 200 id (`list` chỉ nhận chừng đó;
+  OR 1 000 id vượt độ sâu biểu thức của SQLite). Tìm theo từ mà không sắp thì vẫn đọc theo offset, vì thứ tự xếp hạng
+  được dựng từng trang. Thêm `idsOnly` là sửa nhỏ vào `server/documents/service.ts`, không đổi đường cũ.
+- Bộ nhớ đo lại sau một lần dọn rác cưỡng bức (`--expose_gc` bật trong test): xuất 100 000 dòng giữ thêm 16–19 MB.
+  Không dọn thì heap dao động 180–590 MB vì rác chưa dọn, không phải dữ liệu bị giữ. exceljs 4.4 vẫn giữ cả sheet tới
+  `commit()` (khoảng 17 MB cho 100 000 dòng), nên "xuất theo luồng" ở đây là ghi từng dòng chứ chưa phải đẩy file ra dần.
+- Số đo sau khi sửa (`EXCEL_PERF_OUT`, 2026-11-22, mỗi CSDL chạy một lần):
+
+  | 100 000 dòng xuất, 5 000 dòng nhập | SQLite trước | SQLite sau | Postgres sau |
+  | ---------------------------------- | ------------ | ---------- | ------------ |
+  | Thời gian xuất                     | 56–58 s      | 26,1 s     | 22,9 s       |
+  | Bộ nhớ giữ thêm khi xuất           | chưa đo đúng | 16,4 MB    | 18,7 MB      |
+  | Event loop bị giữ lâu nhất         | khoảng 56 s  | 0,84 s     | 0,39 s       |
+  | Request khác chờ lâu nhất          | 56 s         | 0,14 s     | 0,52 s       |
+  | Xem trước khi nhập                 | 0,4 s        | 0,5 s      | 0,4 s        |
+  | Nhập 5 000 dòng                    | khoảng 100 s | 99,8 s     | 218,5 s      |
+
+  Lần giữ event loop lâu nhất còn lại là câu đọc mọi id (100 000 dòng) cộng phần dựng dòng của repository.
+
+- **Nhập: nguyên nhân nằm ở `@nocobase/db` 1.0.0-beta.29, chưa sửa.** Profile 300–500 dòng: mỗi bản ghi là một
+  transaction (để một dòng hàng lỗi bỏ cả chứng từ), và mỗi transaction tạo một `KnexDatabaseConnection` mới với
+  `CollectionRegistry` mới, bộ nhớ đệm rỗng. Nên mỗi bản ghi đọc lại metadata và soi lại cấu trúc mọi bảng nó chạm
+  (bảng loại, `auditEvents`): 2 lần soi một bản ghi, khoảng 33 ms trên Postgres (trong 43 ms một bản ghi) và khoảng
+  3–5 ms trên SQLite, nơi mỗi COMMIT còn tốn khoảng 4 ms fsync và dòng `excelImportRecords` ghi ngoài transaction tốn
+  thêm một fsync. Phần của app (quyền, đánh số, audit, kiểm hợp lệ) chỉ vài ms. Thử một bản vá chỉ trong process test
+  (registry của transaction dùng lại kết quả của registry trước, xoá khi có invalidate): Postgres từ 43 ms xuống 9 ms
+  một bản ghi (300 dòng: 13,0 s xuống 2,7 s), SQLite giảm khoảng 40% (500 dòng: 11,3 s xuống 6,9 s), giữ nguyên mọi
+  đảm bảo. Không tự áp: đó là đổi cách cache của tầng database cho mọi transaction trong app (cần `pnpm patch
+@nocobase/db` như bản vá foundation, `pnpm install` và khởi động lại dev server), và phải thiết kế đúng việc làm mới
+  cache giữa nhiều tiến trình (bảng phiên bản `__nocobase_collection_metadata_cache_*`). Gộp nhiều bản ghi vào một
+  transaction không giúp: savepoint cũng tạo connection và registry mới. Đặt dòng `excelImportRecords` vào cùng
+  transaction cũng không: trên Postgres nó thêm một lần soi bảng (khoảng 17 ms).
 
 ## Giai đoạn 13. Khép lại
 
@@ -2211,3 +2252,85 @@ Kiểm theo phạm vi mọi file đã đổi từ commit đầu (`git diff --nam
   bằng git nên không lấy lại được.
 - Dữ liệu thử ở giai đoạn 5 và mục "Không làm và dữ liệu thử" đã ghi thêm theo database đọc lại; cột `tone` có ghi chú
   là đã làm sau.
+
+### Sửa ba chỗ lệch thiết kế (giai đoạn 13, sau khi khép lại)
+
+Ba mục trong "Cần anh/chị xem lại" là chỗ bản build đi khác tài liệu đã duyệt; đã sửa cho code khớp tài liệu.
+
+- **Tiến độ của phần theo số lượng khi nguồn không có gì để đo** (process.md, "Hoàn tất: mọi phần việc đã đủ"): A không
+  dòng, hoặc mọi dòng số lượng 0, thì phần đó đủ khi có một B ở Đã duyệt trở đi tính vào phần (B không theo dòng nguồn),
+  như phần theo số chứng từ. `settleOne` trong `server/process/engine.ts` cho 100% khi tổng bằng 0 mà có B được tính,
+  không thì 0%. Hệ quả: A tự Hoàn tất ngay khi B đầu tiên được duyệt và không lập thêm B được, trừ khi huỷ B (khi đó
+  về 0% và A về Đã duyệt). Test ở `tests/server/process.test.ts` cho cả A không dòng và A có một dòng số lượng 0. Kịch bản 4 của
+  `tests/server/documents.test.ts` dựa vào quy tắc cũ: A-001 không dòng, B-12 đã duyệt, nên khi xoá B-15 bộ máy tính lại
+  thì A-001 Hoàn tất và B-13 bị từ chối `SOURCE_NOT_READY`. Chỉ cho A-001 một dòng thì chưa đủ, vì B lập không kèm dòng
+  sẽ nhận hết phần còn lại của A. Đã sửa ở test: A-001 có một dòng 10, B-12 lấy 3, nên A-001 vẫn Đang thực hiện; mục
+  đích của kịch bản (phạm vi trong chuỗi) không đổi.
+- **Tab Vai trò của đơn vị cần "Người dùng: gán vai trò"** (organization.md): thêm `GET
+/api/erp/permissions/units/:unitId/roles` cùng `PUT` và `DELETE …/roles/:key`, kiểm quyền xem Tổ chức
+  (`settings:org.units` read) và `user:*` `assign-role`; người chỉ có quyền Vai trò bị 403. Server ở
+  `PermissionService.unitRoles` và `changeUnitRole`, đi qua `setAssignments` nên vết phân quyền ghi cùng transaction như
+  mọi lần đổi quyền khác; gán lại một vai trò đã có không ghi gì. Vai trò toàn quyền bị từ chối (`ROLE_PROTECTED`). Vai
+  trò mọi người đều có trả `everyone: true`, không có nút gỡ. Client chỉ còn một cờ `canAssignRoles` cho tab; liên kết
+  "Ai đang có" sang trang Phân quyền vẫn chỉ hiện với ai xem được Vai trò. Test ở
+  `tests/server/unit-roles-audit-lookups.test.ts` (401, 403 cho người chỉ có quyền Vai trò và người thiếu quyền xem Tổ
+  chức, 200, vai trò toàn quyền, gán lặp, vết) và `tests/client/organization-page.test.tsx`. Hàm giả quyền trong test
+  client này trước đó gửi `action` thay cho `actions`, nên mọi quyền giả đều bị bỏ qua; đã sửa.
+- **Ô chọn người và đơn vị trong bộ lọc nhật ký** chỉ cần quyền xem Nhật ký: thêm `GET /api/audit/options/people` (qua
+  `UserDirectory`, không dấu, có người đã tắt) và `GET /api/audit/options/units` (từ ảnh chụp tổ chức, không dấu theo tên
+  và mã, có đơn vị đã lưu trữ), mỗi lần 20 kết quả, chỉ id và tên (đơn vị thêm `parentId`). Trang nhật ký không còn gọi
+  `/api/erp/users` hay đọc cây tổ chức để chọn; cây vẫn được đọc để tô màu chip đơn vị khi người xem có quyền xem Tổ
+  chức. Test có người chỉ có quyền Nhật ký (bị 403 ở hai endpoint cũ, 200 ở hai endpoint mới, "TUAN" ra "Tuấn").
+
+## Làm chặt sau khép lại (2026-11-22): nhật ký của plugin và tệp đính kèm
+
+Hai mục của [decisions-summary.md](decisions-summary.md), "Cần anh/chị xem lại", số 1 và số 9 (số 10 ở bản trước).
+
+**Nhật ký của thao tác do plugin trả lời** (`server/audit/http-middleware.ts`, `server/audit/service.ts`, migration
+`202611221200_create_audit_outbox`):
+
+- Không bọc route của plugin bằng route của app: AGENTS.md cấm khai lại route của plugin, và plugin (Better Auth, Users,
+  Authorization) tự mở transaction của nó nên dòng nhật ký không vào chung được. Thay vào đó dùng hộp chờ
+  (`auditOutbox`): trước khi plugin chạy ghi một dòng chờ (dòng nhật ký dựng sẵn lúc còn biết người gọi, IP, trình
+  duyệt); plugin trả lời xong thì ghi dòng thật và xoá dòng chờ trong một transaction, dòng đầu lấy luôn id của dòng chờ.
+- Ghi lỗi thì dòng đã dựng được giữ trên dòng chờ (`final`); dựng chưa xong thì giữ nguyên dòng chờ. Việc quét mỗi phút
+  (`erp2.audit-outbox`) chuyển dòng chờ cũ hơn hai phút vào nhật ký: dòng có `final` thì ghi đúng kết quả, không có thì
+  ghi dòng chờ với `result: 'error'`, `reason: 'OUTCOME_UNKNOWN'` ("Không rõ kết quả"). Id nào đã có trong nhật ký thì
+  không ghi lại, nên quét sau một lần dừng giữa chừng không sinh dòng trùng. Plugin trả 5xx mà không có dòng nào thì ghi
+  dòng chờ với `error` `HTTP 5xx`, vì lỗi có thể đến sau khi plugin đã commit.
+- Không ghi được dòng chờ (database khoá, hỏng) thì thao tác quản trị và đổi mật khẩu bị từ chối 503
+  `AUDIT_UNAVAILABLE` trước khi plugin chạy: một thay đổi không ghi được dấu vết thì không làm. Đăng nhập và đăng xuất vẫn
+  cho qua rồi ghi sau như cũ, vì chặn chúng làm người dùng bị khoá ngoài chỉ vì nhật ký, và chúng không đổi dữ liệu.
+- Dòng từ chối (403) không qua hộp chờ: không có gì thay đổi để mất.
+- Test `tests/server/audit-outbox.test.ts`: ghi lỗi sau khi plugin đã tạo người dùng (plugin vẫn trả 201, dòng nằm ở hộp
+  chờ, quét ghi đúng `user.create` thành công, quét lần hai không ghi thêm); request chết giữa chừng thành "Không rõ kết
+  quả"; dòng đã ghi không bị ghi trùng; không ghi được dòng chờ thì tạo người dùng bị 503 và người dùng không được tạo,
+  còn đăng nhập vẫn được; trường hợp thường không để lại gì. Migration có `tests/database/audit-outbox-migration.test.ts`.
+
+**Tệp đính kèm** (`server/documents/attachments.ts`, `server/routes/record-attachments.ts`,
+`server/providers/record-attachments.ts`, `client/components/record-attachments.tsx`):
+
+- Đổi danh sách chặn thành danh sách cho phép `ALLOWED_ATTACHMENT_TYPES`, mỗi đuôi kèm đúng một kiểu nội dung. Bỏ XML
+  khỏi danh sách (quyết định cũ cho XML vì hoá đơn điện tử): trình duyệt hiển thị XML và chạy được XSLT hay SVG nhúng
+  trong đó; hoá đơn điện tử gửi dạng ZIP hoặc PDF. Muốn nhận thêm loại nào thì thêm vào danh sách kèm chữ ký byte đầu.
+- Kiểm bốn lớp trước khi lưu: đuôi phải có trong danh sách; kiểu tệp trình duyệt khai không được là nội dung chủ động
+  (HTML, SVG, mọi XML, script, chương trình, Office `macroEnabled`); vài byte đầu không được là chương trình hay thẻ
+  HTML/XML/SVG và phải khớp chữ ký của đuôi (PDF, zip của OOXML/ODF, OLE của Office cũ, PNG, JPEG…); tệp Office được đọc
+  hết (tối đa 20 MiB) để tìm `vbaProject.bin`, `_VBA_PROJECT` (UTF-16, Office cũ) hay `Basic/` của OpenDocument, nên
+  `.docm` đổi tên thành `.docx` vẫn bị chặn. Ô chọn tệp có `accept` theo đúng danh sách.
+- Tải về: `Content-Type` lấy theo danh sách cho phép, không theo kiểu trình duyệt khai lúc tải lên; vẫn `attachment`,
+  `nosniff`, CSP `sandbox`. Tệp cũ có đuôi ngoài danh sách trả `application/octet-stream`.
+- Xoá chứng từ (Nháp hoặc Bị trả lại, kể cả khi hoàn tác một lần nhập Excel, vì đều qua `DocumentService.remove`) xoá
+  dòng tệp trong cùng transaction qua móc mới `DocumentService.onRemoved`, rồi xoá tệp trong kho sau commit; lỗi xoá
+  tệp chỉ ghi cảnh báo. Chứng từ không có xoá mềm hay khôi phục; danh mục "xoá" là tắt nên giữ nguyên tệp, bật lại thì
+  còn đủ. Không thêm dòng nhật ký riêng cho từng tệp: dòng `record.delete` đã đại diện.
+- Giữ 20 MiB mỗi tệp (cấu hình disk, không đổi `config.yml`).
+- Test thêm ở `tests/server/record-attachments.test.ts`: XML, markup giả `.txt`, `.docm`, `.xlsm`, kiểu macroEnabled
+  dưới tên `.xlsx`, `.docx` chứa `vbaProject.bin`, `.xls` có `_VBA_PROJECT`, đuôi lạ, PNG giả đều 400; PDF, DOCX, PNG,
+  CSV hợp lệ thì nhận; kiểu nội dung khi tải; xoá chứng từ xoá dòng và tệp, còn khi transaction xoá thất bại thì giữ cả
+  hai.
+- Chưa làm: dọn tệp mồ côi trong kho, quét virus, xoá bình luận của chứng từ đã xoá.
+
+## Vá plugin thông báo đẩy (2026-11-21)
+
+Chủ dự án đồng ý vá. Plugin `@nocobase/app-plugin-notification-web-push` bản 0.1.0-beta.9 (bản mới nhất) từ chối mọi lần đăng ký thiết bị với 400 "invalid fields": schema `strictObject` không có trường `expirationTime` mà `PushSubscription.toJSON()` của Chrome, Edge, Firefox và Safari luôn gửi. Bản vá `patches/@nocobase__app-plugin-notification-web-push@0.1.0-beta.9.patch` nhận trường này (number hoặc null, không bắt buộc) và chỉ lưu endpoint và keys. Đã kiểm: bộ kiểm của plugin nhận gói kiểu Chromium; gửi thật qua `https://erpc.superbai.io` trả 200 rồi xoá thiết bị thử. Bỏ bản vá khi NocoBase phát hành bản sửa.

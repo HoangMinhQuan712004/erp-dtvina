@@ -704,6 +704,44 @@ test('A completes when its Bs count for all of it, and cancelling one B takes it
   expect(names).not.toContain('cancel:true');
 });
 
+test('an A with nothing to measure is done by its first counted B, as a part by count is (process.md, Hoàn tất)', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { admin } = await world(app, testApp, database);
+  // No line at all, and a line of quantity 0: neither has anything to measure.
+  for (const lines of [[], [{ values: { product: 'P1', qty: 0 } }]]) {
+    const a = await created(
+      await api(admin, '/documents/A/records', {
+        values: { title: 'A không đo được' },
+        lines: { items: lines },
+      }),
+    );
+    expect((await step(admin, 'A', a, 'submit')).status).toBe(200);
+    const b = await created(await createB(admin, a));
+    // A draft B starts A but does not count yet.
+    expect(await statusOf(connection, 'testDocA', a)).toEqual({
+      status: 'active',
+      progress: 0,
+    });
+    expect((await step(admin, 'B', b, 'submit')).status).toBe(200);
+    expect(await statusOf(connection, 'testDocA', a)).toEqual({
+      status: 'completed',
+      progress: 100,
+    });
+    // Cancelling the only B takes A back, step by step, to Đã duyệt.
+    expect(
+      (await step(admin, 'B', b, 'cancel', { reason: 'trả' })).status,
+    ).toBe(200);
+    expect(await statusOf(connection, 'testDocA', a)).toEqual({
+      status: 'approved',
+      progress: 0,
+    });
+  }
+});
+
 test('Tạm dừng blocks new Bs, and Tiếp tục returns to the step that fits what is below', async ({
   app,
   testApp,
