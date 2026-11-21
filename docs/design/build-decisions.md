@@ -2657,6 +2657,10 @@ chưa phủ trường hợp này; server vẫn từ chối vai trò khi thiếu 
   tải lên và tệp xuất; database, log và trạng thái việc nền vẫn ở `storage/` dưới `/root`, user `caddy` không đọc được.
 - Bật bằng cả hai phía: `FILE_ACCEL_REDIRECT=1` trong `.env.local` và khối `handle_response` trong site Caddy
   (`.agents/rules/files.md`). Thiếu một phía thì Node vẫn tự gửi như trước.
-- Lúc bật app chưa có tệp nào được lưu, nên không phải chuyển tệp cũ. Chưa thử được một lần tải thật qua Caddy vì app
-  chưa có loại chứng từ hay danh mục nào để đính kèm hay xuất; phía app có test (`tests/server/file-transfer.test.ts`),
-  phía Caddy dùng đúng khối đã thử với một Caddy 2.11 riêng.
+- Lúc bật app chưa có tệp nào được lưu, nên không phải chuyển tệp cũ.
+- Đo ngày 2026-11-22 trên máy này: hàm gửi tệp thật của app (`sendStoredFile`, ổ `local` ở `/srv/erp2/files`) sau một
+  Caddy chạy bằng user `caddy` với đúng khối cấu hình của site. Một tệp 200 MB: Caddy gửi khoảng 1,1 GB/s, Node tự
+  gửi khoảng 0,5 GB/s và tốn gần 1 giây CPU của tiến trình app. 200 lượt tải tệp 5 MB, 20 lượt cùng lúc: Caddy 0,9 s,
+  Node 2,5 s và tốn 4,1 giây CPU; khi Caddy gửi, tiến trình app gần như không tốn CPU. Range (206) đúng ở cả hai.
+  Chưa đo qua tên miền công khai vì app chưa có loại chứng từ nào có tệp; script đo ở
+  `storage/ui-workflow/main-check/accel-bench/`.
