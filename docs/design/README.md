@@ -13,6 +13,8 @@ từ hay vai trò cụ thể nào.
 | Tài liệu                                             | Nói về                                                                            |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------- |
 | [platform.md](platform.md)                           | máy chủ, cơ sở dữ liệu, plugin gỡ ra, bảo mật, những phần có sẵn sẽ dùng          |
+| [architecture.md](architecture.md)                   | kiến trúc lúc chạy: thành phần, đường request, việc nền, cache, chỗ nghẽn         |
+| [performance-research.md](performance-research.md)   | ghi chú nghiên cứu hiệu năng có nguồn, đối chiếu với code (chưa phải quyết định)  |
 | [organization.md](organization.md)                   | cây đơn vị, trưởng, phó, thành viên, cấp trên                                     |
 | [permissions.md](permissions.md)                     | vai trò, thao tác chuẩn, quyền quản trị, giao diện Phân quyền, nhập và xuất Excel |
 | [data-scope.md](data-scope.md)                       | phạm vi dữ liệu, chuỗi chứng từ, nhóm thông tin nhạy cảm, luật tự động            |
