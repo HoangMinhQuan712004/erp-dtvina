@@ -105,24 +105,33 @@ Advanced filter and search (phase 6i, docs/design/table.md "Lọc nâng cao" and
   preset is a field or a value: a boolean field ("With a channel off"), a choice value ("No unit"), a count compared
   (`failed gt 0`).
 - `conditions={{ fields, value, onChange, mainGroup }}` on `DataTable` gives the chip filter (`filter-popover.tsx`,
-  docs/design/table.md "Làm lại toàn bộ giao diện Lọc"): the "Filter" button, with no count, opens the searchable field
-  list (`FieldList`) and then, in the same popover, that field's `ConditionEditor` with a ‹ back; each applied condition
-  is a chip under the toolbar that reads as a short sentence (`useConditionSummary`: the operator only when it is not
-  the usual one, numbers always but "equals") and opens its own editor; × removes it and moves the focus on; "Clear
-  filters" ends the chip row and is the page's one clear (the toolbar's feedback clear hides while chips show). The
+  docs/design/table.md "Làm lại toàn bộ giao diện Lọc" and "Chip nhẹ"): the "Filter" button, with no count, opens the
+  searchable field list (`FieldList`); a pick closes it, adds the new condition's chip (`controller.editing`) and opens
+  that chip's `ConditionEditor`, with a ‹ back to the fields. Each condition is a light chip (`bg-accent`, no border, 28px,
+  13px text, `rounded-md`, × of 14px) on the toolbar's own wrapping row right after "Filter", 6px apart, a range of days
+  last; it reads as a short sentence (`useConditionSummary`: the operator only when it is not the usual one, numbers
+  always but "equals") and opens its own editor, a popover placed to stay over the content (`alignWithin`), or under
+  768px a bottom `Sheet`. × removes it and moves the focus on; from two conditions "Clear filters" follows the last chip
+  and is the page's one clear (the toolbar's feedback clear hides while chips show). A value list keeps its order while
+  its editor is open (the values ticked at opening lead). Under a finger the chip stays 28px to see and reaches 44px
+  through `after:` press areas, so chip lines are 16px apart (`pointer-coarse:gap-y-4`). The
   editor's header (field, operator) and footer ("Remove filter", "Done") stay in view, its middle scrolls; every change
   applies at once, on every width; a condition without a value is dropped when its editor closes (`prune`), never
   "unfinished". Operators read "is / is not" for picked values, "contains", "is", and "in the range" for days. A list
   that is not a `DataTable` uses `DataTableConditionFilter` inside its own search row, which must `flex-wrap`.
-- Spacing: the toolbar, the chip row and the table are 12px apart (`gap-3`) on every width, controls in the toolbar 8px;
-  no row of its own for the ‹ › buttons, and no chip row while no condition applies. A list with no rows (empty, no
-  match, failed) shows only its feedback block, without the column heads, so it never scrolls sideways; the heads stay
-  while loading.
+- Spacing: the toolbar (chips included) and the table are 12px apart (`gap-3`) on every width, controls and chips in the
+  toolbar 6px; the ‹ › buttons sit at the first line's right end, outside the wrapping part; with conditions the search
+  box is 240px on a desktop. A list with no rows (empty, no match, failed) shows only its feedback block, without the
+  column heads, so it never scrolls sideways; the heads stay while loading. No match under a filter has no frame or
+  line round it.
 - Dates: `#components/date-range-panel` is the one calendar of the application. `DateRangePanel` (ready-made ranges,
   typed From/To in the viewer's day order, one or two months, a light band between the ends, today ringed),
   `DayPanel` (one day), `DateRangeField` (a range as a field of its own) and `DatePicker` (opens `DayPanel`). Pass the
   calendar's parts through the module's `CALENDAR_COMPONENTS`: the shadcn `Calendar` declares them inline, which
   remounts every day on a re-render and loses the arrow keys' focus. `usePeriodPresets()` gives the ready-made ranges.
+  A typed day the panel refuses (an end before the start) stays in its box as typed, with the reason under it; nothing
+  applies and the calendar does not move until it is put right (`DayInput`'s `onCommit` answers `false`). Under 640px
+  the ready-made ranges are one row that scrolls sideways.
 - Old links: `useTableFilterUrlState({ legacyPresets: { key?, conditions } })` turns a `preset=` (or the page's own key)
   into its conditions on `filter`, replacing the history entry.
 - `useTableFilterUrlState({ fields })` keeps them on the URL: `filter` (JSON; a date range by name such as

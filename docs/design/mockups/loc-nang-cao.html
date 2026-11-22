@@ -21,6 +21,9 @@
         --primary: #0066cc;
         --primary-foreground: #ffffff;
         --primary-soft: #e6f0fa;
+        --accent: #edf3fa;
+        --accent-hover: #e1ebf7;
+        --accent-strong: #cfdff2;
         --border: rgb(0 0 0 / 8%);
         --input: #e0e0e0;
         --ring: #0071e3;
@@ -114,6 +117,18 @@
       .desktop {
         width: 1100px;
         min-height: 800px;
+      }
+      /* Bề rộng vùng nội dung của app ở 1440 (trừ thanh bên 282px), cộng lề trang 32px mỗi bên. */
+      .desktop.short {
+        width: 1158px;
+        min-height: 0;
+      }
+      /* "Xoá lọc" dính với chip cuối để không bị rơi một mình xuống dòng. */
+      .last-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 100%;
       }
       .phone {
         width: 390px;
@@ -239,59 +254,161 @@
         border-color: transparent;
         color: var(--muted-foreground);
       }
-      /* Direction A: chips */
+      /* Direction A: chips. Sửa 2026-11-22 theo chủ dự án: chip là thẻ nhẹ (nền accent, không viền, không vạch ngăn,
+         không mũi tên), nằm cùng hàng với ô tìm và nút Lọc, cách nhau 6px; "Xoá lọc" chỉ khi từ 2 điều kiện. */
+      .toolbar {
+        gap: 6px;
+      }
+      .toolbar > .search,
+      .toolbar > .btn {
+        margin-right: 2px;
+      }
+      /* Ô tìm giữ bề rộng cố định trên máy tính để chip không làm nó co giãn theo số điều kiện. */
+      .desktop .toolbar-main > .search {
+        flex: 0 1 240px;
+      }
+      /* Cảm ứng: hàng chip cách nhau 16px để vùng chạm 44px của hai hàng không chồng lên nhau. */
+      .phone .toolbar {
+        row-gap: 16px;
+      }
       .chips {
+        display: contents;
+      }
+      /* Ô tìm, nút Lọc và chip xuống dòng trong phần trái; ‹ › đứng yên ở góc phải hàng đầu. */
+      .toolbar-main {
         display: flex;
+        flex: 1 1 0;
+        min-width: 0;
         flex-wrap: wrap;
-        gap: 8px;
         align-items: center;
-        width: 100%;
+        gap: 6px;
+      }
+      .toolbar:has(.toolbar-main) {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+      }
+      .toolbar:has(.toolbar-main) .scroll-nav {
+        height: 36px;
+        align-items: center;
+      }
+      .phone .toolbar-main {
+        row-gap: 16px;
       }
       .chip {
         display: inline-flex;
-        align-items: stretch;
-        min-height: 32px;
-        border: 1px solid var(--input);
-        border-radius: var(--radius-control);
-        background: var(--background);
+        align-items: center;
+        min-height: 28px;
         max-width: 100%;
+        border-radius: 6px;
+        background: var(--accent);
+        font-size: 13px;
+        line-height: 18px;
+        transition: background-color 0.15s;
+      }
+      .chip:hover {
+        background: var(--accent-hover);
       }
       .chip .main {
         display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 4px 6px 4px 10px;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: 5px;
+        min-width: 0;
+        padding: 5px 2px 5px 9px;
         border: 0;
         background: none;
         font: inherit;
         color: var(--foreground);
         cursor: pointer;
         text-align: left;
-        border-radius: var(--radius-control) 0 0 var(--radius-control);
+        border-radius: 6px;
       }
-      .chip .main .f {
+      .chip .main .f,
+      .chip .main .op {
         color: var(--muted-foreground);
       }
       .chip .main .v {
-        font-weight: 600;
+        font-weight: 500;
       }
       .chip .x {
-        width: 30px;
+        width: 20px;
+        height: 20px;
+        margin: 0 4px 0 2px;
+        padding: 0;
         border: 0;
-        border-left: 1px solid var(--input);
+        border-radius: 4px;
         background: none;
         color: var(--muted-foreground);
         display: grid;
         place-items: center;
-        border-radius: 0 var(--radius-control) var(--radius-control) 0;
         cursor: pointer;
+        flex-shrink: 0;
+      }
+      .chip .x svg {
+        width: 14px;
+        height: 14px;
+      }
+      .chip .x:hover {
+        background: var(--accent-strong);
+        color: var(--foreground);
+      }
+      .phone .chip {
+        min-height: 28px;
+        position: relative;
+      }
+      .phone .chip .main {
+        padding-top: 5px;
+        padding-bottom: 5px;
+      }
+      /* Vùng chạm 44px trên cảm ứng: chip nhìn thấy cao 28px, phần chạm nới ra trên dưới. */
+      .phone .chip .main::after,
+      .phone .chip .x::after {
+        content: '';
+        position: absolute;
+        inset: -8px 0;
       }
       .phone .chip .x {
-        width: 44px;
+        position: relative;
       }
       .chip.editing {
-        border-color: var(--ring);
-        box-shadow: 0 0 0 3px rgb(0 113 227 / 18%);
+        box-shadow: 0 0 0 2px var(--ring);
+      }
+      .clear-link {
+        height: 28px;
+        padding: 0 6px;
+        border: 0;
+        background: none;
+        font: inherit;
+        font-size: 13px;
+        color: var(--muted-foreground);
+        cursor: pointer;
+        border-radius: 6px;
+      }
+      .clear-link:hover {
+        color: var(--foreground);
+      }
+      .empty {
+        padding: 48px 16px;
+        text-align: center;
+        color: var(--muted-foreground);
+      }
+      .empty strong {
+        display: block;
+        color: var(--foreground);
+        font-size: 15px;
+        margin: 10px 0 4px;
+      }
+      .empty .btn {
+        margin-top: 14px;
+      }
+      .empty .tile {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: var(--tone-amber-surface);
+        color: var(--tone-amber);
+        display: inline-grid;
+        place-items: center;
       }
       .count {
         min-width: 18px;
@@ -670,6 +787,46 @@
           hiện khi đã có giá trị.
         </p>
       </div>
+      <div class="note">
+        <p>
+          Sửa 2026-11-22 theo chủ dự án ("lọc xong vẫn hơi xấu"): chip là thẻ
+          nhẹ nền accent, không viền, không vạch ngăn, không mũi tên; cao 28px
+          (vùng chạm 44px khi cảm ứng), chữ 13px; × nhỏ trong chip. Chip nằm
+          ngay sau nút Lọc trên cùng hàng, hết chỗ thì xuống dòng thẳng mép ô
+          tìm; "Xoá lọc" là chữ nhỏ, chỉ hiện từ 2 điều kiện. Nút Lọc giữ kiểu
+          thường. Khối trống khi lọc không có khung.
+        </p>
+      </div>
+      <div class="frames" id="a-light">
+        <div>
+          <p class="frame-label">Máy tính 1440, 1 điều kiện</p>
+          <div class="frame desktop short" id="a-1" data-count="1"></div>
+        </div>
+        <div>
+          <p class="frame-label">Máy tính 1440, 3 điều kiện</p>
+          <div class="frame desktop short" id="a-3" data-count="3"></div>
+        </div>
+        <div>
+          <p class="frame-label">
+            Máy tính 1440, 6 điều kiện, không có dòng nào khớp
+          </p>
+          <div
+            class="frame desktop short"
+            id="a-6"
+            data-count="6"
+            data-empty
+          ></div>
+        </div>
+        <div>
+          <p class="frame-label">Điện thoại 390, 3 điều kiện</p>
+          <div
+            class="frame phone"
+            id="a-phone-3"
+            data-count="3"
+            data-empty
+          ></div>
+        </div>
+      </div>
       <div class="frames">
         <div>
           <p class="frame-label">
@@ -701,18 +858,11 @@
                     <path d="M3 6h18M7 12h10M10 18h4" /></svg
                   >Lọc
                 </button>
-                <div class="scroll-nav">
-                  <button class="btn" aria-label="Cột trước">‹</button
-                  ><button class="btn" aria-label="Cột sau">›</button>
-                </div>
                 <div class="chips">
                   <span class="chip editing"
                     ><button class="main">
                       <span class="f">Thời gian</span
-                      ><span class="v">Hôm qua</span
-                      ><svg viewBox="0 0 24 24">
-                        <path d="m6 9 6 6 6-6" />
-                      </svg></button
+                      ><span class="v">Hôm qua</span></button
                     ><button class="x" aria-label="Bỏ Thời gian">
                       <svg viewBox="0 0 24 24">
                         <path d="M18 6 6 18M6 6l12 12" />
@@ -720,10 +870,8 @@
                   ></span>
                   <span class="chip"
                     ><button class="main">
-                      <span class="f">Kết quả</span><span class="v">Lỗi</span
-                      ><svg viewBox="0 0 24 24">
-                        <path d="m6 9 6 6 6-6" />
-                      </svg></button
+                      <span class="f">Kết quả</span
+                      ><span class="v">Lỗi</span></button
                     ><button class="x" aria-label="Bỏ Kết quả">
                       <svg viewBox="0 0 24 24">
                         <path d="M18 6 6 18M6 6l12 12" />
@@ -732,16 +880,17 @@
                   <span class="chip"
                     ><button class="main">
                       <span class="f">Người làm</span
-                      ><span class="v">Nguyễn Văn An</span
-                      ><svg viewBox="0 0 24 24">
-                        <path d="m6 9 6 6 6-6" />
-                      </svg></button
+                      ><span class="v">Nguyễn Văn An</span></button
                     ><button class="x" aria-label="Bỏ Người làm">
                       <svg viewBox="0 0 24 24">
                         <path d="M18 6 6 18M6 6l12 12" />
                       </svg></button
                   ></span>
-                  <button class="btn ghost sm">Xoá lọc</button>
+                  <button class="clear-link">Xoá lọc</button>
+                </div>
+                <div class="scroll-nav">
+                  <button class="btn" aria-label="Cột trước">‹</button
+                  ><button class="btn" aria-label="Cột sau">›</button>
                 </div>
               </div>
               <table class="table">
@@ -885,7 +1034,7 @@
                         <path d="M18 6 6 18M6 6l12 12" />
                       </svg></button
                   ></span>
-                  <button class="btn ghost sm">Xoá lọc</button>
+                  <button class="clear-link">Xoá lọc</button>
                 </div>
               </div>
             </div>
@@ -1113,6 +1262,37 @@
           for (const section of document.querySelectorAll('.direction'))
             section.classList.toggle('on', section.id === button.dataset.show);
         });
+      }
+      // Hướng A sau góp ý: các khung 1, 3, 6 điều kiện.
+      const xIcon =
+        '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg>';
+      const conditions = [
+        ['Kết quả', 'Lỗi, Bị từ chối'],
+        ['Khoảng thời gian', '01/11/2026 – 22/11/2026'],
+        ['Người thực hiện', 'Tôi'],
+        ['Phân hệ', 'Cài đặt hệ thống'],
+        ['Thao tác', 'Xem', 'không là'],
+        ['Nguồn', 'Đường API'],
+      ];
+      const chip = ([f, v, op]) =>
+        `<span class="chip"><button class="main"><span class="f">${f}</span>${op ? `<span class="op">${op}</span>` : ''}<span class="v">${v}</span></button><button class="x" aria-label="Bỏ ${f}">${xIcon}</button></span>`;
+      const row = (who, time, mod, action, result) =>
+        `<tr><td><span class="who"><span class="avatar">${who
+          .split(' ')
+          .slice(-2)
+          .map((w) => w[0])
+          .join(
+            '',
+          )}</span>${who}</span></td><td>${time}<div class="sub">21/11/2026</div></td><td>${mod}</td><td>${action}</td><td><span class="badge bad">${result}</span></td></tr>`;
+      for (const frame of document.querySelectorAll('#a-light .frame')) {
+        const count = Number(frame.dataset.count);
+        const phone = frame.classList.contains('phone');
+        const list = conditions.slice(0, count);
+        const body =
+          frame.dataset.empty !== undefined
+            ? `<div class="empty"><span class="tile"><svg viewBox="0 0 24 24"><path d="M3 6h18M7 12h10M10 18h4" /></svg></span><strong>Không có kết quả khớp bộ lọc</strong>Không có bản ghi nào khớp với các bộ lọc đang áp.<br /><button class="btn">Xoá bộ lọc</button></div>`
+            : `<table class="table"><thead><tr><th>Người thực hiện</th><th>Thời gian</th><th>Module</th><th>Thao tác</th><th>Kết quả</th></tr></thead><tbody>${row('Nguyễn Văn An', '23:31:14', 'Thông báo', 'Bị từ chối quyền', 'Bị từ chối')}${row('Trần Thị Lan Anh', '23:29:05', 'Phân quyền', 'Bị từ chối quyền', 'Lỗi')}${row('Super Admin', '22:10:48', 'Thông báo', 'Gửi lại', 'Lỗi')}</tbody></table>`;
+        frame.innerHTML = `<div class="page"><div class="page-title"><span class="tile"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" /></svg></span><h2>Nhật ký</h2></div><div class="tabs"><span class="on">Hoạt động</span><span>Thời hạn lưu</span></div><div class="toolbar"><div class="toolbar-main"><div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>Người, đối tượng, IP</div><button class="btn"><svg viewBox="0 0 24 24"><path d="M3 6h18M7 12h10M10 18h4" /></svg>Lọc</button>${phone ? '<button class="btn icon-btn" aria-label="Sắp xếp">⇅</button>' : ''}<div class="chips">${list.slice(0, -1).map(chip).join('')}<span class="last-group">${chip(list.at(-1))}${count >= 2 ? '<button class="clear-link">Xoá lọc</button>' : ''}</span></div></div>${phone ? '' : '<div class="scroll-nav"><button class="btn" aria-label="Cột trước">‹</button><button class="btn" aria-label="Cột sau">›</button></div>'}</div>${body}</div>`;
       }
       // Khoảng có sẵn.
       const groups = [

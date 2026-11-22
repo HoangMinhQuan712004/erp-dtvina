@@ -270,8 +270,12 @@ export default function NotificationTypesPage(): ReactElement {
         <div className='grid min-w-0 gap-3'>
           {/* 12px between the search row, the chips and the matrix, as on every list (table.md, 2026-11-22). */}
           <div className='grid gap-2'>
-            <div className='flex flex-wrap items-center gap-2'>
-              <div className='min-w-0 flex-1 basis-40'>{search}</div>
+            {/* The chips follow "Filter" on this row, 6px apart; the search keeps one width on a desktop, wide enough for its
+                placeholder (table.md). */}
+            <div className='flex flex-wrap items-center gap-1.5 pointer-coarse:gap-y-4'>
+              <div className='min-w-0 flex-1 basis-40 md:w-80 md:flex-none'>
+                {search}
+              </div>
               <DataTableConditionFilter
                 conditions={{
                   fields,

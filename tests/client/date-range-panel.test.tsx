@@ -40,11 +40,13 @@ const presets: DateRangePresetGroup[] = [
 function Panel({
   onRange,
   onPeriod = () => {},
+  initial = { from: '', to: '' },
 }: {
   readonly onRange: (from: string, to: string) => void;
   readonly onPeriod?: (name: string) => void;
+  readonly initial?: { from: string; to: string };
 }) {
-  const [range, setRange] = useState({ from: '', to: '' });
+  const [range, setRange] = useState(initial);
   return (
     <DateRangePanel
       from={range.from}
@@ -135,6 +137,51 @@ describe('DateRangePanel', () => {
     await user.type(to, '11/12/2026{Enter}');
     expect(onRange).toHaveBeenCalledWith('2026-11-10', '2026-11-12');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps a refused end as typed, with its reason, applies nothing and leaves the calendar where it was', async () => {
+    const user = userEvent.setup();
+    const onRange = vi.fn();
+    await renderWithApp(
+      <Panel
+        onRange={onRange}
+        initial={{ from: '2026-11-16', to: '2026-11-22' }}
+      />,
+      { namespace, namespaces },
+    );
+    const months = () =>
+      screen
+        .getAllByRole('grid')
+        .map((grid) => grid.getAttribute('aria-label'));
+    const shownMonths = months();
+    const from = screen.getByRole('textbox', { name: 'From' });
+    const to = screen.getByRole('textbox', { name: 'To' });
+    await user.clear(from);
+    await user.type(from, '11/01/2026');
+    await user.tab();
+    expect(onRange).toHaveBeenLastCalledWith('2026-11-01', '2026-11-22');
+    onRange.mockClear();
+    const monthsBefore = months();
+    // operate.mjs step 11: an end before the start, then Tab.
+    await user.clear(to);
+    await user.type(to, '10/15/2026');
+    await user.tab();
+    expect(to).toHaveValue('10/15/2026');
+    expect(to).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The end comes before the start',
+    );
+    expect(onRange).not.toHaveBeenCalled();
+    expect(months()).toEqual(monthsBefore);
+    expect(shownMonths.length).toBeGreaterThan(0);
+    // Put right: the reason goes and the range applies.
+    await user.clear(to);
+    await user.type(to, '11/22/2026');
+    await user.tab();
+    expect(onRange).toHaveBeenCalledWith('2026-11-01', '2026-11-22');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(to).toHaveValue('11/22/2026');
+    expect(to).not.toHaveAttribute('aria-invalid');
   });
 
   it('says how to write a day it cannot read', async () => {

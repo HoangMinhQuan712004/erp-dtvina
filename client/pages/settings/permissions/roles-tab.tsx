@@ -223,7 +223,7 @@ export function RolesTab({
       <div className='flex min-w-0 flex-col gap-4'>
         {/* A phone has no room for the list beside the detail: the role is picked here, the detail stays below. */}
         <div className='flex flex-col gap-2 xl:hidden'>
-          <div className='flex flex-wrap items-center gap-2'>
+          <div className='flex flex-wrap items-center gap-1.5 pointer-coarse:gap-y-4'>
             <div className='min-w-0 flex-1 basis-40'>
               <Select
                 items={items}

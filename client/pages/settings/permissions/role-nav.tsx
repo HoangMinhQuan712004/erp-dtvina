@@ -54,7 +54,8 @@ export function RoleNav({
       // 12px between the search row and the roles, as between every list's toolbar and its rows (table.md, 2026-11-22).
       className='flex flex-col gap-3'
     >
-      <div className='flex flex-wrap items-center gap-2'>
+      {/* The filter's chips follow "Filter" on this row, 6px apart (table.md, light chips, 2026-11-22). */}
+      <div className='flex flex-wrap items-center gap-1.5 pointer-coarse:gap-y-4'>
         <div className='min-w-0 flex-1 basis-40'>
           <DataTableSearch
             value={query}

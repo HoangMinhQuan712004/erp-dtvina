@@ -333,9 +333,12 @@ Chọn A (chủ dự án duyệt 2026-11-22), vì:
 
 #### Thiết kế đã làm
 
-1. **Nút "Lọc".** Viền ngoài, icon và chữ, không có số: chip đã nói đang lọc gì. Bấm mở danh sách trường có ô tìm (gõ
-   không dấu vẫn khớp), trường của chứng từ trước, trường của dòng hàng dưới tên bảng dòng. Chọn trường thì cùng popover
-   đó chuyển sang phần sửa của trường, có nút ‹ quay lại danh sách trường (bỏ điều kiện đang thêm).
+1. **Nút "Lọc".** Viền ngoài, icon và chữ, không có số: chip đã nói đang lọc gì. Kiểu của nút không đổi khi có điều
+   kiện (viền và chữ màu chính là kiểu nút viền nhỏ của theme cho mọi trang, không phải dấu "đang lọc"). Bấm mở danh
+   sách trường có ô tìm (gõ không dấu vẫn khớp), trường của chứng từ trước, trường của dòng hàng dưới tên bảng dòng.
+   Chọn trường thì danh sách đóng, chip của điều kiện mới hiện ngay sau chip cuối (chỉ có tên trường) và phần sửa mở
+   từ chính chip đó, nên không che hàng chip; nút ‹ trong phần sửa quay lại danh sách trường (bỏ điều kiện đang
+   thêm). Đóng phần sửa khi chưa có giá trị thì chip đó mất.
 2. **Phần sửa một điều kiện.** Đầu: tên trường và ô phép so sánh (chỉ khi trường có hơn một phép). Giữa: giá trị, cuộn
    bên trong. Chân luôn thấy: "Bỏ điều kiện" bên trái, "Xong" bên phải. Mỗi thay đổi áp ngay (ô gõ áp khi ngừng gõ,
    Enter hoặc rời ô). Đóng popover mà điều kiện chưa có giá trị thì điều kiện đó bị bỏ: không có trạng thái "chưa xong".
@@ -349,23 +352,59 @@ Chọn A (chủ dự án duyệt 2026-11-22), vì:
 4. **Phép so sánh bằng chữ thường dùng.** Chọn nhiều giá trị là "là" và "không là" (thay "thuộc", "không thuộc"); chữ là
    "chứa", "bằng"; khoảng ngày là "trong khoảng". Trên ngày, "khoảng có sẵn" và "chọn ngày trên lịch" là một phép
    "trong khoảng", không tách hai.
-5. **Chip.** Khung chữ nhật bo góc, viền như ô nhập (không phải viên thuốc). Đọc như một câu ngắn: tên trường màu nhạt,
-   giá trị đậm, ví dụ "Kết quả Lỗi"; phép so sánh chỉ hiện khi không phải phép thường dùng ("Kết quả không là Lỗi"),
-   với số thì luôn hiện trừ "bằng" ("Hỏng lớn hơn 0"). Nhiều giá trị: hai tên rồi "+N". Bấm chip mở phần sửa ngay dưới
-   chip, chip có vòng sáng khi đang mở; × bên phải chip (ngăn bằng một đường dọc) bỏ điều kiện đó. Chip dài thì xuống
-   dòng chứ không cắt chữ.
-6. **Hàng chip.** Nằm dưới hàng tìm kiếm, nhiều chip thì xuống dòng. Cuối hàng là "Xoá lọc", nút chữ màu chính, là nút
-   xoá duy nhất của trang khi đang lọc (xoá cả tìm kiếm và điều kiện). Hết điều kiện thì cả hàng biến mất. Khi danh
-   sách rỗng vì lọc, ô trống vẫn có nút "Xoá bộ lọc" của riêng nó; nút xoá trên thanh công cụ (cạnh "Thử lại") không
-   hiện khi đã có hàng chip.
+5. **Chip** (làm lại thành chip nhẹ, mục "Chip nhẹ" dưới đây). Thẻ nền `accent`, không viền, không vạch ngăn, không
+   mũi tên; cao 28px, bo `rounded-md` (không phải viên thuốc), chữ 13px. Đọc như một câu ngắn: tên trường màu nhạt,
+   giá trị `font-medium`, ví dụ "Kết quả Lỗi"; phép so sánh chỉ hiện khi không phải phép thường dùng ("Kết quả không
+   là Lỗi"), với số thì luôn hiện trừ "bằng" ("Hỏng lớn hơn 0"). Nhiều giá trị: hai tên rồi "+N". Bấm chip mở phần sửa
+   của nó; chip có vòng màu `ring` khi đang mở hoặc có con trỏ bàn phím. × nhỏ (icon 14px) ở cuối chip bỏ điều kiện
+   đó. Rê chuột lên chip thì nền đậm một bậc, lên × thì nền của × đậm hơn. Chip dài thì xuống dòng trong chip chứ không
+   cắt chữ.
+6. **Chỗ của chip.** Chip nằm cùng hàng với ô tìm và nút "Lọc" (sau nút sắp xếp của điện thoại và các nút riêng của
+   trang nếu có), cách nhau 6px; hết chỗ thì xuống dòng, dòng sau thẳng mép trái với ô tìm. Không còn hàng chip riêng,
+   không có đường kẻ dưới chip. Ô tìm trên máy tính rộng cố định 240px khi trang có Lọc, để chip không làm nó co giãn.
+   ‹ › đứng yên ở góc phải dòng đầu. Chip khoảng ngày (dài nhất) đứng cuối để các chip ngắn chung được một dòng. Từ hai
+   điều kiện, "Xoá lọc" (chữ nhỏ màu nhạt, rê chuột thì đậm) đi liền sau chip cuối, không bao giờ rơi một mình xuống
+   dòng; một điều kiện thì × là đủ. Khi danh sách rỗng vì lọc, khối trống không có khung viền hay đường kẻ, giữ nút
+   "Xoá bộ lọc" của nó; nút xoá trên thanh công cụ (cạnh "Thử lại") không hiện khi đã có chip.
 7. **Bàn phím.** Tab đi qua từng chip rồi × của nó; Enter hoặc Space mở; Esc đóng và trả con trỏ về chip; mũi tên đi
    trong danh sách và trong lịch. Bỏ một chip bằng × thì con trỏ sang chip kế tiếp, hết chip thì về nút "Lọc".
-8. **Điện thoại và cảm ứng.** Cùng một cách như máy tính, áp ngay, không còn ngăn lọc có "Áp dụng". Popover rộng tối đa
-   màn hình trừ 8px mỗi bên, cao tối đa phần màn hình còn lại, cuộn bên trong; đầu và chân luôn thấy. Dưới ngón tay mọi
-   nút, dòng danh sách, × của chip, nút ‹ cao ít nhất 44px.
+8. **Điện thoại và cảm ứng.** Cùng một cách như máy tính, áp ngay, không còn ngăn lọc có "Áp dụng". Danh sách trường
+   là popover dưới nút "Lọc"; phần sửa của một chip (dưới 768px) là ngăn trượt lên từ đáy màn hình, cao tối đa 85%,
+   vì chip xuống dòng đẩy popover xuống quá thấp, lịch không còn chỗ. Đầu và chân luôn thấy, giữa cuộn. Chip vẫn cao
+   28px nhìn thấy nhưng vùng chạm 44px (chữ nới 8px trên dưới, × rộng 32px nới 6px hai bên và 12px trên dưới); các
+   dòng chip cách nhau 16px để vùng chạm của hai dòng không chồng nhau. Mọi nút, dòng danh sách, nút ‹ cao ít nhất
+   44px.
 9. **Trang không có `DataTable`** (ma trận Loại thông báo, danh sách vai trò, cây và sơ đồ Tổ chức) dùng
    `DataTableConditionFilter`: cùng nút và hàng chip, đặt trong hàng tìm kiếm của trang (hàng đó phải `flex-wrap`). Ở cây
    và sơ đồ Tổ chức, thêm điều kiện là chuyển sang dạng bảng đã lọc.
+
+#### Chip nhẹ và các sửa sau lượt thao tác thật (2026-11-22, lần ba)
+
+Chủ dự án: "khi lọc xong vẫn hơi xấu, chọn lọc nhiều cái xong nó hiển thị xấu" (ảnh `op-desktop-16`: mỗi điều kiện là
+một hộp viền như ô nhập có vạch ngăn, ⌄ và ô × riêng, ba hộp thành một hàng ô form nặng nề dưới thanh công cụ, thêm
+một đường kẻ). Bản xem thử sửa lại ở `docs/design/mockups/loc-nang-cao.html` (hướng A, khối đầu; ảnh
+`storage/ui-workflow/advanced-filter-v2/mockup-light-a-{1,3,6,phone-3}.png`), điều phối duyệt rồi mới dựng. Ở 1440 ba
+điều kiện nằm gọn trên một hàng với ô tìm và nút Lọc; ở 390 ba chip chiếm khoảng 116px thay vì 160px. Thiết kế ghi ở
+các mục 1, 5, 6, 8 phía trên. Ảnh sau khi dựng trên site thật, bốn cỡ: `shots/light-<trang>-{hit,none,chip-editor}-<cỡ>.png`
+(Nhật ký, Người dùng, Lịch sử gửi, Loại thông báo) và `shots/op-{desktop,phone}-*.png`.
+
+Đánh đổi còn mở: ô tìm 240px vừa chữ gợi ý của Nhật ký nhưng cắt chữ gợi ý dài của Người dùng ("Tìm tên, tên đăng
+nhập hoặc e…"). Ô tìm của Loại thông báo (không phải `DataTable`, chip ngắn) để 320px cho đủ chữ.
+
+Cùng đợt, sửa những gì lượt thao tác thật trên Nhật ký (`storage/ui-workflow/advanced-filter-v2/operate.mjs`, ảnh
+`shots/op-*`) tìm ra:
+
+- Gõ "Đến ngày" trước "Từ ngày" rồi Tab: xem mục "Lịch", điểm 2.
+- Điện thoại: khoảng có sẵn thành một dòng cuộn ngang; phần sửa thành ngăn từ đáy (mục 8).
+- Danh sách giá trị không đổi thứ tự khi tick: giá trị đã chọn chỉ lên đầu lúc mở phần sửa, trong lúc đang mở thứ tự
+  đứng yên (trước đây tick "Lỗi" là "Lỗi" nhảy lên đầu, dòng dưới con trỏ đổi chỗ).
+- Thêm điều kiện mở phần sửa từ chip mới (mục 1), không còn che hàng chip. Phần sửa rộng (khoảng ngày) mở về phía
+  có chỗ trong vùng nội dung: từ mép trái chip nếu vừa, không thì kết thúc ở mép phải chip, nên không tràn sang thanh
+  bên.
+- "Không là" cho Kết quả và các trường chọn nhiều của Nhật ký, Người dùng, Lời mời, Lịch sử gửi: không thêm, vì API của
+  các trang đó chỉ nhận danh sách giá trị để gồm vào (`results`, `actions`, `roleScope`/`role`...), không có tham số
+  loại trừ. Trang nào API nhận `notIn` (chứng từ) hoặc lọc ngay trên trình duyệt (Loại thông báo) thì đã có ô phép so
+  sánh "là"/"không là".
 
 #### Lịch chọn ngày và khoảng ngày
 
@@ -373,11 +412,15 @@ Một thành phần dùng chung (`client/components/date-range-panel.tsx`) cho l
 `DateRangePanel` (khoảng), `DayPanel` (một ngày), `DateRangeField` (ô khoảng ngày đứng riêng, như Nhật ký đổi quyền);
 `DatePicker` cũ (Đánh số chứng từ) mở `DayPanel`.
 
-1. **Khoảng có sẵn bên trái** (trên điện thoại: ba cột phía trên), chia "Đã qua", "Hiện tại" (và "Sắp tới" với trường
-   hạn). Bấm là áp ngay và giữ tên khoảng trên URL (`last30days`); mục đang chọn tô nền nhạt màu chính.
+1. **Khoảng có sẵn bên trái**, chia "Đã qua", "Hiện tại" (và "Sắp tới" với trường hạn). Dưới 640px là một dòng nút
+   cuộn ngang, không có tiêu đề nhóm, để ô ngày và lưới lịch thấy ngay khi mở (trước là lưới ba cột năm dòng chiếm hết
+   chỗ, ảnh `op-phone-09`). Bấm là áp ngay và giữ tên khoảng trên URL (`last30days`); mục đang chọn tô nền nhạt màu
+   chính.
 2. **Hai ô gõ "Từ ngày", "Đến ngày"** có nhãn, gõ theo thứ tự ngày của ngôn ngữ (dd/mm/yyyy với tiếng Việt), áp khi
-   Enter hoặc rời ô. Gõ ngày hợp lệ thì lịch nhảy tới tháng đó. Gõ sai thì dưới ô ghi "Gõ ngày theo dạng dd/mm/yyyy";
-   ngày cuối trước ngày đầu thì dưới ô "Đến ngày" ghi "Ngày cuối đang trước ngày đầu" và không áp.
+   Enter hoặc rời ô. Gõ ngày hợp lệ và được nhận thì lịch nhảy tới tháng đó. Gõ sai dạng thì dưới ô ghi "Gõ ngày theo
+   dạng dd/mm/yyyy". Ngày làm khoảng chạy ngược (cuối trước đầu) thì ô giữ nguyên chữ vừa gõ, dưới chính ô đó ghi
+   "Ngày cuối đang trước ngày đầu", không áp (chip giữ giá trị cũ) và lịch đứng yên; gõ lại đúng thì hết lỗi và áp.
+   Trước đây ô quay về ngày cũ mà vẫn viền đỏ, còn lịch nhảy tới tháng của ngày sai (ảnh `op-desktop-11`).
 3. **Lịch hai tháng** khi đủ chỗ (chuột từ 1024px, ngón tay từ 1280px), một tháng khi không đủ (1024 cảm ứng, 768, 390).
    Tháng bên phải là tháng hiện tại (hoặc tháng của ngày cuối khoảng). Tuần bắt đầu thứ Hai, tên thứ dạng ngắn.
 4. **Chọn trên lịch:** lần bấm đầu là ngày đầu, lần hai là ngày cuối (bấm ngược thứ tự cũng được). Giữa hai lần, rê
@@ -396,12 +439,12 @@ hàng ‹ › riêng (cao 32px, cách bảng 4px) chen giữa, nên tìm kiếm 
 
 Quy tắc (2026-11-22):
 
-1. Thanh công cụ, hàng chip và bảng cách nhau đúng 12px (`gap-3`) ở mọi cỡ màn hình. Trong thanh công cụ các nút cách
-   nhau 8px.
+1. Thanh công cụ (cùng các chip trong đó) và bảng cách nhau đúng 12px (`gap-3`) ở mọi cỡ màn hình. Trong thanh công
+   cụ các nút và chip cách nhau 6px, ‹ › cách phần còn lại 8px.
 2. Nút ‹ › cuộn cột nằm cuối hàng tìm kiếm, bên phải; không có hàng riêng. Trang không có thanh công cụ mới để chúng
    trên bảng.
-3. Không có điều kiện thì không có hàng chip, nên thêm chip đầu tiên chỉ chèn một hàng cách đều 12px, bảng không nhảy
-   khoảng khác.
+3. Chip nằm trong hàng tìm kiếm, nên thêm chip đầu tiên không đẩy bảng xuống khi hàng còn chỗ; hàng đầy thì xuống
+   dòng, bảng vẫn cách 12px.
 
 Đo sau khi sửa trên site thật (1440, 1024, 768, 390): thanh công cụ cách bảng 12px trên Nhật ký, Người dùng, Lời mời,
 Tổ chức, Việc nền, Lịch sử gửi; ‹ › nằm trong hàng tìm kiếm (Nhật ký 1440, Việc nền 768); không trang nào cuộn ngang.

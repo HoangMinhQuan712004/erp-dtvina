@@ -10,7 +10,7 @@ import type { ReactElement } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { addFilter, chipTexts } from './filter-chips.js';
+import { addFilter, chipTexts, openChip } from './filter-chips.js';
 import AuditEventDetail from '../../client/pages/settings/audit/event-detail.js';
 import AuditEventsPage from '../../client/pages/settings/audit/events.js';
 import AuditRetentionPage from '../../client/pages/settings/audit/retention.js';
@@ -363,6 +363,27 @@ describe('audit trail', () => {
       from: undefined,
       to: undefined,
     });
+  });
+
+  it('keeps the order of the values while ticking them, and puts the ticked ones first when the chip opens again', async () => {
+    const user = userEvent.setup();
+    const { table } = await renderEvents('/settings/audit/events', () =>
+      page([event('e1')]),
+    );
+    await within(table).findAllByText('Sign in');
+    const names = (editor: HTMLElement) =>
+      within(editor)
+        .getAllByRole('option')
+        .map((option) => option.textContent?.trim());
+    const editor = await addFilter('Result', user);
+    const before = names(editor);
+    const last = before.at(-1)!;
+    // A tick never moves the row under the pointer (operate.mjs, steps 4 and 5).
+    await user.click(within(editor).getByRole('option', { name: last }));
+    expect(names(editor)).toEqual(before);
+    await user.click(within(editor).getByRole('button', { name: 'Done' }));
+    const again = await openChip(/Result/u, user);
+    expect(names(again)[0]).toBe(last);
   });
 
   it('filters by result as a condition, removes it from its chip and sorts from the headers', async () => {

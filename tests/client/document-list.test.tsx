@@ -313,12 +313,14 @@ describe('document list page', () => {
     await renderAt();
     const before = sentFilters().length;
     await addFilter('Amount', user);
-    expect(chipTexts()).toEqual([]);
+    // The new chip shows its field while its editor is open, and nothing is sent.
+    expect(chipTexts()).toEqual(['Amount']);
     // Closed without a value: dropped.
     await user.keyboard('{Escape}');
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
+    expect(chipTexts()).toEqual([]);
 
     const editor = await addFilter('Product', user);
     await user.type(

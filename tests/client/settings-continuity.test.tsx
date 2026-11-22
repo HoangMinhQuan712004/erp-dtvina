@@ -219,7 +219,10 @@ it('uses role labels and paired server filters, retaining the source and orderin
       }),
     }),
   );
-  await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  // One condition: its chip's × clears it ("Clear filters" follows the chips only from two, table.md 2026-11-22).
+  await userEvent.click(
+    screen.getByRole('button', { name: /^Remove filter: Role/u }),
+  );
   await waitFor(() =>
     expect(screen.getByTestId('location').textContent).not.toContain(
       'roleScope=',

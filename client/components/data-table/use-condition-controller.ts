@@ -78,7 +78,21 @@ export function useConditionController(conditions?: DataTableConditions) {
     seen: appliedKey,
     written: appliedKey,
   }));
+  // "Filter"'s list of fields is open.
   const [open, setOpen] = useState(false);
+  // The condition whose chip has its editor open: a new one stays here, unsent and with its chip, until it has a value.
+  const [editingId, setEditingId] = useState<string>();
+  const editingRef = useRef<string | undefined>(undefined);
+  const setEditing = useCallback((id: string | undefined) => {
+    editingRef.current = id;
+    setEditingId(id);
+  }, []);
+  // How the last press in a filter popover came, so an editor opened by a pick knows whether a finger started it.
+  const pointerRef = useRef('');
+  const notePointer = useCallback((type: string) => {
+    pointerRef.current = type;
+  }, []);
+  const lastPointer = useCallback(() => pointerRef.current, []);
   let current = state;
   if (appliedKey !== state.seen) {
     // The applied conditions changed: by this controller's own write (its rows stay), or elsewhere.
@@ -132,13 +146,18 @@ export function useConditionController(conditions?: DataTableConditions) {
     [commit],
   );
   const clear = useCallback(() => commit([]), [commit]);
-  /** Drops the conditions still missing a value, when their editor closes: an unfinished condition is never kept. */
+  /**
+   * Drops the conditions still missing a value, when their editor closes: an unfinished condition is never kept. The one
+   * whose editor is open stays.
+   */
   const prune = useCallback(() => {
-    const kept = rowsRef.current.filter((row) =>
-      isComplete(
-        row,
-        fieldsRef.current.find((entry) => entry.name === row.field),
-      ),
+    const kept = rowsRef.current.filter(
+      (row) =>
+        row.id === editingRef.current ||
+        isComplete(
+          row,
+          fieldsRef.current.find((entry) => entry.name === row.field),
+        ),
     );
     if (kept.length !== rowsRef.current.length) commit(kept);
   }, [commit]);
@@ -150,6 +169,10 @@ export function useConditionController(conditions?: DataTableConditions) {
     count: applied.length,
     open,
     setOpen,
+    editing: editingId,
+    setEditing,
+    notePointer,
+    lastPointer,
     addField,
     update,
     remove,

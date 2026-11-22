@@ -115,7 +115,11 @@ const CALENDAR_COMPONENTS: ComponentProps<typeof Calendar>['components'] = {
   DayButton: FocusingDayButton,
 };
 
-/** A typed day: shows the day in the viewer's order and takes one typed in it, on Enter or when it loses focus. */
+/**
+ * A typed day: shows the day in the viewer's order and takes one typed in it, on Enter or when it loses focus. When the
+ * owner refuses a typed day (`onCommit` answers `false`, with the reason in `error`), the box keeps what was typed and
+ * the reason, and nothing applies; the box shows the value again once the owner drops the reason.
+ */
 function DayInput({
   label,
   value,
@@ -124,27 +128,35 @@ function DayInput({
 }: {
   readonly label: string;
   readonly value: Date | undefined;
-  readonly onCommit: (date: Date | undefined) => void;
-  /** A problem with the range this day belongs to, shown under the box. */
+  /** Answers `false` to refuse the day; the reason comes back as `error`. */
+  readonly onCommit: (date: Date | undefined) => boolean | void;
+  /** Why the typed day was refused, shown under the box. */
   readonly error?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const { format, parse, pattern } = useDayFormat();
   const shown = value ? format(value) : '';
-  const [text, setText] = useState<{ base: string; typed: string }>();
-  const typed = text && text.base === shown ? text.typed : shown;
+  const [text, setText] = useState<{
+    base: string;
+    typed: string;
+    refused?: boolean;
+  }>();
+  // What was typed stays while it is being edited, or while its refusal stands.
+  const typed =
+    text && text.base === shown && (!text.refused || error)
+      ? text.typed
+      : shown;
   const invalid = typed.trim() !== '' && !parse(typed);
   const message = invalid ? t('dateRange.invalid', { pattern }) : error;
   const id = useId();
   const commit = () => {
-    if (typed === shown) return;
-    if (typed.trim() === '') onCommit(undefined);
-    else {
-      const date = parse(typed);
-      if (date) onCommit(date);
-      else return;
-    }
-    setText(undefined);
+    // While a refusal stands, even the applied day typed again goes back to the owner, which then drops the reason.
+    if (typed === shown && !error) return;
+    const date = typed.trim() === '' ? undefined : parse(typed);
+    if (typed.trim() !== '' && !date) return;
+    if (onCommit(date) === false)
+      setText({ base: shown, typed, refused: true });
+    else setText(undefined);
   };
   return (
     <div className='flex min-w-0 flex-col gap-1'>
@@ -241,7 +253,11 @@ export function DateRangePanel({
     const start = new Date(last.getFullYear(), last.getMonth() - 1, 1);
     return applied.from && applied.from < start ? applied.from : start;
   });
-  const [rangeError, setRangeError] = useState<string>();
+  // A typed end refused because the range would run backwards: which box, and why.
+  const [rangeError, setRangeError] = useState<{
+    end: 'from' | 'to';
+    message: string;
+  }>();
   const pick = (day: Date) => {
     setRangeError(undefined);
     if (!start) {
@@ -253,11 +269,17 @@ export function DateRangePanel({
     setHover(undefined);
     onRange(dayKey(first), dayKey(last));
   };
-  const typedEnd = (end: 'from' | 'to', date: Date | undefined) => {
+  /** A typed end; refused (`false`) when the range would end before it starts: nothing applies, the calendar stays. */
+  const typedEnd = (end: 'from' | 'to', date: Date | undefined): boolean => {
     const next = {
       from: end === 'from' ? date : (start ?? applied.from),
       to: end === 'to' ? date : start ? undefined : applied.to,
     };
+    if (next.from && next.to && next.to < next.from) {
+      setRangeError({ end, message: t('dateRange.endBeforeStart') });
+      return false;
+    }
+    setRangeError(undefined);
     // The calendar follows a typed day: its month on the left, or on the right for the end with two months.
     if (date)
       setMonth(
@@ -265,14 +287,10 @@ export function DateRangePanel({
           ? new Date(date.getFullYear(), date.getMonth() - 1, 1)
           : date,
       );
-    if (next.from && next.to && next.to < next.from) {
-      setRangeError(t('dateRange.endBeforeStart'));
-      return;
-    }
-    setRangeError(undefined);
     setStart(undefined);
     if (next.from && next.to) onRange(dayKey(next.from), dayKey(next.to));
     else if (next.from) setStart(next.from);
+    return true;
   };
   const preview = (day: Date) =>
     Boolean(
@@ -294,11 +312,13 @@ export function DateRangePanel({
         <div
           role='group'
           aria-label={t('dateRange.presets')}
-          className='grid grid-cols-3 gap-1 border-b p-2 sm:flex sm:w-40 sm:shrink-0 sm:flex-col sm:overflow-y-auto sm:border-r sm:border-b-0'
+          // Below 640px one row that scrolls sideways, without the group titles, so the typed days and the calendar
+          // are in view as the popover opens; from 640px a column on the left.
+          className='flex gap-1 overflow-x-auto overscroll-x-contain border-b p-2 sm:w-40 sm:shrink-0 sm:flex-col sm:overflow-x-visible sm:overflow-y-auto sm:border-r sm:border-b-0'
         >
           {presets.map((group) => (
             <div key={group.key} className='contents'>
-              <p className='col-span-3 px-2 pt-1 text-xs font-medium text-muted-foreground'>
+              <p className='hidden px-2 pt-1 text-xs font-medium text-muted-foreground sm:block'>
                 {group.label}
               </p>
               {group.items.map((item) => {
@@ -310,7 +330,7 @@ export function DateRangePanel({
                     size='sm'
                     aria-pressed={active}
                     className={cn(
-                      'h-8 justify-start px-2 font-normal pointer-coarse:h-11',
+                      'h-8 shrink-0 justify-start px-2 font-normal max-sm:border max-sm:border-input pointer-coarse:h-11',
                       active &&
                         'bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary',
                     )}
@@ -344,12 +364,13 @@ export function DateRangePanel({
             label={t('dateRange.from')}
             value={start ?? applied.from}
             onCommit={(date) => typedEnd('from', date)}
+            error={rangeError?.end === 'from' ? rangeError.message : undefined}
           />
           <DayInput
             label={t('dateRange.to')}
             value={start ? undefined : applied.to}
             onCommit={(date) => typedEnd('to', date)}
-            error={rangeError}
+            error={rangeError?.end === 'to' ? rangeError.message : undefined}
           />
         </div>
         <Calendar

@@ -684,6 +684,9 @@ export function DataTable<TData, TValue = unknown>({
     rows.length > 0 && (state === 'ready' || state === 'refresh-failed');
   const chipsShown = conditions !== undefined && conditionController.count > 0;
   const emptyBlock = !showRows && state !== 'loading';
+  // Nothing matches the applied filter: the message and its "Clear filters" stand on the page, with no frame or line
+  // around them (owner, 2026-11-22).
+  const filteredEmpty = emptyBlock && (state === 'no-results' || chipsShown);
   const hasToolbar = Boolean(
     toolbar ||
     hasStateActions ||
@@ -979,70 +982,81 @@ export function DataTable<TData, TValue = unknown>({
     // thanh công cụ và bảng", 2026-11-22).
     <div className={cn('flex flex-col gap-3', className)}>
       {hasToolbar ? (
-        // One row on every width (mobile.md M4.1): the search box takes the remaining width, then "Filter" and the
-        // phone's Sort button, and the column scroll buttons at the end; the chips of the applied conditions wrap onto
-        // a row of their own, which is not there while none applies.
-        <div
-          data-slot='data-table-toolbar'
-          className='flex flex-wrap items-center gap-2'
-        >
-          {search !== undefined ? (
-            <div className='flex min-w-0 flex-1 basis-40 md:max-w-sm'>
-              {search}
-            </div>
-          ) : null}
-          {conditions === undefined ? null : (
-            <DataTableFilterButton controller={conditionController} />
-          )}
-          {phoneSort ? (
-            <DataTableSortMenu
-              table={table}
-              compact
-              getColumnLabel={phoneSort}
+        // One row on every width (mobile.md M4.1): the search box, "Filter", the phone's Sort button and the host's
+        // extras, then the chips of the applied conditions; the row wraps when they do not fit, each new line flush
+        // with the search box. The column scroll buttons stay at the top right, out of the wrapping part
+        // (owner, 2026-11-22: light chips on the toolbar's row, docs/design/table.md "Lọc nâng cao").
+        <div data-slot='data-table-toolbar' className='flex items-start gap-2'>
+          <div
+            data-slot='data-table-toolbar-main'
+            // Chips 6px apart; under a finger 16px between lines, so the 44px presses of two lines do not overlap.
+            className='flex min-w-0 flex-1 flex-wrap items-center gap-1.5 pointer-coarse:gap-y-4'
+          >
+            {search !== undefined ? (
+              <div
+                className={cn(
+                  'flex min-w-0 flex-1 basis-40 md:max-w-sm',
+                  // With conditions the box keeps one width on a desktop, so the chips do not resize it.
+                  conditions !== undefined && 'md:w-60 md:flex-none',
+                )}
+              >
+                {search}
+              </div>
+            ) : null}
+            {conditions === undefined ? null : (
+              <DataTableFilterButton controller={conditionController} />
+            )}
+            {phoneSort ? (
+              <DataTableSortMenu
+                table={table}
+                compact
+                getColumnLabel={phoneSort}
+              />
+            ) : null}
+            {toolbar?.(table)}
+            {conditions === undefined ? null : (
+              <DataTableFilterChips
+                controller={conditionController}
+                // The host's own "clear" covers its search and conditions together; without one, the conditions go
+                // here.
+                onClear={() => {
+                  clearFilters();
+                  if (!onClearFilters) conditionController.clear();
+                }}
+              />
+            )}
+            {summary != null ? (
+              <span
+                data-slot='data-table-summary'
+                className='ml-auto hidden text-sm text-muted-foreground md:inline'
+              >
+                {summary}
+              </span>
+            ) : null}
+            <ListFeedbackActions
+              state={state}
+              // With chips on show, × and their "Clear filters" are the page's way to clear (owner, 2026-11-22: three
+              // clear buttons for one job); the empty state keeps its own.
+              onClear={
+                !chipsShown && (columnFilters.length > 0 || onClearFilters)
+                  ? clearFilters
+                  : undefined
+              }
+              filtered={clearsWithResults}
+              onRetry={onRetry}
+              busy={loading}
             />
-          ) : null}
-          {toolbar?.(table)}
-          {summary != null ? (
-            <span
-              data-slot='data-table-summary'
-              className='ml-auto hidden text-sm text-muted-foreground md:inline'
-            >
-              {summary}
-            </span>
-          ) : null}
-          <ListFeedbackActions
-            state={state}
-            // With chips on show, their "Clear filters" is the page's one way to clear (owner, 2026-11-22: three
-            // clear buttons for one job); the empty state keeps its own.
-            onClear={
-              !chipsShown && (columnFilters.length > 0 || onClearFilters)
-                ? clearFilters
-                : undefined
-            }
-            filtered={clearsWithResults}
-            onRetry={onRetry}
-            busy={loading}
-          />
-          {/* Moving the columns of a table wider than its place sits at the end of the toolbar, not on a row of its
-              own above the table (owner, 2026-11-22). */}
+          </div>
+          {/* Moving the columns of a table wider than its place sits at the end of the toolbar's first line, not on a
+              row of its own above the table (owner, 2026-11-22). */}
           {!cards && !emptyBlock && (scrollable.back || scrollable.forward) ? (
             <ScrollButtons
-              className='ml-auto'
+              className='h-9 shrink-0 items-center'
               back={scrollable.back}
               forward={scrollable.forward}
               onScroll={scrollColumns}
             />
           ) : null}
-          {conditions === undefined ? null : (
-            <DataTableFilterChips
-              controller={conditionController}
-              // The host's own "clear" covers its search and conditions together; without one, the conditions go here.
-              onClear={() => {
-                clearFilters();
-                if (!onClearFilters) conditionController.clear();
-              }}
-            />
-          )}
         </div>
       ) : null}
       {cards ? (
@@ -1053,7 +1067,7 @@ export function DataTable<TData, TValue = unknown>({
           />
           {showFeedback ? (
             <div
-              className='rounded-lg border'
+              className={cn(!filteredEmpty && 'rounded-lg border')}
               style={
                 reserving && reserved.body > 0
                   ? { height: reserved.body }
@@ -1149,7 +1163,10 @@ export function DataTable<TData, TValue = unknown>({
             // No rows to show: the feedback alone, without the column heads, so a table wider than its place neither
             // scrolls sideways nor shows heads cut at the edge (owner's screenshot, 2026-11-22). The table comes back
             // with its columns scrolled to the start.
-            <div data-slot='data-table-feedback' className='border-t'>
+            <div
+              data-slot='data-table-feedback'
+              className={cn(!filteredEmpty && 'border-t')}
+            >
               <TableFeedback
                 emptyState={emptyState}
                 noResultsState={noResultsState}

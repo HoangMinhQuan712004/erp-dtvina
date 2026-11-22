@@ -590,6 +590,12 @@ it('filters the users list by one role from the Filter menu, kept on the URL as 
   );
   await user.keyboard('{Escape}');
   expect(chipTexts()).toEqual(['Role Finance team']);
-  await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+  // One condition: its × clears it, and no "Clear filters" follows the chip.
+  expect(
+    screen.queryByRole('button', { name: 'Clear filters' }),
+  ).not.toBeInTheDocument();
+  await user.click(
+    screen.getByRole('button', { name: 'Remove filter: Role: Finance team' }),
+  );
   await waitFor(() => expect(lastList().role).toBeUndefined());
 });

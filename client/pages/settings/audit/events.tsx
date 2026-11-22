@@ -710,13 +710,14 @@ export default function AuditEventsPage(): ReactElement {
     return [
       <span
         key={key}
-        className='inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-muted pr-1 pl-2.5 text-sm'
+        // The same light chip as the filter's conditions (table.md, 2026-11-22).
+        className='inline-flex h-7 items-center gap-0.5 rounded-md bg-accent pr-1 pl-2.25 text-[13px]'
       >
-        <span className='max-w-56 truncate'>{text}</span>
+        <span className='max-w-56 truncate font-medium'>{text}</span>
         <Button
           variant='ghost'
           size='icon-xs'
-          className='text-muted-foreground'
+          className='relative size-5 text-muted-foreground hover:bg-primary/15 pointer-coarse:w-11 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3'
           aria-label={t('audit.linkFilters.remove', { name: text })}
           onClick={() => removeLink(key)}
         >

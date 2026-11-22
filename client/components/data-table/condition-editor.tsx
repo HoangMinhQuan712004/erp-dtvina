@@ -161,11 +161,20 @@ function ChoiceList({
         .map((option) => option.value);
   const showMe =
     field.me && (!query.trim() || matchesText(t('dataTable.filter.me'), query));
-  // Ticked values lead the list, so what is picked is in view and can be unticked.
-  const picked = value.filter(
-    (item) => !query.trim() || matchesText(labelOf(item), query),
-  );
-  const items = [...new Set([...(showMe ? [ME] : []), ...picked, ...choices])];
+  // The values ticked when the editor opened lead the list, so what is picked is in view and can be unticked. The order
+  // then holds while the editor is open: a tick never moves the row under the pointer. A value ticked meanwhile that
+  // the current choices lack (found by an earlier search) follows them.
+  const [lead] = useState(() => value);
+  const shown = (item: string) =>
+    !query.trim() || matchesText(labelOf(item), query);
+  const items = [
+    ...new Set([
+      ...(showMe ? [ME] : []),
+      ...lead.filter(shown),
+      ...choices,
+      ...value.filter(shown),
+    ]),
+  ];
   const searchable = Boolean(source) || (field.options?.length ?? 0) > 7;
   const loading = Boolean(source) && found?.query !== query && !failed;
   const one = field.maxChoices === 1;
