@@ -596,8 +596,9 @@ về dashboard (tách loại vận hành và phân tích). Không xem được: 
   của `RowActions` trong `.agents/rules/components.md`.
 - Chọn nhiều dòng theo ERPNext (mục "Chọn nhiều dòng"): ô chọn ở đầu dòng, Shift để chọn cả đoạn, "N mục đã chọn" thay
   hàng tiêu đề, nút chính thành menu thao tác hàng loạt theo quyền; bảng không có thao tác hàng loạt thì không có ô chọn.
-- Lọc nâng cao (2026-11-21): bảy điểm của mục "Lọc nâng cao", chưa làm.
-- Tìm trong danh sách (2026-11-21): bảy điểm của mục "Tìm trong danh sách", chưa làm. Chủ dự án chốt luôn các điểm
+- Lọc nâng cao (2026-11-21): bảy điểm của mục "Lọc nâng cao"; đã làm ở giai đoạn 6g và 6i, giao diện làm lại thành chip
+  ngày 2026-11-22.
+- Tìm trong danh sách (2026-11-21): bảy điểm của mục "Tìm trong danh sách"; đã làm ở giai đoạn 6h và 6i. Chủ dự án chốt luôn các điểm
   agent đề xuất thêm khi viết: cột `searchText` bỏ dấu ghi lại trong cùng transaction, trường thuộc nhóm thông tin không
   được tìm, thời gian chờ ngừng gõ 300ms.
 - Số liệu trên trang danh sách (2026-11-22): bỏ hàng thẻ số; mỗi con số đi qua bốn bước của mục "Số liệu trên trang

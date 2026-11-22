@@ -78,7 +78,8 @@ thông báo, Scheduler, audit outbox, mutation receipts) vẫn gọi `getJobExec
   được).
 - Mỗi lần chạy lại ghi vào audit: action `jobs.retry`, object type `jobs.backend`, module audit mới `jobs` trong System
   settings.
-- `config.yml` không đổi trong phiên làm plugin. Bật Redis là việc của phiên chính sau khi rà soát; khối cấu hình ở
+- `config.yml` không đổi trong phiên làm plugin; phiên chính bật Redis sau khi rà soát (app dev chạy trên Redis từ
+  2026-11-22, xem [Kiểm thật sau khi bật](#kiểm-thật-sau-khi-bật-2026-11-22)). Khối cấu hình ở
   [.agents/rules/redis-plugins.md](../../.agents/rules/redis-plugins.md).
 
 ### Kiểm thử
@@ -122,10 +123,10 @@ worker hay việc hỏng để chạy lại, kèm cách chọn redis (`jobs.defa
 
 ### Trạng thái giao (2026-11-21)
 
-Plugin xong và đã đăng ký trong `server/plugins.ts` (vẫn chạy memory). Trang client đã nằm trong `client/` và chuỗi
-dịch đã gộp vào `client/locales/` (en-US, zh-CN, vi-VN). Route và provider server vẫn ở
-`storage/ui-workflow/redis-plugins/jobs/app-staging/` chờ phiên chính chuyển vào, vì mỗi lần lưu file mà dev server
-đang import làm nó khởi động lại. Khi chưa mount, trang thật hiện lỗi tải; test trang dùng page harness và trả lời giả.
+Plugin xong và đã đăng ký trong `server/plugins.ts`. Trang client ở `client/pages/settings/background-jobs/`, chuỗi
+dịch trong `client/locales/` (en-US, zh-CN, vi-VN). Lúc giao, route và provider server còn để ở
+`storage/ui-workflow/redis-plugins/jobs/app-staging/`; phiên chính đã chuyển vào (`server/routes/background-jobs.ts`,
+`server/providers/background-jobs.ts`, commit `cc71a65`, 2026-11-22) và bật backend `redis` trong `config.yml`.
 
 ## Concurrency trên Redis (`@erp2/app-plugin-concurrency-redis`)
 
@@ -239,7 +240,7 @@ Chỉ có một Redis. Redlock cần từ ba master độc lập trở lên, th�
 ### Ranh giới
 
 - Plugin sở hữu adapter, kiểm cấu hình, Skill `erp2-app-plugin-concurrency-redis`. Không có route, trang hay quyền.
-- `config.yml` không đổi trong phiên làm plugin. Bật Redis là việc của phiên chính; khối cấu hình ở
+- `config.yml` không đổi trong phiên làm plugin; phiên chính bật Redis ngày 2026-11-22. Khối cấu hình ở
   [.agents/rules/redis-plugins.md](../../.agents/rules/redis-plugins.md).
 
 ## Realtime trên Redis (`@erp2/app-plugin-realtime-redis`)
@@ -297,10 +298,10 @@ Package `packages/app-plugin-realtime-redis/`, chỉ có phần Server. Provider
 
 ### Ranh giới
 
-- Session đăng nhập nằm trong caching service (`createAuthStorage` của plugin authentication), mà `@nocobase/caching`
-  chỉ có driver memory. Vì vậy session chỉ tồn tại ở process đã đăng nhập: nhiều replica cần sticky routing (WebSocket
-  và HTTP của một trình duyệt về cùng replica) cho tới khi có driver caching dùng chung. Đây là giới hạn vận hành, không
-  phải lỗi của broker.
+- Lúc làm plugin, session đăng nhập nằm trong caching service (`createAuthStorage` của plugin authentication), mà
+  `@nocobase/caching` chỉ có driver memory, nên nhiều replica cần sticky routing. Nay app đặt
+  `auth.session.storeSessionInDatabase: true`, phiên nằm trong database và không cần sticky cho phiên nữa (xem
+  [Kiểm thật sau khi bật](#kiểm-thật-sau-khi-bật-2026-11-22)).
 - Chỉ test Redis standalone; Sentinel và Cluster chưa kiểm.
 - Bật: đăng ký plugin trong `server/plugins.ts` (mọi replica), có thể đổi `server/config/realtime.ts` sang
   `defineRealtimeRedisConfig()`, rồi trong `config.yml`:

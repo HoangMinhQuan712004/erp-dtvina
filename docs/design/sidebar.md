@@ -286,7 +286,7 @@ Mã: `client/layouts/components/notification-bell.tsx`, gắn qua `HeaderActions
 - Cài đặt hệ thống đứng đầu danh sách phân hệ như "Thiết lập" của Frappe, không xuống đáy thanh icon.
 - Tài liệu chỉ bàn khung thiết kế, không phụ thuộc danh sách phân hệ. Tên phân hệ, danh mục và chứng từ trong sơ đồ chỉ là chỗ
   giữ chỗ.
-- Tìm kiếm chung (2026-11-21): bảng lệnh Ctrl+K và trang kết quả `/search` theo mục "Tìm kiếm chung", chưa làm. Chủ dự
+- Tìm kiếm chung (2026-11-21): bảng lệnh Ctrl+K và trang kết quả `/search` theo mục "Tìm kiếm chung"; đã làm ở giai đoạn 6l. Chủ dự
   án chốt luôn các điểm agent đề xuất thêm khi viết: danh sách gần đây lưu trong trình duyệt theo từng người dùng, mỗi
   loại chứng từ có giới hạn thời gian và nhóm quá giờ ghi là chưa tải xong, 200ms và tối thiểu 2 ký tự trong bảng lệnh,
   tối đa 8 kết quả trong bảng lệnh và 5 kết quả mỗi loại.

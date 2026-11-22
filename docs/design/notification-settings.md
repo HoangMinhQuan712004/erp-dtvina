@@ -1,11 +1,13 @@
 # Cài đặt thông báo
 
-Trạng thái: **bản thiết kế, chờ chủ dự án duyệt** (2026-11-22). Chưa đụng code. Làm khi chủ dự án nói "làm đi".
+Trạng thái: đã làm cả server và giao diện (2026-11-22, commit `554870d`, bổ sung ở `fb4fa04`): module Cài đặt hệ
+thống › Thông báo với ba tab Loại thông báo, Kênh gửi, Lịch sử gửi. Chỗ cụ thể hơn hoặc khác bản thiết kế ở
+[Đã làm](#đã-làm-2026-11-22).
 
 Chủ dự án yêu cầu (2026-11-22): làm lại giao diện trang "Quản lý thông báo" vì không ưng; trang phải cấu hình được; có
 cách gửi thử thông báo; bật, tắt được từng kênh Hộp thư (in-app), thông báo đẩy (web push) và email.
 
-## Hiện trạng
+## Hiện trạng trước khi làm (2026-11-22)
 
 - Trang ở Cài đặt hệ thống → Quản lý thông báo chỉ có một tab "Mẫu thông báo". Đó là block chỉ đọc của plugin
   notification: lưới thẻ theo danh mục, mỗi thẻ có tên, câu mô tả và các chip tên kênh tiếng Anh ("in-app",
@@ -370,7 +372,15 @@ không gọi server mỗi phím gõ.
 và `…/templates/:templateId` chuyển sang địa chỉ mới. Hai tab đầu cần `settings notification.settings read`, tab lịch
 sử cần `page:notification.logs access`.
 
-## Đã làm ở server (2026-11-22)
+## Đã làm (2026-11-22)
+
+Code: server ở `server/notification-settings/` (`service.ts`, `content.ts`, `history.ts`), route
+`server/routes/notification-settings.ts`, provider `server/providers/notification-settings.ts`, migration
+`202611221300_create_notification_settings`; giao diện ở `client/pages/settings/notifications/`. Các notifier của duyệt,
+phân việc, trang chứng từ và Excel đọc công tắc và nội dung đã sửa qua service này. Trang "Mẫu thông báo" cũ của plugin
+không còn là tab: địa chỉ cũ `/settings/notifications/templates` và `…/templates/:templateId` chuyển sang ma trận hoặc
+ngăn của loại cùng mã (`legacy.tsx`). Test: `tests/server/notification-settings*.test.ts`,
+`tests/client/notification-settings.test.tsx`.
 
 Khác hoặc cụ thể hơn bản thiết kế ở trên:
 

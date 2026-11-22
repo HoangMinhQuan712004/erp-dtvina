@@ -1,14 +1,22 @@
 # Nền tảng và vận hành
 
-Trạng thái: đã làm (giai đoạn 2, 2026-11-21; chỗ đi khác ở [build-decisions.md](build-decisions.md)). Những quyết định kỹ thuật dùng chung cho mọi phân hệ, rút ra khi rà các plugin và gói đã
-cài (2026-11-21).
+Trạng thái: đã làm (giai đoạn 2, 2026-11-21; chỗ đi khác ở [build-decisions.md](build-decisions.md)); cập nhật
+2026-11-23 theo code: Redis, HTTPS, Excel, tệp đính kèm. Những quyết định kỹ thuật dùng chung cho mọi phân hệ, rút ra
+khi rà các plugin và gói đã cài (2026-11-21).
 
 ## Máy chủ và cơ sở dữ liệu
 
-- Chạy **một máy chủ**. Hàng việc nền, realtime, khoá và bộ nhớ đệm của bản hiện có chỉ chạy trong một tiến trình
-  (`server/config/jobs.ts`, `queue.ts`, `caching.ts`). Muốn chạy nhiều máy chủ thì cần các plugin Redis bản thương mại;
-  để sau.
-- Bản chạy thật dùng **Postgres**. Hiện app dùng SQLite; khi chuyển phải đưa `@nocobase/db-postgres` vào `dependencies`.
+- Quyết định ban đầu (2026-11-21) là chạy **một máy chủ**, vì hàng việc nền, queue, realtime và khoá có sẵn chỉ chạy
+  trong một tiến trình. Sau đó app tự viết bốn plugin Redis (`packages/app-plugin-{jobs,queue,realtime,concurrency}-redis`,
+  thiết kế ở [redis-plugins.md](redis-plugins.md)) thay cho gói thương mại. App dev chạy cả bốn trên Redis từ
+  2026-11-22 (`jobs`, `queue`, `realtime`, `concurrency` trong `config.yml` chọn `redis`), và phiên đăng nhập lưu trong
+  database (`auth.session.storeSessionInDatabase`), nên đã chạy thử hai tiến trình server cùng lúc
+  ([redis-plugins.md](redis-plugins.md#kiểm-thật-sau-khi-bật-2026-11-22)). Bản chạy thật vẫn khai một tiến trình
+  (`ecosystem.config.js`); muốn chạy nhiều tiến trình thì xem mục đó.
+- Phần vẫn tính theo từng tiến trình: bộ nhớ đệm (`server/config/caching.ts`, `memory`), cây tổ chức và các cache đọc
+  lại theo thời gian, giới hạn số lần gọi.
+- Bản chạy thật dùng **Postgres**; `@nocobase/db-postgres` đã nằm trong `dependencies`. Máy dev vẫn dùng SQLite
+  (`storage/database.sqlite`), test Postgres chạy trên container riêng.
 - Mọi bảo đảm không trùng (số chứng từ, số còn lại) dựa vào giao dịch và ràng buộc của cơ sở dữ liệu, không dựa vào khoá
   trong bộ nhớ.
 
@@ -21,7 +29,8 @@ cài (2026-11-21).
 
 ## HTTPS và thông báo trình duyệt
 
-- Bản chạy thật phải có tên miền và HTTPS. Thiếu HTTPS thì thông báo trình duyệt không chạy. Địa chỉ dev hiện là HTTP.
+- Bản chạy thật phải có tên miền và HTTPS. Thiếu HTTPS thì thông báo trình duyệt không chạy. App dev đã có HTTPS qua
+  `https://erpc.superbai.io` (Caddy chuyển về `127.0.0.1:13100`; `app.publicOrigin` trong `config.yml`).
 - Thêm file manifest để iPhone (iOS 16.4 trở lên) thêm app vào Màn hình chính và nhận thông báo.
 - Email thông báo gửi qua SMTP của một hộp thư hệ thống, cấu hình trong `config.yml`.
 
@@ -40,12 +49,15 @@ cài (2026-11-21).
 
 ## Excel
 
-- Cần thêm một thư viện đọc và ghi Excel phía server, đặt trong `dependencies`. Hiện chưa có.
-- Nhập và xuất chạy nền, báo tiến độ bằng hàng việc nền sẵn có và khung `TaskProgress`.
+- Thư viện Excel phía server là `exceljs`, trong `dependencies`.
+- Nhập và xuất chạy nền, báo tiến độ bằng hàng việc nền sẵn có và khung `TaskProgress`. Đã làm ở giai đoạn 12
+  ([.agents/rules/import-export.md](../../.agents/rules/import-export.md)).
 
 ## Tệp đính kèm
 
-- Đường tải tệp của plugin File đang công khai. App phải tự chặn: chỉ người xem được chứng từ cha mới tải được tệp.
+- Đường tải tệp của plugin File công khai, nên app không dùng nó: tệp đính kèm đi qua route riêng có kiểm quyền, chỉ
+  người xem được chứng từ cha mới tải được ([.agents/rules/files.md](../../.agents/rules/files.md)). Tệp nằm ở ổ
+  `local` `/srv/erp2/files`; Caddy gửi tệp thay Node khi bật `FILE_ACCEL_REDIRECT=1` (đã bật 2026-11-22).
 
 ## Bảo mật
 
@@ -66,8 +78,18 @@ cài (2026-11-21).
 | Plugin File                      | tệp đính kèm, tệp nhập và xuất                                                                                         |
 | UI Registry                      | `approval-ui` cho Tiến trình duyệt, `comment-thread` cho Bình luận                                                     |
 
+Lúc build có ba chỗ đi khác bảng trên:
+
+- Bộ máy vòng đời giữ trạng thái và luồng chuyển; tham số có phiên bản nằm ở bảng riêng `processParameterVersions`, còn
+  hợp và giao người duyệt do app tự viết ([process.md](process.md), [approval.md](approval.md)).
+- Tiến trình duyệt và Bình luận là component của app (`client/components/approval/`,
+  `client/components/record-page/record-comments.tsx`), không lấy từ UI Registry.
+- Các lần quét định kỳ (hạn duyệt, hạn việc, nhật ký quá hạn, `auditOutbox`) chạy bằng lịch của `@nocobase/jobs`, trên
+  Redis khi backend jobs là `redis`.
+
 ## Đã chốt
 
 - Một máy chủ, Postgres khi chạy thật; gỡ luật chia sẻ và quyền mặc định; chưa có In; tắt tự đăng ký; chỉ quản trị tạo
-  API key (2026-11-21, theo đề xuất, chủ dự án không đổi).
+  API key (2026-11-21, theo đề xuất, chủ dự án không đổi). "Một máy chủ" sau đó được nới bằng plugin Redis của app,
+  xem mục Máy chủ và cơ sở dữ liệu.
 - Thông báo việc duyệt qua Hộp thư, thông báo trình duyệt và email (2026-11-21).

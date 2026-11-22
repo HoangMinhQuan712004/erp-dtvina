@@ -2,7 +2,7 @@
 
 Application-owned Redis backends live in `packages/app-plugin-*-redis/`, each a Server-only plugin with its own section here; read only the section for the service you touch. The design and its reasons are in [docs/design/redis-plugins.md](../../docs/design/redis-plugins.md). Tests use their own key prefixes and delete only their own keys; never `FLUSHALL` or `FLUSHDB` a shared Redis.
 
-The integration tests also run against a Redis with `requirepass` and TLS: the password comes from `QUEUE_REDIS_PASSWORD`, `REALTIME_REDIS_PASSWORD`, `CONCURRENCY_REDIS_PASSWORD`, and for jobs `JOBS_REDIS_URL` (`redis://:pw@host:port/db` or `rediss://`); `REDIS_TEST_TLS=1` (queue, realtime) and `CONCURRENCY_REDIS_TEST_TLS=1` turn TLS on, with a private CA in `NODE_EXTRA_CA_CERTS`. `storage/ui-workflow/redis-plugins/auth-tls/run.sh` runs all four against a disposable container. In the application itself only `QUEUE_REDIS_PASSWORD` is mapped today (`server/config/queue.ts`); realtime, concurrency and jobs read their password from `config.yml` until their factories map a variable. Sentinel and Cluster are not supported.
+The integration tests also run against a Redis with `requirepass` and TLS: the password comes from `QUEUE_REDIS_PASSWORD`, `REALTIME_REDIS_PASSWORD`, `CONCURRENCY_REDIS_PASSWORD`, and for jobs `JOBS_REDIS_URL` (`redis://:pw@host:port/db` or `rediss://`); `REDIS_TEST_TLS=1` (queue, realtime) and `CONCURRENCY_REDIS_TEST_TLS=1` turn TLS on, with a private CA in `NODE_EXTRA_CA_CERTS`. `storage/ui-workflow/redis-plugins/auth-tls/run.sh` runs all four against a disposable container. In the application every backend maps a password variable: `JOBS_REDIS_PASSWORD` and `JOBS_NOTIFICATIONS_REDIS_PASSWORD` (`server/config/jobs.ts`), `QUEUE_REDIS_PASSWORD` (`server/config/queue.ts`), `REALTIME_REDIS_PASSWORD` (`server/config/realtime.ts`, through `defineRealtimeRedisConfig`) and `CONCURRENCY_REDIS_PASSWORD` (`server/config/concurrency.ts`). The development `config.yml` selects `redis` for all four services (namespace `erp2-dev`). Sentinel and Cluster are not supported.
 
 ## Concurrency (`@erp2/app-plugin-concurrency-redis`)
 
@@ -68,7 +68,7 @@ The integration tests also run against a Redis with `requirepass` and TLS: the p
   ```
 
 - One namespace per deployment (channel `nocobase:realtime:<namespace>`); switch every replica at once. Publish after the business transaction commits; `publish` rejects while Redis is down and must not be retried blindly. After an outage the service sends `resync`, so pages reread.
-- Sessions live in the memory caching driver, so with several replicas a browser must reach the replica that signed it in (sticky routing) until sessions are shared.
+- Sessions are stored in the database (`auth.session.storeSessionInDatabase: true` in `config.yml`), so a session signed in on one replica works on every replica; sticky routing is optional (fewer WebSocket reconnects), not required. Without that setting sessions live in the memory caching driver and several replicas need sticky routing.
 - Checks: `pnpm --filter @erp2/app-plugin-realtime-redis check` and `pnpm --filter @erp2/app-plugin-realtime-redis test:redis` (disposable Docker Redis; `--shared` uses 127.0.0.1:6379 and skips the destructive cases). Test namespaces start with `erp2-test-realtime-`.
 
 ## Queue (`@erp2/app-plugin-queue-redis`)

@@ -82,7 +82,8 @@ nhìn nhãn là biết dữ liệu đến từ dự án nào, của khách hàng
 - **Cảnh báo lặp lại ở mỗi lần khởi động:**
   - `BETTER_AUTH_URL` chưa đặt. Đây là lỗi cấu hình thật, phải đặt trên máy chủ thật.
   - Hàng việc nền và khoá chỉ chạy trong một tiến trình. Đây là điều đã biết, vì đã chọn chạy một máy chủ
-    ([platform.md](platform.md)).
+    ([platform.md](platform.md)). Từ 2026-11-22 app dev chạy các phần này trên Redis
+    ([redis-plugins.md](redis-plugins.md)).
 
 ## Những việc phải làm trong app
 

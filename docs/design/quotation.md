@@ -1,6 +1,6 @@
 # Thiết kế Báo giá
 
-Trạng thái: đang bàn, chưa làm. Tài liệu này mô tả **nội dung một báo giá**: các trường, bảng dòng hàng, cách tính
+Trạng thái: đã bỏ (chủ dự án bỏ báo giá), giữ lại để tham khảo; không làm theo tài liệu này. Tài liệu này mô tả **nội dung một báo giá**: các trường, bảng dòng hàng, cách tính
 tiền, trạng thái và thao tác, bản in. Bố cục trang theo khuôn chung [record-page.md](record-page.md), bảng theo [table.md](table.md), khung điều hướng
 theo [sidebar.md](sidebar.md).
 

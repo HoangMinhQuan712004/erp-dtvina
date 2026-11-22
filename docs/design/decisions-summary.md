@@ -1,8 +1,9 @@
 # Những gì đã quyết khi build phần nền
 
 Bản tóm tắt để chủ dự án đọc một lần, viết ngày 2026-11-21 khi phần nền gần xong và cập nhật ở giai đoạn 13 cùng ngày
-khi phần nền xong. Nó gom các quyết định đáng xem từ
-[build-decisions.md](build-decisions.md) (nhật ký chi tiết, khoảng 200 KB), [build-plan.md](build-plan.md), các tài liệu
+khi phần nền xong; ngày 2026-11-23 sửa cho khớp code và thêm mục [Làm thêm ngày 2026-11-22](#làm-thêm-ngày-2026-11-22).
+Nó gom các quyết định đáng xem từ
+[build-decisions.md](build-decisions.md) (nhật ký chi tiết, khoảng 275 KB), [build-plan.md](build-plan.md), các tài liệu
 thiết kế trong thư mục này, `.agents/rules/` và các ghi chú giao diện trong `storage/ui-workflow/`. Muốn biết lý do đầy
 đủ hay số đo chi tiết của một mục thì mở đúng chỗ được dẫn. Hai nhãn dùng xuyên suốt: **Tự chốt** là chỗ agent quyết
 một điều anh/chị để ngỏ; **Khác thiết kế** là chỗ bản build đi khác tài liệu thiết kế đã duyệt.
@@ -33,6 +34,8 @@ loại giả A, B, C, D và danh mục X chỉ có trong `tests/`.
 - Ngoài kế hoạch, theo lệnh anh/chị trong ngày: Cài đặt hệ thống có sidebar tầng 2, làm lại Người dùng, Phân quyền,
   Tổ chức sau một đợt rà soát UX, ngôn ngữ hình ảnh mới cho mọi trang (đợt A1, A2), khung app cho máy tính bảng, bỏ nút
   hình viên thuốc.
+- Ngoài kế hoạch, ngày 2026-11-22: plugin Redis, cài đặt thông báo, ngăn bên phải co giãn, lọc dạng chip và các việc khác
+  ở mục [Làm thêm ngày 2026-11-22](#làm-thêm-ngày-2026-11-22).
 
 ## Log kỹ thuật và nhật ký hệ thống
 
@@ -80,8 +83,10 @@ transaction của thao tác. Thiết kế ở [audit.md](audit.md), quy tắc ch
 
 ## Nền tảng
 
-Một máy chủ, Postgres khi chạy thật, SQLite trên máy dev; cache trong bộ nhớ và bộ đếm lần gọi đều tính theo mô hình một
-tiến trình. Thiết kế ở [platform.md](platform.md).
+Postgres khi chạy thật, SQLite trên máy dev. Quyết định ban đầu là một máy chủ; từ 2026-11-22 việc nền, queue, realtime
+và khoá chạy trên Redis bằng plugin của app, phiên đăng nhập nằm trong database, nên đã chạy thử được hai tiến trình
+(mục [Làm thêm ngày 2026-11-22](#làm-thêm-ngày-2026-11-22)). Cache trong bộ nhớ và bộ đếm lần gọi vẫn tính theo từng tiến
+trình. Thiết kế ở [platform.md](platform.md).
 
 - Gỡ plugin luật chia sẻ và quyền mặc định, xoá kèm trang "Phạm vi mặc định" của template. Các file đó chỉ còn trong
   bản sao lưu `/root/jobs/backups/erp2-baseline-20261121.tar.gz`.
@@ -372,8 +377,9 @@ một phiên rà soát UX độc lập kết luận Fail (`storage/ui-workflow/u
   từng người, người bị chặn có lý do riêng.
 - Tìm người không dấu bằng chỉ mục trong bộ nhớ; đo trên 10.000 người, tìm lại 11 ms trên Postgres.
 - **Quyết định của anh/chị (2026-11-21):** không bắt người dùng đổi mật khẩu ở lần đăng nhập đầu; mục này bỏ khỏi phạm vi.
-- Còn mở: mời qua email, vì plugin Authentication không hỗ trợ (mailer đã cấu hình từ tối 2026-11-21, xem mục Quyết định
-  của anh/chị); lời mời bằng link của plugin vẫn dùng được.
+- Mời người dùng (làm tối 2026-11-21): nút "Mời" và trang con "Lời mời" ở Người dùng, nhập nhiều email, gửi qua mailer
+  `system`, có Gửi lại, Tạo link mới, Thu hồi. Đã gửi thư thật; chưa thử bấm link nhận lời mời từ hộp thư. Chi tiết ở
+  [build-decisions.md](build-decisions.md) mục "Mời người dùng".
 - Nhãn của plugin sửa bằng `overrides` trong locale của app; một khái niệm một từ ("Vai trò", "Gán vai trò", Tắt/Bật).
 - Tổ chức có ba cách xem (Cây, Sơ đồ, Bảng), chọn đơn vị thì mở trang thông tin đọc được thay cho form sửa đặt sẵn; kéo
   thả phân biệt đặt trên, đặt dưới, đưa vào trong. Màn cảm ứng không kéo thả mà dùng menu Chuyển tới, Lên, Xuống.
@@ -454,9 +460,9 @@ và số đo ở [build-decisions.md](build-decisions.md) mục "Tải lên và 
 - **Tự chốt:** giới hạn vẫn là 20 MB mỗi tệp, quản trị đổi được trong cấu hình; nâng giới hạn không làm tăng bộ nhớ.
   Không gộp tệp trùng nội dung, không tạo ảnh thu nhỏ ở server, không tải lên chia nhỏ (chỉ cần khi cho phép tệp hàng
   trăm MB).
-- **Cần anh/chị quyết:** khi chạy production có thể để Caddy tự gửi tệp (nhanh hơn nhiều, Node không phải đọc tệp). Đã
-  thử trên một Caddy riêng; muốn bật cần sửa cấu hình Caddy của site, đặt thư mục storage ở chỗ Caddy đọc được và bật
-  `FILE_ACCEL_REDIRECT=1` cho app. Chưa bật vì chưa được phép sửa Caddy.
+- Caddy tự gửi tệp: anh/chị đồng ý và đã bật ngày 2026-11-22. Ổ `local` chuyển sang `/srv/erp2/files`, app có
+  `FILE_ACCEL_REDIRECT=1`, site Caddy có khối `handle_response`; thiếu một phía thì Node tự gửi như trước. Tệp 200 MB:
+  Caddy khoảng 1,1 GB/s, Node 0,5 GB/s. Chi tiết ở [build-decisions.md](build-decisions.md) mục "Caddy tự gửi tệp".
 
 ## Gửi thông báo đẩy hàng loạt
 
@@ -476,8 +482,32 @@ số đo ở [build-decisions.md](build-decisions.md) mục "Gửi thông báo �
   cho 2.500 người); đợt duyệt thường vài người thì không đáng kể. Nếu sau này có thông báo cho cả công ty thì nên chuyển
   việc xếp hàng sang chạy nền.
 - **Cần làm khi triển khai:** khai báo một backend việc nền riêng cho thông báo, chạy 8 việc cùng lúc
-  (`config.example.yml` có mẫu); thiếu nó thì vẫn chạy nhưng lần lượt như trước. Bản vá plugin web push đã chuẩn bị, phiên
-  chính commit.
+  (`config.example.yml` có mẫu); thiếu nó thì vẫn chạy nhưng lần lượt như trước. `config.yml` dev đã có backend này
+  (`jobs.backends.notifications`, trên Redis). Bản vá plugin web push đã commit
+  (`patches/@nocobase__app-plugin-notification-web-push@0.1.0-beta.9.patch`).
+
+## Làm thêm ngày 2026-11-22
+
+Theo lệnh anh/chị trong ngày, sau khi phần nền khép lại. Mỗi mục dẫn tới tài liệu có chi tiết.
+
+- **Bốn plugin Redis của app** (`packages/app-plugin-{jobs,queue,realtime,concurrency}-redis`), thay cho gói thương mại;
+  thiết kế ở [redis-plugins.md](redis-plugins.md). App dev chọn `redis` cho cả bốn (namespace `erp2-dev`), phiên đăng
+  nhập lưu trong database. Đã chạy thử hai tiến trình: lịch quét mỗi kỳ chạy đúng một lần, việc xuất của tiến trình bị
+  giết được tiến trình kia chạy lại, Hộp thư phát chéo tiến trình. Kèm trang Cài đặt hệ thống › Việc nền (queue, worker,
+  lịch, chạy lại việc hỏng, quyền `jobs.backend`). Chưa hỗ trợ Sentinel và Cluster.
+- **Cài đặt thông báo** (Cài đặt hệ thống › Thông báo, [notification-settings.md](notification-settings.md)): ma trận bật
+  tắt từng loại trên từng kênh và công tắc chung của kênh, sửa câu chữ của từng loại (dùng cho cả ba kênh, có về mặc
+  định), gửi thử tới chính mình, lịch sử gửi lọc ở server và gửi lại lần lỗi. Thay trang "Mẫu thông báo" chỉ đọc của
+  plugin; địa chỉ cũ tự chuyển sang trang mới.
+- **Chuông thông báo** trên header, cạnh avatar: số chưa đọc, 8 tin mới nhất, đánh dấu đã đọc, mở tin trong Hộp thư.
+- **Ngăn bên phải** ([drawer.md](drawer.md)): kéo mép để co giãn, bấm đúp về mặc định, nút phóng hết cỡ, nhớ bề rộng theo
+  người và loại ngăn. Hồ sơ người dùng, đơn vị, mẫu số, định nghĩa quy trình và bản ghi chứng từ mở trong ngăn. Hết
+  khựng khi mở: bề rộng khai theo route, trang phía sau không vẽ lại.
+- **Danh sách** ([table.md](table.md)): bỏ hàng thẻ số ở mọi trang thao tác (chỉ còn ở Trang chủ và trang đầu Cài đặt
+  hệ thống), bỏ lọc sẵn, chân bảng không ghi số dòng; lọc nâng cao làm lại thành chip dưới ô tìm, một lịch khoảng ngày
+  dùng chung.
+- **Khác:** tiêu đề trang hai dòng trên header điện thoại; Database Explorer có tab cấu trúc vật lý; Trang chủ bỏ phần
+  giới thiệu của template; Caddy tự gửi tệp (mục Tải lên và tải xuống tệp); thông báo đẩy hàng loạt (mục riêng ở trên).
 
 ## Cách làm việc trên máy này
 
@@ -490,8 +520,8 @@ này đặt ra sau khi máy treo và OOM killer chạy ba lần trong ngày 2026
 - Test chạy app thật trong tiến trình đọc `.env.local` của thư mục app nhưng không đọc `config.yml`. Từ khi mật khẩu email
   nằm trong `.env.local`, mọi test như vậy không khởi động được; `vitest.config.ts` nay đặt một mailer giả đã tắt cho
   test, nên test chạy được và không bao giờ gửi qua hộp thư thật (ghi ở cùng file quy tắc).
-- Thư mục dự án không phải repo git, nên không dùng worktree; các phiên làm tuần tự trên cùng cây thư mục. Sao lưu gốc
-  trước khi build ở `/root/jobs/backups/`.
+- Thư mục dự án thành repo git từ chiều 2026-11-21 (commit đầu `76cd2e7`, nhánh `main`); các phiên vẫn làm tuần tự trên
+  cùng cây thư mục. Sao lưu gốc trước khi build ở `/root/jobs/backups/`.
 - Test server chạy app thật trên database riêng (khoảng 9 giây mỗi file); test Postgres dùng container `erp2-spike-pg` ở
   `127.0.0.1:55432`. Kiểm theo phạm vi file đã đổi, không chạy `pnpm check` toàn app.
 - Việc tiếp theo của một mảng giao lại cho phiên đã làm mảng đó để giữ ngữ cảnh.

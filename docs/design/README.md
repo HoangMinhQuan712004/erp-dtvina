@@ -1,6 +1,8 @@
 # Tài liệu thiết kế
 
-Trạng thái chung: phần nền đã build xong (giai đoạn 0 tới 13 của [build-plan.md](build-plan.md), 2026-11-21); chưa có
+Trạng thái chung: phần nền đã build xong (giai đoạn 0 tới 13 của [build-plan.md](build-plan.md), 2026-11-21). Ngày
+2026-11-22 làm thêm theo lệnh chủ dự án: bốn plugin Redis, cài đặt thông báo, ngăn bên phải co giãn, lọc dạng chip, bỏ
+hàng thẻ số ở trang thao tác (tóm tắt ở [decisions-summary.md](decisions-summary.md#làm-thêm-ngày-2026-11-22)). Chưa có
 loại chứng từ thật nào. Quyết định khi build ở [build-decisions.md](build-decisions.md), bản tóm tắt cho chủ dự án ở
 [decisions-summary.md](decisions-summary.md). Phần mới vẫn chỉ được làm khi chủ dự án nói "làm đi". Ví dụ trong
 mọi tài liệu dùng tên chung (loại A, B, C, D; Vai trò 1, 2; nhóm N1; Phòng 1, Tổ 1). Chưa quyết có phân hệ, loại chứng
@@ -22,9 +24,10 @@ từ hay vai trò cụ thể nào.
 | [logging.md](logging.md)                             | log kỹ thuật: SDK Logfire, bộ thu cạnh app, SigNoz, cảnh báo                      |
 | [table.md](table.md)                                 | bảng danh sách, màu trạng thái                                                    |
 | [record-page.md](record-page.md)                     | khuôn trang chi tiết                                                              |
-| [drawer.md](drawer.md)                               | ngăn bên phải mở bản ghi, co giãn được, áp cho các module (đang bàn)              |
+| [drawer.md](drawer.md)                               | ngăn bên phải mở bản ghi, co giãn, phóng hết cỡ, áp cho các module (đã làm)       |
 | [sidebar.md](sidebar.md)                             | thanh điều hướng hai tầng (đã làm)                                                |
-| [notification-settings.md](notification-settings.md) | cài đặt thông báo: bật, tắt kênh, sửa nội dung, gửi thử, lịch sử gửi (chờ duyệt)  |
+| [notification-settings.md](notification-settings.md) | cài đặt thông báo: bật, tắt kênh, sửa nội dung, gửi thử, lịch sử gửi (đã làm)     |
+| [redis-plugins.md](redis-plugins.md)                 | bốn plugin Redis của app: jobs, queue, realtime, concurrency (đã làm, dev đã bật) |
 | [visual-language.md](visual-language.md)             | ba lớp màu, bảng màu nhận diện, thành phần dùng chung cho mọi module              |
 | [decisions-summary.md](decisions-summary.md)         | tóm tắt các quyết định khi build phần nền, để chủ dự án đọc lại một lần           |
 | [quotation.md](quotation.md)                         | đã bỏ, không dùng                                                                 |
@@ -42,7 +45,7 @@ table, record-page: giao diện dùng chung, làm song song
 - Audit nên có sớm, vì mọi phần sau đều ghi nhật ký.
 - Hiện chưa cần loại chứng từ nào (chủ dự án, 2026-11-21). Process, approval và assignment được thử bằng chứng từ giả
   trong test; loại chứng từ thật chọn sau.
-- Logging có bốn việc phải chạy thử trước khi chốt ([logging.md](logging.md#phải-thử-trước-khi-chốt)).
+- Bốn việc chạy thử của logging đã xong ở giai đoạn 0 ([logging.md](logging.md#đã-thử-2026-11-21)).
 
 ## Còn mở, không chặn việc lên kế hoạch
 
