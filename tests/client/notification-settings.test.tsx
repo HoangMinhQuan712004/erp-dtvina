@@ -24,6 +24,7 @@ import {
   segmentsOf,
   sourceOf,
   type Channel,
+  type HistoryEntry,
   type NotificationLog,
   type Scenario,
   type ScenarioContent,
@@ -171,9 +172,12 @@ const content = (
   ],
   appended: [
     {
-      ns: 'erp2',
-      key: 'notificationSettings.appended.emailLink',
-      defaultValue: 'The link',
+      text: 'Due Friday',
+      channels: ['inbox', 'push', 'email'],
+    },
+    {
+      text: copy.appended.emailLink,
+      channels: ['email'],
     },
   ],
   limits: { title: 120, body: 1000, titleWarn: 50 },
@@ -251,6 +255,32 @@ const logs = (): NotificationLog[] => [
   },
 ];
 
+/** The same deliveries as `GET /api/notificationSettings/history` lists them: one row each, newest first. */
+const history = (): HistoryEntry[] =>
+  logs().flatMap(({ log, deliveries }) =>
+    deliveries.map(({ delivery: item }) => ({
+      id: item.id,
+      notificationId: log.id,
+      sourceType: log.sourceType,
+      sourceReferenceId: log.sourceReferenceId ?? null,
+      channel:
+        item.channelType === 'in-app'
+          ? 'inbox'
+          : item.channelType === 'web-push'
+            ? 'push'
+            : 'email',
+      channelName: item.channelName,
+      channelType: item.channelType,
+      providerType: item.providerType,
+      status: item.status,
+      attemptCount: item.attemptCount,
+      nextRunAt: null,
+      lastError: item.lastError ?? null,
+      createdAt: log.createdAt,
+      updatedAt: item.updatedAt,
+    })),
+  );
+
 function LocationProbe(): ReactElement {
   const location = useLocation();
   return (
@@ -290,7 +320,16 @@ const baseAnswers =
       return { data: channels() };
     if (call.path === `notificationSettings/scenarios/${ASSIGNED}/content`)
       return { data: content() };
-    if (call.path === 'notifications/logs') return { data: logs(), meta: {} };
+    if (call.path === 'notificationSettings/history')
+      return {
+        data: history().filter(
+          (row) =>
+            (!call.query?.status || row.status === call.query.status) &&
+            (!call.query?.tests || row.sourceType === 'notificationTest') &&
+            (!call.query?.channel || row.channel === call.query.channel),
+        ),
+        meta: {},
+      };
     const log = logs().find(
       (entry) => call.path === `notifications/logs/${entry.log.id}`,
     );
@@ -592,6 +631,34 @@ describe('System settings › Notifications › Notice types on a phone', () => 
   });
 });
 
+describe('System settings › Notifications › Notice types filters on a phone', () => {
+  it('keeps the search on the row and the other filters in a counted sheet', async () => {
+    phone();
+    const { user } = await render('/settings/notifications/types');
+    expect(await switchFor('Inbox', 'New approval task')).toBeChecked();
+    expect(
+      screen.getByRole('searchbox', { name: copy.types.search }),
+    ).toBeInTheDocument();
+    // The group picker is in the sheet, not on the page.
+    expect(
+      screen.queryByRole('combobox', { name: copy.types.group }),
+    ).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Filters' });
+    expect(
+      within(sheet).getByRole('combobox', { name: copy.types.group }),
+    ).toBeInTheDocument();
+    await user.click(
+      within(sheet).getByRole('switch', { name: copy.types.editedHint }),
+    );
+    expect(screen.getByTestId('location')).toHaveTextContent('edited=1');
+    await user.keyboard('{Escape}');
+    expect(
+      await screen.findByRole('button', { name: 'Filters, 1 applied' }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('System settings › Notifications › a notice type', () => {
   it('opens at its own address, edits the words with checks and saves them', async () => {
     const { calls, user } = await render(
@@ -694,6 +761,79 @@ describe('System settings › Notifications › a notice type', () => {
     expect(
       await within(drawer).findByText(copy.content.issue.link),
     ).toBeInTheDocument();
+  });
+
+  it('names the unknown variables the server found, in the page language', async () => {
+    const { user } = await render(
+      `/settings/notifications/types/${ASSIGNED}`,
+      baseAnswers((call) =>
+        call.method === 'PUT' && call.path.endsWith('/content')
+          ? new Response(
+              JSON.stringify({
+                error: {
+                  code: 'INVALID_ARGUMENT',
+                  reason: 'INVALID_CONTENT',
+                  message: 'Invalid content',
+                  fieldViolations: [
+                    {
+                      field: 'body',
+                      reason: 'UNKNOWN_VARIABLE',
+                      description: 'Unknown variable: {{who}}, {{when}}.',
+                    },
+                  ],
+                  metadata: { unknownVariables: { body: ['who', 'when'] } },
+                },
+              }),
+              { status: 400, headers: { 'content-type': 'application/json' } },
+            )
+          : undefined,
+      ),
+    );
+    const drawer = await screen.findByRole('dialog', {}, LOAD);
+    await user.click(
+      await within(drawer).findByRole(
+        'button',
+        { name: copy.content.edit },
+        LOAD,
+      ),
+    );
+    await user.click(within(drawer).getByLabelText(copy.content.bodyField));
+    await user.paste(' ok');
+    await user.click(
+      within(drawer).getByRole('button', { name: copy.content.save }),
+    );
+    expect(
+      await within(drawer).findByText(
+        copy.content.issue.unknownVariable.replace(
+          '{{names}}',
+          '{{who}}, {{when}}',
+        ),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).queryByText('Unknown variable: {{who}}, {{when}}.'),
+    ).toBeNull();
+  });
+
+  it('shows what the system adds only in the channels that carry it', async () => {
+    await render(`/settings/notifications/types/${ASSIGNED}`);
+    const drawer = await screen.findByRole('dialog', {}, LOAD);
+    const frame = async (channel: string) =>
+      within(drawer).findByRole(
+        'region',
+        { name: copy.preview.of.replace('{{channel}}', channel) },
+        LOAD,
+      );
+    const inbox = await frame('Inbox');
+    const push = await frame('Push');
+    const email = await frame('Email');
+    for (const region of [inbox, push, email])
+      expect(within(region).getByText('Due Friday')).toBeInTheDocument();
+    expect(
+      within(email).getByText(copy.appended.emailLink),
+    ).toBeInTheDocument();
+    expect(within(inbox).queryByText(copy.appended.emailLink)).toBeNull();
+    expect(within(push).queryByText(copy.appended.emailLink)).toBeNull();
   });
 
   it('goes back to the default words after showing them', async () => {
@@ -853,9 +993,14 @@ describe('System settings › Notifications › Delivery history', () => {
       screen.getByRole('link', { name: /Test: Push/u }),
     ).toBeInTheDocument();
     expect(screen.getByText('Comments')).toBeInTheDocument();
+    // The rows come from the application's history route, newest first, 100 a page.
     expect(
-      screen.getAllByText(/Filters apply to the 3 notices loaded/u)[0],
-    ).toBeInTheDocument();
+      calls.filter((call) => call.path === 'notificationSettings/history')[0]
+        ?.query,
+    ).toEqual({ pageSize: '100' });
+    expect(calls.some((call) => call.path === 'notifications/logs')).toBe(
+      false,
+    );
     await user.click(
       screen.getAllByRole('link', { name: 'New approval task' })[0]!,
     );
@@ -880,6 +1025,67 @@ describe('System settings › Notifications › Delivery history', () => {
     const post = writes(calls, 'POST')[0]!;
     expect(post.json).toEqual({ reason: 'Mailbox back' });
     expect(keysOf('POST')[0]).toMatch(KEY);
+  });
+
+  it('filters on the server and starts again from the first page', async () => {
+    const { calls, user } = await render('/settings/notifications/history');
+    expect(
+      (await screen.findAllByRole('link', { name: 'New approval task' }, LOAD))
+        .length,
+    ).toBe(2);
+    await user.click(
+      screen.getByRole('switch', { name: copy.history.testsOnly }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('link', { name: 'New approval task' }),
+      ).toBeNull(),
+    );
+    expect(
+      screen.getByRole('link', { name: /Test: Push/u }),
+    ).toBeInTheDocument();
+    expect(
+      calls
+        .filter((call) => call.path === 'notificationSettings/history')
+        .at(-1)?.query,
+    ).toEqual({ pageSize: '100', tests: 'true' });
+  });
+
+  it('loads older rows with the token of the page before, keeping the filters', async () => {
+    const many = (from: number, count: number): HistoryEntry[] =>
+      Array.from({ length: count }, (_, index) => ({
+        ...history()[0]!,
+        id: `d-${from + index}`,
+        notificationId: `log-${from + index}`,
+      }));
+    const { calls, user } = await render(
+      '/settings/notifications/history',
+      baseAnswers((call) =>
+        call.path === 'notificationSettings/history'
+          ? call.query?.pageToken === 'next-1'
+            ? { data: many(100, 5), meta: {} }
+            : { data: many(0, 100), meta: { nextPageToken: 'next-1' } }
+          : undefined,
+      ),
+    );
+    // The table pages what it holds; its foot counts every row loaded.
+    expect(
+      (await screen.findAllByText('100 rows', {}, LOAD))[0],
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: copy.history.loadMore }),
+    );
+    expect(
+      (await screen.findAllByText('105 rows', {}, LOAD))[0],
+    ).toBeInTheDocument();
+    expect(
+      calls
+        .filter((call) => call.path === 'notificationSettings/history')
+        .at(-1)?.query,
+    ).toEqual({ pageSize: '100', pageToken: 'next-1' });
+    expect(
+      screen.queryByRole('button', { name: copy.history.loadMore }),
+    ).toBeNull();
   });
 
   it('explains an unknown outcome and offers no retry for it', async () => {

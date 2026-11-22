@@ -584,14 +584,16 @@ function ContentEditor({
         item.severity === 'warning' || attempted || item.code !== 'empty',
     );
     const errors = own.filter((item) => item.severity === 'error');
-    // A server rule the page also checks says it in the page's words; any other keeps the server's description.
+    // A server rule the page also checks says it in the page's words, an unknown variable with the names the server
+    // sent; a rule without its words here keeps the server's description.
     const serverMessages = (server[field] ?? [])
       .filter((item) => !own.some((issue) => issue.code === item.code))
       .map((item) =>
-        item.code && item.code !== 'unknownVariable'
+        item.code && (item.code !== 'unknownVariable' || item.names?.length)
           ? t(ISSUE_KEYS[item.code], {
               limit,
               count: lengthOf(draft[field]),
+              names: (item.names ?? []).map((name) => `{{${name}}}`).join(', '),
               example: '{{name}}',
               interpolation: { escapeValue: false },
             })

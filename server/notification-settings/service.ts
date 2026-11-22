@@ -20,8 +20,15 @@ import {
   CONTENT_LIMITS,
   checkContent,
   interpolate,
+  variablesIn,
+  type ContentField,
   type ContentViolation,
 } from './content.js';
+import {
+  listHistory,
+  type HistoryFilter,
+  type HistoryPage,
+} from './history.js';
 
 /**
  * System settings › Thông báo (docs/design/notification-settings.md): which channel each kind of notification goes
@@ -73,12 +80,20 @@ export interface ScenarioVariable {
   readonly sample: string;
 }
 
+export interface AppendedText {
+  readonly text: Text;
+  readonly channels: readonly ChannelKey[];
+}
+
 export interface ScenarioContentSpec {
   readonly titleKey: string;
   readonly bodyKey: string;
   readonly variables: readonly ScenarioVariable[];
-  /** What the system adds to the words, shown faintly beside them ("(uỷ quyền từ …)", "Hạn …", the email link). */
-  readonly appended: readonly Text[];
+  /**
+   * What the system adds to the words, shown faintly beside them ("(uỷ quyền từ …)", "Hạn …", the email link), each
+   * with the channels whose message carries it.
+   */
+  readonly appended: readonly AppendedText[];
   /** The notice with the sample values, through the given translator (saved or draft words included). */
   readonly sample: (t: Translate) => { title: string; body: string };
 }
@@ -155,7 +170,7 @@ export interface ScenarioContentView {
   readonly updatedAt: string | null;
   readonly updatedBy: Person | null;
   readonly variables: readonly ScenarioVariable[];
-  readonly appended: readonly Text[];
+  readonly appended: readonly AppendedText[];
   readonly limits: typeof CONTENT_LIMITS;
   readonly preview: { readonly title: string; readonly body: string };
 }
@@ -188,6 +203,8 @@ export class NotificationSettingsError extends Error {
     message: string,
     readonly details: {
       readonly violations?: readonly ContentViolation[];
+      /** `INVALID_CONTENT`: the names a field uses that the kind does not have, so the page can name them. */
+      readonly unknownVariables?: Partial<Record<ContentField, string[]>>;
       readonly retryAfterSeconds?: number;
     } = {},
   ) {
@@ -788,16 +805,24 @@ export class NotificationSettingsService {
     spec: ScenarioSpec & { content: ScenarioContentSpec },
     input: { readonly title: string; readonly body: string },
   ): void {
-    const violations = checkContent(
-      input,
-      new Set(spec.content.variables.map((item) => item.name)),
-    );
-    if (violations.length)
-      throw new NotificationSettingsError(
-        'INVALID_CONTENT',
-        'The words do not pass the checks.',
-        { violations },
+    const known = new Set(spec.content.variables.map((item) => item.name));
+    const violations = checkContent(input, known);
+    if (!violations.length) return;
+    const unknownVariables: Partial<Record<ContentField, string[]>> = {};
+    for (const field of ['title', 'body'] as const) {
+      const names = variablesIn(input[field]).filter(
+        (name) => !known.has(name),
       );
+      if (names.length) unknownVariables[field] = names;
+    }
+    throw new NotificationSettingsError(
+      'INVALID_CONTENT',
+      'The words do not pass the checks.',
+      {
+        violations,
+        ...(Object.keys(unknownVariables).length ? { unknownVariables } : {}),
+      },
+    );
   }
 
   async setContent(
@@ -1093,6 +1118,16 @@ export class NotificationSettingsService {
           ),
         );
     return { notificationId: sent.notificationId, results };
+  }
+
+  /** Tab "Lịch sử gửi": the plugin's deliveries, filtered and paged on the server (history.ts), read only. */
+  history(filter: HistoryFilter): Promise<HistoryPage> {
+    return listHistory(
+      this.deps.database.connection(),
+      this.deps.channels,
+      TEST_SOURCE,
+      filter,
+    );
   }
 
   /** Sends a failed delivery again (`retryDelivery` of the notification plugin), with an audit row. */

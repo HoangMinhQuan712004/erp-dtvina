@@ -11,6 +11,7 @@ import {
   dataResponse,
   defineApiRoutes,
   describeRoute,
+  listResponse,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
 import { Hono, type Context } from 'hono';
@@ -18,6 +19,13 @@ import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
 import { CONTENT_LIMITS } from '../notification-settings/content.js';
+import {
+  DELIVERY_STATUSES,
+  HISTORY_PAGE_SIZE,
+  HISTORY_SOURCE_TYPES_MAX,
+  HistoryPageTokenError,
+  type HistoryEntry,
+} from '../notification-settings/history.js';
 import {
   CHANNEL_KEYS,
   NOTIFICATION_SETTINGS,
@@ -30,6 +38,8 @@ import {
 
 const DOMAIN = 'notificationSettings';
 const SETTINGS = { type: 'settings', id: NOTIFICATION_SETTINGS.id } as const;
+/** The plugin's own grant for its log (`GET /notifications/logs`); the history reads the same log. */
+const LOGS = { type: 'page', id: 'notification.logs' } as const;
 const BASE = '/notificationSettings';
 
 const authzOf = (context: Context) =>
@@ -58,7 +68,11 @@ async function translate<T>(work: () => Promise<T>): Promise<T> {
     return await work();
   } catch (error) {
     if (error instanceof NotificationSettingsError) {
-      const { violations, retryAfterSeconds } = error.details;
+      const { violations, unknownVariables, retryAfterSeconds } = error.details;
+      const metadata = {
+        ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+        ...(unknownVariables ? { unknownVariables } : {}),
+      };
       throw new ApiError({
         status: STATUS[error.reason],
         reason: error.reason,
@@ -73,11 +87,17 @@ async function translate<T>(work: () => Promise<T>): Promise<T> {
               })),
             }
           : {}),
-        ...(retryAfterSeconds !== undefined
-          ? { metadata: { retryAfterSeconds } }
-          : {}),
+        ...(Object.keys(metadata).length ? { metadata } : {}),
       });
     }
+    if (error instanceof HistoryPageTokenError)
+      throw new ApiError({
+        status: 'INVALID_ARGUMENT',
+        reason: 'INVALID_PAGE_TOKEN',
+        domain: DOMAIN,
+        message: error.message,
+        fieldViolations: [{ field: 'pageToken', description: error.message }],
+      });
     throw error;
   }
 }
@@ -130,6 +150,94 @@ const TestInput = z
 const RetryInput = z
   .object({ reason: z.string().max(200).optional() })
   .strict();
+
+const sourceType = z.string().regex(/^[A-Za-z][A-Za-z0-9_.:-]{0,99}$/u);
+const HistoryQuery = z
+  .object({
+    sourceType: z
+      .string()
+      .max(4_000)
+      .transform((value) =>
+        value
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(sourceType).max(HISTORY_SOURCE_TYPES_MAX))
+      .optional()
+      .meta({
+        description: `Kinds, comma separated (\`erp2.approval.assigned,approval\`), at most ${HISTORY_SOURCE_TYPES_MAX}. With \`tests=true\`, the kinds the test sends were of.`,
+      }),
+    channel: channel.optional(),
+    status: z.enum(DELIVERY_STATUSES).optional(),
+    tests: z
+      .enum(['true', 'false'])
+      .transform((value) => value === 'true')
+      .optional()
+      .meta({ description: 'Only test sends.' }),
+    from: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .meta({ description: 'Created at or after this instant.' }),
+    to: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .meta({ description: 'Created before this instant.' }),
+    pageSize: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(HISTORY_PAGE_SIZE.max)
+      .default(HISTORY_PAGE_SIZE.default),
+    pageToken: z.string().min(1).max(512).optional(),
+  })
+  .strict()
+  .refine((value) => !value.from || !value.to || value.from < value.to, {
+    message: '`from` must be before `to`.',
+    path: ['to'],
+  });
+const HistoryErrorSchema = z.object({
+  message: z.string(),
+  code: z.string().optional(),
+  category: z
+    .enum([
+      'authentication',
+      'channel',
+      'configuration',
+      'content',
+      'network',
+      'provider',
+      'rate_limit',
+      'recipient',
+      'storage',
+      'timeout',
+      'unknown',
+    ])
+    .optional(),
+});
+const HistoryEntrySchema: z.ZodType<HistoryEntry> = z.object({
+  id: z.string().meta({ description: 'The delivery; retry it by this id.' }),
+  notificationId: z
+    .string()
+    .meta({ description: 'Details in `GET /notifications/logs/{id}`.' }),
+  sourceType: z.string(),
+  sourceReferenceId: z.string().nullable(),
+  channel: channel
+    .nullable()
+    .meta({ description: 'The application channel; null for another one.' }),
+  channelName: z.string(),
+  channelType: z.string(),
+  providerType: z.string(),
+  status: z.enum(DELIVERY_STATUSES),
+  attemptCount: z.number().int().min(0),
+  nextRunAt: z.string().nullable(),
+  lastError: HistoryErrorSchema.nullable().meta({
+    description:
+      "The provider's message, code and category only, as the plugin's log shows them.",
+  }),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
 
 const TextSchema = z.union([
   z.string(),
@@ -186,7 +294,14 @@ const ContentSchema = z.object({
   variables: z.array(
     z.object({ name: z.string(), description: TextSchema, sample: z.string() }),
   ),
-  appended: z.array(TextSchema),
+  appended: z.array(
+    z.object({
+      text: TextSchema,
+      channels: z
+        .array(channel)
+        .meta({ description: 'The channels whose message carries it.' }),
+    }),
+  ),
   limits: z.object({
     title: z.number(),
     body: z.number(),
@@ -222,7 +337,8 @@ const keyNote =
 /**
  * `/api/notificationSettings`: System settings › Thông báo (docs/design/notification-settings.md, "Hợp đồng API").
  * Every path needs a signed-in person and the settings item `notification.settings`: `read` for reading, `update` for
- * switches, words and retries, `test` for test sends, which only ever go to the caller.
+ * switches, words and retries, `test` for test sends, which only ever go to the caller. The history alone needs the
+ * plugin's log grant `page:notification.logs` instead, as the plugin's own log API does.
  */
 export const notificationSettingsRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
@@ -449,6 +565,61 @@ export const notificationSettingsRoutes: AppApiRouteContribution<Application> =
           settings().testChannel(callerOf(context), key, operationKey(context)),
         );
         return context.json({ data });
+      },
+    );
+
+    router.get(
+      `${BASE}/history`,
+      createMiddleware(async (context, next) => {
+        if (!(await authzOf(context).can({ resource: LOGS, action: 'access' })))
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'NOTIFICATION_HISTORY_FORBIDDEN',
+            domain: DOMAIN,
+            message: `Needs ${LOGS.type}:${LOGS.id} access.`,
+          });
+        await next();
+      }),
+      describeRoute({
+        tags,
+        summary: 'Every channel delivery of every notification, filtered',
+        description: `One row per delivery, newest first, paged by \`pageToken\` (pass \`meta.nextPageToken\` back unchanged; it is absent on the last page; a token this list did not issue answers 400 \`INVALID_PAGE_TOKEN\`). Filters: \`sourceType\` (kinds, comma separated), \`channel\`, \`status\`, \`tests\`, \`from\`/\`to\`; each narrows the others. Never carries the recipient, the message, the lease or the provider's idempotency data. Needs \`page:notification.logs\` access, the grant of the plugin's log (403 \`NOTIFICATION_HISTORY_FORBIDDEN\`).`,
+        operationId: 'listNotificationHistory',
+        responses: {
+          '200': listResponse(
+            HistoryEntrySchema,
+            z.object({ nextPageToken: z.string().optional() }),
+          ),
+          '400': apiErrorResponse(
+            400,
+            'The `pageToken` was not issued by this list (`INVALID_PAGE_TOKEN`).',
+          ),
+          '401': apiErrorResponse(401),
+          '403': apiErrorResponse(403),
+          '500': apiErrorResponse(500),
+        },
+      }),
+      apiValidator('query', HistoryQuery),
+      async (context) => {
+        const input = context.req.valid('query');
+        const page = await translate(() =>
+          settings().history({
+            ...(input.sourceType?.length
+              ? { sourceTypes: input.sourceType }
+              : {}),
+            ...(input.channel ? { channel: input.channel } : {}),
+            ...(input.status ? { status: input.status } : {}),
+            ...(input.tests ? { tests: true } : {}),
+            ...(input.from ? { from: new Date(input.from) } : {}),
+            ...(input.to ? { to: new Date(input.to) } : {}),
+            pageSize: input.pageSize,
+            ...(input.pageToken ? { pageToken: input.pageToken } : {}),
+          }),
+        );
+        return context.json({
+          data: page.data,
+          meta: page.nextPageToken ? { nextPageToken: page.nextPageToken } : {},
+        });
       },
     );
 

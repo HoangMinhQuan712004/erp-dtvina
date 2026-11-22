@@ -156,7 +156,6 @@ const notificationSettings = {
     subject: '主题',
     to: '收件人',
     recipient: '通知的接收人',
-    link: '单据链接',
   },
   test: {
     open: '给我发送测试',
@@ -242,10 +241,8 @@ const notificationSettings = {
     allStatuses: '全部状态',
     allTypes: '全部分组',
     testsOnly: '只看测试',
-    loadedNote_one:
-      '筛选只作用于已加载的 {{count}} 条通知；加载更多可查看更早的。',
-    loadedNote_other:
-      '筛选只作用于已加载的 {{count}} 条通知；加载更多可查看更早的。',
+    from: '开始日期',
+    to: '结束日期',
     loadMore: '加载更早的通知',
     loadMoreFailed: '未能加载更早的通知，请重试。',
     attemptCount_one: '{{count}} 次尝试',

@@ -528,21 +528,29 @@ export function approvalScenarios(): ScenarioSpec[] {
           ),
           sample: SAMPLE[variable] ?? '',
         })),
+        // "(uỷ quyền từ …)" is part of the body (renderNotice), so every channel of the kind carries it; the link only
+        // the email (deliver).
         appended: [
           ...(kind === 'assigned'
             ? [
-                text(
-                  'notificationSettings.appended.onBehalfOf',
-                  '"(delegated by …)" when the task comes through a delegation',
-                ),
+                {
+                  text: text(
+                    'notificationSettings.appended.onBehalfOf',
+                    '"(delegated by …)" when the task comes through a delegation',
+                  ),
+                  channels: APPROVAL_CHANNELS[kind],
+                },
               ]
             : []),
           ...(APPROVAL_CHANNELS[kind].includes('email')
             ? [
-                text(
-                  'notificationSettings.appended.emailLink',
-                  'The link that opens it, at the end of the email',
-                ),
+                {
+                  text: text(
+                    'notificationSettings.appended.emailLink',
+                    'The link that opens it, at the end of the email',
+                  ),
+                  channels: ['email' as const],
+                },
               ]
             : []),
         ],

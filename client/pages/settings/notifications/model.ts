@@ -83,6 +83,12 @@ export interface ContentVariable {
   readonly sample: string;
 }
 
+/** A part the system adds to the words, with the channels whose message carries it. */
+export interface AppendedText {
+  readonly text: Text;
+  readonly channels: readonly ChannelKey[];
+}
+
 export interface ScenarioContent {
   readonly scenarioId: string;
   readonly editable: boolean;
@@ -94,7 +100,7 @@ export interface ScenarioContent {
   readonly updatedAt: string | null;
   readonly updatedBy: Editor | null;
   readonly variables: readonly ContentVariable[];
-  readonly appended: readonly Text[];
+  readonly appended: readonly AppendedText[];
   readonly limits: {
     readonly title: number;
     readonly body: number;
@@ -181,6 +187,36 @@ export interface NotificationLog {
   readonly deliveries: readonly NotificationDelivery[];
 }
 
+/**
+ * One channel delivery as `GET /api/notificationSettings/history` lists it (notification-settings.md, "Lịch sử gửi"):
+ * filtered and paged on the server, never with the recipient or the message.
+ */
+export interface HistoryEntry {
+  readonly id: string;
+  readonly notificationId: string;
+  readonly sourceType: string;
+  readonly sourceReferenceId: string | null;
+  readonly channel: ChannelKey | null;
+  readonly channelName: string;
+  readonly channelType: string;
+  readonly providerType: string;
+  readonly status: DeliveryStatus;
+  readonly attemptCount: number;
+  readonly nextRunAt: string | null;
+  readonly lastError: LogError | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface HistoryQuery {
+  readonly sourceType?: string;
+  readonly channel?: ChannelKey;
+  readonly status?: DeliveryStatus;
+  readonly tests?: 'true';
+  readonly from?: string;
+  readonly to?: string;
+}
+
 /** The module's pages, as the router sees them (the deployment base path is the router's). */
 export const TYPES_PATH = '/settings/notifications/types';
 export const CHANNELS_PATH = '/settings/notifications/channels';
@@ -204,6 +240,7 @@ export const paths = {
   scenarioTest: (id: string) => `${BASE}/scenarios/${part(id)}/test`,
   channelTest: (channel: ChannelKey) => `${BASE}/channels/${channel}/test`,
   retry: (deliveryId: string) => `${BASE}/deliveries/${part(deliveryId)}/retry`,
+  history: `${BASE}/history`,
   logs: 'notifications/logs',
   log: (id: string) => `notifications/logs/${part(id)}`,
 } as const;
@@ -533,8 +570,13 @@ export function withSwitch(
 
 /** The channel a delivery went through, read from the plugin's channel type (and name, for a custom channel). */
 export function channelOfDelivery(
-  delivery: NotificationDelivery['delivery'],
+  delivery: Pick<
+    NotificationDelivery['delivery'],
+    'channelName' | 'channelType'
+  > & { readonly channel?: ChannelKey | null },
 ): ChannelKey | null {
+  // A history row already carries the server's answer.
+  if (delivery.channel !== undefined) return delivery.channel;
   const value = `${delivery.channelType} ${delivery.channelName}`.toLowerCase();
   if (/in-?app|inbox/u.test(value)) return 'inbox';
   if (/push/u.test(value)) return 'push';
@@ -579,6 +621,46 @@ const LEGACY_SOURCES: Readonly<Record<string, ScenarioGroup>> = {
   users: 'account',
 };
 
+/** The source types a group filter sends to the history: the group's kinds and the older rows' part names. */
+export function sourceTypesOf(
+  group: ScenarioGroup,
+  scenarios: Iterable<Scenario>,
+): string[] {
+  return [
+    ...[...scenarios]
+      .filter((scenario) => scenario.group === group)
+      .map((scenario) => scenario.id),
+    ...Object.entries(LEGACY_SOURCES)
+      .filter(([, value]) => value === group)
+      .map(([name]) => name),
+  ];
+}
+
+/** A day range picked as `yyyy-mm-dd` (either end may be empty), as the history's `from` (included) and `to` (excluded). */
+export function historyRange(
+  from: string,
+  to: string,
+): { readonly from?: string; readonly to?: string } {
+  const start = (day: string, offset: number) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(day);
+    if (!match) return undefined;
+    const date = new Date(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3]) + offset,
+    );
+    return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+  };
+  // Picked the wrong way round, the range still means the days between.
+  const [low, high] = from && to && from > to ? [to, from] : [from, to];
+  const first = start(low, 0);
+  const end = start(high, 1);
+  return {
+    ...(first ? { from: first } : {}),
+    ...(end ? { to: end } : {}),
+  };
+}
+
 export type SourceLabel =
   | { readonly kind: 'scenario'; readonly scenario: Scenario }
   | {
@@ -591,7 +673,10 @@ export type SourceLabel =
 
 /** What a log row is about: a scenario by its id, a test send, an older row's group, or the raw source. */
 export function sourceOf(
-  log: NotificationLog['log'],
+  log: {
+    readonly sourceType: string;
+    readonly sourceReferenceId?: string | null;
+  },
   scenarios: ReadonlyMap<string, Scenario>,
 ): SourceLabel {
   if (log.sourceType === TEST_SOURCE) {
@@ -649,6 +734,8 @@ export function statusOf(error: unknown): number | undefined {
 export interface ServerViolation {
   readonly code?: IssueCode;
   readonly description: string;
+  /** `unknownVariable`: the names the field uses that the kind does not have (`metadata.unknownVariables`). */
+  readonly names?: readonly string[];
 }
 
 /** The server's reasons, as the page's own issue codes, so its words are the page's in every language. */
@@ -665,13 +752,25 @@ const SERVER_REASONS: Readonly<Record<string, IssueCode>> = {
 export function violationsOf(
   error: unknown,
 ): Partial<Record<ContentField, ServerViolation[]>> {
+  const body = bodyOf(error);
+  const unknown = body?.metadata?.unknownVariables as
+    Partial<Record<ContentField, unknown>> | undefined;
+  const namesOf = (field: ContentField) => {
+    const value = unknown?.[field];
+    return Array.isArray(value)
+      ? value.filter((name): name is string => typeof name === 'string')
+      : [];
+  };
   const result: Partial<Record<ContentField, ServerViolation[]>> = {};
-  for (const item of bodyOf(error)?.fieldViolations ?? []) {
+  for (const item of body?.fieldViolations ?? []) {
     const field = item.field?.split('.').at(-1);
     if (field !== 'title' && field !== 'body') continue;
+    const code = item.reason ? SERVER_REASONS[item.reason] : undefined;
+    const names = code === 'unknownVariable' ? namesOf(field) : [];
     (result[field] ??= []).push({
-      code: item.reason ? SERVER_REASONS[item.reason] : undefined,
+      code,
       description: item.description ?? '',
+      ...(names.length ? { names } : {}),
     });
   }
   return result;

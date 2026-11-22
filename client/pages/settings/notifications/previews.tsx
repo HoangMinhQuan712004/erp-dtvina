@@ -11,6 +11,7 @@ import {
   PUSH_BODY_VISIBLE,
   sampleRuns,
   textOf,
+  type AppendedText,
   type ChannelKey,
   type ContentVariable,
   type SampleRun,
@@ -23,20 +24,18 @@ export interface PreviewContent {
   readonly title: string;
   readonly body: string;
   readonly variables: readonly ContentVariable[];
-  readonly appended: readonly Text[];
+  readonly appended: readonly AppendedText[];
   readonly titleWarn: number;
 }
 
-const EMAIL_LINK = 'notificationSettings.appended.emailLink';
-
-/** The parts the system adds that a channel shows: the email's own link is drawn by the email preview itself. */
+/** The parts the system adds to this channel's message, as the server says which channels carry each. */
 function appendedFor(
-  items: readonly Text[],
+  items: readonly AppendedText[],
   channel: ChannelKey,
 ): readonly Text[] {
   return items
-    .filter((item) => typeof item === 'string' || item.key !== EMAIL_LINK)
-    .filter(() => channel !== 'push');
+    .filter((item) => item.channels.includes(channel))
+    .map((item) => item.text);
 }
 
 /** Runs of sample text; what a variable filled in is tinted, so the reader sees which words the system supplies. */
@@ -243,6 +242,10 @@ export function ChannelPreviews({
                       visible={PUSH_BODY_VISIBLE}
                       label={t('notificationSettings.preview.cutHere')}
                     />
+                    <Appended
+                      items={appendedFor(content.appended, 'push')}
+                      variables={content.variables}
+                    />
                   </span>
                 </div>
               </div>
@@ -286,14 +289,6 @@ export function ChannelPreviews({
                     items={appendedFor(content.appended, 'email')}
                     variables={content.variables}
                   />
-                </p>
-                <p className='flex flex-wrap items-baseline gap-x-2 gap-y-1 text-muted-foreground'>
-                  <span className='break-all underline underline-offset-2'>
-                    {host
-                      ? `https://${host}/…`
-                      : t('notificationSettings.preview.link')}
-                  </span>
-                  <AddedTag />
                 </p>
               </div>
             </div>

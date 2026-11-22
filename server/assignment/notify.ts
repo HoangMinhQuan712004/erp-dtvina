@@ -370,17 +370,25 @@ export function workScenarios(): ScenarioSpec[] {
           ),
           sample: SAMPLE[variable],
         })),
+        // "Hạn …" is part of the body (renderWorkNotice), so every channel of the kind carries it; the link only the
+        // email.
         appended: [
-          text(
-            'notificationSettings.appended.due',
-            '"Due …" when the work has a deadline',
-          ),
+          {
+            text: text(
+              'notificationSettings.appended.due',
+              '"Due …" when the work has a deadline',
+            ),
+            channels: WORK_CHANNELS[kind],
+          },
           ...(WORK_CHANNELS[kind].includes('email')
             ? [
-                text(
-                  'notificationSettings.appended.emailLink',
-                  'The link that opens it, at the end of the email',
-                ),
+                {
+                  text: text(
+                    'notificationSettings.appended.emailLink',
+                    'The link that opens it, at the end of the email',
+                  ),
+                  channels: ['email' as const],
+                },
               ]
             : []),
         ],

@@ -59,7 +59,10 @@ interface Reply {
     error?: {
       reason: string;
       fieldViolations?: { field: string; reason?: string }[];
-      metadata?: { retryAfterSeconds?: number };
+      metadata?: {
+        retryAfterSeconds?: number;
+        unknownVariables?: { title?: string[]; body?: string[] };
+      };
     };
   };
 }
@@ -389,10 +392,53 @@ test('rewritten words are checked, then used by the notifier and the preview, an
       expect.objectContaining({ field: 'body', reason: 'BROKEN_BRACES' }),
     ]),
   );
+  // The unknown names, field by field, for the page to name in its own words.
+  expect(bad.body.error?.metadata).toEqual({
+    unknownVariables: { title: ['numbr'] },
+  });
+  expect(
+    (
+      await call(admin, path, {
+        title: '{{number}} {{who}}',
+        body: '{{who}} {{when}} {{type}}',
+      })
+    ).body.error?.metadata?.unknownVariables,
+  ).toEqual({ title: ['who'], body: ['who', 'when'] });
+  expect(
+    (await call(admin, path, { title: 'Xem https://evil.test', body: 'x' }))
+      .body.error?.metadata,
+  ).toBeUndefined();
   expect(
     (await call(admin, path, { title: 'Xem https://evil.test', body: 'x' }))
       .body.error?.fieldViolations?.[0]?.reason,
   ).toBe('LINK_NOT_ALLOWED');
+  // What the system adds names the channels that carry it: the delegation note every channel, the link the email.
+  const assigned = await call(
+    admin,
+    '/scenarios/erp2.approval.assigned/content',
+  );
+  expect(assigned.body.data.appended).toEqual([
+    {
+      text: expect.objectContaining({
+        key: 'notificationSettings.appended.onBehalfOf',
+      }),
+      channels: ['inbox', 'push', 'email'],
+    },
+    {
+      text: expect.objectContaining({
+        key: 'notificationSettings.appended.emailLink',
+      }),
+      channels: ['email'],
+    },
+  ]);
+  expect(before.body.data.appended).toEqual([
+    {
+      text: expect.objectContaining({
+        key: 'notificationSettings.appended.emailLink',
+      }),
+      channels: ['email'],
+    },
+  ]);
 
   const saved = await call(admin, path, {
     title: 'Bị trả: {{number}}',

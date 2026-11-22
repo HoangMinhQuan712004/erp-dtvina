@@ -32,6 +32,7 @@ import {
   reasonOf,
   sourceOf,
   statusOf,
+  type ChannelKey,
   type NotificationDelivery,
   type NotificationLog,
   type SourceLabel,
@@ -78,7 +79,12 @@ export function RetryDialog({
   onOpenChange,
   onDone,
 }: {
-  readonly delivery: NotificationDelivery['delivery'] | null;
+  readonly delivery:
+    | (Pick<
+        NotificationDelivery['delivery'],
+        'id' | 'channelName' | 'channelType'
+      > & { readonly channel?: ChannelKey | null })
+    | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly onDone: () => void;
 }): ReactElement {

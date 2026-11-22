@@ -167,7 +167,6 @@ const notificationSettings = {
     subject: 'Tiêu đề',
     to: 'Gửi tới',
     recipient: 'Người nhận thông báo',
-    link: 'Đường dẫn tới chứng từ',
   },
   test: {
     open: 'Gửi thử cho tôi',
@@ -257,10 +256,8 @@ const notificationSettings = {
     allStatuses: 'Mọi trạng thái',
     allTypes: 'Mọi nhóm',
     testsOnly: 'Chỉ tin thử',
-    loadedNote_one:
-      'Bộ lọc chỉ áp lên {{count}} thông báo đã tải; tải thêm để xem tin cũ hơn.',
-    loadedNote_other:
-      'Bộ lọc chỉ áp lên {{count}} thông báo đã tải; tải thêm để xem tin cũ hơn.',
+    from: 'Từ ngày',
+    to: 'Đến ngày',
     loadMore: 'Tải thêm tin cũ hơn',
     loadMoreFailed: 'Chưa tải được tin cũ hơn. Thử lại.',
     attemptCount_one: '{{count}} lần thử',

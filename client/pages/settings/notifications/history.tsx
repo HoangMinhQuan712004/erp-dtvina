@@ -3,12 +3,13 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { cn } from 'cn';
-import { History, Info } from 'lucide-react';
+import { History } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 
 import { ChoiceSelect } from '#components/approval/choice-select';
 import { DataTable, DataTableFilter } from '#components/data-table';
+import { DatePicker } from '#components/date-picker';
 import { EmptyState } from '#components/empty-state';
 import { PendingButton } from '#components/pending-button';
 import { RecordLink } from '#components/record-link';
@@ -27,18 +28,20 @@ import {
 import { RetryDialog, SourceName } from './log-drawer.js';
 import {
   CHANNEL_KEYS,
-  channelOfDelivery,
   DELIVERY_TONES,
   GROUP_ORDER,
   HISTORY_PATH,
+  historyRange,
   paths,
   SETTINGS_RESOURCE,
   sourceOf,
+  sourceTypesOf,
   type ChannelKey,
   type DeliveryStatus,
-  type NotificationDelivery,
-  type NotificationLog,
+  type HistoryEntry,
+  type HistoryQuery,
   type Scenario,
+  type ScenarioGroup,
   type SourceLabel,
 } from './model.js';
 import { TOUCH_LINK, TOUCH_SWITCH } from './touch.js';
@@ -55,52 +58,60 @@ const STATUSES: readonly DeliveryStatus[] = [
   'unknown',
 ];
 
-/** One channel delivery of one notification: the history lists these, newest notification first. */
+/** One channel delivery of one notification, with what it is about. */
 interface HistoryRow {
   readonly id: string;
-  readonly log: NotificationLog['log'];
-  readonly delivery?: NotificationDelivery['delivery'];
-  readonly channel: ChannelKey | null;
+  readonly entry: HistoryEntry;
   readonly source: SourceLabel;
 }
 
+interface HistoryPage {
+  readonly data: readonly HistoryEntry[];
+  readonly meta?: { readonly nextPageToken?: string };
+}
+
 /**
- * The newest pages of `GET /api/notifications/logs` (100 notifications a page, newest first), with "Load more" for
- * the next page by `meta.nextPageToken`. A reload starts again from the first page.
+ * The deliveries of `GET /api/notificationSettings/history` for the filters (100 a page, newest first, filtered on the
+ * server), with "Load more" for the next page by `meta.nextPageToken`. Other filters or a reload start again from the
+ * first page.
  */
-function useLogPages() {
+function useHistoryPages(query: HistoryQuery) {
   const api = useApiClient();
-  const first = useListData<{
-    data: readonly NotificationLog[];
-    meta?: { nextPageToken?: string };
-  }>(buildListPath(paths.logs, { pageSize: PAGE_SIZE }), true);
+  const params: Record<string, string | number> = { pageSize: PAGE_SIZE };
+  for (const [name, value] of Object.entries(query) as [string, string][])
+    if (value) params[name] = value;
+  const first = useListData<HistoryPage>(
+    buildListPath(paths.history, params),
+    true,
+  );
   // The pages after the first, kept for the first page they follow: a new first page starts them again.
   const [loaded, setLoaded] = useState<{
     after?: unknown;
-    logs: readonly NotificationLog[];
+    entries: readonly HistoryEntry[];
     token?: string;
     error?: unknown;
-  }>({ logs: [] });
+  }>({ entries: [] });
   const more =
     loaded.after === first.data
       ? loaded
-      : { after: first.data, logs: [], token: first.data?.meta?.nextPageToken };
+      : {
+          after: first.data,
+          entries: [],
+          token: first.data?.meta?.nextPageToken,
+        };
   const [loadingMore, setLoadingMore] = useState(false);
   const loadMore = async () => {
     if (!more.token) return;
     const after = first.data;
     setLoadingMore(true);
     try {
-      const page = await api.request<{
-        data: readonly NotificationLog[];
-        meta?: { nextPageToken?: string };
-      }>({
-        path: paths.logs,
-        query: { pageSize: PAGE_SIZE, pageToken: more.token },
+      const page = await api.request<HistoryPage>({
+        path: paths.history,
+        query: { ...params, pageToken: more.token },
       });
       setLoaded({
         after,
-        logs: [...more.logs, ...page.data],
+        entries: [...more.entries, ...page.data],
         token: page.meta?.nextPageToken,
       });
     } catch (error) {
@@ -109,9 +120,11 @@ function useLogPages() {
       setLoadingMore(false);
     }
   };
-  const logs = first.data ? [...first.data.data, ...more.logs] : undefined;
+  const entries = first.data
+    ? [...first.data.data, ...more.entries]
+    : undefined;
   return {
-    logs,
+    entries,
     first,
     hasMore: Boolean(more.token),
     loadMore,
@@ -123,8 +136,9 @@ function useLogPages() {
 /**
  * Tab "Lịch sử gửi": every channel delivery the plugin's log keeps, as an application `DataTable` (the plugin's
  * registry block is a card around its own HTML table, which the table rules here do not allow; see
- * storage/ui-workflow/notification-settings/design.md). The log API has no filters, so channel, status, kind and
- * "tests only" filter the pages already loaded, and the toolbar says so. A row opens the notification's drawer.
+ * storage/ui-workflow/notification-settings/design.md). Channel, status, group, "tests only" and the days filter on
+ * the server (`GET /api/notificationSettings/history`), so every page holds only matching rows; the order is the
+ * server's, newest first. A row opens the notification's drawer, which reads the plugin's log.
  */
 export default function NotificationHistoryPage(): ReactElement {
   const { t } = useTranslation();
@@ -142,60 +156,60 @@ export default function NotificationHistoryPage(): ReactElement {
       new Map((scenarioList.data?.data ?? []).map((item) => [item.id, item])),
     [scenarioList.data],
   );
-  const pages = useLogPages();
   const time = useDateTime();
   const sourceText = useSourceText();
   const [channel, setChannel] = useState('all');
   const [status, setStatus] = useState('all');
   const [kind, setKind] = useState('all');
   const [testsOnly, setTestsOnly] = useState(false);
-  const [retrying, setRetrying] = useState<
-    NotificationDelivery['delivery'] | null
-  >(null);
+  const [fromDay, setFromDay] = useState('');
+  const [toDay, setToDay] = useState('');
+  const [retrying, setRetrying] = useState<HistoryEntry | null>(null);
+
+  // A group filter needs the kinds' names; without the settings grant it is not offered.
+  const kindFilter = canRead && scenarioList.data ? kind : 'all';
+  const query: HistoryQuery = {
+    ...(kindFilter !== 'all'
+      ? {
+          sourceType: sourceTypesOf(
+            kindFilter as ScenarioGroup,
+            scenarios.values(),
+          ).join(','),
+        }
+      : {}),
+    ...(channel !== 'all' ? { channel: channel as ChannelKey } : {}),
+    ...(status !== 'all' ? { status: status as DeliveryStatus } : {}),
+    ...(testsOnly ? { tests: 'true' as const } : {}),
+    ...historyRange(fromDay, toDay),
+  };
+  const pages = useHistoryPages(query);
 
   const rows = useMemo<HistoryRow[]>(
     () =>
-      (pages.logs ?? []).flatMap((entry) => {
-        const source = sourceOf(entry.log, scenarios);
-        if (!entry.deliveries.length)
-          return [
-            { id: entry.log.id, log: entry.log, channel: null, source },
-          ] satisfies HistoryRow[];
-        return entry.deliveries.map(({ delivery }): HistoryRow => ({
-          id: delivery.id,
-          log: entry.log,
-          delivery,
-          channel: channelOfDelivery(delivery),
-          source,
-        }));
-      }),
-    [pages.logs, scenarios],
+      (pages.entries ?? []).map((entry) => ({
+        id: entry.id,
+        entry,
+        source: sourceOf(entry, scenarios),
+      })),
+    [pages.entries, scenarios],
   );
-  const groupOf = (row: HistoryRow) =>
-    row.source.kind === 'group'
-      ? row.source.group
-      : row.source.kind === 'scenario'
-        ? row.source.scenario.group
-        : row.source.kind === 'test'
-          ? row.source.scenario?.group
-          : undefined;
-  const filtered =
-    channel !== 'all' || status !== 'all' || kind !== 'all' || testsOnly;
-  const shown = rows.filter(
-    (row) =>
-      (channel === 'all' || row.channel === channel) &&
-      (status === 'all' || row.delivery?.status === status) &&
-      (kind === 'all' || groupOf(row) === kind) &&
-      (!testsOnly || row.source.kind === 'test'),
-  );
+  const filterCount = [
+    channel !== 'all',
+    status !== 'all',
+    kindFilter !== 'all',
+    testsOnly,
+    Boolean(fromDay || toDay),
+  ].filter(Boolean).length;
   const clearFilters = () => {
     setChannel('all');
     setStatus('all');
     setKind('all');
     setTestsOnly(false);
+    setFromDay('');
+    setToDay('');
   };
   const openPath = (row: HistoryRow) => ({
-    pathname: `${HISTORY_PATH}/${encodeURIComponent(row.log.id)}`,
+    pathname: `${HISTORY_PATH}/${encodeURIComponent(row.entry.notificationId)}`,
     search: location.search,
   });
 
@@ -210,17 +224,18 @@ export default function NotificationHistoryPage(): ReactElement {
           label: t('notificationSettings.history.open'),
           onClick: () => void navigate(openPath(row)),
         },
-        can.update && row.delivery?.status === 'failed'
+        can.update && row.entry.status === 'failed'
           ? {
               key: 'retry',
               label: t('notificationSettings.retry.open'),
-              onClick: () => setRetrying(row.delivery ?? null),
+              onClick: () => setRetrying(row.entry),
             }
           : null,
       ]}
     />
   );
 
+  // The server orders the rows (newest first) and pages them; a header sort would reorder only the loaded pages.
   const columns: ColumnDef<HistoryRow>[] = [
     {
       id: 'source',
@@ -228,6 +243,7 @@ export default function NotificationHistoryPage(): ReactElement {
       header: t('notificationSettings.history.type'),
       meta: { label: t('notificationSettings.history.type') },
       enableHiding: false,
+      enableSorting: false,
       cell: ({ row }) => (
         <RecordLink
           to={openPath(row.original)}
@@ -239,73 +255,70 @@ export default function NotificationHistoryPage(): ReactElement {
     },
     {
       id: 'createdAt',
-      accessorFn: (row) => row.log.createdAt,
+      accessorFn: (row) => row.entry.createdAt,
       header: t('notificationSettings.history.createdAt'),
       meta: { label: t('notificationSettings.history.createdAt') },
+      enableSorting: false,
       cell: ({ row }) => (
         <span className='whitespace-nowrap tabular-nums'>
-          {time(row.original.log.createdAt)}
+          {time(row.original.entry.createdAt)}
         </span>
       ),
     },
     {
       id: 'channel',
       accessorFn: (row) =>
-        row.channel
-          ? t(`notificationSettings.channel.${row.channel}`)
-          : (row.delivery?.channelName ?? ''),
+        row.entry.channel
+          ? t(`notificationSettings.channel.${row.entry.channel}`)
+          : row.entry.channelName,
       header: t('notificationSettings.history.channel'),
       meta: { label: t('notificationSettings.history.channel') },
+      enableSorting: false,
       cell: ({ row }) =>
-        row.original.channel ? (
-          <ChannelName channel={row.original.channel} />
+        row.original.entry.channel ? (
+          <ChannelName channel={row.original.entry.channel} />
         ) : (
           <span className='text-muted-foreground'>
-            {row.original.delivery?.channelName ?? '—'}
+            {row.original.entry.channelName || '—'}
           </span>
         ),
     },
     {
       id: 'status',
-      accessorFn: (row) => row.delivery?.status ?? '',
+      accessorFn: (row) => row.entry.status,
       header: t('notificationSettings.history.status'),
       meta: { label: t('notificationSettings.history.status') },
-      cell: ({ row }) =>
-        row.original.delivery ? (
-          <StatusBadge
-            tone={DELIVERY_TONES[row.original.delivery.status]}
-            size='sm'
-          >
-            {t(`notificationSettings.delivery.${row.original.delivery.status}`)}
-          </StatusBadge>
-        ) : (
-          <span className='text-muted-foreground'>—</span>
-        ),
+      enableSorting: false,
+      cell: ({ row }) => (
+        <StatusBadge tone={DELIVERY_TONES[row.original.entry.status]} size='sm'>
+          {t(`notificationSettings.delivery.${row.original.entry.status}`)}
+        </StatusBadge>
+      ),
     },
     {
       id: 'attempts',
-      accessorFn: (row) => row.delivery?.attemptCount ?? 0,
+      accessorFn: (row) => row.entry.attemptCount,
       header: t('notificationSettings.history.attempts'),
       meta: { label: t('notificationSettings.history.attempts'), align: 'end' },
+      enableSorting: false,
       cell: ({ row }) => (
-        <span className='tabular-nums'>
-          {row.original.delivery?.attemptCount ?? 0}
-        </span>
+        <span className='tabular-nums'>{row.original.entry.attemptCount}</span>
       ),
     },
     {
       id: 'error',
-      accessorFn: (row) => row.delivery?.lastError?.message ?? '',
+      accessorFn: (row) => row.entry.lastError?.message ?? '',
       header: t('notificationSettings.history.error'),
       meta: {
         label: t('notificationSettings.history.error'),
         defaultHidden: true,
       },
+      enableSorting: false,
       cell: ({ row }) => (
         <span className='line-clamp-2 text-xs break-words text-muted-foreground'>
-          {row.original.delivery?.status === 'accepted'
+          {row.original.entry.status === 'accepted'
             ? ''
-            : (row.original.delivery?.lastError?.message ?? '')}
+            : (row.original.entry.lastError?.message ?? '')}
         </span>
       ),
     },
@@ -328,7 +341,7 @@ export default function NotificationHistoryPage(): ReactElement {
       error: pages.first.error,
       isPending: pages.first.loading && !pages.first.data,
     },
-    shown.length,
+    rows.length,
   );
   const outlet: NotificationHistoryOutlet = {
     scenarios,
@@ -344,21 +357,14 @@ export default function NotificationHistoryPage(): ReactElement {
         <DataTable<HistoryRow>
           tableId='settings.notificationHistory'
           columns={columns}
-          data={shown}
+          data={rows}
           getRowId={(row) => row.id}
           loading={pages.first.loading}
           listState={listState}
           onRetry={pages.first.reload}
-          filtered={filtered}
+          filtered={filterCount > 0}
           onClearFilters={clearFilters}
-          filterCount={
-            [
-              channel !== 'all',
-              status !== 'all',
-              kind !== 'all',
-              testsOnly,
-            ].filter(Boolean).length
-          }
+          filterCount={filterCount}
           filters={
             <>
               <DataTableFilter
@@ -397,18 +403,36 @@ export default function NotificationHistoryPage(): ReactElement {
                   ]}
                 />
               </DataTableFilter>
-              <DataTableFilter label={t('notificationSettings.history.type')}>
-                <ChoiceSelect
-                  value={kind}
-                  onChange={setKind}
-                  ariaLabel={t('notificationSettings.history.type')}
-                  className='w-full'
-                  options={[
-                    choice('all', t('notificationSettings.history.allTypes')),
-                    ...GROUP_ORDER.map((key) =>
-                      choice(key, t(`notificationSettings.group.${key}`)),
-                    ),
-                  ]}
+              {canRead && scenarioList.data ? (
+                <DataTableFilter label={t('notificationSettings.history.type')}>
+                  <ChoiceSelect
+                    value={kind}
+                    onChange={setKind}
+                    ariaLabel={t('notificationSettings.history.type')}
+                    className='w-full'
+                    options={[
+                      choice('all', t('notificationSettings.history.allTypes')),
+                      ...GROUP_ORDER.map((key) =>
+                        choice(key, t(`notificationSettings.group.${key}`)),
+                      ),
+                    ]}
+                  />
+                </DataTableFilter>
+              ) : null}
+              <DataTableFilter label={t('notificationSettings.history.from')}>
+                <DatePicker
+                  className='w-full md:w-40'
+                  label={t('notificationSettings.history.from')}
+                  value={fromDay}
+                  onChange={setFromDay}
+                />
+              </DataTableFilter>
+              <DataTableFilter label={t('notificationSettings.history.to')}>
+                <DatePicker
+                  className='w-full md:w-40'
+                  label={t('notificationSettings.history.to')}
+                  value={toDay}
+                  onChange={setToDay}
                 />
               </DataTableFilter>
               <DataTableFilter
@@ -424,14 +448,6 @@ export default function NotificationHistoryPage(): ReactElement {
                 </label>
               </DataTableFilter>
             </>
-          }
-          summary={
-            <span className='inline-flex items-center gap-1.5 text-sm text-muted-foreground'>
-              <Info aria-hidden className='size-3.5 shrink-0' />
-              {t('notificationSettings.history.loadedNote', {
-                count: pages.logs?.length ?? 0,
-              })}
-            </span>
           }
           actionsColumnId='actions'
           emptyState={
@@ -456,25 +472,21 @@ export default function NotificationHistoryPage(): ReactElement {
                   {card.actions}
                 </span>
                 <span className='flex flex-wrap items-center gap-2'>
-                  {item.channel ? <ChannelName channel={item.channel} /> : null}
-                  {item.delivery ? (
-                    <StatusBadge
-                      tone={DELIVERY_TONES[item.delivery.status]}
-                      size='sm'
-                    >
-                      {t(
-                        `notificationSettings.delivery.${item.delivery.status}`,
-                      )}
-                    </StatusBadge>
+                  {item.entry.channel ? (
+                    <ChannelName channel={item.entry.channel} />
                   ) : null}
+                  <StatusBadge
+                    tone={DELIVERY_TONES[item.entry.status]}
+                    size='sm'
+                  >
+                    {t(`notificationSettings.delivery.${item.entry.status}`)}
+                  </StatusBadge>
                 </span>
                 <span className='text-xs text-muted-foreground tabular-nums'>
-                  {time(item.log.createdAt)}
-                  {item.delivery
-                    ? `, ${t('notificationSettings.history.attemptCount', {
-                        count: item.delivery.attemptCount,
-                      })}`
-                    : ''}
+                  {time(item.entry.createdAt)},{' '}
+                  {t('notificationSettings.history.attemptCount', {
+                    count: item.entry.attemptCount,
+                  })}
                 </span>
               </div>
             );

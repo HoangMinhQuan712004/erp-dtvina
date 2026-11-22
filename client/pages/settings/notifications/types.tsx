@@ -19,6 +19,10 @@ import {
 import { Outlet, useLocation, useSearchParams } from 'react-router';
 
 import { ChoiceSelect } from '#components/approval/choice-select';
+import {
+  DataTableFilter,
+  DataTableFilterSheet,
+} from '#components/data-table/filters';
 import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
 import { RecordLink } from '#components/record-link';
@@ -31,6 +35,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from '#components/ui/input-group';
+import { Switch } from '#components/ui/switch';
 import {
   Table,
   TableBody,
@@ -56,7 +61,7 @@ import {
   type Scenario,
   type ScenarioGroup,
 } from './model.js';
-import { TOUCH_LINK } from './touch.js';
+import { TOUCH_LINK, TOUCH_SWITCH } from './touch.js';
 import {
   ChannelCell,
   ChannelName,
@@ -184,6 +189,50 @@ export default function NotificationTypesPage(): ReactElement {
     setQuery('');
     setParams(new URLSearchParams(), { replace: true });
   }
+  const search = (
+    <InputGroup>
+      <InputGroupAddon>
+        <Search aria-hidden />
+      </InputGroupAddon>
+      <InputGroupInput
+        id='notification-types-search'
+        type='search'
+        className='[&::-webkit-search-cancel-button]:hidden'
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={t('notificationSettings.types.search')}
+        aria-label={t('notificationSettings.types.search')}
+      />
+      {query ? (
+        <InputGroupAddon align='inline-end'>
+          <InputGroupButton
+            size='icon-xs'
+            aria-label={t('notificationSettings.types.clearSearch')}
+            onClick={() => {
+              setQuery('');
+              set({ q: null });
+              document.getElementById('notification-types-search')?.focus();
+            }}
+          >
+            <X />
+          </InputGroupButton>
+        </InputGroupAddon>
+      ) : null}
+    </InputGroup>
+  );
+  const groupSelect = (
+    <ChoiceSelect
+      ariaLabel={t('notificationSettings.types.group')}
+      value={group}
+      onChange={(value) => set({ group: value === ALL ? null : value })}
+      options={groupOptions}
+      className={mobile ? 'w-full' : undefined}
+    />
+  );
+  // The filters in the phone's sheet; the search stays on the row and counts on its own.
+  const sheetCount = [group !== ALL, offOnly, editedOnly].filter(
+    Boolean,
+  ).length;
   const linkTo = (scenario: Scenario) => ({
     pathname: encodeURIComponent(scenario.id),
     search: location.search,
@@ -252,45 +301,44 @@ export default function NotificationTypesPage(): ReactElement {
               }
             />
           </StatStrip>
-          <div className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]'>
-            <InputGroup>
-              <InputGroupAddon>
-                <Search aria-hidden />
-              </InputGroupAddon>
-              <InputGroupInput
-                id='notification-types-search'
-                type='search'
-                className='[&::-webkit-search-cancel-button]:hidden'
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t('notificationSettings.types.search')}
-                aria-label={t('notificationSettings.types.search')}
-              />
-              {query ? (
-                <InputGroupAddon align='inline-end'>
-                  <InputGroupButton
-                    size='icon-xs'
-                    aria-label={t('notificationSettings.types.clearSearch')}
-                    onClick={() => {
-                      setQuery('');
-                      set({ q: null });
-                      document
-                        .getElementById('notification-types-search')
-                        ?.focus();
-                    }}
-                  >
-                    <X />
-                  </InputGroupButton>
-                </InputGroupAddon>
-              ) : null}
-            </InputGroup>
-            <ChoiceSelect
-              ariaLabel={t('notificationSettings.types.group')}
-              value={group}
-              onChange={(value) => set({ group: value === ALL ? null : value })}
-              options={groupOptions}
-            />
-          </div>
+          {mobile ? (
+            // A phone keeps the search on the row and puts the other filters in the filter sheet, as a table does.
+            <div className='flex items-center gap-2'>
+              <div className='min-w-0 flex-1'>{search}</div>
+              <DataTableFilterSheet count={sheetCount}>
+                <DataTableFilter label={t('notificationSettings.types.group')}>
+                  {groupSelect}
+                </DataTableFilter>
+                <DataTableFilter
+                  label={t('notificationSettings.types.withOff')}
+                >
+                  <label className='flex min-h-11 items-center gap-2 text-sm'>
+                    <Switch
+                      className={TOUCH_SWITCH}
+                      checked={offOnly}
+                      onCheckedChange={(on) => set({ off: on ? '1' : null })}
+                    />
+                    {t('notificationSettings.types.withOffHint')}
+                  </label>
+                </DataTableFilter>
+                <DataTableFilter label={t('notificationSettings.types.edited')}>
+                  <label className='flex min-h-11 items-center gap-2 text-sm'>
+                    <Switch
+                      className={TOUCH_SWITCH}
+                      checked={editedOnly}
+                      onCheckedChange={(on) => set({ edited: on ? '1' : null })}
+                    />
+                    {t('notificationSettings.types.editedHint')}
+                  </label>
+                </DataTableFilter>
+              </DataTableFilterSheet>
+            </div>
+          ) : (
+            <div className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]'>
+              {search}
+              {groupSelect}
+            </div>
+          )}
           <ChannelNotes channels={channels.items} />
           <div className='flex flex-wrap items-center justify-between gap-2'>
             <p className='text-sm text-muted-foreground' aria-live='polite'>

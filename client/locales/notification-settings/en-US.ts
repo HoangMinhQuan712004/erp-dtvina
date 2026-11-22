@@ -169,7 +169,6 @@ const notificationSettings = {
     subject: 'Subject',
     to: 'To',
     recipient: 'The person it is for',
-    link: 'Link to the document',
   },
   test: {
     open: 'Send me a test',
@@ -261,10 +260,8 @@ const notificationSettings = {
     allStatuses: 'All statuses',
     allTypes: 'All groups',
     testsOnly: 'Tests only',
-    loadedNote_one:
-      'Filters apply to the {{count}} notice loaded; load more for older ones.',
-    loadedNote_other:
-      'Filters apply to the {{count}} notices loaded; load more for older ones.',
+    from: 'From date',
+    to: 'To date',
     loadMore: 'Load older notices',
     loadMoreFailed: 'Older notices could not be loaded. Try again.',
     attemptCount_one: '{{count}} attempt',
