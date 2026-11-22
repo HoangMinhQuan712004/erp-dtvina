@@ -8,17 +8,11 @@ import {
   type ReactElement,
 } from 'react';
 import { Link, Outlet, useLocation, useSearchParams } from 'react-router';
-import {
-  ShieldAlert,
-  ShieldCheck,
-  ShieldPlus,
-  ShieldQuestion,
-} from 'lucide-react';
+import { ShieldCheck, ShieldPlus } from 'lucide-react';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { ScrollTabs } from '#components/scroll-tabs';
-import { StatTile } from '#components/stat-tile';
 import { Button } from '#components/ui/button';
 import { Tabs, TabsContent } from '#components/ui/tabs';
 
@@ -27,7 +21,6 @@ import {
   useSettingsLeave,
   useUserPermission,
 } from '../hooks.js';
-import { useRoles } from './data.js';
 import { CompareTab } from './compare-tab.js';
 import { LogTab } from './log-tab.js';
 import { RolesTab } from './roles-tab.js';
@@ -122,15 +115,6 @@ export default function PermissionsPage(): ReactElement {
   );
   const location = useLocation();
   const canCreateRole = useRolePermission('create');
-  // The two figures an administrator acts on: roles nobody holds, and roles that bypass every check (F16). They
-  // filter the role list, so they show on the Vai trò tab only.
-  const roles = useRoles();
-  const list = roles.data?.data;
-  const unassigned = list?.filter((role) => role.assignments === 0).length;
-  const privileged = list?.filter((role) => role.unrestricted).length;
-  const roleFilter = params.get('roleFilter');
-  const filterTile = (value: string) => (pressed: boolean) =>
-    go({ roleFilter: pressed ? value : undefined, role: undefined }, true);
   const controls: PageControls = {
     params,
     go,
@@ -158,30 +142,6 @@ export default function PermissionsPage(): ReactElement {
                 ),
               }
             : undefined
-        }
-        stats={
-          tab === 'roles' && list ? (
-            <>
-              <StatTile
-                icon={ShieldQuestion}
-                tone='amber'
-                label={t('permissionAdmin.stats.unassigned')}
-                value={unassigned ?? 0}
-                hint={t('permissionAdmin.stats.unassignedHint')}
-                pressed={roleFilter === 'unassigned'}
-                onPressedChange={filterTile('unassigned')}
-              />
-              <StatTile
-                icon={ShieldAlert}
-                tone='rose'
-                label={t('permissionAdmin.stats.privileged')}
-                value={privileged ?? 0}
-                hint={t('permissionAdmin.stats.privilegedHint')}
-                pressed={roleFilter === 'privileged'}
-                onPressedChange={filterTile('privileged')}
-              />
-            </>
-          ) : undefined
         }
         actions={
           tab === 'users' ? (
@@ -211,11 +171,7 @@ export default function PermissionsPage(): ReactElement {
         />
         <TabsContent value='roles' className='pt-4'>
           {tab === 'roles' ? (
-            <RolesTab
-              {...controls}
-              rolesRevision={rolesRevision}
-              onRolesChanged={roles.reload}
-            />
+            <RolesTab {...controls} rolesRevision={rolesRevision} />
           ) : null}
         </TabsContent>
         <TabsContent value='compare' className='pt-4'>

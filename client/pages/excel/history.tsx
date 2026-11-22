@@ -2,13 +2,15 @@ import { resolveListState } from '@nocobase/app-client';
 import type { ColumnDef, PaginationState } from '@tanstack/react-table';
 import { FileSpreadsheetIcon } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import { isActive, type ExcelTask } from '#components/excel/model';
 import { RowActions } from '#components/row-actions';
 import { buildListPath, useListData } from '#hooks/use-list-data';
+import { usePageNavigate } from '#hooks/use-page-navigate';
+import { usePageSearch } from '#hooks/use-page-search';
 
 import { useTaskDownload, useTaskWords } from './hooks.js';
 import { TaskStatus } from './parts.js';
@@ -28,8 +30,9 @@ export function ExcelHistory({
   const words = useTaskWords();
   const { t } = words;
   const download = useTaskDownload();
-  const navigate = useNavigate();
-  const location = useLocation();
+  // Page-scoped, not `useLocation`/`useNavigate`: those re-render this list whenever its drawer opens (drawer.md).
+  const navigate = usePageNavigate();
+  const pageSearch = usePageSearch();
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 20,
@@ -50,7 +53,7 @@ export function ExcelHistory({
   const open = (task: ExcelTask) =>
     void navigate({
       pathname: `tasks/${encodeURIComponent(task.id)}`,
-      search: location.search,
+      search: pageSearch,
     });
 
   const actions = (task: ExcelTask) => (
@@ -94,7 +97,7 @@ export function ExcelHistory({
           <Link
             to={{
               pathname: `tasks/${encodeURIComponent(row.original.id)}`,
-              search: location.search,
+              search: pageSearch,
             }}
             className='truncate font-medium text-primary hover:underline'
           >
@@ -195,7 +198,7 @@ export function ExcelHistory({
               <Link
                 to={{
                   pathname: `tasks/${encodeURIComponent(task.id)}`,
-                  search: location.search,
+                  search: pageSearch,
                 }}
                 className='flex min-h-11 min-w-0 flex-col justify-center'
               >

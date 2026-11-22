@@ -1,4 +1,3 @@
-import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { LifecycleDescription } from '@nocobase/lifecycle';
 import {
@@ -18,19 +17,16 @@ import {
   useResolvedPath,
 } from 'react-router';
 
-import { BackButton } from '#components/back-button';
+import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { documentTypeTone } from '#components/command-palette-model';
 import { IconTile } from '#components/icon-tile';
 import { LifecycleDiagram } from '#components/lifecycle-diagram';
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
-import { RouteChildPage } from '#components/route-child-page';
+import { RouteDrawer } from '#components/route-drawer';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 
-import { useAncestorSearch } from '../../../routing/route-context.js';
 import { SettingsError } from '../shared.js';
 import {
   parameterValue,
@@ -54,28 +50,22 @@ export interface DefinitionOutlet {
  * The page of one document type in System settings › Quy trình: its steps as a diagram (a step with a parameter opens
  * the parameter editor at that parameter), the parameters and their versions, the approval flows of the type, and the
  * follow-up actions. A child page over the tab, which keeps its search.
+ *
+ * Application change (docs/design/drawer.md, "Mở bản ghi bằng ngăn ở các module", 2026-11-22): it opens in the
+ * right-hand drawer over the list of types, at the same address; wide by default, for the diagram, and laid out by the
+ * drawer's width. A drawer has no breadcrumb or back link: closing it returns to the list.
  */
 export default function ProcessDefinitionPage(): ReactElement {
   const { t } = useTranslation();
   const { type = '' } = useParams();
   const navigate = useNavigate();
-  const owner = useResolvedPath('..').pathname;
   const self = useResolvedPath('.').pathname;
-  const ownerSearch = useAncestorSearch(owner, ['q']);
   const detail = useProcessType(type);
   const canParameters = useProcessCan('parameters');
   const data = detail.data?.data;
   const title = data
     ? t(data.title, { defaultValue: data.type })
     : t('process.admin.definition.title');
-  const listLevel = {
-    label: t('process.admin.tabs.definitions'),
-    to: { pathname: owner, search: ownerSearch },
-  };
-  usePageBreadcrumb([
-    listLevel,
-    { label: title, to: { pathname: self, search: '' } },
-  ]);
   const tone = documentTypeTone(type);
 
   let body: ReactNode;
@@ -90,7 +80,7 @@ export default function ProcessDefinitionPage(): ReactElement {
     );
   else
     body = (
-      <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] lg:items-start'>
+      <div className='grid gap-4 @4xl/drawer:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] @4xl/drawer:items-start'>
         <div className='grid min-w-0 gap-4'>
           <Block
             icon={ListChecks}
@@ -162,42 +152,37 @@ export default function ProcessDefinitionPage(): ReactElement {
     );
 
   return (
-    <RouteChildPage>
-      <PageContainer>
-        <BackButton to={listLevel.to}>
-          {t('process.admin.tabs.definitions')}
-        </BackButton>
-        <PageHeader
-          icon={FileText}
-          tone={tone}
-          title={title}
-          description={
-            data
-              ? t(
-                  data.versions.some(
-                    (version) => version !== data.processVersion,
-                  )
-                    ? 'process.admin.definition.subtitle'
-                    : 'process.admin.definition.subtitleOne',
-                  {
-                    version: data.processVersion,
-                    versions: data.versions.join(', '),
-                  },
-                )
-              : undefined
-          }
-          primaryAction={
-            data && canParameters && data.parameters.length
-              ? {
-                  label: t('process.admin.parameters.edit'),
-                  icon: SlidersHorizontal,
-                  render: <Link to='parameters' />,
-                }
-              : undefined
-          }
-        />
-        {body}
-      </PageContainer>
+    <RouteDrawer
+      title={
+        <span className='flex min-w-0 items-center gap-2'>
+          <IconTile icon={FileText} tone={tone} size={24} />
+          <span className='min-w-0 break-words'>{title}</span>
+        </span>
+      }
+      description={
+        data
+          ? t(
+              data.versions.some((version) => version !== data.processVersion)
+                ? 'process.admin.definition.subtitle'
+                : 'process.admin.definition.subtitleOne',
+              {
+                version: data.processVersion,
+                versions: data.versions.join(', '),
+              },
+            )
+          : undefined
+      }
+      footer={
+        data && canParameters && data.parameters.length ? (
+          <Button nativeButton={false} render={<Link to='parameters' />}>
+            <SlidersHorizontal aria-hidden />
+            {t('process.admin.parameters.edit')}
+          </Button>
+        ) : undefined
+      }
+      className={DRAWER_WIDTH.processDefinition}
+    >
+      {body}
       {data ? (
         <Outlet
           context={
@@ -209,7 +194,7 @@ export default function ProcessDefinitionPage(): ReactElement {
           }
         />
       ) : null}
-    </RouteChildPage>
+    </RouteDrawer>
   );
 }
 

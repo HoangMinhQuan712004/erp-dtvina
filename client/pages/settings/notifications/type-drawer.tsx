@@ -4,6 +4,7 @@ import { ChevronRight, PencilLine, RotateCcw, Send } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useOutletContext, useParams } from 'react-router';
 
+import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { FeedbackForm } from '#components/feedback-form';
 import { PendingButton } from '#components/pending-button';
 import { RouteDrawer } from '#components/route-drawer';
@@ -80,7 +81,7 @@ export default function NotificationTypeDrawer(): ReactElement {
           </span>
         ) : undefined
       }
-      className='sm:max-w-2xl xl:max-w-5xl'
+      className={DRAWER_WIDTH.notificationType}
       beforeClose={() => !busyRef.current}
     >
       {!outlet?.scenarios ? (
@@ -132,9 +133,9 @@ function ScenarioDetail({
   );
   const shown = draft ?? content;
   return (
-    <div className='grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:items-start'>
+    <div className='grid min-w-0 gap-6 @3xl/drawer:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] @3xl/drawer:items-start'>
       <div className='grid min-w-0 gap-6'>
-        <dl className='grid gap-3 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]'>
+        <dl className='grid gap-3 text-sm @md/drawer:grid-cols-[8rem_minmax(0,1fr)]'>
           <dt className='text-muted-foreground'>
             {t('notificationSettings.drawer.when')}
           </dt>
@@ -270,7 +271,7 @@ function ScenarioDetail({
             {t('notificationSettings.drawer.technical')}
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <dl className='mt-2 grid gap-2 text-xs sm:grid-cols-[8rem_minmax(0,1fr)]'>
+            <dl className='mt-2 grid gap-2 text-xs @md/drawer:grid-cols-[8rem_minmax(0,1fr)]'>
               <dt className='text-muted-foreground'>
                 {t('notificationSettings.drawer.scenarioId')}
               </dt>
@@ -303,7 +304,7 @@ function ScenarioDetail({
 
       <section
         aria-labelledby='notification-drawer-preview'
-        className='grid min-w-0 gap-3 xl:sticky xl:top-0'
+        className='grid min-w-0 gap-3 @3xl/drawer:sticky @3xl/drawer:top-0'
       >
         <h3 id='notification-drawer-preview' className='text-sm font-semibold'>
           {t('notificationSettings.preview.title')}

@@ -1,10 +1,8 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
-  ActivityIcon,
   CalendarClockIcon,
   CpuIcon,
-  HourglassIcon,
   ListTreeIcon,
   RefreshCwIcon,
   ServerCogIcon,
@@ -21,14 +19,19 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Link, Outlet, useSearchParams } from 'react-router';
+import { Link, Outlet } from 'react-router';
 
-import { CellStack, DataTable } from '#components/data-table';
+import {
+  CellStack,
+  DataTable,
+  matchesConditions,
+  type DataTableFilterField,
+  type FilterCondition,
+} from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
 import { Loading } from '#components/loading';
 import { RowActions } from '#components/row-actions';
-import { StatStrip, StatTile } from '#components/stat-tile';
 import { StatusBadge } from '#components/status-badge';
 import { ToneChip, ToneChipList } from '#components/tone-chip';
 import type { Tone } from '#components/tone';
@@ -48,6 +51,8 @@ import {
 } from '#components/ui/select';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 import { useListData } from '#hooks/use-list-data';
+import { usePageSearchParams } from '#hooks/use-page-search';
+import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 
 import { SettingsModulePage } from '../settings-module-page.js';
 import { SettingsError } from '../shared.js';
@@ -61,7 +66,6 @@ import {
   REFRESH_MS,
   schedulesOf,
   statusOf,
-  totalsOf,
   type JobsBackend,
   type JobsBackendStatus,
   type JobsOverview,
@@ -93,7 +97,8 @@ const KIND_TONES: Readonly<Record<JobsQueue['kind'], Tone>> = {
 export default function BackgroundJobsPage(): ReactElement {
   const { t } = useTranslation();
   const overview = useListData<{ data: JobsOverview }>(OVERVIEW_PATH);
-  const [search, setSearch] = useSearchParams();
+  // Not `useSearchParams`: it re-renders the page whenever the failed-jobs drawer opens (drawer.md).
+  const [search, setSearch] = usePageSearchParams();
   const data = overview.data?.data;
   const backend = data ? pickBackend(data, search.get('backend')) : undefined;
   // One outlet for the whole page, so the drawer does not remount while the overview and the backend load.
@@ -267,7 +272,25 @@ function BackendView({
     backendPath(backend.name),
     { keepPreviousData: true },
   );
-  const [failedOnly, setFailedOnly] = useState(false);
+  // "Failed" was a figure tile; it is a field of the queue table's Filter menu now, as each count of a queue is
+  // (docs/design/table.md, "Số liệu trên trang danh sách" and "Lọc nâng cao", 2026-11-22), and each queue's own counts
+  // stay on its row.
+  const queueFields = useMemo<DataTableFilterField[]>(
+    () =>
+      QUEUE_COUNTS.map((key) => ({
+        name: key,
+        label: t(`backgroundJobs.queues.${key}`),
+        kind: 'integer' as const,
+        operators: ['gt', 'gte', 'eq', 'lt', 'lte'] as const,
+      })),
+    [t],
+  );
+  const queueFilter = useTableFilterUrlState({
+    fields: queueFields,
+    legacyPresets: {
+      conditions: { failed: [{ field: 'failed', op: 'gt', value: '0' }] },
+    },
+  });
   const current = status.data?.data;
   // When the shown figures were asked for: the first read, then each refresh (the button or the 15-second timer).
   const [updatedAt, setUpdatedAt] = useState(() => new Date());
@@ -285,7 +308,6 @@ function BackendView({
   }, [reload]);
   const unreachable = statusOf(status.error) === 503;
   const queues = useMemo(() => current?.queues ?? [], [current]);
-  const totals = useMemo(() => totalsOf(queues), [queues]);
   useEffect(() => {
     reloadRef.current = reload;
     return () => {
@@ -401,54 +423,6 @@ function BackendView({
         ) : (
           <SettingsError error={status.error} retry={reload} />
         )}
-        {current ? (
-          <StatStrip label={t('backgroundJobs.stats.label')}>
-            <StatTile
-              icon={HourglassIcon}
-              tone='blue'
-              label={t('backgroundJobs.stats.waiting')}
-              value={totals.waiting}
-              hint={t('backgroundJobs.stats.waitingHint', {
-                count: totals.delayed,
-              })}
-            />
-            <StatTile
-              icon={ActivityIcon}
-              tone='cyan'
-              label={t('backgroundJobs.stats.active')}
-              value={totals.active}
-              hint={t('backgroundJobs.stats.activeHint', {
-                count: backend.concurrency,
-              })}
-            />
-            <StatTile
-              icon={TriangleAlertIcon}
-              tone='rose'
-              label={t('backgroundJobs.stats.failed')}
-              value={totals.failed}
-              hint={
-                totals.failed > 0
-                  ? t('backgroundJobs.stats.failedHint', {
-                      count: totals.failedQueues,
-                    })
-                  : t('backgroundJobs.stats.failedNone')
-              }
-              pressed={failedOnly}
-              onPressedChange={
-                totals.failed > 0 || failedOnly ? setFailedOnly : undefined
-              }
-            />
-            <StatTile
-              icon={ServerIcon}
-              tone='violet'
-              label={t('backgroundJobs.stats.workers')}
-              value={totals.workers}
-              hint={t('backgroundJobs.stats.workersHint', {
-                count: totals.processes,
-              })}
-            />
-          </StatStrip>
-        ) : null}
       </div>
       {!current && !status.error ? <Loading /> : null}
       {current ? (
@@ -456,8 +430,10 @@ function BackendView({
           <QueuesSection
             backend={backend.name}
             queues={queues}
-            failedOnly={failedOnly}
-            onClearFilter={() => setFailedOnly(false)}
+            fields={queueFields}
+            conditions={queueFilter.conditions}
+            onConditions={queueFilter.setConditions}
+            onClearFilter={queueFilter.clear}
           />
           <SchedulesSection queues={queues} />
           <WorkersSection queues={queues} />
@@ -530,6 +506,23 @@ function Count({
   );
 }
 
+/** The counts of a queue the Filter menu offers, in the columns' order. */
+const QUEUE_COUNTS = [
+  'waiting',
+  'active',
+  'delayed',
+  'failed',
+  'completed',
+] as const;
+type QueueCount = (typeof QUEUE_COUNTS)[number];
+
+/** A queue's count as its column shows it: "Waiting" includes the prioritised jobs. */
+function queueCount(queue: JobsQueue, name: QueueCount): number {
+  return name === 'waiting'
+    ? queue.counts.waiting + queue.counts.prioritized
+    : queue.counts[name];
+}
+
 function failedLink(backend: string, queue: JobsQueue): string {
   const query = new URLSearchParams({ backend, queue: queue.name });
   return `failed?${query.toString()}`;
@@ -538,19 +531,27 @@ function failedLink(backend: string, queue: JobsQueue): string {
 function QueuesSection({
   backend,
   queues,
-  failedOnly,
+  fields,
+  conditions,
+  onConditions,
   onClearFilter,
 }: {
   readonly backend: string;
   readonly queues: readonly JobsQueue[];
-  readonly failedOnly: boolean;
+  readonly fields: readonly DataTableFilterField[];
+  readonly conditions: readonly FilterCondition[];
+  readonly onConditions: (conditions: FilterCondition[]) => void;
   readonly onClearFilter: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const shown = useMemo(
     () =>
-      failedOnly ? queues.filter((queue) => queue.counts.failed > 0) : queues,
-    [queues, failedOnly],
+      queues.filter((queue) =>
+        matchesConditions(conditions, fields, (name) =>
+          queueCount(queue, name as QueueCount),
+        ),
+      ),
+    [queues, conditions, fields],
   );
   const kindChip = (queue: JobsQueue) => (
     <ToneChip tone={KIND_TONES[queue.kind]}>
@@ -639,7 +640,8 @@ function QueuesSection({
         data={shown}
         getRowId={(queue) => queue.name}
         pagination={false}
-        filtered={failedOnly}
+        conditions={{ fields, value: conditions, onChange: onConditions }}
+        filtered={conditions.length > 0}
         onClearFilters={onClearFilter}
         emptyState={
           <EmptyState

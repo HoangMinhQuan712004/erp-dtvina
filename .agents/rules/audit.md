@@ -65,7 +65,8 @@ from `server/audit/http-middleware.ts`.
   `client/theme/themes/*.css`, which name identity tones (`--tone-*`, docs/design/visual-language.md). They draw the
   tile behind an action's icon (`ActionMark` in `parts.tsx`) and the type's pill in the drawer. A new category takes a
   tone of its own.
-- The list's URL: `module` or `subsystem`, `preset`, the advanced filter's `filter` and `q`, `sort`/`order`, and the
+- The list's URL: `module` or `subsystem`, the advanced filter's `filter` and `q` (an old `preset=` is turned into its
+  conditions on opening), `sort`/`order`, and the
   position `page`, `cursor`, `direction` (a cursor means nothing without its page; any change of filter or sort drops
   the position).
 

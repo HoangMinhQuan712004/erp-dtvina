@@ -3,6 +3,12 @@ import { ShieldCheck, ShieldPlus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router';
 
+import {
+  DataTableConditionFilter,
+  matchesConditions,
+  type DataTableFilterField,
+  type FilterCondition,
+} from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
 import { AvatarStack } from '#components/person-avatar';
@@ -18,6 +24,7 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { Tabs, TabsContent } from '#components/ui/tabs';
+import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 
 import { useRolePermission, useSettingsData } from '../hooks.js';
 import { SettingsError, SettingsLoading } from '../shared.js';
@@ -33,13 +40,20 @@ import {
 } from './data.js';
 import type { PageControls } from './index.js';
 import { MatrixEditor } from './matrix-editor.js';
-import type { RoleAssignments, RoleDetail } from './model.js';
+import type { RoleAssignments, RoleDetail, RoleSummary } from './model.js';
 import { RoleDeleteDialog } from './role-delete-dialog.js';
 import { RoleInfoDialog } from './role-info-dialog.js';
 import { PrivilegedLabel, RoleNav } from './role-nav.js';
 import { TrailList } from './trail.js';
+import { useMediaQuery } from '../organization/use-media-query.js';
 
 const SUBS = ['permissions', 'assignees', 'history'] as const;
+
+/** What the two presets of an older link stand for now (the owner dropped presets on 2026-11-22). */
+const LEGACY_PRESETS: Readonly<Record<string, readonly FilterCondition[]>> = {
+  unassigned: [{ field: 'holders', op: 'eq', value: '0' }],
+  privileged: [{ field: 'privileged', op: 'eq', value: true }],
+};
 
 /** Vai trò (permissions.md, mục 4): pick a role, then its permissions, who holds it, and its history. */
 export function RolesTab({
@@ -49,10 +63,8 @@ export function RolesTab({
   onDirty,
   registerDiscard,
   rolesRevision,
-  onRolesChanged,
 }: PageControls & {
   readonly rolesRevision: number;
-  readonly onRolesChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -72,14 +84,38 @@ export function RolesTab({
 
   const list = roles.data?.data;
   const requested = params.get('role');
-  const filter = params.get('roleFilter');
-  const firstShown = list?.find((item) =>
-    filter === 'unassigned'
-      ? item.assignments === 0
-      : filter === 'privileged'
-        ? item.unrestricted
-        : true,
+  // The two figures an administrator acted on, roles nobody holds and roles that bypass every check (F16), are fields
+  // of the role list's Filter menu now (docs/design/table.md, "Số liệu trên trang danh sách" and "Lọc nâng cao",
+  // 2026-11-22); each role says both on its row. A change drops the picked role, so the first role shown is picked.
+  const fields = useMemo<DataTableFilterField[]>(
+    () => [
+      {
+        name: 'holders',
+        label: t('permissionAdmin.filters.holders'),
+        kind: 'integer',
+        operators: ['eq', 'gt', 'gte', 'lt', 'lte'],
+      },
+      {
+        name: 'privileged',
+        label: t('permissionAdmin.filters.privileged'),
+        kind: 'boolean',
+      },
+    ],
+    [t],
   );
+  const filter = useTableFilterUrlState({
+    fields,
+    resetKeys: ['role', 'sub'],
+    legacyPresets: { conditions: LEGACY_PRESETS },
+  });
+  // The list beside the detail from 1280px holds the filter; below it, the role picker's row does. One of them only,
+  // so the page has one "Filter" button.
+  const wide = useMediaQuery('(min-width: 1280px)');
+  const matches = (item: RoleSummary) =>
+    matchesConditions(filter.conditions, fields, (name) =>
+      name === 'holders' ? item.assignments : item.unrestricted,
+    );
+  const firstShown = list?.find(matches);
   const selected =
     list?.find((role) => role.key === requested) ??
     (requested ? undefined : firstShown);
@@ -149,13 +185,15 @@ export function RolesTab({
       />
     );
 
-  const roleFilter = params.get('roleFilter');
-  const shown = list.filter((item) =>
-    roleFilter === 'unassigned'
-      ? item.assignments === 0
-      : roleFilter === 'privileged'
-        ? item.unrestricted
-        : true,
+  const shown = list.filter(matches);
+  const roleFilter = (
+    <DataTableConditionFilter
+      conditions={{
+        fields,
+        value: filter.conditions,
+        onChange: filter.setConditions,
+      }}
+    />
   );
   const items = shown.map((item) => ({
     value: item.key,
@@ -179,32 +217,40 @@ export function RolesTab({
           selected={selected?.key}
           title={(item) => title(item.title, item.key)}
           onSelect={select}
+          filter={wide ? roleFilter : null}
         />
       </aside>
       <div className='flex min-w-0 flex-col gap-4'>
         {/* A phone has no room for the list beside the detail: the role is picked here, the detail stays below. */}
-        <Select
-          items={items}
-          value={selected?.key ?? null}
-          onValueChange={(next) => {
-            if (next) select(String(next));
-          }}
-        >
-          <SelectTrigger
-            ref={selectRef}
-            className='w-full xl:hidden'
-            aria-label={t('permissionAdmin.role.select')}
-          >
-            <SelectValue placeholder={t('permissionAdmin.role.select')} />
-          </SelectTrigger>
-          <SelectContent>
-            {items.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className='flex flex-col gap-2 xl:hidden'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <div className='min-w-0 flex-1 basis-40'>
+              <Select
+                items={items}
+                value={selected?.key ?? null}
+                onValueChange={(next) => {
+                  if (next) select(String(next));
+                }}
+              >
+                <SelectTrigger
+                  ref={selectRef}
+                  className='w-full xl:hidden'
+                  aria-label={t('permissionAdmin.role.select')}
+                >
+                  <SelectValue placeholder={t('permissionAdmin.role.select')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {items.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {wide ? null : roleFilter}
+          </div>
+        </div>
 
         {missing ? (
           <Alert variant='destructive'>
@@ -343,7 +389,6 @@ export function RolesTab({
                     registerDiscard={registerDiscard}
                     onSaved={() => {
                       reloadRoles();
-                      onRolesChanged();
                       holders.reload();
                     }}
                   />
@@ -370,7 +415,6 @@ export function RolesTab({
                   setEditing(false);
                   detail.replaceData({ data: saved });
                   reloadRoles();
-                  onRolesChanged();
                 }}
               />
             ) : null}
@@ -384,7 +428,6 @@ export function RolesTab({
                 setDeleting(false);
                 go({ role: undefined, sub: undefined }, true);
                 reloadRoles();
-                onRolesChanged();
                 selectRef.current?.focus();
               }}
             />
@@ -395,7 +438,7 @@ export function RolesTab({
             icon={ShieldCheck}
             tone='violet'
             description={t('permissionAdmin.role.filteredEmpty')}
-            onClearFilters={() => go({ roleFilter: undefined }, true)}
+            onClearFilters={() => filter.setConditions([])}
           />
         ) : null}
       </div>

@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { DataTableSearch } from '#components/data-table';
 import { IconTile } from '#components/icon-tile';
@@ -31,11 +31,14 @@ export function RoleNav({
   selected,
   title,
   onSelect,
+  filter,
 }: {
   readonly roles: readonly RoleSummary[];
   readonly selected: string | undefined;
   readonly title: (role: RoleSummary) => string;
   readonly onSelect: (key: string) => void;
+  /** The "Filter" button, beside the search (docs/design/table.md, "Lọc nâng cao"). */
+  readonly filter?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
@@ -48,15 +51,21 @@ export function RoleNav({
   return (
     <nav
       aria-label={t('permissionAdmin.role.listLabel')}
-      className='flex flex-col gap-2'
+      // 12px between the search row and the roles, as between every list's toolbar and its rows (table.md, 2026-11-22).
+      className='flex flex-col gap-3'
     >
-      <DataTableSearch
-        value={query}
-        onSearch={setQuery}
-        label={t('permissionAdmin.role.search')}
-        placeholder={t('permissionAdmin.role.search')}
-        debounceMs={0}
-      />
+      <div className='flex flex-wrap items-center gap-2'>
+        <div className='min-w-0 flex-1 basis-40'>
+          <DataTableSearch
+            value={query}
+            onSearch={setQuery}
+            label={t('permissionAdmin.role.search')}
+            placeholder={t('permissionAdmin.role.search')}
+            debounceMs={0}
+          />
+        </div>
+        {filter}
+      </div>
       {shown.length ? (
         <ul className='flex flex-col gap-0.5'>
           {shown.map((role) => {

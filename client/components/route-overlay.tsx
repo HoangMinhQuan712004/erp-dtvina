@@ -16,6 +16,12 @@ import {
 import { useLocation, useNavigate, type To } from 'react-router';
 
 import { DiscardScope } from '#components/discard-guard';
+import {
+  DrawerExpandButton,
+  DrawerResizeHandle,
+  useDrawerSize,
+} from '#components/drawer-resize';
+import { drawerWidthOf, rememberDrawerWidth } from '#components/drawer-widths';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -63,7 +69,27 @@ export interface RouteOverlayProps {
    */
   readonly dirty?: boolean | (() => boolean);
   readonly className?: string;
+  /**
+   * Application change (docs/design/drawer.md, "Co giãn"): the fixed key a drawer's width is kept under, per person.
+   * A drawer the application opened for a route defaults to the route's name; pass one to share a width between
+   * routes that show the same drawer, such as a user's profile under Users and under Permissions.
+   */
+  readonly resizeKey?: string;
+  /**
+   * Every drawer opens to the whole content area from the icon button in its top left corner, and back (owner,
+   * 2026-11-22; drawer.md "Co giãn"). `false` leaves the button out. Never on a phone.
+   */
+  readonly expandable?: boolean;
+  /**
+   * The body brings its own header and padding, as a record's page does (`DocumentRecordDrawer`): the title is read
+   * out but not shown, and the drawer's head is a slim bar holding only the expand and close buttons.
+   */
+  readonly bare?: boolean;
 }
+
+/** What a page's `RouteDrawer` hands to the panel the application opened, beyond the host's own configuration. */
+type DrawerHostConfig = RouteOverlayHostConfig &
+  Pick<RouteOverlayProps, 'resizeKey' | 'expandable' | 'bare'>;
 
 // Lets an overlay rendered through another overlay's outlet return focus into
 // the enclosing panel. Two overlays reached by one URL mount in the same
@@ -154,6 +180,8 @@ export interface RouteOverlayHostProps {
    * is temporarily blocked until the page's effects reconnect, because hiding disconnects form dirty registrations.
    */
   readonly concealed?: boolean;
+  /** The drawer's width key until the page names its own: the route's name (drawer.md, "Co giãn" item 6). */
+  readonly resizeKey?: string;
   readonly children?: ReactNode;
 }
 
@@ -169,15 +197,25 @@ export function RouteOverlayHost({
   title,
   ready = false,
   concealed = false,
+  resizeKey,
   children,
 }: RouteOverlayHostProps): ReactElement {
-  const [config, setConfig] = useState<RouteOverlayHostConfig | null>(null);
+  const [config, setConfig] = useState<DrawerHostConfig | null>(null);
   const host = useMemo<RouteOverlayHostValue>(
     () => ({ configure: setConfig }),
     [],
   );
   const page = ready ? config : null;
   const shown = concealed ? null : page;
+  // Application change (owner, 2026-11-22: the drawer opened in two steps): the drawer's width is known from the route
+  // before its module or data load, so it slides in once at its final width; the page's own class still wins.
+  const pageClassName = page?.className;
+  useLayoutEffect(
+    () => rememberDrawerWidth(resizeKey, pageClassName),
+    [resizeKey, pageClassName],
+  );
+  const className =
+    pageClassName ?? (drawer ? drawerWidthOf(resizeKey) : undefined);
   return (
     <RouteOverlayFrame
       drawer={drawer}
@@ -187,7 +225,10 @@ export function RouteOverlayHost({
       closeTo={page?.closeTo}
       beforeClose={page?.beforeClose}
       closeBlocked={ready && concealed}
-      className={page?.className}
+      className={className}
+      resizeKey={page?.resizeKey ?? resizeKey}
+      expandable={page?.expandable}
+      bare={page?.bare}
     >
       <RouteOverlayHostContext.Provider value={host}>
         {children}
@@ -206,6 +247,9 @@ function RouteOverlayFrame({
   className,
   drawer = false,
   closeBlocked = false,
+  resizeKey,
+  expandable,
+  bare = false,
 }: RouteOverlayProps & {
   readonly drawer?: boolean;
   readonly closeBlocked?: boolean;
@@ -213,6 +257,21 @@ function RouteOverlayFrame({
   const { t } = useTranslation();
   const parentPopup = useContext(ParentPopupContext);
   const popupRef = useRef<HTMLDivElement>(null);
+  // Application change (docs/design/drawer.md, "Co giãn"): every drawer is resizable from its left edge.
+  const size = useDrawerSize({
+    enabled: drawer,
+    resizeKey,
+    expandable,
+    className,
+  });
+  const { attach } = size;
+  const attachPopup = useCallback(
+    (node: HTMLDivElement | null) => {
+      popupRef.current = node;
+      attach(node);
+    },
+    [attach],
+  );
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
   // A parent route's Activity can stop at its first DOM element, while this portal lives outside that element.
   // Base UI creates the portal after mount, so track the actual node before connecting its visibility lifecycle.
@@ -289,6 +348,10 @@ function RouteOverlayFrame({
       <ParentPopupContext.Provider value={popupRef}>
         <Dialog
           open
+          // Full size is the page (drawer.md "Co giãn" item 9): the navigation and the header around it stay usable,
+          // so nothing covers them and a click there does not close the drawer. Escape and × still close it.
+          modal={!size.expanded}
+          disablePointerDismissal={size.expanded}
           onOpenChange={(open) => {
             if (!open)
               void close().catch((error: unknown) => {
@@ -298,9 +361,19 @@ function RouteOverlayFrame({
         >
           <DialogPortal ref={setPortal}>
             {/* Each nested panel needs its own backdrop above its parent panel. */}
-            <DialogOverlay forceRender />
+            {/* Application change (docs/design/drawer.md, "Hết khựng"): a drawer's backdrop dims without blurring. Blurring
+                the whole page behind a full-height panel cost frames on a slow CPU (14 janky frames down to 6 with the
+                blur off, measured 2026-11-22), and the page should stay legible beside the drawer. */}
+            {size.expanded ? null : (
+              <DialogOverlay
+                forceRender
+                // The blur comes from the unlayered overlay rule in styles.css, which a utility cannot override; the
+                // drawer's overlay is marked for its own rule there.
+                data-presentation={drawer ? 'drawer' : 'dialog'}
+              />
+            )}
             <DialogPrimitive.Popup
-              ref={popupRef}
+              ref={attachPopup}
               data-slot='route-overlay-content'
               data-presentation={drawer ? 'drawer' : 'dialog'}
               // Under a finger the panel itself takes focus: no ring on the close button and no on-screen keyboard
@@ -336,16 +409,37 @@ function RouteOverlayFrame({
                 // The viewport constraints are deliberate; all ordinary styling uses theme tokens.
                 drawer &&
                   'top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 rounded-none sm:max-w-xl data-open:slide-in-from-right data-open:zoom-in-100',
+                // Application change (drawer.md, "Hết khựng"): the drawer slides in over 200ms, easing out, so the slide is
+                // seen rather than swallowed by the first frame as the 100ms entrance was; closing stays instant, as the
+                // owner asked. Reduced motion skips the slide.
+                // Only the entrance animation is timed: no transition on the panel, so its width follows a dragged edge
+                // frame by frame (`transition: all 200ms` left the edge up to 93px behind the pointer, 2026-11-22).
+                drawer &&
+                  'transition-none duration-200 ease-out motion-reduce:data-open:animate-none',
+                // The resize handle sits half outside the left edge; a drawer has no rounded corners to clip.
+                drawer && 'overflow-visible',
                 className,
               )}
+              style={size.style}
+              data-expanded={size.expanded ? '' : undefined}
             >
+              {drawer ? <DrawerResizeHandle size={size} /> : null}
               {/* The regions reproduce `DialogContent`'s `p-6 gap-5` around the dialog primitives, split so the body can
                   scroll on its own: the header and body own the padding, and the body's top padding is the gap. */}
               <header
                 data-slot='route-overlay-header'
-                className='shrink-0 px-6 pt-6'
+                // The expand button sits in the top left corner, before the title.
+                className={cn(
+                  'shrink-0',
+                  bare
+                    ? 'h-11 border-b pointer-coarse:h-[3.75rem]'
+                    : 'px-6 pt-6',
+                  !bare &&
+                    size.expandable &&
+                    'pl-14 pointer-coarse:pl-[4.75rem]',
+                )}
               >
-                <DialogHeader>
+                <DialogHeader className={bare ? 'sr-only' : undefined}>
                   <DialogTitle>{title}</DialogTitle>
                   {description != null && (
                     <DialogDescription>{description}</DialogDescription>
@@ -355,8 +449,12 @@ function RouteOverlayFrame({
               <div
                 data-slot='route-overlay-body'
                 className={cn(
-                  'min-h-0 flex-1 overflow-y-auto px-6 pt-5',
-                  footer != null ? 'pb-5' : 'pb-6',
+                  'min-h-0 flex-1 overflow-y-auto',
+                  !bare && 'px-6 pt-5',
+                  !bare && (footer != null ? 'pb-5' : 'pb-6'),
+                  // The drawer's content lays itself out by the drawer's width, not the screen's (drawer.md item 7):
+                  // `@3xl/drawer:` and the like inside.
+                  drawer && '@container/drawer',
                 )}
               >
                 {children}
@@ -370,6 +468,7 @@ function RouteOverlayFrame({
                   </DialogFooter>
                 </footer>
               )}
+              {drawer ? <DrawerExpandButton size={size} /> : null}
               <DialogClose
                 render={
                   <Button

@@ -44,8 +44,6 @@ export interface DataTableFilterField {
   readonly me?: boolean;
   /** A unit field: offers "include sub-units", on by default. */
   readonly hierarchy?: boolean;
-  /** Also shown on the toolbar as a quick filter, bound to the same condition as its row in the popover. */
-  readonly quick?: boolean;
   /** Draws one choice in the picker, such as a status in its own colour. */
   readonly renderOption?: (option: FilterOption) => ReactNode;
   /**
@@ -395,4 +393,78 @@ export function toServerConditions(
     }
   }
   return result;
+}
+
+/**
+ * Whether a row a page already holds meets every condition, for a list filtered in the browser (the notice types, the
+ * roles, the units, the job queues). `read` gives the row's value of a field: a string or a list of strings for a
+ * choice field (a list matches "is one of" when any item is chosen), a boolean or a number. Date fields are not read
+ * here; a list that has one filters it on the server.
+ */
+export function matchesConditions(
+  conditions: readonly FilterCondition[],
+  fields: readonly DataTableFilterField[],
+  read: (field: string) => unknown,
+): boolean {
+  return conditions.every((condition) => {
+    const field = fields.find((entry) => entry.name === condition.field);
+    if (!field || !isComplete(condition, field)) return true;
+    const actual = read(condition.field);
+    const wanted = condition.value;
+    // A read value as text: a string, number or yes/no as written, anything else as nothing.
+    const textOf = (value: unknown): string =>
+      typeof value === 'string' ||
+      typeof value === 'number' ||
+      typeof value === 'boolean'
+        ? String(value)
+        : '';
+    const list = (Array.isArray(actual) ? (actual as unknown[]) : [actual])
+      .map(textOf)
+      .filter((item) => item !== '');
+    const number = (value: unknown) => Number(parseNumber(String(value)));
+    switch (condition.op) {
+      case 'in':
+        return list.some((item) =>
+          (wanted as readonly string[]).includes(item),
+        );
+      case 'notIn':
+        return !list.some((item) =>
+          (wanted as readonly string[]).includes(item),
+        );
+      case 'empty':
+        return list.length === 0;
+      case 'notEmpty':
+        return list.length > 0;
+      case 'eq':
+        return typeof wanted === 'boolean'
+          ? Boolean(actual) === wanted
+          : categoryOf(field) === 'number'
+            ? Number(actual) === number(wanted)
+            : textOf(actual).toLowerCase() ===
+              String(wanted).trim().toLowerCase();
+      case 'ne':
+        return categoryOf(field) === 'number'
+          ? Number(actual) !== number(wanted)
+          : textOf(actual).toLowerCase() !==
+              String(wanted).trim().toLowerCase();
+      case 'contains':
+        return textOf(actual)
+          .toLowerCase()
+          .includes(String(wanted).trim().toLowerCase());
+      case 'gt':
+        return Number(actual) > number(wanted);
+      case 'gte':
+        return Number(actual) >= number(wanted);
+      case 'lt':
+        return Number(actual) < number(wanted);
+      case 'lte':
+        return Number(actual) <= number(wanted);
+      case 'between': {
+        const [from, to] = wanted as readonly string[];
+        return Number(actual) >= number(from) && Number(actual) <= number(to);
+      }
+      default:
+        return true;
+    }
+  });
 }

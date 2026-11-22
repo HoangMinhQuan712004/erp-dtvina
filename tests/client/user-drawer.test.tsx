@@ -13,6 +13,7 @@ import UsersPage from '../../client/pages/settings/users.js';
 import UserForm from '../../client/pages/settings/user-form.js';
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
+import { addFilter, chipTexts } from './filter-chips.js';
 
 const namespace = '@nocobase/user-drawer-test';
 const namespaces = {
@@ -508,4 +509,87 @@ it('uses Member only as a creation default and respects explicitly cleared selec
       }),
     ),
   );
+});
+
+it('has no figure tiles and narrows the users list by conditions, one chip each', async () => {
+  const user = userEvent.setup();
+  const view = await renderUsers('/settings/users');
+  await screen.findByRole('link', { name: 'Alice', exact: true });
+  // A working list: no figures and no summary request (docs/design/table.md, "Số liệu trên trang danh sách").
+  expect(document.querySelector('[data-slot="stat-tile"]')).toBeNull();
+  const paths = () =>
+    view.calls.mock.calls.map(([call]) => call.path as string);
+  expect(paths()).not.toContain('erp/users/summary');
+  const lastList = () =>
+    view.calls.mock.calls
+      .map(([call]) => call as { path: string; query?: Record<string, string> })
+      .filter((call) => call.path === 'erp/users')
+      .at(-1)?.query ?? {};
+  // Without a status condition the list keeps to active accounts.
+  await waitFor(() => expect(lastList().status).toBe('enabled'));
+
+  // The old presets are fields now (owner, 2026-11-22): "No unit" is a value of "Unit".
+  const words = enUS.userAdmin.filters;
+  const unit = await addFilter(words.unit, user);
+  await user.click(within(unit).getByRole('option', { name: words.noUnit }));
+  await waitFor(() => expect(lastList().unit).toBe('none'));
+  expect(
+    decodeURIComponent(screen.getByTestId('location').textContent ?? ''),
+  ).toContain('"field":"unit"');
+  await user.click(within(unit).getByRole('button', { name: 'Done' }));
+  // Both statuses: every account; one: that one.
+  const status = await addFilter(words.status, user);
+  await user.click(within(status).getByRole('option', { name: words.enabled }));
+  await user.click(
+    within(status).getByRole('option', { name: words.disabled }),
+  );
+  await waitFor(() => expect(lastList().status).toBeUndefined());
+  expect(lastList().unit).toBe('none');
+  await user.click(within(status).getByRole('option', { name: words.enabled }));
+  await waitFor(() => expect(lastList().status).toBe('disabled'));
+  await user.keyboard('{Escape}');
+  expect(chipTexts()).toEqual([
+    `${words.unit} ${words.noUnit}`,
+    `${words.status} ${words.disabled}`,
+  ]);
+  await user.click(
+    screen.getByRole('button', {
+      name: `Remove filter: ${words.unit}: ${words.noUnit}`,
+    }),
+  );
+  await waitFor(() => expect(lastList().unit).toBeUndefined());
+});
+
+it('filters the users list by one role from the Filter menu, kept on the URL as roleScope and role', async () => {
+  const user = userEvent.setup();
+  const view = await renderUsers('/settings/users', '', true, true);
+  await screen.findByRole('link', { name: 'Alice', exact: true });
+  const lastList = () =>
+    view.calls.mock.calls
+      .map(([call]) => call as { path: string; query?: Record<string, string> })
+      .filter((call) => call.path === 'erp/users')
+      .at(-1)?.query ?? {};
+  // The toolbar has no role picker of its own (docs/design/table.md, "Lọc nâng cao", 2026-11-22).
+  const toolbar = document.querySelector<HTMLElement>(
+    '[data-slot="data-table-toolbar"]',
+  )!;
+  expect(within(toolbar).queryAllByRole('combobox')).toHaveLength(0);
+
+  const editor = await addFilter('Role', user);
+  await user.click(within(editor).getByRole('option', { name: 'Sales team' }));
+  await waitFor(() =>
+    expect(lastList()).toMatchObject({ roleScope: 'app', role: 'sales' }),
+  );
+  expect(screen.getByTestId('location')).toHaveTextContent('roleScope=app');
+  // One role at a time, as the endpoint takes one.
+  await user.click(
+    within(editor).getByRole('option', { name: 'Finance team' }),
+  );
+  await waitFor(() =>
+    expect(lastList()).toMatchObject({ roleScope: 'app', role: 'finance' }),
+  );
+  await user.keyboard('{Escape}');
+  expect(chipTexts()).toEqual(['Role Finance team']);
+  await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+  await waitFor(() => expect(lastList().role).toBeUndefined());
 });

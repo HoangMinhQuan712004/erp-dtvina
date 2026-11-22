@@ -10,22 +10,13 @@ import {
   useApiClient,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  ActivityIcon,
-  HistoryIcon,
-  KeyRoundIcon,
-  ShieldAlertIcon,
-  TriangleAlertIcon,
-  XIcon,
-} from 'lucide-react';
+import { HistoryIcon, XIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, type ReactElement } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, Outlet } from 'react-router';
 
 import {
   DataTable,
-  DataTableFilter,
   DataTableSearch,
-  parseConditions,
   rememberChoices,
   serializeConditions,
   toServerConditions,
@@ -35,23 +26,16 @@ import {
 } from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import { RecordLink } from '#components/record-link';
-import { StatStrip, StatTile } from '#components/stat-tile';
 import { ToneChipList } from '#components/tone-chip';
 import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
-import {
-  Combobox,
-  ComboboxCollection,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxGroup,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxTrigger,
-} from '#components/ui/combobox';
 import { useListLocation } from '#hooks/use-list-location';
-import { useTableFilterUrlState } from '#hooks/use-table-url-state';
+import { usePageNavigate } from '#hooks/use-page-navigate';
+import { usePageSearch } from '#hooks/use-page-search';
+import {
+  useTableFilterUrlState,
+  writeListQuery,
+} from '#hooks/use-table-url-state';
 import { cn } from 'cn';
 
 import { useSettingsData } from '../hooks.js';
@@ -82,21 +66,11 @@ import {
   type AuditEvent,
   type AuditLinkFilter,
   type AuditModule,
-  type AuditScope,
   type AuditSort,
 } from './model.js';
 
-/** The server counts to this many rows (`AUDIT_TOTAL_CAP`, server/audit/service.ts). */
-const TOTAL_CAP = 1000;
-
-type ScopeValue = '' | `sub:${string}` | `mod:${string}`;
-
-const scopeValue = (scope: AuditScope): ScopeValue =>
-  scope.module
-    ? `mod:${scope.module}`
-    : scope.subsystem
-      ? `sub:${scope.subsystem}`
-      : '';
+/** The Filter menu's "Subsystem / module" field, kept on the URL as `subsystem` or `module`. */
+const SCOPE_FIELD = 'scope';
 
 /** The "Action" filter's codes under a picked scope. */
 const actionsOfScope = (value: string): string[] =>
@@ -107,162 +81,6 @@ const actionsOfScope = (value: string): string[] =>
         ? { subsystem: value.slice(4) }
         : {},
   );
-
-const fold = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Mn}/gu, '')
-    .replace(/[đĐ]/gu, 'd')
-    .toLowerCase();
-
-/**
- * "Subsystem / module" (audit.md, "Theo phân hệ và module"): "All", then each subsystem as the heading of its group,
- * itself a choice that covers every module in it, and its modules under it; searchable without accents. Only the
- * modules that have rows are listed, as `GET /api/audit/modules` answers.
- */
-function ModulePicker({
-  modules,
-  scope,
-  onChange,
-}: {
-  readonly modules: readonly AuditModule[];
-  readonly scope: AuditScope;
-  readonly onChange: (scope: AuditScope) => void;
-}): ReactElement {
-  const labels = useAuditLabels();
-  const { t } = labels;
-  const groups = useMemo(() => {
-    const bySubsystem = new Map<string, AuditModule[]>();
-    for (const entry of modules)
-      bySubsystem.set(entry.subsystem, [
-        ...(bySubsystem.get(entry.subsystem) ?? []),
-        entry,
-      ]);
-    // System settings first, as on the settings home; the other subsystems in the server's order.
-    const keys = [...bySubsystem.keys()].sort(
-      (a, b) =>
-        Number(b === SETTINGS_SUBSYSTEM) - Number(a === SETTINGS_SUBSYSTEM),
-    );
-    return [
-      { value: 'all', items: [''] as ScopeValue[] },
-      ...keys.map((key) => ({
-        value: key,
-        items: [
-          `sub:${key}` as ScopeValue,
-          ...bySubsystem
-            .get(key)!
-            .map((entry) => `mod:${entry.module}` as const),
-        ],
-      })),
-    ];
-  }, [modules]);
-  const moduleTitle = useCallback(
-    (module: string) => {
-      const entry = modules.find((item) => item.module === module);
-      return labels.place(
-        { subsystem: entry?.subsystem ?? null, module },
-        modules,
-      ).module;
-    },
-    [labels, modules],
-  );
-  const labelOf = useCallback(
-    (value: ScopeValue): string => {
-      if (!value) return t('audit.scope.all');
-      if (value.startsWith('sub:')) return labels.subsystem(value.slice(4));
-      return moduleTitle(value.slice(4)) ?? value.slice(4);
-    },
-    [labels, moduleTitle, t],
-  );
-  const subsystemOf = (value: ScopeValue) =>
-    groups.find((group) => group.items.includes(value))?.value;
-  const current = scopeValue(scope);
-  const shown = !current
-    ? undefined
-    : current.startsWith('mod:')
-      ? `${labelOf(`sub:${subsystemOf(current) ?? SETTINGS_SUBSYSTEM}`)} › ${labelOf(current)}`
-      : labelOf(current);
-  const label = t('audit.scope.label');
-  return (
-    <Combobox
-      items={groups}
-      value={current}
-      itemToStringLabel={labelOf}
-      filter={(item: ScopeValue, query: string) => {
-        const text = fold(query.trim());
-        if (!text) return true;
-        if (item.startsWith('sub:')) {
-          // A subsystem stays as the heading while any of its modules matches.
-          const group = groups.find((entry) => entry.items.includes(item));
-          return (
-            group?.items.some((entry) => fold(labelOf(entry)).includes(text)) ??
-            false
-          );
-        }
-        return fold(labelOf(item)).includes(text);
-      }}
-      onValueChange={(next) => {
-        if (typeof next !== 'string') return;
-        const value = next;
-        onChange(
-          value.startsWith('mod:')
-            ? { module: value.slice(4) }
-            : value.startsWith('sub:')
-              ? { subsystem: value.slice(4) }
-              : {},
-        );
-      }}
-    >
-      <ComboboxTrigger
-        aria-label={shown ? `${label}: ${shown}` : label}
-        render={
-          <Button
-            variant='outline'
-            className='h-8 w-full min-w-0 justify-between gap-1.5 rounded-lg border-input bg-transparent px-2.5 font-normal md:w-52'
-          />
-        }
-      >
-        <span
-          className={cn(
-            'min-w-0 truncate',
-            shown ? undefined : 'text-muted-foreground',
-          )}
-          title={shown}
-        >
-          {shown ?? label}
-        </span>
-      </ComboboxTrigger>
-      <ComboboxContent className='min-w-64'>
-        <ComboboxInput
-          aria-label={t('audit.scope.search')}
-          placeholder={t('audit.scope.search')}
-          showTrigger={false}
-        />
-        <ComboboxEmpty>{t('audit.scope.none')}</ComboboxEmpty>
-        <ComboboxList>
-          {(group: { value: string; items: ScopeValue[] }) => (
-            <ComboboxGroup key={group.value} items={group.items}>
-              <ComboboxCollection>
-                {(item: ScopeValue) => (
-                  <ComboboxItem
-                    key={item || 'all'}
-                    value={item}
-                    className={cn(
-                      item.startsWith('sub:') && 'font-medium',
-                      item.startsWith('mod:') && 'pl-6',
-                    )}
-                  >
-                    <span className='truncate'>{labelOf(item)}</span>
-                  </ComboboxItem>
-                )}
-              </ComboboxCollection>
-            </ComboboxGroup>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
-  );
-}
 
 /**
  * People and units for the filters, from the audit's own lookups (`GET /api/audit/options/people|units`), which need
@@ -321,103 +139,21 @@ function ActorUnits({
   );
 }
 
-type StatKey = 'today' | 'failedSignIn' | 'denied' | 'errors';
-
-interface StatDefinition {
-  readonly key: StatKey;
-  readonly icon: typeof KeyRoundIcon;
-  readonly tone: Tone;
-  /** What the tile adds to the scope and time range to count, and to the list when pressed. */
-  readonly query: Record<string, string>;
-}
-
-/** The start of today in the viewer's time zone, as the API takes it. */
-const startOfToday = () => {
-  const now = new Date();
-  return new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate(),
-  ).toISOString();
+/**
+ * What the three result presets of an older link stand for now (the owner dropped presets on 2026-11-22): conditions of
+ * the Filter menu, the action and the result being fields of their own.
+ */
+const LEGACY_PRESETS: Readonly<Record<string, readonly FilterCondition[]>> = {
+  failedSignIn: [
+    { field: 'actions', op: 'in', value: ['auth.signIn'] },
+    { field: 'result', op: 'in', value: ['denied'] },
+  ],
+  denied: [
+    { field: 'actions', op: 'in', value: ['access.denied'] },
+    { field: 'result', op: 'in', value: ['denied'] },
+  ],
+  errors: [{ field: 'result', op: 'in', value: ['error'] }],
 };
-
-const STATS: readonly StatDefinition[] = [
-  { key: 'today', icon: ActivityIcon, tone: 'amber', query: {} },
-  {
-    key: 'failedSignIn',
-    icon: KeyRoundIcon,
-    tone: 'violet',
-    query: { preset: 'failedSignIn' },
-  },
-  {
-    key: 'denied',
-    icon: ShieldAlertIcon,
-    tone: 'rose',
-    query: { preset: 'denied' },
-  },
-  {
-    key: 'errors',
-    icon: TriangleAlertIcon,
-    tone: 'orange',
-    query: { results: 'error' },
-  },
-];
-
-/** One figure of the strip, counted by the list endpoint itself: one row asked for, `meta.total` read (capped at 1,000). */
-function AuditStat({
-  definition,
-  scope,
-  range,
-  pressed,
-  onPressedChange,
-}: {
-  readonly definition: StatDefinition;
-  readonly scope: AuditScope;
-  readonly range: { readonly from?: string; readonly to?: string };
-  readonly pressed: boolean;
-  readonly onPressedChange: (pressed: boolean) => void;
-}): ReactElement {
-  const { t, i18n } = useTranslation();
-  const query = new URLSearchParams({ pageSize: '1', ...definition.query });
-  if (scope.module) query.set('module', scope.module);
-  else if (scope.subsystem) query.set('subsystem', scope.subsystem);
-  // "Today" counts today whatever range the list shows; the others count within the list's range.
-  if (definition.key === 'today') query.set('from', startOfToday());
-  else {
-    if (range.from) query.set('from', range.from);
-    if (range.to) query.set('to', range.to);
-  }
-  const request = useSettingsData<{
-    meta: { total: number; totalCapped: boolean };
-  }>(`audit/events?${query}`, { keepPreviousData: true });
-  const meta = request.data?.meta;
-  const value = meta
-    ? meta.totalCapped
-      ? t('audit.stats.capped', {
-          count: new Intl.NumberFormat(i18n.language).format(meta.total),
-        })
-      : meta.total
-    : request.error
-      ? '–'
-      : '…';
-  const hint =
-    definition.key === 'today'
-      ? t('audit.stats.todayHint')
-      : range.from || range.to
-        ? t('audit.stats.inRange')
-        : t('audit.stats.allTime');
-  return (
-    <StatTile
-      icon={definition.icon}
-      tone={definition.tone}
-      label={t(`audit.stats.${definition.key}`)}
-      value={value}
-      hint={request.error ? t('audit.stats.unavailable') : hint}
-      pressed={pressed}
-      onPressedChange={onPressedChange}
-    />
-  );
-}
 
 /**
  * The audit trail (docs/design/audit.md, "Giao diện", version 2): the toolbar of every list (subsystem / module,
@@ -429,8 +165,9 @@ export default function AuditEventsPage(): ReactElement {
   const { t } = labels;
   const { i18n } = useTranslation();
   const { params, setParams, active } = useListLocation();
-  const location = useLocation();
-  const navigate = useNavigate();
+  // Neither `useLocation` nor `useNavigate`: both re-render every row when the event drawer opens (drawer.md).
+  const pageSearch = usePageSearch();
+  const navigate = usePageNavigate();
   const state = readAuditListState(params);
   const actorHref = useActorHref();
   const unitTone = useUnitTone();
@@ -462,7 +199,6 @@ export default function AuditEventsPage(): ReactElement {
         name: 'occurredAt',
         label: t('audit.filters.time'),
         kind: 'datetime',
-        quick: true,
         operators: ['period', 'between'],
         periodGroups: ['past', 'current'],
       },
@@ -470,7 +206,6 @@ export default function AuditEventsPage(): ReactElement {
         name: 'actorIds',
         label: t('audit.filters.actor'),
         kind: 'string',
-        quick: true,
         source: people,
         // "Me" is sent as `@me`, which the server reads as the signed-in person, so a saved link means "what I did".
         me: true,
@@ -523,7 +258,91 @@ export default function AuditEventsPage(): ReactElement {
     ];
   }, [t, people, units, actionCodes, labels, i18n.language]);
 
-  const filter = useTableFilterUrlState({ fields });
+  const filter = useTableFilterUrlState({
+    fields,
+    legacyPresets: { conditions: LEGACY_PRESETS },
+  });
+  // "Subsystem / module" (audit.md, "Theo phân hệ và module") is the first field of the Filter menu since the toolbar
+  // lost its own filters (docs/design/table.md, "Lọc nâng cao", 2026-11-22). It stays on the URL as `subsystem` or
+  // `module`, which links from other modules use, not in `filter`: one subsystem, itself covering its modules, or
+  // one module.
+  const scopeField = useMemo<DataTableFilterField>(() => {
+    const bySubsystem = new Map<string, string[]>();
+    for (const entry of modules)
+      bySubsystem.set(entry.subsystem, [
+        ...(bySubsystem.get(entry.subsystem) ?? []),
+        entry.module,
+      ]);
+    const keys = [...bySubsystem.keys()].sort(
+      (a, b) =>
+        Number(b === SETTINGS_SUBSYSTEM) - Number(a === SETTINGS_SUBSYSTEM),
+    );
+    return {
+      name: SCOPE_FIELD,
+      label: t('audit.scope.label'),
+      kind: 'string',
+      operators: ['in'],
+      maxChoices: 1,
+      options: keys.flatMap((key) => {
+        const subsystem = labels.subsystem(key);
+        return [
+          { value: `sub:${key}`, label: subsystem },
+          ...bySubsystem.get(key)!.map((module) => ({
+            value: `mod:${module}`,
+            label: `${subsystem} › ${labels.place({ subsystem: key, module }, modules).module ?? module}`,
+          })),
+        ];
+      }),
+      renderOption: (option) => (
+        <span
+          className={cn(
+            'truncate',
+            option.value.startsWith('sub:') ? 'font-medium' : 'pl-4',
+          )}
+        >
+          {option.value.startsWith('mod:')
+            ? option.label.split(' › ').slice(1).join(' › ')
+            : option.label}
+        </span>
+      ),
+    };
+  }, [modules, labels, t]);
+  const tableFields = useMemo(
+    () => [scopeField, ...fields],
+    [scopeField, fields],
+  );
+  const tableConditions = useMemo<FilterCondition[]>(
+    () =>
+      scopeKey
+        ? [
+            { field: SCOPE_FIELD, op: 'in', value: [scopeKey] },
+            ...filter.conditions,
+          ]
+        : filter.conditions,
+    [scopeKey, filter.conditions],
+  );
+  /** The Filter menu's conditions: the scope to its own keys, the rest to `filter`, in one history entry. */
+  const setTableConditions = useCallback(
+    (next: readonly FilterCondition[]) =>
+      writeListQuery(setParams, (query) => {
+        for (const key of AUDIT_POSITION_KEYS) query.delete(key);
+        const scope = next.find((item) => item.field === SCOPE_FIELD);
+        const picked = Array.isArray(scope?.value)
+          ? String(scope.value[0] ?? '')
+          : '';
+        query.delete('module');
+        query.delete('subsystem');
+        if (picked.startsWith('mod:')) query.set('module', picked.slice(4));
+        else if (picked.startsWith('sub:'))
+          query.set('subsystem', picked.slice(4));
+        const rest = serializeConditions(
+          next.filter((item) => item.field !== SCOPE_FIELD),
+        );
+        if (rest) query.set('filter', rest);
+        else query.delete('filter');
+      }),
+    [setParams],
+  );
   const conditionQuery = auditConditionQuery(
     toServerConditions(filter.conditions, fields),
   );
@@ -589,67 +408,6 @@ export default function AuditEventsPage(): ReactElement {
     );
   }, [rows, people, units]);
 
-  const setScope = (scope: AuditScope) =>
-    update((next) => {
-      next.delete('module');
-      next.delete('subsystem');
-      if (scope.module) next.set('module', scope.module);
-      else if (scope.subsystem) next.set('subsystem', scope.subsystem);
-    });
-  /** The applied condition is exactly "Result is Failed", which is what the "Errors" tile sets. */
-  const errorsOnly = (condition: FilterCondition) =>
-    condition.field === 'result' &&
-    condition.op === 'in' &&
-    Array.isArray(condition.value) &&
-    condition.value.length === 1 &&
-    condition.value[0] === 'error';
-  const statPressed: Record<StatKey, boolean> = {
-    today:
-      filter.conditions.filter((item) => item.field === 'occurredAt').length ===
-        1 &&
-      filter.conditions.some(
-        (item) =>
-          item.field === 'occurredAt' &&
-          item.op === 'period' &&
-          item.value === 'today',
-      ),
-    failedSignIn: state.preset === 'failedSignIn',
-    denied: state.preset === 'denied',
-    errors:
-      !state.preset &&
-      filter.conditions.filter((item) => item.field === 'result').length ===
-        1 &&
-      filter.conditions.some(errorsOnly),
-  };
-  /**
-   * A stat tile filters the list to what it counts, and pressing it again clears that (visual-language.md, "Ô số
-   * liệu"). The server takes one prepared filter at a time and both presets are refusals, so the three tiles of results
-   * replace each other; "Today" replaces the time range. One URL change, so Back undoes the whole press.
-   */
-  const pressStat = (key: StatKey, pressed: boolean) =>
-    update((next) => {
-      let conditions = parseConditions(next.get('filter'), fields);
-      if (key === 'today') {
-        conditions = conditions.filter((item) => item.field !== 'occurredAt');
-        if (pressed)
-          conditions = [
-            ...conditions,
-            { field: 'occurredAt', op: 'period', value: 'today' },
-          ];
-      } else {
-        next.delete('preset');
-        conditions = conditions.filter((item) => !errorsOnly(item));
-        if (pressed && key === 'errors')
-          conditions = [
-            ...conditions.filter((item) => item.field !== 'result'),
-            { field: 'result', op: 'in', value: ['error'] },
-          ];
-        else if (pressed) next.set('preset', key);
-      }
-      const value = serializeConditions(conditions);
-      if (value) next.set('filter', value);
-      else next.delete('filter');
-    });
   const removeLink = (key: AuditLinkFilter) =>
     update((next) => {
       next.delete(key);
@@ -662,7 +420,6 @@ export default function AuditEventsPage(): ReactElement {
         'q',
         'module',
         'subsystem',
-        'preset',
         ...AUDIT_LINK_FILTERS,
       ])
         next.delete(key);
@@ -736,7 +493,7 @@ export default function AuditEventsPage(): ReactElement {
 
   const filtered =
     filter.filtered ||
-    Boolean(state.scope.module || state.scope.subsystem || state.preset) ||
+    Boolean(state.scope.module || state.scope.subsystem) ||
     Object.keys(state.links).length > 0;
   const listState = resolveListState(
     {
@@ -969,14 +726,13 @@ export default function AuditEventsPage(): ReactElement {
     ];
   });
 
-  const count = new Intl.NumberFormat(i18n.language).format(TOTAL_CAP);
   const noResults = filter.q
     ? t('dataTable.noMatch.both', { q: filter.q })
     : t('dataTable.noMatch.filters');
   const openRow = (id: string) =>
     void navigate({
       pathname: encodeURIComponent(id),
-      search: location.search,
+      search: pageSearch,
     });
 
   return (
@@ -984,20 +740,6 @@ export default function AuditEventsPage(): ReactElement {
       title={t('audit.title')}
       description={t('audit.eventsDescription')}
     >
-      {/* The strip sits in the Activity tab rather than under the module header: it counts and filters this list
-          only, and the Retention tab has nothing for it (visual redo A2). */}
-      <StatStrip label={t('audit.stats.label')}>
-        {STATS.map((definition) => (
-          <AuditStat
-            key={definition.key}
-            definition={definition}
-            scope={state.scope}
-            range={{ from: conditionQuery.from, to: conditionQuery.to }}
-            pressed={statPressed[definition.key]}
-            onPressedChange={(pressed) => pressStat(definition.key, pressed)}
-          />
-        ))}
-      </StatStrip>
       {cursorMismatch ? null : (
         <SettingsError error={request.error} retry={request.reload} />
       )}
@@ -1018,10 +760,6 @@ export default function AuditEventsPage(): ReactElement {
                 hasPrevious: Boolean(meta.prevCursor),
                 hasNext: Boolean(meta.nextCursor),
                 countCapped: meta.totalCapped,
-                rowCountLabel: meta.totalCapped
-                  ? t('audit.moreRows', { count })
-                  : undefined,
-                lastPageHint: t('audit.narrowRange'),
               }
             : undefined
         }
@@ -1039,10 +777,6 @@ export default function AuditEventsPage(): ReactElement {
         onRetry={request.reload}
         onClearFilters={clearAll}
         filtered={filtered}
-        filterCount={
-          (state.scope.module || state.scope.subsystem ? 1 : 0) +
-          (state.preset ? 1 : 0)
-        }
         emptyState={
           <EmptyState
             icon={HistoryIcon}
@@ -1060,15 +794,6 @@ export default function AuditEventsPage(): ReactElement {
             onClearFilters={clearAll}
           />
         }
-        leadingFilter={
-          <DataTableFilter label={t('audit.scope.label')}>
-            <ModulePicker
-              modules={modules}
-              scope={state.scope}
-              onChange={setScope}
-            />
-          </DataTableFilter>
-        }
         search={
           <DataTableSearch
             value={filter.q}
@@ -1078,9 +803,9 @@ export default function AuditEventsPage(): ReactElement {
           />
         }
         conditions={{
-          fields,
-          value: filter.conditions,
-          onChange: filter.setConditions,
+          fields: tableFields,
+          value: tableConditions,
+          onChange: setTableConditions,
           mainGroup: t('audit.filters.group'),
         }}
         toolbar={() => <>{linkChips}</>}
@@ -1093,7 +818,7 @@ export default function AuditEventsPage(): ReactElement {
             <Link
               to={{
                 pathname: encodeURIComponent(event.id),
-                search: location.search,
+                search: pageSearch,
               }}
               className='flex flex-col gap-1 rounded-lg border border-border bg-card p-3 text-sm'
             >

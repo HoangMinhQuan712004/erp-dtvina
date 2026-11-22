@@ -82,9 +82,12 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   const selectedKey =
     inboxActive && inboxRoute ? routeKey(inboxRoute) : navigationSelection;
 
-  const { rail, foot, activeModule } = splitShellNavigation(
-    menuItems,
-    selectedKey,
+  // Application change (docs/design/drawer.md, "Hết khựng"): this layout re-renders on every location change, a drawer
+  // opening included. The navigation below is memoised on what it shows (the selection, the menu, the language), so
+  // a child route coming and going does not re-render the rail, the module menu or the phone navigation.
+  const { rail, foot, activeModule } = useMemo(
+    () => splitShellNavigation(menuItems, selectedKey),
+    [menuItems, selectedKey],
   );
   const moduleTitle = activeModule?.route.navigation?.title ?? '';
   const { t: tModule } = useTranslation(activeModule?.route.packageName);
@@ -106,7 +109,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   // System settings' second tier, built whenever the viewer may open it: the desktop shows it on a settings page, the
   // phone's navigation lets the person drill into it from anywhere.
   const settingsOpenable = foot.length > 0;
-  const settingsNavigation = useMemo(
+  const settingsSelection = useMemo(
     () =>
       settingsHomeRoute && settingsOpenable
         ? settingsSidebar(
@@ -128,19 +131,42 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
       settingsOverview,
     ],
   );
+  // The entries do not depend on the location, only the selection does: keep them while the selection stays.
+  const settingsItems = useMemo(
+    () =>
+      settingsHomeRoute && settingsOpenable
+        ? settingsSidebar(settingsHomeRoute, settingsCatalog, [], '', {
+            title: settingsOverview,
+            icon: LayoutGrid,
+          }).items
+        : undefined,
+    [settingsHomeRoute, settingsOpenable, settingsCatalog, settingsOverview],
+  );
+  const settingsSelectedKey = settingsSelection?.selectedKey;
+  const settingsNavigation = useMemo(
+    () =>
+      settingsItems
+        ? { items: settingsItems, selectedKey: settingsSelectedKey }
+        : undefined,
+    [settingsItems, settingsSelectedKey],
+  );
   const settingsTier = settingsEntry ? settingsNavigation : undefined;
   const settingsTitle = settingsEntry?.route.navigation?.title ?? '';
   const secondary = Boolean(activeModule ?? settingsTier);
 
   // Application change (phone navigation, .agents/rules/shell.md#phone-navigation): below 768px the sheet has the
   // desktop's two tiers, a list of modules that drills into one module's pages, instead of every page in one list.
-  const phoneModel = phoneNavigation({
-    rail,
-    foot,
-    selectedKey,
-    moduleHome: { title: moduleHome, icon: House },
-    settings: settingsNavigation,
-  });
+  const phoneModel = useMemo(
+    () =>
+      phoneNavigation({
+        rail,
+        foot,
+        selectedKey,
+        moduleHome: { title: moduleHome, icon: House },
+        settings: settingsNavigation,
+      }),
+    [rail, foot, selectedKey, moduleHome, settingsNavigation],
+  );
   const placeEntry = activeModule ?? settingsEntry;
   const placeTitle = placeEntry?.route.navigation?.title ?? '';
   const { t: tPlace } = useTranslation(placeEntry?.route.packageName);
@@ -158,6 +184,79 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
       }
     : { title: '', icon: Menu, tone: 'slate', unread: unread > 0 };
 
+  // Elements kept between renders, so the sidebar's re-render on a location change reuses them (see above).
+  const inboxPath = inboxRoute?.path;
+  const inboxName = inboxRoute?.name;
+  const railElement = useMemo(
+    () => (
+      <ModuleRail
+        settings={foot}
+        inbox={
+          inboxPath
+            ? { path: inboxPath, active: inboxActive, unread }
+            : undefined
+        }
+        rail={rail}
+        selectedKey={selectedKey}
+      />
+    ),
+    [foot, inboxPath, inboxActive, unread, rail, selectedKey],
+  );
+  const moduleMenuTitle = activeModule
+    ? tModule(moduleTitle, { defaultValue: moduleTitle })
+    : settingsTier
+      ? t(settingsTitle, { defaultValue: settingsTitle })
+      : '';
+  const moduleElement = useMemo(
+    () =>
+      activeModule
+        ? {
+            title: moduleMenuTitle,
+            menu: (
+              <NavigationMenu
+                items={moduleEntries(activeModule, moduleHome, House)}
+                label={navigationLabel}
+                sections={false}
+                selectedKey={selectedKey}
+              />
+            ),
+          }
+        : settingsTier
+          ? {
+              title: moduleMenuTitle,
+              menu: (
+                <NavigationMenu
+                  items={settingsTier.items}
+                  label={navigationLabel}
+                  selectedKey={settingsTier.selectedKey}
+                />
+              ),
+            }
+          : undefined,
+    [
+      activeModule,
+      moduleMenuTitle,
+      moduleHome,
+      navigationLabel,
+      selectedKey,
+      settingsTier,
+    ],
+  );
+  const phoneElement = useMemo(
+    () => (
+      <PhoneNavigation
+        model={phoneModel}
+        inbox={
+          inboxPath && inboxName
+            ? { path: inboxPath, name: inboxName, active: inboxActive, unread }
+            : undefined
+        }
+        label={navigationLabel}
+      />
+    ),
+    [phoneModel, inboxPath, inboxName, inboxActive, unread, navigationLabel],
+  );
+
   return (
     // The shell owns the business route tree used by its pages and navigation.
     <RouteTreeProvider routes={routes} access={access}>
@@ -171,64 +270,9 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
               version) is removed at the owner's request. See .agents/rules/shell.md#sidebar-footer. */}
             <AppSidebar
               label={navigationLabel}
-              rail={
-                <ModuleRail
-                  settings={foot}
-                  inbox={
-                    inboxRoute
-                      ? { path: inboxRoute.path, active: inboxActive, unread }
-                      : undefined
-                  }
-                  rail={rail}
-                  selectedKey={selectedKey}
-                />
-              }
-              module={
-                activeModule
-                  ? {
-                      title: tModule(moduleTitle, {
-                        defaultValue: moduleTitle,
-                      }),
-                      menu: (
-                        <NavigationMenu
-                          items={moduleEntries(activeModule, moduleHome, House)}
-                          label={navigationLabel}
-                          sections={false}
-                          selectedKey={selectedKey}
-                        />
-                      ),
-                    }
-                  : settingsTier
-                    ? {
-                        title: t(settingsTitle, {
-                          defaultValue: settingsTitle,
-                        }),
-                        menu: (
-                          <NavigationMenu
-                            items={settingsTier.items}
-                            label={navigationLabel}
-                            selectedKey={settingsTier.selectedKey}
-                          />
-                        ),
-                      }
-                    : undefined
-              }
-              phone={
-                <PhoneNavigation
-                  model={phoneModel}
-                  inbox={
-                    inboxRoute
-                      ? {
-                          path: inboxRoute.path,
-                          name: inboxRoute.name,
-                          active: inboxActive,
-                          unread,
-                        }
-                      : undefined
-                  }
-                  label={navigationLabel}
-                />
-              }
+              rail={railElement}
+              module={moduleElement}
+              phone={phoneElement}
             />
             <div className='flex min-w-0 flex-1 flex-col'>
               {/* Below 768px the gaps are tighter (2026-11-22, phone header): every control there is a 44px target with

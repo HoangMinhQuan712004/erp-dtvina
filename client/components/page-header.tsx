@@ -2,7 +2,6 @@ import type { ComponentType, ReactElement, ReactNode } from 'react';
 import { cn } from 'cn';
 
 import { IconTile } from '#components/icon-tile';
-import { StatStrip } from '#components/stat-tile';
 import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
 
@@ -43,16 +42,16 @@ export interface PageHeaderProps {
   readonly icon?: IconComponent;
   /** The module's identity tone for `icon`; `slate` when the module has none yet. */
   readonly tone?: Tone;
-  /** Three or four `StatTile`s under the header, in a `StatStrip` that wraps into as many columns as fit. */
-  readonly stats?: ReactNode;
 }
 
 /**
  * The heading of a page: its only `h1`, an optional description, and the actions that apply to the whole page.
  *
- * Application change (docs/design/visual-language.md): the UI Library item gained `icon`/`tone` (the module tile),
- * `primaryAction` (collapsing to an icon button on a phone) and `stats` (the stat strip). Without them it renders as
- * the library's header, so existing pages are unchanged; keep these props when reconciling a template upgrade.
+ * Application change (docs/design/visual-language.md): the UI Library item gained `icon`/`tone` (the module tile) and
+ * `primaryAction` (collapsing to an icon button on a phone). Without them it renders as the library's header, so
+ * existing pages are unchanged; keep these props when reconciling a template upgrade. The `stats` prop it also had
+ * was removed on 2026-11-22: a working page has no figure strip (docs/design/table.md, "Số liệu trên trang danh
+ * sách"); a summary page such as Home lays out its own `StatStrip`.
  */
 export function PageHeader({
   actions,
@@ -62,14 +61,13 @@ export function PageHeader({
   primaryAction,
   icon,
   tone = 'slate',
-  stats,
 }: PageHeaderProps): ReactElement {
   // One grid for every width (owner review 2026-11-21: on a phone and a tablet the description wrapped beside a
   // floating action, or was cut): row 1 holds the tile, the title and the actions; the description has a row of its
   // own below, in full, under the title from 640px and across the whole width on a phone. On a phone `actions` take a
   // row of their own under the description, while `primaryAction` stays in the title row as a 44px icon button.
   const hasActions = Boolean(actions || primaryAction);
-  const header = (
+  return (
     <header
       data-slot='page-header'
       className={cn(
@@ -133,13 +131,6 @@ export function PageHeader({
         />
       ) : null}
     </header>
-  );
-  if (!stats) return header;
-  return (
-    <div className='space-y-4'>
-      {header}
-      <StatStrip>{stats}</StatStrip>
-    </div>
   );
 }
 

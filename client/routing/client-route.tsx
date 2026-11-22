@@ -29,6 +29,8 @@ import {
 import { Button } from '#components/ui/button';
 import { cn } from 'cn';
 
+import { PageRouteScope } from './page-route-scope.js';
+
 export interface ClientRouteProps {
   readonly route: AppClientRegisteredRoute;
 }
@@ -160,9 +162,13 @@ export function ClientRoute({ route }: ClientRouteProps): ReactElement {
             )}
           >
             {/* The owning package is the page's namespace, so a plugin page translates with a bare useTranslation(). */}
-            <NamespaceScope ns={route.packageName}>
-              <Component />
-            </NamespaceScope>
+            {/* Application change (docs/design/drawer.md, "Hết khựng"): the page reads the location through this scope,
+                so a child route opening or closing over it does not re-render it. See .agents/rules/components.md. */}
+            <PageRouteScope>
+              <NamespaceScope ns={route.packageName}>
+                <Component />
+              </NamespaceScope>
+            </PageRouteScope>
           </ErrorBoundary>
         </Activity>
       </>
@@ -180,6 +186,9 @@ export function ClientRoute({ route }: ClientRouteProps): ReactElement {
           })}
           ready={mounted && !denied && !loadError && !renderFailed}
           concealed={checking}
+          // Application change (docs/design/drawer.md, "Co giãn" item 6): a drawer's width is kept per person under
+          // the route's name unless the page's `RouteDrawer` names its own key.
+          resizeKey={kind === 'drawer' ? route.name : undefined}
         >
           {content}
         </RouteOverlayHost>

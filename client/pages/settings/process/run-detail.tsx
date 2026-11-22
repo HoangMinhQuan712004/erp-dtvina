@@ -4,6 +4,7 @@ import { AlertTriangle, ListChecks, RotateCcw } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useParams } from 'react-router';
 
+import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { ApprovalProgress } from '#components/approval/approval-progress';
 import { refusalOf } from '#components/approval/model';
 import { IconTile } from '#components/icon-tile';
@@ -116,7 +117,7 @@ export default function ProcessRunDrawer(): ReactElement {
           </span>
         ) : undefined
       }
-      className='sm:max-w-3xl lg:max-w-5xl'
+      className={DRAWER_WIDTH.processRun}
     >
       {run.error && !view ? (
         <SettingsError error={run.error} retry={run.reload} />
@@ -248,7 +249,7 @@ export default function ProcessRunDrawer(): ReactElement {
             }
             parameters={
               Object.keys(view.parameters.values).length ? (
-                <dl className='grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]'>
+                <dl className='grid gap-x-4 gap-y-1 text-sm @md/drawer:grid-cols-[auto_1fr]'>
                   {(typeDetail.data?.data.parameters ?? []).map((parameter) => (
                     <div key={parameter.name} className='contents'>
                       <dt className='text-muted-foreground'>

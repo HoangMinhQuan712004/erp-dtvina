@@ -44,7 +44,11 @@ const processRoutes: AppClientRouteContribution = defineAppRoutes([
           {
             name: 'processDefinition',
             path: ':type',
-            breadcrumb: { title: 'process.admin.definition.title' },
+            // A drawer over the list since 2026-11-22 (docs/design/drawer.md), at the same address.
+            presentation: {
+              kind: 'drawer',
+              title: 'process.admin.definition.title',
+            },
             componentLoader: () => import('./definition.js'),
             children: [
               {

@@ -21,6 +21,15 @@ export const TableSettings = z
     widths: z.record(columnId, z.number().int().min(64).max(2000)).optional(),
     hidden: z.array(columnId).max(200).optional(),
     pinned: z.array(columnId).max(200).optional(),
+    // A drawer's width and full-size mode, kept under the table id `drawer.<key>` (docs/design/drawer.md, "Co giãn"
+    // item 6): the same per-person store as a table's columns.
+    drawer: z
+      .object({
+        width: z.number().int().min(1).max(4000).optional(),
+        expanded: z.boolean().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type TableSettings = z.infer<typeof TableSettings>;

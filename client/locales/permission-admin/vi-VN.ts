@@ -13,11 +13,10 @@ const permissionAdmin = {
     log: 'Nhật ký đổi quyền',
     actions: { read: 'Xem' },
   },
-  stats: {
-    unassigned: 'Chưa gán cho ai',
-    unassignedHint: 'Vai trò chưa ai giữ',
+  // The role list's Filter menu (docs/design/table.md, "Lọc nâng cao"), once presets.
+  filters: {
+    holders: 'Số người giữ',
     privileged: 'Toàn quyền hệ thống',
-    privilegedHint: 'Vai trò bỏ qua mọi kiểm tra quyền',
   },
   deleteRole: {
     held_one:
@@ -52,7 +51,7 @@ const permissionAdmin = {
     peopleCount_one: '{{count}} người giữ',
     peopleCount_other: '{{count}} người giữ',
     noMatch: 'Không có vai trò nào khớp.',
-    filteredEmpty: 'Không có vai trò nào khớp ô số đang chọn.',
+    filteredEmpty: 'Không có vai trò nào khớp bộ lọc đang chọn.',
     select: 'Vai trò',
     recipients: '{{count}} người nhận vai trò này',
     noDescription: 'Chưa có mô tả công việc.',
@@ -247,8 +246,7 @@ const permissionAdmin = {
     filterRole: 'Vai trò',
     filterUser: 'Người được đổi quyền',
     anyRole: 'Mọi vai trò',
-    from: 'Từ ngày',
-    to: 'Đến ngày',
+    range: 'Khoảng thời gian',
     clear: 'Xoá bộ lọc',
   },
   compare: {

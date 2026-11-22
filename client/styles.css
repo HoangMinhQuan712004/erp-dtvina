@@ -356,6 +356,11 @@ label:has(> .sr-only:focus-visible),
   background: rgb(0 0 0 / 0.1);
   backdrop-filter: blur(4px);
 }
+/* Application change (docs/design/drawer.md, "Hết khựng"): a right-hand drawer's backdrop dims without blurring, so the
+   page beside it stays legible and a slow machine does not drop frames repainting the blur. */
+[data-slot='dialog-overlay'][data-presentation='drawer'] {
+  backdrop-filter: none;
+}
 :is(
   [data-slot='dialog-content'],
   [data-slot='alert-dialog-content'],
@@ -366,6 +371,10 @@ label:has(> .sr-only:focus-visible),
 }
 [data-slot='route-overlay-content'][data-presentation='dialog'] {
   border-radius: var(--radius-xl);
+}
+/* A drawer at full size is the content area itself, framed by the sidebar's and the header's own lines. */
+[data-slot='route-overlay-content'][data-expanded] {
+  border: 0;
 }
 :is([data-slot='dialog-title'], [data-slot='alert-dialog-title']) {
   font-size: var(--text-lg);
@@ -815,6 +824,8 @@ label:has(> .sr-only:focus-visible),
     [data-slot='dropdown-menu-radio-item'],
     [data-slot='dropdown-menu-sub-trigger'],
     [data-slot='select-item'],
+    /* The Filter menu's field and choice lists (docs/design/table.md, redo of the Filter menu 2026-11-22, item 8). */
+    [data-slot='combobox-item'],
     [data-slot='command-item'],
     [data-slot='breadcrumb-link'],
     [data-slot='input-group'],

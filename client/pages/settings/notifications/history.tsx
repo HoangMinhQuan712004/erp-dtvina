@@ -5,18 +5,24 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { cn } from 'cn';
 import { History } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router';
+import { Outlet } from 'react-router';
 
-import { ChoiceSelect } from '#components/approval/choice-select';
-import { DataTable, DataTableFilter } from '#components/data-table';
-import { DatePicker } from '#components/date-picker';
+import {
+  DataTable,
+  periodRange,
+  type DataTableFilterField,
+  type FilterCondition,
+  type PeriodName,
+} from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import { PendingButton } from '#components/pending-button';
 import { RecordLink } from '#components/record-link';
 import { RowActions } from '#components/row-actions';
 import { StatusBadge } from '#components/status-badge';
-import { Switch } from '#components/ui/switch';
 import { buildListPath, useListData } from '#hooks/use-list-data';
+import { usePageNavigate } from '#hooks/use-page-navigate';
+import { usePageSearch } from '#hooks/use-page-search';
+import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 
 import { SettingsModulePage } from '../settings-module-page.js';
 import { useNotificationCan } from './data.js';
@@ -44,10 +50,26 @@ import {
   type ScenarioGroup,
   type SourceLabel,
 } from './model.js';
-import { TOUCH_LINK, TOUCH_SWITCH } from './touch.js';
+import { TOUCH_LINK } from './touch.js';
 import { ChannelName } from './parts.js';
 
 const PAGE_SIZE = 100;
+
+/** The first and last day of the "Sent" condition, for the endpoint's `from` and `to`; a range by name from today. */
+function daysOf(condition: FilterCondition | undefined): [string, string] {
+  if (!condition) return ['', ''];
+  const value = condition.value;
+  if (condition.op === 'period' && typeof value === 'string') {
+    const { from, to } = periodRange(value as PeriodName);
+    return [from, to];
+  }
+  if (condition.op === 'between' && Array.isArray(value)) {
+    const [from = '', to = ''] = value as readonly string[];
+    return [from, to];
+  }
+  if (typeof value !== 'string') return ['', ''];
+  return condition.op === 'gte' ? [value, ''] : ['', value];
+}
 const STATUSES: readonly DeliveryStatus[] = [
   'pending',
   'preparing',
@@ -142,8 +164,9 @@ function useHistoryPages(query: HistoryQuery) {
  */
 export default function NotificationHistoryPage(): ReactElement {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const location = useLocation();
+  // Page-scoped, not `useLocation`/`useNavigate`: those re-render this list whenever its drawer opens (drawer.md).
+  const navigate = usePageNavigate();
+  const pageSearch = usePageSearch();
   const can = useNotificationCan();
   const canRead = useCan({ resource: SETTINGS_RESOURCE, action: 'read' }).can;
   // Names of the kinds; without the settings grant the rows fall back to the raw source.
@@ -158,18 +181,92 @@ export default function NotificationHistoryPage(): ReactElement {
   );
   const time = useDateTime();
   const sourceText = useSourceText();
-  const [channel, setChannel] = useState('all');
-  const [status, setStatus] = useState('all');
-  const [kind, setKind] = useState('all');
-  const [testsOnly, setTestsOnly] = useState(false);
-  const [fromDay, setFromDay] = useState('');
-  const [toDay, setToDay] = useState('');
+  // Every filter is in the Filter menu (docs/design/table.md, "Lọc nâng cao", 2026-11-22: no filters of their own on
+  // the toolbar; presets were dropped the same day), on the URL so Back and a shared link keep them, each taking one
+  // value as the endpoint does; "test sends only" is the one choice of "Kind of send". A group needs the kinds' names, so without the settings grant it is not
+  // offered.
+  const offerGroup = canRead && Boolean(scenarioList.data);
+  const fields = useMemo<DataTableFilterField[]>(
+    () => [
+      {
+        name: 'channel',
+        label: t('notificationSettings.history.channel'),
+        kind: 'string',
+        options: CHANNEL_KEYS.map((key) => ({
+          value: key,
+          label: t(`notificationSettings.channel.${key}`),
+        })),
+        operators: ['in'],
+        maxChoices: 1,
+      },
+      {
+        name: 'status',
+        label: t('notificationSettings.history.status'),
+        kind: 'string',
+        options: STATUSES.map((key) => ({
+          value: key,
+          label: t(`notificationSettings.delivery.${key}`),
+        })),
+        operators: ['in'],
+        maxChoices: 1,
+      },
+      ...(offerGroup
+        ? [
+            {
+              name: 'group',
+              label: t('notificationSettings.history.group'),
+              kind: 'string' as const,
+              options: GROUP_ORDER.map((key) => ({
+                value: key,
+                label: t(`notificationSettings.group.${key}`),
+              })),
+              operators: ['in' as const],
+              maxChoices: 1,
+            },
+          ]
+        : []),
+      {
+        name: 'send',
+        label: t('notificationSettings.history.sendKind'),
+        kind: 'string',
+        options: [
+          { value: 'test', label: t('notificationSettings.history.testSend') },
+        ],
+        operators: ['in'],
+        maxChoices: 1,
+      },
+      {
+        name: 'createdAt',
+        label: t('notificationSettings.history.createdAt'),
+        kind: 'date',
+        operators: ['period', 'between', 'gte', 'lte'],
+        periodGroups: ['past', 'current'],
+      },
+    ],
+    [t, offerGroup],
+  );
+  const filter = useTableFilterUrlState({
+    fields,
+    // "Tests only" was a preset (`?preset=tests`) until the owner dropped presets on 2026-11-22.
+    legacyPresets: {
+      conditions: { tests: [{ field: 'send', op: 'in', value: ['test'] }] },
+    },
+  });
+  const one = (name: string): string | undefined => {
+    const value = filter.conditions.find((item) => item.field === name)?.value;
+    return Array.isArray(value) ? (value as readonly string[])[0] : undefined;
+  };
+  const channel = one('channel');
+  const status = one('status');
+  const kindFilter = offerGroup ? one('group') : undefined;
+  const testsOnly = one('send') === 'test';
+  const [fromDay, toDay] = daysOf(
+    filter.conditions.find((item) => item.field === 'createdAt'),
+  );
   const [retrying, setRetrying] = useState<HistoryEntry | null>(null);
 
-  // A group filter needs the kinds' names; without the settings grant it is not offered.
-  const kindFilter = canRead && scenarioList.data ? kind : 'all';
   const query: HistoryQuery = {
-    ...(kindFilter !== 'all'
+    ...(kindFilter
       ? {
           sourceType: sourceTypesOf(
             kindFilter as ScenarioGroup,
@@ -177,8 +274,8 @@ export default function NotificationHistoryPage(): ReactElement {
           ).join(','),
         }
       : {}),
-    ...(channel !== 'all' ? { channel: channel as ChannelKey } : {}),
-    ...(status !== 'all' ? { status: status as DeliveryStatus } : {}),
+    ...(channel ? { channel: channel as ChannelKey } : {}),
+    ...(status ? { status: status as DeliveryStatus } : {}),
     ...(testsOnly ? { tests: 'true' as const } : {}),
     ...historyRange(fromDay, toDay),
   };
@@ -193,24 +290,11 @@ export default function NotificationHistoryPage(): ReactElement {
       })),
     [pages.entries, scenarios],
   );
-  const filterCount = [
-    channel !== 'all',
-    status !== 'all',
-    kindFilter !== 'all',
-    testsOnly,
-    Boolean(fromDay || toDay),
-  ].filter(Boolean).length;
-  const clearFilters = () => {
-    setChannel('all');
-    setStatus('all');
-    setKind('all');
-    setTestsOnly(false);
-    setFromDay('');
-    setToDay('');
-  };
+  const filtered = filter.conditions.length > 0;
+  const clearFilters = filter.clear;
   const openPath = (row: HistoryRow) => ({
     pathname: `${HISTORY_PATH}/${encodeURIComponent(row.entry.notificationId)}`,
-    search: location.search,
+    search: pageSearch,
   });
 
   const actions = (row: HistoryRow) => (
@@ -343,11 +427,11 @@ export default function NotificationHistoryPage(): ReactElement {
     },
     rows.length,
   );
-  const outlet: NotificationHistoryOutlet = {
-    scenarios,
-    reload: pages.first.reload,
-  };
-  const choice = (value: string, label: string) => ({ value, label });
+  const reloadFirst = pages.first.reload;
+  const outlet = useMemo<NotificationHistoryOutlet>(
+    () => ({ scenarios, reload: reloadFirst }),
+    [scenarios, reloadFirst],
+  );
 
   return (
     <SettingsModulePage
@@ -362,93 +446,13 @@ export default function NotificationHistoryPage(): ReactElement {
           loading={pages.first.loading}
           listState={listState}
           onRetry={pages.first.reload}
-          filtered={filterCount > 0}
+          filtered={filtered}
           onClearFilters={clearFilters}
-          filterCount={filterCount}
-          filters={
-            <>
-              <DataTableFilter
-                label={t('notificationSettings.history.channel')}
-              >
-                <ChoiceSelect
-                  value={channel}
-                  onChange={setChannel}
-                  ariaLabel={t('notificationSettings.history.channel')}
-                  className='w-full'
-                  options={[
-                    choice(
-                      'all',
-                      t('notificationSettings.history.allChannels'),
-                    ),
-                    ...CHANNEL_KEYS.map((key) =>
-                      choice(key, t(`notificationSettings.channel.${key}`)),
-                    ),
-                  ]}
-                />
-              </DataTableFilter>
-              <DataTableFilter label={t('notificationSettings.history.status')}>
-                <ChoiceSelect
-                  value={status}
-                  onChange={setStatus}
-                  ariaLabel={t('notificationSettings.history.status')}
-                  className='w-full'
-                  options={[
-                    choice(
-                      'all',
-                      t('notificationSettings.history.allStatuses'),
-                    ),
-                    ...STATUSES.map((key) =>
-                      choice(key, t(`notificationSettings.delivery.${key}`)),
-                    ),
-                  ]}
-                />
-              </DataTableFilter>
-              {canRead && scenarioList.data ? (
-                <DataTableFilter label={t('notificationSettings.history.type')}>
-                  <ChoiceSelect
-                    value={kind}
-                    onChange={setKind}
-                    ariaLabel={t('notificationSettings.history.type')}
-                    className='w-full'
-                    options={[
-                      choice('all', t('notificationSettings.history.allTypes')),
-                      ...GROUP_ORDER.map((key) =>
-                        choice(key, t(`notificationSettings.group.${key}`)),
-                      ),
-                    ]}
-                  />
-                </DataTableFilter>
-              ) : null}
-              <DataTableFilter label={t('notificationSettings.history.from')}>
-                <DatePicker
-                  className='w-full md:w-40'
-                  label={t('notificationSettings.history.from')}
-                  value={fromDay}
-                  onChange={setFromDay}
-                />
-              </DataTableFilter>
-              <DataTableFilter label={t('notificationSettings.history.to')}>
-                <DatePicker
-                  className='w-full md:w-40'
-                  label={t('notificationSettings.history.to')}
-                  value={toDay}
-                  onChange={setToDay}
-                />
-              </DataTableFilter>
-              <DataTableFilter
-                label={t('notificationSettings.history.testsOnly')}
-              >
-                <label className='flex min-h-11 items-center gap-2 text-sm md:min-h-9 pointer-coarse:min-h-11'>
-                  <Switch
-                    className={TOUCH_SWITCH}
-                    checked={testsOnly}
-                    onCheckedChange={setTestsOnly}
-                  />
-                  {t('notificationSettings.history.testsOnly')}
-                </label>
-              </DataTableFilter>
-            </>
-          }
+          conditions={{
+            fields,
+            value: filter.conditions,
+            onChange: filter.setConditions,
+          }}
           actionsColumnId='actions'
           emptyState={
             <EmptyState

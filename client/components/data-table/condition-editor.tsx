@@ -1,40 +1,29 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleDashedIcon, XIcon } from 'lucide-react';
-import {
-  useEffect,
-  useMemo,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { ChevronLeftIcon } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
-import { DatePicker } from '#components/date-picker';
+import { DateRangePanel, DayPanel } from '#components/date-range-panel';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import {
-  Combobox,
-  ComboboxCollection,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxGroup,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxLabel,
-  ComboboxList,
-  ComboboxTrigger,
-} from '#components/ui/combobox';
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '#components/ui/command';
 import { Input } from '#components/ui/input';
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
 import { cn } from 'cn';
 
+import { pickableOperators, usePeriodPresets } from './condition-summary.js';
 import {
   listOf,
   matchesText,
@@ -46,495 +35,25 @@ import {
   valueForOperator,
   type ConditionRowState,
 } from './condition-hooks.js';
-import { PERIOD_GROUPS, type PeriodGroup } from './date-periods.js';
+import { periodRange, type PeriodName } from './date-periods.js';
 import {
   categoryOf,
-  isComplete,
   MAX_CHOICES,
   ME,
-  operatorsOf,
   type DataTableFilterField,
   type FilterOp,
   type FilterOption,
 } from './filter-model.js';
 
-/**
- * Picks one or more values of a status, person or unit field: fixed options are filtered as typed, searched ones are
- * asked of the source 300ms after typing pauses. "Me" leads a person field; a unit field ends with "include sub-units",
- * on by default.
+/*
+ * The advanced filter's editors (docs/design/table.md, "Lọc nâng cao", redone 2026-11-22): each condition is a chip on
+ * the toolbar, and its editor opens in a popover anchored to the chip — the field's name, its comparison when there is
+ * more than one, then the value laid out in the popover itself (a list to tick, a box to type in, the calendar), never
+ * in a second popover over the first.
  */
-export function ChoicePicker({
-  field,
-  label,
-  value,
-  onChange,
-  descendants = true,
-  onDescendantsChange,
-  placeholder,
-  className,
-}: {
-  readonly field: DataTableFilterField;
-  /** The picker's accessible name. */
-  readonly label: string;
-  readonly value: readonly string[];
-  readonly onChange: (value: string[]) => void;
-  readonly descendants?: boolean;
-  readonly onDescendantsChange?: (descendants: boolean) => void;
-  /** Shown while nothing is picked; "Pick" when omitted. */
-  readonly placeholder?: string;
-  readonly className?: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  const labelOf = useChoiceLabel(field);
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [found, setFound] = useState<{
-    query: string;
-    options: readonly FilterOption[];
-  }>();
-  const [failed, setFailed] = useState(false);
-  const source = field.source;
 
-  useEffect(() => {
-    if (!open || !source) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      source.search(query.trim(), controller.signal).then(
-        (options) => {
-          if (controller.signal.aborted) return;
-          rememberChoices(source, options);
-          setFailed(false);
-          setFound({ query, options });
-        },
-        () => {
-          if (!controller.signal.aborted) setFailed(true);
-        },
-      );
-    }, TYPING_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [open, query, source]);
-
-  const choices = source
-    ? (found?.options ?? []).map((option) => option.value)
-    : (field.options ?? [])
-        .filter((option) => matchesText(option.label, query))
-        .map((option) => option.value);
-  const showMe =
-    field.me && (!query.trim() || matchesText(t('dataTable.filter.me'), query));
-  const items = [
-    ...new Set([...(showMe ? [ME] : []), ...choices, ...value]),
-  ].filter(
-    // Picked values stay listed so they can be unticked, but only when they match what is typed.
-    (item) =>
-      !value.includes(item) ||
-      item === ME ||
-      choices.includes(item) ||
-      matchesText(labelOf(item), query),
-  );
-  const searchable = Boolean(source) || (field.options?.length ?? 0) > 7;
-  const loading = Boolean(source) && open && found?.query !== query && !failed;
-  const summary = value.map(labelOf).join(', ');
-  const option = (item: string): FilterOption => ({
-    value: item,
-    label: labelOf(item),
-  });
-
-  return (
-    <Combobox
-      items={items}
-      filter={null}
-      multiple
-      itemToStringLabel={labelOf}
-      value={[...value]}
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setQuery('');
-      }}
-      onInputValueChange={(next) => setQuery(next)}
-      onValueChange={(next: string[]) =>
-        onChange(
-          // A field taking fewer values keeps the latest pick, so with one a new pick replaces the old.
-          field.maxChoices && next.length > field.maxChoices
-            ? next.slice(-field.maxChoices)
-            : next.slice(0, MAX_CHOICES),
-        )
-      }
-    >
-      <ComboboxTrigger
-        aria-label={summary ? `${label}: ${summary}` : label}
-        render={
-          <Button
-            variant='outline'
-            className={cn(
-              'h-8 w-full min-w-0 justify-between gap-1.5 rounded-lg border-input bg-transparent px-2.5 font-normal',
-              className,
-            )}
-          />
-        }
-      >
-        <span
-          className={cn(
-            'min-w-0 truncate',
-            summary ? undefined : 'text-muted-foreground',
-          )}
-          title={summary || undefined}
-        >
-          {summary || placeholder || t('dataTable.filter.pick')}
-        </span>
-      </ComboboxTrigger>
-      <ComboboxContent className='min-w-56'>
-        {searchable ? (
-          <ComboboxInput
-            aria-label={t('dataTable.filter.searchChoices', { label })}
-            placeholder={t('dataTable.filter.searchChoices', { label })}
-            showTrigger={false}
-          />
-        ) : null}
-        <ComboboxEmpty>
-          {failed
-            ? t('dataTable.filter.failed')
-            : loading
-              ? t('dataTable.filter.loading')
-              : t('dataTable.filter.noChoice')}
-        </ComboboxEmpty>
-        <ComboboxList>
-          {(item: string) => (
-            <ComboboxItem key={item} value={item}>
-              {item !== ME && field.renderOption ? (
-                field.renderOption(option(item))
-              ) : (
-                <span className='truncate'>{labelOf(item)}</span>
-              )}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-        {field.hierarchy && onDescendantsChange ? (
-          // Part of the picker, so the choice reads with the units it applies to (table.md, item 4).
-          <label className='flex cursor-pointer items-center gap-2 border-t px-3 py-2 text-sm'>
-            <Checkbox
-              checked={descendants}
-              onCheckedChange={(checked) => onDescendantsChange(checked)}
-            />
-            {t('dataTable.filter.descendants')}
-          </label>
-        ) : null}
-      </ComboboxContent>
-    </Combobox>
-  );
-}
-
-/** A text or number box that applies what is typed once typing pauses, and at once on Enter or when it loses focus. */
-export function DelayedInput({
-  value,
-  onCommit,
-  delay,
-  label,
-  placeholder,
-  numeric = false,
-  className,
-}: {
-  readonly value: string;
-  readonly onCommit: (value: string) => void;
-  /** 0 applies every keystroke, as in the phone sheet, where nothing is sent before "Apply". */
-  readonly delay: number;
-  readonly label: string;
-  readonly placeholder?: string;
-  readonly numeric?: boolean;
-  readonly className?: string;
-}): ReactElement {
-  const typing = useDelayedText(value, onCommit, delay);
-  return (
-    <Input
-      className={cn('h-8', className)}
-      aria-label={label}
-      placeholder={placeholder}
-      inputMode={numeric ? 'decimal' : undefined}
-      {...typing.inputProps}
-    />
-  );
-}
-
-/** The ready-made ranges, grouped as past, current and coming (table.md, item 4). */
-export function PeriodSelect({
-  value,
-  onChange,
-  label,
-  className,
-  groups = Object.keys(PERIOD_GROUPS) as PeriodGroup[],
-}: {
-  readonly value: string | undefined;
-  readonly onChange: (value: string) => void;
-  readonly label: string;
-  readonly className?: string;
-  /** The groups offered, all by default (`DataTableFilterField.periodGroups`). */
-  readonly groups?: readonly PeriodGroup[];
-}): ReactElement {
-  const { t } = useTranslation();
-  const items = groups.flatMap((group) =>
-    PERIOD_GROUPS[group].map((period) => ({
-      value: period,
-      label: t(`dataTable.periods.${period}`),
-    })),
-  );
-  return (
-    <Select
-      items={items}
-      value={value ?? null}
-      onValueChange={(next) => {
-        if (typeof next === 'string') onChange(next);
-      }}
-    >
-      <SelectTrigger aria-label={label} className={cn('w-full', className)}>
-        <SelectValue placeholder={t('dataTable.filter.pickPeriod')} />
-      </SelectTrigger>
-      <SelectContent>
-        {groups.map((group) => (
-          <SelectGroup key={group}>
-            <SelectLabel>{t(`dataTable.periodGroups.${group}`)}</SelectLabel>
-            {PERIOD_GROUPS[group].map((period) => (
-              <SelectItem key={period} value={period}>
-                {t(`dataTable.periods.${period}`)}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-/** Yes or no, for a boolean field. */
-function BooleanSelect({
-  value,
-  onChange,
-  label,
-}: {
-  readonly value: boolean | undefined;
-  readonly onChange: (value: boolean) => void;
-  readonly label: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  const items = [
-    { value: 'true', label: t('dataTable.filter.yes') },
-    { value: 'false', label: t('dataTable.filter.no') },
-  ];
-  return (
-    <Select
-      items={items}
-      value={value === undefined ? null : String(value)}
-      onValueChange={(next) => onChange(next === 'true')}
-    >
-      <SelectTrigger aria-label={label} className='w-full'>
-        <SelectValue placeholder={t('dataTable.filter.pick')} />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-/** The value part of a row, shaped by the field and the operator. */
-export function ConditionValue({
-  field,
-  row,
-  onChange,
-  delay,
-}: {
-  readonly field: DataTableFilterField;
-  readonly row: ConditionRowState;
-  readonly onChange: (patch: Partial<ConditionRowState>) => void;
-  readonly delay: number;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  const category = categoryOf(field);
-  const label = t('dataTable.filter.valueOf', { label: field.label });
-  const op = row.op;
-  if (!op || op === 'empty' || op === 'notEmpty') return null;
-  if (op === 'in' || op === 'notIn')
-    return (
-      <ChoicePicker
-        field={field}
-        label={label}
-        value={listOf(row.value)}
-        onChange={(value) => onChange({ value })}
-        descendants={row.descendants !== false}
-        onDescendantsChange={(descendants) => onChange({ descendants })}
-      />
-    );
-  if (category === 'boolean')
-    return (
-      <BooleanSelect
-        label={label}
-        value={typeof row.value === 'boolean' ? row.value : undefined}
-        onChange={(value) => onChange({ value })}
-      />
-    );
-  if (op === 'period')
-    return (
-      <PeriodSelect
-        label={label}
-        groups={field.periodGroups}
-        value={typeof row.value === 'string' ? row.value : undefined}
-        onChange={(value) => onChange({ value })}
-      />
-    );
-  const text = (value: unknown) => (typeof value === 'string' ? value : '');
-  if (op === 'between') {
-    const [from = '', to = ''] = listOf(row.value);
-    const fromLabel = t('dataTable.filter.fromOf', { label: field.label });
-    const toLabel = t('dataTable.filter.toOf', { label: field.label });
-    const set = (next: readonly [string, string]) =>
-      onChange({ value: [...next] });
-    return (
-      <div className='grid min-w-0 grid-cols-2 gap-2'>
-        {category === 'date' ? (
-          <>
-            <DatePicker
-              label={fromLabel}
-              value={from}
-              onChange={(next) => set([next, to])}
-            />
-            <DatePicker
-              label={toLabel}
-              value={to}
-              onChange={(next) => set([from, next])}
-            />
-          </>
-        ) : (
-          <>
-            <DelayedInput
-              numeric
-              delay={delay}
-              label={fromLabel}
-              placeholder={t('dataTable.filter.from')}
-              value={from}
-              onCommit={(next) => set([next, to])}
-            />
-            <DelayedInput
-              numeric
-              delay={delay}
-              label={toLabel}
-              placeholder={t('dataTable.filter.to')}
-              value={to}
-              onCommit={(next) => set([from, next])}
-            />
-          </>
-        )}
-      </div>
-    );
-  }
-  if (category === 'date')
-    return (
-      <DatePicker
-        label={label}
-        value={text(row.value)}
-        onChange={(value) => onChange({ value })}
-      />
-    );
-  return (
-    <DelayedInput
-      numeric={category === 'number'}
-      delay={delay}
-      label={label}
-      placeholder={t('dataTable.filter.value')}
-      value={text(row.value)}
-      onCommit={(value) => onChange({ value })}
-    />
-  );
-}
-
-/** The field picker: searchable by name, without accents, with the record's fields first and then each line table's. */
-export function FieldPicker({
-  fields,
-  mainGroup,
-  value,
-  onChange,
-  label,
-}: {
-  readonly fields: readonly DataTableFilterField[];
-  readonly mainGroup: string;
-  readonly value: string | undefined;
-  readonly onChange: (name: string) => void;
-  readonly label: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  const labelOf = (name: string) =>
-    fields.find((field) => field.name === name)?.label ?? name;
-  const groups = useMemo(() => {
-    const result = new Map<string, string[]>();
-    for (const field of fields) {
-      const group = field.group ?? mainGroup;
-      result.set(group, [...(result.get(group) ?? []), field.name]);
-    }
-    return [...result].map(([group, items]) => ({ value: group, items }));
-  }, [fields, mainGroup]);
-  const current = value ? labelOf(value) : undefined;
-  return (
-    <Combobox
-      items={groups}
-      value={value ?? null}
-      itemToStringLabel={labelOf}
-      filter={(name: string, query: string) =>
-        matchesText(labelOf(name), query)
-      }
-      onValueChange={(next) => {
-        if (typeof next === 'string') onChange(next);
-      }}
-    >
-      <ComboboxTrigger
-        aria-label={current ? `${label}: ${current}` : label}
-        render={
-          <Button
-            variant='outline'
-            className='h-8 w-full min-w-0 justify-between gap-1.5 rounded-lg border-input bg-transparent px-2.5 font-normal'
-          />
-        }
-      >
-        <span
-          className={cn(
-            'min-w-0 truncate',
-            current ? undefined : 'text-muted-foreground',
-          )}
-        >
-          {current ?? t('dataTable.filter.pickField')}
-        </span>
-      </ComboboxTrigger>
-      <ComboboxContent className='min-w-60'>
-        <ComboboxInput
-          aria-label={t('dataTable.filter.searchFields')}
-          placeholder={t('dataTable.filter.searchFields')}
-          showTrigger={false}
-        />
-        <ComboboxEmpty>{t('dataTable.filter.noField')}</ComboboxEmpty>
-        <ComboboxList>
-          {(group: { value: string; items: string[] }) => (
-            <ComboboxGroup key={group.value} items={group.items}>
-              {groups.length > 1 ? (
-                <ComboboxLabel>{group.value}</ComboboxLabel>
-              ) : null}
-              <ComboboxCollection>
-                {(name: string) => (
-                  <ComboboxItem key={name} value={name}>
-                    <span className='truncate'>{labelOf(name)}</span>
-                  </ComboboxItem>
-                )}
-              </ComboboxCollection>
-            </ComboboxGroup>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
-  );
-}
+/** Rows under a finger are 44px (owner rule 2026-11-21). */
+const TOUCH_ROW = 'min-h-8 pointer-coarse:min-h-11';
 
 function OperatorSelect({
   field,
@@ -547,21 +66,26 @@ function OperatorSelect({
 }): ReactElement {
   const { t } = useTranslation();
   const opLabel = useOperatorLabel();
-  const items = operatorsOf(field).map((op) => ({
+  const items = pickableOperators(field).map((op) => ({
     value: op,
     label: opLabel(field, op),
   }));
+  const shown =
+    value === 'between' && !items.some((item) => item.value === 'between')
+      ? 'period'
+      : value;
   return (
     <Select
       items={items}
-      value={value ?? null}
+      value={shown ?? null}
       onValueChange={(next) => {
-        if (typeof next === 'string') onChange(next);
+        if (typeof next === 'string' && next !== shown) onChange(next);
       }}
     >
       <SelectTrigger
+        size='sm'
         aria-label={t('dataTable.filter.operatorOf', { label: field.label })}
-        className='w-full'
+        className='w-auto max-w-full min-w-0 pointer-coarse:h-11'
       >
         <SelectValue />
       </SelectTrigger>
@@ -577,68 +101,361 @@ function OperatorSelect({
 }
 
 /**
- * One condition: field, operator, value and a remove button. A row missing its value says it is unfinished and is not
- * applied (table.md, "Lọc nâng cao", item 2). In the popover the four parts sit on one line; in the phone sheet they
- * stack.
+ * Ticks one or more values of a status, person or unit field, in the editor itself: fixed options are filtered as
+ * typed, searched ones are asked of the source once typing pauses. "Me" leads a person field; a unit field ends with
+ * "include sub-units", on by default. A field taking one value replaces the pick.
  */
-export function ConditionRow({
-  row,
-  index,
-  fields,
-  mainGroup,
+function ChoiceList({
+  field,
+  label,
+  value,
   onChange,
-  onRemove,
-  delay,
-  layout,
+  descendants,
+  onDescendantsChange,
 }: {
-  readonly row: ConditionRowState;
-  readonly index: number;
-  readonly fields: readonly DataTableFilterField[];
-  readonly mainGroup: string;
-  readonly onChange: (patch: Partial<ConditionRowState>) => void;
-  readonly onRemove: () => void;
-  readonly delay: number;
-  readonly layout: 'line' | 'stack';
+  readonly field: DataTableFilterField;
+  readonly label: string;
+  readonly value: readonly string[];
+  readonly onChange: (value: string[]) => void;
+  readonly descendants: boolean;
+  readonly onDescendantsChange: (descendants: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const field = fields.find((entry) => entry.name === row.field);
-  const complete = isComplete(row, field);
-  const value: ReactNode = field ? (
-    <ConditionValue field={field} row={row} onChange={onChange} delay={delay} />
-  ) : null;
+  const labelOf = useChoiceLabel(field);
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<{
+    query: string;
+    options: readonly FilterOption[];
+  }>();
+  const [failed, setFailed] = useState(false);
+  const source = field.source;
+  const searched = found !== undefined;
+  useEffect(() => {
+    if (!source) return;
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => {
+        source.search(query.trim(), controller.signal).then(
+          (options) => {
+            if (controller.signal.aborted) return;
+            rememberChoices(source, options);
+            setFailed(false);
+            setFound({ query, options });
+          },
+          () => {
+            if (!controller.signal.aborted) setFailed(true);
+          },
+        );
+      },
+      searched ? TYPING_DELAY_MS : 0,
+    );
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, source, searched]);
+  const choices = source
+    ? (found?.options ?? []).map((option) => option.value)
+    : (field.options ?? [])
+        .filter((option) => matchesText(option.label, query))
+        .map((option) => option.value);
+  const showMe =
+    field.me && (!query.trim() || matchesText(t('dataTable.filter.me'), query));
+  // Ticked values lead the list, so what is picked is in view and can be unticked.
+  const picked = value.filter(
+    (item) => !query.trim() || matchesText(labelOf(item), query),
+  );
+  const items = [...new Set([...(showMe ? [ME] : []), ...picked, ...choices])];
+  const searchable = Boolean(source) || (field.options?.length ?? 0) > 7;
+  const loading = Boolean(source) && found?.query !== query && !failed;
+  const one = field.maxChoices === 1;
+  const toggle = (item: string) => {
+    if (value.includes(item)) {
+      onChange(value.filter((entry) => entry !== item));
+      return;
+    }
+    const next = [...value, item];
+    onChange(
+      field.maxChoices && next.length > field.maxChoices
+        ? next.slice(-field.maxChoices)
+        : next.slice(0, MAX_CHOICES),
+    );
+  };
   return (
-    <li
-      aria-label={t('dataTable.filter.condition', { index: index + 1 })}
-      data-slot='data-table-condition'
-      data-unfinished={complete ? undefined : ''}
-      className={cn(
-        'grid items-start gap-2',
-        layout === 'line'
-          ? 'grid-cols-[11rem_9.5rem_minmax(0,1fr)_auto]'
-          : 'grid-cols-[minmax(0,1fr)_auto] border-b pb-3 last:border-b-0',
-      )}
+    <Command
+      shouldFilter={false}
+      label={label}
+      className='rounded-none bg-transparent p-0'
     >
-      <FieldPicker
-        fields={fields}
-        mainGroup={mainGroup}
-        value={row.field}
-        label={t('dataTable.filter.field')}
-        onChange={(name) => {
-          if (name === row.field) return;
-          const next = fields.find((entry) => entry.name === name);
-          onChange({
-            field: name,
-            op: next ? operatorsOf(next)[0] : undefined,
-            value: undefined,
-            descendants: next?.hierarchy ? true : undefined,
-          });
-        }}
-      />
-      {layout === 'stack' ? (
-        <RemoveButton index={index} onRemove={onRemove} />
+      {searchable ? (
+        <CommandInput
+          aria-label={t('dataTable.filter.searchChoices', { label })}
+          placeholder={t('dataTable.filter.searchChoices', { label })}
+          value={query}
+          onValueChange={setQuery}
+        />
       ) : null}
-      <div className={layout === 'stack' ? 'col-span-2' : undefined}>
-        {field ? (
+      <CommandList className='max-h-[min(18rem,40vh)] p-1'>
+        <CommandEmpty>
+          {failed
+            ? t('dataTable.filter.failed')
+            : loading
+              ? t('dataTable.filter.loading')
+              : t('dataTable.filter.noChoice')}
+        </CommandEmpty>
+        {items.map((item) => {
+          const checked = value.includes(item);
+          return (
+            <CommandItem
+              key={item}
+              value={item}
+              aria-selected={checked}
+              data-checked={one ? checked : undefined}
+              className={TOUCH_ROW}
+              onSelect={() => toggle(item)}
+            >
+              {one ? null : (
+                <Checkbox
+                  checked={checked}
+                  tabIndex={-1}
+                  aria-hidden='true'
+                  className='pointer-events-none'
+                />
+              )}
+              {item !== ME && field.renderOption ? (
+                field.renderOption({ value: item, label: labelOf(item) })
+              ) : (
+                <span className='min-w-0 break-words'>{labelOf(item)}</span>
+              )}
+            </CommandItem>
+          );
+        })}
+      </CommandList>
+      {field.hierarchy ? (
+        <label
+          className={cn(
+            'flex cursor-pointer items-center gap-2 border-t px-3 text-sm',
+            TOUCH_ROW,
+          )}
+        >
+          <Checkbox
+            checked={descendants}
+            onCheckedChange={(checked) => onDescendantsChange(checked)}
+          />
+          {t('dataTable.filter.descendants')}
+        </label>
+      ) : null}
+    </Command>
+  );
+}
+
+/** A text or number box that applies what is typed once typing pauses, and at once on Enter or when it loses focus. */
+export function DelayedInput({
+  value,
+  onCommit,
+  delay,
+  label,
+  placeholder,
+  numeric = false,
+  className,
+  autoFocus,
+}: {
+  readonly value: string;
+  readonly onCommit: (value: string) => void;
+  readonly delay: number;
+  readonly label: string;
+  readonly placeholder?: string;
+  readonly numeric?: boolean;
+  readonly className?: string;
+  readonly autoFocus?: boolean;
+}): ReactElement {
+  const typing = useDelayedText(value, onCommit, delay);
+  return (
+    <Input
+      className={cn('h-9 pointer-coarse:h-11', className)}
+      aria-label={label}
+      placeholder={placeholder}
+      inputMode={numeric ? 'decimal' : undefined}
+      // The editor opens for this one box: typing starts at once.
+      autoFocus={autoFocus}
+      {...typing.inputProps}
+    />
+  );
+}
+
+/** The value part of a condition's editor, shaped by the field and the comparison. */
+function ValueEditor({
+  field,
+  row,
+  onChange,
+}: {
+  readonly field: DataTableFilterField;
+  readonly row: ConditionRowState;
+  readonly onChange: (patch: Partial<ConditionRowState>) => void;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const category = categoryOf(field);
+  const presets = usePeriodPresets(field);
+  const label = t('dataTable.filter.valueOf', { label: field.label });
+  const op = row.op;
+  if (!op) return null;
+  if (op === 'empty' || op === 'notEmpty')
+    return (
+      <p className='px-3 py-3 text-sm text-muted-foreground'>
+        {t('dataTable.filter.noValueNeeded')}
+      </p>
+    );
+  if (op === 'in' || op === 'notIn')
+    return (
+      <ChoiceList
+        field={field}
+        label={label}
+        value={listOf(row.value)}
+        onChange={(value) => onChange({ value })}
+        descendants={row.descendants !== false}
+        onDescendantsChange={(descendants) => onChange({ descendants })}
+      />
+    );
+  if (category === 'boolean')
+    return (
+      <div
+        role='group'
+        aria-label={label}
+        className='grid grid-cols-2 gap-2 p-3'
+      >
+        {[true, false].map((answer) => (
+          <Button
+            key={String(answer)}
+            variant={row.value === answer ? 'default' : 'outline'}
+            aria-pressed={row.value === answer}
+            className='pointer-coarse:h-11'
+            onClick={() => onChange({ value: answer })}
+          >
+            {answer ? t('dataTable.filter.yes') : t('dataTable.filter.no')}
+          </Button>
+        ))}
+      </div>
+    );
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  if (category === 'date') {
+    if (op === 'period' || op === 'between') {
+      const named =
+        op === 'period' &&
+        presets.some((group) =>
+          group.items.some((item) => item.name === row.value),
+        )
+          ? periodRange(row.value as PeriodName)
+          : undefined;
+      const [from = '', to = ''] =
+        op === 'between'
+          ? listOf(row.value)
+          : named
+            ? [named.from, named.to]
+            : [];
+      return (
+        <DateRangePanel
+          period={op === 'period' ? text(row.value) : undefined}
+          from={from}
+          to={to}
+          presets={presets}
+          onPeriod={(name) => onChange({ op: 'period', value: name })}
+          onRange={(start, end) =>
+            onChange({ op: 'between', value: [start, end] })
+          }
+        />
+      );
+    }
+    return (
+      <DayPanel
+        label={label}
+        value={text(row.value)}
+        onChange={(value) => onChange({ value: value || undefined })}
+      />
+    );
+  }
+  if (op === 'between') {
+    const [from = '', to = ''] = listOf(row.value);
+    const set = (next: readonly [string, string]) =>
+      onChange({ value: [...next] });
+    return (
+      <div className='grid grid-cols-2 gap-2 p-3'>
+        <DelayedInput
+          numeric
+          autoFocus
+          delay={TYPING_DELAY_MS}
+          label={t('dataTable.filter.fromOf', { label: field.label })}
+          placeholder={t('dataTable.filter.from')}
+          value={from}
+          onCommit={(next) => set([next, to])}
+        />
+        <DelayedInput
+          numeric
+          delay={TYPING_DELAY_MS}
+          label={t('dataTable.filter.toOf', { label: field.label })}
+          placeholder={t('dataTable.filter.to')}
+          value={to}
+          onCommit={(next) => set([from, next])}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className='p-3'>
+      <DelayedInput
+        autoFocus
+        numeric={category === 'number'}
+        delay={TYPING_DELAY_MS}
+        label={label}
+        placeholder={t('dataTable.filter.value')}
+        value={text(row.value)}
+        onCommit={(value) => onChange({ value })}
+      />
+    </div>
+  );
+}
+
+/**
+ * One condition's editor: a header with the field's name (and, while adding, a way back to the fields) and its
+ * comparison, then the value, then "Remove condition" and "Done". Every change applies as it is made; "Done" closes.
+ */
+export function ConditionEditor({
+  field,
+  row,
+  onChange,
+  onRemove,
+  onDone,
+  onBack,
+}: {
+  readonly field: DataTableFilterField;
+  readonly row: ConditionRowState;
+  readonly onChange: (patch: Partial<ConditionRowState>) => void;
+  readonly onRemove: () => void;
+  readonly onDone: () => void;
+  /** While adding: back to the list of fields, dropping this condition. */
+  readonly onBack?: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const ops = pickableOperators(field);
+  return (
+    <section
+      data-slot='data-table-condition-editor'
+      aria-label={t('dataTable.filter.editing', { label: field.label })}
+      className='flex min-h-0 flex-col'
+    >
+      <header className='flex flex-wrap items-center gap-2 border-b px-3 py-2'>
+        {onBack ? (
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            className='-ml-1 pointer-coarse:size-11'
+            aria-label={t('dataTable.filter.backToFields')}
+            onClick={onBack}
+          >
+            <ChevronLeftIcon />
+          </Button>
+        ) : null}
+        <h3 className='text-sm font-semibold'>{field.label}</h3>
+        {ops.length > 1 ? (
           <OperatorSelect
             field={field}
             value={row.op}
@@ -647,50 +464,82 @@ export function ConditionRow({
             }
           />
         ) : null}
+      </header>
+      <div className='min-h-0 overflow-y-auto'>
+        <ValueEditor field={field} row={row} onChange={onChange} />
       </div>
-      <div
-        className={cn(
-          'min-w-0',
-          layout === 'stack' && 'col-span-2 empty:hidden',
-        )}
-      >
-        {value}
-      </div>
-      {layout === 'line' ? (
-        <RemoveButton index={index} onRemove={onRemove} />
-      ) : null}
-      {complete ? null : (
-        <p
-          className={cn(
-            'flex items-center gap-1.5 text-xs text-muted-foreground',
-            layout === 'line' ? 'col-span-4' : 'col-span-2',
-          )}
+      <footer className='flex items-center justify-between gap-2 border-t px-3 py-2'>
+        <Button
+          variant='ghost'
+          size='sm'
+          className='-ml-2 text-muted-foreground pointer-coarse:h-11'
+          onClick={onRemove}
         >
-          <CircleDashedIcon aria-hidden='true' className='size-3.5' />
-          {t('dataTable.filter.unfinished')}
-        </p>
-      )}
-    </li>
+          {t('dataTable.filter.removeCondition')}
+        </Button>
+        <Button size='sm' className='pointer-coarse:h-11' onClick={onDone}>
+          {t('dataTable.filter.done')}
+        </Button>
+      </footer>
+    </section>
   );
 }
 
-function RemoveButton({
-  index,
-  onRemove,
+/**
+ * The list of fields to filter by, searchable without accents, with the record's fields first and then each line
+ * table's under its title. Picking one moves on to its editor.
+ */
+export function FieldList({
+  fields,
+  mainGroup,
+  onPick,
 }: {
-  readonly index: number;
-  readonly onRemove: () => void;
+  readonly fields: readonly DataTableFilterField[];
+  readonly mainGroup: string;
+  readonly onPick: (name: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const [query, setQuery] = useState('');
+  const groups = useMemo(() => {
+    const result = new Map<string, DataTableFilterField[]>();
+    for (const field of fields) {
+      if (!matchesText(field.label, query)) continue;
+      const group = field.group ?? mainGroup;
+      result.set(group, [...(result.get(group) ?? []), field]);
+    }
+    return [...result];
+  }, [fields, mainGroup, query]);
+  const grouped =
+    new Set(fields.map((field) => field.group ?? mainGroup)).size > 1;
   return (
-    <Button
-      variant='ghost'
-      size='icon-sm'
-      className='text-muted-foreground'
-      aria-label={t('dataTable.filter.remove', { index: index + 1 })}
-      onClick={onRemove}
+    <Command
+      shouldFilter={false}
+      label={t('dataTable.filter.pickField')}
+      className='rounded-none bg-transparent p-0'
     >
-      <XIcon />
-    </Button>
+      <CommandInput
+        aria-label={t('dataTable.filter.searchFields')}
+        placeholder={t('dataTable.filter.searchFields')}
+        value={query}
+        onValueChange={setQuery}
+      />
+      <CommandList className='max-h-[min(22rem,50vh)]'>
+        <CommandEmpty>{t('dataTable.filter.noField')}</CommandEmpty>
+        {groups.map(([group, items]) => (
+          <CommandGroup key={group} heading={grouped ? group : undefined}>
+            {items.map((field) => (
+              <CommandItem
+                key={field.name}
+                value={field.name}
+                className={TOUCH_ROW}
+                onSelect={() => onPick(field.name)}
+              >
+                {field.label}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ))}
+      </CommandList>
+    </Command>
   );
 }

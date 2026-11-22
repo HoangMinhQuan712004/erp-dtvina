@@ -269,7 +269,7 @@ describe('StatTile', () => {
 });
 
 describe('PageHeader identity additions', () => {
-  it('shows the module tile, the stat strip and a primary action that collapses on a phone', async () => {
+  it('shows the module tile and a primary action that collapses on a phone, with no stat strip', async () => {
     const user = userEvent.setup();
     const onCreate = vi.fn();
     await renderWithApp(
@@ -279,9 +279,6 @@ describe('PageHeader identity additions', () => {
         title='Users'
         description='128 people'
         primaryAction={{ label: 'New user', icon: PlusIcon, onClick: onCreate }}
-        stats={
-          <StatTile icon={UsersIcon} tone='blue' label='Total' value={128} />
-        }
       />,
       app,
     );
@@ -307,16 +304,9 @@ describe('PageHeader identity additions', () => {
     await user.click(wide!);
     expect(onCreate).toHaveBeenCalledTimes(2);
 
-    const strip = screen.getByRole('group', { name: 'Summary' });
-    // Two columns below 56rem of the strip's own width, one row from there; never a clipped sideways strip.
-    expect(strip).toHaveClass(
-      'grid',
-      'grid-cols-2',
-      '@[56rem]:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]',
-    );
-    expect(strip.parentElement).toHaveClass('@container');
-    expect(strip).not.toHaveClass('overflow-x-auto');
-    expect(within(strip).getByText('128')).toBeVisible();
+    // A page header holds no figures (docs/design/table.md, "Số liệu trên trang danh sách"); a summary page lays out
+    // its own StatStrip.
+    expect(document.querySelector('[data-slot="stat-strip"]')).toBeNull();
   });
 });
 

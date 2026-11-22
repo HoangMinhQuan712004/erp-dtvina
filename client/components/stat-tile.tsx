@@ -28,7 +28,9 @@ export interface StatTileProps {
  * A figure at the top of a page (visual-language.md, "Ô số liệu"): a 32px icon tile in the tone of what it counts,
  * the label, a large tabular number and one secondary line. As a filter it is a native toggle button (`aria-pressed`,
  * Space and Enter); the pressed tile has the `--ring` frame on all four sides and a check beside its label, so the
- * state never rests on colour alone. Three or four tiles per page, in a `StatStrip`.
+ * state never rests on colour alone. Only on a summary page such as Home, three or four in a `StatStrip`: a working
+ * page (settings, a list to work through) has no figures; its counts are states on the rows and presets of the
+ * "Filter" menu (docs/design/table.md, "Số liệu trên trang danh sách", 2026-11-22).
  */
 export function StatTile({
   icon,
@@ -102,7 +104,7 @@ export interface StatStripProps {
 }
 
 /**
- * The row of stat tiles under a page header. Below 56rem of its own width (a phone, a portrait tablet, a landscape
+ * The row of stat tiles on a summary page. Below 56rem of its own width (a phone, a portrait tablet, a landscape
  * tablet beside the sidebar) the tiles form a two-column grid, an odd last tile taking the whole row; from 56rem
  * they share one row. Every figure stays on screen and labels wrap instead of being cut (a sideways strip clipped the
  * third and fourth tile, four squeezed columns on a tablet broke titles over two lines and hints over three;

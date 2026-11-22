@@ -52,6 +52,19 @@ const viVN: AppResource = {
     openInbox: 'Mở hộp thư',
   },
   // Application change (UI redesign 2026-11-21): the day field `#components/date-picker`.
+  // The range and day pickers of the advanced filter (client/components/date-range-panel.tsx).
+  dateRange: {
+    dd: 'dd',
+    mm: 'mm',
+    yyyy: 'yyyy',
+    from: 'Từ ngày',
+    to: 'Đến ngày',
+    invalid: 'Gõ ngày theo dạng {{pattern}}',
+    endBeforeStart: 'Ngày cuối đang trước ngày đầu',
+    pickStart: 'Chọn ngày đầu',
+    pickEnd: 'Giờ chọn ngày cuối',
+    presets: 'Khoảng có sẵn',
+  },
   datePicker: {
     ...systemViVN.datePicker,
     clearLabel: 'Xoá {{label}}',
@@ -89,16 +102,12 @@ const viVN: AppResource = {
       catalogFields: 'Danh mục',
       search: 'Tìm {{title}}',
       searchBy: 'Tìm theo {{fields}}',
-      totalCapped: 'Hơn {{count}} dòng',
     },
   },
   dataTable: {
     ...systemViVN.dataTable,
     // Application change (audit trail, build-plan.md 6k): a page count capped by the server shows the page alone.
     page: 'Trang {{page}}',
-    // Application change (UI redesign 2026-11-21): the pagination foot starts with the number of rows.
-    totalRows_one: '{{count}} dòng',
-    totalRows_other: '{{count}} dòng',
     // Application change: the table redesign (docs/design/table.md): bulk selection and "Column settings".
     selectRow: 'Chọn dòng',
     selected_one: 'Đã chọn {{count}} mục',
@@ -136,48 +145,38 @@ const viVN: AppResource = {
       clear: 'Xoá tìm kiếm',
     },
     filter: {
+      // The chips of the advanced filter (docs/design/table.md, "Lọc nâng cao", redone 2026-11-22).
       button: 'Lọc',
-      buttonApplied: 'Lọc, {{count}} điều kiện đang áp',
-      title: 'Điều kiện lọc',
-      none: 'Chưa có điều kiện nào. Thêm một điều kiện để thu hẹp danh sách.',
-      add: 'Thêm điều kiện',
-      clear: 'Xoá hết',
-      clearAll: 'Xoá mọi điều kiện lọc',
-      apply: 'Áp dụng',
-      remove: 'Xoá điều kiện {{index}}',
-      condition: 'Điều kiện {{index}}',
-      field: 'Trường',
+      add: 'Thêm điều kiện lọc',
       fields: 'Trường',
       pickField: 'Chọn trường',
       searchFields: 'Tìm trường',
       noField: 'Không có trường nào khớp',
-      operatorOf: 'Phép so sánh của {{label}}',
+      operatorOf: 'Cách so của {{label}}',
       valueOf: 'Giá trị của {{label}}',
       fromOf: '{{label}} từ',
       toOf: '{{label}} đến',
       value: 'Giá trị',
       from: 'Từ',
       to: 'Đến',
-      unfinished: 'Chưa xong: điền đủ giá trị để áp dụng',
       me: 'Tôi',
       descendants: 'Gồm cả đơn vị cấp dưới',
-      pick: 'Chọn',
-      pickPeriod: 'Chọn khoảng thời gian',
       searchChoices: 'Tìm {{label}}',
       loading: 'Đang tải…',
       failed: 'Không tải được danh sách',
       noChoice: 'Không có lựa chọn nào khớp',
       yes: 'Có',
       no: 'Không',
-      any: 'Tất cả',
-      range: '{{from}} đến {{to}}',
-      presets: 'Khoảng thời gian có sẵn',
-      summary: '{{label}}: {{op}} {{value}}',
-      matchMode: '{{label}}: đang so {{mode}}, bấm để đổi',
-      match: {
-        contains: 'chứa',
-        eq: 'bằng đúng',
-      },
+      applied: 'Điều kiện đang lọc',
+      editing: 'Lọc theo {{label}}',
+      editChip: 'Sửa điều kiện: {{condition}}',
+      removeChip: 'Bỏ điều kiện: {{condition}}',
+      clearFilters: 'Xoá lọc',
+      andMore: '{{names}} +{{count}}',
+      removeCondition: 'Bỏ điều kiện',
+      done: 'Xong',
+      backToFields: 'Quay lại danh sách trường',
+      noValueNeeded: 'Cách so này không cần giá trị.',
       ops: {
         contains: 'chứa',
         eq: 'bằng',
@@ -187,11 +186,11 @@ const viVN: AppResource = {
         lt: 'nhỏ hơn',
         lte: 'đến',
         between: 'trong khoảng',
-        period: 'trong khoảng thời gian',
+        period: 'trong khoảng',
         empty: 'trống',
         notEmpty: 'không trống',
-        in: 'thuộc',
-        notIn: 'không thuộc',
+        in: 'là',
+        notIn: 'không là',
       },
       dateOps: {
         contains: 'chứa',
@@ -202,11 +201,11 @@ const viVN: AppResource = {
         lt: 'trước ngày',
         lte: 'đến ngày',
         between: 'trong khoảng',
-        period: 'trong khoảng thời gian',
+        period: 'trong khoảng',
         empty: 'trống',
         notEmpty: 'không trống',
-        in: 'thuộc',
-        notIn: 'không thuộc',
+        in: 'là',
+        notIn: 'không là',
       },
     },
     periods: {
@@ -249,13 +248,8 @@ const viVN: AppResource = {
     objectUnnamed: 'Không ghi tên lúc đó',
     search: 'Tìm trong nhật ký',
     searchPlaceholder: 'Người, đối tượng, IP',
-    moreRows: 'Hơn {{count}} dòng',
-    narrowRange: 'Chọn khoảng thời gian ngắn hơn để đi tới trang cuối.',
     scope: {
       label: 'Phân hệ / module',
-      all: 'Tất cả',
-      search: 'Tìm phân hệ, module',
-      none: 'Không có module nào khớp',
     },
     subsystems: {
       settings: 'Cài đặt hệ thống',
@@ -272,27 +266,10 @@ const viVN: AppResource = {
       jobs: 'Việc nền',
       notifications: 'Thông báo',
     },
-    stats: {
-      label: 'Tóm tắt nhật ký',
-      today: 'Hôm nay',
-      todayHint: 'Từ 0 giờ hôm nay',
-      failedSignIn: 'Đăng nhập sai',
-      denied: 'Bị từ chối quyền',
-      errors: 'Lỗi',
-      inRange: 'Trong khoảng thời gian đang chọn',
-      allTime: 'Toàn bộ nhật ký còn lưu',
-      capped: '{{count}}+',
-      unavailable: 'Không đếm được',
-    },
     empty: {
       title: 'Chưa có thao tác nào được ghi',
       description:
         'Mỗi lần có người đăng nhập, sửa dữ liệu hay đổi cài đặt, thao tác sẽ hiện ở đây ngay.',
-    },
-    presets: {
-      label: 'Lối tắt',
-      failedSignIn: 'Đăng nhập sai',
-      denied: 'Bị từ chối quyền',
     },
     linkFilters: {
       session: 'Phiên {{id}}',
@@ -699,17 +676,6 @@ const viVN: AppResource = {
       readOnly: 'Chưa có đơn vị nào được lập.',
     },
     views: { label: 'Cách xem', tree: 'Cây', chart: 'Sơ đồ', list: 'Bảng' },
-    stats: {
-      units: 'Đơn vị',
-      unitsHint: '{{blocks}} khối, {{members}} lượt thành viên',
-      peopleHint: '{{blocks}} khối, {{people}} người',
-      noHead: 'Thiếu trưởng',
-      noHeadHint: 'Chưa có người phụ trách',
-      empty: 'Đơn vị trống',
-      emptyHint: 'Không người, không đơn vị con',
-      archived: 'Đã lưu trữ',
-      archivedHint: 'Giữ lại làm lịch sử',
-    },
     status: {
       active: 'Hoạt động',
       noHead: 'Thiếu trưởng',
@@ -891,7 +857,6 @@ const viVN: AppResource = {
       status: 'Trạng thái',
       actions: 'Thao tác',
       none: 'Không có',
-      noneInFilter: 'Không có đơn vị nào thuộc "{{filter}}".',
       archiveMany: 'Lưu trữ ({{count}})',
       restoreMany: 'Khôi phục ({{count}})',
       deleteMany: 'Xoá ({{count}})',
@@ -1022,6 +987,14 @@ const viVN: AppResource = {
       deputy: 'Phó đơn vị',
       disabled: 'Đã lưu trữ',
     },
+    // The unit table's Filter menu (docs/design/table.md, "Lọc nâng cao"), once presets.
+    filters: {
+      state: 'Trạng thái',
+      active: 'Đang dùng',
+      archived: 'Đã lưu trữ',
+      hasHead: 'Có trưởng đơn vị',
+      empty: 'Đơn vị trống',
+    },
   },
   // Ô chọn đơn vị dùng chung (client/components/org-unit-picker.tsx), cho trang Tổ chức và form người dùng.
   orgUnitPicker: {
@@ -1090,6 +1063,7 @@ const viVN: AppResource = {
         actions: 'Thao tác',
       },
       defaultLabel: 'Mặc định',
+      openPattern: 'Mở mẫu {{pattern}}',
       defaultApplies: 'Mọi bản ghi còn lại',
       reset: {
         never: 'Không bao giờ',
@@ -2297,31 +2271,6 @@ const viVN: AppResource = {
     menu: 'Thông báo trình duyệt',
     signOutFailed:
       'Không gỡ được trình duyệt này khỏi thông báo đẩy. Vui lòng thử lại.',
-    // Làm lại giao diện A1 (docs/design/visual-language.md): các ô số dưới đầu trang.
-    stats: {
-      devices: 'Thiết bị đã đăng ký',
-      devicesHint: 'Trình duyệt có thể nhận thông báo của bạn',
-      enabled: 'Đang nhận',
-      enabledHint: 'Mọi thiết bị đã đăng ký đều đang bật',
-      enabledNone: 'Chưa có thiết bị nào đăng ký',
-      enabledPaused_one: '{{total}} thiết bị đang tắt',
-      enabledPaused_other: '{{total}} thiết bị đang tắt',
-      browser: 'Trình duyệt này',
-      browserState: {
-        receiving: 'Đang nhận',
-        paused: 'Đang tắt',
-        notRegistered: 'Chưa đăng ký',
-        blocked: 'Bị chặn',
-        unsupported: 'Không hỗ trợ',
-      },
-      browserHint: {
-        receiving: 'Vẫn nhận thông báo khi đã đóng ứng dụng',
-        paused: 'Bật lại ở danh sách bên dưới',
-        notRegistered: 'Đăng ký ở bên dưới để nhận thông báo',
-        blocked: 'Cho phép thông báo trong cài đặt trình duyệt',
-        unsupported: 'Cần HTTPS hoặc localhost và trình duyệt mới',
-      },
-    },
   },
   // Làm lại giao diện A1: số liệu sống trên thẻ Cài đặt hệ thống (`settings-home-figures.tsx`).
   settingsHome: {
@@ -2570,11 +2519,6 @@ const viVN: AppResource = {
         accepted: 'Đã nhận',
         revoked: 'Đã thu hồi',
       },
-      hints: {
-        pending: 'Còn hạn, chưa nhận',
-        expired: 'Gửi lại để gia hạn',
-        closed: 'Trong 90 ngày qua',
-      },
       columns: {
         email: 'Người được mời',
         status: 'Trạng thái',
@@ -2713,22 +2657,18 @@ const viVN: AppResource = {
       lastSignIn: 'Đăng nhập gần nhất',
       created: 'Ngày tạo',
     },
-    list: {
-      description:
-        '{{total}} tài khoản trong hệ thống, {{week}} tài khoản mới trong tuần này.',
-    },
-    stats: {
-      active: 'Đang hoạt động',
-      activeHint: 'trên tổng {{total}} tài khoản',
-      noUnit: 'Chưa có đơn vị',
-      noUnitHint: 'Tài khoản chưa thuộc đơn vị nào',
-      neverSignedIn: 'Chưa đăng nhập lần nào',
-      neverSignedInHint: 'Đã tạo nhưng chưa dùng',
-      disabled: 'Đã tắt',
-      disabledHint: 'Giữ lại cho lịch sử, không đăng nhập được',
-    },
     filters: {
       search: 'tìm "{{q}}"',
+      // The role field of the Users list's Filter menu.
+      role: 'Vai trò',
+      // The Users list's Filter menu (docs/design/table.md, "Lọc nâng cao"), once presets.
+      status: 'Trạng thái tài khoản',
+      enabled: 'Đang hoạt động',
+      disabled: 'Đã tắt',
+      unit: 'Đơn vị',
+      noUnit: 'Chưa có đơn vị',
+      signIn: 'Đăng nhập',
+      neverSignedIn: 'Chưa đăng nhập lần nào',
     },
     empty: {
       title: 'Chưa có tài khoản nào',
@@ -2944,6 +2884,7 @@ const viVN: AppResource = {
   },
   // The shared record page `#components/record-page/record-page` (phase 11, docs/design/record-page.md).
   recordPage: {
+    drawerTitle: 'Bản ghi',
     tabs: 'Các phần của bản ghi',
     side: 'Thông tin bản ghi',
     more: 'Thao tác khác',
@@ -3512,20 +3453,7 @@ const viVN: AppResource = {
       description:
         'Backend {{name}} ở {{target}} không trả lời. Việc vẫn chờ cho tới khi Redis hoạt động lại.',
     },
-    stats: {
-      label: 'Tổng quan việc nền',
-      waiting: 'Đang chờ',
-      waitingHint: '{{count}} việc hẹn giờ',
-      active: 'Đang chạy',
-      activeHint: 'Tối đa {{count}} việc một lúc mỗi worker',
-      failed: 'Hỏng',
-      failedHint_one: 'Trong {{count}} queue',
-      failedHint_other: 'Trong {{count}} queue',
-      failedNone: 'Không có việc cần chạy lại',
-      workers: 'Worker',
-      workersHint_one: '{{count}} process',
-      workersHint_other: '{{count}} process',
-    },
+    // Presets of the queue table (docs/design/table.md, "Lọc sẵn"), once the "Failed" figure tile.
     kinds: { jobs: 'Việc', schedule: 'Lịch' },
     queues: {
       title: 'Queue',
@@ -3541,7 +3469,7 @@ const viVN: AppResource = {
       emptyTitle: 'Chưa có queue',
       emptyDescription:
         'Queue hiện ra khi một process bắt đầu chạy việc dùng nó.',
-      filteredDescription: 'Chỉ hiện các queue có việc hỏng.',
+      filteredDescription: 'Không có queue nào khớp bộ lọc.',
     },
     schedules: {
       title: 'Lịch',
@@ -3597,6 +3525,12 @@ const viVN: AppResource = {
         retry: 'Chạy lại việc hỏng',
       },
     },
+  },
+  // Application change (docs/design/drawer.md): mép kéo và chế độ hết cỡ của ngăn bên phải.
+  drawer: {
+    resize: 'Đổi bề rộng ngăn',
+    expand: 'Mở rộng hết cỡ',
+    collapse: 'Thu về',
   },
   overrides: {
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.

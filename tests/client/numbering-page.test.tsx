@@ -110,6 +110,9 @@ async function renderNumbering(
       <Routes>
         <Route path='/settings/numbering' element={<NumberingPage />}>
           <Route path='new' element={<SeriesDialog />} />
+          {/* A row's menu opens the dialogs alone; the pattern's drawer stacks them on it (routes.ts). */}
+          <Route path='edit/:seriesId' element={<SeriesDialog />} />
+          <Route path='next/:seriesId' element={<NextNumberDialog />} />
           <Route path=':seriesId/edit' element={<SeriesDialog />} />
           <Route path=':seriesId/next' element={<NextNumberDialog />} />
         </Route>

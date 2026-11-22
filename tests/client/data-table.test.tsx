@@ -49,8 +49,8 @@ describe('standard DataTable', () => {
       { namespace, namespaces },
     );
     expect(screen.getByText('Page 1 of 2')).toBeVisible();
-    // The foot starts with the number of rows across every page (UI redesign 2026-11-21).
-    expect(screen.getByText('12 rows')).toBeVisible();
+    // The foot gives no number of rows (docs/design/table.md, "Số liệu trên trang danh sách", 2026-11-22).
+    expect(screen.queryByText(/\d+ rows?$/u)).toBeNull();
     expect(screen.queryByText('row-10')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Go to next page' }));
     expect(screen.getByText('row-10')).toBeVisible();
@@ -129,7 +129,7 @@ describe('standard DataTable', () => {
     expect(screen.getByText('Page 4 of 6')).toBeVisible();
     expect(screen.getByText('row-0')).toBeVisible();
   });
-  it('localizes successful emptiness and keeps the table headers without paging controls', async () => {
+  it('localizes successful emptiness without column heads or paging controls', async () => {
     await renderWithApp(
       <DataTable
         tableId={null}
@@ -140,8 +140,8 @@ describe('standard DataTable', () => {
       { namespace, namespaces, locale: 'zh-CN' },
     );
     expect(screen.getByText(zhCN.listFeedback.empty)).toBeVisible();
-    expect(screen.getByRole('table')).toBeVisible();
-    expect(screen.getByRole('columnheader', { name: 'ID' })).toBeVisible();
+    // An empty list shows its feedback alone (docs/design/table.md, "Bảng không có dòng", 2026-11-22).
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(
       screen.queryByText(zhCN.dataTable.noResults),
     ).not.toBeInTheDocument();

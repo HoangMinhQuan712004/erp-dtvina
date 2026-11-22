@@ -258,7 +258,7 @@ function LogDetail({
   >(null);
   return (
     <div className='grid gap-5'>
-      <dl className='grid gap-2 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]'>
+      <dl className='grid gap-2 text-sm @md/drawer:grid-cols-[8rem_minmax(0,1fr)]'>
         <dt className='text-muted-foreground'>
           {t('notificationSettings.log.createdAt')}
         </dt>

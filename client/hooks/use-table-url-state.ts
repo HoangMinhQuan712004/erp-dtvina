@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useLocation, useSearchParams } from 'react-router';
+import { usePagePathname } from '../routing/page-route-scope.js';
+import { usePageSearchParams } from './use-page-search.js';
+import type { SetURLSearchParams } from 'react-router';
 import type {
   OnChangeFn,
   PaginationState,
@@ -102,7 +104,7 @@ export function useTableUrlState({
   defaultSorting = [],
   sortFormat = 'sort-order',
 }: TableUrlOptions) {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = usePageSearchParams();
   const { paginationState, sortingState } = readTableUrlState(params, {
     defaultPageSize,
     pageSizeOptions,
@@ -112,7 +114,8 @@ export function useTableUrlState({
   });
   const { pageIndex, pageSize } = paginationState;
   const { t } = useTranslation();
-  const { pathname } = useLocation();
+  // The page's own path, not the location's: a drawer opening over the list must not re-render it (drawer.md).
+  const pathname = usePagePathname();
   const contextParams = new URLSearchParams(params);
   contextParams.delete('page');
   const context = JSON.stringify([
@@ -223,6 +226,36 @@ export function useTableUrlState({
   };
 }
 
+/** The query an earlier write of this same task left, while React Router's own copy is still the old one. */
+let pendingQuery: URLSearchParams | null = null;
+
+/**
+ * A filter write that builds on any write made earlier in the same task. React Router hands an updater the query of
+ * the last render, so two writes of one action (the conditions and a field the page keeps as its own parameter, such
+ * as the Users list's role) would lose the first; here the second starts from the first's result and replaces its
+ * history entry, leaving one entry for one action.
+ */
+export function writeListQuery(
+  setParams: SetURLSearchParams,
+  change: (query: URLSearchParams) => void,
+  { replace = false }: { readonly replace?: boolean } = {},
+): void {
+  const chained = pendingQuery !== null;
+  setParams(
+    (old) => {
+      const result = new URLSearchParams(pendingQuery ?? old);
+      change(result);
+      if (pendingQuery === null)
+        queueMicrotask(() => {
+          pendingQuery = null;
+        });
+      pendingQuery = result;
+      return result;
+    },
+    { replace: replace || chained },
+  );
+}
+
 /**
  * The query keys of a list's advanced filter and search (docs/design/table.md, "Lọc nâng cao" item 6 and "Tìm trong
  * danh sách" item 5): `filter` holds the conditions as JSON, with a date range by its name (`last30days`) and "Me" as
@@ -233,6 +266,19 @@ export const TABLE_FILTER_URL_KEYS = ['filter', 'q'] as const;
 interface TableFilterUrlOptions {
   /** The fields the table offers; a condition on any other field, or an unfinished one, is ignored. */
   readonly fields?: readonly DataTableFilterField[];
+  /** The conditions' query key; a list shown over another list's URL takes its own, such as `invitationFilter`. */
+  readonly key?: string;
+  /** Keys a change of the conditions removes, such as the page (the default) or a picked row. */
+  readonly resetKeys?: readonly string[];
+  /**
+   * The presets an older link may still carry (`?preset=failedSignIn`; the owner dropped presets on 2026-11-22), each
+   * the conditions it now stands for, and the key they were under. On opening such a link the conditions join the
+   * filter and the key leaves the address; a key not listed is dropped quietly.
+   */
+  readonly legacyPresets?: {
+    readonly key?: string;
+    readonly conditions: Readonly<Record<string, readonly FilterCondition[]>>;
+  };
 }
 
 /**
@@ -240,26 +286,50 @@ interface TableFilterUrlOptions {
  * Back returns to the previous filter; the search box, which writes as the person types, replaces the entry. Both go
  * back to the first page.
  */
-export function useTableFilterUrlState({ fields }: TableFilterUrlOptions = {}) {
-  const [params, setParams] = useSearchParams();
-  const raw = params.get('filter');
+export function useTableFilterUrlState({
+  fields,
+  key = 'filter',
+  resetKeys = ['page'],
+  legacyPresets,
+}: TableFilterUrlOptions = {}) {
+  const [params, setParams] = usePageSearchParams();
+  const raw = params.get(key);
   const conditions = useMemo(() => parseConditions(raw, fields), [raw, fields]);
   const q = (params.get('q') ?? '').trim();
+  const resetKey = resetKeys.join(',');
   const setConditions = useCallback(
     (next: readonly FilterCondition[]) =>
-      setParams(
-        (old) => {
-          const result = new URLSearchParams(old);
-          const value = serializeConditions(next);
-          if (value) result.set('filter', value);
-          else result.delete('filter');
-          result.delete('page');
-          return result;
-        },
-        { replace: false },
-      ),
-    [setParams],
+      writeListQuery(setParams, (result) => {
+        const value = serializeConditions(next);
+        if (value) result.set(key, value);
+        else result.delete(key);
+        for (const reset of resetKey.split(','))
+          if (reset) result.delete(reset);
+      }),
+    [setParams, key, resetKey],
   );
+  const legacyKey = legacyPresets?.key ?? 'preset';
+  const legacy = legacyPresets ? params.get(legacyKey) : null;
+  const legacyRef = useRef(legacyPresets?.conditions);
+  useEffect(() => {
+    legacyRef.current = legacyPresets?.conditions;
+  });
+  useEffect(() => {
+    if (legacy === null) return;
+    const added = legacy
+      .split(',')
+      .flatMap((name) => legacyRef.current?.[name.trim()] ?? []);
+    writeListQuery(
+      setParams,
+      (result) => {
+        result.delete(legacyKey);
+        const merged = [...parseConditions(result.get(key)), ...added];
+        const value = serializeConditions(merged);
+        if (value) result.set(key, value);
+      },
+      { replace: true },
+    );
+  }, [legacy, legacyKey, key, setParams]);
   const setSearch = useCallback(
     (text: string) =>
       setParams(
@@ -277,16 +347,11 @@ export function useTableFilterUrlState({ fields }: TableFilterUrlOptions = {}) {
   /** "Clear search and filters": one history entry, so Back brings both back. */
   const clear = useCallback(
     () =>
-      setParams(
-        (old) => {
-          const result = new URLSearchParams(old);
-          for (const key of [...TABLE_FILTER_URL_KEYS, 'page'])
-            result.delete(key);
-          return result;
-        },
-        { replace: false },
-      ),
-    [setParams],
+      // Through `writeListQuery`, so a page that also clears keys of its own in the same click keeps both changes.
+      writeListQuery(setParams, (result) => {
+        for (const name of [key, 'q', 'page']) result.delete(name);
+      }),
+    [setParams, key],
   );
   return {
     conditions,

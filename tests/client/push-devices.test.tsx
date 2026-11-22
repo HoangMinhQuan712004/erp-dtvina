@@ -38,5 +38,8 @@ describe('browser notifications page', () => {
     ).toBeInTheDocument();
     // The plugin's preferences load the caller's own devices; an authenticated request is answered, not refused.
     await waitFor(() => expect(requests).toContain('GET 200'));
+    // No figure tiles over the list: each device's row shows its own state (docs/design/table.md, 2026-11-22).
+    expect(document.querySelector('[data-slot="stat-strip"]')).toBeNull();
+    expect(document.querySelector('[data-slot="stat-tile"]')).toBeNull();
   });
 });

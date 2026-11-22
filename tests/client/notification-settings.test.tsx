@@ -15,6 +15,7 @@ import type { ReactElement } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { addFilter, chipTexts } from './filter-chips.js';
 import NotificationChannelsPage from '../../client/pages/settings/notifications/channels.js';
 import NotificationHistoryPage from '../../client/pages/settings/notifications/history.js';
 import NotificationLogDrawer from '../../client/pages/settings/notifications/log-drawer.js';
@@ -598,21 +599,68 @@ describe('System settings › Notifications › Notice types', () => {
     ).toBeNull();
   });
 
-  it('filters to kinds with a channel off from the figures', async () => {
+  it('has only search, Filter and the matrix; a channel off and a group are conditions on the URL', async () => {
     const { user } = await render('/settings/notifications/types');
     await switchFor('Inbox', 'New approval task');
+    // No figure tiles, no total line, no count in a group heading (mockup thong-bao-bo-the-so.html).
+    expect(document.querySelector('[data-slot="stat-strip"]')).toBeNull();
+    expect(screen.queryByText(/\d+ types?$/u)).toBeNull();
+    expect(screen.queryByText(/\d+\/\d+ on/u)).toBeNull();
+    expect(
+      screen.queryByRole('combobox', { name: copy.types.group }),
+    ).toBeNull();
     expect(screen.getByText('User invitation')).toBeInTheDocument();
-    await user.click(
-      screen.getByRole('button', { name: new RegExp(copy.types.withOff) }),
-    );
+
+    // The ready-made filters are gone (owner, 2026-11-22): "With a channel off" is a yes/no field.
+    const off = await addFilter(copy.types.withOff, user);
+    await user.click(within(off).getByRole('button', { name: 'Yes' }));
     await waitFor(() =>
       expect(screen.queryByText('User invitation')).toBeNull(),
     );
-    expect(screen.getByTestId('location')).toHaveTextContent('off=1');
+    expect(
+      decodeURIComponent(screen.getByTestId('location').textContent),
+    ).toContain('"field":"channelOff","op":"eq","value":true');
+    await user.click(within(off).getByRole('button', { name: 'Done' }));
+
+    const groups = await addFilter(copy.types.group, user);
+    await user.click(within(groups).getByRole('option', { name: 'Approvals' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Work waiting in the queue')).toBeNull(),
+    );
+    await user.keyboard('{Escape}');
+    expect(chipTexts()).toEqual([
+      `${copy.types.withOff} Yes`,
+      `${copy.types.group} Approvals`,
+    ]);
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
+
     await user.click(
-      screen.getByRole('button', { name: copy.types.clearFilters }),
+      screen.getByRole('button', {
+        name: `Remove filter: ${copy.types.group}: Approvals`,
+      }),
+    );
+    expect(
+      await screen.findByText('Work waiting in the queue'),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', {
+        name: `Remove filter: ${copy.types.withOff}: Yes`,
+      }),
     );
     expect(await screen.findByText('User invitation')).toBeInTheDocument();
+    expect(chipTexts()).toEqual([]);
+  });
+
+  it('turns an old preset link into its conditions', async () => {
+    await render('/settings/notifications/types?preset=channelOff,approval');
+    await waitFor(() =>
+      expect(chipTexts()).toEqual([
+        `${copy.types.withOff} Yes`,
+        `${copy.types.group} Approvals`,
+      ]),
+    );
+    expect(screen.getByTestId('location')).not.toHaveTextContent('preset=');
+    expect(screen.queryByText('User invitation')).toBeNull();
   });
 });
 
@@ -632,30 +680,22 @@ describe('System settings › Notifications › Notice types on a phone', () => 
 });
 
 describe('System settings › Notifications › Notice types filters on a phone', () => {
-  it('keeps the search on the row and the other filters in a counted sheet', async () => {
+  it('keeps the search on the row and adds a filter as on a desktop, applied at once', async () => {
     phone();
     const { user } = await render('/settings/notifications/types');
     expect(await switchFor('Inbox', 'New approval task')).toBeChecked();
     expect(
       screen.getByRole('searchbox', { name: copy.types.search }),
     ).toBeInTheDocument();
-    // The group picker is in the sheet, not on the page.
-    expect(
-      screen.queryByRole('combobox', { name: copy.types.group }),
-    ).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Filters' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Filters' });
-    expect(
-      within(sheet).getByRole('combobox', { name: copy.types.group }),
-    ).toBeInTheDocument();
-    await user.click(
-      within(sheet).getByRole('switch', { name: copy.types.editedHint }),
+    const editor = await addFilter(copy.types.edited, user);
+    await user.click(within(editor).getByRole('button', { name: 'Yes' }));
+    await waitFor(() =>
+      expect(
+        decodeURIComponent(screen.getByTestId('location').textContent),
+      ).toContain('"field":"edited"'),
     );
-    expect(screen.getByTestId('location')).toHaveTextContent('edited=1');
-    await user.keyboard('{Escape}');
-    expect(
-      await screen.findByRole('button', { name: 'Filters, 1 applied' }),
-    ).toBeInTheDocument();
+    await user.click(within(editor).getByRole('button', { name: 'Done' }));
+    expect(chipTexts()).toEqual([`${copy.types.edited} Yes`]);
   });
 });
 
@@ -1033,14 +1073,20 @@ describe('System settings › Notifications › Delivery history', () => {
       (await screen.findAllByRole('link', { name: 'New approval task' }, LOAD))
         .length,
     ).toBe(2);
+    // Every filter is a condition on the URL (docs/design/table.md, "Lọc nâng cao", 2026-11-22): test sends are the
+    // "Kind of send" field.
+    const kind = await addFilter(copy.history.sendKind, user);
     await user.click(
-      screen.getByRole('switch', { name: copy.history.testsOnly }),
+      within(kind).getByRole('option', { name: copy.history.testSend }),
     );
     await waitFor(() =>
       expect(
         screen.queryByRole('link', { name: 'New approval task' }),
       ).toBeNull(),
     );
+    expect(
+      decodeURIComponent(screen.getByTestId('location').textContent),
+    ).toContain('"field":"send"');
     expect(
       screen.getByRole('link', { name: /Test: Push/u }),
     ).toBeInTheDocument();
@@ -1049,6 +1095,62 @@ describe('System settings › Notifications › Delivery history', () => {
         .filter((call) => call.path === 'notificationSettings/history')
         .at(-1)?.query,
     ).toEqual({ pageSize: '100', tests: 'true' });
+    await user.click(within(kind).getByRole('button', { name: 'Done' }));
+
+    // A channel, a status and a day range are fields too, each sent as the endpoint's own parameter.
+    const channel = await addFilter(copy.history.channel, user);
+    await user.click(within(channel).getByRole('option', { name: 'Email' }));
+    await waitFor(() =>
+      expect(
+        calls
+          .filter((call) => call.path === 'notificationSettings/history')
+          .at(-1)?.query,
+      ).toEqual({ pageSize: '100', tests: 'true', channel: 'email' }),
+    );
+    await user.keyboard('{Escape}');
+    expect(chipTexts()).toEqual([
+      `${copy.history.sendKind} ${copy.history.testSend}`,
+      `${copy.history.channel} Email`,
+    ]);
+  });
+
+  it('turns the old "tests only" link into its condition', async () => {
+    const { calls } = await render(
+      '/settings/notifications/history?preset=tests',
+    );
+    await waitFor(() =>
+      expect(
+        calls
+          .filter((call) => call.path === 'notificationSettings/history')
+          .at(-1)?.query,
+      ).toEqual({ pageSize: '100', tests: 'true' }),
+    );
+    expect(screen.getByTestId('location')).not.toHaveTextContent('preset=');
+    expect(chipTexts()).toEqual([
+      `${copy.history.sendKind} ${copy.history.testSend}`,
+    ]);
+  });
+
+  it("sends a day range from the Filter menu as the endpoint's from and to", async () => {
+    const filter = JSON.stringify([
+      {
+        field: 'createdAt',
+        op: 'between',
+        value: ['2026-11-01', '2026-11-03'],
+      },
+      { field: 'status', op: 'in', value: ['failed'] },
+    ]);
+    const { calls } = await render(
+      `/settings/notifications/history?filter=${encodeURIComponent(filter)}`,
+    );
+    await waitFor(() => {
+      const query = calls
+        .filter((call) => call.path === 'notificationSettings/history')
+        .at(-1)?.query;
+      expect(query?.status).toBe('failed');
+      expect(query?.from).toBe(new Date(2026, 10, 1).toISOString());
+      expect(query?.to).toBe(new Date(2026, 10, 4).toISOString());
+    });
   });
 
   it('loads older rows with the token of the page before, keeping the filters', async () => {
@@ -1068,16 +1170,19 @@ describe('System settings › Notifications › Delivery history', () => {
           : undefined,
       ),
     );
-    // The table pages what it holds; its foot counts every row loaded.
-    expect(
-      (await screen.findAllByText('100 rows', {}, LOAD))[0],
-    ).toBeInTheDocument();
+    // The table pages what it holds: the rows loaded later add pages (the foot gives no number of rows, 2026-11-22).
+    const pages = async () =>
+      Number(
+        /of (\d+)$/u.exec(
+          (await screen.findAllByText(/^Page 1 of \d+$/u, {}, LOAD))[0]!
+            .textContent,
+        )![1],
+      );
+    const before = await pages();
     await user.click(
       screen.getByRole('button', { name: copy.history.loadMore }),
     );
-    expect(
-      (await screen.findAllByText('105 rows', {}, LOAD))[0],
-    ).toBeInTheDocument();
+    await waitFor(async () => expect(await pages()).toBeGreaterThan(before));
     expect(
       calls
         .filter((call) => call.path === 'notificationSettings/history')

@@ -1,7 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { FileSpreadsheetIcon, FileUpIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
-import { Outlet, useNavigate } from 'react-router';
+import { Outlet } from 'react-router';
 
 import { useExcelTypes } from '#components/excel/model';
 import { PageContainer } from '#components/page-container';
@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '#components/ui/dialog';
+import { usePageNavigate } from '#hooks/use-page-navigate';
 import { SHELL_PAGE_TONES } from '#lib/module-tone';
 
 import { ExcelHistory } from './history.js';
@@ -59,7 +60,7 @@ function TypePicker({
   readonly onOpenChange: (open: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const navigate = usePageNavigate();
   const types = useExcelTypes().data?.filter((type) => type.import) ?? [];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

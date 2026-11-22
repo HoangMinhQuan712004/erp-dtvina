@@ -525,22 +525,6 @@ export function hasChannelOff(scenario: Scenario): boolean {
   );
 }
 
-/** "đang bật x/y" of a group: the cells that send against the cells that could. */
-export function groupCounts(scenarios: readonly Scenario[]): {
-  readonly on: number;
-  readonly total: number;
-} {
-  let on = 0;
-  let total = 0;
-  for (const scenario of scenarios)
-    for (const key of CHANNEL_KEYS) {
-      if (!scenario.channels[key].supported) continue;
-      total += 1;
-      if (scenario.channels[key].effective) on += 1;
-    }
-  return { on, total };
-}
-
 /** The scenario with one switch changed, for showing the change before the server answers. */
 export function withSwitch(
   scenario: Scenario,

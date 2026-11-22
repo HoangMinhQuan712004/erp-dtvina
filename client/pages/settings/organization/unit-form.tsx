@@ -50,6 +50,7 @@ import {
   type OrgTree,
   type OrgUnitRow,
 } from './model.js';
+import type { UnitActions } from './unit-actions.js';
 import { UserPicker } from './user-picker.js';
 
 /** What the Organization page hands its route dialogs. */
@@ -57,6 +58,16 @@ export interface OrganizationOutlet {
   readonly tree?: OrgTree;
   readonly reload: () => void;
   readonly select: (id: string) => void;
+  /** What a unit's drawer (`units/:unitId`) needs besides; the dialogs ignore it. */
+  readonly drawer?: {
+    readonly actions: UnitActions;
+    readonly canUpdate: boolean;
+    readonly canAssignRoles: boolean;
+    /** Tells the page which unit's drawer is open, so "Edit" stacks on it and the page leaves its dialogs to it. */
+    readonly setOpen: (unitId: string | undefined) => void;
+    /** Opens another unit's drawer, such as a sub-unit picked in this one. */
+    readonly open: (unitId: string) => void;
+  };
 }
 
 interface Values {

@@ -2,12 +2,15 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Building2Icon, NetworkIcon } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
+import type { To } from 'react-router';
 
 import {
   DataTable,
   DataTableSearch,
   PersonCell,
   TileCell,
+  matchesConditions,
+  type DataTableConditions,
 } from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
@@ -16,7 +19,6 @@ import { RowActions } from '#components/row-actions';
 import { StatusBadge } from '#components/status-badge';
 
 import {
-  matchesFilter,
   pathTitle,
   parentOf,
   totalMembers,
@@ -24,7 +26,7 @@ import {
   unitTone,
   type OrgTree,
   type OrgUnitRow,
-  type UnitFilter,
+  unitFilterValue,
 } from './model.js';
 import type { UnitActions } from './unit-actions.js';
 
@@ -39,26 +41,33 @@ interface UnitListRow {
 
 /**
  * Every unit as a table (Organization redo 2026-11-21, visual-language.md "Mẫu dòng trong bảng / Đơn vị"): the view the
- * stat tiles filter to — units without a head, empty units, archived ones — and where several units are archived,
+ * Filter menu narrows by state, head and emptiness, and where several units are archived,
  * restored or deleted at once (UX review F1). Every data column sorts (owner's rule); the data is the whole tree,
  * already in the page, so sorting and searching happen here.
  */
 export function UnitTable({
   tree,
-  filter,
+  conditions,
   search,
   onSearch,
   onClearFilters,
   onOpen,
+  openTo,
   canUpdate,
   actions,
 }: {
   readonly tree: OrgTree;
-  readonly filter?: UnitFilter;
+  /**
+   * The Filter menu: the state, "has a head" and "empty". Without a state condition the archived units stay out, as
+   * the tree hides them until "show archived".
+   */
+  readonly conditions: DataTableConditions;
   readonly search: string;
   readonly onSearch: (value: string) => void;
   readonly onClearFilters: () => void;
   readonly onOpen: (id: string) => void;
+  /** Where a unit's name links, so Ctrl or Cmd + click and a middle click open it in a new tab (drawer.md item 4). */
+  readonly openTo?: (id: string) => To;
   readonly canUpdate: boolean;
   readonly actions: UnitActions;
 }): ReactElement {
@@ -76,7 +85,12 @@ export function UnitTable({
       .map((unit, order) => ({ unit, order }))
       .filter(
         ({ unit }) =>
-          matchesFilter(tree, unit, filter) && unitMatches(unit, search),
+          (conditions.value.some((item) => item.field === 'state') ||
+            unit.effective) &&
+          matchesConditions(conditions.value, conditions.fields, (field) =>
+            unitFilterValue(tree, unit, field),
+          ) &&
+          unitMatches(unit, search),
       )
       .map(({ unit, order }): UnitListRow => ({
         unit,
@@ -89,7 +103,7 @@ export function UnitTable({
           (child) => child.effective,
         ).length,
       }));
-  }, [filter, search, tree]);
+  }, [conditions.value, conditions.fields, search, tree]);
 
   const statusOf = (unit: OrgUnitRow) =>
     !unit.effective ? (
@@ -103,8 +117,13 @@ export function UnitTable({
     );
   const nameOf = (unit: OrgUnitRow) => (
     <RecordLink
-      to={{ search: `?unit=${encodeURIComponent(unit.id)}` }}
+      to={
+        openTo?.(unit.id) ?? { search: `?unit=${encodeURIComponent(unit.id)}` }
+      }
       onClick={(event) => {
+        // A new tab or window opens the link's address itself.
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.button)
+          return;
         event.preventDefault();
         onOpen(unit.id);
       }}
@@ -226,7 +245,6 @@ export function UnitTable({
     },
   ];
 
-  const filterName = filter ? t(`org.stats.${filter}`) : '';
   return (
     <DataTable<UnitListRow>
       tableId='settings.org.units'
@@ -243,7 +261,8 @@ export function UnitTable({
           placeholder={t('org.tree.search')}
         />
       }
-      filtered={Boolean(filter) || search.trim().length > 0}
+      conditions={conditions}
+      filtered={conditions.value.length > 0 || search.trim().length > 0}
       onClearFilters={onClearFilters}
       noResultsState={
         <EmptyState
@@ -251,8 +270,8 @@ export function UnitTable({
           icon={NetworkIcon}
           tone='teal'
           description={
-            filter
-              ? t('org.table.noneInFilter', { filter: filterName })
+            conditions.value.length > 0
+              ? t('dataTable.noMatch.filters')
               : t('org.tree.noMatch')
           }
           onClearFilters={onClearFilters}

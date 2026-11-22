@@ -1,7 +1,6 @@
 import {
   ApiClientError,
   useApiClient,
-  usePageBreadcrumb,
   useSubmission,
   useToaster,
 } from '@nocobase/app-client';
@@ -26,10 +25,10 @@ import {
   useSearchParams,
 } from 'react-router';
 
+import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { EmptyState } from '#components/empty-state';
-import { PageContainer } from '#components/page-container';
 import { PersonAvatar } from '#components/person-avatar';
-import { RouteChildPage } from '#components/route-child-page';
+import { RouteDrawer } from '#components/route-drawer';
 import { RowActions } from '#components/row-actions';
 import { cn } from '#lib/utils';
 import { ScrollTabs } from '#components/scroll-tabs';
@@ -93,6 +92,10 @@ function Fact({
  * header names the person and holds the account actions, a row of facts answers "who is this" at a glance, and five
  * tabs (in the URL as `userTab`) hold the account, units, roles and effective access, sessions and history. Tabs the
  * viewer may not read are left out.
+ *
+ * Application change (docs/design/drawer.md, "Mở bản ghi bằng ngăn ở các module", 2026-11-22): the profile opens in the
+ * right-hand drawer over the list it came from, at the same address as the child page it was. It is wider by default
+ * than other drawers, for the effective-access table, and both routes keep one width (`resizeKey`).
  */
 export default function UserProfile(): ReactElement {
   const { t, i18n } = useTranslation();
@@ -140,7 +143,7 @@ export default function UserProfile(): ReactElement {
     label: user?.name ?? t('userAdmin.profile.title'),
     to: { pathname: detail, search: detailSearch },
   };
-  usePageBreadcrumb([listLevel, recordLevel]);
+  // No breadcrumb of its own: a drawer is not a destination (overlay.md, 2.1); the list's trail stays.
 
   const canOrg = useCan({
     resource: { type: 'settings', id: 'org.units' },
@@ -253,14 +256,13 @@ export default function UserProfile(): ReactElement {
     const userRoles = rolesIn(user);
     body = (
       <div className='flex flex-col gap-5'>
-        <header className='flex flex-col gap-4 sm:flex-row sm:items-start'>
+        {/* The drawer's title names the person; the head here shows who it is at a glance and the account actions. Laid
+            out by the drawer's width (drawer.md, "Co giãn" item 7). */}
+        <header className='flex flex-col gap-4 @xl/drawer:flex-row @xl/drawer:items-start'>
           <div className='flex min-w-0 flex-1 items-start gap-3'>
             <PersonAvatar id={user.id} name={user.name} size={48} decorative />
             <div className='flex min-w-0 flex-col gap-1'>
               <div className='flex flex-wrap items-center gap-2'>
-                <h1 className='text-xl font-semibold break-words'>
-                  {user.name}
-                </h1>
                 <UserStateBadge user={user} />
                 {self ? (
                   <span className='text-sm text-muted-foreground'>
@@ -320,7 +322,7 @@ export default function UserProfile(): ReactElement {
             {t('userAdmin.profile.selfNote')}
           </p>
         ) : null}
-        <dl className='grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border bg-card p-4 sm:grid-cols-3 xl:grid-cols-5'>
+        <dl className='grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border bg-card p-4 @xl/drawer:grid-cols-3 @4xl/drawer:grid-cols-5'>
           <Fact label={t('userAdmin.columns.unit')}>
             {enriched?.primaryUnit ? (
               <span className='flex flex-wrap items-center gap-1'>
@@ -354,7 +356,7 @@ export default function UserProfile(): ReactElement {
           {/* Role names are long: the whole row on a phone, and the chips wrap inside their cell (audit 2026-11-21). */}
           <Fact
             label={t('userAdmin.columns.roles')}
-            className='max-sm:col-span-2'
+            className='col-span-2 @xl/drawer:col-span-1'
           >
             <RoleChips
               keys={userRoles}
@@ -452,8 +454,12 @@ export default function UserProfile(): ReactElement {
 
   const refusal = refusalKey(error);
   return (
-    <RouteChildPage>
-      <PageContainer>{body}</PageContainer>
+    <RouteDrawer
+      title={user?.name ?? t('userAdmin.profile.title')}
+      className={DRAWER_WIDTH.userProfile}
+      resizeKey='userProfile'
+    >
+      {body}
       {user ? (
         <>
           <ConfirmAction
@@ -527,6 +533,6 @@ export default function UserProfile(): ReactElement {
         </>
       ) : null}
       <Outlet context={{ listLevel, recordLevel, reload }} />
-    </RouteChildPage>
+    </RouteDrawer>
   );
 }

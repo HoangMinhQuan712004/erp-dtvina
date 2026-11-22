@@ -232,11 +232,6 @@ export function SearchTypeResults({
         onRetry={records.reload}
         filtered
         noResults={t('search.page.noResults', { q })}
-        summary={
-          current && page?.totalCapped
-            ? t('documents.list.totalCapped', { count: page.total })
-            : undefined
-        }
         getColumnLabel={(column) =>
           columns.find((item) => item.id === column.id)?.header as string
         }

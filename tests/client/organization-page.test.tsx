@@ -10,6 +10,7 @@ import {
 } from '@nocobase/app-plugin-authorization/client';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { addFilter, chipTexts } from './filter-chips.js';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -227,13 +228,16 @@ it('shows a phone one pane at a time: the picked unit in place of the tree, with
   expect(await screen.findByRole('tree')).toBeInTheDocument();
 });
 
-it('filters the table from the stat tiles and sorts it', async () => {
+it('has no figure tiles and filters the table by conditions, also from the tree', async () => {
   const user = userEvent.setup();
   await renderPage('/settings/organization', () => ({ data: [] }));
   await screen.findByRole('tree');
-  const tile = screen.getByRole('button', { name: /^No head/u });
-  expect(tile).toHaveAttribute('aria-pressed', 'false');
-  await user.click(tile);
+  // A working page: no figures over the views (docs/design/table.md, "Số liệu trên trang danh sách").
+  expect(document.querySelector('[data-slot="stat-tile"]')).toBeNull();
+  expect(document.querySelector('[data-slot="stat-strip"]')).toBeNull();
+  // From the tree, a condition opens the table filtered by it.
+  const head = await addFilter('Has a head', user);
+  await user.click(within(head).getByRole('button', { name: 'No' }));
   const table = await screen.findByRole('table');
   const names = () =>
     within(table)
@@ -241,11 +245,14 @@ it('filters the table from the stat tiles and sorts it', async () => {
       .slice(1)
       .map((row) => within(row).getAllByRole('link')[0]?.textContent);
   expect(names()).toEqual(['Unit p4', 'Unit p5']);
-  expect(screen.getByRole('button', { name: /^No head/u })).toHaveAttribute(
-    'aria-pressed',
-    'true',
+  await user.keyboard('{Escape}');
+  expect(chipTexts()).toEqual(['Has a head No']);
+  // Archived units show only once "State" asks for them.
+  await user.click(
+    screen.getByRole('button', { name: 'Remove filter: Has a head: No' }),
   );
-  await user.click(screen.getByRole('button', { name: /^Archived/u }));
+  const state = await addFilter('State', user);
+  await user.click(within(state).getByRole('option', { name: 'Archived' }));
   await waitFor(() => expect(names()).toEqual(['Unit p3']));
 });
 

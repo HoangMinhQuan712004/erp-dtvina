@@ -217,8 +217,9 @@ sang trắng. **Chọn đổi nền vùng làm việc sang trắng**, vì:
 - `--background` trắng; parchment chuyển sang `--sidebar` (thanh icon và tầng 2), vẫn là `--muted`, `--secondary`.
   Giao diện tối: nền giữ `#161617`, sidebar `#1d1d1f`, mục đang chọn `#2a2a2c`.
 - Hàng tiêu đề bảng nền `--muted`, đậm hơn dòng trắng; rê chuột vẫn `--hover`.
-- Bảng khép bằng một đường kẻ dưới dòng cuối; chân bảng: trái là tổng số dòng (khi có dòng được chọn thì "Đã chọn
-  N/M"), phải là số dòng mỗi trang, "Trang N/M" và bốn nút. Bảng có `summary` thì không lặp số dòng ở chân.
+- Bảng khép bằng một đường kẻ dưới dòng cuối; chân bảng: trái để trống, chỉ hiện "Đã chọn N/M" khi có dòng được
+  chọn; phải là số dòng mỗi trang, "Trang N/M" và bốn nút. Chân bảng không ghi tổng số dòng (2026-11-22, mục "Số liệu
+  trên trang danh sách").
 - Vệt gradient góc trên giữ nguyên, vì chủ dự án đã quyết giữ.
 
 ## Lọc nâng cao
@@ -228,25 +229,17 @@ Trạng thái: đã chốt (chủ dự án, 2026-11-21); đã làm (server 6g, g
 Hiện có: API danh sách chứng từ (`GET /api/documents/:type/records`, tham số `filter`) đã nhận một mảng điều kiện
 `{ field, op, value }`, nối với nhau bằng VÀ. Server có các phép so sánh `eq`, `ne`, `contains`, `gt`, `gte`, `lt`,
 `lte`, `empty`, `notEmpty`, và kiểm từng phép theo kiểu của trường. Trường thuộc nhóm thông tin bị ẩn thì bị từ chối
-(`FIELD_NOT_ALLOWED`). `DataTable` mới có hàng lọc nhanh và ngăn lọc trên điện thoại, người dùng chưa tự đặt được
-điều kiện.
+(`FIELD_NOT_ALLOWED`).
 
 1. **Phạm vi.** Áp cho danh sách chứng từ và danh mục. Hai loại này dùng chung một API, nên loại chứng từ nào cũng có
    lọc nâng cao, dựng từ khai báo trường của nó, không phải viết thêm. Các bảng cài đặt (Người dùng, Nhật ký kiểm toán,
-   Phân quyền) mỗi bảng một API riêng, nên giữ bộ lọc cố định như hiện nay.
-2. **Giao diện.**
-   - Nút "Lọc" trên thanh công cụ của bảng hiện số điều kiện đang áp. Khi đang lọc, cạnh nút có nút × để xoá hết.
-   - Bấm "Lọc" mở popover. Mỗi dòng gồm [trường] [phép so sánh] [giá trị] và nút xoá dòng; cuối danh sách có nút
-     "Thêm điều kiện".
-   - Ô chọn trường tìm được theo tên và chia hai nhóm: trường của chứng từ, trường của dòng hàng (điểm 7).
-   - Bộ lọc nhanh cũng là điều kiện, nên chúng hiện thành dòng trong popover và hai bên luôn khớp nhau: sửa ở popover
-     thì ô lọc nhanh đổi theo, và ngược lại. Số trên nút "Lọc" đếm cả hai.
-   - Ô lọc nhanh kiểu chữ có nút chuyển giữa "chứa" và "bằng đúng".
-   - Trên máy tính, một dòng được áp ngay khi điền đủ. Dòng còn thiếu giá trị thì chưa gửi đi và được đánh dấu là
-     chưa xong.
-   - Trên điện thoại, các dòng điều kiện nằm trong ngăn lọc hiện có (mobile.md M4.2), có nút "Áp dụng". Lý do: mỗi lần
-     áp là một lần tải lại danh sách sau ngăn lọc, mà người dùng thường sửa vài điều kiện liền nhau. Điểm này đổi cách
-     ngăn lọc hiện nay đang làm (ghi URL ngay khi đổi).
+   Lịch sử gửi…) mỗi bảng một API riêng: trang khai báo trường lọc của mình rồi tự đổi điều kiện thành tham số của API
+   đó; trường nào API chỉ nhận một giá trị thì khai báo `maxChoices: 1` (2026-11-22, bỏ các ô lọc cố định trên thanh
+   công cụ).
+2. **Giao diện.** Nút "Lọc" trên thanh công cụ thêm điều kiện; mỗi điều kiện đang áp là một chip dưới thanh công cụ,
+   bấm để sửa, × để bỏ; áp ngay trên mọi cỡ màn hình. Không có hàng lọc nhanh, ô lọc cố định hay lọc sẵn trên thanh công
+   cụ (chủ dự án, 2026-11-22: "bỏ cái lọc nhanh đi nhìn xấu lắm", rồi bỏ cả lọc sẵn): thanh công cụ chỉ còn ô tìm, nút
+   "Lọc", sắp xếp, tuỳ chọn hiển thị và ‹ ›. Chi tiết ở mục "Làm lại toàn bộ giao diện Lọc" dưới đây.
 3. **Chỉ nối bằng VÀ.** Mọi điều kiện cùng phải đúng. Cách này khớp với server và với cách lọc thường gặp trong nghiệp
    vụ là thu hẹp dần. HOẶC và nhóm điều kiện để sau.
 4. **Phép so sánh theo kiểu trường.**
@@ -261,8 +254,7 @@ Hiện có: API danh sách chứng từ (`GET /api/documents/:type/records`, tha
      Khoảng thời gian tính theo múi giờ của người xem, gửi đi thành hai điều kiện từ ngày, đến ngày. Trên URL nó được
      lưu bằng tên khoảng (ví dụ `last30days`), không phải ngày cụ thể, nên mở lại link hôm sau vẫn là 30 ngày gần nhất.
 
-   - Trạng thái, người, đơn vị: thuộc, không thuộc, đều chọn được nhiều giá trị. Server phải thêm hai phép `in` và
-     `notIn`, hiện chưa có.
+   - Trạng thái, người, đơn vị: là, không là (`in`, `notIn`), đều chọn được nhiều giá trị.
    - Đơn vị: thêm lựa chọn "gồm cả đơn vị cấp dưới", mặc định bật, cho khớp với phạm vi dữ liệu "Cùng đơn vị" vốn cũng
      tính cả cấp dưới.
    - Người: ngoài người cụ thể, chọn được "Tôi". Trên URL, "Tôi" được lưu thành một ký hiệu, không phải mã người, nên
@@ -275,11 +267,160 @@ Hiện có: API danh sách chứng từ (`GET /api/documents/:type/records`, tha
    một cột không có index sẽ quét cả bảng. Server cũng phải từ chối trường không được khai báo, không chỉ ẩn nó trên
    giao diện.
 6. **Điều kiện nằm trên URL.** Tải lại trang hay gửi link vẫn giữ nguyên bộ lọc; nút Back của trình duyệt quay về bộ lọc
-   trước đó. Tổng số dòng (đếm tối đa đến 1.000) và Xuất Excel lấy đúng phần đang lọc.
+   trước đó. Số trang (server đếm tối đa đến 1.000 dòng) và Xuất Excel lấy đúng phần đang lọc.
 7. **Lọc theo trường của dòng hàng.** Với chứng từ có nhiều dòng, lọc được theo trường của dòng, ví dụ "đơn hàng có
    mặt hàng X". Một chứng từ khớp khi có ít nhất một dòng khớp. Server dùng truy vấn `EXISTS` sang bảng dòng. Chỉ trường
    dòng nào loại chứng từ khai báo là lọc được mới dùng được, và trường đó phải có index trên bảng dòng, theo cùng lý
    do ở điểm 5.
+
+### Làm lại toàn bộ giao diện Lọc: điều kiện thành chip (2026-11-22, lần hai)
+
+Trạng thái: đã làm (2026-11-22), hướng A của bản xem thử `docs/design/mockups/loc-nang-cao.html`. Thay hẳn phần "Làm
+lại giao diện popover Lọc" viết sáng cùng ngày (popover nhiều dòng điều kiện, ngăn lọc có "Áp dụng" trên điện thoại).
+
+Chủ dự án: "bỏ cái lọc sẵn đi ấy, với lại làm lại ui/ux của cái lọc nâng cao … khi tôi chọn lọc theo khoảng thời gian
+thì thông tin nó cứ bị ẩn ẩn ấy … cái hiển thị lịch lên hơi xấu", rồi "cái về thời gian nó chỉ là 1 trong, … cái tôi
+muốn là ui/ux lại", và ảnh `screenshot_1795324897.png` (Nhật ký, hai điều kiện, không có kết quả): ba nút xoá cùng một
+việc, điều kiện đang áp không đọc được, hàng ‹ › riêng, bảng rỗng vẫn cuộn ngang và tiêu đề cột bị cắt ("gười thực
+hiện"), thanh công cụ xa bảng.
+
+#### Chỗ "ẩn ẩn" là gì
+
+Đi lại trên site thật ở 1440 (ảnh `storage/ui-workflow/date-range-refs/shots/before-1440-*.png`), đo chữ bị cắt:
+
+- Ô phép so sánh rộng 134px mà chữ "trong khoảng thời gian" cần 148px, nên hiện "trong khoảng thời gi…".
+- Chọn "giữa" thì hai nút ngày rộng 107px, chữ gợi ý "Khoảng thời gian" cần 128 và 139px, nên cũng bị cắt.
+- Chữ gợi ý màu nhạt cộng khung nét đứt "Chưa xong" làm cả dòng trông mờ, như bị vô hiệu.
+- Lịch mở trong một popover thứ hai đè lên chính dòng đang sửa và lên bảng.
+- Khoảng đã chọn nằm trong một ô chọn nhỏ, tên dài cũng bị cắt.
+
+Đã sửa bằng cách bỏ hẳn kiểu dòng ba ô: điều kiện là chip đọc đủ chữ (xuống dòng chứ không cắt), lịch nằm ngay trong
+popover của điều kiện, không có trạng thái "chưa xong".
+
+#### Mẫu đã mở và thao tác thật
+
+Ngoài năm mẫu của lần trước (MUI X Data Grid, GitHub Projects, React Query Builder, AG Grid Advanced Filter, Baserow),
+mở thêm (ảnh ở `storage/ui-workflow/advanced-filter-refs/v2/`):
+
+| Mẫu                        | Đã thao tác                                    | Thấy gì                                                                                                            |
+| -------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| bazza/ui data-table-filter | bấm Filter, chọn trường, tick giá trị, mở phép | Filter mở danh sách trường, chọn trường là sang danh sách giá trị ngay; điều kiện thành chip "Status is Backlog ×" |
+| tablecn                    | bấm nút Status, tick; mở bản "advanced"        | Mỗi trường một nút chip có số đã chọn; bản advanced là panel nhiều dòng kiểu Notion "Where Title contains"         |
+| openstatus data-table      | mở cột lọc bên trái, mở ô lệnh, gõ `method:`   | Cột lọc theo từng trường chiếm hẳn một dải bên trái; ô lệnh gợi ý `trường:giá trị` khi gõ                          |
+| Kibana (demo)              | bấm "Add filter"                               | Một form ba ô Field, Operator, Value với Cancel và "Add filter"; điều kiện thành chip trên thanh tìm               |
+
+Lịch khoảng ngày, mở thêm năm mẫu (ảnh ở `storage/ui-workflow/date-range-refs/`): shadcn Range Picker (hai tháng,
+ngày giữa tô nhạt), Ant Design RangePicker (hai tháng, khoảng có sẵn bên trái, rê chuột là thấy trước khoảng), Mantine
+DatePicker range (một tháng, khoảng có sẵn), React Spectrum DateRangePicker (gõ từng phần ngày, lịch theo), Carbon date
+picker range (hai ô Từ, Đến có nhãn, lịch dưới). MUI chỉ hiện ô gõ, không mở được lịch khoảng.
+
+#### Ba hướng đã cân nhắc
+
+Bản xem thử có nút chuyển hướng, khung 1440 và 390, dữ liệu Nhật ký: `docs/design/mockups/loc-nang-cao.html` (ảnh
+`storage/ui-workflow/advanced-filter-v2/mockup-*.png`).
+
+- **A. Chip trên thanh công cụ.** Nút "Lọc" thêm điều kiện; mỗi điều kiện đang áp là một chip dưới thanh công cụ, bấm
+  để sửa trong popover của riêng nó, × để bỏ.
+- **B. Panel điều kiện.** Giữ popover nhiều dòng nhưng làm lại cho dễ đọc. Sửa một giá trị vẫn phải mở cả panel.
+- **C. Cột lọc bên trái.** Mỗi trường một khối luôn mở. Ăn mất bề ngang của bảng; trên điện thoại phải thành ngăn kéo.
+
+Chọn A (chủ dự án duyệt 2026-11-22), vì:
+
+1. Điều kiện nào cũng đọc được, sửa và bỏ được ngay trên thanh công cụ.
+2. Việc "tìm việc lỗi hôm qua của anh A" là ba lượt ngắn (Lọc › Thời gian › Hôm qua; Lọc › Kết quả › Lỗi; Lọc ›
+   Người thực hiện › A), không có nửa chừng.
+3. Một kiểu dùng cho cả 1440 lẫn 390, không lấy bề ngang của bảng như C, không phải mở cả panel để sửa một giá trị như B.
+
+#### Thiết kế đã làm
+
+1. **Nút "Lọc".** Viền ngoài, icon và chữ, không có số: chip đã nói đang lọc gì. Bấm mở danh sách trường có ô tìm (gõ
+   không dấu vẫn khớp), trường của chứng từ trước, trường của dòng hàng dưới tên bảng dòng. Chọn trường thì cùng popover
+   đó chuyển sang phần sửa của trường, có nút ‹ quay lại danh sách trường (bỏ điều kiện đang thêm).
+2. **Phần sửa một điều kiện.** Đầu: tên trường và ô phép so sánh (chỉ khi trường có hơn một phép). Giữa: giá trị, cuộn
+   bên trong. Chân luôn thấy: "Bỏ điều kiện" bên trái, "Xong" bên phải. Mỗi thay đổi áp ngay (ô gõ áp khi ngừng gõ,
+   Enter hoặc rời ô). Đóng popover mà điều kiện chưa có giá trị thì điều kiện đó bị bỏ: không có trạng thái "chưa xong".
+3. **Giá trị theo kiểu trường**, nằm ngay trong popover, không mở popover thứ hai:
+   - lựa chọn (trạng thái, người, đơn vị): danh sách tick có ô tìm khi dài, giá trị đã chọn lên đầu, "Tôi" đứng đầu với
+     trường người, "Gồm cả đơn vị cấp dưới" ở chân với trường đơn vị; trường chỉ nhận một giá trị thì chọn là thay;
+   - đúng/sai: hai nút Có, Không;
+   - chữ, số: một ô gõ, con trỏ vào sẵn; số "trong khoảng" là hai ô Từ, Đến;
+   - ngày, khoảng ngày: lịch (mục "Lịch chọn ngày và khoảng ngày" dưới đây);
+   - "trống", "không trống": một câu nói không cần giá trị.
+4. **Phép so sánh bằng chữ thường dùng.** Chọn nhiều giá trị là "là" và "không là" (thay "thuộc", "không thuộc"); chữ là
+   "chứa", "bằng"; khoảng ngày là "trong khoảng". Trên ngày, "khoảng có sẵn" và "chọn ngày trên lịch" là một phép
+   "trong khoảng", không tách hai.
+5. **Chip.** Khung chữ nhật bo góc, viền như ô nhập (không phải viên thuốc). Đọc như một câu ngắn: tên trường màu nhạt,
+   giá trị đậm, ví dụ "Kết quả Lỗi"; phép so sánh chỉ hiện khi không phải phép thường dùng ("Kết quả không là Lỗi"),
+   với số thì luôn hiện trừ "bằng" ("Hỏng lớn hơn 0"). Nhiều giá trị: hai tên rồi "+N". Bấm chip mở phần sửa ngay dưới
+   chip, chip có vòng sáng khi đang mở; × bên phải chip (ngăn bằng một đường dọc) bỏ điều kiện đó. Chip dài thì xuống
+   dòng chứ không cắt chữ.
+6. **Hàng chip.** Nằm dưới hàng tìm kiếm, nhiều chip thì xuống dòng. Cuối hàng là "Xoá lọc", nút chữ màu chính, là nút
+   xoá duy nhất của trang khi đang lọc (xoá cả tìm kiếm và điều kiện). Hết điều kiện thì cả hàng biến mất. Khi danh
+   sách rỗng vì lọc, ô trống vẫn có nút "Xoá bộ lọc" của riêng nó; nút xoá trên thanh công cụ (cạnh "Thử lại") không
+   hiện khi đã có hàng chip.
+7. **Bàn phím.** Tab đi qua từng chip rồi × của nó; Enter hoặc Space mở; Esc đóng và trả con trỏ về chip; mũi tên đi
+   trong danh sách và trong lịch. Bỏ một chip bằng × thì con trỏ sang chip kế tiếp, hết chip thì về nút "Lọc".
+8. **Điện thoại và cảm ứng.** Cùng một cách như máy tính, áp ngay, không còn ngăn lọc có "Áp dụng". Popover rộng tối đa
+   màn hình trừ 8px mỗi bên, cao tối đa phần màn hình còn lại, cuộn bên trong; đầu và chân luôn thấy. Dưới ngón tay mọi
+   nút, dòng danh sách, × của chip, nút ‹ cao ít nhất 44px.
+9. **Trang không có `DataTable`** (ma trận Loại thông báo, danh sách vai trò, cây và sơ đồ Tổ chức) dùng
+   `DataTableConditionFilter`: cùng nút và hàng chip, đặt trong hàng tìm kiếm của trang (hàng đó phải `flex-wrap`). Ở cây
+   và sơ đồ Tổ chức, thêm điều kiện là chuyển sang dạng bảng đã lọc.
+
+#### Lịch chọn ngày và khoảng ngày
+
+Một thành phần dùng chung (`client/components/date-range-panel.tsx`) cho lọc nâng cao và mọi trang có lịch:
+`DateRangePanel` (khoảng), `DayPanel` (một ngày), `DateRangeField` (ô khoảng ngày đứng riêng, như Nhật ký đổi quyền);
+`DatePicker` cũ (Đánh số chứng từ) mở `DayPanel`.
+
+1. **Khoảng có sẵn bên trái** (trên điện thoại: ba cột phía trên), chia "Đã qua", "Hiện tại" (và "Sắp tới" với trường
+   hạn). Bấm là áp ngay và giữ tên khoảng trên URL (`last30days`); mục đang chọn tô nền nhạt màu chính.
+2. **Hai ô gõ "Từ ngày", "Đến ngày"** có nhãn, gõ theo thứ tự ngày của ngôn ngữ (dd/mm/yyyy với tiếng Việt), áp khi
+   Enter hoặc rời ô. Gõ ngày hợp lệ thì lịch nhảy tới tháng đó. Gõ sai thì dưới ô ghi "Gõ ngày theo dạng dd/mm/yyyy";
+   ngày cuối trước ngày đầu thì dưới ô "Đến ngày" ghi "Ngày cuối đang trước ngày đầu" và không áp.
+3. **Lịch hai tháng** khi đủ chỗ (chuột từ 1024px, ngón tay từ 1280px), một tháng khi không đủ (1024 cảm ứng, 768, 390).
+   Tháng bên phải là tháng hiện tại (hoặc tháng của ngày cuối khoảng). Tuần bắt đầu thứ Hai, tên thứ dạng ngắn.
+4. **Chọn trên lịch:** lần bấm đầu là ngày đầu, lần hai là ngày cuối (bấm ngược thứ tự cũng được). Giữa hai lần, rê
+   chuột thấy trước khoảng; dòng trạng thái dưới lịch nói "Giờ chọn ngày cuối".
+5. **Hiển thị:** ngày đầu và cuối tô đặc màu chính; các ngày giữa là một dải nhạt cùng màu nối liền; hôm nay có vòng
+   viền riêng, khác hẳn ngày được chọn. Ô ngày 36px với chuột, 44px dưới ngón tay.
+6. **Bàn phím:** mũi tên đi giữa các ngày (thứ Hai đến Chủ nhật, tuần trước, tuần sau), Enter chọn. Các phần của lịch
+   được khai báo một lần (`CALENDAR_COMPONENTS`) để lịch không dựng lại khi rê chuột: dựng lại làm mất con trỏ của mũi
+   tên và có thể nuốt lượt bấm.
+
+#### Khoảng cách thanh công cụ và bảng
+
+Đo trước khi sửa: `DataTable` để `gap-4` (16px) giữa thanh công cụ và bảng; bảng rộng hơn chỗ của nó thì có thêm một
+hàng ‹ › riêng (cao 32px, cách bảng 4px) chen giữa, nên tìm kiếm cách bảng 16 + 32 + 4 = 52px; trang không có
+`DataTable` thì mỗi trang một khoảng.
+
+Quy tắc (2026-11-22):
+
+1. Thanh công cụ, hàng chip và bảng cách nhau đúng 12px (`gap-3`) ở mọi cỡ màn hình. Trong thanh công cụ các nút cách
+   nhau 8px.
+2. Nút ‹ › cuộn cột nằm cuối hàng tìm kiếm, bên phải; không có hàng riêng. Trang không có thanh công cụ mới để chúng
+   trên bảng.
+3. Không có điều kiện thì không có hàng chip, nên thêm chip đầu tiên chỉ chèn một hàng cách đều 12px, bảng không nhảy
+   khoảng khác.
+
+Đo sau khi sửa trên site thật (1440, 1024, 768, 390): thanh công cụ cách bảng 12px trên Nhật ký, Người dùng, Lời mời,
+Tổ chức, Việc nền, Lịch sử gửi; ‹ › nằm trong hàng tìm kiếm (Nhật ký 1440, Việc nền 768); không trang nào cuộn ngang.
+Loại thông báo (hàng tìm đến ma trận, trước 16px) và danh sách vai trò của Phân quyền (trước 8px) đổi sang 12px theo
+cùng quy tắc. Trang Excel không có thanh công cụ.
+
+#### Bảng không có dòng
+
+Danh sách rỗng (chưa có gì, hay không khớp lọc, hay lỗi tải) chỉ hiện khối thông báo, không kèm hàng tiêu đề cột. Lý do:
+bảng rộng hơn chỗ của nó vẫn cuộn ngang dù không có dòng, và tiêu đề bị cắt ở mép ("gười thực hiện"). Có dòng trở lại
+thì bảng dựng mới, cuộn về cột đầu. Lúc đang tải vẫn giữ hàng tiêu đề.
+
+#### Ảnh trước và sau
+
+- Trước (popover nhiều dòng và lọc sẵn): `storage/ui-workflow/advanced-filter-refs/shots/after-{audit,users,history}-{1440,390}*.png`,
+  `storage/ui-workflow/stat-strip-removal/types-{1440,390}*.png`, ảnh của chủ dự án `screenshot_1795324897.png`.
+- Sau (2–4 điều kiện, có và không có kết quả, bốn cỡ): `storage/ui-workflow/advanced-filter-v2/shots/after-<trang>-{hit,none,chip-editor}-<cỡ>.png`
+  cho Nhật ký, Người dùng, Lịch sử gửi, Loại thông báo; thêm điều kiện thời gian ở `after-audit-add-*`; khoảng cách
+  ở `spacing-<trang>-<cỡ>.png`.
 
 Để sau:
 
@@ -287,6 +428,17 @@ Hiện có: API danh sách chứng từ (`GET /api/documents/:type/records`, tha
 - Cách xem đã lưu: lưu cùng lúc điều kiện lọc, sắp xếp và cột. Mỗi cách xem là của riêng một người, hoặc dùng chung
   cho mọi người nếu người tạo có quyền. Phần lưu cấu hình bảng theo người (mục "Lưu theo người dùng" ở trên) đã có sẵn,
   nên lúc đó thêm vào không tốn nhiều.
+
+#### Bộ lọc cũ trên thanh công cụ
+
+Những bộ lọc từng nằm thẳng trên thanh công cụ (trước 2026-11-22) nay ở đâu:
+
+| Trang              | Trước, trên thanh công cụ                                         | Nay, là trường của Lọc                                                                                                     |
+| ------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Nhật ký thao tác   | "Phân hệ / module" đứng trước ô tìm; Thời gian, Người làm         | Trường "Phân hệ / module" đứng đầu danh sách trường (vẫn ghi `subsystem`/`module` trên URL); hai trường kia như mọi trường |
+| Người dùng         | Ô chọn vai trò                                                    | Trường "Vai trò", một vai trò mỗi lần (vẫn ghi `roleScope`/`role` trên URL)                                                |
+| Lịch sử gửi        | Kênh, Trạng thái, Nhóm, Từ ngày, Đến ngày, công tắc "Chỉ tin thử" | Trường "Loại gửi" (giá trị "Gửi thử"), Kênh, Trạng thái, Nhóm (khi có quyền xem loại thông báo), Lúc gửi; ghi trên URL     |
+| Danh sách chứng từ | Trạng thái (hoặc Đang dùng), Người phụ trách, Ngày tạo            | Các trường cùng tên                                                                                                        |
 
 ## Tìm trong danh sách
 
@@ -316,8 +468,9 @@ Hiện có: `DataTable` có sẵn ô tìm, nhưng API danh sách chứng từ ch
 
 ## Số liệu trên trang danh sách
 
-Trạng thái: đã chốt cách làm (chủ dự án, 2026-11-22); chưa áp cho module nào, chưa rà các module đang có hàng thẻ số.
-Bản xem thử áp lên trang Thông báo › Loại thông báo: `docs/design/mockups/thong-bao-bo-the-so.html`.
+Trạng thái: đã chốt cách làm (chủ dự án, 2026-11-22); đã áp cho mọi trang thao tác (2026-11-22, bảng "Đã áp" bên
+dưới). Hàng thẻ số chỉ còn ở hai trang tổng hợp: Trang chủ (`home/dashboard.tsx`) và trang đầu Cài đặt hệ thống
+(`settings-home-figures.tsx`). Bản xem thử áp lên trang Thông báo › Loại thông báo: `docs/design/mockups/thong-bao-bo-the-so.html`.
 
 Bối cảnh: module nào cũng có một hàng thẻ số liệu trên bảng, chủ dự án không thích. Thay bằng một cách quyết định chứ
 không phải một kiểu bày số khác: mỗi con số phải giúp một việc người dùng đến trang để làm, và nằm đúng chỗ việc đó diễn
@@ -328,41 +481,54 @@ ra. Phần lớn trang quản trị vì vậy không còn khối số liệu nà
 2. **Viết ra 2–3 việc người dùng đến trang để làm.** Ví dụ trang Loại thông báo: bật hoặc tắt một loại cho một kênh, sửa
    câu chữ, tìm vì sao một người không nhận được.
 3. **Với từng con số, hỏi ai xem và xem xong làm gì**, rồi xếp vào đúng một trong ba chỗ:
-   - Không dẫn tới việc gì: bỏ. Tổng số bản ghi cũng bỏ, không ghi "N mục" cạnh thanh công cụ (chủ dự án, 2026-11-22).
+   - Không dẫn tới việc gì: bỏ. Tổng số bản ghi cũng bỏ, không ghi "N mục" cạnh thanh công cụ (chủ dự án, 2026-11-22),
+     và chân bảng không ghi số dòng: không "N dòng", không "Hơn 1.000 dòng", không câu "Chọn khoảng thời gian ngắn hơn
+     để đi tới trang cuối" (chủ dự án, 2026-11-22). Chân bảng còn "đã chọn x / y" khi đang chọn dòng, số dòng mỗi
+     trang, "Trang N" hoặc "Trang N / M" và các nút chuyển trang.
    - Là trạng thái của một thứ cụ thể: ghi trên chính thứ đó, ở trang quản lý thứ đó (nhãn trên dòng, công tắc trên
      dòng).
-   - Là kiểu người ta hay lọc: một mục "lọc sẵn" trong Bộ lọc (mục "Lọc sẵn" bên dưới), không kèm số đếm.
+   - Là kiểu người ta hay lọc: một trường (hoặc một giá trị của trường) của Lọc nâng cao, không kèm số đếm. Trước đây là
+     một mục "lọc sẵn"; chủ dự án bỏ lọc sẵn ngày 2026-11-22.
 4. **Thử che hết số đi.** Người dùng vẫn làm được các việc ở bước 2 thì những con số đó không cần.
 
 Áp thử lên Loại thông báo: "Loại thông báo 22" bỏ hẳn; "Có kênh đang tắt" bỏ, công tắc tắt đã hiện trên
-dòng và có mục lọc; "Đã sửa câu chữ" thành nhãn trên dòng và mục lọc; "Kênh đang chạy 3/3" bỏ, trạng thái từng kênh đã
+dòng và có trường lọc; "Đã sửa câu chữ" thành nhãn trên dòng và trường lọc; "Kênh đang chạy 3/3" bỏ, trạng thái từng kênh đã
 nằm trên dòng của kênh đó ở tab Kênh gửi.
 
 Không có cảnh báo hay dải thông báo nào được thêm để thay hàng thẻ (chủ dự án, 2026-11-22: không làm phần "chuyện bất
 thường" cho khỏi phức tạp). Trang chỉ còn tìm, lọc và bảng.
 
-### Lọc sẵn
+#### Đã áp (2026-11-22)
 
-Trạng thái: đã chốt (chủ dự án, 2026-11-22); chưa làm. Phần dùng chung của `DataTable`, cho mọi bảng.
+Cả tám trang đều là trang thao tác (bước 1), nên không trang nào còn khối số. Bước 4 (che số đi) đã thử trên từng trang:
+việc ở bước 2 vẫn làm được nhờ trạng thái trên dòng và điều kiện của Lọc nâng cao. Cột "Đi đâu" ghi điều kiện đã
+thay mục lọc sẵn (link cũ `preset=` được đổi thành các điều kiện này ngay khi mở, rồi bỏ `preset=` khỏi URL).
 
-Tên là "lọc sẵn" vì "lọc nhanh" đã là tên của các ô lọc theo trường trên thanh công cụ (`quick-filters.tsx`).
+| Trang (việc người dùng đến làm)                                                    | Thẻ cũ                                              | Đi đâu                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thông báo › Loại thông báo (bật tắt theo kênh, sửa câu chữ, tìm vì sao không nhận) | Loại thông báo (tổng)                               | Bỏ, cùng dòng "N loại" và số "x/y đang bật" ở đầu mỗi nhóm                                                                                                                                              |
+|                                                                                    | Có kênh đang tắt                                    | Trường "Có kênh đang tắt" là Có (`channelOff eq true`); công tắc tắt đã trên dòng                                                                                                                       |
+|                                                                                    | Đã sửa câu chữ                                      | Trường "Đã sửa câu chữ" là Có (`edited eq true`); nhãn trên dòng                                                                                                                                        |
+|                                                                                    | Kênh đang chạy x/3                                  | Bỏ; trạng thái từng kênh ở tab Kênh gửi                                                                                                                                                                 |
+|                                                                                    | (ô chọn nhóm, ngăn lọc có công tắc trên điện thoại) | Trường "Nhóm" là một hay nhiều nhóm (`group in [...]`)                                                                                                                                                  |
+| Người dùng (tìm người, sửa, khoá, gán vai trò)                                     | Đang hoạt động (tổng)                               | Bỏ; không có điều kiện "Trạng thái" thì danh sách vẫn chỉ hiện tài khoản đang bật                                                                                                                       |
+|                                                                                    | Chưa có đơn vị                                      | Trường "Đơn vị" là "Chưa có đơn vị" (`unit in [none]`); đơn vị ghi trên dòng                                                                                                                            |
+|                                                                                    | Chưa đăng nhập lần nào                              | Trường "Đăng nhập" là "Chưa đăng nhập lần nào" (`signIn in [never]`)                                                                                                                                    |
+|                                                                                    | Đã tắt                                              | Trường "Trạng thái": "Đã tắt", hoặc cả hai giá trị thay cho "Gồm cả tài khoản đã tắt"; nhãn trên dòng                                                                                                   |
+| Người dùng › Lời mời (mời, gửi lại, thu hồi)                                       | Đang chờ, Hết hạn, Đã nhận, Đã đóng                 | Trường "Trạng thái" (`invitationFilter=`; link cũ `invitationPreset=`); nhãn trên dòng                                                                                                                  |
+| Phân quyền › Vai trò (sửa quyền một vai trò, xem ai giữ)                           | Chưa gán cho ai                                     | Trường "Số người giữ" bằng 0 (`holders eq 0`); số người giữ trên dòng vai trò                                                                                                                           |
+|                                                                                    | Toàn quyền hệ thống                                 | Trường "Toàn quyền hệ thống" là Có (`privileged eq true`); màu ô vai trò và nhãn trên dòng                                                                                                              |
+| Tổ chức (sửa cây, xem trưởng và thành viên)                                        | Đơn vị (tổng, số khối, số người)                    | Bỏ                                                                                                                                                                                                      |
+|                                                                                    | Thiếu trưởng, Đơn vị trống, Đã lưu trữ              | Trường "Có trưởng đơn vị" là Không, "Đơn vị trống" là Có, "Trạng thái" là "Đã lưu trữ" (đơn vị lưu trữ chỉ hiện khi có điều kiện Trạng thái). Thêm điều kiện ở dạng cây hay sơ đồ thì chuyển sang bảng  |
+| Việc nền (xem queue kẹt, chạy lại việc hỏng)                                       | Đang chờ, Đang chạy                                 | Bỏ; số của từng queue trên dòng, lọc được theo từng số                                                                                                                                                  |
+|                                                                                    | Hỏng                                                | Trường "Hỏng" lớn hơn 0 (`failed gt 0`); menu dòng mở danh sách hỏng                                                                                                                                    |
+|                                                                                    | Worker                                              | Bỏ; bảng worker ngay dưới                                                                                                                                                                               |
+| Nhật ký (tra ai làm gì, điều tra sự cố)                                            | Hôm nay                                             | Bỏ; trường thời gian có "Hôm nay"                                                                                                                                                                       |
+|                                                                                    | Đăng nhập sai, Bị từ chối quyền, Lỗi                | Đăng nhập sai: Thao tác là Đăng nhập và Kết quả là Bị từ chối; Bị từ chối quyền: Thao tác là "Bị từ chối quyền" và Kết quả là Bị từ chối; Lỗi: Kết quả là Lỗi. Trang không còn gửi `preset=` cho server |
+| Lịch sử gửi (tra một tin đã gửi chưa)                                              | Công tắc "Chỉ tin thử"                              | Trường "Loại gửi" là "Gửi thử" (`send in [test]`)                                                                                                                                                       |
+| Thông báo trình duyệt (bật tắt thiết bị của mình)                                  | Thiết bị đã đăng ký, Đang nhận, Trình duyệt này     | Bỏ; danh sách thiết bị của plugin đã ghi trên từng dòng công tắc, "Thiết bị này", bị chặn hay không hỗ trợ                                                                                              |
 
-1. **Mỗi trang khai báo trong code vài mục lọc sẵn** cho các kiểu lọc người dùng hay cần. Mỗi mục có một khoá, một tên
-   (qua locale) và điều kiện của nó: với danh sách chứng từ và danh mục là các điều kiện `{ field, op, value }` của lọc
-   nâng cao; với bảng cài đặt có API riêng là tham số của API đó. Ví dụ trang Loại thông báo: "Có kênh đang tắt", "Đã
-   sửa câu chữ", và một mục cho mỗi nhóm.
-2. **Chỗ đặt.** Đầu popover "Lọc" trên máy tính, đầu ngăn lọc trên điện thoại; lọc nâng cao vẫn ở dưới. Mỗi mục là một
-   ô đánh dấu. Các mục cùng một nhóm (ví dụ các nhóm thông báo) loại trừ nhau; các mục khác nhóm nối bằng VÀ, và nối
-   bằng VÀ với tìm kiếm, lọc nhanh, lọc nâng cao.
-3. **Đang áp thì thấy được.** Mục đang chọn hiện thành nhãn dưới thanh công cụ, có nút × để bỏ. Số trên nút "Lọc" đếm
-   cả mục lọc sẵn.
-4. **Không bung thành điều kiện.** Mục lọc sẵn đứng nguyên là một mục có tên, không hiện thành các dòng điều kiện trong
-   popover. Trên URL nó được lưu bằng khoá (ví dụ `preset=channelOff`), nên khi code đổi điều kiện của mục, link cũ vẫn
-   ra đúng nghĩa mới.
-5. **Khác "Cách xem đã lưu"** (để sau, mục "Lọc nâng cao"): lọc sẵn do code khai báo, ai có quyền xem trang đều thấy,
-   không thêm hay sửa được trên giao diện.
-
-Tham khảo đã mở và xem ảnh (2026-11-22, ảnh ở `storage/ui-workflow/table-method-refs/`): GOV.UK Complete multiple tasks và
+Tham khảo cho cách quyết định số liệu, đã mở và xem ảnh (2026-11-22, ảnh ở `storage/ui-workflow/table-method-refs/`): GOV.UK Complete multiple tasks và
 Check answers (trạng thái ghi trên từng dòng, không có ô tổng); tài liệu Notifications của Linear (trạng thái kênh là một
 câu trên dòng kênh); Primer Notification messaging, Progressive disclosure, Degraded experiences (bộ đếm là phần phụ của
 trang); Carbon Dashboards (tách bảng điều khiển trình bày với khám phá, giới hạn số chỉ số) và Status indicators; NN/g
@@ -392,6 +558,10 @@ về dashboard (tách loại vận hành và phân tích). Không xem được: 
   agent đề xuất thêm khi viết: cột `searchText` bỏ dấu ghi lại trong cùng transaction, trường thuộc nhóm thông tin không
   được tìm, thời gian chờ ngừng gõ 300ms.
 - Số liệu trên trang danh sách (2026-11-22): bỏ hàng thẻ số; mỗi con số đi qua bốn bước của mục "Số liệu trên trang
-  danh sách". Chưa áp, chưa rà module nào.
-- Lọc sẵn (2026-11-22): năm điểm của mục "Lọc sẵn", phần dùng chung của `DataTable`. Chưa làm. Không có số đếm cạnh
-  mục, cũng không thêm thống kê theo bộ lọc (chủ dự án bỏ ý này, 2026-11-22).
+  danh sách". Đã áp cho tám trang thao tác (bảng "Đã áp"); thẻ chỉ còn ở trang tổng hợp.
+- Chủ dự án bỏ Lọc sẵn 2026-11-22, mọi lọc qua lọc nâng cao. Mỗi mục lọc sẵn cũ thành một điều kiện (bảng "Đã áp");
+  link cũ `preset=` được đổi thành điều kiện khi mở. Không có số đếm cạnh điều kiện, cũng không thêm thống kê theo bộ
+  lọc (chủ dự án bỏ ý này, 2026-11-22).
+- Giao diện Lọc làm lại toàn bộ thành chip (2026-11-22, hướng A, mục "Làm lại toàn bộ giao diện Lọc"): một nút "Xoá
+  lọc" cho cả trang, ‹ › trên hàng tìm kiếm, thanh công cụ cách bảng 12px, bảng rỗng không có hàng tiêu đề, một lịch
+  khoảng ngày dùng chung.

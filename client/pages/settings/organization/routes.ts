@@ -27,7 +27,8 @@ const organizationRoutes: AppClientRouteContribution = defineAppRoutes([
     breadcrumb: { title: 'org.title' },
     componentLoader: () => import('./index.js'),
     // Adding and editing a unit are route dialogs over the page (redo 2026-11-21): a link or a reload reopens them,
-    // and closing returns to the view with its query. They change units, so they need the update permission.
+    // and closing returns to the view with its query. They change units, so they need the update permission. A unit
+    // opened from the table is a drawer (below).
     children: [
       {
         name: 'settingsOrganizationUnitNew',
@@ -40,9 +41,10 @@ const organizationRoutes: AppClientRouteContribution = defineAppRoutes([
         presentation: { kind: 'dialog', title: 'org.form.createTitle' },
         componentLoader: () => import('./unit-form.js'),
       },
+      // Editing from the tree, the chart or a table row's menu: the dialog alone over the view.
       {
         name: 'settingsOrganizationUnitEdit',
-        path: 'units/:unitId/edit',
+        path: 'units/edit/:unitId',
         auth: 'required',
         authz: {
           resource: { type: 'settings', id: 'org.units' },
@@ -50,6 +52,29 @@ const organizationRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         presentation: { kind: 'dialog', title: 'org.form.editTitle' },
         componentLoader: () => import('./unit-edit.js'),
+      },
+      // A unit opened from the table (docs/design/drawer.md, 2026-11-22): the right-hand drawer over the table, with
+      // the edit dialog stacked on it at `units/:unitId/edit`, the address the edit dialog had before, so an old link
+      // still opens that unit's form.
+      {
+        name: 'settingsOrganizationUnit',
+        path: 'units/:unitId',
+        auth: 'required',
+        presentation: { kind: 'drawer', title: 'org.detail.label' },
+        componentLoader: () => import('./unit-drawer.js'),
+        children: [
+          {
+            name: 'settingsOrganizationUnitDrawerEdit',
+            path: 'edit',
+            auth: 'required',
+            authz: {
+              resource: { type: 'settings', id: 'org.units' },
+              action: 'update',
+            },
+            presentation: { kind: 'dialog', title: 'org.form.editTitle' },
+            componentLoader: () => import('./unit-edit.js'),
+          },
+        ],
       },
     ],
   },

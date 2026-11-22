@@ -1,10 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { CalendarIcon, XIcon } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
-import { enUS, vi, zhCN } from 'react-day-picker/locale';
 
+import { DayPanel } from '#components/date-range-panel';
 import { Button } from '#components/ui/button';
-import { Calendar } from '#components/ui/calendar';
 import {
   Popover,
   PopoverContent,
@@ -24,17 +23,10 @@ export interface DatePickerProps {
   readonly disabled?: boolean;
 }
 
-const LOCALES = { vi, zh: zhCN, en: enUS } as const;
-
 function parse(value: string): Date | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value);
   if (!match) return undefined;
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-}
-
-function serialize(date: Date): string {
-  const pad = (part: number) => String(part).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 /**
@@ -54,12 +46,6 @@ export function DatePicker({
   const [open, setOpen] = useState(false);
   const selected = parse(value);
   const language = i18n.language;
-  const locale = LOCALES[language.split('-')[0] as keyof typeof LOCALES];
-  // The calendar's weekday heads in their narrow form ("T2", "M", "一"), which fit its 28px columns.
-  const weekday = useMemo(
-    () => new Intl.DateTimeFormat(language, { weekday: 'narrow' }),
-    [language],
-  );
   const format = useMemo(
     () =>
       new Intl.DateTimeFormat(language, {
@@ -84,7 +70,7 @@ export function DatePicker({
               }
               // A field, not a pill: the shape and padding of an input, so it sits in a row of filters.
               className={cn(
-                'h-8 w-full justify-start gap-2 rounded-lg border-input bg-transparent px-2.5 font-normal',
+                'h-8 w-full justify-start gap-2 rounded-lg border-input bg-transparent px-2.5 font-normal pointer-coarse:h-11',
                 selected && !disabled && 'pr-8',
               )}
             />
@@ -101,14 +87,13 @@ export function DatePicker({
           </span>
         </PopoverTrigger>
         <PopoverContent className='w-auto p-0' align='start'>
-          <Calendar
-            mode='single'
-            locale={locale}
-            formatters={{ formatWeekdayName: (day) => weekday.format(day) }}
-            selected={selected}
-            defaultMonth={selected}
-            onSelect={(day) => {
-              onChange(day ? serialize(day) : '');
+          {/* The calendar of the advanced filter's day panel (date-range-panel.tsx): the same days, today ring and
+              typed dd/mm/yyyy on every page with a calendar (2026-11-22). */}
+          <DayPanel
+            label={label}
+            value={value}
+            onChange={(next) => {
+              onChange(next);
               setOpen(false);
             }}
           />

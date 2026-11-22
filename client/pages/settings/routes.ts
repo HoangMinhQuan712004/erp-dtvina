@@ -46,12 +46,13 @@ const systemSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
         breadcrumb: { title: 'userAdmin.invitations.title' },
         componentLoader: () => import('./user-admin/invitations.js'),
       },
-      // The person's profile (redo 2026-11-21, storage/ui-workflow/redo-users-permissions/design.md §3.2): a child
-      // page over the list, so the list keeps its filters and scroll. The same profile opens from Phân quyền.
+      // The person's profile (redo 2026-11-21, storage/ui-workflow/redo-users-permissions/design.md §3.2): over the
+      // list, so the list keeps its filters and scroll. The same profile opens from Phân quyền. Since 2026-11-22 it is
+      // a drawer (docs/design/drawer.md) at the same address, so links and grants stay; a drawer has no breadcrumb.
       {
         name: 'settingsUser',
         path: ':userId',
-        breadcrumb: { title: 'userAdmin.profile.title' },
+        presentation: { kind: 'drawer', title: 'userAdmin.profile.title' },
         componentLoader: () => import('./user-admin/profile.js'),
       },
       // A sibling of the profile: "Sửa thông tin" from a row's menu is a small dialog over the list, and closing it
@@ -103,8 +104,8 @@ const systemSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
         name: 'settingsPermissionUser',
         path: 'users/:userId',
         authz: { resource: { type: 'user', id: '*' }, action: 'read' },
-        // One profile per person (UX review F5): the Users profile, opened as a child page over Phân quyền.
-        breadcrumb: { title: 'userAdmin.profile.title' },
+        // One profile per person (UX review F5): the Users profile, opened as a drawer over Phân quyền.
+        presentation: { kind: 'drawer', title: 'userAdmin.profile.title' },
         componentLoader: () => import('./user-admin/profile.js'),
       },
     ],

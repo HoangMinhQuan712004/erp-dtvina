@@ -12,11 +12,10 @@ const permissionAdmin = {
     log: '权限变更日志',
     actions: { read: '查看' },
   },
-  stats: {
-    unassigned: '未分配',
-    unassignedHint: '没有人持有的角色',
+  // The role list's Filter menu (docs/design/table.md, "Lọc nâng cao"), once presets.
+  filters: {
+    holders: '持有人数',
     privileged: '系统全部权限',
-    privilegedHint: '跳过所有权限检查的角色',
   },
   deleteRole: {
     held_one: '此角色仍在分配中，涉及 {{count}} 人。需移除以下分配才能删除。',
@@ -48,7 +47,7 @@ const permissionAdmin = {
     peopleCount_one: '{{count}} 人持有',
     peopleCount_other: '{{count}} 人持有',
     noMatch: '没有匹配的角色。',
-    filteredEmpty: '没有符合所选统计的角色。',
+    filteredEmpty: '没有符合所选筛选的角色。',
     select: '角色',
     recipients: '{{count}} 人获得此角色',
     noDescription: '尚无岗位描述。',
@@ -237,8 +236,7 @@ const permissionAdmin = {
     filterRole: '角色',
     filterUser: '受影响的人',
     anyRole: '任意角色',
-    from: '开始日期',
-    to: '结束日期',
+    range: '时间范围',
     clear: '清除筛选',
   },
   compare: {

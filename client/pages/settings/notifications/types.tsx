@@ -1,14 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import {
-  BellRing,
-  FunnelX,
-  PencilLine,
-  RadioTower,
-  Search,
-  TriangleAlert,
-  X,
-} from 'lucide-react';
+import { BellRing, Search, X } from 'lucide-react';
 import {
   Fragment,
   useEffect,
@@ -16,26 +8,24 @@ import {
   useState,
   type ReactElement,
 } from 'react';
-import { Outlet, useLocation, useSearchParams } from 'react-router';
+import { Outlet } from 'react-router';
 
-import { ChoiceSelect } from '#components/approval/choice-select';
 import {
-  DataTableFilter,
-  DataTableFilterSheet,
-} from '#components/data-table/filters';
+  DataTableConditionFilter,
+  matchesConditions,
+  type DataTableFilterField,
+  type FilterCondition,
+} from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
 import { RecordLink } from '#components/record-link';
-import { StatStrip, StatTile } from '#components/stat-tile';
 import { StatusBadge } from '#components/status-badge';
-import { Button } from '#components/ui/button';
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from '#components/ui/input-group';
-import { Switch } from '#components/ui/switch';
 import {
   Table,
   TableBody,
@@ -45,6 +35,8 @@ import {
   TableRow,
 } from '#components/ui/table';
 import { useIsMobile } from '#hooks/use-mobile';
+import { usePageSearch, usePageSearchParams } from '#hooks/use-page-search';
+import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 import { matchesSearch } from '#lib/search-text';
 
 import { SettingsModulePage } from '../settings-module-page.js';
@@ -54,14 +46,13 @@ import {
   CHANNEL_KEYS,
   GROUP_LOOK,
   GROUP_ORDER,
-  groupCounts,
   hasChannelOff,
   textOf,
   type Channel,
   type Scenario,
   type ScenarioGroup,
 } from './model.js';
-import { TOUCH_LINK, TOUCH_SWITCH } from './touch.js';
+import { TOUCH_LINK } from './touch.js';
 import {
   ChannelCell,
   ChannelName,
@@ -79,25 +70,39 @@ export interface NotificationTypesOutlet {
   readonly setScenario: (scenario: Scenario) => void;
 }
 
-const ALL = 'all';
+/** What the presets of an older link stand for now (the owner dropped presets on 2026-11-22). */
+const LEGACY_PRESETS: Readonly<Record<string, readonly FilterCondition[]>> = {
+  channelOff: [{ field: 'channelOff', op: 'eq', value: true }],
+  edited: [{ field: 'edited', op: 'eq', value: true }],
+  ...Object.fromEntries(
+    GROUP_ORDER.map((key) => [
+      key,
+      [{ field: 'group', op: 'in', value: [key] }],
+    ]),
+  ),
+};
 
 /**
  * Tab "Loại thông báo" (docs/design/notification-settings.md, "Bố cục"): every scenario × channel as a switch, grouped
- * by the part of the application that sends it. Search, group and the two figure filters live on the URL, so Back from
- * a scenario's drawer returns to the same view. Below 768px each scenario is a card with three labelled switch rows.
+ * by the part of the application that sends it. The search and the conditions live on the URL, so Back from a scenario's
+ * drawer returns to the same view. Below 768px each scenario is a card with three labelled switch rows.
+ *
+ * Only search, filter and the matrix (docs/design/table.md, "Số liệu trên trang danh sách", 2026-11-22, mockup
+ * `docs/design/mockups/thong-bao-bo-the-so.html`): the four figure tiles left the page. "Has a channel off", "Words
+ * edited" and the group are fields of the Filter menu (presets were dropped the same day); a switch shows its own
+ * state, an edited scenario has its badge, and each channel's state is on the Channels tab.
  */
 export default function NotificationTypesPage(): ReactElement {
   const { t } = useTranslation();
-  const location = useLocation();
-  const [params, setParams] = useSearchParams();
+  // Not `useLocation`/`useSearchParams`: those re-render every row when a scenario's drawer opens or closes
+  // (docs/design/drawer.md, "Hết khựng").
+  const pageSearch = usePageSearch();
+  const [params, setParams] = usePageSearchParams();
   const scenarios = useScenarios();
   const channels = useChannels();
   const can = useNotificationCan();
   const mobile = useIsMobile();
   const q = params.get('q') ?? '';
-  const group = params.get('group') ?? ALL;
-  const offOnly = params.get('off') === '1';
-  const editedOnly = params.get('edited') === '1';
   const [query, setQuery] = useState(q);
   // Back and forward change `?q=`; typing keeps its own spaces until they matter (state derived from the URL).
   const [seenQ, setSeenQ] = useState(q);
@@ -133,26 +138,66 @@ export default function NotificationTypesPage(): ReactElement {
   const channelOf = (key: string) =>
     channels.items?.find((item) => item.channel === key);
   const items = scenarios.items;
+  // The groups the scenarios have, named by their category; keyed by those names, so flipping a switch (new items)
+  // does not rebuild the menu.
+  const groupNames = JSON.stringify(
+    GROUP_ORDER.flatMap((key) => {
+      const first = (items ?? []).find((item) => item.group === key);
+      return first ? [[key, textOf(t, first.category)]] : [];
+    }),
+  );
+  const fields = useMemo<DataTableFilterField[]>(
+    () => [
+      {
+        name: 'channelOff',
+        label: t('notificationSettings.types.withOff'),
+        kind: 'boolean',
+      },
+      {
+        name: 'edited',
+        label: t('notificationSettings.types.edited'),
+        kind: 'boolean',
+      },
+      {
+        name: 'group',
+        label: t('notificationSettings.types.group'),
+        kind: 'string',
+        options: (JSON.parse(groupNames) as [ScenarioGroup, string][]).map(
+          ([value, label]) => ({ value, label }),
+        ),
+        operators: ['in', 'notIn'],
+      },
+    ],
+    [t, groupNames],
+  );
+  const filter = useTableFilterUrlState({
+    fields,
+    legacyPresets: { conditions: LEGACY_PRESETS },
+  });
+  const conditions = filter.conditions;
   const shown = useMemo(
     () =>
       (items ?? []).filter(
         (item) =>
-          (group === ALL || item.group === group) &&
-          (!offOnly || hasChannelOff(item)) &&
-          (!editedOnly || item.content.customized) &&
+          matchesConditions(conditions, fields, (name) =>
+            name === 'channelOff'
+              ? hasChannelOff(item)
+              : name === 'edited'
+                ? item.content.customized
+                : item.group,
+          ) &&
           matchesSearch(
             `${textOf(t, item.name)} ${textOf(t, item.trigger)} ${textOf(t, item.recipients)} ${item.id}`,
             q,
           ),
       ),
-    [items, group, offOnly, editedOnly, q, t],
+    [items, conditions, fields, q, t],
   );
   const groups = GROUP_ORDER.map((key) => ({
     key,
     items: shown.filter((item) => item.group === key),
-    all: (items ?? []).filter((item) => item.group === key),
   })).filter((entry) => entry.items.length > 0);
-  const filtered = q !== '' || group !== ALL || offOnly || editedOnly;
+  const filtered = q !== '' || conditions.length > 0;
   const outlet = useMemo<NotificationTypesOutlet>(
     () => ({
       scenarios: items,
@@ -166,25 +211,6 @@ export default function NotificationTypesPage(): ReactElement {
     }),
     [items, channels.items, switches, scenarios.reload, setItems],
   );
-  const groupOptions = [
-    { value: ALL, label: t('notificationSettings.types.allGroups') },
-    ...GROUP_ORDER.filter((key) =>
-      (items ?? []).some((item) => item.group === key),
-    ).map((key) => {
-      const first = (items ?? []).find((item) => item.group === key);
-      return {
-        value: key,
-        label: first ? textOf(t, first.category) : key,
-      };
-    }),
-  ];
-  const offCount = (items ?? []).filter(hasChannelOff).length;
-  const editedCount = (items ?? []).filter(
-    (item) => item.content.customized,
-  ).length;
-  const running = (channels.items ?? []).filter(
-    (item) => item.enabled && item.configured,
-  ).length;
   function clearFilters(): void {
     setQuery('');
     setParams(new URLSearchParams(), { replace: true });
@@ -220,22 +246,9 @@ export default function NotificationTypesPage(): ReactElement {
       ) : null}
     </InputGroup>
   );
-  const groupSelect = (
-    <ChoiceSelect
-      ariaLabel={t('notificationSettings.types.group')}
-      value={group}
-      onChange={(value) => set({ group: value === ALL ? null : value })}
-      options={groupOptions}
-      className={mobile ? 'w-full' : undefined}
-    />
-  );
-  // The filters in the phone's sheet; the search stays on the row and counts on its own.
-  const sheetCount = [group !== ALL, offOnly, editedOnly].filter(
-    Boolean,
-  ).length;
   const linkTo = (scenario: Scenario) => ({
     pathname: encodeURIComponent(scenario.id),
-    search: location.search,
+    search: pageSearch,
   });
 
   return (
@@ -254,110 +267,30 @@ export default function NotificationTypesPage(): ReactElement {
           description={t('notificationSettings.types.emptyDescription')}
         />
       ) : (
-        <div className='grid min-w-0 gap-4'>
-          <StatStrip label={t('notificationSettings.types.figures')}>
-            <StatTile
-              icon={BellRing}
-              tone='green'
-              label={t('notificationSettings.types.total')}
-              value={items.length}
-            />
-            <StatTile
-              icon={TriangleAlert}
-              tone='orange'
-              label={t('notificationSettings.types.withOff')}
-              value={offCount}
-              hint={t('notificationSettings.types.withOffHint')}
-              pressed={offOnly}
-              onPressedChange={(pressed) => set({ off: pressed ? '1' : null })}
-            />
-            <StatTile
-              icon={PencilLine}
-              tone='violet'
-              label={t('notificationSettings.types.edited')}
-              value={editedCount}
-              hint={t('notificationSettings.types.editedHint')}
-              pressed={editedOnly}
-              onPressedChange={(pressed) =>
-                set({ edited: pressed ? '1' : null })
-              }
-            />
-            <StatTile
-              icon={RadioTower}
-              tone='teal'
-              label={t('notificationSettings.types.channelsRunning')}
-              value={
-                channels.items
-                  ? t('notificationSettings.types.ofThree', {
-                      count: running,
-                      total: channels.items.length,
-                    })
-                  : '–'
-              }
-              hint={
-                channels.error && !channels.items
-                  ? t('notificationSettings.types.channelsUnavailable')
-                  : t('notificationSettings.types.channelsHint')
-              }
-            />
-          </StatStrip>
-          {mobile ? (
-            // A phone keeps the search on the row and puts the other filters in the filter sheet, as a table does.
-            <div className='flex items-center gap-2'>
-              <div className='min-w-0 flex-1'>{search}</div>
-              <DataTableFilterSheet count={sheetCount}>
-                <DataTableFilter label={t('notificationSettings.types.group')}>
-                  {groupSelect}
-                </DataTableFilter>
-                <DataTableFilter
-                  label={t('notificationSettings.types.withOff')}
-                >
-                  <label className='flex min-h-11 items-center gap-2 text-sm'>
-                    <Switch
-                      className={TOUCH_SWITCH}
-                      checked={offOnly}
-                      onCheckedChange={(on) => set({ off: on ? '1' : null })}
-                    />
-                    {t('notificationSettings.types.withOffHint')}
-                  </label>
-                </DataTableFilter>
-                <DataTableFilter label={t('notificationSettings.types.edited')}>
-                  <label className='flex min-h-11 items-center gap-2 text-sm'>
-                    <Switch
-                      className={TOUCH_SWITCH}
-                      checked={editedOnly}
-                      onCheckedChange={(on) => set({ edited: on ? '1' : null })}
-                    />
-                    {t('notificationSettings.types.editedHint')}
-                  </label>
-                </DataTableFilter>
-              </DataTableFilterSheet>
+        <div className='grid min-w-0 gap-3'>
+          {/* 12px between the search row, the chips and the matrix, as on every list (table.md, 2026-11-22). */}
+          <div className='grid gap-2'>
+            <div className='flex flex-wrap items-center gap-2'>
+              <div className='min-w-0 flex-1 basis-40'>{search}</div>
+              <DataTableConditionFilter
+                conditions={{
+                  fields,
+                  value: conditions,
+                  onChange: filter.setConditions,
+                }}
+              />
             </div>
-          ) : (
-            <div className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]'>
-              {search}
-              {groupSelect}
-            </div>
-          )}
-          <ChannelNotes channels={channels.items} />
-          <div className='flex flex-wrap items-center justify-between gap-2'>
-            <p className='text-sm text-muted-foreground' aria-live='polite'>
-              {filtered
-                ? t('notificationSettings.types.shownOf', {
-                    count: shown.length,
-                    total: items.length,
-                  })
-                : t('notificationSettings.types.count', {
-                    count: items.length,
-                  })}
-            </p>
-            {filtered && shown.length > 0 ? (
-              <Button variant='ghost' size='sm' onClick={clearFilters}>
-                <FunnelX aria-hidden />
-                {t('notificationSettings.types.clearFilters')}
-              </Button>
-            ) : null}
           </div>
+          <ChannelNotes channels={channels.items} />
+          {/* No visible total (owner decision 2026-11-22); a screen reader still hears what the filters left. */}
+          <p className='sr-only' aria-live='polite'>
+            {filtered
+              ? t('notificationSettings.types.shownOf', {
+                  count: shown.length,
+                  total: items.length,
+                })
+              : ''}
+          </p>
           {shown.length === 0 ? (
             <EmptyState
               variant='filtered'
@@ -378,7 +311,6 @@ export default function NotificationTypesPage(): ReactElement {
                     id={`notification-group-${entry.key}`}
                     group={entry.key}
                     title={textOf(t, entry.items[0].category)}
-                    all={entry.all}
                   />
                   <ul className='grid gap-2'>
                     {entry.items.map((scenario) => (
@@ -454,7 +386,6 @@ export default function NotificationTypesPage(): ReactElement {
                         <GroupHeading
                           group={entry.key}
                           title={textOf(t, entry.items[0].category)}
-                          all={entry.all}
                         />
                       </TableCell>
                     </TableRow>
@@ -492,33 +423,22 @@ export default function NotificationTypesPage(): ReactElement {
   );
 }
 
+/** A group's heading: its tile and name, without a count (as in the mockup, docs/design/table.md 2026-11-22). */
 function GroupHeading({
   id,
   group,
   title,
-  all,
 }: {
   readonly id?: string;
   readonly group: ScenarioGroup;
   readonly title: string;
-  readonly all: readonly Scenario[];
 }): ReactElement {
-  const { t } = useTranslation();
   const look = GROUP_LOOK[group];
-  const counts = groupCounts(all);
   return (
-    <span className='flex min-w-0 flex-wrap items-center justify-between gap-2'>
-      <span className='flex min-w-0 items-center gap-2'>
-        <IconTile icon={look.icon} tone={look.tone} size={24} />
-        <span id={id} className='text-sm font-semibold break-words'>
-          {title}
-        </span>
-      </span>
-      <span className='text-xs text-muted-foreground tabular-nums'>
-        {t('notificationSettings.types.groupOn', {
-          on: counts.on,
-          total: counts.total,
-        })}
+    <span className='flex min-w-0 items-center gap-2'>
+      <IconTile icon={look.icon} tone={look.tone} size={24} />
+      <span id={id} className='text-sm font-semibold break-words'>
+        {title}
       </span>
     </span>
   );

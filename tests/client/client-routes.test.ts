@@ -106,6 +106,12 @@ describe('app client routes', () => {
         name: 'settingsOrganizationUnitEdit',
         authorizedAs: 'settings:org.units',
       },
+      // A unit opened from the table is a drawer, its edit dialog stacked on it (docs/design/drawer.md).
+      { name: 'settingsOrganizationUnit', authorizedAs: 'settings:org.units' },
+      {
+        name: 'settingsOrganizationUnitDrawerEdit',
+        authorizedAs: 'settings:org.units',
+      },
       // Application change: System settings → Audit, one settings item per tab (docs/design/audit.md).
       { name: 'auditEvents', authorizedAs: 'settings:audit.events' },
       { name: 'auditEvent', authorizedAs: 'settings:audit.events' },
@@ -119,6 +125,16 @@ describe('app client routes', () => {
       },
       {
         name: 'numberingSeriesNext',
+        authorizedAs: 'settings:numbering.series',
+      },
+      // A pattern opened from its row is a drawer, with both dialogs stacked on it (docs/design/drawer.md).
+      { name: 'numberingSeries', authorizedAs: 'settings:numbering.series' },
+      {
+        name: 'numberingSeriesDrawerEdit',
+        authorizedAs: 'settings:numbering.series',
+      },
+      {
+        name: 'numberingSeriesDrawerNext',
         authorizedAs: 'settings:numbering.series',
       },
       // Application change: System settings → Quy trình, one action of settings:process per tab (approval.md).
@@ -189,12 +205,17 @@ describe('app client routes', () => {
       '/settings/permissions/users/:userId',
       '/settings/organization',
       '/settings/organization/units/new',
+      '/settings/organization/units/edit/:unitId',
+      '/settings/organization/units/:unitId',
       '/settings/organization/units/:unitId/edit',
       '/settings/audit/events',
       '/settings/audit/events/:eventId',
       '/settings/audit/retention',
       '/settings/numbering',
       '/settings/numbering/new',
+      '/settings/numbering/edit/:seriesId',
+      '/settings/numbering/next/:seriesId',
+      '/settings/numbering/:seriesId',
       '/settings/numbering/:seriesId/edit',
       '/settings/numbering/:seriesId/next',
       '/settings/process/definitions',
@@ -252,6 +273,12 @@ describe('app client routes', () => {
         name: 'settingsOrganizationUnitEdit',
         authorizedAs: 'settings:org.units',
       },
+      // A unit opened from the table is a drawer, its edit dialog stacked on it (docs/design/drawer.md).
+      { name: 'settingsOrganizationUnit', authorizedAs: 'settings:org.units' },
+      {
+        name: 'settingsOrganizationUnitDrawerEdit',
+        authorizedAs: 'settings:org.units',
+      },
       // Application change: System settings → Audit, one settings item per tab (docs/design/audit.md).
       { name: 'auditEvents', authorizedAs: 'settings:audit.events' },
       { name: 'auditEvent', authorizedAs: 'settings:audit.events' },
@@ -265,6 +292,16 @@ describe('app client routes', () => {
       },
       {
         name: 'numberingSeriesNext',
+        authorizedAs: 'settings:numbering.series',
+      },
+      // A pattern opened from its row is a drawer, with both dialogs stacked on it (docs/design/drawer.md).
+      { name: 'numberingSeries', authorizedAs: 'settings:numbering.series' },
+      {
+        name: 'numberingSeriesDrawerEdit',
+        authorizedAs: 'settings:numbering.series',
+      },
+      {
+        name: 'numberingSeriesDrawerNext',
         authorizedAs: 'settings:numbering.series',
       },
       // Application change: System settings → Quy trình, one action of settings:process per tab (approval.md).

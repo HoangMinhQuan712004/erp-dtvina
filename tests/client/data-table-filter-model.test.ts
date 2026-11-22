@@ -7,6 +7,7 @@ import {
 } from '../../client/components/data-table/date-periods.js';
 import {
   isComplete,
+  matchesConditions,
   ME,
   parseConditions,
   serializeConditions,
@@ -211,5 +212,49 @@ describe('conditions', () => {
         fields,
       ),
     ).toEqual([{ field: 'items.product', op: 'contains', value: 'bolt' }]);
+  });
+
+  it('filters rows in the browser the way a list without a server filter needs, the old presets included', () => {
+    const rows = [
+      { number: 'SO-1', qty: 0, active: true, ownerId: ['u1', 'u2'] },
+      { number: 'so-2', qty: 3, active: false, ownerId: [] },
+      { number: 'PO-3', qty: 5, active: true, ownerId: { id: 'x' } },
+    ];
+    const pick = (conditions: Parameters<typeof matchesConditions>[0]) =>
+      rows
+        .filter((row) =>
+          matchesConditions(
+            conditions,
+            fields,
+            (name) => row[name as keyof typeof row],
+          ),
+        )
+        .map((row) => row.number);
+    // "Unassigned" of the roles is a count equal to 0; "failed" of the queues a count above 0.
+    expect(pick([{ field: 'qty', op: 'eq', value: '0' }])).toEqual(['SO-1']);
+    expect(pick([{ field: 'qty', op: 'gt', value: '0' }])).toEqual([
+      'so-2',
+      'PO-3',
+    ]);
+    // A yes/no field, as "With a channel off" or "Edited".
+    expect(pick([{ field: 'active', op: 'eq', value: false }])).toEqual([
+      'so-2',
+    ]);
+    // Text without regard to case; a list matches any of its values.
+    expect(pick([{ field: 'number', op: 'contains', value: 'so' }])).toEqual([
+      'SO-1',
+      'so-2',
+    ]);
+    expect(pick([{ field: 'ownerId', op: 'in', value: ['u2'] }])).toEqual([
+      'SO-1',
+    ]);
+    // Conditions join with AND; an unfinished one is left out.
+    expect(
+      pick([
+        { field: 'active', op: 'eq', value: true },
+        { field: 'qty', op: 'gt', value: '1' },
+        { field: 'number', op: 'contains' },
+      ]),
+    ).toEqual(['PO-3']);
   });
 });

@@ -36,7 +36,13 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
-import { Link, Outlet, useLocation, useSearchParams } from 'react-router';
+import {
+  Link,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router';
 
 import { DatePicker } from '#components/date-picker';
 import { EmptyState } from '#components/empty-state';
@@ -813,6 +819,7 @@ function SeriesItem({
     transition,
     isDragging,
   } = useSortable({ id: series.id, disabled: !movable || busy });
+  const navigate = useNavigate();
   const label = (key: string) => (
     <span className='text-xs text-muted-foreground @3xl/series:hidden'>
       {t(key)}
@@ -824,7 +831,20 @@ function SeriesItem({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       data-dragging={isDragging || undefined}
       data-series={series.id}
+      // Application change (docs/design/drawer.md, 2026-11-22): clicking the row opens the pattern in the right-hand
+      // drawer; its pattern is also a link, for the keyboard and for opening it in a new tab.
+      onClick={(event) => {
+        const target = event.target as HTMLElement;
+        if (
+          target.closest('a, button, [role="menuitem"], [role="menu"]') ||
+          isDragging ||
+          window.getSelection()?.toString()
+        )
+          return;
+        void navigate({ pathname: series.id, search });
+      }}
       className={cn(
+        'cursor-pointer hover:bg-muted/40',
         'relative grid gap-x-4 gap-y-2 rounded-lg border bg-card p-3 @lg/series:grid-cols-3 @3xl/series:rounded-none @3xl/series:border-0 @3xl/series:border-b @3xl/series:px-2 @3xl/series:py-3',
         'data-dragging:z-10 data-dragging:border-ring',
         ROW_GRID,
@@ -846,7 +866,15 @@ function SeriesItem({
       </div>
       <div className='flex min-w-0 flex-col gap-1 pr-11 @lg/series:col-span-3 @3xl/series:col-span-1 @3xl/series:pr-0'>
         <div className='flex min-w-0 flex-wrap items-center gap-2'>
-          <PatternChips pattern={series.pattern} />
+          <Link
+            to={{ pathname: series.id, search }}
+            className='rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:py-2'
+            aria-label={t('numbering.admin.openPattern', {
+              pattern: series.pattern,
+            })}
+          >
+            <PatternChips pattern={series.pattern} />
+          </Link>
           {series.isDefault ? (
             <span className='rounded-md border px-1.5 text-xs leading-5 text-muted-foreground'>
               {t('numbering.admin.defaultLabel')}
@@ -925,12 +953,12 @@ function SeriesItem({
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' className='w-auto min-w-44'>
               <DropdownMenuItem
-                render={<Link to={{ pathname: `${series.id}/edit`, search }} />}
+                render={<Link to={{ pathname: `edit/${series.id}`, search }} />}
               >
                 {t('numbering.admin.menu.edit')}
               </DropdownMenuItem>
               <DropdownMenuItem
-                render={<Link to={{ pathname: `${series.id}/next`, search }} />}
+                render={<Link to={{ pathname: `next/${series.id}`, search }} />}
               >
                 {t('numbering.admin.menu.next')}
               </DropdownMenuItem>

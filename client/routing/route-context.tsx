@@ -9,6 +9,7 @@ import {
   type ReactElement,
 } from 'react';
 
+import { PageSearchProvider } from '#hooks/use-page-search';
 import { EMPTY_ARRAY } from '#lib/constants';
 
 import { matchRouteTree } from './route-navigation.js';
@@ -125,7 +126,9 @@ export function RouteTreeProvider({
     <RouteTreeContext.Provider value={routes}>
       <RouteAccessContext.Provider value={access ?? DEFAULT_ACCESS}>
         <RouteSearchContext.Provider value={queries}>
-          {children}
+          {/* Application change (docs/design/drawer.md, "Hết khựng"): the query string as its own context, so a page
+              that reads it through `usePageSearchParams` does not re-render when only a drawer opens or closes. */}
+          <PageSearchProvider>{children}</PageSearchProvider>
         </RouteSearchContext.Provider>
       </RouteAccessContext.Provider>
     </RouteTreeContext.Provider>

@@ -25,6 +25,21 @@ Build your own components by composing these primitives, and put them in `client
 
 `PageContainer`, `PageHeader`, `RouteDialog`, `RouteDrawer`, `RouteChildPage` and `useRouteOverlay` in `client/components/` come from the NocoBase UI Library, as do the authentication blocks in `client/extensions/nocobase-auth-forms/`, `nocobase-auth-methods/`, `nocobase-auth-split-layout/` and `nocobase-device-approval/` that `client/pages/auth/` composes, and the inbox block in `client/extensions/nocobase-inbox/` that `client/pages/inbox.tsx` renders on `/inbox`; like the rest of the source, they belong to the application. `yes n | pnpm exec shadcn add @nocobase/<item>` adds another item from the library: a single component lands in `client/components/`, a complete feature in `client/extensions/nocobase-<item>/`. A date field and a list's `DataTable` are the application's own components: compose `DatePicker` in `client/components/date-picker.tsx` from the `calendar` and `popover` primitives, following shadcn's Date Picker guide, and reuse the template's standard `DataTable` and companions from `#components/data-table` (`client/components/data-table/`). They use the template's declared TanStack Table v8 dependency; do not generate a separate table engine or substitute a hand-written HTML table for a business list. Server pagination uses the same component's controlled `manualPagination`/`rowCount` and sorting props. Verify the installed version and the `useReactTable`/`getCoreRowModel` exports before reporting incompatibility; repair an incompatible dependency to the supported v8 range instead of recording a custom implementation as an accepted deviation. The CLI adds the packages an item or primitive needs to `dependencies`: move the new ones, such as `react-day-picker` for `calendar`, to `devDependencies`, as [where to declare a dependency](../skills/nocobase-app-development/references/dependencies.md) explains for everything client code imports, but leave `@nocobase/i18n` in `dependencies`, where the server needs it, and put back the `^` of its range, which the CLI pins.
 
+## Route drawer: resizing, full size, record drawers (2026-11-22)
+
+Application change in `client/components/route-overlay.tsx` and `drawer-resize.tsx` after `docs/design/drawer.md` (the owner's go-ahead of 2026-11-22). Every `RouteDrawer`:
+
+- slides in over 200ms (`duration-200 ease-out`, none under reduced motion) and closes at once; `transition-none` keeps width and position from animating, so a dragged edge follows the pointer frame by frame. The backdrop dims without blur.
+- resizes from its left edge (`DrawerResizeHandle`, role `separator`, 12px under a mouse and 44px under a finger, arrows ±32px, Home, End, Enter and a double click for the default). The narrowest width is the drawer's own class width, measured with transitions off; the widest is the viewport less 240px. A drag writes the width straight onto the panel and renders nothing until release, then saves once. Below 640px there is no edge.
+- opens over the whole content area (`[data-slot="app-content"]`, else `main`) from the icon button in its top left corner (`Maximize2` / `Minimize2`, `drawer.expand` / `drawer.collapse`, tooltip, `aria-pressed`); `expandable={false}` leaves it out. None on a phone.
+- keeps width and full size per person in `/api/me/tableSettings/drawer.<key>` under `drawer` (`useDrawerSettings`, schema in `server/providers/table-settings.ts`). The key is the route's name, or `resizeKey` when two routes show one drawer (`userProfile`, `documents.<type>`). Outside an application (a bare component test) nothing is saved. A copy in `localStorage` (`erp2.drawerSettings.<id>`) is read synchronously when a drawer opens, so a remembered width or full size shows on the first frame; a change waiting out the 300ms delay is sent when the drawer closes.
+- opens at its final width before its page module or data load: a drawer wider than `sm:max-w-xl` declares its class in `client/components/drawer-widths.ts` (`DRAWER_WIDTH`, by route name) and passes the same constant to its `RouteDrawer`. A drawer missing there opens at the standard width the first time and jumps.
+- dims its backdrop without blur through `[data-slot='dialog-overlay'][data-presentation='drawer']` in `client/styles.css`: the unlayered overlay rule there beats any utility class. At full size there is no backdrop, no border, and the dialog is not modal (`modal={false}`, `disablePointerDismissal`), so the sidebar and header stay usable.
+- lays its body out by its own width: the body is `@container/drawer`, so content uses `@md/drawer:`, `@3xl/drawer:` and the like, never `sm:`/`xl:` for its columns.
+- `bare` makes the head a slim bar with only the two buttons and an `sr-only` title, for a body with its own header; `DocumentRecordDrawer` (`client/components/record-page/record-drawer.tsx`) uses it to put a whole `RecordPage` (`presentation='drawer'`, no breadcrumb, `@container/record`) in a drawer.
+
+A list page behind a drawer reads its own address with `usePageSearchParams`, `usePageSearch`, `usePageNavigate` (`client/hooks/use-page-search.tsx`, `use-page-navigate.ts`) or `useListLocation`, never `useSearchParams`, `useLocation` or `useNavigate` directly: those render the whole list again on every drawer open and close. `PageRouteScope` (`client/routing/page-route-scope.tsx`, mounted by `ClientRoute`) and `PageSearchProvider` (in `RouteTreeProvider`) supply them. An element passed to a drawer's outlet or a shell component is memoized. `tests/client/drawer-rerender.test.tsx`, `drawer-resize.test.tsx`, `document-drawer.test.tsx` and `settings-record-drawers.test.tsx` cover these; `storage/ui-workflow/drawer/` holds the site probes (`jank-pages.mjs`, `drag-frames.mjs`, `default-widths.mjs`).
+
 ## Styling and visual consistency
 
 `DESIGN.md` at the application root is this application's visual design source. Its "Application Theme Mapping" section records how each value reaches the theme presets and which departures are deliberate; change the presets and that section together.
@@ -56,10 +71,9 @@ Its look lives in the `[data-slot='table-*']` and `[data-slot='data-table']` rul
 there, never per page. It stands on the white working canvas (UI redesign 2026-11-21, "Surfaces" below), so do not
 wrap a list in a card.
 
-- The pagination foot: on the left the number of rows across every page (`dataTable.totalRows`, from `rowCount` with
-  manual pagination), or "N of M selected" while rows are selected; on the right rows per page, "Page N of M" and the
-  four buttons. A table that passes `summary` shows its count there instead, not twice; a page does not print its own
-  total line under the table.
+- The pagination foot: no row count (owner decision 2026-11-22); on the left only "N of M selected" while rows are
+  selected; on the right rows per page, "Page N of M" (or "Page N" when the count is capped) and the four buttons. A
+  page does not print its own total line under the table.
 
 - `tableId` is required: a stable id such as `settings.users`, under which each person's column order, widths, hidden
   and pinned columns are saved (`userTableSettings`, `GET/PUT/DELETE /api/me/tableSettings/:tableId`, own row only).
@@ -82,11 +96,35 @@ wrap a list in a card.
 
 Advanced filter and search (phase 6i, docs/design/table.md "Lọc nâng cao" and "Tìm trong danh sách"):
 
-- `conditions={{ fields, value, onChange, mainGroup }}` on `DataTable` adds the fields marked `quick` to the toolbar and
-  a "Filter" button (count, joined ×) whose popover lists every condition; quick filters are the first row of their
-  field, so both stay in step (`use-condition-controller.ts`). A row applies when complete; typed values wait 300ms;
-  unfinished rows are never sent. On a phone the rows are a draft in the filter sheet, sent with "Apply". Fixed
-  `filters` keep writing the URL at once and can sit beside `conditions`.
+- The toolbar holds the search, the "Filter" button, the phone's Sort, the view options and, at its right end, the ‹ ›
+  column scroll buttons, never a filter control of its own (owner decisions 2026-11-22: no quick filters, no presets;
+  there is no `filters`, `leadingFilter`, `quick` or `presets` any more). Every filter a list has is a field of
+  `conditions`; a value the endpoint takes as its own URL parameter (the audit trail's `subsystem`/`module`, the Users
+  list's `roleScope`/`role`) is a field whose `value`/`onChange` the page maps to those parameters, written in one
+  history entry with `writeListQuery` from `#hooks/use-table-url-state`. A kind of record people used to pick as a
+  preset is a field or a value: a boolean field ("With a channel off"), a choice value ("No unit"), a count compared
+  (`failed gt 0`).
+- `conditions={{ fields, value, onChange, mainGroup }}` on `DataTable` gives the chip filter (`filter-popover.tsx`,
+  docs/design/table.md "Làm lại toàn bộ giao diện Lọc"): the "Filter" button, with no count, opens the searchable field
+  list (`FieldList`) and then, in the same popover, that field's `ConditionEditor` with a ‹ back; each applied condition
+  is a chip under the toolbar that reads as a short sentence (`useConditionSummary`: the operator only when it is not
+  the usual one, numbers always but "equals") and opens its own editor; × removes it and moves the focus on; "Clear
+  filters" ends the chip row and is the page's one clear (the toolbar's feedback clear hides while chips show). The
+  editor's header (field, operator) and footer ("Remove filter", "Done") stay in view, its middle scrolls; every change
+  applies at once, on every width; a condition without a value is dropped when its editor closes (`prune`), never
+  "unfinished". Operators read "is / is not" for picked values, "contains", "is", and "in the range" for days. A list
+  that is not a `DataTable` uses `DataTableConditionFilter` inside its own search row, which must `flex-wrap`.
+- Spacing: the toolbar, the chip row and the table are 12px apart (`gap-3`) on every width, controls in the toolbar 8px;
+  no row of its own for the ‹ › buttons, and no chip row while no condition applies. A list with no rows (empty, no
+  match, failed) shows only its feedback block, without the column heads, so it never scrolls sideways; the heads stay
+  while loading.
+- Dates: `#components/date-range-panel` is the one calendar of the application. `DateRangePanel` (ready-made ranges,
+  typed From/To in the viewer's day order, one or two months, a light band between the ends, today ringed),
+  `DayPanel` (one day), `DateRangeField` (a range as a field of its own) and `DatePicker` (opens `DayPanel`). Pass the
+  calendar's parts through the module's `CALENDAR_COMPONENTS`: the shadcn `Calendar` declares them inline, which
+  remounts every day on a re-render and loses the arrow keys' focus. `usePeriodPresets()` gives the ready-made ranges.
+- Old links: `useTableFilterUrlState({ legacyPresets: { key?, conditions } })` turns a `preset=` (or the page's own key)
+  into its conditions on `filter`, replacing the history entry.
 - `useTableFilterUrlState({ fields })` keeps them on the URL: `filter` (JSON; a date range by name such as
   `last30days`, "Me" as `@me`) pushes a history entry, `q` replaces it. `toServerConditions` turns them into the
   documents API's conditions (ranges into `gte`/`lte`, days on a datetime field into local instants).
@@ -101,11 +139,9 @@ Additions for the audit trail (phase 6k), general to every `DataTable`:
 - A filter field may narrow itself: `operators` (only the operators its endpoint takes), `maxChoices` (a choice
   field whose endpoint takes one value keeps the latest pick; `maxChoices: 1`) and `periodGroups` (the date periods it
   offers, such as past and current only). `isComplete` and the editors honour all three.
-- `leadingFilter` puts a control before the search box on the desktop and first in the phone's filter sheet (the
-  audit trail's "Subsystem / module" picker). `DataTableSheetOnly` renders its children only inside that sheet.
 - `pageBounds` drives the shared foot from a cursor endpoint: `hasPrevious`/`hasNext` decide the arrows; with
-  `countCapped` the foot shows "Page N" without a total, turns "Last page" off and explains why with `lastPageHint`;
-  `rowCountLabel` replaces the row count ("More than 1,000 rows").
+  `countCapped` the foot shows "Page N" without a total and turns "Last page" off. The foot never shows a row count
+  (owner decision 2026-11-22), only "x of y selected" while rows are selected.
 - `meta.defaultHidden` hides a column until a person shows it in "Column settings"; the saved settings store `hidden`
   only when it differs from the code's default. A host may also drop a column between renders (the audit trail drops
   Module once a module is chosen); the closed "Column settings" dialog follows the current columns.
@@ -228,11 +264,12 @@ Components, in `client/components/`:
   written beside it; a stack shows four then "+N".
 - `ToneChip` and `ToneChipList` (`#components/tone-chip`): a unit, role or scope; a table cell shows the first chip and
   "+N", which opens all of them on hover, tap or Enter (`OverflowPopover`).
-- `StatTile` and `StatStrip` (`#components/stat-tile`): three or four figures under the header; with
-  `onPressedChange` a tile is a toggle button that filters the list to what it counts (`aria-pressed`, `--ring` frame
-  on four sides, a check by the label).
-- `PageHeader` gained `icon`/`tone`, `primaryAction` (an icon button of 44px named by its label on a phone) and
-  `stats`; without them it is unchanged.
+- `StatTile` and `StatStrip` (`#components/stat-tile`): only on a summary page (Home, the System settings home), three
+  or four figures. A working page (settings, a list to work through) has none (2026-11-22, docs/design/table.md "Số
+  liệu trên trang danh sách"): a figure that is a thing's state goes on that thing's row, a figure people filter by
+  becomes a field of the advanced filter (presets were dropped on 2026-11-22), anything else is dropped. No "N items" total, no banner in their place.
+- `PageHeader` gained `icon`/`tone` and `primaryAction` (an icon button of 44px named by its label on a phone); without
+  them it is unchanged. Its `stats` prop was removed on 2026-11-22; a summary page lays out its own `StatStrip`.
 - `EmptyState` (`#components/empty-state`): tile, title, one sentence, one action; `variant='filtered'` names the
   filter and offers "Clear filters". Its create action must not repeat the header's (ui-guidelines L7); a page wiring
   it in step 4 decides which of the two shows it, and the default list states S2/S3 stay until that page is redone.

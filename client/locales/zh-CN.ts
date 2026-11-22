@@ -42,6 +42,19 @@ const zhCN: AppResource = {
     openInbox: '打开收件箱',
   },
   // Application change (UI redesign 2026-11-21): the day field `#components/date-picker`.
+  // The range and day pickers of the advanced filter (client/components/date-range-panel.tsx).
+  dateRange: {
+    dd: 'dd',
+    mm: 'mm',
+    yyyy: 'yyyy',
+    from: '开始日期',
+    to: '结束日期',
+    invalid: '请按 {{pattern}} 输入日期',
+    endBeforeStart: '结束日期早于开始日期',
+    pickStart: '选择开始日期',
+    pickEnd: '再选择结束日期',
+    presets: '常用范围',
+  },
   datePicker: {
     ...systemZhCN.datePicker,
     clearLabel: '清除{{label}}',
@@ -79,16 +92,12 @@ const zhCN: AppResource = {
       catalogFields: '目录',
       search: '搜索{{title}}',
       searchBy: '按{{fields}}搜索',
-      totalCapped: '超过 {{count}} 行',
     },
   },
   dataTable: {
     ...systemZhCN.dataTable,
     // Application change (audit trail, build-plan.md 6k): a page count capped by the server shows the page alone.
     page: '第 {{page}} 页',
-    // Application change (UI redesign 2026-11-21): the pagination foot starts with the number of rows.
-    totalRows_one: '共 {{count}} 行',
-    totalRows_other: '共 {{count}} 行',
     // Application change: the table redesign (docs/design/table.md): bulk selection and "Column settings".
     selectRow: '选择行',
     selected_one: '已选 {{count}} 项',
@@ -125,17 +134,9 @@ const zhCN: AppResource = {
       clear: '清除搜索',
     },
     filter: {
+      // The chips of the advanced filter (docs/design/table.md, "Lọc nâng cao", redone 2026-11-22).
       button: '筛选',
-      buttonApplied: '筛选，已应用 {{count}} 个条件',
-      title: '筛选条件',
-      none: '还没有条件。添加一个条件以缩小列表。',
-      add: '添加条件',
-      clear: '全部清除',
-      clearAll: '清除所有筛选条件',
-      apply: '应用',
-      remove: '删除条件 {{index}}',
-      condition: '条件 {{index}}',
-      field: '字段',
+      add: '添加筛选条件',
       fields: '字段',
       pickField: '选择字段',
       searchFields: '搜索字段',
@@ -147,26 +148,24 @@ const zhCN: AppResource = {
       value: '值',
       from: '起',
       to: '止',
-      unfinished: '未完成：填写值后才会应用',
       me: '我',
       descendants: '包含下级部门',
-      pick: '选择',
-      pickPeriod: '选择时间范围',
       searchChoices: '搜索{{label}}',
       loading: '加载中…',
       failed: '无法加载列表',
       noChoice: '没有匹配的选项',
       yes: '是',
       no: '否',
-      any: '全部',
-      range: '{{from}} 至 {{to}}',
-      presets: '预设时间范围',
-      summary: '{{label}}：{{op}} {{value}}',
-      matchMode: '{{label}}：当前为{{mode}}，点击切换',
-      match: {
-        contains: '包含',
-        eq: '完全等于',
-      },
+      applied: '正在使用的筛选条件',
+      editing: '按{{label}}筛选',
+      editChip: '修改条件：{{condition}}',
+      removeChip: '移除条件：{{condition}}',
+      clearFilters: '清除筛选',
+      andMore: '{{names}} +{{count}}',
+      removeCondition: '移除条件',
+      done: '完成',
+      backToFields: '返回字段列表',
+      noValueNeeded: '此比较方式不需要值。',
       ops: {
         contains: '包含',
         eq: '等于',
@@ -176,11 +175,11 @@ const zhCN: AppResource = {
         lt: '小于',
         lte: '小于等于',
         between: '介于',
-        period: '在时间范围内',
+        period: '在范围内',
         empty: '为空',
         notEmpty: '不为空',
-        in: '属于',
-        notIn: '不属于',
+        in: '是',
+        notIn: '不是',
       },
       dateOps: {
         contains: '包含',
@@ -191,11 +190,11 @@ const zhCN: AppResource = {
         lt: '早于',
         lte: '到',
         between: '介于',
-        period: '在时间范围内',
+        period: '在范围内',
         empty: '为空',
         notEmpty: '不为空',
-        in: '属于',
-        notIn: '不属于',
+        in: '是',
+        notIn: '不是',
       },
     },
     periods: {
@@ -238,13 +237,8 @@ const zhCN: AppResource = {
     objectUnnamed: '记录时没有名称',
     search: '搜索审计日志',
     searchPlaceholder: '人员、对象或 IP',
-    moreRows: '超过 {{count}} 行',
-    narrowRange: '选择更短的时间范围才能跳到最后一页。',
     scope: {
       label: '子系统 / 模块',
-      all: '全部',
-      search: '搜索子系统和模块',
-      none: '没有匹配的模块',
     },
     subsystems: {
       settings: '系统设置',
@@ -261,26 +255,9 @@ const zhCN: AppResource = {
       jobs: '后台任务',
       notifications: '通知',
     },
-    stats: {
-      label: '审计概要',
-      today: '今天',
-      todayHint: '从今天零点起',
-      failedSignIn: '登录失败',
-      denied: '访问被拒绝',
-      errors: '出错',
-      inRange: '所选时间范围内',
-      allTime: '仍保留的全部记录',
-      capped: '{{count}}+',
-      unavailable: '无法统计',
-    },
     empty: {
       title: '还没有任何记录',
       description: '有人登录、修改数据或修改设置后，会立即显示在这里。',
-    },
-    presets: {
-      label: '快捷筛选',
-      failedSignIn: '登录失败',
-      denied: '权限被拒',
     },
     linkFilters: {
       session: '会话 {{id}}',
@@ -675,17 +652,6 @@ const zhCN: AppResource = {
       readOnly: '还没有设置任何部门。',
     },
     views: { label: '视图', tree: '树', chart: '组织图', list: '表格' },
-    stats: {
-      units: '部门',
-      unitsHint: '{{blocks}} 个顶级部门，{{members}} 人次成员',
-      peopleHint: '{{blocks}} 个顶级部门，{{people}} 人',
-      noHead: '缺负责人',
-      noHeadHint: '无人负责',
-      empty: '空部门',
-      emptyHint: '没有人员也没有下级部门',
-      archived: '已归档',
-      archivedHint: '作为历史保留',
-    },
     status: {
       active: '有效',
       noHead: '缺负责人',
@@ -860,7 +826,6 @@ const zhCN: AppResource = {
       status: '状态',
       actions: '操作',
       none: '无',
-      noneInFilter: '没有属于“{{filter}}”的部门。',
       archiveMany: '归档（{{count}}）',
       restoreMany: '恢复（{{count}}）',
       deleteMany: '删除（{{count}}）',
@@ -985,6 +950,14 @@ const zhCN: AppResource = {
       deputy: '部门副职',
       disabled: '已归档',
     },
+    // The unit table's Filter menu (docs/design/table.md, "Lọc nâng cao"), once presets.
+    filters: {
+      state: '状态',
+      active: '使用中',
+      archived: '已归档',
+      hasHead: '有负责人',
+      empty: '空部门',
+    },
   },
   // 共用的部门选择器（client/components/org-unit-picker.tsx），用于组织页面和用户表单。
   orgUnitPicker: {
@@ -1050,6 +1023,7 @@ const zhCN: AppResource = {
         actions: '操作',
       },
       defaultLabel: '默认',
+      openPattern: '打开编号格式 {{pattern}}',
       defaultApplies: '其余所有记录',
       reset: {
         never: '从不',
@@ -2217,31 +2191,6 @@ const zhCN: AppResource = {
     description: '选择哪些浏览器和设备接收本应用的推送通知。',
     menu: '浏览器通知',
     signOutFailed: '无法将此浏览器从推送通知中移除，请重试。',
-    // Visual redo A1 (docs/design/visual-language.md): the figures under the header.
-    stats: {
-      devices: '已登记设备',
-      devicesHint: '可以接收你的通知的浏览器',
-      enabled: '正在接收',
-      enabledHint: '所有已登记设备均已开启',
-      enabledNone: '还没有登记任何设备',
-      enabledPaused_one: '{{total}} 台设备已暂停',
-      enabledPaused_other: '{{total}} 台设备已暂停',
-      browser: '当前浏览器',
-      browserState: {
-        receiving: '正在接收',
-        paused: '已暂停',
-        notRegistered: '未登记',
-        blocked: '已被阻止',
-        unsupported: '不支持',
-      },
-      browserHint: {
-        receiving: '关闭应用后仍会收到通知',
-        paused: '在下方列表中重新开启',
-        notRegistered: '在下方登记后即可接收通知',
-        blocked: '请在浏览器设置中允许通知',
-        unsupported: '需要 HTTPS 或 localhost 以及较新的浏览器',
-      },
-    },
   },
   // Visual redo A1: the live figures on the System settings cards (`settings-home-figures.tsx`).
   settingsHome: {
@@ -2478,11 +2427,6 @@ const zhCN: AppResource = {
         accepted: '已接受',
         revoked: '已撤销',
       },
-      hints: {
-        pending: '有效，尚未接受',
-        expired: '重新发送即可续期',
-        closed: '最近 90 天',
-      },
       columns: {
         email: '受邀人',
         status: '状态',
@@ -2612,21 +2556,18 @@ const zhCN: AppResource = {
       lastSignIn: '最近登录',
       created: '创建时间',
     },
-    list: {
-      description: '系统共 {{total}} 个账号，本周新增 {{week}} 个。',
-    },
-    stats: {
-      active: '启用中',
-      activeHint: '共 {{total}} 个账号',
-      noUnit: '无部门',
-      noUnitHint: '未加入任何部门的账号',
-      neverSignedIn: '从未登录',
-      neverSignedInHint: '已创建但从未使用',
-      disabled: '已停用',
-      disabledHint: '保留历史，无法登录',
-    },
     filters: {
       search: '搜索“{{q}}”',
+      // The role field of the Users list's Filter menu.
+      role: '角色',
+      // The Users list's Filter menu (docs/design/table.md, "Lọc nâng cao"), once presets.
+      status: '账号状态',
+      enabled: '启用',
+      disabled: '已停用',
+      unit: '部门',
+      noUnit: '未分配部门',
+      signIn: '登录',
+      neverSignedIn: '从未登录',
     },
     empty: {
       title: '还没有账号',
@@ -2817,6 +2758,7 @@ const zhCN: AppResource = {
   },
   // The shared record page `#components/record-page/record-page` (phase 11, docs/design/record-page.md).
   recordPage: {
+    drawerTitle: '记录',
     tabs: '记录分区',
     side: '记录信息',
     more: '更多操作',
@@ -3367,20 +3309,7 @@ const zhCN: AppResource = {
       description:
         '位于 {{target}} 的 backend {{name}} 没有响应。Redis 恢复前任务会一直等待。',
     },
-    stats: {
-      label: '后台任务概览',
-      waiting: '等待中',
-      waitingHint: '{{count}} 个延迟',
-      active: '运行中',
-      activeHint: '每个 worker 最多同时 {{count}} 个',
-      failed: '失败',
-      failedHint_one: '分布在 {{count}} 个 queue',
-      failedHint_other: '分布在 {{count}} 个 queue',
-      failedNone: '没有需要重试的任务',
-      workers: 'Worker',
-      workersHint_one: '{{count}} 个进程',
-      workersHint_other: '{{count}} 个进程',
-    },
+    // Presets of the queue table (docs/design/table.md, "Lọc sẵn"), once the "Failed" figure tile.
     kinds: { jobs: '任务', schedule: '计划' },
     queues: {
       title: 'Queue',
@@ -3395,7 +3324,7 @@ const zhCN: AppResource = {
       viewFailed: '查看失败任务',
       emptyTitle: '还没有 queue',
       emptyDescription: '进程开始使用某项工作后，它的 queue 会出现在这里。',
-      filteredDescription: '只显示有失败任务的 queue。',
+      filteredDescription: '没有符合筛选条件的队列。',
     },
     schedules: {
       title: '计划',
@@ -3449,6 +3378,12 @@ const zhCN: AppResource = {
         retry: '重试失败任务',
       },
     },
+  },
+  // 应用修改（docs/design/drawer.md）：右侧抽屉的拖动边和整页模式。
+  drawer: {
+    resize: '调整面板宽度',
+    expand: '展开到最大',
+    collapse: '收起',
   },
   overrides: {
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.

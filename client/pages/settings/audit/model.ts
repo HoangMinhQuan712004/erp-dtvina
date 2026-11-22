@@ -293,10 +293,6 @@ export function auditActionsFor(scope: AuditScope): string[] {
   return [...codes, DENIED_ACTION];
 }
 
-/** The two prepared filters the toolbar toggles; the server takes one at a time. */
-export const AUDIT_PRESETS = ['failedSignIn', 'denied'] as const;
-export type AuditPreset = (typeof AUDIT_PRESETS)[number];
-
 /** Column ids that are also the server's sort keys (`AUDIT_SORTS` in server/audit/service.ts). */
 export const AUDIT_SORTS = [
   'time',
@@ -344,7 +340,6 @@ export interface AuditPosition {
  */
 export interface AuditListState {
   readonly scope: AuditScope;
-  readonly preset?: AuditPreset;
   readonly links: Partial<Record<AuditLinkFilter, string>>;
   readonly sort?: { readonly id: AuditSort; readonly desc: boolean };
   readonly pageSize: number;
@@ -353,7 +348,6 @@ export interface AuditListState {
 
 export function readAuditListState(params: URLSearchParams): AuditListState {
   const text = (key: string) => params.get(key)?.trim() || undefined;
-  const preset = text('preset');
   const sort = text('sort');
   const order = text('order');
   const size = Number(params.get('pageSize'));
@@ -364,9 +358,6 @@ export function readAuditListState(params: URLSearchParams): AuditListState {
   return {
     // A module belongs to one subsystem, so a module wins over a subsystem left on the URL.
     scope: module ? { module } : { subsystem: text('subsystem') },
-    preset: AUDIT_PRESETS.includes(preset as AuditPreset)
-      ? (preset as AuditPreset)
-      : undefined,
     links: Object.fromEntries(
       AUDIT_LINK_FILTERS.flatMap((key) => {
         const value = text(key);
@@ -484,7 +475,6 @@ export function eventsQuery(
   const query = new URLSearchParams({ pageSize: String(state.pageSize) });
   if (state.scope.module) query.set('module', state.scope.module);
   else if (state.scope.subsystem) query.set('subsystem', state.scope.subsystem);
-  if (state.preset) query.set('preset', state.preset);
   for (const [key, value] of Object.entries(state.links))
     if (value) query.set(key, value);
   if (q) query.set('q', q);

@@ -152,11 +152,13 @@ Một hàng, theo cùng khuôn với các bảng khác của app, thay cho chín
 ### Phân trang
 
 Giống mọi bảng khác của app: cuối bảng bên phải là "Số dòng mỗi trang", "Trang N" và bốn nút đầu, trước, sau, cuối;
-bên trái là tổng số dòng. Bỏ hai nút "Mới hơn", "Cũ hơn" của bản 1.
+bên trái để trống, chỉ hiện "đã chọn x / y" khi đang chọn dòng (2026-11-22: chân bảng không ghi số dòng, xem
+[table.md](table.md) mục "Số liệu trên trang danh sách"). Bỏ hai nút "Mới hơn", "Cũ hơn" của bản 1.
 
 - Server vẫn đi trang bằng con trỏ thời gian, để trang sâu không chậm; giao diện chỉ đổi cách trình bày.
-- Tổng số dòng đếm tối đa đến 1.000, như danh sách chứng từ. Quá mức đó thì ghi "Hơn 1.000 dòng" và nút "Trang
-  cuối" tắt, kèm gợi ý thu hẹp khoảng thời gian.
+- Server vẫn đếm tối đa đến 1.000 dòng, như danh sách chứng từ, để biết số trang. Quá mức đó thì chân bảng ghi
+  "Trang N" không kèm tổng số trang và nút "Trang cuối" tắt; không ghi "Hơn 1.000 dòng", không kèm câu gợi ý (bỏ
+  2026-11-22).
 
 ### Ngăn chi tiết
 

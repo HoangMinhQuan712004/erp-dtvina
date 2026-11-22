@@ -5,6 +5,13 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
 
 ## Client
 
+- A record opened from its list is a drawer over the list, not a page of its own (docs/design/drawer.md, "Chứng từ và
+  danh mục", 2026-11-22): declare the list route with `DocumentListPage` and its `recordHref`, and as its child, at that
+  address, a drawer route (`presentation: { kind: 'drawer' }`) whose component renders `DocumentRecordDrawer` from
+  `client/components/record-page/record-drawer.tsx` with the same props as `RecordPage`. A click on a row opens it,
+  keeping the list's query; Ctrl or Cmd + click and a middle click open it in a new tab. `RecordPage` lays itself out by
+  its own width (`@container/record`), so the narrow drawer shows the phone header and the summary fold, and dragging it
+  wide brings the side column back. See [components.md](components.md#route-drawer-resizing-full-size-record-drawers-2026-11-22).
 - Every page that opens one document or catalog record renders `RecordPage` from
   `#components/record-page/record-page`. It is a component, not a route: the type's record route renders it with its
   own tabs. Never build a second record layout.

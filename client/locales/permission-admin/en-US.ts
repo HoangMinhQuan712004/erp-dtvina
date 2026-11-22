@@ -13,11 +13,10 @@ const permissionAdmin = {
     log: 'Permission log',
     actions: { read: 'View' },
   },
-  stats: {
-    unassigned: 'Not assigned',
-    unassignedHint: 'Roles nobody holds',
+  // The role list's Filter menu (docs/design/table.md, "Lọc nâng cao"), once presets.
+  filters: {
+    holders: 'People holding it',
     privileged: 'Full access',
-    privilegedHint: 'Roles that bypass every check',
   },
   deleteRole: {
     held_one:
@@ -52,7 +51,7 @@ const permissionAdmin = {
     peopleCount_one: '{{count}} holder',
     peopleCount_other: '{{count}} holders',
     noMatch: 'No role matches.',
-    filteredEmpty: 'No role matches the chosen figure.',
+    filteredEmpty: 'No role matches the filters in use.',
     select: 'Role',
     recipients: '{{count}} people receive this role',
     noDescription: 'No job description yet.',
@@ -248,8 +247,7 @@ const permissionAdmin = {
     filterRole: 'Role',
     filterUser: 'Person affected',
     anyRole: 'Any role',
-    from: 'From',
-    to: 'To',
+    range: 'Date range',
     clear: 'Clear filters',
   },
   compare: {

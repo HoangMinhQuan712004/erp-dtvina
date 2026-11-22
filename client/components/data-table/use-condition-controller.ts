@@ -5,6 +5,7 @@ import {
   isComplete,
   MAX_CONDITIONS,
   normalizeCondition,
+  operatorsOf,
   serializeConditions,
   type DataTableFilterField,
   type FilterCondition,
@@ -52,10 +53,20 @@ export function completeConditions(
 
 const NONE: readonly FilterCondition[] = [];
 
+/** A new row for a picked field: its default operator, and "include sub-units" on for a unit field. */
+export function rowForField(field: DataTableFilterField): ConditionRowState {
+  return {
+    id: newRowId(),
+    field: field.name,
+    op: operatorsOf(field)[0],
+    descendants: field.hierarchy ? true : undefined,
+  };
+}
+
 /**
- * The rows of the advanced filter, shared by the popover and the quick filters so the two always agree
- * (table.md, "Lọc nâng cao", item 2). A change that completes, alters or removes a condition applies at once; a row
- * still missing its value stays here, unsent. When the applied conditions change elsewhere (Back, "Clear search and
+ * The conditions of the advanced filter's chips (table.md, "Lọc nâng cao"). A change that completes, alters or removes a
+ * condition applies at once; a condition still missing its value stays here, unsent, while its editor is open, and
+ * `prune` drops it when the editor closes. When the applied conditions change elsewhere (Back, "Clear search and
  * filters"), the rows follow them and unfinished rows are dropped.
  */
 export function useConditionController(conditions?: DataTableConditions) {
@@ -105,40 +116,32 @@ export function useConditionController(conditions?: DataTableConditions) {
       ),
     [commit],
   );
-  const add = useCallback(() => {
-    if (rowsRef.current.length >= MAX_CONDITIONS) return;
-    commit([...rowsRef.current, { id: newRowId() }]);
-  }, [commit]);
+  /** "Add condition" with its field already picked; returns the new row's id, to move the focus to its value. */
+  const addField = useCallback(
+    (name: string): string | undefined => {
+      const field = fieldsRef.current.find((entry) => entry.name === name);
+      if (!field || rowsRef.current.length >= MAX_CONDITIONS) return undefined;
+      const row = rowForField(field);
+      commit([...rowsRef.current, row]);
+      return row.id;
+    },
+    [commit],
+  );
   const remove = useCallback(
     (id: string) => commit(rowsRef.current.filter((row) => row.id !== id)),
     [commit],
   );
   const clear = useCallback(() => commit([]), [commit]);
-  /** A quick filter's change: its field's first row takes the condition, or goes when the quick filter is cleared. */
-  const setQuick = useCallback(
-    (name: string, condition: Omit<FilterCondition, 'field'> | undefined) => {
-      const rows = rowsRef.current;
-      const index = rows.findIndex((row) => row.field === name);
-      if (!condition) {
-        if (index >= 0) commit(rows.filter((_, at) => at !== index));
-        return;
-      }
-      const next = {
-        field: name,
-        op: condition.op,
-        value: condition.value,
-        descendants: condition.descendants,
-      };
-      commit(
-        index >= 0
-          ? rows.map((row, at) =>
-              at === index ? { id: row.id, ...next } : row,
-            )
-          : [...rows, { id: newRowId(), ...next }],
-      );
-    },
-    [commit],
-  );
+  /** Drops the conditions still missing a value, when their editor closes: an unfinished condition is never kept. */
+  const prune = useCallback(() => {
+    const kept = rowsRef.current.filter((row) =>
+      isComplete(
+        row,
+        fieldsRef.current.find((entry) => entry.name === row.field),
+      ),
+    );
+    if (kept.length !== rowsRef.current.length) commit(kept);
+  }, [commit]);
   return {
     enabled: conditions !== undefined,
     fields,
@@ -147,12 +150,12 @@ export function useConditionController(conditions?: DataTableConditions) {
     count: applied.length,
     open,
     setOpen,
-    add,
+    addField,
     update,
     remove,
     clear,
+    prune,
     replace: commit,
-    setQuick,
   };
 }
 

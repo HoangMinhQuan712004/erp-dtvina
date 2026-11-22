@@ -54,6 +54,12 @@ export interface UnitActionsHost {
   /** Select a unit (or none) in the address. */
   readonly select: (id: string | undefined) => void;
   readonly selected?: string;
+  /**
+   * The unit whose drawer is open (docs/design/drawer.md, "Mở bản ghi bằng ngăn ở các module"): its "Edit" stacks the
+   * edit dialog on the drawer (`units/:unitId/edit`); elsewhere the dialog opens alone over the view
+   * (`units/edit/:unitId`).
+   */
+  readonly drawerUnit?: string;
 }
 
 type Pending =
@@ -90,7 +96,7 @@ export function useUnitActions(host: UnitActionsHost) {
   const toaster = useToaster();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { tree, canUpdate, reload, select, selected } = host;
+  const { tree, canUpdate, reload, select, selected, drawerUnit } = host;
   const [pending, setPending] = useState<Pending>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -117,7 +123,10 @@ export function useUnitActions(host: UnitActionsHost) {
     const next = new URLSearchParams(params);
     if (focus) next.set('focus', focus);
     void navigate({
-      pathname: `units/${encodeURIComponent(unit)}/edit`,
+      pathname:
+        unit === drawerUnit
+          ? `units/${encodeURIComponent(unit)}/edit`
+          : `units/edit/${encodeURIComponent(unit)}`,
       search: `?${next.toString()}`,
     });
   };

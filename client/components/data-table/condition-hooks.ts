@@ -1,7 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { isPeriod, parseDay } from './date-periods.js';
 import {
   categoryOf,
   ME,
@@ -80,6 +79,18 @@ export function rememberChoices(
 ): void {
   const labels = rememberedLabels(source);
   for (const option of options) labels.set(option.value, option.label);
+}
+
+/** A chosen value's name outside a hook, such as on a condition's chip; `me` is the translated "Me". */
+export function choiceLabelOf(
+  field: DataTableFilterField,
+  value: string,
+  me: string,
+): string {
+  if (value === ME && field.me) return me;
+  const option = field.options?.find((entry) => entry.value === value);
+  if (option) return option.label;
+  return (field.source && rememberedLabels(field.source).get(value)) ?? value;
 }
 
 /** The name of each chosen value, as the picker shows it: "Me", a fixed option, or a searched choice seen before. */
@@ -178,41 +189,4 @@ export function valueForOperator(
     o !== 'notEmpty';
   if (single(row.op) && single(op)) return row.value;
   return undefined;
-}
-
-/** A day as the viewer's language writes it, day/month/year. */
-export function useDayFormat(): (day: string) => string {
-  const { i18n } = useTranslation();
-  const format = useMemo(
-    () =>
-      new Intl.DateTimeFormat(i18n.language, {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      }),
-    [i18n.language],
-  );
-  return (day) => {
-    const date = parseDay(day);
-    return date ? format.format(date) : day;
-  };
-}
-
-/** How a date condition reads: a range's name, or its first and last day. */
-export function useRangeSummary(): (
-  condition: Pick<FilterCondition, 'op' | 'value'> | undefined,
-) => string | undefined {
-  const { t } = useTranslation();
-  const day = useDayFormat();
-  return (condition) => {
-    if (condition?.op === 'period' && isPeriod(condition.value))
-      return t(`dataTable.periods.${condition.value}`);
-    if (condition?.op === 'between' && Array.isArray(condition.value)) {
-      const [from, to] = condition.value as readonly string[];
-      return from === to
-        ? day(from)
-        : t('dataTable.filter.range', { from: day(from), to: day(to) });
-    }
-    return undefined;
-  };
 }

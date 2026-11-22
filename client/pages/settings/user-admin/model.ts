@@ -76,9 +76,7 @@ export interface UnitOption {
 /** The list's public URL keys: a profile links back to the list with exactly these (navigation.md). */
 export const USER_LIST_KEYS = [
   'q',
-  'status',
-  'unit',
-  'signIn',
+  'filter',
   'roleScope',
   'role',
   'sort',

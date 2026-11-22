@@ -2,8 +2,10 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { PanelLeft, X } from 'lucide-react';
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -112,16 +114,26 @@ export function AppSidebarProvider({
     setWasDocked(docked);
     if (docked) setDrawerOpen(false);
   }
+  // Application change (docs/design/drawer.md, "Hết khựng"): stable values, so the shell's re-render on a location
+  // change (a drawer opening) does not hand every `useSidebar` reader — each menu button and its tooltip — a new one.
+  const drawerState = useMemo(
+    () => ({ docked, open: drawerOpen, setOpen: setDrawerOpen }),
+    [docked, drawerOpen],
+  );
+  const onOpenChange = useCallback(
+    (open: boolean) => (docked ? setCollapsed(!open) : setDrawerOpen(open)),
+    [docked, setCollapsed],
+  );
   return (
-    <ModuleDrawerContext.Provider
-      value={{ docked, open: drawerOpen, setOpen: setDrawerOpen }}
-    >
+    <ModuleDrawerContext.Provider value={drawerState}>
       <SidebarProvider
         open={docked ? !collapsed : false}
-        onOpenChange={(open) =>
-          docked ? setCollapsed(!open) : setDrawerOpen(open)
-        }
-        className='h-svh bg-background'
+        onOpenChange={onOpenChange}
+        // Application change (owner, 2026-11-22; .agents/rules/shell.md "No sidebar motion"): opening a module shows its
+        // menu at once. The primitive animates the gap and the panel's width over 200ms (the menu slid in from the
+        // left, measured 57px to 282px across 12 frames) and slides group labels in by their margin; both are switched
+        // off here rather than in `components/ui/`. Hover colours and the chevrons' rotation keep their transitions.
+        className='h-svh bg-background **:data-[sidebar=group-label]:transition-none **:data-[slot=sidebar-container]:transition-none **:data-[slot=sidebar-gap]:transition-none'
         // Application change (docs/design/sidebar.md): the collapsed width is the 56px module rail plus the sidebar's
         // edge; expanded, the rail, its hairline and the 224px module sidebar. Without an open module only the rail
         // shows. In rem, so Compact and Spacious share the density (the provider's documented width override).
@@ -340,7 +352,8 @@ function ModuleDrawer({
         data-mobile='true'
         data-module-drawer='true'
         // 20rem: the sheet's own `w-3/4` is set under `data-[side=left]`, so the width is given under it too.
-        className='gap-0 bg-sidebar p-0 text-sidebar-foreground data-[side=left]:w-80'
+        // No slide either where the module's menu is a sheet (owner, 2026-11-22: the second level appears at once).
+        className='gap-0 bg-sidebar p-0 text-sidebar-foreground data-[side=left]:w-80 data-open:animate-none data-closed:animate-none'
         showCloseButton={false}
         side='left'
       >

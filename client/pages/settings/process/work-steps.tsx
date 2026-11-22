@@ -83,7 +83,7 @@ export function WorkSteps({
           {steps.map((step) => (
             <li
               key={step.id}
-              className='flex min-w-0 flex-col gap-2 p-3 sm:flex-row sm:items-center'
+              className='flex min-w-0 flex-col gap-2 p-3 @md/drawer:flex-row @md/drawer:items-center'
             >
               <div className='grid min-w-0 flex-1 gap-0.5'>
                 <span className='text-sm font-medium break-words'>

@@ -10,6 +10,7 @@ import {
 } from '@nocobase/app-plugin-authorization/client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { addFilter, chipTexts } from './filter-chips.js';
 import { Route, Routes } from 'react-router';
 import { expect, it } from 'vitest';
 
@@ -95,6 +96,7 @@ const conflict = () =>
 async function renderPage(
   answer: (call: ApiCall) => unknown = () => ({ data: [] }),
   actions: readonly string[] = ['read', 'update', 'create', 'delete', 'assign'],
+  roles: readonly object[] = [SUMMARY],
 ) {
   const calls: ApiCall[] = [];
   await renderWithApp(
@@ -112,7 +114,7 @@ async function renderPage(
           return permissions(actions);
         if (call.path.startsWith('me/tableSettings/')) return { data: null };
         if (call.path === 'erp/permissions/roles' && call.method === 'GET')
-          return { data: [SUMMARY] };
+          return { data: roles };
         if (call.path === 'erp/permissions/catalog') return { data: CATALOG };
         if (call.path === 'authorization/permissionSets/options')
           return {
@@ -227,4 +229,51 @@ it('shows a viewer without the update permission everything read-only', async ()
   expect(
     screen.queryByRole('button', { name: 'Save' }),
   ).not.toBeInTheDocument();
+});
+
+it('has no figure tiles and narrows the roles by conditions', async () => {
+  const user = userEvent.setup();
+  await renderPage(undefined, undefined, [
+    SUMMARY,
+    { ...SUMMARY, key: 'idle', title: 'Idle', assignments: 0 },
+    { ...SUMMARY, key: 'root', title: 'Root', unrestricted: true },
+  ]);
+  // The role list beside the detail (shown from 1280px; jsdom renders it at every width).
+  const nav = () =>
+    [...document.querySelectorAll('aside nav li button')].map(
+      (button) => button.textContent,
+    );
+  await screen.findAllByText('Sales');
+  await waitFor(() => expect(nav()).toHaveLength(3));
+  // A working page: no figures (docs/design/table.md, "Số liệu trên trang danh sách").
+  expect(document.querySelector('[data-slot="stat-tile"]')).toBeNull();
+  // "Unassigned" is "People holding it" equal to 0 now (owner dropped presets, 2026-11-22).
+  const words = enUS.permissionAdmin.filters;
+  const holders = await addFilter(words.holders, user);
+  await user.type(
+    within(holders).getByRole('textbox', {
+      name: `Value of ${words.holders}`,
+    }),
+    '0{Enter}',
+  );
+  await waitFor(() => expect(nav()).toEqual([expect.stringContaining('Idle')]));
+  await user.click(within(holders).getByRole('button', { name: 'Done' }));
+  // Two conditions join with AND: no role is both unassigned and full access.
+  const privileged = await addFilter(words.privileged, user);
+  await user.click(within(privileged).getByRole('button', { name: 'Yes' }));
+  await waitFor(() => expect(nav()).toHaveLength(0));
+  expect(
+    screen.getByText(enUS.permissionAdmin.role.filteredEmpty),
+  ).toBeInTheDocument();
+  await user.keyboard('{Escape}');
+  expect(chipTexts()).toEqual([
+    `${words.holders} 0`,
+    `${words.privileged} Yes`,
+  ]);
+  await user.click(
+    screen.getByRole('button', {
+      name: `Remove filter: ${words.holders}: 0`,
+    }),
+  );
+  await waitFor(() => expect(nav()).toEqual([expect.stringContaining('Root')]));
 });

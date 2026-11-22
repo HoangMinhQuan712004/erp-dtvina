@@ -7,6 +7,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactElement,
@@ -203,32 +204,36 @@ export function useScenarioSwitches({
   );
 
   const group = asking?.scenario.group;
-  const dialog = (
-    <ConfirmAction
-      open={asking !== null}
-      busy={false}
-      title={t('notificationSettings.switch.lastTitle', {
-        channel: asking
-          ? t(`notificationSettings.channel.${asking.channel}`)
-          : '',
-        name: asking ? textOf(t, asking.scenario.name) : '',
-      })}
-      description={
-        <div className='grid gap-2'>
-          <p>{t('notificationSettings.switch.lastDescription')}</p>
-          {group === 'approval' || group === 'assignment' ? (
-            <p>{t('notificationSettings.switch.lastWorkStays')}</p>
-          ) : null}
-        </div>
-      }
-      confirmLabel={t('notificationSettings.switch.lastConfirm')}
-      onCancel={() => setAsking(null)}
-      onConfirm={() => {
-        if (asking) void save(asking.scenario, asking.channel, false, false);
-        setAsking(null);
-      }}
-    />
+  // Stable between renders, like `busy` and `change`: the matrix's rows and the drawer's outlet compare it.
+  const dialog = useMemo(
+    () => (
+      <ConfirmAction
+        open={asking !== null}
+        busy={false}
+        title={t('notificationSettings.switch.lastTitle', {
+          channel: asking
+            ? t(`notificationSettings.channel.${asking.channel}`)
+            : '',
+          name: asking ? textOf(t, asking.scenario.name) : '',
+        })}
+        description={
+          <div className='grid gap-2'>
+            <p>{t('notificationSettings.switch.lastDescription')}</p>
+            {group === 'approval' || group === 'assignment' ? (
+              <p>{t('notificationSettings.switch.lastWorkStays')}</p>
+            ) : null}
+          </div>
+        }
+        confirmLabel={t('notificationSettings.switch.lastConfirm')}
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          if (asking) void save(asking.scenario, asking.channel, false, false);
+          setAsking(null);
+        }}
+      />
+    ),
+    [asking, group, save, t],
   );
 
-  return { busy, change, dialog };
+  return useMemo(() => ({ busy, change, dialog }), [busy, change, dialog]);
 }

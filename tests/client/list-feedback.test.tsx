@@ -78,10 +78,10 @@ describe('shared table and card feedback', () => {
     await user.type(screen.getByLabelText('Camera filter'), 'missing');
     const status = screen.getByRole('status');
     expect(status.textContent).toBe(enUS.listFeedback.noResults);
-    expect(status.closest('td')).not.toBeNull();
+    // No rows: the feedback alone, without the column heads (owner's screenshot, 2026-11-22).
+    expect(status.closest('[data-slot="data-table-feedback"]')).not.toBeNull();
     expect(within(status).queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByRole('table')).toBeVisible();
-    expect(screen.getByRole('columnheader', { name: 'ID' })).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByLabelText('Camera filter')).toHaveValue('');
     expect(screen.getByRole('cell', { name: 'Camera' })).toBeVisible();
@@ -117,11 +117,11 @@ describe('shared table and card feedback', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       enUS.listFeedback.forbidden,
     );
-    expect(screen.getByRole('columnheader', { name: 'ID' })).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.queryByText('Private row')).not.toBeInTheDocument();
   });
 
-  it('keeps table structure and places each non-ready state in its body', async () => {
+  it('keeps the heads while loading and shows every other state without them, under the toolbar', async () => {
     const user = userEvent.setup();
     const columns: ColumnDef<{ id: string }>[] = [
       { accessorKey: 'id', header: 'ID' },
@@ -159,12 +159,21 @@ describe('shared table and card feedback', () => {
           onRetry={() => undefined}
         />,
       );
-      expect(screen.getByRole('table')).toBeVisible();
-      expect(screen.getByRole('columnheader', { name: 'ID' })).toBeVisible();
       expect(
         screen.getByRole('button', { name: 'Search tools' }),
       ).toBeVisible();
-      expect((await screen.findByRole(role)).closest('td')).not.toBeNull();
+      const feedback = await screen.findByRole(role);
+      if (state === 'loading') {
+        // Loading keeps the heads, so the columns do not jump when the rows arrive.
+        expect(screen.getByRole('columnheader', { name: 'ID' })).toBeVisible();
+        expect(feedback.closest('td')).not.toBeNull();
+      } else {
+        // No rows: no heads, so a table wider than its place neither scrolls sideways nor shows heads cut at the edge.
+        expect(screen.queryByRole('table')).not.toBeInTheDocument();
+        expect(
+          feedback.closest('[data-slot="data-table-feedback"]'),
+        ).not.toBeNull();
+      }
     }
 
     view.rerender(

@@ -6,12 +6,7 @@ import {
   ChevronsLeftIcon,
   ChevronsRightIcon,
 } from 'lucide-react';
-import {
-  useId,
-  type ComponentPropsWithoutRef,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import type { ComponentPropsWithoutRef, ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
 import {
@@ -31,12 +26,8 @@ import { cn } from 'cn';
 export interface DataTablePageBounds {
   readonly hasPrevious: boolean;
   readonly hasNext: boolean;
-  /** The count stopped at a cap: the foot reads "Page N" alone and "Last page" is off, with `lastPageHint` below. */
+  /** The count stopped at a cap: the foot reads "Page N" alone and "Last page" is off. */
   readonly countCapped?: boolean;
-  /** The left end's text in place of the row count, such as "More than 1,000 rows". */
-  readonly rowCountLabel?: ReactNode;
-  /** Why "Last page" is off, such as a suggestion to narrow the time range. */
-  readonly lastPageHint?: ReactNode;
 }
 
 export interface DataTablePaginationProps<
@@ -46,8 +37,6 @@ export interface DataTablePaginationProps<
   readonly pageSizeOptions?: readonly number[];
   /** Hide the "n of m selected" summary for tables without row selection. */
   readonly showSelectedCount?: boolean;
-  /** Show the number of rows at the left end; `DataTable` turns it off when its toolbar already gives a `summary`. */
-  readonly showRowCount?: boolean;
   readonly disabled?: boolean;
   /** The current query has no total yet: keep the controls' place but show no previous count. */
   readonly countPending?: boolean;
@@ -58,16 +47,16 @@ export interface DataTablePaginationProps<
 const DEFAULT_PAGE_SIZE_OPTIONS: readonly number[] = [10, 20, 30, 40, 50];
 
 /**
- * Pagination controls for a TanStack table: the row count (or the selection
- * while rows are selected), page size, current page, and
- * first/previous/next/last buttons. `DataTable` renders it
- * for you; use it directly when composing a table by hand.
+ * Pagination controls for a TanStack table: the selection while rows are selected, page size, current page, and
+ * first/previous/next/last buttons. `DataTable` renders it for you; use it directly when composing a table by hand.
+ *
+ * Application change (2026-11-22, docs/design/table.md "Số liệu trên trang danh sách"): the foot gives no number of
+ * rows, neither "N rows" nor "More than 1,000 rows"; a list shows no total of its records.
  */
 export function DataTablePagination<TData>({
   table,
   pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   showSelectedCount = true,
-  showRowCount = true,
   disabled = false,
   countPending = false,
   pageBounds,
@@ -75,19 +64,15 @@ export function DataTablePagination<TData>({
   ...props
 }: DataTablePaginationProps<TData>): ReactElement {
   const { t } = useTranslation();
-  const hintId = useId();
   const { pageIndex, pageSize } = table.getState().pagination;
   const pageCount = Math.max(table.getPageCount(), 1);
   const selected = table.getFilteredSelectedRowModel().rows.length;
   const total = table.getFilteredRowModel().rows.length;
-  // Every row the query matched, across pages: the server's `rowCount` with manual pagination, else the filtered rows.
-  const rowCount = table.getRowCount();
   const canPrevious = pageBounds
     ? pageBounds.hasPrevious
     : table.getCanPreviousPage();
   const canNext = pageBounds ? pageBounds.hasNext : table.getCanNextPage();
   const capped = pageBounds?.countCapped === true;
-  const lastHint = capped ? pageBounds?.lastPageHint : undefined;
   const options = pageSizeOptions.includes(pageSize)
     ? pageSizeOptions
     : [...pageSizeOptions, pageSize].sort((a, b) => a - b);
@@ -107,27 +92,14 @@ export function DataTablePagination<TData>({
         )}
         aria-hidden={countPending || undefined}
       >
-        {/* Application change (storage/ui-workflow/ui-redesign, audit.md "Phân trang"): the foot's left end gives the
-            number of rows, and the selection while rows are selected. */}
+        {/* Only the selection, while rows are selected; never the number of rows (table.md, 2026-11-22). */}
         {showSelectedCount && selected > 0
           ? t('dataTable.selectedCount', {
               defaultValue: '{{selected}} of {{total}} row(s) selected.',
               selected,
               total,
             })
-          : showRowCount
-            ? (pageBounds?.rowCountLabel ??
-              t('dataTable.totalRows', {
-                defaultValue: '{{count}} rows',
-                count: rowCount,
-              }))
-            : null}
-        {lastHint ? (
-          // Beside the count it explains, on the widths that show "Last page".
-          <p id={hintId} className='hidden text-xs whitespace-normal lg:block'>
-            {lastHint}
-          </p>
-        ) : null}
+          : null}
       </div>
       <div className='flex min-w-0 flex-wrap items-center justify-end gap-x-6 gap-y-3 lg:gap-x-8'>
         <div className='flex shrink-0 items-center gap-2'>
@@ -223,7 +195,6 @@ export function DataTablePagination<TData>({
             className='hidden lg:flex'
             onClick={() => table.setPageIndex(pageCount - 1)}
             disabled={disabled || !canNext || capped}
-            aria-describedby={lastHint ? hintId : undefined}
           >
             <span className='sr-only'>
               {t('dataTable.lastPage', { defaultValue: 'Go to last page' })}

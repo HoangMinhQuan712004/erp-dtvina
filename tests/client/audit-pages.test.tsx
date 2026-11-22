@@ -4,12 +4,13 @@ import {
   AuthorizationClient,
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { addFilter, chipTexts } from './filter-chips.js';
 import AuditEventDetail from '../../client/pages/settings/audit/event-detail.js';
 import AuditEventsPage from '../../client/pages/settings/audit/events.js';
 import AuditRetentionPage from '../../client/pages/settings/audit/retention.js';
@@ -176,21 +177,23 @@ afterEach(() => vi.unstubAllGlobals());
 describe('audit trail', () => {
   it('shows who did what, where and with what result, and opens the action details', async () => {
     const user = userEvent.setup();
-    const { table } = await renderEvents('/settings/audit/events', () =>
-      page([
-        event('e1'),
-        event('e2', {
-          category: 'admin',
-          subsystem: 'settings',
-          module: 'permissions',
-          action: 'permission.roleDelete',
-          objectType: 'role',
-          objectId: '398857502457858',
-          objectLabel: null,
-          result: 'denied',
-        }),
-        event('e3', { action: 'brandNew.thing', result: 'error' }),
-      ]),
+    const { table, lookups } = await renderEvents(
+      '/settings/audit/events',
+      () =>
+        page([
+          event('e1'),
+          event('e2', {
+            category: 'admin',
+            subsystem: 'settings',
+            module: 'permissions',
+            action: 'permission.roleDelete',
+            objectType: 'role',
+            objectId: '398857502457858',
+            objectLabel: null,
+            result: 'denied',
+          }),
+          event('e3', { action: 'brandNew.thing', result: 'error' }),
+        ]),
     );
     await within(table).findByText('Delete role');
     // Device, source and action type are in "Column settings" but hidden until shown (audit.md, "Bảng").
@@ -246,6 +249,12 @@ describe('audit trail', () => {
       within(table).queryByRole('button', { name: /sort menu/iu }),
     ).toBeNull();
 
+    // The unit tree answers last and redraws the cells with their tones; a click during that redraw lands on a cell
+    // already replaced, so let it arrive first.
+    await waitFor(() =>
+      expect(lookups.map((call) => call.path)).toContain('org/units'),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     await user.click(within(table).getAllByText('Sign in')[0]);
     const drawer = await screen.findByRole('dialog', {
       name: 'Action details',
@@ -279,32 +288,30 @@ describe('audit trail', () => {
       page([event('e1')]),
     );
     await within(table).findAllByText('Sign in');
+    // "Subsystem / module" is a field of the Filter menu now, and still the URL's `subsystem` or `module`.
+    const editor = await addFilter('Subsystem / module', user);
     await user.click(
-      screen.getByRole('combobox', { name: 'Subsystem / module' }),
-    );
-    await user.click(
-      await screen.findByRole('option', { name: 'System settings' }),
+      within(editor).getByRole('option', { name: 'System settings' }),
     );
     await waitFor(() => expect(calls.at(-1)?.subsystem).toBe('settings'));
+    expect(search().get('subsystem')).toBe('settings');
+    expect(search().get('filter')).toBeNull();
     expect(headers(table)).toContain('Module');
 
+    // One at a time: a module replaces the subsystem.
     await user.click(
-      screen.getByRole('combobox', {
-        name: 'Subsystem / module: System settings',
-      }),
-    );
-    await user.click(
-      await screen.findByRole('option', { name: 'Permissions' }),
+      within(editor).getByRole('option', { name: 'Permissions' }),
     );
     await waitFor(() => expect(calls.at(-1)?.module).toBe('permissions'));
     expect(calls.at(-1)?.subsystem).toBeUndefined();
     await waitFor(() => expect(headers(table)).not.toContain('Module'));
-    expect(
-      screen.getByRole('combobox', {
-        name: 'Subsystem / module: System settings › Permissions',
-      }),
-    ).toBeInTheDocument();
     expect(search().get('module')).toBe('permissions');
+    await user.keyboard('{Escape}');
+    // The condition is a chip; the button carries no count.
+    expect(chipTexts()).toEqual([
+      'Subsystem / module System settings › Permissions',
+    ]);
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
   });
 
   it('sends every filter, the search and the sort from the URL', async () => {
@@ -329,7 +336,6 @@ describe('audit trail', () => {
         filter,
         q: 'lan',
         module: 'permissions',
-        preset: 'denied',
         sort: 'actor',
         order: 'asc',
       })}`,
@@ -343,7 +349,6 @@ describe('audit trail', () => {
     expect({ ...query, from: undefined, to: undefined }).toEqual({
       pageSize: '50',
       module: 'permissions',
-      preset: 'denied',
       q: 'lan',
       actorIds: 'u1,u2',
       unitIds: 'd1',
@@ -360,26 +365,31 @@ describe('audit trail', () => {
     });
   });
 
-  it('toggles one stat tile at a time and sorts from the headers', async () => {
+  it('filters by result as a condition, removes it from its chip and sorts from the headers', async () => {
     const user = userEvent.setup();
     const { calls, table } = await renderEvents('/settings/audit/events', () =>
       page([event('e1')]),
     );
     await within(table).findAllByText('Sign in');
-    const tile = (name: RegExp) => screen.getByRole('button', { name });
-    await user.click(tile(/^Failed sign-ins/u));
-    await waitFor(() => expect(calls.at(-1)?.preset).toBe('failedSignIn'));
-    expect(tile(/^Failed sign-ins/u)).toHaveAttribute('aria-pressed', 'true');
-    await user.click(tile(/^Access denied/u));
-    await waitFor(() => expect(calls.at(-1)?.preset).toBe('denied'));
-    expect(tile(/^Failed sign-ins/u)).toHaveAttribute('aria-pressed', 'false');
-    // "Errors" is the result filter; it replaces the refusal shortcut, since the server reads one or the other.
-    await user.click(tile(/^Errors/u));
+    // No ready-made filters any more (owner, 2026-11-22): "Failed" is the result condition, like any other.
+    const editor = await addFilter('Result', user);
+    expect(within(editor).queryAllByRole('checkbox')).toHaveLength(0);
+    await user.click(within(editor).getByRole('option', { name: 'Failed' }));
     await waitFor(() => expect(calls.at(-1)?.results).toBe('error'));
+    await user.click(within(editor).getByRole('option', { name: 'Denied' }));
+    await waitFor(() => expect(calls.at(-1)?.results).toBe('error,denied'));
     expect(calls.at(-1)?.preset).toBeUndefined();
-    expect(tile(/^Access denied/u)).toHaveAttribute('aria-pressed', 'false');
-    await user.click(tile(/^Errors/u));
+    expect(search().get('preset')).toBeNull();
+    await user.click(within(editor).getByRole('button', { name: 'Done' }));
+    expect(chipTexts()).toEqual(['Result Failed, Denied']);
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Remove filter: Result: Failed, Denied',
+      }),
+    );
     await waitFor(() => expect(calls.at(-1)?.results).toBeUndefined());
+    // With no condition the chip row is gone.
+    expect(screen.queryByRole('list', { name: 'Filters in use' })).toBeNull();
 
     await user.click(
       within(table).getByRole('button', { name: /Performed by/u }),
@@ -396,59 +406,33 @@ describe('audit trail', () => {
     await waitFor(() => expect(calls.at(-1)?.sort).toBeUndefined());
   });
 
-  it('counts today, failed sign-ins, refusals and errors from the list endpoint, within the scope and range', async () => {
-    const user = userEvent.setup();
+  it('shows no figure tiles and asks for no counts; an old preset link becomes its conditions', async () => {
     const { statCalls, calls } = await renderEvents(
-      '/settings/audit/events?module=accounts',
-      (query) =>
-        query.pageSize !== '1'
-          ? page([event('e1')])
-          : query.preset === 'failedSignIn'
-            ? page([], { total: 1000, totalCapped: true })
-            : query.preset === 'denied'
-              ? page([], { total: 7 })
-              : query.results === 'error'
-                ? page([], { total: 0 })
-                : page([], { total: 42 }),
+      '/settings/audit/events?module=accounts&preset=failedSignIn',
+      () => page([event('e1')]),
     );
-    const strip = screen.getByRole('group', { name: 'Audit summary' });
     await waitFor(() =>
-      expect(
-        within(strip).getByRole('button', { name: /^Today/u }),
-      ).toHaveTextContent('42'),
+      expect(calls.at(-1)).toMatchObject({
+        results: 'denied',
+        actions: 'auth.signIn',
+        module: 'accounts',
+      }),
     );
-    // A capped count says so rather than passing 1,000 off as exact.
-    expect(
-      within(strip).getByRole('button', { name: /^Failed sign-ins/u }),
-    ).toHaveTextContent('1,000+');
-    expect(
-      within(strip).getByRole('button', { name: /^Access denied/u }),
-    ).toHaveTextContent('7');
-    expect(
-      within(strip).getByRole('button', { name: /^Errors/u }),
-    ).toHaveTextContent('Everything still kept');
-    // Each count is one row of the same endpoint, in the chosen module; "Today" from local midnight.
-    expect(statCalls.every((query) => query.module === 'accounts')).toBe(true);
-    const today = statCalls.find((query) => !query.preset && !query.results)!;
-    expect(new Date(today.from).getHours()).toBe(0);
-    expect(new Date(today.from).getDate()).toBe(new Date().getDate());
-
-    // "Today" filters the list to today, and pressing it again clears that.
-    await user.click(within(strip).getByRole('button', { name: /^Today/u }));
-    await waitFor(() =>
-      expect(JSON.parse(search().get('filter') ?? '[]')).toEqual([
-        { field: 'occurredAt', op: 'period', value: 'today' },
-      ]),
-    );
-    expect(new Date(calls.at(-1)!.from).getHours()).toBe(0);
-    // Within a range, the other figures count in it.
-    await waitFor(() =>
-      expect(
-        within(strip).getByRole('button', { name: /^Errors/u }),
-      ).toHaveTextContent('In the chosen time range'),
-    );
-    await user.click(within(strip).getByRole('button', { name: /^Today/u }));
-    await waitFor(() => expect(search().get('filter')).toBeNull());
+    expect(calls.at(-1)?.preset).toBeUndefined();
+    // The link is rewritten in place: the conditions on `filter`, no `preset`.
+    await waitFor(() => expect(search().get('preset')).toBeNull());
+    expect(JSON.parse(search().get('filter')!)).toEqual([
+      { field: 'actions', op: 'in', value: ['auth.signIn'] },
+      { field: 'result', op: 'in', value: ['denied'] },
+    ]);
+    // A working page has no figures (docs/design/table.md, "Số liệu trên trang danh sách").
+    expect(document.querySelector('[data-slot="stat-strip"]')).toBeNull();
+    expect(statCalls).toHaveLength(0);
+    expect(chipTexts()).toEqual([
+      'Subsystem / module System settings › Accounts and sign-in',
+      'Action Sign in',
+      'Result Denied',
+    ]);
   });
 
   it('offers "Me" in "Performed by", sent as @me', async () => {
@@ -457,8 +441,9 @@ describe('audit trail', () => {
       page([event('e1')]),
     );
     await within(table).findAllByText('Sign in');
-    await user.click(screen.getByRole('combobox', { name: 'Performed by' }));
-    await user.click(await screen.findByRole('option', { name: 'Me' }));
+    const editor = await addFilter('Performed by', user);
+    // "Me" leads the people.
+    await user.click(await within(editor).findByRole('option', { name: 'Me' }));
     await waitFor(() => expect(calls.at(-1)?.actorIds).toBe('@me'));
   });
 
@@ -469,9 +454,10 @@ describe('audit trail', () => {
       () => page([event('e1')]),
     );
     await within(table).findAllByText('Sign in');
-    await user.click(screen.getByRole('combobox', { name: 'Performed by' }));
+    const editor = await addFilter('Performed by', user);
     await user.type(
-      await screen.findByRole('combobox', { name: 'Search Performed by' }),
+      // The search box of the people list, first in the editor.
+      within(editor).getByRole('combobox'),
       'minh',
     );
     await waitFor(() =>
@@ -488,7 +474,12 @@ describe('audit trail', () => {
 
   it('explains an empty trail, and an empty filter with a way to clear it', async () => {
     const user = userEvent.setup();
-    await renderEvents('/settings/audit/events?preset=denied', () => page([]));
+    await renderEvents(
+      `/settings/audit/events?filter=${encodeURIComponent(
+        JSON.stringify([{ field: 'result', op: 'in', value: ['denied'] }]),
+      )}`,
+      () => page([]),
+    );
     expect(
       await screen.findByText('Nothing matches these filters'),
     ).toBeInTheDocument();
@@ -499,7 +490,10 @@ describe('audit trail', () => {
       within(empty).getByRole('button', { name: 'Clear filters' }),
     );
     expect(await screen.findByText('Nothing recorded yet')).toBeInTheDocument();
-    expect(search().get('preset')).toBeNull();
+    expect(search().get('filter')).toBeNull();
+    // One way to clear on the page while filtered: the chips' "Clear filters" and the empty state's own, never a
+    // third on the toolbar (owner's screenshot, 2026-11-22); no table heads over the empty state.
+    expect(screen.queryByRole('table')).toBeNull();
   });
 
   it('pages with the server cursors: next, previous and last', async () => {
@@ -522,7 +516,8 @@ describe('audit trail', () => {
     );
     await within(table).findAllByText('Sign in');
     expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
-    expect(screen.getByText('120 rows')).toBeInTheDocument();
+    // No number of rows in the foot (table.md, 2026-11-22).
+    expect(screen.queryByText('120 rows')).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Go to previous page' }),
     ).toBeDisabled();
@@ -550,18 +545,17 @@ describe('audit trail', () => {
     ).toBeDisabled();
   });
 
-  it('says "More than 1,000 rows" and turns off the last page when the count is capped', async () => {
+  it('reads "Page N" alone and turns off the last page when the count is capped, without a count or a hint', async () => {
     const { table } = await renderEvents('/settings/audit/events', () =>
       page([event('e1')], { nextCursor: 'n1', total: 1000, totalCapped: true }),
     );
     await within(table).findAllByText('Sign in');
-    expect(screen.getByText('More than 1,000 rows')).toBeInTheDocument();
+    expect(screen.queryByText(/More than/u)).toBeNull();
     expect(screen.getByText('Page 1')).toBeInTheDocument();
     const last = screen.getByRole('button', { name: 'Go to last page' });
     expect(last).toBeDisabled();
-    expect(last).toHaveAccessibleDescription(
-      'Choose a shorter time range to reach the last page.',
-    );
+    expect(last).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText(/shorter time range/u)).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Go to next page' }),
     ).toBeEnabled();
@@ -589,7 +583,7 @@ describe('audit trail', () => {
     await waitFor(() => expect(search().get('page')).toBeNull());
   });
 
-  it('puts "Subsystem / module" first in the phone filter sheet', async () => {
+  it('adds a filter the same way on a phone, from the field list, with nothing else on the toolbar', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: true,
       media: query,
@@ -616,16 +610,17 @@ describe('audit trail', () => {
       },
     );
     await screen.findAllByText('Sign in');
-    await user.click(screen.getByRole('button', { name: 'Filters' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Filters' });
-    const labels = [
-      ...sheet.querySelectorAll('[data-slot=data-table-filter] > span'),
-    ].map((node) => node.textContent);
-    // The shortcuts are the stat tiles above the list now, so the sheet holds the filters alone.
-    expect(labels).toEqual(['Subsystem / module']);
-    expect(
-      within(sheet).getByRole('combobox', { name: 'Subsystem / module' }),
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Filter' }));
+    const fields = await screen.findByRole('dialog', { name: 'Add a filter' });
+    // "Subsystem / module" leads the fields, then time and the person.
+    const options = within(fields)
+      .getAllByRole('option')
+      .map((node) => node.textContent);
+    expect(options.slice(0, 3)).toEqual([
+      'Subsystem / module',
+      'Time range',
+      'Performed by',
+    ]);
   });
 });
 

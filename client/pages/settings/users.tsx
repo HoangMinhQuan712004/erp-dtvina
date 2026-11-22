@@ -4,13 +4,18 @@ import { BackButton } from '#components/back-button';
 import { safeReturnTo } from '../../lib/return-to.js';
 import {
   readTableUrlState,
+  useTableFilterUrlState,
   useTableUrlState,
+  writeListQuery,
 } from '#hooks/use-table-url-state';
 import {
   DataTable,
   DataTableColumnHeader,
   DataTableSearch,
   type DataTableBulkAction,
+  type DataTableFilterField,
+  type FilterCondition,
+  serializeConditions,
 } from '#components/data-table';
 import type { ColumnDef, Row } from '@tanstack/react-table';
 import {
@@ -39,28 +44,11 @@ import {
   type ReactElement,
 } from 'react';
 import { Link, Outlet, useLocation, useResolvedPath } from 'react-router';
-import {
-  Building2,
-  CircleSlash,
-  LogIn,
-  Mail,
-  MailPlus,
-  UserCheck,
-  UserPlus,
-  Users,
-} from 'lucide-react';
+import { Mail, MailPlus, UserPlus, Users } from 'lucide-react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { StatTile } from '#components/stat-tile';
 import { EmptyState } from '#components/empty-state';
 import { RowActions } from '#components/row-actions';
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from '#components/ui/select';
 import { ConfirmAction, SettingsError } from './shared.js';
 import {
   BulkResultDialog,
@@ -82,7 +70,6 @@ import {
   refusalKey,
   rolesIn,
   type ErpUser,
-  type UsersSummary,
 } from './user-admin/model.js';
 import {
   LastActive,
@@ -108,6 +95,30 @@ const SORT_COLUMNS = [
   'lastSignInAt',
   'createdAt',
 ];
+
+/**
+ * The Filter menu's fields that `GET /api/erp/users` takes as parameters of its own (docs/design/table.md, "Lọc nâng
+ * cao"; the owner dropped presets on 2026-11-22): the account state, "no unit" and "never signed in". With no state
+ * condition the list keeps to active accounts: the disabled ones are the archive.
+ */
+const USER_FILTER_FIELDS = ['status', 'unit', 'signIn'] as const;
+
+/** What the Users list's presets of an older link stand for now. */
+const LEGACY_PRESETS: Readonly<Record<string, readonly FilterCondition[]>> = {
+  noUnit: [{ field: 'unit', op: 'in', value: ['none'] }],
+  neverSignedIn: [{ field: 'signIn', op: 'in', value: ['never'] }],
+  disabled: [{ field: 'status', op: 'in', value: ['disabled'] }],
+  withDisabled: [{ field: 'status', op: 'in', value: ['enabled', 'disabled'] }],
+};
+
+/** The first value of a choice condition on `name`, or every value. */
+function choicesOf(
+  conditions: readonly FilterCondition[],
+  name: string,
+): readonly string[] {
+  const value = conditions.find((item) => item.field === name)?.value;
+  return Array.isArray(value) ? (value as readonly string[]) : [];
+}
 
 type SingleAction = 'disable' | 'enable' | 'revokeSessions';
 
@@ -280,9 +291,11 @@ type Dialog =
 
 /**
  * System settings → Người dùng (redo 2026-11-21, storage/ui-workflow/redo-users-permissions/design.md): the module
- * header with four figures that filter the list, the person rows (UX review F4), bulk actions on selected rows (F2),
- * deletion by the "never used" policy (F1) and the profile as a child page (F5). Disabled accounts are the archive and
- * stay out of the default view; the "Active" tile is that default filter.
+ * header, the person rows (UX review F4), bulk actions on selected rows (F2), deletion by the "never used" policy (F1)
+ * and the profile as a child page (F5). Disabled accounts are the archive and stay out of the default view.
+ *
+ * No figures over the list (docs/design/table.md, "Số liệu trên trang danh sách", 2026-11-22): the four filter tiles
+ * became fields of the "Filter" menu (`USER_FILTER_FIELDS`), the state of each account is its badge on the row.
  */
 export default function UsersPage(): ReactElement {
   const { t, i18n } = useTranslation();
@@ -304,9 +317,58 @@ export default function UsersPage(): ReactElement {
   const returnTo = safeReturnTo(params.get('returnTo'));
   const roleScope = params.get('roleScope') ?? '';
   const role = params.get('role') ?? '';
-  const status = params.get('status') ?? 'enabled';
-  const unitFilter = params.get('unit') === 'none' ? 'none' : '';
-  const signInFilter = params.get('signIn') === 'never' ? 'never' : '';
+  const ownFields = useMemo<DataTableFilterField[]>(
+    () => [
+      {
+        name: 'status',
+        label: t('userAdmin.filters.status'),
+        kind: 'string',
+        options: [
+          { value: 'enabled', label: t('userAdmin.filters.enabled') },
+          { value: 'disabled', label: t('userAdmin.filters.disabled') },
+        ],
+        operators: ['in'],
+      },
+      {
+        name: 'unit',
+        label: t('userAdmin.filters.unit'),
+        kind: 'string',
+        options: [{ value: 'none', label: t('userAdmin.filters.noUnit') }],
+        operators: ['in'],
+        maxChoices: 1,
+      },
+      {
+        name: 'signIn',
+        label: t('userAdmin.filters.signIn'),
+        kind: 'string',
+        options: [
+          { value: 'never', label: t('userAdmin.filters.neverSignedIn') },
+        ],
+        operators: ['in'],
+        maxChoices: 1,
+      },
+    ],
+    [t],
+  );
+  const filter = useTableFilterUrlState({
+    fields: ownFields,
+    legacyPresets: { conditions: LEGACY_PRESETS },
+  });
+  const statuses = choicesOf(filter.conditions, 'status');
+  // Without a state condition the list shows active accounts; both states drop the parameter.
+  const remoteFilters: Record<string, string> = {
+    ...(statuses.length === 0
+      ? { status: 'enabled' }
+      : statuses.length === 1
+        ? { status: statuses[0] }
+        : {}),
+    ...(choicesOf(filter.conditions, 'unit').includes('none')
+      ? { unit: 'none' }
+      : {}),
+    ...(choicesOf(filter.conditions, 'signIn').includes('never')
+      ? { signIn: 'never' }
+      : {}),
+  };
   const query = params.get('q') ?? '';
   const { paginationState, sortingState } = readTableUrlState(params, {
     defaultPageSize: 20,
@@ -334,9 +396,7 @@ export default function UsersPage(): ReactElement {
     page: String(page),
     pageSize: String(pageSize),
     ...(query ? { q: query } : {}),
-    ...(status !== 'all' ? { status } : {}),
-    ...(unitFilter ? { unit: unitFilter } : {}),
-    ...(signInFilter ? { signIn: signInFilter } : {}),
+    ...remoteFilters,
     ...(roleScope ? { roleScope } : {}),
     ...(role ? { role } : {}),
     ...(sortingState[0]
@@ -353,10 +413,6 @@ export default function UsersPage(): ReactElement {
     data: readonly ErpUser[];
     meta: { total: number };
   }>(requestPath, { keepPreviousData: true, active });
-  const summary = useSettingsData<{ data: UsersSummary }>('erp/users/summary', {
-    keepPreviousData: true,
-    active,
-  });
   const hasCurrentResponse = request.path === requestPath;
   const tableState = useTableUrlState({
     active,
@@ -372,18 +428,12 @@ export default function UsersPage(): ReactElement {
   const clearFilters = () =>
     setFilter({
       q: undefined,
-      status: undefined,
-      unit: undefined,
-      signIn: undefined,
+      filter: undefined,
       roleScope: undefined,
       role: undefined,
     });
   const refreshUsers = request.reload;
-  const refreshSummary = summary.reload;
-  const reload = useCallback(() => {
-    refreshUsers();
-    refreshSummary();
-  }, [refreshUsers, refreshSummary]);
+  const reload = useCallback(() => refreshUsers(), [refreshUsers]);
   const canCreate = useUserPermission('create');
   // "Mời" (2026-11-21): the Users plugin's `invite` action, which its invitation routes check again.
   const canInvite = useUserPermission('invite');
@@ -415,8 +465,7 @@ export default function UsersPage(): ReactElement {
   const canRoleAssign = useRolePermission('assign');
   const rows = request.data?.data ?? [];
   const filtered =
-    Boolean(query || roleScope || role || unitFilter || signInFilter) ||
-    status !== 'enabled';
+    Boolean(query || roleScope || role) || filter.conditions.length > 0;
   const listState = resolveListState(
     {
       data: hasCurrentResponse ? request.data : undefined,
@@ -613,6 +662,48 @@ export default function UsersPage(): ReactElement {
     !roleChoices.some((option) => option.value === selectedRole)
   )
     roleChoices.push({ value: selectedRole, label: role });
+  // The role is a field of the Filter menu too (docs/design/table.md, "Lọc nâng cao", 2026-11-22). It stays on the URL
+  // as `roleScope` and `role`, which other pages link with; one role at a time, as `GET /api/erp/users` takes one.
+  const tableFields: DataTableFilterField[] = [
+    ...ownFields,
+    {
+      name: 'role',
+      label: t('userAdmin.filters.role'),
+      kind: 'string',
+      options: roleChoices,
+      operators: ['in'],
+      maxChoices: 1,
+    },
+  ];
+  const tableConditions: FilterCondition[] = [
+    ...filter.conditions,
+    ...(selectedRole === 'all'
+      ? []
+      : [{ field: 'role', op: 'in' as const, value: [selectedRole] }]),
+  ];
+  // One history entry for the role and the other conditions together, as "Clear all" changes both.
+  const setTableConditions = (next: readonly FilterCondition[]) => {
+    const [scope, key] = choicesOf(next, 'role')[0]
+      ? (JSON.parse(choicesOf(next, 'role')[0]) as [string, string])
+      : [];
+    const own = serializeConditions(
+      next.filter((item) =>
+        (USER_FILTER_FIELDS as readonly string[]).includes(item.field),
+      ),
+    );
+    writeListQuery(setParams, (result) => {
+      result.delete('page');
+      if (own) result.set('filter', own);
+      else result.delete('filter');
+      if (scope && key) {
+        result.set('roleScope', scope);
+        result.set('role', key);
+      } else {
+        result.delete('roleScope');
+        result.delete('role');
+      }
+    });
+  };
 
   const columns = useMemo<ColumnDef<ErpUser>[]>(
     () => [
@@ -772,16 +863,6 @@ export default function UsersPage(): ReactElement {
     [t, i18n.language, reload, roles.title, unitTone, roleTone, selfId],
   );
 
-  const figures = summary.data?.data;
-  const toggle =
-    (key: 'status' | 'unit' | 'signIn', value: string) =>
-    (pressed: boolean) => {
-      if (key === 'status')
-        setFilter({
-          status: pressed ? (value === 'enabled' ? undefined : value) : 'all',
-        });
-      else setFilter({ [key]: pressed ? value : undefined });
-    };
   const create = canCreate
     ? {
         label: t('settings.newUser'),
@@ -791,13 +872,14 @@ export default function UsersPage(): ReactElement {
     : undefined;
   const filterNames = [
     query ? t('userAdmin.filters.search', { q: query }) : null,
-    status === 'disabled'
-      ? t('userAdmin.stats.disabled')
-      : status === 'all'
-        ? null
-        : t('userAdmin.stats.active'),
-    unitFilter ? t('userAdmin.stats.noUnit') : null,
-    signInFilter ? t('userAdmin.stats.neverSignedIn') : null,
+    ...filter.conditions.flatMap((condition) => {
+      const field = ownFields.find((entry) => entry.name === condition.field);
+      return choicesOf([condition], condition.field).map(
+        (value) =>
+          field?.options?.find((option) => option.value === value)?.label ??
+          value,
+      );
+    }),
     role
       ? (roleChoices.find((item) => item.value === selectedRole)?.label ?? role)
       : null,
@@ -862,14 +944,7 @@ export default function UsersPage(): ReactElement {
           icon={Users}
           tone='blue'
           title={t('settings.users')}
-          description={
-            figures
-              ? t('userAdmin.list.description', {
-                  total: figures.total,
-                  week: figures.createdThisWeek,
-                })
-              : t('settings.usersDescription')
-          }
+          description={t('settings.usersDescription')}
           primaryAction={create}
           actions={
             canInvite ? (
@@ -908,52 +983,7 @@ export default function UsersPage(): ReactElement {
               </>
             ) : undefined
           }
-          stats={
-            <>
-              <StatTile
-                icon={UserCheck}
-                tone='green'
-                label={t('userAdmin.stats.active')}
-                value={figures?.enabled ?? '–'}
-                hint={
-                  figures
-                    ? t('userAdmin.stats.activeHint', { total: figures.total })
-                    : undefined
-                }
-                pressed={status === 'enabled'}
-                onPressedChange={toggle('status', 'enabled')}
-              />
-              <StatTile
-                icon={Building2}
-                tone='teal'
-                label={t('userAdmin.stats.noUnit')}
-                value={figures?.withoutUnit ?? '–'}
-                hint={t('userAdmin.stats.noUnitHint')}
-                pressed={Boolean(unitFilter)}
-                onPressedChange={toggle('unit', 'none')}
-              />
-              <StatTile
-                icon={LogIn}
-                tone='amber'
-                label={t('userAdmin.stats.neverSignedIn')}
-                value={figures?.neverSignedIn ?? '–'}
-                hint={t('userAdmin.stats.neverSignedInHint')}
-                pressed={Boolean(signInFilter)}
-                onPressedChange={toggle('signIn', 'never')}
-              />
-              <StatTile
-                icon={CircleSlash}
-                tone='rose'
-                label={t('userAdmin.stats.disabled')}
-                value={figures?.disabled ?? '–'}
-                hint={t('userAdmin.stats.disabledHint')}
-                pressed={status === 'disabled'}
-                onPressedChange={toggle('status', 'disabled')}
-              />
-            </>
-          }
         />
-        <SettingsError error={summary.error} retry={summary.reload} />
         <SettingsError error={options.error} retry={options.reload} />
         {Boolean(role) !== Boolean(roleScope) ? (
           // A link with only half of the role filter: say so rather than quietly dropping it.
@@ -1003,42 +1033,11 @@ export default function UsersPage(): ReactElement {
               />
             </div>
           }
-          filters={
-            <Select
-              items={[
-                { value: 'all', label: t('settings.allRoles') },
-                ...roleChoices,
-              ]}
-              value={selectedRole}
-              onValueChange={(value) => {
-                if (!value) return;
-                if (value === 'all')
-                  setFilter({ roleScope: undefined, role: undefined });
-                else {
-                  const [scope, key] = JSON.parse(String(value)) as [
-                    string,
-                    string,
-                  ];
-                  setFilter({ roleScope: scope, role: key });
-                }
-              }}
-            >
-              <SelectTrigger aria-label={t('settings.roleFilter')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width)'>
-                {[
-                  { value: 'all', label: t('settings.allRoles') },
-                  ...roleChoices,
-                ].map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          }
-          filterCount={role ? 1 : 0}
+          conditions={{
+            fields: tableFields,
+            value: tableConditions,
+            onChange: setTableConditions,
+          }}
           filtered={filtered}
           emptyState={
             <EmptyState

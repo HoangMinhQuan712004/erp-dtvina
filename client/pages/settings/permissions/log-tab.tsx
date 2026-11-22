@@ -1,7 +1,8 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo, type ReactElement } from 'react';
 
-import { DatePicker } from '#components/date-picker';
+import { usePeriodPresets } from '#components/data-table';
+import { DateRangeField } from '#components/date-range-panel';
 import { Button } from '#components/ui/button';
 import {
   Select,
@@ -25,7 +26,7 @@ import { TrailList } from './trail.js';
 /**
  * Nhật ký đổi quyền (permissions.md, mục 7): every role change, assignment and organisation change that moves
  * permissions, newest first. Filters live in the address (`logRole`, `from`, `to`) like the audit page's; dates use
- * the shared `DatePicker`, as the audit page does.
+ * the shared `DateRangeField`, the advanced filter's range panel.
  */
 export function LogTab({ params, safeGo }: PageControls): ReactElement {
   const { t } = useTranslation();
@@ -34,6 +35,7 @@ export function LogTab({ params, safeGo }: PageControls): ReactElement {
   const title = useTitle();
   const roles = useRoles();
   const catalog = useCatalog();
+  const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
   const role = params.get('logRole') ?? '';
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
@@ -83,15 +85,18 @@ export function LogTab({ params, safeGo }: PageControls): ReactElement {
             ))}
           </SelectContent>
         </Select>
-        {(['from', 'to'] as const).map((name) => (
-          <DatePicker
-            key={name}
-            className='w-full sm:w-44'
-            label={t(`permissionAdmin.trail.${name}`)}
-            value={name === 'from' ? from : to}
-            onChange={(next) => safeGo({ [name]: next || undefined })}
-          />
-        ))}
+        {/* The day range of every page with a calendar (date-range-panel.tsx, 2026-11-22): ready-made ranges, typed
+            dd/mm/yyyy and two months, in one field instead of a "From" and a "To". */}
+        <DateRangeField
+          className='w-full sm:w-64'
+          label={t('permissionAdmin.trail.range')}
+          from={from}
+          to={to}
+          presets={presets}
+          onChange={(start, end) =>
+            safeGo({ from: start || undefined, to: end || undefined })
+          }
+        />
         {filtered ? (
           <Button
             variant='ghost'

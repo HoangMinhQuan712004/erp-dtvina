@@ -16,7 +16,6 @@ import {
   type ReactNode,
 } from 'react';
 import { Link } from 'react-router';
-import { cn } from 'cn';
 
 import { IconTile } from '#components/icon-tile';
 import { Button } from '#components/ui/button';
@@ -231,10 +230,8 @@ function ModuleTier({
       data-slot='phone-navigation'
       data-tier='module'
       data-module-key={module.key}
-      className={cn(
-        TIER,
-        'motion-safe:animate-in motion-safe:duration-150 motion-safe:fade-in-0 motion-safe:slide-in-from-right-4',
-      )}
+      // Application change (owner, 2026-11-22): a module's menu appears at once, without sliding in, as on the desktop.
+      className={TIER}
     >
       <TierHeader>
         <Button

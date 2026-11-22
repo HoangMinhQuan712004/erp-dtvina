@@ -1,0 +1,355 @@
+/* eslint-disable react-refresh/only-export-components -- the drawer's size hook and its two controls belong together */
+import { useTranslation } from '@nocobase/i18n/client';
+import { Maximize2, Minimize2 } from 'lucide-react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactElement,
+} from 'react';
+
+import { Button } from '#components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
+import { useDrawerSettings } from '#hooks/use-drawer-settings';
+import { cn } from 'cn';
+
+/**
+ * A resizable right-hand drawer (docs/design/drawer.md, "Co giãn"; .agents/rules/components.md#route-drawer). The
+ * drawer's left edge drags; the narrowest is the drawer's own default width (its `className`, measured), the widest is
+ * the viewport minus `DRAWER_GUTTER`, so a strip of the page behind always shows. Below `PHONE_WIDTH` the drawer takes
+ * the whole width as before and nothing is resizable. Every drawer can also open to the whole content area with the
+ * icon button in its top left corner (owner, 2026-11-22; drawer.md "Co giãn" item 9). Both are kept per person and kind
+ * of drawer.
+ *
+ * shadcn's Resizable is made for panes laid side by side inside a page, not for a modal panel on the viewport's edge,
+ * so the handle is a separator of the drawer's own (drawer.md, "Tham chiếu").
+ */
+export const DRAWER_GUTTER = 240;
+export const DRAWER_KEY_STEP = 32;
+export const PHONE_WIDTH = 640;
+
+function subscribeToResize(notify: () => void): () => void {
+  window.addEventListener('resize', notify);
+  return () => window.removeEventListener('resize', notify);
+}
+
+const viewportWidth = () => window.innerWidth;
+
+/** The viewport's width, following resizes. */
+function useViewportWidth(): number {
+  return useSyncExternalStore(subscribeToResize, viewportWidth, () => 1440);
+}
+
+/**
+ * The width the drawer's classes give it, read with this module's inline sizes taken off for the reading. Transitions
+ * are switched off while reading: a panel still transitioning reports its width part way (the 761px read for a
+ * 1024px drawer on 2026-11-22).
+ */
+function naturalWidth(popup: HTMLElement): number {
+  const { style } = popup;
+  const kept = [
+    'transition',
+    'max-width',
+    'width',
+    'top',
+    'left',
+    'height',
+    'max-height',
+  ].map((name) => [name, style.getPropertyValue(name)] as const);
+  for (const [name] of kept) style.removeProperty(name);
+  style.setProperty('transition', 'none');
+  const width = Math.round(popup.getBoundingClientRect().width);
+  style.removeProperty('transition');
+  for (const [name, value] of kept) if (value) style.setProperty(name, value);
+  return width;
+}
+
+/** Where the application's content area is: everything but the navigation and the header. */
+function contentArea(): DOMRect | undefined {
+  const main =
+    document.querySelector<HTMLElement>('[data-slot="app-content"]') ??
+    document.querySelector<HTMLElement>('main');
+  return main?.getBoundingClientRect();
+}
+
+export interface DrawerSize {
+  /** Inline sizes for the drawer panel. */
+  readonly style: CSSProperties | undefined;
+  /** False on a phone, and while the drawer fills the content area. */
+  readonly resizable: boolean;
+  readonly expanded: boolean;
+  readonly expandable: boolean;
+  readonly width: number;
+  readonly minWidth: number;
+  readonly maxWidth: number;
+  readonly dragging: boolean;
+  readonly setWidth: (width: number | null) => void;
+  readonly setDragging: (dragging: boolean) => void;
+  /** The panel, which a drag sizes directly, frame by frame, without rendering the drawer (drawer.md, "Hết khựng"). */
+  readonly panel: HTMLElement | null;
+  readonly toggleExpanded: () => void;
+  /** Put on the drawer panel as a ref: the panel mounts after the frame, in a portal. */
+  readonly attach: (node: HTMLElement | null) => void;
+}
+
+export function useDrawerSize({
+  enabled,
+  resizeKey,
+  expandable = true,
+  className,
+}: {
+  /** True for a drawer; a dialog keeps its size. */
+  readonly enabled: boolean;
+  /** The fixed key its width is kept under; without one the width lasts for this opening. */
+  readonly resizeKey?: string;
+  /** False keeps the drawer from opening to the whole content area; every drawer may by default. */
+  readonly expandable?: boolean;
+  /** The drawer's own classes, which set its default width: measured again when they change. */
+  readonly className?: string;
+}): DrawerSize {
+  const viewport = useViewportWidth();
+  const phone = viewport < PHONE_WIDTH;
+  const { settings, save } = useDrawerSettings(
+    enabled && resizeKey ? resizeKey : null,
+  );
+  const [defaultWidth, setDefaultWidth] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [area, setArea] = useState<DOMRect | undefined>(undefined);
+  const expanded =
+    enabled && expandable && !phone && Boolean(settings?.expanded);
+
+  const [node, setNode] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!enabled || !node) return;
+    // The default width is the panel's class width, readable only from the mounted panel.
+    // eslint-disable-next-line react-hooks/set-state-in-effect, @eslint-react/set-state-in-effect -- a DOM measurement
+    setDefaultWidth(naturalWidth(node));
+  }, [enabled, node, viewport, className, phone]);
+
+  // The content area moves when the sidebar opens or closes, as well as with the window.
+  useLayoutEffect(() => {
+    if (!expanded) return;
+    const measure = () => setArea(contentArea());
+    // eslint-disable-next-line @eslint-react/set-state-in-effect -- a DOM measurement, as above
+    measure();
+    const main =
+      document.querySelector('[data-slot="app-content"]') ??
+      document.querySelector('main');
+    if (!main || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(main);
+    return () => observer.disconnect();
+  }, [expanded, viewport]);
+
+  const minWidth = defaultWidth;
+  const maxWidth = Math.max(minWidth, viewport - DRAWER_GUTTER);
+  const clamp = useCallback(
+    (value: number) =>
+      Math.round(Math.min(maxWidth, Math.max(minWidth, value))),
+    [maxWidth, minWidth],
+  );
+  const stored = settings?.width;
+  const width = clamp(stored ?? minWidth);
+
+  const setWidth = useCallback(
+    (next: number | null) => {
+      const value = next === null ? null : clamp(next);
+      save({
+        ...settings,
+        // The default is no setting: a drawer whose default changes in the code follows it.
+        width: value === null || value <= minWidth ? undefined : value,
+      });
+    },
+    [clamp, minWidth, save, settings],
+  );
+  const toggleExpanded = useCallback(
+    () => save({ ...settings, expanded: !settings?.expanded }),
+    [save, settings],
+  );
+
+  let style: CSSProperties | undefined;
+  if (enabled && !phone) {
+    if (expanded && area)
+      style = {
+        top: area.top,
+        left: area.left,
+        width: area.width,
+        height: area.height,
+        maxWidth: 'none',
+        maxHeight: 'none',
+      };
+    else if (width > minWidth && minWidth > 0) style = { maxWidth: width };
+  }
+  return {
+    style,
+    resizable: enabled && !phone && !expanded,
+    expanded,
+    expandable: enabled && expandable && !phone,
+    width,
+    minWidth,
+    maxWidth,
+    dragging,
+    setWidth,
+    setDragging,
+    toggleExpanded,
+    attach: setNode,
+    panel: node,
+  };
+}
+
+/**
+ * The drawer's left edge: drag it, double-click it for the default width, or focus it and use the arrow keys, Home,
+ * End and Enter. A thin `primary` line shows while it is pointed at, focused or dragged; nothing else is drawn on it.
+ */
+export function DrawerResizeHandle({
+  size,
+}: {
+  readonly size: DrawerSize;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const startRef = useRef<{
+    x: number;
+    width: number;
+    latest: number;
+    /** The panel's inline max-width when the drag began, put back when it ends without a change. */
+    inline: string;
+  } | null>(null);
+  if (!size.resizable) return null;
+  const end = (event: PointerEvent<HTMLDivElement>, commit: boolean) => {
+    const drag = startRef.current;
+    if (!drag) return;
+    startRef.current = null;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId))
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    document.documentElement.style.removeProperty('cursor');
+    document.documentElement.style.removeProperty('user-select');
+    size.setDragging(false);
+    // Saved once, when the pointer is let go, not at every step of the drag. The render that follows sets the same
+    // inline width the drag left.
+    if (commit && drag.latest !== drag.width) size.setWidth(drag.latest);
+    else {
+      const panel = event.currentTarget.parentElement;
+      if (panel) panel.style.maxWidth = drag.inline;
+      event.currentTarget.setAttribute('aria-valuenow', String(drag.width));
+    }
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const next =
+      event.key === 'ArrowLeft'
+        ? size.width + DRAWER_KEY_STEP
+        : event.key === 'ArrowRight'
+          ? size.width - DRAWER_KEY_STEP
+          : event.key === 'Home'
+            ? size.minWidth
+            : event.key === 'End'
+              ? size.maxWidth
+              : event.key === 'Enter'
+                ? null
+                : undefined;
+    if (next === undefined) return;
+    event.preventDefault();
+    size.setWidth(next);
+  };
+  return (
+    <div
+      role='separator'
+      aria-orientation='vertical'
+      aria-label={t('drawer.resize')}
+      aria-valuemin={size.minWidth}
+      aria-valuemax={size.maxWidth}
+      aria-valuenow={size.width}
+      tabIndex={0}
+      data-slot='drawer-resize-handle'
+      data-dragging={size.dragging ? '' : undefined}
+      className={cn(
+        // 12px under a mouse and 44px under a finger, half outside the drawer's edge and half over its padding, so it
+        // never covers the scrollbar or a button (drawer.md, "Co giãn" item 2).
+        'absolute inset-y-0 left-0 z-10 w-3 -translate-x-1/2 cursor-col-resize touch-none outline-none pointer-coarse:w-11',
+        'before:pointer-events-none before:absolute before:inset-y-0 before:left-1/2 before:w-0.5 before:-translate-x-1/2 before:bg-primary before:opacity-0 before:transition-opacity',
+        'hover:before:opacity-100 focus-visible:before:opacity-100 data-dragging:before:opacity-100',
+      )}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        startRef.current = {
+          x: event.clientX,
+          width: size.width,
+          latest: size.width,
+          inline: event.currentTarget.parentElement?.style.maxWidth ?? '',
+        };
+        document.documentElement.style.cursor = 'col-resize';
+        document.documentElement.style.userSelect = 'none';
+        size.setDragging(true);
+      }}
+      onPointerMove={(event) => {
+        const drag = startRef.current;
+        if (!drag) return;
+        // Dragging the left edge leftwards widens the drawer.
+        const next = Math.round(
+          Math.min(
+            size.maxWidth,
+            Math.max(size.minWidth, drag.width + drag.x - event.clientX),
+          ),
+        );
+        drag.latest = next;
+        // Written straight onto the panel: the edge follows the pointer in the same frame, and neither the drawer nor
+        // what it holds renders while it moves (2026-11-22: a render per step left the edge 19-93px behind).
+        // The handle is the panel's own child.
+        const panel = event.currentTarget.parentElement;
+        if (panel)
+          panel.style.maxWidth = next > size.minWidth ? `${next}px` : '';
+        event.currentTarget.setAttribute('aria-valuenow', String(next));
+      }}
+      onPointerUp={(event) => end(event, true)}
+      onPointerCancel={(event) => end(event, false)}
+      onLostPointerCapture={(event) => end(event, true)}
+      onDoubleClick={() => size.setWidth(null)}
+      onKeyDown={onKeyDown}
+    />
+  );
+}
+
+/**
+ * "Expand to full size" and "Collapse" in the drawer's top left corner (owner, 2026-11-22): an icon of two arrows
+ * pointing out, then in. Clear of the resize edge and of the title, 44px under a finger; not on a phone, where the
+ * drawer is already the whole screen.
+ */
+export function DrawerExpandButton({
+  size,
+}: {
+  readonly size: DrawerSize;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (!size.expandable) return null;
+  const label = size.expanded ? t('drawer.collapse') : t('drawer.expand');
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            data-slot='drawer-expand'
+            className='absolute top-2 left-4 pointer-coarse:left-6 pointer-coarse:size-11'
+            aria-label={label}
+            aria-pressed={size.expanded}
+            onClick={size.toggleExpanded}
+          />
+        }
+      >
+        {size.expanded ? <Minimize2 /> : <Maximize2 />}
+      </TooltipTrigger>
+      <TooltipContent side='bottom'>{label}</TooltipContent>
+    </Tooltip>
+  );
+}

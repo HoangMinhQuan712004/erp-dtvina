@@ -80,6 +80,11 @@ describe('default Foundation integration', () => {
         'settingsSystem',
         [
           ['auditManagement', '/settings/audit/events'],
+          ['numberingSettings', '/settings/numbering'],
+          ['processManagement', '/settings/process/definitions'],
+          ['notificationManagement', '/settings/notifications/types'],
+          ['excelAdmin', '/settings/excel'],
+          ['backgroundJobs', '/settings/background-jobs'],
           ['databaseExplorer', '/settings/database-explorer'],
           ['capabilityGuide', '/settings/capabilities'],
         ],

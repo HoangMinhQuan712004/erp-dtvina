@@ -210,6 +210,18 @@ describe('application shell', () => {
     ).toHaveAttribute('aria-current', 'true');
   });
 
+  it('shows a module menu at once, without animating the sidebar width or sliding its labels', async () => {
+    renderApplication('/orders', true, [ordersModule()]);
+    expect(await screen.findByText('Orders layout')).toBeVisible();
+    // The owner (2026-11-22): no motion when a module opens (.agents/rules/shell.md, "No sidebar motion").
+    const wrapper = document.querySelector('[data-slot="sidebar-wrapper"]');
+    expect(wrapper).toHaveClass(
+      '**:data-[slot=sidebar-gap]:transition-none',
+      '**:data-[slot=sidebar-container]:transition-none',
+      '**:data-[sidebar=group-label]:transition-none',
+    );
+  });
+
   it('collapses the module sidebar to the rail and expands it again', async () => {
     renderApplication('/orders', true, [ordersModule()]);
 

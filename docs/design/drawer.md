@@ -1,7 +1,7 @@
 # Ngăn bên phải: mở bản ghi và co giãn
 
-Trạng thái: chủ dự án đồng ý hướng (2026-11-22), chốt ngăn là trang của bản ghi chứng từ và danh mục; các chi tiết
-khác đang bàn, chưa làm. Chưa có mục nào được "làm đi".
+Trạng thái: chủ dự án "làm đi" (2026-11-22). Đã làm cả bốn phần: hết khựng, co giãn, các module mở bản ghi bằng ngăn,
+ngăn của chứng từ và danh mục. Chỗ lệch so với thiết kế ghi ở [Đã làm và chỗ lệch](#đã-làm-và-chỗ-lệch-2026-11-22).
 
 Bối cảnh: chủ dự án thích cách trang Thông báo › Loại thông báo mở một bản ghi: bấm một dòng thì một ngăn trượt từ mép
 phải vào, cao hết màn hình, trang phía sau mờ đi và vẫn thấy được. Muốn giữ đúng cách đó, thêm co giãn được, và cho các
@@ -48,9 +48,22 @@ thật bằng chuột và bàn phím; ba mẫu sau chỉ đọc hướng dẫn v
    rộng (`xl:`). Khi co giãn được, cách chia cột phải theo bề rộng ngăn (container query), nên kéo ngăn rộng ra là thấy
    hai cột, kéo hẹp lại là về một cột.
 8. **Điện thoại** (dưới 640px): ngăn chiếm hết bề ngang như hôm nay, không có mép kéo.
-9. **Giữ nguyên phần còn lại**: trượt từ phải vào, trang phía sau mờ và không bấm được, bấm ra ngoài hoặc Esc là đóng,
-   địa chỉ trang đổi theo bản ghi đang mở, nút quay lại của trình duyệt đóng ngăn, ngăn sửa hay xác nhận mở chồng lên
-   ngăn ([overlay](../../.agents/skills/nocobase-app-development/references/frontend/references/overlay.md)).
+9. **Nút phóng hết cỡ ở mọi ngăn** (chủ dự án chốt 2026-11-22, cả các module Cài đặt hệ thống): một nút chỉ có icon ở
+   góc trên bên trái của ngăn, trước tiêu đề. Icon là hai mũi tên ở hai góc đối nhau hướng ra ngoài (`Maximize2`); bấm thì
+   ngăn phóng hết vùng nội dung của app (thanh điều hướng và thanh trên vẫn còn). Khi đang hết cỡ icon đổi thành hai mũi
+   tên hướng vào nhau (`Minimize2`), bấm thì về bề rộng trước đó. Nút có `aria-label` và tooltip "Mở rộng hết cỡ" / "Thu
+   về", `aria-pressed` theo trạng thái, chỗ bấm 44px khi cảm ứng, không đè lên mép kéo hay tiêu đề. Chế độ hết cỡ nhớ theo
+   người và loại ngăn như bề rộng. Trên điện thoại không có nút.
+10. **Giữ nguyên phần còn lại**: trượt từ phải vào, trang phía sau mờ và không bấm được, bấm ra ngoài hoặc Esc là đóng,
+    địa chỉ trang đổi theo bản ghi đang mở, nút quay lại của trình duyệt đóng ngăn, ngăn sửa hay xác nhận mở chồng lên
+    ngăn ([overlay](../../.agents/skills/nocobase-app-development/references/frontend/references/overlay.md)).
+
+## Hết khựng
+
+Mở hay đóng một ngăn không được làm trang danh sách phía sau và khung app vẽ lại. Ngăn trượt vào trong 200ms, chậm dần ở
+cuối (`ease-out`); ai bật "giảm chuyển động" thì không trượt. Đóng giữ như cũ: tắt ngay, không có hiệu ứng. Nền phía sau
+chỉ mờ màu, không làm nhoè (blur). Ngăn không có `transition` nào trên bề rộng hay vị trí, nên khi kéo mép bám đúng con
+trỏ từng khung.
 
 ## Mở bản ghi bằng ngăn ở các module
 
@@ -103,7 +116,65 @@ chính là trang của bản ghi. Không có trang chi tiết thứ hai.
 
 - Hồ sơ người dùng hôm nay đã chia tab (Tài khoản, Đơn vị, Vai trò và quyền thực tế, Phiên đăng nhập, Lịch sử; tab
   nằm trên địa chỉ trang). Vào ngăn thì giữ nguyên các tab; tab quyền thực tế có bảng rộng, nên ngăn này mặc định rộng
-  hơn các ngăn khác.
+  hơn các ngăn khác. (Đã làm như vậy: mặc định 1024px ở màn hình từ 1280px, 768px dưới đó.)
 - Phân quyền › vai trò: hôm nay là danh sách vai trò bên trái và ma trận quyền bên phải ngay trong trang. Ma trận rộng,
-  đặt vào ngăn sẽ chật; đề xuất giữ như hiện nay.
-- Các module của Cài đặt hệ thống có dùng nút "Mở trang đầy đủ" như chứng từ không, hay chỉ kéo.
+  đặt vào ngăn sẽ chật; đề xuất giữ như hiện nay. (Đã giữ.)
+
+## Đã làm và chỗ lệch (2026-11-22)
+
+Hết khựng, đo trên site thật (Vite dev, Chromium headless, 1440px; số là khối chặn dài nhất của luồng chính khi mở / đóng
+ngăn):
+
+| Trang                       | Trước                       | Sau                                                |
+| --------------------------- | --------------------------- | -------------------------------------------------- |
+| Thông báo › Loại thông báo  | mở 187ms, đóng 167ms        | mở 57–76ms, đóng 0–65ms                            |
+| Loại thông báo, CPU chậm ×4 | mở 658ms                    | mở 226ms                                           |
+| Thông báo › Lịch sử gửi     | mở 190ms, đóng 182ms        | mở 62ms, đóng 0                                    |
+| Nhật ký                     | mở 439ms, đóng 472ms        | mở 121ms, đóng 111ms                               |
+| Kéo mép ngăn                | mép trễ sau con trỏ 19–93px | mép trễ 1px; React vẽ 2 lần mỗi lần kéo (bấm, thả) |
+
+Cách làm: trang danh sách đọc địa chỉ của chính nó qua `usePageSearchParams`, `usePageNavigate`, `useListLocation`
+(`client/routing/page-route-scope.tsx`), nên ngăn mở hay đóng không làm nó vẽ lại; khung app (thanh bên, tooltip) giữ
+giá trị ổn định. Số lần vẽ lại ngoài ngăn ở Loại thông báo: 1240 → 248 khi mở.
+
+Chỗ lệch và việc còn lại:
+
+- Nhật ký vẫn vẽ lại cả bảng khi ngăn mở (2491 lần): bảng nhận lại dữ liệu và trạng thái "bị che"; việc này giờ được
+  React chia nhỏ ở mức ưu tiên thấp nên khối chặn còn khoảng 120ms. Bỏ hẳn cần memo từng dòng trong `DataTable`, phần
+  của phiên khác.
+- Việc nền, Lần chạy và Excel: đã sửa code như các trang trên nhưng site không có bản ghi để mở, nên chưa đo.
+- Tổ chức › đơn vị: chỉ bảng mở ngăn. Cây và sơ đồ vẫn hiện đơn vị ngay bên cạnh như trước, vì ở đó khung chi tiết đã
+  nằm cạnh danh sách; mở thêm ngăn sẽ thành hai chỗ xem cùng một đơn vị. Sửa từ cây, sơ đồ hay menu "…" của một dòng mở
+  hộp thoại sửa riêng (`units/edit/:unitId`); sửa trong ngăn mở hộp thoại chồng lên ngăn ở địa chỉ cũ
+  `units/:unitId/edit`, nên link cũ vẫn mở đúng form (giờ là trên ngăn của đơn vị đó).
+- Đánh số chứng từ › mẫu số: bấm dòng (hoặc link trên mẫu) mở ngăn `:seriesId`; Sửa và Đặt số tiếp theo trong ngăn mở
+  hộp thoại chồng lên ngăn ở địa chỉ cũ (`:seriesId/edit`, `:seriesId/next`); menu "…" của dòng mở hộp thoại riêng
+  (`edit/:seriesId`, `next/:seriesId`).
+- Quy trình › Định nghĩa và hồ sơ người dùng giữ nguyên địa chỉ, nên không cần chuyển hướng địa chỉ cũ.
+- Chứng từ và danh mục: chưa có loại thật nào, nên thử bằng một loại giả trong `tests/client/document-drawer.test.tsx`.
+  Ngăn có đầu là một thanh mảnh chỉ chứa nút phóng và nút đóng; header của trang bản ghi nằm ngay dưới, nên không lặp
+  tên bản ghi. Hỏi lại khi còn thay đổi chưa lưu dùng câu hỏi sẵn có của trang bản ghi (nút "Huỷ" / "Đồng ý"), không
+  phải câu hỏi của ngăn.
+- Mở một nấc (sửa 2026-11-22 theo chủ dự án): trước đây ngăn Loại thông báo trượt vào ở 576px trong lúc trang con còn
+  tải, rồi nhảy sang 1024px khi nội dung về (x 885 → 416 trong một khung, lúc 526ms). Nay bề rộng của ngăn khai báo theo
+  route (`client/components/drawer-widths.ts`), nên khung đầu tiên đã là 1024px và ngăn chỉ trượt một lần. Ngăn có trong
+  DOM 85–150ms sau cú bấm trên bản dev (một khối chặn 60–95ms: React dev vẽ lại các `Link` và tooltip của khung app khi
+  địa chỉ đổi, việc của react-router; bản build nhanh hơn nhiều).
+- Lớp mờ: quy tắc chung trong `client/styles.css` đặt `backdrop-filter: blur(4px)` cho mọi lớp phủ và thắng mọi class,
+  nên lần sửa đầu bằng class không có tác dụng. Nay lớp phủ của ngăn mang `data-presentation="drawer"` và có quy tắc riêng
+  `backdrop-filter: none` (đo trên site: `none`).
+- Hết cỡ: ngăn phủ đúng vùng nội dung, không còn lớp phủ, không viền; thanh bên và thanh trên hiện và bấm được như thường
+  (ngăn khi đó không modal, bấm ra ngoài không đóng; Esc và nút × vẫn đóng). Đã thử trên site ở 1440 và 1024: bấm phóng và
+  thu ba lần, cuộn trong ngăn, đổi cỡ cửa sổ, thu gọn thanh bên, mở thanh bên dạng sheet ở 1024, tải lại khi đang hết cỡ
+  (khung đầu tiên đã hết cỡ, nhờ bản sao cấu hình trong trình duyệt); không có lỗi console.
+- Nút phóng và mép kéo, đo trên site (Loại thông báo và hồ sơ người dùng): ở 1440 và 1024 nút 28px tại góc trái trên, ở
+  768 có cảm ứng nút và mép 44px; ở 390 không có nút, không có mép. Không đè tiêu đề, không đè mép, không cuộn ngang ở
+  cả bốn cỡ. Ở 768 hồ sơ người dùng (tối đa 768px) chiếm hết bề ngang, nửa mép kéo nằm ngoài màn hình nhưng vẫn kéo hẹp
+  lại được.
+- Mở thẳng địa chỉ ngăn (tải lại trang): ngăn vào DOM sau khoảng 1,25s (tải trang), rồi trượt một lần ở đúng bề rộng.
+- Đã thử hoãn phần nội dung của ngăn sang khung sau để ngăn trượt sớm hơn: không đổi gì đáng kể (130/107/103ms so với
+  152/104/85ms), vì phần chậm là khung app vẽ lại, nên đã bỏ.
+- Bề rộng mặc định của mọi ngăn giữ đúng class cũ của chúng (đo trên site 2026-11-22: Loại thông báo 1024px ở 1440 và
+  672px ở 1024; Lịch sử gửi, Nhật ký 576px; hồ sơ người dùng 1024px ở 1440, ở 1024 ra 784px vì admin đã lưu bề rộng
+  872px, bị giới hạn theo chỗ trống). Định nghĩa quy trình, đơn vị và mẫu số chưa đo vì site không có bản ghi mở được. Lần đo đầu ra 761px vì ngăn khi ấy có
+  `transition` trên mọi thuộc tính và bề rộng bị đọc giữa chừng; nay ngăn không có transition và việc đo tắt transition.

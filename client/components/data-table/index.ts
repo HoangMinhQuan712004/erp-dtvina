@@ -5,11 +5,6 @@ export {
   type DataTableProps,
 } from './data-table.js';
 export {
-  DataTableFilter,
-  DataTableSheetOnly,
-  type DataTableFilterProps,
-} from './filters.js';
-export {
   DataTablePagination,
   type DataTablePageBounds,
   type DataTablePaginationProps,
@@ -25,8 +20,9 @@ export {
 export { DataTableSortMenu, type DataTableSortMenuProps } from './sort-menu.js';
 export { DataTableSearch, type DataTableSearchProps } from './search.js';
 export {
-  DataTableFilterPopover,
-  DataTableConditionSheet,
+  DataTableConditionFilter,
+  DataTableFilterButton,
+  DataTableFilterChips,
 } from './filter-popover.js';
 export {
   completeConditions,
@@ -37,6 +33,7 @@ export {
   ME,
   categoryOf,
   isComplete,
+  matchesConditions,
   operatorsOf,
   periodsOf,
   parseConditions,
@@ -57,6 +54,6 @@ export {
   periodRange,
   type PeriodName,
 } from './date-periods.js';
-export { DateRangeFilter } from './date-range.js';
 export { rememberChoices, useChoiceLabel } from './condition-hooks.js';
+export { usePeriodPresets } from './condition-summary.js';
 export { CellStack, PersonCell, TileCell } from './cells.js';

@@ -1,16 +1,12 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  ArchiveIcon,
-  Building2Icon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
-  CrownIcon,
   ListIcon,
   Network,
   NetworkIcon,
   PlusIcon,
-  UserRoundXIcon,
   WorkflowIcon,
 } from 'lucide-react';
 import {
@@ -23,13 +19,18 @@ import {
   useState,
   type ReactElement,
 } from 'react';
-import { Outlet, useSearchParams } from 'react-router';
+import { Outlet, useNavigate, useSearchParams } from 'react-router';
 
+import {
+  DataTableConditionFilter,
+  serializeConditions,
+  type DataTableFilterField,
+  type FilterCondition,
+} from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { StatTile } from '#components/stat-tile';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
@@ -41,6 +42,7 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 import { useIsMobile } from '#hooks/use-mobile';
+import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 import { searchWords } from '#lib/search-text';
 
 import { useSettingsData, useUserPermission } from '../hooks.js';
@@ -51,12 +53,10 @@ import {
   orgFigures,
   ORG_SETTINGS,
   TOUCH_BUTTONS,
-  UNIT_FILTERS,
   visibleUnits,
   type OrgTree,
   type DetailTab,
   type OrgUnitRow,
-  type UnitFilter,
 } from './model.js';
 import { useUnitActions } from './unit-actions.js';
 import { NoUnitSelected, UnitDetail } from './unit-detail.js';
@@ -85,11 +85,22 @@ function initialFolds(tree: OrgTree, selected?: string): Set<string> {
   return folds;
 }
 
+/** What the unit presets of an older link stand for now (the owner dropped presets on 2026-11-22). */
+const LEGACY_PRESETS: Readonly<Record<string, readonly FilterCondition[]>> = {
+  noHead: [{ field: 'hasHead', op: 'eq', value: false }],
+  empty: [{ field: 'empty', op: 'eq', value: true }],
+  archived: [{ field: 'state', op: 'in', value: ['archived'] }],
+};
+
 /**
- * System settings → Organisation, redone 2026-11-21 (storage/ui-workflow/redo-organization/design.md). Four figures
- * that filter the unit list, then one workspace in three views: the tree beside the selected unit, the organisation
- * chart, and the table for bulk work. The view, filter, selected unit, its tab and "show archived" live in the
- * address; adding and editing are route dialogs (`units/new`, `units/:unitId/edit`) over the page.
+ * System settings → Organisation, redone 2026-11-21 (storage/ui-workflow/redo-organization/design.md): one workspace
+ * in three views: the tree beside the selected unit, the organisation chart, and the table for bulk work. The view,
+ * the table's conditions, selected unit, its tab and "show archived" live in the address; adding and editing are route dialogs
+ * (`units/new`, `units/:unitId/edit`) over the page.
+ *
+ * No figures over the views (docs/design/table.md, "Số liệu trên trang danh sách", 2026-11-22): the three filter tiles
+ * are fields of the table's "Filter" menu (state, "has a head", "empty"; presets were dropped the same day); from the
+ * tree or the chart the same menu opens the table filtered, as the tiles did. A unit's head and state are on its row and its tree node.
  */
 export default function OrganizationPage(): ReactElement {
   const { t } = useTranslation();
@@ -98,8 +109,8 @@ export default function OrganizationPage(): ReactElement {
   // Below 1280px (phones and tablets in either orientation) the tree and the unit take turns in one pane; side by side
   // above it. Two panes in the ~1000px a landscape tablet leaves cut names and codes (responsive audit 2026-11-21).
   const singlePane = useMediaQuery(SINGLE_PANE_QUERY);
-  // In one pane the picked unit replaces the tree below the figures; bring it into view, so a phone shows it at once
-  // rather than the four figures (UX review F26).
+  // In one pane the picked unit replaces the tree below the view tabs; bring it into view, so a phone shows it at once
+  // rather than the page header (UX review F26).
   const paneRef = useRef<HTMLElement>(null);
   // A finger cannot drag a tree row; the row menu's Move to, Move up and Move down do the same (owner rule 2026-11-21).
   const coarse = useMediaQuery('(pointer: coarse)');
@@ -107,28 +118,43 @@ export default function OrganizationPage(): ReactElement {
   // The Roles tab, to see and to change (organization.md): the Users permission "Gán vai trò", not the Roles one.
   const canAssignRoles = useUserPermission('assign-role');
   const request = useSettingsData<{ data: OrgUnitRow[] }>('org/units', true);
-  // People counted once across the organisation; the Units tile falls back to memberships until it answers.
-  const summary = useSettingsData<{
-    data: { people: number; memberships: number };
-  }>('org/summary', true);
   const reloadUnits = request.reload;
-  const reloadSummary = summary.reload;
-  const reload = useCallback(() => {
-    reloadUnits();
-    reloadSummary();
-  }, [reloadUnits, reloadSummary]);
+  const reload = useCallback(() => reloadUnits(), [reloadUnits]);
   const units = request.data?.data;
   const tree = useMemo(() => buildTree(units ?? []), [units]);
   const figures = useMemo(() => orgFigures(tree), [tree]);
   const [search, setSearch] = useState('');
   const [folds, setFolds] = useState<ReadonlySet<string>>();
+  // The unit whose drawer is open over the table (docs/design/drawer.md): its dialogs render inside the drawer.
+  const [drawerUnit, setDrawerUnit] = useState<string>();
+  const navigate = useNavigate();
 
   const requestedView =
     VIEWS.find((item) => item === params.get('view')) ?? 'tree';
   // A phone has no room for the chart; the address keeps asking for it, the page shows the tree (review).
   const view: View =
     requestedView === 'chart' && isMobile ? 'tree' : requestedView;
-  const filter = UNIT_FILTERS.find((item) => item === params.get('filter'));
+  const unitFields = useMemo<DataTableFilterField[]>(
+    () => [
+      {
+        name: 'state',
+        label: t('org.filters.state'),
+        kind: 'string',
+        options: [
+          { value: 'active', label: t('org.filters.active') },
+          { value: 'archived', label: t('org.filters.archived') },
+        ],
+        operators: ['in'],
+      },
+      { name: 'hasHead', label: t('org.filters.hasHead'), kind: 'boolean' },
+      { name: 'empty', label: t('org.filters.empty'), kind: 'boolean' },
+    ],
+    [t],
+  );
+  const unitFilter = useTableFilterUrlState({
+    fields: unitFields,
+    legacyPresets: { conditions: LEGACY_PRESETS },
+  });
   const showArchived = params.get('archived') === '1';
   const selectedId = params.get('unit') ?? undefined;
   const selected = selectedId ? tree.byId.get(selectedId) : undefined;
@@ -183,15 +209,34 @@ export default function OrganizationPage(): ReactElement {
     reload,
     select,
     selected: selectedId,
+    drawerUnit,
   });
+  // Application change (docs/design/drawer.md, "Mở bản ghi bằng ngăn ở các module"): a row of the table opens the unit
+  // in the right-hand drawer over the table, which stays as it was; the tree and the chart keep the unit beside them.
+  const openDrawer = (id: string) =>
+    void navigate({
+      pathname: `units/${encodeURIComponent(id)}`,
+      search: params.size ? `?${params.toString()}` : '',
+    });
   const outlet: OrganizationOutlet = {
     tree: units ? tree : undefined,
     reload,
     select: openUnit,
+    drawer: {
+      actions,
+      canUpdate,
+      canAssignRoles,
+      setOpen: setDrawerUnit,
+      open: openDrawer,
+    },
   };
 
-  const toggleFilter = (next: UnitFilter) => (pressed: boolean) =>
-    patch({ view: 'list', filter: pressed ? next : undefined });
+  // From the tree or the chart a condition opens the table filtered by it, as the figure tiles did.
+  const openFiltered = (conditions: readonly FilterCondition[]) =>
+    patch({
+      view: 'list',
+      filter: serializeConditions(conditions) ?? undefined,
+    });
   const fold = (id: string, open: boolean) =>
     setFolds((current) => {
       const next = new Set(current ?? collapsed);
@@ -224,56 +269,6 @@ export default function OrganizationPage(): ReactElement {
               onClick: () => actions.create(createParent),
             }
           : undefined
-      }
-      stats={
-        units && units.length ? (
-          <>
-            <StatTile
-              icon={Building2Icon}
-              tone='teal'
-              label={t('org.stats.units')}
-              value={figures.units}
-              hint={
-                summary.data
-                  ? t('org.stats.peopleHint', {
-                      blocks: figures.blocks,
-                      people: summary.data.data.people,
-                    })
-                  : t('org.stats.unitsHint', {
-                      blocks: figures.blocks,
-                      members: figures.members,
-                    })
-              }
-            />
-            <StatTile
-              icon={CrownIcon}
-              tone='amber'
-              label={t('org.stats.noHead')}
-              value={figures.noHead}
-              hint={t('org.stats.noHeadHint')}
-              pressed={view === 'list' && filter === 'noHead'}
-              onPressedChange={toggleFilter('noHead')}
-            />
-            <StatTile
-              icon={UserRoundXIcon}
-              tone='rose'
-              label={t('org.stats.empty')}
-              value={figures.empty}
-              hint={t('org.stats.emptyHint')}
-              pressed={view === 'list' && filter === 'empty'}
-              onPressedChange={toggleFilter('empty')}
-            />
-            <StatTile
-              icon={ArchiveIcon}
-              tone='slate'
-              label={t('org.stats.archived')}
-              value={figures.archived}
-              hint={t('org.stats.archivedHint')}
-              pressed={view === 'list' && filter === 'archived'}
-              onPressedChange={toggleFilter('archived')}
-            />
-          </>
-        ) : undefined
       }
     />
   );
@@ -416,7 +411,10 @@ export default function OrganizationPage(): ReactElement {
           onValueChange={(next) =>
             patch({
               view: next === 'tree' ? undefined : (next as string),
-              filter: next === 'list' ? filter : undefined,
+              filter:
+                next === 'list'
+                  ? (params.get('filter') ?? undefined)
+                  : undefined,
             })
           }
         >
@@ -437,18 +435,35 @@ export default function OrganizationPage(): ReactElement {
             </TabsTrigger>
           </TabsList>
         </Tabs>
+        {view === 'list' ? null : (
+          <DataTableConditionFilter
+            conditions={{
+              fields: unitFields,
+              value: [],
+              onChange: openFiltered,
+            }}
+          />
+        )}
       </div>
       {view === 'list' ? (
         <UnitTable
           tree={tree}
-          filter={filter}
+          conditions={{
+            fields: unitFields,
+            value: unitFilter.conditions,
+            onChange: unitFilter.setConditions,
+          }}
           search={search}
           onSearch={setSearch}
           onClearFilters={() => {
             setSearch('');
             patch({ filter: undefined });
           }}
-          onOpen={openUnit}
+          onOpen={openDrawer}
+          openTo={(id) => ({
+            pathname: `units/${encodeURIComponent(id)}`,
+            search: params.size ? `?${params.toString()}` : '',
+          })}
           canUpdate={canUpdate}
           actions={actions}
         />
@@ -508,7 +523,8 @@ export default function OrganizationPage(): ReactElement {
       <div aria-live='polite' className='sr-only'>
         {actions.announcement}
       </div>
-      {actions.dialog}
+      {/* While a unit's drawer is open its confirmations stack on it, rendered inside it. */}
+      {drawerUnit ? null : actions.dialog}
       <Outlet context={outlet} />
     </PageContainer>
   );

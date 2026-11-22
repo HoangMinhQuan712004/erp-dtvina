@@ -10,6 +10,7 @@ import {
 } from '@nocobase/app-plugin-authorization/client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { addFilter, chipTexts } from './filter-chips.js';
 import type { ReactElement } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -261,26 +262,19 @@ describe('System settings → Background jobs', () => {
     expect(screen.getByText(copy.memory.description)).toBeInTheDocument();
     expect(screen.getByText('jobs.default: redis')).toBeInTheDocument();
     expect(screen.getByText(copy.facts.memory)).toBeInTheDocument();
-    expect(
-      screen.queryByRole('group', { name: copy.stats.label }),
-    ).not.toBeInTheDocument();
+    expect(document.querySelector('[data-slot="stat-strip"]')).toBeNull();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(
       calls.some((call) => call.path.startsWith('backgroundJobs/backends')),
     ).toBe(false);
   });
 
-  it('shows the backend, its figures, queues, schedules and worker processes', async () => {
+  it('shows the backend, its queues, schedules and worker processes, without figure tiles', async () => {
     await renderJobs('/settings/background-jobs', redisAnswers());
     expect(await screen.findByText(copy.facts.connected)).toBeInTheDocument();
     expect(screen.getByText('127.0.0.1:6379/0')).toBeInTheDocument();
-    const stats = screen.getByRole('group', { name: copy.stats.label });
-    expect(
-      within(stats).getByText(copy.stats.waiting).closest('div'),
-    ).toBeTruthy();
-    expect(within(stats).getByText('3 delayed')).toBeInTheDocument();
-    expect(within(stats).getByText('In 1 queue')).toBeInTheDocument();
-    expect(within(stats).getByText('2 processes')).toBeInTheDocument();
+    // The counts are on each queue's row (docs/design/table.md, "Số liệu trên trang danh sách", 2026-11-22).
+    expect(document.querySelector('[data-slot="stat-strip"]')).toBeNull();
 
     const [queues, schedules, workers] = screen.getAllByRole('table');
     const excel = within(queues!).getByRole('row', { name: /erp2\.excel/u });
@@ -295,20 +289,29 @@ describe('System settings → Background jobs', () => {
     expect(within(workers!).getByText('web-1:101')).toBeInTheDocument();
   });
 
-  it('filters the queues to those with failed jobs from the Failed figure', async () => {
+  it('filters the queues to those with failed jobs by the "Failed" count, and reads an old preset link', async () => {
     await renderJobs('/settings/background-jobs', redisAnswers());
     const user = userEvent.setup();
-    const stats = await screen.findByRole('group', { name: copy.stats.label });
-    const failedTile = within(stats).getByRole('button', {
-      name: new RegExp(copy.stats.failed, 'u'),
-    });
-    expect(failedTile).toHaveAttribute('aria-pressed', 'false');
-    await user.click(failedTile);
-    expect(failedTile).toHaveAttribute('aria-pressed', 'true');
-    const [queues] = screen.getAllByRole('table');
+    await screen.findAllByRole('table');
+    // Only the queue table filters: one Filter button on the page.
+    const editor = await addFilter(copy.queues.failed, user);
+    await user.type(
+      within(editor).getByRole('textbox', {
+        name: `Value of ${copy.queues.failed}`,
+      }),
+      '0{Enter}',
+    );
+    await user.click(within(editor).getByRole('button', { name: 'Done' }));
     expect(
-      within(queues!).queryByRole('row', { name: /erp2\.approval/u }),
-    ).not.toBeInTheDocument();
+      decodeURIComponent(screen.getByTestId('location').textContent ?? ''),
+    ).toContain('"field":"failed","op":"gt","value":"0"');
+    expect(chipTexts()).toEqual([`${copy.queues.failed} greater than 0`]);
+    const [queues] = screen.getAllByRole('table');
+    await waitFor(() =>
+      expect(
+        within(queues!).queryByRole('row', { name: /erp2\.approval/u }),
+      ).not.toBeInTheDocument(),
+    );
     expect(
       within(queues!).getByRole('row', { name: /erp2\.excel/u }),
     ).toBeInTheDocument();

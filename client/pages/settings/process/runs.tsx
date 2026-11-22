@@ -7,7 +7,7 @@ import {
   Search,
 } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
-import { Link, Outlet, useLocation, useSearchParams } from 'react-router';
+import { Link, Outlet } from 'react-router';
 
 import { ChoiceSelect } from '#components/approval/choice-select';
 import { documentTypeTone } from '#components/command-palette-model';
@@ -25,6 +25,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { Switch } from '#components/ui/switch';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 import { useListData } from '#hooks/use-list-data';
+import { usePageSearch, usePageSearchParams } from '#hooks/use-page-search';
 
 import { SettingsModulePage } from '../settings-module-page.js';
 import { SettingsError } from '../shared.js';
@@ -61,8 +62,9 @@ const PAGE = 50;
  */
 export default function ProcessRunsPage(): ReactElement {
   const { t, i18n } = useTranslation();
-  const [params, setParams] = useSearchParams();
-  const location = useLocation();
+  // Page-scoped, not `useSearchParams`/`useLocation`: those re-render this list whenever its drawer opens (drawer.md).
+  const [params, setParams] = usePageSearchParams();
+  const pageSearch = usePageSearch();
   const types = useProcessTypes();
   const type = pickType(types.data?.data, params.get('type'));
   const pending = params.get('pendingApproval') === 'true';
@@ -220,7 +222,7 @@ export default function ProcessRunsPage(): ReactElement {
                       <Link
                         to={{
                           pathname: `${encodeURIComponent(type.type)}/${encodeURIComponent(item.id)}`,
-                          search: location.search,
+                          search: pageSearch,
                         }}
                         className='flex min-h-16 min-w-0 items-center gap-3 rounded-lg border bg-card p-3 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring'
                       >

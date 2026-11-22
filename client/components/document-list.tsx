@@ -1,8 +1,15 @@
 import { resolveListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { useEffect, useMemo, type ReactElement, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { Outlet } from 'react-router';
 
 import {
   DataTable,
@@ -30,6 +37,8 @@ import { rememberSequence } from '#components/record-page/model';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { buildListPath, useListData } from '#hooks/use-list-data';
+import { usePageNavigate } from '#hooks/use-page-navigate';
+import { usePageSearch, usePageSearchParams } from '#hooks/use-page-search';
 import { useDocumentSources } from '#hooks/use-organization-sources';
 import {
   readTableUrlState,
@@ -87,14 +96,13 @@ export type { DocumentListSources } from '#hooks/use-organization-sources';
 export interface DocumentListPageProps {
   /** The registered type's key, such as `salesOrder`. */
   readonly type: string;
-  /**
-   * The fields on the toolbar as quick filters. By default the status (or "in use" on a catalog), the owner and the
-   * creation date; the rest are in the "Filter" popover.
-   */
-  readonly quickFilters?: readonly string[];
   /** The fields shown as columns, in order; by default the number, status, the type's own fields, owner, unit, date. */
   readonly columns?: readonly string[];
-  /** The record's page, for the number to link to; plain text when omitted. */
+  /**
+   * The record's address, for the number to link to and a click on its row to open; plain text when omitted. Declare
+   * the record's `DocumentRecordDrawer` there, as this list's child route (docs/design/drawer.md, "Chứng từ và danh
+   * mục"): the drawer opens over the list, which this page keeps rendering through its outlet.
+   */
   readonly recordHref?: (record: DocumentRecord) => string;
   /** The people and unit lookups; by default the type's own pickers (see `useDocumentSources`). */
   readonly sources?: { user?: FilterOptionSource; unit?: FilterOptionSource };
@@ -122,15 +130,14 @@ function isStatus(value: unknown): value is DocumentStatus {
 
 /**
  * The list of one document type or catalog, built from what `GET /api/documents/:type` says the caller may see
- * (build-plan.md, 6i): its columns, its search box when it has searchable fields, its quick filters and the "Filter"
- * popover with the document's fields and each line table's. The search, the conditions, the sort and the page live on
+ * (build-plan.md, 6i): its columns, its search box when it has searchable fields and the "Filter" popover with the
+ * document's fields and each line table's. The search, the conditions, the sort and the page live on
  * the URL; every applied change is one request to `GET /api/documents/:type/records`.
  *
  * It is a component, not a route: a type's page renders it once the type exists.
  */
 export function DocumentListPage({
   type,
-  quickFilters,
   columns: columnNames,
   recordHref,
   sources: givenSources,
@@ -162,16 +169,6 @@ export function DocumentListPage({
       })),
     [description, t],
   );
-  const quick = useMemo(
-    () =>
-      new Set(
-        quickFilters ??
-          (description?.kind === 'catalog'
-            ? ['active', 'ownerId']
-            : ['status', 'ownerId', 'createdAt']),
-      ),
-    [quickFilters, description?.kind],
-  );
   const filterFields = useMemo<DataTableFilterField[]>(() => {
     if (!description) return [];
     const toField = (
@@ -183,7 +180,6 @@ export function DocumentListPage({
       label: t(field.title),
       kind: field.type,
       group,
-      quick: group === undefined && quick.has(name),
       ...(name === 'status'
         ? {
             options: statusOptions,
@@ -214,7 +210,7 @@ export function DocumentListPage({
           ),
       ),
     ];
-  }, [description, quick, sources, statusOptions, t]);
+  }, [description, sources, statusOptions, t]);
 
   const filter = useTableFilterUrlState({
     fields: description ? filterFields : undefined,
@@ -244,7 +240,11 @@ export function DocumentListPage({
   }, [description, columnNames]);
   const sortColumns = useMemo(() => shown.map((field) => field.name), [shown]);
 
-  const [params] = useSearchParams();
+  // The list's own query: a record's drawer opening over it neither renders it again nor changes what it reads
+  // (drawer.md, "Hết khựng").
+  const [params] = usePageSearchParams();
+  const listSearch = usePageSearch();
+  const navigate = usePageNavigate();
   const urlTable = readTableUrlState(params, {
     defaultPageSize: 20,
     pageSizeOptions: PAGE_SIZES,
@@ -402,14 +402,16 @@ export function DocumentListPage({
       },
       cell: ({ row }) =>
         index === 0 && recordHref ? (
-          <RecordLink to={recordHref(row.original)}>
+          <RecordLink
+            to={{ pathname: recordHref(row.original), search: listSearch }}
+          >
             {show(field, row.original)}
           </RecordLink>
         ) : (
           show(field, row.original)
         ),
     }));
-  }, [shown, t, recordHref, userLabel, unitLabel, refs, formats]);
+  }, [shown, t, recordHref, userLabel, unitLabel, refs, formats, listSearch]);
 
   const listState = resolveListState(
     {
@@ -469,6 +471,25 @@ export function DocumentListPage({
     titles,
   });
 
+  // A click anywhere on a row opens its record's drawer (drawer.md item 4); Ctrl or Cmd + click and a middle click open
+  // the record's address in a new tab instead. The table reports the row, not the click, so the click is kept here.
+  const lastClickRef = useRef<MouseEvent | null>(null);
+  const openInNewTab = (event: MouseEvent): boolean => {
+    const target = event.target as HTMLElement;
+    if (
+      target.closest(
+        'a, button, input, label, [role="checkbox"], [role="menuitem"]',
+      )
+    )
+      return false;
+    const link = target
+      .closest('tr')
+      ?.querySelector<HTMLAnchorElement>('a[data-slot="record-link"]');
+    if (!link) return false;
+    window.open(link.href, '_blank', 'noopener');
+    return true;
+  };
+
   return (
     <PageContainer>
       {description ? <PageHeader title={title} actions={actions} /> : null}
@@ -486,149 +507,181 @@ export function DocumentListPage({
         </div>
       ) : null}
       {description ? (
-        <DataTable<DocumentRecord>
-          tableId={`documents.${description.key}`}
-          columns={columns}
-          data={current || rows.length ? rows : []}
-          getRowId={(record) => record.id}
-          manualPagination
-          manualSorting
-          rowCount={current ? (page?.total ?? 0) : undefined}
-          paginationState={table.paginationState}
-          onPaginationChange={table.onPaginationChange}
-          sortingState={table.sortingState}
-          onSortingChange={table.onSortingChange}
-          sortableColumns={table.sortableColumns}
-          pageSizeOptions={table.pageSizeOptions}
-          loading={records.loading}
-          loadingIdentity={requestPath}
-          listState={listState}
-          onRetry={records.reload}
-          summary={
-            current && page?.totalCapped
-              ? t('documents.list.totalCapped', { count: page.total })
-              : undefined
-          }
-          search={
-            searchable.length ? (
-              <DataTableSearch
-                value={filter.q}
-                onSearch={filter.setSearch}
-                label={t('documents.list.search', { title })}
-                placeholder={t('documents.list.searchBy', {
-                  fields: searchable.join(', '),
-                })}
-              />
-            ) : undefined
-          }
-          conditions={{
-            fields: filterFields,
-            value: filter.conditions,
-            onChange: filter.setConditions,
-            mainGroup: t(
-              description.kind === 'catalog'
-                ? 'documents.list.catalogFields'
-                : 'documents.list.documentFields',
-            ),
+        <div
+          className='contents'
+          onClickCapture={(event) => {
+            lastClickRef.current = event;
           }}
-          noResults={noResults}
-          noResultsAction={
-            <Button variant='outline' onClick={filter.clear}>
-              {t('dataTable.clearSearchAndFilters')}
-            </Button>
-          }
-          getColumnLabel={(column) => {
-            const field = shown.find((item) => item.name === column.id);
-            return field ? t(field.title) : column.id;
+          onAuxClick={(event) => {
+            if (event.button === 1 && recordHref) openInNewTab(event);
           }}
-          toolbar={
-            excelType?.export
-              ? (instance) => (
-                  <ExcelExportMenu
-                    type={type}
-                    typeTitle={title}
-                    query={exportQuery(
-                      instance
-                        .getVisibleLeafColumns()
-                        .map((column) => column.id)
-                        .filter((id) => id in titles),
-                    )}
-                    pageRows={current ? rows.length : 0}
-                    totalRows={current ? page?.total : undefined}
-                    canImport={excelType.import}
-                    start={excel.start}
-                  />
-                )
-              : undefined
-          }
-          bulkActions={
-            excelType?.export
-              ? () => [
-                  {
-                    key: 'excel',
-                    label: t('excel.export.selected'),
-                    onSelect: (picked) =>
-                      excel.start(
-                        `excel/types/${encodeURIComponent(type)}/exports`,
-                        {
-                          mode: 'rows',
-                          ids: picked.map((row) => row.original.id),
-                          columns: shown.map((field) => ({
-                            field: field.name,
-                            title: titles[field.name] ?? field.name,
-                          })),
-                          typeTitle: title,
-                          locale: i18n.language,
-                        },
-                        t('excel.export.selectedLabel', {
-                          title,
-                          count: picked.length,
-                        }),
-                      ),
-                  },
-                ]
-              : undefined
-          }
-          renderCard={(row) => (
-            <div className='flex flex-col gap-1 rounded-lg border border-border bg-card p-3 text-sm'>
-              <span className='flex items-start justify-between gap-2'>
-                <span className='font-medium'>
-                  {nameField && recordHref ? (
-                    <RecordLink to={recordHref(row.original)}>
-                      {asText(row.original[nameField.name])}
-                    </RecordLink>
-                  ) : nameField ? (
-                    asText(row.original[nameField.name])
+        >
+          <DataTable<DocumentRecord>
+            onRowClick={
+              recordHref
+                ? (row) => {
+                    const event = lastClickRef.current;
+                    lastClickRef.current = null;
+                    if (event) {
+                      const target = event.target as HTMLElement;
+                      // The number's own link, a checkbox or the row's menu do their own work.
+                      if (
+                        target.closest(
+                          'a, button, input, label, [role="checkbox"], [role="menuitem"]',
+                        )
+                      )
+                        return;
+                      if (event.ctrlKey || event.metaKey) {
+                        openInNewTab(event);
+                        return;
+                      }
+                    }
+                    void navigate({
+                      pathname: recordHref(row.original),
+                      search: listSearch,
+                    });
+                  }
+                : undefined
+            }
+            tableId={`documents.${description.key}`}
+            columns={columns}
+            data={current || rows.length ? rows : []}
+            getRowId={(record) => record.id}
+            manualPagination
+            manualSorting
+            rowCount={current ? (page?.total ?? 0) : undefined}
+            paginationState={table.paginationState}
+            onPaginationChange={table.onPaginationChange}
+            sortingState={table.sortingState}
+            onSortingChange={table.onSortingChange}
+            sortableColumns={table.sortableColumns}
+            pageSizeOptions={table.pageSizeOptions}
+            loading={records.loading}
+            loadingIdentity={requestPath}
+            listState={listState}
+            onRetry={records.reload}
+            search={
+              searchable.length ? (
+                <DataTableSearch
+                  value={filter.q}
+                  onSearch={filter.setSearch}
+                  label={t('documents.list.search', { title })}
+                  placeholder={t('documents.list.searchBy', {
+                    fields: searchable.join(', '),
+                  })}
+                />
+              ) : undefined
+            }
+            conditions={{
+              fields: filterFields,
+              value: filter.conditions,
+              onChange: filter.setConditions,
+              mainGroup: t(
+                description.kind === 'catalog'
+                  ? 'documents.list.catalogFields'
+                  : 'documents.list.documentFields',
+              ),
+            }}
+            noResults={noResults}
+            noResultsAction={
+              <Button variant='outline' onClick={filter.clear}>
+                {t('dataTable.clearSearchAndFilters')}
+              </Button>
+            }
+            getColumnLabel={(column) => {
+              const field = shown.find((item) => item.name === column.id);
+              return field ? t(field.title) : column.id;
+            }}
+            toolbar={
+              excelType?.export
+                ? (instance) => (
+                    <ExcelExportMenu
+                      type={type}
+                      typeTitle={title}
+                      query={exportQuery(
+                        instance
+                          .getVisibleLeafColumns()
+                          .map((column) => column.id)
+                          .filter((id) => id in titles),
+                      )}
+                      pageRows={current ? rows.length : 0}
+                      totalRows={current ? page?.total : undefined}
+                      canImport={excelType.import}
+                      start={excel.start}
+                    />
+                  )
+                : undefined
+            }
+            bulkActions={
+              excelType?.export
+                ? () => [
+                    {
+                      key: 'excel',
+                      label: t('excel.export.selected'),
+                      onSelect: (picked) =>
+                        excel.start(
+                          `excel/types/${encodeURIComponent(type)}/exports`,
+                          {
+                            mode: 'rows',
+                            ids: picked.map((row) => row.original.id),
+                            columns: shown.map((field) => ({
+                              field: field.name,
+                              title: titles[field.name] ?? field.name,
+                            })),
+                            typeTitle: title,
+                            locale: i18n.language,
+                          },
+                          t('excel.export.selectedLabel', {
+                            title,
+                            count: picked.length,
+                          }),
+                        ),
+                    },
+                  ]
+                : undefined
+            }
+            renderCard={(row) => (
+              <div className='flex flex-col gap-1 rounded-lg border border-border bg-card p-3 text-sm'>
+                <span className='flex items-start justify-between gap-2'>
+                  <span className='font-medium'>
+                    {nameField && recordHref ? (
+                      <RecordLink to={recordHref(row.original)}>
+                        {asText(row.original[nameField.name])}
+                      </RecordLink>
+                    ) : nameField ? (
+                      asText(row.original[nameField.name])
+                    ) : null}
+                  </span>
+                  {statusField?.name === 'status' &&
+                  isStatus(row.original.status) ? (
+                    <StatusBadge status={row.original.status} size='sm'>
+                      {t(`docs.statuses.${row.original.status}`)}
+                    </StatusBadge>
                   ) : null}
                 </span>
-                {statusField?.name === 'status' &&
-                isStatus(row.original.status) ? (
-                  <StatusBadge status={row.original.status} size='sm'>
-                    {t(`docs.statuses.${row.original.status}`)}
-                  </StatusBadge>
+                {rest
+                  .filter((field) => !field.common)
+                  .slice(0, 2)
+                  .map((field) =>
+                    row.original[field.name] === null ||
+                    row.original[field.name] === undefined ? null : (
+                      <span key={field.name} className='truncate'>
+                        {asText(row.original[field.name])}
+                      </span>
+                    ),
+                  )}
+                {typeof row.original.createdAt === 'string' ? (
+                  <span className='text-xs text-muted-foreground tabular-nums'>
+                    {formats.dateTime.format(new Date(row.original.createdAt))}
+                  </span>
                 ) : null}
-              </span>
-              {rest
-                .filter((field) => !field.common)
-                .slice(0, 2)
-                .map((field) =>
-                  row.original[field.name] === null ||
-                  row.original[field.name] === undefined ? null : (
-                    <span key={field.name} className='truncate'>
-                      {asText(row.original[field.name])}
-                    </span>
-                  ),
-                )}
-              {typeof row.original.createdAt === 'string' ? (
-                <span className='text-xs text-muted-foreground tabular-nums'>
-                  {formats.dateTime.format(new Date(row.original.createdAt))}
-                </span>
-              ) : null}
-            </div>
-          )}
-        />
+              </div>
+            )}
+          />
+        </div>
       ) : null}
       {excel.dialog}
+      <Outlet />
     </PageContainer>
   );
 }

@@ -10,34 +10,21 @@ import {
 } from '@nocobase/app-plugin-users/client/user-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import {
-  CircleAlert,
-  CircleCheck,
-  Clock,
-  MailPlus,
-  MailX,
-  Ban,
-} from 'lucide-react';
-import {
-  useCallback,
-  useMemo,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { CircleAlert, CircleCheck, MailPlus, MailX } from 'lucide-react';
+import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { Link, useResolvedPath, useSearchParams } from 'react-router';
 
 import {
   DataTable,
   DataTableColumnHeader,
   DataTableSearch,
+  type DataTableFilterField,
 } from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
 import { RowActions } from '#components/row-actions';
-import { StatTile } from '#components/stat-tile';
 import { StatusBadge } from '#components/status-badge';
 import {
   Dialog,
@@ -48,6 +35,7 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 import { Button } from '#components/ui/button';
+import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 import { PHONE_SHEET } from '#lib/phone-sheet';
 import { cn } from '#lib/utils';
 
@@ -61,7 +49,6 @@ import {
   INVITATION_STATUSES,
   INVITATION_STATUS_COLOUR,
   canTakeLink,
-  countByStatus,
   invitationRefusalKey,
   invitationRoles,
   type InvitationRow,
@@ -71,7 +58,9 @@ import { USER_LIST_KEYS, formatDate, relativeTime } from './model.js';
 import { RoleChips } from './parts.js';
 
 /** The list's own URL keys, apart from the Users list's (`USER_LIST_KEYS`), which stay as they were. */
-const STATUS_KEY = 'invitationStatus';
+const FILTER_KEY = 'invitationFilter';
+/** Where the state presets of an older link were (the owner dropped presets on 2026-11-22). */
+const LEGACY_PRESET_KEY = 'invitationPreset';
 const SEARCH_KEY = 'invitationQ';
 
 type Pending =
@@ -174,11 +163,44 @@ export default function InvitationsPage(): ReactElement {
     'erp/users/invitations',
   );
   const all = useMemo(() => request.data?.data ?? [], [request.data]);
-  const counts = countByStatus(all);
-  const statusParam = params.get(STATUS_KEY);
-  const status = INVITATION_STATUSES.includes(statusParam as InvitationStatus)
-    ? (statusParam as InvitationStatus)
-    : undefined;
+  // The four state tiles became a field of the Filter menu (docs/design/table.md, "Số liệu trên trang danh sách" and
+  // "Lọc nâng cao", 2026-11-22); each row says its state in its badge.
+  const fields = useMemo<DataTableFilterField[]>(
+    () => [
+      {
+        name: 'status',
+        label: t('userAdmin.invitations.columns.status'),
+        kind: 'string',
+        options: INVITATION_STATUSES.map((key) => ({
+          value: key,
+          label: t(`userAdmin.invitations.status.${key}`),
+        })),
+        operators: ['in'],
+      },
+    ],
+    [t],
+  );
+  const filter = useTableFilterUrlState({
+    fields,
+    key: FILTER_KEY,
+    legacyPresets: {
+      key: LEGACY_PRESET_KEY,
+      conditions: Object.fromEntries(
+        INVITATION_STATUSES.map((key) => [
+          key,
+          [{ field: 'status', op: 'in', value: [key] }],
+        ]),
+      ),
+    },
+  });
+  const statusValue = filter.conditions.find(
+    (item) => item.field === 'status',
+  )?.value;
+  const statuses = useMemo(
+    () =>
+      Array.isArray(statusValue) ? (statusValue as readonly string[]) : [],
+    [statusValue],
+  );
   const query = params.get(SEARCH_KEY) ?? '';
   const setParam = (key: string, value: string | undefined) =>
     setParams(
@@ -194,13 +216,13 @@ export default function InvitationsPage(): ReactElement {
     const needle = query.trim().toLowerCase();
     return all.filter(
       (row) =>
-        (!status || row.status === status) &&
+        (statuses.length === 0 || statuses.includes(row.status)) &&
         (!needle ||
           row.email.toLowerCase().includes(needle) ||
           row.invitedBy.name.toLowerCase().includes(needle)),
     );
-  }, [all, status, query]);
-  const filtered = Boolean(status || query);
+  }, [all, statuses, query]);
+  const filtered = statuses.length > 0 || Boolean(query);
   const listState = resolveListState(
     {
       data: request.data,
@@ -424,25 +446,6 @@ export default function InvitationsPage(): ReactElement {
     [t, i18n.language, roles.scope, roles.title, roleTone, selfId, actionsFor],
   );
 
-  const tile = (
-    key: InvitationStatus,
-    icon: typeof Clock,
-    tone: 'amber' | 'orange' | 'green' | 'rose',
-    hint: ReactNode,
-  ) => (
-    <StatTile
-      icon={icon}
-      tone={tone}
-      label={t(`userAdmin.invitations.status.${key}`)}
-      value={request.data ? counts[key] : '–'}
-      hint={hint}
-      pressed={status === key}
-      onPressedChange={(pressed) =>
-        setParam(STATUS_KEY, pressed ? key : undefined)
-      }
-    />
-  );
-
   const confirmCopy = pending
     ? {
         resend: {
@@ -487,34 +490,6 @@ export default function InvitationsPage(): ReactElement {
                 }
               : undefined
           }
-          stats={
-            <>
-              {tile(
-                'pending',
-                Clock,
-                'amber',
-                t('userAdmin.invitations.hints.pending'),
-              )}
-              {tile(
-                'expired',
-                CircleAlert,
-                'orange',
-                t('userAdmin.invitations.hints.expired'),
-              )}
-              {tile(
-                'accepted',
-                CircleCheck,
-                'green',
-                t('userAdmin.invitations.hints.closed'),
-              )}
-              {tile(
-                'revoked',
-                Ban,
-                'rose',
-                t('userAdmin.invitations.hints.closed'),
-              )}
-            </>
-          }
         />
         <DataTable<InvitationRow>
           tableId='settings.users.invitations'
@@ -526,11 +501,16 @@ export default function InvitationsPage(): ReactElement {
           listState={listState}
           onRetry={request.reload}
           filtered={filtered}
+          conditions={{
+            fields,
+            value: filter.conditions,
+            onChange: filter.setConditions,
+          }}
           onClearFilters={() =>
             setParams(
               (old) => {
                 const next = new URLSearchParams(old);
-                next.delete(STATUS_KEY);
+                next.delete(FILTER_KEY);
                 next.delete(SEARCH_KEY);
                 return next;
               },
@@ -576,7 +556,7 @@ export default function InvitationsPage(): ReactElement {
                 setParams(
                   (old) => {
                     const next = new URLSearchParams(old);
-                    next.delete(STATUS_KEY);
+                    next.delete(FILTER_KEY);
                     next.delete(SEARCH_KEY);
                     return next;
                   },

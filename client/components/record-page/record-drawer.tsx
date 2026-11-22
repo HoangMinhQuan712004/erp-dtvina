@@ -1,0 +1,34 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ReactElement } from 'react';
+
+import { DRAWER_WIDTH } from '#components/drawer-widths';
+import { RouteDrawer } from '#components/route-drawer';
+
+import { RecordPage, type RecordPageProps } from './record-page.js';
+
+/** A document or catalog type's drawers share one width and one full-size choice per person (drawer.md item 7). */
+const recordDrawerKey = (type: string): string => `documents.${type}`;
+
+/**
+ * A record of a document or catalog type opened from its list: the record's whole page (record-page.md) in the
+ * right-hand drawer over the list (docs/design/drawer.md, "Chứng từ và danh mục: ngăn là trang của bản ghi").
+ * Declare it as the list route's child with `presentation: { kind: 'drawer' }`, at the address `recordHref` gives, so a
+ * link, a reload or a notice opens the list with this record's drawer. The page lays itself out by the drawer's width;
+ * the top left button opens the drawer over the whole content area and back; the width and that choice are kept per
+ * person and type. Unsaved changes ask before every way of closing, through the page's own question. No edge and no
+ * full-size button on a phone, where the drawer is already the whole screen.
+ */
+export function DocumentRecordDrawer(props: RecordPageProps): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <RouteDrawer
+      title={props.list?.label ?? t('recordPage.drawerTitle')}
+      bare
+      expandable
+      resizeKey={recordDrawerKey(props.type)}
+      className={DRAWER_WIDTH.record}
+    >
+      <RecordPage {...props} presentation='drawer' />
+    </RouteDrawer>
+  );
+}

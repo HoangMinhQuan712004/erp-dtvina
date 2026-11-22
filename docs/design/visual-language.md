@@ -147,13 +147,15 @@ Các thành phần này đặt ở `client/components/`, mọi trang dùng lại
 - **Chip nhận diện** (`ToneChip`): cho đơn vị và vai trò. Góc khoảng 6px (`rounded-md` của theme là 10px, ở chip cao
   24px nhìn như pill), nền `surface`, chữ `foreground`, có thể kèm icon nhỏ đứng trước. Không bao giờ bo tròn hẳn, vì pill dành cho trạng thái. Nhiều chip trong một ô bảng thì hiện
   chip đầu (đơn vị chính, vai trò đầu tiên) và "+N", di chuột hay chạm vào "+N" thì hiện đủ.
-- **Ô số liệu** (`StatTile`): ô icon 32px, nhãn, con số lớn, một dòng phụ (ví dụ "3 người mới tuần này"). Bấm vào thì
-  lọc danh sách bên dưới đúng theo ô đó, bấm lại thì bỏ lọc; ô đang lọc có viền `--ring` đủ bốn cạnh. Mỗi trang 3 tới 4
-  ô.
-- **Đầu trang** (`PageHeader`): ô icon 40px tông module, tiêu đề, một dòng mô tả hoặc tổng số, nút chính ở bên phải,
-  dưới đó là dải ô số liệu. Trên điện thoại dải ô số liệu xếp thành lưới hai cột (ô lẻ cuối chiếm cả hàng), nhãn và
-  dòng phụ được xuống tối đa hai dòng, con số nhỏ hơn một bậc; nút chính thu về một nút icon 44px. Không cuộn ngang:
-  ở 390px dải cuộn ngang cắt ô thứ ba, thứ tư mà chỉ có mép ô bị cắt báo còn nữa (thấy ở Nhật ký, đợt A2).
+- **Ô số liệu** (`StatTile`): ô icon 32px, nhãn, con số lớn, một dòng phụ (ví dụ "3 người mới tuần này"). Chỉ dùng ở
+  trang tổng hợp (Trang chủ, trang đầu Cài đặt hệ thống), 3 tới 4 ô trong một `StatStrip`. Trang thao tác (cài đặt,
+  danh sách cần xử lý) không có ô số liệu (2026-11-22, [table.md](table.md) mục "Số liệu trên trang danh sách"): con số
+  là trạng thái thì ghi trên dòng, là kiểu hay lọc thì thành một điều kiện của nút "Lọc" (không còn lọc sẵn, chủ
+  dự án bỏ 2026-11-22), còn lại bỏ.
+- **Đầu trang** (`PageHeader`): ô icon 40px tông module, tiêu đề, một dòng mô tả (không ghi tổng số), nút chính ở bên
+  phải; không có dải ô số liệu (prop `stats` đã bỏ, 2026-11-22). Trên điện thoại nút chính thu về một nút icon 44px.
+  Ở trang tổng hợp, dải ô số liệu do trang tự đặt: trên điện thoại xếp lưới hai cột (ô lẻ cuối chiếm cả hàng), không
+  cuộn ngang (ở 390px dải cuộn ngang cắt ô thứ ba, thứ tư, thấy ở Nhật ký, đợt A2).
   Mô tả dưới tiêu đề hiện đủ ở mọi độ rộng, không cắt bằng dấu "…" (chủ dự án thấy "Hằng ng…" ở Thời hạn lưu trên
   điện thoại, 2026-11-21); mô tả dài thì chuyển phần dài vào `Alert`.
 - **Form nhiều dòng cố định** (ví dụ Thời hạn lưu của Nhật ký): không dùng `<table>`. Mỗi dòng là một khối; khi vùng
@@ -162,6 +164,15 @@ Các thành phần này đặt ở `client/components/`, mọi trang dùng lại
   48rem các khối xếp thành cột dưới một hàng tiêu đề. Nút Lưu nằm trong thanh lưu cuối form, luôn kèm một câu nói vì
   sao lưu được hay chưa ("Chưa có thay đổi để lưu", "Đã đổi 1 loại, chưa lưu", hoặc lỗi nhập); khi có thay đổi thanh
   này dính đáy màn hình để ngón cái với tới.
+- **Lọc** (chip, 2026-11-22, [table.md](table.md) mục "Làm lại toàn bộ giao diện Lọc"): nút "Lọc" viền ngoài, không
+  số. Mỗi điều kiện đang áp là một chip chữ nhật bo góc 8px, viền như ô nhập, cao 32px (44px dưới ngón tay): tên
+  trường màu muted, giá trị đậm, mũi tên xuống; × tách bằng một đường dọc. Đang mở thì chip có vòng sáng màu ring. Hàng
+  chip ở dưới hàng tìm kiếm, cách 12px, kết thúc bằng nút chữ "Xoá lọc" màu chính; không có điều kiện thì không có hàng.
+  Popover sửa điều kiện: đầu (tên trường, phép so sánh) và chân ("Bỏ điều kiện" chữ muted, "Xong" nút chính) luôn thấy,
+  phần giữa cuộn. Chuyển động 150ms (viền, vòng sáng, mũi tên xoay).
+- **Lịch**: một kiểu cho cả ứng dụng (`date-range-panel.tsx`). Ngày được chọn tô đặc màu chính, dải giữa hai đầu khoảng
+  màu chính 10%, hôm nay chỉ có vòng viền màu chính; ô ngày 36px với chuột, 44px dưới ngón tay; khoảng có sẵn là nút chữ
+  thường, mục đang chọn nền màu chính 10% chữ màu chính.
 - **Trạng thái trống** (`EmptyState`): ô icon 48px tông module, tiêu đề, một câu giải thích, nút chính để tạo cái đầu
   tiên. Khi rỗng vì bộ lọc thì câu giải thích nói rõ đang lọc gì và nút là "Xoá bộ lọc". Không còn kiểu một dòng chữ
   xám giữa trang.
@@ -187,12 +198,14 @@ Bảng vẫn theo [table.md](table.md). Doc này chỉ thêm cách trình bày n
 Phần này là khung. Chi tiết từng trang chờ báo cáo rà soát UX (đang chạy, sẽ ở
 `storage/ui-workflow/ux-review-admin/report.md`) rồi mới chốt cùng chủ dự án.
 
-- **Người dùng**: đầu trang có bốn ô số liệu: tổng số, đang hoạt động, chưa có đơn vị, bị khoá. Bấm ô "chưa có đơn vị"
-  là ra ngay danh sách cần xử lý. Dòng theo mẫu người ở trên.
-- **Phân quyền**: mỗi vai trò là một thẻ hoặc dòng có ô icon tông riêng và `AvatarStack` người được gán. Ô số liệu:
-  số vai trò, số người chưa có vai trò nào, số vai trò chưa gán cho ai.
+- **Người dùng**: không có ô số liệu (2026-11-22). "Chưa có đơn vị", "Chưa đăng nhập lần nào", "Đã tắt" là giá trị của
+  các trường Đơn vị, Đăng nhập, Trạng thái trong nút "Lọc". Dòng theo mẫu người ở trên.
+- **Phân quyền**: mỗi vai trò là một thẻ hoặc dòng có ô icon tông riêng và `AvatarStack` người được gán. Không có ô
+  số liệu (2026-11-22): "Chưa gán cho ai" là "Số người giữ" bằng 0, "Toàn quyền hệ thống" là
+  trường có/không, đều trong nút "Lọc" của danh sách vai trò.
 - **Tổ chức**: cây đơn vị có ô icon theo tông đơn vị cấp 1, nên nhìn cây là thấy ngay từng khối. Mỗi nút cây hiện
-  trưởng đơn vị (avatar) và số thành viên. Ô số liệu: số đơn vị, số người, số đơn vị chưa có trưởng, số đơn vị trống.
+  trưởng đơn vị (avatar) và số thành viên. Không có ô số liệu (2026-11-22): "Thiếu trưởng", "Đơn vị trống", "Đã lưu trữ" là
+  điều kiện của nút "Lọc" (Có trưởng đơn vị, Đơn vị trống, Trạng thái), thêm ở dạng cây hay sơ đồ thì mở dạng bảng.
 
 ## Không làm
 

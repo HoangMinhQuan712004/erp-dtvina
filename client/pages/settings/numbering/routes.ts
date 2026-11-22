@@ -47,9 +47,11 @@ const numberingRoutes: AppClientRouteContribution = defineAppRoutes([
         },
         componentLoader: () => import('./series-dialog.js'),
       },
+      // From a row's menu: the dialog alone over the type (overlay.md, 2.1: edit is declared under the list and under
+      // the drawer).
       {
         name: 'numberingSeriesEdit',
-        path: ':seriesId/edit',
+        path: 'edit/:seriesId',
         authz: UPDATE,
         presentation: {
           kind: 'dialog',
@@ -59,10 +61,43 @@ const numberingRoutes: AppClientRouteContribution = defineAppRoutes([
       },
       {
         name: 'numberingSeriesNext',
-        path: ':seriesId/next',
+        path: 'next/:seriesId',
         authz: UPDATE,
         presentation: { kind: 'dialog', title: 'numbering.admin.next.title' },
         componentLoader: () => import('./next-dialog.js'),
+      },
+      // A pattern opened by clicking its row (docs/design/drawer.md, 2026-11-22): the right-hand drawer, with its two
+      // dialogs stacked on it at the addresses they had before (`:seriesId/edit`, `:seriesId/next`).
+      {
+        name: 'numberingSeries',
+        path: ':seriesId',
+        presentation: {
+          kind: 'drawer',
+          title: 'numbering.admin.columns.pattern',
+        },
+        componentLoader: () => import('./series-drawer.js'),
+        children: [
+          {
+            name: 'numberingSeriesDrawerEdit',
+            path: 'edit',
+            authz: UPDATE,
+            presentation: {
+              kind: 'dialog',
+              title: 'numbering.admin.editor.editTitle',
+            },
+            componentLoader: () => import('./series-dialog.js'),
+          },
+          {
+            name: 'numberingSeriesDrawerNext',
+            path: 'next',
+            authz: UPDATE,
+            presentation: {
+              kind: 'dialog',
+              title: 'numbering.admin.next.title',
+            },
+            componentLoader: () => import('./next-dialog.js'),
+          },
+        ],
       },
     ],
   },

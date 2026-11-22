@@ -85,15 +85,3 @@ export function canTakeLink(row: InvitationRow, selfId: string | undefined) {
     ? Boolean(selfId) && row.invitedBy.id === selfId && !row.external
     : false;
 }
-
-/** Rows of one state, or every row; `counts` for the figures above the list. */
-export function countByStatus(rows: readonly InvitationRow[]) {
-  const counts: Record<InvitationStatus, number> = {
-    pending: 0,
-    expired: 0,
-    accepted: 0,
-    revoked: 0,
-  };
-  for (const row of rows) counts[row.status] += 1;
-  return counts;
-}

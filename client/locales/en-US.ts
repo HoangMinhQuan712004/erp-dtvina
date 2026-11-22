@@ -51,6 +51,19 @@ const enUS = {
     openInbox: 'Open the inbox',
   },
   // Application change (UI redesign 2026-11-21): the day field `#components/date-picker`.
+  // The range and day pickers of the advanced filter (client/components/date-range-panel.tsx).
+  dateRange: {
+    dd: 'dd',
+    mm: 'mm',
+    yyyy: 'yyyy',
+    from: 'From',
+    to: 'To',
+    invalid: 'Type a day as {{pattern}}',
+    endBeforeStart: 'The end comes before the start',
+    pickStart: 'Pick the first day',
+    pickEnd: 'Now pick the last day',
+    presets: 'Ready-made ranges',
+  },
   datePicker: {
     ...systemEnUS.datePicker,
     clearLabel: 'Clear {{label}}',
@@ -88,16 +101,12 @@ const enUS = {
       catalogFields: 'Catalog',
       search: 'Search {{title}}',
       searchBy: 'Search by {{fields}}',
-      totalCapped: 'More than {{count}} rows',
     },
   },
   dataTable: {
     ...systemEnUS.dataTable,
     // Application change (audit trail, build-plan.md 6k): a page count capped by the server shows the page alone.
     page: 'Page {{page}}',
-    // Application change (UI redesign 2026-11-21): the pagination foot starts with the number of rows.
-    totalRows_one: '{{count}} row',
-    totalRows_other: '{{count}} rows',
     // Application change: the table redesign (docs/design/table.md): bulk selection and "Column settings".
     selectRow: 'Select row',
     selected_one: '{{count}} selected',
@@ -135,17 +144,9 @@ const enUS = {
       clear: 'Clear search',
     },
     filter: {
+      // The chips of the advanced filter (docs/design/table.md, "Lọc nâng cao", redone 2026-11-22).
       button: 'Filter',
-      buttonApplied: 'Filter, {{count}} conditions applied',
-      title: 'Filter conditions',
-      none: 'No conditions yet. Add one to narrow the list.',
-      add: 'Add condition',
-      clear: 'Clear all',
-      clearAll: 'Clear all filter conditions',
-      apply: 'Apply',
-      remove: 'Remove condition {{index}}',
-      condition: 'Condition {{index}}',
-      field: 'Field',
+      add: 'Add a filter',
       fields: 'Fields',
       pickField: 'Pick a field',
       searchFields: 'Search fields',
@@ -157,26 +158,24 @@ const enUS = {
       value: 'Value',
       from: 'From',
       to: 'To',
-      unfinished: 'Not finished: fill in the value to apply it',
       me: 'Me',
       descendants: 'Include sub-units',
-      pick: 'Pick',
-      pickPeriod: 'Pick a period',
       searchChoices: 'Search {{label}}',
       loading: 'Loading…',
       failed: 'Could not load the list',
       noChoice: 'Nothing matches',
       yes: 'Yes',
       no: 'No',
-      any: 'All',
-      range: '{{from}} to {{to}}',
-      presets: 'Periods',
-      summary: '{{label}}: {{op}} {{value}}',
-      matchMode: '{{label}}: matching {{mode}}, select to switch',
-      match: {
-        contains: 'contains',
-        eq: 'exactly',
-      },
+      applied: 'Filters in use',
+      editing: 'Filter by {{label}}',
+      editChip: 'Change filter: {{condition}}',
+      removeChip: 'Remove filter: {{condition}}',
+      clearFilters: 'Clear filters',
+      andMore: '{{names}} +{{count}}',
+      removeCondition: 'Remove filter',
+      done: 'Done',
+      backToFields: 'Back to fields',
+      noValueNeeded: 'This comparison needs no value.',
       ops: {
         contains: 'contains',
         eq: 'is',
@@ -186,11 +185,11 @@ const enUS = {
         lt: 'less than',
         lte: 'up to',
         between: 'between',
-        period: 'in period',
+        period: 'in the range',
         empty: 'is empty',
         notEmpty: 'is not empty',
-        in: 'is one of',
-        notIn: 'is none of',
+        in: 'is',
+        notIn: 'is not',
       },
       dateOps: {
         contains: 'contains',
@@ -201,11 +200,11 @@ const enUS = {
         lt: 'before',
         lte: 'up to',
         between: 'between',
-        period: 'in period',
+        period: 'in the range',
         empty: 'is empty',
         notEmpty: 'is not empty',
-        in: 'is one of',
-        notIn: 'is none of',
+        in: 'is',
+        notIn: 'is not',
       },
     },
     periods: {
@@ -248,13 +247,8 @@ const enUS = {
     objectUnnamed: 'No name recorded',
     search: 'Search the audit trail',
     searchPlaceholder: 'Person, object or IP',
-    moreRows: 'More than {{count}} rows',
-    narrowRange: 'Choose a shorter time range to reach the last page.',
     scope: {
       label: 'Subsystem / module',
-      all: 'All',
-      search: 'Search subsystems and modules',
-      none: 'No module matches',
     },
     subsystems: {
       settings: 'System settings',
@@ -271,27 +265,10 @@ const enUS = {
       jobs: 'Background jobs',
       notifications: 'Notifications',
     },
-    stats: {
-      label: 'Audit summary',
-      today: 'Today',
-      todayHint: 'Since midnight',
-      failedSignIn: 'Failed sign-ins',
-      denied: 'Access denied',
-      errors: 'Errors',
-      inRange: 'In the chosen time range',
-      allTime: 'Everything still kept',
-      capped: '{{count}}+',
-      unavailable: 'Could not count',
-    },
     empty: {
       title: 'Nothing recorded yet',
       description:
         'Sign-ins, data changes and settings changes appear here as soon as someone makes them.',
-    },
-    presets: {
-      label: 'Shortcuts',
-      failedSignIn: 'Failed sign-ins',
-      denied: 'Access denied',
     },
     linkFilters: {
       session: 'Session {{id}}',
@@ -701,17 +678,6 @@ const enUS = {
       readOnly: 'No unit has been set up yet.',
     },
     views: { label: 'View', tree: 'Tree', chart: 'Chart', list: 'Table' },
-    stats: {
-      units: 'Units',
-      unitsHint: '{{blocks}} top-level, {{members}} memberships',
-      peopleHint: '{{blocks}} top-level, {{people}} people',
-      noHead: 'No head',
-      noHeadHint: 'Nobody leads them',
-      empty: 'Empty units',
-      emptyHint: 'No people, no sub-units',
-      archived: 'Archived',
-      archivedHint: 'Kept for history',
-    },
     status: {
       active: 'Active',
       noHead: 'No head',
@@ -892,7 +858,6 @@ const enUS = {
       status: 'Status',
       actions: 'Actions',
       none: 'None',
-      noneInFilter: 'No unit is in "{{filter}}".',
       archiveMany: 'Archive ({{count}})',
       restoreMany: 'Restore ({{count}})',
       deleteMany: 'Delete ({{count}})',
@@ -1021,6 +986,14 @@ const enUS = {
       deputy: 'Unit deputies',
       disabled: 'Archived',
     },
+    // The unit table's Filter menu (docs/design/table.md, "Lọc nâng cao"), once presets.
+    filters: {
+      state: 'State',
+      active: 'In use',
+      archived: 'Archived',
+      hasHead: 'Has a head',
+      empty: 'Empty unit',
+    },
   },
   // The shared unit picker (client/components/org-unit-picker.tsx), used by Organization and by user forms.
   orgUnitPicker: {
@@ -1089,6 +1062,7 @@ const enUS = {
         actions: 'Actions',
       },
       defaultLabel: 'Default',
+      openPattern: 'Open pattern {{pattern}}',
       defaultApplies: 'Every other record',
       reset: {
         never: 'Never',
@@ -2311,31 +2285,6 @@ const enUS = {
     menu: 'Browser notifications',
     signOutFailed:
       'Unable to remove this browser from push notifications. Please try again.',
-    // Visual redo A1 (docs/design/visual-language.md): the figures under the header.
-    stats: {
-      devices: 'Registered devices',
-      devicesHint: 'Browsers that may receive your notifications',
-      enabled: 'Receiving',
-      enabledHint: 'Every registered device is on',
-      enabledNone: 'No device registered yet',
-      enabledPaused_one: '{{total}} device paused',
-      enabledPaused_other: '{{total}} devices paused',
-      browser: 'This browser',
-      browserState: {
-        receiving: 'Receiving',
-        paused: 'Paused',
-        notRegistered: 'Not registered',
-        blocked: 'Blocked',
-        unsupported: 'Not supported',
-      },
-      browserHint: {
-        receiving: 'Notifications arrive even with the app closed',
-        paused: 'Turn it back on in the list below',
-        notRegistered: 'Register it below to receive notifications',
-        blocked: 'Allow notifications in the browser settings',
-        unsupported: 'Needs HTTPS or localhost and a recent browser',
-      },
-    },
   },
   // Visual redo A1: the live figures on the System settings cards (`settings-home-figures.tsx`).
   settingsHome: {
@@ -2584,11 +2533,6 @@ const enUS = {
         accepted: 'Accepted',
         revoked: 'Revoked',
       },
-      hints: {
-        pending: 'Valid, not yet accepted',
-        expired: 'Resend to renew',
-        closed: 'In the last 90 days',
-      },
       columns: {
         email: 'Invitee',
         status: 'Status',
@@ -2728,21 +2672,18 @@ const enUS = {
       lastSignIn: 'Last sign-in',
       created: 'Created',
     },
-    list: {
-      description: '{{total}} accounts in the system, {{week}} new this week.',
-    },
-    stats: {
-      active: 'Active',
-      activeHint: 'of {{total}} accounts',
-      noUnit: 'No unit',
-      noUnitHint: 'Accounts outside every unit',
-      neverSignedIn: 'Never signed in',
-      neverSignedInHint: 'Created but never used',
-      disabled: 'Disabled',
-      disabledHint: 'Kept for history, cannot sign in',
-    },
     filters: {
       search: 'search "{{q}}"',
+      // The role field of the Users list's Filter menu.
+      role: 'Role',
+      // The Users list's Filter menu (docs/design/table.md, "Lọc nâng cao"), once presets.
+      status: 'Account state',
+      enabled: 'Active',
+      disabled: 'Disabled',
+      unit: 'Unit',
+      noUnit: 'No unit',
+      signIn: 'Sign-in',
+      neverSignedIn: 'Never signed in',
     },
     empty: {
       title: 'No accounts yet',
@@ -2945,6 +2886,7 @@ const enUS = {
   },
   // The shared record page `#components/record-page/record-page` (phase 11, docs/design/record-page.md).
   recordPage: {
+    drawerTitle: 'Record',
     tabs: 'Record sections',
     side: 'Record details',
     more: 'More actions',
@@ -3526,20 +3468,7 @@ const enUS = {
       description:
         'Backend {{name}} at {{target}} does not answer. Jobs keep waiting until Redis is back.',
     },
-    stats: {
-      label: 'Background jobs at a glance',
-      waiting: 'Waiting',
-      waitingHint: '{{count}} delayed',
-      active: 'Running',
-      activeHint: 'Up to {{count}} at once per worker',
-      failed: 'Failed',
-      failedHint_one: 'In {{count}} queue',
-      failedHint_other: 'In {{count}} queues',
-      failedNone: 'Nothing to retry',
-      workers: 'Workers',
-      workersHint_one: '{{count}} process',
-      workersHint_other: '{{count}} processes',
-    },
+    // Presets of the queue table (docs/design/table.md, "Lọc sẵn"), once the "Failed" figure tile.
     kinds: { jobs: 'Task', schedule: 'Schedule' },
     queues: {
       title: 'Queues',
@@ -3555,7 +3484,7 @@ const enUS = {
       emptyTitle: 'No queue yet',
       emptyDescription:
         'A queue appears once a process starts the work that uses it.',
-      filteredDescription: 'Only queues with failed jobs are shown.',
+      filteredDescription: 'No queue matches the filter.',
     },
     schedules: {
       title: 'Schedules',
@@ -3611,6 +3540,12 @@ const enUS = {
         retry: 'Retry a failed job',
       },
     },
+  },
+  // Application change (docs/design/drawer.md): the right-hand drawer's resize edge and full-page mode.
+  drawer: {
+    resize: 'Resize panel',
+    expand: 'Expand to full size',
+    collapse: 'Collapse',
   },
   overrides: {
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.

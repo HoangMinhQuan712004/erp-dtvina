@@ -1,6 +1,6 @@
 import { renderWithApp } from '@nocobase/app-testing/client';
 import type { ColumnDef, SortingState } from '@tanstack/react-table';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { act } from 'react';
@@ -10,14 +10,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DataTable,
   DataTableColumnHeader,
-  DataTableFilter,
   DataTableSearch,
   DataTableSortMenu,
+  type DataTableConditions,
 } from '../../client/components/data-table/index.js';
 import { Checkbox } from '../../client/components/ui/checkbox.js';
 import { useTableUrlState } from '../../client/hooks/use-table-url-state.js';
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
+import { chipTexts } from './filter-chips.js';
 
 const namespace = '@nocobase/datatable-cards-test';
 const namespaces = {
@@ -478,6 +479,8 @@ describe('DataTable cards on phones', () => {
 });
 
 describe('DataTable search, filters and sort on one row', () => {
+  // Every filter is a condition: "Filter" on the toolbar adds one and each applied one is a chip under it
+  // (docs/design/table.md, "Lọc nâng cao", redone 2026-11-22).
   function Toolbar({ count = 2 }: { readonly count?: number }) {
     return (
       <DataTable
@@ -486,17 +489,25 @@ describe('DataTable search, filters and sort on one row', () => {
         data={rows}
         getRowId={(row) => row.id}
         search={<input aria-label='Search' />}
-        filters={
-          <>
-            <DataTableFilter label='Status'>
-              <select aria-label='Status' />
-            </DataTableFilter>
-            <DataTableFilter label='Priority'>
-              <select aria-label='Priority' />
-            </DataTableFilter>
-          </>
-        }
-        filterCount={count}
+        conditions={{
+          fields: [
+            {
+              name: 'status',
+              label: 'Status',
+              kind: 'string',
+              options: [
+                { value: 'open', label: 'Open' },
+                { value: 'done', label: 'Done' },
+              ],
+            },
+            { name: 'priority', label: 'Priority', kind: 'string' },
+          ],
+          value: [
+            { field: 'status', op: 'in', value: ['open'] },
+            { field: 'priority', op: 'contains', value: 'high' },
+          ].slice(0, count) as DataTableConditions['value'],
+          onChange: () => {},
+        }}
         getColumnLabel={(column) =>
           column.id === 'amount' ? 'Amount' : column.id
         }
@@ -505,9 +516,8 @@ describe('DataTable search, filters and sort on one row', () => {
     );
   }
 
-  it('puts search, an applied-count Filters button and Sort on the phone row, with the filters in a sheet', async () => {
+  it('puts search, Filter and Sort on the phone row, and the conditions as chips under it', async () => {
     stubViewport(true);
-    const user = userEvent.setup();
     const { container } = await renderWithApp(<Toolbar />, {
       namespace,
       namespaces,
@@ -517,42 +527,66 @@ describe('DataTable search, filters and sort on one row', () => {
     const toolbar = within(row as HTMLElement);
     expect(toolbar.getByRole('textbox', { name: 'Search' })).toBeVisible();
     expect(toolbar.getByRole('button', { name: 'Sort' })).toBeVisible();
-    // Named without a dot separator (owner rule 2026-11-20; phase 6i).
-    const filters = toolbar.getByRole('button', {
-      name: 'Filters, 2 applied',
-    });
-    // The filters are not on the row: they open in the bottom sheet, under visible labels.
+    // No count on "Filter": the chips say what applies.
+    expect(toolbar.getByRole('button', { name: 'Filter' })).toBeVisible();
+    expect(toolbar.queryAllByRole('combobox')).toHaveLength(0);
+    expect(chipTexts()).toEqual(['Status Open', 'Priority high']);
+    // One clear for all of them.
     expect(
-      screen.queryByRole('combobox', { name: 'Status' }),
-    ).not.toBeInTheDocument();
-
-    await user.click(filters);
-    const sheet = await screen.findByRole('dialog', { name: 'Filters' });
-    expect(within(sheet).getByText('Status')).toBeVisible();
-    expect(
-      within(sheet).getByRole('combobox', { name: 'Priority' }),
-    ).toBeVisible();
+      screen.getAllByRole('button', { name: /^Clear filters/ }),
+    ).toHaveLength(1);
   });
 
-  it('names the phone Filters button without a count when nothing is applied', async () => {
+  it('has no chip row at all while no condition applies', async () => {
     stubViewport(true);
     await renderWithApp(<Toolbar count={0} />, { namespace, namespaces });
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
     expect(
-      screen.getByRole('button', { name: 'Filters', exact: true }),
-    ).toBeVisible();
+      document.querySelector('[data-slot="data-table-filter-chips"]'),
+    ).toBeNull();
   });
 
-  it('keeps the filters inline and sorts from headers on wider screens', async () => {
+  it('has only the search and the Filter button on wider screens, and sorts from headers', async () => {
     stubViewport(false);
-    await renderWithApp(<Toolbar />, { namespace, namespaces });
-    expect(screen.getByRole('combobox', { name: 'Status' })).toBeVisible();
-    expect(screen.getByRole('combobox', { name: 'Priority' })).toBeVisible();
-    expect(
-      screen.queryByRole('button', { name: /^Filters/ }),
-    ).not.toBeInTheDocument();
+    const { container } = await renderWithApp(<Toolbar />, {
+      namespace,
+      namespaces,
+    });
+    const toolbar = within(
+      container.querySelector<HTMLElement>('[data-slot="data-table-toolbar"]')!,
+    );
+    expect(toolbar.queryAllByRole('combobox')).toHaveLength(0);
+    expect(toolbar.getByRole('button', { name: 'Filter' })).toBeVisible();
+    expect(chipTexts()).toHaveLength(2);
     expect(
       screen.queryByRole('button', { name: 'Sort' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('opens a chip with the keyboard and returns to it on Escape', async () => {
+    stubViewport(false);
+    const user = userEvent.setup();
+    await renderWithApp(<Toolbar />, { namespace, namespaces });
+    const chip = screen.getByRole('button', {
+      name: 'Change filter: Status: Open',
+    });
+    chip.focus();
+    await user.keyboard('{Enter}');
+    const editor = await screen.findByRole('dialog', {
+      name: 'Filter by Status',
+    });
+    expect(within(editor).getByRole('option', { name: 'Open' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(chip).toHaveFocus());
+    // Tab moves on to the chip's ×, then the next chip.
+    await user.tab();
+    expect(
+      screen.getByRole('button', { name: 'Remove filter: Status: Open' }),
+    ).toHaveFocus();
+    await user.tab();
+    expect(
+      screen.getByRole('button', { name: 'Change filter: Priority: high' }),
+    ).toHaveFocus();
   });
 });
 
@@ -627,7 +661,7 @@ describe('DataTable card actions', () => {
   });
 });
 
-describe('DataTable filters and summary on wider screens and phones', () => {
+describe('DataTable summary on wider screens and phones', () => {
   function List({ summary }: { readonly summary?: string }) {
     return (
       <DataTable
@@ -636,27 +670,11 @@ describe('DataTable filters and summary on wider screens and phones', () => {
         data={rows}
         getRowId={(row) => row.id}
         search={<input aria-label='Search' />}
-        filters={
-          <DataTableFilter label='Status'>
-            {/* A control written full width for a form or the sheet. */}
-            <select aria-label='Status' className='w-full' />
-          </DataTableFilter>
-        }
         summary={summary}
         renderCard={(row) => <article aria-label={row.original.id} />}
       />
     );
   }
-
-  it('gives an inline filter its own compact slot, so a full-width control does not take a row', async () => {
-    stubViewport(false);
-    await renderWithApp(<List />, { namespace, namespaces });
-    const slot = screen.getByRole('combobox', {
-      name: 'Status',
-    }).parentElement!;
-    expect(slot).toHaveAttribute('data-slot', 'data-table-filter');
-    expect(slot).toHaveClass('min-w-44', 'max-w-xs', 'shrink-0');
-  });
 
   it('ends the toolbar row with the summary on desktop and moves it below the cards on a phone', async () => {
     stubViewport(true);

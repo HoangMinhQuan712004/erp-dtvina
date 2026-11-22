@@ -6,7 +6,7 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
@@ -17,6 +17,7 @@ import {
   type DocumentTypeDescription,
 } from '../../client/components/document-list.js';
 import enUS from '../../client/locales/en-US.js';
+import { addFilter, chipTexts, openChip } from './filter-chips.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
 const copy = {
@@ -163,17 +164,12 @@ function LocationProbe(): ReactElement {
   );
 }
 
-async function renderAt(route = '/orders', quickFilters?: readonly string[]) {
+async function renderAt(route = '/orders') {
   const view = await renderWithApp(
     <>
       <LocationProbe />
       <Routes>
-        <Route
-          path='/orders'
-          element={
-            <DocumentListPage type='orders' quickFilters={quickFilters} />
-          }
-        />
+        <Route path='/orders' element={<DocumentListPage type='orders' />} />
       </Routes>
     </>,
     {
@@ -228,13 +224,12 @@ describe('document list page', () => {
     expect(
       screen.getByRole('searchbox', { name: 'Search Orders' }),
     ).toHaveAttribute('placeholder', 'Search by Number, Customer');
-    // The default quick filters: status, owner and creation date.
-    expect(screen.getByRole('combobox', { name: 'Status' })).toBeVisible();
-    expect(screen.getByRole('combobox', { name: 'Owner' })).toBeVisible();
+    // No filter of its own on the toolbar (table.md, "Lọc nâng cao", 2026-11-22): the search and "Filter".
     const toolbar = within(
       document.querySelector<HTMLElement>('[data-slot="data-table-toolbar"]')!,
     );
-    expect(toolbar.getByRole('button', { name: 'Created' })).toBeVisible();
+    expect(toolbar.queryAllByRole('combobox')).toHaveLength(0);
+    expect(toolbar.getByRole('button', { name: 'Filter' })).toBeVisible();
     expect(sentFilters()).toEqual([undefined]);
   });
 
@@ -255,21 +250,30 @@ describe('document list page', () => {
     );
   });
 
-  it('sends a condition added, changed and removed in the popover', async () => {
+  it('adds a condition from "Filter", changes it in its editor and removes it from its chip', async () => {
     const user = userEvent.setup();
     await renderAt();
     await user.click(screen.getByRole('button', { name: 'Filter' }));
-    const popover = await screen.findByRole('dialog', {
-      name: 'Filter conditions',
-    });
-    // The field picker lists the document's fields, then the line table's under its title.
-    await user.click(within(popover).getByRole('combobox', { name: 'Field' }));
-    expect(await screen.findByText('Items')).toBeInTheDocument();
-    await pickOption('Customer');
+    const fields = await screen.findByRole('dialog', { name: 'Add a filter' });
+    // The searchable field list: the document's fields, then the line table's under its title.
+    expect(within(fields).getByText('Items')).toBeInTheDocument();
     await user.type(
-      within(popover).getByRole('textbox', { name: 'Value of Customer' }),
-      'acme',
+      within(fields).getByRole('combobox', { name: 'Pick a field' }),
+      'cust',
     );
+    expect(
+      within(fields).queryByRole('option', { name: 'Amount' }),
+    ).not.toBeInTheDocument();
+    await user.click(within(fields).getByRole('option', { name: 'Customer' }));
+    // The field's editor takes the same popover, and its box the focus, so the next keys type the value.
+    const editor = await screen.findByRole('dialog', {
+      name: 'Filter by Customer',
+    });
+    const value = within(editor).getByRole('textbox', {
+      name: 'Value of Customer',
+    });
+    await waitFor(() => expect(value).toHaveFocus());
+    await user.keyboard('acme');
     await waitFor(() =>
       expect(sentFilters().at(-1)).toEqual([
         { field: 'customerName', op: 'contains', value: 'acme' },
@@ -279,7 +283,7 @@ describe('document list page', () => {
     expect(sentFilters()).toHaveLength(2);
 
     await user.click(
-      within(popover).getByRole('combobox', {
+      within(editor).getByRole('combobox', {
         name: 'Comparison for Customer',
       }),
     );
@@ -289,41 +293,36 @@ describe('document list page', () => {
         { field: 'customerName', op: 'eq', value: 'acme' },
       ]),
     );
-    expect(
-      screen.getByRole('button', { name: 'Filter, 1 conditions applied' }),
-    ).toBeInTheDocument();
+    await user.click(within(editor).getByRole('button', { name: 'Done' }));
+    // The chip reads as a short sentence; its comparison shows only when it is not the usual one. No count on "Filter".
+    expect(chipTexts()).toEqual(['Customer is acme']);
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
 
+    const filterButton = screen.getByRole('button', { name: 'Filter' });
     await user.click(
-      within(popover).getByRole('button', { name: 'Remove condition 1' }),
+      screen.getByRole('button', { name: 'Remove filter: Customer is acme' }),
     );
     await waitFor(() => expect(sentFilters().at(-1)).toBeUndefined());
+    // The chip row goes with its last chip, and the focus goes back to "Filter".
+    expect(screen.queryByRole('list', { name: 'Filters in use' })).toBeNull();
+    expect(filterButton).toHaveFocus();
   });
 
-  it('filters on a line table field and marks an unfinished row without sending it', async () => {
+  it('filters on a line table field, and never sends nor shows a condition without a value', async () => {
     const user = userEvent.setup();
     await renderAt();
-    await user.click(screen.getByRole('button', { name: 'Filter' }));
-    const popover = await screen.findByRole('dialog', {
-      name: 'Filter conditions',
-    });
-    await user.click(within(popover).getByRole('combobox', { name: 'Field' }));
-    await pickOption('Amount');
-    expect(
-      within(popover).getByText('Not finished: fill in the value to apply it'),
-    ).toBeVisible();
     const before = sentFilters().length;
-
-    await user.click(
-      within(popover).getByRole('button', { name: 'Add condition' }),
+    await addFilter('Amount', user);
+    expect(chipTexts()).toEqual([]);
+    // Closed without a value: dropped.
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
-    // A picked field names the picker ("Field: Amount"); the new line's is still empty.
-    expect(
-      within(popover).getByRole('combobox', { name: 'Field: Amount' }),
-    ).toBeInTheDocument();
-    await user.click(within(popover).getByRole('combobox', { name: 'Field' }));
-    await pickOption('Product');
+
+    const editor = await addFilter('Product', user);
     await user.type(
-      within(popover).getByRole('textbox', { name: 'Value of Product' }),
+      within(editor).getByRole('textbox', { name: 'Value of Product' }),
       'bolt',
     );
     await waitFor(() =>
@@ -331,67 +330,82 @@ describe('document list page', () => {
         { field: 'items.product', op: 'contains', value: 'bolt' },
       ]),
     );
-    // The amount row still has no value: it never reached the server.
     expect(sentFilters().slice(before)).toEqual([
       [{ field: 'items.product', op: 'contains', value: 'bolt' }],
     ]);
+    expect(chipTexts()).toEqual(['Product bolt']);
   });
 
-  it('keeps a quick filter and its popover row in step both ways', async () => {
+  it('goes back from a field to the list of fields, dropping it', async () => {
     const user = userEvent.setup();
-    await renderAt('/orders', ['customerName', 'ownerId']);
-    const quick = screen.getByRole('textbox', { name: 'Customer' });
-    await user.type(quick, 'acme');
-    await waitFor(() =>
-      expect(sentFilters().at(-1)).toEqual([
-        { field: 'customerName', op: 'contains', value: 'acme' },
-      ]),
-    );
-    // "contains" switches to "exactly".
+    await renderAt();
+    const editor = await addFilter('Customer', user);
     await user.click(
-      screen.getByRole('button', {
-        name: 'Customer: matching contains, select to switch',
-      }),
+      within(editor).getByRole('button', { name: 'Back to fields' }),
     );
-    await waitFor(() =>
-      expect(sentFilters().at(-1)).toEqual([
-        { field: 'customerName', op: 'eq', value: 'acme' },
-      ]),
-    );
+    const fields = await screen.findByRole('dialog', { name: 'Add a filter' });
+    await user.click(within(fields).getByRole('option', { name: 'Product' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Filter by Product' }),
+    ).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(chipTexts()).toEqual([]);
+  });
 
-    await user.click(
-      screen.getByRole('button', { name: 'Filter, 1 conditions applied' }),
-    );
-    const popover = await screen.findByRole('dialog', {
-      name: 'Filter conditions',
-    });
-    const value = within(popover).getByRole('textbox', {
+  it('edits a chip in its own editor, and Escape returns to the chip', async () => {
+    const user = userEvent.setup();
+    const filter = JSON.stringify([
+      { field: 'customerName', op: 'contains', value: 'acme' },
+      { field: 'status', op: 'in', value: ['draft'] },
+    ]);
+    await renderAt(`/orders?filter=${encodeURIComponent(filter)}`);
+    expect(chipTexts()).toHaveLength(2);
+    const editor = await openChip('Customer: acme', user);
+    const box = within(editor).getByRole('textbox', {
       name: 'Value of Customer',
     });
-    expect(value).toHaveValue('acme');
-    await user.clear(value);
-    await user.type(value, 'beta');
+    await user.clear(box);
+    await user.type(box, 'beta{Enter}');
     await waitFor(() =>
       expect(sentFilters().at(-1)).toEqual([
-        { field: 'customerName', op: 'eq', value: 'beta' },
+        { field: 'customerName', op: 'contains', value: 'beta' },
+        { field: 'status', op: 'in', value: ['draft'] },
       ]),
     );
-    expect(screen.getByRole('textbox', { name: 'Customer' })).toHaveValue(
-      'beta',
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Change filter: Customer: beta' }),
+      ).toHaveFocus(),
     );
+  });
+
+  it('clears every condition from the one "Clear filters" after the chips', async () => {
+    const user = userEvent.setup();
+    const filter = JSON.stringify([
+      { field: 'customerName', op: 'contains', value: 'acme' },
+      { field: 'status', op: 'in', value: ['draft'] },
+    ]);
+    await renderAt(`/orders?filter=${encodeURIComponent(filter)}`);
+    expect(screen.getAllByRole('button', { name: /^Clear/ })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(sentFilters().at(-1)).toBeUndefined());
+    expect(chipTexts()).toEqual([]);
   });
 
   it('stores "Me" as a symbol on the URL, never the person’s id, and Back returns to the previous filter', async () => {
     const user = userEvent.setup();
     await renderAt();
-    await user.click(screen.getByRole('combobox', { name: 'Owner' }));
-    await pickOption('Me');
+    const editor = await addFilter('Owner', user);
+    await user.click(await within(editor).findByRole('option', { name: 'Me' }));
     await waitFor(() =>
       expect(sentFilters().at(-1)).toEqual([
         { field: 'ownerId', op: 'in', value: ['@me'] },
       ]),
     );
-    await pickOption('An Nguyen');
+    await user.click(
+      await within(editor).findByRole('option', { name: 'An Nguyen' }),
+    );
     await waitFor(() =>
       expect(sentFilters().at(-1)).toEqual([
         { field: 'ownerId', op: 'in', value: ['@me', 'u-42'] },
@@ -429,21 +443,28 @@ describe('document list page', () => {
       (new Date(lte.value).getTime() + 1 - new Date(gte.value).getTime()) /
       86_400_000;
     expect(Math.round(days)).toBe(30);
+    // The chip names the range; its editor marks it among the ready-made ranges.
+    expect(chipTexts()[0]).toContain('Last 30 days');
+    const editor = await openChip(/Last 30 days/);
     expect(
-      screen.getByRole('button', { name: 'Created: Last 30 days' }),
-    ).toBeVisible();
+      within(editor).getByRole('button', { name: 'Last 30 days' }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('moves the cursor into the search box on "/", but not while typing in another field', async () => {
     const user = userEvent.setup();
-    await renderAt('/orders', ['customerName']);
+    await renderAt();
     const search = screen.getByRole('searchbox', { name: 'Search Orders' });
-    const other = screen.getByRole('textbox', { name: 'Customer' });
+    const editor = await addFilter('Customer', user);
+    const other = within(editor).getByRole('textbox', {
+      name: 'Value of Customer',
+    });
     await user.click(other);
     await user.keyboard('/');
     expect(other).toHaveFocus();
     expect(other).toHaveValue('/');
 
+    await user.keyboard('{Escape}');
     await user.click(document.body);
     await user.keyboard('/');
     expect(search).toHaveFocus();
@@ -491,30 +512,21 @@ describe('document list page', () => {
 });
 
 describe('document list on a phone', () => {
-  it('sends the conditions of the filter sheet only on "Apply"', async () => {
+  it('adds a filter as on a desktop: it applies as it is typed and shows as a chip', async () => {
     stubViewport(true);
     const user = userEvent.setup();
     await renderAt();
-    await user.click(screen.getByRole('button', { name: 'Filters' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Filters' });
-    await user.click(within(sheet).getByRole('combobox', { name: 'Field' }));
-    await pickOption('Customer');
+    const editor = await addFilter('Customer', user);
     await user.type(
-      within(sheet).getByRole('textbox', { name: 'Value of Customer' }),
+      within(editor).getByRole('textbox', { name: 'Value of Customer' }),
       'acme',
     );
-    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
-    expect(sentFilters()).toEqual([undefined]);
-
-    await user.click(within(sheet).getByRole('button', { name: 'Apply' }));
     await waitFor(() =>
-      expect(sentFilters()).toEqual([
-        undefined,
-        [{ field: 'customerName', op: 'contains', value: 'acme' }],
+      expect(sentFilters().at(-1)).toEqual([
+        { field: 'customerName', op: 'contains', value: 'acme' },
       ]),
     );
-    expect(
-      screen.getByRole('button', { name: 'Filters, 1 applied' }),
-    ).toBeInTheDocument();
+    await user.click(within(editor).getByRole('button', { name: 'Done' }));
+    expect(chipTexts()).toEqual(['Customer acme']);
   });
 });

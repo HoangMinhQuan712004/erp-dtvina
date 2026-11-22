@@ -169,6 +169,12 @@ export interface RecordPageProps {
   readonly onSave?: () => Promise<void>;
   /** Drops the form's changes when the person leaves without saving. */
   readonly onDiscard?: () => void;
+  /**
+   * `drawer` when the page is the body of a record's drawer over its list (`DocumentRecordDrawer`, docs/design/
+   * drawer.md "Chứng từ và danh mục"): it leaves the shell's breadcrumb to the list. Either way it lays itself out by
+   * its own width, not the screen's.
+   */
+  readonly presentation?: 'page' | 'drawer';
 }
 
 /** The common columns' names (`documents.columns.*`); a type passes `fieldLabel` for its own fields. */
@@ -400,7 +406,7 @@ function ErrorPage({
  * (`GET …/page`) returns the record with the side column's light blocks; comments and activity read on their own.
  */
 export function RecordPage(props: RecordPageProps): ReactElement {
-  const { type, recordId, list } = props;
+  const { type, recordId, list, presentation = 'page' } = props;
   const bundle = useListData<{ data: RecordPageBundle }>(
     bundlePath(type, recordId),
     {
@@ -409,19 +415,21 @@ export function RecordPage(props: RecordPageProps): ReactElement {
   );
   const data = bundle.data?.data;
   usePageBreadcrumb(
-    list
-      ? [
-          { label: list.label, to: list.to },
-          ...(data
-            ? [
-                {
-                  label: String(defaultTitle(data.record)),
-                  to: props.recordHref(recordId),
-                },
-              ]
-            : []),
-        ]
-      : [],
+    presentation === 'drawer'
+      ? null
+      : list
+        ? [
+            { label: list.label, to: list.to },
+            ...(data
+              ? [
+                  {
+                    label: String(defaultTitle(data.record)),
+                    to: props.recordHref(recordId),
+                  },
+                ]
+              : []),
+          ]
+        : [],
   );
   if (bundle.error && !data)
     return <ErrorPage error={bundle.error} retry={bundle.reload} list={list} />;
@@ -839,15 +847,15 @@ function LoadedRecordPage({
   const header = (
     <header
       data-slot='record-header'
-      className='grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 px-4 pt-3 pb-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-6'
+      className='grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 px-4 pt-3 pb-2 @xl/record:grid-cols-[auto_minmax(0,1fr)_auto] @xl/record:px-6'
     >
       <IconTile
         icon={FileText}
         tone={tone}
         size={40}
-        className='row-span-1 max-sm:hidden'
+        className='row-span-1 @max-xl/record:hidden'
       />
-      <div className='min-w-0 sm:col-start-2'>
+      <div className='min-w-0 @xl/record:col-start-2'>
         <p className='text-xs text-muted-foreground'>
           {list ? (
             <Link
@@ -861,7 +869,7 @@ function LoadedRecordPage({
           )}
         </p>
         <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-          <h1 className='min-w-0 font-heading text-xl font-semibold tracking-[-0.02em] break-words sm:text-2xl'>
+          <h1 className='min-w-0 font-heading text-xl font-semibold tracking-[-0.02em] break-words @xl/record:text-2xl'>
             {title}
           </h1>
           <StatusPath status={status} process={process} />
@@ -877,7 +885,7 @@ function LoadedRecordPage({
         // On a phone the actions stay beside the title (a row of their own wasted a screen line).
         className='flex flex-wrap items-center justify-end gap-2 self-start'
       >
-        <span className='contents max-sm:hidden'>
+        <span className='contents @max-xl/record:hidden'>
           {secondaryActions?.(context)}
         </span>
         {creates.length && !phone ? (
@@ -896,7 +904,7 @@ function LoadedRecordPage({
           </DropdownMenu>
         ) : null}
         {neighbours.previous || neighbours.next ? (
-          <span className='flex items-center gap-1 max-sm:hidden'>
+          <span className='flex items-center gap-1 @max-xl/record:hidden'>
             <Button
               variant='outline'
               size='icon'
@@ -941,7 +949,9 @@ function LoadedRecordPage({
         ref={attachRoot}
         data-slot='record-page'
         data-wide={wide || undefined}
-        className='min-h-full'
+        // Laid out by its own width (drawer.md, "Chứng từ và danh mục" item 2): in a narrow drawer on a wide screen the
+        // header is the phone's, and dragging the drawer wider brings back the desktop one.
+        className='@container/record min-h-full'
       >
         <Tabs
           value={activeTab}
@@ -953,7 +963,7 @@ function LoadedRecordPage({
             className='sticky top-0 z-20 bg-background'
           >
             {header}
-            <div className='px-2 sm:px-4'>
+            <div className='px-2 @xl/record:px-4'>
               <ScrollTabs
                 label={t('recordPage.tabs')}
                 value={activeTab}
@@ -981,7 +991,7 @@ function LoadedRecordPage({
           <div
             className={cn('grid', wide && 'grid-cols-[minmax(0,1fr)_280px]')}
           >
-            <div className='grid min-w-0 content-start gap-6 p-4 sm:p-6'>
+            <div className='grid min-w-0 content-start gap-6 p-4 @xl/record:p-6'>
               {!wide ? <RecordSummaryFold /> : null}
               {isDocument &&
               !editable &&

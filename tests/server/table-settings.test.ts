@@ -123,3 +123,28 @@ test('settings outside the accepted shape are refused', async ({ testApp }) => {
       .status,
   ).toBe(400);
 });
+
+test('a drawer keeps its width and full-size mode in the same store (docs/design/drawer.md)', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const path = '/me/tableSettings/drawer.notificationType';
+  expect(
+    (await testApp.request(path, send({ drawer: { width: 900 } }))).status,
+  ).toBe(401);
+  expect(
+    (await admin.fetch(path, send({ drawer: { width: 900, expanded: true } })))
+      .status,
+  ).toBe(204);
+  expect(
+    ((await (await admin.fetch(path)).json()) as { data: unknown }).data,
+  ).toEqual({ drawer: { width: 900, expanded: true } });
+  for (const body of [
+    { drawer: { width: 0 } },
+    { drawer: { width: 5000 } },
+    { drawer: { width: 12.5 } },
+    { drawer: { expanded: 'yes' } },
+    { drawer: { side: 'left' } },
+  ])
+    expect((await admin.fetch(path, send(body))).status).toBe(400);
+});

@@ -166,20 +166,19 @@ export function orgFigures(tree: OrgTree) {
   return { units, blocks, members, noHead, empty, archived };
 }
 
-export const UNIT_FILTERS = ['noHead', 'empty', 'archived'] as const;
-export type UnitFilter = (typeof UNIT_FILTERS)[number];
-
-/** Whether a unit belongs to the list a stat tile filters to. */
-export function matchesFilter(
+/**
+ * A unit's value of a field of the table's Filter menu (docs/design/table.md, "Lọc nâng cao"; the three filter tiles
+ * and then presets before 2026-11-22): its state, whether it has a head, whether it is empty.
+ */
+export function unitFilterValue(
   tree: OrgTree,
   unit: OrgUnitRow,
-  filter: UnitFilter | undefined,
-): boolean {
-  if (filter === 'archived') return !unit.effective;
-  if (!unit.effective) return false;
-  if (filter === 'noHead') return unit.head === null;
-  if (filter === 'empty') return isEmptyUnit(tree, unit);
-  return true;
+  field: string,
+): unknown {
+  if (field === 'state') return unit.effective ? 'active' : 'archived';
+  if (field === 'hasHead') return unit.head !== null;
+  if (field === 'empty') return isEmptyUnit(tree, unit);
+  return undefined;
 }
 
 /** The text a unit is found by: its name, code and head, without accents or case. */

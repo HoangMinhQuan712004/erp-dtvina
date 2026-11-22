@@ -7,6 +7,7 @@ import {
 } from '@nocobase/app-plugin-authorization/client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import './filter-chips.js';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -345,15 +346,28 @@ describe('user invitations', () => {
     ).toEqual([words.invitations.actions.profile]);
   });
 
-  it('filters by state from the figures', async () => {
+  it('has no figure tiles and filters by state as a condition', async () => {
     const user = userEvent.setup();
     await mount(['read', 'invite'], '/settings/users/invitations');
-    const table = (await screen.findByText('mine@example.test')).closest(
-      'table',
-    )!;
+    await screen.findByText('mine@example.test');
+    expect(document.querySelector('[data-slot="stat-tile"]')).toBeNull();
+    // The invitations' own Filter button, the last one when the users list stays mounted under the child page.
+    const filters = screen.getAllByRole('button', { name: 'Filter' });
+    await user.click(filters.at(-1)!);
+    const fields = await screen.findByRole('dialog', { name: 'Add a filter' });
     await user.click(
-      screen.getByRole('button', {
-        name: new RegExp(words.invitations.status.accepted, 'u'),
+      within(fields).getByRole('option', {
+        name: words.invitations.columns.status,
+      }),
+    );
+    const editor = await screen.findByRole('dialog', {
+      name: `Filter by ${words.invitations.columns.status}`,
+    });
+    // The four states, ticked one or more at a time.
+    expect(within(editor).getAllByRole('option')).toHaveLength(4);
+    await user.click(
+      within(editor).getByRole('option', {
+        name: words.invitations.status.accepted,
       }),
     );
     await waitFor(() =>
