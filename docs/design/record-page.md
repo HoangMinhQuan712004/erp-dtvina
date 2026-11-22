@@ -1,7 +1,7 @@
 # Khuôn chung cho trang chi tiết
 
 Trạng thái: đã làm (giai đoạn 11, 2026-11-21) thành component `RecordPage`; chưa trang thật nào dùng vì chưa có loại
-chứng từ thật (xem [build-decisions.md](build-decisions.md) giai đoạn 11). Mọi trang mở một bản ghi đều dùng chung khuôn này: chứng từ (bản ghi nghiệp vụ có trạng
+chứng từ thật (xem [build-decisions.md](build-decisions.md) giai đoạn 11). Khuôn này hiện trong ngăn bên phải mở từ danh sách, không phải một trang riêng: ngăn co giãn được, bố cục theo bề rộng của ngăn, nút "Mở trang đầy đủ" phóng ngăn ra hết vùng nội dung (chủ dự án, 2026-11-22; [drawer.md](drawer.md#chứng-từ-và-danh-mục-ngăn-là-trang-của-bản-ghi)). Mọi trang mở một bản ghi đều dùng chung khuôn này: chứng từ (bản ghi nghiệp vụ có trạng
 thái, đi qua duyệt) và danh mục (bản ghi dùng chung, không có trạng thái duyệt). Mỗi loại bản ghi chỉ khai báo phần riêng của nó: tên các tab, nội dung tóm tắt
 ở cột phải, các thao tác. Phần tham chiếu ERPNext bên dưới đo trên báo giá và khách hàng của ERPNext; khuôn này không phụ
 thuộc vào loại bản ghi nào.
@@ -127,7 +127,7 @@ Không làm "Thẻ" và "Chia sẻ": ai được xem bản ghi nào đã do phâ
 
 ### Màn hình hẹp
 
-- Dưới `md`, cột phải chuyển thành khối tóm tắt gập được, nằm ngay dưới header. Thao tác nhanh, Tiến độ, Tiến trình
+- Khi khung chứa hẹp (ngăn hẹp, hoặc màn hình dưới `md`; tính theo bề rộng của ngăn, không theo màn hình), cột phải chuyển thành khối tóm tắt gập được, nằm ngay dưới header. Thao tác nhanh, Tiến độ, Tiến trình
   duyệt, Chứng từ liên quan và người phụ trách nằm trong khối đó, theo đúng thứ tự của cột phải.
 - Hàng tab cuộn ngang được, vẫn dính dưới header.
 

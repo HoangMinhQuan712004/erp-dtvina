@@ -22,6 +22,7 @@ từ hay vai trò cụ thể nào.
 | [logging.md](logging.md)                             | log kỹ thuật: SDK Logfire, bộ thu cạnh app, SigNoz, cảnh báo                      |
 | [table.md](table.md)                                 | bảng danh sách, màu trạng thái                                                    |
 | [record-page.md](record-page.md)                     | khuôn trang chi tiết                                                              |
+| [drawer.md](drawer.md)                               | ngăn bên phải mở bản ghi, co giãn được, áp cho các module (đang bàn)              |
 | [sidebar.md](sidebar.md)                             | thanh điều hướng hai tầng (đã làm)                                                |
 | [notification-settings.md](notification-settings.md) | cài đặt thông báo: bật, tắt kênh, sửa nội dung, gửi thử, lịch sử gửi (chờ duyệt)  |
 | [visual-language.md](visual-language.md)             | ba lớp màu, bảng màu nhận diện, thành phần dùng chung cho mọi module              |

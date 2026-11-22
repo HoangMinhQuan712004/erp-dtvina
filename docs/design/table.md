@@ -314,6 +314,60 @@ Hiện có: `DataTable` có sẵn ô tìm, nhưng API danh sách chứng từ ch
 7. **Không có kết quả.** Bảng nói rõ không có bản ghi khớp với chữ đang tìm và các bộ lọc đang áp, kèm nút "Xoá tìm
    kiếm và bộ lọc".
 
+## Số liệu trên trang danh sách
+
+Trạng thái: đã chốt cách làm (chủ dự án, 2026-11-22); chưa áp cho module nào, chưa rà các module đang có hàng thẻ số.
+Bản xem thử áp lên trang Thông báo › Loại thông báo: `docs/design/mockups/thong-bao-bo-the-so.html`.
+
+Bối cảnh: module nào cũng có một hàng thẻ số liệu trên bảng, chủ dự án không thích. Thay bằng một cách quyết định chứ
+không phải một kiểu bày số khác: mỗi con số phải giúp một việc người dùng đến trang để làm, và nằm đúng chỗ việc đó diễn
+ra. Phần lớn trang quản trị vì vậy không còn khối số liệu nào.
+
+1. **Xác định loại trang.** Trang để thao tác (cài đặt, danh sách cần xử lý) không có khối chỉ số. Chỉ trang để phân
+   tích hay tổng hợp mới có, và giữ ít chỉ số nhất có thể.
+2. **Viết ra 2–3 việc người dùng đến trang để làm.** Ví dụ trang Loại thông báo: bật hoặc tắt một loại cho một kênh, sửa
+   câu chữ, tìm vì sao một người không nhận được.
+3. **Với từng con số, hỏi ai xem và xem xong làm gì**, rồi xếp vào đúng một trong ba chỗ:
+   - Không dẫn tới việc gì: bỏ. Tổng số bản ghi cũng bỏ, không ghi "N mục" cạnh thanh công cụ (chủ dự án, 2026-11-22).
+   - Là trạng thái của một thứ cụ thể: ghi trên chính thứ đó, ở trang quản lý thứ đó (nhãn trên dòng, công tắc trên
+     dòng).
+   - Là kiểu người ta hay lọc: một mục "lọc sẵn" trong Bộ lọc (mục "Lọc sẵn" bên dưới), không kèm số đếm.
+4. **Thử che hết số đi.** Người dùng vẫn làm được các việc ở bước 2 thì những con số đó không cần.
+
+Áp thử lên Loại thông báo: "Loại thông báo 22" bỏ hẳn; "Có kênh đang tắt" bỏ, công tắc tắt đã hiện trên
+dòng và có mục lọc; "Đã sửa câu chữ" thành nhãn trên dòng và mục lọc; "Kênh đang chạy 3/3" bỏ, trạng thái từng kênh đã
+nằm trên dòng của kênh đó ở tab Kênh gửi.
+
+Không có cảnh báo hay dải thông báo nào được thêm để thay hàng thẻ (chủ dự án, 2026-11-22: không làm phần "chuyện bất
+thường" cho khỏi phức tạp). Trang chỉ còn tìm, lọc và bảng.
+
+### Lọc sẵn
+
+Trạng thái: đã chốt (chủ dự án, 2026-11-22); chưa làm. Phần dùng chung của `DataTable`, cho mọi bảng.
+
+Tên là "lọc sẵn" vì "lọc nhanh" đã là tên của các ô lọc theo trường trên thanh công cụ (`quick-filters.tsx`).
+
+1. **Mỗi trang khai báo trong code vài mục lọc sẵn** cho các kiểu lọc người dùng hay cần. Mỗi mục có một khoá, một tên
+   (qua locale) và điều kiện của nó: với danh sách chứng từ và danh mục là các điều kiện `{ field, op, value }` của lọc
+   nâng cao; với bảng cài đặt có API riêng là tham số của API đó. Ví dụ trang Loại thông báo: "Có kênh đang tắt", "Đã
+   sửa câu chữ", và một mục cho mỗi nhóm.
+2. **Chỗ đặt.** Đầu popover "Lọc" trên máy tính, đầu ngăn lọc trên điện thoại; lọc nâng cao vẫn ở dưới. Mỗi mục là một
+   ô đánh dấu. Các mục cùng một nhóm (ví dụ các nhóm thông báo) loại trừ nhau; các mục khác nhóm nối bằng VÀ, và nối
+   bằng VÀ với tìm kiếm, lọc nhanh, lọc nâng cao.
+3. **Đang áp thì thấy được.** Mục đang chọn hiện thành nhãn dưới thanh công cụ, có nút × để bỏ. Số trên nút "Lọc" đếm
+   cả mục lọc sẵn.
+4. **Không bung thành điều kiện.** Mục lọc sẵn đứng nguyên là một mục có tên, không hiện thành các dòng điều kiện trong
+   popover. Trên URL nó được lưu bằng khoá (ví dụ `preset=channelOff`), nên khi code đổi điều kiện của mục, link cũ vẫn
+   ra đúng nghĩa mới.
+5. **Khác "Cách xem đã lưu"** (để sau, mục "Lọc nâng cao"): lọc sẵn do code khai báo, ai có quyền xem trang đều thấy,
+   không thêm hay sửa được trên giao diện.
+
+Tham khảo đã mở và xem ảnh (2026-11-22, ảnh ở `storage/ui-workflow/table-method-refs/`): GOV.UK Complete multiple tasks và
+Check answers (trạng thái ghi trên từng dòng, không có ô tổng); tài liệu Notifications của Linear (trạng thái kênh là một
+câu trên dòng kênh); Primer Notification messaging, Progressive disclosure, Degraded experiences (bộ đếm là phần phụ của
+trang); Carbon Dashboards (tách bảng điều khiển trình bày với khám phá, giới hạn số chỉ số) và Status indicators; NN/g
+về dashboard (tách loại vận hành và phân tích). Không xem được: ba trang Polaris và Primer Saved queries, Filtering (bị chuyển về mục lục), Stripe (404).
+
 ## Ngoài phạm vi lần này
 
 - Chọn kiểu xem (Báo cáo, Kanban, Lịch…).
@@ -337,3 +391,7 @@ Hiện có: `DataTable` có sẵn ô tìm, nhưng API danh sách chứng từ ch
 - Tìm trong danh sách (2026-11-21): bảy điểm của mục "Tìm trong danh sách", chưa làm. Chủ dự án chốt luôn các điểm
   agent đề xuất thêm khi viết: cột `searchText` bỏ dấu ghi lại trong cùng transaction, trường thuộc nhóm thông tin không
   được tìm, thời gian chờ ngừng gõ 300ms.
+- Số liệu trên trang danh sách (2026-11-22): bỏ hàng thẻ số; mỗi con số đi qua bốn bước của mục "Số liệu trên trang
+  danh sách". Chưa áp, chưa rà module nào.
+- Lọc sẵn (2026-11-22): năm điểm của mục "Lọc sẵn", phần dùng chung của `DataTable`. Chưa làm. Không có số đếm cạnh
+  mục, cũng không thêm thống kê theo bộ lọc (chủ dự án bỏ ý này, 2026-11-22).
