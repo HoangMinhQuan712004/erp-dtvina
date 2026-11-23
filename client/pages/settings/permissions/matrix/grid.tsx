@@ -5,6 +5,7 @@ import {
   memo,
   useCallback,
   useMemo,
+  useState,
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
@@ -693,12 +694,42 @@ export function ScopeSelect({
   readonly onChange: (scope: DataScope) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  // Until it is used, a plain button that looks like the trigger stands in for the Select: a grid in edit mode shows
+  // one per row, and mounting 50 Selects is most of what a search or entering edit mode costs.
+  const [active, setActive] = useState(false);
   const items = options.map((scope) => ({
     value: scope,
     label: t(`docs.scopes.${scope.slice(4)}`),
   }));
+  if (!active)
+    return (
+      <button
+        type='button'
+        role='combobox'
+        aria-haspopup='listbox'
+        aria-expanded={false}
+        aria-label={label}
+        data-slot='scope-trigger'
+        className='flex h-7 w-32 items-center justify-between gap-1.5 rounded-[min(var(--radius-md),10px)] border border-input bg-transparent py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-10 dark:bg-input/30 dark:hover:bg-input/50'
+        onClick={() => setActive(true)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            setActive(true);
+          }
+        }}
+      >
+        <span className={cn('line-clamp-1', !value && 'text-muted-foreground')}>
+          {value
+            ? items.find((item) => item.value === value)?.label
+            : placeholder}
+        </span>
+        <ChevronDown className='pointer-events-none size-4 shrink-0 text-muted-foreground' />
+      </button>
+    );
   return (
     <Select
+      defaultOpen
       items={items}
       value={value ?? null}
       onValueChange={(next) => {

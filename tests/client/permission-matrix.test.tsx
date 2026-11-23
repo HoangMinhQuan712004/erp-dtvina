@@ -366,6 +366,17 @@ describe('the Quyền tab, editing', () => {
     );
     expect(within(bar).getByText(/modules changed/u)).toBeVisible();
 
+    // The scope shows as a light trigger until used; the first click opens the real list.
+    const scope = screen.getByRole('combobox', { name: 'Scope of Quotation' });
+    expect(scope).toHaveTextContent('Same unit');
+    await user.click(scope);
+    await user.click(await screen.findByRole('option', { name: 'Personal' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('combobox', { name: 'Scope of Quotation' }),
+      ).toHaveTextContent('Personal'),
+    );
+
     await user.click(within(bar).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(spies.onSaved).toHaveBeenCalled());
     const put = calls.find(
@@ -376,7 +387,10 @@ describe('the Quyền tab, editing', () => {
       expectedRevision: 'r1',
       matrix: {
         documents: {
-          sales1: { actions: ['view', 'print', 'create'], scope: 'erp.unit' },
+          sales1: {
+            actions: ['view', 'print', 'create'],
+            scope: 'erp.personal',
+          },
           sales2: { actions: expect.arrayContaining(['delete', 'print']) },
         },
         admin: [
