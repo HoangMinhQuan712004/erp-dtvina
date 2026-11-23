@@ -1,0 +1,1398 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tổ chức – prototype</title>
+<style>
+/* Token lấy từ client/theme/themes/default.css (bản sáng), cùng bộ với storage/ui-workflow/roles/mockup.html.
+   DỮ LIỆU TRONG FILE LÀ DỮ LIỆU GIẢ, sinh bằng code khi mở trang. */
+:root{
+  --background:#ffffff;--foreground:#1d1d1f;--card:#ffffff;--muted:#f5f5f7;--muted-foreground:#6e6e73;
+  --primary:#0066cc;--primary-foreground:#fff;--accent:#edf3fa;--accent-foreground:#0066cc;
+  --border:rgb(0 0 0 / 8%);--input:#e0e0e0;--ring:#0071e3;--sidebar:#f5f5f7;
+  --status-warning:rgb(150 79 10);--status-warning-background:rgb(255 246 229);
+  --status-success:rgb(21 112 70);--status-success-background:rgb(236 249 241);
+  --status-cancelled:#ef4444;--status-cancelled-foreground:#991b1b;
+  --tone-mix:14%;
+  --tone-blue:#3b82f6;--tone-blue-fg:#1e40af;--tone-cyan:#06b6d4;--tone-cyan-fg:#155e75;
+  --tone-teal:#14b8a6;--tone-teal-fg:#115e59;--tone-green:#22c55e;--tone-green-fg:#166534;
+  --tone-lime:#84cc16;--tone-lime-fg:#3f6212;--tone-amber:#f59e0b;--tone-amber-fg:#92400e;
+  --tone-orange:#f97316;--tone-orange-fg:#9a3412;--tone-rose:#f43f5e;--tone-rose-fg:#9f1239;
+  --tone-magenta:#d946ef;--tone-magenta-fg:#86198f;--tone-violet:#8b5cf6;--tone-violet-fg:#5b21b6;
+  --tone-slate:#64748b;--tone-slate-fg:#334155;
+  --radius-control:8px;--radius:12px;
+  --font:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter Variable','Segoe UI',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--font);font-size:14px;line-height:1.4;color:var(--foreground);background:var(--background);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+mark{background:color-mix(in srgb,var(--tone-amber) 35%,#fff);color:inherit;border-radius:3px;padding:0 1px}
+.tone{--t:var(--tone-slate);--tf:var(--tone-slate-fg);background:color-mix(in srgb,var(--t) var(--tone-mix),var(--card));color:var(--tf)}
+.t-blue{--t:var(--tone-blue);--tf:var(--tone-blue-fg)}.t-cyan{--t:var(--tone-cyan);--tf:var(--tone-cyan-fg)}
+.t-teal{--t:var(--tone-teal);--tf:var(--tone-teal-fg)}.t-green{--t:var(--tone-green);--tf:var(--tone-green-fg)}
+.t-lime{--t:var(--tone-lime);--tf:var(--tone-lime-fg)}.t-amber{--t:var(--tone-amber);--tf:var(--tone-amber-fg)}
+.t-orange{--t:var(--tone-orange);--tf:var(--tone-orange-fg)}.t-rose{--t:var(--tone-rose);--tf:var(--tone-rose-fg)}
+.t-magenta{--t:var(--tone-magenta);--tf:var(--tone-magenta-fg)}.t-violet{--t:var(--tone-violet);--tf:var(--tone-violet-fg)}
+.t-slate{--t:var(--tone-slate);--tf:var(--tone-slate-fg)}
+
+/* thanh của prototype (không thuộc app) */
+#mockbar{height:32px;display:flex;align-items:center;gap:4px;padding:0 8px;background:#1d1d1f;color:#cfd3da;font-size:12px;overflow-x:auto;white-space:nowrap}
+#mockbar a{color:#cfd3da;text-decoration:none;padding:3px 8px;border-radius:6px}
+#mockbar a:hover{background:#3a3a3c;color:#fff}
+#mockbar .lab{color:#8e8e93;margin-right:6px}
+#app{position:absolute;top:32px;left:0;right:0;bottom:0;display:flex;overflow:hidden}
+
+/* shell */
+.rail{width:56px;flex:none;background:var(--sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:8px}
+.rail .logo{width:32px;height:32px;border-radius:8px;background:var(--primary);color:#fff;display:grid;place-items:center;font-weight:700}
+.rail .ri{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;color:var(--muted-foreground)}
+.rail .ri.on{background:#e6e6ea;color:var(--foreground)}
+.side{width:280px;flex:none;background:var(--sidebar);border-right:1px solid var(--border);padding:12px 8px}
+.side h4{margin:4px 8px 12px;font-size:14px}
+.side .sec{font-size:11px;color:var(--muted-foreground);margin:14px 8px 6px}
+.side a{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;color:var(--foreground);text-decoration:none}
+.side a.on{background:#fff;border:1px solid var(--border)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{height:48px;flex:none;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--muted-foreground)}
+.top b{color:var(--foreground);font-weight:500}
+.top .sp{flex:1}
+.body{flex:1;min-height:0;display:flex;position:relative}
+.av{width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;font-weight:600;flex:none}
+.av.sm{width:22px;height:22px;font-size:10px}
+
+/* danh sách hẹp dạng cây */
+.list{width:272px;flex:none;border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0;background:#fff;resize:horizontal;overflow:hidden;min-width:240px;max-width:440px}
+.phone .list,.sheet .list{resize:none;max-width:none}
+.list-head{display:flex;gap:6px;padding:12px 12px 8px}
+.search{flex:1;display:flex;align-items:center;gap:6px;height:32px;border:1px solid var(--input);border-radius:var(--radius-control);padding:0 8px;color:var(--muted-foreground);background:#fff;min-width:0}
+.search:focus-within{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 18%,transparent)}
+.search input{border:0;outline:0;flex:1;min-width:0;background:transparent;color:var(--foreground)}
+.search .clr{border:0;background:none;padding:0;color:var(--muted-foreground);display:grid;place-items:center}
+.ibtn{height:32px;min-width:32px;border:1px solid var(--input);border-radius:var(--radius-control);background:#fff;display:inline-grid;place-items:center;padding:0 6px;position:relative}
+.ibtn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.ibtn.on{background:var(--accent);border-color:color-mix(in srgb,var(--primary) 35%,#fff);color:var(--accent-foreground)}
+.ibtn .bdg{position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;border-radius:8px;background:var(--primary);color:#fff;font-size:10px;display:grid;place-items:center;padding:0 4px}
+.hitbar{display:flex;align-items:center;gap:4px;padding:0 12px 6px;font-size:12px;color:var(--muted-foreground)}
+.hitbar .sp{flex:1}
+.hitbar button{height:24px;min-width:24px;border:1px solid var(--input);background:#fff;border-radius:6px;display:grid;place-items:center;padding:0}
+.list-body{flex:1;overflow:auto;padding:0 6px 8px}
+.list-foot{border-top:1px solid var(--border);padding:6px}
+.li{display:flex;align-items:center;gap:6px;height:32px;padding:0 6px;border-radius:6px;cursor:pointer;color:inherit;text-decoration:none;user-select:none}
+.li:hover{background:var(--muted)}
+.li.on{background:var(--accent)}
+.li.hit{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--primary) 45%,transparent)}
+.li .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .nm.dim{color:var(--muted-foreground)}
+.li .nm.arch{color:var(--muted-foreground);text-decoration:line-through;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
+.li .ct{color:var(--muted-foreground);font-variant-numeric:tabular-nums;font-size:12px;min-width:22px;text-align:right}
+.li .chev{width:16px;height:16px;display:grid;place-items:center;flex:none;color:var(--muted-foreground);border-radius:4px}
+.li .chev:hover{background:#e6e6ea}
+.li .wh{color:var(--tone-amber);display:grid;place-items:center}
+.tile{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;flex:none}
+.tile svg{width:14px;height:14px}
+.tile.sm{width:20px;height:20px;border-radius:5px}.tile.sm svg{width:12px;height:12px}
+.tile.lg{width:32px;height:32px;border-radius:8px}.tile.lg svg{width:18px;height:18px}
+.tile.arch{background:var(--muted);color:var(--muted-foreground)}
+.grp{font-size:11px;font-weight:600;color:var(--muted-foreground);padding:10px 8px 4px;text-transform:none}
+.pr{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:6px;cursor:pointer}
+.pr:hover{background:var(--muted)}
+.pr .nm{font-weight:500}
+.pr .sub{font-size:12px;color:var(--muted-foreground);display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:2px}
+.morelink{display:block;padding:6px 8px;color:var(--primary);font-size:13px;cursor:pointer}
+
+/* chi tiết (khuôn chung) */
+.detail{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;position:relative;background:#fff}
+.dhead{flex:none;padding:12px 20px 0;border-bottom:1px solid var(--border);background:#fff}
+.dtitle{display:flex;align-items:center;gap:10px;min-width:0}
+.dtitle h2{margin:0;font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.dtitle .sp{flex:1}
+.dsub{color:var(--muted-foreground);margin:2px 0 0 42px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.dsub code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--foreground);margin-right:12px}
+.dsub a{color:var(--muted-foreground);text-decoration:none;cursor:pointer}
+.dsub a:hover{color:var(--primary);text-decoration:underline}
+.tabs{display:flex;gap:20px;margin:8px 0 0 42px;overflow-x:auto;scrollbar-width:none}
+.tab{background:none;border:0;padding:8px 0 10px;color:var(--muted-foreground);border-bottom:2px solid transparent;white-space:nowrap}
+.tab.on{color:var(--foreground);border-color:var(--foreground);font-weight:500}
+.tab .n{font-size:12px;color:var(--muted-foreground);margin-left:4px;font-variant-numeric:tabular-nums}
+.switcher{border:1px solid var(--input);background:#fff;border-radius:var(--radius-control);height:36px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;font-size:16px;font-weight:600;min-width:0;max-width:100%}
+.switcher span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap}
+.badge.warn{background:var(--status-warning-background);color:var(--status-warning)}
+.badge.mute{background:var(--muted);color:var(--muted-foreground)}
+.tbar{flex:none;display:flex;align-items:center;gap:8px;padding:10px 20px;flex-wrap:wrap;border-bottom:1px solid var(--border);background:#fff}
+.tbar .sp{flex:1}
+.tbar .search{max-width:240px;min-width:160px}
+.btn{text-decoration:none;color:inherit;height:32px;border:1px solid var(--input);background:#fff;border-radius:var(--radius-control);padding:0 12px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.danger{color:var(--status-cancelled-foreground);border-color:color-mix(in srgb,var(--status-cancelled) 40%,#fff)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.x{border:0;background:transparent;width:32px;height:32px;display:inline-grid;place-items:center;border-radius:6px;color:var(--muted-foreground);flex:none}
+.x:hover{background:var(--muted);color:var(--foreground)}
+.seg{display:inline-flex;border:1px solid var(--input);border-radius:var(--radius-control);overflow:hidden;background:#fff;flex:none}
+.seg button{border:0;background:transparent;height:30px;padding:0 10px;white-space:nowrap;border-right:1px solid var(--input)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:var(--accent-foreground);font-weight:500}
+.seg button .n{color:var(--muted-foreground);margin-left:4px;font-size:12px;font-variant-numeric:tabular-nums}
+.chipbtn{height:30px;border:1px solid var(--input);background:#fff;border-radius:var(--radius-control);padding:0 10px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.chipbtn.on{background:var(--status-warning-background);border-color:color-mix(in srgb,var(--tone-amber) 45%,#fff);color:var(--status-warning)}
+.chipbtn .n{font-size:12px;font-variant-numeric:tabular-nums}
+.sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;user-select:none}
+.sw i{width:32px;height:18px;border-radius:9px;background:#d1d1d6;position:relative;flex:none;transition:background .15s}
+.sw i::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+.sw.on i{background:var(--primary)}.sw.on i::after{left:16px}
+.content{flex:1;min-height:0;overflow:auto;padding:12px 20px 24px}
+.muted{color:var(--muted-foreground)}
+.small{font-size:12px}
+.hint{color:var(--muted-foreground);font-size:12px}
+.info{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1px solid currentColor;font-size:10px;color:var(--muted-foreground);cursor:help;font-style:normal;flex:none}
+
+/* bảng */
+table.dt{width:100%;border-collapse:collapse;table-layout:fixed}
+.dt th{position:sticky;top:-12px;z-index:1;background:var(--muted);text-align:left;font-weight:500;font-size:12px;color:var(--muted-foreground);height:34px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dt th:first-child{border-radius:8px 0 0 8px}.dt th:last-child{border-radius:0 8px 8px 0}
+.dt th.sortable{cursor:pointer}
+.dt td{height:40px;padding:0 8px;border-bottom:1px solid var(--border);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dt tr.sel td{background:color-mix(in srgb,var(--accent) 70%,#fff)}
+.dt tr.flash td{animation:flash 1.6s ease-out}
+@keyframes flash{0%{background:color-mix(in srgb,var(--tone-amber) 30%,#fff)}100%{background:transparent}}
+.dt td.c-act{padding:0 2px;text-overflow:clip;text-align:right}
+.dt td.c-chk,.dt th:first-child{padding:0 6px;text-overflow:clip}
+.okmark{color:var(--status-success);display:inline-flex;align-items:center;gap:4px;font-size:13px}
+.dt td.num{text-align:right;font-variant-numeric:tabular-nums}
+.dt input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--primary)}
+.person{display:flex;align-items:center;gap:8px;min-width:0}
+.person a,.person .pn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit;text-decoration:none}
+.person a:hover{color:var(--primary);text-decoration:underline}
+.pchip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap;margin-right:4px}
+.pchip.out{background:transparent;border:1px dashed color-mix(in srgb,var(--tone-slate) 50%,#fff);color:var(--muted-foreground)}
+.ulink{color:inherit;text-decoration:none;cursor:pointer}
+.ulink:hover{color:var(--primary);text-decoration:underline}
+.pager{display:flex;align-items:center;gap:8px;justify-content:flex-end;padding:10px 0;color:var(--muted-foreground);font-size:13px}
+.bulk{flex:none;display:flex;align-items:center;gap:8px;padding:8px 20px;border-top:1px solid var(--border);background:#fff;flex-wrap:wrap}
+.bulk b{margin-right:6px}
+.empty{padding:28px 8px;color:var(--muted-foreground);display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.rolestrip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px;font-size:13px;color:var(--muted-foreground)}
+
+/* menu, popover, hộp thoại, sheet, toast */
+.menu{position:fixed;z-index:50;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 30px rgb(0 0 0 / 14%);padding:4px;min-width:220px;max-width:320px}
+.menu .mi{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;height:32px;padding:0 10px;border-radius:6px;white-space:nowrap}
+.menu .mi:hover{background:var(--muted)}
+.menu .mi:disabled{opacity:.45;cursor:not-allowed}
+.menu .mi.danger{color:var(--status-cancelled-foreground)}
+.menu .sep{height:1px;background:var(--border);margin:4px 0}
+.menu .mh{font-size:11px;color:var(--muted-foreground);padding:6px 10px 2px}
+.menu label.mi{cursor:pointer}
+.ovl{position:fixed;inset:0;background:rgb(0 0 0 / 28%);z-index:40;display:flex;align-items:center;justify-content:center}
+.dlg{background:#fff;border-radius:14px;width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 64px);display:flex;flex-direction:column;box-shadow:0 20px 50px rgb(0 0 0 / 20%)}
+.dlg-h{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;font-weight:600;font-size:16px}
+.dlg-h .sp{flex:1}
+.dlg-b{padding:4px 16px 12px;overflow:auto}
+.dlg-f{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:12px 16px;border-top:1px solid var(--border)}
+.dlg-f .sp{flex:1}
+.field{margin:10px 0}
+.field>label.search{display:flex;font-weight:400;margin-bottom:0}
+.field>label{display:block;font-weight:500;margin-bottom:6px;font-size:13px}
+.inp{width:100%;height:34px;border:1px solid var(--input);border-radius:var(--radius-control);padding:0 10px;background:#fff;outline:0}
+.inp:focus{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 18%,transparent)}
+textarea.inp{height:110px;padding:8px 10px;resize:vertical}
+.tokens{display:flex;flex-wrap:wrap;gap:4px;border:1px solid var(--input);border-radius:var(--radius-control);padding:4px;min-height:36px;align-items:center}
+.tokens input{border:0;outline:0;flex:1;min-width:140px;height:26px;padding:0 4px}
+.tok{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 4px 0 8px;border-radius:6px;font-size:12px;font-weight:500}
+.tok button{border:0;background:none;padding:0;width:16px;height:16px;display:grid;place-items:center;color:inherit}
+.opts{border:1px solid var(--border);border-radius:var(--radius-control);margin-top:4px;max-height:240px;overflow:auto}
+.opt{display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer}
+.opt:hover,.opt.act{background:var(--muted)}
+.opt[aria-disabled=true]{opacity:.5;cursor:default}
+.opt .r{margin-left:auto;font-size:12px;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+.note{background:var(--muted);border-radius:8px;padding:8px 10px;font-size:13px;margin-top:8px}
+.note.warn{background:var(--status-warning-background);color:var(--status-warning)}
+.radio{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;cursor:pointer}
+.radio.on{border-color:color-mix(in srgb,var(--primary) 45%,#fff);background:var(--accent)}
+.radio input{margin-top:3px;accent-color:var(--primary)}
+.sheet{position:fixed;z-index:45;background:#fff;box-shadow:0 10px 40px rgb(0 0 0 / 20%);display:flex;flex-direction:column}
+.sheet.right{top:32px;right:0;bottom:0;width:420px;border-left:1px solid var(--border)}
+.sheet.left{top:32px;left:0;bottom:0;width:320px;border-right:1px solid var(--border)}
+.sheet.bottom{left:0;right:0;bottom:0;max-height:86vh;border-radius:16px 16px 0 0}
+.sheet .grab{width:40px;height:4px;border-radius:2px;background:#d1d1d6;margin:8px auto 4px;flex:none}
+.sheet-h{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.sheet-b{flex:1;overflow:auto;padding:12px 16px}
+.urow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
+.urow input[type=radio]{accent-color:var(--primary);width:16px;height:16px;margin:0}
+.urow .u{flex:1;min-width:0}
+.urow .u .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.urow .u .p{font-size:12px;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:60}
+.toast{display:flex;align-items:center;gap:12px;background:#1d1d1f;color:#fff;border-radius:10px;padding:10px 12px 10px 16px;box-shadow:0 10px 30px rgb(0 0 0 / 25%);max-width:min(640px,calc(100vw - 24px))}
+.toast button{border:0;background:#3a3a3c;color:#fff;height:28px;padding:0 10px;border-radius:6px;white-space:nowrap}
+.skel{background:linear-gradient(90deg,#f0f0f3 0%,#f7f7f9 50%,#f0f0f3 100%);background-size:200% 100%;animation:sk 1.2s infinite;border-radius:6px}
+@keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* nhận việc, sơ đồ */
+.block{border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px}
+.block h4{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:8px}
+.block h4 .sp{flex:1}
+.chart{display:flex;flex-direction:column;align-items:center;gap:0;padding:8px 0 24px}
+.node{width:220px;border:1px solid var(--border);border-radius:10px;background:#fff;padding:8px 10px;cursor:pointer;text-align:left}
+.node:hover{border-color:color-mix(in srgb,var(--primary) 40%,#fff)}
+.node.me{box-shadow:0 0 0 2px var(--primary)}
+.node .nt{display:flex;align-items:center;gap:8px;font-weight:500}
+.node .nt span{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.node .nm2{font-size:12px;color:var(--muted-foreground);margin-top:4px;display:flex;justify-content:space-between;gap:6px}
+.vline{width:1px;height:18px;background:#c7c7cc}
+.kids{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;border-top:1px solid #c7c7cc;padding-top:18px;max-width:100%}
+
+/* tổng quan */
+.content{container-type:inline-size}
+.ov{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:start}
+@container (max-width:720px){.ov{grid-template-columns:minmax(0,1fr)}}
+.facts{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:baseline;margin:2px 0 12px;color:var(--muted-foreground)}
+.fact b{font-size:20px;font-weight:600;color:var(--foreground);font-variant-numeric:tabular-nums;margin-right:5px}
+.issue{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 0;border-bottom:1px solid var(--border)}
+.issue:last-child{border-bottom:0}
+.issue .ic{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;flex:none}
+.issue .tx{flex:1;min-width:0;border:0;background:none;text-align:left;padding:4px 0}
+.issue .tx:hover .tt{color:var(--primary);text-decoration:underline}
+.issue .tx .ex{display:block;font-size:12px;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.issue .n{font-weight:600;font-variant-numeric:tabular-nums;min-width:30px;text-align:right}
+.lrow{display:flex;gap:10px;align-items:flex-start;padding:6px 0}
+.lrow .lb{width:76px;flex:none;color:var(--muted-foreground);font-size:13px;padding-top:4px}
+.lrow .lv{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px 14px}
+.krow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(50px,1fr) 44px;gap:10px;align-items:center;height:32px}
+.krow .person{cursor:pointer}
+.bar{height:8px;border-radius:4px;background:var(--muted);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px;background:color-mix(in srgb,var(--t,var(--tone-blue)) 70%,#fff)}
+.ev{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}
+.ev:last-child{border-bottom:0}
+.ev .w{width:74px;flex:none;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.alink{color:var(--primary);font-weight:400;font-size:13px;text-decoration:none;cursor:pointer;border:0;background:none;padding:0}
+.alink:hover{text-decoration:underline}
+.offb{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:6px;font-size:11px;background:var(--muted);color:var(--muted-foreground);margin-left:6px}
+
+/* sơ đồ toàn cây */
+.ctool{flex:none;display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--border);background:#fff;flex-wrap:wrap}
+.ctool .search{max-width:260px;min-width:180px}
+.ctool .sp{flex:1}
+.ctool .nav{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted-foreground)}
+.ctool .nav button{height:28px;min-width:28px;border:1px solid var(--input);background:#fff;border-radius:6px;display:grid;place-items:center;padding:0}
+.cv{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--muted);touch-action:none;cursor:grab;user-select:none}
+.cv.drag{cursor:grabbing}
+.cvin{position:absolute;left:0;top:0;transform-origin:0 0}
+.cvin>svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.gn{position:absolute;width:208px;height:60px;background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 10px 0;cursor:pointer;box-shadow:0 1px 2px rgb(0 0 0 / 6%)}
+.gn:hover{border-color:color-mix(in srgb,var(--primary) 45%,#fff)}
+.gn .t{display:flex;gap:6px;align-items:center;font-weight:500;font-size:13px;min-width:0}
+.gn .t .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.gn .s{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted-foreground);margin-top:5px}
+.gn .s .hd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.gn .s .wn{color:var(--status-warning)}
+.gn.arch{background:#fafafa;color:var(--muted-foreground)}
+.gn.on{box-shadow:0 0 0 2px var(--primary)}
+.gn.mark{border-color:var(--tone-amber);box-shadow:0 0 0 2px color-mix(in srgb,var(--tone-amber) 70%,transparent)}
+.gn.hit{box-shadow:0 0 0 3px var(--primary),0 0 0 8px color-mix(in srgb,var(--primary) 22%,transparent)}
+.dim-on .gn:not(.mark):not(.hit):not(.on){opacity:.38}
+.gn .tg{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);height:22px;min-width:30px;padding:0 6px;border-radius:6px;border:1px solid var(--input);background:#fff;font-size:11px;color:var(--muted-foreground);display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.gn .tg:hover{border-color:var(--primary);color:var(--primary)}
+.gn .wb{position:absolute;top:-9px;right:-9px;height:20px;padding:0 6px;border-radius:6px;background:var(--status-warning-background);color:var(--status-warning);font-size:11px;font-weight:600;display:flex;align-items:center;gap:3px;border:1px solid color-mix(in srgb,var(--tone-amber) 50%,#fff)}
+.cv.far .gn .s{display:none}
+.cv.far .gn{padding-top:14px}
+.cv.far .gn .t{font-size:17px}
+.cv.far .gn .tg{font-size:15px;height:28px;bottom:-14px}
+.zoomc{position:absolute;right:12px;bottom:12px;display:flex;gap:4px;align-items:center;background:#fff;border:1px solid var(--border);border-radius:10px;padding:4px;box-shadow:0 4px 14px rgb(0 0 0 / 8%)}
+.zoomc .x{width:32px;height:32px}
+.zoomc .zl{min-width:48px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;border:0;background:none;height:32px;border-radius:6px}
+.zoomc .zl:hover{background:var(--muted)}
+.mini{position:absolute;left:12px;bottom:12px;width:200px;height:130px;background:#fff;border:1px solid var(--border);border-radius:10px;overflow:hidden;cursor:pointer;box-shadow:0 4px 14px rgb(0 0 0 / 8%)}
+.mini svg{display:block}
+.gcard{position:absolute;top:12px;right:12px;width:330px;max-height:calc(100% - 80px);overflow:auto;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgb(0 0 0 / 14%);padding:12px 14px}
+.gcard .gh{display:flex;gap:10px;align-items:flex-start}
+.gcard .gh h3{margin:0;font-size:15px;font-weight:600;flex:1;min-width:0}
+.gcard .gp{font-size:12px;color:var(--muted-foreground);margin:4px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcard .gb{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.ghint{position:absolute;left:224px;bottom:18px;font-size:12px;color:var(--muted-foreground)}
+/* sơ đồ trên điện thoại: đi từng cấp */
+.drill{flex:1;min-height:0;overflow:auto;padding:8px 12px 80px}
+.crumbs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
+.crumbs button{flex:none;height:36px;border:1px solid var(--input);background:#fff;border-radius:var(--radius-control);padding:0 10px;display:inline-flex;align-items:center;gap:6px;max-width:220px}
+.crumbs button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.focus{border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;background:#fff}
+.focus h3{margin:0;font-size:16px;font-weight:600}
+.dcard{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;background:#fff;width:100%;text-align:left}
+.dcard.mark{border-color:var(--tone-amber);box-shadow:0 0 0 1px var(--tone-amber)}
+.dcard .dm{flex:1;min-width:0}
+.dcard .dt1{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcard .dt2{display:block;font-size:13px;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.dcard .dk{flex:none;display:flex;align-items:center;gap:2px;color:var(--muted-foreground);font-size:13px}
+.phone .zoomc .x{width:44px;height:44px}
+.phone .gcard{top:auto;bottom:0;left:0;right:0;width:auto;max-height:55%;border-radius:16px 16px 0 0}
+.phone .ctool .search{flex:1 1 100%;max-width:none}
+
+/* các khổ */
+.mcard{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);min-height:56px}
+.mcard.sel{background:color-mix(in srgb,var(--accent) 70%,#fff)}
+.mcard input{width:20px;height:20px;accent-color:var(--primary);margin:0;flex:none}
+.mc-main{flex:1;min-width:0}
+.mc-l1 a{color:inherit;text-decoration:none;font-weight:500}
+.mc-l2{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:13px;color:var(--muted-foreground);margin-top:2px}
+.mc-l2 .pchip{margin-right:0}
+.mc-l3{font-size:12px;color:var(--muted-foreground);margin-top:2px}
+.phone .tbar .search{flex:1 1 calc(100% - 60px)}
+.phone .tbar .seg{overflow-x:auto;max-width:100%}
+.phone .list{width:100%;border-right:0}
+.phone .li{height:44px}
+.phone .x,.phone .ibtn{min-width:44px;height:44px}
+.phone .search{height:44px}
+.phone .dhead{padding:8px 12px 0}
+.phone .dsub,.phone .tabs{margin-left:0}
+.phone .tbar{padding:8px 12px}
+.phone .tbar .search{max-width:none}
+.phone .content{padding:8px 12px 80px}
+.phone .bulk{position:fixed;left:0;right:0;bottom:0;z-index:30;box-shadow:0 -6px 20px rgb(0 0 0 / 8%)}
+.phone table.dt.cards thead{display:none}
+.phone table.dt.cards,.phone table.dt.cards tbody{display:block}
+.phone table.dt.cards tr{display:grid;grid-template-columns:auto 1fr auto;column-gap:10px;row-gap:4px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+.phone table.dt.cards td{display:block;height:auto;border:0;padding:0;white-space:normal}
+.phone table.dt.cards td.c-chk{grid-row:1/span 3}
+.phone table.dt.cards td.c-name{grid-column:2}
+.phone table.dt.cards td.c-act{grid-column:3;grid-row:1/span 3}
+.phone table.dt.cards td.c-pos,.phone table.dt.cards td.c-title,.phone table.dt.cards td.c-prim,.phone table.dt.cards td.c-unit{grid-column:2;font-size:13px;color:var(--muted-foreground)}
+.phone table.dt.cards td.hide-empty:empty{display:none}
+.phone .dlg{width:100%;max-height:92vh;border-radius:16px 16px 0 0;align-self:flex-end}
+.phone .ovl{align-items:flex-end}
+.phone .menu .mi{height:44px}
+.tablet .detail .dtitle h2{display:none}
+</style>
+</head>
+<body>
+<div id="mockbar"></div>
+<div id="app"></div>
+<div id="ovl"></div>
+<div id="toast"></div>
+<script>
+'use strict';
+/* =====================================================================================================
+   DỮ LIỆU GIẢ. Mọi tên người, tên đơn vị, mã, số liệu dưới đây sinh ngẫu nhiên có hạt giống cố định khi mở trang.
+   ===================================================================================================== */
+let seed = 20261124;
+function rnd(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+const pick = a => a[Math.floor(rnd() * a.length)];
+const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+const normChar = c => c === 'đ' || c === 'Đ' ? 'd' : c.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().charAt(0) || c;
+const norm = s => [...String(s)].map(normChar).join('');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const HO = ['Nguyễn','Trần','Lê','Phạm','Hoàng','Huỳnh','Phan','Vũ','Võ','Đặng','Bùi','Đỗ','Hồ','Ngô','Dương','Lý','Đinh','Trịnh','Mai','Tạ','Lâm','Quách','Cao','Lưu','Tô','Hà','Kiều','Châu'];
+const DM = ['Văn','Đức','Minh','Quốc','Thanh','Hữu','Công','Quang','Gia','Tuấn','Xuân','Đình'];
+const DF = ['Thị','Ngọc','Thu','Thanh','Minh','Hồng','Kim','Bảo','Phương','Mỹ'];
+const TM = ['Anh','Bảo','Cường','Dũng','Đạt','Hải','Hiếu','Hùng','Huy','Khoa','Khánh','Long','Minh','Nam','Phong','Phúc','Quân','Sơn','Tài','Thắng','Thành','Toàn','Trung','Tuấn','Vinh','Việt','Hậu','Lộc','Nghĩa','Tâm'];
+const TF = ['Anh','Châu','Dung','Giang','Hà','Hạnh','Hằng','Hoa','Hồng','Hương','Lan','Linh','Loan','Mai','My','Nga','Ngân','Nhung','Oanh','Phương','Quyên','Thảo','Thư','Trang','Trinh','Uyên','Vân','Xuân','Yến','Tuyết'];
+const AVT = ['blue','cyan','teal','green','amber','orange','rose','magenta','violet','lime'];
+
+const P = [];            // người: {id, name, login, nn, tone, units:[{u, primary, title}]}
+const logins = new Set();
+function newPerson(){
+  const f = rnd() < .5; const name = `${pick(HO)} ${pick(f ? DF : DM)} ${pick(f ? TF : TM)}`;
+  let base = norm(name).replace(/\s+/g, '.'); let login = base, k = 2; while (logins.has(login)) login = base + (k++);
+  logins.add(login);
+  const p = { id: P.length, name, login, nn: norm(name), tone: pick(AVT), units: [] }; P.push(p); return p;
+}
+
+const UNITS = []; const U = {}; const KIDS = {};
+const codes = new Set();
+function addUnit(parent, title, part, kind, tone){
+  let code = parent ? `${parent.code}.${part}` : part, c = code, k = 2; while (codes.has(c.toLowerCase())) c = code + (k++);
+  codes.add(c.toLowerCase());
+  const u = { id: c, code: c, title, parent: parent ? parent.id : null, kind, tone: tone || (parent ? parent.tone : 'slate'),
+    depth: parent ? parent.depth + 1 : 0, active: true, head: null, deps: [], disp: [], sort: parent ? (KIDS[parent.id] || []).length : 0,
+    mode: 'dispatch', modeOpt: null, steps: [], roles: [], created: `2026-${String(ri(1,11)).padStart(2,'0')}-${String(ri(1,28)).padStart(2,'0')}` };
+  UNITS.push(u); U[u.id] = u; KIDS[u.id] = []; if (parent) KIDS[parent.id].push(u.id);
+  return u;
+}
+const abbr = s => norm(s).split(/\s+/).filter(w => !['va','và','cua','khu','vuc'].includes(w)).map(w => w[0]).join('').toUpperCase().slice(0, 5);
+
+const root = addUnit(null, 'Tổng công ty Thương mại Phát Đạt', 'PD', 'root', 'slate');
+const KHOI = [
+  ['Ban Tổng giám đốc','BTGD','slate',['Văn phòng Tổng giám đốc','Ban Thư ký Hội đồng quản trị','Ban Kiểm soát nội bộ và Quản trị rủi ro']],
+  ['Khối Tài chính Kế toán','TCKT','green',['Phòng Kế toán tổng hợp','Phòng Kế toán thanh toán và công nợ','Phòng Tài chính và Ngân quỹ','Phòng Thuế','Phòng Kiểm soát chi phí và Ngân sách']],
+  ['Khối Kinh doanh','KD','orange',['Phòng Kinh doanh bán buôn','Phòng Kinh doanh bán lẻ','Phòng Kinh doanh dự án và khách hàng doanh nghiệp','Phòng Marketing và Truyền thông thương hiệu','Phòng Chăm sóc khách hàng','Phòng Thương mại điện tử']],
+  ['Khối Vận hành và Chuỗi cung ứng','VH','amber',['Phòng Mua hàng','Phòng Kế hoạch cung ứng','Trung tâm Kho vận miền Bắc','Trung tâm Kho vận miền Nam','Phòng Vận tải','Phòng Quản lý chất lượng']],
+  ['Khối Công nghệ','CN','violet',['Phòng Phát triển phần mềm','Phòng Hạ tầng và An toàn thông tin','Phòng Dữ liệu và Báo cáo quản trị','Phòng Hỗ trợ người dùng']],
+  ['Khối Nhân sự và Hành chính','NS','rose',['Phòng Tuyển dụng','Phòng Đào tạo và Phát triển nhân lực','Phòng Tiền lương và Phúc lợi','Phòng Hành chính và Quản trị tài sản','Phòng Pháp chế']],
+];
+const TEAMS = {
+  'Kinh doanh': ['Tổ bán hàng khu vực 1','Tổ bán hàng khu vực 2','Tổ bán hàng khu vực 3','Tổ khách hàng trọng điểm','Tổ phát triển đại lý'],
+  'Kho': ['Tổ nhập hàng','Tổ xuất hàng','Tổ kiểm kê','Tổ giao nhận nội thành'],
+  'Kế toán': ['Tổ công nợ phải thu','Tổ công nợ phải trả','Tổ hoá đơn'],
+  'Phần mềm': ['Nhóm ứng dụng bán hàng','Nhóm ứng dụng kho','Nhóm ứng dụng di động','Nhóm kiểm thử'],
+  'Chăm sóc': ['Tổ tổng đài','Tổ xử lý khiếu nại','Tổ bảo hành'],
+  '': ['Tổ nghiệp vụ 1','Tổ nghiệp vụ 2'],
+};
+const kindOf = t => /Kho/.test(t) ? 'Kho' : /Kinh doanh|bán/.test(t) ? 'Kinh doanh' : /Kế toán/.test(t) ? 'Kế toán' : /phần mềm/.test(t) ? 'Phần mềm' : /Chăm sóc/.test(t) ? 'Chăm sóc' : '';
+const SHIFTS = ['Nhóm ca sáng','Nhóm ca chiều','Nhóm ca đêm'];
+function addTeams(dep, maxTeams, deep){
+  const list = TEAMS[kindOf(dep.title)] || TEAMS[''];
+  const n = Math.min(list.length, ri(0, maxTeams));
+  for (let i = 0; i < n; i++) {
+    const t = addUnit(dep, list[i], abbr(list[i]) || 'T' + i, 'team');
+    if (deep && (/Tổ (xuất|nhập|giao)/.test(t.title) || (/bán hàng/.test(t.title) && rnd() < .5))) {
+      const s = ri(1, 3); for (let j = 0; j < s; j++) {
+        const g = addUnit(t, SHIFTS[j], 'C' + (j + 1), 'group');
+        if (deep === 2 && rnd() < .5) addUnit(g, 'Nhóm xe tải nhẹ', 'XTN', 'group');
+      }
+    }
+  }
+}
+for (const [title, code, tone, deps] of KHOI) {
+  const k = addUnit(root, title, code, 'block', tone);
+  for (const d of deps) { const dep = addUnit(k, d, abbr(d), 'dept'); addTeams(dep, /Chăm sóc/.test(d) ? 0 : 4, /Trung tâm Kho/.test(d) ? 2 : 1); }
+}
+const PROV = ['Hà Nội','Thành phố Hồ Chí Minh','Đà Nẵng','Hải Phòng','Cần Thơ','Bắc Ninh','Quảng Ninh','Thanh Hoá','Nghệ An','Thừa Thiên Huế','Khánh Hoà','Lâm Đồng','Đắk Lắk','Bình Dương','Đồng Nai','Bà Rịa Vũng Tàu','Long An','An Giang','Kiên Giang','Thái Nguyên','Nam Định','Quảng Nam','Bình Định','Gia Lai','Hưng Yên','Hải Dương','Vĩnh Phúc','Bắc Giang','Phú Thọ','Ninh Bình','Hà Tĩnh','Quảng Bình','Quảng Ngãi','Phú Yên','Bình Thuận','Tây Ninh','Tiền Giang','Bến Tre','Đồng Tháp','Sóc Trăng'];
+const cnh = addUnit(root, 'Khối Chi nhánh', 'CNH', 'block', 'cyan');
+for (const pv of PROV) {
+  const big = pv === 'Hà Nội' || pv === 'Thành phố Hồ Chí Minh' || pv === 'Đà Nẵng';
+  const b = addUnit(cnh, `Chi nhánh ${pv}`, abbr(pv), 'branch');
+  const deps = ['Phòng Kinh doanh', 'Phòng Kế toán', 'Kho', 'Phòng Hành chính'].concat(big || rnd() < .4 ? ['Phòng Chăm sóc khách hàng'] : []);
+  for (const d of deps) { const dep = addUnit(b, `${d} ${pv}`, abbr(d), 'dept'); addTeams(dep, big ? 5 : (rnd() < .5 ? 2 : 0), big ? 2 : 0); }
+}
+
+const TITLES = { 'Kinh doanh': ['Nhân viên kinh doanh','Chuyên viên kinh doanh','Nhân viên bán hàng'], 'Kho': ['Nhân viên kho','Thủ kho','Nhân viên giao nhận','Lái xe'], 'Kế toán': ['Kế toán viên','Kế toán công nợ','Thủ quỹ'], 'Phần mềm': ['Kỹ sư phần mềm','Kỹ sư kiểm thử'], 'Chăm sóc': ['Nhân viên chăm sóc khách hàng','Tổng đài viên'], '': ['Chuyên viên','Nhân viên'] };
+const kindUp = u => { let x = u; while (x) { const k = kindOf(x.title); if (k) return k; x = U[x.parent]; } return ''; };
+const headTitle = u => u.kind === 'block' ? 'Giám đốc khối' : u.kind === 'branch' ? 'Giám đốc chi nhánh' : u.kind === 'dept' ? (/^Kho|Trung tâm/.test(u.title) ? 'Trưởng kho' : 'Trưởng phòng') : u.kind === 'team' ? 'Tổ trưởng' : u.kind === 'group' ? 'Trưởng nhóm' : 'Tổng giám đốc';
+const MEM = {}; for (const u of UNITS) MEM[u.id] = new Set();
+function addMem(pid, uid, primary, title){ const p = P[pid]; if (MEM[uid].has(pid)) return; if (primary) for (const m of p.units) m.primary = false; p.units.push({ u: uid, primary: !!primary, title: title || '' }); MEM[uid].add(pid); }
+function remMem(pid, uid){ const p = P[pid]; const i = p.units.findIndex(m => m.u === uid); if (i < 0) return; const wasPrim = p.units[i].primary; p.units.splice(i, 1); MEM[uid].delete(pid); if (wasPrim && p.units.length) p.units[0].primary = true; }
+function setPrimary(pid, uid){ for (const m of P[pid].units) m.primary = m.u === uid; }
+const memOf = (pid, uid) => P[pid].units.find(m => m.u === uid);
+
+// thành viên
+for (const u of UNITS) {
+  let n = u.kind === 'root' ? 0 : u.kind === 'block' ? ri(0, 2) : u.kind === 'branch' ? ri(1, 3) : u.kind === 'dept' ? ri(2, 12) : u.kind === 'team' ? ri(5, 24) : ri(4, 14);
+  if (u.title === 'Phòng Chăm sóc khách hàng') n = 264;
+  if (u.title === 'Tổ giao nhận nội thành' && U[u.parent].title === 'Trung tâm Kho vận miền Nam') n = 142;
+  if (u.kind !== 'root' && u.kind !== 'block' && rnd() < .1) n = 0;
+  const titles = TITLES[kindUp(u)] || TITLES[''];
+  for (let i = 0; i < n; i++) { const p = newPerson(); addMem(p.id, u.id, true, rnd() < .15 ? '' : pick(titles)); }
+}
+// trưởng, phó, điều phối
+for (const u of UNITS) {
+  const mem = [...MEM[u.id]];
+  if (u.kind === 'root') { const p = newPerson(); u.head = p.id; addMem(p.id, U['PD.BTGD'].id, true, 'Tổng giám đốc'); continue; }
+  if (mem.length && rnd() > .1) {
+    if (rnd() < .12 && MEM[u.parent] && MEM[u.parent].size) u.head = pick([...MEM[u.parent]]);
+    else { u.head = mem[0]; memOf(mem[0], u.id).title = headTitle(u); }
+  } else if (!mem.length && rnd() < .5 && MEM[u.parent] && MEM[u.parent].size) u.head = pick([...MEM[u.parent]]);
+  if (u.kind === 'block') { const kids = KIDS[u.id].flatMap(k => [...MEM[k]]); const d = ri(1, 2); for (let i = 0; i < d && kids.length; i++) { const x = pick(kids); if (x !== u.head && !u.deps.includes(x)) u.deps.push(x); } }
+  else if (mem.length > 6) { const d = ri(0, 3); for (let i = 0; i < d; i++) { const x = mem[1 + i]; if (x !== undefined && x !== u.head) { u.deps.push(x); memOf(x, u.id).title = /^Tổ|Nhóm/.test(u.title) ? 'Tổ phó' : 'Phó phòng'; } } }
+  const r = rnd(); u.mode = r < .42 ? 'dispatch' : r < .57 ? 'direct' : r < .8 ? 'auto' : 'pool';
+  if (u.mode === 'dispatch' && mem.length > 5 && rnd() < .4) { const c = ri(1, 2); for (let i = 0; i < c; i++) { const x = mem[mem.length - 1 - i]; if (x !== u.head && !u.deps.includes(x)) u.disp.push(x); } }
+  if (u.mode === 'direct') u.modeOpt = { to: mem.length ? pick(mem) : u.head };
+  if (u.mode === 'auto') u.modeOpt = { strategy: rnd() < .5 ? 'lần lượt' : 'ít việc nhất', people: mem.slice(0, ri(2, 4)) };
+  if (u.mode === 'direct' && u.modeOpt.to === null) u.mode = 'pool';
+  const k = kindUp(u);
+  if (k === 'Kinh doanh' && u.kind === 'dept') u.roles = ['Nhân viên kinh doanh'];
+  if (k === 'Kho' && u.kind !== 'team') u.roles = ['Thủ kho'];
+  if (k === 'Kế toán' && u.kind === 'dept') u.roles = ['Kế toán viên'];
+  if (/Tuyển dụng|Tiền lương/.test(u.title)) u.roles = ['Nhân sự'];
+}
+// kiêm nhiệm
+const allP = P.length;
+for (let i = 0; i < allP * .08; i++) { const p = P[ri(0, allP - 1)]; const u = pick(UNITS); if (u.kind !== 'root' && !MEM[u.id].has(p.id)) addMem(p.id, u.id, false, rnd() < .5 ? 'Kiêm nhiệm' : pick(TITLES[kindUp(u)] || TITLES[''])); }
+// người chưa có đơn vị
+for (let i = 0; i < 64; i++) newPerson();
+// lưu trữ khoảng 15%
+for (const u of UNITS) if (u.kind !== 'root' && u.kind !== 'block' && rnd() < (u.kind === 'dept' ? .1 : u.kind === 'branch' ? .04 : .25)) u.active = false;
+// bước quy trình gửi việc về đơn vị
+const PROCS = [['Bán hàng','Giao hàng','Đơn bán hàng','Phiếu xuất kho'],['Bán hàng','Xuất hoá đơn','Đơn bán hàng','Hoá đơn bán'],['Mua hàng','Nhận hàng','Đơn mua hàng','Phiếu nhập kho'],['Thanh toán','Chi tiền','Đề nghị thanh toán','Phiếu chi'],['Tuyển dụng','Phỏng vấn','Yêu cầu tuyển dụng','Lịch phỏng vấn'],['Hỗ trợ','Xử lý yêu cầu','Phiếu yêu cầu','Phiếu xử lý'],['Bảo hành','Tiếp nhận bảo hành','Phiếu bảo hành','Phiếu sửa chữa']];
+for (const u of UNITS) if (u.kind !== 'root' && rnd() < .35) { const c = ri(1, 3); for (let i = 0; i < c; i++) { const s = pick(PROCS); if (!u.steps.some(x => x[1] === s[1])) u.steps.push(s); } }
+for (const u of UNITS) { u.n = norm(u.title); u.nc = norm(u.code); KIDS[u.id].sort((a, b) => U[a].sort - U[b].sort); }
+// tài khoản đã khoá (đặt sau cùng để không đổi phần dữ liệu sinh trước)
+for (const p of P) p.disabled = p.units.length > 0 && rnd() < .015;
+// nhật ký thay đổi giả cho khối "Thay đổi gần đây"
+const ADMINS = ['Nguyễn Đức Anh', 'Tạ Thị Hoa', 'Lê Minh Quân'];
+const EVENTS = [];
+{ let day = 24, hour = 17;
+  for (let i = 0; i < 260; i++) {
+    const u = pick(UNITS.filter(x => x.kind !== 'root')); const r = rnd(); const who = pick(ADMINS);
+    const mem = [...MEM[u.id]]; const pp = mem.length ? P[pick(mem)].name : pick(P).name;
+    const text = r < .25 ? `thêm ${ri(1, 6)} người vào ${u.title}` : r < .4 ? `đặt ${pp} làm trưởng ${u.title}` : r < .52 ? `đổi chức danh của ${pp} ở ${u.title}` : r < .62 ? `chuyển ${pp} sang ${u.title}` : r < .72 ? `đổi cách nhận việc của ${u.title}` : r < .8 ? `thêm ${pp} làm phó ${u.title}` : r < .88 ? `bỏ ${pp} khỏi ${u.title}` : r < .94 ? `${u.active ? 'khôi phục' : 'lưu trữ'} ${u.title}` : `chuyển ${u.title} sang cấp trên khác`;
+    EVENTS.push({ when: `${String(day).padStart(2, '0')}/11 ${String(hour).padStart(2, '0')}:${String(ri(0, 59)).padStart(2, '0')}`, who, text, u: u.id });
+    hour -= ri(0, 3); if (hour < 8) { hour = 17; day -= 1; if (day < 1) day = 28; }
+  } }
+
+/* ---------- số đếm, hiệu lực ---------- */
+function recount(){
+  const walk = id => { const s = new Set(MEM[id]); for (const k of KIDS[id]) for (const x of walk(k)) s.add(x); U[id].sub = s.size; return s; };
+  walk(root.id);
+}
+recount();
+const effective = u => { let x = u; while (x) { if (!x.active) return false; x = U[x.parent]; } return true; };
+const pathOf = u => { const a = []; let x = U[u.parent]; while (x) { a.unshift(x); x = U[x.parent]; } return a; };
+const subtree = id => { const out = [id]; for (const k of KIDS[id]) out.push(...subtree(k)); return out; };
+const primaryOf = pid => (P[pid].units.find(m => m.primary) || {}).u;
+const NOUNIT = '__nounit';
+
+/* =====================================================================================================
+   GIAO DIỆN
+   ===================================================================================================== */
+const sv = (d, s = 16) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICON = {
+  search: sv('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 15), filter: sv('<path d="M3 5h18l-7 8v6l-4 2v-8z"/>', 15),
+  plus: sv('<path d="M12 5v14M5 12h14"/>', 15), more: sv('<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>'),
+  unit: sv('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01M10 21v-3h4v3"/>'),
+  right: sv('<path d="m9 6 6 6-6 6"/>', 14), down: sv('<path d="m6 9 6 6 6-6"/>', 14), up: sv('<path d="m6 15 6-6 6 6"/>', 14),
+  x: sv('<path d="M18 6 6 18M6 6l12 12"/>', 15), warn: sv('<path d="M12 3 2 21h20z"/><path d="M12 10v4M12 18h.01"/>', 14),
+  info: sv('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'), back: sv('<path d="m15 18-6-6 6-6"/>', 18),
+  archive: sv('<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>', 12), user: sv('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', 15),
+  users: sv('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5 6.5-5s5.7 1.5 6.5 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.2 2.2 3.5 5"/>', 15),
+  chev: sv('<path d="m6 9 6 6 6-6"/>', 16), menu: sv('<path d="M4 6h16M4 12h16M4 18h16"/>', 18), check: sv('<path d="m5 12 5 5 9-10"/>', 14),
+  shield: sv('<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>', 14), gear: sv('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>', 18),
+  bell: sv('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4"/>', 18), home: sv('<path d="M3 11 12 4l9 7v9H3z"/>', 18),
+  org: sv('<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>', 15),
+  target: sv('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', 15), fit: sv('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', 15),
+  minus: sv('<path d="M5 12h14"/>', 15), panel: sv('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>', 15),
+  lock: sv('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', 13),
+  list: sv('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', 15),
+};
+const POS = { T: ['Trưởng', 't-violet'], P: ['Phó', 't-blue'], D: ['Điều phối', 't-cyan'], M: ['Thành viên', 't-slate'] };
+const MODES = { dispatch: ['Điều phối', 't-cyan', 'Việc vào hàng chờ; người điều phối chia cho một thành viên hoặc đơn vị trực thuộc.'], direct: ['Giao thẳng', 't-violet', 'Mọi việc tự giao cho một người đặt sẵn.'], auto: ['Chia tự động', 't-teal', 'Máy giao từng việc cho một thành viên, lần lượt hoặc cho người ít việc nhất.'], pool: ['Hàng chờ chung', 't-amber', 'Mọi thành viên thấy hàng chờ; ai bấm Nhận trước thì việc thuộc người đó.'] };
+const initials = n => { const w = n.split(' '); return (w[w.length - 2][0] + w[w.length - 1][0]).toUpperCase(); };
+const avatar = (pid, sm) => `<span class="av ${sm ? 'sm' : ''} tone t-${P[pid].tone}">${initials(P[pid].name)}</span>`;
+const unitTile = (u, cls = 'sm') => u.active ? `<span class="tile ${cls} tone t-${u.tone}">${ICON.unit}</span>` : `<span class="tile ${cls} arch" title="Đã lưu trữ">${ICON.archive}</span>`;
+const pchip = k => `<span class="pchip tone ${POS[k][1]}">${POS[k][0]}</span>`;
+function hl(text, q){
+  if (!q) return esc(text);
+  const n = norm(text); const i = n.indexOf(q); if (i < 0) return esc(text);
+  const chars = [...text]; return esc(chars.slice(0, i).join('')) + '<mark>' + esc(chars.slice(i, i + q.length).join('')) + '</mark>' + esc(chars.slice(i + q.length).join(''));
+}
+
+/* ---------- trạng thái ---------- */
+const st = {
+  sel: null, tab: 'members', q: '', hit: 0, f: { arch: false, noHead: false, empty: false }, open: new Set(), reveal: true,
+  mq: '', mpos: 'all', msub: false, mpage: 0, msel: new Set(), flash: null,
+  cq: '', call: false, cf: { noHead: false, empty: false, arch: false }, csel: new Set(),
+  pexpand: false, menu: null, dlg: null, person: null, treeSheet: false, pscreen: 'tree', toast: null, loading: false, nq: '', nsel: new Set(),
+  // sơ đồ toàn cây: view 'chart' thay vùng chi tiết; copen là các ô đang mở trên sơ đồ (riêng với cây)
+  view: 'detail', z: .8, cx: 40, cy: 30, copen: new Set(), chl: null, gcenter: null, gcard: true, treeShown: false, gfocus: null, gpic: false,
+  ro: false, // chỉ có quyền xem: không sửa được, không thấy email
+};
+const PAGE = 50;
+function defaultOpen(){ st.open.add(root.id); for (const k of KIDS[root.id]) st.open.add(k); }
+function openTo(id){ let x = U[U[id].parent]; while (x) { st.open.add(x.id); x = U[x.parent]; } }
+function select(id, opts = {}){
+  if (st.sel !== id) { st.msel.clear(); st.csel.clear(); st.mpage = 0; if (!opts.keepMq) st.mq = ''; st.mpos = 'all'; st.msub = false; st.call = false; }
+  st.sel = id; if (id !== NOUNIT) openTo(id); st.reveal = true; st.pscreen = 'detail'; st.treeSheet = false;
+  if (opts.tab) st.tab = opts.tab;
+}
+
+/* ---------- cây ---------- */
+function treeRows(){
+  const q = norm(st.q.trim()); const searching = q.length > 0; const filtering = st.f.noHead || st.f.empty;
+  const rows = [];
+  if (searching || filtering) {
+    const match = new Set();
+    for (const u of UNITS) {
+      const eff = effective(u);
+      let ok = true;
+      if (searching) ok = u.n.includes(q) || u.nc.includes(q);
+      if (ok && st.f.noHead) ok = eff && u.head === null;
+      if (ok && st.f.empty) ok = u.sub === 0 && eff;
+      if (ok && !searching && !st.f.arch && !eff) ok = false;
+      if (ok) match.add(u.id);
+    }
+    const keep = new Set();
+    for (const id of match) { let x = U[id]; while (x && !keep.has(x.id)) { keep.add(x.id); x = U[x.parent]; } }
+    const walk = (id, d) => { if (!keep.has(id)) return; rows.push({ u: U[id], d, match: match.has(id), open: true }); for (const k of KIDS[id]) walk(k, d + 1); };
+    walk(root.id, 0);
+    return { rows, hits: rows.filter(r => r.match), q, mode: searching ? 'search' : 'filter' };
+  }
+  const walk = (id, d) => {
+    const u = U[id]; if (!u.active && !st.f.arch) return;
+    const open = st.open.has(id); rows.push({ u, d, open }); if (open) for (const k of KIDS[id]) walk(k, d + 1);
+  };
+  walk(root.id, 0);
+  return { rows, hits: [], q: '', mode: 'browse' };
+}
+function peopleHits(){
+  const q = norm(st.q.trim()); if (q.length < 2) return [];
+  const out = []; for (const p of P) if (p.nn.includes(q) || p.login.includes(q)) out.push(p);
+  out.sort((a, b) => (b.nn.startsWith(q) - a.nn.startsWith(q)) || a.name.localeCompare(b.name, 'vi'));
+  return out;
+}
+function leaderPositions(pid){ const out = []; for (const u of UNITS) { if (u.head === pid) out.push(['T', u]); if (u.deps.includes(pid)) out.push(['P', u]); if (u.disp.includes(pid)) out.push(['D', u]); } return out; }
+
+function treePane(mode){
+  const T = treeRows(); const ppl = T.mode === 'search' ? peopleHits() : [];
+  if (st.hit >= T.hits.length) st.hit = 0;
+  const fcount = (st.f.arch ? 1 : 0) + (st.f.noHead ? 1 : 0) + (st.f.empty ? 1 : 0);
+  const hitId = T.hits.length ? T.hits[st.hit].u.id : null;
+  const w = mode === 'mid' ? 240 : mode === 'wide' ? 272 : null;
+  let bar = '';
+  if (T.mode !== 'browse') {
+    const what = T.mode === 'search' ? 'khớp' : st.f.noHead && st.f.empty ? 'chưa có trưởng hoặc không có người' : st.f.noHead ? 'chưa có trưởng' : 'không có người';
+    bar = `<div class="hitbar"><span>${T.hits.length ? `${st.hit + 1}/${T.hits.length} đơn vị ${what}` : `Không có đơn vị ${what}`}</span><span class="sp"></span>
+      ${T.hits.length > 1 ? `<button data-a="hit" data-d="-1" title="Kết quả trước (↑)">${ICON.up}</button><button data-a="hit" data-d="1" title="Kết quả sau (↓)">${ICON.down}</button>` : ''}
+      ${T.mode === 'filter' ? '<button class="btn ghost" style="height:24px;padding:0 6px" data-a="fclear">Xoá lọc</button>' : ''}</div>`;
+  }
+  const rowsHtml = T.rows.map(r => {
+    const u = r.u; const kids = KIDS[u.id].filter(k => st.f.arch || T.mode === 'search' || U[k].active).length;
+    const eff = effective(u); const noHead = eff && u.head === null && u.kind !== 'root';
+    const dim = T.mode !== 'browse' && !r.match;
+    return `<div class="li ${u.id === st.sel ? 'on' : ''} ${u.id === hitId ? 'hit' : ''}" data-a="sel" data-u="${esc(u.id)}" role="treeitem" aria-expanded="${kids ? r.open : ''}" title="${esc(u.title)}${u.active ? '' : ' (đã lưu trữ)'}" style="padding-left:${4 + r.d * 12}px">
+      <span class="chev" ${kids && T.mode === 'browse' ? `data-a="tog" data-u="${esc(u.id)}"` : ''}>${kids && T.mode === 'browse' ? (r.open ? ICON.down : ICON.right) : ''}</span>${unitTile(u)}
+      <span class="nm ${dim ? 'dim' : ''} ${u.active ? '' : 'arch'}">${hl(u.title, T.q)}</span>
+      ${noHead ? `<span class="wh" title="Chưa có trưởng">${ICON.warn}</span>` : ''}<span class="ct" title="${u.sub} người trong đơn vị và các đơn vị bên dưới, ${MEM[u.id].size} trực tiếp">${u.sub || '–'}</span></div>`;
+  }).join('');
+  let pplHtml = '';
+  if (ppl.length) {
+    const lim = st.pexpand ? 30 : 5;
+    pplHtml = `<div class="grp">Người (${ppl.length})</div>` + ppl.slice(0, lim).map(p => {
+      const prim = primaryOf(p.id); const lead = leaderPositions(p.id);
+      const sub = (prim ? `<span>${esc(U[prim].title)}</span>` : '<span>Chưa có đơn vị</span>') + lead.slice(0, 2).map(([k, u]) => `<span class="pchip tone ${POS[k][1]}" title="${POS[k][0]} ${esc(u.title)}">${POS[k][0]}${u.id === prim ? '' : ' ' + esc(u.title.length > 18 ? u.title.slice(0, 17) + '…' : u.title)}</span>`).join('') + (p.units.length > 1 ? `<span>+${p.units.length - 1} đơn vị</span>` : '');
+      return `<div class="pr" data-a="person" data-p="${p.id}">${avatar(p.id, true)}<div style="min-width:0"><div class="nm">${hl(p.name, T.q)}</div><div class="sub">${sub}</div></div></div>`;
+    }).join('') + (ppl.length > lim ? `<a class="morelink" data-a="pmore">Xem thêm ${Math.min(ppl.length, 30) - lim} người</a>` : '');
+  }
+  const noUnit = P.filter(p => !p.units.length).length;
+  return `<aside class="list" ${w ? `style="width:${w}px"` : 'style="width:100%"'} aria-label="Cây đơn vị">
+    <div class="list-head"><label class="search">${ICON.search}<input id="q" placeholder="Tìm đơn vị hoặc người" value="${esc(st.q)}" autocomplete="off">${st.q ? `<button class="clr" data-a="qclear" title="Xoá">${ICON.x}</button>` : ''}</label>
+      <button class="ibtn ${fcount ? 'on' : ''}" data-a="fmenu" title="Lọc">${ICON.filter}${fcount ? `<span class="bdg">${fcount}</span>` : ''}</button>
+      <button class="ibtn" data-a="tmenu" title="Mở, thu gọn">${ICON.more}</button>
+      <button class="ibtn primary" data-a="newunit" ${st.ro ? 'disabled style="opacity:.45;cursor:not-allowed" title="Bạn chỉ có quyền xem Tổ chức"' : 'title="Đơn vị mới"'}>${ICON.plus}</button></div>
+    ${bar}
+    <div class="list-body" id="treebody" role="tree">${rowsHtml}${pplHtml}${T.mode === 'search' && st.q.trim().length >= 2 && !ppl.length ? '<div class="grp">Người</div><div class="hint" style="padding:0 8px">Không có người nào khớp.</div>' : ''}</div>
+    <div class="list-foot"><div class="li ${st.sel === NOUNIT ? 'on' : ''}" data-a="sel" data-u="${NOUNIT}"><span class="chev"></span><span class="tile sm tone t-slate">${ICON.user}</span><span class="nm">Người chưa có đơn vị</span><span class="ct">${noUnit}</span></div></div>
+  </aside>`;
+}
+
+/* ---------- thành viên ---------- */
+function memberRows(u){
+  const ids = st.msub ? subtree(u.id) : [u.id]; const rows = []; const seen = new Set();
+  for (const id of ids) {
+    const x = U[id]; if (st.msub && id !== u.id && !effective(x)) continue;
+    const add = (pid, member) => {
+      const key = id + '|' + pid; if (seen.has(key)) return; seen.add(key);
+      const m = member ? memOf(pid, id) : null; const pos = [];
+      if (x.head === pid) pos.push('T'); if (x.deps.includes(pid)) pos.push('P'); if (x.disp.includes(pid)) pos.push('D'); if (member) pos.push('M');
+      rows.push({ key, pid, uid: id, member, primary: !!(m && m.primary), title: m ? m.title : '', pos, rank: Math.min(...pos.map(k => 'TPDM'.indexOf(k))), prim: primaryOf(pid) });
+    };
+    for (const pid of MEM[id]) add(pid, true);
+    for (const pid of [x.head, ...x.deps, ...x.disp]) if (pid !== null && pid !== undefined) add(pid, false);
+  }
+  return rows;
+}
+function memberView(u, mode){
+  const all = memberRows(u);
+  const cnt = { all: all.length, lead: all.filter(r => r.rank < 3).length, kiem: all.filter(r => r.member && !r.primary && r.prim).length, out: all.filter(r => !r.member).length, off: all.filter(r => P[r.pid].disabled).length };
+  const q = norm(st.mq.trim());
+  let rows = all.filter(r => st.mpos === 'all' || (st.mpos === 'lead' ? r.rank < 3 : st.mpos === 'kiem' ? (r.member && !r.primary && r.prim) : st.mpos === 'off' ? P[r.pid].disabled : !r.member));
+  if (q) rows = rows.filter(r => P[r.pid].nn.includes(q) || P[r.pid].login.includes(q) || norm(r.title).includes(q));
+  rows.sort((a, b) => a.rank - b.rank || P[a.pid].name.split(' ').pop().localeCompare(P[b.pid].name.split(' ').pop(), 'vi') || P[a.pid].name.localeCompare(P[b.pid].name, 'vi'));
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE)); if (st.mpage >= pages) st.mpage = pages - 1;
+  const page = rows.slice(st.mpage * PAGE, st.mpage * PAGE + PAGE);
+  const hasKids = KIDS[u.id].some(k => U[k].active);
+  const phone = mode === 'phone';
+  const tbar = `<div class="tbar"><label class="search">${ICON.search}<input id="mq" placeholder="Tìm trong ${cnt.all} người" value="${esc(st.mq)}" autocomplete="off">${st.mq ? `<button class="clr" data-a="mqclear">${ICON.x}</button>` : ''}</label>
+    ${phone && u.active && !st.ro ? `<button class="ibtn primary" data-a="add" title="Thêm người">${ICON.plus}</button>` : ''}
+    <div class="seg" role="group" aria-label="Vị trí">${[['all', 'Tất cả'], ['lead', 'Trưởng, phó, điều phối'], ['kiem', 'Kiêm nhiệm'], ['out', 'Không là thành viên'], ['off', 'Tài khoản đã khoá']].filter(([k]) => k === 'all' || k === st.mpos || cnt[k]).map(([k, l]) => `<button class="${st.mpos === k ? 'on' : ''}" data-a="mpos" data-v="${k}">${phone && k === 'lead' ? 'Lãnh đạo' : l}<span class="n">${cnt[k]}</span></button>`).join('')}</div>
+    ${hasKids ? `<span class="sw ${st.msub ? 'on' : ''}" data-a="msub" role="switch" aria-checked="${st.msub}">Gồm cả đơn vị bên dưới <i></i></span>` : ''}
+    <span class="sp"></span>${u.active && !phone ? (st.ro ? `<button class="btn primary" disabled title="Bạn chỉ có quyền xem Tổ chức">${ICON.plus} Thêm người</button><span class="info" title="Bạn chỉ có quyền xem Tổ chức">i</span>` : `<button class="btn primary" data-a="add">${ICON.plus} Thêm người</button>`) : ''}</div>`;
+  const pageKeys = page.filter(r => r.uid === u.id).map(r => r.key); const canEdit = !st.ro;
+  const allSel = pageKeys.length && pageKeys.every(k => st.msel.has(k));
+  let body;
+  if (!all.length) body = `<div class="empty">Đơn vị chưa có ai.${u.active ? `<button class="btn primary" data-a="add">${ICON.plus} Thêm người</button>` : ''}</div>`;
+  else if (!rows.length) body = `<div class="empty">Không có ai khớp.<button class="btn" data-a="mreset">Xoá lọc</button></div>`;
+  else if (phone) body = page.map(r => { const own = r.uid === u.id; const p = P[r.pid];
+      const other = r.prim && !r.primary ? `<div class="mc-l3">Đơn vị chính: ${esc(U[r.prim].title)}</div>` : '';
+      return `<div class="mcard ${st.msel.has(r.key) ? 'sel' : ''} ${st.flash === r.pid ? 'flash' : ''}">${own && r.member && canEdit ? `<input type="checkbox" data-a="msel" data-k="${esc(r.key)}" ${st.msel.has(r.key) ? 'checked' : ''} aria-label="Chọn ${esc(p.name)}">` : '<span style="width:20px"></span>'}
+        ${avatar(r.pid)}<div class="mc-main"><div class="mc-l1"><a data-a="person" data-p="${r.pid}">${esc(p.name)}</a>${p.disabled ? '<span class="offb">Đã khoá</span>' : ''}</div>
+        <div class="mc-l2">${r.pos.filter(k => k !== 'M').map(pchip).join('')}${!r.member ? '<span class="pchip out">không là thành viên</span>' : ''}${st.msub ? `<span>${esc(U[r.uid].title)}</span>` : ''}<span>${esc(r.title)}</span></div>${other}</div>
+        ${own && canEdit ? `<button class="x" data-a="rowmenu" data-k="${esc(r.key)}" title="Thao tác">${ICON.more}</button>` : ''}</div>`; }).join('') + (pages > 1 ? `<div class="pager">${st.mpage * PAGE + 1}–${Math.min(rows.length, st.mpage * PAGE + PAGE)} trong ${rows.length}<button class="btn" data-a="mpage" data-d="-1" ${st.mpage ? '' : 'disabled'}>‹</button><button class="btn" data-a="mpage" data-d="1" ${st.mpage < pages - 1 ? '' : 'disabled'}>›</button></div>` : '');
+  else body = `<table class="dt cards"><colgroup><col style="width:36px"><col style="width:${st.msub ? 26 : 30}%"><col style="width:${st.msub ? 22 : 26}%">${st.msub ? '<col style="width:20%">' : ''}<col><col style="width:${st.msub ? 0 : 18}%"><col style="width:40px"></colgroup>
+    <thead><tr><th>${canEdit ? `<input type="checkbox" data-a="mselall" ${allSel ? 'checked' : ''} aria-label="Chọn cả trang">` : ''}</th><th>Người</th><th>Vị trí</th>${st.msub ? '<th>Đơn vị</th>' : ''}<th>Chức danh</th><th>${st.msub ? '' : 'Đơn vị chính'}</th><th></th></tr></thead><tbody>
+    ${page.map(r => { const own = r.uid === u.id; const p = P[r.pid];
+      const prim = !r.member ? (r.prim ? `<a class="ulink" data-a="sel" data-u="${esc(r.prim)}">${esc(U[r.prim].title)}</a>` : '<span class="muted">Chưa có</span>') : r.primary ? `<span class="okmark" title="Đơn vị chính là đơn vị này">${ICON.check}</span>` : r.prim ? `<a class="ulink muted" data-a="sel" data-u="${esc(r.prim)}" title="Đơn vị chính">${esc(U[r.prim].title)}</a>` : '';
+      return `<tr class="${st.msel.has(r.key) ? 'sel' : ''} ${st.flash === r.pid ? 'flash' : ''}" data-key="${esc(r.key)}">
+      <td class="c-chk">${own && r.member && canEdit ? `<input type="checkbox" data-a="msel" data-k="${esc(r.key)}" ${st.msel.has(r.key) ? 'checked' : ''} aria-label="Chọn ${esc(p.name)}">` : ''}</td>
+      <td class="c-name"><span class="person">${avatar(r.pid)}<a data-a="person" data-p="${r.pid}" ${st.ro ? '' : `title="${esc(p.login)}@phatdat.example"`}>${esc(p.name)}</a>${p.disabled ? '<span class="offb">Đã khoá</span>' : ''}</span></td>
+      <td class="c-pos">${r.pos.filter(k => k !== 'M' || r.pos.length === 1).map(k => k === 'M' ? '<span class="muted">Thành viên</span>' : pchip(k)).join('')}${!r.member ? '<span class="pchip out" title="Giữ vị trí nhưng không là thành viên">không là thành viên</span>' : ''}</td>
+      ${st.msub ? `<td class="c-unit"><a class="ulink" data-a="sel" data-u="${esc(r.uid)}">${esc(U[r.uid].title)}</a></td>` : ''}
+      <td class="c-title hide-empty">${esc(r.title)}</td><td class="c-prim hide-empty">${st.msub ? '' : prim}</td>
+      <td class="c-act" style="text-align:right">${own && canEdit ? `<button class="x" data-a="rowmenu" data-k="${esc(r.key)}" title="Đổi vị trí, chức danh, đơn vị chính">${ICON.more}</button>` : ''}</td></tr>`; }).join('')}
+    </tbody></table>
+    ${pages > 1 ? `<div class="pager">${st.mpage * PAGE + 1}–${Math.min(rows.length, st.mpage * PAGE + PAGE)} trong ${rows.length}<button class="btn" data-a="mpage" data-d="-1" ${st.mpage ? '' : 'disabled'}>${ICON.back.replace('18', '14').replace('18', '14')}</button><button class="btn" data-a="mpage" data-d="1" ${st.mpage < pages - 1 ? '' : 'disabled'}>${ICON.right}</button></div>` : ''}`;
+  const roles = u.roles.length ? `<div class="rolestrip">${ICON.shield}Thành viên nhận vai trò ${u.roles.map(r => `<span class="pchip tone t-blue">${r}</span>`).join('')}<span class="info" title="Gán ở Vai trò › Người nhận. Thành viên của các đơn vị bên dưới cũng nhận.">i</span></div>` : '';
+  const sel = [...st.msel];
+  const bulk = sel.length ? `<div class="bulk"><b>Đã chọn ${sel.length}</b><button class="btn" data-a="bprim">Đặt đơn vị chính ở đây</button><button class="btn" data-a="btitle">Đổi chức danh</button><button class="btn" data-a="bmove">Chuyển sang đơn vị khác…</button><button class="btn danger" data-a="bremove">Bỏ khỏi đơn vị</button><span class="sp" style="flex:1"></span><button class="x" data-a="bclear" title="Bỏ chọn">${ICON.x}</button></div>` : '';
+  return { tbar, content: roles + body, bulk };
+}
+
+/* ---------- đơn vị con ---------- */
+function childrenView(u, mode){
+  let ids = st.call ? subtree(u.id).slice(1) : KIDS[u.id].slice();
+  const base = ids.map(id => U[id]);
+  const vis = x => st.cf.arch || effective(x);
+  const ISS = { noDisp: x => effective(x) && x.mode === 'dispatch' && x.head === null && !x.deps.length && !x.disp.length, noRecv: x => effective(x) && x.steps.length && x.sub === 0, archSteps: x => !x.active && x.steps.length };
+  const cnt = { noHead: base.filter(x => effective(x) && x.head === null).length, empty: base.filter(x => effective(x) && x.sub === 0).length, arch: base.filter(x => !x.active).length };
+  for (const k in ISS) cnt[k] = base.filter(ISS[k]).length;
+  let rows = base.filter(x => vis(x) || (st.cf.archSteps && !x.active));
+  if (st.cf.noHead) rows = rows.filter(x => x.head === null && effective(x));
+  if (st.cf.empty) rows = rows.filter(x => x.sub === 0 && effective(x));
+  for (const k in ISS) if (st.cf[k]) rows = rows.filter(ISS[k]);
+  if (st.cf.arch) rows = rows.filter(x => !x.active || !st.cf.noHead);
+  const q = norm(st.cq.trim()); if (q) rows = rows.filter(x => x.n.includes(q) || x.nc.includes(q));
+  const tbar = `<div class="tbar"><label class="search">${ICON.search}<input id="cq" placeholder="Tìm đơn vị con" value="${esc(st.cq)}" autocomplete="off"></label>
+    <div class="seg"><button class="${!st.call ? 'on' : ''}" data-a="call" data-v="0">Trực tiếp<span class="n">${KIDS[u.id].length}</span></button><button class="${st.call ? 'on' : ''}" data-a="call" data-v="1">Mọi cấp<span class="n">${subtree(u.id).length - 1}</span></button></div>
+    ${[['noHead', 'Chưa có trưởng'], ['empty', 'Không có người'], ['arch', 'Đã lưu trữ'], ['noDisp', 'Không ai điều phối'], ['noRecv', 'Có việc gửi về, không ai nhận'], ['archSteps', 'Lưu trữ còn việc gửi về']].filter(([k]) => ((k in ISS) ? false : cnt[k]) || st.cf[k]).map(([k, l]) => `<button class="chipbtn ${st.cf[k] ? 'on' : ''}" data-a="cf" data-v="${k}">${l} <span class="n">${cnt[k]}</span></button>`).join('')}
+    <span class="sp"></span>${u.active && !st.ro ? `<button class="btn primary" data-a="newunit" data-parent="${esc(u.id)}">${ICON.plus} Đơn vị con</button>` : ''}</div>`;
+  const body = !base.length ? `<div class="empty">Chưa có đơn vị con.${u.active ? `<button class="btn primary" data-a="newunit" data-parent="${esc(u.id)}">${ICON.plus} Đơn vị con</button>` : ''}</div>`
+    : !rows.length ? `<div class="empty">Không có đơn vị nào khớp.<button class="btn" data-a="creset">Xoá lọc</button></div>`
+    : `<table class="dt cards"><colgroup><col style="width:36px"><col><col style="width:24%"><col style="width:76px"><col style="width:17%"><col style="width:40px"></colgroup>
+      <thead><tr><th>${st.ro ? '' : '<input type="checkbox" data-a="cselall" aria-label="Chọn tất cả">'}</th><th>Đơn vị</th><th>Trưởng</th><th style="text-align:right">Người</th><th>Cách nhận việc</th><th></th></tr></thead><tbody>
+      ${rows.slice(0, 100).map(x => { const eff = effective(x); return `<tr class="${st.csel.has(x.id) ? 'sel' : ''}">
+        <td class="c-chk">${st.ro ? '' : `<input type="checkbox" data-a="csel" data-u="${esc(x.id)}" ${st.csel.has(x.id) ? 'checked' : ''}>`}</td>
+        <td class="c-name"><span class="person" style="padding-left:${st.call ? (x.depth - u.depth - 1) * 16 : 0}px">${unitTile(x)}<a data-a="sel" data-u="${esc(x.id)}">${esc(x.title)}</a>${!x.active ? '<span class="badge mute">Đã lưu trữ</span>' : !eff ? '<span class="badge mute">Hết hiệu lực</span>' : ''}</span></td>
+        <td class="c-pos">${x.head !== null ? `<span class="person">${avatar(x.head, true)}<span class="pn">${esc(P[x.head].name)}</span></span>` : eff ? '<span class="pchip tone t-amber">Chưa có trưởng</span>' : ''}</td>
+        <td class="num c-title">${x.sub || '<span class="muted">0</span>'}</td>
+        <td class="c-prim"><span class="pchip tone ${MODES[x.mode][1]}">${MODES[x.mode][0]}</span></td>
+        <td class="c-act">${st.ro ? '' : `<button class="x" data-a="umenu" data-u="${esc(x.id)}">${ICON.more}</button>`}</td></tr>`; }).join('')}</tbody></table>
+      ${rows.length > 100 ? `<div class="pager">100 trong ${rows.length}, thu hẹp bằng tìm hoặc lọc</div>` : ''}`;
+  const bulk = st.csel.size ? `<div class="bulk"><b>Đã chọn ${st.csel.size} đơn vị</b><button class="btn" data-a="cbmove">Chuyển cấp trên…</button><button class="btn" data-a="cbarch">Lưu trữ</button><span style="flex:1"></span><button class="x" data-a="cbclear">${ICON.x}</button></div>` : '';
+  return { tbar, content: body, bulk };
+}
+
+/* ---------- nhận việc ---------- */
+function workView(u){
+  const m = MODES[u.mode];
+  const leaders = [u.head, ...u.deps].filter(x => x !== null);
+  let detail = '';
+  if (u.mode === 'dispatch') detail = `<div class="small" style="margin-top:8px">Người điều phối: ${leaders.map(x => `<span class="person" style="display:inline-flex;margin-right:10px">${avatar(x, true)}${esc(P[x].name)}</span>`).join('') || '<span class="muted">chưa có trưởng, phó</span>'}${u.disp.map(x => `<span class="person" style="display:inline-flex;margin-right:10px">${avatar(x, true)}${esc(P[x].name)} <span class="pchip tone t-cyan">được thêm</span></span>`).join('')} <a class="ulink" data-a="tab" data-v="members" style="color:var(--primary)">Sửa ở Thành viên</a></div>`;
+  if (u.mode === 'direct') detail = `<div class="small" style="margin-top:8px">Giao cho: <span class="person" style="display:inline-flex">${avatar(u.modeOpt.to, true)}${esc(P[u.modeOpt.to].name)}</span></div>`;
+  if (u.mode === 'auto') detail = `<div class="small" style="margin-top:8px">Chia ${u.modeOpt.strategy} cho: ${u.modeOpt.people.map(x => esc(P[x].name)).join(', ') || '<span class="muted">chưa chọn ai</span>'}</div>`;
+  const steps = u.steps.length ? `<table class="dt"><colgroup><col style="width:24%"><col style="width:26%"><col><col style="width:110px"></colgroup><thead><tr><th>Quy trình</th><th>Bước</th><th>Từ chứng từ, tạo chứng từ</th><th></th></tr></thead><tbody>${u.steps.map(s => `<tr><td>${s[0]}</td><td>${s[1]}</td><td class="muted">${s[2]} → ${s[3]}</td><td><a class="ulink" style="color:var(--primary)">Mở ở Quy trình</a></td></tr>`).join('')}</tbody></table>` : '<div class="hint">Chưa có bước nào gửi việc về đơn vị này.</div>';
+  return { tbar: '', content: `<div class="block"><h4>Cách nhận việc <span class="pchip tone ${m[1]}">${m[0]}</span><span class="sp"></span>${u.active ? (st.ro ? '<button class="btn" disabled title="Bạn chỉ có quyền xem Tổ chức">Đổi cách nhận</button>' : '<button class="btn" data-a="intake">Đổi cách nhận</button>') : ''}</h4><div class="muted">${m[2]}</div>${detail}</div>
+    <div class="block"><h4>Các bước gửi việc về đây <span class="muted" style="font-weight:400">${u.steps.length}</span></h4>${steps}</div>`, bulk: '' };
+}
+
+/* ---------- tổng quan ---------- */
+// Việc cần xử lý trong nhánh (đơn vị và mọi cấp dưới). Mỗi mục là một con số và một chỗ đi tới để sửa.
+function issuesOf(u){
+  const all = subtree(u.id).map(id => U[id]); const eff = all.filter(x => effective(x));
+  const people = new Set(); for (const x of eff) for (const p of MEM[x.id]) people.add(p);
+  const items = [
+    { k: 'noHead', tone: 't-amber', text: 'Đơn vị chưa có trưởng', list: eff.filter(x => x.kind !== 'root' && x.head === null), chart: true },
+    { k: 'empty', tone: 't-orange', text: 'Đơn vị không có người', list: eff.filter(x => x.sub === 0), chart: true },
+    { k: 'noDisp', tone: 't-rose', text: 'Nhận việc kiểu Điều phối nhưng không có ai điều phối', list: eff.filter(x => x.mode === 'dispatch' && x.head === null && !x.deps.length && !x.disp.length) },
+    { k: 'noRecv', tone: 't-rose', text: 'Có bước gửi việc về nhưng không có ai nhận', list: eff.filter(x => x.steps.length && x.sub === 0) },
+    { k: 'archSteps', tone: 't-magenta', text: 'Đơn vị đã lưu trữ vẫn có bước gửi việc về', list: all.filter(x => !x.active && x.steps.length) },
+    { k: 'off', tone: 't-slate', text: 'Tài khoản đã khoá vẫn là thành viên', ppl: [...people].filter(p => P[p].disabled) },
+  ];
+  if (u.kind === 'root') items.push({ k: 'nounit', tone: 't-blue', text: 'Người chưa có đơn vị', ppl: P.filter(p => !p.units.length).map(p => p.id) });
+  for (const i of items) i.n = i.list ? i.list.length : i.ppl.length;
+  return { items: items.filter(i => i.n), people: people.size, all, eff };
+}
+function overviewView(u){
+  const I = issuesOf(u); const direct = MEM[u.id].size; const below = I.all.length - 1; const arch = I.all.filter(x => !x.active).length;
+  const deep = Math.max(...I.all.map(x => x.depth)) - u.depth;
+  const kiem = [...MEM[u.id]].filter(p => !memOf(p, u.id).primary).length;
+  const facts = `<div class="facts">${below ? `<span class="fact"><b>${u.sub}</b>người trong nhánh</span><span class="fact"><b>${direct}</b>trực tiếp${kiem ? `, ${kiem} kiêm nhiệm` : ''}</span>` : `<span class="fact"><b>${direct}</b>người${kiem ? `, ${kiem} kiêm nhiệm` : ''}</span>`}${below ? `<span class="fact"><b>${below - arch}</b>đơn vị bên dưới, sâu ${deep} cấp</span>` : ''}${arch ? `<span class="fact"><b>${arch}</b>đã lưu trữ</span>` : ''}</div>`;
+  const issues = `<div class="block"><h4>Cần xử lý <span class="muted" style="font-weight:400">trong đơn vị và các cấp dưới</span></h4>${I.items.length ? I.items.map(i => {
+      const ex = i.list ? i.list.slice(0, 3).map(x => x.title).join(', ') + (i.n > 3 ? `, +${i.n - 3}` : '') : i.ppl.slice(0, 3).map(p => P[p].name).join(', ') + (i.n > 3 ? `, +${i.n - 3}` : '');
+      return `<div class="issue"><span class="ic tone ${i.tone}">${i.k === 'off' ? ICON.lock : i.k === 'nounit' ? ICON.user : ICON.warn}</span><button class="tx" data-a="ovgo" data-v="${i.k}"><span class="tt">${i.text}</span><span class="ex">${esc(ex)}</span></button><span class="n">${i.n}</span>${i.chart ? `<button class="x" data-a="ovchart" data-v="${i.k}" title="Tô nổi trên sơ đồ">${ICON.org}</button>` : '<span style="width:32px;flex:none"></span>'}</div>`; }).join('') : '<div class="hint">Không có việc cần xử lý trong nhánh này.</div>'}</div>`;
+  const person = (pid, note) => `<span class="person" style="display:inline-flex">${avatar(pid, true)}<a class="ulink" data-a="person" data-p="${pid}">${esc(P[pid].name)}</a>${note ? `<span class="muted small">${note}</span>` : ''}</span>`;
+  const headNote = u.head === null ? '' : MEM[u.id].has(u.head) ? esc(memOf(u.head, u.id).title || '') : 'không là thành viên';
+  const more = (arr, n) => arr.slice(0, n).map(p => person(p)).join('') + (arr.length > n ? `<a class="alink" data-a="ovlead">+${arr.length - n}</a>` : '');
+  const leaders = `<div class="block"><h4>Người phụ trách<span class="sp"></span><button class="alink" data-a="ovlead">Xem ở Thành viên</button></h4>
+    <div class="lrow"><span class="lb">Trưởng</span><span class="lv">${u.head !== null ? person(u.head, headNote) : '<span class="pchip tone t-amber">Chưa có trưởng</span>'}</span></div>
+    <div class="lrow"><span class="lb">Phó</span><span class="lv">${u.deps.length ? more(u.deps, 4) : '<span class="muted">Không có</span>'}</span></div>
+    <div class="lrow"><span class="lb">Điều phối</span><span class="lv">${u.head !== null || u.deps.length ? '<span class="muted small" style="padding-top:4px">Trưởng, phó</span>' : ''}${more(u.disp, 4)}${u.head === null && !u.deps.length && !u.disp.length ? '<span class="muted">Không có ai</span>' : ''}</span></div>
+    <div class="lrow"><span class="lb">Nhận việc</span><span class="lv"><span class="pchip tone ${MODES[u.mode][1]}">${MODES[u.mode][0]}</span><span class="muted small" style="padding-top:3px">${u.steps.length ? `${u.steps.length} bước gửi việc về` : 'Chưa có bước nào gửi việc về'}</span></span></div></div>`;
+  const kids = KIDS[u.id].map(k => U[k]).filter(x => x.active || st.f.arch);
+  const maxSub = Math.max(1, ...kids.map(x => x.sub));
+  const kidsBlock = kids.length ? `<div class="block"><h4>Đơn vị con trực tiếp <span class="muted" style="font-weight:400">${kids.length}</span><span class="sp"></span><button class="alink" data-a="tab" data-v="children">Xem bảng</button></h4>
+    ${kids.slice(0, 12).map(x => `<div class="krow"><span class="person" data-a="sel" data-u="${esc(x.id)}" title="${esc(x.title)}">${unitTile(x)}<span class="pn">${esc(x.title)}</span>${effective(x) && x.head === null ? `<span class="wh" style="color:var(--tone-amber);display:grid" title="Chưa có trưởng">${ICON.warn}</span>` : ''}</span><span class="bar"><i class="t-${x.tone}" style="width:${Math.max(2, x.sub / maxSub * 100)}%"></i></span><span class="num" style="text-align:right;font-variant-numeric:tabular-nums">${x.sub}</span></div>`).join('')}
+    ${kids.length > 12 ? `<div class="hint" style="margin-top:6px">Còn ${kids.length - 12} đơn vị, <button class="alink" data-a="tab" data-v="children">xem ở tab Đơn vị con</button>.</div>` : ''}</div>` : '';
+  const ids = new Set(subtree(u.id)); const evs = EVENTS.filter(e => ids.has(e.u)).slice(0, 6);
+  const events = `<div class="block"><h4>Thay đổi gần đây<span class="sp"></span><button class="alink">Xem nhật ký</button></h4>${evs.length ? evs.map(e => `<div class="ev"><span class="w">${e.when}</span><span><b>${esc(e.who)}</b> ${esc(e.text)}</span></div>`).join('') : '<div class="hint">Chưa có thay đổi nào.</div>'}</div>`;
+  return { tbar: '', content: facts + `<div class="ov"><div>${issues}${kidsBlock}</div><div>${leaders}${events}</div></div>`, bulk: '' };
+}
+
+/* ---------- sơ đồ toàn cây ---------- */
+// Bố cục cây từ trên xuống. Nhánh có nhiều con (hơn 12, hoặc hơn 3 mà các con đều đang thu) xếp các con thành cột dọc tối đa
+// 10 ô, để 40 chi nhánh không thành một hàng ngang dài 9.000px. Mọi ô đều có vị trí tính được nên tìm, tô nổi và "về đơn vị
+// đang chọn" chỉ việc mở đường tới ô rồi dời khung nhìn.
+const BW = 208, BH = 60, GX = 22, GY = 50, GS = 12, STACK = 10, SPINE = 22;
+let LAY = null;
+const gKids = id => KIDS[id].filter(k => U[k].active || st.f.arch);
+const gExp = id => st.copen.has(id) && gKids(id).length > 0;
+function gDefaultOpen(){ st.copen.clear(); for (const x of UNITS) if (x.depth < 2) st.copen.add(x.id); }
+function gOpenTo(id){ let x = U[U[id].parent]; while (x) { st.copen.add(x.id); x = U[x.parent]; } }
+function chartLayout(){
+  const M = {};
+  const measure = id => {
+    if (!gExp(id)) return M[id] = { w: BW, h: BH };
+    const kids = gKids(id); kids.forEach(measure);
+    if (kids.length > 12 || (kids.length > 3 && kids.every(k => !gExp(k)))) {
+      const cols = []; for (let i = 0; i < kids.length; i += STACK) cols.push(kids.slice(i, i + STACK));
+      const cw = cols.map(c => SPINE + Math.max(...c.map(k => M[k].w)));
+      const ch = cols.map(c => c.reduce((s, k) => s + M[k].h, 0) + GS * (c.length - 1));
+      const iw = cw.reduce((a, b) => a + b, 0) + GX * (cols.length - 1);
+      return M[id] = { w: Math.max(BW, iw), h: BH + GY + Math.max(...ch), cols, cw, iw };
+    }
+    const iw = kids.reduce((s, k) => s + M[k].w, 0) + GX * (kids.length - 1);
+    return M[id] = { w: Math.max(BW, iw), h: BH + GY + Math.max(...kids.map(k => M[k].h)), iw };
+  };
+  const pos = {}; let d = '';
+  const place = (id, x, y) => {
+    const m = M[id]; const px = x + (m.w - BW) / 2; pos[id] = { x: px, y };
+    if (!gExp(id)) return;
+    const by = y + BH, mid = by + GY / 2, cxp = px + BW / 2; let x0 = x + (m.w - m.iw) / 2;
+    if (m.cols) m.cols.forEach((col, c) => {
+      const sx = x0 + 8; let cy = by + GY, last = cy;
+      for (const k of col) { place(k, x0 + SPINE, cy); last = pos[k].y + BH / 2; d += `M${sx} ${last}H${pos[k].x}`; cy += M[k].h + GS; }
+      d += `M${cxp} ${by}V${mid}H${sx}V${last}`; x0 += m.cw[c] + GX;
+    });
+    else for (const k of gKids(id)) { place(k, x0, by + GY); d += `M${cxp} ${by}V${mid}H${pos[k].x + BW / 2}V${by + GY}`; x0 += M[k].w + GX; }
+  };
+  measure(root.id); place(root.id, 0, 0);
+  let w = 0, h = 0; for (const id in pos) { w = Math.max(w, pos[id].x + BW); h = Math.max(h, pos[id].y + BH); }
+  return LAY = { pos, d, w, h };
+}
+// Ô được tô: kết quả tìm, hoặc đơn vị chưa có trưởng / không có người. Danh sách theo thứ tự cây để ↑ ↓ đi lần lượt.
+function chartTargets(){
+  const q = norm(st.q.trim());
+  if (q) return { kind: 'search', ids: treeRows().hits.map(r => r.u.id) };
+  if (st.chl) { const f = st.chl === 'noHead' ? (x => x.kind !== 'root' && x.head === null) : (x => x.sub === 0);
+    const out = []; const walk = id => { const x = U[id]; if (!x.active && !st.f.arch) return; if (effective(x) && f(x)) out.push(id); for (const k of KIDS[id]) walk(k); }; walk(root.id);
+    return { kind: st.chl, ids: out }; }
+  return { kind: null, ids: [] };
+}
+function chartCounts(){ let nh = 0, em = 0; for (const x of UNITS) if (effective(x)) { if (x.kind !== 'root' && x.head === null) nh++; if (x.sub === 0) em++; } return { noHead: nh, empty: em }; }
+function chartPane(mode){
+  const L = chartLayout(); const T = chartTargets(); const marks = new Set(T.ids); if (st.hit >= T.ids.length) st.hit = 0;
+  const cur = T.ids.length ? T.ids[st.hit] : null;
+  const inside = {}; for (const id of marks) { let x = U[U[id].parent]; while (x) { inside[x.id] = (inside[x.id] || 0) + 1; x = U[x.parent]; } }
+  const nodes = Object.keys(L.pos).map(id => { const x = U[id]; const p = L.pos[id]; const exp = gExp(id); const nk = gKids(id).length; const eff = effective(x);
+    const cls = [x.active ? '' : 'arch', id === st.sel ? 'on' : '', marks.has(id) ? 'mark' : '', id === cur ? 'hit' : ''].join(' ');
+    return `<div class="gn ${cls}" data-a="gsel" data-u="${esc(id)}" style="left:${p.x}px;top:${p.y}px" title="${esc(x.title)}">
+      <div class="t">${unitTile(x)}<span class="nm">${esc(x.title)}</span></div>
+      <div class="s"><span class="hd">${x.head !== null ? esc(P[x.head].name) : eff && x.kind !== 'root' ? `<span class="wn">Chưa có trưởng</span>` : ''}</span><span>${x.sub} người</span></div>
+      ${nk ? `<button class="tg" data-a="gtog" data-u="${esc(id)}" title="${exp ? 'Thu gọn' : `Mở ${nk} đơn vị con`}">${exp ? ICON.minus.replace(/15/g, '12') : '+' + nk}</button>` : ''}
+      ${!exp && inside[id] ? `<span class="wb" title="${inside[id]} đơn vị được tô nằm bên trong">${T.kind === 'search' ? '' : ICON.warn.replace(/14/g, '11')}${inside[id]}</span>` : ''}</div>`; }).join('');
+  const C = chartCounts();
+  const what = T.kind === 'search' ? 'khớp' : T.kind === 'noHead' ? 'chưa có trưởng' : 'không có người';
+  const nav = T.kind ? `<span class="nav">${T.ids.length ? `${st.hit + 1}/${T.ids.length} đơn vị ${what}` : `Không có đơn vị ${what}`}${T.ids.length > 1 ? `<button data-a="ghit" data-d="-1" title="Trước">${ICON.up}</button><button data-a="ghit" data-d="1" title="Sau">${ICON.down}</button>` : ''}</span>` : '';
+  const phone = mode === 'phone';
+  const tool = `<div class="ctool">${phone ? `<button class="x" data-a="gclose" title="Về đơn vị">${ICON.back}</button><b style="flex:1">Sơ đồ tổ chức</b><div class="seg"><button data-a="gpic" data-v="0">${ICON.list} Danh sách</button><button class="on" data-a="gpic" data-v="1">${ICON.org} Hình</button></div>`
+      : `<button class="btn" data-a="gclose">${ICON.back} Về đơn vị</button>`}
+    ${st.treeShown && mode !== 'phone' ? '' : `<label class="search">${ICON.search}<input id="gq" placeholder="Tìm đơn vị trên sơ đồ" value="${esc(st.q)}" autocomplete="off">${st.q ? `<button class="clr" data-a="qclear" title="Xoá">${ICON.x}</button>` : ''}</label>`}
+    <button class="chipbtn ${st.chl === 'noHead' ? 'on' : ''}" data-a="ghl" data-v="noHead">Chưa có trưởng <span class="n">${C.noHead}</span></button><button class="chipbtn ${st.chl === 'empty' ? 'on' : ''}" data-a="ghl" data-v="empty">Không có người <span class="n">${C.empty}</span></button>
+    ${nav}<span class="sp"></span>
+    <button class="btn" data-a="gmenu">Mở, thu gọn ${ICON.down}</button>
+    ${mode === 'wide' || mode === 'mid' ? `<button class="ibtn ${st.treeShown ? 'on' : ''}" data-a="gtree" title="${st.treeShown ? 'Ẩn cây đơn vị' : 'Hiện cây đơn vị bên trái'}">${ICON.panel}</button>` : ''}</div>`;
+  const s = Math.min(198 / L.w, 128 / L.h);
+  const mini = phone ? '' : `<div class="mini" data-a="gmini" title="Bấm để tới chỗ đó"><svg width="200" height="130">${Object.keys(L.pos).map(id => { const p = L.pos[id]; const x = U[id];
+      return `<rect x="${(p.x * s + 1).toFixed(1)}" y="${(p.y * s + 1).toFixed(1)}" width="${Math.max(1.5, BW * s).toFixed(1)}" height="${Math.max(1.5, BH * s).toFixed(1)}" rx="1" fill="${id === st.sel ? 'var(--primary)' : marks.has(id) ? 'var(--tone-amber)' : `color-mix(in srgb,var(--tone-${x.tone}) 45%,#fff)`}"/>`; }).join('')}<rect id="minivp" fill="color-mix(in srgb,var(--primary) 8%,transparent)" stroke="var(--primary)" stroke-width="1.2" rx="2"/></svg></div>`;
+  const zoom = `<div class="zoomc"><button class="x" data-a="gzoom" data-d="-1" title="Thu nhỏ">${ICON.minus}</button><button class="zl" data-a="gzoom" data-d="0" id="zlabel" title="Về 100%">${Math.round(st.z * 100)}%</button><button class="x" data-a="gzoom" data-d="1" title="Phóng to">${ICON.plus}</button><button class="x" data-a="gfit" title="Vừa khung">${ICON.fit}</button><button class="x" data-a="gcenter" title="Về đơn vị đang chọn">${ICON.target}</button></div>`;
+  const card = st.gcard && st.sel && st.sel !== NOUNIT ? gCard(U[st.sel], mode) : '';
+  return `<section class="detail" aria-label="Sơ đồ toàn cây">${tool}<div class="cv ${T.kind ? 'dim-on' : ''}" id="cv" title="Kéo để di chuyển. Ctrl + cuộn, hoặc hai ngón trên màn cảm ứng, để phóng to"><div class="cvin" id="cvin"><svg width="${L.w}" height="${L.h}"><path d="${L.d}" fill="none" stroke="#b9b9c0" stroke-width="1.2"/></svg>${nodes}</div>
+    ${mini}${zoom}${card}</div></section>`;
+}
+function gCard(u, mode){
+  const I = issuesOf(u); const top = I.items.filter(i => i.k !== 'nounit').slice(0, 3);
+  return `<div class="gcard" data-stop="1"><div class="gh">${unitTile(u, 'lg')}<h3>${esc(u.title)}${!u.active ? ' <span class="badge mute">Đã lưu trữ</span>' : ''}</h3><button class="x" data-a="gcardx" title="Đóng">${ICON.x}</button></div>
+    <div class="gp"><code>${esc(u.code)}</code> ${esc(pathOf(u).map(x => x.title).join(' › '))}</div>
+    <div class="lrow"><span class="lb">Trưởng</span><span class="lv">${u.head !== null ? `<span class="person">${avatar(u.head, true)}${esc(P[u.head].name)}</span>` : '<span class="pchip tone t-amber">Chưa có trưởng</span>'}</span></div>
+    ${u.deps.length ? `<div class="lrow"><span class="lb">Phó</span><span class="lv">${u.deps.slice(0, 3).map(p => `<span class="person">${avatar(p, true)}${esc(P[p].name)}</span>`).join('')}${u.deps.length > 3 ? `<span class="muted">+${u.deps.length - 3}</span>` : ''}</span></div>` : ''}
+    <div class="lrow"><span class="lb">Người</span><span class="lv">${u.sub} trong nhánh, ${MEM[u.id].size} trực tiếp</span></div>
+    ${top.length ? `<div class="lrow"><span class="lb">Cần xử lý</span><span class="lv" style="flex-direction:column;gap:2px">${top.map(i => `<span>${i.text}: <b>${i.n}</b></span>`).join('')}</span></div>` : ''}
+    <div class="gb"><button class="btn primary" data-a="gopen" data-v="overview">Mở đơn vị</button><button class="btn" data-a="gopen" data-v="members">Thành viên</button>${KIDS[u.id].length ? '<button class="btn" data-a="gopen" data-v="children">Đơn vị con</button>' : ''}</div></div>`;
+}
+// Điện thoại: sơ đồ đọc theo từng cấp. Đầu là đường dẫn, rồi ô đơn vị đang xem, rồi các đơn vị bên dưới; chạm để đi xuống.
+function drillPane(){
+  const T = chartTargets(); const marks = new Set(T.ids); if (st.hit >= T.ids.length) st.hit = 0;
+  const inside = {}; for (const id of marks) { let x = U[U[id].parent]; while (x) { inside[x.id] = (inside[x.id] || 0) + 1; x = U[x.parent]; } }
+  const f = U[st.gfocus || root.id]; const C = chartCounts();
+  const what = T.kind === 'search' ? 'khớp' : T.kind === 'noHead' ? 'chưa có trưởng' : 'không có người';
+  const tool = `<div class="ctool"><button class="x" data-a="gclose" title="Về đơn vị">${ICON.back}</button><b style="flex:1">Sơ đồ tổ chức</b><div class="seg"><button class="on" data-a="gpic" data-v="0">${ICON.list} Danh sách</button><button data-a="gpic" data-v="1">${ICON.org} Hình</button></div>
+    <label class="search">${ICON.search}<input id="gq" placeholder="Tìm đơn vị" value="${esc(st.q)}" autocomplete="off">${st.q ? `<button class="clr" data-a="qclear" title="Xoá">${ICON.x}</button>` : ''}</label>
+    <button class="chipbtn ${st.chl === 'noHead' ? 'on' : ''}" data-a="ghl" data-v="noHead">Chưa có trưởng <span class="n">${C.noHead}</span></button><button class="chipbtn ${st.chl === 'empty' ? 'on' : ''}" data-a="ghl" data-v="empty">Không có người <span class="n">${C.empty}</span></button></div>`;
+  const card = (x, focus) => { const nk = gKids(x.id).length; const eff = effective(x);
+    const l2 = x.head !== null ? esc(P[x.head].name) : eff && x.kind !== 'root' ? '<span style="color:var(--status-warning)">Chưa có trưởng</span>' : '';
+    return `<button class="dcard ${marks.has(x.id) ? 'mark' : ''}" data-a="gfocus" data-u="${esc(x.id)}">${unitTile(x, '')}<span class="dm"><span class="dt1">${esc(x.title)}</span><span class="dt2">${l2}${l2 ? ', ' : ''}${x.sub} người</span></span>
+      ${inside[x.id] ? `<span class="wb" style="position:static" title="Bên trong có ${inside[x.id]} đơn vị được tô">${inside[x.id]}</span>` : ''}<span class="dk">${nk ? `${nk} ${ICON.right}` : ''}</span></button>`; };
+  let body;
+  if (T.kind === 'search') body = `<div class="hint" style="margin:4px 0 8px">${T.ids.length} đơn vị khớp</div>` + T.ids.slice(0, 40).map(id => card(U[id])).join('');
+  else body = `<div class="crumbs">${pathOf(f).map(x => `<button data-a="gfocus" data-u="${esc(x.id)}">${unitTile(x)}<span>${esc(x.title)}</span></button>`).join('')}</div>
+    <div class="focus"><div style="display:flex;gap:10px;align-items:center">${unitTile(f, 'lg')}<h3 style="flex:1;min-width:0">${esc(f.title)}</h3></div>
+      <div class="lrow"><span class="lb">Trưởng</span><span class="lv">${f.head !== null ? `<span class="person">${avatar(f.head, true)}${esc(P[f.head].name)}</span>` : '<span class="pchip tone t-amber">Chưa có trưởng</span>'}</span></div>
+      <div class="lrow"><span class="lb">Người</span><span class="lv">${f.sub} trong nhánh, ${MEM[f.id].size} trực tiếp</span></div>
+      <div class="gb" style="display:flex;gap:8px;margin-top:6px"><button class="btn primary" data-a="gopen" data-v="overview" data-u="${esc(f.id)}" style="height:44px">Mở đơn vị</button><button class="btn" data-a="gopen" data-v="members" data-u="${esc(f.id)}" style="height:44px">Thành viên</button></div></div>
+    <div class="grp" style="padding-left:2px">Đơn vị bên dưới (${gKids(f.id).length})${T.kind ? `, ${Object.keys(inside).length ? 'số màu vàng là số đơn vị ' + what + ' bên trong' : ''}` : ''}</div>
+    ${gKids(f.id).map(k => card(U[k])).join('') || '<div class="hint">Không có đơn vị bên dưới.</div>'}`;
+  return `<section class="detail" aria-label="Sơ đồ toàn cây">${tool}<div class="drill" id="dcontent">${body}</div></section>`;
+}
+// Dời khung nhìn mà không vẽ lại: kéo, phóng to, bản đồ nhỏ.
+function applyView(){
+  const el = document.getElementById('cvin'); const cv = document.getElementById('cv'); if (!el || !cv) return;
+  el.style.transform = `translate(${st.cx}px,${st.cy}px) scale(${st.z})`; cv.classList.toggle('far', st.z < .55);
+  const zl = document.getElementById('zlabel'); if (zl) zl.textContent = Math.round(st.z * 100) + '%';
+  const vp = document.getElementById('minivp'); if (vp && LAY) { const s = Math.min(198 / LAY.w, 128 / LAY.h);
+    vp.setAttribute('x', (-st.cx / st.z * s + 1).toFixed(1)); vp.setAttribute('y', (-st.cy / st.z * s + 1).toFixed(1)); vp.setAttribute('width', (cv.clientWidth / st.z * s).toFixed(1)); vp.setAttribute('height', (cv.clientHeight / st.z * s).toFixed(1)); }
+}
+function centerOn(id){ const cv = document.getElementById('cv'); if (!cv || !LAY || !LAY.pos[id]) return; const p = LAY.pos[id];
+  const cardW = st.gcard && cv.clientWidth > 760 ? 340 : 0;
+  st.cx = (cv.clientWidth - cardW) / 2 - (p.x + BW / 2) * st.z; st.cy = cv.clientHeight * .4 - (p.y + BH / 2) * st.z; applyView(); }
+function zoomAt(lx, ly, nz){ nz = Math.max(.15, Math.min(1.6, nz)); st.cx = lx - (lx - st.cx) * nz / st.z; st.cy = ly - (ly - st.cy) * nz / st.z; st.z = nz; applyView(); }
+function fitChart(){ const cv = document.getElementById('cv'); if (!cv || !LAY) return; st.z = Math.max(.15, Math.min(1, (cv.clientWidth - 40) / LAY.w, (cv.clientHeight - 40) / LAY.h)); st.cx = (cv.clientWidth - LAY.w * st.z) / 2; st.cy = 20; applyView(); }
+function goTarget(){ const T = chartTargets(); if (!T.ids.length) return; const id = T.ids[st.hit % T.ids.length];
+  if (layoutMode() === 'phone' && !st.gpic) { st.gfocus = U[id].parent || id; return; }
+  gOpenTo(id); select(id); st.gcard = true; st.gcenter = id; }
+
+/* ---------- người chưa có đơn vị ---------- */
+function noUnitDetail(mode){
+  const q = norm(st.nq.trim()); const list = P.filter(p => !p.units.length && (!q || p.nn.includes(q)));
+  const head = `<div class="dhead"><div class="dtitle">${mode === 'phone' ? `<button class="x" data-a="pback">${ICON.back}</button>` : ''}${mode === 'tablet' ? `<button class="switcher" data-a="tsheet">${ICON.user}<span>Người chưa có đơn vị</span>${ICON.chev}</button>` : ''}<span class="tile lg tone t-slate">${ICON.user}</span><h2>Người chưa có đơn vị</h2></div><div class="dsub">Dùng app bình thường nhưng không có quyền theo đơn vị và không có cấp trên.</div><div class="tabs"><button class="tab on">Người<span class="n">${list.length}</span></button></div></div>`;
+  const tbar = `<div class="tbar"><label class="search">${ICON.search}<input id="nq" placeholder="Tìm người" value="${esc(st.nq)}"></label><span class="sp"></span></div>`;
+  const body = `<table class="dt cards"><colgroup><col style="width:36px"><col><col style="width:40%"></colgroup><thead><tr><th></th><th>Người</th><th>Tên đăng nhập</th></tr></thead><tbody>${list.slice(0, 100).map(p => `<tr class="${st.nsel.has(p.id) ? 'sel' : ''}"><td class="c-chk"><input type="checkbox" data-a="nsel" data-p="${p.id}" ${st.nsel.has(p.id) ? 'checked' : ''}></td><td class="c-name"><span class="person">${avatar(p.id)}<a data-a="person" data-p="${p.id}">${esc(p.name)}</a></span></td><td class="c-title muted">${p.login}</td></tr>`).join('')}</tbody></table>`;
+  const bulk = st.nsel.size ? `<div class="bulk"><b>Đã chọn ${st.nsel.size}</b><button class="btn primary" data-a="nadd">Thêm vào đơn vị…</button><span style="flex:1"></span><button class="x" data-a="nclear">${ICON.x}</button></div>` : '';
+  return `<section class="detail">${head}${tbar}<div class="content">${body}</div>${bulk}</section>`;
+}
+
+/* ---------- đầu chi tiết ---------- */
+function detailPane(mode){
+  if (st.sel === NOUNIT) return noUnitDetail(mode);
+  const u = U[st.sel]; const eff = effective(u);
+  const path = pathOf(u);
+  const tabs = [['overview', 'Tổng quan'], ['members', 'Thành viên', memberRows(u).length], ['children', 'Đơn vị con', KIDS[u.id].length], ['work', 'Nhận việc']];
+  if (st.tab === 'children' && !KIDS[u.id].length) st.tab = 'overview';
+  const view = st.tab === 'children' ? childrenView(u, mode) : st.tab === 'work' ? workView(u) : st.tab === 'members' ? memberView(u, mode) : overviewView(u);
+  const badge = !u.active ? '<span class="badge mute">Đã lưu trữ</span>' : !eff ? `<span class="badge mute" title="Một cấp trên đã lưu trữ">Hết hiệu lực</span>` : '';
+  return `<section class="detail" aria-label="Đơn vị đang chọn"><div class="dhead">
+    <div class="dtitle">${mode === 'phone' ? `<button class="x" data-a="pback" title="Về cây đơn vị">${ICON.back}</button>` : ''}
+      ${mode === 'tablet' ? `<button class="switcher" data-a="tsheet">${unitTile(u)}<span>${esc(u.title)}</span>${ICON.chev}</button>` : ''}
+      ${mode === 'tablet' ? '' : unitTile(u, 'lg')}<h2 title="${esc(u.title)}">${esc(u.title)}</h2>${badge}<span class="sp"></span>
+      ${!u.active && !st.ro ? '<button class="btn" data-a="restore">Khôi phục</button>' : ''}
+      ${mode === 'phone' ? '' : `<button class="btn" data-a="chart" title="Xem đơn vị này trên sơ đồ toàn cây">${ICON.org} Sơ đồ</button>`}
+      <button class="x" data-a="info" title="Thông tin đơn vị">${ICON.info}</button><button class="x" data-a="umenu" data-u="${esc(u.id)}" title="Thao tác">${ICON.more}</button></div>
+    <div class="dsub"><code>${esc(u.code)}</code>${path.map(x => `<a data-a="sel" data-u="${esc(x.id)}">${esc(x.title)}</a>`).join(' › ') || 'Cấp cao nhất'}</div>
+    <div class="tabs" role="tablist">${tabs.filter(t => t[0] !== 'children' || KIDS[u.id].length).map(([k, l, n]) => `<button class="tab ${st.tab === k ? 'on' : ''}" role="tab" data-a="tab" data-v="${k}">${l}${n !== undefined ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div></div>
+    ${view.tbar}<div class="content" id="dcontent">${view.content}</div>${view.bulk}</section>`;
+}
+
+function skeleton(mode){
+  const rows = n => Array.from({ length: n }, (_, i) => `<div style="display:flex;gap:8px;align-items:center;height:32px;padding-left:${8 + (i % 3) * 14}px"><span class="skel" style="width:20px;height:20px"></span><span class="skel" style="height:12px;width:${50 + (i * 37) % 40}%"></span></div>`).join('');
+  return `<aside class="list" style="width:${mode === 'mid' ? 240 : 272}px;padding:12px"><div class="skel" style="height:32px;margin-bottom:12px"></div>${rows(16)}</aside>
+   <section class="detail"><div class="dhead" style="padding-bottom:12px"><div style="display:flex;gap:10px;align-items:center"><span class="skel" style="width:32px;height:32px"></span><span class="skel" style="height:18px;width:280px"></span></div><div class="skel" style="height:12px;width:360px;margin:10px 0 0 42px"></div><div class="skel" style="height:14px;width:300px;margin:14px 0 0 42px"></div></div>
+   <div class="content">${Array.from({ length: 10 }, () => `<div style="display:flex;gap:10px;align-items:center;height:40px;border-bottom:1px solid var(--border)"><span class="skel" style="width:28px;height:28px;border-radius:50%"></span><span class="skel" style="height:12px;width:30%"></span><span class="skel" style="height:12px;width:15%"></span><span class="skel" style="height:12px;width:20%"></span></div>`).join('')}</div></section>`;
+}
+
+/* ---------- shell ---------- */
+function layoutMode(){ const w = innerWidth; return w < 768 ? 'phone' : w < 1024 ? 'tablet' : w < 1280 ? 'mid' : 'wide'; }
+function shell(){
+  const mode = layoutMode();
+  document.body.className = mode;
+  const rail = `<nav class="rail"><span class="logo">N</span><span class="ri">${ICON.search}</span><span class="ri">${ICON.bell}</span><span class="ri on">${ICON.gear}</span><span class="ri">${ICON.home}</span></nav>`;
+  const side = `<nav class="side"><h4>Cài đặt hệ thống</h4><a>Tổng quan</a><div class="sec">Tài khoản và quyền</div><a>${ICON.user} Người dùng</a><a>${ICON.shield} Vai trò</a><a class="on">${ICON.unit} Tổ chức</a></nav>`;
+  const top = `<div class="top">${mode === 'phone' || mode === 'tablet' ? `<span class="ri">${ICON.menu}</span>` : ''}<span>Cài đặt hệ thống ›</span><b>Tổ chức</b><span class="sp"></span>${ICON.bell}<span class="av tone t-slate">NĐ</span></div>`;
+  let body;
+  if (st.loading) body = skeleton(mode);
+  else if (st.view === 'chart') body = mode === 'phone' ? (st.gpic ? chartPane(mode) : drillPane()) : ((mode === 'wide' || mode === 'mid') && st.treeShown ? treePane(mode) : '') + chartPane(mode);
+  else if (mode === 'wide' || mode === 'mid') body = treePane(mode) + detailPane(mode);
+  else if (mode === 'tablet') body = detailPane(mode);
+  else body = st.pscreen === 'tree' ? treePane(mode) : detailPane(mode);
+  return (mode === 'wide' || mode === 'mid' ? rail : '') + (mode === 'wide' ? side : '') + `<div class="main">${top}<div class="body">${body}</div></div>`;
+}
+
+/* ---------- menu, hộp thoại ---------- */
+function menuHtml(){
+  const m = st.menu; if (!m) return '';
+  const pos = `left:${Math.max(8, Math.min(m.x, innerWidth - 300))}px;top:${Math.max(40, Math.min(m.y, innerHeight - (m.h || 320)))}px`;
+  if (m.type === 'filter') return `<div class="menu" style="${pos}" data-stop="1"><div class="mh">Hiện</div>
+    <label class="mi"><input type="checkbox" data-a="ftog" data-v="arch" ${st.f.arch ? 'checked' : ''}> Cả đơn vị đã lưu trữ <span class="muted small" style="margin-left:auto">${UNITS.filter(u => !u.active).length}</span></label><div class="sep"></div><div class="mh">Chỉ đơn vị</div>
+    <label class="mi"><input type="checkbox" data-a="ftog" data-v="noHead" ${st.f.noHead ? 'checked' : ''}> Chưa có trưởng <span class="muted small" style="margin-left:auto">${UNITS.filter(u => effective(u) && u.head === null).length}</span></label>
+    <label class="mi"><input type="checkbox" data-a="ftog" data-v="empty" ${st.f.empty ? 'checked' : ''}> Không có người <span class="muted small" style="margin-left:auto">${UNITS.filter(u => effective(u) && u.sub === 0).length}</span></label></div>`;
+  if (m.type === 'tree') return `<div class="menu" style="${pos}" data-stop="1"><button class="mi" data-a="expand" data-v="1">Mở cấp 1</button><button class="mi" data-a="expand" data-v="2">Mở tới cấp 2</button><button class="mi" data-a="expand" data-v="99">Mở hết</button><button class="mi" data-a="expand" data-v="0">Thu gọn hết</button><div class="sep"></div><button class="mi" data-a="chart" data-u="${root.id}">${ICON.org} Sơ đồ toàn cây</button></div>`;
+  if (m.type === 'gexp') return `<div class="menu" style="${pos}" data-stop="1"><button class="mi" data-a="gexp" data-v="1">Chỉ cấp cao nhất</button><button class="mi" data-a="gexp" data-v="2">Mở 2 cấp</button><button class="mi" data-a="gexp" data-v="3">Mở 3 cấp</button><button class="mi" data-a="gexp" data-v="99">Mở hết</button></div>`;
+  if (m.type === 'info') { const u = U[st.sel]; return `<div class="menu" style="${pos};min-width:300px;padding:12px" data-stop="1">
+    <div class="small muted">Mã</div><div style="margin-bottom:8px"><code>${esc(u.code)}</code> <span class="hint">không đổi được</span></div>
+    <div class="small muted">Trực thuộc</div><div style="margin-bottom:8px">${pathOf(u).map(x => esc(x.title)).join(' › ') || 'Cấp cao nhất'}</div>
+    <div class="small muted">Vai trò nhận qua đơn vị này</div><div style="margin-bottom:8px">${u.roles.map(r => `<a class="pchip tone t-blue" style="text-decoration:none">${r}</a>`).join('') || '<span class="muted">Không có</span>'} <div class="hint">Gán ở Vai trò › Người nhận</div></div>
+    <div class="small muted">Tạo ngày</div><div>${u.created}</div></div>`; }
+  if (m.type === 'unit') { const u = U[m.u]; const canDel = u.sub === 0 && !KIDS[u.id].length && !u.steps.length;
+    if (st.ro) return `<div class="menu" style="${pos}" data-stop="1"><div class="mh">Bạn chỉ có quyền xem Tổ chức</div><button class="mi" disabled>Sửa thông tin</button><button class="mi" disabled>Thêm đơn vị con</button><button class="mi" disabled>Chuyển cấp trên…</button><button class="mi" disabled>${u.active ? 'Lưu trữ…' : 'Khôi phục'}</button><div class="sep"></div><button class="mi" data-a="chart" data-u="${esc(u.id)}">${ICON.org} Xem trên sơ đồ</button></div>`;
+    return `<div class="menu" style="${pos}" data-stop="1"><button class="mi" data-a="chart" data-u="${esc(u.id)}">${ICON.org} Xem trên sơ đồ</button><div class="sep"></div><button class="mi" data-a="editunit" data-u="${esc(u.id)}">Sửa thông tin</button>${u.active ? `<button class="mi" data-a="newunit" data-parent="${esc(u.id)}">Thêm đơn vị con</button><button class="mi" data-a="move" data-u="${esc(u.id)}">Chuyển cấp trên…</button>` : ''}
+    <div class="sep"></div>${u.active ? `<button class="mi" data-a="archive" data-u="${esc(u.id)}">Lưu trữ…</button>` : `<button class="mi" data-a="restore" data-u="${esc(u.id)}">Khôi phục</button>`}
+    <button class="mi danger" ${canDel ? '' : 'disabled'} title="${canDel ? '' : 'Đơn vị đã có người, đơn vị con hoặc đang được dùng; chỉ lưu trữ được'}">Xoá ${canDel ? '' : '<span class="info" style="margin-left:auto">i</span>'}</button></div>`; }
+  if (m.type === 'row') { const u = U[st.sel]; const pid = +m.k.split('|')[1]; const r = memberRows(u).find(x => x.key === m.k); if (!r) return '';
+    const isT = r.pos.includes('T'), isP = r.pos.includes('P'), isD = r.pos.includes('D');
+    return `<div class="menu" style="${pos}" data-stop="1"><div class="mh">${esc(P[pid].name)}</div>
+      ${isT ? `<button class="mi" data-a="unhead" data-p="${pid}">Thôi làm trưởng</button>` : `<button class="mi" data-a="head" data-p="${pid}">Đặt làm trưởng</button>`}
+      ${isP ? `<button class="mi" data-a="undep" data-p="${pid}">Thôi làm phó</button>` : `<button class="mi" data-a="dep" data-p="${pid}" ${isT ? 'disabled title="Trưởng không đồng thời là phó"' : ''}>Thêm làm phó</button>`}
+      ${isD ? `<button class="mi" data-a="undisp" data-p="${pid}">Thôi điều phối</button>` : `<button class="mi" data-a="disp" data-p="${pid}" ${isT || isP ? 'disabled title="Trưởng và phó điều phối sẵn"' : ''}>Thêm làm người điều phối</button>`}
+      <div class="sep"></div>
+      ${r.member ? `${r.primary ? '' : `<button class="mi" data-a="prim" data-p="${pid}">Đặt làm đơn vị chính</button>`}<button class="mi" data-a="title" data-p="${pid}">Đổi chức danh</button><button class="mi" data-a="transfer" data-p="${pid}">Chuyển sang đơn vị khác…</button><button class="mi danger" data-a="remove" data-p="${pid}">Bỏ khỏi đơn vị</button>` : `<button class="mi" data-a="mkmember" data-p="${pid}">Thêm làm thành viên</button>`}</div>`; }
+  return '';
+}
+
+function unitPicker(excl, q){
+  const nq = norm(q.trim()); const ex = excl ? new Set(subtree(excl)) : new Set();
+  const list = UNITS.filter(u => effective(u) && !ex.has(u.id) && (!nq || u.n.includes(nq) || u.nc.includes(nq) || pathOf(u).some(x => x.n.includes(nq)))).slice(0, 50);
+  return `<div class="opts" id="upick">${list.map((u, i) => `<div class="opt ${st.dlg.pick === u.id ? 'act' : ''}" data-a="upick" data-u="${esc(u.id)}">${unitTile(u)}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${hl(u.title, nq)}</span><span class="r">${esc(pathOf(u).slice(1).map(x => x.title).join(' › '))}</span></div>`).join('') || '<div class="opt" aria-disabled="true">Không có đơn vị nào khớp</div>'}</div>`;
+}
+function personOptions(q, exclude){
+  const nq = norm(q.trim()); if (nq.length < 1) return '<div class="hint" style="padding:6px 2px">Gõ tên hoặc tên đăng nhập. Mỗi dòng ghi đơn vị chính hiện tại của người đó.</div>';
+  const list = []; for (const p of P) { if (p.nn.includes(nq) || p.login.includes(nq)) list.push(p); if (list.length > 40) break; }
+  return `<div class="opts">${list.slice(0, 12).map(p => { const here = exclude.has(p.id); const prim = primaryOf(p.id); return `<div class="opt" ${here ? 'aria-disabled="true"' : `data-a="addpick" data-p="${p.id}"`}>${avatar(p.id, true)}<span>${hl(p.name, nq)}</span><span class="r">${here ? 'đã ở đây' : prim ? esc(U[prim].title) : 'chưa có đơn vị'}</span></div>`; }).join('') || '<div class="opt" aria-disabled="true">Không có ai khớp</div>'}</div>`;
+}
+function resolvePaste(txt){
+  const lines = txt.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean); const ok = [], bad = [];
+  for (const l of lines) { const n = norm(l.replace(/@.*$/, '')); const p = P.find(x => x.login === n) || P.find(x => x.nn === n); if (p) ok.push(p.id); else bad.push(l); }
+  return { ok: [...new Set(ok)], bad };
+}
+function dlgHtml(){
+  const d = st.dlg; if (!d) return '';
+  const wrap = (title, body, foot) => `<div class="ovl" data-a="dlgx"><div class="dlg" data-stop="1" role="dialog" aria-label="${esc(title)}"><div class="dlg-h">${title}<span class="sp"></span><button class="x" data-a="dlgx" title="Đóng">${ICON.x}</button></div><div class="dlg-b">${body}</div><div class="dlg-f">${foot}</div></div></div>`;
+  const u = d.u ? U[d.u] : null;
+  if (d.type === 'add') {
+    const here = new Set(memberRows(u).filter(r => r.member || d.pos !== 'M').map(r => r.pid));
+    const picked = d.mode === 'paste' ? resolvePaste(d.paste).ok : d.picked;
+    const switching = d.primary ? picked.filter(pid => { const pr = primaryOf(pid); return pr && pr !== u.id; }) : [];
+    const one = d.pos === 'T';
+    const oldHead = u.head !== null && one && picked[0] !== u.head ? u.head : null;
+    const body = `<div class="field"><div class="seg"><button class="${d.mode === 'pick' ? 'on' : ''}" data-a="addmode" data-v="pick">Chọn từng người</button><button class="${d.mode === 'paste' ? 'on' : ''}" data-a="addmode" data-v="paste">Dán danh sách</button></div></div>
+      ${d.mode === 'pick' ? `<div class="field"><label>Người</label><div class="tokens">${d.picked.map(pid => `<span class="tok tone t-${P[pid].tone}">${esc(P[pid].name)}<button data-a="addunpick" data-p="${pid}" title="Bỏ">${ICON.x}</button></span>`).join('')}<input id="addq" placeholder="${d.picked.length ? 'Thêm người khác' : 'Tìm theo tên hoặc tên đăng nhập'}" value="${esc(d.q)}" autocomplete="off"></div>${personOptions(d.q, here)}</div>`
+        : `<div class="field"><label>Email hoặc tên đăng nhập, mỗi dòng một người</label><textarea class="inp" id="addpaste" placeholder="vu.thi.lan&#10;ngo.duc.anh@phatdat.example">${esc(d.paste)}</textarea>${d.paste.trim() ? (() => { const r = resolvePaste(d.paste); return `<div class="note ${r.bad.length ? 'warn' : ''}">${r.ok.length} người khớp${r.bad.length ? `. Không tìm thấy: ${r.bad.map(esc).join(', ')}` : ''}</div>`; })() : ''}</div>`}
+      <div class="field"><label>Vị trí</label><div class="seg">${['M', 'T', 'P', 'D'].map(k => `<button class="${d.pos === k ? 'on' : ''}" data-a="addpos" data-v="${k}">${POS[k][0]}</button>`).join('')}</div>
+        ${d.pos !== 'M' ? `<label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" data-a="addalso" ${d.also ? 'checked' : ''}> Cũng là thành viên của đơn vị</label>` : ''}
+        ${one && picked.length > 1 ? '<div class="note warn">Đơn vị chỉ có một trưởng: chọn một người.</div>' : ''}
+        ${oldHead !== null ? `<div class="note warn">Thay trưởng hiện tại ${esc(P[oldHead].name)}. Người đó thôi làm trưởng, vẫn giữ vị trí khác nếu có.</div>` : ''}</div>
+      ${d.pos === 'M' || d.also ? `<div class="field"><label>Chức danh <span class="hint" style="font-weight:400">không bắt buộc, áp cho mọi người được thêm</span></label><input class="inp" id="addtitle" value="${esc(d.title)}" placeholder="Ví dụ: Nhân viên kinh doanh"></div>
+      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-a="addprim" ${d.primary ? 'checked' : ''}> Đặt đơn vị này làm đơn vị chính</label>
+      ${switching.length ? `<div class="note">${switching.length} người sẽ đổi đơn vị chính sang đây: ${switching.slice(0, 4).map(pid => `${esc(P[pid].name)} (từ ${esc(U[primaryOf(pid)].title)})`).join(', ')}${switching.length > 4 ? '…' : ''}</div>` : ''}` : ''}
+      ${u.roles.length && (d.pos === 'M' || d.also) ? `<div class="note">Người được thêm nhận vai trò qua đơn vị: ${u.roles.join(', ')}.</div>` : ''}`;
+    const n = picked.length; const okBtn = n && !(one && n > 1);
+    return wrap(`Thêm người vào ${esc(u.title)}`, body, `<button class="btn" data-a="dlgx">Huỷ</button><button class="btn primary" data-a="addgo" ${okBtn ? '' : 'disabled'}>${one ? 'Đặt làm trưởng' : `Thêm ${n || ''} người`}</button>`);
+  }
+  if (d.type === 'confirmHead') { const old = u.head; const pid = d.p;
+    return wrap('Đổi trưởng?', `<p style="margin:0">Đặt <b>${esc(P[pid].name)}</b> làm trưởng ${esc(u.title)}, thay <b>${esc(P[old].name)}</b>.</p><p class="muted">${esc(P[old].name)} thôi làm trưởng, vẫn là thành viên nếu đang là thành viên.${u.deps.includes(pid) ? ` ${esc(P[pid].name)} thôi làm phó vì trưởng không đồng thời là phó.` : ''} Quyền theo trưởng đổi ngay từ lần thao tác kế tiếp.</p>`,
+      `<button class="btn" data-a="dlgx">Huỷ</button><button class="btn primary" data-a="headgo" data-p="${pid}">Đổi trưởng</button>`); }
+  if (d.type === 'title') return wrap(`Đổi chức danh${d.pids.length > 1 ? ` của ${d.pids.length} người` : `: ${esc(P[d.pids[0]].name)}`}`, `<div class="field"><label>Chức danh tại ${esc(u.title)}</label><input class="inp" id="titlein" value="${esc(d.val)}" placeholder="Để trống là không có chức danh"></div>`, `<button class="btn" data-a="dlgx">Huỷ</button><button class="btn primary" data-a="titlego">Lưu</button>`);
+  if (d.type === 'move' || d.type === 'transfer' || d.type === 'tounit' || d.type === 'cbmove') {
+    const title = d.type === 'move' ? `Chuyển ${esc(u.title)} sang cấp trên khác` : d.type === 'cbmove' ? `Chuyển ${d.ids.length} đơn vị sang cấp trên khác` : d.type === 'transfer' ? `Chuyển ${d.pids.length} người sang đơn vị khác` : `Thêm ${d.pids.length} người vào đơn vị`;
+    const target = d.pick ? U[d.pick] : null;
+    let preview = '';
+    if (target && d.type === 'move') preview = `<div class="note">Vị trí mới: ${esc([...pathOf(target), target].map(x => x.title).join(' › '))} › <b>${esc(u.title)}</b>. ${KIDS[u.id].length ? `Cùng ${subtree(u.id).length - 1} đơn vị bên dưới; ` : ''}${u.sub} người đổi cấp trên và vai trò nhận qua đơn vị theo vị trí mới ngay từ lần thao tác kế tiếp.</div>`;
+    if (target && d.type === 'transfer') preview = `<div class="note">Rời ${esc(u.title)}, vào ${esc(target.title)}. Ai có đơn vị chính ở ${esc(u.title)} thì đơn vị chính chuyển theo; chức danh giữ nguyên. Vị trí trưởng, phó, điều phối ở ${esc(u.title)} không đổi.</div>`;
+    const excl = d.type === 'move' ? u.id : null;
+    return wrap(title, `<div class="field"><label>${d.type === 'move' || d.type === 'cbmove' ? 'Cấp trên mới' : 'Đơn vị'}</label><label class="search" style="height:34px">${ICON.search}<input id="pickq" placeholder="Tìm theo tên, mã hoặc đơn vị cấp trên" value="${esc(d.q)}" autocomplete="off"></label>${unitPicker(excl, d.q)}</div>${preview}`,
+      `<button class="btn" data-a="dlgx">Huỷ</button><button class="btn primary" data-a="pickgo" ${target ? '' : 'disabled'}>${d.type === 'move' || d.type === 'cbmove' ? 'Chuyển' : d.type === 'transfer' ? 'Chuyển' : 'Thêm'}</button>`);
+  }
+  if (d.type === 'archive') { const ids = d.ids || [d.u]; const below = new Set(ids.flatMap(id => subtree(id))); const people = new Set(); for (const id of below) for (const p of MEM[id]) people.add(p); const steps = [...below].reduce((s, id) => s + U[id].steps.length, 0);
+    return wrap(ids.length > 1 ? `Lưu trữ ${ids.length} đơn vị?` : `Lưu trữ ${esc(U[ids[0]].title)}?`, `<p style="margin:0 0 8px">Hết hiệu lực theo: <b>${below.size - ids.length}</b> đơn vị bên dưới, <b>${people.size}</b> người không còn nhận vai trò qua các đơn vị này, trưởng và phó không còn tính.${steps ? ` <b>${steps}</b> bước quy trình đang gửi việc về đây.` : ''}</p><p class="muted" style="margin:0">Không có gì bị xoá. Khôi phục là mọi thứ trở lại.</p>`,
+      `<button class="btn" data-a="dlgx">Huỷ</button><button class="btn danger" data-a="archgo">Lưu trữ</button>`); }
+  if (d.type === 'unitform') {
+    const parent = d.parent ? U[d.parent] : null; const top = !parent || parent.kind === 'root';
+    return wrap(d.edit ? `Sửa ${esc(U[d.edit].title)}` : 'Đơn vị mới', `<div class="field"><label>Tên</label><input class="inp" id="ufname" value="${esc(d.name)}" placeholder="Ví dụ: Phòng Kinh doanh Hải Phòng"></div>
+      <div class="field"><label>Mã <span class="info" title="Chữ a–z không dấu, số, dấu chấm, gạch ngang, gạch dưới; bắt đầu bằng chữ hoặc số; tối đa 64. Không đổi được sau khi tạo vì quyền đã gán lưu theo mã.">i</span></label>${d.edit ? `<div><code>${esc(d.edit)}</code> <span class="hint">không đổi được</span></div>` : `<input class="inp" id="ufcode" value="${esc(d.code)}" placeholder="Tự gợi ý theo tên">`}</div>
+      <div class="field"><label>Trực thuộc</label>${d.pickingParent ? `<label class="search" style="height:34px">${ICON.search}<input id="pickq" placeholder="Tìm đơn vị" value="${esc(d.q)}"></label>${unitPicker(d.edit, d.q)}` : `<div style="display:flex;gap:8px;align-items:center"><span>${parent ? esc([...pathOf(parent), parent].map(x => x.title).join(' › ')) : 'Cấp cao nhất'}</span><button class="btn ghost" data-a="ufparent" style="color:var(--primary)">Đổi</button></div>`}</div>
+      <div class="field"><label>Màu</label>${top ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${AVT.concat(['slate']).map(t => `<button class="tile tone t-${t}" style="border:${d.tone === t ? '2px solid var(--foreground)' : '1px solid transparent'};width:28px;height:28px" data-a="uftone" data-v="${t}">${ICON.unit}</button>`).join('')}</div>` : `<div class="muted">Theo màu của ${esc(pathOf({ parent: d.parent }).concat(parent).find(x => x.kind === 'block' || x.kind === 'root')?.title || parent.title)}</div>`}</div>`,
+      `${d.edit ? '' : '<button class="btn" data-a="ufgo" data-more="1">Tạo và thêm tiếp</button>'}<span class="sp"></span><button class="btn" data-a="dlgx">Huỷ</button><button class="btn primary" data-a="ufgo">${d.edit ? 'Lưu' : 'Tạo'}</button>`);
+  }
+  if (d.type === 'intake') {
+    const mem = [...MEM[u.id]];
+    return wrap(`Cách nhận việc của ${esc(u.title)}`, Object.entries(MODES).map(([k, m]) => `<label class="radio ${d.mode === k ? 'on' : ''}"><input type="radio" name="md" data-a="imode" data-v="${k}" ${d.mode === k ? 'checked' : ''}><span><b>${m[0]}</b><div class="small muted">${m[2]}</div>
+      ${d.mode === k && k === 'direct' ? `<select class="inp" style="margin-top:6px" id="idirect">${mem.map(pid => `<option value="${pid}" ${u.modeOpt && u.modeOpt.to === pid ? 'selected' : ''}>${esc(P[pid].name)}</option>`).join('')}</select>` : ''}
+      ${d.mode === k && k === 'auto' ? '<div class="seg" style="margin-top:6px"><button class="on">Lần lượt</button><button>Ít việc nhất</button></div>' : ''}</span></label>`).join('') + '<div class="hint">Áp cho việc đến sau; việc đang trong hàng chờ giữ nguyên.</div>',
+      `<button class="btn" data-a="dlgx">Huỷ</button><button class="btn primary" data-a="intakego">Lưu</button>`);
+  }
+  return '';
+}
+
+function personSheet(mode){
+  if (st.person === null) return '';
+  const p = P[st.person]; const lead = leaderPositions(p.id); const prim = primaryOf(p.id);
+  const rows = p.units.map(m => { const x = U[m.u]; const pos = lead.filter(l => l[1].id === x.id).map(l => pchip(l[0])).join('');
+    return `<div class="urow"><input type="radio" name="prim" data-a="pprim" data-u="${esc(x.id)}" ${m.primary ? 'checked' : ''} ${st.ro ? 'disabled' : ''} title="Đơn vị chính" aria-label="Đặt ${esc(x.title)} làm đơn vị chính">
+      <div class="u"><div class="t"><a class="ulink" data-a="sel" data-u="${esc(x.id)}" data-flash="${p.id}">${esc(x.title)}</a> ${m.primary ? '<span class="pchip tone t-green">Chính</span>' : ''}${pos}</div><div class="p">${esc(m.title || 'Chưa có chức danh')}  ${esc(pathOf(x).slice(1).map(y => y.title).join(' › '))}</div></div>
+      ${st.ro ? '' : `<button class="x" data-a="premove" data-u="${esc(x.id)}" title="Bỏ khỏi đơn vị">${ICON.x}</button>`}</div>`; }).join('');
+  const extra = lead.filter(l => !p.units.some(m => m.u === l[1].id)).map(([k, x]) => `<div class="urow"><span style="width:16px"></span><div class="u"><div class="t"><a class="ulink" data-a="sel" data-u="${esc(x.id)}" data-flash="${p.id}">${esc(x.title)}</a> ${pchip(k)}<span class="pchip out">không là thành viên</span></div><div class="p">${esc(pathOf(x).slice(1).map(y => y.title).join(' › '))}</div></div></div>`).join('');
+  const cls = mode === 'phone' ? 'bottom' : 'right';
+  return `<div class="ovl" data-a="pclose" style="background:rgb(0 0 0 / 12%)"></div><aside class="sheet ${cls}" data-stop="1" aria-label="Đơn vị của ${esc(p.name)}">${cls === 'bottom' ? '<div class="grab"></div>' : ''}
+    <div class="sheet-h">${avatar(p.id)}<div style="flex:1;min-width:0"><div style="font-weight:600">${esc(p.name)}${p.disabled ? '<span class="offb">Tài khoản đã khoá</span>' : ''}</div>${st.ro ? '' : `<div class="hint">${p.login}@phatdat.example</div>`}</div>${st.ro ? '' : '<a class="btn ghost" style="color:var(--primary)">Mở hồ sơ</a>'}<button class="x" data-a="pclose">${ICON.x}</button></div>
+    <div class="sheet-b"><div style="display:flex;align-items:center;margin-bottom:4px"><b>Đơn vị</b>${st.ro ? '' : `<span class="hint" style="margin-left:8px">chọn ô tròn để đổi đơn vị chính</span><span style="flex:1"></span><button class="btn" data-a="paddunit">${ICON.plus} Thêm vào đơn vị</button>`}</div>
+    ${rows || '<div class="hint" style="padding:8px 0">Chưa thuộc đơn vị nào.</div>'}${extra ? '<div style="margin-top:14px"><b>Giữ vị trí ở</b></div>' + extra : ''}
+    <div class="hint" style="margin-top:12px">Cùng thành phần với tab Đơn vị trong hồ sơ người dùng.</div></div></aside>`;
+}
+function treeSheet(){
+  if (!st.treeSheet) return '';
+  return `<div class="ovl" data-a="tsheetx" style="background:rgb(0 0 0 / 20%)"></div><div class="sheet left" data-stop="1">${treePane('sheet')}</div>`;
+}
+
+/* ---------- vẽ ---------- */
+const app = document.getElementById('app'), ovl = document.getElementById('ovl'), toastEl = document.getElementById('toast');
+function render(){
+  const ae = document.activeElement; const fid = ae && ae.id; const s0 = ae && ae.selectionStart, s1 = ae && ae.selectionEnd;
+  const tb = document.getElementById('treebody'); const tscroll = tb ? tb.scrollTop : 0;
+  const dc = document.getElementById('dcontent'); const dscroll = dc && !st.resetScroll ? dc.scrollTop : 0;
+  app.innerHTML = shell();
+  ovl.innerHTML = treeSheet() + personSheet(layoutMode()) + dlgHtml() + menuHtml();
+  toastEl.innerHTML = st.toast ? `<div class="toast" role="status"><span>${st.toast.msg}</span>${st.toast.undo ? '<button data-a="undo">Hoàn tác</button>' : ''}<button data-a="toastx" style="background:transparent">${ICON.x}</button></div>` : '';
+  const tb2 = document.getElementById('treebody'); if (tb2) tb2.scrollTop = tscroll;
+  const dc2 = document.getElementById('dcontent'); if (dc2) dc2.scrollTop = dscroll; st.resetScroll = false;
+  if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); try { el.setSelectionRange(s0, s1); } catch (e) {} } }
+  if (document.getElementById('cv')) { applyView(); if (st.gcenter) { const id = st.gcenter; st.gcenter = null; centerOn(id); } }
+  if (st.reveal) { st.reveal = false; const on = document.querySelector('#treebody .li.hit') || document.querySelector('#treebody .li.on'); if (on) on.scrollIntoView({ block: 'nearest' }); }
+  if (st.flash !== null) { const f = st.flash; setTimeout(() => { if (st.flash === f) st.flash = null; }, 1700); const row = document.querySelector('tr.flash'); if (row) row.scrollIntoView({ block: 'nearest' }); }
+}
+let toastTimer;
+function toast(msg, undo){ st.toast = { msg, undo }; clearTimeout(toastTimer); toastTimer = setTimeout(() => { st.toast = null; render(); }, 9000); }
+
+/* ---------- thay đổi có Hoàn tác ---------- */
+function snap(uids, pids){
+  const us = uids.map(id => ({ id, head: U[id].head, deps: U[id].deps.slice(), disp: U[id].disp.slice(), active: U[id].active, parent: U[id].parent, mode: U[id].mode, modeOpt: U[id].modeOpt }));
+  const ps = pids.map(id => ({ id, units: P[id].units.map(m => ({ ...m })) }));
+  return () => {
+    for (const s of us) { const u = U[s.id]; if (u.parent !== s.parent) { KIDS[u.parent] = KIDS[u.parent].filter(k => k !== u.id); KIDS[s.parent].push(u.id); relevel(u); } Object.assign(u, { head: s.head, deps: s.deps, disp: s.disp, active: s.active, parent: s.parent, mode: s.mode, modeOpt: s.modeOpt }); }
+    for (const s of ps) { for (const m of P[s.id].units) MEM[m.u].delete(s.id); P[s.id].units = s.units; for (const m of s.units) MEM[m.u].add(s.id); }
+    recount();
+  };
+}
+function relevel(u){ const p = U[u.parent]; u.depth = p ? p.depth + 1 : 0; u.tone = p && p.kind !== 'root' ? p.tone : u.tone; for (const k of KIDS[u.id]) relevel(U[k]); }
+function change(uids, pids, fn, msg){ const undo = snap(uids, pids); fn(); recount();
+  const uid = uids[0] || (st.sel !== NOUNIT && st.sel) || root.id; EVENTS.unshift({ when: 'vừa xong', who: 'Nguyễn Đức Anh', text: msg.replace(/<[^>]+>/g, '').replace(/^Đã /, '').replace(/\.$/, '').replace(/^./, c => c.toLowerCase()), u: uid });
+  toast(msg, () => { undo(); EVENTS.shift(); st.toast = null; render(); }); }
+const nm = pid => `<b>${esc(P[pid].name)}</b>`;
+function doSetHead(uid, pid){ const u = U[uid]; change([uid], [], () => { u.head = pid; u.deps = u.deps.filter(x => x !== pid); u.disp = u.disp.filter(x => x !== pid); }, `Đã đặt ${nm(pid)} làm trưởng ${esc(u.title)}.`); }
+
+/* ---------- sự kiện ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-a]');
+  if (!t) { if (st.menu && !e.target.closest('[data-stop]')) { st.menu = null; render(); } return; }
+  const a = t.dataset.a; const u = st.sel && st.sel !== NOUNIT ? U[st.sel] : null;
+  const R = t.getBoundingClientRect();
+  const openMenu = (type, extra = {}) => { st.menu = { type, x: R.right - 220, y: R.bottom + 4, ...extra }; };
+  if (st.menu && a !== 'ftog') st.menu = null;
+  switch (a) {
+    case 'sel': {
+      if (t.dataset.u === NOUNIT) { st.sel = NOUNIT; st.pscreen = 'detail'; st.treeSheet = false; break; }
+      const flash = t.dataset.flash; select(t.dataset.u, { tab: t.dataset.keep || (flash ? 'members' : undefined) });
+      if (flash) { st.person = null; st.mq = ''; st.flash = +flash; const rows = memberRows(U[st.sel]).sort((x, y) => x.rank - y.rank); const i = rows.findIndex(r => r.pid === +flash); st.mpage = 0; if (i >= PAGE) st.mq = P[+flash].name; }
+      if (st.view === 'chart') { if (flash) st.view = 'detail'; else { gOpenTo(st.sel); st.gcenter = st.sel; st.gcard = true; } }
+      st.resetScroll = true; break; }
+    case 'chart': { const id = t.dataset.u || (st.sel && st.sel !== NOUNIT ? st.sel : root.id); if (!st.copen.size) gDefaultOpen(); gOpenTo(id);
+      st.view = 'chart'; st.gcenter = id; st.gfocus = id; st.gcard = id !== root.id || st.sel === root.id; st.menu = null; st.hit = 0; break; }
+    case 'gclose': st.view = 'detail'; st.chl = null; if (st.sel === NOUNIT || !st.sel) select(root.id); st.pscreen = 'detail'; st.resetScroll = true; break;
+    case 'gsel': { if (suppressClick) { suppressClick = false; return; } select(t.dataset.u); st.gcard = true; break; }
+    case 'gtog': { const id = t.dataset.u; const old = LAY && LAY.pos[id]; st.copen.has(id) ? st.copen.delete(id) : st.copen.add(id);
+      const L2 = chartLayout(); if (old && L2.pos[id]) { st.cx += (old.x - L2.pos[id].x) * st.z; st.cy += (old.y - L2.pos[id].y) * st.z; } break; }
+    case 'gzoom': { const cv = document.getElementById('cv'); const d = +t.dataset.d; zoomAt(cv.clientWidth / 2, cv.clientHeight / 2, d === 0 ? 1 : st.z * Math.pow(1.25, d)); return; }
+    case 'gfit': fitChart(); return;
+    case 'gcenter': { const id = st.sel && st.sel !== NOUNIT ? st.sel : root.id; gOpenTo(id); st.gcenter = id; st.gcard = true; break; }
+    case 'gmenu': openMenu('gexp'); break;
+    case 'gexp': { const lv = +t.dataset.v; st.copen.clear(); for (const x of UNITS) if (x.depth < lv) st.copen.add(x.id); const id = st.sel && st.sel !== NOUNIT ? st.sel : root.id; gOpenTo(id); st.gcenter = id; st.menu = null; break; }
+    case 'ghl': st.chl = st.chl === t.dataset.v ? null : t.dataset.v; st.q = ''; st.hit = 0; goTarget(); break;
+    case 'ghit': { const n = chartTargets().ids.length; if (n) { st.hit = (st.hit + +t.dataset.d + n) % n; goTarget(); } break; }
+    case 'gtree': st.treeShown = !st.treeShown; st.reveal = true; break;
+    case 'gmini': { const r = t.getBoundingClientRect(); const s = Math.min(198 / LAY.w, 128 / LAY.h); const X = (e.clientX - r.left - 1) / s, Y = (e.clientY - r.top - 1) / s; const cv = document.getElementById('cv');
+      st.cx = cv.clientWidth / 2 - X * st.z; st.cy = cv.clientHeight / 2 - Y * st.z; applyView(); return; }
+    case 'gcardx': st.gcard = false; break;
+    case 'gopen': { const id = t.dataset.u || st.sel; select(id, { tab: t.dataset.v }); st.view = 'detail'; st.chl = null; st.q = ''; st.pscreen = 'detail'; st.resetScroll = true; break; }
+    case 'gfocus': st.gfocus = t.dataset.u; st.q = ''; st.resetScroll = true; break;
+    case 'gpic': { st.gpic = t.dataset.v === '1'; const id = st.gfocus || st.sel || root.id; if (st.gpic) { if (!st.copen.size) gDefaultOpen(); gOpenTo(id); st.copen.add(id); select(id); st.gcenter = id; st.gcard = false; } else st.gfocus = st.sel && st.sel !== NOUNIT ? st.sel : root.id; break; }
+    case 'ovgo': { const k = t.dataset.v;
+      if (k === 'off') { st.tab = 'members'; st.msub = KIDS[u.id].length > 0; st.mpos = 'off'; st.mpage = 0; }
+      else if (k === 'nounit') { st.sel = NOUNIT; }
+      else if (KIDS[u.id].length) { st.tab = 'children'; st.call = true; st.cf = { noHead: false, empty: false, arch: false, [k]: true }; }
+      else st.tab = 'members';
+      st.resetScroll = true; break; }
+    case 'ovchart': { const k = t.dataset.v; const id = u.id; if (!st.copen.size) gDefaultOpen(); st.view = 'chart'; st.gfocus = id; st.gcard = true; st.chl = k; st.q = '';
+      const T = chartTargets(); const sub = new Set(subtree(id)); st.hit = Math.max(0, T.ids.findIndex(x => sub.has(x))); goTarget(); break; }
+    case 'ovlead': st.tab = 'members'; st.mpos = 'lead'; st.mpage = 0; st.resetScroll = true; break;
+    case 'tog': { const id = t.dataset.u; st.open.has(id) ? st.open.delete(id) : st.open.add(id); break; }
+    case 'hit': { const T = treeRows(); if (T.hits.length) { st.hit = (st.hit + +t.dataset.d + T.hits.length) % T.hits.length; select(T.hits[st.hit].u.id); st.pscreen = layoutMode() === 'phone' ? 'tree' : 'detail'; } break; }
+    case 'qclear': st.q = ''; st.hit = 0; st.reveal = true; st.pexpand = false; break;
+    case 'fmenu': openMenu('filter'); break;
+    case 'tmenu': openMenu('tree'); break;
+    case 'ftog': st.f[t.dataset.v] = t.checked; st.hit = 0; st.reveal = true; break;
+    case 'fclear': st.f.noHead = false; st.f.empty = false; st.reveal = true; break;
+    case 'expand': { const lv = +t.dataset.v; st.open.clear(); for (const x of UNITS) if (x.depth < lv) st.open.add(x.id); if (st.sel && st.sel !== NOUNIT) openTo(st.sel); st.menu = null; st.reveal = true; break; }
+    case 'pmore': st.pexpand = true; break;
+    case 'person': st.person = +t.dataset.p; break;
+    case 'pclose': st.person = null; break;
+    case 'pprim': { const pid = st.person, uid = t.dataset.u; const old = primaryOf(pid); change([], [pid], () => setPrimary(pid, uid), `Đơn vị chính của ${nm(pid)}: ${esc(U[uid].title)}${old ? ` (trước là ${esc(U[old].title)})` : ''}.`); break; }
+    case 'premove': { const pid = st.person, uid = t.dataset.u; change([], [pid], () => remMem(pid, uid), `Đã bỏ ${nm(pid)} khỏi ${esc(U[uid].title)}.`); break; }
+    case 'paddunit': st.dlg = { type: 'tounit', pids: [st.person], q: '', pick: null }; break;
+    case 'tab': st.tab = t.dataset.v; st.resetScroll = true; break;
+    case 'pback': st.pscreen = 'tree'; st.reveal = true; break;
+    case 'tsheet': st.treeSheet = true; st.reveal = true; break;
+    case 'tsheetx': st.treeSheet = false; break;
+    case 'info': openMenu('info'); st.menu.x = R.right - 300; break;
+    case 'umenu': openMenu('unit', { u: t.dataset.u }); break;
+    case 'rowmenu': openMenu('row', { k: t.dataset.k, h: 340 }); break;
+    case 'mpos': st.mpos = t.dataset.v; st.mpage = 0; break;
+    case 'msub': st.msub = !st.msub; st.mpage = 0; st.msel.clear(); break;
+    case 'mqclear': st.mq = ''; break;
+    case 'mreset': st.mq = ''; st.mpos = 'all'; break;
+    case 'mpage': st.mpage += +t.dataset.d; st.resetScroll = true; break;
+    case 'msel': t.checked ? st.msel.add(t.dataset.k) : st.msel.delete(t.dataset.k); break;
+    case 'mselall': { const rows = [...document.querySelectorAll('input[data-a=msel]')].map(x => x.dataset.k); if (t.checked) rows.forEach(k => st.msel.add(k)); else rows.forEach(k => st.msel.delete(k)); break; }
+    case 'bclear': st.msel.clear(); break;
+    case 'head': { const pid = +t.dataset.p; if (u.head !== null && u.head !== pid) st.dlg = { type: 'confirmHead', u: u.id, p: pid }; else doSetHead(u.id, pid); break; }
+    case 'headgo': st.dlg = null; doSetHead(u.id, +t.dataset.p); break;
+    case 'unhead': { const pid = +t.dataset.p; change([u.id], [], () => { u.head = null; }, `${nm(pid)} thôi làm trưởng ${esc(u.title)}.`); break; }
+    case 'dep': { const pid = +t.dataset.p; change([u.id], [], () => { u.deps.push(pid); u.disp = u.disp.filter(x => x !== pid); }, `Đã thêm ${nm(pid)} làm phó ${esc(u.title)}.`); break; }
+    case 'undep': { const pid = +t.dataset.p; change([u.id], [], () => { u.deps = u.deps.filter(x => x !== pid); }, `${nm(pid)} thôi làm phó.`); break; }
+    case 'disp': { const pid = +t.dataset.p; change([u.id], [], () => { u.disp.push(pid); }, `Đã thêm ${nm(pid)} làm người điều phối.`); break; }
+    case 'undisp': { const pid = +t.dataset.p; change([u.id], [], () => { u.disp = u.disp.filter(x => x !== pid); }, `${nm(pid)} thôi điều phối.`); break; }
+    case 'prim': { const pid = +t.dataset.p; const old = primaryOf(pid); change([], [pid], () => setPrimary(pid, u.id), `Đơn vị chính của ${nm(pid)}: ${esc(u.title)}${old ? ` (trước là ${esc(U[old].title)})` : ''}.`); break; }
+    case 'mkmember': { const pid = +t.dataset.p; change([], [pid], () => addMem(pid, u.id, !primaryOf(pid), ''), `Đã thêm ${nm(pid)} làm thành viên.`); break; }
+    case 'remove': { const pid = +t.dataset.p; change([], [pid], () => remMem(pid, u.id), `Đã bỏ ${nm(pid)} khỏi ${esc(u.title)}.`); break; }
+    case 'title': { const pid = +t.dataset.p; st.dlg = { type: 'title', u: u.id, pids: [pid], val: memOf(pid, u.id).title }; break; }
+    case 'btitle': st.dlg = { type: 'title', u: u.id, pids: [...st.msel].map(k => +k.split('|')[1]), val: '' }; break;
+    case 'titlego': { const d = st.dlg; const v = document.getElementById('titlein').value.trim(); st.dlg = null; change([], d.pids, () => d.pids.forEach(pid => { memOf(pid, d.u).title = v; }), d.pids.length > 1 ? `Đã đổi chức danh của ${d.pids.length} người.` : `Đã đổi chức danh của ${nm(d.pids[0])}.`); st.msel.clear(); break; }
+    case 'transfer': st.dlg = { type: 'transfer', u: u.id, pids: [+t.dataset.p], q: '', pick: null }; break;
+    case 'bmove': st.dlg = { type: 'transfer', u: u.id, pids: [...st.msel].map(k => +k.split('|')[1]), q: '', pick: null }; break;
+    case 'bprim': { const pids = [...st.msel].map(k => +k.split('|')[1]); change([], pids, () => pids.forEach(pid => setPrimary(pid, u.id)), `Đã đặt ${esc(u.title)} làm đơn vị chính của ${pids.length} người.`); st.msel.clear(); break; }
+    case 'bremove': { const pids = [...st.msel].map(k => +k.split('|')[1]); change([], pids, () => pids.forEach(pid => remMem(pid, u.id)), `Đã bỏ ${pids.length} người khỏi ${esc(u.title)}.`); st.msel.clear(); break; }
+    case 'add': st.dlg = { type: 'add', u: u.id, mode: 'pick', picked: [], q: '', paste: '', pos: 'M', also: true, title: '', primary: false }; break;
+    case 'addmode': st.dlg.mode = t.dataset.v; break;
+    case 'addpick': st.dlg.picked.push(+t.dataset.p); st.dlg.q = ''; setTimeout(() => { const i = document.getElementById('addq'); if (i) i.focus(); }); break;
+    case 'addunpick': st.dlg.picked = st.dlg.picked.filter(x => x !== +t.dataset.p); break;
+    case 'addpos': st.dlg.pos = t.dataset.v; break;
+    case 'addalso': st.dlg.also = t.checked; break;
+    case 'addprim': st.dlg.primary = t.checked; break;
+    case 'addgo': {
+      const d = st.dlg; const tu = U[d.u]; const pids = d.mode === 'paste' ? resolvePaste(d.paste).ok : d.picked.slice(); const ttl = (document.getElementById('addtitle') || {}).value || '';
+      st.dlg = null;
+      change([d.u], pids, () => { for (const pid of pids) {
+        if (d.pos === 'M' || d.also) { if (!MEM[d.u].has(pid)) addMem(pid, d.u, d.primary || !primaryOf(pid), ttl.trim()); else if (d.primary) setPrimary(pid, d.u); }
+        if (d.pos === 'T') { tu.head = pid; tu.deps = tu.deps.filter(x => x !== pid); tu.disp = tu.disp.filter(x => x !== pid); }
+        if (d.pos === 'P' && tu.head !== pid && !tu.deps.includes(pid)) tu.deps.push(pid);
+        if (d.pos === 'D' && tu.head !== pid && !tu.deps.includes(pid) && !tu.disp.includes(pid)) tu.disp.push(pid);
+      } }, d.pos === 'T' ? `Đã đặt ${nm(pids[0])} làm trưởng ${esc(tu.title)}.` : `Đã thêm ${pids.length} người vào ${esc(tu.title)}${d.pos !== 'M' ? ' với vị trí ' + POS[d.pos][0].toLowerCase() : ''}.`);
+      break; }
+    case 'upick': st.dlg.pick = t.dataset.u; if (st.dlg.type === 'unitform') { st.dlg.parent = t.dataset.u; st.dlg.pickingParent = false; } break;
+    case 'pickgo': {
+      const d = st.dlg; const target = U[d.pick]; st.dlg = null;
+      if (d.type === 'move' || d.type === 'cbmove') { const ids = d.ids || [d.u]; const ok = ids.filter(id => !subtree(id).includes(target.id));
+        change(ok, [], () => ok.forEach(id => { const x = U[id]; KIDS[x.parent] = KIDS[x.parent].filter(k => k !== id); x.parent = target.id; KIDS[target.id].push(id); relevel(x); }), ok.length > 1 ? `Đã chuyển ${ok.length} đơn vị vào ${esc(target.title)}.` : `Đã chuyển ${esc(U[ok[0]].title)} vào ${esc(target.title)}.`); st.csel.clear(); openTo(st.sel); st.reveal = true; }
+      if (d.type === 'transfer') change([], d.pids, () => d.pids.forEach(pid => { const m = memOf(pid, d.u); const wasP = m.primary, ttl = m.title; remMem(pid, d.u); addMem(pid, target.id, wasP, ttl); if (wasP) setPrimary(pid, target.id); }), `Đã chuyển ${d.pids.length > 1 ? d.pids.length + ' người' : nm(d.pids[0])} sang ${esc(target.title)}.`), st.msel.clear();
+      if (d.type === 'tounit') { change([], d.pids, () => d.pids.forEach(pid => addMem(pid, target.id, !primaryOf(pid), '')), `Đã thêm ${d.pids.length > 1 ? d.pids.length + ' người' : nm(d.pids[0])} vào ${esc(target.title)}.`); st.nsel.clear(); }
+      break; }
+    case 'move': st.dlg = { type: 'move', u: t.dataset.u, q: '', pick: null }; break;
+    case 'cbmove': st.dlg = { type: 'cbmove', u: u.id, ids: [...st.csel], q: '', pick: null }; break;
+    case 'archive': st.dlg = { type: 'archive', u: t.dataset.u }; break;
+    case 'cbarch': st.dlg = { type: 'archive', u: u.id, ids: [...st.csel] }; break;
+    case 'archgo': { const ids = st.dlg.ids || [st.dlg.u]; st.dlg = null; change(ids, [], () => ids.forEach(id => { U[id].active = false; }), ids.length > 1 ? `Đã lưu trữ ${ids.length} đơn vị.` : `Đã lưu trữ ${esc(U[ids[0]].title)}.`); st.csel.clear(); break; }
+    case 'restore': { const id = t.dataset.u || st.sel; change([id], [], () => { U[id].active = true; }, `Đã khôi phục ${esc(U[id].title)}.`); break; }
+    case 'call': st.call = t.dataset.v === '1'; st.csel.clear(); break;
+    case 'cf': st.cf[t.dataset.v] = !st.cf[t.dataset.v]; break;
+    case 'creset': st.cf = { noHead: false, empty: false, arch: false }; st.cq = ''; break;
+    case 'csel': t.checked ? st.csel.add(t.dataset.u) : st.csel.delete(t.dataset.u); break;
+    case 'cselall': [...document.querySelectorAll('input[data-a=csel]')].forEach(x => t.checked ? st.csel.add(x.dataset.u) : st.csel.delete(x.dataset.u)); break;
+    case 'cbclear': st.csel.clear(); break;
+    case 'nsel': t.checked ? st.nsel.add(+t.dataset.p) : st.nsel.delete(+t.dataset.p); break;
+    case 'nclear': st.nsel.clear(); break;
+    case 'nadd': st.dlg = { type: 'tounit', pids: [...st.nsel], q: '', pick: null }; break;
+    case 'newunit': { const parent = t.dataset.parent || (st.sel && st.sel !== NOUNIT ? st.sel : root.id); st.dlg = { type: 'unitform', parent, name: '', code: '', tone: 'blue', q: '' }; break; }
+    case 'editunit': { const x = U[t.dataset.u]; st.dlg = { type: 'unitform', edit: x.id, parent: x.parent, name: x.title, code: x.code, tone: x.tone, q: '' }; break; }
+    case 'ufparent': st.dlg.pickingParent = true; break;
+    case 'uftone': st.dlg.tone = t.dataset.v; break;
+    case 'ufgo': { const d = st.dlg; const name = document.getElementById('ufname').value.trim(); if (!name) break;
+      if (d.edit) { const x = U[d.edit]; x.title = name; x.n = norm(name); if (d.parent !== x.parent) { KIDS[x.parent] = KIDS[x.parent].filter(k => k !== x.id); x.parent = d.parent; KIDS[d.parent].push(x.id); relevel(x); } st.dlg = null; toast(`Đã lưu ${esc(name)}.`); break; }
+      const par = U[d.parent]; const code = (document.getElementById('ufcode').value.trim() || abbr(name)).replace(/\s+/g, '');
+      const x = addUnit(par, name, code, 'dept', par.kind === 'root' ? d.tone : undefined); x.n = norm(name); x.nc = norm(x.code); x.sub = 0; x.mode = 'dispatch';
+      if (t.dataset.more) { st.dlg = { type: 'unitform', parent: d.parent, name: '', code: '', tone: d.tone, q: '' }; toast(`Đã tạo ${esc(name)}.`); }
+      else { st.dlg = null; select(x.id, { tab: 'members' }); toast(`Đã tạo ${esc(name)}. Thêm người ở tab Thành viên.`); }
+      break; }
+    case 'intake': st.dlg = { type: 'intake', u: u.id, mode: u.mode }; break;
+    case 'imode': st.dlg.mode = t.dataset.v; break;
+    case 'intakego': { const d = st.dlg; const x = U[d.u]; const sel = document.getElementById('idirect'); st.dlg = null;
+      change([x.id], [], () => { x.mode = d.mode; if (d.mode === 'direct') x.modeOpt = { to: sel ? +sel.value : x.head }; if (d.mode === 'auto' && !x.modeOpt) x.modeOpt = { strategy: 'lần lượt', people: [...MEM[x.id]].slice(0, 3) }; }, `Cách nhận việc của ${esc(x.title)}: ${MODES[d.mode][0]}.`); break; }
+    case 'dlgx': if (e.target.closest('.dlg') && t.classList.contains('ovl')) return; st.dlg = null; break;
+    case 'undo': if (st.toast && st.toast.undo) st.toast.undo(); return;
+    case 'toastx': st.toast = null; break;
+    default: return;
+  }
+  render();
+});
+document.addEventListener('input', e => {
+  const id = e.target.id;
+  if (id === 'q' || id === 'gq') { st.q = e.target.value; st.hit = 0; st.pexpand = false; st.reveal = true; if (st.view === 'chart') { st.chl = null; goTarget(); } }
+  else if (id === 'mq') { st.mq = e.target.value; st.mpage = 0; }
+  else if (id === 'cq') st.cq = e.target.value;
+  else if (id === 'nq') st.nq = e.target.value;
+  else if (id === 'addq') st.dlg.q = e.target.value;
+  else if (id === 'addpaste') st.dlg.paste = e.target.value;
+  else if (id === 'addtitle') { st.dlg.title = e.target.value; return; }
+  else if (id === 'pickq') { st.dlg.q = e.target.value; }
+  else if (id === 'ufname') { st.dlg.name = e.target.value; if (!st.dlg.edit) { const c = document.getElementById('ufcode'); if (c && !st.dlg.codeTouched) { st.dlg.code = abbr(e.target.value); c.value = st.dlg.code; } } return; }
+  else if (id === 'ufcode') { st.dlg.code = e.target.value; st.dlg.codeTouched = true; return; }
+  else return;
+  render();
+});
+document.addEventListener('keydown', e => {
+  if (e.target.id === 'q') {
+    const T = treeRows();
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && T.hits.length) { e.preventDefault(); st.hit = (st.hit + (e.key === 'ArrowDown' ? 1 : -1) + T.hits.length) % T.hits.length; st.reveal = true; render(); }
+    if (e.key === 'Enter' && T.hits.length) { select(T.hits[st.hit].u.id); if (layoutMode() === 'phone') st.pscreen = 'detail'; render(); }
+    if (e.key === 'Escape') { st.q = ''; st.reveal = true; render(); }
+  }
+  if (e.target.id === 'gq') {
+    const n = chartTargets().ids.length;
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter') && n) { e.preventDefault(); st.hit = (st.hit + (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0) + n) % n; goTarget(); if (e.key === 'Enter') { select(chartTargets().ids[st.hit]); st.gcard = true; } render(); }
+  }
+  if (e.key === 'Escape' && (st.dlg || st.menu || st.person !== null)) { if (st.menu) st.menu = null; else if (st.dlg) st.dlg = null; else st.person = null; render(); }
+  if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); const q = document.getElementById('q'); if (q) q.focus(); }
+});
+addEventListener('resize', () => render());
+// Kéo để di chuyển, hai ngón để phóng to (màn cảm ứng), Ctrl + cuộn để phóng to, cuộn thường để di chuyển.
+const ptrs = new Map(); let drag = null, pinch = null, suppressClick = false;
+document.addEventListener('pointerdown', e => {
+  const cv = e.target.closest('#cv'); if (!cv || e.target.closest('.zoomc, .mini, .gcard, .tg')) return;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: st.cx, cy: st.cy, moved: false };
+  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: st.z }; drag = null; }
+});
+document.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const cv = document.getElementById('cv'); if (!cv) return;
+  if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const r = cv.getBoundingClientRect(); zoomAt((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d); return; }
+  if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; cv.classList.add('drag'); } st.cx = drag.cx + dx; st.cy = drag.cy + dy; applyView(); }
+});
+const endPtr = e => { if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
+  if (!ptrs.size && drag) { suppressClick = drag.moved; drag = null; const cv = document.getElementById('cv'); if (cv) cv.classList.remove('drag'); setTimeout(() => { suppressClick = false; }, 50); } };
+document.addEventListener('pointerup', endPtr); document.addEventListener('pointercancel', endPtr);
+document.addEventListener('wheel', e => {
+  const cv = e.target.closest('#cv'); if (!cv || e.target.closest('.gcard')) return; e.preventDefault();
+  if (e.ctrlKey || e.metaKey) { const r = cv.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, st.z * Math.exp(-e.deltaY * .0025)); }
+  else { st.cx -= e.deltaX; st.cy -= e.deltaY; applyView(); }
+}, { passive: false });
+
+/* ---------- thanh prototype và trạng thái từ địa chỉ ---------- */
+const big = UNITS.find(x => x.title === 'Phòng Chăm sóc khách hàng');
+const knd = UNITS.find(x => x.title === 'Phòng Kinh doanh Hà Nội');
+document.getElementById('mockbar').innerHTML = `<span class="lab">Prototype, dữ liệu giả sinh bằng code: ${UNITS.length} đơn vị, sâu ${Math.max(...UNITS.map(x => x.depth)) + 1} cấp, ${P.length} người, ${UNITS.filter(x => !x.active).length} đơn vị đã lưu trữ.</span>
+  <a href="#u=${root.id}">Tổng quan cả công ty</a><a href="#u=${big.id}">Tổng quan một phòng</a><a href="#u=${big.id}&t=members">Thành viên</a><a href="#v=chart&u=${root.id}">Sơ đồ toàn cây</a><a href="#v=chart&u=${root.id}&hl=nohead">Sơ đồ: chưa có trưởng</a><a href="#v=chart&u=${big.id}&q=kho%20ba%20ria">Sơ đồ: tìm</a><a href="#ro=1&u=${big.id}&t=members">Chỉ có quyền xem</a><a href="#u=${knd.id}&t=children">Chi nhánh sâu</a><a href="#f=nohead">Lọc chưa có trưởng</a><a href="#q=hoa">Tìm người</a><a href="#u=${big.id}&dlg=add">Thêm người</a><a href="#u=${knd.id}&t=work">Nhận việc</a><a href="#load=1">Đang tải</a><a href="#sel=nounit">Người chưa có đơn vị</a>`;
+function fromHash(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  st.loading = h.get('load') === '1'; st.q = h.get('q') || ''; st.f.noHead = h.get('f') === 'nohead'; st.ro = h.get('ro') === '1';
+  st.dlg = null; st.person = null; st.menu = null; st.view = 'detail'; st.chl = null; st.z = .8; st.treeShown = false; st.gpic = h.get('pic') === '1';
+  const uid = h.get('u'); select(uid && U[uid] ? uid : big.id, { tab: h.get('t') && h.get('t') !== 'chart' ? h.get('t') : 'overview' });
+  if (h.get('v') === 'chart' || h.get('t') === 'chart') { const id = st.sel; gDefaultOpen(); gOpenTo(id); st.view = 'chart'; st.gfocus = id; st.gcard = h.get('card') !== '0'; st.hit = 0;
+    st.chl = h.get('hl') === 'nohead' ? 'noHead' : h.get('hl') === 'empty' ? 'empty' : null; if (st.chl || st.q) goTarget(); else st.gcenter = id; if (st.gpic) st.gcenter = id; }
+  if (h.get('sel') === 'nounit') st.sel = NOUNIT;
+  if (h.get('dlg') === 'add') st.dlg = { type: 'add', u: st.sel, mode: 'pick', picked: [], q: '', paste: '', pos: 'M', also: true, title: '', primary: false };
+  if (h.get('person')) { const p = P.find(x => x.login === h.get('person')); if (p) st.person = p.id; }
+  st.pscreen = h.get('screen') === 'tree' ? 'tree' : (uid || h.get('sel') ? 'detail' : 'tree');
+  render();
+}
+defaultOpen();
+addEventListener('hashchange', fromHash);
+fromHash();
+window.__proto = { st, U, P, UNITS, render, EVENTS };
+</script>
+</body>
+</html>
