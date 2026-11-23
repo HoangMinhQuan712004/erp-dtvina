@@ -562,9 +562,8 @@ Cần người điều phối giao hay quyết:
 
 - Ngân sách bundle và Lighthouse ở mục 2 là giả định; chốt sau lần đo đầu.
 - Q2 đụng server của trang bản ghi và duyệt; phối hợp với [perf-database.md](perf-database.md) về số câu thêm.
-- Chưa kiểm ở bản build: `GET /main/manifest.webmanifest` có trả đúng tệp không. Đọc code thấy `registerSpaRoutes` chỉ
-  gửi tệp dưới `/assets`, mọi đường khác trả `index.html`, nên tệp manifest ở gốc có thể bị trả HTML; nếu đúng thì việc
-  cài app lên màn hình chính hỏng ở bản chạy thật. Không phải hiệu năng nhưng ghi lại để kiểm cùng lượt đo tĩnh.
+- Đã xong 2026-11-23: bản build trả HTML cho `GET /main/manifest.webmanifest` (`registerSpaRoutes` chỉ gửi tệp dưới
+  `/assets`); manifest chuyển vào `public/assets/manifest.json`, test ở `tests/project/web-manifest.test.ts`.
 - Locale: client nạp mọi ngôn ngữ hay chỉ ngôn ngữ đang dùng (mục 2).
 - Nơi đặt `dist/client` để Caddy đọc được (S2) là việc triển khai, cần thống nhất với [perf-multiprocess.md](perf-multiprocess.md).
 

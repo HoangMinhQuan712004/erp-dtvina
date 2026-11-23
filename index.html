@@ -5,8 +5,11 @@
     <link rel="icon" href="/assets/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
     <!-- Application change (docs/design/platform.md): installable on iPhone (iOS 16.4+) and Android, which web push
-         on iOS requires. Icons are built by scripts/make-app-icons.mjs. -->
-    <link rel="manifest" href="/manifest.webmanifest" />
+         on iOS requires. Icons are built by scripts/make-app-icons.mjs. The manifest sits under /assets/ because a
+         build serves files only there and answers every other path with this page; `.json` because the server knows
+         no `.webmanifest` type. /assets/ is cached as immutable for a year, so rename the file when it changes. Its
+         start_url and scope are "../", the mount path seen from /assets/ (tests/project/web-manifest.test.ts). -->
+    <link rel="manifest" href="/assets/manifest.json" />
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
     <!-- UX review 2026-11-21, F27: the standard name; browsers warn that apple-mobile-web-app-capable is deprecated.
          Installation on iOS and Android comes from the manifest. -->

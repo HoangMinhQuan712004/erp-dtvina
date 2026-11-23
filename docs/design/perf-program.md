@@ -72,8 +72,8 @@ làm cùng B5. Thư mục `dist/client` cho Caddy tự gửi tài nguyên (S2 c�
 
 Ngoài hiệu năng, đọc code thấy hai lỗi có sẵn nên sửa sớm dù chưa tới bậc nào: thông báo phân việc và thông báo nhắc tên
 mất hẳn nếu tiến trình chết giữa commit và lúc xếp hàng (B1 sửa); lượt quét gửi lại thông báo duyệt có thể thử lại mãi
-khi plugin báo xung đột khoá (B1a sửa). Thêm một nghi vấn chưa kiểm: bản build có thể trả HTML cho
-`/main/manifest.webmanifest`, làm hỏng việc thêm app vào màn hình chính (perf-client.md, Còn mở).
+khi plugin báo xung đột khoá (B1a sửa). Nghi vấn bản build trả HTML cho
+`/main/manifest.webmanifest` đã đúng và đã sửa ngày 2026-11-23: manifest chuyển vào `public/assets/manifest.json`.
 
 ## Thứ tự làm khi có lệnh
 

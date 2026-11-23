@@ -39,6 +39,7 @@ import {
   type DocumentRecord as LifecycleDocument,
   type ProcessHooks,
 } from './lifecycle.js';
+import { ProcessEffectRuns } from './effect-runs.js';
 import { ProcessParameters } from './parameters.js';
 import type { WorkGate } from './work.js';
 import {
@@ -104,6 +105,8 @@ const VERSION_SUFFIX = /\.v(\d+)$/u;
 export class ProcessEngine {
   readonly runtime: LifecycleRuntime;
   readonly parameters: ProcessParameters;
+  /** The follow-up runs as the run history reads them. */
+  readonly effectRuns: ProcessEffectRuns;
   private readonly hooks: ProcessHooks;
   private readonly work: () => WorkGate | undefined;
 
@@ -130,6 +133,7 @@ export class ProcessEngine {
       ...(options.logger ? { logger: options.logger } : {}),
     });
     this.parameters = new ProcessParameters(database, registry, audit);
+    this.effectRuns = new ProcessEffectRuns(database);
     this.hooks = {
       afterTransition: (type, context) => this.afterTransition(type, context),
       effectiveBelow: (handle, type, id) =>

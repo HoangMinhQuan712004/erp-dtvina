@@ -847,6 +847,14 @@ test('a follow-up action that fails 3 times shows in the run history, and runnin
     (await api(admin, `/process/effectRuns/${failed!.id}/retry`, {})).body.error
       ?.reason,
   ).toBe('RUN_NOT_FAILED');
+  // A run that does not exist is a 404.
+  const missing = await api(
+    admin,
+    '/process/effectRuns/999999999999/retry',
+    {},
+  );
+  expect(missing.status).toBe(404);
+  expect(missing.body.error?.reason).toBe('RUN_NOT_FOUND');
   const audit = await auditRows(connection, 'B', b);
   expect(audit.map((row) => row.action)).toContain('process.runRetry');
   followUpProbe.reset();

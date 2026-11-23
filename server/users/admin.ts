@@ -87,6 +87,23 @@ const GUARD_MESSAGES: Record<UserGuardReason, string> = {
     'Only a system administrator can change a system administrator account.',
 };
 
+/** Who holds an email address or a username; `deleted` when the account was deleted (its identity stays reserved). */
+export interface AccountHolder {
+  readonly id: string;
+  readonly name: string;
+  readonly deleted: boolean;
+}
+
+/** One signed-in session of an account, as the Users page lists it; never its token. */
+export interface AccountSession {
+  readonly id: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly expiresAt: string;
+  readonly ipAddress: string | null;
+  readonly userAgent: string | null;
+}
+
 export class UserAdminService {
   constructor(
     private readonly database: DatabaseManager,
@@ -114,6 +131,69 @@ export class UserAdminService {
       )
         ids.add(row.subject.id);
     return ids;
+  }
+
+  /** Who holds an address or a username already, deleted accounts included (their identity stays reserved). */
+  async holderOf(
+    field: 'email' | 'username',
+    value: string,
+    excludeUserId?: string,
+  ): Promise<AccountHolder | undefined> {
+    let select = this.database
+      .connection()
+      .query.selectFrom('user')
+      .select(['id', 'name', 'deletedAt'])
+      .where(field, '=', value.trim().toLowerCase());
+    if (excludeUserId) select = select.where('id', '!=', excludeUserId);
+    const row = await select.executeTakeFirst<{
+      id: string;
+      name: string;
+      deletedAt: unknown;
+    }>();
+    return row
+      ? {
+          id: row.id,
+          name: row.name,
+          deleted: row.deletedAt !== null && row.deletedAt !== undefined,
+        }
+      : undefined;
+  }
+
+  /** The sessions of `userId` that have not expired, most recently used first, at most 100. */
+  async activeSessions(userId: string): Promise<AccountSession[]> {
+    const iso = (value: unknown) =>
+      (value instanceof Date ? value : new Date(String(value))).toISOString();
+    const rows = await this.database
+      .connection()
+      .query.selectFrom('session')
+      .select([
+        'id',
+        'createdAt',
+        'updatedAt',
+        'expiresAt',
+        'ipAddress',
+        'userAgent',
+      ])
+      .where('userId', '=', userId)
+      .where('expiresAt', '>', new Date())
+      .orderBy('updatedAt', 'desc')
+      .limit(100)
+      .execute<{
+        id: string;
+        createdAt: unknown;
+        updatedAt: unknown;
+        expiresAt: unknown;
+        ipAddress: string | null;
+        userAgent: string | null;
+      }>();
+    return rows.map((row) => ({
+      id: row.id,
+      createdAt: iso(row.createdAt),
+      updatedAt: iso(row.updatedAt),
+      expiresAt: iso(row.expiresAt),
+      ipAddress: row.ipAddress ?? null,
+      userAgent: row.userAgent ?? null,
+    }));
   }
 
   /** Whether `userId` is a system administrator (holds an unrestricted role directly). */

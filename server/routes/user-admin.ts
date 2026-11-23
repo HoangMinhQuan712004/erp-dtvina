@@ -138,12 +138,6 @@ const Deletions = z.array(
   }),
 );
 
-interface Holder {
-  readonly id: string;
-  readonly name: string;
-  readonly deleted: boolean;
-}
-
 export const userAdminRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
     const router = new Hono();
@@ -181,30 +175,11 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
     };
 
     /** Who holds an address or a username already, deleted accounts included (their identity stays reserved). */
-    const holderOf = async (
+    const holderOf = (
       field: 'email' | 'username',
       value: string,
       excludeUserId?: string,
-    ): Promise<Holder | undefined> => {
-      let select = database
-        .connection()
-        .query.selectFrom('user')
-        .select(['id', 'name', 'deletedAt'])
-        .where(field, '=', value.trim().toLowerCase());
-      if (excludeUserId) select = select.where('id', '!=', excludeUserId);
-      const row = await select.executeTakeFirst<{
-        id: string;
-        name: string;
-        deletedAt: unknown;
-      }>();
-      return row
-        ? {
-            id: row.id,
-            name: row.name,
-            deleted: row.deletedAt !== null && row.deletedAt !== undefined,
-          }
-        : undefined;
-    };
+    ) => admin().holderOf(field, value, excludeUserId);
 
     /**
      * F7: duplicates and the password rule, as field violations. The holder's name is told only to a caller who may
@@ -543,44 +518,7 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
             domain: 'users',
             message: `No user ${target}.`,
           });
-        const iso = (value: unknown) =>
-          (value instanceof Date
-            ? value
-            : new Date(String(value))
-          ).toISOString();
-        const rows = await database
-          .connection()
-          .query.selectFrom('session')
-          .select([
-            'id',
-            'createdAt',
-            'updatedAt',
-            'expiresAt',
-            'ipAddress',
-            'userAgent',
-          ])
-          .where('userId', '=', target)
-          .where('expiresAt', '>', new Date())
-          .orderBy('updatedAt', 'desc')
-          .limit(100)
-          .execute<{
-            id: string;
-            createdAt: unknown;
-            updatedAt: unknown;
-            expiresAt: unknown;
-            ipAddress: string | null;
-            userAgent: string | null;
-          }>();
-        return context.json({
-          data: rows.map((row) => ({
-            id: row.id,
-            createdAt: iso(row.createdAt),
-            updatedAt: iso(row.updatedAt),
-            expiresAt: iso(row.expiresAt),
-            ipAddress: row.ipAddress ?? null,
-            userAgent: row.userAgent ?? null,
-          })),
-        });
+        return context.json({ data: await admin().activeSessions(target) });
       },
     );
 

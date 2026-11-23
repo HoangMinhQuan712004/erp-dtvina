@@ -41,10 +41,6 @@ type ProcessAction = (typeof PROCESS_SETTINGS.actions)[number];
 const authzOf = (context: Context) =>
   (context.var as unknown as { authz: AuthorizationContext }).authz;
 
-const EFFECT_RUNS = 'lifecycleEffectRuns';
-/** A run that will not run again by itself: someone looks at it and runs it again. */
-const STUCK = ['failed', 'dead'];
-
 const PARAMETER_STATUS = {
   DOC_TYPE_NOT_FOUND: 'NOT_FOUND',
   PARAMETER_NOT_FOUND: 'INVALID_ARGUMENT',
@@ -168,10 +164,6 @@ export const processRoutes: AppApiRouteContribution<Application> =
         throw notFound(`There is no document type ${key}.`);
       return type;
     };
-    const lifecycles = (type: DocumentType) =>
-      type.processModel.versions.map((version) =>
-        lifecycleNameOf(type.key, version.version),
-      );
 
     router.use('/process/*', auth.required(), authz.middleware());
 
@@ -401,25 +393,9 @@ export const processRoutes: AppApiRouteContribution<Application> =
         const { type: key } = context.req.valid('param');
         const query = context.req.valid('query');
         const type = documentType(key);
-        const connection = app.container
-          .resolve(databaseManagerToken)
-          .connection();
-        const names = lifecycles(type);
-        let ids: string[] | undefined;
-        if (query.failed === 'true') {
-          const rows = await connection.query
-            .selectFrom(EFFECT_RUNS)
-            .select(['recordId'])
-            .where('lifecycle', 'in', names)
-            .where('status', 'in', STUCK)
-            .orderBy('id', 'desc')
-            .limit(1000)
-            .execute<{ recordId: string }>();
-          ids = [...new Set(rows.map((row) => String(row.recordId)))].slice(
-            0,
-            200,
-          );
-        }
+        const runs = engine().effectRuns;
+        const ids =
+          query.failed === 'true' ? await runs.stuckRecordIds(type) : undefined;
         const status =
           query.pendingApproval === 'true' ? 'review' : query.status;
         const page = await translate(() =>
@@ -434,20 +410,10 @@ export const processRoutes: AppApiRouteContribution<Application> =
             offset: query.offset ?? 0,
           }),
         );
-        const pageIds = page.items.map((item) => String(item.id));
-        const failed = new Map<string, number>();
-        if (pageIds.length)
-          for (const row of await connection.query
-            .selectFrom(EFFECT_RUNS)
-            .select(['recordId'])
-            .where('lifecycle', 'in', names)
-            .where('recordId', 'in', pageIds)
-            .where('status', 'in', STUCK)
-            .execute<{ recordId: string }>())
-            failed.set(
-              String(row.recordId),
-              (failed.get(String(row.recordId)) ?? 0) + 1,
-            );
+        const failed = await runs.stuckCounts(
+          type,
+          page.items.map((item) => String(item.id)),
+        );
         return context.json({
           data: {
             ...page,
@@ -504,24 +470,11 @@ export const processRoutes: AppApiRouteContribution<Application> =
         const { runId } = context.req.valid('param');
         const caller = callerOf(context);
         const process = engine();
-        const connection = app.container
-          .resolve(databaseManagerToken)
-          .connection();
-        const run = await connection.query
-          .selectFrom(EFFECT_RUNS)
-          .select(['id', 'lifecycle', 'recordId', 'effect', 'status'])
-          .where('id', '=', runId)
-          .executeTakeFirst<{
-            id: string;
-            lifecycle: string;
-            recordId: string;
-            effect: string;
-            status: string;
-          }>();
+        const run = await process.effectRuns.get(runId);
         const owner = run
           ? process.documentOf({
-              lifecycle: String(run.lifecycle),
-              recordId: String(run.recordId),
+              lifecycle: run.lifecycle,
+              recordId: run.recordId,
             })
           : undefined;
         if (!run || !owner)
@@ -535,14 +488,14 @@ export const processRoutes: AppApiRouteContribution<Application> =
         const record = await translate(() =>
           documents().get(caller, owner.type.key, owner.id),
         );
-        if (!STUCK.includes(String(run.status)))
+        if (!process.effectRuns.isStuck(run.status))
           throw new ApiError({
             status: 'FAILED_PRECONDITION',
             reason: 'RUN_NOT_FAILED',
             domain: 'process',
             message: 'Only a follow-up action that failed runs again.',
           });
-        const retried = await process.runtime.retryRun(String(run.id));
+        const retried = await process.runtime.retryRun(run.id);
         await app.container.resolve(auditServiceToken).recordStandalone({
           category: 'admin',
           action: 'process.runRetry',
@@ -552,13 +505,13 @@ export const processRoutes: AppApiRouteContribution<Application> =
             ? { objectLabel: record.number }
             : {}),
           changes: {
-            details: { runId: String(run.id), effect: String(run.effect) },
+            details: { runId: run.id, effect: run.effect },
           },
         });
         return context.json({
           data: {
-            id: String(run.id),
-            effect: String(run.effect),
+            id: run.id,
+            effect: run.effect,
             status: retried?.status ?? 'queued',
             attempts: retried?.attempts ?? null,
           },

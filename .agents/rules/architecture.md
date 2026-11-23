@@ -56,7 +56,7 @@ A request goes route → service → Repository or QueryAdapter.
   [server routes](../skills/nocobase-app-development/references/server-routes.md).
 - **Service** (`server/<module>/service.ts`, registered by `server/providers/<module>.ts`, listed in
   `server/providers/index.ts:19-36`): owns the domain logic, the transaction, the audit row and the notices. A route
-  never opens a transaction or builds SQL itself (section 13 lists the places that still do).
+  never opens a transaction or builds SQL itself.
 - **Data access**: Repository with `withPolicy` for anything scoped by permissions (**Now**:
   `server/documents/service.ts:971`); QueryAdapter (`connection.query`) or knex for counters, locks and bulk statements
   inside the service. See
@@ -68,28 +68,33 @@ or a new cycle, is a design change to raise with the coordinator first. Notifica
 [notification-templates.md](notification-templates.md); record attachments live in `server/documents/attachments.ts`
 and follow [files.md](files.md).
 
-| Module        | Code                                           | Rules                                     | Calls                                   |
-| ------------- | ---------------------------------------------- | ----------------------------------------- | --------------------------------------- |
-| audit         | `server/audit/`                                | [audit](audit.md)                         | telemetry                               |
-| organization  | `server/organization/`                         | [organization](organization.md)           | shared, telemetry                       |
-| numbering     | `server/numbering/`                            | [numbering](numbering.md)                 | audit                                   |
-| documents     | `server/documents/`                            | [documents](documents.md)                 | audit, numbering, organization, process |
-| process       | `server/process/`                              | [process](process.md)                     | audit, documents                        |
-| approval      | `server/approval/`                             | [approval](approval.md)                   | audit, documents, organization          |
-| assignment    | `server/assignment/`                           | [assignment](assignment.md)               | approval, documents, organization       |
-| record-page   | `server/record-page/`                          | [record-page](record-page.md)             | approval, audit, documents              |
-| import-export | `server/excel/`                                | [import-export](import-export.md)         | audit, documents, telemetry             |
-| notifications | `server/notification-settings/`, `*/notify.ts` | [notifications](notifications.md)         | none                                    |
-| files         | `server/shared/file-transfer.ts`               | [files](files.md)                         | none                                    |
-| users         | `server/users/`                                | [users-permissions](users-permissions.md) | documents (search helpers), telemetry   |
-| permissions   | `server/permissions/`                          | [users-permissions](users-permissions.md) | documents, organization                 |
+| Module        | Code                                           | Rules                                     | Calls                                                      |
+| ------------- | ---------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------- |
+| audit         | `server/audit/`                                | [audit](audit.md)                         | telemetry                                                  |
+| organization  | `server/organization/`                         | [organization](organization.md)           | shared, telemetry                                          |
+| numbering     | `server/numbering/`                            | [numbering](numbering.md)                 | none                                                       |
+| documents     | `server/documents/`                            | [documents](documents.md)                 | audit, numbering, organization, process, telemetry         |
+| process       | `server/process/`                              | [process](process.md)                     | documents                                                  |
+| approval      | `server/approval/`                             | [approval](approval.md)                   | audit, documents, organization                             |
+| assignment    | `server/assignment/`                           | [assignment](assignment.md)               | approval, documents, organization                          |
+| record-page   | `server/record-page/`                          | [record-page](record-page.md)             | approval, documents                                        |
+| import-export | `server/excel/`                                | [import-export](import-export.md)         | audit, documents, telemetry                                |
+| notifications | `server/notification-settings/`, `*/notify.ts` | [notifications](notifications.md)         | none                                                       |
+| files         | `server/shared/file-transfer.ts`               | [files](files.md)                         | none                                                       |
+| users         | `server/users/`                                | [users-permissions](users-permissions.md) | documents (search helpers), organization (tree), telemetry |
+| permissions   | `server/permissions/`                          | [users-permissions](users-permissions.md) | documents, organization, users                             |
 
-`documents` and `process` import each other (`server/documents/service.ts:31`, `server/process/documents.ts:13-18`);
-that cycle exists, do not add another. Several modules import constants from providers (`APP_NAMESPACE`, `appText`
-from `server/providers/audit.ts`, for example `server/approval/notify.ts:14`; `ORG_SUBJECTS` in
-`server/permissions/service.ts:38`): an existing reverse edge, not a pattern to extend. The organisation tree is read
-only through `OrganizationService` and the pure functions of `server/organization/tree.ts`, never by querying its
-tables ([organization.md](organization.md), "Reading the tree").
+`documents` and `process` import each other, and one pair of files forms a runtime cycle: `server/documents/service.ts`
+constructs `DocumentProcess` from `server/process/documents.ts`, which takes `DocumentError` and `coerce` back from
+`server/documents/service.ts`. The other edges (`documents/registry.ts` → `process/declaration.ts`,
+`process/engine.ts` → `documents/registry.ts`) close no loop. Do not add another. The planned fix moves
+`DocumentError`, `coerce` and the line input types into a module of their own under `server/documents/` that imports
+only types, re-exported by `service.ts`, so `server/process/documents.ts` no longer imports the service.
+Several modules import constants from providers (`APP_NAMESPACE`, `appText` from `server/providers/audit.ts`, for
+example `server/approval/notify.ts:14`; `ORG_SUBJECTS` in `server/permissions/service.ts:38`): an existing reverse
+edge, not a pattern to extend. The organisation tree is read only through `OrganizationService` and the pure
+functions of `server/organization/tree.ts`, never by querying its tables ([organization.md](organization.md), "Reading
+the tree").
 
 ### Client
 
@@ -313,7 +318,7 @@ Do not copy these patterns; each has a Target or is reported here for the coordi
   `server/record-page/comments.ts:255,360`);
   the approval resend can loop forever on an idempotency conflict (Target B1a).
 - Sessions, verification values and Better Auth's rate counter live in per-process memory; every process uses snowflake
-  worker 0, and the env description in `server/config/snowflake.ts:15` says "0 to 1023" (#2, D1, D3).
+  worker 0 (the worker id has 5 bits, 0 to 31) (#2, D1, D3).
 - One default pool of 10 serves everything (#3, D6); Excel runs one task at a time per process (#4, B3).
 - Global search runs every type at once with `Promise.all` (`server/documents/global-search.ts:170`), its 500 ms
   clock starting before a connection is taken (#5, B4).
@@ -324,11 +329,10 @@ Do not copy these patterns; each has a Target or is reported here for the coordi
 - `DataTable` renders rows inline without memoised row components (`client/components/data-table/data-table.tsx:1116`)
   (#10, C1); Excel history polls every 2 s in a hidden tab (`client/pages/excel/history.tsx:233`, P1).
 - Two rate limiters count per process (section 7, D9); sweeps handle 500 items per minute (B5).
-- Routes that query the database themselves instead of through a service: `server/routes/process.ts:411,441,511`
-  (`selectFrom(EFFECT_RUNS)`), `server/routes/user-admin.ts:191,553`.
 - Custom write routes for documents, approvals and work (`server/routes/documents.ts:480` and others) do not join the
   submission receipt; only comments and notification settings call `executeIdempotentMutation`.
-- The import cycle `documents` ↔ `process` and domain modules importing constants from `server/providers/` (section 3).
+- The import cycle `server/documents/service.ts` ↔ `server/process/documents.ts` and domain modules importing constants
+  from `server/providers/` (section 3).
 
 ## 14. Checklist for a new feature
 

@@ -90,10 +90,12 @@ compose` dừng và nêu tên biến. Chạy bộ thu ngoài compose thì không
   `devDependencies`; giai đoạn 3 mới chuyển sang `dependencies` (xem dưới).
 - **Proxy tin cậy:** không làm ở giai đoạn này vì app-server không có khái niệm đó; làm ở giai đoạn 3 cùng việc lấy IP
   cho nhật ký (biến `TRUSTED_PROXIES`).
-- **Manifest:** `public/manifest.webmanifest`, ba icon vuông (180, 192, 512) tạo từ logo có sẵn bằng
+- **Manifest:** `public/assets/manifest.json` (2026-11-23: chuyển từ `public/manifest.webmanifest`, vì bản build chỉ
+  gửi tệp dưới `/main/assets/`, mọi đường khác trả `index.html`, nên manifest ở gốc bị trả HTML; `pnpm dev` không lộ lỗi
+  này vì Vite gửi cả `public/`; test ở `tests/project/web-manifest.test.ts`), ba icon vuông (180, 192, 512) tạo từ logo có sẵn bằng
   `scripts/make-app-icons.mjs` (máy không có công cụ xử lý ảnh nên viết script chỉ dùng thư viện có sẵn của Node).
-  Đường dẫn trong manifest để tương đối nên chạy được dưới `/main`; đã kiểm `pnpm dev` trả manifest đúng kiểu và HTML
-  trỏ đúng `/main/manifest.webmanifest`. Tên hiển thị tạm là "ERP"; đổi khi có tên sản phẩm.
+  Đường dẫn trong manifest để tương đối nên chạy được dưới `/main` (`start_url`, `scope` là `../`, tức gốc app nhìn từ
+  `/assets/`). Tên hiển thị tạm là "ERP"; đổi khi có tên sản phẩm.
 
 ## Giai đoạn 3. Nhật ký hệ thống
 

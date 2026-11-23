@@ -157,8 +157,9 @@ const LEGACY_PRESETS: Readonly<Record<string, readonly FilterCondition[]>> = {
 
 /**
  * The audit trail (docs/design/audit.md, "Giao diện", version 2): the toolbar of every list (subsystem / module,
- * search, time range, actor and the "Filter" popover, plus two shortcuts), every column sorted from its header, and
- * the shared pagination foot driven by the server's cursors, so a deep page costs what the first one does.
+ * search, time range, actor and the "Filter" popover; the shortcuts were dropped on 2026-11-22), every column sorted
+ * from its header, and the shared pagination foot driven by the server's cursors, so a deep page costs what the first
+ * one does.
  */
 export default function AuditEventsPage(): ReactElement {
   const labels = useAuditLabels();
