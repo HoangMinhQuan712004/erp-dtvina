@@ -23,7 +23,9 @@ import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 
 import { useUserPermission } from '../hooks.js';
+import { useRoles } from '../permissions/data.js';
 import { RolePicker } from '../permissions/role-assign.js';
+import { UnitsField, type UnitChoice } from '../permissions/role-units.js';
 import { useUndoableChange } from '../permissions/undo-change.js';
 import { SettingsError, SettingsLoading } from '../shared.js';
 import {
@@ -361,8 +363,12 @@ export function BulkRoleDialog({
   const change = useUndoableChange();
   const id = useId();
   const [role, setRole] = useState<string | null>(null);
+  // "Tại đơn vị" for the people who receive the role here (access-redesign.md, "Người dùng"); empty: every unit.
+  const [units, setUnits] = useState<UnitChoice[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const summaries = useRoles();
+  const summary = summaries.data?.data?.find((item) => item.key === role);
   const choices = roles.options
     .filter((option) =>
       mode === 'add' ? option.assignable !== false : option.removable !== false,
@@ -373,15 +379,26 @@ export function BulkRoleDialog({
     }));
   const close = (changed: boolean) => {
     setRole(null);
+    setUnits([]);
     setError(undefined);
     onClose(changed);
   };
-  const send = async (key: string, field: 'add' | 'remove', ids: string[]) => {
+  const send = async (
+    key: string,
+    field: 'add' | 'remove',
+    ids: string[],
+    at: readonly string[] = [],
+  ) => {
     for (const part of chunk(ids, 500))
       await api.request({
         path: `erp/permissions/roles/${encodeURIComponent(key)}/users`,
         method: 'POST',
-        json: { [field]: part },
+        json: {
+          [field]:
+            field === 'add' && at.length
+              ? part.map((userId) => ({ userId, units: at }))
+              : part,
+        },
       });
   };
   const save = async () => {
@@ -408,7 +425,13 @@ export function BulkRoleDialog({
         return;
       }
       await change({
-        apply: () => send(role, mode, moved),
+        apply: () =>
+          send(
+            role,
+            mode,
+            moved,
+            units.map((unit) => unit.id),
+          ),
         undo: () => send(role, mode === 'add' ? 'remove' : 'add', moved),
         title: t(
           mode === 'add'
@@ -425,6 +448,7 @@ export function BulkRoleDialog({
           }),
       });
       setRole(null);
+      setUnits([]);
     } catch (next) {
       setError(next);
     } finally {
@@ -479,6 +503,19 @@ export function BulkRoleDialog({
               />
             </div>
           )}
+          {mode === 'add' && role && !summary?.unrestricted ? (
+            <div className='flex flex-col gap-1'>
+              <UnitsField
+                value={units}
+                onChange={setUnits}
+                disabled={busy}
+                unitScoped={summary?.unitScoped}
+              />
+              <p className='text-xs text-muted-foreground'>
+                {t('permissionAdmin.units.bulkHint')}
+              </p>
+            </div>
+          ) : null}
           {error ? <SettingsError error={error} inline /> : null}
         </div>
         <DialogFooter>

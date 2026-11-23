@@ -65,12 +65,18 @@ export function useActionLabel() {
   };
 }
 
+/** "Cách nhận" in words (access-redesign.md, Từ ngữ): Trực tiếp tại Phòng A, Qua đơn vị Phòng 1, Là trưởng Phòng 2… */
 export function useViaLabel() {
   const { t } = useTranslation();
-  return (via: AssignmentVia): string =>
-    via.kind === 'unit'
-      ? t('permissionAdmin.via.unit', { unit: via.unitTitle })
+  return (via: AssignmentVia): string => {
+    if (via.kind === 'unit')
+      return t('permissionAdmin.via.unit', { unit: via.unitTitle });
+    if (via.kind === 'everyone') return t('permissionAdmin.via.everyone');
+    const units = (via.units ?? []).map((unit) => unit.title).join(', ');
+    return units
+      ? t(`permissionAdmin.via.${via.kind}At`, { units })
       : t(`permissionAdmin.via.${via.kind}`);
+  };
 }
 
 export interface AdminItem {

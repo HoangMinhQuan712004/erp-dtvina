@@ -129,6 +129,8 @@ export interface WorkStep {
   readonly targetRule: TargetRule;
   readonly targetUnitId: string | null;
   readonly targetUnitTitle: string | null;
+  /** How the fixed unit takes work; null without a fixed unit or for one that no longer exists. */
+  readonly targetUnitIntake?: IntakeMode | null;
   readonly targetField: string | null;
   readonly dispatchDueHours: number | null;
   readonly workDueHours: number | null;

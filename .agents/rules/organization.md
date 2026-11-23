@@ -84,21 +84,39 @@ field carry `fieldViolations[].field`.
 - Settings item `org.units` (read, update) guards `/api/org/...` and the page `/settings/organization`.
 - Role subjects: `org.unit` (members of the unit and of every unit below), `org.head` and `org.deputy` (fixed `*`).
   They resolve from the snapshot on each request, so an appointment takes effect from the next request.
-- The unit's Roles tab reads `GET /api/erp/permissions/units/:unitId/roles` with `R` alone
-  (`{held: [{key, title, tone, everyone}], assignable}`); `assignable` is filled only for holders of the Users action
-  `user:*` `assign-role` ("Người dùng: gán vai trò"), never the Roles permission. The old writes `PUT`/`DELETE
-…/roles/:key` (through `PermissionService.changeUnitRole`, same shape, 403 `ROLE_PROTECTED` for an unrestricted
-  role, 400 `UNIT_NOT_FOUND`) are deprecated: the redesigned page gives roles from the role side, and they are removed
-  together with `client/pages/settings/organization/unit-roles.tsx`. Tests: `tests/server/unit-roles-audit-lookups.test.ts`.
+- A unit's Tổng quan reads `GET /api/erp/permissions/units/:unitId/roles` with `R` alone
+  (`{held: [{key, title, tone, everyone}], assignable}`) and shows `held` read-only, each role linked to Vai trò ›
+  Người nhận where it is given. The unit Roles tab and `unit-roles.tsx` are gone (2026-11-23): no client calls the
+  deprecated writes `PUT`/`DELETE …/units/:unitId/roles/:key` any more, so the server can remove them. Tests:
+  `tests/server/unit-roles-audit-lookups.test.ts`.
 - Roles held "tại đơn vị" (users-permissions.md) live in `server/organization/role-units.ts` because the documents
   module reads them for "Cùng đơn vị" and may depend on organisation but not on permissions. `unitsWithin(snapshot,
 ids)` (tree.ts) turns the stored units into the effective units and everything effective below them.
 - The unit's "Nhận việc" tab lists the steps that send work to it: `GET /api/work/units/:unitId/steps` (assignment.md).
 
+## Client pages (access-redesign.md, 2026-11-23)
+
+- `client/pages/settings/organization/`: tabs of a unit are `overview`, `members`, `work` (`DETAIL_TABS`); there is no
+  Roles tab. The unit form (`unit-form.tsx`) has Tên, Mã, Trực thuộc, Màu only: heads and deputies are set in Thành viên.
+- Thành viên (`unit-members.tsx`) is the one place that answers who is here and in which position: a Vị trí column
+  (Trưởng, Phó, Điều phối, Thành viên), rows for a head, deputy or dispatcher who is not a member (marked "không là
+  thành viên"), and a row menu Đặt làm trưởng (asks when it replaces a head), Thêm làm phó, Thêm làm người điều phối,
+  Bỏ vị trí. Head and deputies are written with `PATCH /api/org/units/:id {headId, deputyIds}`; dispatchers with
+  `GET` then `PUT /api/work/units/:id/intake`, keeping the mode and its people. Each change saves at once and its toast
+  offers Hoàn tác, which writes back the previous head/deputies or dispatchers.
+- Membership (add, primary unit, job title, leave) goes through `useMembershipEditor` in `membership.tsx`, shared with
+  the profile's Đơn vị tab (`user-admin/units-tab.tsx`), which shows head and deputy as labels with "Sửa ở Tổ chức".
+  Undo after leaving puts back the primary unit and the job title.
+- Tổng quan (`unit-overview.tsx`): added dispatchers, the roles the unit gives and the intake mode, all read-only with
+  links to where they change. Nhận việc (`unit-intake.tsx`) lists dispatchers read-only ("Sửa ở Thành viên") and the
+  steps that send work to the unit (`StepsHere`), linked to Quy trình when the viewer may read processes.
+- Undo toasts use `useUndoableChange` (`client/pages/settings/permissions/undo-change.ts`).
+
 ## Tests
 
 `tests/server/organization-tree.test.ts` (the Phòng 1–5 example), `tests/server/organization.test.ts` (routes,
 inheritance, cache read counts), `tests/database/organization-migration.test.ts`,
-`tests/client/organization-page.test.tsx`, `tests/server/admin-review-org.test.ts` (codes, head ≠ deputy, move, units of a person,
+`tests/client/organization-page.test.tsx` (positions, undo, read-only dispatchers, steps, no Roles tab),
+`tests/server/admin-review-org.test.ts` (codes, head ≠ deputy, move, units of a person,
 deletion policy), `tests/database/admin-review-migration.test.ts`, `tests/server/organization-tone-counts.test.ts` (tone,
 people counted once, a branch's members), `tests/database/org-unit-tone-migration.test.ts`.

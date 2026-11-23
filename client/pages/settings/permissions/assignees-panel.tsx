@@ -1,4 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useEffect,
@@ -10,38 +11,27 @@ import {
   type ReactNode,
 } from 'react';
 
-import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription } from '#components/ui/alert';
-import { Button } from '#components/ui/button';
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxTrigger,
-} from '#components/ui/combobox';
 import { Label } from '#components/ui/label';
 import { Switch } from '#components/ui/switch';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '#components/ui/table';
 
 import { useSettingsData } from '../hooks.js';
 import { UserPicker } from '../organization/user-picker.js';
 import { SettingsError, SettingsLoading } from '../shared.js';
-import { rolePath, useViaLabel } from './data.js';
-import { errorKey, type RoleAssignments } from './model.js';
+import { rolePath } from './data.js';
+import {
+  errorKey,
+  type EveryoneSource,
+  type RoleAssignments,
+  type UnitRef,
+} from './model.js';
+import { RecipientsTable } from './recipients-table.js';
 import { AssignmentList, type AssignmentItem } from './role-assign.js';
+import { HeldAt, UnitPicker, UnitsDialog } from './role-units.js';
 import { useUndoableChange } from './undo-change.js';
 
 const NO_USERS: readonly { id: string; name: string }[] = [];
+const NO_UNITS: readonly UnitRef[] = [];
 
 /** What `PUT …/assignments` keeps: the people, units and positions holding the role. */
 interface Holding {
@@ -52,10 +42,11 @@ interface Holding {
 }
 
 /**
- * Người nhận (access-redesign.md, "Tab Người nhận"): people, units (with every unit below), every head and every deputy,
- * and every signed-in person, each change saved at once with Hoàn tác; then Ai thực sự nhận, one row per person.
- * People use the shared assignment parts of the profile's Quyền tab. A role that skips every check is assigned only by
- * a system administrator; anyone else reads why instead of a missing-permission note.
+ * Người nhận (access-redesign.md, "Tab Người nhận"): people (each with the units it is held at, "tại đơn vị"), units
+ * (with every unit below), every head and every deputy, and every signed-in person, each change saved at once with
+ * Hoàn tác; then Ai thực sự nhận, one row per person, paged by the server. People use the shared assignment parts of
+ * the profile's Quyền tab. A role that skips every check is assigned only by a system administrator; anyone else reads
+ * why instead of a missing-permission note.
  */
 export function AssigneesPanel({
   roleKey,
@@ -73,7 +64,6 @@ export function AssigneesPanel({
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
-  const viaLabel = useViaLabel();
   const change = useUndoableChange();
   const id = useId();
   const request = useSettingsData<{ data: RoleAssignments }>(
@@ -83,10 +73,21 @@ export function AssigneesPanel({
   const units = useSettingsData<{
     data: { id: string; title: string; path: string }[];
   }>('erp/permissions/units', { active: editable });
+  const viewerUnrestricted = useCan('unrestricted').can;
+  const everyone = useSettingsData<{ data: EveryoneSource }>(
+    `${rolePath(roleKey)}/everyone`,
+  );
   const loaded = request.data?.data;
   const handles = useNameHandles(loaded?.users ?? NO_USERS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [unitsOf, setUnitsOf] = useState<{
+    id: string;
+    name: string;
+    units: readonly UnitRef[];
+  } | null>(null);
+  // Bumped after every change so Ai thực sự nhận reads its page again.
+  const [stamp, setStamp] = useState(0);
   // The latest answer, so a change and its Hoàn tác start from what is stored now rather than from an older render.
   const latestRef = useRef(loaded);
   useEffect(() => {
@@ -99,6 +100,8 @@ export function AssigneesPanel({
 
   const done = () => {
     request.reload();
+    everyone.reload();
+    setStamp((value) => value + 1);
     onSaved();
   };
   const run = async (
@@ -131,6 +134,22 @@ export function AssigneesPanel({
       json,
     });
   };
+  /** One person's direct assignment at these units (empty: every unit); gives the role when they lack it. */
+  const heldAt = (userId: string, units: readonly string[]) => async () => {
+    await api.request({
+      path: `${rolePath(roleKey)}/users/${encodeURIComponent(userId)}`,
+      method: 'PUT',
+      json: { units },
+    });
+  };
+  const setEveryone = (enabled: boolean) => async () => {
+    const result = await api.request<{ data: EveryoneSource }>({
+      path: `${rolePath(roleKey)}/everyone`,
+      method: 'PUT',
+      json: { enabled },
+    });
+    everyone.replaceData({ data: result.data });
+  };
   /** Units and positions: the whole holding is written, changed from the latest answer. */
   const holding = (edit: (current: Holding) => Holding) => async () => {
     const current = latestRef.current ?? loaded;
@@ -151,13 +170,33 @@ export function AssigneesPanel({
     ...loaded.units.map((unit) => [unit.id, unit.title] as const),
     ...(units.data?.data ?? []).map((unit) => [unit.id, unit.path] as const),
   ]);
+  // Units narrow nothing on a role that skips every check (the server refuses them there).
+  const unitsEditable = editable && !loaded.unrestricted;
   const personItems: AssignmentItem[] = loaded.users.map((user) => ({
     id: user.id,
     kind: 'person',
     title: user.name,
     secondary: handles[user.id],
     direct: true,
+    badge: user.disabled ? t('permissionAdmin.users.disabled') : undefined,
+    detail: loaded.unrestricted ? undefined : (
+      <HeldAt
+        units={user.units ?? NO_UNITS}
+        name={user.name}
+        onEdit={
+          unitsEditable
+            ? () =>
+                setUnitsOf({
+                  id: user.id,
+                  name: user.name,
+                  units: user.units ?? NO_UNITS,
+                })
+            : undefined
+        }
+      />
+    ),
   }));
+  const source = everyone.data?.data;
   const unitItems: AssignmentItem[] = loaded.units.map((unit) => ({
     id: unit.id,
     kind: 'unit',
@@ -231,7 +270,14 @@ export function AssigneesPanel({
           onRemove={(item) =>
             void run(
               people({ remove: [item.id] }),
-              people({ add: [item.id] }),
+              // Hoàn tác gives the role back at the units it was held at.
+              heldAt(
+                item.id,
+                (
+                  loaded.users.find((user) => user.id === item.id)?.units ??
+                  NO_UNITS
+                ).map((unit) => unit.id),
+              ),
               t('permissionAdmin.assign.removed', {
                 role: roleName,
                 name: item.title,
@@ -343,21 +389,59 @@ export function AssigneesPanel({
         ))}
       </Part>
 
-      {/* Mọi người đã đăng nhập (access-redesign.md, Mô hình 2): always shown, on or off. Changing it waits for the
-          server's route; only a system administrator will be offered it. */}
+      {/* Mọi người đã đăng nhập (access-redesign.md, Mô hình 2): always shown, on or off; only a system administrator
+          changes it (the answer's `editable`). */}
       <Part title={t('permissionAdmin.assignees.everyoneTitle')}>
-        <div className='flex flex-wrap items-center gap-2 text-sm'>
-          <StatusBadge tone={loaded.everyone ? 'success' : 'neutral'} size='sm'>
-            {t(
-              loaded.everyone
-                ? 'permissionAdmin.assignees.everyoneOn'
-                : 'permissionAdmin.assignees.everyoneOff',
+        {everyone.error ? (
+          <SettingsError
+            error={everyone.error}
+            retry={everyone.reload}
+            inline
+          />
+        ) : source ? (
+          <>
+            <div className='flex min-h-11 items-center gap-2 md:min-h-8'>
+              <Switch
+                id={`${id}-everyone`}
+                checked={source.enabled}
+                disabled={!source.editable || busy}
+                onCheckedChange={(checked) =>
+                  void run(
+                    setEveryone(checked),
+                    setEveryone(!checked),
+                    t(
+                      checked
+                        ? 'permissionAdmin.assign.everyoneOn'
+                        : 'permissionAdmin.assign.everyoneOff',
+                      { role: roleName },
+                    ),
+                    t('permissionAdmin.assign.undone'),
+                  )
+                }
+              />
+              <Label htmlFor={`${id}-everyone`} className='font-normal'>
+                {t('permissionAdmin.assignees.everyoneSwitch')}
+              </Label>
+            </div>
+            <p className='text-sm text-muted-foreground'>
+              {t('permissionAdmin.assignees.everyoneHint', {
+                count: source.recipientCount,
+              })}
+            </p>
+            {source.editable ? null : (
+              <p className='text-sm text-muted-foreground'>
+                {t(
+                  // A system administrator who still cannot change it is looking at a role the system manages.
+                  loaded.unrestricted || viewerUnrestricted
+                    ? 'permissionAdmin.assignees.everyoneProtected'
+                    : 'permissionAdmin.assignees.everyoneOnlyAdmin',
+                )}
+              </p>
             )}
-          </StatusBadge>
-          <span className='text-muted-foreground'>
-            {t('permissionAdmin.assignees.everyoneOnlyAdmin')}
-          </span>
-        </div>
+          </>
+        ) : (
+          <SettingsLoading />
+        )}
       </Part>
 
       <Part
@@ -365,39 +449,36 @@ export function AssigneesPanel({
           count: loaded.recipientCount,
         })}
       >
-        {loaded.recipients.length < loaded.recipientCount ? (
-          <p className='text-sm text-muted-foreground'>
-            {t('permissionAdmin.assignees.recipientsCapped', {
-              shown: loaded.recipients.length,
-              count: loaded.recipientCount,
-            })}
-          </p>
-        ) : null}
-        {loaded.recipients.length ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('permissionAdmin.assignees.person')}</TableHead>
-                <TableHead>{t('permissionAdmin.assignees.source')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loaded.recipients.map((person) => (
-                <TableRow key={person.userId}>
-                  <TableCell>{person.name}</TableCell>
-                  <TableCell className='whitespace-normal'>
-                    {person.via.map(viaLabel).join(', ')}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : (
-          <p className='text-sm text-muted-foreground'>
-            {t('permissionAdmin.assignees.noRecipients')}
-          </p>
-        )}
+        <RecipientsTable roleKey={roleKey} stamp={stamp} />
       </Part>
+      {unitsOf ? (
+        <UnitsDialog
+          open
+          roleName={roleName}
+          personName={unitsOf.name}
+          userId={unitsOf.id}
+          units={unitsOf.units}
+          unitScoped={loaded.unitScoped}
+          onClose={() => setUnitsOf(null)}
+          onSave={async (next) => {
+            const before = unitsOf.units.map((unit) => unit.id);
+            await change({
+              apply: heldAt(
+                unitsOf.id,
+                next.map((unit) => unit.id),
+              ),
+              undo: heldAt(unitsOf.id, before),
+              title: t('permissionAdmin.assign.unitsSaved', {
+                role: roleName,
+                name: unitsOf.name,
+              }),
+              undone: t('permissionAdmin.assign.undone'),
+              onDone: done,
+              onUndoError: setError,
+            });
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -417,62 +498,6 @@ function Part({
       {hint ? <p className='text-sm text-muted-foreground'>{hint}</p> : null}
       {children}
     </section>
-  );
-}
-
-/** Adds one unit: picking it saves at once. */
-function UnitPicker({
-  options,
-  disabled,
-  onPick,
-}: {
-  readonly options: readonly { id: string; title: string; path: string }[];
-  readonly disabled: boolean;
-  readonly onPick: (unit: { id: string; title: string; path: string }) => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const byId = new Map(options.map((unit) => [unit.id, unit]));
-  return (
-    <Combobox
-      items={options.map((unit) => unit.id)}
-      itemToStringLabel={(unit: string) => byId.get(unit)?.path ?? unit}
-      value={null}
-      disabled={disabled}
-      onValueChange={(next: string | null) => {
-        const unit = next ? byId.get(next) : undefined;
-        if (unit) onPick(unit);
-      }}
-    >
-      <ComboboxTrigger
-        aria-label={t('permissionAdmin.assignees.pickUnits')}
-        disabled={disabled}
-        render={
-          <Button
-            variant='outline'
-            className='w-full justify-between font-normal sm:w-80'
-          />
-        }
-      >
-        <span className='min-w-0 truncate text-muted-foreground'>
-          {t('permissionAdmin.assignees.pickUnits')}
-        </span>
-      </ComboboxTrigger>
-      <ComboboxContent>
-        <ComboboxInput
-          aria-label={t('permissionAdmin.assignees.searchUnits')}
-          placeholder={t('permissionAdmin.assignees.searchUnits')}
-          showTrigger={false}
-        />
-        <ComboboxEmpty>{t('org.picker.empty')}</ComboboxEmpty>
-        <ComboboxList>
-          {(unit: string) => (
-            <ComboboxItem key={unit} value={unit}>
-              {byId.get(unit)?.path ?? unit}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
   );
 }
 

@@ -71,7 +71,12 @@ export interface RoleSummary {
   /** The identity tone picked for the role, or null (or absent) to hash it from the key. */
   readonly tone?: string | null;
   readonly revision: string | null;
+  /** Assignment rows (people, units, positions, everyone). */
   readonly assignments: number;
+  /** Distinct enabled people who receive the role by any way: every "người nhận" count. */
+  readonly recipientCount: number;
+  /** The role has "Cùng đơn vị" rows, so a direct assignment's units narrow it. */
+  readonly unitScoped?: boolean;
   readonly unrestricted: boolean;
   readonly editable: boolean;
   readonly deletable: boolean;
@@ -81,29 +86,75 @@ export interface RoleDetail extends RoleSummary {
   readonly matrix: RoleMatrix;
 }
 
+/** A unit as the permission routes name it; `active` is false for a unit turned off or under one. */
+export interface UnitRef {
+  readonly id: string;
+  readonly title: string;
+  readonly active: boolean;
+}
+
+/**
+ * One way a person receives a role, always in this order (users-permissions.md): direct (with the units it is held at,
+ * none for every unit), through a unit, as head or deputy (of those units), everyone.
+ */
 export type AssignmentVia =
-  | { readonly kind: 'direct' }
+  | { readonly kind: 'direct'; readonly units?: readonly UnitRef[] }
   | {
       readonly kind: 'unit';
       readonly unitId: string;
       readonly unitTitle: string;
     }
-  | { readonly kind: 'head' }
-  | { readonly kind: 'deputy' }
+  | { readonly kind: 'head'; readonly units?: readonly UnitRef[] }
+  | { readonly kind: 'deputy'; readonly units?: readonly UnitRef[] }
   | { readonly kind: 'everyone' };
 
+export interface RoleRecipient {
+  readonly userId: string;
+  readonly name: string;
+  readonly email?: string | null;
+  readonly via: readonly AssignmentVia[];
+}
+
 export interface RoleAssignments {
-  readonly users: readonly { id: string; name: string }[];
-  readonly units: readonly { id: string; title: string; active: boolean }[];
+  readonly users: readonly {
+    id: string;
+    name: string;
+    disabled?: boolean;
+    /** "Tại đơn vị" of the direct assignment; empty for every unit. */
+    units?: readonly UnitRef[];
+  }[];
+  readonly units: readonly UnitRef[];
   readonly heads: boolean;
   readonly deputies: boolean;
   readonly everyone: boolean;
-  readonly recipients: readonly {
-    userId: string;
-    name: string;
-    via: readonly AssignmentVia[];
-  }[];
+  /** The first 200 recipients; the full list pages through `…/recipients`. */
+  readonly recipients: readonly RoleRecipient[];
   readonly recipientCount: number;
+  readonly unitScoped?: boolean;
+  readonly unrestricted?: boolean;
+}
+
+/** `GET /erp/permissions/roles/:key/recipients`. */
+export interface RecipientPage {
+  readonly items: readonly RoleRecipient[];
+  readonly total: number;
+  readonly page: number;
+  readonly pageSize: number;
+}
+
+/** `GET|PUT /erp/permissions/roles/:key/everyone`. */
+export interface EveryoneSource {
+  readonly enabled: boolean;
+  readonly recipientCount: number;
+  readonly editable: boolean;
+}
+
+/** `GET|PUT|DELETE /erp/permissions/roles/:key/users/:userId`. */
+export interface UserRoleUnits {
+  readonly role: string;
+  readonly userId: string;
+  readonly assigned: boolean;
+  readonly units: readonly UnitRef[];
 }
 
 export interface TrailRow {
@@ -341,6 +392,7 @@ const KNOWN_REASONS = new Set([
   'MATRIX_INVALID',
   'USER_NOT_FOUND',
   'UNIT_NOT_FOUND',
+  'UNITS_NOT_ALLOWED',
   'DOC_NOT_FOUND',
 ]);
 

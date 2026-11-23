@@ -2233,6 +2233,12 @@ const enUS = {
       dispatchersReadOnly:
         'The head, deputies and the people added in Members take and share the work sent to the unit.',
       addedDispatcher: 'Added',
+      stepsTitle: 'Steps that send work here',
+      stepsHint:
+        'Steps whose receiver is fixed to this unit. Steps that choose the unit from a field or from the document are not listed.',
+      noSteps: 'No step sends work to this unit as a fixed receiver.',
+      stepFrom: 'From {{source}}, when {{status}}',
+      openStep: 'Open in Processes',
     },
     errors: {
       ITEM_NOT_FOUND: 'This work is not yours, or it is gone.',

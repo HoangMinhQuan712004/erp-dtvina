@@ -69,32 +69,36 @@ Mỗi phần quản trị là một quyền riêng, tích trong trang Vai trò. 
 Có quyền quản trị một phần không có nghĩa là được làm nghiệp vụ trong phần đó. Ví dụ quản lý luồng duyệt không có nghĩa
 là được duyệt.
 
-## 4. Giao diện Phân quyền
+## 4. Giao diện Vai trò
 
 Bản mẫu bấm thử (chỉ chủ dự án mở được): https://claude.ai/artifact/9rYUv6PtxSWT3U41rJQtCZ.
 
 Bản mẫu và các ví dụ trong mục này chỉ để tham khảo cách trình bày. Tên phân hệ, tên module, vai trò và người dùng trong
 đó đều là ví dụ. App sẽ có những phân hệ nào, mỗi phân hệ gồm những module nào thì chưa quyết định ở đây.
 
-Nằm ở **Cài đặt hệ thống → Phân quyền**, gồm bốn tab: Vai trò, So sánh vai trò, Người dùng, Nhật ký đổi quyền. Khi làm thì dựng
-trên trang Vai trò và trang Người dùng có sẵn của app, không viết lại từ đầu.
+Nằm ở **Cài đặt hệ thống → Vai trò** (trước gọi là Phân quyền; làm lại theo [access-redesign.md](access-redesign.md),
+2026-11-23), gồm ba tab: **Vai trò**, **So sánh**, **Lịch sử quyền**. Không còn tab Người dùng: quyền của một người xem
+và gán ở tab Quyền trong hồ sơ của người đó (mục 8).
 
 Mọi module của một phân hệ hiện cùng lúc trên một bảng và sửa được ngay trên dòng, không phải mở từng dòng. Bảng phải
 dùng được dù phân hệ có ít hay nhiều module. Bản mẫu thử với phân hệ có tới 10 module.
 
 ### Tab Vai trò
 
-**Đầu trang:** ô chọn vai trò, câu mô tả công việc của vai trò, số người đang được gán. Bên phải có các nút Vai trò mới,
-Nhân bản vai trò, Xoá. Nút Xoá bị khoá khi vai trò còn người được gán.
+**Danh sách vai trò** bên trái: tên, màu, số người nhận (đếm người thật, mọi cách nhận, chỉ tài khoản đang bật). Bộ lọc
+"Số người nhận" lọc theo đúng số đó.
 
-Bên dưới là ba tab con: Quyền, Người được gán, Lịch sử.
+**Đầu vai trò:** tên, câu mô tả công việc, mã, số người nhận; menu Sửa thông tin, Nhân bản, Xoá. Vai trò toàn quyền có
+nhãn "Toàn quyền hệ thống" và một câu: bỏ qua mọi kiểm tra quyền, chỉ quản trị hệ thống gán được.
+
+Bên dưới là ba tab con: Quyền, Người nhận, Lịch sử quyền.
 
 **Tab Quyền**, một hàng công cụ:
 
 - nút chọn phân hệ, mỗi nút ghi số module đã có quyền trên tổng số, ví dụ "Phân hệ 1 6/10". Nút tô màu cảnh báo
   của theme (token có sẵn `--status-warning`, không phải màu trạng thái chứng từ) khi phân hệ có thay đổi chưa lưu. Nút cuối cùng là **Quản trị**, chứa các quyền quản trị ở mục 3;
 - nút "Phạm vi là gì?" mở một ô giải thích ngắn ba phạm vi và luật chuỗi, kèm ví dụ. Không ghi giải thích trên từng dòng;
-- ô tìm module;
+- ô tìm ghi "Tìm loại";
 - nút chuyển giữa hai cách xem: **Gọn** và **Từng thao tác**.
 
 Bảng chia hai nhóm **Danh mục** và **Chứng từ**. Bảng dùng kiểu bảng chung của app.
@@ -102,11 +106,11 @@ Bảng chia hai nhóm **Danh mục** và **Chứng từ**. Bảng dùng kiểu b
 Cách xem **Gọn**:
 
 ```text
-☐  Module            Quyền                                  Phạm vi        Được xem thêm
+☐  Danh mục          Quyền                                  Phạm vi        Nhóm thông tin
    DANH MỤC
 ☐  Danh mục X        [Tuỳ chỉnh ▾]  Xem, Tạo, Sửa           [Cá nhân ▾]    (N2) (N3 ⚠)
 ☐  Danh mục Y        [Chỉ xem ▾]                            [Tất cả ▾]     (N1)
-   CHỨNG TỪ
+   LOẠI CHỨNG TỪ
 ☐  Chứng từ A        [Tuỳ chỉnh ▾]  Xem, Tạo, Sửa, Gửi +4   [Cá nhân ▾]    (N1) (N4 ⚠) (N2)
 ☐  Chứng từ B        [Chỉ xem ▾]                            [Cá nhân ▾]    (N2)
 ☐  Chứng từ C        [Không ▾]
@@ -116,12 +120,15 @@ Cách xem **Gọn**:
   sách thao tác rút gọn. Bấm vào danh sách đó thì mở hộp tích từng thao tác, gồm cả thao tác riêng của module.
 - **Phạm vi:** Tất cả, Cùng đơn vị, Cá nhân. Dòng danh mục chỉ có Tất cả và Cá nhân. Luật chuỗi ở
   [data-scope.md](data-scope.md#chuỗi-của-một-chứng-từ).
-- **Được xem thêm:** mỗi nhóm thông tin là một nút. Bấm lần lượt đổi mức Ẩn → Xem → Xem và sửa; mức Xem và sửa có thêm
+- **Nhóm thông tin:** mỗi nhóm là một nút. Bấm lần lượt đổi mức Ẩn → Xem → Xem và sửa; mức Xem và sửa có thêm
   biểu tượng bút trên nút. Nhóm rủi ro cao có dấu ⚠.
-- Module đang để Không thì cột Phạm vi và cột Được xem thêm để trống.
+- Cột đầu ghi **Loại chứng từ** ở bảng chứng từ, **Danh mục** ở bảng danh mục.
+- Dòng chưa có Xem thì cột Phạm vi để trống; các chip nhóm thông tin vẫn hiện nhưng mờ, viền nét đứt, rê vào (hoặc
+  trên màn cảm ứng, một dòng chữ nhỏ) thấy "Cần quyền Xem". Không cho bấm, không biến mất.
+- Chưa có loại chứng từ nào thì một trạng thái trống nói "Chưa có loại chứng từ"; mục Quản trị vẫn dùng được.
 
 Cách xem **Từng thao tác**: mỗi thao tác là một cột ô tích (Xem, Tạo, Sửa, Xoá ⚠, Gửi duyệt, Huỷ ⚠, Nhân bản, Đổi người
-phụ trách, Xuất ⚠, Nhập ⚠), rồi tới Phạm vi và Được xem thêm. Cột In chỉ thêm khi có phần in
+phụ trách, Xuất ⚠, Nhập ⚠), rồi tới Phạm vi và Nhóm thông tin (cột Nhóm thông tin có ở cả hai cách xem). Cột In chỉ thêm khi có phần in
 ([platform.md](platform.md#in)).
 
 - Bấm tên cột thì bật hoặc tắt thao tác đó cho cả cột. Nếu đang chọn vài dòng thì chỉ áp cho các dòng đã chọn.
@@ -137,16 +144,23 @@ phụ trách, Xuất ⚠, Nhập ⚠), rồi tới Phạm vi và Được xem th
 - **Lưu:** dòng đã sửa mà chưa lưu được tô nền màu cảnh báo. Thanh lưu ở đáy trang đếm số thay đổi, có nút Bỏ thay đổi và Lưu.
   Đổi sang vai trò khác khi chưa lưu thì hỏi lại. Người khác vừa lưu cùng vai trò thì báo và cho tải lại.
 
-**Tab Người được gán:**
+**Tab Người nhận** (khác ma trận: mỗi thay đổi lưu ngay, thông báo có nút Hoàn tác làm thay đổi ngược lại):
 
-- người dùng: thêm hoặc gỡ từng người;
-- đơn vị: gán cho mọi thành viên của đơn vị và đơn vị cấp dưới;
-- theo chức vụ: hai ô tích "Gán cho mọi trưởng đơn vị" và "Gán cho mọi phó đơn vị";
-- dòng tổng: số người thực sự nhận vai trò, mỗi người kèm cách nhận, ví dụ "qua đơn vị Phòng 1".
+- **Người:** thêm, gỡ; mỗi người có dòng "tại đơn vị" (trống là mọi đơn vị) và nút Đổi đơn vị mở hộp chọn đơn vị, gợi ý
+  trước các đơn vị người đó thuộc, làm trưởng hay phó. Vai trò chưa có dòng nào ở phạm vi Cùng đơn vị thì hộp nói rõ ghi
+  đơn vị chưa có tác dụng. Gỡ rồi Hoàn tác thì gán lại đúng các đơn vị cũ. Vai trò toàn quyền không ghi đơn vị;
+- **Đơn vị:** gán cho mọi thành viên của đơn vị và đơn vị cấp dưới;
+- **Theo vị trí:** hai công tắc Mọi trưởng đơn vị, Mọi phó đơn vị;
+- **Mọi người đã đăng nhập:** một công tắc, luôn hiện bật hay tắt, kèm số tài khoản đang bật. Chỉ quản trị hệ thống đổi
+  được; người khác thấy câu "Chỉ quản trị hệ thống đổi được", còn vai trò do hệ thống quản lý thì thấy câu nói vậy;
+- **Ai thực sự nhận:** bảng Người, Cách nhận (Trực tiếp, Trực tiếp tại Phòng A, Qua đơn vị Phòng 1, Là trưởng Phòng 2,
+  Là phó Phòng 2, Mọi người), mỗi người một dòng dù nhận nhiều đường; có ô tìm và phân trang phía server.
+- Vai trò toàn quyền: chỉ người giữ toàn quyền hệ thống thấy nút thêm và gỡ; người khác thấy câu giải thích, không phải
+  câu thiếu quyền.
 
-**Tab Lịch sử:** các lần sửa vai trò này, dạng cũ → mới (mục 7).
+**Tab Lịch sử quyền:** bảng Lịch sử quyền chung, lọc sẵn theo vai trò này, dạng cũ → mới (mục 7).
 
-### Tab So sánh vai trò
+### Tab So sánh
 
 Chỉ để xem, dùng để trả lời nhanh những câu như "ai thấy được nhóm N1 của chứng từ A?".
 
@@ -156,13 +170,10 @@ Chỉ để xem, dùng để trả lời nhanh những câu như "ai thấy đư
   Excel, và các nhóm được lập trình viên đánh dấu rủi ro cao (ví dụ N3, N4).
 - Bấm vào một ô thì mở vai trò đó ở tab Vai trò, đúng phân hệ.
 
-### Tab Người dùng
+### Tab Lịch sử quyền
 
-Xem mục 8.
-
-### Tab Nhật ký đổi quyền
-
-Xem mục 7.
+Xem mục 7. Một component bảng duy nhất, tên "Lịch sử quyền" ở cả ba nơi: tab này, tab của từng vai trò và phần thay đổi
+quyền trong Lịch sử của hồ sơ người dùng.
 
 ### Quy tắc trình bày
 
@@ -279,25 +290,31 @@ Nhật ký chỉ thêm, không sửa, không xoá. Các dòng này nằm trong k
 
 ## 8. Người dùng
 
-Bật trang Người dùng có sẵn của app: danh sách, tạo, sửa, gán vai trò. Trang nằm ở tab Người dùng của Phân quyền.
+Nằm ở **Cài đặt hệ thống → Người dùng** (không còn là tab của trang Vai trò; [access-redesign.md](access-redesign.md)).
 
-**Danh sách:** họ tên, đơn vị chính, chức vụ, vai trò. Chức vụ suy ra từ tổ chức: Trưởng, Phó, hoặc Nhân viên
-([organization.md](organization.md)). Mỗi vai trò là một nhãn; rê chuột vào nhãn thì thấy mô tả vai trò
-và cách người này được gán.
+**Danh sách:** họ tên, đơn vị chính, Vị trí, vai trò. Vị trí suy ra từ tổ chức: Trưởng, Phó, hoặc Nhân viên
+([organization.md](organization.md)). Mỗi vai trò là một nhãn. Gán vai trò, Gỡ vai trò hàng loạt dùng component gán vai
+trò chung, có ô "tại đơn vị" (người đã có vai trò giữ nguyên đơn vị của họ); thông báo có Hoàn tác.
 
-**Bấm vào một người** thì mở ngăn bên phải:
+**Form tạo người:** họ tên, tên đăng nhập, email, mật khẩu, Đơn vị chính, Chức danh. Không có vai trò. Tạo xong mở hồ
+sơ ở tab Quyền.
 
-- đầu ngăn: tên, chức vụ và đơn vị chính, mỗi thứ một nhãn; các nút Đổi đơn vị chính và Đóng;
-- **Đơn vị:** các đơn vị người này thuộc, đơn vị chính, làm trưởng hay phó ở đâu. Sửa ở đây cần quyền "Tổ chức: sửa";
-- **Vai trò đang có:** mỗi vai trò kèm cách nhận: gán trực tiếp, qua đơn vị, vì là trưởng hoặc phó;
-- một dòng nhắc: "Quyền cộng từ mọi vai trò";
-- **Quyền thực tế:** bảng nhóm theo phân hệ, gồm các cột Module, Quyền (thao tác, phạm vi, nhóm thông tin, mỗi thứ một
-  nhãn) và Từ vai trò. Xem [data-scope.md](data-scope.md#kiểm-tra-quyền-thực-tế);
-- **Kiểm tra một chứng từ:** gõ số chứng từ thì biết người này xem được hay sửa được không, và vì sao. Ví dụ: "Xem được
-  nhờ phạm vi Cá nhân, vì cùng chuỗi với B-12 người này đã lập. Không sửa được, vì chứng từ đã duyệt.";
-- **Lịch sử quyền** (mục 7);
-- **Đăng nhập gần đây:** thời gian, IP, thiết bị, trình duyệt, kết quả. Lấy từ kho nhật ký ([audit.md](audit.md)),
-  chỉ hiện với người có quyền "Nhật ký: xem".
+**Hồ sơ một người**, các tab theo thứ tự:
+
+1. **Tài khoản**.
+2. **Quyền**: khối **Vai trò đang có**, mỗi vai trò kèm cách nhận. Gán trực tiếp thì thêm, gỡ và đổi "tại đơn vị" ngay
+   tại đây, lưu ngay, có Hoàn tác; nếu vai trò còn nhận qua cách khác không giới hạn thì ghi rõ đơn vị không giới hạn gì.
+   Vai trò nhận qua đơn vị, trưởng, phó, mọi người hiện nguồn kèm link tới Vai trò › Người nhận, không sửa ở đây. Rồi một
+   dòng nhắc "Quyền cộng từ mọi vai trò"; **Quyền thực tế** (bảng theo loại chứng từ, gồm thao tác, phạm vi, nhóm thông
+   tin, mỗi thứ một nhãn, và Từ vai trò; xem [data-scope.md](data-scope.md#kiểm-tra-quyền-thực-tế)); **Kiểm tra một
+   chứng từ**: gõ số chứng từ thì biết người này xem được hay sửa được không, và vì sao, ví dụ "Xem được nhờ phạm vi Cùng
+   đơn vị của vai trò Kế toán, qua đơn vị Phòng 1 (Kế toán chỉ tại Phòng 1)".
+3. **Đơn vị**: các đơn vị người này thuộc, đơn vị chính, chức danh; sửa bằng component chung với Tổ chức › Thành viên
+   (cần quyền "Tổ chức: sửa"). Trưởng, phó hiện dạng nhãn kèm link "Sửa ở Tổ chức" tới đúng đơn vị.
+4. **Phiên và đăng nhập**: thời gian, IP, thiết bị, trình duyệt, kết quả. Lấy từ kho nhật ký ([audit.md](audit.md)).
+5. **Lịch sử**; phần thay đổi quyền dùng bảng Lịch sử quyền chung (mục 7).
+
+Link cũ `/settings/permissions/users/:id` chuyển thẳng tới tab Quyền của hồ sơ.
 
 **Đổi đơn vị chính:** chọn đơn vị mới, kèm tuỳ chọn "Bỏ thành viên ở đơn vị cũ" (dùng khi chuyển công tác). Đơn vị
 chính chỉ quyết đơn vị mặc định trên chứng từ mới và điểm bắt đầu khi đẩy việc duyệt quá hạn lên cấp trên; vai trò và

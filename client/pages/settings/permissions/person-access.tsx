@@ -25,6 +25,7 @@ import {
   type AssignmentVia,
   type DataScope,
   type Title,
+  type UnitRef,
 } from './model.js';
 
 interface Effective {
@@ -39,6 +40,8 @@ interface Effective {
     description: string | null;
     unrestricted: boolean;
     via: readonly AssignmentVia[];
+    /** The units "Cùng đơn vị" is narrowed to in effect; null when not limited. */
+    unitLimit?: readonly UnitRef[] | null;
   }[];
   readonly documents: readonly {
     type: string;
@@ -58,7 +61,14 @@ interface Effective {
 type CheckReason =
   | { kind: 'unrestricted' }
   | { kind: 'scope'; scope: 'erp.all'; roles: string[] }
-  | { kind: 'scope'; scope: 'erp.unit'; roles: string[]; unitTitle: string }
+  | {
+      kind: 'scope';
+      scope: 'erp.unit';
+      roles: string[];
+      unitTitle: string;
+      /** The roles held at units, and those units ("Cùng đơn vị, tại Phòng A"). */
+      at?: readonly { role: string; units: readonly UnitRef[] }[];
+    }
   | {
       kind: 'scope';
       scope: 'erp.personal';
@@ -310,11 +320,19 @@ function DocumentCheckForm({
       });
     if (item.scope === 'erp.all')
       return t('permissionAdmin.check.reasons.all', { roles });
-    if (item.scope === 'erp.unit')
-      return t('permissionAdmin.check.reasons.unit', {
+    if (item.scope === 'erp.unit') {
+      const base = t('permissionAdmin.check.reasons.unit', {
         roles,
         unit: item.unitTitle,
       });
+      const at = (item.at ?? []).map((entry) =>
+        t('permissionAdmin.check.reasons.unitAt', {
+          role: rolesOf([entry.role]),
+          units: entry.units.map((unit) => unit.title).join(', '),
+        }),
+      );
+      return at.length ? `${base} (${at.join('; ')})` : base;
+    }
     if (!item.through)
       return t('permissionAdmin.check.reasons.personalChainUnknown', { roles });
     const relation = t(

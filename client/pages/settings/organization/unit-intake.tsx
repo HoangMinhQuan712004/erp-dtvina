@@ -7,7 +7,10 @@ import {
   RotateCcwIcon,
   UserRoundCogIcon,
   UsersRoundIcon,
+  WorkflowIcon,
 } from 'lucide-react';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { Link } from 'react-router';
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
 import {
@@ -19,6 +22,7 @@ import {
   type IntakeMode,
   type PersonRef,
   type UnitIntake,
+  type WorkStep,
 } from '#components/assignment/model';
 import { IconTile } from '#components/icon-tile';
 import { PersonAvatar } from '#components/person-avatar';
@@ -78,15 +82,91 @@ export function UnitIntakeTab({
       </div>
     );
   return (
-    <IntakeForm
-      // A new read (after a save, or another unit) starts the form again from what is stored.
-      key={`${unit.id}:${JSON.stringify(data)}`}
-      unitId={unit.id}
-      intake={data}
-      canUpdate={canUpdate}
-      onMembers={onMembers}
-      onSaved={intake.reload}
-    />
+    <div className='flex flex-col gap-4'>
+      <IntakeForm
+        // A new read (after a save, or another unit) starts the form again from what is stored.
+        key={`${unit.id}:${JSON.stringify(data)}`}
+        unitId={unit.id}
+        intake={data}
+        canUpdate={canUpdate}
+        onMembers={onMembers}
+        onSaved={intake.reload}
+      />
+      <StepsHere unitId={unit.id} />
+    </div>
+  );
+}
+
+/**
+ * Các bước gửi việc về đây (access-redesign.md, "Tổ chức › Nhận việc"): the enabled steps whose receiver is fixed to
+ * this unit, from `GET /api/work/units/:unitId/steps`, each with its source and a link to it in Quy trình. Steps
+ * choosing the unit by a field or by the document are not listed (the hint says so).
+ */
+function StepsHere({ unitId }: { readonly unitId: string }): ReactElement {
+  const { t } = useTranslation();
+  const canReadProcess = useCan({
+    resource: { type: 'settings', id: 'process' },
+    action: 'read',
+  }).can;
+  const steps = useListData<{ data: readonly WorkStep[] }>(
+    `work/units/${encodeURIComponent(unitId)}/steps`,
+  );
+  const types = useListData<{
+    data: readonly { type: string; title: string }[];
+  }>('process/types', { active: canReadProcess });
+  const typeTitle = (type: string) => {
+    const title = types.data?.data.find((item) => item.type === type)?.title;
+    return title ? t(title, { defaultValue: title }) : type;
+  };
+  const list = steps.data?.data;
+  return (
+    <Section icon={WorkflowIcon} title={t('assignment.intake.stepsTitle')}>
+      <p className='text-sm text-muted-foreground'>
+        {t('assignment.intake.stepsHint')}
+      </p>
+      {steps.error && !list ? (
+        <p className='text-sm text-destructive'>
+          {t(workRefusal(steps.error).key)}
+        </p>
+      ) : !list ? (
+        <Skeleton className='h-12 w-full' />
+      ) : list.length ? (
+        <ul className='grid divide-y rounded-lg border'>
+          {list.map((step) => (
+            <li
+              key={step.id}
+              className='flex min-w-0 flex-col gap-1 p-3 sm:flex-row sm:items-center sm:gap-3'
+            >
+              <span className='grid min-w-0 flex-1 gap-0.5'>
+                <span className='text-sm font-medium break-words'>
+                  {t(step.title, { defaultValue: step.partKey })}
+                </span>
+                <span className='text-sm text-muted-foreground break-words'>
+                  {t('assignment.intake.stepFrom', {
+                    source: typeTitle(step.sourceType),
+                    status: t(`docs.statuses.${step.on}`, {
+                      defaultValue: step.on,
+                    }),
+                  })}
+                </span>
+              </span>
+              {canReadProcess ? (
+                <Link
+                  to={`/settings/process/definitions/${encodeURIComponent(step.sourceType)}`}
+                  className='inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline md:min-h-0'
+                >
+                  {t('assignment.intake.openStep')}
+                </Link>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className='text-sm text-muted-foreground'>
+          {t('assignment.intake.noSteps')}
+        </p>
+      )}
+    </Section>
   );
 }
 

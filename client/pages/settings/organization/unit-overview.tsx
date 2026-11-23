@@ -46,18 +46,12 @@ export function UnitOverviewExtras({
   const { t } = useTranslation();
   const title = useTitle();
   const canOpenRoles = useCan({ resource: ROLES, action: 'read' }).can;
-  // The unit's roles answer to the Organisation read plus the Users "assign-role" today (organization.md); without it
-  // the block stays out of the way.
-  const canReadRoles = useCan({
-    resource: { type: 'user', id: '*' },
-    action: 'assign-role',
-  }).can;
   const intake = useListData<{ data: UnitIntake }>(
     `work/units/${encodeURIComponent(unit.id)}/intake`,
   );
+  // Reading the unit's roles needs only the Organisation view, as this page does (users-permissions.md).
   const roles = useListData<{ data: UnitRoles }>(
     `erp/permissions/units/${encodeURIComponent(unit.id)}/roles`,
-    { active: canReadRoles },
   );
   const dispatchers = (intake.data?.data.dispatchers ?? []).filter(
     (person) => !person.default,
@@ -93,7 +87,7 @@ export function UnitOverviewExtras({
           </div>
         ) : null}
       </Block>
-      {canReadRoles ? (
+      {!roles.error ? (
         <Block
           icon={ShieldCheckIcon}
           tone={tone}

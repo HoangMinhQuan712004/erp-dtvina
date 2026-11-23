@@ -37,7 +37,12 @@ import enUS from '../../client/locales/en-US.js';
 
 const namespace = '@nocobase/organization-page-test';
 const namespaces = {
-  [namespace]: { 'en-US': async () => ({ default: enUS }) },
+  // Step and type titles are translation keys of the application.
+  [namespace]: {
+    'en-US': async () => ({
+      default: { ...enUS, tests: { job: 'Make the job', quote: 'Quotation' } },
+    }),
+  },
 };
 const services = (app: ClientApplication) =>
   app.container.instance(
@@ -503,6 +508,50 @@ it('adds a dispatcher through the unit intake, keeping its mode', async () => {
       },
     }),
   );
+});
+
+it('lists the steps that send work to the unit in Work intake, each linked to Processes', async () => {
+  await renderPage('/settings/organization?unit=p2&tab=work', (call) => {
+    if (call.path === 'work/units/p2/intake') return INTAKE();
+    if (call.path === 'work/units/p2/steps')
+      return {
+        data: [
+          {
+            id: 'quote:main',
+            sourceType: 'quote',
+            partKey: 'main',
+            targetType: 'job',
+            title: 'tests.job',
+            on: 'approved',
+            splitLines: false,
+            enabled: true,
+            targetRule: 'fixed',
+            targetUnitId: 'p2',
+            targetUnitTitle: 'Unit p2',
+            targetUnitIntake: 'dispatch',
+            targetField: null,
+            dispatchDueHours: null,
+            workDueHours: null,
+            version: 1,
+            updatedAt: null,
+            unitFields: [],
+          },
+        ],
+      };
+    if (call.path === 'process/types')
+      return { data: [{ type: 'quote', title: 'tests.quote' }] };
+    return { data: [] };
+  });
+  expect(
+    await screen.findByText('Steps that send work here'),
+  ).toBeInTheDocument();
+  expect(await screen.findByText('Make the job')).toBeInTheDocument();
+  expect(
+    await screen.findByText('From Quotation, when Approved'),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('link', { name: 'Open in Processes' }),
+  ).toHaveAttribute('href', '/settings/process/definitions/quote');
 });
 
 it('shows dispatchers read-only in Work intake, changed in Members', async () => {

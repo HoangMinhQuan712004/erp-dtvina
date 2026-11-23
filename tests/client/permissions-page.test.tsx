@@ -54,6 +54,7 @@ const SUMMARY = {
   description: 'Creates orders',
   revision: 'r1',
   assignments: 2,
+  recipientCount: 2,
   unrestricted: false,
   editable: true,
   deletable: true,
@@ -235,7 +236,13 @@ it('has no figure tiles and narrows the roles by conditions', async () => {
   const user = userEvent.setup();
   await renderPage(undefined, undefined, [
     SUMMARY,
-    { ...SUMMARY, key: 'idle', title: 'Idle', assignments: 0 },
+    {
+      ...SUMMARY,
+      key: 'idle',
+      title: 'Idle',
+      assignments: 0,
+      recipientCount: 0,
+    },
     { ...SUMMARY, key: 'root', title: 'Root', unrestricted: true },
   ]);
   // The role list beside the detail (shown from 1280px; jsdom renders it at every width).
@@ -276,4 +283,228 @@ it('has no figure tiles and narrows the roles by conditions', async () => {
     }),
   );
   await waitFor(() => expect(nav()).toEqual([expect.stringContaining('Root')]));
+});
+
+const UNIT_1 = { id: 'u1', title: 'Unit 1', active: true };
+const ASSIGNMENTS = {
+  users: [{ id: 'lan', name: 'Lan', disabled: false, units: [UNIT_1] }],
+  units: [],
+  heads: true,
+  deputies: false,
+  everyone: false,
+  recipients: [],
+  recipientCount: 2,
+  unitScoped: true,
+  unrestricted: false,
+};
+const recipientsAnswer = (call: ApiCall, everyone: object) => {
+  if (call.path === 'erp/permissions/roles/sales/assignments')
+    return { data: ASSIGNMENTS };
+  if (call.path === 'erp/permissions/roles/sales/everyone')
+    return { data: everyone };
+  if (call.path === 'erp/permissions/roles/sales/recipients')
+    return {
+      data: {
+        items: [
+          {
+            userId: 'lan',
+            name: 'Lan',
+            email: 'lan@example.test',
+            via: [{ kind: 'direct', units: [UNIT_1] }],
+          },
+          {
+            userId: 'binh',
+            name: 'Bình',
+            email: null,
+            via: [
+              {
+                kind: 'head',
+                units: [{ id: 'u2', title: 'Unit 2', active: true }],
+              },
+              { kind: 'everyone' },
+            ],
+          },
+        ],
+        total: 2,
+        page: 1,
+        pageSize: 50,
+      },
+    };
+  if (call.path === 'erp/permissions/units')
+    return {
+      data: [
+        { id: 'u1', title: 'Unit 1', path: 'Unit 1' },
+        { id: 'u2', title: 'Unit 2', path: 'Unit 1 / Unit 2' },
+      ],
+    };
+  if (
+    call.method === 'PUT' ||
+    call.method === 'POST' ||
+    call.method === 'DELETE'
+  )
+    return { data: {} };
+  return { data: [] };
+};
+
+it('shows where each person holds the role, changes it at once and undoes it', async () => {
+  const user = userEvent.setup();
+  const calls = await renderPage((call) =>
+    recipientsAnswer(call, {
+      enabled: false,
+      recipientCount: 40,
+      editable: false,
+    }),
+  );
+  await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
+  const people = await screen.findByRole('list', { name: 'People' });
+  expect(within(people).getByText('At Unit 1')).toBeInTheDocument();
+  // Ai thực sự nhận: one row per person, with every way they receive the role.
+  expect(await screen.findByText('Directly at Unit 1')).toBeInTheDocument();
+  expect(screen.getByText('As head of Unit 2')).toBeInTheDocument();
+  expect(screen.getByText('Everyone')).toBeInTheDocument();
+  // Only a system administrator turns "everyone signed in" on or off.
+  expect(
+    screen.getByRole('switch', {
+      name: 'Everyone signed in receives this role',
+    }),
+  ).toHaveAttribute('aria-disabled', 'true');
+  expect(
+    screen.getByText('Only a system administrator can change this.'),
+  ).toBeInTheDocument();
+
+  await user.click(
+    within(people).getByRole('button', { name: 'Change the units of Lan' }),
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Units of Sales for Lan',
+  });
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Remove Unit 1' }),
+  );
+  expect(within(dialog).getByText('Every unit')).toBeInTheDocument();
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(
+      calls.find(
+        (call) =>
+          call.method === 'PUT' &&
+          call.path === 'erp/permissions/roles/sales/users/lan',
+      ),
+    ).toMatchObject({ json: { units: [] } }),
+  );
+  expect(
+    await screen.findByText('Changed the units of Sales for Lan'),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() =>
+    expect(
+      calls.filter(
+        (call) =>
+          call.method === 'PUT' &&
+          call.path === 'erp/permissions/roles/sales/users/lan',
+      )[1],
+    ).toMatchObject({ json: { units: ['u1'] } }),
+  );
+});
+
+it('takes a person off the role and gives it back at the same units from Undo', async () => {
+  const user = userEvent.setup();
+  const calls = await renderPage((call) =>
+    recipientsAnswer(call, {
+      enabled: false,
+      recipientCount: 40,
+      editable: false,
+    }),
+  );
+  await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
+  const people = await screen.findByRole('list', { name: 'People' });
+  await user.click(within(people).getByRole('button', { name: 'Remove Lan' }));
+  await waitFor(() =>
+    expect(
+      calls.find(
+        (call) =>
+          call.method === 'POST' &&
+          call.path === 'erp/permissions/roles/sales/users',
+      ),
+    ).toMatchObject({ json: { remove: ['lan'] } }),
+  );
+  await user.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(() =>
+    expect(
+      calls.find(
+        (call) =>
+          call.method === 'PUT' &&
+          call.path === 'erp/permissions/roles/sales/users/lan',
+      ),
+    ).toMatchObject({ json: { units: ['u1'] } }),
+  );
+});
+
+it('lets a system administrator give the role to everyone signed in', async () => {
+  const user = userEvent.setup();
+  const calls = await renderPage((call) =>
+    recipientsAnswer(call, {
+      enabled: false,
+      recipientCount: 40,
+      editable: true,
+    }),
+  );
+  await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
+  const everyone = await screen.findByRole('switch', {
+    name: 'Everyone signed in receives this role',
+  });
+  await waitFor(() =>
+    expect(everyone).not.toHaveAttribute('aria-disabled', 'true'),
+  );
+  expect(
+    screen.getByText(
+      'When on, every active account, 40 people now, receives this role, including accounts created later.',
+    ),
+  ).toBeInTheDocument();
+  await user.click(everyone);
+  await waitFor(() =>
+    expect(
+      calls.find(
+        (call) =>
+          call.method === 'PUT' &&
+          call.path === 'erp/permissions/roles/sales/everyone',
+      ),
+    ).toMatchObject({ json: { enabled: true } }),
+  );
+  expect(
+    await screen.findByText('Everyone signed in now receives Sales'),
+  ).toBeInTheDocument();
+});
+
+it('names the first column by kind, keeps the information groups column and dims groups without View', async () => {
+  await renderPage(
+    (call) =>
+      call.path === 'erp/permissions/roles/plain' && call.method === 'GET'
+        ? {
+            data: {
+              ...DETAIL,
+              key: 'plain',
+              title: 'Plain',
+              matrix: {
+                documents: { A: { actions: [], scope: null, groups: {} } },
+                admin: [],
+              },
+            },
+          }
+        : { data: [] },
+    undefined,
+    [{ ...SUMMARY, key: 'plain', title: 'Plain' }],
+  );
+  expect(
+    await screen.findByRole('columnheader', { name: 'Document type' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('columnheader', { name: 'Information groups' }),
+  ).toBeInTheDocument();
+  // Without View the group stays, dimmed, and says why instead of disappearing.
+  const chip = await screen.findByLabelText('Prices: Needs View');
+  expect(chip).toHaveAttribute('title', 'Needs View');
+  expect(
+    screen.queryByRole('button', { name: /Prices/ }),
+  ).not.toBeInTheDocument();
 });

@@ -115,7 +115,7 @@ export function RolesTab({
   const wide = useMediaQuery('(min-width: 1280px)');
   const matches = (item: RoleSummary) =>
     matchesConditions(filter.conditions, fields, (name) =>
-      name === 'holders' ? item.assignments : item.unrestricted,
+      name === 'holders' ? item.recipientCount : item.unrestricted,
     );
   const firstShown = list?.find(matches);
   const selected =

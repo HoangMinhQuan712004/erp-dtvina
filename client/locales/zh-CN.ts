@@ -2143,6 +2143,12 @@ const zhCN: AppResource = {
       dispatchersReadOnly:
         '负责人、副职和在成员中添加的人一起接收并分派发往本部门的工作。',
       addedDispatcher: '已添加',
+      stepsTitle: '把工作发到这里的步骤',
+      stepsHint:
+        '接收方固定为本部门的步骤。按字段或按单据部门选择部门的步骤不在此列出。',
+      noSteps: '还没有步骤把工作固定发到本部门。',
+      stepFrom: '来自 {{source}}，当 {{status}}',
+      openStep: '在流程中打开',
     },
     errors: {
       ITEM_NOT_FOUND: '这项工作不属于你，或已不存在。',

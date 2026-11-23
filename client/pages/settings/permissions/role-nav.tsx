@@ -105,9 +105,9 @@ export function RoleNav({
                       </span>
                     ) : null}
                     <span className='text-xs text-muted-foreground tabular-nums'>
-                      {role.assignments
-                        ? t('permissionAdmin.role.holders', {
-                            count: role.assignments,
+                      {role.recipientCount
+                        ? t('permissionAdmin.role.peopleCount', {
+                            count: role.recipientCount,
                           })
                         : t('permissionAdmin.role.noHolders')}
                     </span>

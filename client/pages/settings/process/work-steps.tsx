@@ -10,7 +10,6 @@ import {
   useRefreshWork,
   workRefusal,
   type TargetRule,
-  type UnitIntake,
   type WorkStep,
 } from '#components/assignment/model';
 import { IconTile } from '#components/icon-tile';
@@ -168,18 +167,14 @@ function StepIntake({
     resource: { type: 'settings', id: 'org.units' },
     action: 'read',
   }).can;
-  const fixed = step.targetRule === 'fixed' ? step.targetUnitId : null;
-  const intake = useListData<{ data: UnitIntake }>(
-    `work/units/${encodeURIComponent(fixed ?? '-')}/intake`,
-    { active: Boolean(fixed) && canReadOrg },
-  );
   if (step.targetRule !== 'fixed')
     return (
       <span className='text-sm text-muted-foreground break-words'>
         {t('assignment.steps.intakePerDocument')}
       </span>
     );
-  const mode = intake.data?.data.mode;
+  const fixed = step.targetUnitId;
+  const mode = step.targetUnitIntake;
   if (!fixed || !mode) return null;
   return (
     <span className='flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground'>
@@ -189,15 +184,17 @@ function StepIntake({
           mode: t(`assignment.intake.modes.${mode}.title`),
         })}
       </span>
-      <Link
-        to={{
-          pathname: '/settings/organization',
-          search: `?unit=${encodeURIComponent(fixed)}&tab=work`,
-        }}
-        className='inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline md:min-h-0'
-      >
-        {t('assignment.steps.openIntake')}
-      </Link>
+      {canReadOrg ? (
+        <Link
+          to={{
+            pathname: '/settings/organization',
+            search: `?unit=${encodeURIComponent(fixed)}&tab=work`,
+          }}
+          className='inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline md:min-h-0'
+        >
+          {t('assignment.steps.openIntake')}
+        </Link>
+      ) : null}
     </span>
   );
 }

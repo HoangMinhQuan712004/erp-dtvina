@@ -2218,6 +2218,12 @@ const viVN: AppResource = {
       dispatchersReadOnly:
         'Trưởng, phó và người được thêm ở Thành viên cùng nhận và chia việc gửi về đơn vị.',
       addedDispatcher: 'Được thêm',
+      stepsTitle: 'Các bước gửi việc về đây',
+      stepsHint:
+        'Các bước có nơi nhận cố định là đơn vị này. Bước chọn đơn vị theo trường hay theo đơn vị của chứng từ không liệt kê ở đây.',
+      noSteps: 'Chưa có bước nào gửi việc cố định về đơn vị này.',
+      stepFrom: 'Từ {{source}}, khi {{status}}',
+      openStep: 'Mở trong Quy trình',
     },
     errors: {
       ITEM_NOT_FOUND: 'Việc này không phải của bạn, hoặc không còn nữa.',

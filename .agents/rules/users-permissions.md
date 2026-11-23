@@ -138,24 +138,48 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
 - New action codes must be listed in `client/pages/settings/audit/model.ts` and named in the three locale files
   (`tests/client/app-locale-coverage.test.ts`).
 
-## Client pages (redo 2026-11-21)
+## Client pages (redo 2026-11-21, access redesign 2026-11-23)
 
-- One profile per person: `client/pages/settings/user-admin/profile.tsx`, routed at `settings/users/:userId` and
-  `settings/permissions/users/:userId` (route ids unchanged). Its tabs are `?userTab=account|units|access|sessions|history`;
-  the Permissions users tab opens `access`. The edit form at `:userId/edit` is a small dialog; there is no drawer.
+- The module is named Vai trò (`/settings/permissions`); its page tabs are `?tab=roles|compare|log` (Vai trò, So sánh,
+  Lịch sử quyền). There is no users tab: a person's access lives in their profile. A role's sub-tabs are
+  `?sub=permissions|assignees|history`.
+- One profile per person: `client/pages/settings/user-admin/profile.tsx`, routed at `settings/users/:userId`. Its tabs,
+  in order, are `?userTab=account|access|units|sessions|history` (Tài khoản, Quyền, Đơn vị, Phiên và đăng nhập, Lịch
+  sử). The old `settings/permissions/users/:userId` keeps its route id `settingsPermissionUser` and `authz` and only
+  redirects to `?userTab=access` (`user-admin/permission-user-redirect.tsx`). The edit form at `:userId/edit` is a small
+  dialog. The create form has no role field; after creating it opens the new profile on `access`.
+- Quyền tab: `permissions/person-access.tsx` `AccessPanel` → `user-admin/person-roles.tsx` (Vai trò đang có), then
+  Quyền thực tế and Kiểm tra một chứng từ (an `erp.unit` reason adds "X chỉ tại Phòng A" from `at`). Direct roles are
+  added, removed and given units through `PUT`/`DELETE /erp/permissions/roles/:key/users/:userId`; roles held another
+  way show their Cách nhận with a link to the role's Người nhận.
+- Assignments save at once with a Hoàn tác toast (`permissions/undo-change.ts` `useUndoableChange`); only the role
+  matrix keeps a draft and a Lưu bar. The shared parts are `permissions/role-assign.tsx` (`AssignmentList`,
+  `RolePicker`) and `permissions/role-units.tsx` ("tại đơn vị": `UnitsField`, `UnitsDialog`, `HeldAt`, `UnitPicker`),
+  used by the profile, a role's Người nhận and the Users list's bulk role dialog. Undo of a removal gives the role back
+  at the units it was held at; the bulk dialog sets units only for the people it adds.
+- Người nhận (`permissions/assignees-panel.tsx`): people (each with "tại đơn vị"), units, head/deputy switches, the
+  "Mọi người đã đăng nhập" switch (`GET`/`PUT …/everyone`, enabled only when the answer says `editable`), then Ai thực
+  sự nhận (`permissions/recipients-table.tsx`, `GET …/recipients`, searched and paged by the server). Every "người nhận"
+  count is `recipientCount` (role list, header, filter "Số người nhận"). A role that skips checks is locked for anyone
+  but a system administrator, with a sentence instead of a missing-permission note.
+- Lịch sử quyền is one component, `PermissionHistory` in `permissions/trail.tsx`, used by the page tab, a role's tab and
+  the profile's Lịch sử.
 - `user-admin/` holds the parts: `model.ts` (types, reason keys, password generator), `hooks.ts` (role catalog, unit
   tone, password policy, field messages, `runBulk`, `useSelfId`), `parts.tsx` (person cell, chips, state badge),
   `bulk.tsx` (unit, role, delete and result dialogs), `password.tsx`, and one file per profile tab.
-- Users list `tableId` is `settings.users.people`; the older `settings.users` widths no longer apply. Both the Users list
-  and the Permissions users tab show cards below `xl` (`DataTable` `cardsBelow='xl'`).
+- Users list `tableId` is `settings.users.people`; the older `settings.users` widths no longer apply. The Users list
+  shows cards below `xl` (`DataTable` `cardsBelow='xl'`).
 - Dialogs are bottom sheets on phones: add `PHONE_SHEET` from `#lib/phone-sheet`. A tab strip that can overflow uses
   `#components/scroll-tabs`.
 - The person's own row hides disable and delete; the server guards remain the authority.
-- Invitations: `user-admin/invite-dialog.tsx` (`InviteDialog`, `InviteLink`), `user-admin/invitations.tsx` (the child
-  page `settings/users/invitations`, route `settingsUserInvitations`, `tableId` `settings.users.invitations`, URL keys
-  `invitationStatus` and `invitationQ` so the Users list keys stay untouched) and `user-admin/invitations-model.ts`
-  (status colours: pending `review`, expired `returned`, accepted `completed`, revoked `cancelled`). The Users header
-  shows "Lời mời" with the open count and "Mời" to holders of `invite`.
+- Invitations: `user-admin/invite-dialog.tsx` (`InviteDialog`, `InviteLink`; it still picks roles as a draft, since the
+  account does not exist yet), `user-admin/invitations.tsx` (the child page `settings/users/invitations`, route
+  `settingsUserInvitations`, `tableId` `settings.users.invitations`, URL keys `invitationStatus` and `invitationQ` so the
+  Users list keys stay untouched) and `user-admin/invitations-model.ts` (status colours: pending `review`, expired
+  `returned`, accepted `completed`, revoked `cancelled`). The Users header shows "Lời mời" with the open count and
+  "Mời" to holders of `invite`.
+- `page-permissions.ts` and `permissions-model.ts` stay although access-redesign.md lists them as old code: the page
+  permission titles (`page-permission-titles.ts`) and their required test import them.
 
 ## Copy
 
@@ -173,4 +197,6 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
 (10 000 people timing), `tests/database/admin-review-migration.test.ts`, `tests/server/permission-trail-routes.test.ts`,
 `tests/server/authorization-assignment-safety.test.ts`, `tests/server/user-invitations.test.ts`,
 `tests/client/user-invitations.test.tsx`, `tests/server/role-units.test.ts`,
-`tests/database/role-unit-limits-migration.test.ts`.
+`tests/database/role-unit-limits-migration.test.ts`, `tests/client/permissions-page.test.tsx` (Người nhận: units,
+undo, everyone, recipients; matrix columns), `tests/client/person-roles.test.tsx`, `tests/client/user-drawer.test.tsx`
+(create form without roles), `tests/client/settings-record-drawers.test.tsx` (the redirect route).

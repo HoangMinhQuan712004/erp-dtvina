@@ -1,21 +1,28 @@
-import { useApiClient, useSubmission } from '@nocobase/app-client';
-import {
-  UsersClient,
-  type UserRoleValue,
-} from '@nocobase/app-plugin-users/client/user-client';
+import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useId, useMemo, useState, type ReactElement } from 'react';
+import { useId, useState, type ReactElement } from 'react';
 
 import { Label } from '#components/ui/label';
 
-import { useUserPermission } from '../hooks.js';
-import { useRoleTone, useTitle, useViaLabel } from '../permissions/data.js';
-import type { AssignmentVia, Title } from '../permissions/model.js';
+import { useRolePermission, useUserPermission } from '../hooks.js';
+import {
+  rolePath,
+  useRoleTone,
+  useTitle,
+  useViaLabel,
+} from '../permissions/data.js';
+import {
+  errorKey,
+  type AssignmentVia,
+  type Title,
+  type UnitRef,
+} from '../permissions/model.js';
 import {
   AssignmentList,
   RolePicker,
   type AssignmentItem,
 } from '../permissions/role-assign.js';
+import { HeldAt, UnitsDialog } from '../permissions/role-units.js';
 import { useUndoableChange } from '../permissions/undo-change.js';
 import { SettingsError } from '../shared.js';
 import { useRoleCatalog } from './hooks.js';
@@ -25,8 +32,13 @@ import { refusalKey, rolesIn, type ErpUser } from './model.js';
 export interface HeldRole {
   readonly key: string;
   readonly title: Title;
+  readonly unrestricted?: boolean;
   readonly via: readonly AssignmentVia[];
+  /** The units "Cùng đơn vị" is narrowed to in effect; null when another way leaves it unlimited. */
+  readonly unitLimit?: readonly UnitRef[] | null;
 }
+
+const NO_UNITS: readonly UnitRef[] = [];
 
 /** Where a role held through a unit, a position or everyone is changed: the role's Người nhận. */
 const recipientsOf = (key: string) => ({
@@ -36,9 +48,9 @@ const recipientsOf = (key: string) => ({
 
 /**
  * Vai trò đang có, the first block of the profile's Quyền tab (access-redesign.md, "Hồ sơ"): every role the person holds
- * with how. Direct roles are added and removed here, saved at once with Hoàn tác, through the Users plugin's role-scope
- * route (the `user:*` assign-role permission, as before). Roles held through a unit, as head or deputy, or by everyone
- * show their way of holding with a link to the role's Người nhận, where they are changed.
+ * with how. Direct roles are added, removed and given their units ("tại đơn vị") here, each saved at once with Hoàn
+ * tác, through `…/roles/:key/users/:userId` (the Roles assign permission or `user:*` assign-role). Roles held through a
+ * unit, as head or deputy, or by everyone show their way of holding with a link to the role's Người nhận.
  */
 export function PersonRoles({
   user,
@@ -46,39 +58,76 @@ export function PersonRoles({
   onSaved,
 }: {
   readonly user: ErpUser;
-  /** From the effective-permissions answer; without Roles view only the direct roles are known. */
+  /** From the effective-permissions answer; without Roles view only the direct roles are known, without units. */
   readonly held?: readonly HeldRole[];
   readonly onSaved: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
-  const client = useMemo(() => new UsersClient(api), [api]);
-  const submission = useSubmission();
   const catalog = useRoleCatalog();
   const title = useTitle();
   const viaLabel = useViaLabel();
   const toneOf = useRoleTone();
-  const canAssign = useUserPermission('assign-role', user.id);
+  const byUsers = useUserPermission('assign-role');
+  const byRoles = useRolePermission('assign');
+  const canReadRoles = useRolePermission('read');
+  const canAssign = byUsers || byRoles;
   const change = useUndoableChange();
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [editing, setEditing] = useState<{
+    key: string;
+    name: string;
+    units: readonly UnitRef[];
+  } | null>(null);
   const scope = catalog.scope;
   const direct = rolesIn(user, scope?.key);
+  const userPath = (key: string) =>
+    `${rolePath(key)}/users/${encodeURIComponent(user.id)}`;
+  /** The direct assignment at these units (empty: every unit); gives the role first when the person lacks it. */
+  const holdAt = (key: string, units: readonly string[]) => async () => {
+    await api.request({ path: userPath(key), method: 'PUT', json: { units } });
+  };
+  const drop = (key: string) => async () => {
+    await api.request({ path: userPath(key), method: 'DELETE' });
+  };
 
   const items: AssignmentItem[] = [];
   const seen = new Set<string>();
+  const directUnits = (role: HeldRole) =>
+    role.via.find((via) => via.kind === 'direct')?.units ?? NO_UNITS;
   for (const role of held ?? []) {
     seen.add(role.key);
+    const isDirect = direct.includes(role.key);
+    const units = directUnits(role);
+    const name = title(role.title, role.key);
     items.push({
       id: role.key,
       kind: 'role',
-      title: title(role.title, role.key),
+      title: name,
       tone: toneOf(role.key),
-      direct: direct.includes(role.key),
+      direct: isDirect,
       sources: role.via
         .filter((via) => via.kind !== 'direct')
         .map((via) => ({ label: viaLabel(via), to: recipientsOf(role.key) })),
+      detail:
+        isDirect && !role.unrestricted ? (
+          <HeldAt
+            units={units}
+            name={name}
+            note={
+              units.length && role.unitLimit === null
+                ? t('permissionAdmin.units.widened')
+                : undefined
+            }
+            onEdit={
+              canAssign && canReadRoles
+                ? () => setEditing({ key: role.key, name, units })
+                : undefined
+            }
+          />
+        ) : undefined,
     });
   }
   for (const key of direct)
@@ -91,17 +140,9 @@ export function PersonRoles({
         direct: true,
       });
 
-  const valueOf = (keys: readonly string[]): UserRoleValue =>
-    scope?.selection === 'single' ? (keys[0] ?? '') : [...keys];
-  const save = (keys: readonly string[]) => async () => {
-    if (!scope) return;
-    const value = valueOf(keys);
-    await submission.run({ action: 'roles', id: user.id, value }, (key) =>
-      client.replaceRoleScope(user.id, scope.key, value, key),
-    );
-  };
   const run = async (
-    next: readonly string[],
+    apply: () => Promise<void>,
+    undo: () => Promise<void>,
     toast: string,
     undone: string,
   ) => {
@@ -109,8 +150,8 @@ export function PersonRoles({
     setError(undefined);
     try {
       await change({
-        apply: save(next),
-        undo: save(direct),
+        apply,
+        undo,
         title: toast,
         undone,
         onDone: onSaved,
@@ -124,7 +165,8 @@ export function PersonRoles({
   };
   const add = (key: string) =>
     void run(
-      scope?.selection === 'single' ? [key] : [...direct, key],
+      holdAt(key, []),
+      drop(key),
       t('permissionAdmin.assign.added', {
         role: catalog.title(key),
         name: user.name,
@@ -134,9 +176,12 @@ export function PersonRoles({
         name: user.name,
       }),
     );
-  const remove = (item: AssignmentItem) =>
+  const remove = (item: AssignmentItem) => {
+    const role = held?.find((entry) => entry.key === item.id);
+    const before = role ? directUnits(role).map((unit) => unit.id) : [];
     void run(
-      direct.filter((key) => key !== item.id),
+      drop(item.id),
+      holdAt(item.id, before),
       t('permissionAdmin.assign.removed', {
         role: item.title,
         name: user.name,
@@ -146,6 +191,7 @@ export function PersonRoles({
         name: user.name,
       }),
     );
+  };
 
   const removable = (key: string) =>
     scope?.options.find((option) => option.value === key)?.removable !== false;
@@ -157,7 +203,7 @@ export function PersonRoles({
       value: option.value,
       label: catalog.title(option.value),
     }));
-  const refusal = refusalKey(error);
+  const refusal = refusalKey(error) ?? errorKey(error);
 
   return (
     <section className='flex flex-col gap-2'>
@@ -178,7 +224,7 @@ export function PersonRoles({
               }
             : item,
         )}
-        canChange={canAssign && Boolean(scope)}
+        canChange={canAssign}
         busy={busy}
         empty={t('permissionAdmin.users.noRoles')}
         onRemove={remove}
@@ -211,6 +257,35 @@ export function PersonRoles({
         ) : (
           <SettingsError error={error} inline />
         )
+      ) : null}
+      {editing ? (
+        <UnitsDialog
+          open
+          roleName={editing.name}
+          personName={user.name}
+          userId={user.id}
+          units={editing.units}
+          onClose={() => setEditing(null)}
+          onSave={async (next) => {
+            await change({
+              apply: holdAt(
+                editing.key,
+                next.map((unit) => unit.id),
+              ),
+              undo: holdAt(
+                editing.key,
+                editing.units.map((unit) => unit.id),
+              ),
+              title: t('permissionAdmin.assign.unitsSaved', {
+                role: editing.name,
+                name: user.name,
+              }),
+              undone: t('permissionAdmin.assign.undone'),
+              onDone: onSaved,
+              onUndoError: setError,
+            });
+          }}
+        />
       ) : null}
     </section>
   );

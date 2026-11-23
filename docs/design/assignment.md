@@ -153,14 +153,20 @@ Có hai nút: "Lập B" mở form lập chứng từ phía dưới, đã điền
 B: đang ở Tổ 1, chờ chia" hoặc "Lập B: đã giao Hùng, hạn 25/11".
 
 **Cài đặt hệ thống → Quy trình:** mở một loại chứng từ thì có mục **Phân việc**, liệt kê các bước sinh việc. Mỗi bước
-có: bật hay tắt, việc gửi về đâu, hạn chia, hạn làm.
+có: bật hay tắt, việc gửi về đâu, hạn chia, hạn làm. Bước có nơi nhận cố định thì ghi cách nhận của đơn vị đó (ví dụ
+"Phòng 1 nhận việc theo Điều phối") kèm link tới tab Nhận việc của đơn vị (link chỉ hiện với người xem được Tổ chức);
+nơi nhận theo trường hoặc theo đơn vị của chứng từ thì ghi "tuỳ đơn vị của từng chứng từ".
 
 **Cài đặt hệ thống → Tổ chức:** mỗi đơn vị có tab **Nhận việc**:
 
 - cách nhận;
-- người điều phối (Điều phối);
 - người nhận (Giao thẳng);
-- kiểu chia và danh sách người nhận (Chia tự động).
+- kiểu chia và danh sách người nhận (Chia tự động);
+- người điều phối chỉ hiện (trưởng, phó và người được thêm, ghi rõ ai được thêm); thêm hay bỏ người điều phối ở tab
+  Thành viên (menu dòng: Thêm làm người điều phối, Bỏ vị trí). Tổng quan của đơn vị cũng hiện người điều phối được thêm;
+- **Các bước gửi việc về đây:** các bước đang bật có nơi nhận cố định là đơn vị này, mỗi bước ghi loại nguồn và trạng
+  thái sinh việc, kèm link tới loại đó trong Quy trình. Bước chọn đơn vị theo trường hay theo đơn vị của chứng từ không
+  liệt kê.
 
 ## Quyền
 

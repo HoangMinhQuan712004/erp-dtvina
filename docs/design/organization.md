@@ -136,13 +136,23 @@ Nằm ở Cài đặt hệ thống → Tổ chức.
 
 - **Bên trái:** cây đơn vị, có ô tìm kiếm và lọc đơn vị đã tắt. Kéo một đơn vị thả vào đơn vị khác để đổi trực thuộc;
   trước khi đổi có hỏi xác nhận.
-- **Bên phải:** đơn vị đang chọn, gồm bốn tab:
-  - Thông tin: mã, tên, trực thuộc, trưởng, các phó.
-  - Thành viên: thêm, bớt, đặt đơn vị chính.
-  - Vai trò của đơn vị: chỉ hiện với người có quyền "Người dùng: gán vai trò".
-  - Nhận việc: cách nhận việc và người điều phối ([assignment.md](assignment.md#bốn-cách-nhận-việc)).
-- **Trên trang Người dùng** (ngăn chi tiết, [permissions.md](permissions.md#8-người-dùng)): mục "Đơn vị" để xem người
-  đó thuộc đơn vị nào, làm trưởng hay phó ở đâu. Sửa từ phía người cần quyền "Tổ chức: sửa".
+- **Form đơn vị:** Tên, Mã, Trực thuộc, Màu. Không có Trưởng, Phó: đặt ở tab Thành viên.
+- **Bên phải:** đơn vị đang chọn, gồm ba tab (làm lại theo [access-redesign.md](access-redesign.md), 2026-11-23):
+  - **Tổng quan:** thông tin đơn vị; trưởng, phó, người điều phối được thêm (chỉ hiện, kèm nút Sửa ở Thành viên);
+    **Vai trò nhận qua đơn vị này** (chỉ hiện, mỗi vai trò link tới Vai trò › Người nhận, nơi gán vai trò cho đơn vị);
+    tóm tắt cách nhận việc.
+  - **Thành viên:** chỗ duy nhất trả lời "ai ở đây, ở vị trí nào". Bảng Người, **Vị trí** (Trưởng, Phó, Điều phối,
+    Thành viên; một người có thể nhiều nhãn), Chức danh, Đơn vị chính. Trưởng, phó, người điều phối không là thành
+    viên vẫn có dòng, ghi "không là thành viên". Menu từng dòng: Đặt làm trưởng (thay trưởng cũ thì hỏi lại), Thêm làm
+    phó, Thêm làm người điều phối, Bỏ vị trí, Đặt làm đơn vị chính, Đổi chức danh, Bỏ khỏi đơn vị. Mỗi thay đổi lưu
+    ngay, thông báo có Hoàn tác. Giữ luật trưởng không đồng thời là phó; nhãn Điều phối chỉ gắn cho người được thêm
+    (trưởng và phó điều phối sẵn). Công tắc "Gồm cả các đơn vị bên dưới" giữ như cũ.
+  - **Nhận việc:** cách nhận việc và các tuỳ chọn của nó ([assignment.md](assignment.md#bốn-cách-nhận-việc)); danh
+    sách người điều phối chỉ hiện, sửa ở Thành viên; mục **Các bước gửi việc về đây**.
+  - Không còn tab Vai trò của đơn vị.
+- **Trong hồ sơ người dùng** ([permissions.md](permissions.md#8-người-dùng)): tab Đơn vị sửa thành viên, đơn vị chính,
+  chức danh bằng cùng component với tab Thành viên (cần quyền "Tổ chức: sửa"); trưởng, phó hiện dạng nhãn kèm link
+  "Sửa ở Tổ chức" tới đúng đơn vị.
 - Mọi thay đổi về đơn vị, trưởng, phó, thành viên và đơn vị chính được ghi vào nhật ký ([audit.md](audit.md)).
 
 ## Dữ liệu (phác thảo)
