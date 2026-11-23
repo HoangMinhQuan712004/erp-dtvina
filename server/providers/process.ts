@@ -29,6 +29,8 @@ export const PROCESS_SETTINGS = {
   actions: ['read', 'parameters', 'approvalFlows', 'delegations', 'assignment'],
 } as const;
 
+/** Created by `202611211800_create_process` with the rest of the lifecycle tables; recovery reads it first. */
+const LIFECYCLE_EFFECT_RUNS = 'lifecycleEffectRuns';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SWEEP_MS = 60_000;
 
@@ -39,6 +41,7 @@ const SWEEP_MS = 60_000;
 export default class ProcessProvider extends ServiceProvider<Application> {
   readonly name = 'erp2/process';
   private jobs?: LifecycleJobs;
+  private jobsStarted = false;
   private readonly releases: (() => void)[] = [];
 
   override register(): void {
@@ -137,15 +140,38 @@ export default class ProcessProvider extends ServiceProvider<Application> {
   }
 
   override async start(): Promise<void> {
+    if (!this.jobs) return;
+    const container = this.app.container;
+    // Starting the jobs takes back the runs an earlier process left queued, which reads the lifecycle tables at once —
+    // unlike the other providers, whose start only schedules work. On a database `202611211800_create_process` has
+    // not reached yet (a first start before `db apply`, an application root without this application's migrations)
+    // there are no runs to take back and nothing could queue one, so the jobs stay closed instead of failing the start;
+    // the next start after the migration recovers as usual.
+    if (
+      !(await container
+        .resolve(databaseManagerToken)
+        .collections()
+        .get(LIFECYCLE_EFFECT_RUNS))
+    ) {
+      if (container.has(loggingToken))
+        container
+          .resolve(loggingToken)
+          .getLogger('process')
+          .warn(
+            `Collection "${LIFECYCLE_EFFECT_RUNS}" does not exist; the process jobs are not started until the database is migrated.`,
+          );
+      return;
+    }
     // After every provider booted: the types registered so far have their lifecycles, and runs an earlier process
     // left queued are taken back.
-    await this.jobs?.start(
-      this.app.container.resolve(processEngineToken).runtime,
-    );
+    // Set before: a start that fails part-way still has its executors shut down, as it always had.
+    this.jobsStarted = true;
+    await this.jobs.start(container.resolve(processEngineToken).runtime);
   }
 
   override async shutdown(): Promise<void> {
     for (const release of this.releases.splice(0)) release();
-    await this.jobs?.shutdown();
+    if (this.jobsStarted) await this.jobs?.shutdown();
+    this.jobsStarted = false;
   }
 }
