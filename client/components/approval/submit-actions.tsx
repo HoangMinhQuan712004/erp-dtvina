@@ -1,10 +1,15 @@
-import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Send, Undo2 } from 'lucide-react';
-import { useRef, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
+import {
+  isPendingSubmission,
+  PENDING_SUBMISSION_MESSAGE,
+  useSubmissions,
+} from '#hooks/use-submissions';
 import { cn } from '#lib/utils';
 
 interface ProcessTransition {
@@ -52,8 +57,10 @@ export function ApprovalSubmitActions({
     `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(recordId)}/process`,
   );
   const [busy, setBusy] = useState<string | null>(null);
-  // One id per click, so a retried request changes nothing the second time.
-  const requestRef = useRef<string | null>(null);
+  // One operation key per click, reused by its retries, so a retried request changes nothing the second time; the
+  // server takes it as the step's request id (submission.md; documents.md, "Submission keys"). A new process version
+  // (the record moved on) starts a new controller: the earlier step's outcome is known then.
+  const submissions = useSubmissions();
   const view = process.data?.data;
   if (!view) return null;
   const submit = view.transitions.find(
@@ -67,14 +74,25 @@ export function ApprovalSubmitActions({
   async function fire(name: string): Promise<void> {
     if (!view) return;
     setBusy(name);
-    requestRef.current ??= createUuid();
     try {
-      await api.request({
-        path: `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(recordId)}/transitions/${name}`,
-        method: 'POST',
-        json: { expectVersion: view.version, requestId: requestRef.current },
-      });
-      requestRef.current = null;
+      const path = `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(recordId)}/transitions/${name}`;
+      const json = { expectVersion: view.version };
+      const sent = await submissions.run(
+        'transition',
+        String(view.version),
+        { path, json },
+        (key, signal) =>
+          api
+            .request({
+              path,
+              method: 'POST',
+              json,
+              headers: { 'Idempotency-Key': key },
+              signal,
+            })
+            .then(() => true),
+      );
+      if (!sent) return;
       toaster.show({
         type: 'success',
         title: t(
@@ -88,16 +106,17 @@ export function ApprovalSubmitActions({
       process.reload();
       onChanged?.();
     } catch (error) {
-      requestRef.current = null;
       const reason = reasonOf(error);
       toaster.show({
         type: 'error',
         // The document refusals are worded in `docs.errors.*` (APPROVERS_NOT_FOUND, APPROVAL_DECIDED, CONFLICT…).
-        title: reason
-          ? t(`docs.errors.${reason}`, {
-              defaultValue: t('approval.submit.failed'),
-            })
-          : t('approval.submit.failed'),
+        title: isPendingSubmission(error)
+          ? t(PENDING_SUBMISSION_MESSAGE)
+          : reason
+            ? t(`docs.errors.${reason}`, {
+                defaultValue: t('approval.submit.failed'),
+              })
+            : t('approval.submit.failed'),
       });
       process.reload();
     } finally {

@@ -55,3 +55,11 @@ pure, `service.ts` the `NumberingService` behind `numberingServiceToken`) and `s
   (`useKnownText`), otherwise shown as written.
 - The dev application registers no document type, so the browser check (`storage/ui-workflow/numbering-ui/responsive.mjs`)
   mocks `/api/numbering/*`; `tests/client/numbering-page.test.tsx` covers the page against answered API calls.
+
+## Submission keys
+
+`POST /api/numbering/types/:type/series` requires an `Idempotency-Key` and joins the submission receipt (the replay
+comes before the prefix check, so a retried add answers the same pattern). Left out, naturally idempotent: `preview`
+(a read), `PUT` order and settings, `PATCH` and `DELETE` of a pattern, and `PUT .../next` (refuses going at or below
+the last issued number). The pattern dialog sends the key from `useSubmission`. The receipt helper and its rules are in `server/shared/operation-receipt.ts` and [architecture.md](architecture.md), section 5. Tests:
+`tests/server/submission-receipts.test.ts`.

@@ -92,3 +92,14 @@ in `client/pages/settings/audit/model.ts` and a name in the three client locales
   type has a work step).
 - `storage/ui-workflow/assignment/check-mocked.mjs` checks every screen with real-shaped data on phone, both tablets
   and 1440, since the dev database has no document type.
+
+## Submission keys
+
+Every work action requires an `Idempotency-Key` and joins the submission receipt inside its transaction: dispatch,
+selfAssign, claim, return, takeBack and split under `/api/work/items`, and `PUT /api/work/steps/:stepId` (the replay
+comes before the version check). A retried Trả lại notifies once. The receipt helper and its rules are in `server/shared/operation-receipt.ts` and [architecture.md](architecture.md), section 5.
+
+- Left out, naturally idempotent: `PUT /api/work/units/:unitId/intake` (sets a value).
+- Client: the work panel, the Chia cho dialog, the queue (`client/pages/assignment/inbox.tsx`) and the work-step
+  editor send the key from `useSubmission`.
+- Tests: the last test of `tests/server/assignment.test.ts`.

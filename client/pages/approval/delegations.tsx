@@ -1,4 +1,4 @@
-import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ArrowRight, CalendarRange, Plus, UserRoundCheck } from 'lucide-react';
 import { useId, useState, type ReactElement } from 'react';
@@ -21,6 +21,12 @@ import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
+import {
+  isPendingSubmission,
+  PENDING_SUBMISSION_MESSAGE,
+  settleSubmission,
+  useSubmissions,
+} from '#hooks/use-submissions';
 
 import { UserPicker } from '../settings/organization/user-picker.js';
 import type { OrgPerson } from '../settings/organization/model.js';
@@ -82,6 +88,9 @@ export function DelegationList({
     keepPreviousData: true,
   });
   const [busy, setBusy] = useState<string | null>(null);
+  // Ending one is a write under an operation key: a retry of the same click ends it once. One controller per
+  // delegation, so a lost answer on one never holds back ending another.
+  const submissions = useSubmissions();
   if (list.error && !list.data)
     return (
       <p role='alert' className='text-sm text-destructive'>
@@ -185,10 +194,22 @@ export function DelegationList({
                 void (async () => {
                   setBusy(item.id);
                   try {
-                    await api.request({
-                      path: cancelPath(item.id),
-                      method: 'POST',
-                    });
+                    const path = cancelPath(item.id);
+                    const ended = await submissions.run(
+                      item.id,
+                      '',
+                      { path },
+                      (key, signal) =>
+                        api
+                          .request({
+                            path,
+                            method: 'POST',
+                            headers: { 'Idempotency-Key': key },
+                            signal,
+                          })
+                          .then(() => true),
+                    );
+                    if (!ended) return;
                     toaster.show({
                       type: 'success',
                       title: t('approval.delegation.cancelled'),
@@ -199,7 +220,10 @@ export function DelegationList({
                     toaster.show({
                       type: 'error',
                       title: t(
-                        refusalOf(error).key ?? 'approval.delegation.failed',
+                        isPendingSubmission(error)
+                          ? PENDING_SUBMISSION_MESSAGE
+                          : (refusalOf(error).key ??
+                              'approval.delegation.failed'),
                       ),
                     });
                   } finally {
@@ -252,7 +276,9 @@ export function DelegationDialog({
   const [chosenTypes, setChosenTypes] = useState<string[]>([]);
   const [moveExisting, setMoveExisting] = useState(false);
   const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // One delegation per click, under an operation key that a retry of the same input reuses.
+  const submission = useSubmission();
+  const busy = submission.submitting;
   const [error, setError] = useState<string | null>(null);
 
   function reset(): void {
@@ -309,21 +335,30 @@ export function DelegationDialog({
               event.preventDefault();
               setTried(true);
               if (invalid || !start || !end) return;
-              setBusy(true);
               setError(null);
               try {
-                await api.request({
-                  path,
-                  method: 'POST',
-                  json: {
-                    ...(admin ? { fromUserId: from[0].id } : {}),
-                    toUserId: to[0].id,
-                    startsAt: start.toISOString(),
-                    endsAt: end.toISOString(),
-                    types: chosenTypes.length ? chosenTypes : null,
-                    moveExisting,
-                  },
-                });
+                const json = {
+                  ...(admin ? { fromUserId: from[0].id } : {}),
+                  toUserId: to[0].id,
+                  startsAt: start.toISOString(),
+                  endsAt: end.toISOString(),
+                  types: chosenTypes.length ? chosenTypes : null,
+                  moveExisting,
+                };
+                const saved = await submission.run(
+                  { path, json },
+                  (key, signal, input) =>
+                    api
+                      .request({
+                        path: input.path,
+                        method: 'POST',
+                        json: input.json,
+                        headers: { 'Idempotency-Key': key },
+                        signal,
+                      })
+                      .then(() => true),
+                );
+                if (!saved) return;
                 toaster.show({
                   type: 'success',
                   title: t('approval.delegation.saved'),
@@ -331,11 +366,15 @@ export function DelegationDialog({
                 onSaved();
                 onOpenChange(false);
               } catch (failure) {
+                settleSubmission(submission, failure);
                 setError(
-                  t(refusalOf(failure).key ?? 'approval.delegation.failed'),
+                  t(
+                    isPendingSubmission(failure)
+                      ? PENDING_SUBMISSION_MESSAGE
+                      : (refusalOf(failure).key ??
+                          'approval.delegation.failed'),
+                  ),
                 );
-              } finally {
-                setBusy(false);
               }
             })()
           }

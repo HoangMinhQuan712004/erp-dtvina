@@ -1,6 +1,7 @@
 import {
   useApiClient,
   usePageBreadcrumb,
+  useSubmission,
   useToaster,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -35,6 +36,11 @@ import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
+import {
+  isPendingSubmission,
+  PENDING_SUBMISSION_MESSAGE,
+  settleSubmission,
+} from '#hooks/use-submissions';
 
 import { useAncestorSearch } from '../../../routing/route-context.js';
 import { SettingsError } from '../shared.js';
@@ -149,7 +155,10 @@ function FlowEditor(): ReactElement {
     () => new Set(creating ? [] : [0]),
   );
   const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // Saving is one operation per click: a retry of the same draft reuses its key, so a lost answer neither creates a
+  // second flow nor answers a false "changed meanwhile" (approval.md, "Submission keys").
+  const submission = useSubmission();
+  const busy = submission.submitting;
   const [serverPath, setServerPath] = useState<string | null>(null);
   const [failure, setFailure] = useState<{
     key: string;
@@ -296,17 +305,23 @@ function FlowEditor(): ReactElement {
       focusPath(first);
       return;
     }
-    setBusy(true);
     setFailure(null);
     setServerPath(null);
     const definition = toDefinition(draft.definition);
     try {
       if (creating) {
-        const response = await api.request<{ data: { id: string } }>({
-          path: 'approvals/flows',
-          method: 'POST',
-          json: { type: typeKey, title: draft.title.trim(), definition },
-        });
+        const response = await submission.run(
+          { type: typeKey, title: draft.title.trim(), definition },
+          (key, signal, json) =>
+            api.request<{ data: { id: string } }>({
+              path: 'approvals/flows',
+              method: 'POST',
+              json,
+              headers: { 'Idempotency-Key': key },
+              signal,
+            }),
+        );
+        if (!response) return;
         setSaved(JSON.stringify(draft));
         toaster.show({
           type: 'success',
@@ -322,30 +337,46 @@ function FlowEditor(): ReactElement {
         );
         return;
       }
-      await api.request({
-        path: `approvals/flows/${encodeURIComponent(flowId)}`,
-        method: 'PATCH',
-        json: {
-          title: draft.title.trim(),
-          definition,
-          expectedVersion: detail!.version,
+      const updated = await submission.run(
+        {
+          path: `approvals/flows/${encodeURIComponent(flowId)}`,
+          json: {
+            title: draft.title.trim(),
+            definition,
+            expectedVersion: detail!.version,
+          },
         },
-      });
+        (key, signal, input) =>
+          api
+            .request({
+              path: input.path,
+              method: 'PATCH',
+              json: input.json,
+              headers: { 'Idempotency-Key': key },
+              signal,
+            })
+            .then(() => true),
+      );
+      if (!updated) return;
       setSaved(JSON.stringify(draft));
       toaster.show({ type: 'success', title: t('process.admin.flow.saved') });
       flow.reload();
       outlet?.reload?.();
     } catch (error) {
+      settleSubmission(submission, error);
       const refusal = refusalOf(error);
       const conflict = refusal.reason === 'FLOW_CONFLICT';
-      setFailure({ key: refusal.key ?? 'process.admin.flow.failed', conflict });
+      setFailure({
+        key: isPendingSubmission(error)
+          ? PENDING_SUBMISSION_MESSAGE
+          : (refusal.key ?? 'process.admin.flow.failed'),
+        conflict,
+      });
       const at = pathOf(refusal.field);
       if (refusal.reason === 'FLOW_INVALID' && at) {
         setServerPath(at.path);
         focusPath(at.path);
       }
-    } finally {
-      setBusy(false);
     }
   }
 

@@ -49,10 +49,18 @@ const json = (body: unknown) => ({
   },
   body: JSON.stringify(body),
 });
+/** An upload is one operation: a fresh key each time, as each click of "Đính kèm" makes. */
 const upload = (file: File) => {
   const form = new FormData();
   form.append('file', file);
-  return { method: 'POST', headers: { origin: ORIGIN }, body: form };
+  return {
+    method: 'POST',
+    headers: {
+      origin: ORIGIN,
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
+    body: form,
+  };
 };
 const remove = () => ({ method: 'DELETE', headers: { origin: ORIGIN } });
 type Session = Awaited<ReturnType<typeof signIn>>;
@@ -501,7 +509,10 @@ test('executables and active content are refused before anything is stored', asy
   // A body without a file, or not multipart at all.
   const empty = await as.editor!.fetch(base('A', record), {
     method: 'POST',
-    headers: { origin: ORIGIN },
+    headers: {
+      origin: ORIGIN,
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
     body: new FormData(),
   });
   expect(empty.status).toBe(400);
@@ -534,7 +545,10 @@ test('deleting a document deletes its files: rows with the record, stored object
   const remove = (record: string) =>
     as.editor!.fetch(`/documents/A/records/${record}`, {
       method: 'DELETE',
-      headers: { origin: ORIGIN, 'Idempotency-Key': randomUUID() },
+      headers: {
+        origin: ORIGIN,
+        'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+      },
     });
 
   // A failure later in the deleting transaction keeps the record, its rows and its objects.

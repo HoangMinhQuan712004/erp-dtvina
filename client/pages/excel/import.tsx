@@ -2,6 +2,7 @@ import {
   ApiClientError,
   useApiClient,
   usePageBreadcrumb,
+  useSubmission,
   useToaster,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -49,6 +50,12 @@ import { Checkbox } from '#components/ui/checkbox';
 import { Label } from '#components/ui/label';
 import { Tabs, TabsContent } from '#components/ui/tabs';
 import { SHELL_PAGE_TONES } from '#lib/module-tone';
+import {
+  isPendingSubmission,
+  PENDING_SUBMISSION_MESSAGE,
+  settleSubmission,
+  useSubmissions,
+} from '#hooks/use-submissions';
 import { cn } from 'cn';
 
 import { SettingsError } from '../settings/shared.js';
@@ -181,6 +188,9 @@ export default function ExcelImportPage(): ReactElement {
 }
 
 /** Three steps that happen in order, so they are numbered. */
+/** A workbook may take longer than an ordinary write to send before its answer is unknown. */
+const UPLOAD_TIMEOUT = 10 * 60_000;
+
 function Stepper({ step }: { readonly step: Step }): ReactElement {
   const { t } = useTranslation();
   const at = STEPS.indexOf(step);
@@ -245,6 +255,9 @@ function FileStep({
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  // One operation key per file, kept until its preview is confirmed: choosing the same file again after a lost answer
+  // retries under that key and makes one preview; another file is not held back by it (submission.md; import-export.md).
+  const uploads = useSubmissions({ timeoutMs: UPLOAD_TIMEOUT });
   const [dragging, setDragging] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [fetchingTemplate, setFetchingTemplate] = useState(false);
@@ -276,17 +289,38 @@ function FileStep({
     }
     setBusy(true);
     try {
-      const body = new FormData();
-      body.append('file', file);
-      body.append('titles', JSON.stringify(titles));
-      body.append('typeTitle', title);
-      body.append('locale', i18n.language);
-      const result = await api.request<{ data: ExcelTask }>({
-        path: `excel/types/${encodeURIComponent(type)}/imports`,
-        method: 'POST',
-        body,
-      });
-      onPreviewed(result.data.id);
+      const identity = {
+        type,
+        name: file.name,
+        size: file.size,
+        lastModified: file.lastModified,
+        titles,
+        typeTitle: title,
+        locale: i18n.language,
+      };
+      const previewed = await uploads.run(
+        JSON.stringify(identity),
+        '',
+        identity,
+        (key, signal) => {
+          const body = new FormData();
+          body.append('file', file);
+          body.append('titles', JSON.stringify(titles));
+          body.append('typeTitle', title);
+          body.append('locale', i18n.language);
+          return api
+            .request<{ data: ExcelTask }>({
+              path: `excel/types/${encodeURIComponent(type)}/imports`,
+              method: 'POST',
+              body,
+              headers: { 'Idempotency-Key': key },
+              signal,
+            })
+            .then(({ data }) => data);
+        },
+      );
+      if (!previewed) return;
+      onPreviewed(previewed.id);
     } catch (error) {
       const { reason, metadata } = refusalOf(error);
       setProblem(
@@ -416,6 +450,8 @@ function PreviewStep({
   const outcome = tab ?? first;
   const [submitAfter, setSubmitAfter] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // Nhập retried after a lost answer queues one import (submission.md; import-export.md).
+  const submission = useSubmission();
   const number = new Intl.NumberFormat(i18n.language);
   const writes = (counts.created ?? 0) + (counts.updated ?? 0);
   const ignored = Array.isArray(task?.options.ignored)
@@ -425,19 +461,30 @@ function PreviewStep({
   const confirm = async () => {
     setConfirming(true);
     try {
-      await api.request({
-        path: `excel/imports/${encodeURIComponent(taskId)}/confirm`,
-        method: 'POST',
-        json: { submitAfter },
-      });
+      const json = { submitAfter };
+      const sent = await submission.run({ taskId, json }, (key, signal) =>
+        api
+          .request({
+            path: `excel/imports/${encodeURIComponent(taskId)}/confirm`,
+            method: 'POST',
+            json,
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
+          .then(() => true),
+      );
+      if (!sent) return;
       onConfirmed();
     } catch (error) {
+      settleSubmission(submission, error);
       const { reason } = refusalOf(error);
       toaster.show({
         type: 'error',
-        title: t(`excel.errors.${reason ?? 'generic'}`, {
-          defaultValue: t('excel.errors.generic'),
-        }),
+        title: isPendingSubmission(error)
+          ? t(PENDING_SUBMISSION_MESSAGE)
+          : t(`excel.errors.${reason ?? 'generic'}`, {
+              defaultValue: t('excel.errors.generic'),
+            }),
       });
     } finally {
       setConfirming(false);

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 
 import {
@@ -14,6 +15,12 @@ import {
 
 import type { AuditService } from '../audit/service.js';
 import type { StoredFileDisk } from '../shared/file-transfer.js';
+import {
+  receiptCall,
+  replayReceipt,
+  transactionUnder,
+  type OperationReceipt,
+} from '../shared/operation-receipt.js';
 import { EDITABLE_STATUSES } from './registry.js';
 import {
   DocumentError,
@@ -416,15 +423,47 @@ export class RecordAttachmentService {
       throw refuse('Office files with macros cannot be attached.');
   }
 
-  /** Stores the file, its row and the audit row in one transaction; a failure removes the stored object. */
+  /**
+   * Stores the file, its row and the audit row in one transaction; a failure removes the stored object. Under the
+   * caller's operation key the receipt joins that transaction: the same upload retried answers the first file and
+   * stores nothing (its digest is the file's name, size and type, not its bytes).
+   */
   async attach(
     caller: DocumentCaller,
     target: WritableRecord,
     file: File,
+    receipt?: OperationReceipt,
+    /** The SHA-256 of the file's bytes, as `receiveUpload` hashed them; read from the file when not given. */
+    sha256?: string,
   ): Promise<AttachmentView> {
-    await this.assertAllowed(file);
     const database = this.deps.database;
-    const stored = await database.connection().transaction(async (tx) => {
+    // `writable` checked the caller may change the record's files now, for the first attempt and a replay alike.
+    // The request is the file's bytes, not only its name and size: another file with the same name under the key is
+    // a conflict, not a replay of the first.
+    const call = receiptCall(receipt, {
+      operation: `record.attach:${target.type}:${target.id}`,
+      input: {
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        sha256:
+          sha256 ??
+          (receipt
+            ? createHash('sha256')
+                .update(new Uint8Array(await file.arrayBuffer()))
+                .digest('hex')
+            : null),
+      },
+    });
+    const prior = await replayReceipt<AttachmentView>(
+      database.connection(),
+      call,
+    );
+    if (prior) return prior.data;
+    await this.assertAllowed(file);
+    // The uploader's name before the transaction: on SQLite the transaction holds the only connection.
+    const names = await this.names([caller.userId]);
+    return transactionUnder(database.connection(), call, async (tx) => {
       const count = await tx.query
         .selectFrom(ATTACHMENTS_COLLECTION)
         .select((eb) => [eb.fn.countAll().as('n')])
@@ -471,15 +510,13 @@ export class RecordAttachmentService {
           },
         },
       });
-      return record;
+      return this.view(
+        target.type,
+        target.id,
+        { ...record, uploadedById: caller.userId },
+        names,
+      );
     });
-    const names = await this.names([caller.userId]);
-    return this.view(
-      target.type,
-      target.id,
-      { ...stored, uploadedById: caller.userId },
-      names,
-    );
   }
 
   /** Removes the row and the audit row together, then the stored object (kept, with a warning, when that fails). */

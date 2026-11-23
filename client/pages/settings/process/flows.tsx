@@ -30,6 +30,11 @@ import { Skeleton } from '#components/ui/skeleton';
 import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from '#lib/utils';
+import {
+  isPendingSubmission,
+  PENDING_SUBMISSION_MESSAGE,
+  useSubmissions,
+} from '#hooks/use-submissions';
 
 import { SettingsModulePage } from '../settings-module-page.js';
 import { ConfirmAction, SettingsError } from '../shared.js';
@@ -76,6 +81,9 @@ export default function ProcessFlowsPage(): ReactElement {
     { active: Boolean(type) },
   );
   const [busy, setBusy] = useState<string | null>(null);
+  // Turning a flow on or off writes a new flow version: one operation key per click, reused by its retries (submission.md).
+  // One controller per flow and version: once the flow has a new version, the earlier switch's outcome is known.
+  const submissions = useSubmissions();
   const [deleting, setDeleting] = useState<FlowListItem | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const items = flows.data?.data ?? [];
@@ -100,12 +108,29 @@ export default function ProcessFlowsPage(): ReactElement {
     } catch (error) {
       toaster.show({
         type: 'error',
-        title: t(refusalOf(error).key ?? 'process.admin.flows.failed'),
+        title: t(
+          isPendingSubmission(error)
+            ? PENDING_SUBMISSION_MESSAGE
+            : (refusalOf(error).key ?? 'process.admin.flows.failed'),
+        ),
       });
       flows.reload();
     } finally {
       setBusy(null);
     }
+  }
+
+  function toggle(flow: FlowListItem, active: boolean): Promise<unknown> {
+    const json = { active, expectedVersion: flow.version };
+    return submissions.run(flow.id, String(flow.version), json, (key, signal) =>
+      api.request({
+        path: `approvals/flows/${encodeURIComponent(flow.id)}`,
+        method: 'PATCH',
+        json,
+        headers: { 'Idempotency-Key': key },
+        signal,
+      }),
+    );
   }
 
   function reorder(index: number, by: -1 | 1): void {
@@ -298,15 +323,7 @@ export default function ProcessFlowsPage(): ReactElement {
                               onCheckedChange={(checked) =>
                                 void run(
                                   `active:${flow.id}`,
-                                  () =>
-                                    api.request({
-                                      path: `approvals/flows/${encodeURIComponent(flow.id)}`,
-                                      method: 'PATCH',
-                                      json: {
-                                        active: checked,
-                                        expectedVersion: flow.version,
-                                      },
-                                    }),
+                                  () => toggle(flow, checked),
                                   checked
                                     ? 'process.admin.flows.activated'
                                     : 'process.admin.flows.deactivated',

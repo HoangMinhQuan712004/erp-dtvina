@@ -1,4 +1,4 @@
-import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { LockIcon, PlusIcon, XIcon } from 'lucide-react';
 import {
@@ -36,6 +36,11 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { Switch } from '#components/ui/switch';
+import {
+  isPendingSubmission,
+  PENDING_SUBMISSION_MESSAGE,
+  settleSubmission,
+} from '#hooks/use-submissions';
 
 import { useValueLabels, type ConditionField } from './data.js';
 import type { NumberingOutlet } from './index.js';
@@ -162,6 +167,8 @@ function SeriesForm(): ReactElement {
 
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Thêm mẫu retried after a lost answer adds one pattern (submission.md; numbering.md, "Submission keys").
+  const submission = useSubmission();
   const [error, setError] = useState<unknown>();
   const [previewUnit, setPreviewUnit] = useState<string | null>(
     outlet?.unitId ?? null,
@@ -278,15 +285,24 @@ function SeriesForm(): ReactElement {
           title: t('numbering.admin.editor.saved'),
         });
       } else {
-        await api.request({
-          path: `${typePath(state.type)}/series`,
-          method: 'POST',
-          json: {
-            pattern: draft.pattern.trim(),
-            reset: draft.reset,
-            conditions,
-          },
-        });
+        const path = `${typePath(state.type)}/series`;
+        const json = {
+          pattern: draft.pattern.trim(),
+          reset: draft.reset,
+          conditions,
+        };
+        const added = await submission.run({ path, json }, (key, signal) =>
+          api
+            .request({
+              path,
+              method: 'POST',
+              json,
+              headers: { 'Idempotency-Key': key },
+              signal,
+            })
+            .then(() => true),
+        );
+        if (!added) return;
         toaster.show({
           type: 'success',
           title: t('numbering.admin.editor.created'),
@@ -295,6 +311,7 @@ function SeriesForm(): ReactElement {
       outlet?.reload();
       void navigate(closeTo, { replace: true });
     } catch (next) {
+      settleSubmission(submission, next);
       setError(next);
       const field = refusalOf(next).field;
       if (field === 'pattern') patternRef.current?.focus();
@@ -356,7 +373,11 @@ function SeriesForm(): ReactElement {
           error={error && !refusal.field ? error : undefined}
           errorContent={
             error && !refusal.field
-              ? t(refusal.key ?? 'numbering.admin.failed')
+              ? t(
+                  isPendingSubmission(error)
+                    ? PENDING_SUBMISSION_MESSAGE
+                    : (refusal.key ?? 'numbering.admin.failed'),
+                )
               : undefined
           }
           className='flex flex-col gap-5'

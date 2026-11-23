@@ -26,6 +26,11 @@ import {
 } from '../numbering/service.js';
 import { NUMBERING_RESETS, type NumberingReset } from '../numbering/pattern.js';
 import { NUMBERING_SETTINGS } from '../providers/documents.js';
+import {
+  markReplayed,
+  operationReceipt,
+  RECEIPT_NOTE,
+} from '../shared/operation-receipt.js';
 
 const SETTINGS = { type: 'settings', id: NUMBERING_SETTINGS.id } as const;
 const authzOf = (context: Context) =>
@@ -267,7 +272,8 @@ export const numberingRoutes: AppApiRouteContribution<Application> =
         tags: ['Numbering'],
         summary: 'Add a pattern',
         description:
-          'Placed just above the default pattern, with at least one condition. Its fixed text may not start, or be started by, that of another pattern of the type (400 `NUMBERING_PREFIX_TAKEN`).',
+          'Placed just above the default pattern, with at least one condition. Its fixed text may not start, or be started by, that of another pattern of the type (400 `NUMBERING_PREFIX_TAKEN`).' +
+          RECEIPT_NOTE,
         operationId: 'createNumberingSeries',
         responses: { '201': dataResponse(SeriesSchema), ...errors },
       }),
@@ -276,9 +282,16 @@ export const numberingRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { type } = context.req.valid('param');
         const input = context.req.valid('json');
-        const series = await translate(() =>
-          numbering().addSeries(type, input),
+        // One click adds one pattern (numbering.md, "Submission keys").
+        const receipt = operationReceipt(
+          context,
+          app.appName,
+          authzOf(context).identity.principal.id,
         );
+        const series = await translate(() =>
+          numbering().addSeries(type, input, receipt),
+        );
+        markReplayed(context, receipt);
         return context.json({ data: series }, 201);
       },
     );

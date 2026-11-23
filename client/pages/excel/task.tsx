@@ -1,4 +1,4 @@
-import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { Undo2Icon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
@@ -29,6 +29,11 @@ import {
 } from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import { buildListPath, useListData } from '#hooks/use-list-data';
+import {
+  isPendingSubmission,
+  PENDING_SUBMISSION_MESSAGE,
+  settleSubmission,
+} from '#hooks/use-submissions';
 
 import { SettingsError } from '../settings/shared.js';
 import { useTaskDownload, useTaskWords } from './hooks.js';
@@ -88,24 +93,36 @@ function TaskBody({
   const queries = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const [undoing, setUndoing] = useState(false);
+  // Hoàn tác retried after a lost answer queues one undo (submission.md; import-export.md).
+  const submission = useSubmission();
   const undo = async () => {
     setUndoing(true);
     try {
-      await api.request({
-        path: `excel/imports/${encodeURIComponent(task.id)}/undo`,
-        method: 'POST',
-        json: {},
-      });
+      const sent = await submission.run({ id: task.id }, (key, signal) =>
+        api
+          .request({
+            path: `excel/imports/${encodeURIComponent(task.id)}/undo`,
+            method: 'POST',
+            json: {},
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
+          .then(() => true),
+      );
+      if (!sent) return;
       setConfirming(false);
       onChanged();
       void queries.invalidateQueries({ queryKey: ['excel-task', task.id] });
     } catch (error) {
+      settleSubmission(submission, error);
       const { reason } = refusalOf(error);
       toaster.show({
         type: 'error',
-        title: t(`excel.errors.${reason ?? 'generic'}`, {
-          defaultValue: t('excel.errors.generic'),
-        }),
+        title: isPendingSubmission(error)
+          ? t(PENDING_SUBMISSION_MESSAGE)
+          : t(`excel.errors.${reason ?? 'generic'}`, {
+              defaultValue: t('excel.errors.generic'),
+            }),
       });
     } finally {
       setUndoing(false);

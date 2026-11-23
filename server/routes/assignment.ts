@@ -41,6 +41,12 @@ import {
 } from '../organization/tree.js';
 import { PROCESS_SETTINGS } from '../providers/process.js';
 import { callerOf, translate as translateDocuments } from './documents.js';
+import {
+  markReplayed,
+  operationReceipt,
+  RECEIPT_NOTE,
+  type OperationReceipt,
+} from '../shared/operation-receipt.js';
 
 const PROCESS = { type: 'settings', id: PROCESS_SETTINGS.id } as const;
 const ORG = { type: 'settings', id: 'org.units' } as const;
@@ -406,7 +412,8 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
       run: (
         userId: string,
         input: z.infer<S>,
-        itemId?: string,
+        itemId: string | undefined,
+        receipt: OperationReceipt,
       ) => Promise<unknown>,
       perItem = true,
     ) =>
@@ -415,7 +422,7 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
         describeRoute({
           tags: ['Work'],
           summary,
-          description,
+          description: description + RECEIPT_NOTE,
           operationId,
           responses: { '200': dataResponse(Anything), ...errors, ...conflict },
         }),
@@ -424,7 +431,12 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
           const input = context.req.valid('json' as never) as z.infer<S>;
           const itemId = perItem ? context.req.param('itemId') : undefined;
           const { userId } = callerOf(context);
-          const result = await translate(() => run(userId, input, itemId));
+          // The caller's operation key: the same click retried moves the work once (assignment.md, "Submission keys").
+          const receipt = operationReceipt(context, app.appName, userId);
+          const result = await translate(() =>
+            run(userId, input, itemId, receipt),
+          );
+          markReplayed(context, receipt);
           return result === undefined
             ? ok(context)
             : context.json({ data: result });
@@ -437,11 +449,16 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
       'Each item must wait in the queue of a unit I dispatch. `userId`: an active member or dispatcher of that unit; `unitId`: an active unit directly under it, which takes the work its own way. All or none; an item someone took meanwhile answers 409 `ITEM_TAKEN`.',
       'dispatchWork',
       DispatchInput,
-      (userId, input) =>
-        service().dispatch(userId, input.itemIds, {
-          ...(input.userId ? { userId: input.userId } : {}),
-          ...(input.unitId ? { unitId: input.unitId } : {}),
-        }),
+      (userId, input, _itemId, receipt) =>
+        service().dispatch(
+          userId,
+          input.itemIds,
+          {
+            ...(input.userId ? { userId: input.userId } : {}),
+            ...(input.unitId ? { unitId: input.unitId } : {}),
+          },
+          receipt,
+        ),
       false,
     );
     act(
@@ -450,7 +467,8 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
       'A dispatcher takes items waiting in their unit’s queue.',
       'selfAssignWork',
       ItemsInput,
-      (userId, input) => service().selfAssign(userId, input.itemIds),
+      (userId, input, _itemId, receipt) =>
+        service().selfAssign(userId, input.itemIds, receipt),
       false,
     );
     act(
@@ -459,7 +477,8 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
       'The first to claim gets it; anybody after answers 409 `ITEM_TAKEN` ("đã có người nhận").',
       'claimWork',
       z.object({}).strict(),
-      (userId, _input, itemId) => service().claim(userId, itemId!),
+      (userId, _input, itemId, receipt) =>
+        service().claim(userId, itemId!, receipt),
     );
     act(
       'return',
@@ -467,8 +486,8 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
       'My item goes back to the queue of the unit that gave it, with the reason; its dispatchers give it again by hand.',
       'returnWork',
       ReasonInput,
-      (userId, input, itemId) =>
-        service().giveBack(userId, itemId!, input.reason),
+      (userId, input, itemId, receipt) =>
+        service().giveBack(userId, itemId!, input.reason, receipt),
     );
     act(
       'takeBack',
@@ -476,7 +495,8 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
       'A dispatcher of a unit the item went through takes it back into that unit’s queue, from the person or sub-unit holding it. Not when done.',
       'takeBackWork',
       z.object({}).strict(),
-      (userId, _input, itemId) => service().takeBack(userId, itemId!),
+      (userId, _input, itemId, receipt) =>
+        service().takeBack(userId, itemId!, receipt),
     );
     act(
       'split',
@@ -484,8 +504,8 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
       'The lines picked become a new item in the same queue (`data.itemId`); the rest stay. Only for a step that splits by lines, and some lines, not all.',
       'splitWork',
       SplitInput,
-      async (userId, input, itemId) => ({
-        itemId: await service().split(userId, itemId!, input.lineIds),
+      async (userId, input, itemId, receipt) => ({
+        itemId: await service().split(userId, itemId!, input.lineIds, receipt),
       }),
     );
 
@@ -547,7 +567,8 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
         tags: ['Work'],
         summary: 'Set a work step',
         description:
-          'Saved as a new version; items already made keep theirs. Needs `settings:process` `assignment`. 409 `STEP_CONFLICT` when `expectedVersion` is not the current one.',
+          'Saved as a new version; items already made keep theirs. Needs `settings:process` `assignment`. 409 `STEP_CONFLICT` when `expectedVersion` is not the current one.' +
+          RECEIPT_NOTE,
         operationId: 'saveWorkStep',
         responses: {
           '200': dataResponse(Anything),
@@ -562,23 +583,25 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
         const { stepId: step } = context.req.valid('param');
         const { expectedVersion, ...input } = context.req.valid('json');
         const { userId } = callerOf(context);
-        return context.json({
-          data: await translate(() =>
-            service().saveStep(
-              userId,
-              step,
-              {
-                enabled: input.enabled,
-                targetRule: input.targetRule,
-                targetUnitId: input.targetUnitId ?? null,
-                targetField: input.targetField ?? null,
-                dispatchDueHours: input.dispatchDueHours ?? null,
-                workDueHours: input.workDueHours ?? null,
-              },
-              expectedVersion,
-            ),
+        const receipt = operationReceipt(context, app.appName, userId);
+        const saved = await translate(() =>
+          service().saveStep(
+            userId,
+            step,
+            {
+              enabled: input.enabled,
+              targetRule: input.targetRule,
+              targetUnitId: input.targetUnitId ?? null,
+              targetField: input.targetField ?? null,
+              dispatchDueHours: input.dispatchDueHours ?? null,
+              workDueHours: input.workDueHours ?? null,
+            },
+            expectedVersion,
+            receipt,
           ),
-        });
+        );
+        markReplayed(context, receipt);
+        return context.json({ data: saved });
       },
     );
 

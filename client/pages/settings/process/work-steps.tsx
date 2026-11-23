@@ -1,4 +1,4 @@
-import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ClipboardList, Pencil } from 'lucide-react';
 import { useId, useState, type ReactElement } from 'react';
@@ -34,6 +34,11 @@ import {
 import { Skeleton } from '#components/ui/skeleton';
 import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
+import {
+  isPendingSubmission,
+  PENDING_SUBMISSION_MESSAGE,
+  settleSubmission,
+} from '#hooks/use-submissions';
 
 import { useProcessCan } from './data.js';
 
@@ -205,6 +210,8 @@ function StepDialog({
   const refresh = useRefreshWork();
   const id = useId();
   const [busy, setBusy] = useState(false);
+  // One operation key per Lưu, reused by its retries: a retried save writes one version (submission.md; assignment.md).
+  const submission = useSubmission();
   const [tried, setTried] = useState(false);
   const [draft, setDraft] = useState<Draft>({
     enabled: step.enabled,
@@ -237,26 +244,40 @@ function StepDialog({
     if (invalid) return;
     setBusy(true);
     try {
-      await api.request({
-        path: `work/steps/${encodeURIComponent(step.id)}`,
-        method: 'PUT',
-        json: {
-          enabled: draft.enabled,
-          targetRule: draft.targetRule,
-          targetUnitId:
-            draft.targetRule === 'fixed' ? draft.targetUnitId : null,
-          targetField: draft.targetRule === 'field' ? draft.targetField : null,
-          dispatchDueHours: dispatchHours,
-          workDueHours: workHours,
-          expectedVersion: step.version,
-        },
-      });
+      const path = `work/steps/${encodeURIComponent(step.id)}`;
+      const json = {
+        enabled: draft.enabled,
+        targetRule: draft.targetRule,
+        targetUnitId: draft.targetRule === 'fixed' ? draft.targetUnitId : null,
+        targetField: draft.targetRule === 'field' ? draft.targetField : null,
+        dispatchDueHours: dispatchHours,
+        workDueHours: workHours,
+        expectedVersion: step.version,
+      };
+      const saved = await submission.run({ path, json }, (key, signal) =>
+        api
+          .request({
+            path,
+            method: 'PUT',
+            json,
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
+          .then(() => true),
+      );
+      if (!saved) return;
       toaster.show({ type: 'success', title: t('assignment.steps.saved') });
       refresh();
       onSaved();
     } catch (error) {
+      settleSubmission(submission, error);
       const refusal = workRefusal(error);
-      toaster.show({ type: 'error', title: t(refusal.key) });
+      toaster.show({
+        type: 'error',
+        title: t(
+          isPendingSubmission(error) ? PENDING_SUBMISSION_MESSAGE : refusal.key,
+        ),
+      });
       if (refusal.reason === 'STEP_CONFLICT') onStale();
     } finally {
       setBusy(false);

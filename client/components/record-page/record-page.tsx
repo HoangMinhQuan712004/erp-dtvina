@@ -1,8 +1,8 @@
 import {
   copyText,
-  createUuid,
   useApiClient,
   usePageBreadcrumb,
+  useSubmission,
   useToaster,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -25,7 +25,6 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -71,6 +70,12 @@ import { Skeleton } from '#components/ui/skeleton';
 import { Tabs, TabsContent } from '#components/ui/tabs';
 import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
+import {
+  isPendingSubmission,
+  PENDING_SUBMISSION_MESSAGE,
+  settleSubmission,
+  useSubmissions,
+} from '#hooks/use-submissions';
 import { useIsMobile } from '#hooks/use-mobile';
 import { resolveDocumentLinks, searchPagePath } from '#lib/document-links';
 
@@ -481,7 +486,13 @@ function LoadedRecordPage({
   const [stepBusy, setStepBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const requestRef = useRef<string | null>(null);
+  // Steps, Nhân bản and Xoá each run under one operation key that a retry of the same click reuses; the step's
+  // request id is that key on the server (submission.md; documents.md, "Submission keys"). Separate controllers: an
+  // unconfirmed Xoá does not hold back a step, nor the reverse. The steps' controller is replaced when the process
+  // version changes: the record moved on, so the outcome of an earlier step is known.
+  const stepSubmissions = useSubmissions();
+  const copySubmission = useSubmission();
+  const removeSubmission = useSubmission();
 
   const editable = isEditable(data);
   const leave = usePageLeave(dirty && editable, saving, onDiscard);
@@ -620,24 +631,33 @@ function LoadedRecordPage({
 
   async function runStep(name: string, reason: string): Promise<void> {
     setStepBusy(true);
-    requestRef.current ??= createUuid();
     try {
-      if (name === 'cancel')
-        await api.request({
-          path: `${recordPath(type, recordId)}/cancel`,
-          method: 'POST',
-          json: { reason },
-        });
-      else
-        await api.request({
-          path: `${recordPath(type, recordId)}/transitions/${name}`,
-          method: 'POST',
-          json: {
-            ...(reason ? { reason } : {}),
-            expectVersion: process?.version,
-            requestId: requestRef.current,
-          },
-        });
+      const [path, json] =
+        name === 'cancel'
+          ? [`${recordPath(type, recordId)}/cancel`, { reason }]
+          : [
+              `${recordPath(type, recordId)}/transitions/${name}`,
+              {
+                ...(reason ? { reason } : {}),
+                expectVersion: process?.version,
+              },
+            ];
+      const sent = await stepSubmissions.run(
+        'step',
+        String(process?.version ?? ''),
+        { path, json },
+        (key, signal) =>
+          api
+            .request({
+              path,
+              method: 'POST',
+              json,
+              headers: { 'Idempotency-Key': key },
+              signal,
+            })
+            .then(() => true),
+      );
+      if (!sent) return;
       toaster.show({
         type: 'success',
         title: t('recordPage.stepDone', { step: step?.label ?? name }),
@@ -648,28 +668,38 @@ function LoadedRecordPage({
       const why = (error as { reason?: string } | null)?.reason;
       toaster.show({
         type: 'error',
-        title: why
-          ? t(`docs.errors.${why}`, {
-              defaultValue: t('recordPage.stepFailed'),
-            })
-          : t('recordPage.stepFailed'),
+        title: isPendingSubmission(error)
+          ? t(PENDING_SUBMISSION_MESSAGE)
+          : why
+            ? t(`docs.errors.${why}`, {
+                defaultValue: t('recordPage.stepFailed'),
+              })
+            : t('recordPage.stepFailed'),
       });
     } finally {
-      requestRef.current = null;
       setStepBusy(false);
     }
   }
 
   async function duplicate(): Promise<void> {
     try {
-      const response = await api.request<{ data: { id: string } }>({
-        path: `${recordPath(type, recordId)}/duplicate`,
-        method: 'POST',
-        json: {},
-      });
+      const path = `${recordPath(type, recordId)}/duplicate`;
+      const copied = await copySubmission.run({ path }, (key, signal) =>
+        api
+          .request<{ data: { id: string } }>({
+            path,
+            method: 'POST',
+            json: {},
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
+          .then(({ data }) => data),
+      );
+      if (!copied) return;
       toaster.show({ type: 'success', title: t('recordPage.duplicated') });
-      void navigate(recordHref(String(response.data.id)));
+      void navigate(recordHref(String(copied.id)));
     } catch (error) {
+      settleSubmission(copySubmission, error);
       const why = (error as { reason?: string } | null)?.reason;
       toaster.show({
         type: 'error',
@@ -685,11 +715,23 @@ function LoadedRecordPage({
   async function remove(): Promise<void> {
     setDeleting(true);
     try {
-      await api.request({ path: recordPath(type, recordId), method: 'DELETE' });
+      const path = recordPath(type, recordId);
+      const removed = await removeSubmission.run({ path }, (key, signal) =>
+        api
+          .request({
+            path,
+            method: 'DELETE',
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
+          .then(() => true),
+      );
+      if (!removed) return;
       toaster.show({ type: 'success', title: t('recordPage.deleted') });
       leave.allow();
       void navigate(list?.to ?? '/');
     } catch (error) {
+      settleSubmission(removeSubmission, error);
       const why = (error as { reason?: string } | null)?.reason;
       toaster.show({
         type: 'error',
@@ -721,6 +763,7 @@ function LoadedRecordPage({
   if (approver && taskDetail)
     primary = phone ? null : (
       <ApprovalDecisionBar
+        key={taskDetail.taskId}
         task={taskDetail}
         variant='compact'
         onDecided={reload}
@@ -1008,6 +1051,7 @@ function LoadedRecordPage({
               {taskDetail && phone ? (
                 // On a phone the decision is a bar at the bottom, where the thumb reaches it.
                 <ApprovalDecisionBar
+                  key={taskDetail.taskId}
                   task={taskDetail}
                   sticky
                   onDecided={reload}

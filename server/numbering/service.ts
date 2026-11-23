@@ -12,6 +12,13 @@ import {
 import type { Knex } from 'knex';
 
 import type { AuditService } from '../audit/service.js';
+import {
+  receiptCall,
+  replayReceipt,
+  transactionUnder,
+  type OperationReceipt,
+  type ReceiptCall,
+} from '../shared/operation-receipt.js';
 import type { DocumentRegistry, DocumentType } from '../documents/registry.js';
 import {
   checkPattern,
@@ -732,12 +739,23 @@ export class NumberingService {
   private async write<T>(
     typeKey: string,
     work: (tx: DatabaseConnection) => Promise<T>,
+    /** An administrator's change under their operation key: the receipt's transaction holds this one. */
+    call?: ReceiptCall,
   ): Promise<T> {
     try {
-      return await this.database.connection().transaction(work);
+      return await transactionUnder(this.database.connection(), call, work);
     } finally {
       this.forget(typeKey);
     }
+  }
+
+  /** {@link write} under an administrator's operation key (none for an internal caller). */
+  private writeUnder<T>(
+    call: ReceiptCall | undefined,
+    typeKey: string,
+    work: (tx: DatabaseConnection) => Promise<T>,
+  ): Promise<T> {
+    return this.write(typeKey, work, call);
   }
 
   /** A new pattern, placed just above the default one. */
@@ -749,7 +767,18 @@ export class NumberingService {
       readonly conditions?: readonly NumberingCondition[];
       readonly active?: boolean;
     },
+    receipt?: OperationReceipt,
   ): Promise<NumberingSeries> {
+    // Before the prefix check, which the first pattern makes refuse its own retry. The route checked `update`.
+    const call = receiptCall(receipt, {
+      operation: `numbering.seriesCreate:${typeKey}`,
+      input,
+    });
+    const prior = await replayReceipt<NumberingSeries>(
+      this.database.connection(),
+      call,
+    );
+    if (prior) return prior.data;
     const type = this.type(typeKey);
     this.checked(input.pattern, input.reset);
     const conditions = input.conditions ?? [];
@@ -775,7 +804,7 @@ export class NumberingService {
       isDefault: false,
       used: false,
     };
-    return this.write(type.key, async (tx) => {
+    return this.writeUnder(call, type.key, async (tx) => {
       const now = new Date();
       await tx.query
         .insertInto(NUMBERING_TABLES.series)

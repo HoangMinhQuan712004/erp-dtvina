@@ -34,6 +34,11 @@ import {
   sendStoredFile,
 } from '../shared/file-transfer.js';
 import { Condition, translate } from './documents.js';
+import {
+  markReplayed,
+  operationReceipt,
+  RECEIPT_NOTE,
+} from '../shared/operation-receipt.js';
 
 const STATUS: Record<
   ExcelErrorReason,
@@ -52,6 +57,7 @@ const STATUS: Record<
   NOTHING_TO_IMPORT: 'FAILED_PRECONDITION',
   NOT_UNDOABLE: 'FAILED_PRECONDITION',
   FILE_GONE: 'FAILED_PRECONDITION',
+  PREVIEW_EXPIRED: 'FAILED_PRECONDITION',
 };
 
 /** The service's refusals as API errors whose `reason` the client translates; the documents' ones through theirs. */
@@ -353,7 +359,8 @@ export const excelRoutes: AppApiRouteContribution<Application> =
         tags: ['Excel'],
         summary: 'Export a list to Excel',
         description:
-          "Queues an export and answers 202 with its task; poll `GET /api/excel/tasks/:id`, then download `GET /api/excel/tasks/:id/file`. `mode`: `rows` (the `ids` picked), `page` (`offset` and `limit` as the list shows) or `all` (every match of `filter`, `sort` and `q`, read 1 000 at a time). The file has the records the caller may view, the `columns` asked for that they may read (a hidden group's column is dropped), in that order. `forEdit` (\"Xuất để sửa\") writes the import template's layout with the data, one row per line. An export of more than 1 000 rows sends an Inbox message when ready. A filter, sort or search the caller's list would refuse (a hidden group's field) is refused here, 400, before anything is queued. Needs `export` on the type, and `import` too for `forEdit`.",
+          "Queues an export and answers 202 with its task; poll `GET /api/excel/tasks/:id`, then download `GET /api/excel/tasks/:id/file`. `mode`: `rows` (the `ids` picked), `page` (`offset` and `limit` as the list shows) or `all` (every match of `filter`, `sort` and `q`, read 1 000 at a time). The file has the records the caller may view, the `columns` asked for that they may read (a hidden group's column is dropped), in that order. `forEdit` (\"Xuất để sửa\") writes the import template's layout with the data, one row per line. An export of more than 1 000 rows sends an Inbox message when ready. A filter, sort or search the caller's list would refuse (a hidden group's field) is refused here, 400, before anything is queued. Needs `export` on the type, and `import` too for `forEdit`." +
+          RECEIPT_NOTE,
         operationId: 'startExcelExport',
         responses: { '202': dataResponse(TaskSchema), ...errors },
       }),
@@ -362,9 +369,13 @@ export const excelRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { type } = context.req.valid('param');
         const input = context.req.valid('json');
+        const actor = actorOf(context);
+        // One click queues one export (import-export.md, "Submission keys").
+        const receipt = operationReceipt(context, app.appName, actor.userId);
         const task = await excelTranslate(() =>
-          excel().startExport(actorOf(context), type, input),
+          excel().startExport(actor, type, input, receipt),
         );
+        markReplayed(context, receipt);
         return context.json({ data: task }, 202);
       },
     );
@@ -375,13 +386,20 @@ export const excelRoutes: AppApiRouteContribution<Application> =
         tags: ['Excel'],
         summary: 'Upload a file and preview its import',
         description:
-          "multipart/form-data with `file` (.xlsx, at most the drive's upload limit), and optionally `titles` (JSON), `typeTitle` and `locale`. Reads the template's layout (or a row of the same titles), matches each record by its key and answers 201 with a task in `previewed` and its counts: `created`, `updated`, `unchanged`, `failed`. Nothing is written yet; `GET /api/excel/imports/:id/preview` lists the rows, `POST /api/excel/imports/:id/confirm` runs it. More rows than the limit (default 5 000, `GET /api/excel/settings`) is 400 `TOO_MANY_ROWS` with `metadata.max`. Needs `import` on the type.",
+          "multipart/form-data with `file` (.xlsx, at most the drive's upload limit), and optionally `titles` (JSON), `typeTitle` and `locale`. Reads the template's layout (or a row of the same titles), matches each record by its key and answers 201 with a task in `previewed` and its counts: `created`, `updated`, `unchanged`, `failed`. Nothing is written yet; `GET /api/excel/imports/:id/preview` lists the rows, `POST /api/excel/imports/:id/confirm` runs it. More rows than the limit (default 5 000, `GET /api/excel/settings`) is 400 `TOO_MANY_ROWS` with `metadata.max`. Needs `import` on the type." +
+          RECEIPT_NOTE,
         operationId: 'previewExcelImport',
         responses: { '201': dataResponse(TaskSchema), ...errors },
       }),
       apiValidator('param', TypeParams),
       async (context) => {
         const { type } = context.req.valid('param');
+        // The key before the body is read: the same upload retried answers its first preview.
+        const receipt = operationReceipt(
+          context,
+          app.appName,
+          authzOf(context).identity.principal.id,
+        );
         // `import` on the type before the body is read, as the attachments check `update` first; the service checks
         // it again when it runs.
         const definition = app.container
@@ -468,8 +486,10 @@ export const excelRoutes: AppApiRouteContribution<Application> =
                   ? { typeTitle: body.typeTitle.slice(0, 120) }
                   : {}),
               },
+              receipt,
             ),
           );
+          markReplayed(context, receipt);
           return context.json({ data: task }, 201);
         } finally {
           await upload.dispose();
@@ -631,7 +651,8 @@ export const excelRoutes: AppApiRouteContribution<Application> =
         tags: ['Excel'],
         summary: 'Run a previewed import',
         description:
-          'Numbers the import ("lần nhập #12") and runs it in the background: each record through the same path as by hand, one transaction per record, so a refused line drops its whole document; a record changed since the preview is not written. `submitAfter` sends each new document for approval. Only the person who uploaded it, once (400 `NOT_PREVIEWED` after); 400 `NOTHING_TO_IMPORT` when nothing is added or changed. An Inbox message says when it ends.',
+          'Numbers the import ("lần nhập #12") and runs it in the background: each record through the same path as by hand, one transaction per record, so a refused line drops its whole document; a record changed since the preview is not written. `submitAfter` sends each new document for approval. Only the person who uploaded it, once (400 `NOT_PREVIEWED` after); 400 `NOTHING_TO_IMPORT` when nothing is added or changed. An Inbox message says when it ends.' +
+          RECEIPT_NOTE,
         operationId: 'confirmExcelImport',
         responses: { '202': dataResponse(TaskSchema), ...errors },
       }),
@@ -640,9 +661,12 @@ export const excelRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { id } = context.req.valid('param');
         const input = context.req.valid('json');
+        const actor = actorOf(context);
+        const receipt = operationReceipt(context, app.appName, actor.userId);
         const task = await excelTranslate(() =>
-          excel().confirm(id, actorOf(context), input),
+          excel().confirm(id, actor, input, receipt),
         );
+        markReplayed(context, receipt);
         return context.json({ data: task }, 202);
       },
     );
@@ -653,7 +677,8 @@ export const excelRoutes: AppApiRouteContribution<Application> =
         tags: ['Excel'],
         summary: 'Undo an import',
         description:
-          'In the background: deletes the documents it added while they are still drafts (a catalog record is turned off), and gives the records it updated their old values, unless someone edited a record since; `GET /api/excel/imports/:id/records?undo=skipped` lists what was left and why. The person who imported while they still have `import` on the type, or the settings item `erp.excel` › undo. Once, after the import finished (400 `NOT_UNDOABLE` otherwise).',
+          'In the background: deletes the documents it added while they are still drafts (a catalog record is turned off), and gives the records it updated their old values, unless someone edited a record since; `GET /api/excel/imports/:id/records?undo=skipped` lists what was left and why. The person who imported while they still have `import` on the type, or the settings item `erp.excel` › undo. Once, after the import finished (400 `NOT_UNDOABLE` otherwise).' +
+          RECEIPT_NOTE,
         operationId: 'undoExcelImport',
         responses: { '202': dataResponse(TaskSchema), ...errors },
       }),
@@ -665,9 +690,12 @@ export const excelRoutes: AppApiRouteContribution<Application> =
           resource: settingsResource,
           action: 'undo',
         });
+        const actor = actorOf(context);
+        const receipt = operationReceipt(context, app.appName, actor.userId);
         const task = await excelTranslate(() =>
-          excel().startUndo(id, actorOf(context), admin),
+          excel().startUndo(id, actor, admin, receipt),
         );
+        markReplayed(context, receipt);
         return context.json({ data: task }, 202);
       },
     );

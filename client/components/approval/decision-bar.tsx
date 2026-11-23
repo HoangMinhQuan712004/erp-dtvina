@@ -1,4 +1,4 @@
-import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowRightLeft,
@@ -27,6 +27,11 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Label } from '#components/ui/label';
+import {
+  isPendingSubmission,
+  PENDING_SUBMISSION_MESSAGE,
+  settleSubmission,
+} from '#hooks/use-submissions';
 import { Textarea } from '#components/ui/textarea';
 import { cn } from '#lib/utils';
 
@@ -65,7 +70,10 @@ export function ApprovalDecisionBar({
   const toaster = useToaster();
   const commentId = useId();
   const [comment, setComment] = useState('');
-  const [busy, setBusy] = useState(false);
+  // One decision at a time, under one operation key that a retry of the same click reuses (submission.md). The bar
+  // is mounted per task (`key={task.taskId}` where it is placed), so a lost answer on one task never holds back another.
+  const submission = useSubmission();
+  const busy = submission.submitting;
   const [rejecting, setRejecting] = useState(false);
   const [people, setPeople] = useState<PeopleAction | null>(null);
   const [confirming, setConfirming] = useState<CommentAction | null>(null);
@@ -83,28 +91,38 @@ export function ApprovalDecisionBar({
     json: Record<string, unknown>,
     done: string,
   ): Promise<boolean> {
-    setBusy(true);
     try {
-      await api.request({
-        path: `${taskPath(task.taskId)}/${action}`,
-        method: 'POST',
-        json,
-      });
+      const sent = await submission.run(
+        { taskId: task.taskId, action, json },
+        (key, signal) =>
+          api
+            .request({
+              path: `${taskPath(task.taskId)}/${action}`,
+              method: 'POST',
+              json,
+              headers: { 'Idempotency-Key': key },
+              signal,
+            })
+            .then(() => true),
+      );
+      // Another entry point holds the lock.
+      if (!sent) return false;
       toaster.show({ type: 'success', title: t(done) });
       setComment('');
       onDecided();
       return true;
     } catch (error) {
+      settleSubmission(submission, error);
       const refusal = refusalOf(error);
       toaster.show({
         type: 'error',
-        title: t(refusal.key ?? 'approval.decide.failed'),
+        title: isPendingSubmission(error)
+          ? t(PENDING_SUBMISSION_MESSAGE)
+          : t(refusal.key ?? 'approval.decide.failed'),
       });
       // Someone decided first, or the task moved on: show what it is now.
       if (refusal.reason === 'TASK_NOT_PENDING') onDecided();
       return false;
-    } finally {
-      setBusy(false);
     }
   }
 

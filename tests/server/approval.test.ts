@@ -14,6 +14,7 @@ import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { approvalServiceToken } from '../../server/approval/service.js';
 import { registerFakeTypes } from './documents-fixture.js';
+import { keyed, operationKey } from './submission-fixture.js';
 
 /**
  * The approval engine (approval.md; build-plan.md, phase 9, "Tình huống" and "Hiệu năng") on the fake type A. Every
@@ -89,7 +90,7 @@ const PEOPLE = [
   'ktt',
   'hung',
   // Approvers of the smaller scenarios, each used by one test.
-  ...Array.from({ length: 30 }, (_, index) => `p${index + 1}`),
+  ...Array.from({ length: 33 }, (_, index) => `p${index + 1}`),
 ] as const;
 type Person = (typeof PEOPLE)[number];
 
@@ -1509,4 +1510,188 @@ test('performance: Gửi duyệt with 4 levels and 10 approvers, the Inbox count
   } finally {
     quiet.mockRestore();
   }
+});
+
+test('one operation key decides, comments, delegates and saves a flow once', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { admin, as, ids } = await world(app, testApp, database);
+  await flow(admin, 'SKEY', [
+    { title: 'Cấp 1', groups: [{ sources: [users(ids.p31)] }] },
+  ]);
+  const id = await submitted(as.dat, 'SKEY');
+  const taskId = await taskOf(as.p31, id);
+  const approve = `/approvals/tasks/${taskId}/approve`;
+  const actions = async (action: string) =>
+    (await auditRows(connection, id)).filter((row) => row.action === action)
+      .length;
+
+  // Without a key nothing is decided.
+  const bare = await keyed(as.p31, approve, {}, null);
+  expect([bare.status, bare.body.error?.reason]).toEqual([
+    400,
+    'OPERATION_KEY_REQUIRED',
+  ]);
+  expect(await statusOf(connection, id)).toBe('review');
+
+  // The same click sent twice decides once and answers the same, and notifies once: the replay sends nothing.
+  const notifications = app.container.resolve(notificationServiceToken);
+  const sent = vi.spyOn(notifications, 'send');
+  const key = operationKey();
+  const first = await keyed(as.p31, approve, { comment: 'Đồng ý' }, key);
+  const notified = sent.mock.calls.length;
+  const again = await keyed(as.p31, approve, { comment: 'Đồng ý' }, key);
+  expect(notified).toBeGreaterThan(0);
+  expect(sent.mock.calls.length).toBe(notified);
+  sent.mockRestore();
+  expect([first.status, first.replayed]).toEqual([200, null]);
+  expect([again.status, again.replayed]).toEqual([200, 'true']);
+  expect(again.body).toEqual(first.body);
+  expect(await statusOf(connection, id)).toBe('approved');
+  expect(await actions('approval.approve')).toBe(1);
+  // The same key with another request is refused; a new key is a second decision, refused by the task's state.
+  const changed = await keyed(as.p31, approve, { comment: 'Khác' }, key);
+  expect([changed.status, changed.body.error?.reason]).toEqual([
+    409,
+    'OPERATION_CONFLICT',
+  ]);
+  const second = await keyed(as.p31, approve, {}, operationKey());
+  expect([second.status, second.body.error?.reason]).toEqual([
+    409,
+    'TASK_NOT_PENDING',
+  ]);
+  expect(await actions('approval.approve')).toBe(1);
+
+  // "Cho ý kiến": one row per key.
+  const comment = `/approvals/documents/A/${id}/comments`;
+  const noted = operationKey();
+  expect(
+    (await keyed(as.p31, comment, { comment: 'Ghi chú' }, noted)).status,
+  ).toBe(200);
+  expect(
+    (await keyed(as.p31, comment, { comment: 'Ghi chú' }, noted)).replayed,
+  ).toBe('true');
+  expect(await actions('approval.comment')).toBe(1);
+  expect(
+    (await keyed(as.p31, comment, { comment: 'Ghi chú' }, operationKey()))
+      .status,
+  ).toBe(200);
+  expect(await actions('approval.comment')).toBe(2);
+
+  // A delegation: the retry answers the same one; a new key is a second request, refused as overlapping.
+  const window = {
+    toUserId: ids.p33,
+    startsAt: new Date(Date.now() + HOUR).toISOString(),
+    endsAt: new Date(Date.now() + 24 * HOUR).toISOString(),
+  };
+  const delegated = operationKey();
+  const made = await keyed(as.p32, '/approvals/delegations', window, delegated);
+  const remade = await keyed(
+    as.p32,
+    '/approvals/delegations',
+    window,
+    delegated,
+  );
+  expect([made.status, remade.status, remade.replayed]).toEqual([
+    200,
+    200,
+    'true',
+  ]);
+  expect(remade.body).toEqual(made.body);
+  const delegationsOf = () =>
+    connection.query
+      .selectFrom('approvalDelegations')
+      .select(['id', 'cancelledAt'])
+      .where('fromUserId', '=', ids.p32)
+      .execute<{ id: string; cancelledAt: unknown }>();
+  expect(await delegationsOf()).toHaveLength(1);
+  const overlap = await keyed(
+    as.p32,
+    '/approvals/delegations',
+    window,
+    operationKey(),
+  );
+  expect([overlap.status, overlap.body.error?.reason]).toEqual([
+    409,
+    'DELEGATION_OVERLAP',
+  ]);
+  // Ending it: twice under one key is one end; a new key finds it ended.
+  const delegationId = (made.body.data as { id: string }).id;
+  const cancel = `/approvals/delegations/${delegationId}/cancel`;
+  const ended = operationKey();
+  expect((await keyed(as.p32, cancel, {}, ended)).status).toBe(200);
+  expect((await keyed(as.p32, cancel, {}, ended)).replayed).toBe('true');
+  expect((await keyed(as.p32, cancel, {}, operationKey())).status).toBe(404);
+  const cancels = await connection.query
+    .selectFrom('auditEvents')
+    .select(['id'])
+    .where('objectId', '=', delegationId)
+    .where('action', '=', 'approval.delegationCancel')
+    .execute();
+  expect(cancels).toHaveLength(1);
+
+  // A flow: created once per key; saved once per key although the first save moved its version.
+  const definition = {
+    conditions: [{ field: 'title', op: 'eq', value: 'SKEY2' }],
+    levels: [{ title: 'Cấp 1', groups: [{ sources: [users(ids.p31)] }] }],
+  };
+  const created = operationKey();
+  const body = { type: 'A', title: 'SKEY2', definition };
+  const flowA = await keyed(admin, '/approvals/flows', body, created);
+  const flowB = await keyed(admin, '/approvals/flows', body, created);
+  expect(flowB.body).toEqual(flowA.body);
+  const flowId = (flowA.body.data as { id: string }).id;
+  const titled = () =>
+    connection.query
+      .selectFrom('approvalFlows')
+      .select(['id', 'version'])
+      .where('title', '=', 'SKEY2')
+      .execute<{ id: string; version: number }>();
+  expect(await titled()).toHaveLength(1);
+  const [{ version }] = await titled();
+  const save = { title: 'SKEY2', definition, expectedVersion: version };
+  const saved = operationKey();
+  const savedA = await keyed(
+    admin,
+    `/approvals/flows/${flowId}`,
+    save,
+    saved,
+    'PATCH',
+  );
+  const savedB = await keyed(
+    admin,
+    `/approvals/flows/${flowId}`,
+    save,
+    saved,
+    'PATCH',
+  );
+  expect([savedA.status, savedB.status, savedB.replayed]).toEqual([
+    200,
+    200,
+    'true',
+  ]);
+  expect(savedB.body).toEqual(savedA.body);
+  const versions = await connection.query
+    .selectFrom('approvalFlowVersions')
+    .select(['id'])
+    .where('flowId', '=', flowId)
+    .execute();
+  expect(versions).toHaveLength(2);
+  const stale = await keyed(
+    admin,
+    `/approvals/flows/${flowId}`,
+    save,
+    operationKey(),
+    'PATCH',
+  );
+  expect([stale.status, stale.body.error?.reason]).toEqual([
+    409,
+    'FLOW_CONFLICT',
+  ]);
+  const another = await keyed(admin, '/approvals/flows', body, operationKey());
+  expect(another.status).toBe(200);
+  expect(await titled()).toHaveLength(2);
 });

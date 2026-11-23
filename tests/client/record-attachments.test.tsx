@@ -38,6 +38,8 @@ const file = (overrides: Partial<RecordAttachment> = {}): RecordAttachment => ({
 
 let items: RecordAttachment[];
 let uploadAnswer: (() => unknown) | undefined;
+/** The `Idempotency-Key` of each upload, in order. */
+let uploadKeys: string[];
 const api = vi.fn((call: ApiCall): unknown => {
   if (call.method === 'GET' && call.path === PATH) return { data: { items } };
   if (call.method === 'POST' && call.path === PATH) {
@@ -70,6 +72,11 @@ async function render(canEdit: boolean) {
     options: Parameters<typeof request>[0],
   ) => {
     if (options.method !== 'POST') return request(options);
+    uploadKeys.push(
+      (options.headers as Record<string, string> | undefined)?.[
+        'Idempotency-Key'
+      ] ?? '',
+    );
     const reply = await api({ method: 'POST', path: options.path });
     if (reply instanceof Response && !reply.ok) {
       const body = (await reply.json()) as { error: { reason: string } };
@@ -90,6 +97,7 @@ describe('RecordAttachments', () => {
     api.mockClear();
     items = [file()];
     uploadAnswer = undefined;
+    uploadKeys = [];
   });
 
   it('lists the files with size, uploader and relative time, and no add button for a reader', async () => {
@@ -141,6 +149,35 @@ describe('RecordAttachments', () => {
     expect(
       api.mock.calls.filter(([call]) => call.method === 'POST'),
     ).toHaveLength(1);
+  });
+
+  it('retries a file whose answer was lost under its own key, and gives another file a new one', async () => {
+    const view = await render(true);
+    await screen.findByText('Quotation.pdf');
+    const input = screen.getByTestId('record-attachments-input');
+    const photo = new File([new Uint8Array([1, 2, 3])], 'photo.png', {
+      type: 'image/png',
+      lastModified: 1,
+    });
+    // A gateway failure: the outcome is unknown, so the key is kept for the same file.
+    uploadAnswer = () => Response.json({ error: {} }, { status: 503 });
+    await userEvent.upload(input, photo);
+    await waitFor(() => expect(view.toasts()).toHaveLength(1));
+    uploadAnswer = undefined;
+    await userEvent.upload(input, photo);
+    expect(await screen.findByText('photo.png')).toBeInTheDocument();
+    await userEvent.upload(
+      input,
+      new File([new Uint8Array([4])], 'scan.png', {
+        type: 'image/png',
+        lastModified: 2,
+      }),
+    );
+    await waitFor(() => expect(uploadKeys).toHaveLength(3));
+    const [lost, retried, other] = uploadKeys;
+    expect(lost).toMatch(/^\d{13}\.[0-9a-f-]{36}$/u);
+    expect(retried).toBe(lost);
+    expect(other).not.toBe(lost);
   });
 
   it('translates the server refusal of a file type', async () => {

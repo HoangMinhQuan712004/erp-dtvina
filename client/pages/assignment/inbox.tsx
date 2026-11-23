@@ -48,6 +48,11 @@ import {
 import { Skeleton } from '#components/ui/skeleton';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 import type { InboxCollectionInput } from '#extensions/nocobase-inbox/model';
+import {
+  isPendingSubmission,
+  PENDING_SUBMISSION_MESSAGE,
+  useSubmissions,
+} from '#hooks/use-submissions';
 import { cn } from '#lib/utils';
 
 function cardClass(selected: boolean): string {
@@ -390,6 +395,10 @@ function QueueTable({
   // "Tách dòng" reads the item's lines first, then opens the dialog with them.
   const [splitting, setSplitting] = useState<WorkDetail | null>(null);
   const [busy, setBusy] = useState(false);
+  // One operation key per click, reused by its retries: a retried work action runs once (submission.md; assignment.md).
+  // Kept per set of rows and their `updatedAt`: a lost answer on one row never holds back another, and once a row
+  // changed (the list reloads), the outcome of the earlier action on it is known.
+  const submissions = useSubmissions();
   const dispatchUnits = new Set(
     units.filter((entry) => entry.role === 'dispatch').map((entry) => entry.id),
   );
@@ -406,19 +415,45 @@ function QueueTable({
     refresh();
   };
   async function post(
+    ids: readonly string[],
     path: string,
     json: Record<string, unknown>,
     done: string,
   ): Promise<boolean> {
     setBusy(true);
+    const target = [...ids].sort().join(',');
+    const stamp = [...ids]
+      .sort()
+      .map((id) => items.find((item) => item.id === id)?.updatedAt ?? '')
+      .join(',');
     try {
-      await api.request({ path, method: 'POST', json });
+      const sent = await submissions.run(
+        target,
+        stamp,
+        { path, json },
+        (key, signal) =>
+          api
+            .request({
+              path,
+              method: 'POST',
+              json,
+              headers: { 'Idempotency-Key': key },
+              signal,
+            })
+            .then(() => true),
+      );
+      if (!sent) return false;
       toaster.show({ type: 'success', title: t(done) });
       changed();
       return true;
     } catch (error) {
       const refusal = workRefusal(error);
-      toaster.show({ type: 'error', title: t(refusal.key) });
+      toaster.show({
+        type: 'error',
+        title: t(
+          isPendingSubmission(error) ? PENDING_SUBMISSION_MESSAGE : refusal.key,
+        ),
+      });
       if (refusal.reason === 'ITEM_TAKEN' || refusal.reason === 'ITEM_NOT_OPEN')
         changed();
       return false;
@@ -528,6 +563,7 @@ function QueueTable({
                 className='pointer-coarse:min-h-11'
                 onClick={() =>
                   void post(
+                    present,
                     'work/items/selfAssign',
                     { itemIds: present },
                     'assignment.done.selfAssign',
@@ -664,6 +700,7 @@ function QueueTable({
                         disabled={busy}
                         onClick={() =>
                           void post(
+                            [item.id],
                             `work/items/${encodeURIComponent(item.id)}/claim`,
                             {},
                             'assignment.done.claim',
@@ -706,6 +743,7 @@ function QueueTable({
           onSubmit={async (lineIds) => {
             if (
               await post(
+                [splitting.id],
                 `${itemPath(splitting.id)}/split`,
                 { lineIds },
                 'assignment.done.split',

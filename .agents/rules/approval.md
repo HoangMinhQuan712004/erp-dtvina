@@ -127,3 +127,19 @@ and look at every screenshot. The dev database has no document type yet, so
 `storage/ui-workflow/approval-ui/check/check-mocked.mjs` answers the approval and process endpoints from responses
 captured on the test type A (`fixtures.json`) and checks the screens with data. Buttons are rounded rectangles, never
 pills.
+
+## Submission keys
+
+These routes require an `Idempotency-Key` and join the submission receipt inside the run's transaction. The receipt helper and its rules are in `server/shared/operation-receipt.ts` and [architecture.md](architecture.md), section 5.
+
+- The seven task actions (`POST /approvals/tasks/:taskId/approve|reject|consult|answer|addAfter|addWith|transfer`):
+  the caller's task is checked first, then a retry answers from the receipt instead of "task already decided".
+- `POST /approvals/documents/:type/:id/comments`, `POST /approvals/delegations` and
+  `POST /approvals/admin/delegations` (the delegation starts only on the first execution),
+  `POST /approvals/delegations/:id/cancel`, `POST /approvals/flows` and `PATCH /approvals/flows/:id`
+  (the replay comes before the version check, so a retried save is not a stale version).
+- Left out, naturally idempotent: `defaultFlow` (returns the existing default), `PUT flowOrder` (sets an order) and
+  `DELETE /approvals/flows/:id`.
+- Client: the decision bar, the delegation list and dialog (also used by System settings › Quy trình), the flow
+  editor and the flow list's on/off switch send the key from `useSubmission`.
+- Tests: the last test of `tests/server/approval.test.ts`.

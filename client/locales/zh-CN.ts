@@ -3210,6 +3210,7 @@ const zhCN: AppResource = {
       NOTHING_TO_IMPORT: '没有需要新增或修改的内容。',
       NOT_UNDOABLE: '只有已完成的导入可以撤销，且只能撤销一次。',
       FILE_GONE: '文件已不再保存。',
+      PREVIEW_EXPIRED: '此预览等待过久已被删除，请重新上传文件。',
     },
     admin: {
       title: 'Excel 导入导出',
@@ -3384,6 +3385,11 @@ const zhCN: AppResource = {
     resize: '调整面板宽度',
     expand: '展开到最大',
     collapse: '收起',
+  },
+  // An action refused because an earlier one's outcome is not confirmed (client/hooks/use-submissions.ts).
+  submission: {
+    pending:
+      '上一个操作的结果尚未确认。请先重复同一操作确认结果，再进行其他操作。',
   },
   overrides: {
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.

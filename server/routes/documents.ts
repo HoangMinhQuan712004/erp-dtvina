@@ -19,6 +19,11 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { ChainError } from '../documents/chain.js';
+import {
+  markReplayed,
+  operationReceipt,
+  RECEIPT_NOTE,
+} from '../shared/operation-receipt.js';
 import { DOCUMENT_TONES } from '../documents/tone.js';
 import { NumberingError, numberingStatus } from '../numbering/service.js';
 import {
@@ -315,6 +320,20 @@ export const documentRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
     const documents = () => app.container.resolve(documentServiceToken);
+    /** The caller's operation key for a write that must run once (`.agents/rules/documents.md`, "Submission keys"). */
+    const keyed = (context: Context) => {
+      const caller = callerOf(context);
+      return {
+        caller,
+        receipt: operationReceipt(context, app.appName, caller.userId),
+      };
+    };
+    const conflict = {
+      '409': apiErrorResponse(
+        409,
+        'The operation key belongs to another request (`OPERATION_CONFLICT`), or the record changed meanwhile.',
+      ),
+    };
 
     router.use('/documents/*', auth.required(), authz.middleware());
 
@@ -482,19 +501,31 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags: ['Documents'],
         summary: 'Create a record, optionally from source documents',
-        description:
-          'A source must be viewable and approved or in progress, and declared as a source of the type. The record joins the chain of its sources.',
+        description: `A source must be viewable and approved or in progress, and declared as a source of the type. The record joins the chain of its sources.${RECEIPT_NOTE}`,
         operationId: 'createDocument',
-        responses: { '201': dataResponse(DocumentRecordSchema), ...errors },
+        responses: {
+          '201': dataResponse(DocumentRecordSchema),
+          ...conflict,
+          ...errors,
+        },
       }),
       apiValidator('param', TypeParams),
       apiValidator('json', CreateInput),
       async (context) => {
         const { type } = context.req.valid('param');
         const input = context.req.valid('json');
+        const { caller, receipt } = keyed(context);
         const record = await translate(() =>
-          documents().create(callerOf(context), type, input),
+          documents().create(
+            caller,
+            type,
+            input,
+            undefined,
+            undefined,
+            receipt,
+          ),
         );
+        markReplayed(context, receipt);
         return context.json({ data: record }, 201);
       },
     );
@@ -504,12 +535,11 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags: ['Documents'],
         summary: 'Edit a draft or returned record',
-        description:
-          'Fields of an information group need the group at "view and edit". 409 when the record changed meanwhile.',
+        description: `Fields of an information group need the group at "view and edit". 409 when the record changed meanwhile.${RECEIPT_NOTE}`,
         operationId: 'updateDocument',
         responses: {
           '200': dataResponse(DocumentRecordSchema),
-          '409': apiErrorResponse(409),
+          ...conflict,
           ...errors,
         },
       }),
@@ -518,9 +548,19 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { type, id } = context.req.valid('param');
         const { values: changes, lines } = context.req.valid('json');
+        const { caller, receipt } = keyed(context);
         const record = await translate(() =>
-          documents().update(callerOf(context), type, id, changes ?? {}, lines),
+          documents().update(
+            caller,
+            type,
+            id,
+            changes ?? {},
+            lines,
+            undefined,
+            receipt,
+          ),
         );
+        markReplayed(context, receipt);
         return context.json({ data: record });
       },
     );
@@ -531,13 +571,20 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary:
           'Delete a draft or returned document, or turn off a catalog record',
+        description: RECEIPT_NOTE.trim(),
         operationId: 'deleteDocument',
-        responses: { '204': emptyResponse('Deleted.'), ...errors },
+        responses: {
+          '204': emptyResponse('Deleted.'),
+          ...conflict,
+          ...errors,
+        },
       }),
       apiValidator('param', RecordParams),
       async (context) => {
         const { type, id } = context.req.valid('param');
-        await translate(() => documents().remove(callerOf(context), type, id));
+        const { caller, receipt } = keyed(context);
+        await translate(() => documents().remove(caller, type, id, receipt));
+        markReplayed(context, receipt);
         return context.body(null, 204);
       },
     );
@@ -547,18 +594,24 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags: ['Documents'],
         summary: 'Cancel a document with a reason',
-        description: 'Refused while an effective document is below it.',
+        description: `Refused while an effective document is below it.${RECEIPT_NOTE}`,
         operationId: 'cancelDocument',
-        responses: { '204': emptyResponse('Cancelled.'), ...errors },
+        responses: {
+          '204': emptyResponse('Cancelled.'),
+          ...conflict,
+          ...errors,
+        },
       }),
       apiValidator('param', RecordParams),
       apiValidator('json', CancelInput),
       async (context) => {
         const { type, id } = context.req.valid('param');
         const { reason } = context.req.valid('json');
+        const { caller, receipt } = keyed(context);
         await translate(() =>
-          documents().cancel(callerOf(context), type, id, reason),
+          documents().cancel(caller, type, id, reason, receipt),
         );
+        markReplayed(context, receipt);
         return context.body(null, 204);
       },
     );
@@ -639,13 +692,14 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary: 'Fire a step of a document',
         description:
-          "submit (Gửi duyệt) and withdraw (Rút lại) need the submit action, cancel the cancel action and a reason, pause, resume and close the actions of those names on a type with an execution part; close needs a reason. The system's steps answer 400 `INVALID_STEP`; a step the status does not allow too; a rule of the type or a document below answers 400 with its reason; a stale `expectVersion` 409.",
+          "submit (Gửi duyệt) and withdraw (Rút lại) need the submit action, cancel the cancel action and a reason, pause, resume and close the actions of those names on a type with an execution part; close needs a reason. The system's steps answer 400 `INVALID_STEP`; a step the status does not allow too; a rule of the type or a document below answers 400 with its reason; a stale `expectVersion` 409." +
+          RECEIPT_NOTE,
         operationId: 'fireDocumentTransition',
         responses: {
           '200': dataResponse(
             z.object({ status: z.string(), lifecycleVersion: z.number() }),
           ),
-          '409': apiErrorResponse(409),
+          ...conflict,
           ...errors,
         },
       }),
@@ -654,15 +708,11 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { type, id, transition } = context.req.valid('param');
         const input = context.req.valid('json');
+        const { caller, receipt } = keyed(context);
         const step = await translate(() =>
-          documents().transition(
-            callerOf(context),
-            type,
-            id,
-            transition,
-            input,
-          ),
+          documents().transition(caller, type, id, transition, input, receipt),
         );
+        markReplayed(context, receipt);
         return context.json({ data: step });
       },
     );
@@ -673,16 +723,23 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary: 'Duplicate a document',
         description:
-          'A new record with the fields the caller may write and the lines of this one: a new number, Nháp, the caller as owner in their unit, the current parameters and no source. Needs duplicate on this record and create on the type.',
+          'A new record with the fields the caller may write and the lines of this one: a new number, Nháp, the caller as owner in their unit, the current parameters and no source. Needs duplicate on this record and create on the type.' +
+          RECEIPT_NOTE,
         operationId: 'duplicateDocument',
-        responses: { '201': dataResponse(DocumentRecordSchema), ...errors },
+        responses: {
+          '201': dataResponse(DocumentRecordSchema),
+          ...conflict,
+          ...errors,
+        },
       }),
       apiValidator('param', RecordParams),
       async (context) => {
         const { type, id } = context.req.valid('param');
+        const { caller, receipt } = keyed(context);
         const record = await translate(() =>
-          documents().duplicate(callerOf(context), type, id),
+          documents().duplicate(caller, type, id, receipt),
         );
+        markReplayed(context, receipt);
         return context.json({ data: record }, 201);
       },
     );

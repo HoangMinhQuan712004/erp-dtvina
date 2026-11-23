@@ -12,6 +12,31 @@ import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 import type { Context } from 'hono';
 import type { ScheduleExecutor } from '@nocobase/jobs';
+import type { DatabaseConnection } from '@nocobase/db';
+
+/** Expired receipts removed per statement, and the longest one hourly pass may run before it leaves the rest. */
+const PRUNE_BATCH = 1000;
+const PRUNE_BUDGET_MS = 20_000;
+
+/**
+ * Removes expired receipts in batches until a batch comes back short (none left) or the pass has run `budgetMs`; the
+ * next hour goes on from there. The event loop is given back between batches, so requests are not held behind it.
+ * One batch of 500 an hour fell behind as soon as an hour wrote more than 500 receipts.
+ */
+export async function pruneExpiredReceipts(
+  connection: DatabaseConnection,
+  options: { readonly batch?: number; readonly budgetMs?: number } = {},
+): Promise<number> {
+  const batch = options.batch ?? PRUNE_BATCH;
+  const deadline = Date.now() + (options.budgetMs ?? PRUNE_BUDGET_MS);
+  let removed = 0;
+  for (;;) {
+    const count = await pruneMutationReceipts(connection, batch);
+    removed += count;
+    if (count < batch || Date.now() >= deadline) return removed;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+}
 
 /** Standard data writes require an operation key; custom HTTP actions opt in explicitly. */
 export default class SubmissionProvider extends ServiceProvider<Application> {
@@ -50,7 +75,7 @@ export default class SubmissionProvider extends ServiceProvider<Application> {
       options: { every: 60 * 60 * 1000 },
       payload: {},
       execute: async () => {
-        await pruneMutationReceipts(database.connection());
+        await pruneExpiredReceipts(database.connection());
       },
     });
     await this.cleanup.setup();

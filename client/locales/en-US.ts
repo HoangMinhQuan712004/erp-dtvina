@@ -3365,6 +3365,8 @@ const enUS = {
       NOTHING_TO_IMPORT: 'Nothing would be added or changed.',
       NOT_UNDOABLE: 'Only a finished import can be undone, once.',
       FILE_GONE: 'The file is no longer kept.',
+      PREVIEW_EXPIRED:
+        'This preview was removed after it waited too long. Upload the file again.',
     },
     admin: {
       title: 'Excel import and export',
@@ -3546,6 +3548,11 @@ const enUS = {
     resize: 'Resize panel',
     expand: 'Expand to full size',
     collapse: 'Collapse',
+  },
+  // An action refused because an earlier one's outcome is not confirmed (client/hooks/use-submissions.ts).
+  submission: {
+    pending:
+      "The previous action's outcome is not confirmed yet. Repeat that same action to check it before doing something else.",
   },
   overrides: {
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.

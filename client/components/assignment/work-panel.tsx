@@ -39,6 +39,11 @@ import { Skeleton } from '#components/ui/skeleton';
 import { Textarea } from '#components/ui/textarea';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 import { useListData } from '#hooks/use-list-data';
+import {
+  isPendingSubmission,
+  PENDING_SUBMISSION_MESSAGE,
+  useSubmissions,
+} from '#hooks/use-submissions';
 import { resolveDocumentLinks, searchPagePath } from '#lib/document-links';
 import { cn } from '#lib/utils';
 
@@ -306,6 +311,9 @@ function WorkActionBar({
   const toaster = useToaster();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  // One operation key per click, reused by its retries: a retried work action runs once (submission.md; assignment.md).
+  // Kept per item and its `updatedAt`: once the item changed, the outcome of an earlier action on it is known.
+  const submissions = useSubmissions();
   const [returning, setReturning] = useState(false);
   const [dispatching, setDispatching] = useState(false);
   const [splitting, setSplitting] = useState(false);
@@ -328,13 +336,33 @@ function WorkActionBar({
   ): Promise<boolean> {
     setBusy(true);
     try {
-      await api.request({ path, method: 'POST', json });
+      const sent = await submissions.run(
+        item.id,
+        item.updatedAt,
+        { path, json },
+        (key, signal) =>
+          api
+            .request({
+              path,
+              method: 'POST',
+              json,
+              headers: { 'Idempotency-Key': key },
+              signal,
+            })
+            .then(() => true),
+      );
+      if (!sent) return false;
       toaster.show({ type: 'success', title: t(done) });
       onChanged();
       return true;
     } catch (error) {
       const refusal = workRefusal(error);
-      toaster.show({ type: 'error', title: t(refusal.key) });
+      toaster.show({
+        type: 'error',
+        title: t(
+          isPendingSubmission(error) ? PENDING_SUBMISSION_MESSAGE : refusal.key,
+        ),
+      });
       // Someone was first ("đã có người nhận"), or the work moved on: show what it is now.
       if (refusal.reason === 'ITEM_TAKEN' || refusal.reason === 'ITEM_NOT_OPEN')
         onChanged();

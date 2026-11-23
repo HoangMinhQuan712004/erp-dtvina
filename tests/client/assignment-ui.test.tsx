@@ -187,6 +187,102 @@ describe('work item panel', () => {
   });
 });
 
+describe('operation keys of the work actions', () => {
+  it('a lost answer keeps its key for the retry; a refused retry frees the item for another action', async () => {
+    const keys: { path: string; key: string | null }[] = [];
+    const answers: Response[] = [
+      // Claim: the answer is lost (a gateway error), then the retry is refused because someone was first.
+      new Response(
+        JSON.stringify({
+          error: { code: 503, status: 'UNAVAILABLE', message: 'Down.' },
+        }),
+        {
+          status: 503,
+          headers: { 'content-type': 'application/json' },
+        },
+      ),
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 409,
+            status: 'ABORTED',
+            reason: 'ITEM_TAKEN',
+            message: 'Someone has already taken this work.',
+          },
+        }),
+        { status: 409, headers: { 'content-type': 'application/json' } },
+      ),
+      // Take back, afterwards: done.
+      new Response(JSON.stringify({ data: {} }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    ];
+    const answered = answerApi((call) => {
+      if (call.path === 'authorization/permissions')
+        return { data: { unrestricted: true, permissions: [] } };
+      return {
+        data: detail({
+          status: 'queued',
+          queueKind: 'pool',
+          assignee: null,
+          actions: { ...none, claim: true, takeBack: true },
+        }),
+      };
+    });
+    const view = await renderWithApp(
+      <Routes>
+        <Route path='/' element={<WorkPanel itemId='w1' />} />
+      </Routes>,
+      {
+        route: '/',
+        namespace,
+        namespaces,
+        services,
+        fetch: async (input, init) => {
+          const request = new Request(input, init);
+          if (request.method !== 'POST') return answered(input, init);
+          keys.push({
+            path: new URL(request.url).pathname,
+            key: request.headers.get('Idempotency-Key'),
+          });
+          return answers.shift()!;
+        },
+      },
+    );
+    const claim = await screen.findByRole('button', { name: 'Claim' });
+    await userEvent.click(claim);
+    await waitFor(() => expect(keys).toHaveLength(1));
+    await waitFor(() => expect(view.toasts()).toHaveLength(1));
+
+    // Another action while the claim's outcome is unknown is not sent; the message says what to do.
+    await userEvent.click(screen.getByRole('button', { name: 'Take back' }));
+    await waitFor(() =>
+      expect(view.toasts()).toContainEqual(
+        expect.objectContaining({ title: enUS.submission.pending }),
+      ),
+    );
+    expect(keys).toHaveLength(1);
+
+    // The claim again: the same key. Refused, so the claim did not happen and the item is free again.
+    await userEvent.click(screen.getByRole('button', { name: 'Claim' }));
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[1]!.key).toBe(keys[0]!.key);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Take back' }),
+    );
+    await waitFor(() => expect(keys).toHaveLength(3));
+    expect(keys[2]!.path).toMatch(/\/takeBack$/u);
+    expect(keys[2]!.key).toMatch(/^\d{13}\.[0-9a-f-]{36}$/u);
+    expect(keys[2]!.key).not.toBe(keys[0]!.key);
+    await waitFor(() =>
+      expect(view.toasts()).toContainEqual(
+        expect.objectContaining({ type: 'success' }),
+      ),
+    );
+  });
+});
+
 const unit = { id: 'T1', title: 'Team 1', active: true } as OrgUnitRow;
 const intake = (overrides: Partial<UnitIntake> = {}): UnitIntake => ({
   unitId: 'T1',

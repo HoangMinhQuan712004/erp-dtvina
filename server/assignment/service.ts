@@ -30,6 +30,13 @@ import type { ProcessPartDefinition } from '../process/declaration.js';
 import type { ProcessEngine } from '../process/engine.js';
 import type { WorkCreatePlan, WorkGate } from '../process/work.js';
 import type { WorkNotice, WorkNoticeKind, WorkNotifier } from './notify.js';
+import {
+  receiptCall,
+  replayReceipt,
+  transactionUnder,
+  type OperationReceipt,
+  type ReceiptCall,
+} from '../shared/operation-receipt.js';
 
 export const WORK_TABLES = {
   steps: 'workSteps',
@@ -371,8 +378,17 @@ export class AssignmentService implements WorkGate {
     stepId: string,
     input: StepSettings,
     expectedVersion?: number,
+    receipt?: OperationReceipt,
   ): Promise<WorkStepView> {
     const { type } = this.declared(stepId);
+    // Before the version check: the first save moved the version past `expectedVersion`. The answer is the step as it
+    // is now, read again either way.
+    const call = receiptCall(receipt, {
+      operation: `work.stepUpdate:${stepId}`,
+      input: { ...input, expectedVersion: expectedVersion ?? null },
+    });
+    if (await replayReceipt(this.database.connection(), call))
+      return (await this.steps(type.key)).find((step) => step.id === stepId)!;
     const snapshot = await this.deps.organization().snapshot();
     const settings: StepSettings = {
       enabled: input.enabled,
@@ -415,7 +431,7 @@ export class AssignmentService implements WorkGate {
           key,
         );
     }
-    await this.database.connection().transaction(async (tx) => {
+    await transactionUnder(this.database.connection(), call, async (tx) => {
       const row = await tx.query
         .selectFrom(WORK_TABLES.steps)
         .selectAll()
@@ -525,17 +541,55 @@ export class AssignmentService implements WorkGate {
   private async change<T>(
     actorId: string | null,
     run: (change: Change) => Promise<T>,
-    options: { readonly snapshot?: OrgSnapshot } = {},
+    options: {
+      readonly snapshot?: OrgSnapshot;
+      /** A person's action under their operation key: this transaction is a savepoint of the receipt's. */
+      readonly call?: ReceiptCall;
+    } = {},
   ): Promise<T> {
     // The organisation is read before the transaction: on SQLite the transaction holds the only connection.
     const snapshot =
       options.snapshot ?? (await this.deps.organization().snapshot());
-    return this.database.connection().transaction(async (tx) => {
-      const change = this.newChange(tx, snapshot, actorId);
-      const result = await run(change);
-      await this.finish(change);
-      return result;
+    return transactionUnder(
+      this.database.connection(),
+      options.call,
+      async (tx) => {
+        const change = this.newChange(tx, snapshot, actorId);
+        const result = await run(change);
+        await this.finish(change);
+        return result;
+      },
+    );
+  }
+
+  /** {@link change} for a person's action under their operation key (none for an internal caller). */
+  private changeUnder<T>(
+    call: ReceiptCall | undefined,
+    actorId: string,
+    run: (change: Change) => Promise<T>,
+  ): Promise<T> {
+    return this.change(actorId, run, { call });
+  }
+
+  /**
+   * The call of a person's action on work, and its earlier answer when the key was used already. Looked up before
+   * anything else: the first attempt moved the item, so its checks would refuse the retry. A replay answers the caller's
+   * own earlier result, which tells them nothing they were not told then.
+   */
+  private async workCall<T>(
+    action: string,
+    target: string,
+    input: unknown,
+    receipt: OperationReceipt | undefined,
+  ): Promise<{ call?: ReceiptCall; prior?: { readonly data: T } }> {
+    const call = receiptCall(receipt, {
+      operation: `work.${action}:${target}`,
+      input,
     });
+    return {
+      call,
+      prior: await replayReceipt<T>(this.database.connection(), call),
+    };
   }
 
   private newChange(
@@ -1411,13 +1465,21 @@ export class AssignmentService implements WorkGate {
     userId: string,
     itemIds: readonly string[],
     target: { readonly userId?: string; readonly unitId?: string },
+    receipt?: OperationReceipt,
   ): Promise<void> {
     if (!target.userId === !target.unitId)
       throw new WorkError(
         'TARGET_INVALID',
         'Give the work to one person or one unit.',
       );
-    await this.change(userId, async (change) => {
+    const { call, prior } = await this.workCall(
+      'dispatch',
+      userId,
+      { itemIds, ...target },
+      receipt,
+    );
+    if (prior) return;
+    await this.changeUnder(call, userId, async (change) => {
       for (const id of [...new Set(itemIds)]) {
         const item = await this.lockedItem(change, id);
         this.assertQueued(item);
@@ -1470,8 +1532,19 @@ export class AssignmentService implements WorkGate {
   }
 
   /** "Tự làm": a dispatcher takes the work. */
-  async selfAssign(userId: string, itemIds: readonly string[]): Promise<void> {
-    await this.change(userId, async (change) => {
+  async selfAssign(
+    userId: string,
+    itemIds: readonly string[],
+    receipt?: OperationReceipt,
+  ): Promise<void> {
+    const { call, prior } = await this.workCall(
+      'selfAssign',
+      userId,
+      { itemIds },
+      receipt,
+    );
+    if (prior) return;
+    await this.changeUnder(call, userId, async (change) => {
       for (const id of [...new Set(itemIds)]) {
         const item = await this.lockedItem(change, id);
         this.assertQueued(item);
@@ -1486,8 +1559,14 @@ export class AssignmentService implements WorkGate {
   }
 
   /** "Nhận" in a shared queue: the first to click gets it; the second is told it is taken. */
-  async claim(userId: string, itemId: string): Promise<void> {
-    await this.change(userId, async (change) => {
+  async claim(
+    userId: string,
+    itemId: string,
+    receipt?: OperationReceipt,
+  ): Promise<void> {
+    const { call, prior } = await this.workCall('claim', itemId, {}, receipt);
+    if (prior) return;
+    await this.changeUnder(call, userId, async (change) => {
       const item = await this.lockedItem(change, itemId);
       // Anybody outside the unit reads it as not found; a member who comes second is told it is taken.
       if (
@@ -1517,10 +1596,18 @@ export class AssignmentService implements WorkGate {
     userId: string,
     itemId: string,
     reason: string,
+    receipt?: OperationReceipt,
   ): Promise<void> {
     const text = reason.trim();
     if (!text) throw new WorkError('REASON_REQUIRED', 'Say why.', 'reason');
-    await this.change(userId, async (change) => {
+    const { call, prior } = await this.workCall(
+      'return',
+      itemId,
+      { reason },
+      receipt,
+    );
+    if (prior) return;
+    await this.changeUnder(call, userId, async (change) => {
       const item = await this.lockedItem(change, itemId);
       if (item.status !== 'assigned' || item.assigneeId !== userId)
         throw new WorkError(
@@ -1546,8 +1633,19 @@ export class AssignmentService implements WorkGate {
    * "Chia lại": a dispatcher of a unit the work went through takes it back into that unit's queue, from the person or
    * sub-unit holding it, to give it again.
    */
-  async takeBack(userId: string, itemId: string): Promise<void> {
-    await this.change(userId, async (change) => {
+  async takeBack(
+    userId: string,
+    itemId: string,
+    receipt?: OperationReceipt,
+  ): Promise<void> {
+    const { call, prior } = await this.workCall(
+      'takeBack',
+      itemId,
+      {},
+      receipt,
+    );
+    if (prior) return;
+    await this.changeUnder(call, userId, async (change) => {
       const item = await this.lockedItem(change, itemId);
       if (!OPEN.includes(item.status))
         throw new WorkError('ITEM_NOT_OPEN', 'This work is no longer open.');
@@ -1614,8 +1712,16 @@ export class AssignmentService implements WorkGate {
     userId: string,
     itemId: string,
     lineIds: readonly string[],
+    receipt?: OperationReceipt,
   ): Promise<string> {
-    return this.change(userId, async (change) => {
+    const { call, prior } = await this.workCall<string>(
+      'split',
+      itemId,
+      { lineIds },
+      receipt,
+    );
+    if (prior) return prior.data;
+    return this.changeUnder(call, userId, async (change) => {
       const item = await this.lockedItem(change, itemId);
       this.assertQueued(item);
       this.assertDispatcher(change.snapshot, userId, item.holderUnitId);

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { PassThrough } from 'node:stream';
 
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
@@ -6,7 +6,11 @@ import type {
   Authorization,
   AuthorizationContext,
 } from '@nocobase/app-plugin-authorization/server';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import {
+  isUniqueConstraintViolation,
+  type DatabaseConnection,
+  type DatabaseManager,
+} from '@nocobase/db';
 import {
   createServiceToken,
   type ServiceToken,
@@ -37,6 +41,14 @@ import {
 import type { NumberingService } from '../numbering/service.js';
 import type { OrganizationService } from '../organization/service.js';
 import { requestTelemetryStore } from '../telemetry/request-store.js';
+import {
+  receiptCall,
+  replayReceipt,
+  runReceipt,
+  transactionUnder,
+  type OperationReceipt,
+  type ReceiptCall,
+} from '../shared/operation-receipt.js';
 import { displayColumns, editColumns, type Titles } from './layout.js';
 import {
   comparable,
@@ -95,7 +107,8 @@ export type ExcelErrorReason =
   | 'NOT_UNDOABLE'
   | 'FILE_GONE'
   | 'KEY_SCOPE_NOT_SUPPORTED'
-  | 'INVALID_SETTING';
+  | 'INVALID_SETTING'
+  | 'PREVIEW_EXPIRED';
 
 /** An update's record changed since the preview: refused before anything is written. */
 class ChangedSincePreview extends Error {}
@@ -411,8 +424,11 @@ export class ExcelService {
     };
   }
 
-  private async row(id: string): Promise<Record<string, unknown> | undefined> {
-    const rows = await this.connection.query
+  private async row(
+    id: string,
+    connection: DatabaseConnection = this.connection,
+  ): Promise<Record<string, unknown> | undefined> {
+    const rows = await connection.query
       .selectFrom('excelTasks')
       .selectAll()
       .where('id', '=', id)
@@ -713,10 +729,17 @@ export class ExcelService {
       fileName?: string;
       options: Record<string, unknown>;
       total?: number | null;
+      /** An import's id, chosen before its files were stored under it, and those files. */
+      id?: string;
+      fileKey?: string;
+      planKey?: string;
+      errorFileKey?: string | null;
+      counts?: Record<string, number>;
     },
+    connection: DatabaseConnection = this.connection,
   ): Promise<string> {
-    const id = randomUUID();
-    await this.connection.query
+    const id = values.id ?? randomUUID();
+    await connection.query
       .insertInto('excelTasks')
       .values({
         id,
@@ -727,9 +750,9 @@ export class ExcelService {
         userId: actor.userId,
         userName: actor.userName ?? null,
         fileName: values.fileName ?? null,
-        fileKey: null,
-        errorFileKey: null,
-        planKey: null,
+        fileKey: values.fileKey ?? null,
+        errorFileKey: values.errorFileKey ?? null,
+        planKey: values.planKey ?? null,
         options: JSON.stringify({
           ...values.options,
           identity: this.identityOf(actor),
@@ -737,7 +760,7 @@ export class ExcelService {
         }),
         total: values.total ?? null,
         processed: 0,
-        counts: JSON.stringify({}),
+        counts: JSON.stringify(values.counts ?? {}),
         message: null,
         createdAt: new Date(),
         startedAt: null,
@@ -757,6 +780,7 @@ export class ExcelService {
     actor: ExcelActor,
     typeKey: string,
     request: ExportRequest,
+    receipt?: OperationReceipt,
   ): Promise<ExcelTask> {
     const documents = this.deps.documents();
     const type = documents.type(typeKey);
@@ -764,6 +788,17 @@ export class ExcelService {
     // "Xuất để sửa" is the import template with data: its columns are the ones the person may import, so it needs
     // `import` as the template does (the menu offers it only then).
     if (request.forEdit) await this.assertAction(actor, type, 'import');
+    // After the actions were checked, which a replay needs as much as the first click; one click queues one export.
+    const call = receiptCall(receipt, {
+      operation: `excel.export:${type.key}`,
+      input: request,
+    });
+    const prior = await replayReceipt<ExcelTask>(this.connection, call);
+    if (prior) {
+      // The first request committed the task; its hand-over may not have.
+      await this.ensureDispatched(prior.data.id);
+      return prior.data;
+    }
     if ((await documents.viewScope(this.caller(actor), type)) === false)
       throw new ExcelError('ACTION_DENIED', `You may not view ${type.key}.`);
     // The list's own checks, now: a filter, sort or search the person may not use (a field of a hidden information
@@ -793,18 +828,70 @@ export class ExcelService {
             : probe.total
           : null;
     const now = new Date();
-    const id = await this.createTask('export', type.key, actor, {
-      status: 'queued',
-      fileName: `${safeName(request.typeTitle ?? type.key)}-${stamp(now)}.xlsx`,
-      options: {
-        mode: request.mode,
-        forEdit: !!request.forEdit,
-        request: { ...request, locale: this.locale(request.locale) },
-      },
-      total,
+    return this.queueTask(call, async (connection) =>
+      this.createTask(
+        'export',
+        type.key,
+        actor,
+        {
+          status: 'queued',
+          fileName: `${safeName(request.typeTitle ?? type.key)}-${stamp(now)}.xlsx`,
+          options: {
+            mode: request.mode,
+            forEdit: !!request.forEdit,
+            request: { ...request, locale: this.locale(request.locale) },
+          },
+          total,
+        },
+        connection,
+      ),
+    );
+  }
+
+  /**
+   * Writes a task (`write` returns its id) under the caller's receipt, then hands it to the jobs service, once: a
+   * replay, or a race lost to the same key, answers the task the first request queued, and hands it over only when
+   * that request's hand-over failed ({@link ensureDispatched}). The answer is the task as it was written, read in the
+   * same transaction.
+   */
+  private async queueTask(
+    call: ReceiptCall | undefined,
+    write: (connection: DatabaseConnection) => Promise<string>,
+  ): Promise<ExcelTask> {
+    const task = await runReceipt(this.connection, call, async (connection) => {
+      const id = await write(connection);
+      return this.toTask((await this.row(id, connection))!);
     });
-    await this.deps.dispatch(id);
-    return this.toTask((await this.row(id))!);
+    await this.ensureDispatched(task.id);
+    return task;
+  }
+
+  /**
+   * Hands a waiting task (queued, or an undo) to the jobs service unless it has been: after the commit of the request
+   * that wrote it, and again for a request answered from its receipt, which finds it still unclaimed only when the
+   * first hand-over failed. `dispatchedAt` is claimed by a conditional update before the hand-over and released when
+   * the hand-over throws, so two requests never queue a task twice and a failed one leaves it to the next retry.
+   * A crash between the claim and the hand-over leaves the task waiting, as a crash before the hand-over always did.
+   */
+  private async ensureDispatched(id: string): Promise<void> {
+    const claimed = await this.connection.query
+      .updateTable('excelTasks')
+      .set({ dispatchedAt: new Date() })
+      .where('id', '=', id)
+      .where('dispatchedAt', 'is', null)
+      .where('status', 'in', ['queued', 'undoing'])
+      .execute();
+    if ((claimed.updatedCount ?? 1) === 0) return;
+    try {
+      await this.deps.dispatch(id);
+    } catch (error) {
+      await this.connection.query
+        .updateTable('excelTasks')
+        .set({ dispatchedAt: null })
+        .where('id', '=', id)
+        .execute();
+      throw error;
+    }
   }
 
   /** "Xuất Excel" of the audit trail: the filter of the list, every match, in the background. */
@@ -834,7 +921,7 @@ export class ExcelService {
         },
       },
     });
-    await this.deps.dispatch(id);
+    await this.ensureDispatched(id);
     return this.toTask((await this.row(id))!);
   }
 
@@ -1456,11 +1543,23 @@ export class ExcelService {
       readonly locale?: string;
       readonly typeTitle?: string;
     },
+    receipt?: OperationReceipt,
   ): Promise<ExcelTask> {
     const documents = this.deps.documents();
     const caller = this.caller(actor);
     const type = documents.type(typeKey);
     await this.assertAction(actor, type, 'import');
+    // The same upload retried answers its first preview: no second task, no second copy of the file.
+    const call = receiptCall(receipt, {
+      operation: `excel.preview:${type.key}`,
+      input: {
+        name: file.name,
+        sha256: createHash('sha256').update(file.bytes).digest('hex'),
+        ...options,
+      },
+    });
+    const prior = await replayReceipt<ExcelTask>(this.connection, call);
+    if (prior) return this.stillPreviewed(prior.data);
     const locale = this.locale(options.locale);
     const { t, words } = await this.words(locale);
     const access = await documents.fieldAccess(caller, typeKey);
@@ -1532,26 +1631,117 @@ export class ExcelService {
       access.writable,
     );
     const counts = countsOf(plan.items);
-    const id = await this.createTask('import', type.key, actor, {
-      status: 'previewed',
-      fileName: safeName(file.name.replace(/\.xlsx$/iu, '')) + '.xlsx',
-      options: {
-        submitAfter: false,
-        ignored,
-        locale,
-        ...(options.typeTitle ? { typeTitle: options.typeTitle } : {}),
-      },
-      total: dataRows.length,
-    });
+    // The files first, under the id the task will have, then the task with them in one insert: a task never points at
+    // files not stored yet. The key's form and window were checked by the route before the body was read, so the
+    // receipt refuses no file for its key; when the insert fails, or a request with the same key won the race and
+    // this one answers its preview, the files written here are removed again.
+    const id = randomUUID();
     const fileKey = `excel/imports/${id}/source.xlsx`;
     const planKey = `excel/imports/${id}/plan.json`;
-    await this.deps.disk().put(fileKey, file.bytes);
-    await this.deps.disk().put(planKey, JSON.stringify(plan));
-    const errorFileKey = counts.failed
-      ? await this.writeErrors(id, plan, t)
-      : null;
-    await this.patch(id, { fileKey, planKey, errorFileKey, counts });
-    return this.toTask((await this.row(id))!);
+    let errorFileKey: string | null = null;
+    const written = async () => {
+      await this.removeFiles([fileKey, planKey, errorFileKey]);
+    };
+    let task: ExcelTask;
+    try {
+      await this.deps.disk().put(fileKey, file.bytes);
+      await this.deps.disk().put(planKey, JSON.stringify(plan));
+      errorFileKey = counts.failed ? await this.writeErrors(id, plan, t) : null;
+      task = await this.insertPreview(call, {
+        id,
+        type,
+        actor,
+        file,
+        options,
+        ignored,
+        locale,
+        total: dataRows.length,
+        fileKey,
+        planKey,
+        errorFileKey,
+        counts,
+      });
+    } catch (error) {
+      await written();
+      throw error;
+    }
+    if (call?.receipt.replayed) {
+      await written();
+      return this.stillPreviewed(task);
+    }
+    return task;
+  }
+
+  /** The preview's task, under the receipt: one insert with its files and counts, read back in the transaction. */
+  private insertPreview(
+    call: ReceiptCall | undefined,
+    values: {
+      readonly id: string;
+      readonly type: DocumentType;
+      readonly actor: ExcelActor;
+      readonly file: { readonly name: string };
+      readonly options: { readonly typeTitle?: string };
+      readonly ignored: unknown;
+      readonly locale: string;
+      readonly total: number;
+      readonly fileKey: string;
+      readonly planKey: string;
+      readonly errorFileKey: string | null;
+      readonly counts: Record<string, number>;
+    },
+  ): Promise<ExcelTask> {
+    const {
+      id,
+      type,
+      actor,
+      file,
+      options,
+      ignored,
+      locale,
+      fileKey,
+      planKey,
+      errorFileKey,
+      counts,
+    } = values;
+    const total = values.total;
+    return runReceipt(this.connection, call, async (connection) => {
+      await this.createTask(
+        'import',
+        type.key,
+        actor,
+        {
+          id,
+          status: 'previewed',
+          fileName: safeName(file.name.replace(/\.xlsx$/iu, '')) + '.xlsx',
+          options: {
+            submitAfter: false,
+            ignored,
+            locale,
+            ...(options.typeTitle ? { typeTitle: options.typeTitle } : {}),
+          },
+          total,
+          fileKey,
+          planKey,
+          errorFileKey,
+          counts,
+        },
+        connection,
+      );
+      return this.toTask((await this.row(id, connection))!);
+    });
+  }
+
+  /**
+   * A preview answered from its receipt, if it is still there: the sweep removes a preview nobody confirmed after
+   * `PREVIEW_TTL_MS`, and answering the task it was would send the person to an import that no longer exists.
+   */
+  private async stillPreviewed(task: ExcelTask): Promise<ExcelTask> {
+    if (!(await this.row(task.id)))
+      throw new ExcelError(
+        'PREVIEW_EXPIRED',
+        'This preview was removed after it waited too long; upload the file again.',
+      );
+    return task;
   }
 
   /**
@@ -2192,10 +2382,28 @@ export class ExcelService {
     id: string,
     actor: ExcelActor,
     options: { readonly submitAfter?: boolean },
+    receipt?: OperationReceipt,
   ): Promise<ExcelTask> {
     const row = await this.row(id);
     if (!row || row.kind !== 'import' || row.userId !== actor.userId)
       throw new ExcelError('TASK_NOT_FOUND', `There is no import ${id}.`);
+    // Before the status check, which the first confirmation made false. The `import` action is checked on a replay too.
+    const call = receiptCall(receipt, {
+      operation: `excel.confirm:${id}`,
+      input: options,
+      authorize: () =>
+        this.assertAction(
+          actor,
+          this.deps.documents().type(String(row.typeKey)),
+          'import',
+        ),
+    });
+    const prior = await replayReceipt<ExcelTask>(this.connection, call);
+    if (prior) {
+      // The first confirmation committed; its hand-over may not have.
+      await this.ensureDispatched(id);
+      return prior.data;
+    }
     if (row.status !== 'previewed')
       throw new ExcelError(
         'NOT_PREVIEWED',
@@ -2214,9 +2422,11 @@ export class ExcelService {
       'import',
     );
     const stored = json<Record<string, unknown>>(row.options, {});
+    let task: ExcelTask;
     for (let attempt = 0; ; attempt += 1) {
       try {
-        await this.connection.transaction(async (tx) => {
+        // Each attempt is its own receipt: a refused one rolled the receipt back with it.
+        task = await transactionUnder(this.connection, call, async (tx) => {
           const top = await tx.query
             .selectFrom('excelTasks')
             .select((eb) => [eb.fn.max('seq').as('top')])
@@ -2245,15 +2455,17 @@ export class ExcelService {
               'NOT_PREVIEWED',
               'This import has already been confirmed.',
             );
+          return this.toTask((await this.row(id, tx))!);
         });
         break;
       } catch (error) {
         // Two imports confirmed at once may take the same number; the unique index refuses one, which tries again.
-        if (error instanceof ExcelError || attempt >= 4) throw error;
+        // Nothing else is tried again: a refusal (an `ExcelError`, a receipt's `ApiError`) or a failure stands.
+        if (!isUniqueConstraintViolation(error) || attempt >= 4) throw error;
       }
     }
-    await this.deps.dispatch(id);
-    return this.toTask((await this.row(id))!);
+    await this.ensureDispatched(id);
+    return task;
   }
 
   private async runImport(
@@ -2529,6 +2741,7 @@ export class ExcelService {
     id: string,
     actor: ExcelActor,
     admin: boolean,
+    receipt?: OperationReceipt,
   ): Promise<ExcelTask> {
     const row = await this.row(id);
     if (
@@ -2537,6 +2750,26 @@ export class ExcelService {
       (!admin && row.userId !== actor.userId)
     )
       throw new ExcelError('TASK_NOT_FOUND', `There is no import ${id}.`);
+    // Before the status check, which the first undo made false; one click starts one undo.
+    const call = receiptCall(receipt, {
+      operation: `excel.undo:${id}`,
+      input: {},
+      ...(admin
+        ? {}
+        : {
+            authorize: () =>
+              this.assertAction(
+                actor,
+                this.deps.documents().type(String(row.typeKey)),
+                'import',
+              ),
+          }),
+    });
+    const prior = await replayReceipt<ExcelTask>(this.connection, call);
+    if (prior) {
+      await this.ensureDispatched(id);
+      return prior.data;
+    }
     if (row.status !== 'completed')
       throw new ExcelError(
         'NOT_UNDOABLE',
@@ -2549,25 +2782,33 @@ export class ExcelService {
         'import',
       );
     const options = json<Record<string, unknown>>(row.options, {});
-    const result = await this.connection.query
-      .updateTable('excelTasks')
-      .set({
-        status: 'undoing',
-        undoneById: actor.userId,
-        // The undo runs as the person who asked for it.
-        options: JSON.stringify({
-          ...options,
-          undoIdentity: this.identityOf(actor),
-          undoName: actor.userName ?? null,
-          undoAccount: actor.account ?? null,
-        }),
-      })
-      .where('id', '=', id)
-      .where('status', '=', 'completed')
-      .execute();
-    void result;
-    await this.deps.dispatch(id);
-    return this.toTask((await this.row(id))!);
+    return this.queueTask(call, async (connection) => {
+      const result = await connection.query
+        .updateTable('excelTasks')
+        .set({
+          status: 'undoing',
+          // The import's own hand-over is done; the undo is handed over anew.
+          dispatchedAt: null,
+          undoneById: actor.userId,
+          // The undo runs as the person who asked for it.
+          options: JSON.stringify({
+            ...options,
+            undoIdentity: this.identityOf(actor),
+            undoName: actor.userName ?? null,
+            undoAccount: actor.account ?? null,
+          }),
+        })
+        .where('id', '=', id)
+        .where('status', '=', 'completed')
+        .execute();
+      // Two undos at once: the second finds it started and queues nothing (it used to queue the undo twice).
+      if ((result.updatedCount ?? 1) === 0)
+        throw new ExcelError(
+          'NOT_UNDOABLE',
+          'Only a finished import can be undone, once.',
+        );
+      return id;
+    });
   }
 
   private async runUndo(

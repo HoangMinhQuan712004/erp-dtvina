@@ -3352,6 +3352,8 @@ const viVN: AppResource = {
       NOTHING_TO_IMPORT: 'Không có gì được thêm hay thay đổi.',
       NOT_UNDOABLE: 'Chỉ hoàn tác được lần nhập đã xong, và chỉ một lần.',
       FILE_GONE: 'File không còn được lưu.',
+      PREVIEW_EXPIRED:
+        'Bản xem trước này đã bị xoá vì chờ quá lâu. Hãy tải file lên lại.',
     },
     admin: {
       title: 'Nhập và xuất Excel',
@@ -3531,6 +3533,11 @@ const viVN: AppResource = {
     resize: 'Đổi bề rộng ngăn',
     expand: 'Mở rộng hết cỡ',
     collapse: 'Thu về',
+  },
+  // An action refused because an earlier one's outcome is not confirmed (client/hooks/use-submissions.ts).
+  submission: {
+    pending:
+      'Chưa xác nhận được kết quả của thao tác trước. Hãy bấm lại đúng thao tác đó để kiểm tra trước khi làm việc khác.',
   },
   overrides: {
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.

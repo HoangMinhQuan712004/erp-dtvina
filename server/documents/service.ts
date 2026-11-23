@@ -32,6 +32,13 @@ import { DocumentProcess } from '../process/documents.js';
 import { memoizePerRequest } from '../telemetry/request-store.js';
 import { readColumnsOf } from './access.js';
 import {
+  receiptCall,
+  replayReceipt,
+  transactionUnder,
+  type OperationReceipt,
+  type ReceiptCall,
+} from '../shared/operation-receipt.js';
+import {
   EXECUTION_ACTIONS,
   progressColumnOf,
   TRANSITION_ACTIONS,
@@ -1600,6 +1607,8 @@ export class DocumentService {
     /** Kept on the audit row: the document this one duplicates. */
     origin?: { readonly duplicateOf: string },
     hooks?: DocumentWriteHooks,
+    /** The caller's operation key (a route), or the operation of a duplicate; none for the Excel import. */
+    receipt?: OperationReceipt | ReceiptCall,
   ): Promise<DocumentRecord> {
     const type = this.type(typeKey);
     if ((await this.roleScope(caller, type, 'create')) === false)
@@ -1607,6 +1616,16 @@ export class DocumentService {
         'ACTION_DENIED',
         `You may not create ${type.key}.`,
       );
+    const call = receiptCall(receipt, {
+      operation: `documents.create:${type.key}`,
+      input,
+      authorize: this.stillMay(caller, type, 'create'),
+    });
+    const prior = await replayReceipt<DocumentRecord>(
+      this.database.connection(),
+      call,
+    );
+    if (prior) return prior.data;
     const sources = input.sources ?? [];
     if (type.kind === 'catalog' && sources.length)
       throw new DocumentError(
@@ -1689,7 +1708,7 @@ export class DocumentService {
           })
         : undefined;
     const save = () =>
-      this.database.connection().transaction(async (tx) => {
+      transactionUnder(this.database.connection(), call, async (tx) => {
         const sourceKeys: string[] = [];
         // The sources are locked before anything is read of them, so what remains of them and their status hold until
         // this document is saved (build-plan.md, phase 8: "khoá dòng FOR UPDATE").
@@ -1948,8 +1967,19 @@ export class DocumentService {
     /** Line tables to replace (phase 8): each one given is written anew, with its quantities checked again. */
     lines?: DocumentLinesInput,
     hooks?: DocumentWriteHooks,
+    receipt?: OperationReceipt,
   ): Promise<DocumentRecord> {
     const type = this.type(typeKey);
+    const call = receiptCall(receipt, {
+      operation: `documents.update:${type.key}:${id}`,
+      input: { values: input, ...(lines ? { lines } : {}) },
+      authorize: this.stillMay(caller, type, 'update'),
+    });
+    const prior = await replayReceipt<DocumentRecord>(
+      this.database.connection(),
+      call,
+    );
+    if (prior) return prior.data;
     const values = this.validate(type, input, false);
     if (lines && type.kind === 'catalog')
       throw new DocumentError(
@@ -1962,7 +1992,7 @@ export class DocumentService {
     const levels = await this.groupLevels(caller, type);
     const scopes = await this.scopesFor(caller, type, 'update');
     return this.guarded(() =>
-      this.database.connection().transaction(async (tx) => {
+      transactionUnder(this.database.connection(), call, async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, 'update');
         hooks?.check?.(before);
         this.assertGroupsWritable(type, levels, Object.keys(values));
@@ -2052,11 +2082,18 @@ export class DocumentService {
     caller: DocumentCaller,
     typeKey: string,
     id: string,
+    receipt?: OperationReceipt,
   ): Promise<void> {
     const type = this.type(typeKey);
+    const call = receiptCall(receipt, {
+      operation: `documents.delete:${type.key}:${id}`,
+      input: {},
+      authorize: this.stillMay(caller, type, 'delete'),
+    });
+    if (await replayReceipt(this.database.connection(), call)) return;
     const scopes = await this.scopesFor(caller, type, 'delete');
     await this.guarded(() =>
-      this.database.connection().transaction(async (tx) => {
+      transactionUnder(this.database.connection(), call, async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, 'delete');
         if (type.kind === 'catalog') {
           await tx.query
@@ -2120,6 +2157,8 @@ export class DocumentService {
     typeKey: string,
     id: string,
     reason: string,
+    /** The caller's key, or the call of `transition('cancel')`, whose operation it joins. */
+    receipt?: OperationReceipt | ReceiptCall,
   ): Promise<void> {
     const type = this.type(typeKey);
     if (type.kind !== 'document')
@@ -2127,9 +2166,15 @@ export class DocumentService {
         'NOT_CANCELLABLE',
         'A catalog record is turned off, not cancelled.',
       );
+    const call = receiptCall(receipt, {
+      operation: `documents.cancel:${type.key}:${id}`,
+      input: { reason },
+      authorize: this.stillMay(caller, type, 'cancel'),
+    });
+    if (await replayReceipt(this.database.connection(), call)) return;
     const scopes = await this.scopesFor(caller, type, 'cancel');
     await this.guarded(() =>
-      this.database.connection().transaction(async (tx) => {
+      transactionUnder(this.database.connection(), call, async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, 'cancel');
         const key = docKey(type.key, id);
         // What is below first: a document in progress has something effective below, and that is the reason to give
@@ -2257,6 +2302,7 @@ export class DocumentService {
       readonly expectVersion?: number;
       readonly requestId?: string;
     } = {},
+    receipt?: OperationReceipt,
   ): Promise<DocumentStep> {
     const type = this.type(typeKey);
     const engine = this.engine();
@@ -2280,12 +2326,23 @@ export class DocumentService {
         'TRANSITION_NOT_FOUND',
         `${type.key} has no step ${transition}.`,
       );
+    const call = receiptCall(receipt, {
+      operation: `documents.transition:${type.key}:${id}:${transition}`,
+      input: options,
+      authorize: this.stillMay(caller, type, action),
+    });
     if (transition === 'cancel') {
       if (!options.reason?.trim())
         throw new DocumentError('INVALID_VALUE', 'Give a reason.', 'reason');
-      await this.cancel(caller, typeKey, id, options.reason);
+      // Cancel writes under this operation; its answer is the step the document is at now, first time or replay.
+      await this.cancel(caller, typeKey, id, options.reason, call);
       return this.stepOf(type, id);
     }
+    const prior = await replayReceipt<DocumentStep>(
+      this.database.connection(),
+      call,
+    );
+    if (prior) return prior.data;
     const scopes = await this.scopesFor(caller, type, action);
     // Where Gửi duyệt goes, and the approval run it opens, is the approval flow's to say (phase 9), planned before
     // the transaction: the flow, the levels it takes and their approvers, read through the root connection.
@@ -2303,8 +2360,11 @@ export class DocumentService {
           )
         : undefined;
     const target = plan?.target;
+    // The lifecycle's own request id is the operation key when the caller gave none (submission.md: a lifecycle
+    // action passes `requestId: key`), so its transition history agrees with the receipt.
+    const requestId = options.requestId ?? call?.receipt.key;
     return this.guarded(() =>
-      this.database.connection().transaction(async (tx) => {
+      transactionUnder(this.database.connection(), call, async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, action);
         const record = await this.process.fire(tx, type, before, transition, {
           userId: caller.userId,
@@ -2317,7 +2377,7 @@ export class DocumentService {
           ...(options.expectVersion !== undefined
             ? { expectVersion: options.expectVersion }
             : {}),
-          ...(options.requestId ? { requestId: options.requestId } : {}),
+          ...(requestId ? { requestId } : {}),
         });
         if (plan)
           await engine.approvalGate().openRun?.(tx, plan, {
@@ -2331,6 +2391,21 @@ export class DocumentService {
         };
       }),
     );
+  }
+
+  /** Current access to an action on a type, for a replay: the role must still give it (403 otherwise). */
+  private stillMay(
+    caller: DocumentCaller,
+    type: DocumentType,
+    action: string,
+  ): () => Promise<void> {
+    return async () => {
+      if ((await this.roleScope(caller, type, action)) === false)
+        throw new DocumentError(
+          'ACTION_DENIED',
+          `You may not ${action} ${type.key}.`,
+        );
+    };
   }
 
   private async stepOf(type: DocumentType, id: string): Promise<DocumentStep> {
@@ -2623,8 +2698,21 @@ export class DocumentService {
     caller: DocumentCaller,
     typeKey: string,
     id: string,
+    receipt?: OperationReceipt,
   ): Promise<DocumentRecord> {
     const type = this.type(typeKey);
+    // The copy is written under this operation: its input is the source, not the values read from it, so a retry
+    // after the source changed still answers the first copy.
+    const call = receiptCall(receipt, {
+      operation: `documents.duplicate:${type.key}:${id}`,
+      input: {},
+      authorize: this.stillMay(caller, type, 'duplicate'),
+    });
+    const prior = await replayReceipt<DocumentRecord>(
+      this.database.connection(),
+      call,
+    );
+    if (prior) return prior.data;
     const scopes = await this.scopesFor(caller, type, 'duplicate');
     const levels = await this.groupLevels(caller, type);
     const connection = this.database.connection();
@@ -2658,6 +2746,8 @@ export class DocumentService {
       typeKey,
       { values, ...(type.lines.length ? { lines } : {}) },
       { duplicateOf: id },
+      undefined,
+      call,
     );
   }
 

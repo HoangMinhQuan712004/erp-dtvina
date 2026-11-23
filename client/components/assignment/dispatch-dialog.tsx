@@ -1,4 +1,4 @@
-import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Network } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
@@ -22,6 +22,11 @@ import {
 } from '#components/ui/dialog';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
+import {
+  isPendingSubmission,
+  PENDING_SUBMISSION_MESSAGE,
+  settleSubmission,
+} from '#hooks/use-submissions';
 
 import { workRefusal, type WorkCandidates } from './model.js';
 
@@ -81,6 +86,8 @@ function Candidates({
   const api = useApiClient();
   const toaster = useToaster();
   const [busy, setBusy] = useState(false);
+  // One operation key per click, reused by its retries: a retried work action runs once (submission.md; assignment.md).
+  const submission = useSubmission();
   const list = useListData<{ data: WorkCandidates }>(
     `work/units/${encodeURIComponent(unitId)}/candidates`,
   );
@@ -89,18 +96,34 @@ function Candidates({
     if (busy) return;
     setBusy(true);
     try {
-      await api.request({
-        path: 'work/items/dispatch',
-        method: 'POST',
-        json: { itemIds, ...to },
-      });
+      const json = { itemIds, ...to };
+      const sent = await submission.run({ json }, (key, signal) =>
+        api
+          .request({
+            path: 'work/items/dispatch',
+            method: 'POST',
+            json,
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
+          .then(() => true),
+      );
+      if (!sent) return;
       toaster.show({
         type: 'success',
         title: t('assignment.dispatch.done', { name }),
       });
       onDone();
     } catch (error) {
-      toaster.show({ type: 'error', title: t(workRefusal(error).key) });
+      settleSubmission(submission, error);
+      toaster.show({
+        type: 'error',
+        title: t(
+          isPendingSubmission(error)
+            ? PENDING_SUBMISSION_MESSAGE
+            : workRefusal(error).key,
+        ),
+      });
       if (workRefusal(error).reason === 'ITEM_TAKEN') onDone();
     } finally {
       setBusy(false);

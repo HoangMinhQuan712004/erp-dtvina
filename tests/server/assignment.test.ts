@@ -14,6 +14,7 @@ import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { assignmentServiceToken } from '../../server/assignment/service.js';
 import { registerFakeTypes } from './documents-fixture.js';
+import { keyed, operationKey } from './submission-fixture.js';
 
 /**
  * Work assignment, "Phân việc" (assignment.md; build-plan.md, phase 10, "Tình huống" and "Hiệu năng"), on the fake
@@ -1181,4 +1182,140 @@ test('performance: the Inbox count is one statement, ít việc nhất one GROUP
       .where('holderUnitId', '=', 'perf-nowhere')
       .execute();
   }
+});
+
+test('one operation key moves work once: Chia cho, Trả lại, Tách dòng and a step saved', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { admin, as, ids } = await world(app, testApp, database);
+  const a = await approvedA(admin, 2);
+  const { id } = await only(connection, a.id);
+  const count = async (action: string) =>
+    (await auditActions(connection, a.id)).filter((name) => name === action)
+      .length;
+
+  // Without a key nothing moves.
+  const give = { itemIds: [id], unitId: 'wt1' };
+  const bare = await keyed(as.truong, '/work/items/dispatch', give, null);
+  expect([bare.status, bare.body.error?.reason]).toEqual([
+    400,
+    'OPERATION_KEY_REQUIRED',
+  ]);
+  expect(await only(connection, a.id)).toMatchObject({ holderUnitId: 'wp1' });
+
+  // Tách dòng retried: one piece, the same piece answered.
+  const split = `/work/items/${id}/split`;
+  const cut = operationKey();
+  const first = await keyed(as.truong, split, { lineIds: [a.lineIds[0]] }, cut);
+  const again = await keyed(as.truong, split, { lineIds: [a.lineIds[0]] }, cut);
+  expect([first.status, again.status, again.replayed]).toEqual([
+    200,
+    200,
+    'true',
+  ]);
+  expect(again.body).toEqual(first.body);
+  expect(await itemsOf(connection, a.id)).toHaveLength(2);
+  expect(await count('work.split')).toBe(1);
+  // A new key is a second split, refused: one line is left, not some of them.
+  const twice = await keyed(
+    as.truong,
+    split,
+    { lineIds: [a.lineIds[1]] },
+    operationKey(),
+  );
+  expect([twice.status, twice.body.error?.reason]).toEqual([
+    400,
+    'LINES_INVALID',
+  ]);
+
+  // Chia cho retried: one move, one audit row; a new key finds the work gone from Phòng 1's queue.
+  const sent = operationKey();
+  const moved = await keyed(as.truong, '/work/items/dispatch', give, sent);
+  const removed = await keyed(as.truong, '/work/items/dispatch', give, sent);
+  expect([moved.status, removed.status, removed.replayed]).toEqual([
+    200,
+    200,
+    'true',
+  ]);
+  expect(await count('work.dispatch')).toBe(1);
+  const moveAgain = await keyed(
+    as.truong,
+    '/work/items/dispatch',
+    give,
+    operationKey(),
+  );
+  expect(moveAgain.status).toBeGreaterThanOrEqual(400);
+  expect(await count('work.dispatch')).toBe(1);
+
+  // Trả lại retried: one return, and its notice to the dispatchers once.
+  okay(await dispatch(as.totruong, [id], { userId: ids.hung }));
+  const notifications = app.container.resolve(notificationServiceToken);
+  const sentNotices = vi.spyOn(notifications, 'send');
+  const back = operationKey();
+  const reason = { reason: 'Thiếu hàng' };
+  const returned = await keyed(
+    as.hung,
+    `/work/items/${id}/return`,
+    reason,
+    back,
+  );
+  const reReturned = await keyed(
+    as.hung,
+    `/work/items/${id}/return`,
+    reason,
+    back,
+  );
+  expect([returned.status, reReturned.status, reReturned.replayed]).toEqual([
+    200,
+    200,
+    'true',
+  ]);
+  expect(await count('work.return')).toBe(1);
+  const returnNotices = sentNotices.mock.calls.filter(([input]) =>
+    input.idempotencyKey.includes(':returned:'),
+  );
+  expect(returnNotices.length).toBeGreaterThan(0);
+  const calls = sentNotices.mock.calls.length;
+  await keyed(as.hung, `/work/items/${id}/return`, reason, back);
+  expect(sentNotices.mock.calls.length).toBe(calls);
+  sentNotices.mockRestore();
+
+  // A step saved twice under one key is one version; a new key is refused as stale.
+  const steps = await api(admin, '/work/steps?type=A');
+  const step = (steps.body.data as { id: string; version: number }[]).find(
+    (row) => row.id === 'A.b',
+  )!;
+  const body = {
+    enabled: true,
+    targetRule: 'fixed',
+    targetUnitId: 'wp1',
+    workDueHours: 72,
+    expectedVersion: step.version,
+  };
+  const saved = operationKey();
+  const one = await keyed(admin, '/work/steps/A.b', body, saved, 'PUT');
+  const two = await keyed(admin, '/work/steps/A.b', body, saved, 'PUT');
+  expect([one.status, two.status, two.replayed]).toEqual([200, 200, 'true']);
+  const versions = await connection.query
+    .selectFrom('workStepVersions')
+    .select(['version'])
+    .where('stepId', '=', 'A.b')
+    .execute<{ version: number }>();
+  expect(Math.max(...versions.map((row) => Number(row.version)))).toBe(
+    step.version + 1,
+  );
+  const stale = await keyed(
+    admin,
+    '/work/steps/A.b',
+    body,
+    operationKey(),
+    'PUT',
+  );
+  expect([stale.status, stale.body.error?.reason]).toEqual([
+    409,
+    'STEP_CONFLICT',
+  ]);
 });

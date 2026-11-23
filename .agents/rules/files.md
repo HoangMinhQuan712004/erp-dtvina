@@ -91,3 +91,15 @@ S3 disk there is no hand-off; Node streams it.
 `.env.local` sets `FILE_ACCEL_REDIRECT=1`, and `/etc/caddy/sites/erpc.superbai.io.caddy` has the block above with
 `root * /srv/erp2/files`. The previous site file is kept in `storage/backups/erpc.superbai.io.caddy.before-accel`.
 Never point the `local` disk back at the whole storage directory while Caddy reads it.
+
+## Submission keys
+
+`POST /documents/:type/records/:id/attachments` requires an `Idempotency-Key`; the route checks the key's form and
+retry window before it reads the body, and the stored row, its file and audit row commit with the receipt. The request
+digest is the file's name, size, type and the SHA-256 of its bytes, which `receiveUpload` computes while it writes the
+temporary file (`ReceivedUpload.sha256`): the same name and size with other bytes under the key is 409
+`OPERATION_CONFLICT`. `DELETE` of an attachment is left out (a second delete finds nothing). The client keeps one
+controller per file (`useSubmissions` in `client/components/record-attachments.tsx`), so dropping the same file again
+after a lost answer retries under its key and another file is not held back. The receipt helper and its rules are in
+`server/shared/operation-receipt.ts` and [architecture.md](architecture.md), section 5. Tests:
+`tests/server/submission-receipts.test.ts`, `tests/client/record-attachments.test.tsx`.

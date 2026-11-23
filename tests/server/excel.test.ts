@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import ExcelJS from 'exceljs';
 import { createAppTest } from '@nocobase/app-testing/server';
 import {
@@ -12,7 +12,9 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
+import { excelServiceToken } from '../../server/excel/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { keyed, operationKey } from './submission-fixture.js';
 import {
   FAKE_TYPES,
   registerFakeTypes,
@@ -1158,3 +1160,215 @@ test('other requests stay fast while a large export runs', async ({
       .execute();
   }
 }, 180_000);
+
+test('one operation key queues one export, one preview, one import and one undo', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { as } = await world(app, testApp, database);
+  const session = as.lan!;
+  const tasksOf = (kind: string) =>
+    connection.query
+      .selectFrom('excelTasks')
+      .select(['id'])
+      .where('kind', '=', kind)
+      .execute<{ id: string }>();
+
+  // An export: no key is refused; the same key twice is one task; a new key a second one.
+  const exports = '/excel/types/A/exports';
+  const request = { mode: 'all', columns: [{ field: 'title' }] };
+  expect((await keyed(session, exports, request, null)).status).toBe(400);
+  const before = (await tasksOf('export')).length;
+  const key = operationKey();
+  const first = await keyed(session, exports, request, key);
+  const again = await keyed(session, exports, request, key);
+  expect([first.status, again.status, again.replayed]).toEqual([
+    202,
+    202,
+    'true',
+  ]);
+  expect((again.body.data as Task).id).toBe((first.body.data as Task).id);
+  expect(await tasksOf('export')).toHaveLength(before + 1);
+  await waitTask(session, (first.body.data as Task).id);
+  expect((await keyed(session, exports, request, operationKey())).status).toBe(
+    202,
+  );
+  expect(await tasksOf('export')).toHaveLength(before + 2);
+
+  // A preview: the same upload retried is the same task, its file stored once.
+  const bytes = await fileOf(A_KEYS, [{ referenceNo: 'K1', title: 'Một lần' }]);
+  const send = (uploadKey: string | null) => {
+    const form = new FormData();
+    form.append('file', new Blob([bytes]), 'import.xlsx');
+    form.append('locale', 'en-US');
+    return session.fetch('/excel/types/A/imports', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost',
+        ...(uploadKey ? { 'Idempotency-Key': uploadKey } : {}),
+      },
+      body: form,
+    });
+  };
+  expect((await send(null)).status).toBe(400);
+  const imports = (await tasksOf('import')).length;
+  const uploaded = operationKey();
+  const shown = await send(uploaded);
+  const reshown = await send(uploaded);
+  expect([shown.status, reshown.status]).toEqual([201, 201]);
+  expect(reshown.headers.get('idempotency-replayed')).toBe('true');
+  const task = ((await shown.json()) as { data: Task }).data;
+  expect(((await reshown.json()) as { data: Task }).data.id).toBe(task.id);
+  expect(await tasksOf('import')).toHaveLength(imports + 1);
+
+  // Its confirmation retried: one import, one number; a new key finds it confirmed.
+  const confirm = `/excel/imports/${task.id}/confirm`;
+  const confirmed = operationKey();
+  const run = await keyed(session, confirm, {}, confirmed);
+  const rerun = await keyed(session, confirm, {}, confirmed);
+  expect([run.status, rerun.status, rerun.replayed]).toEqual([
+    202,
+    202,
+    'true',
+  ]);
+  expect(rerun.body).toEqual(run.body);
+  const late = await keyed(session, confirm, {}, operationKey());
+  expect([late.status, late.body.error?.reason]).toEqual([
+    400,
+    'NOT_PREVIEWED',
+  ]);
+  expect(await waitTask(session, task.id)).toMatchObject({
+    status: 'completed',
+  });
+  expect(await byReference(connection, 'K1')).toMatchObject({
+    title: 'Một lần',
+  });
+
+  // Its undo retried: one undo; a new key is refused once it ran.
+  const undo = `/excel/imports/${task.id}/undo`;
+  const undone = operationKey();
+  const one = await keyed(session, undo, {}, undone);
+  const two = await keyed(session, undo, {}, undone);
+  expect([one.status, two.status, two.replayed]).toEqual([202, 202, 'true']);
+  expect(await waitTask(session, task.id)).toMatchObject({ status: 'undone' });
+  expect((await keyed(session, undo, {}, operationKey())).status).toBe(400);
+  const audit = await connection.query
+    .selectFrom('auditEvents')
+    .select(['action'])
+    .where('importId', '=', task.id)
+    .where('action', '=', 'excel.importUndo')
+    .execute();
+  expect(audit).toHaveLength(1);
+});
+
+test('a retry hands over a task whose first hand-over failed, and only then; two at once queue one task', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { as } = await world(app, testApp, database);
+  const session = as.lan!;
+  const service = app.container.resolve(excelServiceToken);
+  // The jobs hand-over, watched: `deps` is the service's own wiring.
+  const deps = (
+    service as unknown as { deps: { dispatch(id: string): Promise<void> } }
+  ).deps;
+  const dispatch = vi.spyOn(deps, 'dispatch');
+  const exports = '/excel/types/A/exports';
+  const request = { mode: 'all', columns: [{ field: 'title' }] };
+  const handed = (id: string) =>
+    dispatch.mock.calls.filter(([taskId]) => taskId === id).length;
+  try {
+    // An ordinary replay hands nothing over again.
+    const key = operationKey();
+    const first = await keyed(session, exports, request, key);
+    const id = (first.body.data as Task).id;
+    expect(handed(id)).toBe(1);
+    const again = await keyed(session, exports, request, key);
+    expect([again.status, again.replayed]).toEqual([202, 'true']);
+    expect(handed(id)).toBe(1);
+    await waitTask(session, id);
+
+    // The hand-over fails after the commit: the task waits, and the retry under the same key hands it over.
+    dispatch.mockRejectedValueOnce(new Error('jobs backend down'));
+    const lost = operationKey();
+    const failed = await keyed(session, exports, request, lost);
+    expect(failed.status).toBe(500);
+    const waiting = await connection.query
+      .selectFrom('excelTasks')
+      .select(['id', 'status', 'dispatchedAt'])
+      .where('kind', '=', 'export')
+      .where('status', '=', 'queued')
+      .execute<{ id: string; status: string; dispatchedAt: unknown }>();
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]!.dispatchedAt).toBeNull();
+    const retried = await keyed(session, exports, request, lost);
+    expect([retried.status, retried.replayed]).toEqual([202, 'true']);
+    expect((retried.body.data as Task).id).toBe(waiting[0]!.id);
+    expect(handed(waiting[0]!.id)).toBe(2);
+    expect(await waitTask(session, waiting[0]!.id)).toMatchObject({
+      status: 'completed',
+    });
+    // Once handed over, another retry hands over nothing.
+    await keyed(session, exports, request, lost);
+    expect(handed(waiting[0]!.id)).toBe(2);
+
+    // Two requests with one key at the same time: one task, handed over once, the same answer to both.
+    const count = async () =>
+      (
+        await connection.query
+          .selectFrom('excelTasks')
+          .select(['id'])
+          .where('kind', '=', 'export')
+          .execute()
+      ).length;
+    const before = await count();
+    const together = operationKey();
+    const [one, two] = await Promise.all([
+      keyed(session, exports, request, together),
+      keyed(session, exports, request, together),
+    ]);
+    expect([one.status, two.status]).toEqual([202, 202]);
+    expect([one.replayed, two.replayed].sort()).toEqual([null, 'true'].sort());
+    const both = (one.body.data as Task).id;
+    expect((two.body.data as Task).id).toBe(both);
+    expect(await count()).toBe(before + 1);
+    expect(handed(both)).toBe(1);
+    await waitTask(session, both);
+  } finally {
+    dispatch.mockRestore();
+  }
+
+  // A preview the sweep removed is not answered as if it were there.
+  const bytes = await fileOf(A_KEYS, [{ referenceNo: 'K9', title: 'Quét' }]);
+  const upload = (key: string) => {
+    const form = new FormData();
+    form.append('file', new Blob([bytes]), 'swept.xlsx');
+    form.append('locale', 'en-US');
+    return session.fetch('/excel/types/A/imports', {
+      method: 'POST',
+      headers: { origin: 'http://localhost', 'Idempotency-Key': key },
+      body: form,
+    });
+  };
+  const previewKey = operationKey();
+  const shown = await upload(previewKey);
+  expect(shown.status).toBe(201);
+  const preview = ((await shown.json()) as { data: Task }).data;
+  await service.sweep(new Date(Date.now() + 365 * 24 * 60 * 60 * 1000));
+  const gone = await upload(previewKey);
+  expect(gone.status).toBe(400);
+  expect(
+    ((await gone.json()) as { error: { reason: string } }).error.reason,
+  ).toBe('PREVIEW_EXPIRED');
+  expect(
+    await connection.query
+      .selectFrom('excelTasks')
+      .select(['id'])
+      .where('id', '=', preview.id)
+      .execute(),
+  ).toEqual([]);
+});

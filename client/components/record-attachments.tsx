@@ -49,6 +49,7 @@ import {
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from '#lib/utils';
+import { useSubmissions } from '#hooks/use-submissions';
 
 /** One file of a record as `GET /api/documents/:type/records/:id/attachments` lists it. */
 export interface RecordAttachment {
@@ -77,6 +78,8 @@ export interface RecordAttachmentsProps {
 
 /** The disk the server stores record files on (server/documents/attachments.ts). */
 const DISK = 'local';
+/** An upload may take longer than an ordinary write before its answer is unknown (the server's own limit is the size). */
+const UPLOAD_TIMEOUT = 10 * 60_000;
 
 const pathOf = (type: string, recordId: string) =>
   `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(recordId)}/attachments`;
@@ -195,6 +198,9 @@ export function RecordAttachments({
   const [previewing, setPreviewing] = useState<number | null>(null);
   const [removing, setRemoving] = useState<RecordAttachment | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // One operation key per file, kept until its upload is confirmed: dropping the same file again after a lost answer
+  // retries under that key and stores it once; other files are not held back by it (submission.md; files.md).
+  const uploads = useSubmissions({ timeoutMs: UPLOAD_TIMEOUT });
   const files = items.map(toFileRecord);
   const uploading = pending.length > 0;
   const maxBytes = limit.maxFileSizeMb * 1024 * 1024;
@@ -235,9 +241,33 @@ export function RecordAttachments({
             method: 'POST',
             url: path,
           });
-        const body = new FormData();
-        body.append('file', file);
-        await api.request({ path, method: 'POST', body });
+        const identity = {
+          path,
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          lastModified: file.lastModified,
+        };
+        const sent = await uploads.run(
+          JSON.stringify(identity),
+          '',
+          identity,
+          (key, signal) => {
+            const body = new FormData();
+            body.append('file', file);
+            return api
+              .request({
+                path,
+                method: 'POST',
+                body,
+                headers: { 'Idempotency-Key': key },
+                signal,
+              })
+              .then(() => true);
+          },
+        );
+        // The same file still on its way from an earlier drop.
+        if (!sent) continue;
         added = true;
       } catch (error) {
         toaster.show({

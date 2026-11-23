@@ -101,3 +101,27 @@ export spends its time, count statements per record (knex `query` / `query-respo
 a statement's time measured that way includes the time the process was busy before it read the reply. Measure before
 blaming the import's own steps;
 build-decisions.md, "Giai đoạn 12", has the numbers before and after.
+
+## Submission keys
+
+`POST /api/excel/types/:type/exports`, `POST .../imports` (the preview upload; its digest is the workbook's name and
+SHA-256 with the options), `POST /api/excel/imports/:id/confirm` and `POST .../undo` require an `Idempotency-Key` and
+join the submission receipt; a replay answers the same task. `POST .../template` (a read) and `PUT` settings are left
+out. The receipt helper and its rules are in `server/shared/operation-receipt.ts` and
+[architecture.md](architecture.md), section 5.
+
+- Hand-over to the jobs service: `ensureDispatched` claims `excelTasks.dispatchedAt` with a conditional update (null,
+  and the task queued or undoing) and only then calls `dispatch`; a failed hand-over sets it back to null and the
+  request fails. The first request and every replay call it, so a retry hands over a task the first request left
+  waiting and an ordinary replay hands over nothing (jobs are not keyed by task id, so the column is the check). Undo
+  sets the column back to null for its own hand-over. A crash between the claim and the hand-over leaves the task
+  waiting, as before. Migration `202611231000_excel_task_dispatched` marks existing rows handed over.
+- Preview: the files are written under a fresh id after the route checked the key, and removed again when the insert
+  fails or a request with the same key won the race. A replay of a preview the sweep already removed is 400
+  `PREVIEW_EXPIRED`, never the task it was.
+- Confirm tries again only on a unique violation of `seq` (two imports numbered at once), never on a refusal.
+- Undo refuses when it changed no row (`NOT_UNDOABLE`), so two undos never queue twice.
+- Client: `useSubmissions` (one controller per export request and per chosen workbook) and `useSubmission` for
+  confirm and undo.
+- Tests: the last two tests of `tests/server/excel.test.ts` (the second covers a failed hand-over, two requests with
+  one key at the same time, and a swept preview) and `tests/database/excel-dispatched-migration.test.ts`.

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createWriteStream, openAsBlob } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -30,6 +31,8 @@ export const MULTIPART_OVERHEAD = 64 * 1024;
 export interface ReceivedUpload {
   /** The file part, backed by its temporary file; `undefined` when the body had none. */
   readonly file: File | undefined;
+  /** The SHA-256 of the file's bytes (hex), computed while they were written; `undefined` with no file. */
+  readonly sha256: string | undefined;
   /** How many file parts the body had (more than `maxFiles` are skipped, not stored). */
   readonly fileCount: number;
   /** The text fields, first value of each name. */
@@ -124,6 +127,7 @@ export async function receiveUpload(
     const fields: Record<string, string> = {};
     let fileCount = 0;
     let stored: { name: string; type: string; path: string } | undefined;
+    const hash = createHash('sha256');
     let failure: Error | undefined;
     const writes: Promise<void>[] = [];
 
@@ -163,7 +167,18 @@ export async function receiveUpload(
       };
       stream.on('limit', () => fail(options.tooLarge()));
       writes.push(
-        pipeline(stream, createWriteStream(target)).catch((cause: unknown) => {
+        pipeline(
+          stream,
+          // Hashed on its way to the disk, so a submission receipt can tell the same file from another one with the
+          // same name and size without reading it again.
+          new Transform({
+            transform(chunk: Buffer, _encoding, done) {
+              hash.update(chunk);
+              done(null, chunk);
+            },
+          }),
+          createWriteStream(target),
+        ).catch((cause: unknown) => {
           fail(cause);
         }),
       );
@@ -194,7 +209,13 @@ export async function receiveUpload(
       file = new File([await openAsBlob(stored.path)], stored.name, {
         type: stored.type === 'application/octet-stream' ? '' : stored.type,
       });
-    return { file, fileCount, fields, dispose };
+    return {
+      file,
+      sha256: stored ? hash.digest('hex') : undefined,
+      fileCount,
+      fields,
+      dispose,
+    };
   } catch (error) {
     await dispose();
     throw error;

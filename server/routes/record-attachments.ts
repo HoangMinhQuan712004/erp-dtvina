@@ -24,6 +24,12 @@ import {
   type WritableRecord,
 } from '../documents/attachments.js';
 import { receiveUpload, sendStoredFile } from '../shared/file-transfer.js';
+import {
+  markReplayed,
+  operationReceipt,
+  RECEIPT_NOTE,
+  type OperationReceipt,
+} from '../shared/operation-receipt.js';
 import { callerOf, translate } from './documents.js';
 
 const STATUS: Record<
@@ -125,14 +131,18 @@ export const recordAttachmentRoutes: AppApiRouteContribution<Application> =
     );
 
     /** The record the caller may change, decided before the body is read, then handed to the handler. */
-    const writable = new WeakMap<Context, WritableRecord>();
+    const writable = new WeakMap<
+      Context,
+      { target: WritableRecord; receipt: OperationReceipt }
+    >();
     router.post(
       PATH,
       describeRoute({
         tags: ['Documents'],
         summary: 'Attach a file to a record',
         description:
-          "`multipart/form-data` with one `file`. Needs the record's `update` (403) and a draft or returned document, or a catalog record that is on (400 `NOT_EDITABLE`); checked before the body is read. The body is streamed to a temporary file, never held in memory. A declared `Content-Length` over the disk's limit (plus 64 KiB for the envelope) is 413 `BODY_TOO_LARGE` before anything is read; a file over the limit is 413 `FILE_TOO_LARGE` (domain `file`, `metadata.maxFileSizeMb`); executables, scripts, HTML and SVG are 400 `FILE_TYPE_NOT_ALLOWED`; a record holding the maximum is 400 `ATTACHMENTS_FULL`.",
+          "`multipart/form-data` with one `file`. Needs the record's `update` (403) and a draft or returned document, or a catalog record that is on (400 `NOT_EDITABLE`); checked before the body is read. The body is streamed to a temporary file, never held in memory. A declared `Content-Length` over the disk's limit (plus 64 KiB for the envelope) is 413 `BODY_TOO_LARGE` before anything is read; a file over the limit is 413 `FILE_TOO_LARGE` (domain `file`, `metadata.maxFileSizeMb`); executables, scripts, HTML and SVG are 400 `FILE_TYPE_NOT_ALLOWED`; a record holding the maximum is 400 `ATTACHMENTS_FULL`." +
+          RECEIPT_NOTE,
         operationId: 'attachRecordFile',
         requestBody: {
           required: true,
@@ -163,16 +173,21 @@ export const recordAttachmentRoutes: AppApiRouteContribution<Application> =
       apiValidator('param', RecordParams),
       async (context, next) => {
         const { type, id } = context.req.valid('param');
-        writable.set(
-          context,
-          await run(() => attachments().writable(callerOf(context), type, id)),
-        );
+        const caller = callerOf(context);
+        // The key is required before the body is read; the same upload retried (a lost answer, a second click) stores
+        // one file (files.md, "Submission keys").
+        const receipt = operationReceipt(context, app.appName, caller.userId);
+        writable.set(context, {
+          target: await run(() => attachments().writable(caller, type, id)),
+          receipt,
+        });
         await next();
       },
       async (context) => {
-        const target = writable.get(context);
-        if (!target)
+        const granted = writable.get(context);
+        if (!granted)
           throw new Error('Upload reached its handler unauthorized.');
+        const { target, receipt } = granted;
         const limit = attachments().uploadLimit;
         // Streamed to a temporary file as it arrives (build-decisions.md, "Tải lên và tải xuống tệp"); the disk-backed
         // File goes through the same checks and the File Repository's `uploadOne` as before.
@@ -194,8 +209,15 @@ export const recordAttachmentRoutes: AppApiRouteContribution<Application> =
               ],
             });
           const attached = await run(() =>
-            attachments().attach(callerOf(context), target, file),
+            attachments().attach(
+              callerOf(context),
+              target,
+              file,
+              receipt,
+              upload.sha256,
+            ),
           );
+          markReplayed(context, receipt);
           return context.json({ data: attached }, 201);
         } finally {
           await upload.dispose();

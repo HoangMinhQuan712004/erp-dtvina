@@ -29,6 +29,12 @@ import { documentServiceToken } from '../documents/service.js';
 import { userDirectoryToken } from '../users/directory.js';
 import { PROCESS_SETTINGS } from '../providers/process.js';
 import { callerOf, translate as translateDocuments } from './documents.js';
+import {
+  markReplayed,
+  operationReceipt,
+  RECEIPT_NOTE,
+  type OperationReceipt,
+} from '../shared/operation-receipt.js';
 
 const SETTINGS = { type: 'settings', id: PROCESS_SETTINGS.id } as const;
 type ProcessAction = (typeof PROCESS_SETTINGS.actions)[number];
@@ -209,6 +215,15 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
         await next();
       });
     const ok = (context: Context) => context.json({ data: { ok: true } });
+    /** The caller's operation key for a decision or a change that must run once (approval.md, "Submission keys"). */
+    const keyed = (context: Context) => {
+      const caller = callerOf(context);
+      return {
+        caller,
+        userId: caller.userId,
+        receipt: operationReceipt(context, app.appName, caller.userId),
+      };
+    };
     /**
      * The business fields of a type with their title keys, for the approver's summary of the document: an approver
      * reads every information group (approval.md, "Quyền"), so nothing here is hidden from them.
@@ -322,14 +337,19 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       description: string,
       operationId: string,
       schema: S,
-      run: (userId: string, taskId: string, input: z.infer<S>) => Promise<void>,
+      run: (
+        userId: string,
+        taskId: string,
+        input: z.infer<S>,
+        receipt: OperationReceipt,
+      ) => Promise<void>,
     ) =>
       router.post(
         `/approvals/tasks/:taskId/${path}`,
         describeRoute({
           tags: ['Approvals'],
           summary,
-          description: `${description} Someone else’s task is 404; a task already decided or no longer needed is 409 \`TASK_NOT_PENDING\`.`,
+          description: `${description} Someone else’s task is 404; a task already decided or no longer needed is 409 \`TASK_NOT_PENDING\`.${RECEIPT_NOTE}`,
           operationId,
           responses: { '200': Done, ...conflict, ...errors },
         }),
@@ -338,8 +358,9 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
         async (context) => {
           const { taskId } = context.req.valid('param');
           const input = context.req.valid('json') as z.infer<S>;
-          const { userId } = callerOf(context);
-          await translate(() => run(userId, taskId, input));
+          const { userId, receipt } = keyed(context);
+          await translate(() => run(userId, taskId, input, receipt));
+          markReplayed(context, receipt);
           return ok(context);
         },
       );
@@ -350,7 +371,8 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       'With an optional comment. The level moves on by its groups’ decision modes; the last level approves the document.',
       'approveApprovalTask',
       ApproveInput,
-      (userId, taskId, input) => service().approve(userId, taskId, input),
+      (userId, taskId, input, receipt) =>
+        service().approve(userId, taskId, input, receipt),
     );
     action(
       'reject',
@@ -358,7 +380,8 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       'A reason is required. The level returns the document as configured: to the submitter (Bị trả lại), to the previous level, to a level chosen with `returnTo` when the level allows it, or ends it (Đã huỷ).',
       'rejectApprovalTask',
       RejectInput,
-      (userId, taskId, input) => service().reject(userId, taskId, input),
+      (userId, taskId, input, receipt) =>
+        service().reject(userId, taskId, input, receipt),
     );
     action(
       'consult',
@@ -366,7 +389,8 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       'When the level allows adding people. Each person answers Đồng ý or Không đồng ý; my task waits until all answered. The submitter is never added (400 `SELF_APPROVAL`).',
       'consultApprovalTask',
       PeopleInput,
-      (userId, taskId, input) => service().consult(userId, taskId, input),
+      (userId, taskId, input, receipt) =>
+        service().consult(userId, taskId, input, receipt),
     );
     action(
       'answer',
@@ -374,7 +398,8 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       'Only on a consultation task. The answer is for reference; the asker decides.',
       'answerApprovalTask',
       AnswerInput,
-      (userId, taskId, input) => service().answer(userId, taskId, input),
+      (userId, taskId, input, receipt) =>
+        service().answer(userId, taskId, input, receipt),
     );
     action(
       'addAfter',
@@ -382,7 +407,8 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       'When the level allows adding people. Their task starts once I approve, in the same level.',
       'addAfterApprovalTask',
       PersonInput,
-      (userId, taskId, input) => service().addAfter(userId, taskId, input),
+      (userId, taskId, input, receipt) =>
+        service().addAfter(userId, taskId, input, receipt),
     );
     action(
       'addWith',
@@ -390,7 +416,8 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       'When the level allows adding people. They join my groups and decide by each group’s mode.',
       'addWithApprovalTask',
       PeopleOnlyInput,
-      (userId, taskId, input) => service().addWith(userId, taskId, input),
+      (userId, taskId, input, receipt) =>
+        service().addWith(userId, taskId, input, receipt),
     );
     action(
       'transfer',
@@ -398,7 +425,8 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       'When the level allows transferring. A reason is required; my task becomes Đã chuyển.',
       'transferApprovalTask',
       TransferInput,
-      (userId, taskId, input) => service().transfer(userId, taskId, input),
+      (userId, taskId, input, receipt) =>
+        service().transfer(userId, taskId, input, receipt),
     );
 
     // ---- A document's approval ----------------------------------------------------------------------------------
@@ -461,7 +489,8 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
         tags: ['Approvals'],
         summary: 'Comment without deciding ("Cho ý kiến")',
         description:
-          'By the submitter or a person who holds or held a task on the document (403 `NOT_INVOLVED` otherwise). Kept in the document’s activity (audit trail).',
+          'By the submitter or a person who holds or held a task on the document (403 `NOT_INVOLVED` otherwise). Kept in the document’s activity (audit trail).' +
+          RECEIPT_NOTE,
         operationId: 'commentApproval',
         responses: { '200': Done, ...errors },
       }),
@@ -470,11 +499,18 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { type, id: recordId } = context.req.valid('param');
         const input = context.req.valid('json');
-        const caller = callerOf(context);
+        const { caller, receipt } = keyed(context);
         await translate(async () => {
           await documents().get(caller, type, recordId);
-          await service().comment(caller.userId, type, recordId, input.comment);
+          await service().comment(
+            caller.userId,
+            type,
+            recordId,
+            input.comment,
+            receipt,
+          );
         });
+        markReplayed(context, receipt);
         return ok(context);
       },
     );
@@ -510,7 +546,8 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
         tags: ['Approvals'],
         summary: 'Delegate my approvals',
         description:
-          'From `startsAt` to `endsAt`, new tasks of mine go to `toUserId` (one hop; never when they sent the document). `moveExisting` also moves the tasks waiting when it starts. Two of my delegations never overlap (409 `DELEGATION_OVERLAP`).',
+          'From `startsAt` to `endsAt`, new tasks of mine go to `toUserId` (one hop; never when they sent the document). `moveExisting` also moves the tasks waiting when it starts. Two of my delegations never overlap (409 `DELEGATION_OVERLAP`).' +
+          RECEIPT_NOTE,
         operationId: 'createMyApprovalDelegation',
         responses: {
           '200': dataResponse(z.object({ id: z.string() })),
@@ -521,17 +558,22 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', DelegationInput),
       async (context) => {
         const input = context.req.valid('json');
-        const { userId } = callerOf(context);
+        const { userId, receipt } = keyed(context);
         const created = await translate(() =>
-          service().createDelegation(userId, {
-            fromUserId: userId,
-            toUserId: input.toUserId,
-            startsAt: new Date(input.startsAt),
-            endsAt: new Date(input.endsAt),
-            types: input.types ?? null,
-            moveExisting: input.moveExisting ?? false,
-          }),
+          service().createDelegation(
+            userId,
+            {
+              fromUserId: userId,
+              toUserId: input.toUserId,
+              startsAt: new Date(input.startsAt),
+              endsAt: new Date(input.endsAt),
+              types: input.types ?? null,
+              moveExisting: input.moveExisting ?? false,
+            },
+            receipt,
+          ),
         );
+        markReplayed(context, receipt);
         return context.json({ data: { id: created } });
       },
     );
@@ -542,14 +584,15 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
         tags: ['Approvals'],
         summary: 'End a delegation now',
         description:
-          'My own, or anybody’s with `settings:process` `delegations`. Tasks it already moved stay where they are.',
+          'My own, or anybody’s with `settings:process` `delegations`. Tasks it already moved stay where they are.' +
+          RECEIPT_NOTE,
         operationId: 'cancelApprovalDelegation',
         responses: { '200': Done, ...errors },
       }),
       apiValidator('param', DelegationParams),
       async (context) => {
         const { delegationId } = context.req.valid('param');
-        const { userId } = callerOf(context);
+        const { userId, receipt } = keyed(context);
         const row = await service().delegation(delegationId);
         const own = row && String(row.fromUserId) === userId;
         if (!own) {
@@ -564,7 +607,10 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
               message: 'This delegation does not exist or ended already.',
             });
         }
-        await translate(() => service().cancelDelegation(userId, delegationId));
+        await translate(() =>
+          service().cancelDelegation(userId, delegationId, receipt),
+        );
+        markReplayed(context, receipt);
         return ok(context);
       },
     );
@@ -599,7 +645,8 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
         tags: ['Approvals'],
         summary: 'Delegate the approvals of someone',
         description:
-          'An administrator sets a delegation for `fromUserId` (when they are away). Same rules as delegating one’s own.',
+          'An administrator sets a delegation for `fromUserId` (when they are away). Same rules as delegating one’s own.' +
+          RECEIPT_NOTE,
         operationId: 'createApprovalDelegation',
         responses: {
           '200': dataResponse(z.object({ id: z.string() })),
@@ -610,17 +657,22 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', AdminDelegationInput),
       async (context) => {
         const input = context.req.valid('json');
-        const { userId } = callerOf(context);
+        const { userId, receipt } = keyed(context);
         const created = await translate(() =>
-          service().createDelegation(userId, {
-            fromUserId: input.fromUserId,
-            toUserId: input.toUserId,
-            startsAt: new Date(input.startsAt),
-            endsAt: new Date(input.endsAt),
-            types: input.types ?? null,
-            moveExisting: input.moveExisting ?? false,
-          }),
+          service().createDelegation(
+            userId,
+            {
+              fromUserId: input.fromUserId,
+              toUserId: input.toUserId,
+              startsAt: new Date(input.startsAt),
+              endsAt: new Date(input.endsAt),
+              types: input.types ?? null,
+              moveExisting: input.moveExisting ?? false,
+            },
+            receipt,
+          ),
         );
+        markReplayed(context, receipt);
         return context.json({ data: { id: created } });
       },
     );
@@ -726,7 +778,8 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
         tags: ['Approvals'],
         summary: 'Create an approval flow',
         description:
-          'Tried before the default, after the other flows. The first flow of a type also creates its default flow (no conditions, no levels). The definition is checked against the type (400 `FLOW_INVALID`, with the field path).',
+          'Tried before the default, after the other flows. The first flow of a type also creates its default flow (no conditions, no levels). The definition is checked against the type (400 `FLOW_INVALID`, with the field path).' +
+          RECEIPT_NOTE,
         operationId: 'createApprovalFlow',
         responses: {
           '200': dataResponse(z.object({ id: z.string() })),
@@ -736,10 +789,11 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', FlowCreateInput),
       async (context) => {
         const input = context.req.valid('json');
-        const { userId } = callerOf(context);
+        const { userId, receipt } = keyed(context);
         const created = await translate(() =>
-          service().createFlow(userId, input),
+          service().createFlow(userId, input, receipt),
         );
+        markReplayed(context, receipt);
         return context.json({ data: { id: created } });
       },
     );
@@ -839,7 +893,8 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
         tags: ['Approvals'],
         summary: 'Save an approval flow',
         description:
-          'A new title or definition is a new version; open runs keep theirs. `expectedVersion` is the version the page showed (409 `FLOW_CONFLICT` when newer). The default flow cannot be turned off or given conditions.',
+          'A new title or definition is a new version; open runs keep theirs. `expectedVersion` is the version the page showed (409 `FLOW_CONFLICT` when newer). The default flow cannot be turned off or given conditions.' +
+          RECEIPT_NOTE,
         operationId: 'updateApprovalFlow',
         responses: {
           '200': dataResponse(z.object({ version: z.number() })),
@@ -852,12 +907,12 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { flowId } = context.req.valid('param');
         const input = context.req.valid('json');
-        const { userId } = callerOf(context);
-        return context.json({
-          data: await translate(() =>
-            service().updateFlow(userId, flowId, input),
-          ),
-        });
+        const { userId, receipt } = keyed(context);
+        const saved = await translate(() =>
+          service().updateFlow(userId, flowId, input, receipt),
+        );
+        markReplayed(context, receipt);
+        return context.json({ data: saved });
       },
     );
 

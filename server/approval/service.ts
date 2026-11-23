@@ -47,6 +47,14 @@ import {
 } from './notify.js';
 import { candidatesOf, groupMembers, roleHolders } from './sources.js';
 import {
+  receiptCall,
+  replayReceipt,
+  runReceipt,
+  transactionUnder,
+  type OperationReceipt,
+  type ReceiptCall,
+} from '../shared/operation-receipt.js';
+import {
   activeMember,
   decisionOf,
   groupOutcome,
@@ -650,11 +658,18 @@ export class ApprovalService implements ApprovalGate {
       readonly title: string;
       readonly definition: unknown;
     },
+    receipt?: OperationReceipt,
   ): Promise<string> {
+    const call = receiptCall(receipt, {
+      operation: `approval.flowCreate:${input.type}`,
+      input,
+    });
+    const prior = await replayReceipt<string>(this.database.connection(), call);
+    if (prior) return prior.data;
     const type = this.documentType(input.type);
     const definition = this.normalize(type, input.definition, false);
     const defaultTitle = await this.defaultTitle();
-    return this.database.connection().transaction(async (tx) => {
+    return transactionUnder(this.database.connection(), call, async (tx) => {
       const flows = await this.flowRows(tx, type.key);
       if (!flows.some((flow) => flow.isDefault)) {
         const id = await this.insertFlow(tx, {
@@ -749,7 +764,18 @@ export class ApprovalService implements ApprovalGate {
       readonly definition?: unknown;
       readonly expectedVersion: number;
     },
+    receipt?: OperationReceipt,
   ): Promise<{ readonly version: number }> {
+    // Before the version check: the first save moved the version past `expectedVersion`.
+    const call = receiptCall(receipt, {
+      operation: `approval.flowUpdate:${id}`,
+      input,
+    });
+    const prior = await replayReceipt<{ version: number }>(
+      this.database.connection(),
+      call,
+    );
+    if (prior) return prior.data;
     const current = await this.getFlow(id);
     const type = this.documentType(current.type);
     if (current.isDefault && input.active === false)
@@ -762,7 +788,7 @@ export class ApprovalService implements ApprovalGate {
       input.definition === undefined
         ? undefined
         : this.normalize(type, input.definition, current.isDefault);
-    return this.database.connection().transaction(async (tx) => {
+    return transactionUnder(this.database.connection(), call, async (tx) => {
       const row = await tx.query
         .selectFrom(APPROVAL_TABLES.flows)
         .selectAll()
@@ -1280,11 +1306,14 @@ export class ApprovalService implements ApprovalGate {
       readonly runId: string;
       readonly type: string;
       readonly recordId: string;
+      /** A person's decision under their operation key: the receipt's transaction holds this one as a savepoint. */
+      readonly call?: ReceiptCall;
     },
     change: (work: Work) => Promise<T>,
   ): Promise<T> {
     const type = this.documentType(head.type);
-    return this.database.connection().transaction(async (tx) => {
+    const { call } = head;
+    return transactionUnder(this.database.connection(), call, async (tx) => {
       await this.deps.engine().lock(tx, [docKey(type.key, head.recordId)]);
       await this.lockRun(tx, head.runId);
       const row = await tx.query
@@ -1302,6 +1331,26 @@ export class ApprovalService implements ApprovalGate {
       await this.finish(work);
       return result;
     });
+  }
+
+  /**
+   * The call of a decision on one of the caller's tasks, and whether it was answered already: `ownTask` checked the
+   * task is the caller's, for the first attempt and a replay alike.
+   */
+  private async taskCall(
+    action: string,
+    taskId: string,
+    input: unknown,
+    receipt: OperationReceipt | undefined,
+  ): Promise<{ call?: ReceiptCall; done: boolean }> {
+    const call = receiptCall(receipt, {
+      operation: `approval.${action}:${taskId}`,
+      input,
+    });
+    return {
+      call,
+      done: !!(await replayReceipt(this.database.connection(), call)),
+    };
   }
 
   private async levelTasks(work: Work, level: RunLevel): Promise<TaskRow[]> {
@@ -1879,9 +1928,17 @@ export class ApprovalService implements ApprovalGate {
     userId: string,
     taskId: string,
     input: { readonly comment?: string },
+    receipt?: OperationReceipt,
   ): Promise<void> {
     const head = await this.ownTask(userId, taskId);
-    await this.withRun(head, async (work) => {
+    const { call, done } = await this.taskCall(
+      'approve',
+      taskId,
+      input,
+      receipt,
+    );
+    if (done) return;
+    await this.withRun({ ...head, call }, async (work) => {
       const { task } = await this.liveTask(work, taskId);
       if (task.kind === 'consult')
         throw new ApprovalError(
@@ -1902,12 +1959,20 @@ export class ApprovalService implements ApprovalGate {
       readonly reason: string;
       readonly returnTo?: number | 'submitter';
     },
+    receipt?: OperationReceipt,
   ): Promise<void> {
     const reason = input.reason?.trim();
     if (!reason)
       throw new ApprovalError('REASON_REQUIRED', 'Give a reason.', 'reason');
     const head = await this.ownTask(userId, taskId);
-    await this.withRun(head, async (work) => {
+    const { call, done } = await this.taskCall(
+      'reject',
+      taskId,
+      input,
+      receipt,
+    );
+    if (done) return;
+    await this.withRun({ ...head, call }, async (work) => {
       const { task, level } = await this.liveTask(work, taskId);
       if (task.kind === 'consult')
         throw new ApprovalError(
@@ -2038,14 +2103,22 @@ export class ApprovalService implements ApprovalGate {
     userId: string,
     taskId: string,
     input: { readonly userIds: readonly string[]; readonly comment?: string },
+    receipt?: OperationReceipt,
   ): Promise<void> {
     const head = await this.ownTask(userId, taskId);
+    const { call, done } = await this.taskCall(
+      'consult',
+      taskId,
+      input,
+      receipt,
+    );
+    if (done) return;
     const targets = await this.eligibleTargets(
       input.userIds,
       head,
       this.submitterOf(head.runId),
     );
-    await this.withRun(head, async (work) => {
+    await this.withRun({ ...head, call }, async (work) => {
       const { task, level } = await this.liveTask(work, taskId);
       if (!level.allowAdd || task.kind === 'consult')
         throw new ApprovalError(
@@ -2082,9 +2155,17 @@ export class ApprovalService implements ApprovalGate {
     userId: string,
     taskId: string,
     input: { readonly agree: boolean; readonly comment?: string },
+    receipt?: OperationReceipt,
   ): Promise<void> {
     const head = await this.ownTask(userId, taskId);
-    await this.withRun(head, async (work) => {
+    const { call, done } = await this.taskCall(
+      'answer',
+      taskId,
+      input,
+      receipt,
+    );
+    if (done) return;
+    await this.withRun({ ...head, call }, async (work) => {
       const { task, level } = await this.liveTask(work, taskId);
       if (task.kind !== 'consult')
         throw new ApprovalError(
@@ -2129,14 +2210,22 @@ export class ApprovalService implements ApprovalGate {
     userId: string,
     taskId: string,
     input: { readonly userId: string },
+    receipt?: OperationReceipt,
   ): Promise<void> {
     const head = await this.ownTask(userId, taskId);
+    const { call, done } = await this.taskCall(
+      'addAfter',
+      taskId,
+      input,
+      receipt,
+    );
+    if (done) return;
     const [target] = await this.eligibleTargets(
       [input.userId],
       head,
       this.submitterOf(head.runId),
     );
-    await this.withRun(head, async (work) => {
+    await this.withRun({ ...head, call }, async (work) => {
       const { task, level } = await this.liveTask(work, taskId);
       if (!level.allowAdd || task.kind === 'consult')
         throw new ApprovalError(
@@ -2174,14 +2263,22 @@ export class ApprovalService implements ApprovalGate {
     userId: string,
     taskId: string,
     input: { readonly userIds: readonly string[] },
+    receipt?: OperationReceipt,
   ): Promise<void> {
     const head = await this.ownTask(userId, taskId);
+    const { call, done } = await this.taskCall(
+      'addWith',
+      taskId,
+      input,
+      receipt,
+    );
+    if (done) return;
     const targets = await this.eligibleTargets(
       input.userIds,
       head,
       this.submitterOf(head.runId),
     );
-    await this.withRun(head, async (work) => {
+    await this.withRun({ ...head, call }, async (work) => {
       const { task, level } = await this.liveTask(work, taskId);
       if (
         !level.allowAdd ||
@@ -2231,17 +2328,25 @@ export class ApprovalService implements ApprovalGate {
     userId: string,
     taskId: string,
     input: { readonly userId: string; readonly reason: string },
+    receipt?: OperationReceipt,
   ): Promise<void> {
     const reason = input.reason?.trim();
     if (!reason)
       throw new ApprovalError('REASON_REQUIRED', 'Give a reason.', 'reason');
     const head = await this.ownTask(userId, taskId);
+    const { call, done } = await this.taskCall(
+      'transfer',
+      taskId,
+      input,
+      receipt,
+    );
+    if (done) return;
     const [target] = await this.eligibleTargets(
       [input.userId],
       head,
       this.submitterOf(head.runId),
     );
-    await this.withRun(head, async (work) => {
+    await this.withRun({ ...head, call }, async (work) => {
       const { task, level } = await this.liveTask(work, taskId);
       if (
         !level.allowTransfer ||
@@ -2313,7 +2418,14 @@ export class ApprovalService implements ApprovalGate {
     typeKey: string,
     recordId: string,
     text: string,
+    receipt?: OperationReceipt,
   ): Promise<void> {
+    const call = receiptCall(receipt, {
+      operation: `approval.comment:${typeKey}:${recordId}`,
+      input: { comment: text },
+    });
+    // The caller's view of the record was checked by the route; being involved does not end.
+    if (await replayReceipt(this.database.connection(), call)) return;
     const type = this.documentType(typeKey);
     const comment = text.trim();
     if (!comment)
@@ -2340,7 +2452,7 @@ export class ApprovalService implements ApprovalGate {
         'NOT_INVOLVED',
         'Only the people of its approval comment here.',
       );
-    await this.deps.audit()?.recordStandalone({
+    const event: AuditEventInput = {
       category: 'data',
       action: 'approval.comment',
       objectType: type.key,
@@ -2349,6 +2461,17 @@ export class ApprovalService implements ApprovalGate {
       reason: comment.slice(0, 500),
       actor: { type: 'user', id: userId },
       changes: { details: { runId: run.id, round: run.round } },
+    };
+    // The comment is its audit row: under a key, written in the receipt's transaction so a retry writes no second one.
+    if (!call) {
+      await this.deps.audit()?.recordStandalone(event);
+      return;
+    }
+    // `record` inside a transaction reads the person's units from the organisation snapshot in memory; load it first,
+    // as `recordStandalone` does, so the row carries them.
+    await this.deps.organization().snapshot();
+    await runReceipt(connection, call, async (tx) => {
+      await this.deps.audit()?.record(tx, event);
     });
   }
 
@@ -2420,7 +2543,15 @@ export class ApprovalService implements ApprovalGate {
       readonly types?: readonly string[] | null;
       readonly moveExisting?: boolean;
     },
+    receipt?: OperationReceipt,
   ): Promise<string> {
+    const call = receiptCall(receipt, {
+      operation: `approval.delegationCreate:${input.fromUserId}`,
+      input,
+    });
+    // The route checked who may delegate for `fromUserId`; a replay answers the delegation it created.
+    const prior = await replayReceipt<string>(this.database.connection(), call);
+    if (prior) return prior.data;
     if (input.fromUserId === input.toUserId)
       throw new ApprovalError(
         'DELEGATION_INVALID',
@@ -2453,58 +2584,69 @@ export class ApprovalService implements ApprovalGate {
         'fromUserId',
       );
     const id = randomUUID();
-    await this.database.connection().transaction(async (tx) => {
-      const overlap = await tx.query
-        .selectFrom(APPROVAL_TABLES.delegations)
-        .select(['id'])
-        .where('fromUserId', '=', input.fromUserId)
-        .where('cancelledAt', 'is', null)
-        .where('startsAt', '<', input.endsAt)
-        .where('endsAt', '>', input.startsAt)
-        .limit(1)
-        .executeTakeFirst();
-      if (overlap)
-        throw new ApprovalError(
-          'DELEGATION_OVERLAP',
-          'Another delegation of this person covers part of that time.',
-          'startsAt',
-        );
-      await tx.query
-        .insertInto(APPROVAL_TABLES.delegations)
-        .values({
-          id,
-          fromUserId: input.fromUserId,
-          toUserId: input.toUserId,
-          startsAt: input.startsAt,
-          endsAt: input.endsAt,
-          types: input.types?.length ? JSON.stringify([...input.types]) : null,
-          moveExisting: input.moveExisting ?? false,
-          createdById: actorId,
-          createdAt: new Date(),
-          startedAt: null,
-          cancelledAt: null,
-        })
-        .execute();
-      await this.deps.audit()?.record(tx, {
-        category: 'admin',
-        action: 'approval.delegationCreate',
-        objectType: 'approval.delegation',
-        objectId: id,
-        actor: { type: 'user', id: actorId },
-        changes: {
-          details: {
+    const created = await transactionUnder(
+      this.database.connection(),
+      call,
+      async (tx) => {
+        const overlap = await tx.query
+          .selectFrom(APPROVAL_TABLES.delegations)
+          .select(['id'])
+          .where('fromUserId', '=', input.fromUserId)
+          .where('cancelledAt', 'is', null)
+          .where('startsAt', '<', input.endsAt)
+          .where('endsAt', '>', input.startsAt)
+          .limit(1)
+          .executeTakeFirst();
+        if (overlap)
+          throw new ApprovalError(
+            'DELEGATION_OVERLAP',
+            'Another delegation of this person covers part of that time.',
+            'startsAt',
+          );
+        await tx.query
+          .insertInto(APPROVAL_TABLES.delegations)
+          .values({
+            id,
             fromUserId: input.fromUserId,
             toUserId: input.toUserId,
-            startsAt: input.startsAt.toISOString(),
-            endsAt: input.endsAt.toISOString(),
-            types: input.types ?? null,
+            startsAt: input.startsAt,
+            endsAt: input.endsAt,
+            types: input.types?.length
+              ? JSON.stringify([...input.types])
+              : null,
             moveExisting: input.moveExisting ?? false,
+            createdById: actorId,
+            createdAt: new Date(),
+            startedAt: null,
+            cancelledAt: null,
+          })
+          .execute();
+        await this.deps.audit()?.record(tx, {
+          category: 'admin',
+          action: 'approval.delegationCreate',
+          objectType: 'approval.delegation',
+          objectId: id,
+          actor: { type: 'user', id: actorId },
+          changes: {
+            details: {
+              fromUserId: input.fromUserId,
+              toUserId: input.toUserId,
+              startsAt: input.startsAt.toISOString(),
+              endsAt: input.endsAt.toISOString(),
+              types: input.types ?? null,
+              moveExisting: input.moveExisting ?? false,
+            },
           },
-        },
-      });
-    });
-    if (input.startsAt.getTime() <= Date.now()) await this.startDelegation(id);
-    return id;
+        });
+        return id;
+      },
+    );
+    // Once, on the first execution (a race lost to the same key answers the winner's); the sweep starts one this
+    // request did not (`startedAt`).
+    if (call?.receipt.replayed) return created;
+    if (input.startsAt.getTime() <= Date.now())
+      await this.startDelegation(created);
+    return created;
   }
 
   async delegation(id: string): Promise<Record<string, unknown> | undefined> {
@@ -2517,8 +2659,18 @@ export class ApprovalService implements ApprovalGate {
   }
 
   /** Ends a delegation now. Tasks it moved stay with X ("Hết hạn uỷ quyền: việc đã chuyển vẫn ở chỗ X"). */
-  async cancelDelegation(actorId: string, id: string): Promise<void> {
-    await this.database.connection().transaction(async (tx) => {
+  async cancelDelegation(
+    actorId: string,
+    id: string,
+    receipt?: OperationReceipt,
+  ): Promise<void> {
+    const call = receiptCall(receipt, {
+      operation: `approval.delegationCancel:${id}`,
+      input: {},
+    });
+    // The route checked the delegation is the caller's or that they manage delegations.
+    if (await replayReceipt(this.database.connection(), call)) return;
+    await transactionUnder(this.database.connection(), call, async (tx) => {
       const result = await tx.query
         .updateTable(APPROVAL_TABLES.delegations)
         .set({ cancelledAt: new Date() })

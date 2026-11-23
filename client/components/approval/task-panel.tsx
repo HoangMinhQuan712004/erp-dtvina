@@ -224,6 +224,7 @@ export function ApprovalTaskPanel({
         </section>
       </div>
       <ApprovalDecisionBar
+        key={task.taskId}
         task={task}
         sticky
         onDecided={() => {

@@ -72,13 +72,13 @@ and follow [files.md](files.md).
 | ------------- | ---------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------- |
 | audit         | `server/audit/`                                | [audit](audit.md)                         | telemetry                                                  |
 | organization  | `server/organization/`                         | [organization](organization.md)           | shared, telemetry                                          |
-| numbering     | `server/numbering/`                            | [numbering](numbering.md)                 | none                                                       |
-| documents     | `server/documents/`                            | [documents](documents.md)                 | audit, numbering, organization, process, telemetry         |
+| numbering     | `server/numbering/`                            | [numbering](numbering.md)                 | shared                                                     |
+| documents     | `server/documents/`                            | [documents](documents.md)                 | audit, numbering, organization, process, shared, telemetry |
 | process       | `server/process/`                              | [process](process.md)                     | documents                                                  |
-| approval      | `server/approval/`                             | [approval](approval.md)                   | audit, documents, organization                             |
-| assignment    | `server/assignment/`                           | [assignment](assignment.md)               | approval, documents, organization                          |
+| approval      | `server/approval/`                             | [approval](approval.md)                   | audit, documents, organization, shared                     |
+| assignment    | `server/assignment/`                           | [assignment](assignment.md)               | approval, documents, organization, shared                  |
 | record-page   | `server/record-page/`                          | [record-page](record-page.md)             | approval, documents                                        |
-| import-export | `server/excel/`                                | [import-export](import-export.md)         | audit, documents, telemetry                                |
+| import-export | `server/excel/`                                | [import-export](import-export.md)         | audit, documents, shared, telemetry                        |
 | notifications | `server/notification-settings/`, `*/notify.ts` | [notifications](notifications.md)         | none                                                       |
 | files         | `server/shared/file-transfer.ts`               | [files](files.md)                         | none                                                       |
 | users         | `server/users/`                                | [users-permissions](users-permissions.md) | documents (search helpers), organization (tree), telemetry |
@@ -156,9 +156,27 @@ the tree").
   (`server/numbering/service.ts:387`). The Redis lock is for work outside one transaction only
   ([redis-plugins.md](redis-plugins.md), Concurrency).
 - **Submission keys (Now)**: standard Repository writes require an operation key
-  (`server/providers/submission.ts:20-36`); a custom effectful endpoint joins the receipt through
-  `executeIdempotentMutation` (`server/record-page/comments.ts:216`, `server/notification-settings/service.ts:666`);
-  forms share `useSubmission`. See [submission protection](../skills/nocobase-app-development/references/submission.md).
+  (`server/providers/submission.ts:20-36`). Every custom route whose retry would write twice or repeat a side effect
+  joins the receipt too: the route turns `Idempotency-Key` into an `OperationReceipt` (400 `OPERATION_KEY_REQUIRED`
+  without one) and hands it to the service, which names the operation and its input, answers a retry from the receipt
+  before any business check (`replayReceipt`) and runs its own transaction as a savepoint of the receipt's
+  (`transactionUnder`), so receipt, business rows and audit row commit together (`server/shared/operation-receipt.ts`;
+  for example `server/documents/service.ts` `create`, `server/approval/service.ts` `withRun`). Side effects after the
+  transaction (Excel dispatch, delegation start) run only on the first execution. Comments and notification settings
+  call `executeIdempotentMutation` directly (`server/record-page/comments.ts:216`,
+  `server/notification-settings/service.ts:666`). The routes that joined are listed under "Submission keys" in
+  [documents](documents.md), [approval](approval.md), [assignment](assignment.md), [files](files.md),
+  [import-export](import-export.md) and [numbering](numbering.md); a route left out is naturally idempotent (a set to
+  a value, a versioned reorder, a read) and says why there. The route checks the key's form and window before any work
+  (`operationReceipt`), and expired receipts are pruned hourly in batches until none is left or 20 s have passed
+  (`server/providers/submission.ts`). On the client every caller of such a route sends the key from
+  `useSubmission().run(...)` or `useSubmissions().run(target, stamp, ...)` (`client/hooks/use-submissions.ts`), the same
+  key for every retry of one click. A controller that lost an answer refuses other input until the same request is
+  sent again, so: one controller per target (item, task, flow, file), replaced when the target's version or
+  `updatedAt` changes; `settleSubmission` after a refused retry (a 4xx there means the first attempt did not commit);
+  `ApprovalDecisionBar` mounted with `key={task.taskId}`; and `PendingSubmissionError` shown as `submission.pending`,
+  never as a generic failure. See
+  [submission protection](../skills/nocobase-app-development/references/submission.md).
 - **After commit (Now)**: `tx.afterCommit` runs notices (`server/approval/service.ts:1757`,
   `server/assignment/service.ts:565`) and removes stored files of a deleted record
   (`server/documents/attachments.ts:548`). `transaction()` resolves only after these callbacks, so the request waits
@@ -329,8 +347,6 @@ Do not copy these patterns; each has a Target or is reported here for the coordi
 - `DataTable` renders rows inline without memoised row components (`client/components/data-table/data-table.tsx:1116`)
   (#10, C1); Excel history polls every 2 s in a hidden tab (`client/pages/excel/history.tsx:233`, P1).
 - Two rate limiters count per process (section 7, D9); sweeps handle 500 items per minute (B5).
-- Custom write routes for documents, approvals and work (`server/routes/documents.ts:480` and others) do not join the
-  submission receipt; only comments and notification settings call `executeIdempotentMutation`.
 - The import cycle `server/documents/service.ts` ↔ `server/process/documents.ts` and domain modules importing constants
   from `server/providers/` (section 3).
 

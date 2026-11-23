@@ -52,7 +52,10 @@ test('a file over the disk limit is 413 FILE_TOO_LARGE and nothing is stored', a
   );
   const response = await admin.fetch(`/documents/A/records/${id}/attachments`, {
     method: 'POST',
-    headers: { origin: 'http://localhost' },
+    headers: {
+      origin: 'http://localhost',
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
     body: form,
   });
   expect(response.status).toBe(413);
@@ -93,7 +96,10 @@ test('a file of exactly the limit is accepted', async ({
   );
   const response = await admin.fetch(`/documents/A/records/${id}/attachments`, {
     method: 'POST',
-    headers: { origin: 'http://localhost' },
+    headers: {
+      origin: 'http://localhost',
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
     body: form,
   });
   expect(response.status).toBe(201);
@@ -129,6 +135,7 @@ test('a body without a declared length is cut off at the limit; an Excel import 
       headers: {
         origin: 'http://localhost',
         'content-type': 'multipart/form-data; boundary=streamed',
+        'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
       },
       duplex: 'half',
       body: new ReadableStream<Uint8Array>({

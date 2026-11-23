@@ -121,3 +121,21 @@ gin_trgm_ops)`; `tests/server/documents-indexes.test.ts` checks it when it runs 
   (`workUnits`) see what their roles show.
 - `authz.can()` is false for a conditional (database) decision. To ask "has this group or action at all", use
   `authorize()` and accept anything but `deny`.
+
+## Submission keys
+
+Each route below requires an `Idempotency-Key` (400 `OPERATION_KEY_REQUIRED` without one) and joins the submission
+receipt inside the service's own transaction: the same key answers the first result again with
+`Idempotency-Replayed: true`, a changed request under it is 409 `OPERATION_CONFLICT`. The receipt helper and its rules are in `server/shared/operation-receipt.ts` and [architecture.md](architecture.md), section 5.
+
+- `POST /documents/:type/records` (`create`), `PATCH .../records/:id` (`update`), `DELETE .../records/:id`
+  (`remove`; turning a catalog record off would write its audit row again), `POST .../:id/cancel`,
+  `POST .../:id/transitions/:name` and `POST .../:id/duplicate`. A replay checks the caller's current role scope
+  again (`stillMay`). A step without its own `requestId` uses the key as the request id, and the cancel step and
+  Nhân bản hand their call down to `cancel` and `create`, so the inner write is the same receipt.
+- Left out, naturally idempotent: `PUT .../:id/owner` (setting the same owner changes nothing) and `POST .../draft`
+  (a read).
+- Client: the record page (`client/components/record-page/record-page.tsx`, one controller each for steps, Nhân bản
+  and Xoá) and Gửi duyệt/Thu hồi (`client/components/approval/submit-actions.tsx`) send the key from
+  `useSubmission`. No screen calls create or update yet; a record form must do the same.
+- Tests: `tests/server/submission-receipts.test.ts`.

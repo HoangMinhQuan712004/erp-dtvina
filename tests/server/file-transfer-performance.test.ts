@@ -162,7 +162,16 @@ function startClient(port: number, cookie: string, base: string) {
     target.includes('/api/') ? target : `${base}/api${target}`;
   return {
     upload: (target: string, file: Omit<FileFixture, 'sha256'>) =>
-      call({ op: 'upload', path: apiPath(target), headers, file }),
+      call({
+        op: 'upload',
+        path: apiPath(target),
+        // Each upload is its own operation, as each click is.
+        headers: {
+          ...headers,
+          'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+        },
+        file,
+      }),
     get: (target: string, extra: Record<string, string> = {}) =>
       call({
         op: 'get',

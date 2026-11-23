@@ -45,7 +45,14 @@ const json = (body: unknown) => ({
 const upload = (...files: File[]) => {
   const form = new FormData();
   for (const file of files) form.append('file', file);
-  return { method: 'POST', headers: { origin: ORIGIN }, body: form };
+  return {
+    method: 'POST',
+    headers: {
+      origin: ORIGIN,
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
+    body: form,
+  };
 };
 const reasonOf = async (response: Response) =>
   ((await response.json()) as { error?: { reason?: string } }).error?.reason;
@@ -335,6 +342,7 @@ test('uploads are authorized before the body is read and stream through a tempor
       origin: ORIGIN,
       'content-type': 'multipart/form-data; boundary=x',
       'content-length': String(10 * 1024 * 1024 * 1024),
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
     },
     body: '--x--\r\n',
   };
@@ -353,7 +361,11 @@ test('uploads are authorized before the body is read and stream through a tempor
   try {
     const notMultipart = await as.admin.fetch(target, {
       method: 'POST',
-      headers: { origin: ORIGIN, 'content-type': 'application/pdf' },
+      headers: {
+        origin: ORIGIN,
+        'content-type': 'application/pdf',
+        'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+      },
       body: '%PDF-1.4',
     });
     expect(notMultipart.status).toBe(415);
@@ -362,7 +374,10 @@ test('uploads are authorized before the body is read and stream through a tempor
     empty.append('note', 'no file');
     const noFile = await as.admin.fetch(target, {
       method: 'POST',
-      headers: { origin: ORIGIN },
+      headers: {
+        origin: ORIGIN,
+        'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+      },
       body: empty,
     });
     expect(noFile.status).toBe(400);
@@ -382,6 +397,7 @@ test('uploads are authorized before the body is read and stream through a tempor
       headers: {
         origin: ORIGIN,
         'content-type': 'multipart/form-data; boundary=x',
+        'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
       },
       body: '--x\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\n\r\n%PDF',
     });
@@ -427,6 +443,7 @@ test('Excel: import upload is authorized first; task files stream with validator
       origin: ORIGIN,
       'content-type': 'multipart/form-data; boundary=x',
       'content-length': String(10 * 1024 * 1024 * 1024),
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
     },
     body: '--x--\r\n',
   };

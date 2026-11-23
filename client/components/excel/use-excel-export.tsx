@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '#components/ui/dialog';
+import { useSubmissions } from '#hooks/use-submissions';
 
 import type { ExcelExportBody } from './export-menu.js';
 import {
@@ -48,6 +49,9 @@ export function useExcelExport(): {
   const [open, setOpen] = useState(false);
   const { data: task } = useExcelTask(taskId);
   const downloadedRef = useRef<string | undefined>(undefined);
+  // Xuất Excel retried after a lost answer queues one export (submission.md; import-export.md). One controller per
+  // request: a lost answer for one export never holds back an export of another list or filter.
+  const submissions = useSubmissions();
 
   useEffect(() => {
     if (
@@ -73,14 +77,26 @@ export function useExcelExport(): {
 
   const start = async (path: string, body: ExcelExportBody, name: string) => {
     try {
-      const result = await api.request<{ data: ExcelTask }>({
-        path,
-        method: 'POST',
-        json: body,
-      });
+      const request = { path, body };
+      const queued = await submissions.run(
+        JSON.stringify(request),
+        '',
+        request,
+        (key, signal) =>
+          api
+            .request<{ data: ExcelTask }>({
+              path,
+              method: 'POST',
+              json: body,
+              headers: { 'Idempotency-Key': key },
+              signal,
+            })
+            .then(({ data }) => data),
+      );
+      if (!queued) return;
       downloadedRef.current = undefined;
       setLabel(name);
-      setTaskId(result.data.id);
+      setTaskId(queued.id);
       setOpen(true);
     } catch (error) {
       const { reason } = refusalOf(error);
