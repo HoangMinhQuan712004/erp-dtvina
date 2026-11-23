@@ -79,22 +79,17 @@ import {
   UserCell,
   UserStateBadge,
 } from './user-admin/parts.js';
+import {
+  choicesOf,
+  USER_PAGE_SIZE,
+  USER_PAGE_SIZES,
+  USER_SORT_COLUMNS,
+  userListParams,
+} from './user-admin/list-query.js';
 import { ResetPasswordDialog } from './user-admin/password.js';
 import { InviteDialog } from './user-admin/invite-dialog.js';
 import type { InvitationRow } from './user-admin/invitations-model.js';
 import { Button } from '#components/ui/button';
-
-/** Columns the `erp/users` route sorts by; every data column is one of them (owner's rule 2026-11-21). */
-const SORT_COLUMNS = [
-  'name',
-  'username',
-  'email',
-  'primaryUnit',
-  'roles',
-  'status',
-  'lastSignInAt',
-  'createdAt',
-];
 
 /**
  * The Filter menu's fields that `GET /api/erp/users` takes as parameters of its own (docs/design/table.md, "Lọc nâng
@@ -110,15 +105,6 @@ const LEGACY_PRESETS: Readonly<Record<string, readonly FilterCondition[]>> = {
   disabled: [{ field: 'status', op: 'in', value: ['disabled'] }],
   withDisabled: [{ field: 'status', op: 'in', value: ['enabled', 'disabled'] }],
 };
-
-/** The first value of a choice condition on `name`, or every value. */
-function choicesOf(
-  conditions: readonly FilterCondition[],
-  name: string,
-): readonly string[] {
-  const value = conditions.find((item) => item.field === name)?.value;
-  return Array.isArray(value) ? (value as readonly string[]) : [];
-}
 
 type SingleAction = 'disable' | 'enable' | 'revokeSessions';
 
@@ -354,26 +340,11 @@ export default function UsersPage(): ReactElement {
     fields: ownFields,
     legacyPresets: { conditions: LEGACY_PRESETS },
   });
-  const statuses = choicesOf(filter.conditions, 'status');
-  // Without a state condition the list shows active accounts; both states drop the parameter.
-  const remoteFilters: Record<string, string> = {
-    ...(statuses.length === 0
-      ? { status: 'enabled' }
-      : statuses.length === 1
-        ? { status: statuses[0] }
-        : {}),
-    ...(choicesOf(filter.conditions, 'unit').includes('none')
-      ? { unit: 'none' }
-      : {}),
-    ...(choicesOf(filter.conditions, 'signIn').includes('never')
-      ? { signIn: 'never' }
-      : {}),
-  };
   const query = params.get('q') ?? '';
   const { paginationState, sortingState } = readTableUrlState(params, {
-    defaultPageSize: 20,
-    pageSizeOptions: [20, 50, 100],
-    sortColumns: SORT_COLUMNS,
+    defaultPageSize: USER_PAGE_SIZE,
+    pageSizeOptions: USER_PAGE_SIZES,
+    sortColumns: USER_SORT_COLUMNS,
   });
   const page = paginationState.pageIndex + 1;
   const pageSize = paginationState.pageSize;
@@ -392,19 +363,14 @@ export default function UsersPage(): ReactElement {
       ),
     [setParams],
   );
-  const remote = new URLSearchParams({
-    page: String(page),
-    pageSize: String(pageSize),
-    ...(query ? { q: query } : {}),
-    ...remoteFilters,
-    ...(roleScope ? { roleScope } : {}),
-    ...(role ? { role } : {}),
-    ...(sortingState[0]
-      ? {
-          sort: sortingState[0].id,
-          order: sortingState[0].desc ? 'desc' : 'asc',
-        }
-      : {}),
+  const remote = userListParams({
+    conditions: filter.conditions,
+    query,
+    page,
+    pageSize,
+    roleScope,
+    role,
+    sorting: sortingState,
   });
   // `erp/users` is application-owned: the Users plugin's list plus organisation and sign-in columns, every column
   // sortable, accent-insensitive search (.agents/rules/users-permissions.md).
@@ -417,9 +383,9 @@ export default function UsersPage(): ReactElement {
   const tableState = useTableUrlState({
     active,
     revision: request.revision,
-    defaultPageSize: 20,
-    pageSizeOptions: [20, 50, 100],
-    sortColumns: SORT_COLUMNS,
+    defaultPageSize: USER_PAGE_SIZE,
+    pageSizeOptions: USER_PAGE_SIZES,
+    sortColumns: USER_SORT_COLUMNS,
     rowCount:
       hasCurrentResponse && !request.loading && !request.error
         ? request.data?.meta.total
@@ -1004,7 +970,7 @@ export default function UsersPage(): ReactElement {
           rowCount={request.data?.meta.total ?? 0}
           {...tableState}
           manualSorting
-          sortableColumns={SORT_COLUMNS}
+          sortableColumns={USER_SORT_COLUMNS}
           loading={active && request.loading}
           loadingIdentity={requestPath}
           listState={listState}

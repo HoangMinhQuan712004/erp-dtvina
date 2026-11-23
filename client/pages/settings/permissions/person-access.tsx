@@ -8,55 +8,21 @@ import { Alert, AlertDescription } from '#components/ui/alert';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 
+import { DetailSkeleton, EmptyLine, TabBody } from '#components/list-detail';
+import { Button } from '#components/ui/button';
+
 import { useSettingsData } from '../hooks.js';
 import { SettingsError, SettingsLoading } from '../shared.js';
 import { PersonRoles } from '../user-admin/person-roles.js';
 import type { ErpUser } from '../user-admin/model.js';
+import { queryOf, useAdminItems, useCatalog, useTitle } from './data.js';
+import { PermissionOverview } from './matrix/index.js';
+import type { UnitRef } from './model.js';
 import {
-  queryOf,
-  useAdminItems,
-  useAdminLabel,
-  useCatalog,
-  useTitle,
-} from './data.js';
-import { useActionLabel } from './data.js';
-import {
-  SCOPE_LABEL,
-  type AssignmentVia,
-  type DataScope,
-  type Title,
-  type UnitRef,
-} from './model.js';
-
-interface Effective {
-  readonly userId: string;
-  readonly name: string;
-  readonly position: 'head' | 'deputy' | 'staff' | null;
-  readonly primaryUnit: { id: string; title: string } | null;
-  readonly unrestricted: boolean;
-  readonly roles: readonly {
-    key: string;
-    title: Title;
-    description: string | null;
-    unrestricted: boolean;
-    via: readonly AssignmentVia[];
-    /** The units "Cùng đơn vị" is narrowed to in effect; null when not limited. */
-    unitLimit?: readonly UnitRef[] | null;
-  }[];
-  readonly documents: readonly {
-    type: string;
-    actions: readonly {
-      name: string;
-      scope: DataScope | null;
-      roles: string[];
-    }[];
-    groups: readonly { key: string; level: 'view' | 'edit'; roles: string[] }[];
-  }[];
-  readonly admin: readonly {
-    resource: { type: string; id: string };
-    actions: { name: string; roles: string[] }[];
-  }[];
-}
+  effectiveMatrix,
+  effectiveSources,
+  type Effective,
+} from '../user-admin/effective-access.js';
 
 type CheckReason =
   | { kind: 'unrestricted' }
@@ -97,9 +63,10 @@ interface DocumentCheck {
 }
 
 /**
- * The profile's Quyền tab (access-redesign.md, "Hồ sơ"): Vai trò đang có (direct roles changed in place, every other
- * way of holding shown with a link), then Quyền thực tế per document type and administration item (named, never by
- * resource id), then Kiểm tra một chứng từ. Without Roles view only the direct roles show.
+ * The profile's Quyền tab (roles-page-ui.md, mục 4, "Người dùng theo khuôn"): Vai trò đang có (a table, direct roles
+ * changed in place, every other way of holding linked to where it is changed), then Quyền thực tế as the matrix's
+ * read-only Tổng quan with "từ vai trò …" per module, then Kiểm tra một chứng từ. Without Roles view only the direct
+ * roles show. Renders the tab's toolbar and its scrolling body.
  */
 export function AccessPanel({
   user,
@@ -111,6 +78,7 @@ export function AccessPanel({
   readonly canRead: boolean;
   readonly onSaved: () => void;
 }): ReactElement {
+  const { t } = useTranslation();
   const effective = useSettingsData<{ data: Effective }>(
     `erp/permissions/users/${encodeURIComponent(user.id)}/effective`,
     { active: canRead },
@@ -122,26 +90,48 @@ export function AccessPanel({
   };
   if (!canRead) return <PersonRoles user={user} onSaved={changed} />;
   if (effective.error)
-    return <SettingsError error={effective.error} retry={effective.reload} />;
-  if (!person) return <SettingsLoading />;
+    return (
+      <TabBody>
+        <EmptyLine
+          tone='error'
+          action={
+            <Button variant='outline' size='sm' onClick={effective.reload}>
+              {t('settings.retry')}
+            </Button>
+          }
+        >
+          {t('userAdmin.access.loadFailed')}
+        </EmptyLine>
+      </TabBody>
+    );
+  if (!person) return <DetailSkeleton header={false} />;
   return (
-    <div className='flex flex-col gap-6'>
-      <PersonRoles user={user} held={person.roles} onSaved={changed} />
+    <PersonRoles user={user} held={person.roles} onSaved={changed}>
       <PersonAccess person={person} />
-    </div>
+    </PersonRoles>
   );
 }
 
 function Section({
   title,
+  hint,
   children,
 }: {
   readonly title: string;
+  /** Said after the title, on the same line. */
+  readonly hint?: string;
   readonly children: React.ReactNode;
 }): ReactElement {
   return (
     <section className='flex flex-col gap-2'>
-      <h3 className='text-sm font-semibold'>{title}</h3>
+      <h3 className='flex flex-wrap items-baseline gap-x-2 text-sm font-semibold'>
+        {title}
+        {hint ? (
+          <span className='text-xs font-normal text-muted-foreground'>
+            {hint}
+          </span>
+        ) : null}
+      </h3>
       {children}
     </section>
   );
@@ -154,10 +144,8 @@ function PersonAccess({
 }): ReactElement {
   const { t } = useTranslation();
   const title = useTitle();
-  const action = useActionLabel();
   const catalog = useCatalog();
   const admin = useAdminItems();
-  const adminLabel = useAdminLabel(admin.items);
   const roleTitle = useMemo(
     () =>
       new Map(
@@ -174,9 +162,15 @@ function PersonAccess({
   };
   const rolesOf = (keys: readonly string[]) =>
     keys.map((key) => roleTitle.get(key) ?? key).join(', ');
+  const matrix = useMemo(() => effectiveMatrix(person), [person]);
+  const sourceOf = useMemo(() => {
+    const sources = effectiveSources(person);
+    return (moduleKey: string) =>
+      sources(moduleKey).map((key) => roleTitle.get(key) ?? key);
+  }, [person, roleTitle]);
 
   return (
-    <div className='flex flex-col gap-6'>
+    <>
       {person.unrestricted ? (
         <Alert>
           <AlertDescription>
@@ -184,90 +178,38 @@ function PersonAccess({
           </AlertDescription>
         </Alert>
       ) : null}
-      <Section title={t('permissionAdmin.users.sheet.effective')}>
-        {person.documents.length ? (
-          <ul className='flex flex-col divide-y rounded-lg border'>
-            {person.documents.map((doc) => (
-              <li key={doc.type} className='flex flex-col gap-1 p-3 text-sm'>
-                <span className='font-medium'>{typeTitle(doc.type)}</span>
-                <ul className='flex flex-col gap-0.5'>
-                  {doc.actions.map((item) => (
-                    <li key={item.name}>
-                      {action(types.get(doc.type), item.name)}
-                      {item.scope ? `: ${t(SCOPE_LABEL[item.scope])}` : ''}
-                      <span className='text-muted-foreground'>
-                        {' '}
-                        ({t('permissionAdmin.users.sheet.fromRoles')}{' '}
-                        {rolesOf(item.roles)})
-                      </span>
-                    </li>
-                  ))}
-                  {doc.groups.map((group) => {
-                    const groupTitle = types
-                      .get(doc.type)
-                      ?.groups.find((item) => item.key === group.key)?.title;
-                    return (
-                      <li key={`group:${group.key}`}>
-                        {groupTitle
-                          ? t(groupTitle, { defaultValue: groupTitle })
-                          : group.key}
-                        : {t(`docs.groupLevels.${group.level}`)}
-                        <span className='text-muted-foreground'>
-                          {' '}
-                          ({t('permissionAdmin.users.sheet.fromRoles')}{' '}
-                          {rolesOf(group.roles)})
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </li>
-            ))}
-          </ul>
+      <Section
+        title={t('permissionAdmin.users.sheet.effective')}
+        hint={t('userAdmin.access.effectiveHint')}
+      >
+        {catalog.error ? (
+          <EmptyLine
+            tone='error'
+            action={
+              <Button variant='outline' size='sm' onClick={catalog.reload}>
+                {t('settings.retry')}
+              </Button>
+            }
+          >
+            {t('userAdmin.access.loadFailed')}
+          </EmptyLine>
+        ) : catalog.data ? (
+          <PermissionOverview
+            catalog={catalog.data.data}
+            adminItems={admin.items}
+            matrix={matrix}
+            sourceOf={sourceOf}
+          />
         ) : (
-          <p className='text-sm text-muted-foreground'>
-            {t('permissionAdmin.users.sheet.noEffective')}
-          </p>
+          <DetailSkeleton header={false} rows={4} />
         )}
       </Section>
-
-      {person.admin.length ? (
-        <Section title={t('permissionAdmin.users.sheet.admin')}>
-          <ul className='flex flex-col gap-1 text-sm'>
-            {person.admin.map((item) => (
-              <li
-                key={`${item.resource.type}:${item.resource.id}`}
-                className='flex flex-col gap-0.5'
-              >
-                <span className='font-medium'>
-                  {adminLabel(item.resource) ??
-                    t('permissionAdmin.users.sheet.otherAdmin')}
-                </span>
-                <span className='text-muted-foreground'>
-                  {item.actions
-                    .map(
-                      (entry) =>
-                        adminLabel(item.resource, entry.name) ?? entry.name,
-                    )
-                    .join(', ')}{' '}
-                  ({t('permissionAdmin.users.sheet.fromRoles')}{' '}
-                  {rolesOf([
-                    ...new Set(item.actions.flatMap((entry) => entry.roles)),
-                  ])}
-                  )
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
-
       <DocumentCheckForm
         userId={person.userId}
         rolesOf={rolesOf}
         typeTitle={typeTitle}
       />
-    </div>
+    </>
   );
 }
 

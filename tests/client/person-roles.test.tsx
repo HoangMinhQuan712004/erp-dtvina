@@ -17,9 +17,16 @@ import {
   type HeldRole,
 } from '../../client/pages/settings/user-admin/person-roles.js';
 import type { ErpUser } from '../../client/pages/settings/user-admin/model.js';
+import {
+  effectiveMatrix,
+  effectiveSources,
+} from '../../client/pages/settings/user-admin/effective-access.js';
 import enUS from '../../client/locales/en-US.js';
 
-/** Hồ sơ › Quyền, "Vai trò đang có" (access-redesign.md): direct roles with their units, saved at once with Undo. */
+/**
+ * Hồ sơ › Quyền, "Vai trò đang có" (roles-page-ui.md, mục 4, "Người dùng theo khuôn"): one table of the roles with
+ * how each is held, direct roles changed in place, "Add role" with units, every change saved at once with Undo.
+ */
 const namespace = '@nocobase/person-roles-test';
 const namespaces = {
   [namespace]: { 'en-US': async () => ({ default: enUS }) },
@@ -92,6 +99,7 @@ async function render({
             data: [
               { key: 'sales', unitScoped: false, unrestricted: false },
               { key: 'staff', unitScoped: true, unrestricted: false },
+              { key: 'finance', unitScoped: false, unrestricted: false },
             ],
           };
         if (call.path === 'erp/permissions/roles/sales/users/lan') {
@@ -138,7 +146,13 @@ async function render({
         if (call.path === 'erp/permissions/units')
           return { data: [{ id: 'u1', title: 'Unit 1', path: 'Unit 1' }] };
         if (call.path === 'org/users/lan')
-          return { data: { units: [], headOf: [], deputyOf: [] } };
+          return {
+            data: {
+              units: [{ id: 'u1', title: 'Unit 1' }],
+              headOf: [],
+              deputyOf: [],
+            },
+          };
         if (call.path.startsWith('erp/permissions/roles/'))
           return {
             data: { role: 'x', userId: 'lan', assigned: true, units: [] },
@@ -150,56 +164,88 @@ async function render({
   return calls;
 }
 
+const table = () => screen.findByRole('region', { name: 'Current roles' });
+
 it('shows a direct role with its units and a role held through a unit with a link to change it there', async () => {
   await render();
-  const list = await screen.findByRole('list', { name: 'Current roles' });
-  expect(within(list).getByText('At Unit 1')).toBeInTheDocument();
+  const roles = await table();
   expect(
-    within(list).getByRole('link', { name: 'Through unit Unit 2' }),
+    within(roles).getByRole('button', { name: 'Change the units of Sales' }),
+  ).toHaveTextContent('Direct, at Unit 1');
+  expect(
+    within(roles).getByRole('link', { name: 'Through Unit 2' }),
   ).toHaveAttribute('href', '/settings/permissions?role=staff&sub=assignees');
   expect(
-    within(list).queryByRole('button', { name: 'Remove Staff' }),
+    within(roles).getByRole('button', { name: 'Remove Sales' }),
+  ).toBeInTheDocument();
+  expect(
+    within(roles).queryByRole('button', { name: 'Remove Staff' }),
   ).not.toBeInTheDocument();
 });
 
-it('gives a role at once through the role route and takes it back from Undo', async () => {
+it('gives the roles picked in "Add role" at the chosen units and takes them back from Undo', async () => {
   const user = userEvent.setup();
   const onSaved = vi.fn();
   const calls = await render({ onSaved });
-  await user.click(await screen.findByRole('combobox', { name: 'Add a role' }));
-  await user.click(await screen.findByRole('option', { name: 'Finance' }));
+  await user.click(await screen.findByRole('button', { name: 'Add role' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add roles: Lan' });
+  // A role the person holds directly, or one that skips every check, is not offered.
+  expect(
+    within(dialog).queryByRole('checkbox', { name: 'Sales' }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(dialog).queryByRole('checkbox', { name: 'Root' }),
+  ).not.toBeInTheDocument();
+  await user.click(within(dialog).getByRole('checkbox', { name: 'Finance' }));
+  await user.click(within(dialog).getByRole('checkbox', { name: 'Staff' }));
+  // The person's own unit is offered first.
+  await user.click(
+    await within(dialog).findByRole('button', { name: 'Add Unit 1' }),
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Add 2 roles' }));
   await waitFor(() =>
     expect(
-      calls.find(
+      calls.filter(
         (call) =>
           call.method === 'PUT' &&
-          call.path === 'erp/permissions/roles/finance/users/lan',
+          /^erp\/permissions\/roles\/(finance|staff)\/users\/lan$/u.test(
+            call.path,
+          ),
       ),
-    ).toMatchObject({ json: { units: [] } }),
+    ).toHaveLength(2),
   );
+  // Units narrow only the role with a Same unit row.
+  expect(
+    calls.find((call) => call.path === 'erp/permissions/roles/staff/users/lan'),
+  ).toMatchObject({ method: 'PUT', json: { units: ['u1'] } });
+  expect(
+    calls.find(
+      (call) => call.path === 'erp/permissions/roles/finance/users/lan',
+    ),
+  ).toMatchObject({ method: 'PUT', json: { units: [] } });
   expect(onSaved).toHaveBeenCalled();
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
   await user.click(await screen.findByRole('button', { name: 'Undo' }));
   await waitFor(() =>
     expect(
-      calls.some(
-        (call) =>
-          call.method === 'DELETE' &&
-          call.path === 'erp/permissions/roles/finance/users/lan',
-      ),
-    ).toBe(true),
+      calls
+        .filter((call) => call.method === 'DELETE')
+        .map((call) => call.path)
+        .sort(),
+    ).toEqual([
+      'erp/permissions/roles/finance/users/lan',
+      'erp/permissions/roles/staff/users/lan',
+    ]),
   );
-  // A role that skips every check is not offered.
-  await user.click(screen.getByRole('combobox', { name: 'Add a role' }));
-  expect(
-    screen.queryByRole('option', { name: 'Root' }),
-  ).not.toBeInTheDocument();
 });
 
 it('takes a direct role away and gives it back at the same units from Undo', async () => {
   const user = userEvent.setup();
   const calls = await render();
-  const list = await screen.findByRole('list', { name: 'Current roles' });
-  await user.click(within(list).getByRole('button', { name: 'Remove Sales' }));
+  const roles = await table();
+  await user.click(within(roles).getByRole('button', { name: 'Remove Sales' }));
   await waitFor(() =>
     expect(
       calls.some(
@@ -227,14 +273,15 @@ it('reads the units at the role route when the effective permissions are not rea
     held: undefined,
     grants: ['user:*:read', 'user:*:assign-role'],
   });
-  const list = await screen.findByRole('list', { name: 'Current roles' });
-  // "Tại …" of the assignment shows even without Roles view.
-  expect(await within(list).findByText('At Unit 1')).toBeInTheDocument();
-  // Units cannot be changed without the unit list (Roles view).
+  const roles = await table();
+  // "Tại …" of the assignment shows even without Roles view, and units cannot be changed without the unit list.
   expect(
-    within(list).queryByRole('button', { name: 'Change the units of Sales' }),
+    await within(roles).findByText('Direct, at Unit 1'),
+  ).toBeInTheDocument();
+  expect(
+    within(roles).queryByRole('button', { name: 'Change the units of Sales' }),
   ).not.toBeInTheDocument();
-  await user.click(within(list).getByRole('button', { name: 'Remove Sales' }));
+  await user.click(within(roles).getByRole('button', { name: 'Remove Sales' }));
   await waitFor(() =>
     expect(
       calls.some(
@@ -270,9 +317,9 @@ it('reads the units at the role route when the effective permissions are not rea
 it("says in the profile's units dialog that units do nothing for a role without a Same unit row", async () => {
   const user = userEvent.setup();
   await render();
-  const list = await screen.findByRole('list', { name: 'Current roles' });
+  const roles = await table();
   await user.click(
-    within(list).getByRole('button', { name: 'Change the units of Sales' }),
+    within(roles).getByRole('button', { name: 'Change the units of Sales' }),
   );
   const dialog = await screen.findByRole('dialog');
   expect(
@@ -280,4 +327,42 @@ it("says in the profile's units dialog that units do nothing for a role without 
       'This role has no Same unit row yet, so units have no effect.',
     ),
   ).toBeInTheDocument();
+});
+
+it('adds up effective access into one matrix and names the roles each module comes from', () => {
+  const person = {
+    documents: [
+      {
+        type: 'loan',
+        actions: [
+          { name: 'view', scope: 'erp.personal' as const, roles: ['staff'] },
+          { name: 'update', scope: 'erp.unit' as const, roles: ['sales'] },
+        ],
+        groups: [{ key: 'price', level: 'edit' as const, roles: ['sales'] }],
+      },
+    ],
+    admin: [
+      {
+        resource: { type: 'settings', id: 'org.units' },
+        actions: [{ name: 'read', roles: ['staff'] }],
+      },
+    ],
+  };
+  expect(effectiveMatrix(person)).toEqual({
+    documents: {
+      loan: {
+        actions: ['view', 'update'],
+        scope: 'erp.unit',
+        groups: { price: 'edit' },
+      },
+    },
+    admin: [
+      { resource: { type: 'settings', id: 'org.units' }, actions: ['read'] },
+    ],
+  });
+  const sourceOf = effectiveSources(person);
+  expect(sourceOf('doc:loan')).toEqual(['staff', 'sales']);
+  expect(sourceOf('loan')).toEqual(['staff', 'sales']);
+  expect(sourceOf('admin:settings:org.units')).toEqual(['staff']);
+  expect(sourceOf('doc:other')).toEqual([]);
 });

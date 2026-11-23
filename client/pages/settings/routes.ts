@@ -48,11 +48,14 @@ const systemSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
       },
       // The person's profile (redo 2026-11-21, storage/ui-workflow/redo-users-permissions/design.md §3.2): over the
       // list, so the list keeps its filters and scroll. The same profile opens from Phân quyền. Since 2026-11-22 it is
-      // a drawer (docs/design/drawer.md) at the same address, so links and grants stay; a drawer has no breadcrumb.
+      // a drawer (docs/design/drawer.md) at the same address, so links and grants stay. Since 2026-11-24 it is a child
+      // page over the list (docs/design/roles-page-ui.md, mục 4, "Danh sách rộng"): the list stays mounted with its
+      // filters, the profile has the list-and-detail head with Trước, Sau and ‹ back to the list.
       {
         name: 'settingsUser',
         path: ':userId',
-        presentation: { kind: 'drawer', title: 'userAdmin.profile.title' },
+        breadcrumb: { title: 'userAdmin.profile.title' },
+        presentation: { kind: 'child-page' },
         componentLoader: () => import('./user-admin/profile.js'),
       },
       // A sibling of the profile: "Sửa thông tin" from a row's menu is a small dialog over the list, and closing it

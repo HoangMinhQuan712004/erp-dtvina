@@ -17,7 +17,7 @@ import {
   type DeletionRow,
   type ErpUser,
 } from './model.js';
-import { UserStateBadge } from './parts.js';
+import { LastActive, UserStateBadge } from './parts.js';
 
 type Field = 'name' | 'username' | 'email';
 
@@ -27,9 +27,12 @@ type Field = 'name' | 'username' | 'email';
  */
 export function AccountTab({
   user,
+  lastSignInAt,
   onSaved,
 }: {
   readonly user: ErpUser;
+  /** From the list row; null: never signed in, undefined: not known yet. */
+  readonly lastSignInAt?: string | null;
   readonly onSaved: () => void;
 }): ReactElement {
   const { t, i18n } = useTranslation();
@@ -210,6 +213,18 @@ export function AccountTab({
             </dt>
             <dd className='tabular-nums'>
               {formatDate(user.createdAt, i18n.language, true)}
+            </dd>
+          </div>
+          <div className='flex flex-col gap-1'>
+            <dt className='text-xs text-muted-foreground'>
+              {t('userAdmin.columns.lastSignIn')}
+            </dt>
+            <dd>
+              {lastSignInAt === undefined ? (
+                '…'
+              ) : (
+                <LastActive iso={lastSignInAt} />
+              )}
             </dd>
           </div>
           <div className='flex flex-col gap-1'>

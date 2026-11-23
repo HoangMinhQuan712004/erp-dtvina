@@ -180,15 +180,33 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
   while the matrix reports layout `grid` through `onLayoutChange`; the role's name in the head then opens the list. So
   sánh was removed on the owner's order, 2026-11-23; an old `?tab=compare` or `?tab=roles` lands on the role view.
   Import from the matrix only through `permissions/matrix/index.ts`.
-- One profile per person: `client/pages/settings/user-admin/profile.tsx`, routed at `settings/users/:userId`. Its tabs,
-  in order, are `?userTab=account|access|units|sessions|history` (Tài khoản, Quyền, Đơn vị, Phiên và đăng nhập, Lịch
-  sử). The old `settings/permissions/users/:userId` keeps its route id `settingsPermissionUser` and `authz` and only
-  redirects to `?userTab=access` (`user-admin/permission-user-redirect.tsx`). The edit form at `:userId/edit` is a small
-  dialog. The create form has no role field; after creating it opens the new profile on `access`.
-- Quyền tab: `permissions/person-access.tsx` `AccessPanel` → `user-admin/person-roles.tsx` (Vai trò đang có), then
-  Quyền thực tế and Kiểm tra một chứng từ (an `erp.unit` reason adds "X chỉ tại Phòng A" from `at`). Direct roles are
-  added, removed and given units through `PUT`/`DELETE /erp/permissions/roles/:key/users/:userId`; roles held another
-  way show their Cách nhận with a link to the role's Người nhận.
+- One profile per person: `client/pages/settings/user-admin/profile.tsx`, routed at `settings/users/:userId`. Since
+  2026-11-24 it is the wide-list variant of `#components/list-detail` (roles-page-ui.md mục 4, "Danh sách rộng"): the
+  route's `presentation` is `child-page` (no longer a drawer), so the Users list stays mounted with its filters under
+  it. `DetailPane` fills the layer; `DetailHeader` never scrolls (‹ back from 768px, a phone uses the shell's parent
+  arrow; avatar, name, state badge, primary unit and job title; "12 / 42" with Trước and Sau; account actions under
+  ⋯) and each tab has its own `TabBody`. Trước and Sau (`user-admin/profile-siblings.ts`) read the same page of
+  `GET /api/erp/users` the list reads, built by `user-admin/list-query.ts` (`userListParams`, `userListState`, shared
+  with `users.tsx`; change the list's request there, not in one place), cross a page boundary and write the new `page`
+  into the profile's address. The list's keys in the profile's own address win over the recorded ancestor search, so ‹
+  returns to the page Trước and Sau reached. The component is keyed by `userId`, so moving to another person resets
+  every dialog and draft. Its tabs, in order, are `?userTab=account|access|units|sessions|history` (Tài khoản, Quyền,
+  Đơn vị, Phiên và đăng nhập, Lịch sử); only Đơn vị and Phiên carry a count. The old `settings/permissions/users/:userId`
+  keeps its route id `settingsPermissionUser` and `authz` and only redirects to `?userTab=access`
+  (`user-admin/permission-user-redirect.tsx`). The edit form at `:userId/edit` is a small dialog. The create form has no
+  role field; after creating it opens the new profile on `access`.
+- Quyền tab: `permissions/person-access.tsx` `AccessPanel` renders the tab's toolbar and body through
+  `user-admin/person-roles.tsx` `PersonRoles`: a `TabToolbar` with "Thêm vai trò" (`user-admin/add-roles-dialog.tsx`,
+  many roles at once with "Tại đơn vị"; units go only to roles with a Cùng đơn vị row, a refusal part-way takes back
+  the roles already given), then in one `TabBody` a `DataTable` of the roles (Vai trò, Cách nhận as `VIA_TONES` chips,
+  ✕), then Quyền thực tế and Kiểm tra một chứng từ (an `erp.unit` reason adds "X chỉ tại Phòng A" from `at`). The
+  table's cells read state through a context so the column definitions stay the same between renders (a new `cell`
+  function is a new component type and remounts the cell under a click). The direct chip has ✎ (units, needs Roles
+  view) and the row ✕; a chip of another way links to the role's Người nhận. Direct roles are added, removed and given
+  units through `PUT`/`DELETE /erp/permissions/roles/:key/users/:userId`. Quyền thực tế is the matrix's read-only
+  `PermissionOverview` (`permissions/matrix/index.ts`) fed by `user-admin/effective-access.ts`: `effectiveMatrix`
+  merges `GET …/users/:userId/effective` into one `RoleMatrix` (widest scope per type), `effectiveSources` gives the
+  roles per module key (`doc:<type>`, `admin:<type>:<id>`) for "từ vai trò …".
 - Assignments save at once with a Hoàn tác toast (`permissions/undo-change.ts` `useUndoableChange`); only the role
   matrix keeps a draft and a Lưu bar. The shared parts are `permissions/role-assign.tsx` (`AssignmentList`,
   `RolePicker`) and `permissions/role-units.tsx` ("tại đơn vị": `UnitsField`, `UnitsDialog`, `HeldAt`, `UnitPicker`),
@@ -212,7 +230,8 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
   Loại (`logKind` → the log's `kind`), who made the change, and the role in Lịch sử chung.
 - `user-admin/` holds the parts: `model.ts` (types, reason keys, password generator), `hooks.ts` (role catalog, unit
   tone, password policy, field messages, `runBulk`, `useSelfId`), `parts.tsx` (person cell, chips, state badge),
-  `bulk.tsx` (unit, role, delete and result dialogs), `password.tsx`, and one file per profile tab.
+  `bulk.tsx` (unit, role, delete and result dialogs), `password.tsx`, `list-query.ts` (the list's request),
+  `profile-siblings.ts`, `effective-access.ts`, `add-roles-dialog.tsx`, and one file per profile tab.
 - Users list `tableId` is `settings.users.people`; the older `settings.users` widths no longer apply. The Users list
   shows cards below `xl` (`DataTable` `cardsBelow='xl'`).
 - Dialogs are bottom sheets on phones: add `PHONE_SHEET` from `#lib/phone-sheet`. A tab strip that can overflow uses

@@ -1,0 +1,207 @@
+// The person's profile on the list-and-detail pattern (docs/design/roles-page-ui.md, mục 4, "Danh sách rộng" and
+// "Người dùng theo khuôn"): a child page over the Users list with ‹ back to the list as it was filtered, the person's
+// place in the filtered list and Trước and Sau across a page boundary, keeping the tab. Started from
+// tests/client/page-harness.test.tsx.
+import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
+import {
+  AuthorizationClient,
+  authorizationClientToken,
+} from '@nocobase/app-plugin-authorization/client';
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
+import { Outlet, Route, Routes, useLocation } from 'react-router';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import enUS from '../../client/locales/en-US.js';
+import UserProfile from '../../client/pages/settings/user-admin/profile.js';
+
+const namespace = '@nocobase/user-profile-test';
+const namespaces = {
+  [namespace]: { 'en-US': async () => ({ default: enUS }) },
+};
+const services = (app: ClientApplication) =>
+  app.container.instance(
+    authorizationClientToken,
+    new AuthorizationClient(app.container.resolve(apiClientToken)),
+  );
+const LOAD = { timeout: 10_000 };
+
+const person = (id: string) => ({
+  id,
+  name: `Person ${id}`,
+  username: id,
+  email: `${id}@example.test`,
+  disabledAt: null,
+  roleScopes: {},
+  createdAt: '2026-11-01T00:00:00.000Z',
+  updatedAt: '2026-11-01T00:00:00.000Z',
+});
+
+function LocationProbe(): ReactElement {
+  const location = useLocation();
+  return (
+    <output data-testid='location'>{`${location.pathname}${location.search}`}</output>
+  );
+}
+const location = () => screen.getByTestId('location').textContent;
+
+function ListStub(): ReactElement {
+  return (
+    <>
+      <p>The list</p>
+      <Outlet />
+    </>
+  );
+}
+
+let calls: ApiCall[] = [];
+
+/**
+ * The list "q=p" sorted by name, 20 a page: page 1 holds `first` (p01…p20), page 2 holds p21. Every profile is the
+ * person of its id.
+ */
+async function render(route: string) {
+  calls = [];
+  const page = (n: number) =>
+    n === 1
+      ? Array.from({ length: 20 }, (_, i) =>
+          person(`p${String(i + 1).padStart(2, '0')}`),
+        )
+      : [person('p21')];
+  await renderWithApp(
+    <>
+      <Routes>
+        <Route path='/settings/users' element={<ListStub />}>
+          <Route path=':userId' element={<UserProfile />} />
+        </Route>
+      </Routes>
+      <LocationProbe />
+    </>,
+    {
+      route,
+      namespace,
+      namespaces,
+      services,
+      fetch: answerApi((call) => {
+        calls.push(call);
+        if (call.path === 'authorization/permissions')
+          return { data: { unrestricted: true, permissions: [] } };
+        const path = call.path;
+        const query = call.query ?? {};
+        if (path === 'erp/users' && query.q === 'p')
+          return {
+            data: page(Number(query.page ?? 1)),
+            meta: { total: 21 },
+          };
+        const profile = /^users\/(p\d+)$/u.exec(path);
+        if (profile) return { data: person(profile[1]) };
+        return { data: [] };
+      }),
+    },
+  );
+}
+
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    // A wide screen: two panes, the ‹ back button shown.
+    matches: !query.includes('max-width'),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+  }));
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+it('shows the place in the filtered list and walks it with Previous and Next, keeping the tab', async () => {
+  const user = userEvent.setup();
+  await render('/settings/users/p02?q=p&sort=name&order=asc&userTab=sessions');
+  const profile = await screen.findByRole(
+    'region',
+    { name: 'Person p02' },
+    LOAD,
+  );
+  // A child page over the list: the list stays mounted beneath it.
+  expect(profile.closest('[data-slot="route-child-page"]')).not.toBeNull();
+  expect(screen.getByText('The list')).toBeInTheDocument();
+  expect(
+    await within(profile).findByLabelText('Person 2 of 21 in the list'),
+  ).toHaveTextContent('2 / 21');
+  await user.click(
+    within(profile).getByRole('button', { name: 'Previous person' }),
+  );
+  await waitFor(() =>
+    expect(location()).toBe(
+      '/settings/users/p01?q=p&sort=name&order=asc&userTab=sessions',
+    ),
+  );
+  const first = await screen.findByRole('region', { name: 'Person p01' }, LOAD);
+  await waitFor(() =>
+    expect(
+      within(first).getByRole('button', { name: 'Previous person' }),
+    ).toBeDisabled(),
+  );
+  expect(within(first).getByRole('tab', { name: /Sessions/u })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+});
+
+it('crosses to the next page of the list after its last person, and the list follows', async () => {
+  const user = userEvent.setup();
+  await render('/settings/users/p20?q=p&sort=name&order=asc');
+  const profile = await screen.findByRole(
+    'region',
+    { name: 'Person p20' },
+    LOAD,
+  );
+  expect(
+    await within(profile).findByLabelText('Person 20 of 21 in the list'),
+  ).toBeInTheDocument();
+  await user.click(
+    within(profile).getByRole('button', { name: 'Next person' }),
+  );
+  await waitFor(() =>
+    expect(location()).toBe(
+      '/settings/users/p21?q=p&sort=name&order=asc&page=2',
+    ),
+  );
+  const last = await screen.findByRole('region', { name: 'Person p21' }, LOAD);
+  expect(
+    await within(last).findByLabelText('Person 21 of 21 in the list'),
+  ).toBeInTheDocument();
+  expect(
+    within(last).getByRole('button', { name: 'Next person' }),
+  ).toBeDisabled();
+  // Back keeps the list's filters and its new page, without the profile's own keys.
+  await user.click(
+    within(last).getByRole('button', { name: 'Back to the list' }),
+  );
+  await waitFor(() =>
+    expect(location()).toBe('/settings/users?q=p&sort=name&order=asc&page=2'),
+  );
+});
+
+it('has no Previous and Next for a person who is not on the list page, as when opened from elsewhere', async () => {
+  await render('/settings/users/p99?userTab=account');
+  const profile = await screen.findByRole(
+    'region',
+    { name: 'Person p99' },
+    LOAD,
+  );
+  expect(
+    within(profile).queryByRole('button', { name: 'Next person' }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(profile).getByRole('button', { name: 'Back to the list' }),
+  ).toBeInTheDocument();
+});
