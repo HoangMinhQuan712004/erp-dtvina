@@ -736,6 +736,7 @@ const viVN: AppResource = {
       resize: 'Đổi độ rộng cây đơn vị',
       label: 'Cây đơn vị',
       search: 'Tìm đơn vị hoặc người',
+      searchShort: 'Đơn vị, người',
       showArchived: 'Hiện đơn vị đã lưu trữ ({{count}})',
       noMatch: 'Không có đơn vị nào khớp.',
       expandAll: 'Mở hết',

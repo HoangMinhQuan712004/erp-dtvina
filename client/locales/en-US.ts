@@ -736,6 +736,7 @@ const enUS = {
       resize: 'Resize the unit tree',
       label: 'Unit tree',
       search: 'Search units or people',
+      searchShort: 'Units, people',
       showArchived: 'Show archived ({{count}})',
       noMatch: 'No unit matches the search.',
       expandAll: 'Expand all',

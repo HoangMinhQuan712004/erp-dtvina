@@ -20,6 +20,10 @@ The header carries no Settings entry, and the Inbox page's entry is a rail icon 
 
 Navigation groups retain their expanded or collapsed state while the navigation tree stays mounted. Selecting a new page expands its ancestor groups without collapsing other groups; users can still collapse the active group manually.
 
+## Toasts
+
+The one toast host is `Toaster` from `client/components/ui/toast.tsx`, mounted by `client/react-providers.ts`; the primitive stays as the shadcn CLI writes it. Its placement is adjusted in `client/styles.css` beside the z-index lift: below 1024px, while a dialog, an alert dialog or a bottom sheet is open, the toasts stand 5.5rem above the screen's foot so they never cover that overlay's buttons (a toast's own "Hoàn tác" stays reachable too). Keep the rule when upgrading the primitive, and check a toast over an open dialog at 390px.
+
 ## Account menu and session
 
 Theme lives in the account menu as a submenu beside Language, rather than a separate header action. `client/theme/theme-settings.tsx` renders menu radio groups for color mode and theme preset; the existing theme providers own selection, persistence and restoration. Keep it inside `DropdownMenuContent` for pointer, touch and keyboard navigation.

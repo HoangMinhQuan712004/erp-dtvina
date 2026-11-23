@@ -1,33 +1,104 @@
 /// <reference lib="dom" />
 import { expect, test, type Page, type Route } from '@playwright/test';
 
-// Tổ chức on the list-and-detail pattern (docs/design/organization-ui.md, mục 5 and 9), in a real browser at 1440, 1024,
-// 768 with touch and 390 with touch: find a person from the tree search, add people by pasting a list, make someone
-// who is not a member head, and Hoàn tác after each change. The application, the shell and the sign-in are real; the
-// `/api/org/*` answers and the account's grants come from a small in-memory organisation in this file, so the test
-// changes no data and needs no account with Organization rights (the contract is the one in
-// .agents/rules/organization.md, "The reworked page"; the server's own tests check it). SHOTS_DIR, when set, receives
-// a screenshot per width. Run with
-// APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… pnpm exec playwright test tests/playwright/organization-page.test.ts
+// Tổ chức on the list-and-detail pattern (docs/design/organization-ui.md, mục 5, 6 and 9) in a real browser: find a
+// person from the tree search, add people by pasting a list, make someone who is not a member head, move a member to
+// another unit, with Hoàn tác after each change; and a reader who sees everything without a way to change it or an
+// address. Every change is undone, and the test compares the organisation before and after.
+//
+// By default the shell and the sign-in are real while `/api/org/*` and the account's grants come from a small
+// in-memory organisation in this file, so it changes no data and needs no account with Organization rights; it runs at
+// 1440, 1024, 768 and 390 (touch below 1024). With ORG_DATA=live it runs on the application's own data at 1440 and 390,
+// using the An Phát test organisation (LIVE below): E2E_EMAIL needs `settings:org.units` read and update, and
+// E2E_READER_EMAIL (same password), when set, read only. Hoàn tác puts the data back, but the server's trail keeps a row
+// for every change and its undo. SHOTS_DIR, when set, receives screenshots. Run with
+// APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… [ORG_DATA=live E2E_READER_EMAIL=…] pnpm exec playwright test tests/playwright/organization-page.test.ts
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
 const email = process.env.E2E_EMAIL;
 const password = process.env.E2E_PASSWORD;
+const readerEmail = process.env.E2E_READER_EMAIL;
+const live = process.env.ORG_DATA === 'live';
 const shots = process.env.SHOTS_DIR;
 test.skip(
   !applicationUrl || !email || !password,
   'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.',
 );
 
-async function signIn(page: Page) {
+async function signIn(page: Page, account: string) {
   const response = await page.request.post(
     `${applicationUrl}/api/auth/sign-in/email`,
     {
-      data: { email, password },
+      data: { email: account, password },
       headers: { origin: new URL(applicationUrl!).origin },
     },
   );
   expect(response.status()).toBe(200);
 }
+
+/** What each flow works on, by name as the page shows it. */
+interface Plan {
+  /** The unit people are added to, made head of and moved out of. */
+  readonly unit: { readonly id: string; readonly title: string };
+  /** The tree search, the person it finds and a unit of theirs. */
+  readonly find: {
+    readonly query: string;
+    readonly name: string;
+    readonly unit: string;
+  };
+  /** The pasted lines, the people added, and a line nobody matches. */
+  readonly paste: {
+    readonly lines: string;
+    readonly added: readonly string[];
+    readonly unknown: string;
+  };
+  /** Someone outside the unit made head, and the head they replace. */
+  readonly head: {
+    readonly query: string;
+    readonly name: string;
+    readonly replaced: string;
+  };
+  /** A member moved to another unit. */
+  readonly transfer: {
+    readonly name: string;
+    readonly to: { readonly id: string; readonly title: string };
+  };
+  /** The units whose people the flows touch, compared before and after. */
+  readonly watched: readonly string[];
+}
+
+/** The An Phát test organisation (database/main/seeds). */
+const LIVE: Plan = {
+  unit: { id: 'KD.DA', title: 'Tổ dự án' },
+  find: { query: 'kieu thi', name: 'Kiều Thị Phương', unit: 'Tổ dự án' },
+  paste: {
+    lines:
+      'quach.van.hieu\nluu.quang.huy@anphat.example\nbui.thanh.son\nkhong.co.ai',
+    added: ['Quách Văn Hiếu', 'Lưu Quang Huy'],
+    unknown: 'khong.co.ai',
+  },
+  head: { query: 'quach', name: 'Quách Văn Hiếu', replaced: 'Hà Minh Châu' },
+  transfer: {
+    name: 'Bùi Thanh Sơn',
+    to: { id: 'KD.BL', title: 'Tổ bán lẻ' },
+  },
+  watched: ['KD.DA', 'KD.BL', 'KV.HN', 'CNTT'],
+};
+const MOCK: Plan = {
+  unit: { id: 'kd', title: 'Phòng Kinh doanh' },
+  find: { query: 'cuong', name: 'Phạm Văn Cường', unit: 'Phòng Kỹ thuật' },
+  paste: {
+    lines: 'cuong\ngiang\ndung\nem\nai.do',
+    added: ['Phạm Văn Cường', 'Đỗ Thu Giang'],
+    unknown: 'ai.do',
+  },
+  head: { query: 'giang', name: 'Đỗ Thu Giang', replaced: 'Lê Thị Bình' },
+  transfer: {
+    name: 'Ngô Thị Dung',
+    to: { id: 'kt', title: 'Phòng Kỹ thuật' },
+  },
+  watched: ['kd', 'kt'],
+};
+const plan = live ? LIVE : MOCK;
 
 type Person = { id: string; name: string; disabled?: boolean };
 const PEOPLE: Person[] = [
@@ -47,29 +118,30 @@ const fold = (text: string) =>
     .toLowerCase();
 
 /**
- * Công ty (head An) › Phòng Kinh doanh (head Bình; Bình and Dung are members) and Phòng Kỹ thuật (Cường, Giang).
- * Writes change it the way the server would, so Hoàn tác has something to undo and the page something to reload.
+ * The in-memory organisation: Công ty (head An) › Phòng Kinh doanh (head Bình; Bình and Dung are members) and Phòng Kỹ
+ * thuật (Cường, Giang). Writes change it the way the server would, so Hoàn tác has something to undo and the page
+ * something to reload. `canUpdate` false grants read only.
  */
-function organisation() {
+function organisation(canUpdate: boolean) {
   const units = [
     {
       id: 'cty',
       title: 'Công ty An Phát',
       parentId: null as string | null,
-      head: 'an',
+      head: 'an' as string | null,
       deputies: [] as string[],
     },
     {
       id: 'kd',
       title: 'Phòng Kinh doanh',
-      parentId: 'cty',
-      head: 'binh',
+      parentId: 'cty' as string | null,
+      head: 'binh' as string | null,
       deputies: [] as string[],
     },
     {
       id: 'kt',
       title: 'Phòng Kỹ thuật',
-      parentId: 'cty',
+      parentId: 'cty' as string | null,
       head: null as string | null,
       deputies: [] as string[],
     },
@@ -88,10 +160,17 @@ function organisation() {
       ...(unit.head === userId ? [{ unit, position: 'head' }] : []),
       ...(unit.deputies.includes(userId) ? [{ unit, position: 'deputy' }] : []),
     ]);
+  const pathOf = (unitId: string): string => {
+    const unit = units.find((item) => item.id === unitId)!;
+    return unit.parentId
+      ? `${pathOf(unit.parentId)} / ${unit.title}`
+      : unit.title;
+  };
   const hit = (person: Person) => ({
     id: person.id,
     name: person.name,
     username: person.id,
+    // The server sends no address to a reader; this organisation sends none to anyone.
     email: null,
     disabled: Boolean(person.disabled),
     primaryUnit: primaryOf(person.id)
@@ -137,10 +216,10 @@ function organisation() {
     route.fulfill({
       status,
       contentType: 'application/json',
-      body: body === null ? '' : JSON.stringify(body),
+      body: JSON.stringify(body),
     });
 
-  const handle = async (route: Route) => {
+  return async (route: Route) => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace(/^.*\/api\//u, '');
@@ -155,7 +234,7 @@ function organisation() {
           permissions: [
             {
               resource: { type: 'settings', id: 'org.units' },
-              actions: ['read', 'update'],
+              actions: canUpdate ? ['read', 'update'] : ['read'],
             },
             { resource: { type: 'user', id: '*' }, actions: ['read'] },
           ],
@@ -163,6 +242,10 @@ function organisation() {
       });
     if (path.startsWith('me/tableSettings/'))
       return answer(route, 200, { data: null });
+    if (method !== 'GET' && !canUpdate)
+      return answer(route, 403, {
+        error: { status: 'PERMISSION_DENIED', reason: 'FORBIDDEN' },
+      });
     if (path === 'org/units' && method === 'GET')
       return answer(route, 200, {
         data: units.map((unit, index) => ({
@@ -177,6 +260,21 @@ function organisation() {
           memberCount: members.get(unit.id)!.size,
         })),
       });
+    if (path === 'org/unitOptions') {
+      const search = fold(url.searchParams.get('search') ?? '');
+      return answer(route, 200, {
+        data: units
+          .filter((unit) => !search || fold(pathOf(unit.id)).includes(search))
+          .map((unit) => ({
+            id: unit.id,
+            title: unit.title,
+            parentId: unit.parentId,
+            path: pathOf(unit.id),
+            active: true,
+            effective: true,
+          })),
+      });
+    }
     if (path === 'org/people') {
       const q = fold(url.searchParams.get('q') ?? '');
       const found =
@@ -195,19 +293,20 @@ function organisation() {
     }
     if (parts[0] === 'org' && parts[1] === 'users' && parts.length === 3) {
       const userId = parts[2]!;
-      const units_ = unitsOf(userId);
       const positions = positionsOf(userId);
+      const seats = (position: string) =>
+        positions
+          .filter((item) => item.position === position)
+          .map(({ unit }) => ({ id: unit.id, title: unit.title }));
       return answer(route, 200, {
         data: {
-          position: positions[0]?.position ?? (units_.length ? 'member' : null),
-          primaryUnitId: units_[0]?.id ?? null,
+          position:
+            positions[0]?.position ??
+            (unitsOf(userId).length ? 'member' : null),
+          primaryUnitId: primaryOf(userId)?.id ?? null,
           units: hit(byId(userId)).units,
-          headOf: positions
-            .filter((item) => item.position === 'head')
-            .map(({ unit }) => ({ id: unit.id, title: unit.title })),
-          deputyOf: positions
-            .filter((item) => item.position === 'deputy')
-            .map(({ unit }) => ({ id: unit.id, title: unit.title })),
+          headOf: seats('head'),
+          deputyOf: seats('deputy'),
           dispatcherOf: [],
         },
       });
@@ -277,6 +376,15 @@ function organisation() {
         for (const id of json.userIds as string[]) set.delete(id);
         return answer(route, 200, { data: {} });
       }
+      if (parts[3] === 'members' && parts[4] === 'transfer') {
+        const target = members.get(String(json.targetId))!;
+        const moved = (json.userIds as string[]).filter((id) => set.has(id));
+        for (const id of moved) {
+          set.delete(id);
+          target.add(id);
+        }
+        return answer(route, 200, { data: { moved, replacedPrimary: [] } });
+      }
       if (parts[3] === 'members' && parts.length === 4 && method === 'GET') {
         const ids = [
           ...new Set([
@@ -286,6 +394,8 @@ function organisation() {
           ]),
         ];
         const rows = ids.map((id) => row(unit.id, id));
+        const count = (test: (item: (typeof rows)[number]) => boolean) =>
+          rows.filter(test).length;
         return answer(route, 200, {
           data: rows,
           meta: {
@@ -294,15 +404,12 @@ function organisation() {
             hasMore: false,
             counts: {
               all: rows.length,
-              head: rows.filter((item) => item.positions.includes('head'))
-                .length,
-              deputy: rows.filter((item) => item.positions.includes('deputy'))
-                .length,
+              head: count((item) => item.positions.includes('head')),
+              deputy: count((item) => item.positions.includes('deputy')),
               dispatcher: 0,
-              lead: rows.filter((item) => item.positions.length).length,
-              secondary: rows.filter((item) => item.isMember && !item.isPrimary)
-                .length,
-              nonMember: rows.filter((item) => !item.isMember).length,
+              lead: count((item) => item.positions.length > 0),
+              secondary: count((item) => item.isMember && !item.isPrimary),
+              nonMember: count((item) => !item.isMember),
               disabled: 0,
             },
           },
@@ -311,8 +418,58 @@ function organisation() {
     }
     return answer(route, 200, { data: [] });
   };
-  return { handle, units, members };
 }
+
+/** Answers the organisation from memory unless the test runs on live data. */
+async function serve(page: Page, canUpdate: boolean) {
+  if (live) return;
+  await page.route(
+    /\/api\/(org\/|authorization\/permissions|me\/tableSettings\/)/u,
+    organisation(canUpdate),
+  );
+}
+
+/**
+ * The units with their heads and deputies, and the people of the watched units with their place in each, read the way
+ * the page reads them (so the in-memory organisation answers it too).
+ */
+const organisationState = (page: Page) =>
+  page.evaluate(
+    async ({ base, watched }) => {
+      const read = async (path: string) => {
+        const response = await fetch(`${base}/api/${path}`);
+        return (await response.json()) as { data: Record<string, unknown>[] };
+      };
+      const units = (await read('org/units')).data.map((unit) => ({
+        id: unit.id,
+        head: (unit.head as { id: string } | null)?.id ?? null,
+        deputies: (unit.deputies as { id: string }[]).map((item) => item.id),
+        memberCount: unit.memberCount,
+      }));
+      const people = await Promise.all(
+        watched.map(async (id) =>
+          (
+            await read(
+              `org/units/${encodeURIComponent(id)}/members?limit=50&offset=0`,
+            )
+          ).data
+            .map((row) => ({
+              unit: id,
+              id: row.id,
+              isMember: row.isMember,
+              isPrimary: row.isPrimary,
+              title: row.title,
+              positions: row.positions,
+              primaryUnit:
+                (row.primaryUnit as { id: string } | null)?.id ?? null,
+            }))
+            .sort((a, b) => String(a.id).localeCompare(String(b.id))),
+        ),
+      );
+      return { units, people };
+    },
+    { base: applicationUrl!, watched: plan.watched },
+  );
 
 const fitsTheViewport = (page: Page) =>
   page
@@ -324,7 +481,10 @@ const fitsTheViewport = (page: Page) =>
         (element as unknown as { clientWidth: number }).clientWidth,
     );
 
-for (const width of [1440, 1024, 768, 390]) {
+const exactly = (text: string) =>
+  new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}$`, 'u');
+
+for (const width of live ? [1440, 390] : [1440, 1024, 768, 390]) {
   const touch = width < 1024;
   const phone = width < 768;
   test.describe(`at ${width}px`, () => {
@@ -334,20 +494,22 @@ for (const width of [1440, 1024, 768, 390]) {
       isMobile: phone,
     });
 
-    test('finds a person, adds a pasted list, makes a non-member head, and undoes each', async ({
+    test('finds a person, adds a pasted list, makes a non-member head, moves a member, and undoes each', async ({
       page,
     }) => {
       const press = (locator: ReturnType<Page['locator']>) =>
         touch ? locator.tap() : locator.click();
-      await signIn(page);
-      const org = organisation();
-      await page.route(
-        /\/api\/(org\/|authorization\/permissions|me\/tableSettings\/)/u,
-        org.handle,
-      );
+      const undo = async () => {
+        await press(
+          page.getByRole('button', { name: /^(Hoàn tác|Undo)$/u }).last(),
+        );
+      };
+      await signIn(page, email!);
+      await serve(page, true);
 
-      // Find a person: the tree search lists people under the units; a name opens their sheet with their unit.
+      // Find a person: the tree search lists people under the units; a name opens their sheet with their units.
       await page.goto(`${applicationUrl}/settings/organization`);
+      const before = await organisationState(page);
       const tree = page.getByRole('tree', { name: /Cây đơn vị|Unit tree/u });
       if (touch && !phone) {
         // From 768px to 1023px the first unit opens and the tree sits behind the detail header's switcher.
@@ -360,13 +522,16 @@ for (const width of [1440, 1024, 768, 390]) {
         .getByRole('searchbox', {
           name: /Tìm đơn vị hoặc người|Search units or people/u,
         })
-        .fill('cuong');
-      const cuong = page
-        .getByRole('button', { name: /Phạm Văn Cường/u })
-        .first();
-      await press(cuong);
-      const sheet = page.getByRole('dialog', { name: /Phạm Văn Cường/u });
-      await expect(sheet.getByText('Phòng Kỹ thuật').first()).toBeVisible();
+        .fill(plan.find.query);
+      await press(
+        page
+          .getByRole('button', { name: new RegExp(plan.find.name, 'u') })
+          .first(),
+      );
+      const sheet = page.getByRole('dialog', {
+        name: new RegExp(plan.find.name, 'u'),
+      });
+      await expect(sheet.getByText(plan.find.unit).first()).toBeVisible();
       expect(await fitsTheViewport(page)).toBe(true);
       // Once it has slid in, the sheet sits inside the screen.
       await expect
@@ -382,20 +547,26 @@ for (const width of [1440, 1024, 768, 390]) {
       await page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
 
-      // Add people by pasting a list into Phòng Kinh doanh › Thành viên.
-      await page.goto(`${applicationUrl}/settings/organization?u=kd&t=members`);
-      const table = page.locator('main');
-      await expect(table.getByText('Ngô Thị Dung').first()).toBeVisible();
+      // Add people by pasting a list into the unit's Thành viên.
+      await page.goto(
+        `${applicationUrl}/settings/organization?u=${encodeURIComponent(plan.unit.id)}&t=members`,
+      );
+      const main = page.locator('main');
+      await expect(main.getByText(plan.transfer.name).first()).toBeVisible();
       if (shots)
         await page.screenshot({
           path: `${shots}/organization-members-${width}.png`,
         });
-      await press(
-        page.getByRole('button', { name: /^(Thêm người|Add people)$/u }),
-      );
+      const addPeople = page.getByRole('button', {
+        name: /^(Thêm người|Add people)$/u,
+      });
+      await press(addPeople);
       // The toast is a dialog too, and names the unit; the box is the one titled "Thêm người vào …".
       const dialog = page.getByRole('dialog', {
-        name: /^(Thêm người vào|Add people to) Phòng Kinh doanh$/u,
+        name: new RegExp(
+          `^(Thêm người vào|Add people to) ${plan.unit.title}$`,
+          'u',
+        ),
       });
       await press(
         dialog.getByRole('button', { name: /Dán danh sách|Paste a list/u }),
@@ -404,38 +575,58 @@ for (const width of [1440, 1024, 768, 390]) {
         .getByLabel(
           /Tên đăng nhập hoặc email, mỗi dòng một người|Usernames or email addresses, one per line/u,
         )
-        .fill('cuong\ngiang\ndung\nem\nai.do');
+        .fill(plan.paste.lines);
+      const found = plan.paste.added.length;
       await expect(
-        dialog.getByText(/Tìm thấy 2 người|Found 2 people/u),
+        dialog.getByText(
+          new RegExp(`Tìm thấy ${found} người|Found ${found} people`, 'u'),
+        ),
       ).toBeVisible();
       await expect(
-        dialog.getByText(/(Không tìm thấy|Not found): ai\.do/u),
+        dialog.getByText(
+          new RegExp(`(Không tìm thấy|Not found): ${plan.paste.unknown}`, 'u'),
+        ),
       ).toBeVisible();
       await press(
-        dialog.getByRole('button', { name: /^(Thêm 2 người|Add 2 people)$/u }),
+        dialog.getByRole('button', {
+          name: new RegExp(`^(Thêm ${found} người|Add ${found} people)$`, 'u'),
+        }),
       );
       await expect(dialog).toBeHidden();
-      await expect(table.getByText('Đỗ Thu Giang').first()).toBeVisible();
-      expect([...org.members.get('kd')!].sort()).toEqual([
-        'binh',
-        'cuong',
-        'dung',
-        'giang',
-      ]);
-      await press(page.getByRole('button', { name: /^(Hoàn tác|Undo)$/u }));
-      await expect
-        .poll(() => [...org.members.get('kd')!].sort())
-        .toEqual(['binh', 'dung']);
-      await expect(table.getByText('Đỗ Thu Giang')).toHaveCount(0);
+      for (const name of plan.paste.added)
+        await expect(main.getByText(name).first()).toBeVisible();
+      await undo();
+      await expect.poll(() => organisationState(page)).toEqual(before);
+      await expect(main.getByText(plan.paste.added[0]!)).toHaveCount(0);
 
-      // Make Giang, who is not a member, head; Bình's place is taken, and Hoàn tác gives it back.
-      await press(
-        page.getByRole('button', { name: /^(Thêm người|Add people)$/u }),
-      );
+      // Make someone outside the unit head without making them a member; Hoàn tác gives the old head back.
+      await press(addPeople);
       await expect(dialog).toBeVisible();
-      await dialog.getByLabel(/Người cần thêm|People to add/u).fill('giang');
+      // The toasts (the "Đã hoàn tác" one may still be up) stand clear of the dialog's buttons.
+      const footer = await dialog
+        .getByRole('button', { name: /^(Huỷ|Cancel)$/u })
+        .boundingBox();
+      const toastBoxes = await page
+        // One closing slides out through the foot on its way off the screen.
+        .locator('[data-slot="toast"]:not([data-ending-style])')
+        .evaluateAll((elements) =>
+          elements.map((element) => {
+            const rect = element.getBoundingClientRect();
+            return { top: rect.top, bottom: rect.bottom };
+          }),
+        );
+      expect(toastBoxes.length).toBeGreaterThan(0);
+      for (const box of toastBoxes)
+        expect(
+          box.bottom <= footer!.y || box.top >= footer!.y + footer!.height,
+        ).toBe(true);
+      await dialog
+        .getByLabel(/Người cần thêm|People to add/u)
+        .fill(plan.head.query);
       await press(
-        dialog.getByRole('button', { name: /Đỗ Thu Giang/u }).first(),
+        dialog
+          .getByRole('button', { name: new RegExp(plan.head.name, 'u') })
+          .first(),
       );
       await press(dialog.getByRole('button', { name: /^(Trưởng|Head)$/u }));
       const also = dialog.getByRole('checkbox', {
@@ -446,7 +637,10 @@ for (const width of [1440, 1024, 768, 390]) {
       await expect(also).not.toBeChecked();
       await expect(
         dialog.getByText(
-          /Lê Thị Bình (sẽ thôi làm trưởng|will no longer be head)/u,
+          new RegExp(
+            `${plan.head.replaced} (sẽ thôi làm trưởng|will no longer be head)`,
+            'u',
+          ),
         ),
       ).toBeVisible();
       expect(await fitsTheViewport(page)).toBe(true);
@@ -455,18 +649,142 @@ for (const width of [1440, 1024, 768, 390]) {
           path: `${shots}/organization-head-${width}.png`,
         });
       await press(
-        dialog.getByRole('button', { name: /^(Đặt làm trưởng|Make head)$/u }),
+        dialog.getByRole('button', {
+          name: /^(Đặt làm trưởng|Make head)$/u,
+        }),
       );
       await expect(dialog).toBeHidden();
       await expect
-        .poll(() => org.units.find((unit) => unit.id === 'kd')!.head)
-        .toBe('giang');
-      expect(org.members.get('kd')!.has('giang')).toBe(false);
-      await press(page.getByRole('button', { name: /^(Hoàn tác|Undo)$/u }));
-      await expect
-        .poll(() => org.units.find((unit) => unit.id === 'kd')!.head)
-        .toBe('binh');
+        .poll(
+          async () =>
+            (await organisationState(page)).units.find(
+              (unit) => unit.id === plan.unit.id,
+            )?.head,
+        )
+        .not.toBe(before.units.find((unit) => unit.id === plan.unit.id)?.head);
+      // Not a member: the unit's members are who they were.
+      const membersOf = (state: typeof before) =>
+        (state.people[0] ?? [])
+          .filter((row) => row.isMember)
+          .map((row) => row.id);
+      expect(membersOf(await organisationState(page))).toEqual(
+        membersOf(before),
+      );
+      await undo();
+      await expect.poll(() => organisationState(page)).toEqual(before);
+
+      // Move a member to another unit from the row's menu; Hoàn tác brings them back.
+      await press(
+        main.getByRole('button', {
+          name: new RegExp(
+            `^(Thao tác với|Actions for) ${plan.transfer.name}$`,
+            'u',
+          ),
+        }),
+      );
+      await press(
+        page.getByRole('menuitem', {
+          name: /Chuyển sang đơn vị khác|Move to another unit/u,
+        }),
+      );
+      const move = page.getByRole('dialog', {
+        name: new RegExp(
+          `^(Chuyển|Move) ${plan.transfer.name} (sang đơn vị khác|to another unit)$`,
+          'u',
+        ),
+      });
+      await press(move.getByRole('combobox', { name: /Đơn vị mới|New unit/u }));
+      await press(
+        page.getByRole('option', { name: exactly(plan.transfer.to.title) }),
+      );
+      await expect(
+        move.getByText(
+          new RegExp(
+            `${plan.unit.title} (sang|to) ${plan.transfer.to.title}`,
+            'u',
+          ),
+        ),
+      ).toBeVisible();
+      if (shots)
+        await page.screenshot({
+          path: `${shots}/organization-transfer-${width}.png`,
+        });
+      await press(move.getByRole('button', { name: /^(Chuyển|Move)$/u }));
+      await expect(move).toBeHidden();
+      await expect(main.getByText(plan.transfer.name)).toHaveCount(0);
+      await undo();
+      await expect.poll(() => organisationState(page)).toEqual(before);
+      await expect(main.getByText(plan.transfer.name).first()).toBeVisible();
       expect(await fitsTheViewport(page)).toBe(true);
+    });
+
+    test('shows a reader everything without a way to change it or an address', async ({
+      page,
+    }) => {
+      test.skip(
+        live && !readerEmail,
+        'Set E2E_READER_EMAIL to an account with Organization read only.',
+      );
+      test.skip(width !== 1440 && width !== 390, 'Checked at 1440 and 390.');
+      const press = (locator: ReturnType<Page['locator']>) =>
+        touch ? locator.tap() : locator.click();
+      await signIn(page, live ? readerEmail! : email!);
+      await serve(page, false);
+      await page.goto(
+        `${applicationUrl}/settings/organization?u=${encodeURIComponent(plan.unit.id)}&t=members`,
+      );
+      const main = page.locator('main');
+      await expect(main.getByText(plan.transfer.name).first()).toBeVisible();
+      // The main buttons stay in place, off, with the reason beside them; no row selection or row menus.
+      await expect(
+        page.getByRole('button', { name: /^(Thêm người|Add people)$/u }),
+      ).toBeDisabled();
+      await expect(main.getByRole('checkbox')).toHaveCount(0);
+      await expect(
+        main.getByRole('button', {
+          name: new RegExp(
+            `^(Thao tác với|Actions for) ${plan.transfer.name}$`,
+            'u',
+          ),
+        }),
+      ).toHaveCount(0);
+      // A person's sheet: no add and no profile link.
+      await press(
+        main
+          .getByRole('button', { name: new RegExp(plan.transfer.name, 'u') })
+          .first(),
+      );
+      const sheet = page.getByRole('dialog', {
+        name: new RegExp(plan.transfer.name, 'u'),
+      });
+      await expect(sheet.getByText(plan.unit.title).first()).toBeVisible();
+      await expect(
+        sheet.getByText(/^(Thêm vào đơn vị|Add to a unit)$/u),
+      ).toHaveCount(0);
+      await expect(
+        sheet.getByRole('link', { name: /Mở hồ sơ|Open profile/u }),
+      ).toHaveCount(0);
+      // No address anywhere on the page.
+      expect(await page.locator('body').innerText()).not.toMatch(/@/u);
+      if (shots)
+        await page.screenshot({
+          path: `${shots}/organization-reader-${width}.png`,
+        });
+      if (live) {
+        // A direct write is refused. It names the head and deputies the unit already has, so it would change
+        // nothing even if it went through.
+        const unit = (await organisationState(page)).units.find(
+          (item) => item.id === plan.unit.id,
+        )!;
+        const refused = await page.request.patch(
+          `${applicationUrl}/api/org/units/${encodeURIComponent(plan.unit.id)}`,
+          {
+            data: { headId: unit.head, deputyIds: unit.deputies },
+            headers: { origin: new URL(applicationUrl!).origin },
+          },
+        );
+        expect(refused.status()).toBe(403);
+      }
     });
   });
 }

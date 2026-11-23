@@ -710,6 +710,7 @@ const zhCN: AppResource = {
       resize: '调整部门树宽度',
       label: '部门树',
       search: '搜索部门或人员',
+      searchShort: '部门、人员',
       showArchived: '显示已归档（{{count}}）',
       noMatch: '没有匹配的部门。',
       expandAll: '全部展开',

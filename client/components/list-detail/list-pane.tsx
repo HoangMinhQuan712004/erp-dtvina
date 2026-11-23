@@ -16,8 +16,10 @@ import { useListDetail } from './layout.js';
 export interface PaneSearch {
   readonly value: string;
   readonly onSearch: (value: string) => void;
-  /** The box's accessible name and placeholder. */
+  /** The box's accessible name, and its placeholder unless `placeholder` says otherwise. */
   readonly label: string;
+  /** A shorter hint for a narrow pane, where the label would be cut. */
+  readonly placeholder?: string;
   readonly debounceMs?: number;
 }
 
@@ -38,6 +40,7 @@ export function PaneSearchBox({
         value={search.value}
         onSearch={search.onSearch}
         label={search.label}
+        placeholder={search.placeholder}
         debounceMs={search.debounceMs ?? 0}
         shortcut={false}
       />

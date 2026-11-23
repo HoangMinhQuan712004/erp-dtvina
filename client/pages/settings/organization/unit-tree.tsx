@@ -380,6 +380,8 @@ export function UnitTreePane({
           value: search,
           onSearch,
           label: t('org.tree.search'),
+          // The tree's head holds three buttons beside the box; the full label fits nowhere near its 240px floor.
+          placeholder: t('org.tree.searchShort'),
           debounceMs: 150,
         }}
         filter={

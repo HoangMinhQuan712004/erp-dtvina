@@ -249,6 +249,24 @@
   z-index: 100;
 }
 
+/* Application change (2026-11-24, Tổ chức review): below 1024px a dialog or a bottom sheet keeps its buttons at the
+   foot of the screen, exactly where the toasts stand, so a toast such as "Đã hoàn tác" covered "Lưu" or "Huỷ" of the
+   next dialog. While one is open the toasts stand above that foot (the footer is a 44px button row with its padding)
+   instead. Done here because the viewport's place is a utility inside the generated `ui/toast.tsx`, which stays as the
+   shadcn CLI writes it; see .agents/rules/shell.md, "Toasts". */
+@media (max-width: 1023px) {
+  body:has(
+      :is(
+        [data-slot='dialog-content'],
+        [data-slot='alert-dialog-content'],
+        [data-slot='sheet-content'][data-side='bottom']
+      )
+    )
+    [data-slot='toast-viewport'] {
+    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* Application-wide interaction and badge treatment, outside generated primitives. */
 @layer base {
   /* Whatever may be clicked shows the pointer, the plugins' pages included.

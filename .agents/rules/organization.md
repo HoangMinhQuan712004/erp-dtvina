@@ -192,9 +192,11 @@ ids)` (tree.ts) turns the stored units into the effective units and everything e
   row selection or row menus, nothing drags. Tests: `tests/client/organization-page.test.tsx`, `org-tree.test.tsx`,
   `org-add-people.test.tsx`, `org-read-only.test.tsx`, `settings-record-drawers.test.tsx` (the old unit address).
   In a browser, `tests/playwright/organization-page.test.ts` runs find a person, paste a list, a non-member head and
-  Hoàn tác at 1440, 1024, 768 and 390 (touch below 1024). It signs in for real but answers `/api/org/*` and the grants
-  from an in-memory organisation, so it changes no data and needs no account with Organization rights; keep that
-  organisation in step with the contract above when the contract changes.
+  a move to another unit, each with Hoàn tác and a before/after comparison, plus a reader's view. By default it signs
+  in for real but answers `/api/org/*` and the grants from an in-memory organisation (1440, 1024, 768, 390; touch
+  below 1024), so it changes no data; keep that organisation in step with the contract above. `ORG_DATA=live` runs it
+  on the An Phát test data at 1440 and 390 (`E2E_EMAIL` with Nhân sự, `E2E_READER_EMAIL` with Quản lý đơn vị); the
+  data comes back, but the trail keeps a row for each change and its undo.
 
 ## Tests
 
