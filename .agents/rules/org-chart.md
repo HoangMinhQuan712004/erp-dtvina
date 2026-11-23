@@ -1,0 +1,75 @@
+# Organisation chart and the unit tabs Overview, Sub-units, Intake
+
+The design is [docs/design/organization-ui.md](../../docs/design/organization-ui.md), mục 5, 6, 7 and 10; the shared
+tree and its server rules are in [organization.md](organization.md). This file covers what session T-C2 built under
+`client/pages/settings/organization/`: `chart/`, `overview/` and `unit-intake.tsx`. The page shell (unit tree, header,
+tabs) imports them only through `chart/index.ts` and `overview/index.ts`.
+
+## The whole-tree chart (`chart/`)
+
+- `OrgChart` stands in for the detail pane while the URL says `v=chart`. It reads `q` (search) and `hl` (`noHead` |
+  `empty`) from `params` and writes them through `go`. A search typed in the chart or a highlight pressed there writes
+  `q`, `hl` and the selected unit `u` in **one** `go` call: two URL writes in one event lose the first. `onSelect` is
+  only for a box picked by hand and for ↑ ↓; never route the first search hit through it.
+- The chart searches what was typed at once and keeps a local copy of `q`/`hl`; a value arriving through the URL (the
+  tree's search, a link) replaces it. Keep that, or the first result waits for a router navigation.
+- Pure rules live in `chart/model.ts` (marks, search index without accents, targets, path) and `chart/layout.ts` (box
+  positions, open levels). Test them without React (`tests/client/org-chart-layout.test.ts`).
+- React Flow draws only the boxes in view (`onlyRenderVisibleElements`). That works only because every node carries
+  `measured` and `handles` (`BOX_SIZE`, `NO_HANDLES` in `chart-canvas.tsx`): without them React Flow 12 takes a
+  forced first render and mounts all 436 boxes, the difference between 74 ms and 400 ms to open everything. Keep both
+  when changing a node.
+- Folding a branch and "Mở hết" hold the box in view still (`keepStill`) instead of sliding the view to it: sliding
+  across a wide-open chart mounts every box it passes.
+- Box data objects are shared while nothing a box shows changed (`useSharedMap` in `use-shared.ts`), so React Flow
+  redraws only the boxes that did. Add a new box field to `sameBox` too.
+- The minimap is drawn by the chart itself, not React Flow's. On a phone the chart opens as `DrillList`, the tree read
+  level by level, with a switch to the drawing.
+
+## Sub-units tab (`overview/unit-children.tsx`)
+
+- One URL key `f` holds the one chip on (`noHead`, `empty`, `arch`, `noDisp`, `noRecv`, `archSteps`); `all=1` lists
+  every level. The rows come from the page's `GET /api/org/units`, in tree order (`branchRows` in
+  `overview/children-model.ts`).
+- `noHead`, `empty` and `arch` are counted from those rows. `noDisp`, `noRecv` and `archSteps` need data the unit list
+  does not carry: the chip shows only while `f` names it (arriving from Overview) and keeps the overview's sample ids,
+  with the note "showing the first n of count". When `/org/units` gains those fields, count them locally like the
+  others.
+- The "Cách nhận việc" column shows only when the rows carry `intake`.
+- Pass `listState` to `DataTable`: it treats only its own column filters as filtering, so without it a chip that leaves
+  nothing shows the "all archived" empty state.
+
+## Overview tab (`overview/unit-overview.tsx`)
+
+- One call: `GET /api/org/units/:unitId/overview`. `issues` always lists every issue, zeros included; the tab hides the
+  zeros. "No head" counts the unit itself, root included.
+- Where each issue line leads is `issueTarget` in `overview/model.ts`. A unit with nothing below opens Members filtered
+  to the people in charge rather than an empty Sub-units tab.
+- `tone` is an optional prop; without it the bars use `unitToneOf(unitId)`. The page shell should pass
+  `unitTone(tree, unit.id)` so the bars match the unit's block colour.
+- The trail link (`/settings/audit/events?module=organization`) shows only with `settings:audit.events` read.
+
+## Intake tab (`unit-intake.tsx`)
+
+- Reads `GET /api/work/units/:id/intake` and `.../steps`; the change dialog PUTs the intake keeping `dispatcherIds`
+  (those are set on the Members tab).
+- The dialog is a plain `Dialog`, not a route overlay, so it asks before discarding changes with its own `AlertDialog`
+  (the system `routeOverlay.discard*` strings). A plain dialog does not ask by itself.
+
+## Strings
+
+All copy is in `client/locales/org-chart/{en-US,zh-CN,vi-VN}.ts`, spread into the main locale files as `orgChart`.
+
+## Checking it
+
+- Client tests: `org-chart-layout.test.ts`, `org-chart.test.tsx`, `org-children.test.tsx`, `org-overview.test.tsx`,
+  and `assignment-ui.test.tsx` for the intake tab.
+- Browser fixture: `tests/fixtures/org-chart.html` (signed in, under the dev server) mounts the real shell plus
+  `/fixture/org-chart`. `?data=big` (default) answers the unit list, overview, intake and steps in the browser with the
+  generated 436-unit tree from `tests/fixtures/org-chart-units.ts`; `?data=real` reads the server. `tab=overview`, `tab=children` or `tab=work` shows that tab of unit `u` instead of the chart; `ro=1` is a read-only viewer. Nothing is written.
+- Measure against a production build, never the dev server (React's development build is several times slower):
+  `APP_BASE_PATH=/main pnpm exec vite build --config tests/fixtures/org-chart.vite.mts`, then copy the
+  `<script id="nocobase-runtime-config">` element from the page the dev server serves for the fixture into
+  `storage/ui-workflow/org-chart/dist/tests/fixtures/org-chart.html`, serve it with `vite preview` on the same config,
+  and run `tests/playwright/org-chart.test.ts` with `APP_URL` pointing there. Its last test measures open everything,
+  fold, unfold, search and reaching a result at CPU ×1 and ×4.

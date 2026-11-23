@@ -13,7 +13,7 @@ import {
 // search, highlight and ↑ ↓, open everything; 768 with touch: drag and a two-finger pinch; 390: the list read level by
 // level and the switch to the drawing. The last test measures opening everything, folding a branch and a search at
 // CPU ×1 and ×4.
-// Measure against a production build of the fixture (storage/ui-workflow/org-chart/vite.fixture.mts): React's development
+// Measure against a production build of the fixture (tests/fixtures/org-chart.vite.mts, .agents/rules/org-chart.md): React's development
 // build is several times slower. Run with APP_URL=http://127.0.0.1:5191/main E2E_EMAIL=… E2E_PASSWORD=… [SCREENSHOTS=dir]
 //   pnpm exec playwright test tests/playwright/org-chart.test.ts
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');

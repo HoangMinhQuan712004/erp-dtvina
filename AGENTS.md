@@ -145,6 +145,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/build-and-deploy.md](.agents/rules/build-and-deploy.md)           | Changing the build, packing a deployment, the Docker image, `CDN_BASE_URL`, or building for another platform         |
 | [.agents/rules/foundation-guide-i18n.md](.agents/rules/foundation-guide-i18n.md) | Upgrading `@nocobase/app-plugin-foundation`, or changing the Vietnamese wording of its capability guide              |
 | [.agents/rules/organization.md](.agents/rules/organization.md)                   | Reading or changing units, heads, deputies, members, or anything that walks the organisation tree                    |
+| [.agents/rules/org-chart.md](.agents/rules/org-chart.md)                         | The whole-tree chart, a unit's Overview, Sub-units and Intake tabs, the chart fixture and how to measure it          |
 | [.agents/rules/documents.md](.agents/rules/documents.md)                         | Declaring a document type or catalog, its table and migration, chains, data scopes or information groups             |
 | [.agents/rules/audit.md](.agents/rules/audit.md)                                 | Writing audit rows, adding an audited action or module, the audit list's filters, sorts and cursors                  |
 | [.agents/rules/numbering.md](.agents/rules/numbering.md)                         | Numbering documents and catalog codes, patterns, counters, typed numbers, or the numbering settings API              |
