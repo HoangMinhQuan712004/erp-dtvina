@@ -179,6 +179,12 @@ export function Grid({
         modules={section.visible}
         allModules={section.modules}
         draft={draft}
+        signature={groupSignature(
+          draft,
+          section.visible,
+          section.modules,
+          columns,
+        )}
         columns={columns}
         firstOfGroup={firstOfGroup}
         editing={editing}
@@ -216,6 +222,7 @@ export function Grid({
             modules={list}
             allModules={list}
             draft={draft}
+            signature={groupSignature(draft, list, list, columns)}
             columns={columns}
             firstOfGroup={firstOfGroup}
             editing={editing}
@@ -347,7 +354,16 @@ export function Grid({
   );
 }
 
-function ColumnHeader({
+const ColumnHeader = memo(
+  ColumnHeaderView,
+  (prev, next) =>
+    prev.column === next.column &&
+    prev.editing === next.editing &&
+    prev.onColumn === next.onColumn &&
+    sameList(prev.modules, next.modules),
+);
+
+function ColumnHeaderView({
   column,
   editing,
   modules,
@@ -418,7 +434,65 @@ function ColumnHeader({
 
 const cellBase = 'border-b px-0 text-center align-middle';
 
-function GroupRow({
+/** Same modules in the same order: the visible lists are rebuilt on each tick, their contents rarely change. */
+const sameList = <T,>(a: readonly T[], b: readonly T[]) =>
+  a === b ||
+  (a.length === b.length && a.every((item, index) => item === b[index]));
+
+/**
+ * What a group row shows that depends on the draft: its tri-state cells, scope, counts. The row re-renders when this
+ * changes, not on every tick of a module elsewhere (each holds a Select, the costliest part of a row).
+ */
+function groupSignature(
+  draft: Draft,
+  modules: readonly MatrixModule[],
+  allModules: readonly MatrixModule[],
+  columns: readonly Column[],
+): string {
+  const states = columns.map(
+    (column) => columnState(draft, modules, column.key) ?? '',
+  );
+  const granted = allModules.filter(
+    (module) => (draft[module.key] ?? EMPTY_ACCESS).actions.length,
+  ).length;
+  let ownHeld = 0;
+  for (const module of modules) {
+    const access = draft[module.key] ?? EMPTY_ACCESS;
+    for (const action of module.actions)
+      if (!action.column && access.actions.includes(action.name)) ownHeld += 1;
+  }
+  const scope = scopeState(
+    draft,
+    modules.filter((module) => module.scopes.length),
+  );
+  return `${states.join(',')}|${granted}|${ownHeld}|${scope ?? ''}`;
+}
+
+type GroupRowProps = Parameters<typeof GroupRowView>[0] & {
+  readonly signature: string;
+};
+
+const GroupRow = memo(
+  function GroupRow({ signature: _signature, ...props }: GroupRowProps) {
+    return <GroupRowView {...props} />;
+  },
+  // `draft` is left out on purpose: `signature` holds all the row takes from it.
+  (prev, next) =>
+    prev.signature === next.signature &&
+    prev.kind === next.kind &&
+    prev.label === next.label &&
+    prev.sectionKey === next.sectionKey &&
+    sameList(prev.modules, next.modules) &&
+    sameList(prev.allModules, next.allModules) &&
+    prev.columns === next.columns &&
+    prev.firstOfGroup === next.firstOfGroup &&
+    prev.editing === next.editing &&
+    prev.row === next.row &&
+    prev.collapsed === next.collapsed &&
+    prev.handlers === next.handlers,
+);
+
+function GroupRowView({
   kind,
   label,
   sectionKey,
