@@ -30,6 +30,7 @@ interface UnitLine {
   readonly jobTitle: string | null;
   readonly head: boolean;
   readonly deputy: boolean;
+  readonly dispatcher: boolean;
 }
 
 /** Where a position is set: the unit's Thành viên in Tổ chức. */
@@ -40,8 +41,8 @@ const membersOf = (unitId: string) => ({
 
 /**
  * Đơn vị (access-redesign.md, "Hồ sơ"): the units this person belongs to, the primary one and the job title in each,
- * changed with the same membership editor as Tổ chức › Thành viên, each change saved at once with Hoàn tác. Head and
- * deputy show as labels with a "Sửa ở Tổ chức" link to that unit's Thành viên, where positions are set.
+ * changed with the same membership editor as Tổ chức › Thành viên, each change saved at once with Hoàn tác. Head,
+ * deputy and dispatcher show as labels with a "Sửa ở Tổ chức" link to that unit's Thành viên, where positions are set.
  */
 export function UnitsTab({
   userId,
@@ -78,6 +79,12 @@ export function UnitsTab({
     return <SettingsError error={request.error} retry={request.reload} />;
   if (!current) return <SettingsLoading />;
 
+  const dispatcherOf = current.dispatcherOf ?? [];
+  const positions = (unitId: string) => ({
+    head: current.headOf.some((item) => item.id === unitId),
+    deputy: current.deputyOf.some((item) => item.id === unitId),
+    dispatcher: dispatcherOf.some((item) => item.id === unitId),
+  });
   const lines: UnitLine[] = current.units.map((unit) => ({
     id: unit.id,
     title: unit.title,
@@ -85,10 +92,9 @@ export function UnitsTab({
     isPrimary: unit.isPrimary,
     effective: unit.effective,
     jobTitle: unit.jobTitle ?? null,
-    head: current.headOf.some((item) => item.id === unit.id),
-    deputy: current.deputyOf.some((item) => item.id === unit.id),
+    ...positions(unit.id),
   }));
-  for (const unit of [...current.headOf, ...current.deputyOf])
+  for (const unit of [...current.headOf, ...current.deputyOf, ...dispatcherOf])
     if (!lines.some((line) => line.id === unit.id))
       lines.push({
         id: unit.id,
@@ -97,8 +103,7 @@ export function UnitsTab({
         isPrimary: false,
         effective: true,
         jobTitle: null,
-        head: current.headOf.some((item) => item.id === unit.id),
-        deputy: current.deputyOf.some((item) => item.id === unit.id),
+        ...positions(unit.id),
       });
   const message = orgErrorKey(editor.error);
 
@@ -134,7 +139,7 @@ export function UnitsTab({
                   ) : (
                     <span>{t('org.positions.notMember')}</span>
                   )}
-                  {line.head || line.deputy ? (
+                  {line.head || line.deputy || line.dispatcher ? (
                     <span className='flex flex-wrap items-center gap-2'>
                       {line.head ? (
                         <StatusBadge tone='info' size='sm'>
@@ -144,6 +149,11 @@ export function UnitsTab({
                       {line.deputy ? (
                         <StatusBadge tone='info' size='sm'>
                           {t('org.positions.names.deputy')}
+                        </StatusBadge>
+                      ) : null}
+                      {line.dispatcher ? (
+                        <StatusBadge tone='info' size='sm'>
+                          {t('org.positions.names.dispatcher')}
                         </StatusBadge>
                       ) : null}
                       <Link

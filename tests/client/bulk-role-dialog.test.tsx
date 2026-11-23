@@ -1,0 +1,119 @@
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
+import {
+  AuthorizationClient,
+  authorizationClientToken,
+} from '@nocobase/app-plugin-authorization/client';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { expect, it } from 'vitest';
+
+import { BulkRoleDialog } from '../../client/pages/settings/user-admin/bulk.js';
+import type { BulkPerson } from '../../client/pages/settings/user-admin/hooks.js';
+import enUS from '../../client/locales/en-US.js';
+
+/** Người dùng › chọn nhiều › Gỡ vai trò (access-redesign.md): Undo gives each person the role back at their own units. */
+const namespace = '@nocobase/bulk-role-dialog-test';
+const namespaces = {
+  [namespace]: { 'en-US': async () => ({ default: enUS }) },
+};
+const services = (app: ClientApplication) =>
+  app.container.instance(
+    authorizationClientToken,
+    new AuthorizationClient(app.container.resolve(apiClientToken)),
+  );
+
+/** Closes the dialog when it says so, as the Users list does, so the Undo toast is reachable. */
+function Harness({ people }: { readonly people: readonly BulkPerson[] }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <BulkRoleDialog
+      mode='remove'
+      people={open ? people : undefined}
+      onClose={() => setOpen(false)}
+    />
+  );
+}
+
+it('gives a removed role back at the units each person held it at, not at every unit', async () => {
+  const user = userEvent.setup();
+  const calls: ApiCall[] = [];
+  await renderWithApp(
+    <Harness
+      people={[
+        { id: 'lan', name: 'Lan' },
+        { id: 'minh', name: 'Minh' },
+        { id: 'hoa', name: 'Hoa' },
+      ]}
+    />,
+    {
+      namespace,
+      namespaces,
+      services,
+      fetch: answerApi((call) => {
+        calls.push(call);
+        if (call.path === 'authorization/permissions')
+          return { data: { unrestricted: true, permissions: [] } };
+        if (call.path === 'users/options')
+          return {
+            data: {
+              roleScopes: [
+                {
+                  key: 'app',
+                  label: 'Roles',
+                  selection: 'multiple',
+                  requiredOnCreate: false,
+                  options: [{ value: 'sales', label: 'Sales' }],
+                },
+              ],
+            },
+          };
+        if (call.path === 'erp/permissions/roles')
+          return { data: [{ key: 'sales', unitScoped: true }] };
+        if (call.path === 'erp/permissions/roles/sales/assignments')
+          // Lan holds it at Unit A, Minh at every unit, Hoa not at all.
+          return {
+            data: {
+              users: [
+                { id: 'lan', units: [{ id: 'ua', title: 'Unit A' }] },
+                { id: 'minh', units: [] },
+              ],
+              units: [],
+              heads: false,
+              deputies: false,
+            },
+          };
+        return { data: {} };
+      }),
+    },
+  );
+  await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+  await user.click(await screen.findByRole('option', { name: 'Sales' }));
+  await user.click(
+    screen.getByRole('button', { name: 'Remove from 3 people' }),
+  );
+  const posts = () =>
+    calls.filter(
+      (call) =>
+        call.method === 'POST' &&
+        call.path === 'erp/permissions/roles/sales/users',
+    );
+  await waitFor(() => expect(posts()).toHaveLength(1));
+  // Only the people holding the role are removed.
+  expect(posts()[0]).toMatchObject({ json: { remove: ['lan', 'minh'] } });
+  await user.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(posts()).toHaveLength(2));
+  expect(posts()[1]).toMatchObject({
+    json: {
+      add: [
+        { userId: 'lan', units: ['ua'] },
+        { userId: 'minh', units: [] },
+      ],
+    },
+  });
+});

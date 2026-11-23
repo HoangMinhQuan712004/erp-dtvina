@@ -62,6 +62,11 @@ export interface OrgUserUnits {
   }[];
   readonly headOf: readonly { readonly id: string; readonly title: string }[];
   readonly deputyOf: readonly { readonly id: string; readonly title: string }[];
+  /** Units whose queue this person dispatches (Điều phối); older servers leave it out. */
+  readonly dispatcherOf?: readonly {
+    readonly id: string;
+    readonly title: string;
+  }[];
 }
 
 export interface UnitOption {

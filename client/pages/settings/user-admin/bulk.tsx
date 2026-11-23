@@ -383,11 +383,15 @@ export function BulkRoleDialog({
     setError(undefined);
     onClose(changed);
   };
+  /**
+   * Adds or removes people. An added person gets `unitsOf(id)` ("tại đơn vị", empty: every unit): the units picked
+   * here, or on Hoàn tác of a removal the units each person held before, never "every unit" by default.
+   */
   const send = async (
     key: string,
     field: 'add' | 'remove',
     ids: string[],
-    at: readonly string[] = [],
+    unitsOf: (id: string) => readonly string[] = () => [],
   ) => {
     for (const part of chunk(ids, 500))
       await api.request({
@@ -395,8 +399,8 @@ export function BulkRoleDialog({
         method: 'POST',
         json: {
           [field]:
-            field === 'add' && at.length
-              ? part.map((userId) => ({ userId, units: at }))
+            field === 'add'
+              ? part.map((userId) => ({ userId, units: [...unitsOf(userId)] }))
               : part,
         },
       });
@@ -407,11 +411,21 @@ export function BulkRoleDialog({
     setError(undefined);
     try {
       const before = await api.request<{
-        data: { users: readonly { id: string }[] };
+        data: {
+          users: readonly { id: string; units?: readonly { id: string }[] }[];
+        };
       }>({
         path: `erp/permissions/roles/${encodeURIComponent(role)}/assignments`,
       });
       const held = new Set(before.data.users.map((user) => user.id));
+      // Each holder's units now, so Hoàn tác of a removal gives the role back where it was held.
+      const heldAt = new Map(
+        before.data.users.map(
+          (user) =>
+            [user.id, (user.units ?? []).map((unit) => unit.id)] as const,
+        ),
+      );
+      const picked = units.map((unit) => unit.id);
       const moved = people
         .map((person) => person.id)
         .filter((user) => (mode === 'add' ? !held.has(user) : held.has(user)));
@@ -425,14 +439,11 @@ export function BulkRoleDialog({
         return;
       }
       await change({
-        apply: () =>
-          send(
-            role,
-            mode,
-            moved,
-            units.map((unit) => unit.id),
-          ),
-        undo: () => send(role, mode === 'add' ? 'remove' : 'add', moved),
+        apply: () => send(role, mode, moved, () => picked),
+        undo: () =>
+          mode === 'add'
+            ? send(role, 'remove', moved)
+            : send(role, 'add', moved, (id) => heldAt.get(id) ?? []),
         title: t(
           mode === 'add'
             ? 'userAdmin.bulk.roleAdded'

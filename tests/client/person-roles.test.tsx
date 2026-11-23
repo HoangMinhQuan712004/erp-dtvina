@@ -54,10 +54,21 @@ const HELD: HeldRole[] = [
   },
 ];
 
-async function render(onSaved = vi.fn()) {
+/** `grants` as `type:id:action`; without them the viewer is unrestricted. */
+async function render({
+  onSaved = vi.fn(),
+  held = HELD as readonly HeldRole[] | undefined,
+  grants,
+}: {
+  onSaved?: () => void;
+  held?: readonly HeldRole[];
+  grants?: readonly string[];
+} = {}) {
   const calls: ApiCall[] = [];
+  // Sales is held directly at Unit 1 on the server until it is removed.
+  let salesUnits: (typeof UNIT_1)[] | null = [UNIT_1];
   await renderWithApp(
-    <PersonRoles user={LAN} held={HELD} onSaved={onSaved} />,
+    <PersonRoles user={LAN} held={held} onSaved={onSaved} />,
     {
       namespace,
       namespaces,
@@ -65,7 +76,41 @@ async function render(onSaved = vi.fn()) {
       fetch: answerApi((call) => {
         calls.push(call);
         if (call.path === 'authorization/permissions')
-          return { data: { unrestricted: true, permissions: [] } };
+          return grants
+            ? {
+                data: {
+                  unrestricted: false,
+                  permissions: grants.map((grant) => {
+                    const [type, id, action] = grant.split(':');
+                    return { resource: { type, id }, actions: [action] };
+                  }),
+                },
+              }
+            : { data: { unrestricted: true, permissions: [] } };
+        if (call.path === 'erp/permissions/roles')
+          return {
+            data: [
+              { key: 'sales', unitScoped: false, unrestricted: false },
+              { key: 'staff', unitScoped: true, unrestricted: false },
+            ],
+          };
+        if (call.path === 'erp/permissions/roles/sales/users/lan') {
+          if (call.method === 'DELETE') salesUnits = null;
+          if (call.method === 'PUT')
+            salesUnits = (call.json as { units: string[] }).units.map((id) => ({
+              id,
+              title: `Unit ${id.slice(1)}`,
+              active: true,
+            }));
+          return {
+            data: {
+              role: 'sales',
+              userId: 'lan',
+              assigned: salesUnits !== null,
+              units: salesUnits ?? [],
+            },
+          };
+        }
         if (call.path === 'users/options')
           return {
             data: {
@@ -120,7 +165,7 @@ it('shows a direct role with its units and a role held through a unit with a lin
 it('gives a role at once through the role route and takes it back from Undo', async () => {
   const user = userEvent.setup();
   const onSaved = vi.fn();
-  const calls = await render(onSaved);
+  const calls = await render({ onSaved });
   await user.click(await screen.findByRole('combobox', { name: 'Add a role' }));
   await user.click(await screen.findByRole('option', { name: 'Finance' }));
   await waitFor(() =>
@@ -174,4 +219,65 @@ it('takes a direct role away and gives it back at the same units from Undo', asy
       ),
     ).toMatchObject({ json: { units: ['u1'] } }),
   );
+});
+
+it('reads the units at the role route when the effective permissions are not readable, and Undo restores them', async () => {
+  const user = userEvent.setup();
+  const calls = await render({
+    held: undefined,
+    grants: ['user:*:read', 'user:*:assign-role'],
+  });
+  const list = await screen.findByRole('list', { name: 'Current roles' });
+  // "Tại …" of the assignment shows even without Roles view.
+  expect(await within(list).findByText('At Unit 1')).toBeInTheDocument();
+  // Units cannot be changed without the unit list (Roles view).
+  expect(
+    within(list).queryByRole('button', { name: 'Change the units of Sales' }),
+  ).not.toBeInTheDocument();
+  await user.click(within(list).getByRole('button', { name: 'Remove Sales' }));
+  await waitFor(() =>
+    expect(
+      calls.some(
+        (call) =>
+          call.method === 'DELETE' &&
+          call.path === 'erp/permissions/roles/sales/users/lan',
+      ),
+    ).toBe(true),
+  );
+  // The units were read just before the removal, not taken as "every unit".
+  const del = calls.findIndex((call) => call.method === 'DELETE');
+  expect(
+    calls
+      .slice(0, del)
+      .some(
+        (call) =>
+          call.method === 'GET' &&
+          call.path === 'erp/permissions/roles/sales/users/lan',
+      ),
+  ).toBe(true);
+  await user.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(() =>
+    expect(
+      calls.find(
+        (call) =>
+          call.method === 'PUT' &&
+          call.path === 'erp/permissions/roles/sales/users/lan',
+      ),
+    ).toMatchObject({ json: { units: ['u1'] } }),
+  );
+});
+
+it("says in the profile's units dialog that units do nothing for a role without a Same unit row", async () => {
+  const user = userEvent.setup();
+  await render();
+  const list = await screen.findByRole('list', { name: 'Current roles' });
+  await user.click(
+    within(list).getByRole('button', { name: 'Change the units of Sales' }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  expect(
+    await within(dialog).findByText(
+      'This role has no Same unit row yet, so units have no effect.',
+    ),
+  ).toBeInTheDocument();
 });

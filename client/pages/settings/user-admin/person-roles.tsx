@@ -2,10 +2,17 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useId, useState, type ReactElement } from 'react';
 
+import { useListData } from '#hooks/use-list-data';
+
 import { Label } from '#components/ui/label';
 
-import { useRolePermission, useUserPermission } from '../hooks.js';
 import {
+  useRolePermission,
+  useSettingsData,
+  useUserPermission,
+} from '../hooks.js';
+import {
+  ROLES_PATH,
   rolePath,
   useRoleTone,
   useTitle,
@@ -14,8 +21,10 @@ import {
 import {
   errorKey,
   type AssignmentVia,
+  type RoleSummary,
   type Title,
   type UnitRef,
+  type UserRoleUnits,
 } from '../permissions/model.js';
 import {
   AssignmentList,
@@ -39,6 +48,33 @@ export interface HeldRole {
 }
 
 const NO_UNITS: readonly UnitRef[] = [];
+
+/**
+ * "Tại …" of one direct role when the effective-permissions answer is not readable (no Roles view): read from
+ * `GET …/roles/:key/users/:userId`, which `user:*` view also opens.
+ */
+function FetchedHeldAt({
+  path,
+  name,
+  canEdit,
+  onEdit,
+}: {
+  readonly path: string;
+  readonly name: string;
+  readonly canEdit: boolean;
+  readonly onEdit: (units: readonly UnitRef[]) => void;
+}): ReactElement | null {
+  const answer = useListData<{ data: UserRoleUnits }>(path);
+  const units = answer.data?.data.units;
+  if (!units) return null;
+  return (
+    <HeldAt
+      units={units}
+      name={name}
+      onEdit={canEdit ? () => onEdit(units) : undefined}
+    />
+  );
+}
 
 /** Where a role held through a unit, a position or everyone is changed: the role's Người nhận. */
 const recipientsOf = (key: string) => ({
@@ -71,6 +107,16 @@ export function PersonRoles({
   const byUsers = useUserPermission('assign-role');
   const byRoles = useRolePermission('assign');
   const canReadRoles = useRolePermission('read');
+  const canReadUsers = useUserPermission('read');
+  const summaries = useSettingsData<{ data: RoleSummary[] }>(ROLES_PATH, {
+    active: canReadRoles,
+  });
+  /** Bumped after a save, so the units read per role are read again. */
+  const [round, setRound] = useState(0);
+  const saved = () => {
+    setRound((value) => value + 1);
+    onSaved();
+  };
   const canAssign = byUsers || byRoles;
   const change = useUndoableChange();
   const id = useId();
@@ -91,6 +137,13 @@ export function PersonRoles({
   };
   const drop = (key: string) => async () => {
     await api.request({ path: userPath(key), method: 'DELETE' });
+  };
+  /** The units the direct assignment is held at now, read just before it is removed so Hoàn tác restores them. */
+  const unitsNow = async (key: string) => {
+    const answer = await api.request<{ data: UserRoleUnits }>({
+      path: userPath(key),
+    });
+    return answer.data.units.map((unit) => unit.id);
   };
 
   const items: AssignmentItem[] = [];
@@ -131,14 +184,29 @@ export function PersonRoles({
     });
   }
   for (const key of direct)
-    if (!seen.has(key))
+    if (!seen.has(key)) {
+      const name = catalog.title(key);
+      const unrestricted = summaries.data?.data.find(
+        (role) => role.key === key,
+      )?.unrestricted;
       items.push({
         id: key,
         kind: 'role',
-        title: catalog.title(key),
+        title: name,
         tone: toneOf(key),
         direct: true,
+        detail:
+          !held && (canReadRoles || canReadUsers) && !unrestricted ? (
+            <FetchedHeldAt
+              key={`${key}:${round}`}
+              path={userPath(key)}
+              name={name}
+              canEdit={canAssign && canReadRoles}
+              onEdit={(units) => setEditing({ key, name, units })}
+            />
+          ) : undefined,
       });
+    }
 
   const run = async (
     apply: () => Promise<void>,
@@ -154,7 +222,7 @@ export function PersonRoles({
         undo,
         title: toast,
         undone,
-        onDone: onSaved,
+        onDone: saved,
         onUndoError: setError,
       });
     } catch (failure) {
@@ -177,11 +245,13 @@ export function PersonRoles({
       }),
     );
   const remove = (item: AssignmentItem) => {
-    const role = held?.find((entry) => entry.key === item.id);
-    const before = role ? directUnits(role).map((unit) => unit.id) : [];
+    let before: readonly string[] = [];
     void run(
-      drop(item.id),
-      holdAt(item.id, before),
+      async () => {
+        before = await unitsNow(item.id);
+        await drop(item.id)();
+      },
+      async () => holdAt(item.id, before)(),
       t('permissionAdmin.assign.removed', {
         role: item.title,
         name: user.name,
@@ -265,6 +335,10 @@ export function PersonRoles({
           personName={user.name}
           userId={user.id}
           units={editing.units}
+          unitScoped={
+            summaries.data?.data.find((role) => role.key === editing.key)
+              ?.unitScoped
+          }
           onClose={() => setEditing(null)}
           onSave={async (next) => {
             await change({
@@ -281,7 +355,7 @@ export function PersonRoles({
                 name: user.name,
               }),
               undone: t('permissionAdmin.assign.undone'),
-              onDone: onSaved,
+              onDone: saved,
               onUndoError: setError,
             });
           }}
