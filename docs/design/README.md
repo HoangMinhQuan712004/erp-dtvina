@@ -17,6 +17,7 @@ từ hay vai trò cụ thể nào.
 | [performance-research.md](performance-research.md)   | ghi chú nghiên cứu hiệu năng có nguồn, đối chiếu với code (chưa phải quyết định)  |
 | [perf-program.md](perf-program.md)                   | đợt thiết kế hiệu năng: quy mô giả định, nghiệm thu, thứ tự làm, việc cần quyết   |
 | [organization.md](organization.md)                   | cây đơn vị, trưởng, phó, thành viên, cấp trên                                     |
+| [organization-ui.md](organization-ui.md)             | trang Tổ chức: cây, thành viên, tìm người, dữ liệu lớn (đề xuất 2026-11-24)       |
 | [permissions.md](permissions.md)                     | vai trò, thao tác chuẩn, quyền quản trị, giao diện Phân quyền, nhập và xuất Excel |
 | [access-redesign.md](access-redesign.md)             | làm lại Người dùng, Vai trò, Tổ chức; gán vai trò tại đơn vị (2026-11-23)         |
 | [roles-page-ui.md](roles-page-ui.md)                 | trang Vai trò, ma trận Lưới và Tổng quan, khuôn danh sách (chốt 2026-11-24)       |
