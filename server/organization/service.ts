@@ -53,7 +53,8 @@ export type OrgErrorReason =
   | 'MOVE_TARGET_INVALID'
   | 'PRIMARY_NOT_UNIQUE'
   | 'INTAKE_INVALID'
-  | 'TRANSFER_TARGET_INVALID';
+  | 'TRANSFER_TARGET_INVALID'
+  | 'TRANSFER_UNDO_STALE';
 
 /** A refusal the routes turn into an `ApiError` with this reason, which the page translates. */
 export class OrgError extends Error {
@@ -312,9 +313,14 @@ export class OrganizationService {
           .selectFrom(ORG_TABLES.deputies)
           .select(['unitId', 'userId'])
           .execute<{ unitId: unknown; userId: unknown }>(),
+        // A fixed order (when the person joined, then the codes): `membershipsOf` lists a person's units in it, so "the
+        // earliest remaining unit" is well defined and a membership put back with its date takes its old place.
         connection.query
           .selectFrom(ORG_TABLES.memberships)
           .select(['unitId', 'userId', 'isPrimary', 'title'])
+          .orderBy('createdAt')
+          .orderBy('unitId')
+          .orderBy('userId')
           .execute<{
             unitId: unknown;
             userId: unknown;
@@ -1712,7 +1718,9 @@ export class OrganizationService {
    * Someone already moved (no longer in the source, already in the target) is skipped, so the same request sent twice
    * changes nothing the second time; someone in neither is refused with `MEMBER_NOT_FOUND`. The target must exist, be in
    * effect and differ from the source (`TRANSFER_TARGET_INVALID`, field `targetId`). One trail row per person
-   * (`org.memberTransfer` on the person, linked to both units), plus the per-person access rows.
+   * (`org.memberTransfer` on the person, linked to both units), plus the per-person access rows. The row keeps in
+   * `details.before` the two memberships as they were (the source's join date included) and in `details.after` the
+   * target's as left, which {@link undoTransfer} puts back.
    */
   async transferMembers(
     sourceId: string,
@@ -1754,10 +1762,29 @@ export class OrganizationService {
       const joining = moving.filter((id) => !inTarget.has(id));
       await this.assertUsers(transaction, joining);
       const names = await this.namesIn(transaction, moving);
+      const joined = new Map(
+        (
+          await transaction.query
+            .selectFrom(ORG_TABLES.memberships)
+            .select(['userId', 'createdAt'])
+            .where('unitId', '=', sourceId)
+            .where('userId', 'in', moving)
+            .execute<{ userId: string; createdAt: unknown }>()
+        ).map((row) => [String(row.userId), instantOf(row.createdAt)]),
+      );
       const now = new Date();
       for (const userId of moving) {
         const from = inSource.get(userId)!;
         const already = inTarget.get(userId);
+        const after = already
+          ? {
+              isPrimary: already.isPrimary || from.isPrimary,
+              title:
+                (already.title ?? null) === null && from.title
+                  ? from.title
+                  : (already.title ?? null),
+            }
+          : { isPrimary: from.isPrimary, title: from.title ?? null };
         await transaction.query
           .deleteFrom(ORG_TABLES.memberships)
           .where('unitId', '=', sourceId)
@@ -1798,6 +1825,20 @@ export class OrganizationService {
               toTitle: target.title,
               jobTitle,
               primary: from.isPrimary,
+              before: {
+                source: {
+                  isPrimary: from.isPrimary,
+                  title: from.title ?? null,
+                  createdAt: (joined.get(userId) ?? now).toISOString(),
+                },
+                target: already
+                  ? {
+                      isPrimary: already.isPrimary,
+                      title: already.title ?? null,
+                    }
+                  : null,
+              },
+              after,
             },
           },
           links: [
@@ -1828,6 +1869,167 @@ export class OrganizationService {
   }
 
   /**
+   * Hoàn tác of {@link transferMembers}: puts back, for each person, exactly what the transfer from `sourceId` to
+   * `targetId` changed, as its trail row recorded it: the source membership with its job title, primary flag and join
+   * date (so it takes its old place in the person's units), and the target membership removed or returned to its title
+   * and primary flag. Refused with `TRANSFER_UNDO_STALE` (field `userIds`) when a person's latest transfer is not that
+   * one, or their memberships changed since; nothing is put back then. A person already put back is skipped, so a
+   * retry changes nothing. Recorded as an `org.memberTransfer` back, with `details.undoOf` naming the row undone.
+   */
+  async undoTransfer(
+    sourceId: string,
+    userIds: readonly string[],
+    targetId: string,
+  ): Promise<OrgWriteResult & { readonly restored: readonly string[] }> {
+    return this.database.connection().transaction(async (transaction) => {
+      const snapshot = await this.snapshotIn(transaction);
+      const source = this.unitOf(snapshot, sourceId);
+      const target = this.unitOf(snapshot, targetId);
+      const wanted = [...new Set(userIds)];
+      // Each person's latest transfer row, through (objectType, objectId, occurredAt).
+      const rows = await transaction.query
+        .selectFrom('auditEvents')
+        .select(['id', 'objectId', 'changes'])
+        .where('objectType', '=', 'user')
+        .where('objectId', 'in', wanted)
+        .where('action', '=', 'org.memberTransfer')
+        .orderBy('occurredAt', 'desc')
+        .orderBy('id', 'desc')
+        .execute<{ id: string; objectId: string; changes: unknown }>();
+      const latest = new Map<
+        string,
+        { id: string; changes: TransferChanges }
+      >();
+      for (const row of rows)
+        if (!latest.has(String(row.objectId)))
+          latest.set(String(row.objectId), {
+            id: String(row.id),
+            changes: parseChanges(row.changes),
+          });
+      const inSource = new Map(
+        (snapshot.members.get(sourceId) ?? []).map((row) => [row.userId, row]),
+      );
+      const inTarget = new Map(
+        (snapshot.members.get(targetId) ?? []).map((row) => [row.userId, row]),
+      );
+      const stale = (userId: string, why: string) =>
+        new OrgError(
+          'TRANSFER_UNDO_STALE',
+          `${userId}: ${why}; nothing was put back.`,
+          'userIds',
+        );
+      const plan: {
+        userId: string;
+        eventId: string;
+        before: NonNullable<TransferChanges['details']>['before'] & object;
+      }[] = [];
+      for (const userId of wanted) {
+        const row = latest.get(userId);
+        const moved = row?.changes.fields?.unitId;
+        const details = row?.changes.details;
+        if (
+          row &&
+          details?.undoOf &&
+          moved?.from === targetId &&
+          moved.to === sourceId &&
+          inSource.has(userId)
+        )
+          continue;
+        if (
+          !row ||
+          moved?.from !== sourceId ||
+          moved.to !== targetId ||
+          !details?.before ||
+          !details.after
+        )
+          throw stale(userId, 'their latest move is not this one');
+        const now = inTarget.get(userId);
+        if (
+          inSource.has(userId) ||
+          !now ||
+          now.isPrimary !== details.after.isPrimary ||
+          (now.title ?? null) !== details.after.title
+        )
+          throw stale(userId, 'their units changed after the move');
+        plan.push({ userId, eventId: row.id, before: details.before });
+      }
+      if (!plan.length)
+        return { changedUsers: [], replacedPrimary: [], restored: [] };
+      const names = await this.namesIn(
+        transaction,
+        plan.map((item) => item.userId),
+      );
+      for (const { userId, eventId, before } of plan) {
+        if (before.target)
+          await transaction.query
+            .updateTable(ORG_TABLES.memberships)
+            .set({
+              isPrimary: before.target.isPrimary,
+              title: before.target.title,
+            })
+            .where('unitId', '=', targetId)
+            .where('userId', '=', userId)
+            .execute();
+        else
+          await transaction.query
+            .deleteFrom(ORG_TABLES.memberships)
+            .where('unitId', '=', targetId)
+            .where('userId', '=', userId)
+            .execute();
+        await transaction.query
+          .insertInto(ORG_TABLES.memberships)
+          .values({
+            unitId: sourceId,
+            userId,
+            isPrimary: before.source.isPrimary,
+            title: before.source.title,
+            createdAt: new Date(before.source.createdAt),
+          })
+          .execute();
+        await this.record(transaction, {
+          category: 'admin',
+          action: 'org.memberTransfer',
+          objectType: 'user',
+          objectId: userId,
+          ...(names.has(userId) ? { objectLabel: names.get(userId) } : {}),
+          changes: {
+            fields: { unitId: { from: targetId, to: sourceId } },
+            details: {
+              fromTitle: target.title,
+              toTitle: source.title,
+              jobTitle: before.source.title,
+              primary: before.source.isPrimary,
+              undoOf: eventId,
+            },
+          },
+          links: [
+            { type: 'orgUnit', id: targetId },
+            { type: 'orgUnit', id: sourceId },
+          ],
+        });
+      }
+      await this.recordAccessChange(
+        transaction,
+        target,
+        plan
+          .filter((item) => !item.before.target)
+          .map(({ userId }) => ({ userId, change: 'memberRemoved' })),
+      );
+      await this.recordAccessChange(
+        transaction,
+        source,
+        plan.map(({ userId }) => ({ userId, change: 'memberAdded' })),
+      );
+      const restored = plan.map((item) => item.userId);
+      return {
+        ...(await this.finish(transaction, restored)),
+        replacedPrimary: [],
+        restored,
+      };
+    });
+  }
+
+  /**
    * Roles held "tại đơn vị" naming any of these units (role-units.ts), for "Lưu trữ…": read in chunks of 500 units, so
    * a big branch stays within every database's parameter limit; the statements grow with the branch, not with rows.
    */
@@ -1848,6 +2050,49 @@ export class OrganizationService {
 
 export const organizationServiceToken: ServiceToken<OrganizationService> =
   createServiceToken<OrganizationService>('erp2.organization');
+
+/** What a transfer's trail row keeps (`transferMembers`), as {@link OrganizationService.undoTransfer} reads it. */
+interface TransferChanges {
+  readonly fields?: {
+    readonly unitId?: { readonly from?: unknown; readonly to?: unknown };
+  };
+  readonly details?: {
+    readonly undoOf?: string;
+    readonly before?: {
+      readonly source: {
+        readonly isPrimary: boolean;
+        readonly title: string | null;
+        readonly createdAt: string;
+      };
+      readonly target: {
+        readonly isPrimary: boolean;
+        readonly title: string | null;
+      } | null;
+    };
+    readonly after?: {
+      readonly isPrimary: boolean;
+      readonly title: string | null;
+    };
+  };
+}
+
+/** A trail row's `changes` as the driver returns it: an object, or JSON text on SQLite. */
+function parseChanges(value: unknown): TransferChanges {
+  if (typeof value === 'string')
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return parsed ?? {};
+    } catch {
+      return {};
+    }
+  return value ?? {};
+}
+
+/** A datetime column as the driver returns it (a Date, an ISO string or epoch milliseconds). */
+function instantOf(value: unknown): Date {
+  if (value instanceof Date) return value;
+  return new Date(typeof value === 'number' ? value : String(value));
+}
 
 /** A unit's intake as `setIntake` compares it. */
 function intakeSnapshot(snapshot: OrgSnapshot, unitId: string) {

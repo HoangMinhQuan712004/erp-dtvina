@@ -360,7 +360,7 @@ export function UnitMembers({
     ];
   };
 
-  /** Moves people to another unit in one transaction; Hoàn tác moves those who moved back. */
+  /** Moves people to another unit in one transaction; Hoàn tác puts back what the move changed (`transfer/undo`). */
   const transfer = (
     people: readonly MemberRow[],
     targetId: string,
@@ -376,11 +376,9 @@ export function UnitMembers({
         moved = answer.data?.moved ?? people.map((row) => row.id);
       },
       async () => {
+        // The server puts back exactly what the move changed (join date, title, primary unit), not a move back.
         if (moved.length)
-          await post(targetId, '/transfer', {
-            userIds: moved,
-            targetId: unit.id,
-          });
+          await post(unit.id, '/transfer/undo', { userIds: moved, targetId });
       },
       people.length === 1 && people[0]
         ? t('org.transfer.doneOne', { name: people[0].name })

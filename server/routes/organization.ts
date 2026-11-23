@@ -107,7 +107,7 @@ const MembersQuery = z
   .object({
     // `subtree`: the unit's members and those of every unit below it, one row per membership.
     scope: z.enum(['direct', 'subtree']).optional(),
-    // Any of the next five asks for a page (organization-ui.md, "Phiên T-S" 1); without them the old list, capped.
+    // A page (organization-ui.md, "Phiên T-S" 1): `limit` 50 and `offset` 0 when left out.
     limit: z.coerce.number().int().min(1).max(100).optional(),
     offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
     q: z.string().max(100).optional(),
@@ -115,8 +115,6 @@ const MembersQuery = z
     counts: z.enum(['true', 'false']).optional(),
   })
   .strict();
-/** The old answer of `GET /org/units/:unitId/members` without paging: at most this many rows. */
-const LEGACY_MEMBERS_CAP = 1000;
 const TransferInput = z
   .object({
     userIds: z.array(userId).min(1).max(200),
@@ -252,19 +250,6 @@ const SummarySchema = z.object({
   /** Memberships in units in effect: someone in two units counts twice. */
   memberships: z.number(),
 });
-const MemberSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  /** Empty for a caller who may only read Tổ chức. */
-  email: z.string(),
-  isPrimary: z.boolean(),
-  title: z.string().nullable(),
-  disabled: z.boolean(),
-  /** The unit this membership is in: the unit asked for, or one below it with `scope=subtree`. */
-  unitId: z.string(),
-  unitTitle: z.string(),
-});
-
 const unitRefSchema = z.object({ id: z.string(), title: z.string() });
 const heldPosition = z.enum(['head', 'deputy', 'dispatcher']);
 const MemberRowSchema = z.object({
@@ -435,6 +420,7 @@ const STATUS: Record<
   MOVE_TARGET_INVALID: 'INVALID_ARGUMENT',
   PRIMARY_NOT_UNIQUE: 'INVALID_ARGUMENT',
   TRANSFER_TARGET_INVALID: 'INVALID_ARGUMENT',
+  TRANSFER_UNDO_STALE: 'FAILED_PRECONDITION',
 };
 
 /** The service's refusals as API errors whose `reason` the page translates; anything else propagates. */
@@ -775,12 +761,10 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
         tags: ['Organization'],
         summary: "List a unit's members, by page",
         description:
-          'Direct members by default; `scope=subtree` adds every unit below it, one row per person and unit. With any of `limit` (1-100, default 50), `offset`, `q`, `position` or `counts` the answer is a page: the members and the people holding a seat there without being members (head, deputies, named dispatchers; `isMember` false), seat holders first (Trưởng, Phó, Điều phối) then by name; `q` matches name, username and job title without accents; `position` is one of `head`, `deputy`, `dispatcher`, `lead` (any seat), `secondary` (kiêm nhiệm: a member whose primary unit is another), `nonMember`, `disabled`; `meta.hasMore` tells whether another page follows; `meta.counts` (on the first page, or with `counts=true`) counts every `position` value and `all` over the rows `q` keeps. Without those parameters the old list of members, at most 1 000. `email` is only sent to callers with `settings:org.units` update: null in a page, empty in the old list otherwise. Requires `settings:org.units` read.',
+          'Direct members by default; `scope=subtree` adds every unit below it, one row per person and unit. One page, `limit` 1-100 (default 50) from `offset` (default 0): the members and the people holding a seat there without being members (head, deputies, named dispatchers; `isMember` false), seat holders first (Trưởng, Phó, Điều phối) then by name; `q` matches name, username and job title without accents; `position` is one of `head`, `deputy`, `dispatcher`, `lead` (any seat), `secondary` (kiêm nhiệm: a member whose primary unit is another), `nonMember`, `disabled`; `meta.hasMore` tells whether another page follows; `meta.counts` (on the first page, or with `counts=true`) counts every `position` value and `all` over the rows `q` keeps. `email` is only sent to callers with `settings:org.units` update, null otherwise. Requires `settings:org.units` read.',
         operationId: 'listOrgUnitMembers',
         responses: {
-          '200': dataResponse(
-            z.union([z.array(MemberRowSchema), z.array(MemberSchema)]),
-          ),
+          '200': dataResponse(z.array(MemberRowSchema)),
           '404': apiErrorResponse(404),
           ...errors,
         },
@@ -800,65 +784,27 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
             message: `Unit ${unitId} not found.`,
           });
         const showEmail = await mayEdit(context);
-        const paged =
-          query.limit !== undefined ||
-          query.offset !== undefined ||
-          query.q !== undefined ||
-          query.position !== undefined ||
-          query.counts !== undefined;
-        if (paged) {
-          const limit = query.limit ?? 50;
-          const offset = query.offset ?? 0;
-          const page = memberPage(snapshot, await peopleIndex(), {
-            unitId,
-            subtree,
-            match: matcherOf(query.q),
-            position: query.position,
+        const limit = query.limit ?? 50;
+        const offset = query.offset ?? 0;
+        const page = memberPage(snapshot, await peopleIndex(), {
+          unitId,
+          subtree,
+          match: matcherOf(query.q),
+          position: query.position,
+          limit,
+          offset,
+          counts:
+            query.counts === undefined ? offset === 0 : query.counts === 'true',
+          showEmail,
+        });
+        return context.json({
+          data: page.rows,
+          meta: {
             limit,
             offset,
-            counts:
-              query.counts === undefined
-                ? offset === 0
-                : query.counts === 'true',
-            showEmail,
-          });
-          return context.json({
-            data: page.rows,
-            meta: {
-              limit,
-              offset,
-              hasMore: page.hasMore,
-              ...(page.counts ? { counts: page.counts } : {}),
-            },
-          });
-        }
-        const units = subtree
-          ? [unitId, ...descendantsOf(snapshot, unitId)]
-          : [unitId];
-        const members = units
-          .flatMap((unit) => snapshot.members.get(unit) ?? [])
-          .slice(0, LEGACY_MEMBERS_CAP);
-        const index = await peopleIndex();
-        return context.json({
-          data: members
-            .map((row) => {
-              const user = index.get(row.userId);
-              return {
-                id: row.userId,
-                name: user?.name ?? row.userId,
-                email: showEmail ? (user?.email ?? '') : '',
-                isPrimary: row.isPrimary,
-                title: row.title ?? null,
-                disabled: user?.disabled ?? true,
-                unitId: row.unitId,
-                unitTitle: snapshot.units.get(row.unitId)?.title ?? row.unitId,
-              };
-            })
-            .sort(
-              (a, b) =>
-                a.name.localeCompare(b.name, 'vi') ||
-                a.unitTitle.localeCompare(b.unitTitle, 'vi'),
-            ),
+            hasMore: page.hasMore,
+            ...(page.counts ? { counts: page.counts } : {}),
+          },
         });
       },
     );
@@ -1357,12 +1303,15 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
           data: {
             position: positionOf(snapshot, target) ?? null,
             primaryUnitId: primaryUnitOf(snapshot, target) ?? null,
-            units: (snapshot.membershipsOf.get(target) ?? []).map((row) => ({
-              ...unit(row.unitId),
-              isPrimary: row.isPrimary,
-              effective: snapshot.effective.has(row.unitId),
-              jobTitle: row.title ?? null,
-            })),
+            // The primary unit first, then the others by join date (the snapshot's order): stable across a move undone.
+            units: [...(snapshot.membershipsOf.get(target) ?? [])]
+              .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
+              .map((row) => ({
+                ...unit(row.unitId),
+                isPrimary: row.isPrimary,
+                effective: snapshot.effective.has(row.unitId),
+                jobTitle: row.title ?? null,
+              })),
             headOf: headedUnits(snapshot, target).map(unit),
             deputyOf: deputyUnits(snapshot, target).map(unit),
             dispatcherOf: namedDispatcherUnits(snapshot, target).map(unit),
@@ -1405,6 +1354,36 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
             replacedPrimary: result.replacedPrimary ?? [],
           },
         });
+      },
+    );
+
+    router.post(
+      '/org/units/:unitId/members/transfer/undo',
+      allowed('update'),
+      describeRoute({
+        tags: ['Organization'],
+        summary: 'Undo a move of members to another unit',
+        description:
+          "Hoàn tác of `POST /org/units/:unitId/members/transfer` with the same `unitId`, `userIds` and `targetId`: each person gets back exactly what the move changed, read from its trail row: the membership here with its job title, primary flag and join date (so `GET /org/users/:userId` lists the units as before), and the one in the target removed or returned to its title and primary flag. 400 `TRANSFER_UNDO_STALE` (field `userIds`), and nothing is put back, when a person's latest move is not that one or their memberships changed since. Someone already put back is skipped, so a retry changes nothing; `restored` lists who was put back. Recorded as an `org.memberTransfer` back with `details.undoOf`. Requires `settings:org.units` update.",
+        operationId: 'undoOrgUnitMembersTransfer',
+        responses: {
+          '200': dataResponse(z.object({ restored: z.array(z.string()) })),
+          '404': apiErrorResponse(404),
+          ...errors,
+        },
+      }),
+      apiValidator('param', UnitParams),
+      apiValidator('json', TransferInput),
+      async (context) => {
+        const { userIds, targetId } = context.req.valid('json');
+        const result = await translate(() =>
+          organization().undoTransfer(
+            context.req.valid('param').unitId,
+            userIds,
+            targetId,
+          ),
+        );
+        return context.json({ data: { restored: result.restored } });
       },
     );
 

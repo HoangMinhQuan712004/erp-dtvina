@@ -22,8 +22,8 @@ import {
 
 /**
  * `GET /api/org/units/:unitId/members` by page (organization-ui.md, "Phiên T-S" 1): seat holders first, the head who
- * is not a member, the position filter and its counts, accent-insensitive search, paging, the branch, the old answer
- * kept for the current page, and no address for a reader.
+ * is not a member, the position filter and its counts, accent-insensitive search, paging, the branch, a page by
+ * default (the old unpaged list is gone), and no address for a reader.
  */
 const test = createAppTest({
   createServer: createStandaloneServer,
@@ -174,15 +174,14 @@ test('members by page: seats first, filters, counts, search, paging, branch, and
       .sort(),
   ).toEqual([top, sub].sort());
 
-  // The old answer stays for the current page: members only, an array.
-  const legacy = await json<{ data: { id: string; email: string }[] }>(
-    await admin.fetch(base),
+  // Without paging parameters: the first page of 50, with its counts.
+  const plain = await json<Page>(await admin.fetch(base));
+  expect(plain.data.map((row) => row.id)).toEqual(
+    first.data.map((row) => row.id),
   );
-  expect(legacy.data.map((row) => row.id).sort()).toEqual(
-    [deputy.id, an.id, binh.id, chi.id, off.id].sort(),
-  );
+  expect(plain.meta.counts?.all).toBe(7);
 
-  // A reader gets the same rows without any address, in the page and in the old answer.
+  // A reader gets the same rows without any address.
   const reader = await holder(app, testApp, admin, `Xem ${t}`, [ORG_READ]);
   const read = await json<Page>(await reader.fetch(`${base}?limit=50`));
   expect(read.data.map((row) => row.id)).toEqual(

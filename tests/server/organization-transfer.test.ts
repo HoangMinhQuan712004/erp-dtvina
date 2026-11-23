@@ -169,3 +169,114 @@ test('moves members to another unit with their titles and primary unit, once, on
     .execute();
   expect(after).toHaveLength(2);
 });
+
+test('undoing a move puts back the units, their order, join dates, titles and primary unit', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const t = tag();
+  const [son, lan] = [
+    await person(admin, `Sơn ${t}`),
+    await person(admin, `Lan ${t}`),
+  ];
+  const [first, from, later, to] = ['p', 's', 'o', 't'].map(
+    (code) => `u${t}-${code}`,
+  );
+  await units(admin, [
+    { id: first, title: `Tổ dự án ${t}` },
+    { id: from, title: `Phòng Kế toán ${t}` },
+    { id: later, title: `Ban khác ${t}` },
+    { id: to, title: `Phòng Tài chính ${t}` },
+  ]);
+  // Sơn: Tổ dự án (primary, first), then Kế toán (titled), then Ban khác. Lan: Kế toán (primary), already in Tài
+  // chính without a title, so the move changes her title and primary unit there.
+  await addMembers(admin, first, [son.id]);
+  await addMembers(admin, from, [son.id], { title: 'Kế toán viên' });
+  await addMembers(admin, later, [son.id]);
+  await addMembers(admin, from, [lan.id], { title: 'Thủ quỹ' });
+  await addMembers(admin, to, [lan.id]);
+
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const state = async () => ({
+    son: (
+      await json<{ data: unknown }>(await admin.fetch(`/org/users/${son.id}`))
+    ).data,
+    lan: (
+      await json<{ data: unknown }>(await admin.fetch(`/org/users/${lan.id}`))
+    ).data,
+    rows: await connection.query
+      .selectFrom('orgMemberships')
+      .select(['unitId', 'userId', 'isPrimary', 'title', 'createdAt'])
+      .where('userId', 'in', [son.id, lan.id])
+      .orderBy('userId')
+      .orderBy('unitId')
+      .execute(),
+  });
+  const before = await state();
+  expect(
+    (before.son as { units: { id: string }[] }).units.map((unit) => unit.id),
+  ).toEqual([first, from, later]);
+
+  const body = { userIds: [son.id, lan.id], targetId: to };
+  const undo = `/org/units/${from}/members/transfer/undo`;
+  expect(
+    (await admin.fetch(`/org/units/${from}/members/transfer`, send(body)))
+      .status,
+  ).toBe(200);
+  expect(await state()).not.toEqual(before);
+
+  // 401, 403, 400 on the undo too.
+  expect((await testApp.request(undo, send(body))).status).toBe(401);
+  const reader = await holder(app, testApp, admin, `Xem ${t}`, [ORG_READ]);
+  expect((await reader.fetch(undo, send(body))).status).toBe(403);
+  expect((await admin.fetch(undo, send({ userIds: [son.id] }))).status).toBe(
+    400,
+  );
+  // Another move is not this one: refused, nothing changes.
+  const wrong = await admin.fetch(
+    `/org/units/${first}/members/transfer/undo`,
+    send(body),
+  );
+  expect(wrong.status).toBe(400);
+  expect(await reasonOf(wrong)).toBe('TRANSFER_UNDO_STALE');
+
+  const undone = await admin.fetch(undo, send(body));
+  expect(undone.status).toBe(200);
+  expect(
+    (await json<{ data: { restored: string[] } }>(undone)).data.restored.sort(),
+  ).toEqual([son.id, lan.id].sort());
+  expect(await state()).toEqual(before);
+  // The same undo again changes nothing.
+  const again = await admin.fetch(undo, send(body));
+  expect(
+    (await json<{ data: { restored: string[] } }>(again)).data.restored,
+  ).toEqual([]);
+  expect(await state()).toEqual(before);
+
+  // A membership changed after the move: the undo is refused and leaves everything as it is.
+  expect(
+    (
+      await admin.fetch(
+        `/org/units/${from}/members/transfer`,
+        send({ userIds: [son.id], targetId: to }),
+      )
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await admin.fetch(
+        `/org/units/${to}/members/${son.id}`,
+        send({ title: 'Đổi sau' }, 'PATCH'),
+      )
+    ).status,
+  ).toBe(204);
+  const changed = await state();
+  const stale = await admin.fetch(
+    undo,
+    send({ userIds: [son.id], targetId: to }),
+  );
+  expect(stale.status).toBe(400);
+  expect(await reasonOf(stale)).toBe('TRANSFER_UNDO_STALE');
+  expect(await state()).toEqual(changed);
+});

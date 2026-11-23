@@ -376,6 +376,22 @@ function organisation(canUpdate: boolean) {
         for (const id of json.userIds as string[]) set.delete(id);
         return answer(route, 200, { data: {} });
       }
+      // Hoàn tác of a move (`transfer/undo` on the source, the same body): back from the target.
+      if (
+        parts[3] === 'members' &&
+        parts[4] === 'transfer' &&
+        parts[5] === 'undo'
+      ) {
+        const target = members.get(String(json.targetId))!;
+        const restored = (json.userIds as string[]).filter((id) =>
+          target.has(id),
+        );
+        for (const id of restored) {
+          target.delete(id);
+          set.add(id);
+        }
+        return answer(route, 200, { data: { restored } });
+      }
       if (parts[3] === 'members' && parts[4] === 'transfer') {
         const target = members.get(String(json.targetId))!;
         const moved = (json.userIds as string[]).filter((id) => set.has(id));
