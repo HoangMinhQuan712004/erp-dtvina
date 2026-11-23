@@ -500,6 +500,72 @@ const fitsTheViewport = (page: Page) =>
 const exactly = (text: string) =>
   new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}$`, 'u');
 
+/**
+ * The other tabs on live data (session T-C2's Tổng quan, Đơn vị con, Nhận việc and chart): a branch with sub-units and
+ * a disabled member, a unit two levels deep, and a chart search, all in the An Phát test organisation. Their in-memory
+ * counterpart is tests/playwright/org-chart.test.ts.
+ */
+const BRANCH = { id: 'KD', title: 'Phòng Kinh doanh' };
+const DEEP = { id: 'CNDN', title: 'Chi nhánh Đà Nẵng' };
+const CHART_SEARCH = 'kho';
+
+/** What Tổng quan should say about a unit, worked out from the unit list and each unit's member pages. */
+const branchFacts = (page: Page, unitId: string) =>
+  page.evaluate(
+    async ({ base, unitId }) => {
+      const read = async <T>(path: string) =>
+        ((await (await fetch(`${base}/api/${path}`)).json()) as { data: T })
+          .data;
+      type Unit = { id: string; title: string; parentId: string | null };
+      type Row = {
+        id: string;
+        name: string;
+        isMember: boolean;
+        disabled: boolean;
+      };
+      const units = await read<Unit[]>('org/units');
+      const below = (id: string): Unit[] =>
+        units
+          .filter((unit) => unit.parentId === id)
+          .flatMap((unit) => [unit, ...below(unit.id)]);
+      const descendants = below(unitId);
+      const pages = await Promise.all(
+        [unitId, ...descendants.map((unit) => unit.id)].map((id) =>
+          read<Row[]>(
+            `org/units/${encodeURIComponent(id)}/members?limit=50&offset=0`,
+          ),
+        ),
+      );
+      const members = pages.map((rows) => rows.filter((row) => row.isMember));
+      const people = new Map(members.flat().map((row) => [row.id, row]));
+      const noUnit = await read<{ name: string }[]>(
+        'org/people?noUnit=true&limit=50',
+      );
+      return {
+        people: people.size,
+        direct: members[0]!.length,
+        children: units
+          .filter((unit) => unit.parentId === unitId)
+          .map((unit) => unit.title),
+        descendants: descendants.map((unit) => unit.title),
+        disabled: [...people.values()]
+          .filter((row) => row.disabled)
+          .map((row) => row.name),
+        noUnit: noUnit.map((person) => person.name),
+        titles: units.map((unit) => unit.title),
+        codes: units.map((unit) => unit.id),
+      };
+    },
+    { base: applicationUrl!, unitId },
+  );
+
+const foldText = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/đ/giu, 'd')
+    .toLowerCase();
+
 for (const width of live ? [1440, 390] : [1440, 1024, 768, 390]) {
   const touch = width < 1024;
   const phone = width < 768;
@@ -802,5 +868,193 @@ for (const width of live ? [1440, 390] : [1440, 1024, 768, 390]) {
         expect(refused.status()).toBe(403);
       }
     });
+
+    for (const role of ['editor', 'reader'] as const)
+      test(`${role}: Tổng quan's figures and where they lead, Đơn vị con, Nhận việc and the chart`, async ({
+        page,
+      }) => {
+        test.skip(
+          !live,
+          'On live data only (ORG_DATA=live); tests/playwright/org-chart.test.ts covers these tabs in memory.',
+        );
+        test.skip(
+          role === 'reader' && !readerEmail,
+          'Set E2E_READER_EMAIL to an account with Organization read only.',
+        );
+        const press = (locator: ReturnType<Page['locator']>) =>
+          touch ? locator.tap() : locator.click();
+        await signIn(page, role === 'reader' ? readerEmail! : email!);
+        const main = page.locator('main');
+        const url = (query: string) =>
+          `${applicationUrl}/settings/organization?${query}`;
+
+        // Tổng quan: the figures are the ones the member lists add up to.
+        await page.goto(url(`u=${BRANCH.id}`));
+        const facts = await branchFacts(page, BRANCH.id);
+        const pane = main.getByRole('region', { name: BRANCH.title });
+        await expect(
+          pane.getByText(
+            new RegExp(`${facts.people}\\s*người trong nhánh`, 'u'),
+          ),
+        ).toBeVisible();
+        await expect(
+          pane.getByText(new RegExp(`${facts.direct}\\s*trực tiếp`, 'u')),
+        ).toBeVisible();
+        await expect(
+          pane.getByText(
+            new RegExp(`${facts.descendants.length}\\s*đơn vị bên dưới`, 'u'),
+          ),
+        ).toBeVisible();
+        const issues = pane.getByRole('region', { name: 'Cần xử lý' });
+        const disabledLine = issues
+          .getByRole('listitem')
+          .filter({ hasText: /Tài khoản đã khoá/u });
+        expect(facts.disabled.length).toBeGreaterThan(0);
+        await expect(disabledLine).toContainText(String(facts.disabled.length));
+        if (shots)
+          await page.screenshot({
+            path: `${shots}/organization-overview-${role}-${width}.png`,
+          });
+        // A "Cần xử lý" line leads to the people it counts.
+        await press(disabledLine.getByRole('button'));
+        await expect(page).toHaveURL(/[?&]t=members/u);
+        await expect(page).toHaveURL(/[?&]mpos=disabled/u);
+        await expect(page).toHaveURL(/[?&]msub=1/u);
+        for (const name of facts.disabled)
+          await expect(main.getByText(name).first()).toBeVisible();
+        await page.goto(url(`u=${BRANCH.id}`));
+        await press(
+          issues
+            .getByRole('listitem')
+            .filter({ hasText: /Người chưa có đơn vị/u })
+            .getByRole('button'),
+        );
+        await expect(page).toHaveURL(/[?&]v=nounit/u);
+        for (const name of facts.noUnit)
+          await expect(main.getByText(name).first()).toBeVisible();
+        // A reader sees nobody's address here either.
+        if (role === 'reader')
+          expect(await page.locator('body').innerText()).not.toMatch(/@/u);
+
+        // Đơn vị con: direct sub-units, then every level.
+        await page.goto(url(`u=${DEEP.id}&t=children`));
+        const deep = await branchFacts(page, DEEP.id);
+        const scope = main.getByRole('group', { name: 'Phạm vi' });
+        await expect(
+          scope.getByRole('button', {
+            name: `Trực tiếp ${deep.children.length}`,
+          }),
+        ).toHaveAttribute('aria-pressed', 'true');
+        for (const title of deep.children)
+          await expect(main.getByRole('link', { name: title })).toBeVisible();
+        const nested = deep.descendants.filter(
+          (title) => !deep.children.includes(title),
+        );
+        expect(nested.length).toBeGreaterThan(0);
+        await expect(main.getByRole('link', { name: nested[0]! })).toHaveCount(
+          0,
+        );
+        await press(
+          scope.getByRole('button', {
+            name: `Mọi cấp ${deep.descendants.length}`,
+          }),
+        );
+        await expect(
+          scope.getByRole('button', {
+            name: `Mọi cấp ${deep.descendants.length}`,
+          }),
+        ).toHaveAttribute('aria-pressed', 'true');
+        for (const title of deep.descendants)
+          await expect(main.getByRole('link', { name: title })).toBeVisible();
+        if (shots)
+          await page.screenshot({
+            path: `${shots}/organization-children-${role}-${width}.png`,
+          });
+
+        // Nhận việc: "Đổi cách nhận" opens and Huỷ leaves the way in use as it was; a reader has it off.
+        await page.goto(url(`u=${BRANCH.id}&t=work`));
+        const intake = () =>
+          page.evaluate(
+            async ({ base, id }) =>
+              (await fetch(`${base}/api/work/units/${id}/intake`)).text(),
+            { base: applicationUrl!, id: BRANCH.id },
+          );
+        const intakeBefore = await intake();
+        const change = main.getByRole('button', { name: 'Đổi cách nhận' });
+        if (role === 'reader') await expect(change).toBeDisabled();
+        else {
+          await press(change);
+          const dialog = page.getByRole('dialog', {
+            name: 'Đổi cách nhận việc',
+          });
+          await expect(dialog).toBeVisible();
+          if (shots)
+            await page.screenshot({
+              path: `${shots}/organization-intake-${width}.png`,
+            });
+          await press(dialog.getByRole('button', { name: /^Huỷ$/u }));
+          await expect(dialog).toBeHidden();
+        }
+        expect(await intake()).toBe(intakeBefore);
+
+        // The whole-tree chart: search, highlight, pick; a phone reads it as a list, level by level.
+        await page.goto(url(`u=${BRANCH.id}&v=chart`));
+        if (phone) {
+          await expect(
+            main.getByRole('heading', {
+              name: `Đơn vị bên dưới (${facts.children.length})`,
+            }),
+          ).toBeVisible();
+          await press(
+            main
+              .getByRole('button', {
+                name: new RegExp(`^${facts.children[0]}`, 'u'),
+              })
+              .first(),
+          );
+          // The unit tapped is now the one stood on, last on the path of the levels above.
+          await expect(
+            main
+              .getByRole('navigation', { name: 'Các cấp trên' })
+              .getByText(facts.children[0]!),
+          ).toBeVisible();
+        } else {
+          // Picking a box shows its card (the chart opens around the unit, its sub-units in view).
+          const child = facts.children[0]!;
+          await press(main.getByRole('button', { name: child, exact: true }));
+          await expect(
+            main.getByRole('complementary', { name: `Thẻ đơn vị ${child}` }),
+          ).toBeVisible();
+          const matches = facts.titles.filter(
+            (title, index) =>
+              foldText(title).includes(CHART_SEARCH) ||
+              foldText(facts.codes[index]!).includes(CHART_SEARCH),
+          ).length;
+          // A search walks to its first match, which it picks.
+          await main
+            .getByRole('searchbox', { name: 'Tìm đơn vị trên sơ đồ' })
+            .fill(CHART_SEARCH);
+          await expect(
+            main.getByRole('status').filter({ hasText: /khớp/u }),
+          ).toHaveText(new RegExp(`^1/${matches} đơn vị khớp`, 'u'));
+          await expect(main.locator('[data-current]')).toHaveCount(1);
+          await main
+            .getByRole('searchbox', { name: 'Tìm đơn vị trên sơ đồ' })
+            .fill('');
+          // The live data has no unit without a head; the highlight still marks nothing and goes on the address.
+          await press(
+            main.getByRole('button', { name: /^Chưa có trưởng \d+$/u }),
+          );
+          await expect(page).toHaveURL(/[?&]hl=noHead/u);
+          await press(
+            main.getByRole('button', { name: /^Chưa có trưởng \d+$/u }),
+          );
+        }
+        if (shots)
+          await page.screenshot({
+            path: `${shots}/organization-chart-${role}-${width}.png`,
+          });
+        expect(await fitsTheViewport(page)).toBe(true);
+      });
   });
 }

@@ -132,9 +132,12 @@ export function AddPeopleDialog({
     const timer = window.setTimeout(() => setDebounced(query.trim()), 250);
     return () => window.clearTimeout(timer);
   }, [query]);
+  // An emptied box (a pick clears it) closes the results at once rather than a pause later: the list collapsing to
+  // the hint after the pause moved the centred dialog under the next tap ("Trưởng", "Cũng là thành viên").
+  const searched = query.trim() === '' ? '' : debounced;
   const options = useListData<PeoplePage>(
-    buildListPath('org/people', { q: debounced, limit: 12 }),
-    { active: mode === 'pick' && debounced !== '' },
+    buildListPath('org/people', { q: searched, limit: 12 }),
+    { active: mode === 'pick' && searched !== '' },
   );
 
   // The pasted lines go to the server after a pause; only the last answer counts.
@@ -425,7 +428,7 @@ export function AddPeopleDialog({
                 }
                 onChange={(event) => setQuery(event.target.value)}
               />
-              {debounced ? (
+              {searched ? (
                 <ul
                   aria-label={t('org.add.results')}
                   className='flex max-h-56 flex-col overflow-y-auto rounded-lg border p-1'
@@ -470,7 +473,7 @@ export function AddPeopleDialog({
                             <span className='min-w-0 flex-1 truncate'>
                               <SearchHighlight
                                 text={person.name}
-                                query={debounced}
+                                query={searched}
                               />
                             </span>
                             <span className='shrink-0 truncate text-xs text-muted-foreground'>

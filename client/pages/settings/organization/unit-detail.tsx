@@ -200,6 +200,8 @@ export function UnitDetail({
           key={unit.id}
           unitId={unit.id}
           canEdit={canEdit}
+          // The block's colour, as the header's tile: the overview alone knows only a top-level unit's stored one.
+          tone={tone}
           onGo={onGo}
           onSelect={onSelect}
           onPerson={(userId) => onPerson({ id: userId })}
