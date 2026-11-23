@@ -405,6 +405,8 @@ const permissionAdmin = {
     add: 'Add recipients',
     addCount_one: 'Add {{count}} person',
     addCount_other: 'Add {{count}} people',
+    alreadyHeld:
+      '{{names}} already held {{role}}; left as they were, with their units.',
     addTitle: 'Add recipients: {{role}}',
     addDescription: 'Pick people and, if needed, the units they hold it at.',
     people: 'People',

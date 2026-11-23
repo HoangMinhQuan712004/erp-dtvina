@@ -13,6 +13,8 @@ export interface UndoableChange {
   readonly undo: () => Promise<void>;
   /** The toast after the change, for instance "Đã gán Kế toán cho Lan". */
   readonly title: string;
+  /** A second line of that toast, such as who was left as they were. */
+  readonly description?: string;
   /** The toast after Hoàn tác. */
   readonly undone: string;
   /** Reloads what shows the assignments; runs after the change and again after Hoàn tác. */
@@ -34,6 +36,7 @@ export function useUndoableChange(): (change: UndoableChange) => Promise<void> {
         id,
         type: 'success',
         title: change.title,
+        description: change.description,
         action: {
           label: t('permissionAdmin.assign.undo'),
           onClick: () => {

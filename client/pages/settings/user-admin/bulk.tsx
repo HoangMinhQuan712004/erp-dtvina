@@ -397,9 +397,13 @@ export function BulkRoleDialog({
     field: 'add' | 'remove',
     ids: string[],
     unitsOf: (id: string) => readonly string[] = () => [],
-  ) => {
-    for (const part of chunk(ids, 500))
-      await api.request({
+  ): Promise<Set<string>> => {
+    // Who already held the role when an `add` ran: the server leaves them as they are, never at every unit.
+    const held = new Set<string>();
+    for (const part of chunk(ids, 500)) {
+      const answer = await api.request<{
+        data?: { alreadyHeld?: readonly string[] };
+      }>({
         path: `erp/permissions/roles/${encodeURIComponent(key)}/users`,
         method: 'POST',
         json: {
@@ -409,6 +413,9 @@ export function BulkRoleDialog({
               : part,
         },
       });
+      for (const id of answer?.data?.alreadyHeld ?? []) held.add(id);
+    }
+    return held;
   };
   const save = async () => {
     if (!role || !people) return;
@@ -443,12 +450,17 @@ export function BulkRoleDialog({
         close(false);
         return;
       }
+      // Hoàn tác of an add takes back only the people that save gave the role to, not someone given it meanwhile.
+      let created = moved;
       await change({
-        apply: () => send(role, mode, moved, () => picked),
-        undo: () =>
-          mode === 'add'
-            ? send(role, 'remove', moved)
-            : send(role, 'add', moved, (id) => heldAt.get(id) ?? []),
+        apply: async () => {
+          const held = await send(role, mode, moved, () => picked);
+          created = moved.filter((id) => !held.has(id));
+        },
+        undo: async () => {
+          if (mode === 'add') await send(role, 'remove', created);
+          else await send(role, 'add', moved, (id) => heldAt.get(id) ?? []);
+        },
         title: t(
           mode === 'add'
             ? 'userAdmin.bulk.roleAdded'

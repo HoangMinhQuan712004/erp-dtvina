@@ -594,6 +594,49 @@ it('adds several people at chosen units in one save, and Undo takes them all bac
   expect(posts()[1].json).toEqual({ remove: ['chi', 'dung'] });
 });
 
+it('takes back only the people the save added when someone gave the role to one of them meanwhile', async () => {
+  const user = userEvent.setup();
+  const calls = await renderPage((call) =>
+    call.method === 'POST' &&
+    call.path === 'erp/permissions/roles/sales/users' &&
+    (call.json as { add?: unknown }).add
+      ? // Chi was given the role from another tab after this page read its list: the server leaves Chi as is.
+        { data: { ...ASSIGNMENTS, alreadyHeld: ['chi'] } }
+      : recipientsAnswer(call, LOCKED_EVERYONE),
+  );
+  await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
+  const add = await screen.findByRole('button', { name: words.recipients.add });
+  await waitFor(() => expect(add).toBeEnabled());
+  await user.click(add);
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Add recipients: Sales',
+  });
+  await user.click(
+    within(dialog).getByRole('combobox', { name: words.recipients.people }),
+  );
+  await user.click(await screen.findByRole('option', { name: /^Chi/u }));
+  await user.click(screen.getByRole('option', { name: /^Dũng/u }));
+  await user.keyboard('{Escape}');
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Add 2 people' }),
+  );
+  expect(await screen.findByText('Gave Sales to Dũng')).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      'Chi already held Sales; left as they were, with their units.',
+    ),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Undo' }));
+  const posts = () =>
+    calls.filter(
+      (call) =>
+        call.method === 'POST' &&
+        call.path === 'erp/permissions/roles/sales/users',
+    );
+  await waitFor(() => expect(posts()).toHaveLength(2));
+  expect(posts()[1].json).toEqual({ remove: ['dung'] });
+});
+
 it('takes a person off the role and gives it back at the same units from Undo', async () => {
   const user = userEvent.setup();
   const calls = await renderPage((call) =>

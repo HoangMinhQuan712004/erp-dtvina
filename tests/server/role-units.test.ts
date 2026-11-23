@@ -1169,6 +1169,74 @@ test("saving one person's units at once from two tabs writes one after the other
   ).toBe(200);
 });
 
+test('adding from a list read before another save never widens a holding to every unit', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { as, ids } = await world(app, testApp, database);
+  type Answer = {
+    data: {
+      users: { id: string; units: { id: string }[] }[];
+      alreadyHeld: string[];
+    };
+  };
+  const unitsOf = (answer: Answer, userId: string) =>
+    answer.data.users
+      .find((user) => user.id === userId)
+      ?.units.map((unit) => unit.id);
+  const lanRows = async () => {
+    const response = await as.quan!.fetch(
+      '/erp/permissions/log?role=acct&kind=recipients&pageSize=200',
+    );
+    expect(response.status).toBe(200);
+    return (await json<{ data: { objectId: string }[] }>(response)).data.filter(
+      (row) => row.objectId === ids.lan,
+    ).length;
+  };
+  // Someone gives Lan the role at Phòng A after the page read a list without her; the page then adds her and Bình.
+  await setUnits(as.quan!, 'acct', ids.lan!, ['pa']);
+  const before = await lanRows();
+  const added = await as.quan!.fetch(
+    '/erp/permissions/roles/acct/users',
+    send({
+      add: [
+        { userId: ids.lan!, units: [] },
+        { userId: ids.binh!, units: [] },
+      ],
+    }),
+  );
+  expect(added.status).toBe(200);
+  const answer = await json<Answer>(added);
+  // Lan keeps Phòng A and is named as already holding it; only Bình is new, at every unit.
+  expect(answer.data.alreadyHeld).toEqual([ids.lan]);
+  expect(unitsOf(answer, ids.lan!)).toEqual(['pa']);
+  expect(unitsOf(answer, ids.binh!)).toEqual([]);
+  // Nothing changed for Lan, so no trail row names her.
+  expect(await lanRows()).toBe(before);
+
+  // At the same moment from two tabs: whichever comes first, Lan ends at Phòng C, never at every unit.
+  await as.quan!.fetch(
+    `/erp/permissions/roles/acct/users/${ids.lan}`,
+    send(undefined, 'DELETE'),
+  );
+  const both = await Promise.all([
+    as.quan!.fetch(
+      `/erp/permissions/roles/acct/users/${ids.lan}`,
+      send({ units: ['pc'] }, 'PUT'),
+    ),
+    as.quan!.fetch(
+      '/erp/permissions/roles/acct/users',
+      send({ add: [{ userId: ids.lan!, units: [] }] }),
+    ),
+  ]);
+  expect(both.map((response) => response.status)).toEqual([200, 200]);
+  const read = await json<Answer>(
+    await as.quan!.fetch('/erp/permissions/roles/acct/assignments'),
+  );
+  expect(unitsOf(read, ids.lan!)).toEqual(['pc']);
+});
+
 test('a matrix draft opened before the first units still saves; a real change meanwhile still conflicts', async ({
   app,
   testApp,

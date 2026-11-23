@@ -29,25 +29,37 @@ const services = (app: ClientApplication) =>
   );
 
 /** Closes the dialog when it says so, as the Users list does, so the Undo toast is reachable. */
-function Harness({ people }: { readonly people: readonly BulkPerson[] }) {
+function Harness({
+  people,
+  mode,
+}: {
+  readonly people: readonly BulkPerson[];
+  readonly mode: 'add' | 'remove';
+}) {
   const [open, setOpen] = useState(true);
   return (
     <BulkRoleDialog
-      mode='remove'
+      mode={mode}
       people={open ? people : undefined}
       onClose={() => setOpen(false)}
     />
   );
 }
 
-async function render(refuse?: string) {
+async function render(
+  refuse?: string,
+  mode: 'add' | 'remove' = 'remove',
+  alreadyHeld: readonly string[] = [],
+) {
   const calls: ApiCall[] = [];
   await renderWithApp(
     <Harness
+      mode={mode}
       people={[
         { id: 'lan', name: 'Lan' },
         { id: 'minh', name: 'Minh' },
         { id: 'hoa', name: 'Hoa' },
+        ...(mode === 'add' ? [{ id: 'tuan', name: 'Tuấn' }] : []),
       ]}
     />,
     {
@@ -92,6 +104,9 @@ async function render(refuse?: string) {
               deputies: false,
             },
           };
+        if (call.path === 'erp/permissions/units') return { data: [] };
+        if (call.method === 'POST' && (call.json as { add?: unknown }).add)
+          return { data: { alreadyHeld } };
         return { data: {} };
       }),
     },
@@ -141,4 +156,31 @@ it('explains a refusal to take a role from a system administrator', async () => 
       'Only a system administrator can change a system administrator account.',
     ),
   ).toBeInTheDocument();
+});
+
+it('takes back on Undo only the people an add gave the role to, not one given it meanwhile', async () => {
+  const user = userEvent.setup();
+  // Hoa and Tuấn lacked the role when the dialog read it; Hoa was given it from another tab before the save.
+  const calls = await render(undefined, 'add', ['hoa']);
+  await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+  await user.click(await screen.findByRole('option', { name: 'Sales' }));
+  await user.click(screen.getByRole('button', { name: 'Assign to 4 people' }));
+  const posts = () =>
+    calls.filter(
+      (call) =>
+        call.method === 'POST' &&
+        call.path === 'erp/permissions/roles/sales/users',
+    );
+  await waitFor(() => expect(posts()).toHaveLength(1));
+  expect(posts()[0]).toMatchObject({
+    json: {
+      add: [
+        { userId: 'hoa', units: [] },
+        { userId: 'tuan', units: [] },
+      ],
+    },
+  });
+  await user.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(posts()).toHaveLength(2));
+  expect(posts()[1]).toMatchObject({ json: { remove: ['tuan'] } });
 });

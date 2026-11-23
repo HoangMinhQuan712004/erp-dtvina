@@ -403,6 +403,8 @@ const permissionAdmin = {
     add: 'Thêm người nhận',
     addCount_one: 'Thêm {{count}} người',
     addCount_other: 'Thêm {{count}} người',
+    alreadyHeld:
+      '{{names}} đã giữ {{role}} từ trước; giữ nguyên, kể cả đơn vị.',
     addTitle: 'Thêm người nhận: {{role}}',
     addDescription: 'Chọn người và, nếu cần, đơn vị nhận vai trò tại đó.',
     people: 'Người',

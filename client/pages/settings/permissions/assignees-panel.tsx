@@ -1,4 +1,4 @@
-import { useApiClient } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { PaginationState } from '@tanstack/react-table';
@@ -93,6 +93,7 @@ export function AssigneesPanel({
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
+  const toaster = useToaster();
   const change = useUndoableChange();
   const request = useSettingsData<{ data: RoleAssignments }>(
     `${rolePath(roleKey)}/assignments`,
@@ -351,19 +352,46 @@ export function AssigneesPanel({
           unitScoped={Boolean(loaded.unitScoped)}
           onClose={() => setAdding(false)}
           onAdd={async (picked, units) => {
-            const ids = picked.map((person) => person.id);
-            const names = picked.map((person) => person.name).join(', ');
-            const unitIds = units.map((unit) => unit.id);
             setError(undefined);
+            // The server gives the role only to those who lack it now, whatever the list read earlier said, and names
+            // the rest in `alreadyHeld`, left as they are: Hoàn tác takes back only the people this save added.
+            const result = await api.request<{
+              data: RoleAssignments & { alreadyHeld?: readonly string[] };
+            }>({
+              path: `${rolePath(roleKey)}/users`,
+              method: 'POST',
+              json: {
+                add: picked.map((person) => ({
+                  userId: person.id,
+                  units: units.map((unit) => unit.id),
+                })),
+              },
+            });
+            if (Array.isArray(result?.data?.users)) keep(result.data);
+            const held = new Set(result?.data?.alreadyHeld ?? []);
+            const added = picked.filter((person) => !held.has(person.id));
+            const kept = picked.filter((person) => held.has(person.id));
+            const keptNote = kept.length
+              ? t('permissionAdmin.recipients.alreadyHeld', {
+                  role: roleName,
+                  names: kept.map((person) => person.name).join(', '),
+                })
+              : undefined;
+            if (!added.length) {
+              done();
+              toaster.show({ type: 'success', title: keptNote ?? '' });
+              return;
+            }
+            const names = added.map((person) => person.name).join(', ');
             await change({
-              apply: people({
-                add: ids.map((userId) => ({ userId, units: unitIds })),
-              }),
-              undo: people({ remove: ids }),
+              // Already saved above; the shared Hoàn tác toast only reverses it.
+              apply: async () => {},
+              undo: people({ remove: added.map((person) => person.id) }),
               title: t('permissionAdmin.assign.added', {
                 role: roleName,
                 name: names,
               }),
+              description: keptNote,
               undone: t('permissionAdmin.assign.addUndone', {
                 role: roleName,
                 name: names,

@@ -1533,12 +1533,15 @@ export class PermissionAdminService {
   }
 
   /**
-   * Gives a role to people, takes it from them, or changes the units it is held at, leaving its units and positions as
-   * they are, all in one transaction (UX review F2; access-redesign.md, "Gán vai trò tại đơn vị"). An item of `add`
-   * with `units` sets them (empty: every unit), also for a person who already holds the role; one without keeps what a
-   * holder has and gives a newcomer every unit. Each person added, removed or whose units change leaves one trail row
-   * on the person, linked to the role: `permission.assign` (with `units` when held at units), `permission.unassign`
-   * (with the units it had), or `permission.assign` with `units: {from, to}` for a change of units alone.
+   * Gives a role to people or takes it from them, leaving its units and positions as they are, all in one transaction
+   * (UX review F2; access-redesign.md, "Gán vai trò tại đơn vị"). An item of `add` gives a newcomer the role at its
+   * `units` (empty or left out: every unit). A person who already holds the role is left exactly as they are and
+   * named in `alreadyHeld`: what the caller read may be older than a save made meanwhile, and "every unit" from a
+   * stale list must never widen a holding someone limited to a unit (review 2026-11-24). Changing the units of a
+   * holder is `setUserRoleUnits` (`PUT …/users/:userId`), the one caller that passes `setHolderUnits`. Each person
+   * added, removed or whose units change leaves one trail row on the person, linked to the role: `permission.assign`
+   * (with `units` when held at units), `permission.unassign` (with the units it had), or `permission.assign` with
+   * `units: {from, to}` for a change of units alone.
    */
   async changeUserRoles(
     actor: PermissionActor,
@@ -1549,7 +1552,8 @@ export class PermissionAdminService {
       )[];
       readonly remove?: readonly string[];
     },
-  ): Promise<RoleAssignments> {
+    options: { readonly setHolderUnits?: boolean } = {},
+  ): Promise<RoleAssignments & { readonly alreadyHeld: readonly string[] }> {
     const set = await this.setOf(key);
     const protection = this.sets.protection(key);
     const snapshot = await this.organization().snapshot();
@@ -1597,6 +1601,7 @@ export class PermissionAdminService {
       ...new Set([...wanted.keys(), ...removing]),
     ]);
     const touched = new Set<string>();
+    let alreadyHeld: string[] = [];
     try {
       await this.database.connection().transaction(async (tx) => {
         // What is changed is read after any other change of this role committed: two saves of one person's units
@@ -1615,14 +1620,18 @@ export class PermissionAdminService {
         );
         const added = [...wanted.keys()].filter((id) => !current.has(id));
         const removed = [...removing].filter((id) => current.has(id));
+        if (!options.setHolderUnits)
+          alreadyHeld = [...wanted.keys()].filter((id) => current.has(id));
         const sameUnits = (a: readonly string[], b: readonly string[]) =>
           a.length === b.length && a.every((id) => b.includes(id));
-        const changedUnits = [...wanted.entries()].filter(
-          ([id, units]) =>
-            current.has(id) &&
-            units !== undefined &&
-            !sameUnits(units, limits.get(id) ?? []),
-        );
+        const changedUnits = options.setHolderUnits
+          ? [...wanted.entries()].filter(
+              ([id, units]) =>
+                current.has(id) &&
+                units !== undefined &&
+                !sameUnits(units, limits.get(id) ?? []),
+            )
+          : [];
         if (!added.length && !removed.length && !changedUnits.length) return;
         if (added.length || removed.length)
           this.assertMayChangeHolders(actor, key);
@@ -1697,7 +1706,7 @@ export class PermissionAdminService {
       await this.sets
         .notifyAssignmentsChanged({ type: 'user', id })
         .catch(() => undefined);
-    return this.assignments(key);
+    return { ...(await this.assignments(key)), alreadyHeld };
   }
 
   /**
@@ -1779,7 +1788,12 @@ export class PermissionAdminService {
     userId: string,
     units: readonly string[],
   ): Promise<UserRoleUnits> {
-    await this.changeUserRoles(actor, key, { add: [{ userId, units }] });
+    await this.changeUserRoles(
+      actor,
+      key,
+      { add: [{ userId, units }] },
+      { setHolderUnits: true },
+    );
     return this.userRoleUnits(key, userId);
   }
 

@@ -386,6 +386,7 @@ const permissionAdmin = {
     add: '添加获得者',
     addCount_one: '添加 {{count}} 人',
     addCount_other: '添加 {{count}} 人',
+    alreadyHeld: '{{names}} 已拥有{{role}}，保持不变，所在单位也不变。',
     addTitle: '添加获得者：{{role}}',
     addDescription: '选择人员，需要时再选择其所在部门。',
     people: '人员',
