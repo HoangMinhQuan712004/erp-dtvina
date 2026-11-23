@@ -104,7 +104,22 @@ export function fixtureOverview(unitId: string): UnitOverviewData {
           .length,
       })),
     },
-    recent: [],
+    recent: [
+      ['org.unitUpdate', 'Sửa thông tin'],
+      ['org.memberAdd', 'Thêm người'],
+      ['org.headSet', 'Đặt trưởng'],
+    ].map(([action, label], index) => ({
+      id: `${unitId}-r${index}`,
+      occurredAt: new Date(
+        Date.UTC(2026, 10, 23 - index, 2 + index),
+      ).toISOString(),
+      actorId: 'u-admin',
+      actorName: 'Tạ Thị Hoa',
+      action: action as string,
+      objectType: 'unit',
+      objectId: unitId,
+      objectLabel: `${unit?.title ?? unitId} (${label})`,
+    })),
   };
 }
 

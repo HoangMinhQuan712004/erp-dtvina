@@ -107,3 +107,39 @@ export function sampleLine(issue: OverviewIssue): {
   );
   return { names, more: Math.max(0, issue.count - names.length) };
 }
+
+/** Where a line of Tổng quan leads (organization-ui.md, mục 5 "Tab Tổng quan", the table "Bấm vào thì tới"). */
+export type OverviewGo =
+  | {
+      readonly tab: 'children';
+      readonly filter: 'noHead' | 'empty' | 'noDisp' | 'noRecv' | 'archSteps';
+    }
+  | {
+      readonly tab: 'members';
+      readonly position: 'lead' | 'disabled';
+      readonly subtree: boolean;
+    }
+  | { readonly noUnit: true }
+  | { readonly chart: 'noHead' | 'empty' };
+
+/** Where an issue's line leads; a unit with nothing below opens its members' seats instead of an empty table. */
+export function issueTarget(
+  key: OverviewIssueKey,
+  hasUnitsBelow: boolean,
+): OverviewGo {
+  if (key === 'disabledMembers')
+    return { tab: 'members', position: 'disabled', subtree: hasUnitsBelow };
+  if (key === 'noUnit') return { noUnit: true };
+  if (!hasUnitsBelow)
+    return { tab: 'members', position: 'lead', subtree: false };
+  const filter = (
+    {
+      noHead: 'noHead',
+      empty: 'empty',
+      noDispatcher: 'noDisp',
+      noReceiver: 'noRecv',
+      archivedSteps: 'archSteps',
+    } as const
+  )[key];
+  return { tab: 'children', filter };
+}

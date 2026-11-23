@@ -1,0 +1,302 @@
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
+import {
+  AuthorizationClient,
+  authorizationClientToken,
+} from '@nocobase/app-plugin-authorization/client';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  UnitOverview,
+  type OverviewGo,
+} from '../../client/pages/settings/organization/overview/index.js';
+import type { UnitOverviewData } from '../../client/pages/settings/organization/overview/model.js';
+import enUS from '../../client/locales/en-US.js';
+
+/** Tab Tổng quan (organization-ui.md, mục 5): seven issues, the zeros hidden, each line leading where it is fixed. */
+const namespace = '@nocobase/org-overview-test';
+const namespaces = {
+  [namespace]: { 'en-US': async () => ({ default: enUS }) },
+};
+const services = (app: ClientApplication) =>
+  app.container.instance(
+    authorizationClientToken,
+    new AuthorizationClient(app.container.resolve(apiClientToken)),
+  );
+
+const person = (id: string, name: string) => ({ id, name, disabled: false });
+
+function overview(overrides: Partial<UnitOverviewData> = {}): UnitOverviewData {
+  return {
+    unitId: 'sales',
+    counts: {
+      people: 120,
+      direct: 8,
+      secondary: 2,
+      units: 14,
+      depth: 3,
+      archived: 1,
+    },
+    issues: [
+      {
+        key: 'noHead',
+        count: 5,
+        samples: [
+          { id: 'n', title: 'North' },
+          { id: 's', title: 'South' },
+          { id: 'e', title: 'East' },
+        ],
+      },
+      { key: 'empty', count: 0, samples: [] },
+      { key: 'noDispatcher', count: 1, samples: [{ id: 's', title: 'South' }] },
+      { key: 'noReceiver', count: 0, samples: [] },
+      { key: 'archivedSteps', count: 0, samples: [] },
+      {
+        key: 'disabledMembers',
+        count: 2,
+        samples: [
+          { userId: 'u1', name: 'Lan' },
+          { userId: 'u2', name: 'Minh' },
+        ],
+      },
+      { key: 'noUnit', count: 3, samples: [{ userId: 'u3', name: 'Hoa' }] },
+    ],
+    lead: {
+      head: { ...person('h', 'Head Person'), isMember: false, jobTitle: null },
+      deputies: [
+        { ...person('d1', 'Deputy 1'), isMember: true },
+        { ...person('d2', 'Deputy 2'), isMember: true },
+        { ...person('d3', 'Deputy 3'), isMember: true },
+        { ...person('d4', 'Deputy 4'), isMember: true },
+        { ...person('d5', 'Deputy 5'), isMember: true },
+      ],
+      dispatchers: [person('x', 'Added Dispatcher')],
+      intake: { mode: 'dispatch', assignee: null, autoMode: null },
+      steps: 2,
+    },
+    children: {
+      total: 14,
+      items: Array.from({ length: 12 }, (_, index) => ({
+        id: `c${index}`,
+        title: `Child ${index}`,
+        tone: null,
+        active: true,
+        effective: true,
+        head: index === 0 ? null : person(`ch${index}`, `Chief ${index}`),
+        subtreeMemberCount: 10 + index,
+        childCount: 0,
+      })),
+    },
+    recent: [
+      {
+        id: 'a1',
+        occurredAt: '2026-11-20T08:15:00.000Z',
+        actorId: 'admin',
+        actorName: 'Admin',
+        action: 'org.unitUpdate',
+        objectType: 'unit',
+        objectId: 'sales',
+        objectLabel: 'Sales',
+      },
+    ],
+    ...overrides,
+  };
+}
+
+async function render(
+  data: UnitOverviewData,
+  options: { readonly canReadTrail?: boolean } = {},
+) {
+  const onGo = vi.fn<(go: OverviewGo) => void>();
+  const onSelect = vi.fn();
+  const onPerson = vi.fn();
+  const calls: ApiCall[] = [];
+  await renderWithApp(
+    <UnitOverview
+      unitId='sales'
+      canEdit
+      onGo={onGo}
+      onSelect={onSelect}
+      onPerson={onPerson}
+    />,
+    {
+      namespace,
+      namespaces,
+      services,
+      fetch: answerApi((call) => {
+        calls.push(call);
+        if (call.path === 'org/units/sales/overview') return { data };
+        if (call.path === 'authorization/permissions')
+          return {
+            data: {
+              unrestricted: false,
+              permissions: options.canReadTrail
+                ? [
+                    {
+                      resource: { type: 'settings', id: 'audit.events' },
+                      actions: ['read'],
+                    },
+                  ]
+                : [],
+            },
+          };
+        return new Response(null, { status: 404 });
+      }),
+    },
+  );
+  await screen.findByRole('region', { name: 'Needs attention' });
+  return { onGo, onSelect, onPerson, calls };
+}
+
+const issueLines = () =>
+  within(screen.getByRole('region', { name: 'Needs attention' })).getAllByRole(
+    'listitem',
+  );
+
+describe('UnitOverview', () => {
+  it('reads the branch in one call and writes its figures in one line', async () => {
+    const { calls } = await render(overview());
+    expect(
+      calls.filter((call) => call.path.startsWith('org/')).map((c) => c.path),
+    ).toEqual(['org/units/sales/overview']);
+    const figures = screen.getByLabelText('Figures of the branch');
+    expect(figures.textContent).toBe(
+      '120people in the branch8direct, 2 also elsewhere14units below, 3 levels deep1archived',
+    );
+  });
+
+  it('hides the issues at 0 and names three samples with how many more', async () => {
+    await render(overview());
+    const lines = issueLines();
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'Units without a headNorth, South, East, +25',
+      expect.stringMatching(/^.+South1$/u),
+      'Disabled accounts still membersLan, Minh2',
+      expect.stringMatching(/^.+Hoa, \+23$/u),
+    ]);
+  });
+
+  it('leads each line where it is fixed, and the two unit issues to the chart', async () => {
+    const user = userEvent.setup();
+    const { onGo } = await render(overview());
+    const [noHead, noDispatcher, disabled, noUnit] = issueLines();
+    await user.click(within(noHead!).getAllByRole('button')[0]!);
+    await user.click(within(noDispatcher!).getAllByRole('button')[0]!);
+    await user.click(within(disabled!).getAllByRole('button')[0]!);
+    await user.click(within(noUnit!).getAllByRole('button')[0]!);
+    await user.click(
+      within(noHead!).getByRole('button', {
+        name: 'Highlight on the chart: Units without a head',
+      }),
+    );
+    expect(onGo.mock.calls.map(([go]) => go)).toEqual([
+      { tab: 'children', filter: 'noHead' },
+      { tab: 'children', filter: 'noDisp' },
+      { tab: 'members', position: 'disabled', subtree: true },
+      { noUnit: true },
+      { chart: 'noHead' },
+    ]);
+    // Only the two issues the chart can show have its button.
+    expect(within(noDispatcher!).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('opens the seats of a unit with nothing below rather than an empty table', async () => {
+    const user = userEvent.setup();
+    const { onGo } = await render(
+      overview({
+        counts: {
+          people: 4,
+          direct: 4,
+          secondary: 0,
+          units: 0,
+          depth: 0,
+          archived: 0,
+        },
+        children: { total: 0, items: [] },
+      }),
+    );
+    expect(screen.getByLabelText('Figures of the branch').textContent).toBe(
+      '4people',
+    );
+    await user.click(within(issueLines()[0]!).getAllByRole('button')[0]!);
+    expect(onGo).toHaveBeenCalledWith({
+      tab: 'members',
+      position: 'lead',
+      subtree: false,
+    });
+    expect(
+      screen.queryByRole('region', { name: 'Direct sub-units' }),
+    ).toBeNull();
+  });
+
+  it('says so when nothing needs attention', async () => {
+    await render(
+      overview({
+        issues: overview().issues.map((issue) => ({
+          ...issue,
+          count: 0,
+          samples: [],
+        })),
+      }),
+    );
+    expect(
+      screen.getByText('Nothing needs attention in this branch.'),
+    ).toBeTruthy();
+  });
+
+  it('shows who is in charge, four people a line and the rest in Members', async () => {
+    const user = userEvent.setup();
+    const { onGo, onPerson } = await render(overview());
+    const lead = screen.getByRole('region', { name: 'People in charge' });
+    expect(within(lead).getByText('not a member')).toBeTruthy();
+    expect(within(lead).queryByText('Deputy 5')).toBeNull();
+    await user.click(within(lead).getByRole('button', { name: '+1' }));
+    expect(onGo).toHaveBeenCalledWith({
+      tab: 'members',
+      position: 'lead',
+      subtree: false,
+    });
+    await user.click(within(lead).getByRole('button', { name: 'Head Person' }));
+    expect(onPerson).toHaveBeenCalledWith('h');
+    expect(within(lead).getByText('2 steps send work here')).toBeTruthy();
+  });
+
+  it('lists twelve direct sub-units, opens one, and points to the tab for the rest', async () => {
+    const user = userEvent.setup();
+    const { onSelect } = await render(overview());
+    const children = screen.getByRole('region', { name: 'Direct sub-units' });
+    expect(within(children).getAllByRole('listitem')).toHaveLength(12);
+    expect(within(children).getByLabelText('No head')).toBeTruthy();
+    expect(
+      within(children).getByText('2 more units, see the Sub-units tab.'),
+    ).toBeTruthy();
+    await user.click(
+      within(children).getByRole('button', { name: /Child 3/u }),
+    );
+    expect(onSelect).toHaveBeenCalledWith('c3');
+  });
+
+  it('links the recent changes to the trail filtered by module, for a viewer who may read it', async () => {
+    await render(overview(), { canReadTrail: true });
+    const recent = screen.getByRole('region', { name: 'Recent changes' });
+    expect(within(recent).getByText('Admin')).toBeTruthy();
+    const link = await within(recent).findByRole('link', {
+      name: 'Open the audit trail',
+    });
+    expect(link.getAttribute('href')).toMatch(
+      /\/settings\/audit\/events\?module=organization$/u,
+    );
+  });
+
+  it('leaves the trail link out for a viewer who may not read it', async () => {
+    await render(overview());
+    const recent = screen.getByRole('region', { name: 'Recent changes' });
+    expect(within(recent).queryByRole('link')).toBeNull();
+  });
+});
