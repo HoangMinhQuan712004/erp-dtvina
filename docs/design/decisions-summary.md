@@ -59,9 +59,11 @@ transaction của thao tác. Thiết kế ở [audit.md](audit.md), quy tắc ch
 [.agents/rules/audit.md](../../.agents/rules/audit.md).
 
 - **Khác thiết kế (đáng xem nhất phần này):** đăng nhập, đăng xuất, mật khẩu, tạo sửa người dùng qua API gốc của plugin
-  và API key do plugin trả lời, app không chen vào transaction của plugin được. Các dòng đó ghi bằng middleware chạy
-  sau khi plugin trả lời thành công, nên nếu ghi nhật ký lỗi thì thay đổi vẫn đã lưu (lỗi ghi vào log). Các đường quản
-  trị của app (phân quyền, tổ chức, đánh số, quy trình, xoá người dùng) thì ghi cùng transaction.
+  và API key do plugin trả lời, app không chen vào transaction của plugin được. Các dòng đó đi qua hộp chờ
+  `auditOutbox`: trước khi plugin chạy app ghi một dòng chờ, plugin trả lời xong thì ghi dòng thật và xoá dòng chờ trong
+  một transaction; ghi lỗi thì việc quét mỗi phút chuyển dòng chờ vào nhật ký. Không ghi được dòng chờ thì thao tác quản
+  trị và đổi mật khẩu bị từ chối 503 trước khi plugin chạy (mục 1 của "Cần anh/chị xem lại"). Các đường quản trị của
+  app (phân quyền, tổ chức, đánh số, quy trình, xoá người dùng) thì ghi cùng transaction.
 - Không chia bảng theo tháng: Collection Builder không có DDL chia bảng, và index đủ nhanh trên 1 triệu dòng.
 - **Tự chốt:** IP chỉ đọc `X-Forwarded-For` khi kết nối đến từ proxy trong `TRUSTED_PROXIES`. Bản chạy thật sau Nginx
   phải khai biến này, nếu không mọi dòng mang IP của Nginx. User-Agent tách bằng bộ tách tự viết, giữ chuỗi gốc.
@@ -321,8 +323,9 @@ quyết định ở [build-decisions.md](build-decisions.md) các mục "Giai đ
   gửi lại khi lỗi. Người được nhắc mà không xem được bản ghi thì không được báo.
 - Hoạt động chỉ hiện dòng thành công và che nhóm thông tin theo vai trò, kể cả với người duyệt (họ thấy đủ nhóm trên
   chứng từ nhưng không ở Hoạt động).
-- Tệp đính kèm: một collection chung, route riêng có kiểm quyền thay cho route công khai của plugin File; chặn tệp chạy
-  được kể cả khi đổi đuôi; **Tự chốt:** cho phép XML (hoá đơn điện tử) và tệp Office có macro; 20 MiB mỗi tệp, 100 tệp
+- Tệp đính kèm: một collection chung, route riêng có kiểm quyền thay cho route công khai của plugin File; chỉ nhận
+  danh sách cho phép, chặn XML, SVG, HTML, script, chương trình và mọi tệp Office có macro, kể cả khi đổi đuôi (mục 9
+  của "Cần anh/chị xem lại"; bản đầu tự chốt cho phép XML và macro, đã bỏ ngày 2026-11-22); 20 MiB mỗi tệp, 100 tệp
   mỗi bản ghi; chỉ sửa được khi bản ghi còn sửa được.
 - Việc lập tiếp chưa xong hiện kèm chỗ của việc ("Lập B: đang ở Tổ 1, chờ chia"), lấy trong cùng lần gọi của trang.
   Hoạt động có câu riêng cho các bước phân việc.
@@ -330,7 +333,8 @@ quyết định ở [build-decisions.md](build-decisions.md) các mục "Giai đ
   tải.
 - Hai migration cùng mốc `202611221000` (Excel và bình luận) được giữ nguyên vì đã chạy trên database dev; thứ tự vẫn xác
   định theo tên tệp và có test giữ thứ tự.
-- Chưa làm: xoá tệp khi xoá bản ghi, dọn tệp mồ côi, quét virus, sửa bình luận, tự tải thêm tới bình luận được nhắc khi
+- Xoá chứng từ thì xoá dòng tệp cùng transaction và xoá tệp trong kho sau commit (đã làm 2026-11-22, mục 9).
+- Chưa làm: dọn tệp mồ côi, quét virus, sửa bình luận, tự tải thêm tới bình luận được nhắc khi
   nó cũ, menu "Thao tác ▾" khi có nhiều bước chính.
 
 ## Nhập và xuất Excel

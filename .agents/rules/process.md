@@ -37,8 +37,9 @@ resolved from `client/locales/*.ts` in the `erp2` namespace. A new action on it 
 
 ## The type's migration
 
-A document table needs, besides the columns of [documents.md](documents.md): `statusChangedAt` (`datetimeTz`,
-nullable), `processDefinition` (`string(100)`, nullable), and per execution part `progress<Part>` (`decimal(7, 2)`,
+A document table needs, besides the columns of [documents.md](documents.md): `paramVersionId` (`string(64)`,
+nullable), `lifecycleVersion` (`integer`, nullable), `statusChangedAt` (`datetimeTz`, nullable), `processDefinition`
+(`string(100)`, nullable), and per execution part `progress<Part>` (`decimal(7, 2)`,
 nullable, with an index, since the list filters and sorts by it). A line table that is copied or tracked needs
 `sort` (`integer`, nullable). The lifecycle tables and `processParameterVersions` come from
 `202611211800_create_process`; do not create them again.

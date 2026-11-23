@@ -23,7 +23,7 @@ Build your own components by composing these primitives, and put them in `client
 
 ## UI Library items
 
-`PageContainer`, `PageHeader`, `RouteDialog`, `RouteDrawer`, `RouteChildPage` and `useRouteOverlay` in `client/components/` come from the NocoBase UI Library, as do the authentication blocks in `client/extensions/nocobase-auth-forms/`, `nocobase-auth-methods/`, `nocobase-auth-split-layout/` and `nocobase-device-approval/` that `client/pages/auth/` composes, and the inbox block in `client/extensions/nocobase-inbox/` that `client/pages/inbox.tsx` renders on `/inbox`; like the rest of the source, they belong to the application. `yes n | pnpm exec shadcn add @nocobase/<item>` adds another item from the library: a single component lands in `client/components/`, a complete feature in `client/extensions/nocobase-<item>/`. A date field and a list's `DataTable` are the application's own components: compose `DatePicker` in `client/components/date-picker.tsx` from the `calendar` and `popover` primitives, following shadcn's Date Picker guide, and reuse the template's standard `DataTable` and companions from `#components/data-table` (`client/components/data-table/`). They use the template's declared TanStack Table v8 dependency; do not generate a separate table engine or substitute a hand-written HTML table for a business list. Server pagination uses the same component's controlled `manualPagination`/`rowCount` and sorting props. Verify the installed version and the `useReactTable`/`getCoreRowModel` exports before reporting incompatibility; repair an incompatible dependency to the supported v8 range instead of recording a custom implementation as an accepted deviation. The CLI adds the packages an item or primitive needs to `dependencies`: move the new ones, such as `react-day-picker` for `calendar`, to `devDependencies`, as [where to declare a dependency](../skills/nocobase-app-development/references/dependencies.md) explains for everything client code imports, but leave `@nocobase/i18n` in `dependencies`, where the server needs it, and put back the `^` of its range, which the CLI pins.
+`PageContainer`, `PageHeader`, `RouteDialog`, `RouteDrawer`, `RouteChildPage` and `useRouteOverlay` in `client/components/` come from the NocoBase UI Library, as do the authentication blocks in `client/extensions/nocobase-auth-forms/`, `nocobase-auth-methods/`, `nocobase-auth-split-layout/` and `nocobase-device-approval/` that `client/pages/auth/` composes, and the inbox block in `client/extensions/nocobase-inbox/` that `client/pages/inbox.tsx` renders on `/inbox`; like the rest of the source, they belong to the application. `yes n | pnpm exec shadcn add @nocobase/<item>` adds another item from the library: a single component lands in `client/components/`, a complete feature in `client/extensions/nocobase-<item>/`. A date field and a list's `DataTable` are the application's own components: `DatePicker` in `client/components/date-picker.tsx` opens `DayPanel` from `#components/date-range-panel` (built on the shadcn `calendar` primitive) in a `popover`, as the "Dates" item under "Data table" describes, and reuse the template's standard `DataTable` and companions from `#components/data-table` (`client/components/data-table/`). They use the template's declared TanStack Table v8 dependency; do not generate a separate table engine or substitute a hand-written HTML table for a business list. Server pagination uses the same component's controlled `manualPagination`/`rowCount` and sorting props. Verify the installed version and the `useReactTable`/`getCoreRowModel` exports before reporting incompatibility; repair an incompatible dependency to the supported v8 range instead of recording a custom implementation as an accepted deviation. The CLI adds the packages an item or primitive needs to `dependencies`: move the new ones, such as `react-day-picker` for `calendar`, to `devDependencies`, as [where to declare a dependency](../skills/nocobase-app-development/references/dependencies.md) explains for everything client code imports, but leave `@nocobase/i18n` in `dependencies`, where the server needs it, and put back the `^` of its range, which the CLI pins.
 
 ## Route drawer: resizing, full size, record drawers (2026-11-22)
 
@@ -181,7 +181,8 @@ của bảng"). The working canvas `--background` is white (DESIGN.md's `canvas`
   group of related rows (the permission matrix sections). Never give a pane a one-sided border as a card accent.
 - A tinted strip that must read against the page (a table's header bar, an icon tile, a chip) uses `--muted`; a hover
   uses `--hover`, which is lighter than `--muted`.
-- Day fields use `DatePicker` from `#components/date-picker` (shadcn's `calendar` in a `popover`): `yyyy-mm-dd` in and
+- Day fields use `DatePicker` from `#components/date-picker` (`DayPanel` of `#components/date-range-panel` in a
+  `popover`): `yyyy-mm-dd` in and
   out, shown as day/month/year in the viewer's language, clearable, named by its `label`. Never a native
   `type='date'` input. `react-day-picker` and `date-fns` are client-only devDependencies.
 - Phone lists give `renderCard`: Users, Organization members, the audit trail and the permission users tab do.
@@ -283,8 +284,10 @@ Components, in `client/components/`:
   filter and offers "Clear filters". Its create action must not repeat the header's (ui-guidelines L7); a page wiring
   it in step 4 decides which of the two shows it, and the default list states S2/S3 stay until that page is redone.
 
-Step 3 of the doc is done (visual redo A1 and A2, 2026-11-21); steps 4 and 5 (the redone Users, Permissions and
-Organization pages, the `tone` columns) are not. Visual redo A1 (`storage/ui-workflow/visual-redo-a1/design.md`) added:
+Steps 3 to 5 of the doc are done: step 3 is visual redo A1 and A2 (2026-11-21); step 4 the redone Users, Permissions
+and Organization pages ([users-permissions.md](users-permissions.md), "Client pages"); step 5 the stored `tone`
+columns, `orgUnits.tone` (migration 202611212000) and `erpRoleProfiles.tone` (202611212100), see
+[organization.md](organization.md). Visual redo A1 (`storage/ui-workflow/visual-redo-a1/design.md`) added:
 
 - Module tones beside the route: wrap an application route's `navigation` in `withTone({ ..., tone })` from
   `#lib/module-tone`; a plugin route's tone goes in `PLUGIN_MODULE_TONES` by route id, a page without navigation in
@@ -308,8 +311,9 @@ Visual redo A2 (2026-11-21, `storage/ui-workflow/visual-redo-a2/design.md`) adde
 - `SettingsModulePage` takes its header tone from the route name in `client/pages/settings/module-tones.ts`
   (`SETTINGS_MODULE_TONES`) and its icon from the module's `navigation`; add a module there rather than passing a tone
   per page. It also accepts `icon`, `tone` and `primaryAction` overrides.
-- `unitToneOf(unitId, parentOf?)` in `#components/unit-tone`: a unit's chip tone is its top-level unit's hashed tone,
-  or its own when the tree cannot be read. The audit trail's `useUnitTone()` reads `org/units` only with
-  `settings:org.units` read.
+- `unitToneOf(unitId, parentOf?, storedTone?)` in `#components/unit-tone`: a unit's chip tone is its top-level unit's
+  tone, walking up with `parentOf`; that unit's stored tone (`orgUnits.tone`, read through `storedTone`) wins, else
+  its id is hashed. Without `parentOf` (the tree cannot be read) the unit's own id is used. The audit trail's
+  `useUnitTone()` reads `org/units` only with `settings:org.units` read.
 - `AuthPage` (`client/pages/auth/shared.tsx`) shows a mark above the heading through the new `mark` slot of
   `AuthSplitLayout`: the application's initial on primary by default, or `icon`/`tone` for a task page.

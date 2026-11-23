@@ -25,17 +25,23 @@ The design is [docs/design/data-scope.md](../../docs/design/data-scope.md) and
 ## The table of a type
 
 Its migration (self-contained, like every migration) spells out the common columns next to the type's own fields:
-`number`, `numberingSeriesId`, `referenceNo`, `unitId`, `ownerId`, `createdById`, `updatedById`, `status`, `createdAt`, `updatedAt` and five
-`text` scope lists `scopeUsers`, `scopeUnits`, `viewerUsers`, `approverUsers`, `workUnits` (catalogs: `code`, `active`
-and no lists or status; see `DOCUMENT_COLUMNS` / `CATALOG_COLUMNS` in `server/documents/registry.ts` and the fixture
-`tests/server/documents-fixture.ts`).
+`number`, `numberingSeriesId`, `referenceNo`, `unitId`, `ownerId`, `createdById`, `updatedById`, `status`,
+`paramVersionId` (`string(64)`, nullable: the parameter version the document runs on), `lifecycleVersion`
+(`integer`, nullable), `searchText`, `createdAt`, `updatedAt` and five `text` scope lists `scopeUsers`, `scopeUnits`,
+`viewerUsers`, `approverUsers`, `workUnits`, plus the process columns of [process.md](process.md) (catalogs: `code`,
+`active`, `searchText` and no lists or status; see `DOCUMENT_COLUMNS` / `CATALOG_COLUMNS` in
+`server/documents/registry.ts` and the fixture `tests/server/documents-fixture.ts`). `DocumentService.create` writes
+`paramVersionId` and `lifecycleVersion` on every insert, so a table without them cannot take a document.
 
 - **A catalog table has a unique index on `code`** (`c.unique(['code'], { name: 'uq_<table>_code' })`), which also
   serves the `code` filter: the last guard of numbering ([numbering.md](numbering.md)). Documents are guarded by the
   registry's unique `(type, number)`.
 
 - The lists are `|id1|id2|` text, sorted and unique (`toTokens`), because a record-access scope accepts plain
-  conditions only, never `$json*`; a scope is `LIKE '%|id|%'`. Only `chain.recompute` writes `scopeUsers`/`scopeUnits`.
+  conditions only, never `$json*`; a scope is `LIKE '%|id|%'`. Only `chain.recompute` rewrites
+  `scopeUsers`/`scopeUnits`. The one exception is `DocumentService.create`, which inserts their starting values
+  (`|creator|owner|` and `|unit|`) and calls `recompute` only when the new document is linked to sources; a document
+  linked to nothing keeps those values, which are already its whole scope.
 - **On PostgreSQL the migration must add a trigram GIN index on each of the five lists**; without them a personal list
   takes 65–95 ms at 100 000 rows, with them 6 ms (scripts/bench/scope.mjs). The framework migration enables
   `pg_trgm`. In the type's migration:

@@ -7,7 +7,8 @@ Chủ dự án giao quyền tự quyết toàn bộ (2026-11-21) và dặn khôn
 
 - Sao lưu trước khi sửa: `/root/jobs/backups/erp2-baseline-20261121.tar.gz` (mã nguồn, không gồm `node_modules`,
   `storage`) và `/root/jobs/backups/database-baseline.sqlite`.
-- Thư mục dự án không phải repo git, nên không dùng worktree; các phần làm tuần tự trên cùng cây thư mục.
+- Thư mục dự án không phải repo git, nên không dùng worktree; các phần làm tuần tự trên cùng cây thư mục. (Sau này dự
+  án đã là repo git.)
 - Không bật SigNoz trên máy dev (chủ dự án, 2026-11-21: "chưa cần bật signoz để thử"; máy cũng chỉ còn khoảng 1 GB RAM
   trống). Ba việc chạy thử đầu dùng bộ thu OpenTelemetry ghi ra file; việc thứ tư kiểm trên mã nguồn SigNoz.
 - Hướng dẫn trong `.agents/skills/` lại có đoạn bảo dùng plugin duyệt thương mại (bị đồng bộ trả về). Không theo đoạn
@@ -134,7 +135,8 @@ compose` dừng và nêu tên biến. Chạy bộ thu ngoài compose thì không
   key và phân quyền đều do plugin tự trả lời. App không chen được vào giao dịch của plugin, nên ghi bằng một middleware
   HTTP chạy sau khi plugin đã trả lời thành công (`server/audit/http-middleware.ts`).
   - Đây là chỗ lệch với "ghi cùng giao dịch" của audit.md. Nếu ghi nhật ký lỗi thì thay đổi vẫn đã lưu; lỗi được ghi
-    vào log để vận hành biết.
+    vào log để vận hành biết. (Sau này, 2026-11-22: thay bằng hộp chờ `auditOutbox`, không ghi được dòng chờ thì thao
+    tác quản trị bị từ chối 503; xem [mục làm chặt nhật ký của plugin](#làm-chặt-sau-khép-lại-2026-11-22-nhật-ký-của-plugin-và-tệp-đính-kèm).)
   - Từ giai đoạn 6, các đường quản trị có route riêng của app, ghi trong cùng giao dịch; middleware khi đó chỉ còn lo
     đăng nhập và lần bị từ chối.
   - Thao tác quản trị qua API gốc hiện chỉ ghi tên route, chưa ghi giá trị cũ → mới.
@@ -1067,6 +1069,7 @@ Ghi chú thiết kế, mẫu tham khảo (GitHub, Datadog, Vercel, Attio, Netgur
   dấu; chọn một module thì ẩn cột Module.
 - Toolbar một hàng: tìm, Khoảng thời gian, Người thực hiện, nút Lọc của 6i và hai lối tắt "Đăng nhập sai", "Bị từ chối
   quyền" (loại trừ nhau vì server nhận một `preset`). Dưới 1536px lối tắt chỉ hiện icon kèm `aria-label` và tooltip.
+  (Sau này: đợt A2 thay lối tắt bằng ô số liệu, rồi 2026-11-22 bỏ cả ô số liệu, xem mục đợt A2 bên dưới.)
 - Bảng: thời gian hai dòng, người thực hiện có vòng chữ viết tắt cùng tài khoản và đơn vị, thao tác có ô icon theo loại
   thao tác (`--audit-*`, nay là alias của `--tone-*`), kết quả bị từ chối nhãn đỏ, lỗi nhãn cam, thành công là chữ
   thường. Thiết bị, Nguồn, Loại thao tác ẩn sẵn (`meta.defaultHidden`). Không bao giờ hiện mã nội bộ của đối tượng.
@@ -1843,6 +1846,8 @@ sửa. Giao diện do hai phiên UI làm, dựa trên các endpoint dưới đâ
   sai, Bị từ chối quyền, Lỗi. Số lấy từ chính API danh sách (`pageSize=1`, `meta.total`, quá 1.000 thì "1.000+"), cùng
   phạm vi phân hệ/module và khoảng thời gian đang lọc, không thêm endpoint. Hai nút lối tắt cũ trên toolbar và nhóm
   "Lối tắt" trong sheet điện thoại bỏ vì ô số liệu thay chúng; URL `preset` giữ nguyên. Ba ô kết quả loại trừ nhau.
+  (Sau này, 2026-11-22: chủ dự án bỏ hàng ô số và lọc sẵn; trang Nhật ký chỉ còn tìm, lọc và bảng, link `preset=` được
+  đổi thành điều kiện của nút Lọc khi mở; xem [table.md](table.md#số-liệu-trên-trang-danh-sách).)
 - Nhật ký, cột: người thực hiện có avatar tông băm từ id (System và API key là ô vuông slate), thêm cột Đơn vị (chip,
   "+N"), thao tác có ô icon tông loại thao tác. Tông đơn vị lấy theo đơn vị cấp 1 khi người xem đọc được cây tổ chức,
   không thì băm từ id đơn vị (`client/components/unit-tone.ts`). Lọc Người thực hiện có "Tôi" (`@me`). Rỗng lần đầu và
@@ -2016,7 +2021,8 @@ sửa. Giao diện do hai phiên UI làm, dựa trên các endpoint dưới đâ
   client dịch một chỗ.
 - Chặn tệp chạy được và nội dung chủ động: theo đuôi (exe, bat, msi, js, sh, jar, html, svg…), theo MIME, và theo vài
   byte đầu (PE `MZ`, ELF, Mach-O) dù tên và MIME có vẻ vô hại. Trả `400 INVALID_ARGUMENT` `FILE_TYPE_NOT_ALLOWED`. Giữ
-  cho phép XML vì hoá đơn điện tử là XML; tệp Office có macro cũng cho phép, vì chỉ tải về chứ không chạy.
+  cho phép XML vì hoá đơn điện tử là XML; tệp Office có macro cũng cho phép, vì chỉ tải về chứ không chạy. (Sau này,
+  2026-11-22: đổi thành danh sách cho phép, chặn XML và mọi tệp Office có macro; xem [mục làm chặt nhật ký của plugin](#làm-chặt-sau-khép-lại-2026-11-22-nhật-ký-của-plugin-và-tệp-đính-kèm).)
 - Giới hạn kích thước là `drive.disks.local.maxFileSizeMb` (mặc định 20 MiB) qua `assertFileUploadSize` của plugin,
   quá thì 413 `FILE_TOO_LARGE`; body multipart giới hạn thêm 64 KiB cho phần vỏ. Mỗi bản ghi tối đa 100 tệp
   (`ATTACHMENTS_FULL`), vừa cột phải 280px.
@@ -2029,7 +2035,8 @@ sửa. Giao diện do hai phiên UI làm, dựa trên các endpoint dưới đâ
   chung; thả tệp vào khối cũng thêm được. Mỗi tệp một request, kiểm kích thước ở client trước. Menu "⋮" của dòng có
   Xem, Tải xuống, Gỡ tệp (hỏi lại trước khi gỡ). Xem dùng `FilePreviewDialog` của UI Library. Không có tệp thì
   `EmptyState`.
-- Chưa làm: xoá tệp khi xoá bản ghi (chứng từ nháp bị xoá vẫn để lại tệp), dọn object mồ côi, quét virus, Range/206
+- Chưa làm: xoá tệp khi xoá bản ghi (chứng từ nháp bị xoá vẫn để lại tệp; sau này đã làm, xem [mục làm chặt nhật ký của plugin](#làm-chặt-sau-khép-lại-2026-11-22-nhật-ký-của-plugin-và-tệp-đính-kèm)), dọn object mồ
+  côi, quét virus, Range/206
   cho video dài. Khuôn `RecordPage` đã gắn khối này (khối "Tệp đính kèm" của cột phải, `canEdit` theo `editable`);
   chưa kiểm được trên một loại chứng từ thật vì app chưa đăng ký loại nào, chỉ kiểm qua fixture.
 
@@ -2447,7 +2454,8 @@ mục "Jobs trên Redis".
   `retry`), module audit `jobs`. Việc hỏng hiện không kèm payload.
 - Đã đăng ký plugin trong `server/plugins.ts`; `config.yml` vẫn chọn memory, phiên chính bật Redis sau khi rà soát.
   Route, provider và test của trang quản trị đã viết và test xong ngoài `server/`, chờ phiên chính đưa vào; trang client
-  chưa làm.
+  chưa làm. (Sau này: trang Cài đặt hệ thống › Việc nền đã có, `client/pages/settings/background-jobs/`; dev chạy trên
+  Redis từ 2026-11-22; xem [decisions-summary.md](decisions-summary.md#làm-thêm-ngày-2026-11-22).)
 
 ## Realtime và queue trên Redis (2026-11-21)
 
@@ -2464,7 +2472,8 @@ mục "Realtime trên Redis" và "Queue trên Redis".
   có tên với timeout riêng.
 - Session đăng nhập đang ở caching memory nên nhiều replica cần sticky routing; ghi vào Skill, rules và doc.
 - Chưa đăng ký vào `server/plugins.ts` và chưa đổi `config.yml`: theo yêu cầu, phiên chính đăng ký và khởi động lại một
-  lần sau khi rà soát để không làm dev server khởi động lại nhiều lần.
+  lần sau khi rà soát để không làm dev server khởi động lại nhiều lần. (Sau này: cả bốn plugin Redis đã đăng ký trong
+  `server/plugins.ts`; xem [decisions-summary.md](decisions-summary.md#làm-thêm-ngày-2026-11-22).)
 
 ## Tải lên và tải xuống tệp (2026-11-21)
 

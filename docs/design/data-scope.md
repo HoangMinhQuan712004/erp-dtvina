@@ -122,8 +122,10 @@ Quyền được làm gì vẫn do các thao tác đã tích quyết định. Ph
   mở rộng sang chuỗi hay chứng từ khác cùng loại, và theo luật nhóm thông tin như thường. Sửa, Huỷ hay các thao tác khác
   vẫn theo vai trò và phạm vi.
 - Người phụ trách một chứng từ đã được tính trong phạm vi Cá nhân, không phải một luật riêng.
-- Mã của một chứng từ mà người xem không được mở vẫn hiện, nhưng không bấm được. Ví dụ hiện "A-001" kèm một nhãn riêng
-  "Không có quyền xem".
+- Chứng từ trong chuỗi mà người xem không được mở chỉ hiện loại kèm nhãn "Không có quyền xem", không có số, trạng thái
+  hay liên kết. Server trả mục đó là `forbidden: true`, không id, số, trạng thái; Hoạt động cũng chỉ nhắc loại của
+  chứng từ đó. Khác thiết kế (giai đoạn 11): bản đầu định hiện cả số ("A-001") kèm nhãn, nhưng số chứng từ cũng là
+  thông tin của chứng từ đó nên không trả cho người không được xem.
 - Dòng hàng, tệp đính kèm, bình luận và hoạt động theo quyền của chứng từ cha.
 - Mọi kiểm tra do server làm, ở mọi nơi dữ liệu đi ra: danh sách, ô chọn liên kết, tìm kiếm, báo cáo, xuất Excel, API,
   và in hàng loạt khi có phần in. Không dựa vào việc giao diện ẩn hay hiện.

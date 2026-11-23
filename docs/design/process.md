@@ -137,8 +137,10 @@ Luật chung:
 - Một chứng từ có thể gom từ nhiều nguồn, ví dụ một chứng từ D gom từ nhiều chứng từ B. Mỗi dòng ghi rõ nó đến từ dòng nào
   của nguồn nào.
 - Trang chứng từ có khối **Chứng từ liên quan** liệt kê chuỗi phía trên và phía dưới. Mỗi mục là một liên kết, kèm số
-  chứng từ và trạng thái. Chứng từ người xem không có quyền xem thì hiện loại và số kèm nhãn "Không có quyền xem", không
-  mở được, như [data-scope.md](data-scope.md#luật-tự-động-không-cần-cài).
+  chứng từ và trạng thái. Chứng từ người xem không có quyền xem chỉ hiện loại kèm nhãn "Không có quyền xem", không có
+  số, trạng thái hay liên kết, như [data-scope.md](data-scope.md#luật-tự-động-không-cần-cài). Khác thiết kế (giai đoạn
+  11): bản đầu định hiện cả số, nhưng số chứng từ cũng là thông tin của chứng từ đó, nên server chỉ trả loại
+  (`forbidden: true`, không id, số, trạng thái).
 - Chuỗi này cũng là nền cho luật phạm vi dữ liệu ([data-scope.md](data-scope.md#chuỗi-của-một-chứng-từ)).
 
 ## Tham số
@@ -181,7 +183,7 @@ từng loại chứng từ quyết khi thiết kế phân hệ đó.
 
 **Cài đặt hệ thống → Quy trình**, theo khuôn quản trị quy trình sẵn có của app (`client/extensions/nocobase-workflow-management/`
 và sơ đồ `#components/lifecycle-diagram`). Đây là **một mục duy nhất** cho mọi thứ về quy trình, gồm cả luồng duyệt, nên
-quản trị không phải đi hai nơi cho cùng một loại chứng từ. Ba tab:
+quản trị không phải đi hai nơi cho cùng một loại chứng từ. Bốn tab:
 
 - **Quy trình:** mỗi loại chứng từ một dòng. Mở ra thì thấy:
   - sơ đồ các bước, cả phần duyệt và phần thực hiện;
@@ -190,8 +192,10 @@ quản trị không phải đi hai nơi cho cùng một loại chứng từ. Ba 
   - mục Phân việc: các bước sinh việc, việc gửi về đâu, hạn chia, hạn làm ([assignment.md](assignment.md));
   - các phiên bản tham số. Phiên bản luồng duyệt xem ở tab Luồng duyệt.
 - **Luồng duyệt:** cấu hình luồng duyệt như [approval.md](approval.md#giao-diện) mô tả: danh sách luồng theo loại
-  chứng từ, các cấp kéo đổi thứ tự, sơ đồ, lịch sử phiên bản. Mục "Uỷ quyền" trong tab này cho quản trị xem và đặt uỷ
-  quyền hộ người khác.
+  chứng từ, các cấp đổi thứ tự bằng nút Lên/Xuống (không kéo thả), sơ đồ, lịch sử phiên bản.
+- **Uỷ quyền:** tab riêng để quản trị xem, đặt hộ và huỷ uỷ quyền của người khác. Khác thiết kế: bản đầu đặt Uỷ quyền
+  thành một mục trong tab Luồng duyệt; khi làm tách thành tab riêng để mỗi tab theo đúng một quyền, người chỉ có quyền
+  "quản lý uỷ quyền" chỉ thấy tab này.
 - **Lịch sử chạy:** mọi chứng từ đang chạy hoặc đã xong. Lọc theo loại, bước hiện tại, và theo tham số thời hạn nếu
   quy trình có khai báo. Mở một chứng
   từ thì thấy sơ đồ tô các bước đã đi, từng lần chuyển, và các việc kéo theo (ghi sổ, gửi thông báo…) đã chạy thành công
@@ -208,8 +212,9 @@ quản trị không phải đi hai nơi cho cùng một loại chứng từ. Ba 
 
 Có các quyền này không có nghĩa là được làm nghiệp vụ trên chứng từ.
 
-Khung quản lý quy trình sẵn có chỉ có hai tab (`client/extensions/nocobase-workflow-management/layout.tsx`). Thêm tab
-Luồng duyệt là sửa khung đó; ghi lại lý do trong `.agents/rules/` để lần nâng cấp template biết mà gộp.
+Khung quản lý quy trình sẵn có chỉ có hai tab (`client/extensions/nocobase-workflow-management/layout.tsx`). Khác
+thiết kế: không sửa khung đó. Mục Quy trình dùng route tab của khung trang cài đặt (`client/pages/settings/process/routes.ts`),
+mỗi tab kiểm một quyền của `settings:process`; lý do ghi trong chú thích đầu file đó.
 
 ## Việc kéo theo
 
@@ -236,8 +241,8 @@ bước của phiên bản cũ; chứng từ tạo sau mới theo phiên bản m
 - Đơn vị và Người phụ trách không chép từ chứng từ nguồn (2026-11-20).
 - Bản nhân bản là chứng từ mới hoàn toàn, không liên kết với bản cũ hay nguồn của bản cũ (2026-11-21).
 - Phần còn lại trừ cả chứng từ phía dưới đang Nháp hay Đang duyệt (2026-11-21).
-- Một mục quản trị duy nhất: Cài đặt hệ thống → Quy trình, ba tab Quy trình, Luồng duyệt, Lịch sử chạy; năm quyền
-  quản trị như trên (2026-11-20, 2026-11-21).
+- Một mục quản trị duy nhất: Cài đặt hệ thống → Quy trình, bốn tab Quy trình, Luồng duyệt, Uỷ quyền, Lịch sử chạy;
+  năm quyền quản trị như trên (2026-11-20, 2026-11-21; Uỷ quyền tách thành tab riêng khi làm giai đoạn 9).
 
 ## Còn mở
 

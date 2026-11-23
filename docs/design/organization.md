@@ -157,8 +157,8 @@ Nằm ở Cài đặt hệ thống → Tổ chức.
 ## Đã chốt
 
 - Đã làm (2026-11-21): dữ liệu, dịch vụ, ba loại đối tượng gán vai trò, API `/api/org/...`, trang Cài đặt hệ thống →
-  Tổ chức (tab Thông tin, Thành viên, Vai trò của đơn vị) và mục "Đơn vị" trên ngăn sửa người dùng. Tab Nhận việc chờ
-  giai đoạn 10. Chỗ lệch và lý do ghi ở [build-decisions.md](build-decisions.md), giai đoạn 5.
+  Tổ chức (tab Thông tin, Thành viên, Vai trò của đơn vị) và mục "Đơn vị" trên ngăn sửa người dùng. Tab Nhận việc đã
+  làm ở giai đoạn 10 (`client/pages/settings/organization/unit-intake.tsx`). Chỗ lệch và lý do ghi ở [build-decisions.md](build-decisions.md), giai đoạn 5.
 - Đơn vị là một cây theo quan hệ trực thuộc, có trưởng và phó; không xoá, chỉ tắt (2026-11-20).
 - Cấp trên trong luồng duyệt tính từ đơn vị ghi trên chứng từ; đẩy việc quá hạn tính từ đơn vị chính của người duyệt.
   Thiếu trưởng thì đi lên; thiếu phó thì không đi lên (2026-11-21).

@@ -6,8 +6,9 @@ Phân quyền trả lời câu hỏi **ai được làm gì** trên từng loạ
 thấy thông tin nào trên đó** nằm ở [data-scope.md](data-scope.md). Đơn vị, trưởng và phó nằm ở
 [organization.md](organization.md).
 
-App đã có bộ phân quyền `@nocobase/app-plugin-authorization`, cùng trang Người dùng và trang Vai trò viết sẵn trong
-`client/pages/settings/routes.ts` nhưng chưa đăng ký. Thiết kế này dùng lại chúng, không xây bộ phân quyền khác.
+App dùng bộ phân quyền `@nocobase/app-plugin-authorization`, không xây bộ phân quyền khác. Trang Người dùng của
+template (`client/pages/settings/routes.ts`) đã đăng ký trong `client/routes.ts`; trang Vai trò của template được thay
+bằng trang Phân quyền `/settings/permissions` (giai đoạn 6d, xem build-decisions.md).
 
 ## 1. Vai trò
 

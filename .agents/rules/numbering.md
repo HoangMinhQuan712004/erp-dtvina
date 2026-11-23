@@ -45,7 +45,9 @@ pure, `service.ts` the `NumberingService` behind `numberingServiceToken`) and `s
 
 - System settings › Document numbering is `client/pages/settings/numbering/`: route `/settings/numbering` (settings
   item `numbering.series`, `read`), the type in `?type=`, the day and unit the next numbers are read for in `?date=`
-  and `?unit=`. Dialogs are child routes that need `update`: `new`, `:seriesId/edit`, `:seriesId/next`.
+  and `?unit=`. A row click opens the pattern's drawer, child route `:seriesId` (`read`, no `update`). Dialogs are
+  child routes that need `update`: `new`; `edit/:seriesId` and `next/:seriesId` from a row's menu, over the list; and
+  `:seriesId/edit` and `:seriesId/next` stacked on the drawer (`client/pages/settings/numbering/routes.ts`).
 - Every refusal reason maps to a field in `model.ts` (`REASON_FIELDS`) and reads from `numbering.errors.*`; a new reason
   needs both, or it shows at the top of the form. The pattern preview is `POST …/preview`, debounced 300 ms.
 - The pattern list is in try-order and is reordered with the grip (from 1024px) or Move up/down in each row's menu, so

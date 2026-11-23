@@ -170,7 +170,8 @@ Người duyệt tự đặt uỷ quyền trước khi nghỉ: **từ ngày gi�
 giới hạn theo loại chứng từ, ví dụ chỉ uỷ quyền chứng từ loại A.
 
 - **Đặt ở đâu:** mục Việc duyệt trong Hộp thư có nút "Uỷ quyền". Quản trị có quyền "Quy trình: quản lý uỷ quyền" thì đặt
-  hộ được ở tab Luồng duyệt của Cài đặt hệ thống → Quy trình, mục "Uỷ quyền", ví dụ khi một người nghỉ đột xuất.
+  hộ được ở tab Uỷ quyền của Cài đặt hệ thống → Quy trình, ví dụ khi một người nghỉ đột xuất. (Bản đầu đặt mục này
+  trong tab Luồng duyệt; khi làm tách thành tab riêng, xem "Giao diện: chi tiết".)
 - **Trong khoảng thời gian uỷ quyền:** việc duyệt mới giao cho người uỷ quyền sẽ tự chuyển sang X. Việc có ghi chú "uỷ
   quyền từ A" trong tiến trình và mục Hoạt động.
 - **Việc đang chờ trước lúc bắt đầu:** lúc đặt uỷ quyền, người dùng chọn có chuyển luôn các việc đang chờ hay không.
@@ -260,7 +261,10 @@ Cấp 4  Giám đốc                     Một người    số tiền > 500 tr
   | chứng từ của mình được duyệt    | có      |                       |       |
   - Nội dung chỉ gồm loại chứng từ, số, người gửi và việc cần làm. Không đưa thông tin của nhóm thông tin nhạy cảm vào
     thông báo, vì thông báo lưu lại và không tự ẩn theo quyền.
-  - Bấm vào thông báo thì mở thẳng chứng từ. Email chỉ để báo; duyệt vẫn làm trong app.
+  - Bấm vào thông báo thì mở việc đó trong Hộp thư (`/inbox?approvalTask=<việc>`), nơi có đủ chứng từ và nút quyết
+    định; thông báo cho người gửi mở lần gửi của họ (`/inbox?kind=approval&approvalItem=run:…`). Khác thiết kế: bản đầu
+    ghi "mở thẳng chứng từ", nhưng app chưa có trang chứng từ cho loại nào và việc duyệt nằm ở Hộp thư. Email chỉ để báo;
+    duyệt vẫn làm trong app.
   - Thông báo trình duyệt cần HTTPS. Trên iPhone, người dùng phải thêm app vào Màn hình chính rồi mở từ đó; app phải có
     file manifest. Xem [platform.md](platform.md).
   - Email gửi từ một hộp thư hệ thống qua SMTP, cấu hình một lần ở server.
@@ -269,7 +273,8 @@ Cấp 4  Giám đốc                     Một người    số tiền > 500 tr
 - **Cài đặt hệ thống → Quy trình, tab Luồng duyệt** (gộp vào mục Quy trình, xem
   [process.md](process.md#giao-diện)):
   - danh sách loại chứng từ và luồng của từng loại;
-  - trang cấu hình luồng: các cấp xếp dọc, kéo để đổi thứ tự, mỗi cấp mở ra các mục ở phần "Cấu hình một cấp duyệt";
+  - trang cấu hình luồng: các cấp xếp dọc, đổi thứ tự bằng nút Lên/Xuống (không kéo thả), mỗi cấp mở ra các mục ở phần
+    "Cấu hình một cấp duyệt";
   - sơ đồ luồng theo thư viện sơ đồ sẵn có của app;
   - lịch sử phiên bản;
   - các lần duyệt đang chạy hoặc đã xong xem ở tab Lịch sử chạy của mục Quy trình.
@@ -345,7 +350,7 @@ Mẫu tham khảo và kế hoạch ở `storage/ui-workflow/approval-ui/design.m
 
 - **Module tổ chức** ([organization.md](organization.md)): các nguồn theo trưởng, phó và cấp trên, điều kiện "Đơn vị
   = …" và luật đẩy lên cấp trên khi quá hạn đều cần nó.
-- **Trang Người dùng và Vai trò** đã viết sẵn nhưng chưa đăng ký. Phải bật thì mới gán vai trò được.
+- **Trang Người dùng và Phân quyền** đã đăng ký (`client/routes.ts`), gán vai trò được ở đó.
 
 ## Ngoài phạm vi vòng đầu
 

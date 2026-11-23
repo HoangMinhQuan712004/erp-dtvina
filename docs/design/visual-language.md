@@ -129,7 +129,8 @@ mọi mục trên rail và mọi module cài đặt có tông, hai mục cạnh 
 `SETTINGS_MODULE_TONES` mà đầu trang module của đợt A2 đọc.
 
 - Cột `tone` của đơn vị đã có (2026-11-21, theo lệnh làm lại trang Tổ chức); null thì vẫn băm từ mã. Cột `tone` của vai
-  trò vẫn chờ: vai trò còn băm từ id.
+  trò cũng đã có (`erpRoleProfiles.tone`, migration `202611212100_role_profile_tone`, bước 5); null thì băm từ id vai
+  trò.
 - Chữ viết tắt trên avatar: tên Việt gọi theo tên riêng ở cuối, nên ô 24px hiện một chữ là chữ đầu của từ cuối
   ("Nguyễn Văn An" thành "A"); ô từ 32px hiện hai chữ là chữ đầu của từ đầu và từ cuối ("NA"). Tên một từ thì hiện một
   chữ.
@@ -164,12 +165,14 @@ Các thành phần này đặt ở `client/components/`, mọi trang dùng lại
   48rem các khối xếp thành cột dưới một hàng tiêu đề. Nút Lưu nằm trong thanh lưu cuối form, luôn kèm một câu nói vì
   sao lưu được hay chưa ("Chưa có thay đổi để lưu", "Đã đổi 1 loại, chưa lưu", hoặc lỗi nhập); khi có thay đổi thanh
   này dính đáy màn hình để ngón cái với tới.
-- **Lọc** (chip, 2026-11-22, [table.md](table.md) mục "Làm lại toàn bộ giao diện Lọc"): nút "Lọc" viền ngoài, không
-  số. Mỗi điều kiện đang áp là một chip chữ nhật bo góc 8px, viền như ô nhập, cao 32px (44px dưới ngón tay): tên
-  trường màu muted, giá trị đậm, mũi tên xuống; × tách bằng một đường dọc. Đang mở thì chip có vòng sáng màu ring. Hàng
-  chip ở dưới hàng tìm kiếm, cách 12px, kết thúc bằng nút chữ "Xoá lọc" màu chính; không có điều kiện thì không có hàng.
-  Popover sửa điều kiện: đầu (tên trường, phép so sánh) và chân ("Bỏ điều kiện" chữ muted, "Xong" nút chính) luôn thấy,
-  phần giữa cuộn. Chuyển động 150ms (viền, vòng sáng, mũi tên xoay).
+- **Lọc** (chip nhẹ, 2026-11-22, [table.md](table.md#chip-nhẹ-và-các-sửa-sau-lượt-thao-tác-thật-2026-11-22-lần-ba)):
+  nút "Lọc" viền ngoài, không số. Mỗi điều kiện đang áp là một chip nền `accent`, không viền, không vạch ngăn, không mũi
+  tên, cao 28px (vùng chạm 44px dưới ngón tay), bo `rounded-md`, chữ 13px: tên trường màu nhạt, giá trị `font-medium`,
+  × nhỏ ở cuối. Rê chuột thì nền đậm một bậc; đang mở hoặc có con trỏ bàn phím thì chip có vòng màu ring. Chip nằm cùng
+  hàng với ô tìm và nút "Lọc", hết chỗ thì xuống dòng; từ hai điều kiện có nút "Xoá lọc" chữ nhỏ màu nhạt đi liền sau
+  chip cuối. Popover sửa điều kiện: đầu (tên trường, phép so sánh) và chân ("Bỏ điều kiện" chữ muted, "Xong" nút chính)
+  luôn thấy, phần giữa cuộn. Chuyển động 150ms (nền, vòng sáng). Khác bản chip đầu cùng ngày (viền như ô nhập, cao
+  32px, mũi tên, hàng chip riêng dưới ô tìm, "Xoá lọc" màu chính): làm lại sau lượt thao tác thật, xem table.md.
 - **Lịch**: một kiểu cho cả ứng dụng (`date-range-panel.tsx`). Ngày được chọn tô đặc màu chính, dải giữa hai đầu khoảng
   màu chính 10%, hôm nay chỉ có vòng viền màu chính; ô ngày 36px với chuột, 44px dưới ngón tay; khoảng có sẵn là nút chữ
   thường, mục đang chọn nền màu chính 10% chữ màu chính.

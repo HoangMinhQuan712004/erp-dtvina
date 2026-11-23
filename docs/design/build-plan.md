@@ -62,7 +62,9 @@ Xong thì cập nhật [logging.md](logging.md): kết quả, số đo, chỗ đ
 Trạng thái: xong (2026-11-21). Cảnh báo SigNoz chưa nạp vào một SigNoz đang chạy.
 
 **Làm:** `server/telemetry/instrument.ts` nạp trước server (đăng ký hook ESM, SDK, tắt gửi Logfire, OTLP tới bộ thu cạnh
-app, tắt đo knex/fs/dns/net, truy vấn chỉ đo khi có span cha, bật bộ che); lệnh dev/start/Docker/PM2 thêm `--import`;
+app, tắt đo knex/fs/dns/net, truy vấn chỉ đo khi có span cha, bật bộ che); lệnh dev/start/Docker/PM2 thêm `--import`
+(sau này: chỉ Dockerfile và PM2 nạp SDK, `pnpm dev` giữ nguyên `nocobase dev`, muốn đo khi dev thì đặt `NODE_OPTIONS`;
+xem [build-decisions.md](build-decisions.md#giai-đoạn-1-log-kỹ-thuật-trong-app));
 middleware gắn `http.route` và tên span theo mẫu route Hono; mã trace làm `requestId` (header `x-request-id` trả về
 trình duyệt); log request thêm `userId`, `apiKeyId`, `sessionId`; yêu cầu quá 1 giây ghi mức cảnh báo (trừ xuất, nhập,
 tải tệp, realtime); `POST /api/clientErrors`; bộ bắt lỗi trình duyệt; "Mã lỗi" và nút sao chép trong thông báo lỗi; bộ thu
@@ -83,7 +85,8 @@ tải tệp, realtime); `POST /api/clientErrors`; bộ bắt lỗi trình duyệ
 **Hiệu năng:** số đo ở logging.md mục "Đã thử": p95 thêm khoảng 1 ms tuần tự, 6 ms khi 10 yêu cầu cùng lúc.
 
 **Test:** `tests/server/client-errors.test.ts`, `tests/server/request-telemetry.test.ts`,
-`tests/client/error-code-toast.test.tsx`, `tests/project/otel-collector-config.test.ts`.
+`tests/client/error-code-toast.test.tsx`, `tests/project/otel-collector-config.test.ts` (sau này: file thật là
+`tests/project/ops-telemetry.test.ts`).
 
 ## Giai đoạn 2. Nền tảng
 
@@ -196,6 +199,9 @@ tin (`group.<g>.view`, `group.<g>.edit`).
 **Cột chung trên mỗi bảng chứng từ** (khai trong migration của từng loại, có hàm sinh sẵn trong `tests/` cho loại giả):
 `number`, `numberingSeriesId`, `referenceNo`, `unitId`, `ownerId`, `createdById`, `updatedById`, `status`,
 `scopeUserIds` JSON, `scopeUnitIds` JSON, `viewerUserIds` JSON, `workUnitIds` JSON, `paramVersionId`, `lifecycleVersion`.
+(Sau này: năm cột chuỗi `|id1|id2|` `scopeUsers`, `scopeUnits`, `viewerUsers`, `approverUsers`, `workUnits` thay cho
+JSON, vì phạm vi của plugin phân quyền không nhận toán tử JSON; xem
+[build-decisions.md](build-decisions.md#giai-đoạn-6-khung-chứng-từ-phân-quyền-và-phạm-vi-dữ-liệu).)
 
 **Chuỗi:** bảng `docLinks` (loại và mã nguồn, loại và mã đích, dòng nguồn, dòng đích, lượng) và bảng bao đóng
 `docChainClosure` (tổ tiên, hậu duệ, độ sâu); giới hạn độ sâu 12; chặn vòng khi khai báo. Mỗi lần tạo, huỷ, xoá chứng từ,
@@ -531,7 +537,8 @@ Lịch sử chạy, nút "Chạy lại".
 
 **Giao diện:** Cài đặt hệ thống → Quy trình, ba tab: Quy trình (mỗi loại một dòng; sơ đồ, tham số, các luồng, Phân việc,
 phiên bản tham số), Luồng duyệt (giai đoạn 9), Lịch sử chạy (lọc theo loại, bước, lần duyệt đang chờ; chỉ chứng từ người
-xem thấy được). Năm quyền quản trị.
+xem thấy được). Năm quyền quản trị. (Sau này: bốn tab, Uỷ quyền tách thành tab riêng; xem
+[build-decisions.md](build-decisions.md#giai-đoạn-9-bộ-duyệt-giao-diện).)
 
 **Tình huống:** bảng trạng thái × thao tác (Xoá, Huỷ, Đóng, Sửa, Lập tiếp) đối chiếu từng ô với process.md; A có 100, B1
 lập 60 nháp thì B2 mặc định 40; hai người lập B cùng lúc mỗi người 60 thì một người bị từ chối; vượt 5% khi tham số cho
@@ -557,7 +564,8 @@ quét hạn mỗi phút với bốn cách xử lý; thông báo theo bảng củ
 
 **Giao diện:** Hộp thư mục Việc duyệt (Chờ tôi duyệt, Tôi đã xử lý, Tôi đã gửi; lọc loại, quá hạn; ngăn chi tiết; Duyệt,
 Từ chối; Uỷ quyền); khối Tiến trình duyệt; tab Luồng duyệt (danh sách theo loại, cấp xếp dọc kéo đổi thứ tự, sơ đồ, lịch
-sử phiên bản, Uỷ quyền hộ).
+sử phiên bản, Uỷ quyền hộ). (Sau này: các cấp đổi thứ tự bằng nút Lên/Xuống, không kéo thả; Uỷ quyền hộ là tab riêng; xem
+[build-decisions.md](build-decisions.md#giai-đoạn-9-bộ-duyệt-giao-diện).)
 
 **Tình huống:** ví dụ "chứng từ loại A 80 triệu" từng bước; ví dụ bốn nhóm của mục "Nhóm trong cấp"; luồng không cấp nào
 thì duyệt ngay, nút "Xác nhận"; mọi cấp bị bỏ qua thì duyệt ngay; nhóm "Lần lượt" giao từng người; Đủ 2/3 có 2 người từ
@@ -609,8 +617,9 @@ duyệt chỉ đọc; người duyệt thấy Duyệt và Từ chối thay nút 
 
 ## Giai đoạn 12. Nhập và xuất Excel ([permissions.md](permissions.md#5-xuất-excel))
 
-Trạng thái: xong (2026-11-21). Đạt hai ngân sách trên SQLite, nhập 5.000 dòng sát ngưỡng (khoảng 100 giây so với
-120 giây); chưa làm câu "từ lần nhập #N" trong Hoạt động, ánh xạ giá trị tham chiếu sai, dừng lần nhập đang chạy.
+Trạng thái: xong (2026-11-21). Đạt hai ngân sách. Lần đo đầu nhập 5.000 dòng sát ngưỡng (khoảng 100 giây so với 120
+giây); sau đợt tối ưu nhập 5.000 dòng danh mục còn 29 giây trên Postgres và 42 giây trên SQLite, 5.000 chứng từ có
+dòng hàng 59 và 69 giây ([build-decisions.md](build-decisions.md#đợt-tối-ưu-nhập-và-xuất-cho-postgres-2026-11-21)); chưa làm câu "từ lần nhập #N" trong Hoạt động, ánh xạ giá trị tham chiếu sai, dừng lần nhập đang chạy.
 
 **Làm:** thư viện `exceljs` vào `dependencies`; xuất theo phạm vi, nhóm, bộ lọc, cột đang dùng, chọn dòng/trang/toàn bộ;
 "Xuất để sửa"; nhập theo mã, xem trước cũ → mới, chạy nền có tiến độ, lịch sử nhập, hoàn tác; nhật ký một dòng cho lần

@@ -2,7 +2,7 @@
 
 Trạng thái: đã làm (giai đoạn 4, 6f–6i; 2026-11-21): bảng dùng chung, lọc nâng cao, tìm trong danh sách, mọi cột sắp
 xếp được, không menu ▾. Quyết định ở `build-decisions.md`. Màu và thành phần nhận diện theo
-[visual-language.md](visual-language.md) (chưa áp). Bối cảnh: chủ dự án thích cách ERPNext trình bày trang danh sách và muốn bảng của
+[visual-language.md](visual-language.md) (đã áp đủ năm bước). Bối cảnh: chủ dự án thích cách ERPNext trình bày trang danh sách và muốn bảng của
 app (`client/components/data-table/`, dùng chung cho mọi trang danh sách) theo hướng đó.
 
 ## Tham chiếu: list view của desk Frappe ở cổng 8090 (đo ngày 2026-11-20, khung nhìn 1440×900)

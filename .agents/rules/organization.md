@@ -8,6 +8,11 @@ in [build-decisions.md](../../docs/design/build-decisions.md), phase 5.
 - Use `organizationServiceToken` and `snapshot()`. It reads one version row per request (memoised per request) and
   reloads the tree only after a write raised the version. Never query `orgUnits`, `orgMemberships` or
   `orgUnitDeputies` directly from a feature: a second reader bypasses the cache and the effective-unit rules.
+  The one exception is a database-side filter or sort over people: `server/users/list-columns.ts` (the Users list's
+  "in a unit" / "no unit" filters and its primary-unit sort) and `PermissionService.userPartitions` in
+  `server/permissions/service.ts` (sorting `GET /api/erp/permissions/users`) put `orgMemberships`, `orgUnits` and
+  `orgUnitDeputies` in SQL subqueries, always narrowed to the snapshot's `effective` units. Such a subquery reads no
+  rows into the feature; anything that needs units in memory still goes through the snapshot.
 - Inside a transaction that must see its own writes, use `snapshotIn(transaction)`; it is never cached.
 - Every rule over the tree is a pure function in `server/organization/tree.ts`: effective units, superiors at level
   N (`headAtLevel`, `deputiesAtLevel`, `headChain`, `ofUnit`), the "Same unit" scope (`scopeUnits`), position and
@@ -33,8 +38,8 @@ in [build-decisions.md](../../docs/design/build-decisions.md), phase 5.
   any update that names `headId` or `deputyIds`.
 - `orgMemberships.title` is a person's job title in one unit, display only; the rules never read it.
 - `orgUnits.tone` (migration 202611212000) is a unit's identity tone, one of the ten identity tone names or null to
-  hash it from the code; display only, and only a top-level unit's tone is shown (its sub-units take it). Roles have no
-  `tone` column yet.
+  hash it from the code; display only, and only a top-level unit's tone is shown (its sub-units take it). Roles have
+  one too: `erpRoleProfiles.tone` (migration 202611212100), see [users-permissions.md](users-permissions.md).
 
 ## Endpoints (all under `/api`, session required; `R` = `settings:org.units` read, `U` = update)
 

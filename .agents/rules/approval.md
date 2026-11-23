@@ -60,9 +60,10 @@ exact shapes.
 
 `/approvals/flows` (read: `settings:process` `read`; write: `approvalFlows`): list by type, create, `PATCH` with
 `expectedVersion` (409 `FLOW_CONFLICT`), delete (only unused, never the default), `PUT /approvals/types/:type/flowOrder`
-and `/approvals/flows/:id/versions/:version`. A save is a new version; open runs keep theirs. The definition is checked
-by `normalizeFlow` (400 `FLOW_INVALID` with the field path under `definition.`); see `server/approval/flow.ts` for its
-shape and limits.
+and `/approvals/flows/:id/versions/:version`. `POST /approvals/types/:type/defaultFlow` (`approvalFlows`) creates the
+type's default flow, or returns the existing one's id; a default flow without levels approves at once. A save is a
+new version; open runs keep theirs. The definition is checked by `normalizeFlow` (400 `FLOW_INVALID` with the field
+path under `definition.`); see `server/approval/flow.ts` for its shape and limits.
 
 ## Notices and the sweep
 

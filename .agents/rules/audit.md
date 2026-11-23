@@ -12,7 +12,11 @@ from `server/audit/http-middleware.ts`.
 - Every row gets its subsystem and module from `classifyAudit` (`server/audit/modules.ts`): document types register
   `subsystem` and `module: doc.<key>` through `registerObjectType` (`server/providers/documents.ts`); administration
   goes to `settings` › one of `SETTINGS_MODULES`; `auth.*` to `settings` › `accounts`. A new kind of administration
-  action needs a rule there, a module key in `SETTINGS_MODULES` and its title `audit.modules.<key>` in the locales.
+  action needs a module key in `SETTINGS_MODULES`, its title `audit.modules.<key>` in the locales, and one of two
+  ways to reach it: a rule in `classifyAudit`, or its object type registered from the feature's provider with
+  `audit.registerObjectType({ type, subsystem: SETTINGS_SUBSYSTEM, module: '<key>' })`, as `work.step`
+  (`server/providers/assignment.ts`), `excel.settings` (`server/providers/excel.ts`), the process, background-jobs
+  and notification-settings providers do. The rules run first; a registered type is used when no rule matched.
   Rules changed after rows were written need a new migration to re-file those rows.
 - The account (`username`, else email) comes from the session (`RequestCaller.account`); pass `actor.account` when you
   name another actor.

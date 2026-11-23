@@ -59,6 +59,14 @@ hành, trình duyệt). Mọi nhật ký ở các tài liệu khác đều ghi v
   đăng nhập sai thì ghi riêng, vì không có thay đổi nào đi kèm.
 - **Mọi đường ghi phải đi qua app.** API gốc của bộ phân quyền và của plugin Người dùng ghi thẳng, không để lại nhật ký.
   App phải bọc các đường đó bằng route riêng có ghi nhật ký, và không mở đường gốc cho người dùng thường.
+- **Thao tác do plugin trả lời** (đăng nhập, mật khẩu, tạo sửa người dùng qua API gốc, API key, gán vai trò qua route
+  plugin). Khác thiết kế: app không bọc lại route của plugin (AGENTS.md cấm khai lại route của plugin) và không vào được
+  transaction của plugin, nên dùng hộp chờ `auditOutbox`. Trước khi plugin chạy, app ghi một dòng chờ; plugin trả lời
+  xong thì ghi dòng thật và xoá dòng chờ trong một transaction. Ghi lỗi hay request chết giữa chừng thì việc quét mỗi
+  phút chuyển dòng chờ cũ hơn hai phút vào nhật ký, kèm kết quả nếu đã biết, không thì "Không rõ kết quả"
+  (`OUTCOME_UNKNOWN`). Không ghi được dòng chờ thì thao tác quản trị và đổi mật khẩu bị từ chối 503
+  `AUDIT_UNAVAILABLE` trước khi plugin chạy; đăng nhập, đăng xuất vẫn cho qua rồi ghi sau. Chi tiết ở
+  [build-decisions.md](build-decisions.md#làm-chặt-sau-khép-lại-2026-11-22-nhật-ký-của-plugin-và-tệp-đính-kèm).
 - **Chỉ thêm.** Không có giao diện hay API nào để sửa hoặc xoá từng dòng, kể cả với quản trị cao nhất.
 - **Nhóm thông tin nhạy cảm.** Giá trị cũ và mới vẫn được ghi. Lúc xem, chỉ người có nhóm đó mới thấy giá trị
   ([data-scope.md](data-scope.md#nhóm-thông-tin-nhạy-cảm)). Người khác chỉ thấy "Đã đổi N1".
@@ -131,7 +139,10 @@ Một hàng, theo cùng khuôn với các bảng khác của app, thay cho chín
 - Khoảng thời gian dùng các khoảng có sẵn của lọc nâng cao ([table.md](table.md#lọc-nâng-cao)): hôm nay, hôm qua, 7
   ngày qua, 30 ngày qua, tháng này, tháng trước, và "Tuỳ chọn" mở lịch chọn từ ngày, đến ngày. Ngày hiện theo dạng
   ngày/tháng/năm, không dùng ô ngày mặc định của trình duyệt.
-- Hai lối tắt đặt ngay trên hàng dưới dạng nút bật tắt: **Đăng nhập sai** và **Bị từ chối quyền**.
+- Không còn lối tắt hay lọc sẵn (chủ dự án bỏ ngày 2026-11-22). "Đăng nhập sai", "Bị từ chối quyền" và "Lỗi" là điều
+  kiện của nút Lọc (Thao tác và Kết quả); link cũ có `preset=` được đổi thành các điều kiện đó khi mở. Khác thiết kế:
+  bản 2 đặt hai lối tắt dạng nút bật tắt trên hàng, đợt A2 thay bằng ô số liệu, rồi cả hai bị bỏ theo
+  [table.md](table.md#số-liệu-trên-trang-danh-sách).
 - Bên phải: Xuất Excel (khi có quyền) và nút chọn cột.
 - Thao tác chọn bằng danh sách có tên dễ đọc, lọc theo module đang chọn, không bắt gõ mã như
   `permission.roleDelete`. Lọc theo một bản ghi cụ thể đi từ ngăn chi tiết ("Các thao tác khác trên đối tượng này"),
