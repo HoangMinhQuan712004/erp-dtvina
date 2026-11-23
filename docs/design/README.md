@@ -18,6 +18,7 @@ từ hay vai trò cụ thể nào.
 | [perf-program.md](perf-program.md)                   | đợt thiết kế hiệu năng: quy mô giả định, nghiệm thu, thứ tự làm, việc cần quyết   |
 | [organization.md](organization.md)                   | cây đơn vị, trưởng, phó, thành viên, cấp trên                                     |
 | [permissions.md](permissions.md)                     | vai trò, thao tác chuẩn, quyền quản trị, giao diện Phân quyền, nhập và xuất Excel |
+| [access-redesign.md](access-redesign.md)             | làm lại Người dùng, Vai trò, Tổ chức; gán vai trò tại đơn vị (2026-11-23)         |
 | [data-scope.md](data-scope.md)                       | phạm vi dữ liệu, chuỗi chứng từ, nhóm thông tin nhạy cảm, luật tự động            |
 | [process.md](process.md)                             | trạng thái, phần thực hiện, Huỷ, Đóng, Xoá, tiến độ, chuỗi chứng từ, tham số      |
 | [approval.md](approval.md)                           | luồng duyệt, cấp, nhóm, uỷ quyền, thao tác của người duyệt, Hộp thư               |
