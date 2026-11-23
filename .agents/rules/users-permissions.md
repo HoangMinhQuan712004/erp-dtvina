@@ -191,7 +191,11 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
   "Mọi người đã đăng nhập" switch (`GET`/`PUT …/everyone`, enabled only when the answer says `editable`), then Ai thực
   sự nhận (`permissions/recipients-table.tsx`, `GET …/recipients`, searched and paged by the server). Every "người nhận"
   count is `recipientCount` (role list, header, filter "Số người nhận"). A role that skips checks is locked for anyone
-  but a system administrator, with a sentence instead of a missing-permission note.
+  but a system administrator, with a sentence instead of a missing-permission note. A unit or position change sends
+  only that field (`{units}`, `{heads}` or `{deputies}`) with the `revision` of the latest answer as
+  `expectedRevision`, worked out when it runs (so Hoàn tác starts from what is stored then); every write's answer is
+  kept as the latest. On 409 `ASSIGNMENTS_CHANGED` the panel says so and reloads, never retrying; Recipients render
+  without `email`, which only a `user:*` reader gets.
 - Lịch sử quyền is one component, `PermissionHistory` in `permissions/trail.tsx`, used by the page tab, a role's tab and
   the profile's Lịch sử.
 - `user-admin/` holds the parts: `model.ts` (types, reason keys, password generator), `hooks.ts` (role catalog, unit

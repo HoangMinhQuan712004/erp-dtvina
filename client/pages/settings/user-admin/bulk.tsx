@@ -24,6 +24,7 @@ import { Label } from '#components/ui/label';
 
 import { useUserPermission } from '../hooks.js';
 import { useRoles } from '../permissions/data.js';
+import { errorKey } from '../permissions/model.js';
 import { RolePicker } from '../permissions/role-assign.js';
 import { UnitsField, type UnitChoice } from '../permissions/role-units.js';
 import { useUndoableChange } from '../permissions/undo-change.js';
@@ -41,6 +42,10 @@ import {
   type BulkPerson,
   type ResultRow,
 } from './hooks.js';
+
+/** A refusal the role dialog explains in words: an account guard (PROTECTED_ACCOUNT…) or a role one (ROLE_PROTECTED…). */
+const refusalOf = (error: unknown): string | undefined =>
+  refusalKey(error) ?? errorKey(error);
 
 /** Who was handled and who was not, and why, one line each (Entra's bulk results; F23). */
 export function BulkResultDialog({
@@ -455,7 +460,7 @@ export function BulkRoleDialog({
         onUndoError: (failure) =>
           toaster.show({
             type: 'error',
-            title: t(refusalKey(failure) ?? 'settings.failed'),
+            title: t(refusalOf(failure) ?? 'settings.failed'),
           }),
       });
       setRole(null);
@@ -527,7 +532,15 @@ export function BulkRoleDialog({
               </p>
             </div>
           ) : null}
-          {error ? <SettingsError error={error} inline /> : null}
+          {error ? (
+            refusalOf(error) ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {t(refusalOf(error) as string)}
+              </p>
+            ) : (
+              <SettingsError error={error} inline />
+            )
+          ) : null}
         </div>
         <DialogFooter>
           <Button

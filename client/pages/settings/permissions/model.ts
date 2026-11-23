@@ -132,6 +132,8 @@ export interface RoleAssignments {
   readonly recipientCount: number;
   readonly unitScoped?: boolean;
   readonly unrestricted?: boolean;
+  /** Digest of the holders; sent back as `expectedRevision` so a change made since answers 409. */
+  readonly revision?: string;
 }
 
 /** `GET /erp/permissions/roles/:key/recipients`. */
@@ -394,6 +396,8 @@ const KNOWN_REASONS = new Set([
   'UNIT_NOT_FOUND',
   'UNITS_NOT_ALLOWED',
   'DOC_NOT_FOUND',
+  'ASSIGNMENTS_CHANGED',
+  'PROTECTED_ACCOUNT',
 ]);
 
 /** The translation key of a refusal the page explains; undefined for anything else (the generic error shows). */
@@ -407,6 +411,10 @@ export function errorKey(error: unknown): string | undefined {
 
 export const isConflict = (error: unknown): boolean =>
   error instanceof ApiClientError && error.reason === 'ROLE_CONFLICT';
+
+/** 409 of `PUT …/assignments`: the holders changed since they were read; reload, never write over it. */
+export const isAssignmentsChanged = (error: unknown): boolean =>
+  error instanceof ApiClientError && error.reason === 'ASSIGNMENTS_CHANGED';
 
 export const SCOPE_LABEL: Record<DataScope, string> = {
   'erp.all': 'docs.scopes.all',

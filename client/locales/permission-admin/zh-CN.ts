@@ -379,6 +379,9 @@ const permissionAdmin = {
     UNIT_NOT_FOUND: '没有此部门。',
     UNITS_NOT_ALLOWED: '全部权限的角色不能限定部门。',
     DOC_NOT_FOUND: '没有此编号的单据。',
+    ASSIGNMENTS_CHANGED:
+      '其他人刚刚修改了此角色的接收者。列表已重新加载，请重新操作。',
+    PROTECTED_ACCOUNT: '只有系统管理员才能为系统管理员授予或移除角色。',
   },
 };
 

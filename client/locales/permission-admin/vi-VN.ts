@@ -394,6 +394,10 @@ const permissionAdmin = {
     UNIT_NOT_FOUND: 'Không có đơn vị này.',
     UNITS_NOT_ALLOWED: 'Vai trò toàn quyền không ghi đơn vị được.',
     DOC_NOT_FOUND: 'Không có chứng từ mang số này.',
+    ASSIGNMENTS_CHANGED:
+      'Người khác vừa đổi người nhận vai trò này. Danh sách đã được tải lại; hãy làm lại thay đổi của bạn.',
+    PROTECTED_ACCOUNT:
+      'Chỉ quản trị viên hệ thống mới được gán hoặc gỡ vai trò của quản trị viên hệ thống.',
   },
 };
 

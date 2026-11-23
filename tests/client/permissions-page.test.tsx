@@ -314,8 +314,8 @@ const recipientsAnswer = (call: ApiCall, everyone: object) => {
           },
           {
             userId: 'binh',
+            // No email: the caller has no `user:*` read.
             name: 'Bình',
-            email: null,
             via: [
               {
                 kind: 'head',
@@ -507,4 +507,137 @@ it('names the first column by kind, keeps the information groups column and dims
   expect(
     screen.queryByRole('button', { name: /Prices/ }),
   ).not.toBeInTheDocument();
+});
+
+/** A refusal as the server writes it. */
+const refusal = (status: number, reason: string) =>
+  Response.json(
+    { error: { code: status, reason, message: reason } },
+    { status },
+  );
+
+it('sends only the field changed with the revision read, and Undo sends the revision of the answer', async () => {
+  const user = userEvent.setup();
+  // The stored holders: each write moves the revision on, as the server's digest does.
+  let stored = { ...ASSIGNMENTS, revision: 'r1' };
+  const calls = await renderPage((call) => {
+    if (
+      call.path === 'erp/permissions/roles/sales/assignments' &&
+      call.method === 'PUT'
+    ) {
+      const json = call.json as { deputies?: boolean; units?: string[] };
+      stored = {
+        ...stored,
+        ...(json.deputies === undefined ? {} : { deputies: json.deputies }),
+        ...(json.units
+          ? { units: json.units.map((id) => ({ id, title: id, active: true })) }
+          : {}),
+        revision: `r${Number(stored.revision.slice(1)) + 1}`,
+      };
+      return { data: stored };
+    }
+    if (call.path === 'erp/permissions/roles/sales/assignments')
+      return { data: stored };
+    return recipientsAnswer(call, {
+      enabled: false,
+      recipientCount: 40,
+      editable: false,
+    });
+  });
+  await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
+  await user.click(
+    await screen.findByRole('switch', { name: 'Every unit deputy' }),
+  );
+  const puts = () =>
+    calls.filter(
+      (call) =>
+        call.method === 'PUT' &&
+        call.path === 'erp/permissions/roles/sales/assignments',
+    );
+  await waitFor(() => expect(puts()).toHaveLength(1));
+  // Neither the people nor the units read earlier are written back.
+  expect(puts()[0].json).toEqual({ deputies: true, expectedRevision: 'r1' });
+  await user.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(puts()).toHaveLength(2));
+  expect(puts()[1].json).toEqual({ deputies: false, expectedRevision: 'r2' });
+
+  // A unit added sends the units alone.
+  await user.click(screen.getByRole('combobox', { name: 'Choose units' }));
+  await user.click(
+    await screen.findByRole('option', { name: 'Unit 1 / Unit 2' }),
+  );
+  await waitFor(() => expect(puts()).toHaveLength(3));
+  expect(Object.keys(puts()[2].json as object).sort()).toEqual([
+    'expectedRevision',
+    'units',
+  ]);
+  expect(puts()[2].json).toEqual({ units: ['u2'], expectedRevision: 'r3' });
+});
+
+it('says when someone else changed the holders meanwhile, reads them again and writes nothing more', async () => {
+  const user = userEvent.setup();
+  const calls = await renderPage((call) => {
+    if (
+      call.path === 'erp/permissions/roles/sales/assignments' &&
+      call.method === 'PUT'
+    )
+      return refusal(409, 'ASSIGNMENTS_CHANGED');
+    if (call.path === 'erp/permissions/roles/sales/assignments')
+      return { data: { ...ASSIGNMENTS, revision: 'r1' } };
+    return recipientsAnswer(call, {
+      enabled: false,
+      recipientCount: 40,
+      editable: false,
+    });
+  });
+  await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
+  const heads = await screen.findByRole('switch', { name: 'Every unit head' });
+  const reads = () =>
+    calls.filter(
+      (call) =>
+        call.method === 'GET' &&
+        call.path === 'erp/permissions/roles/sales/assignments',
+    ).length;
+  await waitFor(() =>
+    expect(heads).not.toHaveAttribute('aria-disabled', 'true'),
+  );
+  const before = reads();
+  await user.click(heads);
+  expect(
+    await screen.findByText(
+      'Someone else changed who holds this role. The list has been reloaded; make your change again.',
+    ),
+  ).toBeInTheDocument();
+  await waitFor(() => expect(reads()).toBeGreaterThan(before));
+  expect(
+    calls.filter(
+      (call) =>
+        call.method === 'PUT' &&
+        call.path === 'erp/permissions/roles/sales/assignments',
+    ),
+  ).toHaveLength(1);
+});
+
+it('explains that only a system administrator changes the roles of a system administrator', async () => {
+  const user = userEvent.setup();
+  await renderPage((call) => {
+    if (
+      call.path === 'erp/permissions/roles/sales/users' &&
+      call.method === 'POST'
+    )
+      return refusal(403, 'PROTECTED_ACCOUNT');
+    return recipientsAnswer(call, {
+      enabled: false,
+      recipientCount: 40,
+      editable: false,
+    });
+  });
+  await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
+  const people = await screen.findByRole('list', { name: 'People' });
+  await user.click(within(people).getByRole('button', { name: 'Remove Lan' }));
+  expect(
+    await screen.findByText(
+      'Only a system administrator can give a role to, or take one from, a system administrator.',
+    ),
+  ).toBeInTheDocument();
 });

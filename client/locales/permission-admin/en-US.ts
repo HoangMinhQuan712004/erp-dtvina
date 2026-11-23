@@ -397,6 +397,10 @@ const permissionAdmin = {
     UNIT_NOT_FOUND: 'No such unit.',
     UNITS_NOT_ALLOWED: 'A full-access role cannot be held at units.',
     DOC_NOT_FOUND: 'No document has this number.',
+    ASSIGNMENTS_CHANGED:
+      'Someone else changed who holds this role. The list has been reloaded; make your change again.',
+    PROTECTED_ACCOUNT:
+      'Only a system administrator can give a role to, or take one from, a system administrator.',
   },
 };
 

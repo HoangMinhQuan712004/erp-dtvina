@@ -40,8 +40,7 @@ function Harness({ people }: { readonly people: readonly BulkPerson[] }) {
   );
 }
 
-it('gives a removed role back at the units each person held it at, not at every unit', async () => {
-  const user = userEvent.setup();
+async function render(refuse?: string) {
   const calls: ApiCall[] = [];
   await renderWithApp(
     <Harness
@@ -57,6 +56,11 @@ it('gives a removed role back at the units each person held it at, not at every 
       services,
       fetch: answerApi((call) => {
         calls.push(call);
+        if (refuse && call.method === 'POST')
+          return Response.json(
+            { error: { code: 403, reason: refuse, message: refuse } },
+            { status: 403 },
+          );
         if (call.path === 'authorization/permissions')
           return { data: { unrestricted: true, permissions: [] } };
         if (call.path === 'users/options')
@@ -92,6 +96,12 @@ it('gives a removed role back at the units each person held it at, not at every 
       }),
     },
   );
+  return calls;
+}
+
+it('gives a removed role back at the units each person held it at, not at every unit', async () => {
+  const user = userEvent.setup();
+  const calls = await render();
   await user.click(await screen.findByRole('combobox', { name: 'Role' }));
   await user.click(await screen.findByRole('option', { name: 'Sales' }));
   await user.click(
@@ -116,4 +126,19 @@ it('gives a removed role back at the units each person held it at, not at every 
       ],
     },
   });
+});
+
+it('explains a refusal to take a role from a system administrator', async () => {
+  const user = userEvent.setup();
+  await render('PROTECTED_ACCOUNT');
+  await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+  await user.click(await screen.findByRole('option', { name: 'Sales' }));
+  await user.click(
+    screen.getByRole('button', { name: 'Remove from 3 people' }),
+  );
+  expect(
+    await screen.findByText(
+      'Only a system administrator can change a system administrator account.',
+    ),
+  ).toBeInTheDocument();
 });

@@ -21,6 +21,7 @@ import { SettingsError, SettingsLoading } from '../shared.js';
 import { rolePath } from './data.js';
 import {
   errorKey,
+  isAssignmentsChanged,
   type EveryoneSource,
   type RoleAssignments,
   type UnitRef,
@@ -33,13 +34,14 @@ import { useUndoableChange } from './undo-change.js';
 const NO_USERS: readonly { id: string; name: string }[] = [];
 const NO_UNITS: readonly UnitRef[] = [];
 
-/** What `PUT …/assignments` keeps: the people, units and positions holding the role. */
-interface Holding {
-  readonly users: readonly string[];
-  readonly units: readonly string[];
-  readonly heads: boolean;
-  readonly deputies: boolean;
-}
+/**
+ * One change of `PUT …/assignments`: only the kind of holder the screen changed. A field left out keeps what the role
+ * has, so a list read earlier is never written back over someone else's change.
+ */
+type HoldingChange =
+  | { readonly units: readonly string[] }
+  | { readonly heads: boolean }
+  | { readonly deputies: boolean };
 
 /**
  * Người nhận (access-redesign.md, "Tab Người nhận"): people (each with the units it is held at, "tại đơn vị"), units
@@ -104,6 +106,16 @@ export function AssigneesPanel({
     setStamp((value) => value + 1);
     onSaved();
   };
+  /** A refusal is said; when the holders changed meanwhile (409) the list is read again and nothing is retried. */
+  const fail = (failure: unknown) => {
+    setError(failure);
+    if (isAssignmentsChanged(failure)) done();
+  };
+  /** Keeps the answer of a write, with its new revision, as the latest. */
+  const keep = (data: RoleAssignments) => {
+    latestRef.current = data;
+    request.replaceData({ data });
+  };
   const run = async (
     apply: () => Promise<void>,
     undo: () => Promise<void>,
@@ -119,20 +131,22 @@ export function AssigneesPanel({
         title,
         undone,
         onDone: done,
-        onUndoError: setError,
+        onUndoError: fail,
       });
     } catch (failure) {
-      setError(failure);
+      fail(failure);
     } finally {
       setBusy(false);
     }
   };
   const people = (json: { add?: string[]; remove?: string[] }) => async () => {
-    await api.request({
+    const result = await api.request<{ data: RoleAssignments }>({
       path: `${rolePath(roleKey)}/users`,
       method: 'POST',
       json,
     });
+    // The answer is the assignments with their new revision; kept so the next change sends it.
+    if (Array.isArray(result?.data?.users)) keep(result.data);
   };
   /** One person's direct assignment at these units (empty: every unit); gives the role when they lack it. */
   const heldAt = (userId: string, units: readonly string[]) => async () => {
@@ -150,21 +164,25 @@ export function AssigneesPanel({
     });
     everyone.replaceData({ data: result.data });
   };
-  /** Units and positions: the whole holding is written, changed from the latest answer. */
-  const holding = (edit: (current: Holding) => Holding) => async () => {
-    const current = latestRef.current ?? loaded;
-    const result = await api.request<{ data: RoleAssignments }>({
-      path: `${rolePath(roleKey)}/assignments`,
-      method: 'PUT',
-      json: edit({
-        users: current.users.map((user) => user.id),
-        units: current.units.map((unit) => unit.id),
-        heads: current.heads,
-        deputies: current.deputies,
-      }),
-    });
-    request.replaceData({ data: result.data });
-  };
+  /**
+   * Units and positions: only the field changed is sent, worked out from the latest answer when the change runs (so
+   * Hoàn tác starts from what is stored then), with that answer's revision; a change made since answers 409.
+   */
+  const holding =
+    (edit: (current: RoleAssignments) => HoldingChange) => async () => {
+      const current = latestRef.current ?? loaded;
+      const result = await api.request<{ data: RoleAssignments }>({
+        path: `${rolePath(roleKey)}/assignments`,
+        method: 'PUT',
+        json: {
+          ...edit(current),
+          ...(current.revision ? { expectedRevision: current.revision } : {}),
+        },
+      });
+      keep(result.data);
+    };
+  const unitIds = (current: RoleAssignments) =>
+    current.units.map((unit) => unit.id);
 
   const unitTitles = new Map<string, string>([
     ...loaded.units.map((unit) => [unit.id, unit.title] as const),
@@ -304,12 +322,10 @@ export function AssigneesPanel({
             onPick={(unit) =>
               void run(
                 holding((current) => ({
-                  ...current,
-                  units: [...new Set([...current.units, unit.id])],
+                  units: [...new Set([...unitIds(current), unit.id])],
                 })),
                 holding((current) => ({
-                  ...current,
-                  units: current.units.filter((item) => item !== unit.id),
+                  units: unitIds(current).filter((item) => item !== unit.id),
                 })),
                 t('permissionAdmin.assign.added', {
                   role: roleName,
@@ -332,12 +348,10 @@ export function AssigneesPanel({
           onRemove={(item) =>
             void run(
               holding((current) => ({
-                ...current,
-                units: current.units.filter((unit) => unit !== item.id),
+                units: unitIds(current).filter((unit) => unit !== item.id),
               })),
               holding((current) => ({
-                ...current,
-                units: [...new Set([...current.units, item.id])],
+                units: [...new Set([...unitIds(current), item.id])],
               })),
               t('permissionAdmin.assign.removed', {
                 role: roleName,
@@ -365,8 +379,16 @@ export function AssigneesPanel({
               onCheckedChange={(checked) => {
                 const label = t(`permissionAdmin.assignees.${field}Short`);
                 void run(
-                  holding((current) => ({ ...current, [field]: checked })),
-                  holding((current) => ({ ...current, [field]: !checked })),
+                  holding(() =>
+                    field === 'heads'
+                      ? { heads: checked }
+                      : { deputies: checked },
+                  ),
+                  holding(() =>
+                    field === 'heads'
+                      ? { heads: !checked }
+                      : { deputies: !checked },
+                  ),
                   t(
                     checked
                       ? 'permissionAdmin.assign.added'
@@ -474,7 +496,7 @@ export function AssigneesPanel({
               }),
               undone: t('permissionAdmin.assign.undone'),
               onDone: done,
-              onUndoError: setError,
+              onUndoError: fail,
             });
           }}
         />
