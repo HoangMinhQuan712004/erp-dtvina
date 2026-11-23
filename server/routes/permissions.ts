@@ -139,6 +139,8 @@ const EveryoneInput = z.object({ enabled: z.boolean() }).strict();
 const RecipientsQuery = z
   .object({
     search: z.string().trim().max(100).optional(),
+    /** Only people who receive the role this way (the Recipients tab's filter, roles-page-ui.md mục 5). */
+    via: z.enum(['direct', 'unit', 'position', 'everyone']).optional(),
     page: z.coerce.number().int().min(1).max(100_000).optional(),
     pageSize: z.coerce.number().int().min(1).max(200).optional(),
   })
@@ -255,6 +257,8 @@ const LogQuery = z
     actorId: z.string().max(64).optional(),
     role: z.string().max(120).optional(),
     userId: z.string().max(64).optional(),
+    /** "Loại" of the trail (roles-page-ui.md mục 5): who receives a role, a role's edit, a role created or deleted. */
+    kind: z.enum(['recipients', 'roleUpdate', 'roleLifecycle']).optional(),
     from: z.iso.datetime({ offset: true }).optional(),
     to: z.iso.datetime({ offset: true }).optional(),
     cursor: z.string().max(200).optional(),
@@ -592,7 +596,7 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         tags: ['Permissions'],
         summary: 'Who actually receives a role, one row per person, paged',
         description:
-          '"Ai thực sự nhận": each enabled person once, with every way they receive it in `via` (`direct` with `units` when held at units, `unit`, `head` and `deputy` with the units they hold, `everyone`), by name. `search` ignores accents and case. `email` is present, and searched, only for a caller who also holds `user:*` read. `total` is the number of people receiving the role.',
+          '"Ai thực sự nhận": each enabled person once, with every way they receive it in `via` (`direct` with `units` when held at units, `unit`, `head` and `deputy` with the units they hold, `everyone`), by name. `search` ignores accents and case. `via` (`direct`, `unit`, `position` for head or deputy, `everyone`) keeps the people who receive it that way, among others. `counts` gives, after `search` and before `via`, how many people receive it in all and each way (a person counts once per way). `email` is present, and searched, only for a caller who also holds `user:*` read. `total` is the number of people on the pages, after both.',
         operationId: 'listErpRoleRecipients',
         responses: { '200': dataResponse(Any), ...errors },
       }),
@@ -822,7 +826,7 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         tags: ['Permissions'],
         summary: 'The permission trail, newest first',
         description:
-          'The whole trail needs `settings:erp.permissionLog` read. One role (`role`) is also readable with the Roles view permission, one person (`userId`) with the Users view permission.',
+          'The whole trail needs `settings:erp.permissionLog` read. One role (`role`) is also readable with the Roles view permission, one person (`userId`) with the Users view permission. `kind` narrows to who receives a role (`recipients`: `permission.assign`, `permission.unassign`, `permission.userRoles`), a role edit (`roleUpdate`) or a role created or deleted (`roleLifecycle`).',
         operationId: 'listPermissionLog',
         responses: { '200': dataResponse(z.array(Any)), ...errors },
       }),

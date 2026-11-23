@@ -654,3 +654,132 @@ test('a role keeps the identity tone an administrator picks; anything else is re
   );
   expect(anonymous.status).toBe(401);
 });
+
+test('Recipients filter by how the role is received and count each way; the trail filters by kind', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { as, admin, ids } = await world(app, testApp, database);
+  const created = await as.quan!.fetch(
+    '/erp/permissions/roles',
+    send({ key: 'recipientsProbe', title: 'Recipients probe' }),
+  );
+  expect(created.status).toBe(201);
+  // Lan directly (and through Phòng 1), Hùng through Phòng 2 (Tổ 2B is below it).
+  const assigned = await as.quan!.fetch(
+    '/erp/permissions/roles/recipientsProbe/assignments',
+    send(
+      { users: [ids.lan!], units: ['p1', 'p2'], heads: false, deputies: false },
+      'PUT',
+    ),
+  );
+  expect(assigned.status).toBe(200);
+  type Page = {
+    data: {
+      items: { userId: string; via: { kind: string }[] }[];
+      total: number;
+      counts: Record<string, number>;
+    };
+  };
+  const all = (
+    await json<Page>(
+      await as.quan!.fetch('/erp/permissions/roles/recipientsProbe/recipients'),
+    )
+  ).data;
+  expect(all.counts).toEqual({
+    all: 2,
+    direct: 1,
+    unit: 2,
+    position: 0,
+    everyone: 0,
+  });
+  expect(all.total).toBe(2);
+  const direct = (
+    await json<Page>(
+      await as.quan!.fetch(
+        '/erp/permissions/roles/recipientsProbe/recipients?via=direct',
+      ),
+    )
+  ).data;
+  expect(direct.items.map((item) => item.userId)).toEqual([ids.lan]);
+  expect(direct.total).toBe(1);
+  // Counts stay those of the whole search, so every filter button keeps its number.
+  expect(direct.counts.all).toBe(2);
+  const searched = (
+    await json<Page>(
+      await as.quan!.fetch(
+        '/erp/permissions/roles/recipientsProbe/recipients?search=hung&via=unit',
+      ),
+    )
+  ).data;
+  expect(searched.items.map((item) => item.userId)).toEqual([ids.hung]);
+  expect(searched.counts).toMatchObject({ all: 1, direct: 0, unit: 1 });
+  expect(
+    (
+      await as.quan!.fetch(
+        '/erp/permissions/roles/recipientsProbe/recipients?via=nobody',
+      )
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await as.binh!.fetch(
+        '/erp/permissions/roles/recipientsProbe/recipients?via=direct',
+      )
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await testApp.request(
+        '/erp/permissions/roles/recipientsProbe/recipients?via=direct',
+      )
+    ).status,
+  ).toBe(401);
+
+  type Log = { data: { action: string }[] };
+  const kinds = async (session: Session, query: string) =>
+    (
+      await json<Log>(await session.fetch(`/erp/permissions/log?${query}`))
+    ).data.map((row) => row.action);
+  const recipients = await kinds(
+    as.quan!,
+    'role=recipientsProbe&kind=recipients',
+  );
+  expect(recipients.length).toBeGreaterThan(0);
+  expect(
+    recipients.every((action) =>
+      ['permission.assign', 'permission.unassign'].includes(action),
+    ),
+  ).toBe(true);
+  expect(
+    await kinds(as.quan!, 'role=recipientsProbe&kind=roleLifecycle'),
+  ).toEqual(['permission.roleCreate']);
+  expect(await kinds(as.quan!, 'role=recipientsProbe&kind=roleUpdate')).toEqual(
+    [],
+  );
+  // The whole trail by kind needs the trail permission.
+  const lifecycle = await kinds(admin, 'kind=roleLifecycle');
+  expect(lifecycle).toContain('permission.roleCreate');
+  expect(
+    lifecycle.every((action) =>
+      ['permission.roleCreate', 'permission.roleDelete'].includes(action),
+    ),
+  ).toBe(true);
+  expect(
+    (await as.quan!.fetch('/erp/permissions/log?kind=roleLifecycle')).status,
+  ).toBe(403);
+  expect(
+    (
+      await as.binh!.fetch(
+        '/erp/permissions/log?role=recipientsProbe&kind=recipients',
+      )
+    ).status,
+  ).toBe(403);
+  expect(
+    (await testApp.request('/erp/permissions/log?kind=recipients')).status,
+  ).toBe(401);
+  expect(
+    (await admin.fetch('/erp/permissions/log?kind=everything')).status,
+  ).toBe(400);
+});

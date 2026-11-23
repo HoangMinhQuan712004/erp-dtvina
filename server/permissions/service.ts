@@ -402,10 +402,34 @@ export interface DocumentCheck {
   };
 }
 
+/** "Loại" of a permission trail row, as the Roles page filters it (roles-page-ui.md mục 5). */
+export type PermissionLogKind = 'recipients' | 'roleUpdate' | 'roleLifecycle';
+
+/** The trail actions of each kind; `permission.orgChange` belongs to none and shows only unfiltered. */
+export const PERMISSION_LOG_KINDS: Readonly<
+  Record<PermissionLogKind, readonly string[]>
+> = {
+  // A person's roles changed from their profile or the Users list is also a change of who receives a role.
+  recipients: [
+    'permission.assign',
+    'permission.unassign',
+    'permission.userRoles',
+  ],
+  roleUpdate: ['permission.roleUpdate'],
+  roleLifecycle: ['permission.roleCreate', 'permission.roleDelete'],
+};
+
+/** How a person receives a role, as the Recipients tab filters it: `position` is head or deputy. */
+export type RecipientVia = 'direct' | 'unit' | 'position' | 'everyone';
+
+const viaGroup = (kind: AssignmentVia['kind']): RecipientVia =>
+  kind === 'head' || kind === 'deputy' ? 'position' : kind;
+
 export interface PermissionLogQuery {
   readonly actorId?: string;
   readonly role?: string;
   readonly userId?: string;
+  readonly kind?: PermissionLogKind;
   readonly from?: Date;
   readonly to?: Date;
   readonly cursor?: string;
@@ -1159,7 +1183,12 @@ export class PermissionAdminService {
    */
   async recipients(
     key: string,
-    input: { search?: string; page?: number; pageSize?: number },
+    input: {
+      search?: string;
+      via?: RecipientVia;
+      page?: number;
+      pageSize?: number;
+    },
     /** Whether the caller may read accounts (`user:*` read): only then are addresses shown and searched. */
     withEmail = false,
   ): Promise<{
@@ -1167,6 +1196,8 @@ export class PermissionAdminService {
     total: number;
     page: number;
     pageSize: number;
+    /** After `search`, before `via`: everyone, and each way (a person counts once in every way they receive it). */
+    counts: Record<'all' | RecipientVia, number>;
   }> {
     await this.setOf(key);
     const page = input.page ?? 1;
@@ -1193,7 +1224,7 @@ export class PermissionAdminService {
         : [],
     );
     const names = people ?? (await this.names([...via.keys()]));
-    const ordered = matched
+    const searched = matched
       ? matched.map((person) => person.id)
       : this.byName(
           [...via.keys()].map((userId) => ({
@@ -1201,7 +1232,22 @@ export class PermissionAdminService {
             name: names.get(userId) ?? userId,
           })),
         ).map((item) => item.userId);
+    const counts = { all: 0, direct: 0, unit: 0, position: 0, everyone: 0 };
+    const groupsOf = new Map<string, ReadonlySet<RecipientVia>>();
+    for (const userId of searched) {
+      const groups = new Set(
+        via.get(userId)!.map((item) => viaGroup(item.kind)),
+      );
+      groupsOf.set(userId, groups);
+      counts.all += 1;
+      for (const group of groups) counts[group] += 1;
+    }
+    const wanted = input.via;
+    const ordered = wanted
+      ? searched.filter((userId) => groupsOf.get(userId)!.has(wanted))
+      : searched;
     return {
+      counts,
       items: ordered
         .slice((page - 1) * pageSize, page * pageSize)
         .map((userId) => ({
@@ -2281,6 +2327,7 @@ export class PermissionAdminService {
       {
         actionPrefix: PERMISSION_ACTION_PREFIX,
         ...(query.actorId ? { actorId: query.actorId } : {}),
+        ...(query.kind ? { actions: PERMISSION_LOG_KINDS[query.kind] } : {}),
         // A role's history also holds the people given or refused it, whose rows stay on the person (auditLinks).
         ...(query.role
           ? { objectType: 'role', objectId: query.role, includeLinked: true }
