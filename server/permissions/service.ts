@@ -1849,36 +1849,6 @@ export class PermissionAdminService {
     };
   }
 
-  /** Every role's matrix at once, for "So sánh vai trò": one read of the sets, no request per role. */
-  async compare(keys?: readonly string[]): Promise<
-    {
-      key: string;
-      title: Title;
-      unrestricted: boolean;
-      matrix: RoleMatrix;
-    }[]
-  > {
-    const types = this.registry.list();
-    return (await this.sets.list())
-      .filter(
-        (set) =>
-          !this.sets.protection(set.key)?.hidden &&
-          (!keys || keys.includes(set.key)),
-      )
-      .map((set) => ({
-        key: set.key,
-        title: set.title,
-        unrestricted: Boolean(this.sets.protection(set.key)?.unrestricted),
-        matrix: matrixFromGrants(types, set.grants as readonly StoredGrant[]),
-      }))
-      .sort((a, b) =>
-        titleText(a.title, a.key).localeCompare(
-          titleText(b.title, b.key),
-          'vi',
-        ),
-      );
-  }
-
   /** Effective units with their path ("Phòng 1 / Phòng 2"), to assign a role to; no Organisation permission needed. */
   async units(): Promise<{ id: string; title: string; path: string }[]> {
     const snapshot = await this.organization().snapshot();

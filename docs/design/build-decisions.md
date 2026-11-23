@@ -1663,7 +1663,7 @@ sửa. Giao diện do hai phiên UI làm, dựa trên các endpoint dưới đâ
   của vai trò thấy cả lượt gán trực tiếp. Dòng `permission.userRoles` ghi rõ `added` và `removed`.
 - Danh mục quyền có thêm phần "Người dùng" (`userAccounts`). Các hành động rủi ro cao trong đó là xoá, tắt, đặt lại mật
   khẩu, gán vai trò và thu hồi phiên. Phiên UI vẽ phần này.
-- So sánh 2 đến 4 vai trò: `GET /erp/permissions/compare`.
+- So sánh 2 đến 4 vai trò: `GET /erp/permissions/compare` (đã gỡ 2026-11-23 cùng tab So sánh).
 
 ### Console (F27)
 
@@ -2743,4 +2743,5 @@ Phần server của [access-redesign.md](access-redesign.md). Không sửa plugi
 ### Bỏ tab So sánh (2026-11-23)
 
 - Ngày 2026-11-23 chủ dự án bỏ tab So sánh của trang Vai trò (không cần tính năng này); link cũ `?tab=compare` mở tab
-  Vai trò. Endpoint `GET /api/erp/permissions/compare` còn giữ ở server, chờ chủ dự án quyết.
+  Vai trò. Endpoint `GET /api/erp/permissions/compare` và hàm `compare` của service cũng đã gỡ theo lệnh chủ dự án
+  (gọi giờ trả 404).

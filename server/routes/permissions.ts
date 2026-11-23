@@ -233,31 +233,6 @@ const UserRolesChange = z
 const DeleteRoleQuery = z
   .object({ removeAssignments: z.enum(['true', 'false']).optional() })
   .strict();
-const CompareQuery = z
-  .object({
-    keys: z
-      .string()
-      .max(1000)
-      .optional()
-      .transform((value) =>
-        value === undefined
-          ? undefined
-          : [
-              ...new Set(
-                value
-                  .split(',')
-                  .map((key) => key.trim())
-                  .filter(Boolean),
-              ),
-            ],
-      )
-      .refine(
-        (value) =>
-          value === undefined || (value.length >= 2 && value.length <= 4),
-        { message: 'Compare 2 to 4 roles.' },
-      ),
-  })
-  .strict();
 const UsersQuery = z
   .object({
     search: z.string().trim().max(100).optional(),
@@ -494,24 +469,6 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
           ),
         });
       },
-    );
-
-    router.get(
-      '/erp/permissions/compare',
-      requires({ resource: ROLES, action: 'read' }),
-      describeRoute({
-        tags: ['Permissions'],
-        summary: 'Roles as matrices, for comparing roles',
-        description:
-          'Every visible role, or with `keys` (comma-separated) only those, 2 to 4 of them.',
-        operationId: 'compareErpRoles',
-        responses: { '200': dataResponse(z.array(Any)), ...errors },
-      }),
-      apiValidator('query', CompareQuery),
-      async (context) =>
-        context.json({
-          data: await service().compare(context.req.valid('query').keys),
-        }),
     );
 
     // Giving roles to people is one relation edited from both sides (access-redesign.md, "Mỗi quan hệ có một chỗ

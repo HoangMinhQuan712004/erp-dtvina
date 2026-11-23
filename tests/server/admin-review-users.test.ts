@@ -674,15 +674,10 @@ test('a held role is deleted with its assignments in one go, roles compare in tw
     'permission.unassign:Dũng',
   ]);
 
-  const compareOne = await admin.fetch('/erp/permissions/compare?keys=sales');
-  expect(compareOne.status).toBe(400);
-  const compared = await json<{ data: { key: string }[] }>(
-    await admin.fetch('/erp/permissions/compare?keys=sales,member'),
-  );
-  expect(compared.data.map((role) => role.key).sort()).toEqual([
-    'member',
-    'sales',
-  ]);
+  // "So sánh vai trò" was removed with its endpoint (2026-11-23).
+  expect(
+    (await admin.fetch('/erp/permissions/compare?keys=sales,member')).status,
+  ).toBe(404);
 
   const held = await admin.fetch(
     '/erp/permissions/roles/sales',
