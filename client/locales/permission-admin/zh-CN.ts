@@ -4,7 +4,6 @@ const permissionAdmin = {
   description: '按岗位设置角色、分配给谁，以及每个人实际能做什么。',
   tabs: {
     roles: '角色',
-    compare: '比较',
     log: '权限历史',
   },
   settings: {
@@ -285,20 +284,6 @@ const permissionAdmin = {
     anyRole: '任意角色',
     range: '时间范围',
     clear: '清除筛选',
-  },
-  compare: {
-    min: '至少保留 {{min}} 个角色',
-    needTwoTitle: '至少需要 2 个角色',
-    needTwo: '再创建一个角色即可并排比较。',
-    pick: '选择要比较的角色（{{min}} 到 {{max}} 个）',
-    max: '最多 {{max}} 个角色',
-    reset: '恢复默认选择',
-    permission: '权限',
-    onlyDifferent: '只显示差异',
-    onlyHighRisk: '只显示高风险操作',
-    open: '在角色标签页打开 {{role}}',
-    noRoles: '还没有可比较的角色。',
-    noRows: '没有匹配的行。',
   },
   users: {
     manageAccounts: '管理账号',

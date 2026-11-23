@@ -4,7 +4,6 @@ const permissionAdmin = {
   description: 'Vai trò theo công việc: làm được gì, và ai nhận.',
   tabs: {
     roles: 'Vai trò',
-    compare: 'So sánh',
     log: 'Lịch sử quyền',
   },
   settings: {
@@ -295,20 +294,6 @@ const permissionAdmin = {
     anyRole: 'Mọi vai trò',
     range: 'Khoảng thời gian',
     clear: 'Xoá bộ lọc',
-  },
-  compare: {
-    min: 'Giữ ít nhất {{min}} vai trò',
-    needTwoTitle: 'Cần ít nhất 2 vai trò',
-    needTwo: 'Tạo thêm một vai trò để so sánh cạnh nhau.',
-    pick: 'Chọn vai trò để so sánh (từ {{min}} đến {{max}})',
-    max: 'Tối đa {{max}} vai trò',
-    reset: 'Về lựa chọn mặc định',
-    permission: 'Quyền',
-    onlyDifferent: 'Chỉ hiện chỗ khác nhau',
-    onlyHighRisk: 'Chỉ thao tác rủi ro cao',
-    open: 'Mở {{role}} ở tab Vai trò',
-    noRoles: 'Chưa có vai trò nào để so sánh.',
-    noRows: 'Không có dòng nào khớp.',
   },
   users: {
     manageAccounts: 'Quản lý tài khoản',

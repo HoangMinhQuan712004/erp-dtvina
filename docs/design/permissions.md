@@ -77,8 +77,8 @@ Bản mẫu và các ví dụ trong mục này chỉ để tham khảo cách tr�
 đó đều là ví dụ. App sẽ có những phân hệ nào, mỗi phân hệ gồm những module nào thì chưa quyết định ở đây.
 
 Nằm ở **Cài đặt hệ thống → Vai trò** (trước gọi là Phân quyền; làm lại theo [access-redesign.md](access-redesign.md),
-2026-11-23), gồm ba tab: **Vai trò**, **So sánh**, **Lịch sử quyền**. Không còn tab Người dùng: quyền của một người xem
-và gán ở tab Quyền trong hồ sơ của người đó (mục 8).
+2026-11-23), gồm hai tab: **Vai trò**, **Lịch sử quyền**. Không còn tab Người dùng: quyền của một người xem
+và gán ở tab Quyền trong hồ sơ của người đó (mục 8). Tab So sánh đã bỏ theo lệnh chủ dự án ngày 2026-11-23.
 
 Mọi module của một phân hệ hiện cùng lúc trên một bảng và sửa được ngay trên dòng, không phải mở từng dòng. Bảng phải
 dùng được dù phân hệ có ít hay nhiều module. Bản mẫu thử với phân hệ có tới 10 module.
@@ -121,7 +121,8 @@ Cách xem **Gọn**:
 - **Phạm vi:** Tất cả, Cùng đơn vị, Cá nhân. Dòng danh mục chỉ có Tất cả và Cá nhân. Luật chuỗi ở
   [data-scope.md](data-scope.md#chuỗi-của-một-chứng-từ).
 - **Nhóm thông tin:** mỗi nhóm là một nút. Bấm lần lượt đổi mức Ẩn → Xem → Xem và sửa; mức Xem và sửa có thêm
-  biểu tượng bút trên nút. Nhóm rủi ro cao có dấu ⚠.
+  biểu tượng bút trên nút. Nhóm rủi ro cao có dấu ⚠. Rủi ro cao gồm Xoá, Huỷ, Xuất Excel, Nhập Excel, và các nhóm
+  được lập trình viên đánh dấu rủi ro cao (ví dụ N3, N4).
 - Cột đầu ghi **Loại chứng từ** ở bảng chứng từ, **Danh mục** ở bảng danh mục.
 - Dòng chưa có Xem thì cột Phạm vi để trống; các chip nhóm thông tin vẫn hiện nhưng mờ, viền nét đứt, rê vào (hoặc
   trên màn cảm ứng, một dòng chữ nhỏ) thấy "Cần quyền Xem". Không cho bấm, không biến mất.
@@ -159,16 +160,6 @@ phụ trách, Xuất ⚠, Nhập ⚠), rồi tới Phạm vi và Nhóm thông ti
   câu thiếu quyền.
 
 **Tab Lịch sử quyền:** bảng Lịch sử quyền chung, lọc sẵn theo vai trò này, dạng cũ → mới (mục 7).
-
-### Tab So sánh
-
-Chỉ để xem, dùng để trả lời nhanh những câu như "ai thấy được nhóm N1 của chứng từ A?".
-
-- Vai trò là cột, module là dòng, lọc theo phân hệ.
-- Mỗi ô hiện mức quyền, phạm vi và nhóm thông tin, mỗi thứ một nhãn riêng.
-- Hai công tắc: **Chỉ hiện chỗ khác nhau** và **Chỉ thao tác rủi ro cao**. Rủi ro cao gồm Xoá, Huỷ, Xuất Excel, Nhập
-  Excel, và các nhóm được lập trình viên đánh dấu rủi ro cao (ví dụ N3, N4).
-- Bấm vào một ô thì mở vai trò đó ở tab Vai trò, đúng phân hệ.
 
 ### Tab Lịch sử quyền
 

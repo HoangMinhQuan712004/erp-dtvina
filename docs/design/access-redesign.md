@@ -52,7 +52,7 @@ viên ở Phòng B thì có quyền kế toán trên cả chứng từ của Ph�
 - Đơn vị đang được ghi trong một lần gán thì tính là đã dùng: thêm vào lý do không xoá được `HAS_ROLE_ASSIGNMENTS`.
 - Chỉ gán trực tiếp mới ghi đơn vị. Gán qua đơn vị, trưởng, phó đã tự có đơn vị của chúng.
 - Hiện ở: Người nhận của vai trò, tab Quyền của hồ sơ người dùng (vai trò kèm nhãn "tại Phòng A"), Quyền thực tế, Kiểm
-  tra một chứng từ (lý do ghi "Cùng đơn vị, tại Phòng A"), So sánh không đổi (so sánh vai trò, không theo người).
+  tra một chứng từ (lý do ghi "Cùng đơn vị, tại Phòng A").
 - Ghi vào nhật ký đổi quyền dạng trước và sau. Xuất và nhập Excel phân quyền mang thêm cột đơn vị khi gán trực tiếp.
 
 Đã kiểm khi viết tài liệu này: resolver của record access trong `@nocobase/authorization` chỉ nhận `principal`,
@@ -73,11 +73,11 @@ dừng và báo, không tự sửa plugin.
 
 Cài đặt hệ thống, nhóm "Tài khoản và quyền", còn ba module:
 
-| Module         | Trả lời                               | Gồm                                                              |
-| -------------- | ------------------------------------- | ---------------------------------------------------------------- |
-| **Người dùng** | ai có tài khoản, người này có gì      | danh sách, lời mời, hồ sơ mỗi người                              |
-| **Vai trò**    | vai trò này làm được gì, ai nhận      | danh sách vai trò (Quyền, Người nhận, Lịch sử quyền), So sánh, Lịch sử quyền chung |
-| **Tổ chức**    | đơn vị nào, ai ở đâu, ở vị trí nào    | cây, sơ đồ, bảng; mỗi đơn vị: Tổng quan, Thành viên, Nhận việc   |
+| Module         | Trả lời                            | Gồm                                                                       |
+| -------------- | ---------------------------------- | ------------------------------------------------------------------------- |
+| **Người dùng** | ai có tài khoản, người này có gì   | danh sách, lời mời, hồ sơ mỗi người                                       |
+| **Vai trò**    | vai trò này làm được gì, ai nhận   | danh sách vai trò (Quyền, Người nhận, Lịch sử quyền), Lịch sử quyền chung |
+| **Tổ chức**    | đơn vị nào, ai ở đâu, ở vị trí nào | cây, sơ đồ, bảng; mỗi đơn vị: Tổng quan, Thành viên, Nhận việc            |
 
 - "Phân quyền" đổi tên hiển thị thành **Vai trò**. Giữ nguyên route id và đường dẫn `/settings/permissions` (đổi id phải
   chuyển quyền trang đã lưu).
@@ -86,15 +86,15 @@ Cài đặt hệ thống, nhóm "Tài khoản và quyền", còn ba module:
 
 ### Chỗ sửa của từng quan hệ
 
-| Quan hệ                                   | Sửa ở (dùng chung một component)                     | Lối tắt mở đúng component đó                    | Chỉ hiện, có link                         |
-| ----------------------------------------- | ---------------------------------------------------- | ----------------------------------------------- | ----------------------------------------- |
-| Người và vai trò (gán trực tiếp)          | Hồ sơ › Quyền; Vai trò › Người nhận                  | danh sách Người dùng: Gán vai trò, Gỡ vai trò; dialog Mời | Tổ chức                                   |
-| Người và đơn vị (thành viên, đơn vị chính, chức danh) | Tổ chức › Thành viên; Hồ sơ › Đơn vị       | danh sách Người dùng: Gán vào đơn vị; form tạo người (một ô Đơn vị chính) |                                           |
-| Trưởng, phó, người điều phối              | Tổ chức › Thành viên (menu từng dòng)                |                                                 | Hồ sơ › Đơn vị; Tổ chức › Nhận việc       |
-| Vai trò và đơn vị, mọi trưởng, mọi phó, mọi người | Vai trò › Người nhận                         |                                                 | Tổ chức › Tổng quan của đơn vị            |
-| Quyền của vai trò                         | Vai trò › Quyền                                      |                                                 | Hồ sơ › Quyền thực tế; So sánh            |
-| Cách nhận việc của đơn vị                 | Tổ chức › Nhận việc                                  |                                                 | Quy trình › Phân việc, ở từng bước        |
-| Bước sinh việc, nơi nhận, hạn             | Quy trình › Phân việc                                |                                                 | Tổ chức › Nhận việc (các bước gửi về đây) |
+| Quan hệ                                               | Sửa ở (dùng chung một component)      | Lối tắt mở đúng component đó                                              | Chỉ hiện, có link                         |
+| ----------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------- |
+| Người và vai trò (gán trực tiếp)                      | Hồ sơ › Quyền; Vai trò › Người nhận   | danh sách Người dùng: Gán vai trò, Gỡ vai trò; dialog Mời                 | Tổ chức                                   |
+| Người và đơn vị (thành viên, đơn vị chính, chức danh) | Tổ chức › Thành viên; Hồ sơ › Đơn vị  | danh sách Người dùng: Gán vào đơn vị; form tạo người (một ô Đơn vị chính) |                                           |
+| Trưởng, phó, người điều phối                          | Tổ chức › Thành viên (menu từng dòng) |                                                                           | Hồ sơ › Đơn vị; Tổ chức › Nhận việc       |
+| Vai trò và đơn vị, mọi trưởng, mọi phó, mọi người     | Vai trò › Người nhận                  |                                                                           | Tổ chức › Tổng quan của đơn vị            |
+| Quyền của vai trò                                     | Vai trò › Quyền                       |                                                                           | Hồ sơ › Quyền thực tế                     |
+| Cách nhận việc của đơn vị                             | Tổ chức › Nhận việc                   |                                                                           | Quy trình › Phân việc, ở từng bước        |
+| Bước sinh việc, nơi nhận, hạn                         | Quy trình › Phân việc                 |                                                                           | Tổ chức › Nhận việc (các bước gửi về đây) |
 
 Bỏ: ô chọn vai trò trong form tạo người dùng (tạo xong mở hồ sơ ở tab Quyền); tab Vai trò của đơn vị trong Tổ chức (và
 quyền lạ "Người dùng: gán vai trò" để mở nó); ô Trưởng, Phó trong form đơn vị.
@@ -119,7 +119,7 @@ quyền lạ "Người dùng: gán vai trò" để mở nó); ô Trưởng, Phó
 
 ### Vai trò
 
-- Tab của trang: **Vai trò**, **So sánh**, **Lịch sử quyền**.
+- Tab của trang: **Vai trò**, **Lịch sử quyền**. Tab So sánh đã bỏ theo lệnh chủ dự án ngày 2026-11-23.
 - **Danh sách vai trò** bên trái: tên, màu, số người nhận (đếm người). Bộ lọc "Số người nhận" lọc theo đúng số đó.
 - **Đầu vai trò**: tên, mô tả, mã, số người nhận, menu Sửa thông tin, Nhân bản, Xoá. Vai trò toàn quyền có nhãn
   "Toàn quyền hệ thống" và một câu: bỏ qua mọi kiểm tra quyền, chỉ quản trị hệ thống gán được.
@@ -140,7 +140,6 @@ quyền lạ "Người dùng: gán vai trò" để mở nó); ô Trưởng, Phó
   - Vai trò toàn quyền: chỉ người giữ toàn quyền hệ thống thấy nút thêm; người khác thấy câu giải thích, không phải câu
     thiếu quyền.
 - **Tab Lịch sử quyền**: bảng Lịch sử quyền chung, lọc sẵn theo vai trò.
-- **So sánh** giữ như hiện nay, đổi chữ theo bảng Từ ngữ.
 
 ### Tổ chức
 
@@ -179,17 +178,17 @@ còn ai import, kể cả test).
 
 ## Từ ngữ
 
-| Dùng                         | Không dùng                         | Nghĩa                                                   |
-| ---------------------------- | ---------------------------------- | ------------------------------------------------------- |
-| Vị trí                       | Chức vụ                            | Trưởng, Phó, Điều phối, Thành viên trong một đơn vị    |
-| Chức danh                    |                                    | chữ tự do theo từng đơn vị, chỉ để hiện                 |
-| Loại chứng từ, Danh mục      | Module                             | dòng của ma trận quyền                                  |
-| Nhóm thông tin               | Được xem thêm                      | nhóm trường nhạy cảm, mức Ẩn, Xem, Xem và sửa           |
-| Người nhận                   | Người được gán, người giữ          | người thật sự có vai trò, qua bất kỳ nguồn nào          |
-| Cách nhận                    | Nguồn                              | đường người đó nhận vai trò                             |
-| Tắt, Bật lại                 | Khoá, bị khoá                      | trạng thái tài khoản                                    |
-| Lịch sử quyền                | Nhật ký đổi quyền, Thay đổi quyền  | mọi thay đổi làm đổi quyền của ai đó                    |
-| Vai trò (tên module)         | Phân quyền, Quản lý quyền          | trang `/settings/permissions`                           |
+| Dùng                    | Không dùng                        | Nghĩa                                               |
+| ----------------------- | --------------------------------- | --------------------------------------------------- |
+| Vị trí                  | Chức vụ                           | Trưởng, Phó, Điều phối, Thành viên trong một đơn vị |
+| Chức danh               |                                   | chữ tự do theo từng đơn vị, chỉ để hiện             |
+| Loại chứng từ, Danh mục | Module                            | dòng của ma trận quyền                              |
+| Nhóm thông tin          | Được xem thêm                     | nhóm trường nhạy cảm, mức Ẩn, Xem, Xem và sửa       |
+| Người nhận              | Người được gán, người giữ         | người thật sự có vai trò, qua bất kỳ nguồn nào      |
+| Cách nhận               | Nguồn                             | đường người đó nhận vai trò                         |
+| Tắt, Bật lại            | Khoá, bị khoá                     | trạng thái tài khoản                                |
+| Lịch sử quyền           | Nhật ký đổi quyền, Thay đổi quyền | mọi thay đổi làm đổi quyền của ai đó                |
+| Vai trò (tên module)    | Phân quyền, Quản lý quyền         | trang `/settings/permissions`                       |
 
 Danh sách người dùng ở Cài đặt và ở chỗ khác vẫn hiện Vị trí suy ra từ tổ chức (Trưởng, Phó, Nhân viên khi không giữ vị
 trí nào): chữ "Nhân viên" giữ, cột đổi tên thành Vị trí.

@@ -91,7 +91,7 @@ What the Users and Phân quyền pages call beyond the plugins' own routes. Why 
 | `GET /erp/permissions/units/:unitId/roles`                  | `settings:org.units` read       | `{held: [{key, title, tone, everyone}], assignable}`; `assignable` is `[]` unless the caller has `user:*` assign-role; no unit-side writes (removed 2026-11-23)                                                                                                                  |
 | `GET /erp/permissions/users/:userId/effective`              | read                            | each role: `via` (`direct` carries `units` when held at units) and `unitLimit: UnitRef[] \| null` (null: not limited in effect)                                                                                                                                                  |
 | `GET /erp/permissions/users/:userId/check?number=`          | read                            | an `erp.unit` reason adds `at: [{role, units: UnitRef[]}]` for the roles held at units                                                                                                                                                                                           |
-| `GET /erp/permissions/compare?keys=a,b`                     | read                            | 2 to 4 keys; without `keys` every visible role                                                                                                                                                                                                                                   |
+| `GET /erp/permissions/compare?keys=a,b`                     | read                            | 2 to 4 keys; without `keys` every visible role. No client uses it since So sánh was removed (2026-11-23); kept until the owner decides                                                                                                                                           |
 | `GET /erp/permissions/catalog`                              | read                            | adds `userAccounts: {resource: {type:'user', id:'*'}, actions:[{name, highRisk}]}` for the matrix's "Người dùng" section (F18); saved as an ordinary `admin` matrix item                                                                                                         |
 | `GET /erp/permissions/log?role=`                            | log read or Roles read          | includes direct assignments to people (linked through `auditLinks`)                                                                                                                                                                                                              |
 
@@ -170,8 +170,8 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
 
 ## Client pages (redo 2026-11-21, access redesign 2026-11-23)
 
-- The module is named Vai trò (`/settings/permissions`); its page tabs are `?tab=roles|compare|log` (Vai trò, So sánh,
-  Lịch sử quyền). There is no users tab: a person's access lives in their profile. A role's sub-tabs are
+- The module is named Vai trò (`/settings/permissions`); its page tabs are `?tab=roles|log` (Vai trò, Lịch sử quyền;
+  So sánh was removed on the owner's order, 2026-11-23, and an old `?tab=compare` lands on Vai trò). There is no users tab: a person's access lives in their profile. A role's sub-tabs are
   `?sub=permissions|assignees|history`.
 - One profile per person: `client/pages/settings/user-admin/profile.tsx`, routed at `settings/users/:userId`. Its tabs,
   in order, are `?userTab=account|access|units|sessions|history` (Tài khoản, Quyền, Đơn vị, Phiên và đăng nhập, Lịch

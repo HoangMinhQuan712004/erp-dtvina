@@ -16,11 +16,10 @@ import { ScrollTabs } from '#components/scroll-tabs';
 import { Tabs, TabsContent } from '#components/ui/tabs';
 
 import { useRolePermission, useSettingsLeave } from '../hooks.js';
-import { CompareTab } from './compare-tab.js';
 import { LogTab } from './log-tab.js';
 import { RolesTab } from './roles-tab.js';
 
-const TABS = ['roles', 'compare', 'log'] as const;
+const TABS = ['roles', 'log'] as const;
 type Tab = (typeof TABS)[number];
 // eslint-disable-next-line react-refresh/only-export-components -- shared with the log route check
 export const PERMISSION_LOG = { type: 'settings', id: 'erp.permissionLog' };
@@ -47,8 +46,8 @@ export interface PermissionsOutlet {
 }
 
 /**
- * System settings → Vai trò (docs/design/permissions.md, mục 4; access-redesign.md): tabs Vai trò, So sánh and Lịch sử
- * quyền. The route needs Roles view; Lịch sử quyền needs its own permission, so that tab appears only with it. A
+ * System settings → Vai trò (docs/design/permissions.md, mục 4; access-redesign.md): tabs Vai trò and Lịch sử quyền
+ * (So sánh removed by the owner, 2026-11-23; an old `?tab=compare` link lands on Vai trò). The route needs Roles view; Lịch sử quyền needs its own permission, so that tab appears only with it. A
  * person's access lives in their profile (Người dùng › hồ sơ › Quyền); an old `?tab=users` link lands on Vai trò. The tab, role, sub-tab,
  * subsystem and view live in the address, so a reload or a shared link opens the same place. Every change of the
  * address is a navigation, and the page's leave guard asks before one drops an unsaved matrix or assignment draft
@@ -154,9 +153,6 @@ export default function PermissionsPage(): ReactElement {
           {tab === 'roles' ? (
             <RolesTab {...controls} rolesRevision={rolesRevision} />
           ) : null}
-        </TabsContent>
-        <TabsContent value='compare' className='pt-4'>
-          {tab === 'compare' ? <CompareTab {...controls} /> : null}
         </TabsContent>
         {canLog ? (
           <TabsContent value='log' className='pt-4'>

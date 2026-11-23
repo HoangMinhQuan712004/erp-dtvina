@@ -5,7 +5,6 @@ const permissionAdmin = {
     'Roles by job, who holds them, and what each person can really do.',
   tabs: {
     roles: 'Roles',
-    compare: 'Compare',
     log: 'Permission history',
   },
   settings: {
@@ -297,20 +296,6 @@ const permissionAdmin = {
     anyRole: 'Any role',
     range: 'Date range',
     clear: 'Clear filters',
-  },
-  compare: {
-    min: 'Keep at least {{min}} roles',
-    needTwoTitle: 'Two roles needed',
-    needTwo: 'Create another role to compare them side by side.',
-    pick: 'Roles to compare ({{min}} to {{max}})',
-    max: 'At most {{max}} roles',
-    reset: 'Back to the default roles',
-    permission: 'Permission',
-    onlyDifferent: 'Only differences',
-    onlyHighRisk: 'Only high-risk actions',
-    open: 'Open {{role}} on the Roles tab',
-    noRoles: 'No roles to compare yet.',
-    noRows: 'No rows match.',
   },
   users: {
     manageAccounts: 'Manage accounts',

@@ -2739,3 +2739,8 @@ Phần server của [access-redesign.md](access-redesign.md). Không sửa plugi
 - **Việc nền và giới hạn theo đơn vị**: không việc nền nào gọi phạm vi "Cùng đơn vị" theo từng người với số lần lớn.
   Xuất, nhập Excel chạy trong một vùng nhớ theo việc nên đọc giới hạn một lần mỗi việc. Thông báo nhắc tên trong bình
   luận kiểm từng người được nhắc ngay trong request, tốn 1–2 câu cho mỗi người được nhắc.
+
+### Bỏ tab So sánh (2026-11-23)
+
+- Ngày 2026-11-23 chủ dự án bỏ tab So sánh của trang Vai trò (không cần tính năng này); link cũ `?tab=compare` mở tab
+  Vai trò. Endpoint `GET /api/erp/permissions/compare` còn giữ ở server, chờ chủ dự án quyết.
