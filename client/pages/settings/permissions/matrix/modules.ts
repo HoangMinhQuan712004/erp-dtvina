@@ -1,4 +1,4 @@
-import { matchesSearch } from '#lib/search-text';
+import { foldSearchText, searchWords } from '#lib/search-text';
 
 import type { AdminItem } from '../data.js';
 import {
@@ -99,7 +99,7 @@ export interface MatrixModule {
   }[];
   readonly type?: CatalogType;
   readonly resource?: { readonly type: string; readonly id: string };
-  /** The lowercase text the search matches: title, section, action titles. */
+  /** The text the search matches, folded once (no accents or case): title, section, action titles. */
   readonly haystack: string;
 }
 
@@ -190,9 +190,9 @@ export function buildModel(
           highRisk: group.highRisk,
         })),
         type,
-        haystack: [title, section, ...actions.map((action) => action.title)]
-          .join(' ')
-          .toLowerCase(),
+        haystack: foldSearchText(
+          [title, section, ...actions.map((action) => action.title)].join(' '),
+        ),
       });
     }
   // Sections keep the catalog's subsystem order, whatever kind came first.
@@ -229,9 +229,11 @@ export function buildModel(
       scopes: [],
       groups: [],
       resource: item.resource,
-      haystack: [title, texts.admin, ...actions.map((action) => action.title)]
-        .join(' ')
-        .toLowerCase(),
+      haystack: foldSearchText(
+        [title, texts.admin, ...actions.map((action) => action.title)].join(
+          ' ',
+        ),
+      ),
     };
   });
   if (admin.length)
@@ -486,13 +488,15 @@ export function isVisible(
   module: MatrixModule,
   access: TypeAccess,
   filter: MatrixFilter,
-  sectionTitle: string,
 ): boolean {
   if (filter.granted && !access.actions.length) return false;
   if (filter.risk && !access.actions.some((name) => isRisk(module, name)))
     return false;
   if (!filter.query.trim()) return true;
-  return matchesSearch(`${module.haystack} ${sectionTitle}`, filter.query);
+  // The section's title is part of the haystack already.
+  return searchWords(filter.query).every((word) =>
+    module.haystack.includes(word),
+  );
 }
 
 export interface VisibleSection extends MatrixSection {
@@ -509,12 +513,7 @@ export function visibleSections(
     .map((section) => ({
       ...section,
       visible: section.modules.filter((module) =>
-        isVisible(
-          module,
-          draft[module.key] ?? EMPTY_ACCESS,
-          filter,
-          section.title,
-        ),
+        isVisible(module, draft[module.key] ?? EMPTY_ACCESS, filter),
       ),
     }))
     .filter((section) => section.visible.length);
