@@ -420,6 +420,7 @@
     [data-slot='combobox-trigger'],
     [data-slot='input-group'],
     [data-slot='toggle'],
+    [data-slot='toggle-group'],
     [data-slot='tabs-list']:not([data-variant='line'])
   ),
 .theme-preview[data-theme='default']
@@ -431,6 +432,7 @@
     [data-slot='combobox-trigger'],
     [data-slot='input-group'],
     [data-slot='toggle'],
+    [data-slot='toggle-group'],
     [data-slot='tabs-list']:not([data-variant='line'])
   ) {
   border-radius: var(--radius-control);

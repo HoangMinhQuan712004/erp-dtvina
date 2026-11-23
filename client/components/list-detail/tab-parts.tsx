@@ -1,0 +1,294 @@
+import { Info } from 'lucide-react';
+import { useId, useState, type ReactElement, type ReactNode } from 'react';
+import { cn } from 'cn';
+
+import { Button } from '#components/ui/button';
+import { Skeleton } from '#components/ui/skeleton';
+import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
+
+import { PaneSearchBox, type PaneSearch } from './list-pane.js';
+
+/**
+ * The tab's toolbar (mục 4, `TabToolbar`), 52px, never scrolling: the search (at most 240px), filters as grouped
+ * buttons with counts, a gap, a view switch if any, and the tab's main button on the right. On a phone the search
+ * takes a row of its own and the rest goes under it.
+ */
+export function TabToolbar({
+  search,
+  children,
+  end,
+  className,
+}: {
+  readonly search?: PaneSearch;
+  /** Filters, after the search. */
+  readonly children?: ReactNode;
+  /** The view switch and the tab's main button, at the right end. */
+  readonly end?: ReactNode;
+  readonly className?: string;
+}): ReactElement {
+  return (
+    <div
+      data-slot='tab-toolbar'
+      className={cn(
+        'flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2.5 md:min-h-13 md:px-5',
+        className,
+      )}
+    >
+      {search ? (
+        <PaneSearchBox
+          search={search}
+          className='basis-full md:max-w-60 md:basis-60'
+        />
+      ) : null}
+      {children ? (
+        <div className='flex min-w-0 max-w-full items-center gap-2 overflow-x-auto [scrollbar-width:none]'>
+          {children}
+        </div>
+      ) : null}
+      {end ? (
+        <div className='ml-auto flex shrink-0 items-center gap-2'>{end}</div>
+      ) : null}
+    </div>
+  );
+}
+
+/** The tab's content: the one part of the detail that scrolls, 20px inside (12px on a phone). */
+export function TabBody({
+  children,
+  className,
+}: {
+  readonly children: ReactNode;
+  readonly className?: string;
+}): ReactElement {
+  return (
+    <div
+      data-slot='tab-body'
+      className={cn('min-h-0 flex-1 overflow-y-auto p-3 md:p-5', className)}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The save bar of an editing session (mục 4, `SaveBar`): 56px at the foot of the detail, at the foot of the screen
+ * on a phone with the safe area kept. Only while editing. The caller passes the words and buttons: "Đang sửa … của X",
+ * the count of changes, Hoàn tác and Làm lại, the session's own actions, then Xem thay đổi, Bỏ thay đổi (or Thoát)
+ * and Lưu.
+ */
+export function SaveBar({
+  title,
+  status,
+  start,
+  end,
+}: {
+  readonly title: ReactNode;
+  /** Such as "3 module đã đổi". */
+  readonly status?: ReactNode;
+  /** Undo, redo and the session's own actions. */
+  readonly start?: ReactNode;
+  /** Review, discard or exit, save. */
+  readonly end: ReactNode;
+}): ReactElement {
+  return (
+    <div
+      data-slot='save-bar'
+      role='region'
+      aria-label={typeof title === 'string' ? title : undefined}
+      className='flex shrink-0 flex-wrap items-center gap-2 border-t bg-background px-3 py-2 max-md:sticky max-md:bottom-0 max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))] md:min-h-14 md:px-5'
+    >
+      <div className='flex min-w-0 flex-col'>
+        <span className='truncate text-sm font-medium'>{title}</span>
+        {status ? (
+          <span className='text-xs text-muted-foreground tabular-nums'>
+            {status}
+          </span>
+        ) : null}
+      </div>
+      {start ? <div className='flex items-center gap-1'>{start}</div> : null}
+      <div className='ml-auto flex flex-wrap items-center justify-end gap-2'>
+        {end}
+      </div>
+    </div>
+  );
+}
+
+/** One line saying what is missing, with the one button that does it (mục 4, `EmptyLine`), instead of a big box. */
+export function EmptyLine({
+  children,
+  action,
+  tone = 'muted',
+}: {
+  readonly children: ReactNode;
+  readonly action?: ReactNode;
+  /** `error` for a failed load, whose action is "Thử lại". */
+  readonly tone?: 'muted' | 'error';
+}): ReactElement {
+  return (
+    <div
+      role={tone === 'error' ? 'alert' : undefined}
+      className={cn(
+        'flex flex-wrap items-center gap-x-3 gap-y-2 py-2 text-sm',
+        tone === 'error' ? 'text-destructive' : 'text-muted-foreground',
+      )}
+    >
+      <span>{children}</span>
+      {action}
+    </div>
+  );
+}
+
+export interface SegmentOption<V extends string> {
+  readonly value: V;
+  readonly label: string;
+  readonly count?: number;
+}
+
+/**
+ * Grouped buttons, one pressed (mục 4, filters with counts such as "Tất cả 13 | Trực tiếp 1"): a filter of the
+ * tab or a view switch. The pressed one has the `--accent` tint.
+ */
+export function SegmentedFilter<V extends string>({
+  value,
+  options,
+  label,
+  onChange,
+}: {
+  readonly value: V;
+  readonly options: readonly SegmentOption<V>[];
+  readonly label: string;
+  readonly onChange: (value: V) => void;
+}): ReactElement {
+  return (
+    <ToggleGroup
+      aria-label={label}
+      spacing={0}
+      variant='outline'
+      value={[value]}
+      onValueChange={(next) => {
+        const picked = next[0] as V | undefined;
+        if (picked !== undefined) onChange(picked);
+      }}
+      className='shrink-0 overflow-hidden'
+    >
+      {options.map((option) => (
+        <ToggleGroupItem
+          key={option.value}
+          value={option.value}
+          className='h-8 gap-1.5 rounded-none px-2.5 font-normal data-pressed:bg-accent data-pressed:text-accent-foreground'
+        >
+          {option.label}
+          {option.count !== undefined ? (
+            <span className='text-xs text-muted-foreground tabular-nums group-data-pressed/toggle:text-accent-foreground'>
+              {option.count}
+            </span>
+          ) : null}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+/**
+ * ⓘ: an explanation on demand (mục 3, nguyên tắc 4), shown on hover and on a tap, never as a fixed paragraph.
+ */
+export function InfoTip({
+  label,
+  children,
+  className,
+}: {
+  /** The button's accessible name. */
+  readonly label: string;
+  readonly children: ReactNode;
+  readonly className?: string;
+}): ReactElement {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <TooltipProvider>
+      <Tooltip open={open} onOpenChange={setOpen}>
+        <TooltipTrigger
+          closeOnClick={false}
+          render={
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-xs'
+              className={cn('shrink-0 text-muted-foreground', className)}
+              aria-label={label}
+              aria-describedby={open ? id : undefined}
+              onClick={() => setOpen(true)}
+            />
+          }
+        >
+          <Info />
+        </TooltipTrigger>
+        <TooltipContent id={id} className='max-w-72'>
+          {children}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+/** The bones of the layout while it loads (mục 4, `DetailSkeleton`): no spinner in the middle of the page. */
+export function DetailSkeleton({
+  rows = 8,
+  header = true,
+}: {
+  readonly rows?: number;
+  /** False inside a tab, under a header already shown. */
+  readonly header?: boolean;
+}): ReactElement {
+  return (
+    <div
+      data-slot='detail-skeleton'
+      aria-busy='true'
+      className='flex min-h-0 flex-1 flex-col'
+    >
+      {header ? (
+        <div className='flex flex-col gap-3 border-b px-5 pt-4 pb-3'>
+          <div className='flex items-center gap-3'>
+            <Skeleton className='size-8' />
+            <Skeleton className='h-4 w-48' />
+          </div>
+          <Skeleton className='h-3 w-80 max-w-full' />
+          <Skeleton className='h-3 w-56' />
+        </div>
+      ) : null}
+      <div className='flex flex-col gap-3 p-3 md:p-5'>
+        {Array.from({ length: rows }, (_, index) => (
+          <div key={index} className='flex items-center gap-3'>
+            <Skeleton className='size-6 rounded-full' />
+            <Skeleton className='h-3 flex-1' />
+            <Skeleton className='h-3 w-24' />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The bones of the list while it loads. */
+export function ListSkeleton({
+  rows = 7,
+}: {
+  readonly rows?: number;
+}): ReactElement {
+  return (
+    <ul aria-busy='true' className='flex flex-col gap-0.5'>
+      {Array.from({ length: rows }, (_, index) => (
+        <li key={index} className='flex h-10 items-center gap-2.5 px-2'>
+          <Skeleton className='size-6' />
+          <Skeleton className='h-3 flex-1' />
+        </li>
+      ))}
+    </ul>
+  );
+}

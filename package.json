@@ -206,7 +206,8 @@
     "#lib/*": "./client/lib/*.js",
     "#extensions/*": "./client/extensions/*.js",
     "#pages/*": "./client/pages/*.js",
-    "#components/data-table": "./client/components/data-table/index.js"
+    "#components/data-table": "./client/components/data-table/index.js",
+    "#components/list-detail": "./client/components/list-detail/index.js"
   },
   "scripts": {
     "postinstall": "nocobase skills sync",

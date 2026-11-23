@@ -818,6 +818,8 @@ label:has(> .sr-only:focus-visible),
     [data-slot='select-trigger'],
     [data-slot='tabs-trigger'],
     [data-slot='toggle'],
+    /* Grouped filter buttons (list-detail SegmentedFilter, roles-page-ui.md mục 4). */
+    [data-slot='toggle-group-item'],
     [data-slot='dropdown-menu-trigger'][data-variant],
     [data-slot='dropdown-menu-item'],
     [data-slot='dropdown-menu-checkbox-item'],

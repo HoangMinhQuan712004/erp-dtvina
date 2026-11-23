@@ -1,0 +1,123 @@
+import { ChevronDown, ChevronLeft } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
+
+import { ScrollTabs, type ScrollTab } from '#components/scroll-tabs';
+import { Button } from '#components/ui/button';
+import { Tabs } from '#components/ui/tabs';
+
+import { useListDetail } from './layout.js';
+
+/**
+ * The head of a record in the detail pane (mục 4, `DetailHeader`): a 32px identity tile, the name (16px, bold), a
+ * state label if any, one line of description cut with "…" (the whole text in its tooltip), the record's ⋯ menu, and
+ * the tabs under it. It never scrolls. When the list is not beside it (one pane, or a detail that hides the list) the
+ * name becomes a switcher that opens the list. Codes and technical details belong in "Sửa thông tin", not here.
+ */
+export function DetailHeader({
+  tile,
+  title,
+  badge,
+  description,
+  menu,
+  switchLabel,
+  back,
+  tabs,
+}: {
+  readonly tile: ReactNode;
+  readonly title: string;
+  readonly badge?: ReactNode;
+  readonly description?: ReactNode;
+  /** The ⋯ menu (`RowActions`). */
+  readonly menu?: ReactNode;
+  /** The switcher's accessible name, such as "Chọn vai trò khác". */
+  readonly switchLabel: string;
+  /** A ‹ back button before the tile (the wide-list variant, or a view reached from the list's foot). */
+  readonly back?: { readonly label: string; readonly onClick: () => void };
+  /** `DetailTabs`. */
+  readonly tabs?: ReactNode;
+}): ReactElement {
+  const { listInline, openList } = useListDetail();
+  return (
+    <header className='shrink-0 border-b px-3 pt-3 md:px-5 md:pt-4'>
+      <div className='flex min-w-0 items-start gap-2 md:gap-3'>
+        {back ? (
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            className='-ml-1 shrink-0'
+            aria-label={back.label}
+            title={back.label}
+            onClick={back.onClick}
+          >
+            <ChevronLeft />
+          </Button>
+        ) : null}
+        <div className='flex min-w-0 flex-1 flex-col gap-1'>
+          <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+            {listInline ? (
+              <>
+                {tile}
+                <h2 className='min-w-0 text-base font-semibold break-words'>
+                  {title}
+                </h2>
+              </>
+            ) : (
+              <Button
+                variant='outline'
+                className='h-auto max-w-full min-w-0 justify-start gap-2 py-1 pr-2 pl-1.5 text-left'
+                aria-label={`${switchLabel}: ${title}`}
+                aria-haspopup='dialog'
+                onClick={openList}
+              >
+                {tile}
+                <h2 className='min-w-0 truncate text-base font-semibold'>
+                  {title}
+                </h2>
+                <ChevronDown className='shrink-0 text-muted-foreground' />
+              </Button>
+            )}
+            {badge}
+          </div>
+          {description ? (
+            <p
+              className='truncate text-sm text-muted-foreground'
+              title={typeof description === 'string' ? description : undefined}
+            >
+              {description}
+            </p>
+          ) : null}
+        </div>
+        {menu ? <div className='shrink-0'>{menu}</div> : null}
+      </div>
+      {tabs ? (
+        <div className='mt-2 -mb-px'>{tabs}</div>
+      ) : (
+        <div className='h-3' />
+      )}
+    </header>
+  );
+}
+
+/**
+ * The record's tabs (mục 4, `DetailTabs`): at most four, a count only on a tab that is a list ("Người nhận 13"),
+ * scrolling sideways on a phone. The caller keeps the tab in the address.
+ */
+export function DetailTabs({
+  value,
+  tabs,
+  label,
+  onChange,
+}: {
+  readonly value: string;
+  readonly tabs: readonly ScrollTab[];
+  readonly label: string;
+  readonly onChange: (value: string) => void;
+}): ReactElement {
+  return (
+    <Tabs value={value} onValueChange={(next) => onChange(String(next))}>
+      <div className='[&>div]:border-b-0'>
+        <ScrollTabs tabs={tabs} value={value} label={label} />
+      </div>
+    </Tabs>
+  );
+}
