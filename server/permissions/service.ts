@@ -22,6 +22,7 @@ import {
   HIGH_RISK_ACTIONS,
   parseDocKey,
   type DocumentRegistry,
+  type DocumentType,
 } from '../documents/registry.js';
 import {
   readRoleUnitLimits,
@@ -48,18 +49,25 @@ import { ORG_SUBJECTS } from '../providers/organization.js';
 import type { UserAdminService } from '../users/admin.js';
 import type { UserDirectory } from '../users/directory.js';
 import {
+  adminActionsOf,
   bindUnitScopes,
   diffMatrix,
   grantsOfMatrix,
   matrixFromGrants,
   MatrixError,
   plainActionsOf,
+  replaceAdminGrant,
+  replaceTypeGrant,
   scopeOptionsOf,
   widerScope,
   type DataScopeValue,
   type GroupLevel,
+  type ModuleAccessView,
+  type ModuleRef,
+  type ModuleRoleAccess,
   type RoleMatrix,
   type StoredGrant,
+  type TypeAccess,
   unitScopeRoleOf,
   unitScopesNameRole,
   usesUnitScope,
@@ -2594,6 +2602,222 @@ export class PermissionAdminService {
       )
       .map((set) => set.key);
     return rolePartitions(ranked, order);
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Theo module (docs/design/roles-page-ui.md, mục 7): one module on every role. Kept as one block at the end of the
+  // class so the matrix session's additions stay apart from the page shell's.
+
+  /** Every visible role with its access to one document type or catalog, or one administration resource. */
+  async moduleAccess(module: ModuleRef): Promise<ModuleAccessView> {
+    const type = this.moduleType(module);
+    const sets = (await this.sets.list()).filter(
+      (set) => !this.sets.protection(set.key)?.hidden,
+    );
+    const assignments = await this.sets.listAssignments();
+    const byRole = new Map<string, (typeof assignments)[number][]>();
+    for (const row of assignments)
+      byRole.set(row.permissionSet, [
+        ...(byRole.get(row.permissionSet) ?? []),
+        row,
+      ]);
+    const profiles = await this.profiles();
+    const snapshot = await this.organization().snapshot();
+    const people = await this.enabledPeople();
+    const roles = sets
+      .map((set): ModuleRoleAccess => {
+        const rows = byRole.get(set.key) ?? [];
+        const summary = this.summary(
+          set,
+          profiles.get(set.key),
+          rows.length,
+          this.receivers(rows, snapshot, people).size,
+        );
+        const grants = (set.grants ?? []) as readonly StoredGrant[];
+        return {
+          key: summary.key,
+          title: summary.title,
+          tone: summary.tone,
+          revision: summary.revision,
+          recipientCount: summary.recipientCount,
+          unrestricted: summary.unrestricted,
+          editable: summary.editable && !summary.unrestricted,
+          access: type
+            ? matrixFromGrants([type], grants).documents[type.key]
+            : {
+                actions: adminActionsOf(
+                  grants,
+                  (module as { resource: { type: string; id: string } })
+                    .resource,
+                ),
+              },
+        };
+      })
+      .sort((a, b) =>
+        titleText(a.title, a.key).localeCompare(
+          titleText(b.title, b.key),
+          'vi',
+        ),
+      );
+    return { module: this.moduleOf(module), roles };
+  }
+
+  /**
+   * Saves one module on several roles in one transaction ("Theo module", Lưu). Each role is checked for protection and
+   * for its revision: a role saved meanwhile answers ROLE_CONFLICT naming every such role, and nothing is written.
+   * Only that module's grants change; each changed role gets its `permission.roleUpdate` trail row and its holders are
+   * told to reload.
+   */
+  async saveModuleAccess(
+    actor: PermissionActor,
+    module: ModuleRef,
+    changes: readonly {
+      readonly role: string;
+      readonly expectedRevision: string;
+      readonly access: TypeAccess | { readonly actions: readonly string[] };
+    }[],
+  ): Promise<ModuleAccessView> {
+    const type = this.moduleType(module);
+    const types = this.registry.list();
+    const written: string[] = [];
+    try {
+      await this.database.connection().transaction(async (tx) => {
+        const bound = this.sets.withTransaction(tx);
+        const plans: {
+          key: string;
+          set: NonNullable<Awaited<ReturnType<typeof bound.get>>>;
+          revision: string;
+          grants: StoredGrant[];
+          diff: ReturnType<typeof diffMatrix>;
+        }[] = [];
+        const conflicts: string[] = [];
+        for (const change of changes) {
+          const set = await bound.get(change.role);
+          const protection = this.sets.protection(change.role);
+          if (!set || protection?.hidden)
+            throw new PermissionAdminError(
+              'ROLE_NOT_FOUND',
+              `No role ${change.role}.`,
+            );
+          if (
+            protection &&
+            (protection.unrestricted || !protection.allow.includes('update'))
+          )
+            throw new PermissionAdminError(
+              'ROLE_PROTECTED',
+              `Role ${change.role} is managed by ${protection.owner}.`,
+            );
+          const revision = await this.revisionToCheck(
+            tx,
+            change.role,
+            change.expectedRevision,
+            set,
+          );
+          if (set.revision && revision !== set.revision) {
+            conflicts.push(change.role);
+            continue;
+          }
+          const current = (set.grants ?? []) as readonly StoredGrant[];
+          let next: StoredGrant[];
+          try {
+            next = type
+              ? replaceTypeGrant(
+                  type,
+                  change.access as TypeAccess,
+                  current,
+                  change.role,
+                )
+              : replaceAdminGrant(
+                  (module as { resource: { type: string; id: string } })
+                    .resource,
+                  change.access.actions,
+                  current,
+                );
+          } catch (error) {
+            if (error instanceof MatrixError)
+              throw new PermissionAdminError(
+                'MATRIX_INVALID',
+                `${change.role}: ${error.message}`,
+                'changes',
+              );
+            throw error;
+          }
+          const grants = bindUnitScopes(next, change.role).grants;
+          const diff = diffMatrix(
+            matrixFromGrants(types, current),
+            matrixFromGrants(types, grants),
+          );
+          if (diff.documents.length || diff.admin.length)
+            plans.push({
+              key: change.role,
+              set,
+              revision,
+              grants,
+              diff,
+            });
+        }
+        if (conflicts.length)
+          throw Object.assign(
+            new PermissionAdminError(
+              'ROLE_CONFLICT',
+              `Roles ${conflicts.join(', ')} were changed meanwhile. Reload them before saving.`,
+            ),
+            { roles: conflicts },
+          );
+        for (const plan of plans) {
+          await bound.update(
+            plan.key,
+            {
+              key: plan.key,
+              title: plan.set.title,
+              grants: plan.grants as never,
+            },
+            plan.revision,
+          );
+          await this.audit()?.record(tx, {
+            category: 'admin',
+            action: 'permission.roleUpdate',
+            actor: { type: 'user', id: actor.userId },
+            objectType: 'role',
+            objectId: plan.key,
+            objectLabel: titleText(plan.set.title, plan.key),
+            changes: {
+              details: {
+                ...(plan.diff.documents.length
+                  ? { documents: plan.diff.documents }
+                  : {}),
+                ...(plan.diff.admin.length ? { admin: plan.diff.admin } : {}),
+              },
+            },
+          });
+          written.push(plan.key);
+        }
+      });
+    } catch (error) {
+      if (error instanceof PermissionAdminError) throw error;
+      throw fromPlugin(error, changes.map((change) => change.role).join(', '));
+    }
+    for (const key of written) await this.notify(key);
+    return this.moduleAccess(module);
+  }
+
+  /** The document type a module names, undefined for an administration resource; an unknown type answers 400. */
+  private moduleType(module: ModuleRef): DocumentType | undefined {
+    if (!('type' in module)) return undefined;
+    const type = this.registry.get(module.type);
+    if (!type)
+      throw new PermissionAdminError(
+        'MATRIX_INVALID',
+        `No document type ${module.type}.`,
+        'type',
+      );
+    return type;
+  }
+
+  private moduleOf(module: ModuleRef): ModuleRef {
+    return 'type' in module
+      ? { type: module.type }
+      : { resource: { type: module.resource.type, id: module.resource.id } };
   }
 }
 

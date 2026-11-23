@@ -11,6 +11,7 @@ import { excelRoutes } from './excel.js';
 import { notificationSettingsRoutes } from './notification-settings.js';
 import { numberingRoutes } from './numbering.js';
 import { organizationRoutes } from './organization.js';
+import { permissionModuleRoutes } from './permission-modules.js';
 import { permissionRoutes } from './permissions.js';
 import { processRoutes } from './process.js';
 import { recordAttachmentRoutes } from './record-attachments.js';
@@ -36,6 +37,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   approvalRoutes,
   assignmentRoutes,
   permissionRoutes,
+  permissionModuleRoutes,
   usersListRoutes,
   userAdminRoutes,
   codeRoutes,

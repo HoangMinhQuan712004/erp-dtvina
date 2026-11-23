@@ -436,3 +436,91 @@ export function diffMatrix(
   }
   return { documents, admin };
 }
+
+/**
+ * The grants of a role with one type replaced by `access` and every other grant kept exactly as it was ("Theo module",
+ * roles-page-ui.md mục 7). Checks the access like a whole matrix save; throws {@link MatrixError}.
+ */
+export function replaceTypeGrant(
+  type: DocumentType,
+  access: TypeAccess,
+  current: readonly StoredGrant[],
+  role: string,
+): StoredGrant[] {
+  const result = current.filter(
+    (grant) =>
+      !(isDocumentGrant(grant) && grant.resource.id === type.compositeId),
+  );
+  const grant = grantOfAccess(type, normalizeAccess(type, access), role);
+  if (grant) result.push(grant);
+  return result;
+}
+
+/**
+ * The grants of a role with the plain grant on one administration resource replaced by `actions`; grants carrying a
+ * policy and every other resource stay as they were, as a whole matrix save keeps them.
+ */
+export function replaceAdminGrant(
+  resource: { readonly type: string; readonly id: string },
+  actions: readonly string[],
+  current: readonly StoredGrant[],
+): StoredGrant[] {
+  if (isDocumentGrant({ resource, actions: [] }))
+    throw new MatrixError(undefined, 'Documents belong in documents.');
+  const result = current.filter(
+    (grant) =>
+      !(
+        grant.resource.type === resource.type &&
+        grant.resource.id === resource.id &&
+        isPlainGrant(grant)
+      ),
+  );
+  const names = [...new Set(actions)];
+  if (names.length)
+    result.push({
+      resource: { type: resource.type, id: resource.id },
+      actions: names.map((action) => ({ action })),
+    });
+  return result;
+}
+
+/** The actions a role holds on one administration resource, from its plain grants. */
+export function adminActionsOf(
+  grants: readonly StoredGrant[],
+  resource: { readonly type: string; readonly id: string },
+): string[] {
+  const actions = new Set<string>();
+  for (const grant of grants)
+    if (
+      grant.resource.type === resource.type &&
+      grant.resource.id === resource.id &&
+      !isDocumentGrant(grant) &&
+      isPlainGrant(grant)
+    )
+      for (const item of grant.actions) actions.add(item.action);
+  return [...actions];
+}
+
+/** The module of "Theo module": a document type or catalog by key, or one administration resource. */
+export type ModuleRef =
+  | { readonly type: string }
+  | { readonly resource: { readonly type: string; readonly id: string } };
+
+/** One role's row of "Theo module". */
+export interface ModuleRoleAccess {
+  readonly key: string;
+  readonly title: string | { key: string; ns?: string } | undefined;
+  readonly tone: string | null;
+  readonly revision: string | null;
+  readonly recipientCount: number;
+  readonly unrestricted: boolean;
+  /** The viewer's right aside: false for a protected or unrestricted role. */
+  readonly editable: boolean;
+  /** The type's access, or the actions held on the administration resource. */
+  readonly access: TypeAccess | { readonly actions: readonly string[] };
+}
+
+export interface ModuleAccessView {
+  readonly module: ModuleRef;
+  readonly roles: readonly ModuleRoleAccess[];
+}
