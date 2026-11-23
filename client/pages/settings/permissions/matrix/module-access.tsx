@@ -251,7 +251,14 @@ function ModuleRoles({
         return {
           role: row.key,
           expectedRevision: row.revision ?? '',
-          access: 'type' in ref ? access : { actions: access.actions },
+          access:
+            'type' in ref
+              ? access
+              : {
+                  actions: access.actions,
+                  // Only these are replaced; the server keeps every other action the role holds here.
+                  listed: module.actions.map((action) => action.name),
+                },
         };
       });
     try {

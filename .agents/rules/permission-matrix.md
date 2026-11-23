@@ -41,11 +41,14 @@ revision. The matrix only shows and edits it.
 - A handler that must report what it did (column, scope, subsystem presets) computes the result from `draftRef`
   (updated in a layout effect) and then applies it, since `useReducer` updates are applied lazily.
 - Dependencies between actions (Duplicate needs Create, groups need View) are in modules.ts `lockOf`. Admin items are
-  independent checkboxes.
+  independent checkboxes. An action a role holds that the item does not list (another plugin's) is never dropped:
+  `setAction` and `addFrom` keep it, `matrixOf` adds it back on the Quyền tab, and Theo module sends `listed`.
 - `GET /api/erp/permissions/moduleAccess?type=<key>` or `?resourceType=&resourceId=` lists every visible role on one
-  module. `PUT` takes `{ type | resourceType+resourceId, changes: [{ role, expectedRevision, access }] }` and saves all
-  of them or none. A stale revision answers `ROLE_CONFLICT` with `error.metadata.roles`. Both require the
-  `authorization.permission-sets` read or update right (server/routes/permission-modules.ts,
+  module. `PUT` takes `{ type | resource, changes: [{ role, expectedRevision, access }] }` and saves all of them or
+  none. For an administration item `access` is `{ actions, listed? }`. With `listed`, only those actions are replaced and
+  every other action held on the resource stays, so always send it. A stale revision answers `ROLE_CONFLICT` with
+  `error.metadata.roles`. This includes a save that slips in between the check and the write. Both methods require the
+  `authorization.permission-sets` right: read for GET, update for PUT (server/routes/permission-modules.ts,
   `PermissionAdminService.moduleAccess`).
 
 ## Look

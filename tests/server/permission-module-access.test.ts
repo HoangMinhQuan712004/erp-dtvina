@@ -56,9 +56,12 @@ interface View {
   roles: Row[];
 }
 
-let built: Promise<{ quan: Session; binh: Session }> | undefined;
+let built: Promise<{ quan: Session; binh: Session; doan: Session }> | undefined;
 
-/** Quân administers roles; Bình has nothing. Roles r1 and r2 hold B and an administration grant besides. */
+/**
+ * Quân administers roles; Đoàn may only read them; Bình has nothing. Roles r1 and r2 hold B and an administration grant
+ * besides.
+ */
 function world(
   app: Application,
   testApp: Parameters<typeof signIn>[0],
@@ -69,7 +72,7 @@ function world(
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
     const ids: Record<string, string> = {};
     const usernames: Record<string, string> = {};
-    for (const name of ['quan', 'binh']) {
+    for (const name of ['quan', 'binh', 'doan']) {
       const username = `${name}${randomUUID().replaceAll('-', '').slice(0, 6)}`;
       const response = await admin.fetch(
         '/users',
@@ -101,6 +104,19 @@ function world(
       permissionSet: 'roleAdmin',
       subject: { type: 'user', id: ids.quan! },
     });
+    await authz.permissionSets.create({
+      key: 'roleReader',
+      grants: [
+        {
+          resource: { type: 'settings', id: 'authorization.permission-sets' },
+          actions: [{ action: 'read' }],
+        },
+      ] as never,
+    });
+    await authz.permissionSets.assign({
+      permissionSet: 'roleReader',
+      subject: { type: 'user', id: ids.doan! },
+    });
     for (const key of ['r1', 'r2']) {
       const created = await admin.fetch(
         '/erp/permissions/roles',
@@ -130,6 +146,10 @@ function world(
       }),
       binh: await signIn(testApp, {
         username: usernames.binh!,
+        password: PASSWORD,
+      }),
+      doan: await signIn(testApp, {
+        username: usernames.doan!,
         password: PASSWORD,
       }),
     };
@@ -385,4 +405,166 @@ test('an administration resource is read and saved as its actions', async ({
     }
   ).data.matrix;
   expect(matrix.documents.B!.actions).toEqual(['view']);
+});
+
+test('reading roles is not enough to save: 403, and nothing is written', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { doan } = await world(app, testApp, database);
+  const view = await read(doan, 'type=B');
+  const response = await doan.fetch(
+    PATH,
+    send({
+      type: 'B',
+      changes: [
+        {
+          role: 'r1',
+          expectedRevision: row(view, 'r1').revision,
+          access: { actions: [], scope: null, groups: {} },
+        },
+      ],
+    }),
+  );
+  expect(response.status).toBe(403);
+  const unchanged = await read(doan, 'type=B');
+  expect(row(unchanged, 'r1').revision).toBe(row(view, 'r1').revision);
+});
+
+test('a body of the wrong shape answers 400: a role twice, a type and a resource, no change', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { quan } = await world(app, testApp, database);
+  const view = await read(quan, 'type=B');
+  const change = {
+    role: 'r1',
+    expectedRevision: row(view, 'r1').revision,
+    access: { actions: ['view'], scope: 'erp.all', groups: {} },
+  };
+  for (const body of [
+    { type: 'B', changes: [change, change] },
+    { type: 'B', resource: LOG, changes: [change] },
+    { type: 'B', changes: [] },
+    { resource: LOG, changes: [] },
+  ]) {
+    const response = await quan.fetch(PATH, send(body));
+    expect({ body, status: response.status }).toEqual({ body, status: 400 });
+  }
+  const unchanged = await read(quan, 'type=B');
+  expect(row(unchanged, 'r1').revision).toBe(row(view, 'r1').revision);
+});
+
+test('two saves from the same version: the later one answers 409 naming the role and writes nothing', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { quan } = await world(app, testApp, database);
+  const view = await read(quan, 'type=A');
+  const save = (actions: string[]) =>
+    quan.fetch(
+      PATH,
+      send({
+        type: 'A',
+        changes: [
+          {
+            role: 'r2',
+            expectedRevision: row(view, 'r2').revision,
+            access: { actions, scope: 'erp.all', groups: {} },
+          },
+        ],
+      }),
+    );
+  const first = await save(['view', 'create']);
+  expect(first.status).toBe(200);
+  const written = row(((await first.json()) as { data: View }).data, 'r2');
+  const second = await save(['view']);
+  expect(second.status).toBe(409);
+  const body = (await second.json()) as {
+    error: { reason: string; metadata?: { roles?: string[] } };
+  };
+  expect(body.error.reason).toBe('ROLE_CONFLICT');
+  expect(body.error.metadata?.roles).toEqual(['r2']);
+  const after = row(await read(quan, 'type=A'), 'r2');
+  expect(after.revision).toBe(written.revision);
+  expect(after.access.actions).toEqual(['view', 'create']);
+
+  // At the same time: one wins, the other is told which role, whichever check catches it.
+  const fresh = row(await read(quan, 'type=A'), 'r2');
+  const race = (scope: string) =>
+    quan.fetch(
+      PATH,
+      send({
+        type: 'A',
+        changes: [
+          {
+            role: 'r2',
+            expectedRevision: fresh.revision,
+            access: { actions: ['view'], scope, groups: {} },
+          },
+        ],
+      }),
+    );
+  const results = await Promise.all([race('erp.all'), race('erp.unit')]);
+  expect(results.map((item) => item.status).sort()).toEqual([200, 409]);
+  const lost = results.find((item) => item.status === 409)!;
+  expect(
+    ((await lost.json()) as { error: { metadata?: { roles?: string[] } } })
+      .error.metadata?.roles,
+  ).toEqual(['r2']);
+});
+
+test("an administration item keeps the actions the client does not list (another plugin's)", async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { quan } = await world(app, testApp, database);
+  const role = (await (
+    await quan.fetch('/erp/permissions/roles/r1')
+  ).json()) as {
+    data: {
+      revision: string;
+      matrix: {
+        documents: Record<string, unknown>;
+        admin: { resource: unknown; actions: string[] }[];
+      };
+    };
+  };
+  const held = await quan.fetch(
+    '/erp/permissions/roles/r1',
+    send({
+      expectedRevision: role.data.revision,
+      matrix: {
+        ...role.data.matrix,
+        admin: [{ resource: LOG, actions: ['read', 'pluginOnly'] }],
+      },
+    }),
+  );
+  expect(held.status).toBe(200);
+  const query = `resourceType=${LOG.type}&resourceId=${LOG.id}`;
+  const view = await read(quan, query);
+  expect(row(view, 'r1').access.actions.sort()).toEqual(['pluginOnly', 'read']);
+  const saved = await quan.fetch(
+    PATH,
+    send({
+      resource: LOG,
+      changes: [
+        {
+          role: 'r1',
+          expectedRevision: row(view, 'r1').revision,
+          access: { actions: ['export'], listed: ['read', 'export'] },
+        },
+      ],
+    }),
+  );
+  expect(saved.status).toBe(200);
+  const after = ((await saved.json()) as { data: View }).data;
+  expect(row(after, 'r1').access.actions.sort()).toEqual([
+    'export',
+    'pluginOnly',
+  ]);
 });

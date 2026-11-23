@@ -134,6 +134,27 @@ function fromPlugin(error: unknown, key: string): unknown {
   return error;
 }
 
+/**
+ * The actions to store for one administration item from "Theo module": the chosen ones, plus every held action outside
+ * `listed` (those the client does not show, another plugin's). Without `listed` the chosen actions replace all.
+ */
+function keepUnlisted(
+  access: {
+    readonly actions: readonly string[];
+    readonly listed?: readonly string[];
+  },
+  held: readonly string[],
+): string[] {
+  if (!access.listed) return [...access.actions];
+  const listed = new Set(access.listed);
+  return [
+    ...new Set([
+      ...access.actions,
+      ...held.filter((name) => !listed.has(name)),
+    ]),
+  ];
+}
+
 export interface PermissionActor {
   readonly userId: string;
   /**
@@ -2674,7 +2695,12 @@ export class PermissionAdminService {
     changes: readonly {
       readonly role: string;
       readonly expectedRevision: string;
-      readonly access: TypeAccess | { readonly actions: readonly string[] };
+      readonly access:
+        | TypeAccess
+        | {
+            readonly actions: readonly string[];
+            readonly listed?: readonly string[];
+          };
     }[],
   ): Promise<ModuleAccessView> {
     const type = this.moduleType(module);
@@ -2730,7 +2756,14 @@ export class PermissionAdminService {
               : replaceAdminGrant(
                   (module as { resource: { type: string; id: string } })
                     .resource,
-                  change.access.actions,
+                  keepUnlisted(
+                    change.access,
+                    adminActionsOf(
+                      current,
+                      (module as { resource: { type: string; id: string } })
+                        .resource,
+                    ),
+                  ),
                   current,
                 );
           } catch (error) {
@@ -2765,15 +2798,26 @@ export class PermissionAdminService {
             { roles: conflicts },
           );
         for (const plan of plans) {
-          await bound.update(
-            plan.key,
-            {
-              key: plan.key,
-              title: plan.set.title,
-              grants: plan.grants as never,
-            },
-            plan.revision,
-          );
+          try {
+            await bound.update(
+              plan.key,
+              {
+                key: plan.key,
+                title: plan.set.title,
+                grants: plan.grants as never,
+              },
+              plan.revision,
+            );
+          } catch (error) {
+            // Saved by someone else between the check above and this write: still name the role (metadata.roles).
+            const mapped = fromPlugin(error, plan.key);
+            if (
+              mapped instanceof PermissionAdminError &&
+              mapped.reason === 'ROLE_CONFLICT'
+            )
+              throw Object.assign(mapped, { roles: [plan.key] });
+            throw mapped;
+          }
           await this.audit()?.record(tx, {
             category: 'admin',
             action: 'permission.roleUpdate',

@@ -100,8 +100,13 @@ const TypeAccess = z
     groups: z.record(z.string().max(48), z.enum(['view', 'edit'])),
   })
   .strict();
+// `listed`: the actions the client shows for this item. When given, only those are replaced and every other action
+// the role holds on the resource (another plugin's) stays, even one added after the client loaded the role.
 const AdminAccess = z
-  .object({ actions: z.array(z.string().min(1).max(64)).max(32) })
+  .object({
+    actions: z.array(z.string().min(1).max(64)).max(32),
+    listed: z.array(z.string().min(1).max(64)).max(32).optional(),
+  })
   .strict();
 const change = <T extends z.ZodType>(access: T) =>
   z

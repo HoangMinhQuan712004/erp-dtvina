@@ -329,7 +329,7 @@ describe('Theo module', () => {
     await waitFor(() => expect(reads).toBe(2));
   });
 
-  it('works on an administration item: asked by resource, saved as actions', async () => {
+  it("works on an administration item: asked by resource, saved as actions, keeping another plugin's", async () => {
     const user = userEvent.setup();
     const { calls } = await renderView(
       '/roles?module=admin%3Asettings%3Aerp.audit',
@@ -338,7 +338,12 @@ describe('Theo module', () => {
           ? {
               data: {
                 module: { resource: { type: 'settings', id: 'erp.audit' } },
-                roles: [row('auditor', 'Auditor', { actions: ['read'] })],
+                // `pluginOnly` is held but not listed by the item: it must survive the save.
+                roles: [
+                  row('auditor', 'Auditor', {
+                    actions: ['read', 'pluginOnly'],
+                  }),
+                ],
               },
             }
           : new Response(null, { status: 404 }),
@@ -359,7 +364,10 @@ describe('Theo module', () => {
           {
             role: 'auditor',
             expectedRevision: 'auditor-r1',
-            access: { actions: ['read', 'export'] },
+            access: {
+              actions: ['read', 'export', 'pluginOnly'],
+              listed: ['read', 'export'],
+            },
           },
         ],
       }),

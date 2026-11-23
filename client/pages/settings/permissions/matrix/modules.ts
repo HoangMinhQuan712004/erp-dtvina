@@ -316,7 +316,7 @@ export function matrixOf(
               adminResourceKey(module.resource!),
           )
           ?.actions.filter((name) => !listed.has(name)) ?? [];
-      const actions = [...access.actions, ...kept];
+      const actions = [...new Set([...access.actions, ...kept])];
       if (actions.length)
         admin.push({
           resource: { type: module.resource.type, id: module.resource.id },
@@ -334,6 +334,10 @@ export function matrixOf(
     ],
   };
 }
+
+/** The names among `names` that the module does not list. */
+const unlisted = (module: MatrixModule, names: readonly string[]) =>
+  names.filter((name) => !module.actions.some((item) => item.name === name));
 
 const ordered = (module: MatrixModule, names: Iterable<string>) => {
   const set = new Set(names);
@@ -373,12 +377,16 @@ export function setAction(
   }
   const has = access.actions.includes(action);
   if (has === on) return access;
-  const actions = ordered(
-    module,
-    on
-      ? [...access.actions, action]
-      : access.actions.filter((name) => name !== action),
-  );
+  // Held actions the item does not list (another plugin's) stay, after the listed ones.
+  const actions = [
+    ...ordered(
+      module,
+      on
+        ? [...access.actions, action]
+        : access.actions.filter((name) => name !== action),
+    ),
+    ...unlisted(module, access.actions),
+  ];
   return actions.length ? { actions, scope: null, groups: {} } : EMPTY_ACCESS;
 }
 
@@ -623,10 +631,12 @@ export function addFrom(
     const from = source[module.key] ?? EMPTY_ACCESS;
     if (!from.actions.length) return access;
     const actions = ordered(module, [...access.actions, ...from.actions]);
-    if (!module.type)
-      return actions.length === access.actions.length
+    if (!module.type) {
+      const held = [...actions, ...unlisted(module, access.actions)];
+      return held.length === access.actions.length
         ? access
-        : { actions, scope: null, groups: {} };
+        : { actions: held, scope: null, groups: {} };
+    }
     const groups: Record<string, GroupLevel> = { ...access.groups };
     for (const [key, level] of Object.entries(from.groups))
       if (!groups[key] || (groups[key] === 'view' && level === 'edit'))
