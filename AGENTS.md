@@ -61,6 +61,12 @@ A bare create-app shows Home to signed-in users and, only to unrestricted admini
 
 ## Rules that apply everywhere
 
+### Architecture and scale
+
+Before adding a route, job, schedule, cache, list, notice, table or data-loading page, read
+[.agents/rules/architecture.md](.agents/rules/architecture.md). New code must be correct with two or more processes.
+Follow rules marked Now, never assume a Target exists or build one unasked, and leave Pending owner decisions to the owner.
+
 ### Pages and routes
 
 Declare every page in `client/routes.ts` with `defineAppRoutes()` and keep its component behind a lazy `componentLoader` whose module default-exports it. Never write the deployment base path such as `/main` into a route — the runtime restores it. `auth` controls browser navigation only and is not server security. Declare `navigation` on the route to put it in a menu, and always declare `authz` on the first page of every path; the page id identifies stored page grants, so changing it requires migrating the grants that reference it. Every new independent detail/edit page follows the [navigation pattern](.agents/skills/nocobase-app-development/references/frontend/references/navigation.md), including a parent during loading/errors and mobile return; omit duplicate page back links under the shell. Read [pages and routes](.agents/skills/nocobase-app-development/references/frontend/references/page.md), and [overlays](.agents/skills/nocobase-app-development/references/frontend/references/overlay.md) before implementing dialogs, drawers or close guards.
@@ -130,6 +136,7 @@ Standard Repository writes require an operation key through the registered submi
 
 | Read                                                                             | When                                                                                                                 |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| [.agents/rules/architecture.md](.agents/rules/architecture.md)                   | Designing any route, job, cache, list, notice, table or client data loading; layering, multi-process and scale rules |
 | [.agents/rules/workspace.md](.agents/rules/workspace.md)                         | Adding internal packages or changing workspace development and validation                                            |
 | [.agents/rules/components.md](.agents/rules/components.md)                       | Adding or changing a component, a shadcn primitive, a UI Library item, or the visual design                          |
 | [.agents/rules/shell.md](.agents/rules/shell.md)                                 | Changing layouts, the header, sidebar, breadcrumbs, the account menu or loading indicators                           |
