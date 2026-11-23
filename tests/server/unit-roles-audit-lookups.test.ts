@@ -9,15 +9,13 @@ import {
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 
 import { createStandaloneServer } from '../../server/standalone.js';
-import { AUDIT_TABLE } from '../../server/audit/service.js';
 
 /**
  * Two gaps closed in phase 13 (decisions-summary.md, "Cần anh/chị xem lại"):
  *
- * - the Roles tab of the Organisation page needs the Users permission "Gán vai trò" (`user:*` assign-role), as
- *   organization.md says, not the Roles permission (`/api/erp/permissions/units/:unitId/roles`); since
- *   access-redesign.md, reading it ("Vai trò nhận qua đơn vị này") needs only the Organisation view, and offers
- *   nothing to give without "Gán vai trò";
+ * - the roles of a unit (`/api/erp/permissions/units/:unitId/roles`): since access-redesign.md, reading them ("Vai
+ *   trò nhận qua đơn vị này") needs only the Organisation view and offers nothing to give without the Users
+ *   permission "Gán vai trò" (`user:*` assign-role), never the Roles permission; the unit-side writes are removed;
  * - the person and unit pickers of the audit filters answer on the audit permission alone
  *   (`/api/audit/options/people|units`), so a viewer with only that permission can pick them.
  */
@@ -114,10 +112,9 @@ interface UnitRoles {
   assignable: { key: string }[];
 }
 
-test('the Roles tab of a unit needs "Người dùng: gán vai trò", not the Roles permission', async ({
+test('reading the roles of a unit needs the Organisation view; "Người dùng: gán vai trò" adds what may be given', async ({
   app,
   testApp,
-  connection,
 }) => {
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const tag = randomUUID().replaceAll('-', '').slice(0, 6);
@@ -148,25 +145,8 @@ test('the Roles tab of a unit needs "Người dùng: gán vai trò", not the Rol
     ASSIGN_ROLE,
   ]);
   const base = `/erp/permissions/units/${unit}/roles`;
-  const calls: [string, string][] = [
-    [base, 'GET'],
-    [`${base}/${role}`, 'PUT'],
-    [`${base}/${role}`, 'DELETE'],
-  ];
-  for (const [path, method] of calls) {
-    const init = method === 'GET' ? {} : send(undefined, method);
-    expect({
-      path,
-      method,
-      status: (await testApp.request(path, init)).status,
-    }).toEqual({ path, method, status: 401 });
-    for (const session of method === 'GET' ? [noOrg] : [rolesAdmin, noOrg])
-      expect({
-        path,
-        method,
-        status: (await session.fetch(path, init)).status,
-      }).toEqual({ path, method, status: 403 });
-  }
+  expect((await testApp.request(base)).status).toBe(401);
+  expect((await noOrg.fetch(base)).status).toBe(403);
   // Reading with the Organisation view alone: what the unit holds, nothing offered.
   const viewOnly = await rolesAdmin.fetch(base);
   expect(viewOnly.status).toBe(200);
@@ -179,47 +159,33 @@ test('the Roles tab of a unit needs "Người dùng: gán vai trò", not the Rol
   const before = (await json<{ data: UnitRoles }>(read)).data;
   expect(before.held.map((item) => item.key)).not.toContain(role);
   expect(before.assignable.map((item) => item.key)).toContain(role);
-  // A role that skips authorization is never offered, and cannot be given to a unit.
+  // A role that skips authorization is never offered to a unit.
   expect(before.assignable.map((item) => item.key)).not.toContain('root');
-  const rootPut = await assigner.fetch(`${base}/root`, send(undefined, 'PUT'));
-  expect(rootPut.status).toBe(403);
-  expect(
-    (await json<{ error: { reason: string } }>(rootPut)).error.reason,
-  ).toBe('ROLE_PROTECTED');
 
-  const given = await assigner.fetch(`${base}/${role}`, send(undefined, 'PUT'));
-  expect(given.status).toBe(200);
-  expect((await json<{ data: UnitRoles }>(given)).data.held).toContainEqual(
+  // Given in Vai trò › Người nhận, it shows as held by the unit.
+  await authz.permissionSets.assign({
+    permissionSet: role,
+    subject: { type: 'org.unit', id: unit },
+  });
+  const after = (await json<{ data: UnitRoles }>(await assigner.fetch(base)))
+    .data;
+  expect(after.held).toContainEqual(
     expect.objectContaining({ key: role, everyone: false }),
   );
+  expect(after.assignable.map((item) => item.key)).not.toContain(role);
+
+  // The unit-side writes are gone (2026-11-23): giving a unit a role belongs to the role's assignments.
+  for (const method of ['PUT', 'DELETE'])
+    expect({
+      method,
+      status: (await assigner.fetch(`${base}/${role}`, send(undefined, method)))
+        .status,
+    }).toEqual({ method, status: 404 });
   expect(
     (await authz.permissionSets.listAssignments(role)).map(
       (row) => row.subject,
     ),
   ).toEqual([{ type: 'org.unit', id: unit }]);
-  // Giving it again changes nothing; the trail has one row, on the role, linked to the unit.
-  expect(
-    (await assigner.fetch(`${base}/${role}`, send(undefined, 'PUT'))).status,
-  ).toBe(200);
-  const trail = await connection.query
-    .selectFrom(AUDIT_TABLE)
-    .select(['action', 'objectType', 'objectId'])
-    .where('objectId', '=', role)
-    .where('action', 'in', ['permission.assign', 'permission.unassign'])
-    .execute<{ action: string; objectType: string; objectId: string }>();
-  expect(trail).toEqual([
-    { action: 'permission.assign', objectType: 'role', objectId: role },
-  ]);
-
-  const taken = await assigner.fetch(
-    `${base}/${role}`,
-    send(undefined, 'DELETE'),
-  );
-  expect(taken.status).toBe(200);
-  expect(
-    (await json<{ data: UnitRoles }>(taken)).data.held.map((item) => item.key),
-  ).not.toContain(role);
-  expect(await authz.permissionSets.listAssignments(role)).toEqual([]);
   // An unknown unit.
   expect(
     (await assigner.fetch('/erp/permissions/units/nope/roles')).status,

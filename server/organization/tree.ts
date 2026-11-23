@@ -234,6 +234,16 @@ export function deputyUnits(
   );
 }
 
+/** Effective units where the user is named a dispatcher (`orgUnitDispatchers`), not counting head or deputy seats. */
+export function namedDispatcherUnits(
+  snapshot: OrgSnapshot,
+  userId: string,
+): readonly string[] {
+  return (snapshot.dispatcherOf.get(userId) ?? []).filter((id) =>
+    snapshot.effective.has(id),
+  );
+}
+
 /**
  * The units of the data scope "Cùng đơn vị": the effective units the user is a member, head or deputy of, and every
  * effective unit below them (organization.md, "Phân quyền theo tổ chức").

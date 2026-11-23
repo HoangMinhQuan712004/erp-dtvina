@@ -1623,12 +1623,12 @@ export class PermissionAdminService {
   }
 
   /**
-   * The roles a unit holds (its members and the members of every unit below receive them) and the roles that may be
-   * given to it, for the Roles tab of the Organisation page (organization.md: "Người dùng: gán vai trò"). A role
+   * The roles a unit holds (its members and the members of every unit below receive them) and, with `canAssign` (the
+   * caller holds "Người dùng: gán vai trò"), the roles that may be given to it, for a unit's Tổng quan. A role
    * every signed-in person holds is listed as `everyone`, without a way to take it from the unit. Roles that skip
    * authorization are never offered to a unit.
    */
-  async unitRoles(unitId: string, canAssign = true): Promise<UnitRoles> {
+  async unitRoles(unitId: string, canAssign: boolean): Promise<UnitRoles> {
     const snapshot = await this.organization().snapshot();
     if (!snapshot.units.has(unitId))
       throw new PermissionAdminError(
@@ -1672,41 +1672,6 @@ export class PermissionAdminService {
             .map(brief)
         : [],
     };
-  }
-
-  /**
-   * Gives a role to a unit or takes it from it, leaving the role's other holders as they are: the same transaction and
-   * trail rows as replacing the role's assignments.
-   */
-  async changeUnitRole(
-    actor: PermissionActor,
-    unitId: string,
-    key: string,
-    held: boolean,
-  ): Promise<UnitRoles> {
-    await this.setOf(key);
-    if (held && this.sets.protection(key)?.unrestricted)
-      throw new PermissionAdminError(
-        'ROLE_PROTECTED',
-        `Role ${key} cannot be given to a unit.`,
-      );
-    const current = await this.sets.listAssignments(key);
-    const units = new Set(
-      current
-        .filter((row) => row.subject.type === ORG_SUBJECTS.unit)
-        .map((row) => row.subject.id),
-    );
-    if (held) units.add(unitId);
-    else units.delete(unitId);
-    await this.setAssignments(actor, key, {
-      users: current
-        .filter((row) => row.subject.type === 'user')
-        .map((row) => row.subject.id),
-      units: [...units],
-      heads: current.some((row) => row.subject.type === ORG_SUBJECTS.head),
-      deputies: current.some((row) => row.subject.type === ORG_SUBJECTS.deputy),
-    });
-    return this.unitRoles(unitId);
   }
 
   /** Every role's matrix at once, for "So sánh vai trò": one read of the sets, no request per role. */

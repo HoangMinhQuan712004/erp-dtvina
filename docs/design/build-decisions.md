@@ -2706,8 +2706,12 @@ Phần server của [access-redesign.md](access-redesign.md). Không sửa plugi
 - **Đơn vị đã ghi là đơn vị đang dùng**: xoá bị chặn với `HAS_ROLE_ASSIGNMENTS`. Xoá tài khoản hay xoá vai trò thì xoá
   các dòng của nó.
 - **Đọc vai trò của một đơn vị** chỉ cần quyền xem Tổ chức; danh sách vai trò có thể gán chỉ trả khi có
-  `user:*` assign-role. Hai route ghi cũ `PUT`/`DELETE /erp/permissions/units/:unitId/roles/:key` còn giữ, đánh dấu bỏ,
-  vì `client/pages/settings/organization/unit-roles.tsx` vẫn gọi; xoá cùng file đó.
+  `user:*` assign-role. Hai route ghi cũ `PUT`/`DELETE /erp/permissions/units/:unitId/roles/:key` đã xoá cùng
+  `changeUnitRole` sau khi client bỏ tab Vai trò của đơn vị; giờ trả 404. Gán vai trò cho đơn vị chỉ còn ở Vai trò ›
+  Người nhận.
+- **Người điều phối trong hồ sơ tổ chức của một người**: `GET /api/org/users/:userId` trả thêm `dispatcherOf`
+  (`[{id, title}]`) cạnh `headOf`, `deputyOf`: các đơn vị người đó được thêm làm người điều phối (`orgUnitDispatchers`),
+  chỉ đơn vị đang hiệu lực, đọc qua snapshot. Không gồm ghế trưởng, phó, vì hai trường kia đã có.
 - **Bước nhận việc của một đơn vị**: `GET /api/work/units/:unitId/steps`, các bước đang bật có người nhận cố định là
   đơn vị đó. Bước chọn đơn vị theo luật không liệt kê được trước nên không có.
 - **Không có xuất nhập Excel phân quyền** trong app, nên không có gì để thêm cột đơn vị. Khi làm tính năng đó thì thêm.

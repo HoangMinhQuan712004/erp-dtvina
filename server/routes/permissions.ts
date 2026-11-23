@@ -122,12 +122,7 @@ const requiresAny = (
 // The shared code rule is checked by the handler, so the answer names the characters it does not accept (F9).
 const roleKey = z.string().max(200);
 const KeyParams = z.object({ key: z.string().min(1).max(120) }).strict();
-const UnitRoleParams = z
-  .object({
-    unitId: z.string().min(1).max(64),
-    key: z.string().min(1).max(120),
-  })
-  .strict();
+const UnitParams = z.object({ unitId: z.string().min(1).max(64) }).strict();
 const UserParams = z.object({ userId: z.string().min(1).max(64) }).strict();
 const RoleUserParams = z
   .object({
@@ -715,13 +710,8 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
     );
 
     // "Vai trò nhận qua đơn vị này" on a unit's Tổng quan (access-redesign.md): reading needs only the Organisation
-    // view. Giving a unit a role now happens in Vai trò › Người nhận; the two writes below stay, with their old
-    // permission (Organisation view and `user:*` assign-role), only while the Tổ chức page's Roles tab
-    // (client/pages/settings/organization/unit-roles.tsx) still calls them: remove them with it.
-    const unitRoleChecks = [
-      { resource: ORG, action: 'read' },
-      { resource: USERS, action: 'assign-role' },
-    ] as const;
+    // view. A unit is given a role in Vai trò › Người nhận (`PUT /erp/permissions/roles/:key/assignments`); the old
+    // unit-side writes were removed with the Tổ chức page's Roles tab (2026-11-23).
     const UnitRoleSchema = z.object({
       key: z.string(),
       title: z.unknown(),
@@ -743,7 +733,7 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         operationId: 'getErpUnitRoles',
         responses: { '200': dataResponse(UnitRolesSchema), ...errors },
       }),
-      apiValidator('param', UnitRoleParams.pick({ unitId: true })),
+      apiValidator('param', UnitParams),
       async (context) => {
         const { unitId } = context.req.valid('param');
         const canAssign = await authzOf(context)
@@ -754,36 +744,6 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         });
       },
     );
-
-    for (const [method, held] of [
-      ['put', true],
-      ['delete', false],
-    ] as const)
-      router[method](
-        '/erp/permissions/units/:unitId/roles/:key',
-        requires(...unitRoleChecks),
-        describeRoute({
-          tags: ['Permissions'],
-          summary: held ? 'Give a unit a role' : 'Take a role from a unit',
-          description: `${
-            held
-              ? 'Idempotent. 403 `ROLE_PROTECTED` for a role that skips authorization.'
-              : 'Idempotent; a role every signed-in person holds stays.'
-          } One trail row on the role, linked to the unit. Requires \`settings:org.units\` read and \`user:*\` assign-role. Deprecated: giving a unit a role belongs to Vai trò › Người nhận (\`PUT /erp/permissions/roles/:key/assignments\`); kept only while the old Roles tab of Tổ chức calls it.`,
-          operationId: held ? 'assignErpUnitRole' : 'revokeErpUnitRole',
-          responses: { '200': dataResponse(UnitRolesSchema), ...errors },
-        }),
-        apiValidator('param', UnitRoleParams),
-        async (context) => {
-          const { unitId, key } = context.req.valid('param');
-          const actor = await actorOf(context);
-          return context.json({
-            data: await translate(() =>
-              service().changeUnitRole(actor, unitId, key, held),
-            ),
-          });
-        },
-      );
 
     router.get(
       '/erp/permissions/userOptions',

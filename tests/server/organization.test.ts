@@ -235,6 +235,7 @@ test('a person has one primary unit and a derived position', async ({
           primaryUnitId: string | null;
           units: { id: string; isPrimary: boolean }[];
           headOf: { id: string }[];
+          dispatcherOf: { id: string; title: string }[];
         };
       }
     ).data;
@@ -270,6 +271,35 @@ test('a person has one primary unit and a derived position', async ({
     headOf: [{ id: 'p5' }],
   });
   expect((await units(ids.bao)).position).toBe('deputy');
+
+  // Named a dispatcher of Phòng 3 and Phòng 4 (`orgUnitDispatchers`): listed beside the seats, effective units only;
+  // a head is not listed as a dispatcher of their own unit.
+  expect((await units(ids.an)).dispatcherOf).toEqual([]);
+  for (const unitId of ['p3', 'p4'])
+    expect(
+      (
+        await admin.fetch(
+          `/work/units/${unitId}/intake`,
+          send({ mode: 'dispatch', dispatcherIds: [ids.an] }, 'PUT'),
+        )
+      ).status,
+    ).toBe(200);
+  expect(
+    [...(await units(ids.an)).dispatcherOf].sort((a, b) =>
+      a.id.localeCompare(b.id),
+    ),
+  ).toEqual([
+    { id: 'p3', title: 'Phòng 3' },
+    { id: 'p4', title: 'Phòng 4' },
+  ]);
+  expect((await units(ids.dung)).dispatcherOf).toEqual([]);
+  expect(
+    (await admin.fetch('/org/units/p4/active', send({ active: false }, 'PUT')))
+      .status,
+  ).toBe(204);
+  expect((await units(ids.an)).dispatcherOf).toEqual([
+    { id: 'p3', title: 'Phòng 3' },
+  ]);
 });
 
 test('reads the tree once per request and again only after a write', async ({

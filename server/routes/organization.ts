@@ -29,6 +29,7 @@ import {
   ancestorsOf,
   descendantsOf,
   deputyUnits,
+  namedDispatcherUnits,
   headedUnits,
   positionOf,
   primaryUnitOf,
@@ -1006,7 +1007,7 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
         tags: ['Organization'],
         summary: "A person's units, primary unit and position",
         description:
-          'For the user drawer: readable with `settings:org.units` read or with read access to that user.',
+          'For the user drawer: readable with `settings:org.units` read or with read access to that user. `headOf`, `deputyOf` and `dispatcherOf` (named a dispatcher of the unit, besides its head and deputies) list effective units only.',
         operationId: 'getOrgUserUnits',
         responses: {
           '200': dataResponse(
@@ -1024,6 +1025,9 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
               ),
               headOf: z.array(z.object({ id: z.string(), title: z.string() })),
               deputyOf: z.array(
+                z.object({ id: z.string(), title: z.string() }),
+              ),
+              dispatcherOf: z.array(
                 z.object({ id: z.string(), title: z.string() }),
               ),
             }),
@@ -1060,6 +1064,7 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
             })),
             headOf: headedUnits(snapshot, target).map(unit),
             deputyOf: deputyUnits(snapshot, target).map(unit),
+            dispatcherOf: namedDispatcherUnits(snapshot, target).map(unit),
           },
         });
       },
