@@ -1,8 +1,10 @@
 # Đợt thiết kế hiệu năng
 
 Trạng thái: bốn tài liệu đã viết và nghiệm thu (2026-11-23); chủ dự án đã quyết các mục ở [Cần chủ dự án
-quyết](#cần-chủ-dự-án-quyết) và nói "làm đi" cùng ngày. Đang làm bậc 1, hai lỗi có sẵn (B1, B1a) và gỡ plugin Mail;
-bậc 2 và 3 làm khi app chạy nhiều tiến trình. Nền là [architecture.md](architecture.md) (cái đang có, chỗ nghẽn xếp hạng) và
+quyết](#cần-chủ-dự-án-quyết) và nói "làm đi" cùng ngày. Bậc 1, hai lỗi có sẵn (B1, B1a) và gỡ plugin Mail đã
+làm ngày 2026-11-23 (1e1e28e, 45e3a88, eee2d98, ae4c7f8), mỗi phần có review độc lập; số đo trước và sau nằm trong
+từng tài liệu theo tầng. Còn chờ: bộ đo k6 trên Postgres và đo bundle, làm nền cho bậc 2; bậc 2 và 3 làm khi app chạy
+nhiều tiến trình. Nền là [architecture.md](architecture.md) (cái đang có, chỗ nghẽn xếp hạng) và
 [performance-research.md](performance-research.md) (hướng có nguồn).
 
 Mục tiêu của chủ dự án: app không nghẽn khi dữ liệu và số người dùng tăng; được chỉnh plugin miễn chức năng không đổi
