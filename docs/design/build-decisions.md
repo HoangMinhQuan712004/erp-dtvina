@@ -2675,3 +2675,39 @@ chưa phủ trường hợp này; server vẫn từ chối vai trò khi thiếu 
   Node 2,5 s và tốn 4,1 giây CPU; khi Caddy gửi, tiến trình app gần như không tốn CPU. Range (206) đúng ở cả hai.
   Chưa đo qua tên miền công khai vì app chưa có loại chứng từ nào có tệp; script đo ở
   `storage/ui-workflow/main-check/accel-bench/`.
+
+## Vai trò tại đơn vị và các API mới của trang Vai trò (2026-11-23, phần server)
+
+Phần server của [access-redesign.md](access-redesign.md). Không sửa plugin nào.
+
+- **Vai trò biết mình là ai trong "Cùng đơn vị".** Bộ phân quyền chỉ đưa cho bộ tính phạm vi người xem, bảng, thao tác
+  và `params` của lựa chọn. Vì vậy mỗi ô "Cùng đơn vị" giờ lưu dạng `{type:'recordAccess', key:'erp.unit', params:{role}}`.
+  Mỗi vai trò mở rộng quyền riêng nên `params.role` cho biết đang tính cho vai trò nào. Vai trò lưu trước đó vẫn là khoá
+  `erp.unit` trần, không giới hạn, cho tới khi lưu lại hoặc khi lần đầu ghi đơn vị cho nó (lúc đó app gắn lại tên vai
+  trò vào quyền, trong cùng giao dịch). Sao chép vai trò thì gắn tên vai trò mới.
+- **Bảng riêng `erpRoleUnitLimits`**, một dòng cho mỗi vai trò, người, đơn vị. Không ghi vào bảng gán của plugin. Dòng
+  giữ `createdAt` của lượt gán trực tiếp; plugin thu hồi rồi gán lại (qua route của chính plugin) thì `createdAt` đổi, dòng
+  cũ bị bỏ qua, người đó bắt đầu lại không giới hạn thay vì sống lại giới hạn cũ.
+- **Cộng nguồn.** Còn nguồn không giới hạn của cùng vai trò (đơn vị họ thuộc, mọi trưởng, mọi phó, mọi người đã đăng
+  nhập) thì không giới hạn. Loại chủ thể lạ không được tính là nguồn, để không bao giờ nới rộng. Đơn vị đã ghi tắt hết
+  thì vai trò cho không chứng từ nào.
+- **Đếm câu SQL.** Một yêu cầu đọc giới hạn của một người một lần; chỉ khi có giới hạn mới đọc thêm một lần các nguồn
+  khác. Không bao giờ theo số vai trò. Cây tổ chức đọc qua snapshot đã nhớ theo yêu cầu. Code nằm ở
+  `server/organization/role-units.ts` vì module chứng từ được phép phụ thuộc tổ chức, không được phụ thuộc phân quyền.
+- **Vai trò bỏ qua kiểm quyền** (như `root`): chỉ quản trị hệ thống mới gán hay gỡ, trên mọi route đổi người giữ.
+  Trước đây người có quyền gán vai trò gán được cả `root`, tức tự nâng quyền. Không cho ghi đơn vị trên vai trò này.
+- **"Mọi người đã đăng nhập"** dùng `assign`/`revoke` công khai của plugin với chủ thể `authenticated`. Chỉ quản trị hệ
+  thống bật hay tắt, không áp cho vai trò bỏ qua kiểm quyền, không bao giờ tự bật. Mỗi lần đổi ghi một dòng lịch sử
+  trên vai trò.
+- **Số người nhận** đếm người khác nhau, chỉ tài khoản đang bật, tách khỏi số lượt gán. Bảng "Ai thực sự nhận" mỗi
+  người một dòng, các cách nhận theo thứ tự cố định: trực tiếp, đơn vị, trưởng, phó, mọi người.
+- **Lịch sử quyền** dùng lại mã `permission.assign` và `permission.unassign` (client và bản dịch đã có), thêm
+  `details.units` khi gán tại đơn vị và `details.units: {from, to}` khi chỉ đổi đơn vị. Đổi giống hệt thì không ghi.
+- **Đơn vị đã ghi là đơn vị đang dùng**: xoá bị chặn với `HAS_ROLE_ASSIGNMENTS`. Xoá tài khoản hay xoá vai trò thì xoá
+  các dòng của nó.
+- **Đọc vai trò của một đơn vị** chỉ cần quyền xem Tổ chức; danh sách vai trò có thể gán chỉ trả khi có
+  `user:*` assign-role. Hai route ghi cũ `PUT`/`DELETE /erp/permissions/units/:unitId/roles/:key` còn giữ, đánh dấu bỏ,
+  vì `client/pages/settings/organization/unit-roles.tsx` vẫn gọi; xoá cùng file đó.
+- **Bước nhận việc của một đơn vị**: `GET /api/work/units/:unitId/steps`, các bước đang bật có người nhận cố định là
+  đơn vị đó. Bước chọn đơn vị theo luật không liệt kê được trước nên không có.
+- **Không có xuất nhập Excel phân quyền** trong app, nên không có gì để thêm cột đơn vị. Khi làm tính năng đó thì thêm.

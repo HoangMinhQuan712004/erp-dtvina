@@ -7,6 +7,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import { auditServiceToken } from '../audit/service.js';
 import { DocumentChain } from '../documents/chain.js';
 import { documentRegistryToken } from '../documents/registry.js';
+import { roleUnitLimitsToken } from '../organization/role-units.js';
 import { organizationServiceToken } from '../organization/service.js';
 import {
   PermissionAdminService,
@@ -47,6 +48,10 @@ export default class PermissionsProvider extends ServiceProvider<Application> {
           () =>
             container.has(userDirectoryToken)
               ? container.resolve(userDirectoryToken)
+              : undefined,
+          () =>
+            container.has(roleUnitLimitsToken)
+              ? container.resolve(roleUnitLimitsToken)
               : undefined,
         ),
     );

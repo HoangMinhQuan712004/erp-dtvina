@@ -608,6 +608,31 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
     // ---- Tổ chức › a unit's "Nhận việc" ---------------------------------------------------------------------------
 
     router.get(
+      '/work/units/:unitId/steps',
+      describeRoute({
+        tags: ['Work'],
+        summary: 'The work steps that send their work to this unit',
+        description:
+          '"Các bước gửi việc về đây": the steps switched on whose receiver is this unit, fixed (`targetRule` `fixed`), each as `GET /work/steps` lists it (`sourceType`, `targetType`, `title`, `partKey`, deadlines). A step whose receiver is a field or the source\'s unit depends on each document and is not listed. Needs `settings:org.units` read; 404 for an unknown unit.',
+        operationId: 'listUnitWorkSteps',
+        responses: { '200': dataResponse(z.array(Anything)), ...errors },
+      }),
+      require(ORG, 'read'),
+      apiValidator('param', UnitParams),
+      async (context) => {
+        const { unitId } = context.req.valid('param');
+        return context.json({
+          data: await translate(async () => {
+            const snapshot = await organization().snapshot();
+            if (!snapshot.units.has(unitId))
+              throw new WorkError('ITEM_NOT_FOUND', `No unit ${unitId}.`);
+            return service().stepsTo(unitId);
+          }),
+        });
+      },
+    );
+
+    router.get(
       '/work/units/:unitId/intake',
       describeRoute({
         tags: ['Work'],

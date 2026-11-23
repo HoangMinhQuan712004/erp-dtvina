@@ -6,6 +6,10 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import { auditServiceToken } from '../audit/service.js';
 import {
+  RoleUnitLimits,
+  roleUnitLimitsToken,
+} from '../organization/role-units.js';
+import {
   OrganizationService,
   organizationServiceToken,
 } from '../organization/service.js';
@@ -15,6 +19,7 @@ import {
   memberUnitsWithAncestors,
   type OrgSnapshot,
 } from '../organization/tree.js';
+import { ORG_SUBJECTS } from '../organization/subjects.js';
 import { appText } from './audit.js';
 
 /** The settings item of docs/design/organization.md: "Tổ chức" with view and edit (permissions.md, "Đã chốt"). */
@@ -23,12 +28,8 @@ export const ORG_SETTINGS = {
   actions: ['read', 'update'],
 } as const;
 
-/** The three subjects a role can be assigned to besides a person (organization.md, "Phân quyền theo tổ chức"). */
-export const ORG_SUBJECTS = {
-  unit: 'org.unit',
-  head: 'org.head',
-  deputy: 'org.deputy',
-} as const;
+/** The three subjects a role can be assigned to besides a person; defined in `server/organization/subjects.ts`. */
+export { ORG_SUBJECTS };
 
 /** The subject picker of the permission workspace: units by title or code, effective ones first. */
 function unitOptions(snapshot: OrgSnapshot, ids?: readonly string[]) {
@@ -75,6 +76,14 @@ export default class OrganizationProvider extends ServiceProvider<Application> {
             container.has(authorizationToken)
               ? container.resolve(authorizationToken).permissionSets
               : undefined,
+        ),
+    );
+    // Roles held "tại đơn vị" (server/organization/role-units.ts): read by the "Cùng đơn vị" scope and the role pages.
+    container.singleton(
+      roleUnitLimitsToken,
+      () =>
+        new RoleUnitLimits(container.resolve(databaseManagerToken), () =>
+          container.resolve(organizationServiceToken),
         ),
     );
   }

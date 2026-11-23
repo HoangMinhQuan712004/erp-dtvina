@@ -33,7 +33,8 @@ in [build-decisions.md](../../docs/design/build-decisions.md), phase 5.
 - Unit codes are permanent: role assignments store them. A unit never used can be deleted (`deleteUnits`); a used one
   is only turned off. "Used" is defined in `unitDeletions` and in build-decisions.md ("Sửa sau rà soát UX trang quản
   trị (2026-11-21): phần server"): sub-units not deleted with it, members/head/deputies now, members on the trail,
-  a role assignment, a document's unit or a number counter.
+  a role assignment (to the unit, or a unit a person's role is held at: `erpRoleUnitLimits`), a document's unit or a
+  number counter.
 - New codes follow the shared rule in `server/shared/codes.ts` (also role keys): letters a-z/A-Z without accents,
   digits, `.` `-` `_`, starting with a letter or digit, at most 64, unique ignoring case. The server never rewrites a
   code; it refuses it and names the characters (`metadata.characters`).
@@ -83,13 +84,16 @@ field carry `fieldViolations[].field`.
 - Settings item `org.units` (read, update) guards `/api/org/...` and the page `/settings/organization`.
 - Role subjects: `org.unit` (members of the unit and of every unit below), `org.head` and `org.deputy` (fixed `*`).
   They resolve from the snapshot on each request, so an appointment takes effect from the next request.
-- The unit's Roles tab needs `R` plus the Users action `user:*` `assign-role` ("Người dùng: gán vai trò",
-  docs/design/organization.md), never the Roles permission. It reads and writes through
-  `GET /api/erp/permissions/units/:unitId/roles` (`{held: [{key, title, tone, everyone}], assignable}`) and
-  `PUT`/`DELETE …/roles/:key`, which answer the same shape. They go through `PermissionService.changeUnitRole`, so the
-  permission trail is written in the transaction and a repeated assign writes nothing. An unrestricted role is 403
-  `ROLE_PROTECTED`, an unknown unit 400 `UNIT_NOT_FOUND`; `everyone` roles (held by `authenticated`) cannot be removed
-  here. Tests: `tests/server/unit-roles-audit-lookups.test.ts`.
+- The unit's Roles tab reads `GET /api/erp/permissions/units/:unitId/roles` with `R` alone
+  (`{held: [{key, title, tone, everyone}], assignable}`); `assignable` is filled only for holders of the Users action
+  `user:*` `assign-role` ("Người dùng: gán vai trò"), never the Roles permission. The old writes `PUT`/`DELETE
+…/roles/:key` (through `PermissionService.changeUnitRole`, same shape, 403 `ROLE_PROTECTED` for an unrestricted
+  role, 400 `UNIT_NOT_FOUND`) are deprecated: the redesigned page gives roles from the role side, and they are removed
+  together with `client/pages/settings/organization/unit-roles.tsx`. Tests: `tests/server/unit-roles-audit-lookups.test.ts`.
+- Roles held "tại đơn vị" (users-permissions.md) live in `server/organization/role-units.ts` because the documents
+  module reads them for "Cùng đơn vị" and may depend on organisation but not on permissions. `unitsWithin(snapshot,
+ids)` (tree.ts) turns the stored units into the effective units and everything effective below them.
+- The unit's "Nhận việc" tab lists the steps that send work to it: `GET /api/work/units/:unitId/steps` (assignment.md).
 
 ## Tests
 

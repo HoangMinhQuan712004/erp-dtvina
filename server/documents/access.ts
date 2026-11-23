@@ -2,8 +2,9 @@ import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server
 import { defineRecordAccess } from '@nocobase/authorization/core';
 import { buildFilter } from '@nocobase/repository-input';
 
+import type { RoleUnitLimits } from '../organization/role-units.js';
 import type { OrganizationService } from '../organization/service.js';
-import { scopeUnits } from '../organization/tree.js';
+import { scopeUnits, unitsWithin } from '../organization/tree.js';
 import { appText } from '../providers/audit.js';
 import {
   CATALOG_ACTIONS,
@@ -23,6 +24,32 @@ export type DataScopeKey = (typeof DATA_SCOPES)[keyof typeof DATA_SCOPES];
 
 /** The one data scope of every composite action; a role picks one record access for it. */
 export const RECORDS_SCOPE = 'records';
+
+/**
+ * The params "Cùng đơn vị" carries in a role's grant: the key of the role it belongs to, set by the application when it
+ * saves the matrix and never shown to an administrator. The record access resolver is told only the principal, the
+ * collection and these params, so this is how it learns which role's "tại đơn vị" limit applies
+ * (access-redesign.md, "Gán vai trò tại đơn vị"). A grant without them (saved before, or by the plugin's own
+ * administration) is never limited.
+ */
+export interface UnitScopeParams {
+  readonly role: string;
+}
+
+/** The stored value of "Cùng đơn vị" for a role: a record access selection naming the role. */
+export function unitScopeSelection(role: string) {
+  return {
+    type: 'recordAccess',
+    key: DATA_SCOPES.unit,
+    params: { role },
+  } as const;
+}
+
+/** The role named by "Cùng đơn vị" params, or undefined. */
+export function roleOfUnitScope(params: unknown): string | undefined {
+  const role = (params as { role?: unknown } | undefined)?.role;
+  return typeof role === 'string' && role ? role : undefined;
+}
 
 /** Framework columns a role's view reads besides the business fields. The scope arrays never leave the server. */
 const DOCUMENT_READ_COLUMNS = [
@@ -73,6 +100,8 @@ export function registerDataScopes(
   authz: AppAuthorization,
   registry: DocumentRegistry,
   organization: () => OrganizationService,
+  /** Roles held "tại đơn vị"; absent (a test building the scopes alone), nothing is limited. */
+  limits: () => RoleUnitLimits | undefined = () => undefined,
 ): (() => void)[] {
   const definitions = [
     defineRecordAccess(DATA_SCOPES.all, (access) =>
@@ -87,14 +116,19 @@ export function registerDataScopes(
       access
         .title(appText('docs.scopes.unit'))
         .collections('*')
-        .resolver(async ({ principal, collection }) => {
+        .resolver(async ({ principal, collection, params }) => {
           const type = registry.forCollection(collection);
           if (type?.kind !== 'document' || principal.type !== 'user')
             return false;
-          const units = scopeUnits(
-            await organization().snapshot(),
-            principal.id,
-          );
+          const snapshot = await organization().snapshot();
+          // The role this grant belongs to, held "tại đơn vị": only those units and the ones below them.
+          const role = roleOfUnitScope(params);
+          const limited = role
+            ? await limits()?.limitFor(principal.id, role)
+            : null;
+          const units = limited
+            ? unitsWithin(snapshot, limited)
+            : scopeUnits(snapshot, principal.id);
           // No unit means no record; never all of them.
           return units.length
             ? buildFilter((f) =>

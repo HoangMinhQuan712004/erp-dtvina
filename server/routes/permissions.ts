@@ -55,6 +55,8 @@ const STATUS: Record<
   ROLE_CONFLICT: 'ABORTED',
   ROLE_IN_USE: 'FAILED_PRECONDITION',
   ROLE_PROTECTED: 'PERMISSION_DENIED',
+  UNITS_NOT_ALLOWED: 'INVALID_ARGUMENT',
+  NOT_ASSIGNED: 'NOT_FOUND',
 };
 
 async function translate<T>(work: () => Promise<T>): Promise<T> {
@@ -81,9 +83,14 @@ async function translate<T>(work: () => Promise<T>): Promise<T> {
 
 const authzOf = (context: Context) =>
   (context.var as unknown as { authz: AuthorizationContext }).authz;
-const actorOf = (context: Context) => ({
-  userId: authzOf(context).identity.principal.id,
-});
+/** Who acts, and whether they are a system administrator (they alone give a role that skips every check). */
+const actorOf = async (context: Context) => {
+  const access = authzOf(context);
+  return {
+    userId: access.identity.principal.id,
+    unrestricted: Boolean((await access.snapshot()).unrestricted),
+  };
+};
 
 /** Permission runs ahead of the validators, so a caller without it learns nothing about the input. */
 const requires = (
@@ -122,6 +129,23 @@ const UnitRoleParams = z
   })
   .strict();
 const UserParams = z.object({ userId: z.string().min(1).max(64) }).strict();
+const RoleUserParams = z
+  .object({
+    key: z.string().min(1).max(120),
+    userId: z.string().min(1).max(64),
+  })
+  .strict();
+/** The units a direct assignment is held at ("tại đơn vị"); empty means every unit. */
+const UnitIds = z.array(z.string().min(1).max(64)).max(50);
+const RoleUserUnits = z.object({ units: UnitIds }).strict();
+const EveryoneInput = z.object({ enabled: z.boolean() }).strict();
+const RecipientsQuery = z
+  .object({
+    search: z.string().trim().max(100).optional(),
+    page: z.coerce.number().int().min(1).max(100_000).optional(),
+    pageSize: z.coerce.number().int().min(1).max(200).optional(),
+  })
+  .strict();
 const scope = z.enum(['erp.all', 'erp.unit', 'erp.personal']);
 const TypeAccess = z
   .object({
@@ -183,7 +207,21 @@ const Assignments = z
   .strict();
 const UserRolesChange = z
   .object({
-    add: z.array(z.string().min(1).max(64)).max(500).optional(),
+    // A person, or a person with the units the role is held at (empty: every unit).
+    add: z
+      .array(
+        z.union([
+          z.string().min(1).max(64),
+          z
+            .object({
+              userId: z.string().min(1).max(64),
+              units: UnitIds.optional(),
+            })
+            .strict(),
+        ]),
+      )
+      .max(500)
+      .optional(),
     remove: z.array(z.string().min(1).max(64)).max(500).optional(),
   })
   .strict()
@@ -336,9 +374,8 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
               },
             ],
           });
-        const role = await translate(() =>
-          service().createRole(actorOf(context), input),
-        );
+        const actor = await actorOf(context);
+        const role = await translate(() => service().createRole(actor, input));
         return context.json({ data: role }, 201);
       },
     );
@@ -382,10 +419,9 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { key } = context.req.valid('param');
         const input = context.req.valid('json');
+        const actor = await actorOf(context);
         return context.json({
-          data: await translate(() =>
-            service().saveRole(actorOf(context), key, input),
-          ),
+          data: await translate(() => service().saveRole(actor, key, input)),
         });
       },
     );
@@ -409,8 +445,9 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
           context.req.valid('query').removeAssignments === 'true';
         if (removeAssignments)
           await authzOf(context).require({ resource: ROLES, action: 'assign' });
+        const actor = await actorOf(context);
         await translate(() =>
-          service().deleteRole(actorOf(context), key, { removeAssignments }),
+          service().deleteRole(actor, key, { removeAssignments }),
         );
         return context.body(null, 204);
       },
@@ -449,9 +486,10 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { key } = context.req.valid('param');
         const input = context.req.valid('json');
+        const actor = await actorOf(context);
         return context.json({
           data: await translate(() =>
-            service().setAssignments(actorOf(context), key, input),
+            service().setAssignments(actor, key, input),
           ),
         });
       },
@@ -475,14 +513,22 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         }),
     );
 
+    // Giving roles to people is one relation edited from both sides (access-redesign.md, "Mỗi quan hệ có một chỗ
+    // chính"): the Roles assign permission or the Users plugin's `assign-role` on `user:*` is enough.
+    const assignsPeople = [
+      { resource: ROLES, action: 'assign' },
+      { resource: USERS, action: 'assign-role' },
+    ] as const;
+
     router.post(
       '/erp/permissions/roles/:key/users',
-      requires({ resource: ROLES, action: 'assign' }),
+      requiresAny(...assignsPeople),
       describeRoute({
         tags: ['Permissions'],
-        summary: 'Give a role to many people, or take it from them',
+        summary:
+          'Give a role to many people, take it from them, or change the units it is held at',
         description:
-          "Up to 500 in each list. Units and positions holding the role stay; each person added or removed leaves a trail row naming them, in their history and the role's.",
+          'Up to 500 in each list. An item of `add` is a user id, or `{userId, units}`: `units` (at most 50, empty for every unit) sets the units the role is held at ("tại đơn vị"), also for someone who already holds it; a plain id keeps what a holder has and gives a newcomer every unit. Units and positions holding the role stay. Each person added, removed or whose units change leaves one trail row naming them, in their history and the role\'s. Naturally idempotent: it sets a state, so no `Idempotency-Key`. 403 `ROLE_PROTECTED` when the role skips every check and the caller is not a system administrator; 400 `UNITS_NOT_ALLOWED` for units on such a role; 400 `UNIT_NOT_FOUND`, 404 `USER_NOT_FOUND`. Needs the Roles assign permission or `user:*` assign-role.',
         operationId: 'changeErpRoleUsers',
         responses: { '200': dataResponse(Any), ...errors },
       }),
@@ -490,13 +536,167 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', UserRolesChange),
       async (context) => {
         const { key } = context.req.valid('param');
+        const actor = await actorOf(context);
         return context.json({
           data: await translate(() =>
-            service().changeUserRoles(
-              actorOf(context),
-              key,
-              context.req.valid('json'),
-            ),
+            service().changeUserRoles(actor, key, context.req.valid('json')),
+          ),
+        });
+      },
+    );
+
+    const UserRoleUnitsSchema = z.object({
+      role: z.string(),
+      userId: z.string(),
+      assigned: z.boolean(),
+      units: z.array(
+        z.object({ id: z.string(), title: z.string(), active: z.boolean() }),
+      ),
+    });
+
+    router.get(
+      '/erp/permissions/roles/:key/users/:userId',
+      requiresAny(
+        { resource: ROLES, action: 'read' },
+        { resource: USERS, action: 'read' },
+      ),
+      describeRoute({
+        tags: ['Permissions'],
+        summary:
+          'Whether a person holds a role directly, and the units it is held at',
+        description:
+          '`units` empty means every unit (or not assigned). Needs the Roles view permission or `user:*` read.',
+        operationId: 'getErpRoleUserUnits',
+        responses: { '200': dataResponse(UserRoleUnitsSchema), ...errors },
+      }),
+      apiValidator('param', RoleUserParams),
+      async (context) => {
+        const { key, userId } = context.req.valid('param');
+        return context.json({
+          data: await translate(() => service().userRoleUnits(key, userId)),
+        });
+      },
+    );
+
+    router.put(
+      '/erp/permissions/roles/:key/users/:userId',
+      requiresAny(...assignsPeople),
+      describeRoute({
+        tags: ['Permissions'],
+        summary:
+          'Give a role to one person at these units, or change the units of one they hold',
+        description:
+          '`units` (at most 50) empty means every unit. Sets a state, so idempotent without `Idempotency-Key`; one trail row on the person when something changed (`permission.assign`, with `units` or `units: {from, to}`). Same refusals as `POST .../users`.',
+        operationId: 'setErpRoleUserUnits',
+        responses: { '200': dataResponse(UserRoleUnitsSchema), ...errors },
+      }),
+      apiValidator('param', RoleUserParams),
+      apiValidator('json', RoleUserUnits),
+      async (context) => {
+        const { key, userId } = context.req.valid('param');
+        const { units } = context.req.valid('json');
+        const actor = await actorOf(context);
+        return context.json({
+          data: await translate(() =>
+            service().setUserRoleUnits(actor, key, userId, units),
+          ),
+        });
+      },
+    );
+
+    router.delete(
+      '/erp/permissions/roles/:key/users/:userId',
+      requiresAny(...assignsPeople),
+      describeRoute({
+        tags: ['Permissions'],
+        summary: 'Take a role given directly to one person',
+        description:
+          'Its units go with it. Idempotent: a person who does not hold it directly answers the same shape with `assigned: false`. A role reaching them through a unit, a position or every signed-in person stays.',
+        operationId: 'removeErpRoleUser',
+        responses: { '200': dataResponse(UserRoleUnitsSchema), ...errors },
+      }),
+      apiValidator('param', RoleUserParams),
+      async (context) => {
+        const { key, userId } = context.req.valid('param');
+        const actor = await actorOf(context);
+        return context.json({
+          data: await translate(() =>
+            service().removeUserRole(actor, key, userId),
+          ),
+        });
+      },
+    );
+
+    router.get(
+      '/erp/permissions/roles/:key/recipients',
+      requires({ resource: ROLES, action: 'read' }),
+      describeRoute({
+        tags: ['Permissions'],
+        summary: 'Who actually receives a role, one row per person, paged',
+        description:
+          '"Ai thực sự nhận": each enabled person once, with every way they receive it in `via` (`direct` with `units` when held at units, `unit`, `head` and `deputy` with the units they hold, `everyone`), by name. `search` ignores accents and case. `total` is the number of people receiving the role.',
+        operationId: 'listErpRoleRecipients',
+        responses: { '200': dataResponse(Any), ...errors },
+      }),
+      apiValidator('param', KeyParams),
+      apiValidator('query', RecipientsQuery),
+      async (context) => {
+        const { key } = context.req.valid('param');
+        return context.json({
+          data: await translate(() =>
+            service().recipients(key, context.req.valid('query')),
+          ),
+        });
+      },
+    );
+
+    const EveryoneSchema = z.object({
+      enabled: z.boolean(),
+      recipientCount: z.number(),
+      editable: z.boolean(),
+    });
+
+    router.get(
+      '/erp/permissions/roles/:key/everyone',
+      requires({ resource: ROLES, action: 'read' }),
+      describeRoute({
+        tags: ['Permissions'],
+        summary: 'Whether every signed-in person receives a role',
+        description:
+          '`recipientCount` is the number of enabled accounts, who receive it while it is on. `editable` is true only for a system administrator, on a role that does not skip every check.',
+        operationId: 'getErpRoleEveryone',
+        responses: { '200': dataResponse(EveryoneSchema), ...errors },
+      }),
+      apiValidator('param', KeyParams),
+      async (context) => {
+        const { key } = context.req.valid('param');
+        const actor = await actorOf(context);
+        return context.json({
+          data: await translate(() => service().everyone(actor, key)),
+        });
+      },
+    );
+
+    router.put(
+      '/erp/permissions/roles/:key/everyone',
+      requires({ resource: ROLES, action: 'assign' }),
+      describeRoute({
+        tags: ['Permissions'],
+        summary: 'Give a role to every signed-in person, or take it back',
+        description:
+          'Only a system administrator (403 `ROLE_PROTECTED` for anyone else, and for a role that skips every check). Sets a state, so idempotent without `Idempotency-Key`; one trail row on the role when it changes.',
+        operationId: 'setErpRoleEveryone',
+        responses: { '200': dataResponse(EveryoneSchema), ...errors },
+      }),
+      apiValidator('param', KeyParams),
+      apiValidator('json', EveryoneInput),
+      async (context) => {
+        const { key } = context.req.valid('param');
+        const { enabled } = context.req.valid('json');
+        const actor = await actorOf(context);
+        return context.json({
+          data: await translate(() =>
+            service().setEveryone(actor, key, enabled),
           ),
         });
       },
@@ -514,9 +714,10 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
       async (context) => context.json({ data: await service().units() }),
     );
 
-    // The Roles tab of the Organisation page (organization.md): "Người dùng: gán vai trò" (`user:*` assign-role), on a
-    // page that already needs the Organisation read. Not the Roles permission: giving a unit a role is assigning
-    // people their roles. Writes go through the same service as the Permissions page, trail rows in its transaction.
+    // "Vai trò nhận qua đơn vị này" on a unit's Tổng quan (access-redesign.md): reading needs only the Organisation
+    // view. Giving a unit a role now happens in Vai trò › Người nhận; the two writes below stay, with their old
+    // permission (Organisation view and `user:*` assign-role), only while the Tổ chức page's Roles tab
+    // (client/pages/settings/organization/unit-roles.tsx) still calls them: remove them with it.
     const unitRoleChecks = [
       { resource: ORG, action: 'read' },
       { resource: USERS, action: 'assign-role' },
@@ -533,20 +734,23 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
 
     router.get(
       '/erp/permissions/units/:unitId/roles',
-      requires(...unitRoleChecks),
+      requires({ resource: ORG, action: 'read' }),
       describeRoute({
         tags: ['Permissions'],
         summary: 'Roles a unit holds, and roles it may be given',
         description:
-          "Its members and the members of every unit below receive them. A role every signed-in person holds is `everyone: true`. Roles that skip authorization are never assignable. Requires `settings:org.units` read and the Users plugin's `user:*` assign-role.",
+          "Its members and the members of every unit below receive them. A role every signed-in person holds is `everyone: true`. Requires `settings:org.units` read. `assignable` (roles that do not skip authorization and the unit does not hold) is filled only for a caller who also holds the Users plugin's `user:*` assign-role, and is empty otherwise.",
         operationId: 'getErpUnitRoles',
         responses: { '200': dataResponse(UnitRolesSchema), ...errors },
       }),
       apiValidator('param', UnitRoleParams.pick({ unitId: true })),
       async (context) => {
         const { unitId } = context.req.valid('param');
+        const canAssign = await authzOf(context)
+          .can({ resource: USERS, action: 'assign-role' })
+          .catch(() => false);
         return context.json({
-          data: await translate(() => service().unitRoles(unitId)),
+          data: await translate(() => service().unitRoles(unitId, canAssign)),
         });
       },
     );
@@ -565,16 +769,17 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
             held
               ? 'Idempotent. 403 `ROLE_PROTECTED` for a role that skips authorization.'
               : 'Idempotent; a role every signed-in person holds stays.'
-          } One trail row on the role, linked to the unit. Requires \`settings:org.units\` read and \`user:*\` assign-role.`,
+          } One trail row on the role, linked to the unit. Requires \`settings:org.units\` read and \`user:*\` assign-role. Deprecated: giving a unit a role belongs to Vai trò › Người nhận (\`PUT /erp/permissions/roles/:key/assignments\`); kept only while the old Roles tab of Tổ chức calls it.`,
           operationId: held ? 'assignErpUnitRole' : 'revokeErpUnitRole',
           responses: { '200': dataResponse(UnitRolesSchema), ...errors },
         }),
         apiValidator('param', UnitRoleParams),
         async (context) => {
           const { unitId, key } = context.req.valid('param');
+          const actor = await actorOf(context);
           return context.json({
             data: await translate(() =>
-              service().changeUnitRole(actorOf(context), unitId, key, held),
+              service().changeUnitRole(actor, unitId, key, held),
             ),
           });
         },

@@ -57,6 +57,10 @@ Someone else's item is 404 whatever the role; who may act is the person's place 
 - `GET /work/steps?type=` (`settings:process` read), `PUT /work/steps/:stepId` (`settings:process` `assignment`,
   `expectedVersion` → 409 `STEP_CONFLICT`).
 - `GET|PUT /work/units/:unitId/intake` (`settings:org.units` read / update).
+- `GET /work/units/:unitId/steps` (`settings:org.units` read): the enabled steps whose receiver is fixed to this unit
+  (`targetRule: 'fixed'`, `targetUnitId`), each a `WorkStepView` with `targetUnitIntake` (the unit's intake mode), for
+  the unit's "Nhận việc" tab; 404 `ITEM_NOT_FOUND` for an unknown unit. Steps choosing the unit by rule are not listed.
+  Tests: `tests/server/role-units.test.ts`.
 - Notices open `/inbox?workItem=<id>`; their key is `work:<item>:<seq>:<kind>:<user>`. Channels follow the table of
   assignment.md (`CHANNELS` in `notify.ts`); push goes through the `erp2.assignment` `beforeSend` hook, which drops a
   notice once the item no longer concerns its recipient. Every change writes its notices to the notice outbox inside

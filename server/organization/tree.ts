@@ -257,6 +257,27 @@ export function scopeUnits(
   );
 }
 
+/**
+ * The units of "Cùng đơn vị" for a role held "tại đơn vị" (access-redesign.md, "Gán vai trò tại đơn vị"): each named
+ * unit that is effective, with every effective unit below it. A unit turned off (or under one turned off) adds
+ * nothing, so when every named unit is off the answer is empty: never every unit.
+ */
+export function unitsWithin(
+  snapshot: OrgSnapshot,
+  unitIds: readonly string[],
+): readonly string[] {
+  return unique(
+    unitIds
+      .filter((id) => snapshot.effective.has(id))
+      .flatMap((id) => [
+        id,
+        ...descendantsOf(snapshot, id).filter((child) =>
+          snapshot.effective.has(child),
+        ),
+      ]),
+  );
+}
+
 /** The user's primary unit while it is effective. */
 export function primaryUnitOf(
   snapshot: OrgSnapshot,

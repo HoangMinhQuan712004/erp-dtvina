@@ -9,6 +9,7 @@ import {
 import type { AuditService } from '../audit/service.js';
 import { CODE_PATTERN, LEGACY_UNIT_CODE_PATTERN } from '../shared/codes.js';
 import { memoizePerRequest } from '../telemetry/request-store.js';
+import { readRoleUnitLimits } from './role-units.js';
 import {
   ancestorsOf,
   AUTO_MODES,
@@ -1344,6 +1345,11 @@ export class OrganizationService {
       for (const row of assignments ?? [])
         if (row.subject.type === 'org.unit')
           add(row.subject.id, 'HAS_ROLE_ASSIGNMENTS');
+      // A role held "tại đơn vị" names the unit too (access-redesign.md): it counts as used.
+      for (const row of await readRoleUnitLimits(connection, {
+        unitIds: known,
+      }))
+        add(row.unitId, 'HAS_ROLE_ASSIGNMENTS');
     }
     // A unit whose sub-units are all being deleted with it may go; one with a sub-unit staying may not.
     const deletable = new Set(known.filter((id) => !reasons.get(id)!.size));

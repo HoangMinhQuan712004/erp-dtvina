@@ -4,12 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { defineDocumentType } from '../../server/documents/registry.js';
 import {
   accessFromGrant,
+  bindUnitScopes,
   diffMatrix,
   grantOfAccess,
   grantsOfMatrix,
   matrixFromGrants,
   MatrixError,
   normalizeAccess,
+  usesUnitScope,
   widerScope,
   type StoredGrant,
 } from '../../server/permissions/matrix.js';
@@ -43,11 +45,55 @@ describe('role matrix', () => {
       scope: 'erp.unit' as const,
       groups: { N1: 'edit' as const },
     };
-    const grant = grantOfAccess(A, normalizeAccess(A, access))!;
+    const grant = grantOfAccess(A, normalizeAccess(A, access), 'r1')!;
     expect(grant.resource).toEqual({ type: 'composite', id: 'doc.A' });
     const create = grant.actions.find((item) => item.action === 'create');
     expect(create?.policy).toEqual({ type: 'composite', scopes: {} });
+    // "Cùng đơn vị" names its role, so "tại đơn vị" limits of that role apply (access-redesign.md).
+    const view = grant.actions.find((item) => item.action === 'view');
+    expect(view?.policy).toEqual({
+      type: 'composite',
+      scopes: {
+        records: {
+          type: 'recordAccess',
+          key: 'erp.unit',
+          params: { role: 'r1' },
+        },
+      },
+    });
     expect(accessFromGrant(A, grant)).toEqual(access);
+    expect(usesUnitScope([grant])).toBe(true);
+  });
+
+  it('names the role in every "Cùng đơn vị", for copies and grants saved before', () => {
+    const grant = grantOfAccess(
+      A,
+      normalizeAccess(A, { actions: ['view'], scope: 'erp.unit', groups: {} }),
+      'source',
+    )!;
+    const legacy = {
+      resource: { type: 'composite', id: 'doc.A' },
+      actions: [
+        {
+          action: 'view',
+          policy: { type: 'composite', scopes: { records: 'erp.unit' } },
+        },
+      ],
+    };
+    for (const stored of [grant, legacy]) {
+      const bound = bindUnitScopes([stored], 'copy');
+      expect(bound.changed).toBe(true);
+      expect(JSON.stringify(bound.grants)).toContain('"role":"copy"');
+      expect(accessFromGrant(A, bound.grants[0]).scope).toBe('erp.unit');
+      expect(bindUnitScopes(bound.grants, 'copy').changed).toBe(false);
+    }
+    const personal = grantOfAccess(
+      A,
+      normalizeAccess(A, { actions: ['view'], scope: 'erp.all', groups: {} }),
+      'r1',
+    )!;
+    expect(usesUnitScope([personal])).toBe(false);
+    expect(bindUnitScopes([personal], 'r2').changed).toBe(false);
   });
 
   it('keeps the relations of the page and refuses what breaks them', () => {
@@ -145,6 +191,7 @@ describe('role matrix', () => {
         ],
       },
       current,
+      'r1',
     );
     expect(next).toContain(foreign);
     expect(next).toContain(unknownType);
@@ -172,6 +219,7 @@ describe('role matrix', () => {
           admin: [],
         },
         [],
+        'r1',
       ),
     ).toThrow(MatrixError);
   });

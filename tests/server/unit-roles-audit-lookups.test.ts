@@ -15,7 +15,9 @@ import { AUDIT_TABLE } from '../../server/audit/service.js';
  * Two gaps closed in phase 13 (decisions-summary.md, "Cần anh/chị xem lại"):
  *
  * - the Roles tab of the Organisation page needs the Users permission "Gán vai trò" (`user:*` assign-role), as
- *   organization.md says, not the Roles permission (`/api/erp/permissions/units/:unitId/roles`);
+ *   organization.md says, not the Roles permission (`/api/erp/permissions/units/:unitId/roles`); since
+ *   access-redesign.md, reading it ("Vai trò nhận qua đơn vị này") needs only the Organisation view, and offers
+ *   nothing to give without "Gán vai trò";
  * - the person and unit pickers of the audit filters answer on the audit permission alone
  *   (`/api/audit/options/people|units`), so a viewer with only that permission can pick them.
  */
@@ -158,13 +160,19 @@ test('the Roles tab of a unit needs "Người dùng: gán vai trò", not the Rol
       method,
       status: (await testApp.request(path, init)).status,
     }).toEqual({ path, method, status: 401 });
-    for (const session of [rolesAdmin, noOrg])
+    for (const session of method === 'GET' ? [noOrg] : [rolesAdmin, noOrg])
       expect({
         path,
         method,
         status: (await session.fetch(path, init)).status,
       }).toEqual({ path, method, status: 403 });
   }
+  // Reading with the Organisation view alone: what the unit holds, nothing offered.
+  const viewOnly = await rolesAdmin.fetch(base);
+  expect(viewOnly.status).toBe(200);
+  expect((await json<{ data: UnitRoles }>(viewOnly)).data.assignable).toEqual(
+    [],
+  );
 
   const read = await assigner.fetch(base);
   expect(read.status).toBe(200);

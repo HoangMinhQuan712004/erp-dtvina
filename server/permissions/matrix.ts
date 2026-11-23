@@ -1,4 +1,9 @@
-import { DATA_SCOPES, RECORDS_SCOPE } from '../documents/access.js';
+import {
+  DATA_SCOPES,
+  RECORDS_SCOPE,
+  roleOfUnitScope,
+  unitScopeSelection,
+} from '../documents/access.js';
 import type { DocumentType } from '../documents/registry.js';
 
 /**
@@ -78,13 +83,80 @@ export function plainActionsOf(type: DocumentType): readonly string[] {
 const isDocumentGrant = (grant: StoredGrant) =>
   grant.resource.type === 'composite' && grant.resource.id.startsWith('doc.');
 
+/** The record access key of a stored scope value: the key itself, or a selection `{type:'recordAccess', key, params}`. */
+function scopeKeyOf(value: unknown): string | undefined {
+  if (typeof value === 'string') return value;
+  const selection = value as { type?: unknown; key?: unknown } | null;
+  return selection &&
+    typeof selection === 'object' &&
+    selection.type === 'recordAccess' &&
+    typeof selection.key === 'string'
+    ? selection.key
+    : undefined;
+}
+
 function scopeOfPolicy(policy: unknown): DataScopeValue | null {
   const scopes = (policy as { scopes?: Record<string, unknown> } | undefined)
     ?.scopes;
-  const value = scopes?.[RECORDS_SCOPE];
-  return typeof value === 'string' && SCOPE_VALUES.has(value)
-    ? (value as DataScopeValue)
-    : null;
+  const key = scopeKeyOf(scopes?.[RECORDS_SCOPE]);
+  return key && SCOPE_VALUES.has(key) ? (key as DataScopeValue) : null;
+}
+
+/**
+ * The stored value of a scope for `role`: "Cùng đơn vị" names the role (`unitScopeSelection`), so its resolver can
+ * apply the role's "tại đơn vị" limits; the other two stay plain keys.
+ */
+function scopeValueFor(scope: DataScopeValue, role: string): unknown {
+  return scope === DATA_SCOPES.unit ? unitScopeSelection(role) : scope;
+}
+
+/** Whether any action of a role's document grants uses "Cùng đơn vị": only then can "tại đơn vị" change anything. */
+export function usesUnitScope(grants: readonly StoredGrant[]): boolean {
+  return grants.some(
+    (grant) =>
+      isDocumentGrant(grant) &&
+      grant.actions.some(
+        (item) => scopeOfPolicy(item.policy) === DATA_SCOPES.unit,
+      ),
+  );
+}
+
+/**
+ * The grants with every "Cùng đơn vị" naming `role`, and whether anything changed. For a copied role (its grants name
+ * the source role) and for grants saved before roles were named (plain `erp.unit`), so "tại đơn vị" applies to them.
+ */
+export function bindUnitScopes(
+  grants: readonly StoredGrant[],
+  role: string,
+): { grants: StoredGrant[]; changed: boolean } {
+  let changed = false;
+  const result = grants.map((grant) => {
+    if (!isDocumentGrant(grant)) return grant;
+    return {
+      ...grant,
+      actions: grant.actions.map((item) => {
+        const scopes = (
+          item.policy as { scopes?: Record<string, unknown> } | undefined
+        )?.scopes;
+        const value = scopes?.[RECORDS_SCOPE];
+        if (scopeKeyOf(value) !== DATA_SCOPES.unit) return item;
+        const current =
+          typeof value === 'object' && value
+            ? roleOfUnitScope((value as { params?: unknown }).params)
+            : undefined;
+        if (current === role) return item;
+        changed = true;
+        return {
+          ...item,
+          policy: {
+            ...(item.policy as object),
+            scopes: { ...scopes, [RECORDS_SCOPE]: unitScopeSelection(role) },
+          },
+        };
+      }),
+    };
+  });
+  return { grants: result, changed };
 }
 
 /** Reads one type's access out of its composite grant. Mixed scopes (written elsewhere) read as the widest. */
@@ -174,6 +246,7 @@ export function normalizeAccess(
 export function grantOfAccess(
   type: DocumentType,
   access: TypeAccess,
+  role: string,
 ): StoredGrant | undefined {
   if (!access.actions.length) return undefined;
   return {
@@ -186,7 +259,7 @@ export function grantOfAccess(
           scopes:
             action === 'create' || !access.scope
               ? {}
-              : { [RECORDS_SCOPE]: access.scope },
+              : { [RECORDS_SCOPE]: scopeValueFor(access.scope, role) },
         },
       })),
       ...Object.entries(access.groups).map(([key, level]) => ({
@@ -207,7 +280,7 @@ const isPlainGrant = (grant: StoredGrant) =>
       item.policy === undefined ||
       item.policy === null ||
       (typeof item.policy === 'object' &&
-        Object.keys(item.policy as object).length === 0),
+        Object.keys(item.policy).length === 0),
   );
 
 export function matrixFromGrants(
@@ -243,6 +316,8 @@ export function grantsOfMatrix(
   types: readonly DocumentType[],
   matrix: RoleMatrix,
   current: readonly StoredGrant[],
+  /** The role these grants belong to; "Cùng đơn vị" names it. */
+  role: string,
 ): StoredGrant[] {
   const byComposite = new Map(types.map((type) => [type.compositeId, type]));
   const typed = new Map(types.map((type) => [type.key, type]));
@@ -259,7 +334,7 @@ export function grantsOfMatrix(
   }
   for (const [key, access] of Object.entries(matrix.documents)) {
     const type = typed.get(key)!;
-    const grant = grantOfAccess(type, normalizeAccess(type, access));
+    const grant = grantOfAccess(type, normalizeAccess(type, access), role);
     if (grant) result.push(grant);
   }
   const seen = new Set<string>();

@@ -47,6 +47,17 @@ vai trò đó.
 
 Phạm vi áp cho mọi thao tác vai trò có trên những chứng từ đã có: Xem, Sửa, Huỷ… Tạo mới thì không cần phạm vi.
 
+**Cùng đơn vị khi vai trò được gán tại đơn vị** (2026-11-23, [access-redesign.md](access-redesign.md), Mô hình 1). Gán
+vai trò trực tiếp cho một người có thể ghi kèm vài đơn vị. Khi đó "Cùng đơn vị" của **vai trò đó, cho người đó** chỉ
+còn các đơn vị đã ghi và các đơn vị trực thuộc đang có hiệu lực, không còn mọi đơn vị họ thuộc hay làm trưởng, phó. Đơn
+vị đã ghi không cần là đơn vị họ thuộc. Vai trò khác của người đó và người khác giữ cùng vai trò không đổi.
+
+- Người đó còn nhận vai trò qua nguồn không giới hạn (đơn vị họ thuộc được gán vai trò, mọi trưởng hay phó, mọi người
+  đã đăng nhập) thì vai trò không còn bị giới hạn: các nguồn cộng lại, nguồn rộng nhất thắng.
+- Mọi đơn vị đã ghi đều bị tắt thì vai trò đó cho **không chứng từ nào**, không quay về "mọi đơn vị".
+- Chuỗi tính như cũ: chứng từ trên và dưới của chứng từ thuộc các đơn vị ấy.
+- Quyền thực tế ghi "trực tiếp, tại Phòng A"; Kiểm tra một chứng từ ghi "Cùng đơn vị, tại Phòng A".
+
 **Danh mục** (bản ghi dùng chung, không có trạng thái duyệt) không có đơn vị và không có chuỗi, nên chỉ có hai phạm vi: Tất cả, và
 Cá nhân (danh mục chính họ tạo hoặc phụ trách). Trang Vai trò không hiện "Cùng đơn vị" ở dòng danh mục.
 
@@ -174,7 +185,8 @@ kiêm nhiệm đó.
 Trang chi tiết người dùng có mục **Quyền thực tế**. Với mỗi loại chứng từ, mục này cho biết:
 
 - người dùng có thao tác nào, phạm vi nào, xem được nhóm thông tin nào;
-- mỗi quyền đến từ đâu: vai trò gán trực tiếp, vai trò của đơn vị, hay vai trò trưởng, phó.
+- mỗi quyền đến từ đâu: vai trò gán trực tiếp (kèm đơn vị nếu gán tại đơn vị), vai trò của đơn vị, hay vai trò
+  trưởng, phó.
 
 App đã có sẵn API soi quyền; phần còn thiếu là giao diện.
 
@@ -217,3 +229,5 @@ App đã có sẵn API soi quyền; phần còn thiếu là giao diện.
 - **Không có chia sẻ**, kể cả do quản trị đặt (2026-11-20, 2026-11-21). Plugin luật chia sẻ và plugin quyền mặc định
   được gỡ ([platform.md](platform.md#plugin-gỡ-ra)). Server tính "người này thấy chứng từ nào" bằng cách cộng các
   **nguồn quyền** (phạm vi của vai trò, người được giao duyệt, người được giao việc hay điều phối việc), và mục "Quyền thực tế" ghi nguồn của từng quyền.
+- Vai trò gán trực tiếp có thể ghi kèm đơn vị; "Cùng đơn vị" của vai trò đó cho người đó chỉ còn các đơn vị ấy và đơn vị
+  trực thuộc, trừ khi có nguồn không giới hạn; đơn vị tắt hết thì không thấy gì (2026-11-23).

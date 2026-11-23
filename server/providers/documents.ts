@@ -21,6 +21,7 @@ import {
   NumberingService,
   numberingServiceToken,
 } from '../numbering/service.js';
+import { roleUnitLimitsToken } from '../organization/role-units.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { processEngineToken } from '../process/engine.js';
 import { userDirectoryToken } from '../users/directory.js';
@@ -105,8 +106,14 @@ export default class DocumentsProvider extends ServiceProvider<Application> {
     if (container.has(authorizationToken)) {
       const authz = container.resolve(authorizationToken);
       this.releases.push(
-        ...registerDataScopes(authz, registry, () =>
-          container.resolve(organizationServiceToken),
+        ...registerDataScopes(
+          authz,
+          registry,
+          () => container.resolve(organizationServiceToken),
+          () =>
+            container.has(roleUnitLimitsToken)
+              ? container.resolve(roleUnitLimitsToken)
+              : undefined,
         ),
       );
       this.releases.push(

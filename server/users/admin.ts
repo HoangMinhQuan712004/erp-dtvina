@@ -8,6 +8,7 @@ import {
 } from '@nocobase/service-provider';
 
 import type { AuditService } from '../audit/service.js';
+import { removeRoleUnitLimits } from '../organization/role-units.js';
 import type { OrganizationService } from '../organization/service.js';
 
 /**
@@ -398,6 +399,8 @@ export class UserAdminService {
           links: [{ type: 'role', id: row.permissionSet }],
         });
       }
+      // Their roles held "tại đơn vị" go with the direct roles just revoked.
+      await removeRoleUnitLimits(transaction, { userId });
       changed = await this.organization().detachPersonIn(transaction, userId);
       const account = await this.accounts()
         .withConnection(transaction)

@@ -25,6 +25,7 @@ import {
   dispatchedUnits,
   dispatchersOf,
   intakeOf,
+  type IntakeMode,
   type OrgSnapshot,
 } from '../organization/tree.js';
 import type { ProcessPartDefinition } from '../process/declaration.js';
@@ -125,6 +126,11 @@ export interface WorkStepView extends StepSettings {
   readonly updatedById: string | null;
   /** The title of the fixed unit, for the page. */
   readonly targetUnitTitle: string | null;
+  /**
+   * How the fixed unit takes work ("Phòng 1 nhận theo Điều phối", access-redesign.md, Quy trình › Phân việc); null for
+   * a step without a fixed unit, or one naming a unit that no longer exists.
+   */
+  readonly targetUnitIntake: IntakeMode | null;
   /** The source's string fields that hold a unit id, for the rule "theo trường". */
   readonly unitFields: readonly {
     readonly name: string;
@@ -356,6 +362,10 @@ export class AssignmentService implements WorkGate {
         targetUnitTitle: unit
           ? (snapshot.units.get(unit)?.title ?? unit)
           : null,
+        targetUnitIntake:
+          unit && snapshot.units.has(unit)
+            ? intakeOf(snapshot, unit).mode
+            : null,
         id,
         sourceType: type.key,
         partKey: part.key,
@@ -370,6 +380,20 @@ export class AssignmentService implements WorkGate {
         unitFields: this.unitFields(type),
       };
     });
+  }
+
+  /**
+   * The steps switched on that send their work to this unit as their fixed receiver, for "Các bước gửi việc về đây" of
+   * Tổ chức › Nhận việc (access-redesign.md). A step whose receiver is a field or the source's unit is left out: it
+   * depends on each document.
+   */
+  async stepsTo(unitId: string): Promise<WorkStepView[]> {
+    return (await this.steps()).filter(
+      (step) =>
+        step.enabled &&
+        step.targetRule === 'fixed' &&
+        step.targetUnitId === unitId,
+    );
   }
 
   /**
