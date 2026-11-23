@@ -135,6 +135,8 @@ const EventQuery = z
     to: z.iso.datetime({ offset: true }).optional(),
     cursor: z.string().max(1000).optional(),
     pageSize: z.coerce.number().int().min(1).max(100).optional(),
+    /** Count the matches up to 1 000; by default only when the request has no cursor. */
+    count: z.enum(['true', 'false']).optional(),
   })
   .strict();
 
@@ -248,7 +250,12 @@ export const auditRoutes: AppApiRouteContribution<Application> =
           : query.preset === 'denied'
             ? { action: 'access.denied', result: 'denied' as const }
             : {};
-      const { unitDescendants, pageSize: _pageSize, ...rest } = query;
+      const {
+        unitDescendants,
+        pageSize: _pageSize,
+        count: _count,
+        ...rest
+      } = query;
       // `@me` in `actorIds` is the signed-in person, so a saved link means "what I did" for whoever opens it.
       const me = (context.var as { auth?: { user?: { id?: string } } }).auth
         ?.user?.id;
@@ -306,7 +313,7 @@ export const auditRoutes: AppApiRouteContribution<Application> =
         tags: ['Audit'],
         summary: 'List audit events, newest first',
         description:
-          'Keyset-paged: `sort` (time, module, actor, unit, action, object, result, source, ip, device, category) with `order`, then time and id; rows without a value in the sort column come last. `meta.nextCursor` with `direction=next`, `meta.prevCursor` with `direction=prev`, or `direction=last` for the last page; a cursor read under another sort or filter is refused (400 `AUDIT_CURSOR_MISMATCH`). `meta.total` counts up to 1 000 (`totalCapped`). Lists (`categories`, `actorIds`, `actions`, `unitIds`, `results`, `sources`) are comma-separated, at most 100 values; `actorIds` may hold `@me`, the signed-in person; `unitIds` include sub-units unless `unitDescendants=false`; `subsystem` and `module` are the keys of `GET /api/audit/modules`; `q` searches names, accounts, API keys, object labels and IP without accents. Values of sensitive information groups the viewer lacks are replaced by `{ hidden: group }`. Requires `settings:audit.events` read.',
+          'Keyset-paged: `sort` (time, module, actor, unit, action, object, result, source, ip, device, category) with `order`, then time and id; rows without a value in the sort column come last. `meta.nextCursor` with `direction=next`, `meta.prevCursor` with `direction=prev`, or `direction=last` for the last page; a cursor read under another sort or filter is refused (400 `AUDIT_CURSOR_MISMATCH`). `meta.total` counts up to 1 000 (`totalCapped`), only when `count=true` or, with `count` left out, on a request without a cursor; a list keeps it while it turns pages. Lists (`categories`, `actorIds`, `actions`, `unitIds`, `results`, `sources`) are comma-separated, at most 100 values; `actorIds` may hold `@me`, the signed-in person; `unitIds` include sub-units unless `unitDescendants=false`; `subsystem` and `module` are the keys of `GET /api/audit/modules`; `q` searches names, accounts, API keys, object labels and IP without accents. Values of sensitive information groups the viewer lacks are replaced by `{ hidden: group }`. Requires `settings:audit.events` read.',
         operationId: 'listAuditEvents',
         responses: {
           '200': dataResponse(
@@ -325,7 +332,12 @@ export const auditRoutes: AppApiRouteContribution<Application> =
         const query = context.req.valid('query');
         const page = await translate(async () =>
           audit().list(
-            { ...(await queryOf(context, query)), limit: query.pageSize },
+            {
+              ...(await queryOf(context, query)),
+              limit: query.pageSize,
+              // The first page counts (it has no cursor); a later page only when asked (perf-database.md 6).
+              count: query.count ? query.count === 'true' : !query.cursor,
+            },
             groupVisibility(access),
           ),
         );

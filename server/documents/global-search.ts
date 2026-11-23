@@ -108,7 +108,8 @@ export class GlobalSearch {
       return this.documents().list(
         caller,
         type.key,
-        { q, limit },
+        // The tab shows how many match (`totalCapped` as "1 000+"), so global search always counts.
+        { q, limit, count: true },
         connection ? { connection } : {},
       );
     };
@@ -135,8 +136,8 @@ export class GlobalSearch {
         ...base,
         state: 'ok',
         items: page.items.map((row) => this.itemOf(type, row)),
-        total: page.total,
-        totalCapped: page.totalCapped,
+        total: page.total ?? 0,
+        totalCapped: page.totalCapped ?? false,
       };
     } catch (error) {
       if (error instanceof DocumentError && error.reason === 'ACTION_DENIED')

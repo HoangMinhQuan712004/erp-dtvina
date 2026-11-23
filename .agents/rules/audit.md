@@ -50,7 +50,12 @@ from `server/audit/http-middleware.ts`.
   a (column, occurredAt, id) index; a new sortable column needs one in a new migration.
 - A cursor carries its sort, order and a fingerprint of the filter; one used under another sort or filter is 400
   `AUDIT_CURSOR_MISMATCH`, and the page goes back to the first. `direction=prev` reads backwards from `prevCursor`,
-  `direction=last` reads the end without a cursor. `total` counts to 1 000 (`totalCapped`).
+  `direction=last` reads the end without a cursor. `total` counts to 1 000 (`totalCapped`), only when asked
+  (docs/design/perf-database.md 6): `count` in `AuditQuery` (off by default, so the record page's activity, the
+  permission trail and the audit export never count), `count=true` on the route, which by default counts a request
+  without a cursor. The page keeps the first page's total while it turns pages (`useKeptCount`), asks `count=true` only
+  for a link opened on a later page, and `count=false` for the last page once it knows the total. `count` is not part
+  of the cursor's fingerprint.
 - Lists (`categories`, `actorIds`, `actions`, `unitIds`) are comma-separated, at most 100 values; units include their
   sub-units from the organisation snapshot unless `unitDescendants=false`.
 - `GET /api/audit/modules` lists the declared modules that have rows, one index probe each, kept for a minute.

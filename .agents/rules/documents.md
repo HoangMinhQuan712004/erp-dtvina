@@ -33,6 +33,12 @@ Its migration (self-contained, like every migration) spells out the common colum
 `server/documents/registry.ts` and the fixture `tests/server/documents-fixture.ts`). `DocumentService.create` writes
 `paramVersionId` and `lifecycleVersion` on every insert, so a table without them cannot take a document.
 
+- **Every document and catalog table has an index on `(createdAt, id)`**, in that order
+  (`c.index(['createdAt', 'id'], { name: 'ix_<table>_created' })`): the list's default order is newest first, then
+  `id`, and one index read then gives a page in order at any depth (docs/design/perf-database.md 1c). It also serves the
+  `createdAt` filter. A plain `(createdAt)` index does not satisfy it; `tests/server/documents-indexes.test.ts` checks
+  every registered type for exactly these two columns.
+
 - **A catalog table has a unique index on `code`** (`c.unique(['code'], { name: 'uq_<table>_code' })`), which also
   serves the `code` filter: the last guard of numbering ([numbering.md](numbering.md)). Documents are guarded by the
   registry's unique `(type, number)`.
@@ -116,7 +122,12 @@ gin_trgm_ops)`; `tests/server/documents-indexes.test.ts` checks it when it runs 
 - Resolve authorization and the organisation snapshot before opening a write transaction: on SQLite the transaction
   holds the only connection, and a read through the root connection inside it waits forever. Write standalone audit
   rows after the transaction ends.
-- List totals are capped at `TOTAL_CAP` (1 000, `totalCapped`); show "1 000+".
+- List totals are capped at `TOTAL_CAP` (1 000, `totalCapped`); show "1 000+". A page reads `limit + 1` records and
+  answers `hasMore`; it counts only when asked (`count: true` in `DocumentService.list`, `count=true` on
+  `GET /api/documents/:type/records`, which by default counts on the first page alone; docs/design/perf-database.md 1a).
+  A list keeps the total of its filter, search and sort while it turns pages (`useKeptCount`,
+  `client/hooks/use-kept-count.ts`) and drives "next" from `hasMore`. A server caller that shows a total passes
+  `count: true` (global search, the Excel export's probe, the run history).
 - Approvers (`approverUsers`) see every information group of their document; viewers (`viewerUsers`) and coordinators
   (`workUnits`) see what their roles show.
 - `authz.can()` is false for a conditional (database) decision. To ask "has this group or action at all", use

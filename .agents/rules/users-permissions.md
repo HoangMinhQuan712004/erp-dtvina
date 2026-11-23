@@ -19,6 +19,13 @@ What the Users and Phân quyền pages call beyond the plugins' own routes. Why 
   system administrator changes a system administrator's account; 403). Others are 400 FAILED_PRECONDITION.
 - Search ignores accents and case everywhere people are searched: `/erp/users?q=`, `/erp/permissions/users?search=`,
   `/erp/permissions/userOptions`, `/org/userOptions`. Use `userDirectoryToken`; never add a `LIKE` search of your own.
+- **The directory's stamp** is the `users` row of `erpCacheStamps`, read once per request by primary key; triggers on
+  the plugin's `user` table raise it in the writing transaction (migration `202611231200_create_cache_stamps`,
+  PostgreSQL and SQLite; other dialects keep the older aggregate stamp). Write users only through the plugins or SQL
+  that the triggers see; never disable them. A plugin migration that rebuilds the `user` table (SQLite rebuilds a table
+  to drop or retype a column) drops the triggers silently: after a Users or Authentication upgrade run
+  `tests/server/user-search.test.ts`, which boots every migration and fails when an insert no longer reaches the
+  directory, and recreate the triggers in a new migration if they are gone.
 - Not supported by the Authentication plugin, so not built: forcing a password change at next sign-in. The password
   generator belongs in the client.
 

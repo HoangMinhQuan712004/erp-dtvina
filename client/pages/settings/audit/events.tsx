@@ -30,6 +30,7 @@ import { RecordLink } from '#components/record-link';
 import { ToneChipList } from '#components/tone-chip';
 import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
+import { useKeptCount } from '#hooks/use-kept-count';
 import { useListLocation } from '#hooks/use-list-location';
 import { usePageNavigate } from '#hooks/use-page-navigate';
 import { usePageSearch } from '#hooks/use-page-search';
@@ -348,19 +349,42 @@ export default function AuditEventsPage(): ReactElement {
   const conditionQuery = auditConditionQuery(
     toServerConditions(filter.conditions, fields),
   );
-  const requestPath = `audit/events?${eventsQuery(state, conditionQuery, filter.q)}`;
+  const eventsParams = eventsQuery(state, conditionQuery, filter.q);
+  // The server counts on a request without a cursor (the first page); a later page asks only when no total is kept for
+  // this filter and sort (perf-database.md 6), such as a link opened on page 3.
+  const countKey = new URLSearchParams(eventsParams);
+  for (const key of ['cursor', 'direction', 'pageSize']) countKey.delete(key);
+  const count = useKeptCount(
+    countKey.toString(),
+    `${eventsParams.get('direction') ?? ''}:${eventsParams.get('cursor') ?? ''}`,
+  );
+  if (eventsParams.has('cursor') && count.ask) eventsParams.set('count', 'true');
+  else if (eventsParams.get('direction') === 'last' && !count.ask)
+    eventsParams.set('count', 'false');
+  const requestPath = `audit/events?${eventsParams}`;
   const request = useSettingsData<{
     data: readonly AuditEvent[];
     meta: {
       nextCursor: string | null;
       prevCursor: string | null;
-      total: number;
-      totalCapped: boolean;
+      /** Only on a page that counted; the list keeps it while it turns pages. */
+      total?: number;
+      totalCapped?: boolean;
     };
   }>(requestPath, { keepPreviousData: true, active });
   const hasCurrentResponse = request.path === requestPath;
   const rows = useMemo(() => request.data?.data ?? [], [request.data]);
   const meta = hasCurrentResponse ? request.data?.meta : undefined;
+  const { remember } = count;
+  useEffect(() => {
+    if (meta?.total !== undefined)
+      remember({ total: meta.total, capped: meta.totalCapped === true });
+  }, [meta, remember]);
+  const shownCount = meta
+    ? meta.total !== undefined
+      ? { total: meta.total, capped: meta.totalCapped === true }
+      : count.kept
+    : undefined;
 
   /** One change of the list's URL; the position goes unless the change is a move between pages. */
   const update = useCallback(
@@ -483,11 +507,11 @@ export default function AuditEventsPage(): ReactElement {
         params.set('cursor', meta.prevCursor!);
         params.set('direction', 'prev');
       });
-    else if (!meta.totalCapped)
+    else if (shownCount && !shownCount.capped)
       update((params) => {
         params.set(
           'page',
-          String(Math.max(1, Math.ceil(meta.total / pageSize))),
+          String(Math.max(1, Math.ceil(shownCount.total / pageSize))),
         );
         params.set('direction', 'last');
       });
@@ -804,7 +828,7 @@ export default function AuditEventsPage(): ReactElement {
         getRowId={(row) => row.id}
         manualPagination
         manualSorting
-        rowCount={meta?.total}
+        rowCount={shownCount?.total}
         paginationState={paginationState}
         onPaginationChange={onPaginationChange}
         pageSizeOptions={AUDIT_PAGE_SIZES}
@@ -813,7 +837,7 @@ export default function AuditEventsPage(): ReactElement {
             ? {
                 hasPrevious: Boolean(meta.prevCursor),
                 hasNext: Boolean(meta.nextCursor),
-                countCapped: meta.totalCapped,
+                countCapped: shownCount?.capped ?? true,
               }
             : undefined
         }

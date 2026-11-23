@@ -103,7 +103,10 @@ export async function createDocumentTable(
         constraints: false,
       });
     c.primary('id', { name: `pk_${definition.collection}` });
-    c.index(['createdAt'], { name: `ix_${definition.collection}_created` });
+    // The list's default order, newest first then by id (perf-database.md 1c): one index read gives a page in order.
+    c.index(['createdAt', 'id'], {
+      name: `ix_${definition.collection}_created`,
+    });
     // A catalog's code is unique: the last guard of numbering (.agents/rules/numbering.md), and its filter index.
     if (definition.kind === 'catalog')
       c.unique(['code'], { name: `uq_${definition.collection}_code` });

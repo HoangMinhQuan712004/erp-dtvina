@@ -812,11 +812,12 @@ export class ExcelService {
             ...(request.sort?.length ? { sort: request.sort } : {}),
             ...(request.q ? { q: request.q } : {}),
             limit: 1,
+            count: true,
           });
     const total =
       request.mode === 'rows'
         ? (request.ids?.length ?? 0)
-        : probe && !probe.totalCapped
+        : probe?.total !== undefined && !probe.totalCapped
           ? request.mode === 'page'
             ? Math.max(
                 0,

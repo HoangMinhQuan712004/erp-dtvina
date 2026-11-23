@@ -379,6 +379,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
           '200': dataResponse(
             z.object({
               items: z.array(Anything),
+              hasMore: z.boolean(),
               total: z.number(),
               totalCapped: z.boolean(),
               refs: Anything,
@@ -408,6 +409,8 @@ export const processRoutes: AppApiRouteContribution<Application> =
             ...(ids ? { ids } : {}),
             limit: query.limit ?? 50,
             offset: query.offset ?? 0,
+            // The run history shows how many there are and loads more by a growing limit: it always counts.
+            count: true,
           }),
         );
         const failed = await runs.stuckCounts(

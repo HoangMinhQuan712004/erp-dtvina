@@ -528,10 +528,12 @@ describe('audit trail', () => {
               total: 120,
             })
           : query.cursor === 'n1'
-            ? page([event('e2', { action: 'auth.passwordChange' })], {
+            ? // A page with a cursor counts nothing (perf-database.md 6): the list keeps the first page's total.
+              page([event('e2', { action: 'auth.passwordChange' })], {
                 nextCursor: 'n2',
                 prevCursor: 'p2',
-                total: 120,
+                total: undefined,
+                totalCapped: undefined,
               })
             : page([event('e1')], { nextCursor: 'n1', total: 120 }),
     );
@@ -546,6 +548,8 @@ describe('audit trail', () => {
     await user.click(screen.getByRole('button', { name: 'Go to next page' }));
     await within(table).findByText('Change password');
     expect(calls.at(-1)).toMatchObject({ cursor: 'n1', direction: 'next' });
+    // The total is kept, so the second page asks for no count.
+    expect(calls.at(-1)?.count).toBeUndefined();
     expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
 
     // Back to the first page reads it again, without a cursor.
@@ -558,12 +562,33 @@ describe('audit trail', () => {
 
     await user.click(screen.getByRole('button', { name: 'Go to last page' }));
     await within(table).findByText('Sign out');
-    expect(calls.at(-1)).toMatchObject({ direction: 'last' });
+    // The last page has no cursor, which the server would count; the list already knows the total.
+    expect(calls.at(-1)).toMatchObject({ direction: 'last', count: 'false' });
     expect(calls.at(-1)?.cursor).toBeUndefined();
     expect(screen.getByText('Page 3 of 3')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Go to next page' }),
     ).toBeDisabled();
+  });
+
+  it('asks for the count once when a link opens on a later page', async () => {
+    const { calls, table } = await renderEvents(
+      '/settings/audit/events?page=2&cursor=n1&direction=next',
+      (query) =>
+        page([event('e2', { action: 'auth.passwordChange' })], {
+          nextCursor: 'n2',
+          prevCursor: 'p2',
+          ...(query.count === 'true'
+            ? { total: 120 }
+            : { total: undefined, totalCapped: undefined }),
+        }),
+    );
+    await within(table).findByText('Change password');
+    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+    const reads = calls.filter((call) => call.cursor === 'n1');
+    // One read, which counted: the total arriving does not send the request again without it.
+    expect(reads).toHaveLength(1);
+    expect(reads[0]).toMatchObject({ count: 'true' });
   });
 
   it('reads "Page N" alone and turns off the last page when the count is capped, without a count or a hint', async () => {

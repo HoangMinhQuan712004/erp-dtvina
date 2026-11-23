@@ -235,15 +235,20 @@ export interface AuditQuery {
   /** `next` (default) reads after the cursor, `prev` before it; `last` reads the end without a cursor. */
   readonly direction?: 'next' | 'prev' | 'last';
   readonly limit?: number;
+  /**
+   * Count the matching rows up to `AUDIT_TOTAL_CAP` (perf-database.md 6). Off by default: the list asks on its first
+   * page and keeps that total while it turns pages.
+   */
+  readonly count?: boolean;
 }
 
 export interface AuditPage {
   readonly data: AuditEventRow[];
   readonly nextCursor: string | null;
   readonly prevCursor: string | null;
-  /** Counted up to `AUDIT_TOTAL_CAP`. */
-  readonly total: number;
-  readonly totalCapped: boolean;
+  /** Counted up to `AUDIT_TOTAL_CAP`, only when the query asked (`count`). */
+  readonly total?: number;
+  readonly totalCapped?: boolean;
 }
 
 export class AuditCursorError extends Error {
@@ -766,6 +771,8 @@ export class AuditService {
       limit: _l,
       sort: _s,
       order: _o,
+      // Counting or not reads the same rows.
+      count: _n,
       ...rest
     } = query;
     const sorted: Record<string, unknown> = Object.fromEntries(
@@ -995,13 +1002,16 @@ export class AuditService {
       return rows;
     };
 
-    // The capped count runs beside the page: with a rare search word each takes about 50 ms on a million rows
-    // (scripts/bench/audit-v2.mjs), one after the other they would pass the 100 ms budget.
-    const counting = this.filtered(query)
-      .select('id')
-      .limit(AUDIT_TOTAL_CAP + 1)
-      .execute<{ id: string }>();
-    counting.catch(() => undefined);
+    // The capped count, only when asked (perf-database.md 6: the list asks on its first page), runs beside the page:
+    // with a rare search word each takes about 50 ms on a million rows (scripts/bench/audit-v2.mjs), one after the
+    // other they would pass the 100 ms budget.
+    const counting = query.count
+      ? this.filtered(query)
+          .select('id')
+          .limit(AUDIT_TOTAL_CAP + 1)
+          .execute<{ id: string }>()
+      : undefined;
+    counting?.catch(() => undefined);
     let rows: Record<string, unknown>[];
     let before: boolean;
     let after: boolean;
@@ -1038,8 +1048,12 @@ export class AuditService {
       data,
       nextCursor: after && last ? encodeCursor(position(last)) : null,
       prevCursor: before && first ? encodeCursor(position(first)) : null,
-      total: Math.min(counted.length, AUDIT_TOTAL_CAP),
-      totalCapped: counted.length > AUDIT_TOTAL_CAP,
+      ...(counted
+        ? {
+            total: Math.min(counted.length, AUDIT_TOTAL_CAP),
+            totalCapped: counted.length > AUDIT_TOTAL_CAP,
+          }
+        : {}),
     };
   }
 

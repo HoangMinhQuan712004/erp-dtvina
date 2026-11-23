@@ -1,7 +1,8 @@
 # Đường dữ liệu và database
 
-Trạng thái: bản thiết kế, viết ngày 2026-11-23 theo code ở commit `7143229`. Chưa làm gì; code, migration và bản vá chỉ
-làm khi chủ dự án nói "làm đi". Thuộc đợt thiết kế hiệu năng ([perf-program.md](perf-program.md)), mảng "Đường dữ liệu
+Trạng thái: bản thiết kế, viết ngày 2026-11-23 theo code ở commit `7143229`. Chủ dự án nói "làm đi" cùng ngày; 3a, 1a, 1c, 4 (dấu),
+6 (nhật ký) và 8 đã làm ngày 2026-11-23 (xem phần "Đã làm" cuối mỗi mục). Chủ dự án quyết không gửi issue lên NocoBase
+(bước 5 của mục 8). Các mục khác chưa làm. Thuộc đợt thiết kế hiệu năng ([perf-program.md](perf-program.md)), mảng "Đường dữ liệu
 và database", chỗ nghẽn 7, 8, 9, 11 của [architecture.md](architecture.md) mục 6 cộng các phép đo còn thiếu.
 
 Luật của tài liệu này: chức năng không đổi. Cùng tập bản ghi, cùng phạm vi dữ liệu, cùng nhóm thông tin bị ẩn, cùng thứ
@@ -12,21 +13,21 @@ trước khi dựa vào. Đường dẫn `file:dòng` tính từ gốc repo; `no
 
 ## Tóm tắt quyết định
 
-| #   | Quyết định đề xuất                                                                                                                                         | Bậc cần                | Vá thư viện                                                        |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------ |
-| 1a  | Danh sách chứng từ lấy thừa một dòng để biết còn trang sau; đếm có trần chỉ chạy ở trang đầu và chạy song song                                             | 1                      | không                                                              |
-| 1b  | Phân trang con trỏ bằng `cursor` có sẵn của Repository cho thứ tự sắp trên cột không rỗng; giữ offset cho phần còn lại                                     | 2                      | không                                                              |
-| 1c  | Index `(created_at, id)` bắt buộc trong migration của mỗi loại, test index kiểm                                                                            | 1                      | không                                                              |
-| 2a  | Giữ năm cột chuỗi `\|id\|` với GIN trigram ở bậc 1; đo lại với mã thật (UUID, mã đơn vị) và phạm vi nhiều đơn vị                                           | 1 (đo)                 | không                                                              |
-| 2b  | Nếu đo vượt ngân sách: chuyển năm cột sang `jsonb` mảng, GIN `jsonb_path_ops`, phạm vi dùng `$jsonHas`/`$jsonHasSome`                                      | 2 (nếu vượt), 3        | `@nocobase/db` và `app-plugin-authorization`, mỗi gói một hunk nhỏ |
-| 3a  | Đọc cây trong transaction: đọc phiên bản qua transaction, trùng phiên bản đang giữ thì dùng lại bản trong bộ nhớ                                           | 1                      | không                                                              |
-| 3b  | Không dùng closure table hay ltree cho đơn vị; tách thành viên ra khỏi bản chụp khi đo thấy nạp quá ngân sách                                              | 3 (nếu vượt)           | không                                                              |
-| 4   | Chỉ mục người: dấu đổi bằng bộ đếm do trigger giữ (một câu theo khoá chính); từ 30.000 người tìm bằng GIN trigram trên biểu thức bỏ dấu trong Postgres     | 1 (dấu), 2 (tìm)       | không                                                              |
-| 5   | Xuất Excel đọc mã theo stream của Repository (pg-query-stream) thay cho đọc hết vào bộ nhớ, trên Postgres                                                  | 2                      | không                                                              |
-| 6   | Từ ngắn hiếm: đo plan trước; bậc 2 giao diện chờ Enter khi mọi từ dưới 3 ký tự; bậc 3 xét `pg_bigm`. Nhật ký: bỏ đếm ở trang sau, soi plan từ hiếm         | 1 (nhật ký), 2, 3      | không                                                              |
-| 7   | Kiểm quyền: 4 câu mỗi request; gom mọi "dấu phiên bản" vào một câu; cache Permission Set theo dấu do trigger giữ                                           | 3 (cache), 2 (gom dấu) | `app-plugin-authorization` một hunk (nhận store bọc ngoài)         |
-| 8   | Bản vá `@nocobase/db`: dời logic sang file mới để hunk trên file cũ nhỏ lại; giữ khoá theo bản chính xác; script kiểm khi nâng cấp; gửi issue lên upstream | 1                      | sửa cách tổ chức bản vá đang có                                    |
-| 9   | Bộ đo HTTP đầu cuối bằng k6 trên container Postgres riêng, dữ liệu sinh bằng SQL, chạy tuần tự dưới flock                                                  | trước bậc 2            | không                                                              |
+| #   | Quyết định đề xuất                                                                                                                                          | Bậc cần                | Vá thư viện                                                        |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------ |
+| 1a  | Đã làm: danh sách chứng từ lấy thừa một dòng để biết còn trang sau; đếm có trần chỉ chạy ở trang đầu và chạy song song                                      | 1                      | không                                                              |
+| 1b  | Phân trang con trỏ bằng `cursor` có sẵn của Repository cho thứ tự sắp trên cột không rỗng; giữ offset cho phần còn lại                                      | 2                      | không                                                              |
+| 1c  | Đã làm: index `(created_at, id)` bắt buộc trong migration của mỗi loại, test index kiểm                                                                     | 1                      | không                                                              |
+| 2a  | Giữ năm cột chuỗi `\|id\|` với GIN trigram ở bậc 1; đo lại với mã thật (UUID, mã đơn vị) và phạm vi nhiều đơn vị                                            | 1 (đo)                 | không                                                              |
+| 2b  | Nếu đo vượt ngân sách: chuyển năm cột sang `jsonb` mảng, GIN `jsonb_path_ops`, phạm vi dùng `$jsonHas`/`$jsonHasSome`                                       | 2 (nếu vượt), 3        | `@nocobase/db` và `app-plugin-authorization`, mỗi gói một hunk nhỏ |
+| 3a  | Đã làm: đọc cây trong transaction: đọc phiên bản qua transaction, trùng phiên bản đang giữ thì dùng lại bản trong bộ nhớ                                    | 1                      | không                                                              |
+| 3b  | Không dùng closure table hay ltree cho đơn vị; tách thành viên ra khỏi bản chụp khi đo thấy nạp quá ngân sách                                               | 3 (nếu vượt)           | không                                                              |
+| 4   | Chỉ mục người: dấu đổi bằng bộ đếm do trigger giữ (đã làm); từ 30.000 người tìm bằng GIN trigram trên biểu thức bỏ dấu trong Postgres                       | 1 (dấu), 2 (tìm)       | không                                                              |
+| 5   | Xuất Excel đọc mã theo stream của Repository (pg-query-stream) thay cho đọc hết vào bộ nhớ, trên Postgres                                                   | 2                      | không                                                              |
+| 6   | Từ ngắn hiếm: đo plan trước; bậc 2 giao diện chờ Enter khi mọi từ dưới 3 ký tự; bậc 3 xét `pg_bigm`. Nhật ký: bỏ đếm ở trang sau (đã làm), soi plan từ hiếm | 1 (nhật ký), 2, 3      | không                                                              |
+| 7   | Kiểm quyền: 4 câu mỗi request; gom mọi "dấu phiên bản" vào một câu; cache Permission Set theo dấu do trigger giữ                                            | 3 (cache), 2 (gom dấu) | `app-plugin-authorization` một hunk (nhận store bọc ngoài)         |
+| 8   | Đã làm: bản vá `@nocobase/db` dời logic sang file mới, giữ khoá theo bản chính xác, script kiểm khi nâng cấp; không gửi issue (chủ dự án quyết)             | 1                      | sửa cách tổ chức bản vá đang có                                    |
+| 9   | Bộ đo HTTP đầu cuối bằng k6 trên container Postgres riêng, dữ liệu sinh bằng SQL, chạy tuần tự dưới flock                                                   | trước bậc 2            | không                                                              |
 
 ## 1. Danh sách chứng từ
 
@@ -125,6 +126,34 @@ người cùng lúc. Đo bằng kịch bản S1, S2 của mục 9, so offset tra
 
 Nhánh OR của con trỏ có thể khiến Postgres bỏ index; điều kiện chặn đầu và `EXPLAIN` ở mục 9 là chỗ kiểm. Lùi lại:
 giao diện có một cờ quay về offset; API vẫn nhận offset nên không cần lùi server.
+
+### Đã làm (2026-11-23): 1a và 1c
+
+**1a.** `DocumentService.list` (`server/documents/service.ts`) đọc `limit + 1` bản ghi và trả `hasMore`; câu đếm có trần
+chỉ chạy khi `count: true`, song song với câu trang trên Postgres khi người gọi không truyền `connection`, lần lượt trên
+SQLite. `GET /api/documents/:type/records` nhận `count=true|false`; không truyền thì chỉ đếm khi `offset` bằng 0.
+`total` và `totalCapped` thành tuỳ chọn trong phản hồi. Người gọi trên server cần tổng thì xin rõ: tìm kiếm chung,
+bước dò của xuất Excel, lịch sử chạy quy trình (`server/routes/process.ts`). Client: hook mới
+`client/hooks/use-kept-count.ts` giữ tổng của bộ lọc, chữ tìm và thứ tự sắp khi lật trang; danh sách
+(`client/components/document-list.tsx`) bật nút trang sau theo `hasMore`. Link mở thẳng một trang sau thì xin
+`count=true` đúng một lần cho vị trí đó.
+
+Khác biệt người dùng thấy, đã chấp nhận ở trên: `total` giữ từ trang đầu nên có thể cũ khi người khác đang tạo; khi
+đếm chạm trần, nút trang sau giờ đi tiếp được quá trang 50 (trước đó bị chặn vì trang cuối tính từ trần 1.000). Trên
+Postgres trang đầu giữ hai kết nối pool trong lúc chạy hai câu.
+
+Số câu SQL mỗi request (`tests/server/request-query-counts.test.ts`, đếm sự kiện `query` của knex, lấy ít nhất trong ba
+lần; bốn câu đầu là phiên, phiên bản cây và hai câu quyền của mục 7):
+
+| Request                     | Trước, SQLite và Postgres | Sau, SQLite và Postgres |
+| --------------------------- | ------------------------- | ----------------------- |
+| Danh sách chứng từ, trang 1 | 6                         | 6                       |
+| Danh sách chứng từ, trang 2 | 6                         | 5 (không còn câu đếm)   |
+
+**1c.** Luật trong `.agents/rules/documents.md`: mọi bảng chứng từ và danh mục có index đúng hai cột
+`(created_at, id)`, tên `ix_<bảng>_created`. `tests/server/documents-indexes.test.ts` kiểm từng loại đã đăng ký, có ca
+âm (chỉ có index `created_at` một cột thì báo thiếu); fixture `tests/server/documents-fixture.ts` đã thêm index. App
+chưa có loại chứng từ thật nên chưa có migration nào phải sửa.
 
 ## 2. Phạm vi dữ liệu ở 1 triệu và 10 triệu chứng từ
 
@@ -282,6 +311,16 @@ Bản trong bộ nhớ được nạp ngoài transaction: nếu một lần ghi 
 cũ với dữ liệu mới. Request kế tiếp thấy số mới và nạp lại, nên sai lệch chỉ kéo dài một request, như hôm nay. Lùi lại:
 `snapshotFor` gọi thẳng `snapshotIn`.
 
+### Đã làm (2026-11-23)
+
+`OrganizationService.snapshotFor(tx)` trong `server/organization/service.ts`, dùng ở ba chỗ của
+`server/assignment/service.ts` (bước quy trình làm ra việc, xoá chứng từ đang mở việc, chứng từ tạo từ việc) và
+`filterActive` của chủ thể "đơn vị" trong `server/providers/organization.ts`. Các lần ghi tổ chức và `unitDeletions`
+có transaction giữ `snapshotIn`. Đếm bằng sự kiện `query` của knex trong `tests/server/organization.test.ts` (ca
+"perf 3a"): `snapshotIn(tx)` 6 câu, `snapshotFor(tx)` 1 câu khi cây không đổi; sau một lần ghi tổ chức đã commit thì
+6 câu, thấy dữ liệu mới và không ghi vào cache; transaction tự tăng phiên bản thì thấy chính dòng mình ghi. Chạy trên
+SQLite và Postgres.
+
 ## 4. Chỉ mục người
 
 ### Vấn đề
@@ -332,6 +371,28 @@ plugin" của `directory.ts`, và test `tests/server/users-sorting.test.ts` hỏ
 
 Plugin nâng cấp mà dựng lại bảng `user` thì mất index và trigger; test canh phát hiện. Lùi lại: `match()` quay về chỉ
 mục trong bộ nhớ, migration `down` xoá index, hàm và trigger.
+
+### Đã làm (2026-11-23): dấu đổi
+
+Migration `database/main/migrations/202611231200_create_cache_stamps.ts` tạo `erpCacheStamps(key, version)` và dòng
+`users`. Postgres: một trigger cấp câu lệnh `AFTER INSERT OR UPDATE OF <cột> OR DELETE OR TRUNCATE` trên `user`, gọi hàm
+plpgsql đặt trong schema của bảng. SQLite: ba trigger cấp dòng. Chỉ các cột chỉ mục dùng mới làm tăng số (`id`, `name`,
+`username`, `email`, `kind`, `disabled_at`, `deleted_at`), nên đăng nhập hay sửa mô tả không làm nạp lại. Dialect khác chỉ
+có bảng, không dòng: `UserDirectory.stampOf` (`server/users/directory.ts`) thấy thiếu dòng thì dùng câu tổng hợp cũ. App
+không có bảng `user` thì migration chỉ tạo bảng. `down` xoá trigger, hàm và bảng.
+
+Số đo (`tests/server/request-query-counts.test.ts`, `tests/server/user-search.test.ts`, 10.000 người):
+
+| Đo                               | Trước SQLite | Trước Postgres | Sau SQLite | Sau Postgres |
+| -------------------------------- | ------------ | -------------- | ---------- | ------------ |
+| Câu SQL của `GET /erp/users?q=`  | 10           | 10             | 10         | 10           |
+| Trong đó câu quét cả bảng `user` | 1            | 1              | 0          | 0            |
+| Thời gian câu dấu                | 6,82 ms      | 6,23 ms        | 0,35 ms    | 0,59 ms      |
+
+Số câu không đổi vì câu dấu vẫn là một câu, chỉ thành đọc theo khoá chính; câu này chưa gom với các dấu khác (đó là
+phần gom dấu của mục 7, bậc 2). `tests/database/cache-stamps-migration.test.ts` chạy migration thật trên SQLite và
+Postgres: số tăng khi thêm, đổi tên, khoá, xoá mềm, xoá; không tăng khi chỉ đổi `updated_at` hay mô tả, và khi
+transaction rollback; sau `down` mọi thao tác trên `user` vẫn chạy.
 
 ## 5. Xuất Excel đọc theo con trỏ
 
@@ -414,6 +475,15 @@ GIN trigram; Postgres vẫn kiểm lại `LIKE` nên kết quả giữ nguyên.
 Bước dò của nhật ký thêm một câu ở trường hợp xấu; chỉ bật khi plan chứng minh cần. `pg_bigm` là phụ thuộc ngoài, chỉ
 bật theo từng nơi chạy; thiếu extension thì migration bỏ qua phần đó và danh sách vẫn đúng, chỉ chậm như hôm nay.
 
+### Đã làm (2026-11-23): nhật ký chỉ đếm khi được hỏi
+
+`AuditService.list` (`server/audit/service.ts`) đếm chỉ khi `count: true`; mặc định tắt, nên tab hoạt động của trang
+bản ghi, vết phân quyền và xuất nhật ký không đếm nữa. `GET /api/audit/events` nhận `count=true|false`; không truyền
+thì chỉ đếm khi không có `cursor`. `count` không nằm trong dấu vân tay của con trỏ. Trang Nhật ký
+(`client/pages/settings/audit/events.tsx`) giữ tổng của trang đầu khi lật trang bằng `useKeptCount`, xin `count=true`
+khi link mở thẳng một trang sau, và `count=false` cho trang cuối khi đã biết tổng. Số câu: trang 1 vẫn 6, trang 2 từ 6
+xuống 5 trên cả SQLite và Postgres. Phần soi plan từ hiếm (`EXPLAIN` trong `scripts/bench/audit-v2.mjs`) chưa làm.
+
 ## 7. Kiểm quyền mỗi request
 
 ### Đếm từ code
@@ -482,7 +552,7 @@ nâng cấp: áp lại tay từng hunk có dấu `PATCH`, chạy test trên SQLi
 pnpm nhận khoá theo bản chính xác, theo dải bản, hoặc chỉ tên gói; bản vá chỉ có tên gói mà áp hỏng thì bị **bỏ qua im
 lặng** trừ khi đặt `ignorePatchFailures: false` ([pnpm: patch](https://pnpm.io/cli/patch),
 [pnpm 10.7.0](https://newreleases.io/project/npm/pnpm/release/10.7.0)). Với bản vá sửa hành vi transaction, im lặng là
-nguy hiểm nhất. Cách bền nhất là upstream nhận bản sửa; bản nháp issue đã có trong `.agents/rules/database.md`.
+nguy hiểm nhất. Cách bền nhất là upstream nhận bản sửa; chủ dự án quyết không gửi issue (2026-11-23).
 
 ### Chọn (bậc 1, vì giá trả ở mọi lần nâng cấp)
 
@@ -496,6 +566,25 @@ nguy hiểm nhất. Cách bền nhất là upstream nhận bản sửa; bản nh
    hỏng kèm dòng lân cận.
 4. Hai hunk vá phạm vi của mục 2b (nếu làm) đi vào cùng file bản vá, ghi dấu `PATCH` riêng.
 5. Gửi issue lên upstream theo bản nháp. Đây là việc đưa ra ngoài, cần chủ dự án đồng ý (Còn mở).
+
+### Đã làm (2026-11-23)
+
+Bước 1 đến 3. Bước 5 bỏ: chủ dự án quyết không gửi issue, bản vá ở lại trong app; bản nháp đã gỡ khỏi
+`.agents/rules/database.md`. Bước 4 chưa có việc vì 2b chưa làm.
+
+| File trong bản vá                                 | Trước                 | Sau                   |
+| ------------------------------------------------- | --------------------- | --------------------- |
+| `collection/registry/shared-resolutions.js` (mới) | không có              | 1 hunk, thêm 218 dòng |
+| `collection/registry/registry.js`                 | 7 hunk, thêm 161 dòng | 8 hunk, thêm 24 dòng  |
+| `database/internal/knex/connection.js`            | 7 hunk, thêm 44 dòng  | 7 hunk, thêm 20 dòng  |
+| `metadata/internal/database-document-store.js`    | 3 hunk, thêm 11 dòng  | 3 hunk, giữ nguyên    |
+
+Phần phải gỡ tay khi upstream đổi file cũ giảm từ 216 xuống 55 dòng thêm. Hành vi không đổi:
+`tests/database/collection-cache-patch.test.ts` 16/16 trên SQLite và Postgres (vô hiệu `clear()` thì 6 ca hỏng),
+`tests/server/excel-performance.test.ts` 2/2 trên Postgres. `scripts/check-db-patch.mjs <bản>` lấy gói gốc của bản đó qua
+`pnpm patch --edit-dir` vào thư mục tạm, kiểm từng hunk bằng `git apply --check`, in hunk hỏng kèm dòng lân cận và in
+cách bản mới dựng `CollectionRegistry` cho transaction; có hunk hỏng thì thoát mã 1. Chạy với 1.0.0-beta.29: mọi hunk
+áp được.
 
 ## 9. Bộ phép đo HTTP đầu cuối
 
@@ -567,7 +656,7 @@ Chỉ làm khi số đo đòi (2b, 7) hoặc khi chủ dự án nói "làm đi" 
 - **`@nocobase/app-plugin-authorization` 1.0.0-beta.38**, `dist/server/authorization.js:23`: nhận một hàm bọc store từ
   option (`options.config?.permissionSetStore?.(store) ?? store`) để app cắm `CachedPermissionSetStore`. Một hunk 2 dòng,
   cùng file bản vá với hunk trên.
-- **Tổ chức lại bản vá `@nocobase/db` đang có** (mục 8): cùng hành vi, logic sang file mới.
+- **Tổ chức lại bản vá `@nocobase/db` đang có** (mục 8): đã làm 2026-11-23.
 
 Mỗi bản vá kèm test riêng hỏng khi bản vá không còn tác dụng, và một mục trong `.agents/rules/database.md` (hoặc file
 quy tắc mới cho plugin phân quyền) ghi chỗ vá và cách làm lại khi nâng cấp.
@@ -597,7 +686,7 @@ Mảng nhiều tiến trình ([perf-multiprocess.md](perf-multiprocess.md)) thi�
    sửa trong lúc xuất).
 5. 6: duyệt thao tác "chờ Enter khi mọi từ dưới 3 ký tự" ở bậc 2; nơi chạy thật có cài được `pg_bigm` không.
 6. 7: độ trễ thu hồi quyền chấp nhận được khi bỏ câu dấu nhờ Redis (mặc định đề xuất: không bỏ).
-7. 8: cho phép gửi issue cache Collection lên upstream NocoBase.
+7. 8: đã quyết 2026-11-23, không gửi issue lên NocoBase; bản vá ở lại trong app.
 8. Quy mô thật (số người, số đơn vị, cỡ loại lớn nhất) vẫn là giả định của perf-program.md; ngưỡng "30.000 người",
    "100.000 thành viên" ở trên đổi theo.
 

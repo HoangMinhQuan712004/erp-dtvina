@@ -14,7 +14,8 @@ import { filterableColumns, registerFakeTypes } from './documents-fixture.js';
  * Every column a list filters on has an index (build-plan.md, phase 6g; `.agents/rules/documents.md`): each registered
  * type's filterable fields, and each line table's foreign key and filterable fields. On PostgreSQL, text fields that
  * filter with "contains" also need a trigram GIN index on `lower(column)`, which is what the repository compiles, and
- * the search column `searchText` a trigram GIN index of its own.
+ * the search column `searchText` a trigram GIN index of its own. Every table also has an index on exactly
+ * `(created_at, id)`, the default order of a list (docs/design/perf-database.md 1c).
  *
  * The application registers its real types at start; the fake ones are added afterwards to check the check itself.
  */
@@ -61,6 +62,18 @@ async function missingIndexes(
   };
   const isText = (field?: { type: string }) =>
     field?.type === 'string' || field?.type === 'text';
+  // The default order `createdAt`, then `id` (perf-database.md 1c): an index on exactly these two, in this order.
+  const table = await connection.collections.getPhysical(type.collection);
+  if (
+    table &&
+    !table.indexes.some(
+      (index) =>
+        index.keys.length === 2 &&
+        index.keys[0]?.columnName === 'created_at' &&
+        index.keys[1]?.columnName === 'id',
+    )
+  )
+    missing.push(`${type.collection}: (created_at, id)`);
   await check(
     type.collection,
     filterableColumns(type).map((name) => ({
@@ -136,4 +149,18 @@ test('every filterable column of every registered type has an index', async ({
       fields: { ...a.fields, price: { ...a.fields.price!, filterable: true } },
     }),
   ).toEqual(['testDocA.price']);
+  // And a table whose `(created_at, id)` index is a plain `(created_at)` one.
+  const physical = (await connection.collections.getPhysical(a.collection))!;
+  const created = physical.indexes.find(
+    (index) => index.keys[0]?.columnName === 'created_at',
+  )!;
+  await database.builder().alterCollection(a.collection, (c) => {
+    c.index(['createdAt'], { name: `${created.name}_plain` });
+  });
+  await database.builder().alterCollection(a.collection, (c) => {
+    c.dropIndex(created.name);
+  });
+  expect(await missingIndexes(connection, a)).toEqual([
+    'testDocA: (created_at, id)',
+  ]);
 });

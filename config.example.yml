@@ -134,6 +134,8 @@ notification:
   # The jobs backend Deliveries run on, by name; left out, jobs.default, one Delivery at a time per process. With many
   # recipients, declare a `notifications` backend (see jobs below) and select it here.
   # jobs: notifications
+  # The jobs backend of the notice outbox rows, by name; left out, the Deliveries' (jobs above), else jobs.default.
+  # outboxJobs: noticeOutbox
   # provider remains a compatibility alias for type; both must match when supplied.
   channels:
     inbox:
@@ -216,6 +218,14 @@ snowflake:
 #         host: 127.0.0.1
 #         port: 6379
 #       concurrency: 8
+#     # The notice outbox (approval, work and mention notices), two rows at a time per process so their queries leave
+#     # the pool to requests and Deliveries; select it with notification.outboxJobs: noticeOutbox.
+#     noticeOutbox:
+#       adapter: redis
+#       connection:
+#         host: 127.0.0.1
+#         port: 6379
+#       concurrency: 2
 
 # The jobs configuration the Scheduler plugin's schedules run on, by name. Left out, they follow jobs.default.
 # scheduler:
@@ -248,11 +258,6 @@ snowflake:
 #       #   ca: replace-with-the-ca-pem
 #       #   cert: replace-with-the-client-certificate-pem
 #       #   key: replace-with-the-client-private-key-pem
-
-# Mail is registered by default. Configure mailbox provider instances before connecting accounts.
-# See .agents/skills/nocobase-app-plugin-mail/references/configuration-and-accounts.md.
-mail:
-  providers: {}
 
 # File logging is independent of terminal formatting.
 logging:

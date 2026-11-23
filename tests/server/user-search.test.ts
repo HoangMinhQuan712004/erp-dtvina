@@ -76,6 +76,13 @@ test('searching 10 000 people ignores accents and stays fast', async ({
   const cold = await time(() => directory.match('dang duc dung'));
   const warm = await time(() => directory.match('dang duc dung'));
   const broad = await time(() => directory.match('nguyen'));
+  // What every request pays once the index is loaded: the stamp read alone (the best of five).
+  let stampMs = Number.POSITIVE_INFINITY;
+  for (let run = 0; run < 5; run += 1) {
+    const start = performance.now();
+    await directory.stamp();
+    stampMs = Math.min(stampMs, performance.now() - start);
+  }
   // "Đặng Đức Dũng": index ≡ 5 (mod 8), 3 (mod 6), 3 (mod 10), so 93, 213, 333…
   expect(cold.result?.length).toBeGreaterThan(0);
   expect(
@@ -111,7 +118,7 @@ test('searching 10 000 people ignores accents and stays fast', async ({
     'Đoàn Thị Xuân',
   ]);
 
-  const report = `[user-search] ${COUNT} people on ${connection.dialect}: index load + search ${cold.ms} ms, warm search ${warm.ms} ms, broad search ${broad.ms} ms, GET /erp/users?q= ${route.ms} ms, summary ${summary.ms} ms, sort by last sign-in ${lastSignIn.ms} ms, reload after a change ${reload.ms} ms`;
+  const report = `[user-search] ${COUNT} people on ${connection.dialect}: index load + search ${cold.ms} ms, warm search ${warm.ms} ms, broad search ${broad.ms} ms, GET /erp/users?q= ${route.ms} ms, summary ${summary.ms} ms, sort by last sign-in ${lastSignIn.ms} ms, reload after a change ${reload.ms} ms, stamp read ${stampMs.toFixed(2)} ms`;
   // The test runner keeps console output quiet; USER_SEARCH_REPORT names a file to append the timings to.
   if (process.env.USER_SEARCH_REPORT)
     appendFileSync(process.env.USER_SEARCH_REPORT, `${report}\n`);

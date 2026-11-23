@@ -120,12 +120,19 @@ let records: {
   total: number;
   refs?: { users: Record<string, string>; units: Record<string, string> };
 };
-const api = vi.fn(({ method, path }: ApiCall) => {
+/** A test's own answer to a records request, by its query; `records` otherwise. */
+let recordsFor: ((query: Record<string, unknown>) => unknown) | undefined;
+const api = vi.fn(({ method, path, query }: ApiCall) => {
   if (method === 'GET' && path === 'documents/orders')
     return { data: description };
   if (method === 'GET' && path === 'documents/orders/records')
     return {
-      data: { refs: { users: {}, units: {} }, ...records, totalCapped: false },
+      data: recordsFor?.((query ?? {}) as Record<string, unknown>) ?? {
+        refs: { users: {}, units: {} },
+        hasMore: false,
+        ...records,
+        totalCapped: false,
+      },
     };
   // The type's own pickers (GET /api/documents/:type/options/:field), open to anyone whose role views the type.
   if (method === 'GET' && path === 'documents/orders/options/ownerId')
@@ -199,6 +206,7 @@ async function pickOption(name: string | RegExp) {
 
 beforeEach(() => {
   api.mockClear();
+  recordsFor = undefined;
   records = {
     items: [
       {
@@ -496,6 +504,73 @@ describe('document list page', () => {
     expect(
       screen.getByRole('searchbox', { name: 'Search Orders' }),
     ).toHaveValue('');
+  });
+
+  it('keeps the first page’s total while it turns pages, and asks the server for “next” only', async () => {
+    const user = userEvent.setup();
+    const row = (id: string) => ({ ...records.items[0]!, id, number: id });
+    recordsFor = (query) => {
+      const offset = Number(query.offset ?? 0);
+      const items = Array.from({ length: offset >= 40 ? 5 : 20 }, (_, index) =>
+        row(`SO-${offset + index + 1}`),
+      );
+      return {
+        items,
+        hasMore: offset < 40,
+        refs: { users: {}, units: {} },
+        // The server counts on the first page or when asked (perf-database.md 1a).
+        ...(offset === 0 || query.count === 'true'
+          ? { total: 45, totalCapped: false }
+          : {}),
+      };
+    };
+    await renderAt();
+    expect(await screen.findByText('SO-1')).toBeInTheDocument();
+    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Go to next page' }));
+    expect(await screen.findByText('SO-21')).toBeInTheDocument();
+    expect(lastQuery()).toMatchObject({ offset: '20' });
+    expect(lastQuery()?.count).toBeUndefined();
+    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Go to next page' }));
+    expect(await screen.findByText('SO-41')).toBeInTheDocument();
+    expect(screen.getByText('Page 3 of 3')).toBeInTheDocument();
+    // Nothing follows the last page: "next" is off from the server's answer.
+    expect(
+      screen.getByRole('button', { name: 'Go to next page' }),
+    ).toBeDisabled();
+  });
+
+  it('asks for the count once when a link opens on a later page, and goes past a capped count by “next”', async () => {
+    const user = userEvent.setup();
+    const row = (id: string) => ({ ...records.items[0]!, id, number: id });
+    recordsFor = (query) => {
+      const offset = Number(query.offset ?? 0);
+      return {
+        items: [row(`SO-${offset + 1}`)],
+        hasMore: true,
+        refs: { users: {}, units: {} },
+        ...(offset === 0 || query.count === 'true'
+          ? { total: 1000, totalCapped: true }
+          : {}),
+      };
+    };
+    await renderAt('/orders?page=50&pageSize=20');
+    expect(await screen.findByText('SO-981')).toBeInTheDocument();
+    const reads = api.mock.calls
+      .map(([call]) => call)
+      .filter((call) => call.path === 'documents/orders/records');
+    expect(reads).toHaveLength(1);
+    expect(reads[0]?.query).toMatchObject({ offset: '980', count: 'true' });
+    // A capped count: "Page N" alone, no last page, and "next" still goes on.
+    expect(screen.getByText('Page 50')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Go to last page' }),
+    ).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Go to next page' }));
+    expect(await screen.findByText('SO-1001')).toBeInTheDocument();
+    expect(screen.getByText('Page 51')).toBeInTheDocument();
+    expect(lastQuery()?.count).toBeUndefined();
   });
 
   it('shows a 403 on the type without a list', async () => {

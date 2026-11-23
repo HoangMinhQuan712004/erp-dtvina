@@ -175,7 +175,7 @@ Database tasks support `--connection <name>` and `--all`; no argument targets `d
 
 ### Plugins
 
-Mail (`@nocobase/app-plugin-mail`) is included and registered on the client and server. Configure mailbox providers under `mail.providers` in `config.yml` before connecting accounts; no provider credentials or demo mailboxes are included. See the [Mail configuration guide](.agents/skills/nocobase-app-plugin-mail/references/configuration-and-accounts.md). The plugin provides services and UI components; applications compose their own mailbox pages.
+Mail (`@nocobase/app-plugin-mail`) is kept as a development dependency but is not registered (owner's decision, 2026-11-23, docs/design/perf-program.md item 4): the application connects no mailbox and shows no mail page, and the registered plugin ran a 1-second outbox loop and a 60-second mailbox sync in every process. Notification e-mail and invitations go through the core `mailers` (`server/config/mailers.ts`), not through this plugin. To connect mailboxes later, run `pnpm nocobase plugin register @nocobase/app-plugin-mail`, add `server/config/mail.ts` (`mailConfig`) back to `server/config/index.ts` and configure `mail.providers` as the [Mail configuration guide](.agents/skills/nocobase-app-plugin-mail/references/configuration-and-accounts.md) describes.
 
 Plugins add features to your application. Let these commands edit `package.json`, `client/plugins.ts`, and `server/plugins.ts` for you rather than editing those files by hand.
 

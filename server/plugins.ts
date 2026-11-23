@@ -16,7 +16,6 @@ import {
 } from '@nocobase/app-server/plugins';
 import scheduler from '@nocobase/app-plugin-scheduler/server';
 import file from '@nocobase/app-plugin-file/server';
-import mail from '@nocobase/app-plugin-mail/server';
 import { defineWebPushPlugin } from '@nocobase/app-plugin-notification-web-push/server';
 import jobsRedis from '@erp2/app-plugin-jobs-redis/server';
 import concurrencyRedis from '@erp2/app-plugin-concurrency-redis/server';
@@ -51,7 +50,6 @@ const serverPlugins: AppServerPlugins = defineServerPlugins([
   notificationProviders,
   file,
   scheduler,
-  mail,
   foundation,
   notificationWebPush,
   jobsRedis,

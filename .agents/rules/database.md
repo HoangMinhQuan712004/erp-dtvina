@@ -4,7 +4,10 @@
 
 ## What the patch does
 
-`patches/@nocobase__db@1.0.0-beta.29.patch`, declared under `patchedDependencies` in `pnpm-workspace.yaml`, edits three `dist/src` files. Each edit is marked `PATCH` and the header comment in `collection/registry/registry.js` explains it.
+`patches/@nocobase__db@1.0.0-beta.29.patch`, declared under `patchedDependencies` in `pnpm-workspace.yaml` with the exact version, adds one file and hooks three upstream files (reorganised 2026-11-23, docs/design/perf-database.md section 8, same behaviour):
+
+- `dist/src/collection/registry/shared-resolutions.js`, a file of its own: all the logic and its reasons (`SharedCollectionResolutions`, `freezeResolution`, the registry's sharing methods installed on `CollectionRegistry`, the reuse before a load, and the four transaction steps begin, confirm, rollback and commit). A new file always applies on upgrade.
+- Hooks of one to a few lines, each marked `PATCH`, on `collection/registry/registry.js` (four per-transaction fields, `get()`, the reuse and record in `getResolutionInternal()`, freezing in `scan()`, `dropShared()` in `invalidate()`/`invalidateAll()`, `installSharedResolutions()` at the end), `database/internal/knex/connection.js` (the shared set per root connection, the registry options, the four transaction calls, the schema-execution callback of `LazySchemaAdapter`) and `metadata/internal/database-document-store.js` (`observedVersion`, `readCurrentVersion()`). The file's header lists every hook.
 
 - Each root `KnexDatabaseConnection` owns one `SharedCollectionResolutions`. Its transactions and savepoints read it. Nothing is shared across connections, tenants or processes.
 - A transaction registry takes a shared resolution only when all of these hold:
@@ -42,22 +45,15 @@ With `SharedCollectionResolutions.clear()` turned into a no-op, the raw-DDL step
 
 ## Upgrading `@nocobase/db`
 
-The patch must be re-made or dropped on every `@nocobase/db` upgrade. `pnpm install` stops when it no longer applies.
+The patch must be re-made or dropped on every `@nocobase/db` upgrade. Keep the exact version in `patchedDependencies`: `pnpm install` then stops when the patch no longer applies, whereas a patch keyed by name alone that fails is skipped silently unless `ignorePatchFailures: false` is set.
 
-1. If the new version shares resolutions with transaction registries itself (look for a cache handed from the root connection to `new CollectionRegistry` in `database/internal/knex/connection.js`), delete the patch file and its `patchedDependencies` line, keep the test, and run it.
-2. Otherwise:
+1. Before changing anything, run `node scripts/check-db-patch.mjs <new version>`. It takes the unpatched package of that version, checks every hunk with `git apply --check`, prints each failing hunk with the lines around its place in the new file, and prints how the new version builds a transaction's `CollectionRegistry`. It changes nothing in the application.
+2. If the new version shares resolutions with transaction registries itself (a cache handed from the root connection to `new CollectionRegistry` in `database/internal/knex/connection.js`), delete the patch file and its `patchedDependencies` line, keep the test, and run it.
+3. Otherwise:
    - run `pnpm patch @nocobase/db@<new>`;
-   - reapply the hunks of the old patch by hand (every one is marked `PATCH`);
-   - run `pnpm patch-commit`;
+   - copy `shared-resolutions.js` over unchanged unless the script showed an API it uses changed, and redo the failing hooks by hand (every one is marked `PATCH`, and the file's header lists them);
+   - run `pnpm patch-commit <dir>`;
    - delete the old patch file and its line;
-   - run the test on both databases, then the Excel performance test.
+   - run the test on both databases, then the Excel performance test (`tests/server/excel-performance.test.ts`, on PostgreSQL).
 
-## Upstream issue (draft, not filed)
-
-> **Transactions re-inspect every Collection: `CollectionRegistry` cache is per connection, and each transaction is a new connection**
->
-> In 1.0.0-beta.29 `KnexDatabaseConnection.transaction()` builds a new connection, and with it a `CollectionRegistry` with an empty cache. Every Repository call in a transaction therefore reads the metadata document and inspects the table again (on PostgreSQL several `pg_catalog` queries, about 17 ms per Collection). Many small transactions, such as an import writing one record per transaction for all-or-nothing semantics, spend most of their time there: 5 000 records took 218 s on PostgreSQL.
->
-> Savepoints make it worse: a Repository write that opens a savepoint (as `@nocobase/lifecycle` does inside every document save) builds another empty registry, so a document save re-reads two Collections even inside a transaction that already resolved them. And `CollectionRegistry.get()` deep-clones the cached resolution on every call (`structuredClone`), about 1.6 ms per record written.
->
-> Suggestion: share resolved Collections from the root connection with its transaction registries, and let a savepoint read its enclosing transaction's. Key them by the metadata cache version that `DatabaseCollectionMetadataStore` already reads in a transaction for the naming snapshot. Publish a transaction's resolutions only after the outermost commit, and only if the version is unchanged and no invalidation happened. Drop everything shared on any root invalidation or on schema execution. Freeze the cached resolution once instead of cloning it per `get()`. We run this as a local patch; numbers and tests are available.
+The owner decided on 2026-11-23 not to file the issue with NocoBase (docs/design/perf-program.md, item 9): the patch stays in the application, and this rule is how it is kept.

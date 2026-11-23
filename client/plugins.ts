@@ -15,7 +15,6 @@ import i18n from '@nocobase/app-plugin-i18n/client';
 import notification from '@nocobase/app-plugin-notification/client';
 import scheduler from '@nocobase/app-plugin-scheduler/client';
 import file from '@nocobase/app-plugin-file/client';
-import mail from '@nocobase/app-plugin-mail/client';
 import notificationWebPush from '@nocobase/app-plugin-notification-web-push/client';
 
 // Array order is contribution order. A plugin is enabled by appearing in this
@@ -32,7 +31,6 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   notification(),
   file(),
   scheduler(),
-  mail(),
   // The manifest is what the capability guide lists: every plugin this application declares.
   foundation({
     settingsGroup: true,

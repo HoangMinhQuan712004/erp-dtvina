@@ -136,6 +136,12 @@ export interface DocumentListQuery {
   readonly q?: string;
   readonly limit?: number;
   readonly offset?: number;
+  /**
+   * Count the matches, up to {@link TOTAL_CAP} (perf-database.md 1a). Off by default: a list asks on its first page
+   * and when its filter, search or sort changed, and keeps that total while it turns pages; `hasMore` alone says
+   * whether a page follows.
+   */
+  readonly count?: boolean;
   /** Server callers only: records among these ids (the run history's "failed follow-ups", at most 200). */
   readonly ids?: readonly string[];
 }
@@ -175,9 +181,14 @@ export interface DocumentTypeDescription {
 
 export interface DocumentPage {
   readonly items: DocumentRecord[];
-  /** Matching records, counted up to {@link TOTAL_CAP}; past it `totalCapped` is true and the list shows "1 000+". */
-  readonly total: number;
-  readonly totalCapped: boolean;
+  /** Whether a record follows this page (the page read one record more than it returns). */
+  readonly hasMore: boolean;
+  /**
+   * Matching records, counted up to {@link TOTAL_CAP} when the query asked (`count`); past it `totalCapped` is true
+   * and the list shows "1 000+". Absent when not counted.
+   */
+  readonly total?: number;
+  readonly totalCapped?: boolean;
   /** Names of the people and units the page's id fields hold, so a list shows names without a directory permission. */
   readonly refs: DocumentRefs;
 }
@@ -904,8 +915,8 @@ export class DocumentService {
     if (query.ids && !query.ids.length)
       return {
         items: [],
-        total: 0,
-        totalCapped: false,
+        hasMore: false,
+        ...(query.count ? { total: 0, totalCapped: false } : {}),
         refs: { users: {}, units: {} },
       };
     const filtered =
@@ -969,6 +980,7 @@ export class DocumentService {
       const items: DocumentRecord[] = ids.map((row) => ({ id: row.id }));
       return {
         items,
+        hasMore: false,
         total: items.length,
         totalCapped: false,
         refs: { users: {}, units: {} },
@@ -992,52 +1004,84 @@ export class DocumentService {
         limit: take,
         offset: skip,
       })) as DocumentRecord[];
-    const rows =
+    const page = (take: number) =>
       words.length && !query.sort?.length
-        ? await this.rankedPage(find, where, words, offset, limit)
-        : await find(filtered ? where() : undefined, offset, limit);
+        ? this.rankedPage(find, where, words, offset, take)
+        : find(filtered ? where() : undefined, offset, take);
     if (options.scan) {
       const items = (
-        await this.withApproverGroups(connection, caller, type, levels, rows)
+        await this.withApproverGroups(
+          connection,
+          caller,
+          type,
+          levels,
+          await page(limit),
+        )
       ).map((row) => this.stripInternal(row));
       return {
         items,
+        hasMore: false,
         total: items.length,
         totalCapped: false,
         refs: await this.refsOf(type, items, context.snapshot, connection),
       };
     }
-    const counted = (await connection
-      .repository(type.collection)
-      .withPolicy(
-        this.policy(
-          scope,
-          [
-            'id',
-            ...searchColumns,
-            ...targets
-              .filter((target) => !target.line)
-              .map((target) => target.column),
-          ],
-          relations,
-        ),
-      )
-      .findMany({
-        ...(filtered ? { filter: where() } : {}),
-        limit: TOTAL_CAP + 1,
-      })) as DocumentRecord[];
+    /** The capped count (perf-database.md 1a): at most `TOTAL_CAP + 1` ids, only when the caller asked. */
+    const count = async () =>
+      (
+        (await connection
+          .repository(type.collection)
+          .withPolicy(
+            this.policy(
+              scope,
+              [
+                'id',
+                ...searchColumns,
+                ...targets
+                  .filter((target) => !target.line)
+                  .map((target) => target.column),
+              ],
+              relations,
+            ),
+          )
+          .findMany({
+            ...(filtered ? { filter: where() } : {}),
+            limit: TOTAL_CAP + 1,
+          })) as DocumentRecord[]
+      ).length;
+    // On PostgreSQL the count runs beside the page, on a connection of its own from the pool, as the audit trail's
+    // does; on SQLite (one connection) and inside a caller's transaction it runs after the page.
+    const beside =
+      query.count === true &&
+      !options.connection &&
+      connection.dialect === 'postgres';
+    const counting = beside ? count() : undefined;
+    counting?.catch(() => undefined);
+    // One record more than the page shows says whether another page follows.
+    const read = await page(limit + 1);
+    const hasMore = read.length > limit;
+    const counted = counting
+      ? await counting
+      : query.count === true
+        ? await count()
+        : undefined;
     const items = await this.withApproverGroups(
       connection,
       caller,
       type,
       levels,
-      rows,
+      read.slice(0, limit),
     );
     const stripped = items.map((row) => this.stripInternal(row));
     return {
       items: stripped,
-      total: Math.min(counted.length, TOTAL_CAP),
-      totalCapped: counted.length > TOTAL_CAP,
+      hasMore,
+      ...(counted === undefined
+        ? {}
+        : {
+            total: Math.min(counted, TOTAL_CAP),
+            totalCapped: counted > TOTAL_CAP,
+          }),
       refs: await this.refsOf(type, stripped, context.snapshot, connection),
     };
   }

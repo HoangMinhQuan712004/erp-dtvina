@@ -36,6 +36,7 @@ import { RecordLink } from '#components/record-link';
 import { rememberSequence } from '#components/record-page/model';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
+import { useKeptCount } from '#hooks/use-kept-count';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import { usePageNavigate } from '#hooks/use-page-navigate';
 import { usePageSearch, usePageSearchParams } from '#hooks/use-page-search';
@@ -81,8 +82,11 @@ export type DocumentRecord = Readonly<Record<string, unknown>> & {
 
 interface RecordsPage {
   readonly items: readonly DocumentRecord[];
-  readonly total: number;
-  readonly totalCapped: boolean;
+  /** A record follows this page. */
+  readonly hasMore: boolean;
+  /** Counted only on the first page or when asked (`count=true`); the list keeps it while it turns pages. */
+  readonly total?: number;
+  readonly totalCapped?: boolean;
   /** Names of the people and units the page's id fields hold (`GET /api/documents/:type/records`). */
   readonly refs?: {
     readonly users: Readonly<Record<string, string>>;
@@ -254,18 +258,24 @@ export function DocumentListPage({
   });
   const { pageIndex, pageSize } = urlTable.paginationState;
   const server = toServerConditions(filter.conditions, filterFields);
-  const requestPath = buildListPath(
-    `documents/${encodeURIComponent(type)}/records`,
-    {
-      filter: server.length ? JSON.stringify(server) : undefined,
-      q: filter.q,
-      sort: urlTable.sortingState
-        .map((sort) => `${sort.desc ? '-' : ''}${sort.id}`)
-        .join(','),
-      limit: pageSize,
-      offset: pageIndex * pageSize,
-    },
-  );
+  const listQuery = {
+    filter: server.length ? JSON.stringify(server) : undefined,
+    q: filter.q,
+    sort: urlTable.sortingState
+      .map((sort) => `${sort.desc ? '-' : ''}${sort.id}`)
+      .join(','),
+  };
+  const listBase = `documents/${encodeURIComponent(type)}/records`;
+  const offset = pageIndex * pageSize;
+  // The server counts on the first page; a later page asks only when no total is kept for this query
+  // (perf-database.md 1a), such as a link opened on page 3 or a filter changed on a later page.
+  const count = useKeptCount(buildListPath(listBase, listQuery), String(offset));
+  const requestPath = buildListPath(listBase, {
+    ...listQuery,
+    limit: pageSize,
+    offset,
+    count: offset > 0 && count.ask ? 'true' : undefined,
+  });
   const records = useListData<{ data: RecordsPage }>(requestPath, {
     keepPreviousData: true,
     active: description !== undefined,
@@ -273,6 +283,16 @@ export function DocumentListPage({
   const current = records.path === requestPath;
   const page = records.data?.data;
   const rows = page?.items ?? [];
+  const { remember } = count;
+  useEffect(() => {
+    if (current && page?.total !== undefined)
+      remember({ total: page.total, capped: page.totalCapped === true });
+  }, [current, page, remember]);
+  const shownCount = current
+    ? page?.total !== undefined
+      ? { total: page.total, capped: page.totalCapped === true }
+      : count.kept
+    : undefined;
   // The record page's ‹ › walk this page of the list, in its filter and order (record-page.md, header).
   useEffect(() => {
     if (current && page)
@@ -288,9 +308,12 @@ export function DocumentListPage({
     defaultSorting: [],
     active: description !== undefined,
     revision: records.revision,
-    // A page past the end, such as after the filter narrowed the list, moves back to the last one.
+    // A page past the end, such as after the filter narrowed the list, moves back to the last one. A capped count
+    // knows no end: the pages past it are reached by "next" alone.
     rowCount:
-      current && !records.loading && !records.error ? page?.total : undefined,
+      current && !records.loading && !records.error && !shownCount?.capped
+        ? shownCount?.total
+        : undefined,
   });
 
   const refs = page?.refs;
@@ -549,7 +572,16 @@ export function DocumentListPage({
             getRowId={(record) => record.id}
             manualPagination
             manualSorting
-            rowCount={current ? (page?.total ?? 0) : undefined}
+            rowCount={current ? (shownCount?.total ?? 0) : undefined}
+            pageBounds={
+              current && page
+                ? {
+                    hasPrevious: pageIndex > 0,
+                    hasNext: page.hasMore,
+                    countCapped: shownCount?.capped ?? true,
+                  }
+                : undefined
+            }
             paginationState={table.paginationState}
             onPaginationChange={table.onPaginationChange}
             sortingState={table.sortingState}
@@ -605,7 +637,7 @@ export function DocumentListPage({
                           .filter((id) => id in titles),
                       )}
                       pageRows={current ? rows.length : 0}
-                      totalRows={current ? page?.total : undefined}
+                      totalRows={shownCount?.total}
                       canImport={excelType.import}
                       start={excel.start}
                     />

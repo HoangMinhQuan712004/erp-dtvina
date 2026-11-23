@@ -119,24 +119,28 @@ the tree").
   `tests/server/documents.test.ts:553`). A new list or bundle endpoint gets the same kind of test.
 - **Every list is bounded (Now)**: the validator caps the page (`limit` max 200 in `server/routes/documents.ts:184`, 100
   in `server/routes/audit.ts:137`); totals are counted up to `TOTAL_CAP` 1 000 by reading at most 1 001 ids
-  (`server/documents/service.ts:239,1076`) and shown as "1 000+". Never an unbounded `findMany` or a full `count(*)` on
+  (`server/documents/service.ts:214,1049`) and shown as "1 000+". Never an unbounded `findMany` or a full `count(*)` on
   a growing table in a request.
-- **Counting and paging**: **Now** documents use `limit/offset` with the capped count after the page; the audit trail
-  uses keyset paging with the capped count in parallel (`server/audit/service.ts:888-1043`). **Target** 1a of
-  [perf-database.md](../../docs/design/perf-database.md): read `limit + 1`, count only when asked (first page, new
-  filter). **Pending owner decision** (owner item 5): cursor paging for documents (1b). A new large list follows the
-  audit trail's keyset pattern where its sort columns are `NOT NULL`.
+- **Counting and paging (Now)**: a page reads `limit + 1` rows and answers `hasMore`; the capped count runs only when
+  asked (1a and 6 of [perf-database.md](../../docs/design/perf-database.md)). Documents use `limit/offset` and count by
+  default on the first page (`server/documents/service.ts:1029-1061`); the audit trail uses keyset paging and counts by
+  default without a cursor (`server/audit/service.ts:1008`). The page keeps the first page's total while it turns pages
+  (`client/hooks/use-kept-count.ts`). A new list counts only when asked and drives "next" from `hasMore`. **Pending
+  owner decision** (owner item 5): cursor paging for documents (1b). A new large list follows the audit trail's keyset
+  pattern where its sort columns are `NOT NULL`.
 - **Every sort and filter has an index (Now)**: every filterable column has an index led by it, "contains" columns a
   trigram GIN on `lower(column)`, checked by `tests/server/documents-indexes.test.ts` ([documents.md](documents.md),
   "Filters and line tables"). A sort on a nullable column cannot use a plain index, because the Repository orders it
-  with `CASE WHEN col IS NULL` (perf-database.md section 1). **Target** 1c: a `(created_at, id)` index on every
-  document table.
+  with `CASE WHEN col IS NULL` (perf-database.md section 1). Every document and catalog table has a `(created_at, id)`
+  index for the default order (1c, checked by the same test).
 - **Data scope (Now)**: a document list's scope is plain conditions on the five `|id|` text columns with trigram GIN
   indexes, through `withPolicy`; never `$json*` in a scope ([documents.md](documents.md), "The table of a type").
   **Target** (2b, only if measurement at 1 million rows fails): `jsonb` arrays.
 - **Authorization and the tree before the write (Now)**: resolve permissions and `OrganizationService.snapshot()` before
   opening a write transaction ([documents.md](documents.md), "Rules the service keeps"); on SQLite a read through the
-  root connection inside a transaction waits forever.
+  root connection inside a transaction waits forever. Code already inside a transaction that only reads the tree uses
+  `snapshotFor(tx)` (one version query, the held snapshot when current; `server/organization/service.ts`
+  `snapshotFor`), never `snapshotIn(tx)`, which is for organisation writes ([organization.md](organization.md)).
 - **Timeouts**: **Now** global search runs each type in its own transaction with `SET LOCAL statement_timeout` 500 ms
   (`server/documents/global-search.ts:28,127`); there is no pool setting, so knex waits up to 60 s for a connection
   (`server/config/database.ts`, perf-multiprocess.md section 3). **Target** D6: pool acquire timeout 10 s; B4 of
@@ -176,26 +180,30 @@ the tree").
   `ApprovalDecisionBar` mounted with `key={task.taskId}`; and `PendingSubmissionError` shown as `submission.pending`,
   never as a generic failure. See
   [submission protection](../skills/nocobase-app-development/references/submission.md).
-- **After commit (Now)**: `tx.afterCommit` runs notices (`server/approval/service.ts:1757`,
-  `server/assignment/service.ts:565`) and removes stored files of a deleted record
+- **After commit (Now)**: `tx.afterCommit` hands the notice outbox's rows to the jobs backend
+  (`server/approval/outbox.ts` `write`) and removes stored files of a deleted record
   (`server/documents/attachments.ts:548`). `transaction()` resolves only after these callbacks, so the request waits
-  for them, and a crash between COMMIT and the callback loses the work (perf-background.md B1). Put only short work
-  there that is safe to lose or that a sweep repeats. Publish realtime events and cache invalidations after commit,
-  never inside the transaction.
-- **Outbox (Target)**: B1 writes notices to a `noticeOutbox` table inside the business transaction and fans them out
-  in jobs. Until it is built, a new notice to one or a few people follows the existing notifier pattern; a notice that
-  can reach a large group is a design question for the coordinator, not a new `afterCommit` loop (#1).
+  for them, and a crash between COMMIT and the callback loses the callback's work. Put only short work there that is
+  safe to lose or that a sweep repeats. Publish realtime events and cache invalidations after commit, never inside the
+  transaction.
+- **Outbox (Now)**: notices are written to `noticeOutbox` inside the business transaction (approval steps and
+  reminders `server/approval/service.ts` `queue`, work changes `server/assignment/service.ts` `finish`, comments
+  `server/record-page/comments.ts` `create`) and sent by one job per row of 200 after the commit, under a lease; the
+  outbox sweep takes rows whose job never ran (perf-background.md B1; [notifications.md](notifications.md), "The
+  outbox"). A new notice to people uses `outbox.write` with a handler for its source, never a new `afterCommit`
+  loop.
 
 ## 6. Background work
 
 - **When to make it a job**: anything that would make the person wait for other people's work (notices to a group,
   exports, imports) or that holds the event loop or a connection for long. **Now** examples: Excel tasks
-  (`server/providers/excel.ts:208-211`), process follow-up actions (`server/providers/process.ts:61-62`), notification
-  Deliveries (the plugin, on backend `notifications`).
+  (`server/providers/excel.ts:208-211`), process follow-up actions (`server/providers/process.ts:61-62`), notice
+  outbox rows (`erp2/notice-fanout` on executor `erp2.notices`, `server/providers/approval.ts` `startOutbox`),
+  notification Deliveries (the plugin, on backend `notifications`).
 - **Which backend (Now)**: everything goes through `@nocobase/jobs` (`getJobExecutor` / `getScheduleExecutor`) on Redis;
   never a raw `setInterval` or a BullMQ client in server code (none today: `server/` has no `setInterval`), because
-  an interval runs once per process. Deliveries run on the `notifications` backend at
-  concurrency 8 per process; Excel on the default backend at concurrency 1 ([notifications.md](notifications.md),
+  an interval runs once per process. Deliveries run on the `notifications` backend at concurrency 8 per process, notice outbox rows on
+  `noticeOutbox` at 2 (`notification.outboxJobs`); Excel on the default backend at concurrency 1 ([notifications.md](notifications.md),
   architecture.md section 3). A new consumer that holds memory or a connection for long gets a backend of its own
   rather than raising the default's concurrency. **Target** B3: Excel on its own backend with a small and a large
   queue; **Pending owner decision** (owner item 7): one large Excel task per person at a time.
@@ -205,8 +213,10 @@ the tree").
 - **Retry (Now)**: process follow-up actions 3 attempts, 30 s doubling (`server/process/lifecycle.ts:110`); notification
   Deliveries 3 attempts 15 s apart, unknown outcomes not retried (`server/config/notification.ts:12`).
 - **Sweeps (Now)**: schedules run every minute on one process per tick, each in batches of `SWEEP_BATCH` 500
-  (`server/approval/service.ts:74`, `server/assignment/service.ts:43`), one transaction per item. **Target** B5: loop
-  batches until done within 40 s, notices through the outbox, partial indexes on the due columns.
+  (`server/approval/service.ts:82`, `server/assignment/service.ts:51`), one transaction per item. Notices they make go
+  through the outbox (approval reminders, every work change); the notice outbox sweep (`erp2.notices`) requeues rows
+  older than 3 minutes without a live lease, 500 per pass. **Target** B5: loop batches until done within 40 s, partial
+  indexes on the due columns.
 - **Event loop (Now)**: long loops yield (`yieldToEventLoop`, `server/excel/service.ts:2822`) and write progress at
   most every 700 ms (`:73`). A loop over a growing set must yield and must not hold the whole set in memory.
 - **Excel (Now)**: a task runs as the person who started it, through `DocumentService` with the same scope and audit,
@@ -221,18 +231,18 @@ A cache in process memory is allowed only when one of these holds: it checks a v
 on every use, the data is immutable, or its TTL is short and the staleness it allows is acceptable and written down.
 The process that writes clears its own entry at once. Permissions are never cached by TTL (perf-database.md section 7).
 
-| Cache (Now)                      | Freshness                                | Where                                            |
-| -------------------------------- | ---------------------------------------- | ------------------------------------------------ |
-| Organisation tree                | `version` read once per request          | `server/organization/service.ts:235-243`         |
-| User directory                   | stamp query once per request             | `server/users/directory.ts:57,116-120`           |
-| Numbering patterns               | 30 s, cleared by the writer              | `server/numbering/service.ts:69`                 |
-| Notification settings            | 5 s, cleared by the writer               | `server/notification-settings/service.ts:71,335` |
-| API key names in the audit trail | 5 min                                    | `server/audit/service.ts:290`                    |
-| Audit filter modules             | 60 s                                     | `server/routes/audit.ts:175`                     |
-| Approval flow versions           | none needed: rows never change           | `server/approval/service.ts:309`                 |
-| Process parameter versions       | none needed: rows never change           | `server/process/parameters.ts:76`                |
-| Per-request memo                 | one request (`AsyncLocalStorage`)        | `server/telemetry/request-store.ts:23`           |
-| Core caching (sessions)          | memory LRU, 2 000 entries, 5 min default | `server/config/caching.ts:9-17`                  |
+| Cache (Now)                      | Freshness                                 | Where                                            |
+| -------------------------------- | ----------------------------------------- | ------------------------------------------------ |
+| Organisation tree                | `version` once per request or transaction | `server/organization/service.ts:235-275`         |
+| User directory                   | counter row by key once per request       | `server/users/directory.ts:64-72,142-155`        |
+| Numbering patterns               | 30 s, cleared by the writer               | `server/numbering/service.ts:69`                 |
+| Notification settings            | 5 s, cleared by the writer                | `server/notification-settings/service.ts:71,335` |
+| API key names in the audit trail | 5 min                                     | `server/audit/service.ts:290`                    |
+| Audit filter modules             | 60 s                                      | `server/routes/audit.ts:175`                     |
+| Approval flow versions           | none needed: rows never change            | `server/approval/service.ts:309`                 |
+| Process parameter versions       | none needed: rows never change            | `server/process/parameters.ts:76`                |
+| Per-request memo                 | one request (`AsyncLocalStorage`)         | `server/telemetry/request-store.ts:23`           |
+| Core caching (sessions)          | memory LRU, 2 000 entries, 5 min default  | `server/config/caching.ts:9-17`                  |
 
 - Use `memoizePerRequest` for values several checks of one request need; it never outlives the request.
 - **Cross-process invalidation**: **Target** D8, a Redis Pub/Sub channel (`cacheInvalidationToken`) that keeps each TTL
@@ -250,7 +260,8 @@ The process that writes clears its own entry at once. Permissions are never cach
   ([migrations](../skills/nocobase-app-development/references/migrations.md)). A migration applied while older processes
   still run must be backward compatible (add first, remove later); **Target** D10 runs `pnpm nocobase db apply` once
   before restarting processes. Raw DDL from another process needs a server restart ([database.md](database.md)).
-- **Indexes (Now)**: as in section 4, plus a catalog's unique `code` and the registry's unique `(type, number)`
+- **Indexes (Now)**: as in section 4 (including `(created_at, id)` on every document table), plus a catalog's unique
+  `code` and the registry's unique `(type, number)`
   ([documents.md](documents.md)). **Target** (B5): partial indexes for the sweep queries, in a new migration.
 - **Scope columns (Now)**: five `|id|` text lists per document table with PostgreSQL trigram GIN indexes; only
   `chain.recompute` writes `scopeUsers` and `scopeUnits` ([documents.md](documents.md)).
@@ -258,8 +269,8 @@ The process that writes clears its own entry at once. Permissions are never cach
   (`server/config/snowflake.ts:11`) and only 0–31 exist (`@nocobase/snowflake`). Two processes with the same worker
   collide. Until **Target** D3 (Redis lease), every concurrently running process needs its own `SNOWFLAKE_WORKER_ID` in
   0–31.
-- **Pool (Now)**: knex default, at most 10 connections per process, shared by requests, Deliveries (8), Excel, sweeps
-  and global search (#3). **Target** D6: web 10, background 14, acquire 10 s. A new consumer that holds a connection
+- **Pool (Now)**: knex default, at most 10 connections per process, shared by requests, Deliveries (8), notice outbox
+  jobs (2, on their own backend `noticeOutbox`; each one query at a time), Excel, sweeps and global search (#3). **Target** D6: web 10, background 14, acquire 10 s. A new consumer that holds a connection
   counts against this pool; say how many it holds.
 - **PgBouncer compatibility (Now, keep it)**: the code runs behind PgBouncer in transaction mode (**Target** D7, tier
   3), as checked in perf-multiprocess.md section 3. Keep it so: only `SET LOCAL` inside a transaction (as
@@ -281,8 +292,9 @@ The process that writes clears its own entry at once. Permissions are never cach
   owner accepted item 8 on 2026-11-23: queued Excel tasks poll every 5 s), P3.
 - **Notices (Now)**: a notifier sends one notice per recipient and event, its key the notification's idempotency key
   ([approval.md](approval.md), "Notices and the sweep"), checks the switches of System settings › Thông báo just before
-  building, and splits by person so one failure stays one person's ([notifications.md](notifications.md)). New scenarios
-  register as [notification-templates.md](notification-templates.md) says. Large groups: section 5.
+  building, and splits by person so one failure stays one person's ([notifications.md](notifications.md)). It runs in a
+  notice outbox job, never in the request (section 5). New scenarios register as
+  [notification-templates.md](notification-templates.md) says.
 
 ## 10. Files
 
@@ -332,19 +344,13 @@ The process that writes clears its own entry at once. Permissions are never cach
 
 Do not copy these patterns; each has a Target or is reported here for the coordinator.
 
-- Group notices are queued inside the clicking person's request through `afterCommit`
-  (`server/approval/service.ts:1757`, `server/assignment/service.ts:565`): 2 500 people take 36 s (#1, Target B1).
-  Assignment and mention notices are lost if the process dies after COMMIT (`server/assignment/service.ts:566`,
-  `server/record-page/comments.ts:255,360`);
-  the approval resend can loop forever on an idempotency conflict (Target B1a).
 - Sessions, verification values and Better Auth's rate counter live in per-process memory; every process uses snowflake
   worker 0 (the worker id has 5 bits, 0 to 31) (#2, D1, D3).
 - One default pool of 10 serves everything (#3, D6); Excel runs one task at a time per process (#4, B3).
 - Global search runs every type at once with `Promise.all` (`server/documents/global-search.ts:170`), its 500 ms
   clock starting before a connection is taken (#5, B4).
-- The whole organisation tree is reread inside transactions (`server/assignment/service.ts:1007,1172,1266`,
-  `server/providers/organization.ts:120`) (#7, Target 3a); the user directory holds the whole user table and runs a
-  full-table stamp per request (#8, Target 4).
+- The user directory holds the whole user table in each process's memory (#8); its stamp is a counter row raised by
+  triggers on PostgreSQL and SQLite (`erpCacheStamps`), but another dialect still runs the full-table aggregate.
 - Export reads every matching id into one array (`server/documents/service.ts:986`) (#9, Target 5).
 - Two rate limiters count per process (section 7, D9); sweeps handle 500 items per minute (B5).
 - Domain modules importing constants from `server/providers/` (section 3).
