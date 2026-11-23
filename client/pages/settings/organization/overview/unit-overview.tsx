@@ -315,12 +315,16 @@ function Lead({
   const toSeats = () =>
     onGo({ tab: 'members', position: 'lead', subtree: false });
   const person = (who: OverviewPerson, note?: ReactNode) => (
-    <span key={who.id} className='inline-flex min-w-0 items-center gap-1.5'>
+    // A name is never cut: it wraps, and the badge and job title move to the next line when the column is narrow.
+    <span
+      key={who.id}
+      className='inline-flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5'
+    >
       <PersonAvatar id={who.id} name={who.name} size={24} decorative />
       <button
         type='button'
         data-slot='record-link'
-        className='min-w-0 truncate text-sm hover:underline'
+        className='min-w-0 text-left text-sm break-words hover:underline'
         onClick={() => onPerson(who.id)}
       >
         {who.name}

@@ -8,9 +8,11 @@ tabs) imports them only through `chart/index.ts` and `overview/index.ts`.
 ## The whole-tree chart (`chart/`)
 
 - `OrgChart` stands in for the detail pane while the URL says `v=chart`. It reads `q` (search) and `hl` (`noHead` |
-  `empty`) from `params` and writes them through `go`. A search typed in the chart or a highlight pressed there writes
-  `q`, `hl` and the selected unit `u` in **one** `go` call: two URL writes in one event lose the first. `onSelect` is
-  only for a box picked by hand and for ↑ ↓; never route the first search hit through it.
+  `empty`) from `params` and writes them through `go`, both in **one** `go` call: two URL writes in one event lose the
+  first. A search, a highlight and ↑ ↓ only outline the result and move the view to it (`reveal`); they never select
+  it, so the unit picked before stays selected and "back to the selected unit" returns to it. Only tapping a box or
+  Enter in the search box selects (`goTo`, then `onSelect`); Enter pressed before the debounce ran selects the first
+  match of what is typed.
 - The chart searches what was typed at once and keeps a local copy of `q`/`hl`; a value arriving through the URL (the
   tree's search, a link) replaces it. Keep that, or the first result waits for a router navigation.
 - Pure rules live in `chart/model.ts` (marks, search index without accents, targets, path) and `chart/layout.ts` (box

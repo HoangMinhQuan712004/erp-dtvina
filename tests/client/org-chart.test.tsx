@@ -1,5 +1,5 @@
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -104,9 +104,16 @@ async function render() {
       fetch: answerApi(() => new Response(null, { status: 404 })),
     },
   );
-  await screen.findByRole('region', { name: 'Whole-tree chart' });
+  await screen.findByRole('region', { name: 'Whole-tree chart' }, SLOW);
   return { onGo, onSelect, onOpen };
 }
+
+/**
+ * Waits on a condition, never a fixed time, and long enough for a loaded machine. A slow machine may also pause long
+ * enough between two typed letters for the 150ms debounce to apply a partial search, so a wait names the final text.
+ */
+const SLOW = { timeout: 5000 };
+const status = () => screen.getByRole('status').textContent;
 
 function phone(matches: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -142,38 +149,42 @@ describe('OrgChart', () => {
     ).toBeTruthy();
   });
 
-  it('finds a unit without accents, selects the first and writes search and unit in one go', async () => {
+  it('finds a unit without accents and moves to it, selecting it only on Enter', async () => {
     phone(false);
     const user = userEvent.setup();
-    const { onGo } = await render();
+    const { onGo, onSelect } = await render();
     await user.type(
       screen.getByRole('searchbox', { name: 'Find a unit on the chart' }),
       'giao nhan',
     );
     // "Phòng Giao nhận cũ" is archived and not shown, so two match.
-    expect((await screen.findByRole('status')).textContent).toMatch(
-      /^1 of 2 units matching/u,
+    await waitFor(
+      () => expect(status()).toMatch(/^1 of 2 units matching/u),
+      SLOW,
     );
-    expect(onGo).toHaveBeenLastCalledWith({ q: 'giao nhan', u: 'north' });
+    // The search goes to its first match but the unit picked before stays selected.
+    expect(onGo).toHaveBeenLastCalledWith({ q: 'giao nhan' });
+    expect(onSelect).not.toHaveBeenCalled();
+    await user.keyboard('{ArrowDown}');
+    expect(status()).toMatch(/^2 of 2 /u);
+    expect(onSelect).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
+    expect(onSelect).toHaveBeenCalledWith('south');
   });
 
-  it('steps through a highlight with ↑ ↓, each step selecting its unit', async () => {
+  it('steps through a highlight with ↑ ↓ without changing the selection', async () => {
     phone(false);
     const user = userEvent.setup();
     const { onGo, onSelect } = await render();
     await user.click(screen.getByRole('button', { name: /^No head\s*3$/u }));
-    // The root is already selected, so the first hit writes only the highlight.
     expect(onGo).toHaveBeenLastCalledWith({ hl: 'noHead', q: null });
-    expect(screen.getByRole('status').textContent).toMatch(
-      /^1 of 3 units without a head/u,
-    );
+    expect(status()).toMatch(/^1 of 3 units without a head/u);
     await user.click(screen.getByRole('button', { name: 'Next result' }));
-    expect(onSelect).toHaveBeenLastCalledWith('sales');
     await user.click(screen.getByRole('button', { name: 'Next result' }));
-    expect(onSelect).toHaveBeenLastCalledWith('south');
+    expect(status()).toMatch(/^3 of 3 /u);
     await user.click(screen.getByRole('button', { name: 'Previous result' }));
-    expect(onSelect).toHaveBeenLastCalledWith('sales');
-    expect(screen.getByRole('status').textContent).toMatch(/^2 of 3 /u);
+    expect(status()).toMatch(/^2 of 3 /u);
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it('reads the tree level by level on a phone and opens a unit from it', async () => {
@@ -203,8 +214,9 @@ describe('OrgChart', () => {
       screen.getByRole('searchbox', { name: 'Find a unit on the chart' }),
       'mien nam',
     );
-    expect((await screen.findByText('1 matching unit')).textContent).toBe(
-      '1 matching unit',
+    await waitFor(
+      () => expect(screen.getByText('1 matching unit')).toBeTruthy(),
+      SLOW,
     );
     expect(
       screen.getByRole('button', { name: /Tổ Giao nhận Miền Nam/u }),

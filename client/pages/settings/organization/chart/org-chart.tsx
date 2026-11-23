@@ -202,6 +202,19 @@ export function OrgChart({
     [tree],
   );
 
+  /** Bring a unit into view without selecting it: open the way to it and move there (the list goes to its level). */
+  const reveal = useCallback(
+    (id: string) => {
+      if (asList) {
+        setDrillAt(tree.byId.get(id)?.parentId ?? id);
+        return;
+      }
+      openChain(id);
+      centerOn(id);
+    },
+    [asList, centerOn, openChain, tree],
+  );
+
   /** Go to a unit on the chart: open the way to it, select it, show its card and bring it into view. */
   const goTo = useCallback(
     (id: string) => {
@@ -233,9 +246,9 @@ export function OrgChart({
     }
   }
 
-  // A new search or highlight goes to its first result. Typed here or pressed here, it also selects that unit (an
-  // event, so the page may be told); arriving through the URL (the tree's search, a link), it only opens the way and
-  // moves the view there, which is all a render may do.
+  // A new search or highlight goes to its first result: it opens the way and moves the view there, outlining it. It
+  // never selects it: the unit picked before stays selected (and "back to the selected unit" returns to it) until a
+  // box is tapped or Enter is pressed in the search box.
   const [focusedKey, setFocusedKey] = useState(() =>
     targets.kind ? '' : targetKey,
   );
@@ -251,8 +264,8 @@ export function OrgChart({
     }
   }
   /**
-   * A search typed here or a highlight pressed here: search at once, go to the first result and select it, and write
-   * it all to the URL in one `go` (`q`, `hl` and `u` together: two URL writes in one event would lose the first).
+   * A search typed here or a highlight pressed here: search at once, move to the first result, and write `q` and `hl`
+   * to the URL in one `go` (two URL writes in one event would lose the first). The selection does not change.
    */
   const lead = (
     value: string,
@@ -272,16 +285,7 @@ export function OrgChart({
       q: typed || null,
     };
     const first = next.kind ? next.ids[0] : undefined;
-    if (first && asList) setDrillAt(tree.byId.get(first)?.parentId ?? first);
-    else if (first) {
-      openChain(first);
-      setCardOpen(true);
-      centerOn(first);
-      if (first !== selectedId) {
-        setSelection((state) => ({ ...state, pending: first }));
-        urlPatch.u = first;
-      }
-    }
+    if (first) reveal(first);
     go(urlPatch);
   };
 
@@ -292,9 +296,9 @@ export function OrgChart({
       const next = (hit + by + total) % total;
       setHitState({ key: targetKey, at: next });
       const id = targets.ids[next];
-      if (id) goTo(id);
+      if (id) reveal(id);
     },
-    [goTo, hit, targetKey, targets],
+    [hit, reveal, targetKey, targets],
   );
 
   const toggle = useCallback(
@@ -312,15 +316,17 @@ export function OrgChart({
   );
 
   const openLevels = (levels: number) => {
+    // The unit the view last went to (a search or highlight result, else the selected unit) stays in view.
+    const anchor = center && tree.byId.has(center.id) ? center.id : focusId;
     const next = openToLevel(shown, levels);
-    if (focusId) for (const id of chainAbove(tree.byId, focusId)) next.add(id);
+    if (anchor) for (const id of chainAbove(tree.byId, anchor)) next.add(id);
     setOpen(next);
-    if (!focusId) return;
-    // The unit in view stays where it is on screen, as when one branch folds: sliding to it through a wide-open
-    // chart mounts every box the view passes, the slowest part of "open everything" on a slow device.
-    const box = layout.byId.get(focusId);
-    if (box) setKeepStill({ id: focusId, x: box.x, y: box.y });
-    else centerOn(focusId);
+    if (!anchor) return;
+    // It stays where it is on screen, as when one branch folds: sliding to it through a wide-open chart mounts every
+    // box the view passes, the slowest part of "open everything" on a slow device.
+    const box = layout.byId.get(anchor);
+    if (box) setKeepStill({ id: anchor, x: box.x, y: box.y });
+    else centerOn(anchor);
   };
 
   const pick = useCallback(
@@ -364,10 +370,21 @@ export function OrgChart({
     selectedId && cardOpen ? (all.byId.get(selectedId) ?? null) : null;
   const what = targets.kind ? t(`orgChart.chart.what.${targets.kind}`) : '';
 
+  // ↓ ↑ move between the results; Enter selects the one in view.
   const onSearchKeys = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'ArrowDown' || event.key === 'Enter') {
+    if (event.key === 'Enter') {
       event.preventDefault();
-      step(event.key === 'Enter' && event.shiftKey ? -1 : 1);
+      // Pressed before the search box's debounce ran: select the first match of what is typed now.
+      const typed =
+        event.target instanceof HTMLInputElement ? event.target.value : search;
+      const id =
+        typed.trim() && typed !== search
+          ? chartTargets(order, tree.byId, index, typed, mark).ids[0]
+          : targets.ids[hit];
+      if (id) goTo(id);
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      step(1);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       step(-1);

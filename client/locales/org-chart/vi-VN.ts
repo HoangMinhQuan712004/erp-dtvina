@@ -141,7 +141,7 @@ const orgChart = {
     noIssues: 'Không có việc cần xử lý trong nhánh này.',
     onChart: 'Tô nổi trên sơ đồ: {{issue}}',
     onChartShort: 'Tô nổi trên sơ đồ',
-    disabled: 'Đã khoá',
+    disabled: 'Đã tắt',
     lead: 'Người phụ trách',
     inMembers: 'Xem ở Thành viên',
     notMember: 'không là thành viên',
@@ -165,7 +165,7 @@ const orgChart = {
     noDispatcher: 'Nhận việc kiểu Điều phối nhưng không có ai điều phối',
     noReceiver: 'Có bước gửi việc về nhưng không có ai nhận',
     archivedSteps: 'Đơn vị đã lưu trữ vẫn có bước gửi việc về',
-    disabledMembers: 'Tài khoản đã khoá vẫn là thành viên',
+    disabledMembers: 'Tài khoản đã tắt vẫn là thành viên',
     noUnit: 'Người chưa có đơn vị',
   },
 };

@@ -107,7 +107,7 @@ test('1440: pick, fold in place, search, highlight and open everything', async (
   await card.getByRole('button', { name: 'Thành viên' }).click();
   await expect(page.getByTestId('opened')).toHaveText(`${PROVINCE} members`);
 
-  // A search goes to its first match, outlines it, and ↓ walks on.
+  // A search goes to its first match and outlines it, leaving the selection; Enter selects it.
   const search = page
     .getByRole('searchbox')
     .or(page.getByPlaceholder(/Tìm đơn vị/u));
@@ -117,6 +117,10 @@ test('1440: pick, fold in place, search, highlight and open everything', async (
   const current = page.locator('[data-current]');
   await expect(current).toHaveCount(1);
   await expect(current).toBeInViewport();
+  await expect(page).toHaveURL(/u=root\.u7\.u8(&|$)/u);
+  await search.first().press('Enter');
+  await expect(page).not.toHaveURL(/u=root\.u7\.u8(&|$)/u);
+  await expect(card).toContainText('Chi nhánh tỉnh số 25');
   await search.first().fill('');
 
   // The highlight dims the others, ↓ moves to the next and keeps it in view.
@@ -130,13 +134,18 @@ test('1440: pick, fold in place, search, highlight and open everything', async (
   await expect(highlight).toHaveText(/^2\/\d+/u);
   await expect(page.locator('[data-current]')).toBeInViewport();
   await shot(page, 'chart-1440-highlight');
+  // ↓ moved the view, not the selection.
+  await expect(page.locator('[data-selected]')).not.toBeInViewport();
+  const reached = await page
+    .locator('[data-current]')
+    .getAttribute('data-unit');
   await page.getByRole('button', { name: /^Chưa có trưởng \d+$/u }).click();
 
   // Open everything; only the boxes in view are in the page, so the count stays near a screenful.
   await page.getByRole('button', { name: 'Mở, thu gọn' }).click();
   await page.getByRole('menuitem', { name: 'Mở hết' }).click();
-  // The view stays on the selected unit.
-  await expect(page.locator('[data-selected]')).toBeInViewport();
+  // The view stays on the unit it last went to.
+  await expect(page.locator(`[data-unit="${reached}"]`)).toBeInViewport();
   expect(await page.locator('.react-flow__node').count()).toBeLessThan(150);
   await page.getByRole('button', { name: 'Vừa khung' }).click();
   await page.waitForTimeout(400);
