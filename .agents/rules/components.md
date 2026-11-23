@@ -170,9 +170,15 @@ user: System settings → Vai trò). `ListDetail` puts the list in a 240px aside
 sheet below that (from the left on tablets, from the bottom on phones); `listHidden` gives the detail the whole width.
 `ListPane`/`ListRow` (one 40px line: 24px tile, name, one figure with its meaning in a tooltip; ↑↓ move between rows),
 `DetailHeader` (sticky; when the list is not beside it the title becomes the outline button that opens the list),
-`DetailTabs`, `TabToolbar` (the search shrinks before the end button wraps; on a phone search and end share a line), `TabBody`, `SaveBar`, `SegmentedFilter` (shadcn `toggle-group`, one button per value with
+`DetailTabs` (at most five tabs), `TabToolbar` (the search shrinks before the end button wraps; on a phone search and end share a line), `TabBody`, `SaveBar`, `SegmentedFilter` (shadcn `toggle-group`, one button per value with
 its count; joined from 768px, separate buttons that wrap on a phone), `InfoTip`, `EmptyLine`, the skeletons and `DetailDrawer`. "/" focuses the search of the detail pane first,
-then the list's, so every search box inside uses `shortcut={false}`. `DataTableFilterButton` and
+then the list's, so every search box inside uses `shortcut={false}`. Optional parts, all off by default so Vai trò and
+Người dùng are unchanged (organization-ui.md mục 9, 2026-11-24): `ListDetail resizableList` (a dragged or ←/→ edge,
+240–440px, the width kept per browser under its `storageKey`), `ListPane actions` (a ⋯ menu of the whole list),
+`below` (a line under the head that does not scroll) and a `create` that is `disabled` with its reason; `DetailHeader
+actions` (record buttons such as "Sơ đồ"), `pager` (‹ › to the neighbouring records) and a back button 44px under
+touch; `TabToolbar title` (the tab's heading in the search's place, so on a phone it shares the line with the main
+button). `DataTableFilterButton` and
 `DataTableConditionFilter` take `compact` for an icon-only Lọc button with a count dot, as in a list pane.
 
 ## Command palette and search highlight (phase 6l)

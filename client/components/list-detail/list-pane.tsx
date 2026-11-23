@@ -59,14 +59,18 @@ function onRowKeys(event: KeyboardEvent<HTMLElement>) {
 }
 
 /**
- * The list side (mục 4, `ListPane`): a head with the search, the Filter button and the create button (an icon +), the
- * rows, then special entries after a rule. The rows and the foot scroll together; the head stays.
+ * The list side (mục 4, `ListPane`): a head with the search, the Filter button, an optional ⋯ menu of the whole list
+ * (`actions`, such as "Mở hết" of a tree) and the create button (an icon +), then whatever stands under the head
+ * (`below`, such as "3/12 khớp ↑ ↓"), the rows, then special entries after a rule. The rows and the foot scroll
+ * together; the head stays.
  */
 export function ListPane({
   label,
   search,
   filter,
+  actions,
   create,
+  below,
   footer,
   children,
 }: {
@@ -75,8 +79,21 @@ export function ListPane({
   readonly search: PaneSearch;
   /** The Filter button, shown beside the search. */
   readonly filter?: ReactNode;
-  /** The create button; left out when the viewer may not create. */
-  readonly create?: { readonly label: string; readonly onClick: () => void };
+  /** A menu of the whole list (a ⋯ button), after the Filter button. */
+  readonly actions?: ReactNode;
+  /**
+   * The create button; left out when the viewer may not create, or `disabled` to keep it in place (a reader of a
+   * page where creating needs another permission).
+   */
+  readonly create?: {
+    readonly label: string;
+    readonly onClick: () => void;
+    readonly disabled?: boolean;
+    /** Why it is off, as its tooltip. */
+    readonly disabledReason?: string;
+  };
+  /** A line under the head that does not scroll with the rows. */
+  readonly below?: ReactNode;
   /** Special entries under the rows, after a rule (such as "Theo module" and "Lịch sử chung"). */
   readonly footer?: ReactNode;
   /** `ListRow`s, or a line saying nothing matched. */
@@ -87,18 +104,25 @@ export function ListPane({
       <div className='flex shrink-0 flex-wrap items-center gap-1.5 p-3 pb-2'>
         <PaneSearchBox search={search} />
         {filter}
+        {actions}
         {create ? (
           <Button
             size='icon-sm'
             className='size-8'
             aria-label={create.label}
-            title={create.label}
+            title={
+              create.disabled && create.disabledReason
+                ? create.disabledReason
+                : create.label
+            }
+            disabled={create.disabled}
             onClick={create.onClick}
           >
             <Plus />
           </Button>
         ) : null}
       </div>
+      {below ? <div className='shrink-0 px-3 pb-2'>{below}</div> : null}
       <nav
         aria-label={label}
         className='min-h-0 flex-1 overflow-y-auto px-2 pb-3'

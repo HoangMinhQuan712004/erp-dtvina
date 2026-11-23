@@ -19,15 +19,20 @@ import { PaneSearchBox, type PaneSearch } from './list-pane.js';
  * The tab's toolbar (mục 4, `TabToolbar`), 52px, never scrolling: the search (at most 240px, shrinking first),
  * filters as grouped buttons with counts, a gap, a view switch if any, and the tab's main button on the right. On a
  * phone the search and the end share the first line and the filters go under them. A main button that does not fit
- * beside the filters becomes an icon with a tooltip (the Recipients tab below 1280px) rather than wrap alone.
+ * beside the filters becomes an icon with a tooltip (the Recipients tab below 1280px) rather than wrap alone. A tab
+ * with no search may name itself with `title`, which takes the search's place, so on a phone the title and the main
+ * button share the first line instead of the title dropping under the button.
  */
 export function TabToolbar({
   search,
+  title,
   children,
   end,
   className,
 }: {
   readonly search?: PaneSearch;
+  /** The tab's heading where the search would be; ignored when there is a search. */
+  readonly title?: ReactNode;
   /** Filters, after the search. */
   readonly children?: ReactNode;
   /** The view switch and the tab's main button, at the right end. */
@@ -49,6 +54,10 @@ export function TabToolbar({
           search={search}
           className='grow basis-40 md:max-w-60 md:basis-32'
         />
+      ) : title ? (
+        <h3 className='min-w-0 flex-1 truncate text-sm font-semibold'>
+          {title}
+        </h3>
       ) : null}
       {children ? (
         <div className='flex max-w-full min-w-0 flex-wrap items-center gap-2 max-md:order-1 max-md:basis-full'>

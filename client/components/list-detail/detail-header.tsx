@@ -18,6 +18,8 @@ export function DetailHeader({
   title,
   badge,
   description,
+  actions,
+  pager,
   menu,
   switchLabel,
   back,
@@ -27,6 +29,10 @@ export function DetailHeader({
   readonly title: string;
   readonly badge?: ReactNode;
   readonly description?: ReactNode;
+  /** Buttons of the record before the pager and the menu, such as "Sơ đồ" or "Khôi phục". */
+  readonly actions?: ReactNode;
+  /** The ‹ › buttons that step to the previous and next record of the list, before the menu. */
+  readonly pager?: ReactNode;
   /** The ⋯ menu (`RowActions`). */
   readonly menu?: ReactNode;
   /** The switcher's accessible name, such as "Chọn vai trò khác". */
@@ -44,7 +50,7 @@ export function DetailHeader({
           <Button
             variant='ghost'
             size='icon-sm'
-            className='-ml-1 shrink-0'
+            className='-ml-1 shrink-0 pointer-coarse:size-11'
             aria-label={back.label}
             title={back.label}
             onClick={back.onClick}
@@ -87,7 +93,17 @@ export function DetailHeader({
             </p>
           ) : null}
         </div>
-        {menu ? <div className='shrink-0'>{menu}</div> : null}
+        {actions || pager || menu ? (
+          <div className='flex shrink-0 items-center gap-1'>
+            {actions}
+            {pager ? (
+              <div data-slot='detail-pager' className='flex items-center'>
+                {pager}
+              </div>
+            ) : null}
+            {menu}
+          </div>
+        ) : null}
       </div>
       {tabs ? (
         <div className='mt-2 -mb-px'>{tabs}</div>
@@ -99,7 +115,7 @@ export function DetailHeader({
 }
 
 /**
- * The record's tabs (mục 4, `DetailTabs`): at most four, a count only on a tab that is a list ("Người nhận 13"),
+ * The record's tabs (mục 4, `DetailTabs`): at most five, a count only on a tab that is a list ("Người nhận 13"),
  * scrolling sideways on a phone. The caller keeps the tab in the address.
  */
 export function DetailTabs({

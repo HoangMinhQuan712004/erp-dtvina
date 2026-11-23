@@ -297,4 +297,125 @@ describe('list and detail pattern', () => {
     expect(strip()).toHaveClass('flex-wrap');
     expect(strip()).not.toHaveAttribute('data-scroll-x');
   });
+
+  it('without the optional parts the inline list keeps its fixed width and nothing extra shows', async () => {
+    screenWidth(1440);
+    await renderWithApp(<Workspace />, { namespace, namespaces });
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Roles' })).toHaveClass(
+      'w-60',
+    );
+    expect(
+      document.querySelector('[data-slot="detail-pager"]'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('a resizable list drags within its bounds from the keyboard and keeps the width for the next visit', async () => {
+    screenWidth(1440);
+    window.localStorage.removeItem('list-detail:test.tree');
+    const user = userEvent.setup();
+    const tree = (
+      <ListDetail
+        listLabel='Units'
+        resizableList={{ storageKey: 'test.tree', label: 'Tree width' }}
+        list={
+          <ListPane
+            label='Units'
+            search={{ value: '', onSearch: () => {}, label: 'Search units' }}
+            actions={
+              <button type='button' aria-label='Tree menu'>
+                ⋯
+              </button>
+            }
+            create={{
+              label: 'New unit',
+              onClick: () => {},
+              disabled: true,
+              disabledReason: 'View only',
+            }}
+            below={<span>3/12 match</span>}
+          >
+            <ListRow
+              tile={null}
+              label='Head office'
+              active
+              onSelect={() => {}}
+            />
+          </ListPane>
+        }
+      >
+        <DetailPane label='Head office'>
+          <DetailHeader
+            tile={null}
+            title='Head office'
+            switchLabel='Pick another unit'
+            back={{ label: 'Back', onClick: () => {} }}
+            actions={<button type='button'>Chart</button>}
+            pager={<button type='button'>Next</button>}
+          />
+          <TabToolbar title='Units' end={<button type='button'>Add</button>} />
+        </DetailPane>
+      </ListDetail>
+    );
+    const { unmount } = await renderWithApp(tree, { namespace, namespaces });
+    const handle = screen.getByRole('separator', { name: 'Tree width' });
+    const aside = screen.getByRole('complementary', { name: 'Units' });
+    expect(handle).toHaveAttribute('aria-valuenow', '272');
+    expect(aside).toHaveStyle({ width: '272px' });
+    handle.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(handle).toHaveAttribute('aria-valuenow', '288');
+    await user.keyboard('{End}');
+    expect(handle).toHaveAttribute('aria-valuenow', '440');
+    await user.keyboard('{ArrowRight}');
+    expect(handle).toHaveAttribute('aria-valuenow', '440');
+    await user.keyboard('{Home}{ArrowLeft}');
+    expect(handle).toHaveAttribute('aria-valuenow', '240');
+    await user.keyboard('{ArrowRight}{ArrowRight}');
+    expect(aside).toHaveStyle({ width: '272px' });
+    await user.keyboard('{End}{ArrowLeft}');
+    expect(handle).toHaveAttribute('aria-valuenow', '424');
+    // The list's menu and the line under its head; a create button kept in place but off, its reason as the title.
+    expect(screen.getByRole('button', { name: 'Tree menu' })).toBeVisible();
+    expect(screen.getByText('3/12 match')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'New unit' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'New unit' })).toHaveAttribute(
+      'title',
+      'View only',
+    );
+    // The header's own buttons, the pager slot, the 44px back button under touch; the toolbar's title.
+    expect(
+      document.querySelector('[data-slot="detail-pager"]'),
+    ).toHaveTextContent('Next');
+    expect(screen.getByRole('button', { name: 'Chart' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveClass(
+      'pointer-coarse:size-11',
+    );
+    expect(screen.getByRole('heading', { name: 'Units' })).toBeVisible();
+    unmount();
+
+    // A new visit starts from the kept width.
+    await renderWithApp(tree, { namespace, namespaces });
+    expect(
+      screen.getByRole('separator', { name: 'Tree width' }),
+    ).toHaveAttribute('aria-valuenow', '424');
+    window.localStorage.removeItem('list-detail:test.tree');
+  });
+
+  it('accepts five tabs', async () => {
+    screenWidth(1440);
+    await renderWithApp(
+      <DetailTabs
+        label='Unit'
+        value='a'
+        onChange={() => {}}
+        tabs={['a', 'b', 'c', 'd', 'e'].map((value) => ({
+          value,
+          label: value.toUpperCase(),
+        }))}
+      />,
+      { namespace, namespaces },
+    );
+    expect(screen.getAllByRole('tab')).toHaveLength(5);
+  });
 });

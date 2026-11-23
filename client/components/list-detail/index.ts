@@ -13,7 +13,7 @@ export {
   type ListDetailState,
   type ListDetailWidth,
 } from './layout.js';
-export { DetailPane, ListDetail } from './list-detail.js';
+export { DetailPane, ListDetail, type ResizableList } from './list-detail.js';
 export {
   ListNoMatch,
   ListPane,
