@@ -57,6 +57,8 @@ const STATUS: Record<
   ROLE_PROTECTED: 'PERMISSION_DENIED',
   UNITS_NOT_ALLOWED: 'INVALID_ARGUMENT',
   NOT_ASSIGNED: 'NOT_FOUND',
+  ASSIGNMENTS_CHANGED: 'ABORTED',
+  PROTECTED_ACCOUNT: 'PERMISSION_DENIED',
 };
 
 async function translate<T>(work: () => Promise<T>): Promise<T> {
@@ -192,12 +194,14 @@ const SaveRole = z
     matrix: Matrix,
   })
   .strict();
+// Each field left out keeps what the role has (a tab never writes back what it read earlier).
 const Assignments = z
   .object({
-    users: z.array(z.string().min(1).max(64)).max(5000),
-    units: z.array(z.string().min(1).max(64)).max(1000),
-    heads: z.boolean(),
-    deputies: z.boolean(),
+    users: z.array(z.string().min(1).max(64)).max(5000).optional(),
+    units: z.array(z.string().min(1).max(64)).max(1000).optional(),
+    heads: z.boolean().optional(),
+    deputies: z.boolean().optional(),
+    expectedRevision: z.string().min(1).max(64).optional(),
   })
   .strict();
 const UserRolesChange = z
@@ -473,6 +477,8 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags: ['Permissions'],
         summary: 'Replace the people, units and positions holding a role',
+        description:
+          'Each of `users`, `units`, `heads`, `deputies` replaces that kind of holder; a field left out keeps what the role has now, so send only what the screen changed. `expectedRevision` (the `revision` of `GET …/assignments`) answers 409 `ASSIGNMENTS_CHANGED` when the holders changed since. People kept keep their "tại đơn vị" units; people removed lose them (the trail row names them); people added hold the role at every unit. 403 `ROLE_PROTECTED` for a role that skips every check unless a system administrator; 403 `PROTECTED_ACCOUNT` when adding or removing a system administrator without being one; 400 `UNIT_NOT_FOUND`, 404 `USER_NOT_FOUND`. Every holder change leaves a trail row. Sets a state, so no `Idempotency-Key`.',
         operationId: 'setErpRoleAssignments',
         responses: { '200': dataResponse(Any), ...errors },
       }),
@@ -523,7 +529,7 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         summary:
           'Give a role to many people, take it from them, or change the units it is held at',
         description:
-          'Up to 500 in each list. An item of `add` is a user id, or `{userId, units}`: `units` (at most 50, empty for every unit) sets the units the role is held at ("tại đơn vị"), also for someone who already holds it; a plain id keeps what a holder has and gives a newcomer every unit. Units and positions holding the role stay. Each person added, removed or whose units change leaves one trail row naming them, in their history and the role\'s. Naturally idempotent: it sets a state, so no `Idempotency-Key`. 403 `ROLE_PROTECTED` when the role skips every check and the caller is not a system administrator; 400 `UNITS_NOT_ALLOWED` for units on such a role; 400 `UNIT_NOT_FOUND`, 404 `USER_NOT_FOUND`. Needs the Roles assign permission or `user:*` assign-role.',
+          'Up to 500 in each list. An item of `add` is a user id, or `{userId, units}`: `units` (at most 50, empty for every unit) sets the units the role is held at ("tại đơn vị"), also for someone who already holds it; a plain id keeps what a holder has and gives a newcomer every unit. Units and positions holding the role stay. Each person added, removed or whose units change leaves one trail row naming them, in their history and the role\'s. Naturally idempotent: it sets a state, so no `Idempotency-Key`. 403 `ROLE_PROTECTED` when the role skips every check and the caller is not a system administrator; 403 `PROTECTED_ACCOUNT` when a person changed is a system administrator and the caller is not (the account guard of `user:*` assign-role); 400 `UNITS_NOT_ALLOWED` for units on such a role; 400 `UNIT_NOT_FOUND`, 404 `USER_NOT_FOUND`. Needs the Roles assign permission or `user:*` assign-role.',
         operationId: 'changeErpRoleUsers',
         responses: { '200': dataResponse(Any), ...errors },
       }),
@@ -606,7 +612,7 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         tags: ['Permissions'],
         summary: 'Take a role given directly to one person',
         description:
-          'Its units go with it. Idempotent: a person who does not hold it directly answers the same shape with `assigned: false`. A role reaching them through a unit, a position or every signed-in person stays.',
+          'Its units go with it. Idempotent: a person who does not hold it directly answers the same shape with `assigned: false`. A role reaching them through a unit, a position or every signed-in person stays. Same refusals as `POST .../users` (`ROLE_PROTECTED`, `PROTECTED_ACCOUNT`).',
         operationId: 'removeErpRoleUser',
         responses: { '200': dataResponse(UserRoleUnitsSchema), ...errors },
       }),
@@ -629,7 +635,7 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         tags: ['Permissions'],
         summary: 'Who actually receives a role, one row per person, paged',
         description:
-          '"Ai thực sự nhận": each enabled person once, with every way they receive it in `via` (`direct` with `units` when held at units, `unit`, `head` and `deputy` with the units they hold, `everyone`), by name. `search` ignores accents and case. `total` is the number of people receiving the role.',
+          '"Ai thực sự nhận": each enabled person once, with every way they receive it in `via` (`direct` with `units` when held at units, `unit`, `head` and `deputy` with the units they hold, `everyone`), by name. `search` ignores accents and case. `email` is present, and searched, only for a caller who also holds `user:*` read. `total` is the number of people receiving the role.',
         operationId: 'listErpRoleRecipients',
         responses: { '200': dataResponse(Any), ...errors },
       }),
@@ -637,9 +643,14 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
       apiValidator('query', RecipientsQuery),
       async (context) => {
         const { key } = context.req.valid('param');
+        // Addresses only for those who may read accounts, as `GET /erp/permissions/users`: a role every signed-in
+        // person receives would otherwise list every address to anyone with the Roles view.
+        const withEmail = await authzOf(context)
+          .can({ resource: USERS, action: 'read' })
+          .catch(() => false);
         return context.json({
           data: await translate(() =>
-            service().recipients(key, context.req.valid('query')),
+            service().recipients(key, context.req.valid('query'), withEmail),
           ),
         });
       },

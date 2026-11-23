@@ -74,33 +74,50 @@ What the Users and Phân quyền pages call beyond the plugins' own routes. Why 
 
 ## Roles (`settings:authorization.permission-sets`)
 
-| Method and path                                             | Needs                           | Notes                                                                                                                                                                                                 |
-| ----------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /erp/permissions/roles`                                | read                            | each role: `assignments` (rows: people, units, positions, everyone) and `recipientCount` (distinct enabled people who receive it), `unitScoped`, `unrestricted`                                       |
-| `POST /erp/permissions/roles`                               | create                          | key follows the shared code rule (`server/shared/codes.ts`): 400 `INVALID_ROLE_KEY` with `metadata.characters`; 409 `ROLE_EXISTS` ignoring case; `copyFrom` copies the matrix, rebound to the new key |
-| `DELETE /erp/permissions/roles/:key?removeAssignments=true` | delete + assign                 | revokes every assignment (trail row each), drops its unit limits and deletes, one transaction; without the flag a held role answers 400 `ROLE_IN_USE`                                                 |
-| `GET /erp/permissions/roles/:key/assignments`               | read                            | `{users: [{id, name, disabled, units: UnitRef[]}], units, heads, deputies, everyone, recipients: RoleRecipient[] (≤200), recipientCount, unitScoped, unrestricted}`                                   |
-| `PUT /erp/permissions/roles/:key/assignments`               | assign                          | `{users, units, heads, deputies}`; people kept keep their units, people removed lose them (trail row carries them)                                                                                    |
-| `POST /erp/permissions/roles/:key/users`                    | assign, or `user:*` assign-role | `{add?, remove?}` (≤500 each); an `add` item is a user id or `{userId, units?}` (≤50 units, `[]` = every unit). A plain id keeps a holder's units. Answers the assignments                            |
-| `GET /erp/permissions/roles/:key/users/:userId`             | read, or `user:*` read          | `UserRoleUnits` `{role, userId, assigned, units: UnitRef[]}`                                                                                                                                          |
-| `PUT /erp/permissions/roles/:key/users/:userId`             | assign, or `user:*` assign-role | `{units}` (≤50, `[]` = every unit); gives the role first when the person lacks it; answers `UserRoleUnits`                                                                                            |
-| `DELETE /erp/permissions/roles/:key/users/:userId`          | assign, or `user:*` assign-role | takes the direct assignment and its units; idempotent, answers `UserRoleUnits` with `assigned: false`                                                                                                 |
-| `GET /erp/permissions/roles/:key/recipients`                | read                            | `?search&page&pageSize(≤200, default 50)` → `{items: [RoleRecipient & {email}], total, page, pageSize}`, sorted by name (with `search`: the directory's match order)                                  |
-| `GET /erp/permissions/roles/:key/everyone`                  | read                            | `{enabled, recipientCount, editable}`; `editable` only for a system administrator on a role that does not skip checks                                                                                 |
-| `PUT /erp/permissions/roles/:key/everyone`                  | assign + system administrator   | `{enabled}`; anyone else, or a role that skips checks: 403 `ROLE_PROTECTED`; one trail row on the role                                                                                                |
-| `GET /erp/permissions/units/:unitId/roles`                  | `settings:org.units` read       | `{held: [{key, title, tone, everyone}], assignable}`; `assignable` is `[]` unless the caller has `user:*` assign-role; no unit-side writes (removed 2026-11-23)                                       |
-| `GET /erp/permissions/users/:userId/effective`              | read                            | each role: `via` (`direct` carries `units` when held at units) and `unitLimit: UnitRef[] \| null` (null: not limited in effect)                                                                       |
-| `GET /erp/permissions/users/:userId/check?number=`          | read                            | an `erp.unit` reason adds `at: [{role, units: UnitRef[]}]` for the roles held at units                                                                                                                |
-| `GET /erp/permissions/compare?keys=a,b`                     | read                            | 2 to 4 keys; without `keys` every visible role                                                                                                                                                        |
-| `GET /erp/permissions/catalog`                              | read                            | adds `userAccounts: {resource: {type:'user', id:'*'}, actions:[{name, highRisk}]}` for the matrix's "Người dùng" section (F18); saved as an ordinary `admin` matrix item                              |
-| `GET /erp/permissions/log?role=`                            | log read or Roles read          | includes direct assignments to people (linked through `auditLinks`)                                                                                                                                   |
+| Method and path                                             | Needs                           | Notes                                                                                                                                                                                                                                                                            |
+| ----------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /erp/permissions/roles`                                | read                            | each role: `assignments` (rows: people, units, positions, everyone) and `recipientCount` (distinct enabled people who receive it), `unitScoped`, `unrestricted`                                                                                                                  |
+| `POST /erp/permissions/roles`                               | create                          | key follows the shared code rule (`server/shared/codes.ts`): 400 `INVALID_ROLE_KEY` with `metadata.characters`; 409 `ROLE_EXISTS` ignoring case; `copyFrom` copies the matrix, rebound to the new key                                                                            |
+| `DELETE /erp/permissions/roles/:key?removeAssignments=true` | delete + assign                 | revokes every assignment (trail row each), drops its unit limits and deletes, one transaction; without the flag a held role answers 400 `ROLE_IN_USE`                                                                                                                            |
+| `GET /erp/permissions/roles/:key/assignments`               | read                            | `{users: [{id, name, disabled, units: UnitRef[]}], units, heads, deputies, everyone, recipients: RoleRecipient[] (≤200), recipientCount, unitScoped, unrestricted, revision}`                                                                                                    |
+| `PUT /erp/permissions/roles/:key/assignments`               | assign                          | `{users?, units?, heads?, deputies?, expectedRevision?}`: each field sent replaces that kind of holder, each left out stays as it is; see "Replacing holders" below                                                                                                              |
+| `POST /erp/permissions/roles/:key/users`                    | assign, or `user:*` assign-role | `{add?, remove?}` (≤500 each); an `add` item is a user id or `{userId, units?}` (≤50 units, `[]` = every unit). A plain id keeps a holder's units. Answers the assignments                                                                                                       |
+| `GET /erp/permissions/roles/:key/users/:userId`             | read, or `user:*` read          | `UserRoleUnits` `{role, userId, assigned, units: UnitRef[]}`                                                                                                                                                                                                                     |
+| `PUT /erp/permissions/roles/:key/users/:userId`             | assign, or `user:*` assign-role | `{units}` (≤50, `[]` = every unit); gives the role first when the person lacks it; answers `UserRoleUnits`                                                                                                                                                                       |
+| `DELETE /erp/permissions/roles/:key/users/:userId`          | assign, or `user:*` assign-role | takes the direct assignment and its units; idempotent, answers `UserRoleUnits` with `assigned: false`                                                                                                                                                                            |
+| `GET /erp/permissions/roles/:key/recipients`                | read                            | `?search&page&pageSize(≤200, default 50)` → `{items: [RoleRecipient & {email?}], total, page, pageSize}`, by name (with `search`: the directory's match order). `email` is present, and searched, only for a caller with `user:*` read; otherwise the search matches names alone |
+| `GET /erp/permissions/roles/:key/everyone`                  | read                            | `{enabled, recipientCount, editable}`; `editable` only for a system administrator on a role that does not skip checks                                                                                                                                                            |
+| `PUT /erp/permissions/roles/:key/everyone`                  | assign + system administrator   | `{enabled}`; anyone else, or a role that skips checks: 403 `ROLE_PROTECTED`; one trail row on the role                                                                                                                                                                           |
+| `GET /erp/permissions/units/:unitId/roles`                  | `settings:org.units` read       | `{held: [{key, title, tone, everyone}], assignable}`; `assignable` is `[]` unless the caller has `user:*` assign-role; no unit-side writes (removed 2026-11-23)                                                                                                                  |
+| `GET /erp/permissions/users/:userId/effective`              | read                            | each role: `via` (`direct` carries `units` when held at units) and `unitLimit: UnitRef[] \| null` (null: not limited in effect)                                                                                                                                                  |
+| `GET /erp/permissions/users/:userId/check?number=`          | read                            | an `erp.unit` reason adds `at: [{role, units: UnitRef[]}]` for the roles held at units                                                                                                                                                                                           |
+| `GET /erp/permissions/compare?keys=a,b`                     | read                            | 2 to 4 keys; without `keys` every visible role                                                                                                                                                                                                                                   |
+| `GET /erp/permissions/catalog`                              | read                            | adds `userAccounts: {resource: {type:'user', id:'*'}, actions:[{name, highRisk}]}` for the matrix's "Người dùng" section (F18); saved as an ordinary `admin` matrix item                                                                                                         |
+| `GET /erp/permissions/log?role=`                            | log read or Roles read          | includes direct assignments to people (linked through `auditLinks`)                                                                                                                                                                                                              |
 
 Shapes: `UnitRef = {id, title, active}` (`active` false for a unit turned off or under one); `RoleRecipient = {userId,
 name, via: AssignmentVia[]}`; `AssignmentVia` is `{kind:'direct', units?}`, `{kind:'unit', unitId, unitTitle}`,
 `{kind:'head'|'deputy', units}` or `{kind:'everyone'}`, always in that order. Recipients and counts are enabled
 accounts only. Errors: 400 `UNIT_NOT_FOUND`, 400 `UNITS_NOT_ALLOWED` (units on a role that skips checks), 403
-`ROLE_PROTECTED` (giving or taking a role that skips checks without being a system administrator), 404 `USER_NOT_FOUND`
-/ `ROLE_NOT_FOUND`. The state-setting writes are idempotent without an `Idempotency-Key`, as the other permission routes.
+`ROLE_PROTECTED` (giving or taking a role that skips checks without being a system administrator), 403
+`PROTECTED_ACCOUNT` (adding, removing or changing the units of a system administrator without being one, on every route
+above that changes a person: the `assign-role` account guard of `server/users/account-guard.ts`), 409
+`ASSIGNMENTS_CHANGED`, 404 `USER_NOT_FOUND` / `ROLE_NOT_FOUND`. The state-setting writes are idempotent without an
+`Idempotency-Key`, as the other permission routes.
+
+### Replacing holders (`PUT …/assignments`, final contract 2026-11-23)
+
+- Body `{users?: string[] (≤5000), units?: string[] (≤1000), heads?: boolean, deputies?: boolean, expectedRevision?:
+string}`. A field sent replaces that kind of holder; a field left out keeps what the role has now. Send only what the
+  screen changed: toggling "Mọi trưởng" sends `{heads}` alone and never writes back a list of people read earlier.
+- `revision` of `GET …/assignments` (and of every answer that returns the assignments) is a digest of the people,
+  units, head and deputy rows, whoever changed them (this page or the plugin's own routes). Sent back as
+  `expectedRevision`, a change since answers 409 `ASSIGNMENTS_CHANGED`; reload and reapply. Without it the write applies
+  to the holders as they are when it runs.
+- People kept keep their "tại đơn vị" units, whether sent or not; a person removed loses them (the trail row names
+  them); a person added holds the role at every unit (set units with `PUT …/users/:userId`). "Mọi người đã đăng nhập"
+  is never touched here.
+- Answer: the assignments, with the new `revision`.
 
 ## Roles held at units ("tại đơn vị", access-redesign.md Mô hình 1)
 
@@ -120,6 +137,20 @@ accounts only. Errors: 400 `UNIT_NOT_FOUND`, 400 `UNITS_NOT_ALLOWED` (units on a
   its rows.
 - Giving or taking a role that skips checks (`protection.unrestricted`, e.g. `root`) needs a system administrator, on
   every route that changes holders.
+- One rule for the list, the profile and the check: limits apply to a document action only where its "Cùng đơn vị"
+  names a role (`params.role`), and they are the limits of the role named. The resolver reads it from the selection;
+  `check` reads the same with `unitScopeRoleOf`, and a role's `unitLimit` is shown only when every "Cùng đơn vị" of it
+  names itself (`unitScopesNameRole`). Grants saved through the plugin's own `POST`/`PATCH
+/api/authorization/permissionSets` (same `settings:authorization.permission-sets` permission) carry plain `erp.unit`:
+  unlimited everywhere until this page saves the role or writes units for it. A rename there leaves the old key in
+  `params.role` and in `erpRoleUnitLimits`; both then count as nothing (unlimited), never as another role.
+- Concurrency: every change of a role's holders or units runs in one transaction that first takes the role's lock
+  (`lockRole`: `SELECT … FOR UPDATE` on the plugin's Permission Set row; SQLite has one writer) and reads what it
+  changes after that, so two saves of one person's units write one after the other.
+- Writing the first units of a role whose grants name no role rewrites the grants (`bindRole`), a new plugin revision
+  with the same matrix. `erpRoleRebinds` (migration `202611231600_create_role_rebinds`) keeps the revision it replaced,
+  and `saveRole` accepts a matrix draft opened from that revision while nothing else changed since; any later save is
+  a real change and conflicts as usual.
 
 Role tone: `POST /erp/permissions/roles` and `PUT /erp/permissions/roles/:key` take `tone`, one of the ten identity
 tones (`DOCUMENT_IDENTITY_TONES`) or null for the tone hashed from the key; anything else answers 400. It is stored in
@@ -196,6 +227,7 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
 (10 000 people timing), `tests/database/admin-review-migration.test.ts`, `tests/server/permission-trail-routes.test.ts`,
 `tests/server/authorization-assignment-safety.test.ts`, `tests/server/user-invitations.test.ts`,
 `tests/client/user-invitations.test.tsx`, `tests/server/role-units.test.ts`,
-`tests/database/role-unit-limits-migration.test.ts`, `tests/client/permissions-page.test.tsx` (Người nhận: units,
+`tests/database/role-unit-limits-migration.test.ts`, `tests/database/role-rebinds-migration.test.ts`,
+`tests/client/permissions-page.test.tsx` (Người nhận: units,
 undo, everyone, recipients; matrix columns), `tests/client/person-roles.test.tsx`, `tests/client/user-drawer.test.tsx`
 (create form without roles), `tests/client/settings-record-drawers.test.tsx` (the redirect route).

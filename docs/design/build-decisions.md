@@ -2715,3 +2715,27 @@ Phần server của [access-redesign.md](access-redesign.md). Không sửa plugi
 - **Bước nhận việc của một đơn vị**: `GET /api/work/units/:unitId/steps`, các bước đang bật có người nhận cố định là
   đơn vị đó. Bước chọn đơn vị theo luật không liệt kê được trước nên không có.
 - **Không có xuất nhập Excel phân quyền** trong app, nên không có gì để thêm cột đơn vị. Khi làm tính năng đó thì thêm.
+
+### Sửa sau rà soát độc lập (2026-11-23)
+
+- **Thay người giữ vai trò không ghi lại dữ liệu cũ.** `PUT …/assignments` chỉ thay loại người giữ nào được gửi
+  (`users`, `units`, `heads`, `deputies`); trường không gửi giữ nguyên. Thêm `revision` vào câu trả lời và
+  `expectedRevision` tuỳ chọn, đổi rồi thì 409 `ASSIGNMENTS_CHANGED`. `revision` là băm của các dòng gán, không phải
+  revision của plugin, để việc gán qua route của plugin cũng làm nó đổi. Người đang giữ vai trò tại đơn vị giữ nguyên
+  đơn vị dù có được gửi lại hay không. Người bị gỡ rồi được gán lại thì bắt đầu ở mọi đơn vị, vì đơn vị đi cùng lượt
+  gán đã bị thu hồi; tab cũ không còn gán lại được ai nữa vì nó không gửi `users` khi chỉ đổi trưởng, phó.
+- **Email trong "Ai thực sự nhận"** chỉ trả và chỉ tìm theo khi người gọi có `user:*` read. Không có quyền đó thì ô tìm
+  chỉ khớp tên, để không dò được email bằng cách tìm.
+- **Chốt tài khoản quản trị hệ thống** của `assign-role` áp cho mọi route của trang Vai trò đổi người giữ hay đơn vị:
+  chỉ quản trị hệ thống thêm, gỡ, đổi đơn vị của một quản trị hệ thống (`PROTECTED_ACCOUNT`).
+- **Danh sách, hồ sơ và Kiểm tra một chứng từ cùng một luật**: giới hạn chỉ áp ở thao tác mà "Cùng đơn vị" có ghi tên
+  vai trò, và là giới hạn của vai trò được ghi. Plugin còn hai đường lưu quyền (`POST`/`PATCH
+/api/authorization/permissionSets`) không biết tên vai trò; quyền lưu qua đó không giới hạn ở cả ba chỗ.
+- **Ghi đơn vị đồng thời**: mọi thay đổi người giữ, đơn vị của một vai trò khoá dòng vai trò của plugin trước rồi mới
+  đọc, nên hai lần ghi cùng lúc chạy nối tiếp, không trùng khoá chính. Đã chạy test trên cả SQLite và Postgres.
+- **Không báo xung đột giả cho nháp ma trận.** Lần ghi đơn vị đầu có thể phải gắn tên vai trò vào quyền, làm plugin tạo
+  revision mới mà ma trận không đổi. Bảng `erpRoleRebinds` ghi revision bị thay; lưu ma trận từ đúng revision đó, khi
+  sau đó không có gì khác đổi, vẫn được nhận.
+- **Việc nền và giới hạn theo đơn vị**: không việc nền nào gọi phạm vi "Cùng đơn vị" theo từng người với số lần lớn.
+  Xuất, nhập Excel chạy trong một vùng nhớ theo việc nên đọc giới hạn một lần mỗi việc. Thông báo nhắc tên trong bình
+  luận kiểm từng người được nhắc ngay trong request, tốn 1–2 câu cho mỗi người được nhắc.

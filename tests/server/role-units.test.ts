@@ -906,3 +906,360 @@ test('every new route needs a session and its permission', async ({
     (await json<{ data: { assigned: boolean } }>(removed)).data.assigned,
   ).toBe(false);
 });
+
+/** A role made through the page's API, saved with `matrix`, and its revision after. */
+async function makeRole(session: Session, key: string, scope = 'erp.unit') {
+  const created = await json<{ data: { revision: string } }>(
+    await session.fetch(
+      '/erp/permissions/roles',
+      send({ key, title: `Vai trò ${key}` }),
+    ),
+  );
+  const saved = await session.fetch(
+    `/erp/permissions/roles/${key}`,
+    send(
+      { expectedRevision: created.data.revision, matrix: unitMatrix(scope) },
+      'PUT',
+    ),
+  );
+  expect(saved.status).toBe(200);
+  return (await json<{ data: { revision: string } }>(saved)).data.revision;
+}
+
+/** The role's grants saved through the authorization plugin's own API, with "Cùng đơn vị" naming no role. */
+async function savePlain(app: Application, key: string) {
+  const sets = app.container.resolve(authorizationToken).permissionSets;
+  const set = (await sets.get(key))!;
+  const plain = JSON.parse(
+    JSON.stringify(set.grants).replaceAll(
+      `{"type":"recordAccess","key":"erp.unit","params":{"role":"${key}"}}`,
+      '"erp.unit"',
+    ),
+  ) as never;
+  await sets.update(
+    key,
+    { key, title: set.title, grants: plain },
+    set.revision,
+  );
+  expect(JSON.stringify((await sets.get(key))!.grants)).not.toContain(
+    '"params"',
+  );
+}
+
+test('replacing holders keeps every kind left out, and refuses a stale read with expectedRevision', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { as, ids } = await world(app, testApp, database);
+  await setUnits(as.quan!, 'acct', ids.lan!, ['pa']);
+  await setUnits(as.quan!, 'acct', ids.binh!, ['pb']);
+  type Read = {
+    data: {
+      revision: string;
+      heads: boolean;
+      users: { id: string; units: { id: string }[] }[];
+    };
+  };
+  const stale = (
+    await json<Read>(
+      await as.quan!.fetch('/erp/permissions/roles/acct/assignments'),
+    )
+  ).data;
+  // Someone else takes the role from Bình meanwhile.
+  expect(
+    (
+      await as.quan!.fetch(
+        `/erp/permissions/roles/acct/users/${ids.binh}`,
+        send(undefined, 'DELETE'),
+      )
+    ).status,
+  ).toBe(200);
+  // The stale tab turns on "Mọi trưởng" alone: Bình is not given the role back, Lan keeps Phòng A.
+  const heads = await as.quan!.fetch(
+    '/erp/permissions/roles/acct/assignments',
+    send({ heads: true }, 'PUT'),
+  );
+  expect(heads.status).toBe(200);
+  const after = (await json<Read>(heads)).data;
+  expect(after.heads).toBe(true);
+  expect(
+    after.users.map((user) => [user.id, user.units.map((unit) => unit.id)]),
+  ).toEqual([[ids.lan, ['pa']]]);
+  expect(after.revision).not.toBe(stale.revision);
+  // With the revision it read, the stale tab is refused instead.
+  const refused = await as.quan!.fetch(
+    '/erp/permissions/roles/acct/assignments',
+    send({ heads: false, expectedRevision: stale.revision }, 'PUT'),
+  );
+  expect(refused.status).toBe(409);
+  expect(
+    (await json<{ error: { reason: string } }>(refused)).error.reason,
+  ).toBe('ASSIGNMENTS_CHANGED');
+  // A plain id of someone who holds it at units keeps the units.
+  const kept = await as.quan!.fetch(
+    '/erp/permissions/roles/acct/assignments',
+    send(
+      {
+        users: [ids.lan!],
+        heads: false,
+        expectedRevision: after.revision,
+      },
+      'PUT',
+    ),
+  );
+  expect(kept.status).toBe(200);
+  expect((await json<Read>(kept)).data.users[0]!.units).toEqual([
+    { id: 'pa', title: 'Phòng A', active: true },
+  ]);
+});
+
+test('only a system administrator changes the roles of a system administrator, on every role route', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { admin, as, ids } = await world(app, testApp, database);
+  const root = await app.container
+    .resolve(authorizationToken)
+    .permissionSets.listAssignments('root');
+  const adminId = root.find((row) => row.subject.type === 'user')!.subject.id;
+  const reason = async (response: Response) => {
+    expect(response.status).toBe(403);
+    return (await json<{ error: { reason: string } }>(response)).error.reason;
+  };
+  expect(
+    await reason(
+      await as.quan!.fetch(
+        '/erp/permissions/roles/acct/users',
+        send({ add: [adminId] }),
+      ),
+    ),
+  ).toBe('PROTECTED_ACCOUNT');
+  expect(
+    await reason(
+      await as.quan!.fetch(
+        `/erp/permissions/roles/acct/users/${adminId}`,
+        send({ units: ['pa'] }, 'PUT'),
+      ),
+    ),
+  ).toBe('PROTECTED_ACCOUNT');
+  expect(
+    await reason(
+      await as.quan!.fetch(
+        '/erp/permissions/roles/acct/assignments',
+        send({ users: [ids.lan!, adminId] }, 'PUT'),
+      ),
+    ),
+  ).toBe('PROTECTED_ACCOUNT');
+  // Given by a system administrator, it is not taken by anyone else either.
+  expect(
+    (
+      await admin.fetch(
+        `/erp/permissions/roles/acct/users/${adminId}`,
+        send({ units: [] }, 'PUT'),
+      )
+    ).status,
+  ).toBe(200);
+  expect(
+    await reason(
+      await as.quan!.fetch(
+        `/erp/permissions/roles/acct/users/${adminId}`,
+        send(undefined, 'DELETE'),
+      ),
+    ),
+  ).toBe('PROTECTED_ACCOUNT');
+  expect(
+    await reason(
+      await as.quan!.fetch(
+        '/erp/permissions/roles/acct/assignments',
+        send({ users: [ids.lan!] }, 'PUT'),
+      ),
+    ),
+  ).toBe('PROTECTED_ACCOUNT');
+  expect(
+    (
+      await admin.fetch(
+        `/erp/permissions/roles/acct/users/${adminId}`,
+        send(undefined, 'DELETE'),
+      )
+    ).status,
+  ).toBe(200);
+});
+
+test('a "Cùng đơn vị" saved through the plugin names no role: lists, the profile and the check all count it unlimited', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { as, ids, docs } = await world(app, testApp, database);
+  await makeRole(as.quan!, 'acctPlain');
+  await setUnits(as.quan!, 'acctPlain', ids.lan!, ['pa']);
+  // Saved again through the plugin's PATCH /api/authorization/permissionSets/:key, which knows nothing of roles.
+  await savePlain(app, 'acctPlain');
+  // The resolver applies no limit to it: Lan, in Phòng A and Phòng B, sees Phòng B again.
+  expect(await visible(as.lan!)).toEqual(idsOf(docs, 'pa', 'pa1', 'pb'));
+  const effective = await json<{
+    data: {
+      roles: {
+        key: string;
+        via: { kind: string; units?: unknown[] }[];
+        unitLimit: unknown;
+      }[];
+    };
+  }>(await as.quan!.fetch(`/erp/permissions/users/${ids.lan}/effective`));
+  const plain = effective.data.roles.find((role) => role.key === 'acctPlain')!;
+  expect(plain.unitLimit).toBeNull();
+  expect(plain.via[0]!.units).toHaveLength(1);
+  const check = await json<{
+    data: { view: { allowed: boolean; reasons: unknown[] } };
+  }>(
+    await as.quan!.fetch(`/erp/permissions/users/${ids.lan}/check?number=B-PB`),
+  );
+  expect(check.data.view.allowed).toBe(true);
+  expect(check.data.view.reasons[0]).toMatchObject({
+    scope: 'erp.unit',
+    roles: ['acctPlain'],
+    unitId: 'pb',
+    at: [],
+  });
+  expect(
+    (
+      await as.quan!.fetch(
+        '/erp/permissions/roles/acctPlain?removeAssignments=true',
+        send(undefined, 'DELETE'),
+      )
+    ).status,
+  ).toBe(204);
+  expect(await visible(as.lan!)).toEqual(idsOf(docs, 'pa', 'pa1'));
+});
+
+test("saving one person's units at once from two tabs writes one after the other, never a server error", async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { as, ids } = await world(app, testApp, database);
+  const answers = await Promise.all(
+    [['pa'], ['pc'], ['pa', 'pc'], ['pb']].map((units) =>
+      as.quan!.fetch(
+        `/erp/permissions/roles/acct/users/${ids.binh}`,
+        send({ units }, 'PUT'),
+      ),
+    ),
+  );
+  expect(answers.map((response) => response.status)).toEqual([
+    200, 200, 200, 200,
+  ]);
+  const rows = await database
+    .connection()
+    .query.selectFrom('erpRoleUnitLimits')
+    .select(['unitId'])
+    .where('permissionSet', '=', 'acct')
+    .where('userId', '=', ids.binh!)
+    .execute<{ unitId: string }>();
+  expect(rows.length).toBeGreaterThan(0);
+  expect(
+    (
+      await as.quan!.fetch(
+        `/erp/permissions/roles/acct/users/${ids.binh}`,
+        send(undefined, 'DELETE'),
+      )
+    ).status,
+  ).toBe(200);
+});
+
+test('a matrix draft opened before the first units still saves; a real change meanwhile still conflicts', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { as, ids } = await world(app, testApp, database);
+  await makeRole(as.quan!, 'acctDraft');
+  await savePlain(app, 'acctDraft');
+  const opened = (
+    await json<{ data: { revision: string } }>(
+      await as.quan!.fetch('/erp/permissions/roles/acctDraft'),
+    )
+  ).data.revision;
+  // Writing the first units names the role in its grants: a new revision with the same matrix.
+  await setUnits(as.quan!, 'acctDraft', ids.binh!, ['pa']);
+  const named = await app.container
+    .resolve(authorizationToken)
+    .permissionSets.get('acctDraft');
+  expect(named!.revision).not.toBe(opened);
+  expect(JSON.stringify(named!.grants)).toContain('"role":"acctDraft"');
+  const save = (expectedRevision: string) =>
+    as.quan!.fetch(
+      '/erp/permissions/roles/acctDraft',
+      send({ expectedRevision, matrix: unitMatrix('erp.all') }, 'PUT'),
+    );
+  expect((await save(opened)).status).toBe(200);
+  // That save is a real change: the same draft revision now conflicts.
+  const conflict = await save(opened);
+  expect(conflict.status).toBe(409);
+  expect(
+    (await json<{ error: { reason: string } }>(conflict)).error.reason,
+  ).toBe('ROLE_CONFLICT');
+  expect(
+    (
+      await as.quan!.fetch(
+        '/erp/permissions/roles/acctDraft?removeAssignments=true',
+        send(undefined, 'DELETE'),
+      )
+    ).status,
+  ).toBe(204);
+  const rebinds = await database
+    .connection()
+    .query.selectFrom('erpRoleRebinds')
+    .select(['permissionSet'])
+    .where('permissionSet', '=', 'acctDraft')
+    .execute();
+  expect(rebinds).toEqual([]);
+});
+
+test('"Ai thực sự nhận" shows and searches addresses only to those who may read accounts', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { as, ids } = await world(app, testApp, database);
+  const authz = app.container.resolve(authorizationToken);
+  await authz.permissionSets.create({
+    key: 'rolesViewer',
+    grants: [
+      {
+        resource: { type: 'settings', id: 'authorization.permission-sets' },
+        actions: [{ action: 'read' }],
+      },
+    ] as never,
+  });
+  await authz.permissionSets.assign({
+    permissionSet: 'rolesViewer',
+    subject: { type: 'user', id: ids.oanh! },
+  });
+  type Page = {
+    data: { items: { userId: string; email?: string | null }[] };
+  };
+  const full = await json<Page>(
+    await as.quan!.fetch('/erp/permissions/roles/acct/recipients'),
+  );
+  const lan = full.data.items.find((item) => item.userId === ids.lan)!;
+  expect(lan.email).toMatch(/@example\.test$/u);
+  const viewer = await as.oanh!.fetch('/erp/permissions/roles/acct/recipients');
+  expect(viewer.status).toBe(200);
+  const items = (await json<Page>(viewer)).data.items;
+  expect(items.length).toBe(full.data.items.length);
+  expect(items.every((item) => !('email' in item))).toBe(true);
+  // Searching an address answers nothing to them, so it cannot be guessed either; the name still finds Lan.
+  const byAddress = await json<Page>(
+    await as.oanh!.fetch(
+      `/erp/permissions/roles/acct/recipients?search=${encodeURIComponent(lan.email!.split('@')[0]!)}`,
+    ),
+  );
+  expect(byAddress.data.items).toEqual([]);
+  const byName = await json<Page>(
+    await as.oanh!.fetch('/erp/permissions/roles/acct/recipients?search=lan'),
+  );
+  expect(byName.data.items.map((item) => item.userId)).toEqual([ids.lan]);
+});

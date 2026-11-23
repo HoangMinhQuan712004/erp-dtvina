@@ -13,6 +13,7 @@ import {
   PermissionAdminService,
   permissionAdminServiceToken,
 } from '../permissions/service.js';
+import { userAdminServiceToken } from '../users/admin.js';
 import { userDirectoryToken } from '../users/directory.js';
 import { appText } from './audit.js';
 
@@ -52,6 +53,10 @@ export default class PermissionsProvider extends ServiceProvider<Application> {
           () =>
             container.has(roleUnitLimitsToken)
               ? container.resolve(roleUnitLimitsToken)
+              : undefined,
+          () =>
+            container.has(userAdminServiceToken)
+              ? container.resolve(userAdminServiceToken)
               : undefined,
         ),
     );

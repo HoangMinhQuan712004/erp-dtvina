@@ -251,6 +251,20 @@ export class UserAdminService {
     return undefined;
   }
 
+  /**
+   * Of `userIds`, those whose roles `actor` may not change: the `assign-role` guard of `guardReason` for many people at
+   * once (one read of the administrators), for the role pages' own assignment routes.
+   */
+  async protectedAmong(
+    userIds: readonly string[],
+    actor: UserActor,
+    connection?: DatabaseConnection,
+  ): Promise<string[]> {
+    if (actor.unrestricted || !userIds.length) return [];
+    const administrators = await this.administrators(connection);
+    return [...new Set(userIds)].filter((id) => administrators.has(id));
+  }
+
   /** Throws the guard's refusal, if any. */
   async assertAllowed(
     action: UserAdminAction,

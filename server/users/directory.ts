@@ -50,6 +50,8 @@ export interface DirectoryMatch {
   readonly exclude?: ReadonlySet<string>;
   /** Only these ids (a role filter already resolved); empty matches nobody. */
   readonly within?: readonly string[];
+  /** Match the name alone, for a caller who may not see usernames and addresses (they would answer "is X's email …"). */
+  readonly nameOnly?: boolean;
 }
 
 const USER = 'user';
@@ -173,7 +175,12 @@ export class UserDirectory {
             (options.status === 'disabled') === person.disabled) &&
           (!within || within.has(person.id)) &&
           !options.exclude?.has(person.id) &&
-          words.every((word) => person.text.includes(word)),
+          words.every((word) =>
+            (options.nameOnly
+              ? normalizeSearch(person.name)
+              : person.text
+            ).includes(word),
+          ),
       )
       .sort(
         (a, b) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id),

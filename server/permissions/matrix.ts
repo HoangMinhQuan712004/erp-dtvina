@@ -110,6 +110,39 @@ function scopeValueFor(scope: DataScopeValue, role: string): unknown {
   return scope === DATA_SCOPES.unit ? unitScopeSelection(role) : scope;
 }
 
+/**
+ * The role a "Cùng đơn vị" of one document action names (`params.role`), exactly as the record access resolver reads
+ * it (server/documents/access.ts): its "tại đơn vị" limits apply to that action. Undefined when the action has no
+ * "Cùng đơn vị" or it names no role (saved through the authorization plugin's own routes): then no limit applies.
+ */
+export function unitScopeRoleOf(
+  grants: readonly StoredGrant[],
+  compositeId: string,
+  action: string,
+): string | undefined {
+  for (const grant of grants) {
+    if (!isDocumentGrant(grant) || grant.resource.id !== compositeId) continue;
+    for (const item of grant.actions) {
+      if (item.action !== action) continue;
+      const value = (
+        item.policy as { scopes?: Record<string, unknown> } | undefined
+      )?.scopes?.[RECORDS_SCOPE];
+      if (scopeKeyOf(value) !== DATA_SCOPES.unit) continue;
+      if (typeof value === 'object' && value)
+        return roleOfUnitScope((value as { params?: unknown }).params);
+    }
+  }
+  return undefined;
+}
+
+/** Whether every "Cùng đơn vị" of a role names `role`, so its "tại đơn vị" limits apply to all it sees by unit. */
+export function unitScopesNameRole(
+  grants: readonly StoredGrant[],
+  role: string,
+): boolean {
+  return !bindUnitScopes(grants, role).changed;
+}
+
 /** Whether any action of a role's document grants uses "Cùng đơn vị": only then can "tại đơn vị" change anything. */
 export function usesUnitScope(grants: readonly StoredGrant[]): boolean {
   return grants.some(

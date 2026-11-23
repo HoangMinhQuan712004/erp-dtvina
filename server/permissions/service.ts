@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
 import { createServiceToken } from '@nocobase/service-provider';
@@ -24,6 +25,7 @@ import {
 } from '../documents/registry.js';
 import {
   readRoleUnitLimits,
+  lockRole,
   removeRoleUnitLimits,
   writeRoleUnitLimits,
   type RoleUnitLimits,
@@ -43,6 +45,7 @@ import {
   type OrgSnapshot,
 } from '../organization/tree.js';
 import { ORG_SUBJECTS } from '../providers/organization.js';
+import type { UserAdminService } from '../users/admin.js';
 import type { UserDirectory } from '../users/directory.js';
 import {
   bindUnitScopes,
@@ -57,11 +60,18 @@ import {
   type GroupLevel,
   type RoleMatrix,
   type StoredGrant,
+  unitScopeRoleOf,
+  unitScopesNameRole,
   usesUnitScope,
 } from './matrix.js';
 
 /** Role descriptions live beside the plugin's Permission Sets (migration 202611211400). */
 export const ROLE_PROFILES = 'erpRoleProfiles';
+/**
+ * The last time writing units named a role in its "Cùng đơn vị" (`bindRole`): the revision replaced and the one made
+ * (migration 202611231600). One row per role.
+ */
+export const ROLE_REBINDS = 'erpRoleRebinds';
 /** The permission trail is every audit row whose action starts with this (permissions.md, mục 7). */
 export const PERMISSION_ACTION_PREFIX = 'permission.';
 
@@ -76,7 +86,9 @@ export type PermissionAdminErrorReason =
   | 'UNIT_NOT_FOUND'
   | 'DOC_NOT_FOUND'
   | 'UNITS_NOT_ALLOWED'
-  | 'NOT_ASSIGNED';
+  | 'NOT_ASSIGNED'
+  | 'ASSIGNMENTS_CHANGED'
+  | 'PROTECTED_ACCOUNT';
 
 export class PermissionAdminError extends Error {
   constructor(
@@ -235,6 +247,8 @@ export interface RoleAssignments {
   readonly unitScoped: boolean;
   /** Whether it skips authorization: only a system administrator gives or takes it. */
   readonly unrestricted: boolean;
+  /** The version of the holders `PUT …/assignments` writes; send it back as `expectedRevision`. */
+  readonly revision: string;
 }
 
 /** "Mọi người đã đăng nhập" of one role (access-redesign.md, Mô hình 2). */
@@ -254,11 +268,40 @@ export interface UserRoleUnits {
   readonly units: readonly UnitRef[];
 }
 
+/**
+ * A replacement of some of a role's holders (`PUT …/assignments`): each field left out keeps what the role has now, so
+ * a tab that changes "Mọi trưởng" never writes back a list of people it read earlier. `expectedRevision` (the
+ * `revision` of `GET …/assignments`) refuses the write with `ASSIGNMENTS_CHANGED` when the holders changed since.
+ */
 export interface AssignmentInput {
-  readonly users: readonly string[];
-  readonly units: readonly string[];
-  readonly heads: boolean;
-  readonly deputies: boolean;
+  readonly users?: readonly string[];
+  readonly units?: readonly string[];
+  readonly heads?: boolean;
+  readonly deputies?: boolean;
+  readonly expectedRevision?: string;
+}
+
+/**
+ * The version of a role's holders that `PUT …/assignments` writes (people, units, every head, every deputy): a digest of
+ * the rows, so any assignment or revocation, from here or from the plugin's own routes, changes it.
+ */
+function assignmentsRevision(
+  rows: readonly { subject: { type: string; id: string } }[],
+): string {
+  const managed = new Set<string>([
+    'user',
+    ORG_SUBJECTS.unit,
+    ORG_SUBJECTS.head,
+    ORG_SUBJECTS.deputy,
+  ]);
+  const lines = rows
+    .filter((row) => managed.has(row.subject.type))
+    .map((row) => `${row.subject.type}:${row.subject.id}`)
+    .sort();
+  return createHash('sha256')
+    .update(lines.join('\n'))
+    .digest('hex')
+    .slice(0, 16);
 }
 
 export interface EffectiveRole {
@@ -409,6 +452,9 @@ export class PermissionAdminService {
       undefined,
     /** Roles held "tại đơn vị" (server/organization/role-units.ts); absent in tests that build the service alone. */
     private readonly limits: () => RoleUnitLimits | undefined = () => undefined,
+    /** The account guards (`server/users/admin.ts`): only a system administrator changes an administrator's roles. */
+    private readonly accounts: () => UserAdminService | undefined = () =>
+      undefined,
   ) {}
 
   private get sets() {
@@ -802,7 +848,7 @@ export class PermissionAdminService {
             title: input.title ?? set.title,
             grants: grants as never,
           },
-          input.expectedRevision,
+          await this.revisionToCheck(tx, key, input.expectedRevision, set),
         );
         if (input.description !== undefined || input.tone !== undefined)
           await this.writeProfile(tx, key, {
@@ -941,6 +987,10 @@ export class PermissionAdminService {
         await bound.delete(key);
         await removeRoleUnitLimits(tx, { role: key });
         await tx.query
+          .deleteFrom(ROLE_REBINDS)
+          .where('permissionSet', '=', key)
+          .execute();
+        await tx.query
           .deleteFrom(ROLE_PROFILES)
           .where('key', '=', key)
           .execute();
@@ -1004,9 +1054,10 @@ export class PermissionAdminService {
   private async limitsOfRole(
     key: string,
     userIds?: readonly string[],
+    connection: DatabaseConnection = this.database.connection(),
   ): Promise<Map<string, string[]>> {
     const result = new Map<string, string[]>();
-    for (const row of await readRoleUnitLimits(this.database.connection(), {
+    for (const row of await readRoleUnitLimits(connection, {
       roles: [key],
       ...(userIds ? { userIds } : {}),
     }))
@@ -1097,18 +1148,22 @@ export class PermissionAdminService {
       recipientCount: recipients.length,
       unitScoped: usesUnitScope(set.grants),
       unrestricted: Boolean(this.sets.protection(key)?.unrestricted),
+      revision: assignmentsRevision(rows),
     };
   }
 
   /**
    * "Ai thực sự nhận", one page: each person receiving the role once, with every way they receive it, by name.
-   * `search` ignores accents and case. Enabled accounts only.
+   * `search` ignores accents and case, on the name, and on username and address too for a caller who may read
+   * accounts. Enabled accounts only.
    */
   async recipients(
     key: string,
     input: { search?: string; page?: number; pageSize?: number },
+    /** Whether the caller may read accounts (`user:*` read): only then are addresses shown and searched. */
+    withEmail = false,
   ): Promise<{
-    items: (RoleRecipient & { email: string | null })[];
+    items: (RoleRecipient & { email?: string | null })[];
     total: number;
     page: number;
     pageSize: number;
@@ -1127,10 +1182,13 @@ export class PermissionAdminService {
     );
     const directory = this.directory();
     const matched = directory
-      ? await directory.match(input.search, { within: [...via.keys()] })
+      ? await directory.match(input.search, {
+          within: [...via.keys()],
+          nameOnly: !withEmail,
+        })
       : undefined;
     const emails = new Map(
-      directory
+      directory && withEmail
         ? (await directory.people()).map((person) => [person.id, person.email])
         : [],
     );
@@ -1149,7 +1207,7 @@ export class PermissionAdminService {
         .map((userId) => ({
           userId,
           name: names.get(userId) ?? userId,
-          email: emails.get(userId) ?? null,
+          ...(withEmail ? { email: emails.get(userId) ?? null } : {}),
           via: via.get(userId)!,
         })),
       total: ordered.length,
@@ -1164,6 +1222,30 @@ export class PermissionAdminService {
       throw new PermissionAdminError(
         'ROLE_PROTECTED',
         `Only a system administrator gives or takes ${key}, which skips every permission check.`,
+      );
+  }
+
+  /**
+   * The account guard of "Gán vai trò" (`server/users/account-guard.ts`), on every route that changes a person's
+   * direct assignment or its units: a system administrator's roles are changed only by a system administrator.
+   */
+  private async assertMayChangePeople(
+    actor: PermissionActor,
+    userIds: readonly string[],
+    connection: DatabaseConnection,
+  ): Promise<void> {
+    const accounts = this.accounts();
+    if (!accounts || actor.unrestricted || !userIds.length) return;
+    const blocked = await accounts.protectedAmong(
+      userIds,
+      { id: actor.userId, unrestricted: false },
+      connection,
+    );
+    if (blocked.length)
+      throw new PermissionAdminError(
+        'PROTECTED_ACCOUNT',
+        `Only a system administrator changes the roles of ${blocked[0]}.`,
+        'users',
       );
   }
 
@@ -1238,15 +1320,15 @@ export class PermissionAdminService {
     const set = await this.setOf(key);
     const protection = this.sets.protection(key);
     const snapshot = await this.organization().snapshot();
-    for (const unitId of input.units)
+    for (const unitId of input.units ?? [])
       if (!snapshot.units.has(unitId))
         throw new PermissionAdminError(
           'UNIT_NOT_FOUND',
           `No unit ${unitId}.`,
           'units',
         );
-    const wantedUsers = [...new Set(input.users)];
-    if (wantedUsers.length) {
+    const wantedUsers = input.users ? [...new Set(input.users)] : undefined;
+    if (wantedUsers?.length) {
       const names = await this.names(wantedUsers);
       const missing = wantedUsers.filter((id) => !names.has(id));
       if (missing.length)
@@ -1256,15 +1338,6 @@ export class PermissionAdminService {
           'users',
         );
     }
-    const wanted = [
-      ...wantedUsers.map((id) => ({ type: 'user', id })),
-      ...[...new Set(input.units)].map((id) => ({
-        type: ORG_SUBJECTS.unit,
-        id,
-      })),
-      ...(input.heads ? [{ type: ORG_SUBJECTS.head, id: '*' }] : []),
-      ...(input.deputies ? [{ type: ORG_SUBJECTS.deputy, id: '*' }] : []),
-    ];
     const managed = new Set<string>([
       'user',
       ORG_SUBJECTS.unit,
@@ -1273,42 +1346,90 @@ export class PermissionAdminService {
     ]);
     const idOf = (subject: { type: string; id: string }) =>
       `${subject.type}:${subject.id}`;
-    const current = (await this.sets.listAssignments(key)).filter((row) =>
-      managed.has(row.subject.type),
-    );
-    const currentIds = new Set(current.map((row) => idOf(row.subject)));
-    const wantedIds = new Set(wanted.map(idOf));
-    const added = wanted.filter((subject) => !currentIds.has(idOf(subject)));
-    const removed = current.filter((row) => !wantedIds.has(idOf(row.subject)));
-    if (added.length || removed.length) this.assertMayChangeHolders(actor, key);
-    if (protection) {
-      if (added.length && !protection.allow.includes('assign'))
-        throw new PermissionAdminError(
-          'ROLE_PROTECTED',
-          `Role ${key} cannot be assigned here.`,
-        );
-      if (removed.length && !protection.allow.includes('revoke'))
-        throw new PermissionAdminError(
-          'ROLE_PROTECTED',
-          `Role ${key} cannot be revoked here.`,
-        );
-    }
     const label = titleText(set.title, key);
+    // Names for the trail, read before the transaction (SQLite has one connection): everyone who may be added or
+    // removed; someone given the role in between is named by id.
     const people = await this.names([
-      ...new Set(
-        [...added, ...removed.map((row) => row.subject)]
-          .filter((subject) => subject.type === 'user')
-          .map((subject) => subject.id),
-      ),
+      ...new Set([
+        ...(wantedUsers ?? []),
+        ...(await this.sets.listAssignments(key))
+          .filter((row) => row.subject.type === 'user')
+          .map((row) => row.subject.id),
+      ]),
     ]);
-    const removedUsers = removed
-      .filter((row) => row.subject.type === 'user')
-      .map((row) => row.subject.id);
-    const limits = await this.limitsOfRole(key, removedUsers);
-    const trail = this.trailOf(actor, key, label, snapshot, people);
+    const changed: { type: string; id: string }[] = [];
     try {
       await this.database.connection().transaction(async (tx) => {
+        // Read what is replaced after any other change of this role committed (server/organization/role-units.ts).
+        await lockRole(tx, key);
         const bound = this.sets.withTransaction(tx);
+        const all = await bound.listAssignments(key);
+        if (
+          input.expectedRevision !== undefined &&
+          input.expectedRevision !== assignmentsRevision(all)
+        )
+          throw new PermissionAdminError(
+            'ASSIGNMENTS_CHANGED',
+            `The holders of ${key} changed since they were read.`,
+          );
+        const current = all.filter((row) => managed.has(row.subject.type));
+        const kept = (type: string) =>
+          current
+            .filter((row) => row.subject.type === type)
+            .map((row) => row.subject);
+        // A field left out keeps what the role has: never written back from an older read.
+        const wanted = [
+          ...(wantedUsers
+            ? wantedUsers.map((id) => ({ type: 'user', id }))
+            : kept('user')),
+          ...(input.units
+            ? [...new Set(input.units)].map((id) => ({
+                type: ORG_SUBJECTS.unit,
+                id,
+              }))
+            : kept(ORG_SUBJECTS.unit)),
+          ...((input.heads ?? kept(ORG_SUBJECTS.head).length > 0)
+            ? [{ type: ORG_SUBJECTS.head, id: '*' }]
+            : []),
+          ...((input.deputies ?? kept(ORG_SUBJECTS.deputy).length > 0)
+            ? [{ type: ORG_SUBJECTS.deputy, id: '*' }]
+            : []),
+        ];
+        const currentIds = new Set(current.map((row) => idOf(row.subject)));
+        const wantedIds = new Set(wanted.map(idOf));
+        const added = wanted.filter(
+          (subject) => !currentIds.has(idOf(subject)),
+        );
+        const removed = current.filter(
+          (row) => !wantedIds.has(idOf(row.subject)),
+        );
+        if (!added.length && !removed.length) return;
+        this.assertMayChangeHolders(actor, key);
+        if (protection) {
+          if (added.length && !protection.allow.includes('assign'))
+            throw new PermissionAdminError(
+              'ROLE_PROTECTED',
+              `Role ${key} cannot be assigned here.`,
+            );
+          if (removed.length && !protection.allow.includes('revoke'))
+            throw new PermissionAdminError(
+              'ROLE_PROTECTED',
+              `Role ${key} cannot be revoked here.`,
+            );
+        }
+        const personIds = [
+          ...new Set(
+            [...added, ...removed.map((row) => row.subject)]
+              .filter((subject) => subject.type === 'user')
+              .map((subject) => subject.id),
+          ),
+        ];
+        await this.assertMayChangePeople(actor, personIds, tx);
+        const removedUsers = removed
+          .filter((row) => row.subject.type === 'user')
+          .map((row) => row.subject.id);
+        const limits = await this.limitsOfRole(key, removedUsers, tx);
+        const trail = this.trailOf(actor, key, label, snapshot, people);
         for (const row of removed) {
           await bound.revoke(row.id);
           const person = row.subject.type === 'user';
@@ -1321,15 +1442,17 @@ export class PermissionAdminService {
             units.length ? { units: this.trailUnits(snapshot, units) } : {},
           );
         }
+        // Someone added here starts at every unit: their earlier units went with the assignment that was taken.
         for (const subject of added) {
           await bound.assign({ permissionSet: key, subject });
           await trail(tx, 'permission.assign', subject);
         }
+        changed.push(...added, ...removed.map((row) => row.subject));
       });
     } catch (error) {
       throw fromPlugin(error, key);
     }
-    for (const subject of [...added, ...removed.map((row) => row.subject)])
+    for (const subject of changed)
       await this.sets.notifyAssignmentsChanged(subject).catch(() => undefined);
     return this.assignments(key);
   }
@@ -1393,62 +1516,64 @@ export class PermissionAdminService {
           'users',
         );
     }
-    const current = new Map(
-      (await this.sets.listAssignments(key))
-        .filter((row) => row.subject.type === 'user')
-        .map((row) => [row.subject.id, row]),
-    );
-    const limits = await this.limitsOfRole(key, [
+    const label = titleText(set.title, key);
+    // Read before the transaction (SQLite has one connection): everyone the change may concern.
+    const people = await this.names([
       ...new Set([...wanted.keys(), ...removing]),
     ]);
-    const added = [...wanted.keys()].filter((id) => !current.has(id));
-    const removed = [...removing].filter((id) => current.has(id));
-    const sameUnits = (a: readonly string[], b: readonly string[]) =>
-      a.length === b.length && a.every((id) => b.includes(id));
-    const changedUnits = [...wanted.entries()].filter(
-      ([id, units]) =>
-        current.has(id) &&
-        units !== undefined &&
-        !sameUnits(units, limits.get(id) ?? []),
-    );
-    if (!added.length && !removed.length && !changedUnits.length)
-      return this.assignments(key);
-    if (added.length || removed.length) this.assertMayChangeHolders(actor, key);
-    if (protection) {
-      if (added.length && !protection.allow.includes('assign'))
-        throw new PermissionAdminError(
-          'ROLE_PROTECTED',
-          `Role ${key} cannot be assigned here.`,
-        );
-      if (removed.length && !protection.allow.includes('revoke'))
-        throw new PermissionAdminError(
-          'ROLE_PROTECTED',
-          `Role ${key} cannot be revoked here.`,
-        );
-    }
-    const label = titleText(set.title, key);
-    const people = await this.names([
-      ...new Set([...added, ...removed, ...changedUnits.map(([id]) => id)]),
-    ]);
-    const trail = this.trailOf(actor, key, label, snapshot, people);
-    const limited = [
-      ...added.map((id) => wanted.get(id) ?? []),
-      ...changedUnits.map(([, units]) => units ?? []),
-    ].some((units) => units.length > 0);
+    const touched = new Set<string>();
     try {
       await this.database.connection().transaction(async (tx) => {
+        // What is changed is read after any other change of this role committed: two saves of one person's units
+        // write one after the other instead of colliding on the same rows (server/organization/role-units.ts).
+        await lockRole(tx, key);
         const bound = this.sets.withTransaction(tx);
-        // "tại đơn vị" works through "Cùng đơn vị" naming this role: grants saved before roles were named get it now.
-        if (limited) {
-          const fresh = await bound.get(key);
-          const bind = bindUnitScopes(fresh?.grants ?? [], key);
-          if (fresh && bind.changed)
-            await bound.update(
-              key,
-              { key, title: fresh.title, grants: bind.grants as never },
-              fresh.revision,
+        const current = new Map(
+          (await bound.listAssignments(key))
+            .filter((row) => row.subject.type === 'user')
+            .map((row) => [row.subject.id, row]),
+        );
+        const limits = await this.limitsOfRole(
+          key,
+          [...new Set([...wanted.keys(), ...removing])],
+          tx,
+        );
+        const added = [...wanted.keys()].filter((id) => !current.has(id));
+        const removed = [...removing].filter((id) => current.has(id));
+        const sameUnits = (a: readonly string[], b: readonly string[]) =>
+          a.length === b.length && a.every((id) => b.includes(id));
+        const changedUnits = [...wanted.entries()].filter(
+          ([id, units]) =>
+            current.has(id) &&
+            units !== undefined &&
+            !sameUnits(units, limits.get(id) ?? []),
+        );
+        if (!added.length && !removed.length && !changedUnits.length) return;
+        if (added.length || removed.length)
+          this.assertMayChangeHolders(actor, key);
+        if (protection) {
+          if (added.length && !protection.allow.includes('assign'))
+            throw new PermissionAdminError(
+              'ROLE_PROTECTED',
+              `Role ${key} cannot be assigned here.`,
+            );
+          if (removed.length && !protection.allow.includes('revoke'))
+            throw new PermissionAdminError(
+              'ROLE_PROTECTED',
+              `Role ${key} cannot be revoked here.`,
             );
         }
+        const personIds = [
+          ...new Set([...added, ...removed, ...changedUnits.map(([id]) => id)]),
+        ];
+        await this.assertMayChangePeople(actor, personIds, tx);
+        const trail = this.trailOf(actor, key, label, snapshot, people);
+        const limited = [
+          ...added.map((id) => wanted.get(id) ?? []),
+          ...changedUnits.map(([, units]) => units ?? []),
+        ].some((units) => units.length > 0);
+        // "tại đơn vị" works through "Cùng đơn vị" naming this role: grants saved before roles were named get it now.
+        if (limited) await this.bindRole(tx, key);
         for (const id of removed) {
           await bound.revoke(current.get(id)!.id);
           await writeRoleUnitLimits(tx, key, id, []);
@@ -1488,19 +1613,69 @@ export class PermissionAdminService {
             },
           );
         }
+        for (const id of personIds) touched.add(id);
       });
     } catch (error) {
       throw fromPlugin(error, key);
     }
-    for (const id of new Set([
-      ...added,
-      ...removed,
-      ...changedUnits.map(([userId]) => userId),
-    ]))
+    for (const id of touched)
       await this.sets
         .notifyAssignmentsChanged({ type: 'user', id })
         .catch(() => undefined);
     return this.assignments(key);
+  }
+
+  /**
+   * The revision a save is checked against: the one the editor read, or the current one when the only change since
+   * was `bindRole` naming the role (the matrix is the same, so the editor's draft does not conflict with anything).
+   */
+  private async revisionToCheck(
+    tx: DatabaseConnection,
+    key: string,
+    expected: string,
+    set: { revision?: string | null },
+  ): Promise<string> {
+    if (!set.revision || expected === set.revision) return expected;
+    const rebind = await tx.query
+      .selectFrom(ROLE_REBINDS)
+      .select(['fromRevision', 'toRevision'])
+      .where('permissionSet', '=', key)
+      .executeTakeFirst<{ fromRevision: string; toRevision: string }>();
+    return rebind?.fromRevision === expected &&
+      rebind.toRevision === set.revision
+      ? set.revision
+      : expected;
+  }
+
+  /**
+   * Names the role in each of its "Cùng đơn vị" (grants saved before roles were named, or through the plugin's own
+   * routes) inside `tx`, and remembers the revision it replaced: a matrix draft opened before this was read from that
+   * revision, and `saveRole` still accepts it, since naming the role changes nothing anyone edits.
+   */
+  private async bindRole(tx: DatabaseConnection, key: string): Promise<void> {
+    const bound = this.sets.withTransaction(tx);
+    const fresh = await bound.get(key);
+    if (!fresh) return;
+    const bind = bindUnitScopes(fresh.grants ?? [], key);
+    if (!bind.changed) return;
+    const saved = await bound.update(
+      key,
+      { key, title: fresh.title, grants: bind.grants as never },
+      fresh.revision,
+    );
+    await tx.query
+      .deleteFrom(ROLE_REBINDS)
+      .where('permissionSet', '=', key)
+      .execute();
+    await tx.query
+      .insertInto(ROLE_REBINDS)
+      .values({
+        permissionSet: key,
+        fromRevision: fresh.revision,
+        toRevision: saved.revision,
+        createdAt: new Date(),
+      })
+      .execute();
   }
 
   /** A person's direct assignment of one role and its units: the shared "tại đơn vị" picker of both sides. */
@@ -1749,7 +1924,11 @@ export class PermissionAdminService {
   /** `effective` with what `check` needs besides: each role's matrix and the roles limited "tại đơn vị" in effect. */
   private async effectiveParts(userId: string): Promise<{
     access: EffectiveAccess;
-    matrices: { key: string; matrix: RoleMatrix }[];
+    matrices: {
+      key: string;
+      grants: readonly StoredGrant[];
+      matrix: RoleMatrix;
+    }[];
     limits: ReadonlyMap<string, readonly string[]>;
   }> {
     const user = await this.userOf(userId);
@@ -1804,7 +1983,11 @@ export class PermissionAdminService {
           });
         else if (type === 'authenticated') via.push({ kind: 'everyone' });
       }
-      const limit = limits.get(set.key);
+      // As the resolver: the limits count only where "Cùng đơn vị" names this role (always, unless the grants were
+      // saved through the plugin's own routes; then `check` tells action by action).
+      const limit = unitScopesNameRole(set.grants, set.key)
+        ? limits.get(set.key)
+        : undefined;
       return {
         key: set.key,
         title: set.title,
@@ -1824,6 +2007,7 @@ export class PermissionAdminService {
     >();
     const matrices = visibleSets.map((set) => ({
       key: set.key,
+      grants: set.grants,
       matrix: matrixFromGrants(types, set.grants as readonly StoredGrant[]),
     }));
     for (const type of types) {
@@ -1975,7 +2159,11 @@ export class PermissionAdminService {
         return { reasons: [], denial: 'OUT_OF_SCOPE' };
       // Each role on its own: "Cùng đơn vị" of a role held "tại đơn vị" covers only its units (and those below).
       const wide = matrices
-        .map(({ key, matrix }) => ({ key, access: matrix.documents[type.key] }))
+        .map(({ key, grants, matrix }) => ({
+          key,
+          grants,
+          access: matrix.documents[type.key],
+        }))
         .filter(
           (item) =>
             item.access?.actions.includes(action) &&
@@ -1983,10 +2171,13 @@ export class PermissionAdminService {
               item.access.scope === DATA_SCOPES.all),
         )
         .map((item) => {
-          const limit =
+          // The same rule as the resolver (server/documents/access.ts): the limits of the role this action's
+          // "Cùng đơn vị" names, none when it names no role.
+          const named =
             item.access.scope === DATA_SCOPES.unit
-              ? limits.get(item.key)
+              ? unitScopeRoleOf(item.grants, type.compositeId, action)
               : undefined;
+          const limit = named ? limits.get(named) : undefined;
           return {
             role: item.key,
             all: item.access.scope === DATA_SCOPES.all,

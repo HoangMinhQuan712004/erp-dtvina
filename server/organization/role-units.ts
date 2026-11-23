@@ -1,4 +1,5 @@
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { Knex } from 'knex';
 import {
   createServiceToken,
   type ServiceToken,
@@ -159,6 +160,25 @@ export async function writeRoleUnitLimits(
       })),
     )
     .execute();
+}
+
+const PERMISSION_SETS = 'authorizationPermissionSets';
+
+/**
+ * Holds the role's row until `transaction` ends, so two changes of one role's holders or units never interleave: each
+ * reads what it changes after the other committed (no duplicate limit row, no assignment re-added from a stale read).
+ * On PostgreSQL and MySQL it is `SELECT … FOR UPDATE` on the authorization plugin's Permission Set row, read-only, as
+ * the plugin's own guard takes it; SQLite runs one writer at a time (as `server/process/progress.ts`).
+ */
+export async function lockRole(
+  transaction: DatabaseConnection,
+  role: string,
+): Promise<void> {
+  if (transaction.dialect === 'sqlite') return;
+  const physical = await transaction.collections.getPhysical(PERMISSION_SETS);
+  if (!physical) throw new Error('Permission Set schema is unavailable');
+  const knex = await transaction.client<Knex>();
+  await knex(physical.tableName).where({ key: role }).select('key').forUpdate();
 }
 
 /** Removes every unit of a role (the role is deleted) or of a person (the account is deleted). */
