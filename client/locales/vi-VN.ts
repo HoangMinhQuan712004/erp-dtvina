@@ -1,6 +1,7 @@
 import { registerGuideDictionary } from '@nocobase/app-plugin-foundation/capability-guide';
 
 import permissionAdmin from './permission-admin/vi-VN.js';
+import permissionMatrix from './permission-matrix/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
@@ -660,6 +661,7 @@ const viVN: AppResource = {
     },
   },
   permissionAdmin,
+  permissionMatrix,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
   org: {

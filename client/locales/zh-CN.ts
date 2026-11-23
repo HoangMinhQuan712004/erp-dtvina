@@ -1,4 +1,5 @@
 import permissionAdmin from './permission-admin/zh-CN.js';
+import permissionMatrix from './permission-matrix/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
@@ -638,6 +639,7 @@ const zhCN: AppResource = {
     },
   },
   permissionAdmin,
+  permissionMatrix,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
   org: {

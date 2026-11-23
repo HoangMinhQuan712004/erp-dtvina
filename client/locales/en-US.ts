@@ -1,4 +1,5 @@
 import permissionAdmin from './permission-admin/en-US.js';
+import permissionMatrix from './permission-matrix/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
@@ -662,6 +663,7 @@ const enUS = {
     },
   },
   permissionAdmin,
+  permissionMatrix,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
   org: {
