@@ -146,7 +146,7 @@ export function RoleView({
         ) : !role ? (
           <DetailSkeleton header={false} />
         ) : (
-          <div className='flex min-h-0 flex-1 flex-col'>
+          <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
             <RolePermissions
               key={`${role.key}:${role.revision ?? ''}`}
               catalog={catalog}
@@ -168,7 +168,6 @@ export function RoleView({
         )
       ) : sub === 'assignees' ? (
         <AssigneesPanel
-          key={selected.key}
           roleKey={selected.key}
           roleName={name}
           canAssign={canAssign}
@@ -198,8 +197,8 @@ export function RoleView({
           }}
         />
       ) : null}
+      {/* RoleView is keyed by the role on the page, so nothing inside needs the role as its key. */}
       <RoleDeleteDialog
-        key={selected.key}
         roleKey={selected.key}
         name={name}
         open={deleting}

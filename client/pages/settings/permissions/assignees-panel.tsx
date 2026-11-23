@@ -538,9 +538,12 @@ function GroupGrants({
         {t('permissionAdmin.recipients.group')}
       </h3>
       <div className='flex flex-wrap items-center gap-1.5'>
-        <span className='text-sm text-muted-foreground'>
-          {t('permissionAdmin.assignees.units')}
-        </span>
+        {/* With nothing chosen, "+ Đơn vị" names the row by itself. */}
+        {loaded.units.length || !editable ? (
+          <span className='text-sm text-muted-foreground'>
+            {t('permissionAdmin.assignees.units')}
+          </span>
+        ) : null}
         {loaded.units.map((unit) => {
           const title = unitTitles.get(unit.id) ?? unit.title;
           return (
