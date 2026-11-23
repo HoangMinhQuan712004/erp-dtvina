@@ -150,22 +150,27 @@ export function RecipientsTable({
       const direct = person.via.find((via) => via.kind === 'direct');
       if (!direct || !editable) return null;
       const label = t('permissionAdmin.assign.remove', { name: person.name });
+      // At the right end of the row, under the column settings button, where every table keeps its row actions.
       return (
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          disabled={busy}
-          aria-label={label}
-          title={label}
-          onClick={() =>
-            onRemove(
-              person,
-              direct.kind === 'direct' ? (direct.units ?? NO_UNITS) : NO_UNITS,
-            )
-          }
-        >
-          <X />
-        </Button>
+        <div className='flex justify-end'>
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            disabled={busy}
+            aria-label={label}
+            title={label}
+            onClick={() =>
+              onRemove(
+                person,
+                direct.kind === 'direct'
+                  ? (direct.units ?? NO_UNITS)
+                  : NO_UNITS,
+              )
+            }
+          >
+            <X />
+          </Button>
+        </div>
       );
     },
     [busy, editable, onRemove, t],

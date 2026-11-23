@@ -18,12 +18,19 @@ import {
   SegmentedFilter,
   TabBody,
   TabToolbar,
+  useMediaQuery,
 } from '#components/list-detail';
 import { ToneChip } from '#components/tone-chip';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { Label } from '#components/ui/label';
 import { Switch } from '#components/ui/switch';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
 
 import { useSettingsData } from '../hooks.js';
@@ -245,6 +252,9 @@ export function AssigneesPanel({
 
   const why =
     locked ?? (canAssign ? undefined : t('permissionAdmin.assignees.readOnly'));
+  // Below 1280px the filters leave no room for the button's words beside them (1024px with the role list, 768px
+  // without it): it becomes "+" with a tooltip instead of wrapping onto a line of its own.
+  const roomy = useMediaQuery('(min-width: 1280px)');
   const filterOptions = [
     {
       value: 'all' as const,
@@ -273,13 +283,12 @@ export function AssigneesPanel({
         }}
         end={
           <>
-            <Button
+            <AddButton
+              iconOnly={!roomy}
+              label={t('permissionAdmin.recipients.add')}
               disabled={!editable || busy || !loaded}
               onClick={() => setAdding(true)}
-            >
-              <Plus />
-              {t('permissionAdmin.recipients.add')}
-            </Button>
+            />
             {why ? (
               <InfoTip label={t('permissionAdmin.recipients.whyLocked')}>
                 {why}
@@ -658,5 +667,45 @@ function GroupGrants({
         </InfoTip>
       </div>
     </section>
+  );
+}
+
+/** "Thêm người nhận": with its words when there is room, else "+" named by its aria-label and a tooltip. */
+function AddButton({
+  iconOnly,
+  label,
+  disabled,
+  onClick,
+}: {
+  readonly iconOnly: boolean;
+  readonly label: string;
+  readonly disabled: boolean;
+  readonly onClick: () => void;
+}): ReactElement {
+  if (!iconOnly)
+    return (
+      <Button disabled={disabled} onClick={onClick}>
+        <Plus />
+        {label}
+      </Button>
+    );
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              size='icon'
+              aria-label={label}
+              disabled={disabled}
+              onClick={onClick}
+            />
+          }
+        >
+          <Plus />
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }

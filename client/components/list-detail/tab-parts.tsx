@@ -12,12 +12,14 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
+import { PHONE_QUERY, useMediaQuery } from './layout.js';
 import { PaneSearchBox, type PaneSearch } from './list-pane.js';
 
 /**
- * The tab's toolbar (mục 4, `TabToolbar`), 52px, never scrolling: the search (at most 240px), filters as grouped
- * buttons with counts, a gap, a view switch if any, and the tab's main button on the right. On a phone the search
- * takes a row of its own and the rest goes under it.
+ * The tab's toolbar (mục 4, `TabToolbar`), 52px, never scrolling: the search (at most 240px, shrinking first),
+ * filters as grouped buttons with counts, a gap, a view switch if any, and the tab's main button on the right. On a
+ * phone the search and the end share the first line and the filters go under them. A main button that does not fit
+ * beside the filters becomes an icon with a tooltip (the Recipients tab below 1280px) rather than wrap alone.
  */
 export function TabToolbar({
   search,
@@ -40,14 +42,16 @@ export function TabToolbar({
         className,
       )}
     >
+      {/* The search starts small and grows to 240px, so it gives way before the main button wraps. On a phone the
+          search and the end share the first line and the filters take the next. */}
       {search ? (
         <PaneSearchBox
           search={search}
-          className='basis-full md:max-w-60 md:basis-60'
+          className='grow basis-40 md:max-w-60 md:basis-32'
         />
       ) : null}
       {children ? (
-        <div className='flex max-w-full min-w-0 flex-wrap items-center gap-2'>
+        <div className='flex max-w-full min-w-0 flex-wrap items-center gap-2 max-md:order-1 max-md:basis-full'>
           {children}
         </div>
       ) : null}
@@ -165,24 +169,33 @@ export function SegmentedFilter<V extends string>({
   readonly label: string;
   readonly onChange: (value: V) => void;
 }): ReactElement {
+  // On a phone the buttons stand apart and wrap onto a second line rather than scroll out of sight; wider, they join
+  // into one segmented strip.
+  const phone = useMediaQuery(PHONE_QUERY);
   return (
     <ToggleGroup
       aria-label={label}
-      spacing={0}
+      spacing={phone ? 1 : 0}
       variant='outline'
       value={[value]}
       onValueChange={(next) => {
         const picked = next[0] as V | undefined;
         if (picked !== undefined) onChange(picked);
       }}
-      className='max-w-full shrink-0 overflow-x-auto [scrollbar-width:none]'
-      data-scroll-x='true'
+      className={cn(
+        'max-w-full',
+        phone ? 'flex-wrap' : 'shrink-0 overflow-x-auto [scrollbar-width:none]',
+      )}
+      data-scroll-x={phone ? undefined : 'true'}
     >
       {options.map((option) => (
         <ToggleGroupItem
           key={option.value}
           value={option.value}
-          className='h-8 gap-1.5 rounded-none px-2.5 font-normal data-pressed:bg-accent data-pressed:text-accent-foreground'
+          className={cn(
+            'h-8 gap-1.5 px-2.5 font-normal data-pressed:bg-accent data-pressed:text-accent-foreground',
+            !phone && 'rounded-none',
+          )}
         >
           {option.label}
           {option.count !== undefined ? (

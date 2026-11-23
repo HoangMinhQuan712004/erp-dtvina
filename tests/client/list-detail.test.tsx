@@ -260,4 +260,41 @@ describe('list and detail pattern', () => {
       await screen.findByRole('dialog', { name: 'Module A' }),
     ).toHaveTextContent('Module detail');
   });
+
+  it('joins the filter buttons into one strip when wide and wraps them as separate buttons on a phone', async () => {
+    const options = [
+      'All',
+      'Direct',
+      'Through a unit',
+      'Heads and deputies',
+    ].map((label, index) => ({ value: String(index), label, count: index }));
+    const strip = () => screen.getByRole('group', { name: 'How received' });
+    screenWidth(1024);
+    const { unmount } = await renderWithApp(
+      <SegmentedFilter
+        label='How received'
+        value='0'
+        options={options}
+        onChange={() => {}}
+      />,
+      { namespace, namespaces },
+    );
+    expect(strip()).toHaveAttribute('data-spacing', '0');
+    expect(strip()).toHaveAttribute('data-scroll-x', 'true');
+    unmount();
+
+    screenWidth(390);
+    await renderWithApp(
+      <SegmentedFilter
+        label='How received'
+        value='0'
+        options={options}
+        onChange={() => {}}
+      />,
+      { namespace, namespaces },
+    );
+    expect(strip()).toHaveAttribute('data-spacing', '1');
+    expect(strip()).toHaveClass('flex-wrap');
+    expect(strip()).not.toHaveAttribute('data-scroll-x');
+  });
 });

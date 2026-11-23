@@ -170,8 +170,8 @@ user: System settings → Vai trò). `ListDetail` puts the list in a 240px aside
 sheet below that (from the left on tablets, from the bottom on phones); `listHidden` gives the detail the whole width.
 `ListPane`/`ListRow` (one 40px line: 24px tile, name, one figure with its meaning in a tooltip; ↑↓ move between rows),
 `DetailHeader` (sticky; when the list is not beside it the title becomes the outline button that opens the list),
-`DetailTabs`, `TabToolbar`, `TabBody`, `SaveBar`, `SegmentedFilter` (shadcn `toggle-group`, one button per value with
-its count), `InfoTip`, `EmptyLine`, the skeletons and `DetailDrawer`. "/" focuses the search of the detail pane first,
+`DetailTabs`, `TabToolbar` (the search shrinks before the end button wraps; on a phone search and end share a line), `TabBody`, `SaveBar`, `SegmentedFilter` (shadcn `toggle-group`, one button per value with
+its count; joined from 768px, separate buttons that wrap on a phone), `InfoTip`, `EmptyLine`, the skeletons and `DetailDrawer`. "/" focuses the search of the detail pane first,
 then the list's, so every search box inside uses `shortcut={false}`. `DataTableFilterButton` and
 `DataTableConditionFilter` take `compact` for an icon-only Lọc button with a count dot, as in a list pane.
 
