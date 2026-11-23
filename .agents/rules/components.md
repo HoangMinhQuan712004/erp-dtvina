@@ -163,6 +163,18 @@ Owner's changes of 2026-11-21 (docs/design/table.md items 1, 2 and 4):
 - "Column settings" receives the measured widths and shows a number for every column; a measured width left unchanged is not saved.
 - Sorting: a sortable header always shows a muted up-down arrow beside its name, not only on hover (owner, 2026-11-21); clicking the name cycles ascending, descending, unsorted. There is no ▾ sort menu beside the name (the owner removed it, 2026-11-21); do not add one back. A configurable header that cannot sort has the tooltip `dataTable.notSortable`. A server-sorted column needs an accessor (`accessorFn`) or TanStack reports it unsortable. Every data column sorts (owner's rule, 2026-11-21): when an endpoint cannot sort a column, add an application-owned sort path rather than disabling it — the Users list reads `GET /api/erp/users` (`server/routes/users-list.ts`) because the plugin sorts by name only: `server/users/sorted-list.ts` sorts and pages the ids in the database, reading the plugins' `user` and `authorizationPermissionSetAssignments` tables directly, and the plugin's service reads that page's records. On a Users, Authentication or Authorization plugin upgrade, run `tests/server/users-sorting.test.ts`; it fails when one of those columns changes. Only action columns and headers that are themselves controls stay unsortable.
 
+## List and detail pages (2026-11-24, docs/design/roles-page-ui.md mục 4)
+
+`#components/list-detail` is the shared shape of a page with a list on the left and one record on the right (first
+user: System settings → Vai trò). `ListDetail` puts the list in a 240px aside from 1024px (272px from 1280px) and in a
+sheet below that (from the left on tablets, from the bottom on phones); `listHidden` gives the detail the whole width.
+`ListPane`/`ListRow` (one 40px line: 24px tile, name, one figure with its meaning in a tooltip; ↑↓ move between rows),
+`DetailHeader` (sticky; when the list is not beside it the title becomes the outline button that opens the list),
+`DetailTabs`, `TabToolbar`, `TabBody`, `SaveBar`, `SegmentedFilter` (shadcn `toggle-group`, one button per value with
+its count), `InfoTip`, `EmptyLine`, the skeletons and `DetailDrawer`. "/" focuses the search of the detail pane first,
+then the list's, so every search box inside uses `shortcut={false}`. `DataTableFilterButton` and
+`DataTableConditionFilter` take `compact` for an icon-only Lọc button with a count dot, as in a list pane.
+
 ## Command palette and search highlight (phase 6l)
 
 `client/components/ui/command.tsx` is the shadcn `command` primitive as the CLI wrote it (`cmdk` moved to `devDependencies`). The palette composes `Dialog`/`DialogContent` and `Command`/`CommandList`/`CommandGroup`/`CommandItem` itself rather than `CommandDialog`, because it needs `finalFocus` on the popup and a 56px input row instead of the primitive's 32px `CommandInput`; it uses cmdk's `Command.Input` directly for that row. Matched text is bold through `SearchHighlight` (`#components/search-highlight`), never coloured; matching is `#lib/search-text` (no accents, "đ" as "d", every word). See `.agents/rules/shell.md#global-search`.

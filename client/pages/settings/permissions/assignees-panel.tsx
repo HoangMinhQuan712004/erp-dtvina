@@ -1,38 +1,53 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import type { PaginationState } from '@tanstack/react-table';
+import { Building2, Lock, Plus, X } from 'lucide-react';
 import {
+  useCallback,
   useEffect,
   useId,
   useMemo,
   useRef,
   useState,
   type ReactElement,
-  type ReactNode,
 } from 'react';
 
+import {
+  InfoTip,
+  SegmentedFilter,
+  TabBody,
+  TabToolbar,
+} from '#components/list-detail';
+import { ToneChip } from '#components/tone-chip';
 import { Alert, AlertDescription } from '#components/ui/alert';
+import { Button } from '#components/ui/button';
 import { Label } from '#components/ui/label';
 import { Switch } from '#components/ui/switch';
+import { useListData } from '#hooks/use-list-data';
 
 import { useSettingsData } from '../hooks.js';
-import { UserPicker } from '../organization/user-picker.js';
-import { SettingsError, SettingsLoading } from '../shared.js';
-import { rolePath } from './data.js';
+import {
+  RECIPIENT_VIAS,
+  rolePath,
+  type RecipientPageWithCounts,
+  type RecipientVia,
+} from './data.js';
+import type { Go } from './index.js';
 import {
   errorKey,
   isAssignmentsChanged,
   type EveryoneSource,
   type RoleAssignments,
+  type RoleRecipient,
   type UnitRef,
 } from './model.js';
 import { RecipientsTable } from './recipients-table.js';
-import { AssignmentList, type AssignmentItem } from './role-assign.js';
-import { HeldAt, UnitPicker, UnitsDialog } from './role-units.js';
+import { AddRecipientsDialog } from './role-assign.js';
+import { UnitPicker, UnitsDialog } from './role-units.js';
 import { useUndoableChange } from './undo-change.js';
 
-const NO_USERS: readonly { id: string; name: string }[] = [];
-const NO_UNITS: readonly UnitRef[] = [];
+const PAGE_SIZE = 50;
 
 /**
  * One change of `PUT …/assignments`: only the kind of holder the screen changed. A field left out keeps what the role
@@ -44,17 +59,19 @@ type HoldingChange =
   | { readonly deputies: boolean };
 
 /**
- * Người nhận (access-redesign.md, "Tab Người nhận"): people (each with the units it is held at, "tại đơn vị"), units
- * (with every unit below), every head and every deputy, and every signed-in person, each change saved at once with
- * Hoàn tác; then Ai thực sự nhận, one row per person, paged by the server. People use the shared assignment parts of
- * the profile's Quyền tab. A role that skips every check is assigned only by a system administrator; anyone else reads
- * why instead of a missing-permission note.
+ * Người nhận (roles-page-ui.md, mục 5): one table of everyone who receives the role, each with how (a chip per way),
+ * filtered by way with counts and searched by the server; above it the "Cấp cho nhóm" row of the sources that are
+ * not people (units, every head, every deputy, every signed-in person); "Thêm người nhận" picks people and, in the
+ * same dialog, the units it is held at, saved once. Every change saves at once with Hoàn tác. A role that skips every
+ * check has no "Cấp cho nhóm" row and only a system administrator adds to it; anyone else sees the button off with ⓘ.
  */
 export function AssigneesPanel({
   roleKey,
   roleName,
   canAssign,
   locked,
+  params,
+  safeGo,
   onSaved,
 }: {
   readonly roleKey: string;
@@ -62,418 +79,293 @@ export function AssigneesPanel({
   readonly canAssign: boolean;
   /** Why nothing can be changed here although the viewer may assign roles (a role with every permission). */
   readonly locked?: string;
+  /** `rq` (the search) and `via` (the filter). */
+  readonly params: URLSearchParams;
+  readonly safeGo: Go;
   readonly onSaved: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const change = useUndoableChange();
-  const id = useId();
   const request = useSettingsData<{ data: RoleAssignments }>(
     `${rolePath(roleKey)}/assignments`,
   );
   const editable = canAssign && !locked;
-  const units = useSettingsData<{
-    data: { id: string; title: string; path: string }[];
-  }>('erp/permissions/units', { active: editable });
-  const viewerUnrestricted = useCan('unrestricted').can;
   const everyone = useSettingsData<{ data: EveryoneSource }>(
     `${rolePath(roleKey)}/everyone`,
   );
   const loaded = request.data?.data;
-  const handles = useNameHandles(loaded?.users ?? NO_USERS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [adding, setAdding] = useState(false);
   const [unitsOf, setUnitsOf] = useState<{
     id: string;
     name: string;
     units: readonly UnitRef[];
   } | null>(null);
-  // Bumped after every change so Ai thực sự nhận reads its page again.
-  const [stamp, setStamp] = useState(0);
   // The latest answer, so a change and its Hoàn tác start from what is stored now rather than from an older render.
   const latestRef = useRef(loaded);
   useEffect(() => {
     latestRef.current = loaded;
   }, [loaded]);
 
-  if (request.error)
-    return <SettingsError error={request.error} retry={request.reload} />;
-  if (!loaded) return <SettingsLoading />;
+  // The table: search and filter in the address, the page here (back to the first on a new search or filter).
+  const search = params.get('rq') ?? '';
+  const via = RECIPIENT_VIAS.find((item) => item === params.get('via'));
+  const [pagination, setPagination] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: PAGE_SIZE,
+  });
+  const queryKey = `${search}\u0000${via ?? ''}`;
+  const [seenQuery, setSeenQuery] = useState(queryKey);
+  if (seenQuery !== queryKey) {
+    setSeenQuery(queryKey);
+    setPagination((old) => ({ ...old, pageIndex: 0 }));
+  }
+  const query = new URLSearchParams({
+    page: String(pagination.pageIndex + 1),
+    pageSize: String(pagination.pageSize),
+  });
+  if (search) query.set('search', search);
+  if (via) query.set('via', via);
+  const recipientsPath = `${rolePath(roleKey)}/recipients?${query}`;
+  const recipients = useListData<{ data: RecipientPageWithCounts }>(
+    recipientsPath,
+    { keepPreviousData: true },
+  );
+  const page = recipients.data?.data;
+  const counts = page?.counts;
 
-  const done = () => {
-    request.reload();
-    everyone.reload();
-    setStamp((value) => value + 1);
+  const reloadAssignments = request.reload;
+  const reloadEveryone = everyone.reload;
+  const reloadRecipients = recipients.reload;
+  const done = useCallback(() => {
+    reloadAssignments();
+    reloadEveryone();
+    reloadRecipients();
     onSaved();
-  };
+  }, [onSaved, reloadAssignments, reloadEveryone, reloadRecipients]);
   /** A refusal is said; when the holders changed meanwhile (409) the list is read again and nothing is retried. */
-  const fail = (failure: unknown) => {
-    setError(failure);
-    if (isAssignmentsChanged(failure)) done();
-  };
-  /** Keeps the answer of a write, with its new revision, as the latest. */
-  const keep = (data: RoleAssignments) => {
-    latestRef.current = data;
-    request.replaceData({ data });
-  };
-  const run = async (
-    apply: () => Promise<void>,
-    undo: () => Promise<void>,
-    title: string,
-    undone: string,
-  ) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await change({
-        apply,
-        undo,
-        title,
-        undone,
-        onDone: done,
-        onUndoError: fail,
-      });
-    } catch (failure) {
-      fail(failure);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const people = (json: { add?: string[]; remove?: string[] }) => async () => {
-    const result = await api.request<{ data: RoleAssignments }>({
-      path: `${rolePath(roleKey)}/users`,
-      method: 'POST',
-      json,
-    });
-    // The answer is the assignments with their new revision; kept so the next change sends it.
-    if (Array.isArray(result?.data?.users)) keep(result.data);
-  };
+  const fail = useCallback(
+    (failure: unknown) => {
+      setError(failure);
+      if (isAssignmentsChanged(failure)) done();
+    },
+    [done],
+  );
+  const keep = useCallback(
+    (data: RoleAssignments) => {
+      latestRef.current = data;
+      request.replaceData({ data });
+    },
+    [request],
+  );
+  const run = useCallback(
+    async (
+      apply: () => Promise<void>,
+      undo: () => Promise<void>,
+      title: string,
+      undone: string,
+    ) => {
+      setBusy(true);
+      setError(undefined);
+      try {
+        await change({
+          apply,
+          undo,
+          title,
+          undone,
+          onDone: done,
+          onUndoError: fail,
+        });
+      } catch (failure) {
+        fail(failure);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [change, done, fail],
+  );
+  const people = useCallback(
+    (json: {
+      add?: (string | { userId: string; units: readonly string[] })[];
+      remove?: string[];
+    }) =>
+      async () => {
+        const result = await api.request<{ data: RoleAssignments }>({
+          path: `${rolePath(roleKey)}/users`,
+          method: 'POST',
+          json,
+        });
+        if (Array.isArray(result?.data?.users)) keep(result.data);
+      },
+    [api, keep, roleKey],
+  );
   /** One person's direct assignment at these units (empty: every unit); gives the role when they lack it. */
-  const heldAt = (userId: string, units: readonly string[]) => async () => {
-    await api.request({
-      path: `${rolePath(roleKey)}/users/${encodeURIComponent(userId)}`,
-      method: 'PUT',
-      json: { units },
-    });
-  };
-  const setEveryone = (enabled: boolean) => async () => {
-    const result = await api.request<{ data: EveryoneSource }>({
-      path: `${rolePath(roleKey)}/everyone`,
-      method: 'PUT',
-      json: { enabled },
-    });
-    everyone.replaceData({ data: result.data });
-  };
-  /**
-   * Units and positions: only the field changed is sent, worked out from the latest answer when the change runs (so
-   * Hoàn tác starts from what is stored then), with that answer's revision; a change made since answers 409.
-   */
-  const holding =
-    (edit: (current: RoleAssignments) => HoldingChange) => async () => {
-      const current = latestRef.current ?? loaded;
-      const result = await api.request<{ data: RoleAssignments }>({
-        path: `${rolePath(roleKey)}/assignments`,
+  const heldAt = useCallback(
+    (userId: string, units: readonly string[]) => async () => {
+      await api.request({
+        path: `${rolePath(roleKey)}/users/${encodeURIComponent(userId)}`,
         method: 'PUT',
-        json: {
-          ...edit(current),
-          ...(current.revision ? { expectedRevision: current.revision } : {}),
-        },
+        json: { units },
       });
-      keep(result.data);
-    };
-  const unitIds = (current: RoleAssignments) =>
-    current.units.map((unit) => unit.id);
+    },
+    [api, roleKey],
+  );
 
-  const unitTitles = new Map<string, string>([
-    ...loaded.units.map((unit) => [unit.id, unit.title] as const),
-    ...(units.data?.data ?? []).map((unit) => [unit.id, unit.path] as const),
-  ]);
-  // Units narrow nothing on a role that skips every check (the server refuses them there).
-  const unitsEditable = editable && !loaded.unrestricted;
-  const personItems: AssignmentItem[] = loaded.users.map((user) => ({
-    id: user.id,
-    kind: 'person',
-    title: user.name,
-    secondary: handles[user.id],
-    direct: true,
-    badge: user.disabled ? t('permissionAdmin.users.disabled') : undefined,
-    detail: loaded.unrestricted ? undefined : (
-      <HeldAt
-        units={user.units ?? NO_UNITS}
-        name={user.name}
-        onEdit={
-          unitsEditable
-            ? () =>
-                setUnitsOf({
-                  id: user.id,
-                  name: user.name,
-                  units: user.units ?? NO_UNITS,
-                })
-            : undefined
-        }
-      />
-    ),
-  }));
-  const source = everyone.data?.data;
-  const unitItems: AssignmentItem[] = loaded.units.map((unit) => ({
-    id: unit.id,
-    kind: 'unit',
-    title: unitTitles.get(unit.id) ?? unit.title,
-    direct: true,
-    badge: unit.active
-      ? undefined
-      : t('permissionAdmin.assignees.unitDisabled'),
-  }));
+  const onRemove = useCallback(
+    (person: RoleRecipient, units: readonly UnitRef[]) =>
+      void run(
+        people({ remove: [person.userId] }),
+        // Hoàn tác gives the role back at the units it was held at.
+        heldAt(
+          person.userId,
+          units.map((unit) => unit.id),
+        ),
+        t('permissionAdmin.assign.removed', {
+          role: roleName,
+          name: person.name,
+        }),
+        t('permissionAdmin.assign.removeUndone', {
+          role: roleName,
+          name: person.name,
+        }),
+      ),
+    [heldAt, people, roleName, run, t],
+  );
+  const onEditUnits = useCallback(
+    (person: RoleRecipient, units: readonly UnitRef[]) =>
+      setUnitsOf({ id: person.userId, name: person.name, units }),
+    [],
+  );
+  const actions = useMemo(
+    () => ({ editable, busy, onRemove, onEditUnits }),
+    [busy, editable, onEditUnits, onRemove],
+  );
+
+  const why =
+    locked ?? (canAssign ? undefined : t('permissionAdmin.assignees.readOnly'));
+  const filterOptions = [
+    {
+      value: 'all' as const,
+      label: t('permissionAdmin.recipients.filter.all'),
+      count: counts?.all,
+    },
+    ...RECIPIENT_VIAS.filter(
+      // "Mọi người" only when someone receives the role that way.
+      (item) =>
+        item !== 'everyone' || (counts?.everyone ?? 0) > 0 || via === item,
+    ).map((item) => ({
+      value: item,
+      label: t(`permissionAdmin.recipients.filter.${item}`),
+      count: counts?.[item],
+    })),
+  ];
 
   return (
-    <div className='flex flex-col gap-6'>
-      {locked ? (
-        <Alert>
-          <AlertDescription>{locked}</AlertDescription>
-        </Alert>
-      ) : !canAssign ? (
-        <Alert>
-          <AlertDescription>
-            {t('permissionAdmin.assignees.readOnly')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      {error ? (
-        <Alert variant='destructive'>
-          <AlertDescription>
-            {t(errorKey(error) ?? 'settings.failed')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      <Part title={t('permissionAdmin.assignees.users')}>
-        {editable ? (
-          <UserPicker
-            label={t('permissionAdmin.assignees.addUsers')}
-            placeholder={t('permissionAdmin.assignees.addUsers')}
-            source='erp/permissions/userOptions'
-            multiple
-            value={[]}
-            exclude={loaded.users.map((user) => user.id)}
-            disabled={busy}
-            onChange={(picked) => {
-              const ids = picked
-                .map((person) => person.id)
-                .filter(
-                  (user) => !loaded.users.some((item) => item.id === user),
-                );
-              if (!ids.length) return;
-              const names = picked.map((person) => person.name).join(', ');
-              void run(
-                people({ add: ids }),
-                people({ remove: ids }),
-                t('permissionAdmin.assign.added', {
-                  role: roleName,
-                  name: names,
-                }),
-                t('permissionAdmin.assign.addUndone', {
-                  role: roleName,
-                  name: names,
-                }),
-              );
-            }}
-          />
-        ) : null}
-        <AssignmentList
-          label={t('permissionAdmin.assignees.users')}
-          items={personItems}
-          canChange={editable}
-          busy={busy}
-          empty={t('permissionAdmin.assignees.noUsers')}
-          onRemove={(item) =>
-            void run(
-              people({ remove: [item.id] }),
-              // Hoàn tác gives the role back at the units it was held at.
-              heldAt(
-                item.id,
-                (
-                  loaded.users.find((user) => user.id === item.id)?.units ??
-                  NO_UNITS
-                ).map((unit) => unit.id),
-              ),
-              t('permissionAdmin.assign.removed', {
-                role: roleName,
-                name: item.title,
-              }),
-              t('permissionAdmin.assign.removeUndone', {
-                role: roleName,
-                name: item.title,
-              }),
-            )
-          }
-        />
-      </Part>
-
-      <Part
-        title={t('permissionAdmin.assignees.units')}
-        hint={t('permissionAdmin.assignees.unitsHint')}
-      >
-        {editable ? (
-          <UnitPicker
-            options={(units.data?.data ?? []).filter(
-              (unit) => !loaded.units.some((item) => item.id === unit.id),
-            )}
-            disabled={busy}
-            onPick={(unit) =>
-              void run(
-                holding((current) => ({
-                  units: [...new Set([...unitIds(current), unit.id])],
-                })),
-                holding((current) => ({
-                  units: unitIds(current).filter((item) => item !== unit.id),
-                })),
-                t('permissionAdmin.assign.added', {
-                  role: roleName,
-                  name: unit.path,
-                }),
-                t('permissionAdmin.assign.addUndone', {
-                  role: roleName,
-                  name: unit.path,
-                }),
-              )
-            }
-          />
-        ) : null}
-        <AssignmentList
-          label={t('permissionAdmin.assignees.units')}
-          items={unitItems}
-          canChange={editable}
-          busy={busy}
-          empty={t('permissionAdmin.assignees.noUnits')}
-          onRemove={(item) =>
-            void run(
-              holding((current) => ({
-                units: unitIds(current).filter((unit) => unit !== item.id),
-              })),
-              holding((current) => ({
-                units: [...new Set([...unitIds(current), item.id])],
-              })),
-              t('permissionAdmin.assign.removed', {
-                role: roleName,
-                name: item.title,
-              }),
-              t('permissionAdmin.assign.removeUndone', {
-                role: roleName,
-                name: item.title,
-              }),
-            )
-          }
-        />
-      </Part>
-
-      <Part title={t('permissionAdmin.assignees.positions')}>
-        {(['heads', 'deputies'] as const).map((field) => (
-          <div
-            key={field}
-            className='flex min-h-11 items-center gap-2 md:min-h-8'
-          >
-            <Switch
-              id={`${id}-${field}`}
-              checked={loaded[field]}
-              disabled={!editable || busy}
-              onCheckedChange={(checked) => {
-                const label = t(`permissionAdmin.assignees.${field}Short`);
-                void run(
-                  holding(() =>
-                    field === 'heads'
-                      ? { heads: checked }
-                      : { deputies: checked },
-                  ),
-                  holding(() =>
-                    field === 'heads'
-                      ? { heads: !checked }
-                      : { deputies: !checked },
-                  ),
-                  t(
-                    checked
-                      ? 'permissionAdmin.assign.added'
-                      : 'permissionAdmin.assign.removed',
-                    { role: roleName, name: label },
-                  ),
-                  t(
-                    checked
-                      ? 'permissionAdmin.assign.addUndone'
-                      : 'permissionAdmin.assign.removeUndone',
-                    { role: roleName, name: label },
-                  ),
-                );
-              }}
-            />
-            <Label htmlFor={`${id}-${field}`} className='font-normal'>
-              {t(`permissionAdmin.assignees.${field}`)}
-            </Label>
-          </div>
-        ))}
-      </Part>
-
-      {/* Mọi người đã đăng nhập (access-redesign.md, Mô hình 2): always shown, on or off; only a system administrator
-          changes it (the answer's `editable`). */}
-      <Part title={t('permissionAdmin.assignees.everyoneTitle')}>
-        {everyone.error ? (
-          <SettingsError
-            error={everyone.error}
-            retry={everyone.reload}
-            inline
-          />
-        ) : source ? (
+    <>
+      <TabToolbar
+        search={{
+          value: search,
+          onSearch: (next) => safeGo({ rq: next || undefined }),
+          label: t('permissionAdmin.assignees.searchRecipients'),
+          debounceMs: 300,
+        }}
+        end={
           <>
-            <div className='flex min-h-11 items-center gap-2 md:min-h-8'>
-              <Switch
-                id={`${id}-everyone`}
-                checked={source.enabled}
-                disabled={!source.editable || busy}
-                onCheckedChange={(checked) =>
-                  void run(
-                    setEveryone(checked),
-                    setEveryone(!checked),
-                    t(
-                      checked
-                        ? 'permissionAdmin.assign.everyoneOn'
-                        : 'permissionAdmin.assign.everyoneOff',
-                      { role: roleName },
-                    ),
-                    t('permissionAdmin.assign.undone'),
-                  )
-                }
-              />
-              <Label htmlFor={`${id}-everyone`} className='font-normal'>
-                {t('permissionAdmin.assignees.everyoneSwitch')}
-              </Label>
-            </div>
-            <p className='text-sm text-muted-foreground'>
-              {t('permissionAdmin.assignees.everyoneHint', {
-                count: source.recipientCount,
-              })}
-            </p>
-            {source.editable ? null : (
-              <p className='text-sm text-muted-foreground'>
-                {t(
-                  // A system administrator who still cannot change it is looking at a role the system manages.
-                  loaded.unrestricted || viewerUnrestricted
-                    ? 'permissionAdmin.assignees.everyoneProtected'
-                    : 'permissionAdmin.assignees.everyoneOnlyAdmin',
-                )}
-              </p>
-            )}
+            <Button
+              disabled={!editable || busy || !loaded}
+              onClick={() => setAdding(true)}
+            >
+              <Plus />
+              {t('permissionAdmin.recipients.add')}
+            </Button>
+            {why ? (
+              <InfoTip label={t('permissionAdmin.recipients.whyLocked')}>
+                {why}
+              </InfoTip>
+            ) : null}
           </>
-        ) : (
-          <SettingsLoading />
-        )}
-      </Part>
-
-      <Part
-        title={t('permissionAdmin.assignees.recipientCount', {
-          count: loaded.recipientCount,
-        })}
+        }
       >
-        <RecipientsTable roleKey={roleKey} stamp={stamp} />
-      </Part>
-      {unitsOf ? (
+        <SegmentedFilter<'all' | RecipientVia>
+          label={t('permissionAdmin.recipients.filterLabel')}
+          value={via ?? 'all'}
+          options={filterOptions}
+          onChange={(next) =>
+            safeGo({ via: next === 'all' ? undefined : next })
+          }
+        />
+      </TabToolbar>
+      <TabBody className='flex flex-col gap-4'>
+        {error ? (
+          <Alert variant='destructive'>
+            <AlertDescription>
+              {t(errorKey(error) ?? 'settings.failed')}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {loaded && !loaded.unrestricted ? (
+          <GroupGrants
+            roleKey={roleKey}
+            roleName={roleName}
+            loaded={loaded}
+            everyone={everyone.data?.data}
+            everyoneError={everyone.error}
+            onRetryEveryone={everyone.reload}
+            editable={editable}
+            busy={busy}
+            run={run}
+            latest={() => latestRef.current ?? loaded}
+            keep={keep}
+            onEveryone={(data) => everyone.replaceData({ data })}
+          />
+        ) : null}
+        <RecipientsTable
+          rows={page?.items ?? []}
+          total={page?.total ?? 0}
+          pagination={pagination}
+          onPaginationChange={setPagination}
+          loading={recipients.loading}
+          loadingIdentity={recipientsPath}
+          error={recipients.error}
+          onRetry={recipients.reload}
+          filtered={Boolean(search || via)}
+          onClearFilters={() => safeGo({ rq: undefined, via: undefined })}
+          actions={actions}
+        />
+      </TabBody>
+      {adding && loaded ? (
+        <AddRecipientsDialog
+          roleName={roleName}
+          exclude={loaded.users.map((user) => user.id)}
+          unitScoped={Boolean(loaded.unitScoped)}
+          onClose={() => setAdding(false)}
+          onAdd={async (picked, units) => {
+            const ids = picked.map((person) => person.id);
+            const names = picked.map((person) => person.name).join(', ');
+            const unitIds = units.map((unit) => unit.id);
+            setError(undefined);
+            await change({
+              apply: people({
+                add: ids.map((userId) => ({ userId, units: unitIds })),
+              }),
+              undo: people({ remove: ids }),
+              title: t('permissionAdmin.assign.added', {
+                role: roleName,
+                name: names,
+              }),
+              undone: t('permissionAdmin.assign.addUndone', {
+                role: roleName,
+                name: names,
+              }),
+              onDone: done,
+              onUndoError: fail,
+            });
+          }}
+        />
+      ) : null}
+      {unitsOf && loaded ? (
         <UnitsDialog
           open
           roleName={roleName}
@@ -501,79 +393,267 @@ export function AssigneesPanel({
           }}
         />
       ) : null}
-    </div>
-  );
-}
-
-function Part({
-  title,
-  hint,
-  children,
-}: {
-  readonly title: string;
-  readonly hint?: string;
-  readonly children: ReactNode;
-}): ReactElement {
-  return (
-    <section className='flex flex-col gap-2'>
-      <h2 className='text-sm font-semibold'>{title}</h2>
-      {hint ? <p className='text-sm text-muted-foreground'>{hint}</p> : null}
-      {children}
-    </section>
+    </>
   );
 }
 
 /**
- * People with the same name told apart (audit 2026-11-21: six chips read "Bảo Lê"): for each name held by more than
- * one listed person, the account list is searched once by that name and each row gets its username, else its email.
- * Names that are unique need nothing.
+ * "Cấp cho nhóm" (mục 5): the four sources that are not people on one row, each saved at once with Hoàn tác: units
+ * (a chip with ✕ each, "+ Đơn vị"), every head, every deputy, and every signed-in person, which only a system
+ * administrator changes (the switch is off with 🔒 and ⓘ for anyone else). Explanations sit behind ⓘ.
  */
-function useNameHandles(
-  users: readonly { id: string; name: string }[],
-): Readonly<Record<string, string>> {
+function GroupGrants({
+  roleKey,
+  roleName,
+  loaded,
+  everyone,
+  everyoneError,
+  onRetryEveryone,
+  editable,
+  busy,
+  run,
+  latest,
+  keep,
+  onEveryone,
+}: {
+  readonly roleKey: string;
+  readonly roleName: string;
+  readonly loaded: RoleAssignments;
+  readonly everyone: EveryoneSource | undefined;
+  readonly everyoneError: unknown;
+  readonly onRetryEveryone: () => void;
+  readonly editable: boolean;
+  readonly busy: boolean;
+  readonly run: (
+    apply: () => Promise<void>,
+    undo: () => Promise<void>,
+    title: string,
+    undone: string,
+  ) => Promise<void>;
+  readonly latest: () => RoleAssignments;
+  readonly keep: (data: RoleAssignments) => void;
+  readonly onEveryone: (data: EveryoneSource) => void;
+}): ReactElement {
+  const { t } = useTranslation();
   const api = useApiClient();
-  const repeated = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const user of users)
-      counts.set(user.name, (counts.get(user.name) ?? 0) + 1);
-    return [...counts]
-      .filter(([, count]) => count > 1)
-      .map(([name]) => name)
-      .sort();
-  }, [users]);
-  const key = repeated.join('\u0000');
-  const [answer, setAnswer] = useState<{
-    key: string;
-    handles: Record<string, string>;
-  }>();
-  useEffect(() => {
-    if (!key) return;
-    let live = true;
-    void Promise.all(
-      key.split('\u0000').map((name) =>
-        api
-          .request<{
-            data: readonly {
-              id: string;
-              username?: string | null;
-              email?: string | null;
-            }[];
-          }>({
-            path: `erp/users?${new URLSearchParams({ q: name, pageSize: '100' })}`,
-          })
-          .then(({ data }) => data)
-          .catch(() => []),
-      ),
-    ).then((lists) => {
-      if (!live) return;
-      const handles: Record<string, string> = {};
-      for (const person of lists.flat())
-        handles[person.id] = person.username || person.email || '';
-      setAnswer({ key, handles });
-    });
-    return () => {
-      live = false;
+  const id = useId();
+  const viewerUnrestricted = useCan('unrestricted').can;
+  const units = useSettingsData<{
+    data: { id: string; title: string; path: string }[];
+  }>('erp/permissions/units', { active: editable });
+  const unitTitles = new Map<string, string>([
+    ...loaded.units.map((unit) => [unit.id, unit.title] as const),
+    ...(units.data?.data ?? []).map((unit) => [unit.id, unit.path] as const),
+  ]);
+
+  /**
+   * Units and positions: only the field changed is sent, worked out from the latest answer when the change runs (so
+   * Hoàn tác starts from what is stored then), with that answer's revision; a change made since answers 409.
+   */
+  const holding =
+    (edit: (current: RoleAssignments) => HoldingChange) => async () => {
+      const current = latest();
+      const result = await api.request<{ data: RoleAssignments }>({
+        path: `${rolePath(roleKey)}/assignments`,
+        method: 'PUT',
+        json: {
+          ...edit(current),
+          ...(current.revision ? { expectedRevision: current.revision } : {}),
+        },
+      });
+      keep(result.data);
     };
-  }, [api, key]);
-  return answer?.key === key && key ? answer.handles : {};
+  const unitIds = (current: RoleAssignments) =>
+    current.units.map((unit) => unit.id);
+  const setEveryone = (enabled: boolean) => async () => {
+    const result = await api.request<{ data: EveryoneSource }>({
+      path: `${rolePath(roleKey)}/everyone`,
+      method: 'PUT',
+      json: { enabled },
+    });
+    onEveryone(result.data);
+  };
+  const addUnit = (unit: { id: string; path: string }) =>
+    void run(
+      holding((current) => ({
+        units: [...new Set([...unitIds(current), unit.id])],
+      })),
+      holding((current) => ({
+        units: unitIds(current).filter((item) => item !== unit.id),
+      })),
+      t('permissionAdmin.assign.added', { role: roleName, name: unit.path }),
+      t('permissionAdmin.assign.addUndone', {
+        role: roleName,
+        name: unit.path,
+      }),
+    );
+  const removeUnit = (unit: { id: string; title: string }) =>
+    void run(
+      holding((current) => ({
+        units: unitIds(current).filter((item) => item !== unit.id),
+      })),
+      holding((current) => ({
+        units: [...new Set([...unitIds(current), unit.id])],
+      })),
+      t('permissionAdmin.assign.removed', {
+        role: roleName,
+        name: unit.title,
+      }),
+      t('permissionAdmin.assign.removeUndone', {
+        role: roleName,
+        name: unit.title,
+      }),
+    );
+  const position = (field: 'heads' | 'deputies', checked: boolean) => {
+    const label = t(`permissionAdmin.assignees.${field}Short`);
+    void run(
+      holding(() =>
+        field === 'heads' ? { heads: checked } : { deputies: checked },
+      ),
+      holding(() =>
+        field === 'heads' ? { heads: !checked } : { deputies: !checked },
+      ),
+      t(
+        checked
+          ? 'permissionAdmin.assign.added'
+          : 'permissionAdmin.assign.removed',
+        { role: roleName, name: label },
+      ),
+      t(
+        checked
+          ? 'permissionAdmin.assign.addUndone'
+          : 'permissionAdmin.assign.removeUndone',
+        { role: roleName, name: label },
+      ),
+    );
+  };
+  const everyoneLocked = everyone ? !everyone.editable : false;
+
+  return (
+    <section
+      aria-labelledby={`${id}-title`}
+      className='flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-3 py-2.5'
+    >
+      <h3 id={`${id}-title`} className='text-sm font-medium'>
+        {t('permissionAdmin.recipients.group')}
+      </h3>
+      <div className='flex flex-wrap items-center gap-1.5'>
+        <span className='text-sm text-muted-foreground'>
+          {t('permissionAdmin.assignees.units')}
+        </span>
+        {loaded.units.map((unit) => {
+          const title = unitTitles.get(unit.id) ?? unit.title;
+          return (
+            <ToneChip key={unit.id} tone='blue' icon={Building2}>
+              <span className='inline-flex items-center gap-1'>
+                {title}
+                {unit.active
+                  ? null
+                  : ` (${t('permissionAdmin.assignees.unitDisabled')})`}
+                {editable ? (
+                  <button
+                    type='button'
+                    disabled={busy}
+                    aria-label={t('permissionAdmin.assign.remove', {
+                      name: title,
+                    })}
+                    title={t('permissionAdmin.assign.remove', { name: title })}
+                    className='-mr-1 inline-flex size-4 items-center justify-center rounded-sm outline-none hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 pointer-coarse:after:absolute pointer-coarse:after:size-11'
+                    onClick={() => removeUnit({ id: unit.id, title })}
+                  >
+                    <X aria-hidden='true' className='size-3' />
+                  </button>
+                ) : null}
+              </span>
+            </ToneChip>
+          );
+        })}
+        {editable ? (
+          <UnitPicker
+            compact
+            label={t('permissionAdmin.recipients.addUnit')}
+            options={(units.data?.data ?? []).filter(
+              (unit) => !loaded.units.some((item) => item.id === unit.id),
+            )}
+            disabled={busy}
+            onPick={addUnit}
+          />
+        ) : loaded.units.length ? null : (
+          <span className='text-sm text-muted-foreground'>
+            {t('permissionAdmin.recipients.none')}
+          </span>
+        )}
+        <InfoTip label={t('permissionAdmin.recipients.unitsInfo')}>
+          {t('permissionAdmin.assignees.unitsHint')}
+        </InfoTip>
+      </div>
+      {(['heads', 'deputies'] as const).map((field) => (
+        <div key={field} className='flex items-center gap-2'>
+          <Label htmlFor={`${id}-${field}`} className='font-normal'>
+            {t(`permissionAdmin.recipients.${field}`)}
+          </Label>
+          <Switch
+            id={`${id}-${field}`}
+            checked={loaded[field]}
+            disabled={!editable || busy}
+            onCheckedChange={(checked) => position(field, checked)}
+          />
+        </div>
+      ))}
+      <div className='flex items-center gap-2'>
+        <Label
+          htmlFor={`${id}-everyone`}
+          className='font-normal data-[locked=true]:text-muted-foreground'
+          data-locked={everyoneLocked || undefined}
+        >
+          {t('permissionAdmin.assignees.everyoneTitle')}
+        </Label>
+        {everyoneError ? (
+          <Button variant='link' size='sm' onClick={onRetryEveryone}>
+            {t('settings.retry')}
+          </Button>
+        ) : (
+          <Switch
+            id={`${id}-everyone`}
+            checked={Boolean(everyone?.enabled)}
+            disabled={!everyone || everyoneLocked || busy}
+            onCheckedChange={(checked) =>
+              void run(
+                setEveryone(checked),
+                setEveryone(!checked),
+                t(
+                  checked
+                    ? 'permissionAdmin.assign.everyoneOn'
+                    : 'permissionAdmin.assign.everyoneOff',
+                  { role: roleName },
+                ),
+                t('permissionAdmin.assign.undone'),
+              )
+            }
+          />
+        )}
+        {everyoneLocked ? (
+          <Lock aria-hidden='true' className='size-3.5 text-muted-foreground' />
+        ) : null}
+        <InfoTip label={t('permissionAdmin.recipients.everyoneInfo')}>
+          {everyone
+            ? t('permissionAdmin.assignees.everyoneHint', {
+                count: everyone.recipientCount,
+              })
+            : null}
+          {everyoneLocked ? (
+            <>
+              {' '}
+              {t(
+                // A system administrator who still cannot change it is looking at a role the system manages.
+                viewerUnrestricted
+                  ? 'permissionAdmin.assignees.everyoneProtected'
+                  : 'permissionAdmin.assignees.everyoneOnlyAdmin',
+              )}
+            </>
+          ) : null}
+        </InfoTip>
+      </div>
+    </section>
+  );
 }

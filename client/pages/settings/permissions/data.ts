@@ -12,6 +12,7 @@ import type {
   AssignmentVia,
   Catalog,
   CatalogType,
+  RecipientPage,
   RoleSummary,
   Title,
 } from './model.js';
@@ -243,3 +244,123 @@ export function useRoleTone(): (key: string) => IdentityTone {
     [picked],
   );
 }
+
+/** How a person receives a role, as the Recipients tab filters it (roles-page-ui.md, mục 5); `position` is head or deputy. */
+export type RecipientVia = 'direct' | 'unit' | 'position' | 'everyone';
+export const RECIPIENT_VIAS: readonly RecipientVia[] = [
+  'direct',
+  'unit',
+  'position',
+  'everyone',
+];
+
+/** `GET …/recipients` with the counts of its filter buttons (after the search, before `via`). */
+export interface RecipientPageWithCounts extends RecipientPage {
+  readonly counts?: Readonly<Record<'all' | RecipientVia, number>>;
+}
+
+/** The fixed identity tone of each way a role is received (mục 5, "Mỗi loại một màu nhận diện cố định"). */
+export const VIA_TONES: Readonly<Record<AssignmentVia['kind'], IdentityTone>> =
+  {
+    direct: 'green',
+    unit: 'blue',
+    head: 'violet',
+    deputy: 'violet',
+    everyone: 'amber',
+  };
+
+/** "Loại" of the permission history (mục 5), with its fixed tone. */
+export type HistoryKind = 'recipients' | 'roleUpdate' | 'roleLifecycle';
+export const HISTORY_KINDS: readonly HistoryKind[] = [
+  'recipients',
+  'roleUpdate',
+  'roleLifecycle',
+];
+const KIND_OF_ACTION: Readonly<Record<string, HistoryKind>> = {
+  'permission.assign': 'recipients',
+  'permission.unassign': 'recipients',
+  'permission.userRoles': 'recipients',
+  'permission.roleUpdate': 'roleUpdate',
+  'permission.roleCreate': 'roleLifecycle',
+  'permission.roleDelete': 'roleLifecycle',
+};
+/** The kind of a trail row; an organisation change has none. */
+export const historyKindOf = (action: string): HistoryKind | undefined =>
+  KIND_OF_ACTION[action];
+export const HISTORY_TONES: Readonly<Record<HistoryKind, IdentityTone>> = {
+  recipients: 'blue',
+  roleUpdate: 'violet',
+  roleLifecycle: 'orange',
+};
+
+/**
+ * The short label of how a person receives a role (mục 5): only what means something. "Trực tiếp", "Trực tiếp, tại
+ * Phòng Kế toán", "Qua Ban giám đốc", "Trưởng Phòng Kinh doanh", "Phó Kho Hà Nội", "Mọi người"; never "Mọi đơn vị".
+ */
+export function useViaChipLabel() {
+  const { t } = useTranslation();
+  return useCallback(
+    (via: AssignmentVia): string => {
+      if (via.kind === 'unit')
+        return t('permissionAdmin.recipients.via.unit', {
+          unit: via.unitTitle,
+        });
+      if (via.kind === 'everyone')
+        return t('permissionAdmin.recipients.via.everyone');
+      const units = (via.units ?? []).map((unit) => unit.title).join(', ');
+      return units
+        ? t(`permissionAdmin.recipients.via.${via.kind}At`, { units })
+        : t(`permissionAdmin.recipients.via.${via.kind}`);
+    },
+    [t],
+  );
+}
+
+/** The address keys of the history filters, shared by a role's Lịch sử and Lịch sử chung. */
+export const HISTORY_PARAMS = [
+  'from',
+  'to',
+  'logKind',
+  'logActor',
+  'logActorName',
+  'logRole',
+] as const;
+
+export const ROLE_SUBS = ['permissions', 'assignees', 'history'] as const;
+export type RoleSub = (typeof ROLE_SUBS)[number];
+
+/**
+ * The address keys that belong to one tab of one role (the matrix's `m`, `q`, `granted`, `risk`; the recipients'
+ * `rq`, `via`; the history filters): dropped when the role or the tab changes.
+ */
+export const SUB_PARAMS = [
+  'm',
+  'q',
+  'granted',
+  'risk',
+  'rq',
+  'via',
+  'from',
+  'to',
+  'logKind',
+  'logActor',
+  'logActorName',
+  'logRole',
+] as const;
+
+/** The tabs a role has: a role that skips every check has no Quyền (mục 5, "Vai trò toàn quyền"). */
+export function subsOf(role: Pick<RoleSummary, 'unrestricted'>): RoleSub[] {
+  return role.unrestricted ? ['assignees', 'history'] : [...ROLE_SUBS];
+}
+
+/** The tab shown for the address: the one asked for when the role has it, else its first. */
+export function subOf(
+  role: Pick<RoleSummary, 'unrestricted'>,
+  requested: string | null,
+): RoleSub {
+  const subs = subsOf(role);
+  return subs.find((item) => item === requested) ?? subs[0];
+}
+
+export const clearSubParams = (): Record<string, undefined> =>
+  Object.fromEntries(SUB_PARAMS.map((key) => [key, undefined]));

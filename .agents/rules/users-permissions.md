@@ -167,11 +167,19 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
 - New action codes must be listed in `client/pages/settings/audit/model.ts` and named in the three locale files
   (`tests/client/app-locale-coverage.test.ts`).
 
-## Client pages (redo 2026-11-21, access redesign 2026-11-23)
+## Client pages (redo 2026-11-21, access redesign 2026-11-23, roles page redesign 2026-11-24)
 
-- The module is named Vai trò (`/settings/permissions`); its page tabs are `?tab=roles|log` (Vai trò, Lịch sử quyền;
-  So sánh was removed on the owner's order, 2026-11-23, and an old `?tab=compare` lands on Vai trò). There is no users tab: a person's access lives in their profile. A role's sub-tabs are
-  `?sub=permissions|assignees|history`.
+- The module is named Vai trò (`/settings/permissions`). Since 2026-11-24 it is the first page on the shared
+  list-and-detail pattern (`#components/list-detail`, docs/design/roles-page-ui.md mục 4–5): no page title or page
+  tabs. The left list (`permissions/role-nav.tsx` `RoleListPane`) has one line per role (tile, name, `recipientCount`),
+  the Lọc button with the one condition Số người nhận (`holders`, in the address), "+" Vai trò mới, then "Theo module"
+  (`?tab=byModule`, the matrix session's `ModuleAccess`) and "Lịch sử chung" (`?tab=log`, `permissions/log-tab.tsx`
+  `GeneralHistory`, only with `erp.permissionLog: read`). A role's tabs are `?sub=permissions|assignees|history`
+  (Quyền, Người nhận with its count, Lịch sử); a role with `unrestricted` has no Quyền (`data.ts` `subsOf`). Every key
+  a tab owns (`data.ts` `SUB_PARAMS`) is dropped when the role or the tab changes. The list hides in "Theo module" and
+  while the matrix reports layout `grid` through `onLayoutChange`; the role's name in the head then opens the list. So
+  sánh was removed on the owner's order, 2026-11-23; an old `?tab=compare` or `?tab=roles` lands on the role view.
+  Import from the matrix only through `permissions/matrix/index.ts`.
 - One profile per person: `client/pages/settings/user-admin/profile.tsx`, routed at `settings/users/:userId`. Its tabs,
   in order, are `?userTab=account|access|units|sessions|history` (Tài khoản, Quyền, Đơn vị, Phiên và đăng nhập, Lịch
   sử). The old `settings/permissions/users/:userId` keeps its route id `settingsPermissionUser` and `authz` and only
@@ -186,17 +194,22 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
   `RolePicker`) and `permissions/role-units.tsx` ("tại đơn vị": `UnitsField`, `UnitsDialog`, `HeldAt`, `UnitPicker`),
   used by the profile, a role's Người nhận and the Users list's bulk role dialog. Undo of a removal gives the role back
   at the units it was held at; the bulk dialog sets units only for the people it adds.
-- Người nhận (`permissions/assignees-panel.tsx`): people (each with "tại đơn vị"), units, head/deputy switches, the
-  "Mọi người đã đăng nhập" switch (`GET`/`PUT …/everyone`, enabled only when the answer says `editable`), then Ai thực
-  sự nhận (`permissions/recipients-table.tsx`, `GET …/recipients`, searched and paged by the server). Every "người nhận"
-  count is `recipientCount` (role list, header, filter "Số người nhận"). A role that skips checks is locked for anyone
-  but a system administrator, with a sentence instead of a missing-permission note. A unit or position change sends
-  only that field (`{units}`, `{heads}` or `{deputies}`) with the `revision` of the latest answer as
-  `expectedRevision`, worked out when it runs (so Hoàn tác starts from what is stored then); every write's answer is
-  kept as the latest. On 409 `ASSIGNMENTS_CHANGED` the panel says so and reloads, never retrying; Recipients render
-  without `email`, which only a `user:*` reader gets.
-- Lịch sử quyền is one component, `PermissionHistory` in `permissions/trail.tsx`, used by the page tab, a role's tab and
-  the profile's Lịch sử.
+- Người nhận (`permissions/assignees-panel.tsx`): a toolbar (search `rq` and filter `via` in the address, the via
+  buttons carry `counts`, "Mọi người" shows only when its count is above 0; "Thêm người nhận" opens
+  `role-assign.tsx` `AddRecipientsDialog`, which adds many people at the chosen units in one `POST …/users {add}` and
+  Hoàn tác sends `{remove}`), then "Cấp cho nhóm" (units as chips with ✕ and "+ Đơn vị", Mọi trưởng, Mọi phó, the
+  "Mọi người đã đăng nhập" switch from `GET`/`PUT …/everyone`, enabled only when the answer says `editable`), then one
+  table (`permissions/recipients-table.tsx`, `GET …/recipients`, searched, filtered and paged by the server) with a
+  coloured chip per way the role is received (`data.ts` `VIA_TONES`). Only a direct recipient has ✎ (units) and ✕.
+  Every "người nhận" count is `recipientCount`. A role that skips checks is locked for anyone but a system
+  administrator, explained in an info tip beside the disabled button. A unit or position change sends only that field
+  (`{units}`, `{heads}` or `{deputies}`) with the `revision` of the latest answer as `expectedRevision`, worked out
+  when it runs (so Hoàn tác starts from what is stored then); every write's answer is kept as the latest. On 409
+  `ASSIGNMENTS_CHANGED` the panel says so and reloads, never retrying; Recipients render without `email`, which only
+  a `user:*` reader gets.
+- Lịch sử quyền is one component, `PermissionHistory` in `permissions/trail.tsx`, used by a role's tab, Lịch sử chung
+  (with the Vai trò column, `showRole`) and the profile's Lịch sử. Its filters (`log-tab.tsx` `HistoryToolbar`): dates,
+  Loại (`logKind` → the log's `kind`), who made the change, and the role in Lịch sử chung.
 - `user-admin/` holds the parts: `model.ts` (types, reason keys, password generator), `hooks.ts` (role catalog, unit
   tone, password policy, field messages, `runBulk`, `useSelfId`), `parts.tsx` (person cell, chips, state badge),
   `bulk.tsx` (unit, role, delete and result dialogs), `password.tsx`, and one file per profile tab.

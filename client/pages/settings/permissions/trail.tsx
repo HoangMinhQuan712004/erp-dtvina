@@ -8,7 +8,9 @@ import {
   type ReactNode,
 } from 'react';
 
+import { EmptyLine } from '#components/list-detail';
 import { PendingButton } from '#components/pending-button';
+import { ToneChip } from '#components/tone-chip';
 import {
   Table,
   TableBody,
@@ -20,6 +22,8 @@ import {
 
 import { SettingsError, SettingsLoading } from '../shared.js';
 import {
+  HISTORY_TONES,
+  historyKindOf,
   queryOf,
   useAdminItems,
   useAdminLabel,
@@ -27,12 +31,15 @@ import {
   useRoles,
   useTitle,
 } from './data.js';
+import type { HistoryKind } from './data.js';
 import type { TrailRow } from './model.js';
 
 export interface TrailQuery {
   readonly role?: string;
   readonly userId?: string;
   readonly actorId?: string;
+  /** "Loại" (roles-page-ui.md, mục 5). */
+  readonly kind?: HistoryKind;
   readonly from?: string;
   readonly to?: string;
 }
@@ -64,9 +71,12 @@ interface TypeChange {
 export function PermissionHistory({
   query,
   emptyMessage,
+  showRole = false,
 }: {
   readonly query: TrailQuery;
   readonly emptyMessage?: ReactNode;
+  /** The Vai trò column of the shared history (mục 5, "Lịch sử chung"). */
+  readonly showRole?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const catalog = useCatalog();
@@ -86,6 +96,7 @@ export function PermissionHistory({
       typeTitle={typeTitle}
       adminLabel={adminLabel}
       emptyMessage={emptyMessage}
+      showRole={showRole}
     />
   );
 }
@@ -99,12 +110,14 @@ export function TrailList({
   typeTitle,
   adminLabel,
   emptyMessage,
+  showRole = false,
 }: {
   readonly query: TrailQuery;
   readonly typeTitle?: (type: string) => string;
   /** The title of an administration item, or of one of its actions when `action` is given. */
   readonly adminLabel?: AdminLabel;
   readonly emptyMessage?: ReactNode;
+  readonly showRole?: boolean;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
@@ -172,7 +185,29 @@ export function TrailList({
     dateStyle: 'short',
     timeStyle: 'short',
   });
-  const describe = useDescribe(typeTitle, adminLabel);
+  const { describe, roleOf } = useDescribe(typeTitle, adminLabel);
+  const kindChip = (row: TrailRow) => {
+    const kind = historyKindOf(row.action);
+    return (
+      <ToneChip tone={kind ? HISTORY_TONES[kind] : 'slate'}>
+        {kind
+          ? t(`permissionAdmin.history.kinds.${kind}`)
+          : actionLabel(t, row.action)}
+      </ToneChip>
+    );
+  };
+  // The verb of a row whose kind does not say it (Gán or Gỡ, Tạo or Xoá); a role edit names itself.
+  const change = (row: TrailRow) => {
+    const kind = historyKindOf(row.action);
+    return kind === 'recipients' || kind === 'roleLifecycle' ? (
+      <span className='flex flex-col gap-0.5'>
+        <span className='font-medium'>{actionLabel(t, row.action)}</span>
+        <span>{describe(row)}</span>
+      </span>
+    ) : (
+      describe(row)
+    );
+  };
 
   if (state.error && !state.rows.length)
     return (
@@ -184,22 +219,29 @@ export function TrailList({
   if (state.loading && !state.rows.length) return <SettingsLoading />;
   if (!state.rows.length)
     return (
-      <p className='text-sm text-muted-foreground'>
-        {emptyMessage ?? t('permissionAdmin.trail.empty')}
-      </p>
+      <EmptyLine>{emptyMessage ?? t('permissionAdmin.trail.empty')}</EmptyLine>
     );
   return (
     <div className='flex flex-col gap-3'>
       <ul className='flex flex-col divide-y rounded-lg border md:hidden'>
         {state.rows.map((row) => (
-          <li key={row.id} className='flex flex-col gap-1 p-3 text-sm'>
-            <span className='font-medium'>{actionLabel(t, row.action)}</span>
-            <span>{describe(row)}</span>
-            <span className='text-xs text-muted-foreground'>
-              {format.format(new Date(row.occurredAt))}{' '}
-              {row.actorName ??
-                row.actorId ??
-                t('permissionAdmin.trail.system')}
+          <li key={row.id} className='flex flex-col gap-1.5 p-3 text-sm'>
+            <span className='flex flex-wrap items-center gap-2'>
+              {kindChip(row)}
+              {showRole && roleOf(row) ? (
+                <span className='font-medium'>{roleOf(row)}</span>
+              ) : null}
+            </span>
+            <span>{change(row)}</span>
+            <span className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>
+              <span className='tabular-nums'>
+                {format.format(new Date(row.occurredAt))}
+              </span>
+              <span>
+                {row.actorName ??
+                  row.actorId ??
+                  t('permissionAdmin.trail.system')}
+              </span>
             </span>
           </li>
         ))}
@@ -209,27 +251,35 @@ export function TrailList({
           <TableHeader>
             <TableRow>
               <TableHead>{t('permissionAdmin.trail.time')}</TableHead>
+              {showRole ? (
+                <TableHead>{t('permissionAdmin.trail.filterRole')}</TableHead>
+              ) : null}
               <TableHead>{t('permissionAdmin.trail.actor')}</TableHead>
-              <TableHead>{t('permissionAdmin.trail.action')}</TableHead>
+              <TableHead>{t('permissionAdmin.history.kind')}</TableHead>
               <TableHead>{t('permissionAdmin.trail.change')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {state.rows.map((row) => (
               <TableRow key={row.id}>
-                <TableCell className='whitespace-nowrap tabular-nums'>
+                <TableCell className='whitespace-nowrap text-muted-foreground tabular-nums'>
                   {format.format(new Date(row.occurredAt))}
                 </TableCell>
+                {showRole ? (
+                  <TableCell className='whitespace-normal'>
+                    {roleOf(row)}
+                  </TableCell>
+                ) : null}
                 <TableCell>
                   {row.actorName ??
                     row.actorId ??
                     t('permissionAdmin.trail.system')}
                 </TableCell>
                 <TableCell className='whitespace-nowrap'>
-                  {actionLabel(t, row.action)}
+                  {kindChip(row)}
                 </TableCell>
                 <TableCell className='whitespace-normal'>
-                  {describe(row)}
+                  {change(row)}
                 </TableCell>
               </TableRow>
             ))}
@@ -297,7 +347,16 @@ function useDescribe(
     names.length
       ? names.map((name) => adminLabel?.(resource, name) ?? name).join(', ')
       : t('permissionAdmin.trail.none');
-  return (row: TrailRow): ReactNode => {
+  /** The role a row is about, by its title while it exists; empty for a person's roles or an organisation change. */
+  const roleOf = (row: TrailRow): string => {
+    const details = row.changes?.details ?? {};
+    if (details.roleTitle) return str(details.roleTitle);
+    if (details.role) return roleName(str(details.role));
+    return row.objectType === 'role'
+      ? str(row.objectLabel ?? (row.objectId ? roleName(row.objectId) : ''))
+      : '';
+  };
+  const describe = (row: TrailRow): ReactNode => {
     const details = row.changes?.details ?? {};
     // A role named by its key only (older rows) reads as the role's title while the role exists (UX review F17).
     const role = details.roleTitle
@@ -423,4 +482,5 @@ function useDescribe(
         return row.objectLabel ?? row.objectId ?? '';
     }
   };
+  return { describe, roleOf };
 }

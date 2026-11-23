@@ -387,6 +387,69 @@ const permissionAdmin = {
     PROTECTED_ACCOUNT:
       'Only a system administrator can give a role to, or take one from, a system administrator.',
   },
+  /** The page on the list-and-detail pattern (docs/design/roles-page-ui.md, mục 4 and 5). */
+  page: {
+    byModule: 'By module',
+    log: 'All history',
+    logDescription: 'Every permission change of every role',
+    switchRole: 'Pick another role',
+    loadFailed: 'The roles could not be loaded.',
+    noRoles: 'No roles yet. Create the first one for a job in the company.',
+    sub: {
+      permissions: 'Permissions',
+      assignees: 'Recipients',
+      history: 'History',
+    },
+  },
+  recipients: {
+    add: 'Add recipients',
+    addCount_one: 'Add {{count}} person',
+    addCount_other: 'Add {{count}} people',
+    addTitle: 'Add recipients: {{role}}',
+    addDescription: 'Pick people and, if needed, the units they hold it at.',
+    people: 'People',
+    pickPeople: 'Search by name or email',
+    unitsHint:
+      'Optional; empty means every unit. It only narrows this role’s Same unit scope for the people picked.',
+    whyLocked: 'Why recipients cannot be added',
+    filterLabel: 'How received',
+    filter: {
+      all: 'All',
+      direct: 'Direct',
+      unit: 'Through a unit',
+      position: 'Heads and deputies',
+      everyone: 'Everyone',
+    },
+    group: 'Given to groups',
+    addUnit: 'Unit',
+    none: 'None',
+    unitsInfo: 'What a unit receiving the role means',
+    everyoneInfo: 'What everyone signed in means',
+    heads: 'Every head',
+    deputies: 'Every deputy',
+    openUnit: 'Open the unit on the Organisation page',
+    actions: 'Actions',
+    via: {
+      direct: 'Direct',
+      directAt: 'Direct, at {{units}}',
+      unit: 'Through {{unit}}',
+      head: 'Unit head',
+      headAt: 'Head of {{units}}',
+      deputy: 'Unit deputy',
+      deputyAt: 'Deputy of {{units}}',
+      everyone: 'Everyone',
+    },
+  },
+  history: {
+    kind: 'Kind',
+    all: 'All',
+    kinds: {
+      recipients: 'Recipients',
+      roleUpdate: 'Role edit',
+      roleLifecycle: 'Role created or deleted',
+    },
+    clearActor: 'Clear who made the change',
+  },
 };
 
 export default permissionAdmin;

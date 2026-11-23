@@ -1,7 +1,8 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Building2, Info, Pencil, Plus, X } from 'lucide-react';
-import { useId, useState, type ReactElement } from 'react';
+import { useApiClient } from '@nocobase/app-client';
+import { useEffect, useId, useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
 import { PendingButton } from '#components/pending-button';
@@ -26,7 +27,6 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 import { Label } from '#components/ui/label';
-import { useListData } from '#hooks/use-list-data';
 import { PHONE_SHEET } from '#lib/phone-sheet';
 
 import { useSettingsData } from '../hooks.js';
@@ -71,6 +71,7 @@ export function UnitPicker({
   label,
   id,
   className,
+  compact = false,
   onPick,
 }: {
   readonly options: readonly PermissionUnit[];
@@ -78,6 +79,8 @@ export function UnitPicker({
   readonly label?: string;
   readonly id?: string;
   readonly className?: string;
+  /** A small "+ Đơn vị" ghost button instead of a wide field (the "Cấp cho nhóm" row, roles-page-ui.md mục 5). */
+  readonly compact?: boolean;
   readonly onPick: (unit: PermissionUnit) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -99,16 +102,27 @@ export function UnitPicker({
         aria-label={text}
         disabled={disabled}
         render={
-          <Button
-            variant='outline'
-            className={cn(
-              'w-full justify-between font-normal sm:w-80',
-              className,
-            )}
-          />
+          compact ? (
+            <Button variant='ghost' size='sm' className={className} />
+          ) : (
+            <Button
+              variant='outline'
+              className={cn(
+                'w-full justify-between font-normal sm:w-80',
+                className,
+              )}
+            />
+          )
         }
       >
-        <span className='min-w-0 truncate text-muted-foreground'>{text}</span>
+        {compact ? (
+          <>
+            <Plus />
+            {text}
+          </>
+        ) : (
+          <span className='min-w-0 truncate text-muted-foreground'>{text}</span>
+        )}
       </ComboboxTrigger>
       <ComboboxContent>
         <ComboboxInput
@@ -137,16 +151,25 @@ export function UnitsField({
   value,
   onChange,
   userId,
+  userIds,
   disabled = false,
   unitScoped,
+  disableWhenUnscoped = false,
+  hint,
 }: {
   readonly value: readonly UnitChoice[];
   readonly onChange: (next: UnitChoice[]) => void;
   /** Whose units to offer first (the person's member, head and deputy units). */
   readonly userId?: string;
+  /** Several people (the "Thêm người nhận" dialog): the units of each are offered. */
+  readonly userIds?: readonly string[];
   readonly disabled?: boolean;
   /** False: the role has no "Cùng đơn vị" row, so units do nothing yet; said at the field. */
   readonly unitScoped?: boolean;
+  /** With `unitScoped` false, the field is off as well as explained (mục 5, "Thêm người nhận"). */
+  readonly disableWhenUnscoped?: boolean;
+  /** Replaces the "empty means every unit" line under the field. */
+  readonly hint?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const id = useId();
@@ -155,27 +178,14 @@ export function UnitsField({
     resource: { type: 'settings', id: 'org.units' },
     action: 'read',
   }).can;
-  const own = useListData<{
-    data: {
-      units: readonly { id: string; title: string }[];
-      headOf: readonly { id: string; title: string }[];
-      deputyOf: readonly { id: string; title: string }[];
-    };
-  }>(`org/users/${encodeURIComponent(userId ?? '-')}`, {
-    active: Boolean(userId) && canReadOrg,
-  });
+  const people = userIds ?? (userId ? [userId] : []);
+  const ownUnits = useOwnUnits(canReadOrg ? people : []);
+  const off = disabled || (disableWhenUnscoped && unitScoped === false);
   const chosen = new Set(value.map((unit) => unit.id));
   const pathOf = new Map(
     (units.data?.data ?? []).map((unit) => [unit.id, unit.path] as const),
   );
-  const ownUnits = own.data?.data;
-  const suggestions = ownUnits
-    ? [...ownUnits.units, ...ownUnits.headOf, ...ownUnits.deputyOf].filter(
-        (unit, index, list) =>
-          !chosen.has(unit.id) &&
-          list.findIndex((item) => item.id === unit.id) === index,
-      )
-    : [];
+  const suggestions = ownUnits.filter((unit) => !chosen.has(unit.id));
   const add = (unit: UnitChoice) =>
     onChange([...value.filter((item) => item.id !== unit.id), unit]);
 
@@ -208,7 +218,7 @@ export function UnitsField({
                 variant='ghost'
                 size='icon-xs'
                 className='pointer-coarse:size-9'
-                disabled={disabled}
+                disabled={off}
                 aria-label={t('permissionAdmin.units.remove', {
                   unit: unit.title,
                 })}
@@ -232,7 +242,7 @@ export function UnitsField({
         options={(units.data?.data ?? []).filter(
           (unit) => !chosen.has(unit.id),
         )}
-        disabled={disabled || !units.data}
+        disabled={off || !units.data}
         onPick={(unit) => add({ id: unit.id, title: unit.title })}
       />
       {suggestions.length ? (
@@ -246,7 +256,7 @@ export function UnitsField({
               variant='outline'
               size='sm'
               className='pointer-coarse:min-h-11'
-              disabled={disabled}
+              disabled={off}
               aria-label={t('permissionAdmin.units.suggest', {
                 unit: unit.title,
               })}
@@ -259,7 +269,7 @@ export function UnitsField({
         </div>
       ) : null}
       <p className='text-xs text-muted-foreground'>
-        {t('permissionAdmin.units.hint')}
+        {hint ?? t('permissionAdmin.units.hint')}
       </p>
       {unitScoped === false ? (
         <Alert>
@@ -272,6 +282,53 @@ export function UnitsField({
     </div>
   );
 }
+
+interface OwnUnits {
+  readonly units: readonly { id: string; title: string }[];
+  readonly headOf: readonly { id: string; title: string }[];
+  readonly deputyOf: readonly { id: string; title: string }[];
+}
+
+/** The units the people belong to, head or deputy, each once, in the order of the people. */
+function useOwnUnits(
+  userIds: readonly string[],
+): readonly { id: string; title: string }[] {
+  const api = useApiClient();
+  const key = userIds.join(',');
+  const [answer, setAnswer] = useState<{
+    key: string;
+    units: readonly { id: string; title: string }[];
+  }>();
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    void Promise.all(
+      key.split(',').map((userId) =>
+        api
+          .request<{ data: OwnUnits }>({
+            path: `org/users/${encodeURIComponent(userId)}`,
+          })
+          .then(({ data }) => [...data.units, ...data.headOf, ...data.deputyOf])
+          .catch(() => []),
+      ),
+    ).then((lists) => {
+      if (!live) return;
+      const units = lists
+        .flat()
+        .filter(
+          (unit, index, list) =>
+            list.findIndex((item) => item.id === unit.id) === index,
+        );
+      setAnswer({ key, units });
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, key]);
+  return key && answer?.key === key ? answer.units : NO_OWN_UNITS;
+}
+
+const NO_OWN_UNITS: readonly { id: string; title: string }[] = [];
 
 /** The line under a direct assignment: where it is held, and a button to change it. */
 export function HeldAt({

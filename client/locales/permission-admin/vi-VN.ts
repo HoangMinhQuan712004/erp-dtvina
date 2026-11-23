@@ -384,6 +384,70 @@ const permissionAdmin = {
     PROTECTED_ACCOUNT:
       'Chỉ quản trị viên hệ thống mới được gán hoặc gỡ vai trò của quản trị viên hệ thống.',
   },
+  /** The page on the list-and-detail pattern (docs/design/roles-page-ui.md, mục 4 and 5). */
+  page: {
+    byModule: 'Theo module',
+    log: 'Lịch sử chung',
+    logDescription: 'Mọi thay đổi quyền của mọi vai trò',
+    switchRole: 'Chọn vai trò khác',
+    loadFailed: 'Không tải được vai trò.',
+    noRoles:
+      'Chưa có vai trò nào. Tạo vai trò đầu tiên theo một công việc trong công ty.',
+    sub: {
+      permissions: 'Quyền',
+      assignees: 'Người nhận',
+      history: 'Lịch sử',
+    },
+  },
+  recipients: {
+    add: 'Thêm người nhận',
+    addCount_one: 'Thêm {{count}} người',
+    addCount_other: 'Thêm {{count}} người',
+    addTitle: 'Thêm người nhận: {{role}}',
+    addDescription: 'Chọn người và, nếu cần, đơn vị nhận vai trò tại đó.',
+    people: 'Người',
+    pickPeople: 'Tìm theo tên hoặc email',
+    unitsHint:
+      'Không bắt buộc; để trống là mọi đơn vị. Chỉ thu hẹp phạm vi Cùng đơn vị của vai trò này với những người đã chọn.',
+    whyLocked: 'Vì sao không thêm được',
+    filterLabel: 'Cách nhận',
+    filter: {
+      all: 'Tất cả',
+      direct: 'Trực tiếp',
+      unit: 'Qua đơn vị',
+      position: 'Trưởng và phó',
+      everyone: 'Mọi người',
+    },
+    group: 'Cấp cho nhóm',
+    addUnit: 'Đơn vị',
+    none: 'Chưa có',
+    unitsInfo: 'Đơn vị nhận vai trò là gì',
+    everyoneInfo: 'Mọi người đã đăng nhập là gì',
+    heads: 'Mọi trưởng',
+    deputies: 'Mọi phó',
+    openUnit: 'Mở đơn vị ở trang Tổ chức',
+    actions: 'Thao tác',
+    via: {
+      direct: 'Trực tiếp',
+      directAt: 'Trực tiếp, tại {{units}}',
+      unit: 'Qua {{unit}}',
+      head: 'Trưởng đơn vị',
+      headAt: 'Trưởng {{units}}',
+      deputy: 'Phó đơn vị',
+      deputyAt: 'Phó {{units}}',
+      everyone: 'Mọi người',
+    },
+  },
+  history: {
+    kind: 'Loại',
+    all: 'Tất cả',
+    kinds: {
+      recipients: 'Người nhận',
+      roleUpdate: 'Sửa vai trò',
+      roleLifecycle: 'Tạo hoặc xoá vai trò',
+    },
+    clearActor: 'Bỏ chọn người làm',
+  },
 };
 
 export default permissionAdmin;

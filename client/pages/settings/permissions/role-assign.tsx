@@ -1,14 +1,25 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Building2, ShieldCheck, X } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link, type To } from 'react-router';
 import { cn } from 'cn';
 
 import { IconTile } from '#components/icon-tile';
+import { PendingButton } from '#components/pending-button';
 import { PersonAvatar } from '#components/person-avatar';
 import { StatusBadge } from '#components/status-badge';
 import type { IdentityTone } from '#components/tone';
+import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#components/ui/dialog';
+import { PHONE_SHEET } from '#lib/phone-sheet';
 import {
   Select,
   SelectContent,
@@ -16,6 +27,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
+
+import { UserPicker } from '../organization/user-picker.js';
+import { errorKey } from './model.js';
+import { UnitsField, type UnitChoice } from './role-units.js';
 
 /**
  * The one way a direct assignment is changed (access-redesign.md, "Nguyên tắc" 1 and 2): the person's Quyền tab, a
@@ -186,5 +201,108 @@ export function RolePicker({
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+/**
+ * "Thêm người nhận" (roles-page-ui.md, mục 5): one or more people and, optionally, the units it is held at, saved once
+ * with the caller's Hoàn tác. Units are offered from the people picked; a role without a "Cùng đơn vị" row has the
+ * field off and says why. Mount it only while open, so it starts empty.
+ */
+export function AddRecipientsDialog({
+  roleName,
+  exclude,
+  unitScoped,
+  onClose,
+  onAdd,
+}: {
+  readonly roleName: string;
+  /** People who already hold the role directly. */
+  readonly exclude: readonly string[];
+  readonly unitScoped: boolean;
+  readonly onClose: () => void;
+  readonly onAdd: (
+    people: readonly { id: string; name: string }[],
+    units: readonly UnitChoice[],
+  ) => Promise<void>;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
+  const [units, setUnits] = useState<UnitChoice[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  return (
+    <Dialog open onOpenChange={(next) => !next && !busy && onClose()}>
+      <DialogContent
+        className={cn(
+          'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg',
+          PHONE_SHEET,
+        )}
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {t('permissionAdmin.recipients.addTitle', { role: roleName })}
+          </DialogTitle>
+          <DialogDescription className='sr-only'>
+            {t('permissionAdmin.recipients.addDescription')}
+          </DialogDescription>
+        </DialogHeader>
+        <div className='flex flex-col gap-2'>
+          <UserPicker
+            label={t('permissionAdmin.recipients.people')}
+            placeholder={t('permissionAdmin.recipients.pickPeople')}
+            source='erp/permissions/userOptions'
+            multiple
+            value={people}
+            exclude={exclude}
+            disabled={busy}
+            onChange={(picked) =>
+              setPeople(
+                picked.map((person) => ({ id: person.id, name: person.name })),
+              )
+            }
+          />
+        </div>
+        <UnitsField
+          value={units}
+          onChange={setUnits}
+          userIds={people.map((person) => person.id)}
+          disabled={busy}
+          unitScoped={unitScoped}
+          disableWhenUnscoped
+          hint={t('permissionAdmin.recipients.unitsHint')}
+        />
+        {error ? (
+          <Alert variant='destructive'>
+            <AlertDescription>
+              {t(errorKey(error) ?? 'settings.failed')}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <DialogFooter>
+          <Button variant='outline' disabled={busy} onClick={onClose}>
+            {t('settings.cancel')}
+          </Button>
+          <PendingButton
+            busy={busy}
+            disabled={!people.length}
+            onClick={() => {
+              setBusy(true);
+              setError(undefined);
+              void onAdd(people, unitScoped ? units : [])
+                .then(onClose)
+                .catch(setError)
+                .finally(() => setBusy(false));
+            }}
+          >
+            {people.length
+              ? t('permissionAdmin.recipients.addCount', {
+                  count: people.length,
+                })
+              : t('permissionAdmin.recipients.add')}
+          </PendingButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

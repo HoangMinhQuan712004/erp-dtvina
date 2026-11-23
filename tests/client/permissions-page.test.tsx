@@ -17,7 +17,10 @@ import { expect, it } from 'vitest';
 import PermissionsPage from '../../client/pages/settings/permissions/index.js';
 import enUS from '../../client/locales/en-US.js';
 
-/** System settings → Phân quyền, Vai trò tab (design.md D1–D30): the matrix editor against a recorded API. */
+/**
+ * System settings → Vai trò (roles-page-ui.md, mục 4 and 5): the role list, a role's tabs Quyền, Người nhận and Lịch sử,
+ * and Lịch sử chung, against a recorded API.
+ */
 const namespace = '@nocobase/permissions-page-test';
 const namespaces = {
   [namespace]: {
@@ -69,7 +72,15 @@ const DETAIL = {
   },
 };
 
-const permissions = (actions: readonly string[]) => ({
+interface Grant {
+  readonly resource: { readonly type: string; readonly id: string };
+  readonly actions: readonly string[];
+}
+
+const permissions = (
+  actions: readonly string[],
+  extra: readonly Grant[] = [],
+) => ({
   data: {
     unrestricted: false,
     permissions: [
@@ -77,6 +88,7 @@ const permissions = (actions: readonly string[]) => ({
         resource: { type: 'settings', id: 'authorization.permission-sets' },
         actions,
       },
+      ...extra,
     ],
   },
 });
@@ -98,6 +110,7 @@ async function renderPage(
   answer: (call: ApiCall) => unknown = () => ({ data: [] }),
   actions: readonly string[] = ['read', 'update', 'create', 'delete', 'assign'],
   roles: readonly object[] = [SUMMARY],
+  extra: readonly Grant[] = [],
 ) {
   const calls: ApiCall[] = [];
   await renderWithApp(
@@ -112,7 +125,7 @@ async function renderPage(
       fetch: answerApi((call) => {
         calls.push(call);
         if (call.path === 'authorization/permissions')
-          return permissions(actions);
+          return permissions(actions, extra);
         if (call.path.startsWith('me/tableSettings/')) return { data: null };
         if (call.path === 'erp/permissions/roles' && call.method === 'GET')
           return { data: roles };
@@ -232,7 +245,7 @@ it('shows a viewer without the update permission everything read-only', async ()
   ).not.toBeInTheDocument();
 });
 
-it('has no figure tiles and narrows the roles by conditions', async () => {
+it('narrows the role list by Số người nhận and keeps every role on one line', async () => {
   const user = userEvent.setup();
   await renderPage(undefined, undefined, [
     SUMMARY,
@@ -245,15 +258,26 @@ it('has no figure tiles and narrows the roles by conditions', async () => {
     },
     { ...SUMMARY, key: 'root', title: 'Root', unrestricted: true },
   ]);
-  // The role list beside the detail (shown from 1280px; jsdom renders it at every width).
-  const nav = () =>
-    [...document.querySelectorAll('aside nav li button')].map(
-      (button) => button.textContent,
+  // The role list beside the detail (jsdom has no matchMedia, so the page lays out as on a wide screen).
+  const list = () =>
+    within(
+      screen.getByRole('navigation', {
+        name: enUS.permissionAdmin.role.listLabel,
+      }),
     );
+  // The roles are the list items; "Theo module" and "Lịch sử chung" sit below them, outside the list.
+  const names = () =>
+    list()
+      .queryAllByRole('listitem')
+      .map((item) => item.textContent);
   await screen.findAllByText('Sales');
-  await waitFor(() => expect(nav()).toHaveLength(3));
+  await waitFor(() => expect(names()).toHaveLength(3));
   // A working page: no figures (docs/design/table.md, "Số liệu trên trang danh sách").
   expect(document.querySelector('[data-slot="stat-tile"]')).toBeNull();
+  // The full access role says so by its tile, not by a word in the list (roles-page-ui.md mục 5).
+  expect(
+    list().getByRole('img', { name: enUS.permissionAdmin.role.privileged }),
+  ).toBeInTheDocument();
   // "Unassigned" is "People holding it" equal to 0 now (owner dropped presets, 2026-11-22).
   const words = enUS.permissionAdmin.filters;
   const holders = await addFilter(words.holders, user);
@@ -263,26 +287,46 @@ it('has no figure tiles and narrows the roles by conditions', async () => {
     }),
     '0{Enter}',
   );
-  await waitFor(() => expect(nav()).toEqual([expect.stringContaining('Idle')]));
+  await waitFor(() =>
+    expect(names()).toEqual([expect.stringContaining('Idle')]),
+  );
   await user.click(within(holders).getByRole('button', { name: 'Done' }));
-  // Two conditions join with AND: no role is both unassigned and full access.
-  const privileged = await addFilter(words.privileged, user);
-  await user.click(within(privileged).getByRole('button', { name: 'Yes' }));
-  await waitFor(() => expect(nav()).toHaveLength(0));
-  expect(
-    screen.getByText(enUS.permissionAdmin.role.filteredEmpty),
-  ).toBeInTheDocument();
-  await user.keyboard('{Escape}');
-  expect(chipTexts()).toEqual([
-    `${words.holders} 0`,
-    `${words.privileged} Yes`,
-  ]);
+  expect(chipTexts()).toEqual([`${words.holders} 0`]);
   await user.click(
     screen.getByRole('button', {
       name: `Remove filter: ${words.holders}: 0`,
     }),
   );
-  await waitFor(() => expect(nav()).toEqual([expect.stringContaining('Root')]));
+  await waitFor(() => expect(names()).toHaveLength(3));
+});
+
+it('gives a role that skips every check no Permissions tab', async () => {
+  await renderPage(
+    (call) =>
+      call.path === 'erp/permissions/roles/root' && call.method === 'GET'
+        ? {
+            data: {
+              ...DETAIL,
+              key: 'root',
+              title: 'Root',
+              unrestricted: true,
+            },
+          }
+        : { data: [] },
+    undefined,
+    [{ ...SUMMARY, key: 'root', title: 'Root', unrestricted: true }],
+  );
+  const tabs = await screen.findAllByRole('tab');
+  expect(tabs.map((tab) => tab.textContent)).toEqual([
+    expect.stringMatching(/^Recipients/u),
+    'History',
+  ]);
+  expect(
+    screen.getAllByText(enUS.permissionAdmin.role.privilegedHint)[0],
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('checkbox', { name: /^View Order A/u }),
+  ).not.toBeInTheDocument();
 });
 
 const UNIT_1 = { id: 'u1', title: 'Unit 1', active: true };
@@ -297,44 +341,64 @@ const ASSIGNMENTS = {
   unitScoped: true,
   unrestricted: false,
 };
+const LAN = {
+  userId: 'lan',
+  name: 'Lan',
+  email: 'lan@example.test',
+  via: [{ kind: 'direct', units: [UNIT_1] }],
+};
+const BINH = {
+  userId: 'binh',
+  // No email: the caller has no `user:*` read.
+  name: 'Bình',
+  via: [
+    {
+      kind: 'head',
+      units: [{ id: 'u2', title: 'Unit 2', active: true }],
+    },
+    { kind: 'everyone' },
+  ],
+};
 const recipientsAnswer = (call: ApiCall, everyone: object) => {
   if (call.path === 'erp/permissions/roles/sales/assignments')
     return { data: ASSIGNMENTS };
   if (call.path === 'erp/permissions/roles/sales/everyone')
     return { data: everyone };
-  if (call.path === 'erp/permissions/roles/sales/recipients')
+  if (call.path === 'erp/permissions/roles/sales/recipients') {
+    // The server filters by how the role is received and counts each way before that filter.
+    const via = call.query?.via;
+    const items = [LAN, BINH].filter(
+      (person) =>
+        !via ||
+        person.via.some((item) =>
+          via === 'position'
+            ? item.kind === 'head' || item.kind === 'deputy'
+            : item.kind === via,
+        ),
+    );
     return {
       data: {
-        items: [
-          {
-            userId: 'lan',
-            name: 'Lan',
-            email: 'lan@example.test',
-            via: [{ kind: 'direct', units: [UNIT_1] }],
-          },
-          {
-            userId: 'binh',
-            // No email: the caller has no `user:*` read.
-            name: 'Bình',
-            via: [
-              {
-                kind: 'head',
-                units: [{ id: 'u2', title: 'Unit 2', active: true }],
-              },
-              { kind: 'everyone' },
-            ],
-          },
-        ],
-        total: 2,
+        items,
+        total: items.length,
         page: 1,
         pageSize: 50,
+        counts: { all: 2, direct: 1, unit: 0, position: 1, everyone: 1 },
       },
     };
+  }
   if (call.path === 'erp/permissions/units')
     return {
       data: [
         { id: 'u1', title: 'Unit 1', path: 'Unit 1' },
         { id: 'u2', title: 'Unit 2', path: 'Unit 1 / Unit 2' },
+      ],
+    };
+  if (call.path === 'erp/permissions/userOptions')
+    return {
+      data: [
+        { id: 'lan', name: 'Lan', email: 'lan@example.test' },
+        { id: 'chi', name: 'Chi', email: 'chi@example.test' },
+        { id: 'dung', name: 'Dũng', email: 'dung@example.test' },
       ],
     };
   if (
@@ -345,35 +409,45 @@ const recipientsAnswer = (call: ApiCall, everyone: object) => {
     return { data: {} };
   return { data: [] };
 };
+const LOCKED_EVERYONE = { enabled: false, recipientCount: 40, editable: false };
+const words = enUS.permissionAdmin;
 
-it('shows where each person holds the role, changes it at once and undoes it', async () => {
+it('lists every recipient once with how they receive the role, changes units at once and undoes it', async () => {
   const user = userEvent.setup();
   const calls = await renderPage((call) =>
-    recipientsAnswer(call, {
-      enabled: false,
-      recipientCount: 40,
-      editable: false,
-    }),
+    recipientsAnswer(call, LOCKED_EVERYONE),
   );
   await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
-  const people = await screen.findByRole('list', { name: 'People' });
-  expect(within(people).getByText('At Unit 1')).toBeInTheDocument();
-  // Ai thực sự nhận: one row per person, with every way they receive the role.
-  expect(await screen.findByText('Directly at Unit 1')).toBeInTheDocument();
-  expect(screen.getByText('As head of Unit 2')).toBeInTheDocument();
-  expect(screen.getByText('Everyone')).toBeInTheDocument();
+  // Ai thực sự nhận: one table, one row per person, a chip for every way they receive the role.
+  expect(await screen.findByText('Direct, at Unit 1')).toBeInTheDocument();
+  expect(screen.getByText('Head of Unit 2')).toBeInTheDocument();
+  expect(
+    screen.getByText(words.recipients.via.everyone, { selector: 'span' }),
+  ).toBeInTheDocument();
+  // Only a direct recipient has ✕; a head receives the role from the organisation.
+  expect(
+    screen.getByRole('button', { name: 'Remove Lan' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Remove Bình' }),
+  ).not.toBeInTheDocument();
   // Only a system administrator turns "everyone signed in" on or off.
   expect(
-    screen.getByRole('switch', {
-      name: 'Everyone signed in receives this role',
-    }),
+    screen.getByRole('switch', { name: words.assignees.everyoneTitle }),
   ).toHaveAttribute('aria-disabled', 'true');
+  await user.click(
+    screen.getByRole('button', { name: words.recipients.everyoneInfo }),
+  );
   expect(
-    screen.getByText('Only a system administrator can change this.'),
+    (
+      await screen.findAllByText(
+        /Only a system administrator can change this\./u,
+      )
+    )[0],
   ).toBeInTheDocument();
 
   await user.click(
-    within(people).getByRole('button', { name: 'Change the units of Lan' }),
+    screen.getByRole('button', { name: 'Change the units of Lan' }),
   );
   const dialog = await screen.findByRole('dialog', {
     name: 'Units of Sales for Lan',
@@ -407,18 +481,106 @@ it('shows where each person holds the role, changes it at once and undoes it', a
   );
 });
 
+it('filters the recipients by how they receive the role and counts each way', async () => {
+  const user = userEvent.setup();
+  const calls = await renderPage((call) =>
+    recipientsAnswer(call, LOCKED_EVERYONE),
+  );
+  await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
+  const group = await screen.findByRole('group', {
+    name: words.recipients.filterLabel,
+  });
+  // Every button carries its count; "Through a unit" shows even at 0, "Everyone" only when someone receives it so.
+  await waitFor(() =>
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([
+      'All2',
+      'Direct1',
+      'Through a unit0',
+      'Heads and deputies1',
+      'Everyone1',
+    ]),
+  );
+  await user.click(
+    within(group).getByRole('button', { name: /^Heads and deputies/u }),
+  );
+  await waitFor(() =>
+    expect(
+      calls.some(
+        (call) =>
+          call.path === 'erp/permissions/roles/sales/recipients' &&
+          call.query?.via === 'position',
+      ),
+    ).toBe(true),
+  );
+  await waitFor(() =>
+    expect(screen.queryByText('Direct, at Unit 1')).not.toBeInTheDocument(),
+  );
+  expect(screen.getByText('Head of Unit 2')).toBeInTheDocument();
+});
+
+it('adds several people at chosen units in one save, and Undo takes them all back', async () => {
+  const user = userEvent.setup();
+  const calls = await renderPage((call) =>
+    recipientsAnswer(call, LOCKED_EVERYONE),
+  );
+  await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
+  const add = await screen.findByRole('button', { name: words.recipients.add });
+  await waitFor(() => expect(add).toBeEnabled());
+  await user.click(add);
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Add recipients: Sales',
+  });
+  await user.click(
+    within(dialog).getByRole('combobox', { name: words.recipients.people }),
+  );
+  // Lan already holds the role directly, so only the others are offered.
+  await user.click(await screen.findByRole('option', { name: /^Chi/u }));
+  await user.click(screen.getByRole('option', { name: /^Dũng/u }));
+  expect(
+    screen.queryByRole('option', { name: /^Lan/u }),
+  ).not.toBeInTheDocument();
+  await user.keyboard('{Escape}');
+  await user.click(
+    within(dialog).getByRole('combobox', { name: words.units.pick }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: 'Unit 1 / Unit 2' }),
+  );
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Add 2 people' }),
+  );
+  const posts = () =>
+    calls.filter(
+      (call) =>
+        call.method === 'POST' &&
+        call.path === 'erp/permissions/roles/sales/users',
+    );
+  await waitFor(() => expect(posts()).toHaveLength(1));
+  expect(posts()[0].json).toEqual({
+    add: [
+      { userId: 'chi', units: ['u2'] },
+      { userId: 'dung', units: ['u2'] },
+    ],
+  });
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  await user.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(posts()).toHaveLength(2));
+  expect(posts()[1].json).toEqual({ remove: ['chi', 'dung'] });
+});
+
 it('takes a person off the role and gives it back at the same units from Undo', async () => {
   const user = userEvent.setup();
   const calls = await renderPage((call) =>
-    recipientsAnswer(call, {
-      enabled: false,
-      recipientCount: 40,
-      editable: false,
-    }),
+    recipientsAnswer(call, LOCKED_EVERYONE),
   );
   await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
-  const people = await screen.findByRole('list', { name: 'People' });
-  await user.click(within(people).getByRole('button', { name: 'Remove Lan' }));
+  await user.click(await screen.findByRole('button', { name: 'Remove Lan' }));
   await waitFor(() =>
     expect(
       calls.find(
@@ -443,24 +605,26 @@ it('takes a person off the role and gives it back at the same units from Undo', 
 it('lets a system administrator give the role to everyone signed in', async () => {
   const user = userEvent.setup();
   const calls = await renderPage((call) =>
-    recipientsAnswer(call, {
-      enabled: false,
-      recipientCount: 40,
-      editable: true,
-    }),
+    recipientsAnswer(call, { ...LOCKED_EVERYONE, editable: true }),
   );
   await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
   const everyone = await screen.findByRole('switch', {
-    name: 'Everyone signed in receives this role',
+    name: words.assignees.everyoneTitle,
   });
   await waitFor(() =>
     expect(everyone).not.toHaveAttribute('aria-disabled', 'true'),
   );
+  await user.click(
+    screen.getByRole('button', { name: words.recipients.everyoneInfo }),
+  );
   expect(
-    screen.getByText(
-      'When on, every active account, 40 people now, receives this role, including accounts created later.',
-    ),
+    (
+      await screen.findAllByText(
+        'When on, every active account, 40 people now, receives this role, including accounts created later.',
+      )
+    )[0],
   ).toBeInTheDocument();
+  await user.keyboard('{Escape}');
   await user.click(everyone);
   await waitFor(() =>
     expect(
@@ -538,15 +702,13 @@ it('sends only the field changed with the revision read, and Undo sends the revi
     }
     if (call.path === 'erp/permissions/roles/sales/assignments')
       return { data: stored };
-    return recipientsAnswer(call, {
-      enabled: false,
-      recipientCount: 40,
-      editable: false,
-    });
+    return recipientsAnswer(call, LOCKED_EVERYONE);
   });
   await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
+  // "Cấp cho nhóm": the units, every head, every deputy and everyone signed in, each saved at once.
+  await screen.findByText(words.recipients.group);
   await user.click(
-    await screen.findByRole('switch', { name: 'Every unit deputy' }),
+    await screen.findByRole('switch', { name: words.recipients.deputies }),
   );
   const puts = () =>
     calls.filter(
@@ -562,7 +724,9 @@ it('sends only the field changed with the revision read, and Undo sends the revi
   expect(puts()[1].json).toEqual({ deputies: false, expectedRevision: 'r2' });
 
   // A unit added sends the units alone.
-  await user.click(screen.getByRole('combobox', { name: 'Choose units' }));
+  await user.click(
+    screen.getByRole('combobox', { name: words.recipients.addUnit }),
+  );
   await user.click(
     await screen.findByRole('option', { name: 'Unit 1 / Unit 2' }),
   );
@@ -584,14 +748,12 @@ it('says when someone else changed the holders meanwhile, reads them again and w
       return refusal(409, 'ASSIGNMENTS_CHANGED');
     if (call.path === 'erp/permissions/roles/sales/assignments')
       return { data: { ...ASSIGNMENTS, revision: 'r1' } };
-    return recipientsAnswer(call, {
-      enabled: false,
-      recipientCount: 40,
-      editable: false,
-    });
+    return recipientsAnswer(call, LOCKED_EVERYONE);
   });
   await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
-  const heads = await screen.findByRole('switch', { name: 'Every unit head' });
+  const heads = await screen.findByRole('switch', {
+    name: words.recipients.heads,
+  });
   const reads = () =>
     calls.filter(
       (call) =>
@@ -626,18 +788,69 @@ it('explains that only a system administrator changes the roles of a system admi
       call.method === 'POST'
     )
       return refusal(403, 'PROTECTED_ACCOUNT');
-    return recipientsAnswer(call, {
-      enabled: false,
-      recipientCount: 40,
-      editable: false,
-    });
+    return recipientsAnswer(call, LOCKED_EVERYONE);
   });
   await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
-  const people = await screen.findByRole('list', { name: 'People' });
-  await user.click(within(people).getByRole('button', { name: 'Remove Lan' }));
+  await user.click(await screen.findByRole('button', { name: 'Remove Lan' }));
   expect(
     await screen.findByText(
       'Only a system administrator can give a role to, or take one from, a system administrator.',
     ),
   ).toBeInTheDocument();
+});
+
+it('opens Lịch sử chung from the foot of the list and filters it by kind', async () => {
+  const user = userEvent.setup();
+  const calls = await renderPage(
+    (call) =>
+      call.path === 'erp/permissions/log'
+        ? {
+            data: [
+              {
+                id: 'e1',
+                occurredAt: '2026-11-24T08:00:00.000Z',
+                actorId: 'hoa',
+                actorName: 'Hoa',
+                action: 'permission.roleUpdate',
+                objectType: 'role',
+                objectId: 'sales',
+                objectLabel: 'Sales',
+                changes: null,
+              },
+            ],
+            meta: { nextCursor: null },
+          }
+        : { data: [] },
+    undefined,
+    undefined,
+    [
+      {
+        resource: { type: 'settings', id: 'erp.permissionLog' },
+        actions: ['read'],
+      },
+    ],
+  );
+  await user.click(await screen.findByRole('button', { name: words.page.log }));
+  expect(
+    await screen.findByRole('heading', { name: words.page.log }),
+  ).toBeInTheDocument();
+  const kinds = await screen.findByRole('group', { name: words.history.kind });
+  await user.click(
+    within(kinds).getByRole('button', {
+      name: words.history.kinds.roleUpdate,
+    }),
+  );
+  await waitFor(() =>
+    expect(
+      calls.some(
+        (call) =>
+          call.path === 'erp/permissions/log' &&
+          call.query?.kind === 'roleUpdate',
+      ),
+    ).toBe(true),
+  );
+  // Lịch sử chung names the role of every row; the kind has its own chip.
+  expect(
+    (await screen.findAllByText(words.history.kinds.roleUpdate)).length,
+  ).toBeGreaterThan(1);
 });

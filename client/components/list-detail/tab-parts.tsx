@@ -47,7 +47,7 @@ export function TabToolbar({
         />
       ) : null}
       {children ? (
-        <div className='flex min-w-0 max-w-full items-center gap-2 overflow-x-auto [scrollbar-width:none]'>
+        <div className='flex max-w-full min-w-0 flex-wrap items-center gap-2'>
           {children}
         </div>
       ) : null}
@@ -175,7 +175,8 @@ export function SegmentedFilter<V extends string>({
         const picked = next[0] as V | undefined;
         if (picked !== undefined) onChange(picked);
       }}
-      className='shrink-0 overflow-hidden'
+      className='max-w-full shrink-0 overflow-x-auto [scrollbar-width:none]'
+      data-scroll-x='true'
     >
       {options.map((option) => (
         <ToggleGroupItem

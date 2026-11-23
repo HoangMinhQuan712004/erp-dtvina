@@ -106,10 +106,17 @@ function focusFor(controller: ConditionController) {
  */
 export function DataTableFilterButton({
   controller,
+  compact = false,
 }: {
   readonly controller: ConditionController;
+  /**
+   * An icon button with the number of conditions on it, for the narrow head of a list pane
+   * (docs/design/roles-page-ui.md, mục 4, `ListPane`).
+   */
+  readonly compact?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
+  const active = controller.rows.length;
   // A pick hands the focus to the new chip's editor; otherwise closing returns it to "Filter".
   const pickedRef = useRef(false);
   return (
@@ -124,14 +131,28 @@ export function DataTableFilterButton({
         render={
           <Button
             variant='outline'
-            className='shrink-0'
+            size={compact ? 'icon-sm' : 'default'}
+            className={cn('shrink-0', compact && 'relative size-8')}
             disabled={controller.rows.length >= MAX_CONDITIONS}
             data-slot='data-table-filter-button'
+            aria-label={compact ? t('dataTable.filter.button') : undefined}
+            title={compact ? t('dataTable.filter.button') : undefined}
           />
         }
       >
         <ListFilterIcon />
-        {t('dataTable.filter.button')}
+        {compact ? (
+          active ? (
+            <span
+              aria-hidden='true'
+              className='absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground tabular-nums'
+            >
+              {active}
+            </span>
+          ) : null
+        ) : (
+          t('dataTable.filter.button')
+        )}
       </PopoverTrigger>
       <PopoverContent
         align='start'
@@ -440,13 +461,16 @@ export function DataTableFilterChips({
  */
 export function DataTableConditionFilter({
   conditions,
+  compact = false,
 }: {
   readonly conditions: DataTableConditions;
+  /** The icon-only "Filter" button with its count (a list pane's head). */
+  readonly compact?: boolean;
 }): ReactElement {
   const controller = useConditionController(conditions);
   return (
     <div className='contents'>
-      <DataTableFilterButton controller={controller} />
+      <DataTableFilterButton controller={controller} compact={compact} />
       <DataTableFilterChips controller={controller} />
     </div>
   );
