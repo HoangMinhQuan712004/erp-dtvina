@@ -1,5 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { Building2Icon, ChevronRight, UsersRoundIcon } from 'lucide-react';
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  EllipsisIcon,
+  ListFilterIcon,
+  UserRoundIcon,
+  WorkflowIcon,
+} from 'lucide-react';
 import {
   useEffect,
   useMemo,
@@ -12,150 +19,203 @@ import {
 import { cn } from 'cn';
 
 import { IconTile } from '#components/icon-tile';
+import {
+  ListNoMatch,
+  ListPane,
+  ListRow,
+  useListDetail,
+} from '#components/list-detail';
 import { PersonAvatar } from '#components/person-avatar';
 import { SearchHighlight } from '#components/search-highlight';
 import { StatusBadge } from '#components/status-badge';
+import { Button } from '#components/ui/button';
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import { Skeleton } from '#components/ui/skeleton';
+import { buildListPath, useListData } from '#hooks/use-list-data';
+import { searchWords } from '#lib/search-text';
 
 import {
   canDrop,
   dropPositionAt,
+  lacksHead,
+  lacksPeople,
+  openToDepth,
   parentOf,
   totalMembers,
+  treeView,
   unitTone,
   type DropPosition,
   type OrgTree,
-  type OrgUnitRow,
+  type PeoplePage,
+  type PersonHit,
+  type TreeFilters,
+  type TreeLine,
 } from './model.js';
-import type { UnitActions } from './unit-actions.js';
-import { UnitMenu } from './unit-menu.js';
+import { TREE_INDENT, TreeRow } from './tree-row.js';
 
-interface FlatRow {
-  readonly unit: OrgUnitRow;
-  readonly level: number;
-  readonly hasChildren: boolean;
-  readonly expanded: boolean;
-  readonly setSize: number;
-  readonly position: number;
-  /** For each level above, whether a line continues past this row (a later sibling exists at that level). */
-  readonly rails: readonly boolean[];
-  readonly last: boolean;
-}
-
-/** The dragged unit travels in this type so a drop of anything else is ignored. */
+/** The dragged unit travels in this type, so a drop of anything else is ignored. */
 const DRAG_TYPE = 'application/x-erp2-org-unit';
-/** Holding a dragged unit over a folded row this long opens it (Atlassian's tree guidance). */
+/** Holding a dragged unit over a folded row this long opens it. */
 const OPEN_DELAY_MS = 600;
-const INDENT = 18;
+/** People are searched from the second character (organization-ui.md, mục 6: 20 results). */
+const PEOPLE_FROM = 2;
+const PEOPLE_SHOWN = 5;
 
 /**
- * The unit tree (Organization redo 2026-11-21): an ARIA tree with roving focus, arrow keys, Home, End, Enter, and
- * Shift+F10 or the Menu key for the row's menu (the "⋮" itself stays out of the Tab order, APG tree pattern). Each row
- * shows the block's colour tile, name, code, head or a "No head" status, and the direct member count with the count
- * including sub-units in its description (UX review F13).
- *
- * Dragging (F11): the top quarter of a row places the unit before it, the bottom quarter after it, the middle inside
- * it; a primary line or a ring on all four sides shows which. A drop that would make a cycle is never offered.
+ * The tree side of Tổ chức (organization-ui.md, mục 5 "Cây"): one search for units and people, a filter (archived
+ * shown, only units with no head, only units with nobody), the ⋯ that opens levels or the whole chart, + for a
+ * sub-unit of the selected unit; then "3/12 đơn vị khớp" with ↑ ↓ while searching or filtering, the tree, the people
+ * who matched, and "Người chưa có đơn vị" after a rule. In the search box ↑ ↓ move between the matches and Enter
+ * opens the current one. With a mouse a unit drags onto another (into it, or before or after it); every device has
+ * ⋯ › Chuyển cấp trên… in the unit's header.
  */
-export function UnitTree({
+export function UnitTreePane({
   tree,
-  visible,
-  selected,
+  selectedId,
   search,
-  collapsed,
-  onToggle,
+  onSearch,
+  filters,
+  onFilters,
+  open,
+  onOpen,
+  canEdit,
+  canDrag,
   onSelect,
-  canMove,
-  actions,
-  compact = false,
+  onCreate,
+  onChart,
+  onPerson,
+  onMove,
+  noUnitSelected,
+  onNoUnit,
 }: {
   readonly tree: OrgTree;
-  /** Units to show, or undefined for all. */
-  readonly visible?: ReadonlySet<string>;
-  readonly selected?: string;
-  /** The search, to bold what matched; a search also opens every branch leading to a match. */
+  readonly selectedId: string | null;
   readonly search: string;
-  readonly collapsed: ReadonlySet<string>;
-  readonly onToggle: (id: string, open: boolean) => void;
-  readonly onSelect: (id: string) => void;
-  /** Dragging is offered with the edit permission and no search running. */
-  readonly canMove: boolean;
-  readonly actions: UnitActions;
-  /** A phone: shallower indent so a deep tree keeps its names readable (mobile.md M5.4). */
-  readonly compact?: boolean;
+  readonly onSearch: (value: string) => void;
+  readonly filters: TreeFilters;
+  readonly onFilters: (filters: TreeFilters) => void;
+  readonly open: ReadonlySet<string>;
+  readonly onOpen: (open: Set<string>) => void;
+  readonly canEdit: boolean;
+  /** A mouse and the edit permission: rows drag. */
+  readonly canDrag: boolean;
+  readonly onSelect: (unitId: string) => void;
+  readonly onCreate: () => void;
+  readonly onChart: () => void;
+  readonly onPerson: (person: PersonHit) => void;
+  readonly onMove: (
+    unitId: string,
+    target: string | null,
+    position: DropPosition,
+  ) => void;
+  readonly noUnitSelected: boolean;
+  readonly onNoUnit: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  // In the tablet's sheet a pick closes the tree, as a ListRow does.
+  const { closeList } = useListDetail();
+  const pick = (unitId: string) => {
+    onSelect(unitId);
+    closeList();
+  };
+  const view = useMemo(
+    () => treeView(tree, { search, filters, open }),
+    [tree, search, filters, open],
+  );
+  // The match ↑ ↓ points at, and whether every person found shows, each kept for the search it was set under.
+  const hitKey = `${search}|${filters.archived}|${filters.noHead}|${filters.empty}`;
+  const [hitAt, setHitAt] = useState({ key: hitKey, at: 0 });
+  const hit = hitAt.key === hitKey ? hitAt.at : 0;
+  const [allPeopleFor, setAllPeopleFor] = useState<string>();
+  const rowsRef = useRef(new Map<string, HTMLDivElement>());
   const [dragging, setDragging] = useState<string>();
   const [target, setTarget] = useState<{
     id: string | null;
     position: DropPosition;
   }>();
-  const [menuFor, setMenuFor] = useState<string>();
-  const itemsRef = useRef(new Map<string, HTMLDivElement>());
   const openTimerRef = useRef<{ id: string; timer: number }>(undefined);
-  const searching = search.trim().length > 0;
 
-  const rows = useMemo(() => {
-    const flat: FlatRow[] = [];
-    const walk = (parent: string, level: number, rails: boolean[]) => {
-      const kids = (tree.children.get(parent) ?? []).filter(
-        (unit) => !visible || visible.has(unit.id),
-      );
-      kids.forEach((unit, index) => {
-        const grandKids = (tree.children.get(unit.id) ?? []).filter(
-          (child) => !visible || visible.has(child.id),
-        );
-        const expanded = searching || !collapsed.has(unit.id);
-        const last = index === kids.length - 1;
-        flat.push({
-          unit,
-          level,
-          hasChildren: grandKids.length > 0,
-          expanded,
-          setSize: kids.length,
-          position: index + 1,
-          rails,
-          last,
-        });
-        if (expanded && grandKids.length)
-          walk(unit.id, level + 1, [...rails, !last]);
-      });
-    };
-    walk('', 1, []);
-    return flat;
-  }, [collapsed, searching, tree, visible]);
+  const words = searchWords(search);
+  const peopleQuery =
+    words.join(' ').length >= PEOPLE_FROM ? search.trim() : '';
+  const people = useListData<PeoplePage>(
+    buildListPath('org/people', { q: peopleQuery, limit: 20 }),
+    { active: peopleQuery !== '' },
+  );
+  const noUnit = useListData<PeoplePage>(
+    buildListPath('org/people', { noUnit: 'true', limit: 50 }),
+  );
 
-  const focusable =
-    rows.find((row) => row.unit.id === selected)?.unit.id ?? rows[0]?.unit.id;
-  // Keep the selected row in view when it changes from elsewhere (a chart card, a link, a created unit).
+  const current = view.hits.length ? view.hits[hit % view.hits.length] : null;
+  const morePeople = allPeopleFor === peopleQuery;
   useEffect(() => {
-    if (selected)
-      itemsRef.current.get(selected)?.scrollIntoView?.({ block: 'nearest' });
-  }, [selected]);
+    const id = current ?? selectedId;
+    if (id) rowsRef.current.get(id)?.scrollIntoView?.({ block: 'nearest' });
+  }, [current, selectedId]);
 
-  const focus = (id: string | undefined) => {
-    if (id) itemsRef.current.get(id)?.focus();
+  const step = (by: number, pick: boolean) => {
+    if (!view.hits.length) return;
+    const next = (hit + by + view.hits.length) % view.hits.length;
+    setHitAt({ key: hitKey, at: next });
+    if (pick) onSelect(view.hits[next]);
   };
+  const filterCount =
+    Number(filters.archived) + Number(filters.noHead) + Number(filters.empty);
+  const counts = useMemo(() => {
+    let archived = 0;
+    let noHead = 0;
+    let empty = 0;
+    for (const unit of tree.byId.values()) {
+      if (!unit.active) archived += 1;
+      if (lacksHead(unit)) noHead += 1;
+      if (lacksPeople(tree, unit)) empty += 1;
+    }
+    return { archived, noHead, empty };
+  }, [tree]);
 
-  const onKeyDown = (event: KeyboardEvent, index: number) => {
-    const row = rows[index];
-    if (!row || event.target !== event.currentTarget) return;
+  const lines = view.lines;
+  const focusable =
+    lines.find((line) => line.unit.id === selectedId)?.unit.id ??
+    lines[0]?.unit.id;
+  const setSizes = useMemo(() => {
+    const sizes = new Map<string, { size: number; position: number }>();
+    const byParent = new Map<string, string[]>();
+    for (const line of lines) {
+      const parent = parentOf(tree, line.unit.id) ?? '';
+      byParent.set(parent, [...(byParent.get(parent) ?? []), line.unit.id]);
+    }
+    for (const ids of byParent.values())
+      ids.forEach((id, index) =>
+        sizes.set(id, { size: ids.length, position: index + 1 }),
+      );
+    return sizes;
+  }, [lines, tree]);
+
+  const toggle = (id: string, next: boolean) => {
+    const copy = new Set(open);
+    if (next) copy.add(id);
+    else copy.delete(id);
+    onOpen(copy);
+  };
+  const focusRow = (id: string | undefined | null) => {
+    if (id) rowsRef.current.get(id)?.focus();
+  };
+  const onRowKey = (event: KeyboardEvent<HTMLDivElement>, index: number) => {
+    const line = lines[index];
+    if (!line || event.target !== event.currentTarget) return;
     const move = (to: number) => {
       event.preventDefault();
-      focus(rows[Math.max(0, Math.min(rows.length - 1, to))]?.unit.id);
+      focusRow(lines[Math.max(0, Math.min(lines.length - 1, to))]?.unit.id);
     };
-    if (
-      event.key === 'ContextMenu' ||
-      (event.key === 'F10' && event.shiftKey)
-    ) {
-      event.preventDefault();
-      setMenuFor(row.unit.id);
-      return;
-    }
     switch (event.key) {
       case 'ArrowDown':
         return move(index + 1);
@@ -164,43 +224,44 @@ export function UnitTree({
       case 'Home':
         return move(0);
       case 'End':
-        return move(rows.length - 1);
+        return move(lines.length - 1);
       case 'ArrowRight':
         event.preventDefault();
-        if (row.hasChildren && !row.expanded) onToggle(row.unit.id, true);
-        else if (row.hasChildren) move(index + 1);
+        if (line.hasChildren && !line.open) toggle(line.unit.id, true);
+        else if (line.hasChildren) move(index + 1);
         return;
       case 'ArrowLeft':
         event.preventDefault();
-        if (row.hasChildren && row.expanded && !searching)
-          onToggle(row.unit.id, false);
-        else focus(parentOf(tree, row.unit.id) ?? undefined);
+        if (line.hasChildren && line.open && view.mode === 'browse')
+          toggle(line.unit.id, false);
+        else focusRow(parentOf(tree, line.unit.id));
         return;
       case 'Enter':
       case ' ':
         event.preventDefault();
-        onSelect(row.unit.id);
+        pick(line.unit.id);
     }
   };
 
-  const clearOpenTimer = () => {
+  // Dragging with a mouse: the top quarter of a row places the unit before it, the bottom quarter after it, the
+  // middle inside it; a drop that would make a cycle is never offered.
+  const clearTimer = () => {
     if (openTimerRef.current) window.clearTimeout(openTimerRef.current.timer);
     openTimerRef.current = undefined;
   };
   const endDrag = () => {
-    clearOpenTimer();
+    clearTimer();
     setDragging(undefined);
     setTarget(undefined);
   };
-  const over = (event: DragEvent, row: FlatRow | null) => {
+  const over = (event: DragEvent<HTMLElement>, line: TreeLine | null) => {
     if (!dragging || !event.dataTransfer.types.includes(DRAG_TYPE)) return;
-    const id = row?.unit.id ?? null;
+    const id = line?.unit.id ?? null;
     let position: DropPosition = 'into';
-    if (row) {
+    if (line) {
       const box = event.currentTarget.getBoundingClientRect();
       position = dropPositionAt(event.clientY - box.top, box.height);
-      // An archived unit takes nothing inside it; a sibling next to it is still fine.
-      if (position === 'into' && !row.unit.effective) return;
+      if (position === 'into' && !line.unit.effective) return;
     }
     if (!canDrop(tree, dragging, id, position)) {
       if (target?.id === id) setTarget(undefined);
@@ -210,251 +271,477 @@ export function UnitTree({
     event.dataTransfer.dropEffect = 'move';
     if (target?.id !== id || target.position !== position)
       setTarget({ id, position });
-    // Hovering inside a folded row opens it, so a unit can be dropped deep in the tree.
-    if (row && position === 'into' && row.hasChildren && !row.expanded) {
-      if (openTimerRef.current?.id !== row.unit.id) {
-        clearOpenTimer();
+    if (line && position === 'into' && line.hasChildren && !line.open) {
+      if (openTimerRef.current?.id !== line.unit.id) {
+        clearTimer();
         openTimerRef.current = {
-          id: row.unit.id,
+          id: line.unit.id,
           timer: window.setTimeout(
-            () => onToggle(row.unit.id, true),
+            () => toggle(line.unit.id, true),
             OPEN_DELAY_MS,
           ),
         };
       }
-    } else clearOpenTimer();
+    } else clearTimer();
   };
-  const drop = (event: DragEvent) => {
+  const drop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     const unit = event.dataTransfer.getData(DRAG_TYPE);
     const landing = target;
     endDrag();
     if (unit && landing && canDrop(tree, unit, landing.id, landing.position))
-      actions.move(unit, landing.id, landing.position);
+      onMove(unit, landing.id, landing.position);
   };
+  const draggable = canDrag && view.mode === 'browse';
 
-  const indent = compact ? 12 : INDENT;
-  return (
-    <div className='flex flex-col gap-1'>
-      {/* ui-component-exception: the ARIA tree container; shadcn has no tree primitive. */}
+  const hits = people.data?.data ?? [];
+  const peopleShown = morePeople ? hits : hits.slice(0, PEOPLE_SHOWN);
+  const noUnitCount = noUnit.data?.data.length;
+
+  const what =
+    view.mode === 'search'
+      ? 'match'
+      : filters.noHead && filters.empty
+        ? 'noHeadOrEmpty'
+        : filters.noHead
+          ? 'noHead'
+          : 'empty';
+  const hitBar =
+    view.mode === 'browse' ? undefined : (
       <div
-        role='tree'
-        aria-label={t('org.tree.label')}
-        className='flex flex-col'
-        onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node))
-            setTarget(undefined);
-        }}
+        className='flex h-7 items-center gap-1 text-xs text-muted-foreground'
+        aria-live='polite'
       >
-        {rows.map((row, index) => {
-          const { unit } = row;
-          const isSelected = unit.id === selected;
-          const tone = unitTone(tree, unit.id);
-          const total = totalMembers(tree, unit.id);
-          const describedBy = `org-tree-${index}-facts`;
-          const landing =
-            target && target.id === unit.id ? target.position : undefined;
-          const menu = actions.menuFor(unit);
-          const left = (row.level - 1) * indent;
-          return (
-            // ui-component-exception: an ARIA tree item; shadcn has no tree primitive and the row carries roving focus.
-            <div
-              key={unit.id}
-              ref={(node) => {
-                if (node) itemsRef.current.set(unit.id, node);
-                else itemsRef.current.delete(unit.id);
-              }}
-              role='treeitem'
-              aria-level={row.level}
-              aria-setsize={row.setSize}
-              aria-posinset={row.position}
-              aria-selected={isSelected}
-              aria-expanded={row.hasChildren ? row.expanded : undefined}
-              aria-describedby={describedBy}
-              aria-haspopup={menu.length ? 'menu' : undefined}
-              aria-keyshortcuts={menu.length ? 'Shift+F10' : undefined}
-              tabIndex={unit.id === focusable ? 0 : -1}
-              draggable={canMove}
-              data-slot='org-tree-item'
-              data-selected={isSelected || undefined}
-              data-drop={landing}
-              data-dragging={dragging === unit.id || undefined}
-              className={cn(
-                'group/row relative flex min-h-11 cursor-pointer items-center gap-2 rounded-md py-1 pr-1 text-sm outline-none select-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50',
-                'data-selected:bg-accent data-selected:text-accent-foreground',
-                'data-[drop=into]:ring-2 data-[drop=into]:ring-ring data-[drop=into]:ring-inset',
-                'data-dragging:opacity-50',
-              )}
-              style={{ paddingLeft: `${left + 2}px` }}
-              onClick={() => onSelect(unit.id)}
-              onKeyDown={(event) => onKeyDown(event, index)}
-              onDragStart={(event) => {
-                event.dataTransfer.setData(DRAG_TYPE, unit.id);
-                event.dataTransfer.effectAllowed = 'move';
-                setDragging(unit.id);
-              }}
-              onDragEnd={endDrag}
-              onDragOver={(event) => over(event, row)}
-              onDrop={drop}
+        <span className='min-w-0 flex-1 truncate tabular-nums'>
+          {view.hits.length
+            ? t(`org.tree.hits.${what}`, {
+                at: (hit % view.hits.length) + 1,
+                count: view.hits.length,
+              })
+            : t(`org.tree.noHits.${what}`)}
+        </span>
+        {view.hits.length > 1 ? (
+          <>
+            <Button
+              variant='ghost'
+              size='icon-xs'
+              aria-label={t('org.tree.previousHit')}
+              title={t('org.tree.previousHit')}
+              onClick={() => step(-1, true)}
             >
-              {/* Guide lines between levels, as ERPNext's tree: layout lines, not a card border. */}
-              {row.rails.map((continues, depth) =>
-                continues && depth > 0 ? (
-                  <span
-                    // Rails are positional; the depth is their identity.
-                    // eslint-disable-next-line @eslint-react/no-array-index-key
-                    key={depth}
-                    aria-hidden
-                    className='pointer-events-none absolute inset-y-0 w-px bg-border'
-                    style={{ left: `${(depth - 1) * indent + 12}px` }}
-                  />
-                ) : null,
-              )}
-              {row.level > 1 ? (
-                <>
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'pointer-events-none absolute top-0 w-px bg-border',
-                      row.last ? 'h-1/2' : 'h-full',
-                    )}
-                    style={{ left: `${(row.level - 2) * indent + 12}px` }}
-                  />
-                  <span
-                    aria-hidden
-                    className='pointer-events-none absolute top-1/2 h-px bg-border'
-                    style={{
-                      left: `${(row.level - 2) * indent + 12}px`,
-                      width: `${indent - 8}px`,
-                    }}
-                  />
-                </>
-              ) : null}
-              {landing === 'before' || landing === 'after' ? (
+              <ChevronUpIcon />
+            </Button>
+            <Button
+              variant='ghost'
+              size='icon-xs'
+              aria-label={t('org.tree.nextHit')}
+              title={t('org.tree.nextHit')}
+              onClick={() => step(1, true)}
+            >
+              <ChevronDownIcon />
+            </Button>
+          </>
+        ) : null}
+        {view.mode === 'filter' ? (
+          <Button
+            variant='ghost'
+            size='xs'
+            onClick={() =>
+              onFilters({ ...filters, noHead: false, empty: false })
+            }
+          >
+            {t('org.tree.clearFilters')}
+          </Button>
+        ) : null}
+      </div>
+    );
+
+  return (
+    // ↑ ↓ and Enter in the search box move between the matches; the box is the pattern's, so they are caught here.
+    <div
+      className='flex min-h-0 flex-1 flex-col'
+      onKeyDown={(event) => {
+        const box = (event.target as HTMLElement).closest?.(
+          '[data-list-pane] [data-list-detail-search]',
+        );
+        if (!box || view.mode === 'browse' || !view.hits.length) return;
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          step(event.key === 'ArrowDown' ? 1 : -1, false);
+        } else if (event.key === 'Enter' && current) {
+          event.preventDefault();
+          pick(current);
+        }
+      }}
+    >
+      <ListPane
+        label={t('org.tree.label')}
+        search={{
+          value: search,
+          onSearch,
+          label: t('org.tree.search'),
+          debounceMs: 150,
+        }}
+        filter={
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant={filterCount ? 'secondary' : 'ghost'}
+                  size='icon-sm'
+                  className='relative size-8'
+                  aria-label={
+                    filterCount
+                      ? t('org.tree.filterOn', { count: filterCount })
+                      : t('org.tree.filter')
+                  }
+                  title={t('org.tree.filter')}
+                />
+              }
+            >
+              <ListFilterIcon />
+              {filterCount ? (
                 <span
                   aria-hidden
-                  data-slot='org-drop-line'
-                  className={cn(
-                    'pointer-events-none absolute right-1 h-0.5 rounded-full bg-primary',
-                    landing === 'before' ? '-top-px' : '-bottom-px',
-                  )}
-                  style={{ left: `${left + 24}px` }}
+                  className='absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground tabular-nums'
                 >
-                  <span className='absolute -top-[3px] -left-1.5 size-2 rounded-full border-2 border-primary bg-card' />
+                  {filterCount}
                 </span>
               ) : null}
-              {/* ui-component-exception: the pointer twisty of a tree row; keyboard users open and close with the arrows. */}
-              <span
-                aria-hidden
-                className='relative z-[1] flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted pointer-coarse:after:absolute pointer-coarse:after:-inset-3'
-                onClick={(event) => {
-                  if (!row.hasChildren || searching) return;
-                  event.stopPropagation();
-                  onToggle(unit.id, !row.expanded);
-                }}
-              >
-                {row.hasChildren ? (
-                  <ChevronRight
-                    className={cn(
-                      'size-4 transition-transform motion-reduce:transition-none',
-                      row.expanded && 'rotate-90',
-                    )}
-                  />
-                ) : null}
-              </span>
-              <IconTile
-                icon={Building2Icon}
-                tone={tone}
-                size={24}
-                className={cn(!unit.effective && 'opacity-60')}
-              />
-              <span className='flex min-w-0 flex-1 flex-col'>
-                <span
-                  className={cn(
-                    'line-clamp-2 leading-5 break-words',
-                    row.level === 1 ? 'font-semibold' : 'font-medium',
-                    !unit.effective &&
-                      'text-muted-foreground line-through decoration-muted-foreground/40',
-                  )}
-                  title={unit.title}
-                >
-                  <SearchHighlight text={unit.title} query={search} />
-                </span>
-                <span
-                  id={describedBy}
-                  className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-4 text-muted-foreground'
-                >
-                  <span className='min-w-0 font-mono break-all'>
-                    <SearchHighlight text={unit.id} query={search} />
-                  </span>
-                  {!unit.effective ? (
-                    <StatusBadge tone='neutral' size='sm' className='shrink-0'>
-                      {t('org.status.archived')}
-                    </StatusBadge>
-                  ) : unit.head ? (
-                    <span className='min-w-0'>
-                      {t('org.tree.headName', { name: unit.head.name })}
-                    </span>
-                  ) : (
-                    <StatusBadge tone='warning' size='sm' className='shrink-0'>
-                      {t('org.status.noHead')}
-                    </StatusBadge>
-                  )}
-                  <span className='sr-only'>
-                    {t('org.tree.facts', { direct: unit.memberCount, total })}
-                  </span>
-                </span>
-              </span>
-              {unit.head ? (
-                <PersonAvatar
-                  id={unit.head.id}
-                  name={unit.head.name}
-                  size={24}
-                  decorative
-                />
-              ) : null}
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <span
-                      aria-hidden
-                      className='inline-flex min-w-9 shrink-0 items-center justify-end gap-1 text-xs text-muted-foreground tabular-nums'
-                    />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end' className='w-64'>
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{t('org.tree.showGroup')}</DropdownMenuLabel>
+                <DropdownMenuCheckboxItem
+                  checked={filters.archived}
+                  onCheckedChange={(checked) =>
+                    onFilters({ ...filters, archived: checked === true })
                   }
                 >
-                  <UsersRoundIcon className='size-3.5' />
-                  {unit.memberCount}
-                </TooltipTrigger>
-                <TooltipContent>
-                  {t('org.tree.facts', { direct: unit.memberCount, total })}
-                </TooltipContent>
-              </Tooltip>
-              <UnitMenu
-                label={t('org.actions.menuFor', { name: unit.title })}
-                actions={menu}
-                focusable={false}
-                open={menuFor === unit.id}
-                onOpenChange={(open) => setMenuFor(open ? unit.id : undefined)}
-                returnFocus={() => itemsRef.current.get(unit.id) ?? true}
-                className={cn(
-                  'opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 group-data-selected/row:opacity-100 pointer-coarse:opacity-100',
-                  menuFor === unit.id && 'opacity-100',
-                )}
+                  <span className='flex-1'>{t('org.tree.filterArchived')}</span>
+                  <span className='text-xs text-muted-foreground tabular-nums'>
+                    {counts.archived}
+                  </span>
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{t('org.tree.onlyGroup')}</DropdownMenuLabel>
+                <DropdownMenuCheckboxItem
+                  checked={filters.noHead}
+                  onCheckedChange={(checked) =>
+                    onFilters({ ...filters, noHead: checked === true })
+                  }
+                >
+                  <span className='flex-1'>{t('org.tree.filterNoHead')}</span>
+                  <span className='text-xs text-muted-foreground tabular-nums'>
+                    {counts.noHead}
+                  </span>
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={filters.empty}
+                  onCheckedChange={(checked) =>
+                    onFilters({ ...filters, empty: checked === true })
+                  }
+                >
+                  <span className='flex-1'>{t('org.tree.filterEmpty')}</span>
+                  <span className='text-xs text-muted-foreground tabular-nums'>
+                    {counts.empty}
+                  </span>
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+        actions={
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  className='size-8'
+                  aria-label={t('org.tree.menu')}
+                  title={t('org.tree.menu')}
+                />
+              }
+            >
+              <EllipsisIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end' className='w-56'>
+              <DropdownMenuGroup>
+                <DropdownMenuItem onClick={() => onOpen(openToDepth(tree, 1))}>
+                  {t('org.tree.openLevel1')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onOpen(openToDepth(tree, 2))}>
+                  {t('org.tree.openLevel2')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => onOpen(openToDepth(tree, Infinity))}
+                >
+                  {t('org.tree.expandAll')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onOpen(new Set())}>
+                  {t('org.tree.collapseAll')}
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => {
+                  onChart();
+                  closeList();
+                }}
+              >
+                <WorkflowIcon />
+                {t('org.tree.wholeChart')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+        create={{
+          label: t('org.tree.create'),
+          onClick: onCreate,
+          disabled: !canEdit,
+          disabledReason: t('org.readOnly.hint'),
+        }}
+        below={hitBar}
+        footer={
+          <ListRow
+            asItem={false}
+            tile={
+              <IconTile
+                icon={UserRoundIcon}
+                tone='slate'
+                size={24}
+                className='size-5 [&_svg]:size-3'
               />
+            }
+            label={t('org.noUnit.title')}
+            count={noUnitCount}
+            countLabel={
+              noUnitCount === undefined
+                ? undefined
+                : noUnit.data?.meta?.hasMore
+                  ? t('org.noUnit.countMore', { count: noUnitCount })
+                  : t('org.noUnit.count', { count: noUnitCount })
+            }
+            active={noUnitSelected}
+            onSelect={onNoUnit}
+          />
+        }
+      >
+        {lines.length ? (
+          <li className='list-none'>
+            {/* ui-component-exception: the ARIA tree; shadcn has no tree primitive. */}
+            <div
+              role='tree'
+              aria-label={t('org.tree.label')}
+              className='flex flex-col'
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node))
+                  setTarget(undefined);
+              }}
+            >
+              {lines.map((line, index) => {
+                const { unit } = line;
+                const landing =
+                  target && target.id === unit.id ? target.position : undefined;
+                const place = setSizes.get(unit.id);
+                return (
+                  <TreeRow
+                    key={unit.id}
+                    line={line}
+                    tone={unitTone(tree, unit.id)}
+                    search={view.mode === 'search' ? search : ''}
+                    selected={unit.id === selectedId}
+                    current={unit.id === current}
+                    tabIndex={unit.id === focusable ? 0 : -1}
+                    rowRef={(node) => {
+                      if (node) rowsRef.current.set(unit.id, node);
+                      else rowsRef.current.delete(unit.id);
+                    }}
+                    setSize={place?.size ?? 1}
+                    position={place?.position ?? 1}
+                    total={totalMembers(tree, unit.id)}
+                    draggable={draggable}
+                    dragging={dragging === unit.id}
+                    landing={landing}
+                    onSelect={() => pick(unit.id)}
+                    onToggle={() => toggle(unit.id, !line.open)}
+                    onKeyDown={(event) => onRowKey(event, index)}
+                    dragHandlers={
+                      draggable
+                        ? {
+                            onDragStart: (event) => {
+                              event.dataTransfer.setData(DRAG_TYPE, unit.id);
+                              event.dataTransfer.effectAllowed = 'move';
+                              setDragging(unit.id);
+                            },
+                            onDragEnd: endDrag,
+                            onDragOver: (event) => over(event, line),
+                            onDrop: drop,
+                          }
+                        : undefined
+                    }
+                  >
+                    {landing === 'before' || landing === 'after' ? (
+                      <span
+                        aria-hidden
+                        data-slot='org-drop-line'
+                        className={cn(
+                          'pointer-events-none absolute right-1 h-0.5 bg-primary',
+                          landing === 'before' ? '-top-px' : '-bottom-px',
+                        )}
+                        style={{ left: `${line.depth * TREE_INDENT + 24}px` }}
+                      />
+                    ) : null}
+                  </TreeRow>
+                );
+              })}
             </div>
-          );
-        })}
-      </div>
-      {canMove && dragging ? (
-        <div
-          data-drop={target?.id === null || undefined}
-          className='rounded-md border border-dashed px-3 py-2 text-center text-sm text-muted-foreground data-drop:border-primary data-drop:bg-primary/10 data-drop:text-foreground'
-          onDragOver={(event) => over(event, null)}
-          onDrop={drop}
-        >
-          {t('org.tree.dropRoot')}
-        </div>
-      ) : null}
+            {draggable && dragging ? (
+              <div
+                data-drop={target?.id === null || undefined}
+                className='mt-1 rounded-md border border-dashed px-3 py-2 text-center text-xs text-muted-foreground data-drop:border-primary data-drop:bg-accent data-drop:text-foreground'
+                onDragOver={(event) => over(event, null)}
+                onDrop={drop}
+              >
+                {t('org.tree.dropRoot')}
+              </div>
+            ) : null}
+          </li>
+        ) : (
+          <ListNoMatch
+            action={
+              <Button
+                variant='outline'
+                size='sm'
+                onClick={() => {
+                  onSearch('');
+                  onFilters({ ...filters, noHead: false, empty: false });
+                }}
+              >
+                {t('org.tree.clearFilters')}
+              </Button>
+            }
+          >
+            {t('org.tree.noMatch')}
+          </ListNoMatch>
+        )}
+        {peopleQuery ? (
+          <li className='mt-3 list-none'>
+            <h3 className='px-2 pb-1 text-xs font-medium text-muted-foreground'>
+              {people.data
+                ? t('org.tree.peopleGroup', {
+                    count: hits.length,
+                    more: people.data.meta?.hasMore ? '+' : '',
+                  })
+                : t('org.tree.peopleGroupLoading')}
+            </h3>
+            {!people.data && !people.error ? (
+              <div className='flex flex-col gap-1 px-2'>
+                <Skeleton className='h-8 w-full' />
+                <Skeleton className='h-8 w-full' />
+              </div>
+            ) : hits.length ? (
+              <ul className='flex flex-col gap-0.5'>
+                {peopleShown.map((person) => (
+                  <li key={person.id}>
+                    <PersonLine
+                      person={person}
+                      search={peopleQuery}
+                      onOpen={() => {
+                        onPerson(person);
+                        closeList();
+                      }}
+                    />
+                  </li>
+                ))}
+                {hits.length > peopleShown.length ? (
+                  <li>
+                    <Button
+                      variant='link'
+                      size='sm'
+                      className='px-2'
+                      onClick={() => setAllPeopleFor(peopleQuery)}
+                    >
+                      {t('org.tree.morePeople', {
+                        count: hits.length - peopleShown.length,
+                      })}
+                    </Button>
+                  </li>
+                ) : null}
+              </ul>
+            ) : (
+              <p className='px-2 text-xs text-muted-foreground'>
+                {people.error ? t('org.picker.failed') : t('org.tree.noPeople')}
+              </p>
+            )}
+          </li>
+        ) : null}
+      </ListPane>
     </div>
+  );
+}
+
+/** A person found by the tree's search: name, primary unit and the first two seats they hold. */
+function PersonLine({
+  person,
+  search,
+  onOpen,
+}: {
+  readonly person: PersonHit;
+  readonly search: string;
+  readonly onOpen: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const seats = person.positions.filter((seat) => seat.effective).slice(0, 2);
+  return (
+    <button
+      type='button'
+      data-list-row=''
+      onClick={onOpen}
+      className='flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+    >
+      <PersonAvatar id={person.id} name={person.name} size={24} decorative />
+      <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+        <span className='truncate'>
+          <SearchHighlight text={person.name} query={search} />
+          {person.disabled ? (
+            <StatusBadge tone='danger' size='sm' className='ml-1.5'>
+              {t('org.members.disabled')}
+            </StatusBadge>
+          ) : null}
+        </span>
+        <span className='flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground'>
+          <span className='truncate'>
+            {person.primaryUnit?.title ?? t('org.tree.personNoUnit')}
+          </span>
+          {seats.map((seat) => (
+            <StatusBadge
+              key={`${seat.unitId}:${seat.position}`}
+              tone={seat.position === 'dispatcher' ? 'warning' : 'info'}
+              size='sm'
+              title={t('org.tree.seatAt', {
+                position: t(`org.positions.names.${seat.position}`),
+                unit: seat.unitTitle,
+              })}
+            >
+              {seat.unitId === person.primaryUnit?.id
+                ? t(`org.positions.names.${seat.position}`)
+                : t('org.tree.seatShort', {
+                    position: t(`org.positions.names.${seat.position}`),
+                    unit: seat.unitTitle,
+                  })}
+            </StatusBadge>
+          ))}
+          {person.units.length > 1 ? (
+            <span>
+              {t('org.tree.moreUnits', { count: person.units.length - 1 })}
+            </span>
+          ) : null}
+        </span>
+      </span>
+    </button>
   );
 }

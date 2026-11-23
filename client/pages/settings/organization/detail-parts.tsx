@@ -1,11 +1,91 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import type { ReactElement, ReactNode } from 'react';
+import { useTranslation } from '@nocobase/i18n/client';
+import { ShieldCheckIcon } from 'lucide-react';
+import { useMemo, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import { IconTile } from '#components/icon-tile';
 import { PersonAvatar } from '#components/person-avatar';
 import { RecordLink } from '#components/record-link';
+import type { IdentityTone } from '#components/tone';
+import { ToneChip } from '#components/tone-chip';
+import { useListData } from '#hooks/use-list-data';
 
-import type { OrgPerson } from './model.js';
+import { roleTone, useTitle } from '../permissions/data.js';
+import type { OrgPerson, UnitRole } from './model.js';
+
+const ROLES_SETTINGS = {
+  type: 'settings',
+  id: 'authorization.permission-sets',
+} as const;
+
+export interface UnitRoleChip {
+  readonly key: string;
+  readonly name: string;
+  readonly tone: IdentityTone;
+  readonly everyone: boolean;
+}
+
+/**
+ * The roles a unit gives its members (`GET /erp/permissions/units/:unitId/roles`, readable with the Organisation view),
+ * named and coloured; undefined while loading or when the read failed.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- the hook and the chips that show its answer belong together
+export function useUnitRoles(
+  unitId: string,
+): readonly UnitRoleChip[] | undefined {
+  const title = useTitle();
+  const request = useListData<{ data: { held: readonly UnitRole[] } }>(
+    `erp/permissions/units/${encodeURIComponent(unitId)}/roles`,
+  );
+  const held = request.data?.data.held;
+  return useMemo(
+    () =>
+      held?.map((role) => ({
+        key: role.key,
+        name: title(role.title, role.key),
+        tone: roleTone(role),
+        everyone: role.everyone === true,
+      })),
+    [held, title],
+  );
+}
+
+/** The roles as chips, each linked to where it is given (Vai trò › Người nhận) when the viewer may open Roles. */
+export function RoleChips({
+  roles,
+}: {
+  readonly roles: readonly UnitRoleChip[];
+}): ReactElement {
+  const { t } = useTranslation();
+  const canOpen = useCan({ resource: ROLES_SETTINGS, action: 'read' }).can;
+  return (
+    <span className='inline-flex flex-wrap items-center gap-1'>
+      {roles.map((role) => {
+        const chip = (
+          <ToneChip tone={role.tone} icon={ShieldCheckIcon}>
+            {role.name}
+          </ToneChip>
+        );
+        return canOpen ? (
+          <Link
+            key={role.key}
+            to={{
+              pathname: '/settings/permissions',
+              search: `?role=${encodeURIComponent(role.key)}&sub=assignees`,
+            }}
+            aria-label={t('org.overview.openRole', { role: role.name })}
+            className='inline-flex rounded-sm'
+          >
+            {chip}
+          </Link>
+        ) : (
+          <span key={role.key}>{chip}</span>
+        );
+      })}
+    </span>
+  );
+}
 
 /** Parts of a unit's detail shared by its tabs. */
 

@@ -153,23 +153,44 @@ toTitle, jobTitle, primary}`, links to both units) needs its label in the audit 
 ids)` (tree.ts) turns the stored units into the effective units and everything effective below them.
 - The unit's "Nhận việc" tab lists the steps that send work to it: `GET /api/work/units/:unitId/steps` (assignment.md).
 
-## Client pages (access-redesign.md, 2026-11-23)
+## Client pages (organization-ui.md, session T-C1, 2026-11-24)
 
-- `client/pages/settings/organization/`: tabs of a unit are `overview`, `members`, `work` (`DETAIL_TABS`); there is no
-  Roles tab. The unit form (`unit-form.tsx`) has Tên, Mã, Trực thuộc, Màu only: heads and deputies are set in Thành viên.
-- Thành viên (`unit-members.tsx`) is the one place that answers who is here and in which position: a Vị trí column
-  (Trưởng, Phó, Điều phối, Thành viên), rows for a head, deputy or dispatcher who is not a member (marked "không là
-  thành viên"), and a row menu Đặt làm trưởng (asks when it replaces a head), Thêm làm phó, Thêm làm người điều phối,
-  Bỏ vị trí. Head and deputies are written with `PATCH /api/org/units/:id {headId, deputyIds}`; dispatchers with
-  `GET` then `PUT /api/work/units/:id/intake`, keeping the mode and its people. Each change saves at once and its toast
-  offers Hoàn tác, which writes back the previous head/deputies or dispatchers.
+- `client/pages/settings/organization/index.tsx` is a `ListDetail` (resizable tree, `storageKey: 'org.tree'`, kept per
+  browser). The address holds `u` (unit), `t` (tab, kept across units), `v` (`chart` | `nounit`), `q` (tree search,
+  shared with the chart), `hl` (chart highlight) and the tabs' keys `mpos`, `msub` (Thành viên), `all`, `f` (Đơn vị
+  con). `upgradeParams` (model.ts) rewrites an older `unit`, `tab`, `view=chart` on arrival; the page skips it while a
+  child route renders, because `units/:unitId` (`unit-drawer.tsx`, now a redirect to `?u=`, route id kept for grants)
+  upgrades its own keys and the two would race. Wide and tablet open on the first top-level unit; a phone shows the
+  tree and the unit as two screens (`DetailHeader` back button). The tree's filters and open branches are page state:
+  until the person toggles a branch the open set is derived while rendering (level 1 plus the chain to the unit).
+- The tree (`unit-tree.tsx`, rows in `tree-row.tsx`) is an ARIA tree with roving focus; search and filters go through
+  `treeView` (model.ts) and list `hits` for ↑ ↓; people matching the search come from `GET /org/people` (from two
+  characters); the foot "Người chưa có đơn vị" counts `noUnit=true` (50+ when more) and opens `no-unit-view.tsx`. Rows
+  drag only for an editor with a fine pointer; ⋯ › Chuyển cấp trên… does the same everywhere.
+- The unit header (`unit-detail.tsx`): code, clickable path, Sơ đồ (not on a phone), ⓘ (code, path, roles; units have
+  no creation date, so none shows), ⋯ from `useUnitActions(...).menuFor` (`unit-actions.tsx`): Xem trên sơ đồ, Sửa thông
+  tin, Thêm đơn vị con, Chuyển cấp trên…, Lên trên, Xuống dưới, Lưu trữ… (with `archiveImpact` figures) or Khôi phục,
+  Xoá (checked on click). A reader gets the same list with every change item off and the note "Bạn chỉ có quyền xem".
+  Tabs: `overview`, `members`, `children` (only with sub-units), `work`; the Tổng quan, Đơn vị con and Nhận việc bodies
+  and the chart belong to T-C2 (`overview/`, `chart/`), imported only from their `index.ts`.
+- Thành viên (`unit-members.tsx`) reads the page mode of `GET /org/units/:unitId/members` (50 a page, counts kept per
+  search and scope, position filter, "the units below"). Row menu: Đặt làm trưởng (asks when it replaces one), phó,
+  điều phối, Bỏ vị trí, then the membership editor's items with "Chuyển sang đơn vị khác…" (`members/transfer`);
+  bulk: primary unit, job titles, transfer, remove. The old members list mode on the server has no client caller now
+  and can be removed by its owner (T-S).
+- "Thêm người" (`add-people-dialog.tsx`): pick people or paste a list (`POST /org/members/resolve`), a seat with "Cũng
+  là thành viên" ticked by default, title, primary unit (naming whose primary moves), one Hoàn tác for everything.
+  `updateDispatchers` there is the one writer of named dispatchers (`PUT work/units/:id/intake`, keeping the mode).
+- A person opens as `PersonSheet` (`user-units.tsx`; right pane from 1024px, bottom sheet below) from a search
+  result, a name in Thành viên, the people in no unit or Tổng quan (which hands only an id; the page fills the name from
+  the tree's heads and deputies when it can). Units with a primary radio, the membership editor's row menu, "Thêm vào
+  đơn vị", and "Giữ vị trí ở" for seats held without membership; "Mở hồ sơ" only for an editor who may read users.
 - Membership (add, primary unit, job title, leave) goes through `useMembershipEditor` in `membership.tsx`, shared with
-  the profile's Đơn vị tab (`user-admin/units-tab.tsx`), which shows head and deputy as labels with "Sửa ở Tổ chức".
-  Undo after leaving puts back the primary unit and the job title.
-- Tổng quan (`unit-overview.tsx`): added dispatchers, the roles the unit gives and the intake mode, all read-only with
-  links to where they change. Nhận việc (`unit-intake.tsx`) lists dispatchers read-only ("Sửa ở Thành viên") and the
-  steps that send work to the unit (`StepsHere`), linked to Quy trình when the viewer may read processes.
-- Undo toasts use `useUndoableChange` (`client/pages/settings/permissions/undo-change.ts`).
+  the profile's Đơn vị tab (`user-admin/units-tab.tsx`). Undo toasts use `useUndoableChange`
+  (`client/pages/settings/permissions/undo-change.ts`).
+- Read-only (`settings:org.units` read only): the server sends no addresses; main buttons stay but are off with ⓘ, no
+  row selection or row menus, nothing drags. Tests: `tests/client/organization-page.test.tsx`, `org-tree.test.tsx`,
+  `org-add-people.test.tsx`, `org-read-only.test.tsx`, `settings-record-drawers.test.tsx` (the old unit address).
 
 ## Tests
 

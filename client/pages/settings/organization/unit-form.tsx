@@ -49,22 +49,12 @@ import {
   type OrgTree,
   type OrgUnitRow,
 } from './model.js';
-import type { UnitActions } from './unit-actions.js';
 
 /** What the Organization page hands its route dialogs. */
 export interface OrganizationOutlet {
   readonly tree?: OrgTree;
   readonly reload: () => void;
   readonly select: (id: string) => void;
-  /** What a unit's drawer (`units/:unitId`) needs besides; the dialogs ignore it. */
-  readonly drawer?: {
-    readonly actions: UnitActions;
-    readonly canUpdate: boolean;
-    /** Tells the page which unit's drawer is open, so "Edit" stacks on it and the page leaves its dialogs to it. */
-    readonly setOpen: (unitId: string | undefined) => void;
-    /** Opens another unit's drawer, such as a sub-unit picked in this one. */
-    readonly open: (unitId: string) => void;
-  };
 }
 
 interface Values {
@@ -149,17 +139,24 @@ export function UnitForm({
       closeTo={back()}
       onDone={(created) => {
         outlet?.reload();
-        void navigate(back(), { replace: true });
-        if (created)
+        if (created) {
+          // The new unit opens at once (organization-ui.md, T-C1), on its Tổng quan.
+          const next = new URLSearchParams(params);
+          for (const key of ['parent', 't', 'v', 'mpos', 'msub', 'all', 'f'])
+            next.delete(key);
+          next.set('u', created.id);
+          void navigate(
+            { pathname: '..', search: `?${next.toString()}` },
+            { replace: true },
+          );
           toaster.show({
             type: 'success',
             title: t('org.form.created', { name: created.title }),
-            action: {
-              label: t('org.actions.open'),
-              onClick: () => outlet?.select(created.id),
-            },
           });
-        else toaster.show({ type: 'success', title: t('org.form.saved') });
+        } else {
+          void navigate(back(), { replace: true });
+          toaster.show({ type: 'success', title: t('org.form.saved') });
+        }
       }}
       onCreatedNext={(created) => {
         outlet?.reload();

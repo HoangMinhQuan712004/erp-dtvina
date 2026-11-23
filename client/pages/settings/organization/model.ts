@@ -427,6 +427,7 @@ const KNOWN_REASONS = new Set([
   'MOVE_TARGET_INVALID',
   'PRIMARY_NOT_UNIQUE',
   'UNIT_IN_USE',
+  'TRANSFER_TARGET_INVALID',
 ]);
 
 /** The translation key of a refusal the server explains, or undefined for an unexpected failure. */
@@ -441,7 +442,8 @@ export function orgErrorKey(error: unknown): string | undefined {
 /** The tabs of a selected unit, in order; the tab lives in `?tab=`. */
 // 'work' is the unit's "Nhận việc" (assignment.md, phase 10).
 // No Roles tab since access-redesign.md: a unit's roles are given in Vai trò › Người nhận and shown in Tổng quan.
-export const DETAIL_TABS = ['overview', 'members', 'work'] as const;
+// 'children' (Đơn vị con) since the page redo (organization-ui.md, 2026-11-24), shown only for a unit with sub-units.
+export const DETAIL_TABS = ['overview', 'members', 'children', 'work'] as const;
 export type DetailTab = (typeof DETAIL_TABS)[number];
 
 export type CodeProblem = 'EMPTY' | 'TOO_LONG' | 'BAD_START' | 'BAD_CHARACTERS';
@@ -488,3 +490,350 @@ export const PHONE_SHEET =
 /** A dialog of this page fills a phone's screen, as a sheet (owner rule 2026-11-21). */
 export const PHONE_FULL_SCREEN =
   'max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none';
+
+// ---------------------------------------------------------------------------------------------------------------
+// The reworked page (organization-ui.md, 2026-11-24): the address, the tree's rows, search and filters, and the
+// answers of the endpoints in `.agents/rules/organization.md`, "The reworked page".
+
+/**
+ * The page's address: `u` the unit, `t` its tab, `v` the mode (`chart`, or `nounit` for "Người chưa có đơn vị"),
+ * `q` the tree's search, `hl` the chart's highlight; the members tab keeps `mpos` (its position filter) and `msub`
+ * (with the units below), the Đơn vị con tab `all` and `f`. Older links used `unit`, `tab` and `view`.
+ */
+export const LEGACY_PARAMS: Readonly<Record<string, string>> = {
+  unit: 'u',
+  tab: 't',
+};
+
+/** The address with the older keys (`unit`, `tab`, `view=chart`) written as the current ones, or null when none. */
+export function upgradeParams(params: URLSearchParams): URLSearchParams | null {
+  let changed = false;
+  const next = new URLSearchParams(params);
+  for (const [old, key] of Object.entries(LEGACY_PARAMS)) {
+    const value = next.get(old);
+    if (value === null) continue;
+    next.delete(old);
+    if (!next.has(key)) next.set(key, value);
+    changed = true;
+  }
+  const view = next.get('view');
+  if (view !== null) {
+    next.delete('view');
+    if (view === 'chart' && !next.has('v')) next.set('v', 'chart');
+    changed = true;
+  }
+  for (const old of ['archived', 'filter']) {
+    if (next.has(old)) {
+      next.delete(old);
+      changed = true;
+    }
+  }
+  return changed ? next : null;
+}
+
+/** The tree's filters (organization-ui.md, mục 5 "Cây"): archived units shown, only units with no head or nobody. */
+export interface TreeFilters {
+  readonly archived: boolean;
+  readonly noHead: boolean;
+  readonly empty: boolean;
+}
+
+export const NO_FILTERS: TreeFilters = {
+  archived: false,
+  noHead: false,
+  empty: false,
+};
+
+/** A unit in effect without a head: the ⚠ of its row. */
+export const lacksHead = (unit: OrgUnitRow): boolean =>
+  unit.effective && unit.head === null;
+
+/** A unit in effect with nobody in it or below it. */
+export const lacksPeople = (tree: OrgTree, unit: OrgUnitRow): boolean =>
+  unit.effective && totalMembers(tree, unit.id) === 0;
+
+/** One line of the tree as drawn. */
+export interface TreeLine {
+  readonly unit: OrgUnitRow;
+  /** 0 for a top-level unit. */
+  readonly depth: number;
+  /** Has sub-units the tree may show (archived ones only with the filter, or while searching). */
+  readonly hasChildren: boolean;
+  readonly open: boolean;
+  /** Matches the search or the filters (false while browsing). */
+  readonly match: boolean;
+}
+
+export interface TreeView {
+  readonly lines: readonly TreeLine[];
+  /** The matching units in tree order, for "3/12 khớp" and ↑ ↓. */
+  readonly hits: readonly string[];
+  readonly mode: 'browse' | 'search' | 'filter';
+}
+
+/** Whether a unit's name or code holds every word of the search, without accents or case. */
+export function unitNameMatches(
+  unit: OrgUnitRow,
+  words: readonly string[],
+): boolean {
+  if (!words.length) return true;
+  const text = foldSearchText(`${unit.title} ${unit.id}`);
+  return words.every((word) => text.includes(word));
+}
+
+/**
+ * The tree's lines (organization-ui.md, mục 5 "Cây"). Browsing shows the open branches; archived units only with the
+ * filter. A search or a filter shows every match with the chain above it, every chain open, and lists the matches as
+ * `hits` in tree order; a search also finds archived units, so one can be restored from there.
+ */
+export function treeView(
+  tree: OrgTree,
+  options: {
+    readonly search: string;
+    readonly filters: TreeFilters;
+    readonly open: ReadonlySet<string>;
+  },
+): TreeView {
+  const words = searchWords(options.search);
+  const { filters } = options;
+  const searching = words.length > 0;
+  const filtering = filters.noHead || filters.empty;
+  const lines: TreeLine[] = [];
+  const shownChild = (unit: OrgUnitRow) => filters.archived || unit.active;
+  if (!searching && !filtering) {
+    const walk = (parent: string, depth: number, seen: Set<string>) => {
+      for (const unit of tree.children.get(parent) ?? []) {
+        if (seen.has(unit.id) || !shownChild(unit)) continue;
+        seen.add(unit.id);
+        const kids = (tree.children.get(unit.id) ?? []).filter(shownChild);
+        const open = kids.length > 0 && options.open.has(unit.id);
+        lines.push({
+          unit,
+          depth,
+          hasChildren: kids.length > 0,
+          open,
+          match: false,
+        });
+        if (open) walk(unit.id, depth + 1, seen);
+      }
+    };
+    walk('', 0, new Set());
+    return { lines, hits: [], mode: 'browse' };
+  }
+  const matches = new Set<string>();
+  for (const unit of tree.byId.values()) {
+    let ok = !searching || unitNameMatches(unit, words);
+    if (ok && filters.noHead) ok = lacksHead(unit);
+    if (ok && filters.empty) ok = lacksPeople(tree, unit);
+    if (ok && !searching && !filters.archived && !unit.effective) ok = false;
+    if (ok) matches.add(unit.id);
+  }
+  const keep = new Set<string>();
+  for (const id of matches) {
+    keep.add(id);
+    for (const above of ancestorsOf(tree, id)) keep.add(above);
+  }
+  const hits: string[] = [];
+  const walk = (parent: string, depth: number, seen: Set<string>) => {
+    for (const unit of tree.children.get(parent) ?? []) {
+      if (seen.has(unit.id) || !keep.has(unit.id)) continue;
+      seen.add(unit.id);
+      const kids = (tree.children.get(unit.id) ?? []).filter((kid) =>
+        keep.has(kid.id),
+      );
+      const match = matches.has(unit.id);
+      if (match) hits.push(unit.id);
+      lines.push({
+        unit,
+        depth,
+        hasChildren: kids.length > 0,
+        open: true,
+        match,
+      });
+      walk(unit.id, depth + 1, seen);
+    }
+  };
+  walk('', 0, new Set());
+  return { lines, hits, mode: searching ? 'search' : 'filter' };
+}
+
+/** The open branches for "Mở cấp 1" (level 1), "Mở tới cấp 2" (2), "Mở hết" (Infinity) and "Thu gọn hết" (0). */
+export function openToDepth(tree: OrgTree, levels: number): Set<string> {
+  const open = new Set<string>();
+  const walk = (parent: string, depth: number, seen: Set<string>) => {
+    if (depth >= levels) return;
+    for (const unit of tree.children.get(parent) ?? []) {
+      if (seen.has(unit.id)) continue;
+      seen.add(unit.id);
+      if ((tree.children.get(unit.id) ?? []).length) {
+        open.add(unit.id);
+        walk(unit.id, depth + 1, seen);
+      }
+    }
+  };
+  walk('', 0, new Set());
+  return open;
+}
+
+/** Every unit above `id`, opened, so it shows in the tree. */
+export function withChainOpen(
+  tree: OrgTree,
+  open: ReadonlySet<string>,
+  id: string,
+): Set<string> {
+  const next = new Set(open);
+  for (const above of ancestorsOf(tree, id)) next.add(above);
+  return next;
+}
+
+/** A person the page opens in the profile sheet; what is known of them where they were picked. */
+export interface OrgPersonRef {
+  readonly id: string;
+  readonly name?: string;
+  /** Null for a reader, who never receives addresses. */
+  readonly email?: string | null;
+  readonly disabled?: boolean;
+}
+
+/** A position in a unit (Vị trí); Thành viên is a membership with none of these. */
+export type OrgPosition = 'head' | 'deputy' | 'dispatcher';
+
+/** The members tab's filter, the `position` of `GET /org/units/:unitId/members`. */
+export const MEMBER_FILTERS = [
+  'all',
+  'lead',
+  'secondary',
+  'nonMember',
+  'disabled',
+] as const;
+export type MemberFilter = (typeof MEMBER_FILTERS)[number];
+
+export interface MemberCounts {
+  readonly all: number;
+  readonly head: number;
+  readonly deputy: number;
+  readonly dispatcher: number;
+  readonly lead: number;
+  readonly secondary: number;
+  readonly nonMember: number;
+  readonly disabled: number;
+}
+
+/** One row of `GET /org/units/:unitId/members` in page mode. */
+export interface MemberRow {
+  readonly id: string;
+  readonly name: string;
+  readonly username: string;
+  /** Null for a viewer without the edit permission (decision 4). */
+  readonly email: string | null;
+  readonly disabled: boolean;
+  readonly unitId: string;
+  readonly unitTitle: string;
+  readonly isMember: boolean;
+  readonly isPrimary: boolean;
+  readonly title: string | null;
+  readonly positions: readonly OrgPosition[];
+  readonly primaryUnit: { readonly id: string; readonly title: string } | null;
+}
+
+export interface MemberPage {
+  readonly data: readonly MemberRow[];
+  /** Absent from an older server, which answered a bare list. */
+  readonly meta?: {
+    readonly limit: number;
+    readonly offset: number;
+    readonly hasMore: boolean;
+    readonly counts?: MemberCounts;
+  };
+}
+
+/** One person of `GET /org/people`. */
+export interface PersonHit {
+  readonly id: string;
+  readonly name: string;
+  readonly username: string;
+  readonly email: string | null;
+  readonly disabled: boolean;
+  readonly primaryUnit: { readonly id: string; readonly title: string } | null;
+  readonly units: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly isPrimary: boolean;
+    readonly effective: boolean;
+    readonly jobTitle: string | null;
+  }[];
+  readonly positions: readonly {
+    readonly unitId: string;
+    readonly unitTitle: string;
+    readonly position: OrgPosition;
+    readonly effective: boolean;
+  }[];
+}
+
+export interface PeoplePage {
+  readonly data: readonly PersonHit[];
+  readonly meta?: {
+    readonly limit: number;
+    readonly offset: number;
+    readonly hasMore: boolean;
+  };
+}
+
+/** A person as `POST /org/members/resolve` names them. */
+export interface ResolvedPerson {
+  readonly line: string;
+  readonly id: string;
+  readonly name: string;
+  readonly username: string;
+  readonly email: string;
+}
+
+export interface ResolveAnswer {
+  readonly matched: readonly ResolvedPerson[];
+  readonly alreadyMember: readonly ResolvedPerson[];
+  readonly disabled: readonly ResolvedPerson[];
+  readonly duplicate: readonly ResolvedPerson[];
+  readonly unknown: readonly string[];
+}
+
+/** `GET /org/units/:unitId/archiveImpact`. */
+export interface ArchiveImpact {
+  readonly unitId: string;
+  readonly archived: boolean;
+  readonly units: number;
+  readonly people: number;
+  readonly roleLosses: {
+    readonly people: number;
+    readonly roles: readonly {
+      readonly key: string;
+      readonly people: number;
+    }[];
+  };
+  readonly steps: { readonly count: number; readonly units: number };
+  readonly roleUnitLimits: {
+    readonly assignments: number;
+    readonly people: number;
+    readonly roles: number;
+  };
+}
+
+/** A role the unit gives its members (`GET /erp/permissions/units/:unitId/roles`, `held`). */
+export interface UnitRole {
+  readonly key: string;
+  /** A name, or a translation key for a role the application declares. */
+  readonly title:
+    string | { readonly key: string; readonly ns?: string } | undefined;
+  readonly tone?: string | null;
+  readonly everyone?: boolean;
+}
+
+/**
+ * Splits pasted text into lines for `POST /org/members/resolve`: one person per line, commas and semicolons too. Repeats
+ * are kept, so the server reports them as `duplicate`.
+ */
+export function pastedLines(text: string): string[] {
+  return text
+    .split(/[\n,;]+/u)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}

@@ -1,72 +1,30 @@
-import { useTranslation } from '@nocobase/i18n/client';
-import { useLayoutEffect, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import {
-  Outlet,
+  Navigate,
+  useOutlet,
   useOutletContext,
   useParams,
   useSearchParams,
 } from 'react-router';
 
-import { Loading } from '#components/loading';
-import { RouteDrawer } from '#components/route-drawer';
-
-import { SettingsError } from '../shared.js';
-import { DETAIL_TABS, type DetailTab } from './model.js';
-import { UnitDetail } from './unit-detail.js';
+import { upgradeParams } from './model.js';
 import type { OrganizationOutlet } from './unit-form.js';
 
 /**
- * `units/:unitId`: a unit opened from the table of the Organization page, in the right-hand drawer over the table
- * (docs/design/drawer.md, "Mở bản ghi bằng ngăn ở các module"). It shows the unit as the tree's side pane does; "Edit"
- * stacks the edit dialog on it (`units/:unitId/edit`), and closing that returns here.
+ * `units/:unitId`, kept for old links and stored page grants (organization-ui.md, session T-C1): the table and its
+ * unit drawer are gone, so the address opens the page at that unit (`?u=`), with its tab, replacing the old entry in
+ * history. `units/:unitId/edit`, the edit dialog's address before the drawer, still opens the dialog over the page.
  */
 export default function UnitDrawer(): ReactElement {
-  const { t } = useTranslation();
-  const outlet = useOutletContext<OrganizationOutlet>();
+  const outlet = useOutletContext<OrganizationOutlet | undefined>();
+  const child = useOutlet(outlet);
   const { unitId = '' } = useParams();
-  const [params, setParams] = useSearchParams();
-  const drawer = outlet.drawer;
-  const tree = outlet.tree;
-  const unit = tree?.byId.get(unitId);
-  const setOpen = drawer?.setOpen;
-  // The page renders the unit actions' confirmations here while this is open, so they stack on the drawer.
-  useLayoutEffect(() => {
-    setOpen?.(unitId);
-    return () => setOpen?.(undefined);
-  }, [setOpen, unitId]);
-  const tab: DetailTab =
-    DETAIL_TABS.find((item) => item === params.get('tab')) ?? 'overview';
-
+  const [params] = useSearchParams();
+  if (child) return child;
+  const next = new URLSearchParams({ u: unitId });
+  for (const [key, value] of upgradeParams(params) ?? params)
+    if (key !== 'u') next.append(key, value);
   return (
-    <RouteDrawer title={unit?.title ?? t('org.detail.label')}>
-      {!tree ? (
-        <Loading />
-      ) : !unit || !drawer ? (
-        <SettingsError error={{ status: 404 }} />
-      ) : (
-        <UnitDetail
-          unit={unit}
-          tree={tree}
-          tab={tab}
-          onTab={(next) =>
-            setParams(
-              (old) => {
-                const copy = new URLSearchParams(old);
-                if (next === 'overview') copy.delete('tab');
-                else copy.set('tab', next);
-                return copy;
-              },
-              { replace: true },
-            )
-          }
-          onSelect={drawer.open}
-          canUpdate={drawer.canUpdate}
-          actions={drawer.actions}
-          reload={outlet.reload}
-        />
-      )}
-      {drawer ? drawer.actions.dialog : null}
-      <Outlet context={outlet} />
-    </RouteDrawer>
+    <Navigate replace to={{ pathname: '..', search: `?${next.toString()}` }} />
   );
 }

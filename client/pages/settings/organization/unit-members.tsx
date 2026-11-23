@@ -1,46 +1,65 @@
 import { useApiClient } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ColumnDef } from '@tanstack/react-table';
-import { UsersRoundIcon } from 'lucide-react';
-import { useMemo, useState, type ReactElement } from 'react';
+import type {
+  ColumnDef,
+  PaginationState,
+  Updater,
+} from '@tanstack/react-table';
+import { CheckIcon, PlusIcon } from 'lucide-react';
+import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import { cn } from 'cn';
 
-import type { UnitIntake } from '#components/assignment/model';
-import { DataTable, DataTableSearch, PersonCell } from '#components/data-table';
-import { EmptyState } from '#components/empty-state';
+import { DataTable, type DataTableCardParts } from '#components/data-table';
+import {
+  EmptyLine,
+  InfoTip,
+  SegmentedFilter,
+  TabToolbar,
+  useListDetail,
+  type SegmentOption,
+} from '#components/list-detail';
+import { OrgUnitPicker } from '#components/org-unit-picker';
 import { PendingButton } from '#components/pending-button';
 import { PersonAvatar } from '#components/person-avatar';
-import { RecordLink } from '#components/record-link';
 import { RowActions, type RowAction } from '#components/row-actions';
 import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription } from '#components/ui/alert';
-import { Checkbox } from '#components/ui/checkbox';
+import { Button } from '#components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#components/ui/dialog';
+import { Field, FieldLabel } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import { Switch } from '#components/ui/switch';
-import { matchesSearch } from '#lib/search-text';
-import { useListData } from '#hooks/use-list-data';
+import { buildListPath, useListData } from '#hooks/use-list-data';
 
-import { useSettingsData } from '../hooks.js';
 import { useUndoableChange } from '../permissions/undo-change.js';
 import { ConfirmAction, SettingsError } from '../shared.js';
+import { AddPeopleDialog, updateDispatchers } from './add-people-dialog.js';
+import { RoleChips, useUnitRoles } from './detail-parts.js';
 import { useMembershipEditor, type Membership } from './membership.js';
 import {
+  MEMBER_FILTERS,
   orgErrorKey,
-  type OrgMemberRow,
-  type OrgPerson,
+  PHONE_SHEET,
+  TOUCH_BUTTONS,
+  type MemberCounts,
+  type MemberFilter,
+  type MemberPage,
+  type MemberRow,
+  type OrgPersonRef,
+  type OrgPosition,
   type OrgUnitRow,
 } from './model.js';
-import { UserPicker } from './user-picker.js';
 
-/** A position in the unit (access-redesign.md, "Từ ngữ": Vị trí). Thành viên is shown when none of these. */
-export type UnitPosition = 'head' | 'deputy' | 'dispatcher';
-
-/** A row of the tab: a membership, or a head, deputy or dispatcher who is not a member. */
-interface PeopleRow extends OrgMemberRow {
-  readonly member: boolean;
-  readonly positions: readonly UnitPosition[];
-}
+const PAGE_SIZE = 50;
+const FIRST_PAGE: PaginationState = { pageIndex: 0, pageSize: PAGE_SIZE };
 
 const POSITION_TONE = {
   head: 'info',
@@ -48,130 +67,121 @@ const POSITION_TONE = {
   dispatcher: 'warning',
 } as const;
 
-type PositionAsk = {
-  readonly kind: 'head';
-  readonly row: PeopleRow;
-  readonly old: OrgPerson;
-} | null;
+/** The row menu's questions and dialogs. */
+type Ask =
+  | { readonly kind: 'head'; readonly row: MemberRow; readonly old: string }
+  | { readonly kind: 'transfer'; readonly rows: readonly MemberRow[] }
+  | { readonly kind: 'titles'; readonly rows: readonly MemberRow[] }
+  | {
+      readonly kind: 'primaries';
+      readonly rows: readonly MemberRow[];
+      readonly losing: readonly {
+        readonly userId: string;
+        readonly unitId: string;
+        readonly title: string | null;
+        readonly name: string;
+      }[];
+    };
+
+const membershipOf = (row: MemberRow): Membership => ({
+  unitId: row.unitId,
+  unitTitle: row.unitTitle,
+  userId: row.id,
+  name: row.name,
+  isPrimary: row.isPrimary,
+  title: row.title,
+});
 
 /**
- * Thành viên (access-redesign.md, "Tab Thành viên"): the one place that answers "who is here, in which position". One
- * row per person with their Vị trí (Trưởng, Phó, Điều phối, Thành viên; several at once), job title and primary unit; a
- * head, deputy or dispatcher who is not a member still has a row, marked so. Each row's menu sets the positions
- * (`PATCH /org/units/:id` for head and deputies, the unit's intake for dispatchers) and the membership (the shared
- * editor of the profile's Đơn vị tab). Every change is saved at once with Hoàn tác. The head is never a deputy too
- * (`HEAD_IS_DEPUTY`); head and deputies dispatch by default, so Điều phối marks only the people added.
+ * Thành viên (organization-ui.md, mục 5 "Tab Thành viên"): the people of the unit, 50 a page from the server
+ * (`GET /org/units/:unitId/members`, page mode), searched and filtered by position there, with the counts of each
+ * position on the first page. Holders of a seat come first (head, deputy, dispatcher), then by name; a head who is not
+ * a member still has a row. Each row's ⋯ sets positions and the membership, saved at once with Hoàn tác; changing the
+ * head asks once. A reader sees the same table without checkboxes or menus, "Thêm người" off with ⓘ, and no address.
  */
 export function UnitMembers({
   unit,
-  canUpdate,
-  hasSubUnits = false,
+  canEdit,
+  hasSubUnits,
+  params,
+  go,
+  onSelect,
+  onPerson,
   onChanged,
 }: {
   readonly unit: OrgUnitRow;
-  readonly canUpdate: boolean;
-  /** Offers the switch that lists the members of every unit below as well. */
-  readonly hasSubUnits?: boolean;
-  /** The tree's member counts, head and deputies follow. */
+  readonly canEdit: boolean;
+  readonly hasSubUnits: boolean;
+  /** `mpos` (the position filter) and `msub` (with the units below). */
+  readonly params: URLSearchParams;
+  readonly go: (patch: Record<string, string | null>) => void;
+  readonly onSelect: (unitId: string) => void;
+  readonly onPerson: (person: OrgPersonRef) => void;
+  /** The tree's counts, head and deputies follow. */
   readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const change = useUndoableChange();
-  const canReadUsers = useCan({
-    resource: { type: 'user', id: '*' },
-    action: 'read',
-  }).can;
-  const base = `org/units/${encodeURIComponent(unit.id)}/members`;
-  // The whole branch: one row per membership, each naming its unit. Only this unit's rows are changed here.
-  const [branch, setBranch] = useState(false);
-  const wide = branch && hasSubUnits;
-  const request = useSettingsData<{ data: OrgMemberRow[] }>(
-    wide ? `${base}?scope=subtree` : base,
-  );
-  const intakePath = `work/units/${encodeURIComponent(unit.id)}/intake`;
-  const intake = useListData<{ data: UnitIntake }>(intakePath);
-  const reload = () => {
-    request.reload();
-    intake.reload();
-    onChanged();
-  };
-  const editor = useMembershipEditor({ onChanged: reload });
-  const own = (row: OrgMemberRow) => (row.unitId ?? unit.id) === unit.id;
-  const [adding, setAdding] = useState<readonly OrgPerson[]>([]);
-  const [jobTitle, setJobTitle] = useState('');
-  const [primary, setPrimary] = useState(false);
+  const { width } = useListDetail();
+  const phone = width === 'phone';
+  const editable = canEdit && unit.active;
+  const requested = params.get('mpos');
+  const filter: MemberFilter =
+    MEMBER_FILTERS.find((value) => value === requested) ?? 'all';
+  const subtree = hasSubUnits && params.get('msub') === '1';
   const [search, setSearch] = useState('');
+  // A new search, position or scope starts at the first page.
+  const pageKey = `${search}|${filter}|${subtree}`;
+  const [pageAt, setPageAt] = useState({ key: pageKey, page: FIRST_PAGE });
+  const page = pageAt.key === pageKey ? pageAt.page : FIRST_PAGE;
+  const setPage = (next: Updater<PaginationState>) =>
+    setPageAt((old) => {
+      const current = old.key === pageKey ? old.page : FIRST_PAGE;
+      return {
+        key: pageKey,
+        page: typeof next === 'function' ? next(current) : next,
+      };
+    });
+  const base = `org/units/${encodeURIComponent(unit.id)}/members`;
+  const path = buildListPath(base, {
+    limit: PAGE_SIZE,
+    offset: page.pageIndex * PAGE_SIZE,
+    q: search.trim(),
+    position: filter === 'all' ? undefined : filter,
+    scope: subtree ? 'subtree' : undefined,
+  });
+  const request = useListData<MemberPage>(path, true);
+  // The counts come with the first page; later pages keep those of the same search.
+  const countsKey = `${search.trim()}|${subtree}`;
+  const [counts, setCounts] = useState<{
+    key: string;
+    value: MemberCounts;
+  }>();
+  const answered = request.data?.meta?.counts;
+  // Kept while rendering (React's "adjusting state when a prop changes"), so paging on shows the same figures.
+  if (answered && (counts?.key !== countsKey || counts.value !== answered))
+    setCounts({ key: countsKey, value: answered });
+  const shownCounts = counts?.key === countsKey ? counts.value : undefined;
+  const roles = useUnitRoles(unit.id);
+  const reload = useCallback(() => {
+    request.reload();
+    onChanged();
+  }, [request, onChanged]);
+  const editor = useMembershipEditor({ onChanged: reload });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const [ask, setAsk] = useState<PositionAsk>(null);
-  const members = request.data?.data;
-  const dispatchers = useMemo(
-    () =>
-      (intake.data?.data.dispatchers ?? []).filter((person) => !person.default),
-    [intake.data],
-  );
+  const [ask, setAsk] = useState<Ask>();
+  const [adding, setAdding] = useState(false);
+  const [target, setTarget] = useState<{
+    readonly id: string;
+    readonly title: string;
+  } | null>(null);
+  const [titleDraft, setTitleDraft] = useState('');
 
-  const rows = useMemo<PeopleRow[]>(() => {
-    if (!members) return [];
-    const positionsOf = (id: string): UnitPosition[] => [
-      ...(unit.head?.id === id ? (['head'] as const) : []),
-      ...(unit.deputies.some((person) => person.id === id)
-        ? (['deputy'] as const)
-        : []),
-      ...(dispatchers.some((person) => person.id === id)
-        ? (['dispatcher'] as const)
-        : []),
-    ];
-    const here = (row: OrgMemberRow) => (row.unitId ?? unit.id) === unit.id;
-    const list: PeopleRow[] = members.map((row) => ({
-      ...row,
-      member: true,
-      positions: here(row) ? positionsOf(row.id) : [],
-    }));
-    const listed = new Set(
-      members.filter((row) => here(row)).map((row) => row.id),
-    );
-    // Heads, deputies and dispatchers who are not members still have a row (access-redesign.md).
-    for (const person of [
-      ...(unit.head ? [unit.head] : []),
-      ...unit.deputies,
-      ...dispatchers,
-    ]) {
-      if (listed.has(person.id)) continue;
-      listed.add(person.id);
-      list.push({
-        id: person.id,
-        name: person.name,
-        email: '',
-        isPrimary: false,
-        title: null,
-        disabled: false,
-        unitId: unit.id,
-        unitTitle: unit.title,
-        member: false,
-        positions: positionsOf(person.id),
-      });
-    }
-    return list;
-  }, [members, dispatchers, unit.head, unit.deputies, unit.id, unit.title]);
-  const shown = useMemo(
-    () =>
-      rows.filter((row) =>
-        matchesSearch(`${row.name} ${row.email} ${row.title ?? ''}`, search),
-      ),
-    [rows, search],
-  );
-  const membershipOf = (row: PeopleRow): Membership => ({
-    unitId: row.unitId ?? unit.id,
-    unitTitle: row.unitTitle ?? unit.title,
-    userId: row.id,
-    name: row.name,
-    isPrimary: row.isPrimary,
-    title: row.title ?? null,
-  });
+  const rows = request.data?.data ?? [];
+  const deputyIds = unit.deputies.map((person) => person.id);
 
-  // Positions: saved at once, Hoàn tác writes back what was there.
   const run = async (
     apply: () => Promise<void>,
     undo: () => Promise<void>,
@@ -188,7 +198,7 @@ export function UnitMembers({
         onDone: reload,
         onUndoError: setError,
       });
-      setAsk(null);
+      setAsk(undefined);
     } catch (failure) {
       setError(failure);
     } finally {
@@ -196,44 +206,25 @@ export function UnitMembers({
     }
   };
   const leaders =
-    (headId: string | null, deputyIds: readonly string[]) => async () => {
+    (headId: string | null, deputies: readonly string[]) => async () => {
       await api.request({
         path: `org/units/${encodeURIComponent(unit.id)}`,
         method: 'PATCH',
-        json: { headId, deputyIds },
+        json: { headId, deputyIds: deputies },
       });
     };
-  const before = leaders(
-    unit.head?.id ?? null,
-    unit.deputies.map((person) => person.id),
-  );
-  const deputyIds = unit.deputies.map((person) => person.id);
+  const before = leaders(unit.head?.id ?? null, deputyIds);
   /** The unit's intake with another list of dispatchers; everything else as stored now. */
-  const withDispatchers =
-    (ids: (current: string[]) => string[]) => async () => {
-      const { data } = await api.request<{ data: UnitIntake }>({
-        path: intakePath,
-      });
-      const current = data.dispatchers
-        .filter((person) => !person.default)
-        .map((person) => person.id);
-      await api.request({
-        path: intakePath,
-        method: 'PUT',
-        json: {
-          mode: data.mode,
-          assigneeId:
-            data.mode === 'direct' ? (data.assignee?.id ?? null) : null,
-          autoMode: data.mode === 'auto' ? data.autoMode : null,
-          dispatcherIds: [...new Set(ids(current))],
-          autoAssigneeIds:
-            data.mode === 'auto'
-              ? data.autoAssignees.map((person) => person.id)
-              : [],
-        },
-      });
-    };
-  const makeHead = (row: PeopleRow) =>
+  const withDispatchers = (ids: (current: string[]) => string[]) => () =>
+    updateDispatchers(api, unit.id, ids);
+  const post = (unitId: string, suffix: string, json: unknown) =>
+    api.request<{ data?: { moved?: string[] } }>({
+      path: `org/units/${encodeURIComponent(unitId)}/members${suffix}`,
+      method: 'POST',
+      json,
+    });
+
+  const makeHead = (row: MemberRow) =>
     run(
       leaders(
         row.id,
@@ -242,438 +233,856 @@ export function UnitMembers({
       before,
       t('org.positions.headSet', { name: row.name, unit: unit.title }),
     );
-  const positionMenu = (row: PeopleRow): RowAction[] => {
-    const isHead = row.positions.includes('head');
-    const isDeputy = row.positions.includes('deputy');
-    const isDispatcher = row.positions.includes('dispatcher');
-    const items: RowAction[] = [];
-    if (!isHead)
-      items.push({
-        key: 'head',
-        label: t('org.positions.makeHead'),
-        disabled: busy,
-        onClick: () => {
-          if (unit.head) setAsk({ kind: 'head', row, old: unit.head });
-          else void makeHead(row);
-        },
-      });
-    if (!isHead && !isDeputy)
-      items.push({
-        key: 'deputy',
-        label: t('org.positions.addDeputy'),
-        disabled: busy,
-        onClick: () =>
-          void run(
-            leaders(unit.head?.id ?? null, [...deputyIds, row.id]),
-            before,
-            t('org.positions.deputyAdded', {
-              name: row.name,
-              unit: unit.title,
-            }),
-          ),
-      });
-    if (!isHead && !isDeputy && !isDispatcher)
-      items.push({
-        key: 'dispatcher',
-        label: t('org.positions.addDispatcher'),
-        disabled: busy,
-        onClick: () =>
-          void run(
-            withDispatchers((current) => [...current, row.id]),
-            withDispatchers((current) => current.filter((id) => id !== row.id)),
-            t('org.positions.dispatcherAdded', {
-              name: row.name,
-              unit: unit.title,
-            }),
-          ),
-      });
-    for (const position of row.positions)
-      items.push({
-        key: `drop-${position}`,
-        label: t('org.positions.drop', {
-          position: t(`org.positions.names.${position}`),
-        }),
-        disabled: busy,
-        onClick: () =>
-          void (position === 'dispatcher'
-            ? run(
+  const positionItems = (row: MemberRow): RowAction[] => {
+    const has = (position: OrgPosition) => row.positions.includes(position);
+    const name = (position: OrgPosition) =>
+      t(`org.positions.names.${position}`);
+    const dropped = (position: OrgPosition) =>
+      t('org.positions.dropped', { name: row.name, position: name(position) });
+    return [
+      has('head')
+        ? {
+            key: 'unhead',
+            label: t('org.positions.dropHead'),
+            disabled: busy,
+            onClick: () =>
+              void run(leaders(null, deputyIds), before, dropped('head')),
+          }
+        : {
+            key: 'head',
+            label: t('org.positions.makeHead'),
+            disabled: busy,
+            onClick: () => {
+              if (unit.head) setAsk({ kind: 'head', row, old: unit.head.name });
+              else void makeHead(row);
+            },
+          },
+      has('deputy')
+        ? {
+            key: 'undeputy',
+            label: t('org.positions.dropDeputy'),
+            disabled: busy,
+            onClick: () =>
+              void run(
+                leaders(
+                  unit.head?.id ?? null,
+                  deputyIds.filter((id) => id !== row.id),
+                ),
+                before,
+                dropped('deputy'),
+              ),
+          }
+        : {
+            key: 'deputy',
+            label: t('org.positions.addDeputy'),
+            // The head is never a deputy too (HEAD_IS_DEPUTY).
+            disabled: busy || has('head'),
+            onClick: () =>
+              void run(
+                leaders(unit.head?.id ?? null, [...deputyIds, row.id]),
+                before,
+                t('org.positions.deputyAdded', {
+                  name: row.name,
+                  unit: unit.title,
+                }),
+              ),
+          },
+      has('dispatcher')
+        ? {
+            key: 'undispatcher',
+            label: t('org.positions.dropDispatcher'),
+            disabled: busy,
+            onClick: () =>
+              void run(
                 withDispatchers((current) =>
                   current.filter((id) => id !== row.id),
                 ),
                 withDispatchers((current) => [...current, row.id]),
-                t('org.positions.dropped', {
+                dropped('dispatcher'),
+              ),
+          }
+        : {
+            key: 'dispatcher',
+            label: t('org.positions.addDispatcher'),
+            // The head and deputies dispatch already.
+            disabled: busy || has('head') || has('deputy'),
+            onClick: () =>
+              void run(
+                withDispatchers((current) => [...current, row.id]),
+                withDispatchers((current) =>
+                  current.filter((id) => id !== row.id),
+                ),
+                t('org.positions.dispatcherAdded', {
                   name: row.name,
-                  position: t(`org.positions.names.${position}`),
+                  unit: unit.title,
                 }),
-              )
-            : run(
-                position === 'head'
-                  ? leaders(null, deputyIds)
-                  : leaders(
-                      unit.head?.id ?? null,
-                      deputyIds.filter((id) => id !== row.id),
-                    ),
-                before,
-                t('org.positions.dropped', {
-                  name: row.name,
-                  position: t(`org.positions.names.${position}`),
-                }),
-              )),
-      });
-    return items;
+              ),
+          },
+    ];
+  };
+  const rowMenu = (row: MemberRow): RowAction[] => {
+    const items = positionItems(row);
+    if (!row.isMember)
+      return [
+        ...items,
+        {
+          key: 'member',
+          label: t('org.membersTab.makeMember'),
+          disabled: busy,
+          onClick: () =>
+            void run(
+              async () => {
+                await post(unit.id, '', { userIds: [row.id], primary: false });
+              },
+              async () => {
+                await post(unit.id, '/remove', { userIds: [row.id] });
+              },
+              t('org.membership.added', { name: row.name, unit: unit.title }),
+            ),
+        },
+      ];
+    const membership = editor.menu(membershipOf(row));
+    const remove = membership.filter((item) => item.key === 'remove');
+    return [
+      ...items,
+      ...membership.filter((item) => item.key !== 'remove'),
+      {
+        key: 'transfer',
+        label: t('org.transfer.action'),
+        disabled: busy,
+        onClick: () => {
+          setTarget(null);
+          setError(undefined);
+          setAsk({ kind: 'transfer', rows: [row] });
+        },
+      },
+      ...remove,
+    ];
   };
 
-  const rowActions = (row: PeopleRow) =>
-    canUpdate && own(row) ? (
-      <RowActions
-        label={t('org.members.actionsFor', { name: row.name })}
-        actions={[
-          ...positionMenu(row),
-          ...(row.member ? editor.menu(membershipOf(row)) : []),
-        ]}
-      />
-    ) : null;
-  const nameCell = (row: PeopleRow) => (
-    <PersonCell
-      id={row.id}
-      name={row.name}
-      primary={
-        canReadUsers ? (
-          <RecordLink to={`/settings/users/${encodeURIComponent(row.id)}`}>
-            {row.name}
-          </RecordLink>
-        ) : (
-          row.name
-        )
-      }
-      secondary={row.email || undefined}
-    />
-  );
-  const positionsCell = (row: PeopleRow) => (
-    <span className='flex flex-wrap items-center gap-1'>
-      {row.positions.map((position) => (
-        <StatusBadge key={position} tone={POSITION_TONE[position]} size='sm'>
-          {t(`org.positions.names.${position}`)}
-        </StatusBadge>
-      ))}
-      {row.member ? (
-        row.positions.length ? null : (
-          <StatusBadge tone='neutral' size='sm'>
-            {t('org.positions.names.member')}
+  /** Moves people to another unit in one transaction; Hoàn tác moves those who moved back. */
+  const transfer = (
+    people: readonly MemberRow[],
+    targetId: string,
+    targetTitle: string,
+  ) => {
+    let moved: string[] = [];
+    return run(
+      async () => {
+        const answer = await post(unit.id, '/transfer', {
+          userIds: people.map((row) => row.id),
+          targetId,
+        });
+        moved = answer.data?.moved ?? people.map((row) => row.id);
+      },
+      async () => {
+        if (moved.length)
+          await post(targetId, '/transfer', {
+            userIds: moved,
+            targetId: unit.id,
+          });
+      },
+      people.length === 1 && people[0]
+        ? t('org.transfer.doneOne', { name: people[0].name })
+        : t('org.transfer.done', { count: people.length, unit: targetTitle }),
+    );
+  };
+  const saveTitles = (people: readonly MemberRow[]) => {
+    const next = titleDraft.trim() || null;
+    const patch = (title: (row: MemberRow) => string | null) => async () => {
+      for (const row of people)
+        await api.request({
+          path: `org/units/${encodeURIComponent(row.unitId)}/members/${encodeURIComponent(row.id)}`,
+          method: 'PATCH',
+          json: { title: title(row) },
+        });
+    };
+    return run(
+      patch(() => next),
+      patch((row) => row.title),
+      t('org.membersTab.titlesSaved', { count: people.length }),
+    );
+  };
+  /** Makes this unit primary for several people; asks first when it takes the place of another unit's. */
+  const startPrimaries = async (people: readonly MemberRow[]) => {
+    const missing = people.filter((row) => !row.isPrimary);
+    if (!missing.length) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const answer = await api.request<{
+        data: { userId: string; unitId: string | null; title: string | null }[];
+      }>({
+        path: 'org/primaryUnits',
+        query: { userIds: missing.map((row) => row.id).join(',') },
+      });
+      const names = new Map(missing.map((row) => [row.id, row.name]));
+      const losing = answer.data
+        .filter((row) => row.unitId !== null && row.unitId !== unit.id)
+        .map((row) => ({
+          userId: row.userId,
+          unitId: row.unitId as string,
+          title: row.title,
+          name: names.get(row.userId) ?? row.userId,
+        }));
+      setBusy(false);
+      if (losing.length) setAsk({ kind: 'primaries', rows: missing, losing });
+      else await savePrimaries(missing, []);
+    } catch (failure) {
+      setBusy(false);
+      setError(failure);
+    }
+  };
+  const savePrimaries = (
+    people: readonly MemberRow[],
+    losing: readonly { userId: string; unitId: string }[],
+  ) =>
+    run(
+      async () => {
+        for (const row of people)
+          await api.request({
+            path: `${base}/${encodeURIComponent(row.id)}/primary`,
+            method: 'PUT',
+          });
+      },
+      async () => {
+        for (const row of losing)
+          await api.request({
+            path: `org/units/${encodeURIComponent(row.unitId)}/members/${encodeURIComponent(row.userId)}/primary`,
+            method: 'PUT',
+          });
+      },
+      t('org.membersTab.primariesSet', {
+        count: people.length,
+        unit: unit.title,
+      }),
+    );
+
+  const own = (row: MemberRow) => row.unitId === unit.id;
+  const nameCell = useCallback(
+    (row: MemberRow) => (
+      <span className='flex min-w-0 items-center gap-2'>
+        <PersonAvatar id={row.id} name={row.name} size={24} decorative />
+        <button
+          type='button'
+          className='min-w-0 truncate text-left font-medium underline-offset-4 hover:underline'
+          // The address only for an editor: a reader's rows carry none (decision 4).
+          title={row.email ?? undefined}
+          onClick={() =>
+            onPerson({
+              id: row.id,
+              name: row.name,
+              email: row.email,
+              disabled: row.disabled,
+            })
+          }
+        >
+          {row.name}
+        </button>
+        {row.disabled ? (
+          <StatusBadge tone='danger' size='sm' className='shrink-0'>
+            {t('org.members.disabled')}
           </StatusBadge>
-        )
-      ) : (
-        <span className='text-xs text-muted-foreground'>
-          {t('org.positions.notMember')}
-        </span>
-      )}
-    </span>
+        ) : null}
+      </span>
+    ),
+    [onPerson, t],
+  );
+  const positionsCell = useCallback(
+    (row: MemberRow) => (
+      <span className='flex flex-wrap items-center gap-1'>
+        {row.positions.map((position) => (
+          <StatusBadge key={position} tone={POSITION_TONE[position]} size='sm'>
+            {t(`org.positions.names.${position}`)}
+          </StatusBadge>
+        ))}
+        {row.isMember ? (
+          row.positions.length ? null : (
+            <span className='text-muted-foreground'>
+              {t('org.positions.names.member')}
+            </span>
+          )
+        ) : (
+          <StatusBadge
+            tone='neutral'
+            size='sm'
+            title={t('org.membersTab.notMemberHint')}
+          >
+            {t('org.positions.notMember')}
+          </StatusBadge>
+        )}
+      </span>
+    ),
+    [t],
+  );
+  const primaryCell = useCallback(
+    (row: MemberRow) => {
+      if (row.isMember && row.isPrimary)
+        return (
+          <CheckIcon
+            className='size-4 text-(--status-success)'
+            role='img'
+            aria-label={t('org.membersTab.primaryHere')}
+          />
+        );
+      if (!row.primaryUnit)
+        return row.isMember ? null : (
+          <span className='text-muted-foreground'>
+            {t('org.membersTab.noPrimary')}
+          </span>
+        );
+      const primary = row.primaryUnit;
+      return (
+        <button
+          type='button'
+          className='max-w-full truncate text-left text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
+          title={t('org.members.primary')}
+          onClick={() => onSelect(primary.id)}
+        >
+          {primary.title}
+        </button>
+      );
+    },
+    [onSelect, t],
   );
 
-  const columns: ColumnDef<PeopleRow>[] = [
-    {
-      id: 'name',
-      accessorFn: (row) => row.name,
-      header: t('org.members.name'),
-      meta: { label: t('org.members.name') },
-      enableHiding: false,
-      cell: ({ row }) => nameCell(row.original),
-    },
-    {
-      id: 'position',
-      accessorFn: (row) =>
-        row.positions.includes('head')
-          ? 0
-          : row.positions.includes('deputy')
-            ? 1
-            : row.positions.includes('dispatcher')
-              ? 2
-              : 3,
-      header: t('org.positions.column'),
-      meta: { label: t('org.positions.column') },
-      cell: ({ row }) => positionsCell(row.original),
-    },
-    {
-      id: 'title',
-      accessorFn: (row) => row.title ?? '',
-      header: t('org.members.jobTitle'),
-      meta: { label: t('org.members.jobTitle') },
-      cell: ({ row }) =>
-        row.original.title ? (
-          <span className='truncate'>{row.original.title}</span>
-        ) : (
-          <span className='text-muted-foreground'>
-            {row.original.member ? t('org.members.noTitle') : ''}
-          </span>
+  const columns = useMemo<ColumnDef<MemberRow>[]>(
+    () => [
+      {
+        id: 'name',
+        accessorFn: (row) => row.name,
+        header: t('org.membersTab.person'),
+        meta: { label: t('org.membersTab.person') },
+        enableHiding: false,
+        enableSorting: false,
+        cell: ({ row }) => nameCell(row.original),
+      },
+      {
+        id: 'position',
+        accessorFn: (row) => row.positions.join(','),
+        header: t('org.positions.column'),
+        meta: { label: t('org.positions.column') },
+        enableSorting: false,
+        cell: ({ row }) => positionsCell(row.original),
+      },
+      ...(subtree
+        ? [
+            {
+              id: 'unit',
+              accessorFn: (row: MemberRow) => row.unitTitle,
+              header: t('org.members.unit'),
+              meta: { label: t('org.members.unit') },
+              enableSorting: false,
+              cell: ({ row }: { row: { original: MemberRow } }) => (
+                <button
+                  type='button'
+                  className='max-w-full truncate text-left underline-offset-4 hover:underline'
+                  onClick={() => onSelect(row.original.unitId)}
+                >
+                  {row.original.unitTitle}
+                </button>
+              ),
+            } satisfies ColumnDef<MemberRow>,
+          ]
+        : []),
+      {
+        id: 'title',
+        accessorFn: (row) => row.title ?? '',
+        header: t('org.members.jobTitle'),
+        meta: { label: t('org.members.jobTitle') },
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className='truncate'>{row.original.title ?? ''}</span>
         ),
-    },
-    ...(wide
-      ? [
-          {
-            id: 'unit',
-            accessorFn: (row: PeopleRow) => row.unitTitle ?? '',
-            header: t('org.members.unit'),
-            meta: { label: t('org.members.unit') },
-            cell: ({ row }: { row: { original: PeopleRow } }) => (
-              <span className='line-clamp-2 break-words'>
-                {row.original.unitTitle}
-              </span>
-            ),
-          } satisfies ColumnDef<PeopleRow>,
-        ]
-      : []),
-    {
-      id: 'primary',
-      accessorFn: (row) => (row.isPrimary ? 0 : 1),
-      header: t('org.members.primary'),
-      meta: { label: t('org.members.primary') },
-      cell: ({ row }) =>
-        !row.original.member ? null : row.original.isPrimary ? (
-          <StatusBadge tone='info'>{t('org.members.primaryUnit')}</StatusBadge>
-        ) : (
-          <span className='text-muted-foreground'>
-            {t('org.members.otherUnit')}
-          </span>
+      },
+      ...(subtree
+        ? []
+        : [
+            {
+              id: 'primary',
+              accessorFn: (row: MemberRow) => (row.isPrimary ? 0 : 1),
+              header: t('org.members.primary'),
+              meta: { label: t('org.members.primary') },
+              enableSorting: false,
+              cell: ({ row }: { row: { original: MemberRow } }) =>
+                primaryCell(row.original),
+            } satisfies ColumnDef<MemberRow>,
+          ]),
+      {
+        id: 'actions',
+        header: () => (
+          <span className='sr-only'>{t('org.members.actions')}</span>
         ),
-    },
-    {
-      id: 'account',
-      accessorFn: (row) => (row.disabled ? 1 : 0),
-      header: t('org.members.account'),
-      meta: { label: t('org.members.account') },
-      cell: ({ row }) =>
-        !row.original.member ? null : row.original.disabled ? (
-          <StatusBadge tone='danger'>{t('org.members.disabled')}</StatusBadge>
-        ) : (
-          <StatusBadge tone='success'>{t('org.members.enabled')}</StatusBadge>
-        ),
-    },
-    {
-      id: 'actions',
-      header: () => <span className='sr-only'>{t('org.members.actions')}</span>,
-      enableSorting: false,
-      enableHiding: false,
-      cell: ({ row }) => rowActions(row.original),
-    },
-  ];
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) =>
+          editable && own(row.original) ? (
+            <RowActions
+              label={t('org.members.actionsFor', { name: row.original.name })}
+              actions={rowMenu(row.original)}
+            />
+          ) : null,
+      },
+    ],
+    // rowMenu reads the unit, the editor and busy; listing them keeps the menus current.
+    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- as said above
+    [
+      t,
+      subtree,
+      editable,
+      nameCell,
+      positionsCell,
+      primaryCell,
+      onSelect,
+      unit,
+      busy,
+      editor,
+    ],
+  );
 
+  const renderCard = useCallback(
+    (row: { original: MemberRow }, parts: DataTableCardParts) => (
+      <div className='flex items-start gap-3 rounded-lg border bg-card p-3 text-sm'>
+        <PersonAvatar
+          id={row.original.id}
+          name={row.original.name}
+          size={32}
+          decorative
+        />
+        <div className='flex min-w-0 flex-1 flex-col gap-1'>
+          {nameCell(row.original)}
+          {positionsCell(row.original)}
+          {subtree ? (
+            <span className='truncate text-muted-foreground'>
+              {row.original.unitTitle}
+            </span>
+          ) : null}
+          {row.original.title ? <span>{row.original.title}</span> : null}
+          {row.original.isMember &&
+          !row.original.isPrimary &&
+          row.original.primaryUnit ? (
+            <span className='truncate text-xs text-muted-foreground'>
+              {t('org.membersTab.primaryElsewhere', {
+                unit: row.original.primaryUnit.title,
+              })}
+            </span>
+          ) : null}
+        </div>
+        {parts.actions}
+      </div>
+    ),
+    [nameCell, positionsCell, subtree, t],
+  );
+
+  const options = useMemo<SegmentOption<MemberFilter>[]>(() => {
+    const label = (value: MemberFilter) =>
+      phone && value === 'lead'
+        ? t('org.membersTab.filters.leadShort')
+        : t(`org.membersTab.filters.${value}`);
+    return MEMBER_FILTERS.filter(
+      (value) =>
+        value === 'all' ||
+        value === filter ||
+        (shownCounts !== undefined && shownCounts[value] > 0),
+    ).map((value) => ({
+      value,
+      label: label(value),
+      count: shownCounts?.[value],
+    }));
+  }, [filter, phone, shownCounts, t]);
+  const total = shownCounts ? shownCounts[filter] : undefined;
+  const filtered = search.trim() !== '' || filter !== 'all';
   const message = orgErrorKey(error ?? editor.error);
   const refusal = error ?? editor.error;
+  const errorBlock = message ? (
+    <Alert variant='destructive'>
+      <AlertDescription>{t(message)}</AlertDescription>
+    </Alert>
+  ) : (
+    <SettingsError error={refusal} />
+  );
+  const addButton = unit.active ? (
+    canEdit ? (
+      <Button
+        size={phone ? 'icon' : 'default'}
+        aria-label={phone ? t('org.add.open') : undefined}
+        title={phone ? t('org.add.open') : undefined}
+        onClick={() => setAdding(true)}
+      >
+        <PlusIcon />
+        {phone ? null : t('org.add.open')}
+      </Button>
+    ) : (
+      <span className='inline-flex items-center gap-1'>
+        <Button
+          disabled
+          size={phone ? 'icon' : 'default'}
+          aria-label={t('org.add.open')}
+        >
+          <PlusIcon />
+          {phone ? null : t('org.add.open')}
+        </Button>
+        <InfoTip label={t('org.readOnly.label')}>
+          {t('org.readOnly.hint')}
+        </InfoTip>
+      </span>
+    )
+  ) : null;
+
+  const transferRows = ask?.kind === 'transfer' ? ask.rows : [];
+  const titleRows = ask?.kind === 'titles' ? ask.rows : [];
 
   return (
-    <div className='flex flex-col gap-4'>
-      {message ? (
-        <Alert variant='destructive'>
-          <AlertDescription>{t(message)}</AlertDescription>
-        </Alert>
-      ) : (
-        <SettingsError error={refusal} />
-      )}
-      {request.error ? (
-        <SettingsError error={request.error} retry={request.reload} />
-      ) : null}
-      {canUpdate ? (
-        <div className='flex flex-col gap-3 rounded-xl border p-3'>
-          <div className='grid gap-2 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] @2xl:items-end'>
-            <div className='flex min-w-0 flex-col gap-1.5'>
-              <Label htmlFor='org-member-pick'>{t('org.members.pick')}</Label>
-              <UserPicker
-                id='org-member-pick'
-                label={t('org.members.pick')}
-                placeholder={t('org.members.pickPlaceholder')}
-                multiple
-                purpose='member'
-                unitId={unit.id}
-                value={adding}
-                exclude={members?.map((member) => member.id)}
-                disabled={editor.busy}
-                onChange={setAdding}
-              />
-            </div>
-            <div className='flex min-w-0 flex-col gap-1.5'>
-              <Label htmlFor='org-member-title'>
-                {t('org.members.jobTitle')}
-              </Label>
-              <Input
-                id='org-member-title'
-                value={jobTitle}
-                maxLength={100}
-                placeholder={t('org.members.titlePlaceholder')}
-                disabled={editor.busy}
-                onChange={(event) => setJobTitle(event.target.value)}
-              />
-            </div>
-            {/* The header's "Add unit" is the view's one primary action (L2): this one is outlined. */}
-            <PendingButton
-              variant='outline'
-              busy={editor.busy}
-              disabled={!adding.length}
-              onClick={() =>
-                void editor
-                  .add({ id: unit.id, title: unit.title }, adding, {
-                    primary,
-                    title: jobTitle,
-                  })
-                  .then((added) => {
-                    if (!added) return;
-                    setAdding([]);
-                    setJobTitle('');
-                    setPrimary(false);
-                  })
-              }
-            >
-              {t('org.members.add')}
-            </PendingButton>
-          </div>
-          <div className='flex items-start gap-2'>
-            <Checkbox
-              id='org-member-primary'
-              checked={primary}
-              disabled={editor.busy}
-              onCheckedChange={(checked) => setPrimary(checked === true)}
+    <>
+      <TabToolbar
+        search={{
+          value: search,
+          onSearch: setSearch,
+          label: shownCounts
+            ? t('org.membersTab.searchIn', { count: shownCounts.all })
+            : t('org.members.search'),
+          debounceMs: 250,
+        }}
+        end={addButton}
+      >
+        <SegmentedFilter
+          label={t('org.positions.column')}
+          value={filter}
+          options={options}
+          onChange={(next) => go({ mpos: next === 'all' ? null : next })}
+        />
+        {hasSubUnits ? (
+          <span className='flex items-center gap-2'>
+            <Switch
+              id={`org-members-subtree-${unit.id}`}
+              checked={subtree}
+              onCheckedChange={(checked) => go({ msub: checked ? '1' : null })}
             />
             <Label
-              htmlFor='org-member-primary'
-              className='flex-col items-start gap-0.5 font-normal'
+              htmlFor={`org-members-subtree-${unit.id}`}
+              className='font-normal whitespace-nowrap'
             >
-              <span>{t('org.members.asPrimary')}</span>
-              <span className='text-xs text-muted-foreground'>
-                {t('org.members.hint')}
-              </span>
+              {t('org.members.includeSubUnits')}
             </Label>
-          </div>
-        </div>
-      ) : null}
-      {hasSubUnits ? (
-        <div className='flex items-center gap-2'>
-          <Switch
-            id={`org-members-branch-${unit.id}`}
-            checked={branch}
-            onCheckedChange={setBranch}
-          />
-          <Label
-            htmlFor={`org-members-branch-${unit.id}`}
-            className='font-normal'
-          >
-            {t('org.members.includeSubUnits')}
-          </Label>
-        </div>
-      ) : null}
-      <DataTable<PeopleRow>
-        tableId='settings.org.members'
-        columns={columns}
-        // Cards below 1280px: the pane beside the tree is too narrow for the columns on a tablet.
-        cardsBelow='xl'
-        data={shown}
-        getRowId={(row) =>
-          `${row.id}:${row.unitId ?? unit.id}:${row.member ? 'm' : 'p'}`
-        }
-        loading={!members && !request.error}
-        loadingIdentity={wide ? `${base}?scope=subtree` : base}
-        search={
-          <DataTableSearch
-            value={search}
-            onSearch={setSearch}
-            label={t('org.members.search')}
-            placeholder={t('org.members.search')}
-          />
-        }
-        filtered={search.trim().length > 0}
-        onClearFilters={() => setSearch('')}
-        emptyState={
-          <EmptyState
-            icon={UsersRoundIcon}
-            tone='teal'
-            title={t('org.members.emptyTitle')}
-            description={
-              canUpdate
-                ? t('org.members.emptyDescription')
-                : t('org.members.emptyReadOnly')
-            }
-          />
-        }
-        bulkActions={
-          // Leaving applies to this unit's members, so the whole-branch list has no bulk actions.
-          canUpdate && !wide
-            ? () => [
-                {
-                  key: 'remove',
-                  label: t('org.membership.leave'),
-                  onSelect: (selected) =>
-                    editor.askRemove(
-                      selected
-                        .map((row) => row.original)
-                        .filter((row) => row.member)
-                        .map(membershipOf),
-                    ),
-                },
-              ]
-            : undefined
-        }
-        // A phone shows each person as a card, the row menu at its corner (mobile.md M3.1).
-        renderCard={(row, parts) => (
-          <div className='flex items-start gap-3 rounded-lg border bg-card p-3 text-sm'>
-            <PersonAvatar
-              id={row.original.id}
-              name={row.original.name}
-              size={32}
-              decorative
-            />
-            <div className='flex min-w-0 flex-1 flex-col gap-1'>
-              <span className='truncate font-semibold'>
-                {row.original.name}
-              </span>
-              {row.original.email ? (
-                <span className='truncate text-muted-foreground'>
-                  {row.original.email}
-                </span>
-              ) : null}
-              {wide ? (
-                <span className='line-clamp-2 break-words'>
-                  {row.original.unitTitle}
-                </span>
-              ) : null}
-              {positionsCell(row.original)}
-              <span className='flex flex-wrap items-center gap-2'>
-                {row.original.title ? <span>{row.original.title}</span> : null}
-                {row.original.isPrimary ? (
-                  <StatusBadge tone='info' size='sm'>
-                    {t('org.members.primaryUnit')}
-                  </StatusBadge>
-                ) : null}
-                {row.original.disabled ? (
-                  <StatusBadge tone='danger' size='sm'>
-                    {t('org.members.disabled')}
-                  </StatusBadge>
-                ) : null}
-              </span>
-            </div>
-            {parts.actions}
-          </div>
+          </span>
+        ) : null}
+      </TabToolbar>
+      <div
+        data-slot='tab-body'
+        className={cn(
+          'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 md:p-5',
+          TOUCH_BUTTONS,
         )}
-      />
+      >
+        {roles?.length ? (
+          <p className='flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground'>
+            <span>{t('org.membersTab.roles')}</span>
+            <RoleChips roles={roles} />
+            <InfoTip label={t('org.membersTab.rolesLabel')}>
+              {t('org.overview.rolesHint')}
+            </InfoTip>
+          </p>
+        ) : null}
+        {refusal && !ask ? errorBlock : null}
+        <DataTable<MemberRow>
+          tableId='settings.org.members'
+          columns={columns}
+          data={rows}
+          cardsBelow='md'
+          getRowId={(row) =>
+            `${row.id}:${row.unitId}:${row.isMember ? 'm' : 'p'}`
+          }
+          manualPagination
+          rowCount={total}
+          paginationState={page}
+          onPaginationChange={setPage}
+          pageSize={PAGE_SIZE}
+          pageSizeOptions={[PAGE_SIZE]}
+          pageBounds={{
+            hasPrevious: page.pageIndex > 0,
+            hasNext: request.data?.meta?.hasMore ?? false,
+            countCapped: total === undefined,
+          }}
+          loading={!request.data && !request.error ? true : undefined}
+          loadingIdentity={path}
+          onRetry={request.reload}
+          filtered={filtered}
+          onClearFilters={() => {
+            setSearch('');
+            go({ mpos: null });
+          }}
+          emptyState={
+            <EmptyLine
+              action={
+                editable ? (
+                  <Button size='sm' onClick={() => setAdding(true)}>
+                    <PlusIcon />
+                    {t('org.add.open')}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {t('org.membersTab.empty')}
+            </EmptyLine>
+          }
+          noResultsState={
+            <EmptyLine
+              action={
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={() => {
+                    setSearch('');
+                    go({ mpos: null });
+                  }}
+                >
+                  {t('org.tree.clearFilters')}
+                </Button>
+              }
+            >
+              {t('org.membersTab.noMatch')}
+            </EmptyLine>
+          }
+          bulkActions={
+            editable && !subtree
+              ? () => [
+                  {
+                    key: 'primary',
+                    label: t('org.membersTab.bulkPrimary'),
+                    onSelect: (selected) =>
+                      void startPrimaries(
+                        selected
+                          .map((row) => row.original)
+                          .filter((row) => row.isMember),
+                      ),
+                  },
+                  {
+                    key: 'title',
+                    label: t('org.members.editTitle'),
+                    onSelect: (selected) => {
+                      setTitleDraft('');
+                      setAsk({
+                        kind: 'titles',
+                        rows: selected
+                          .map((row) => row.original)
+                          .filter((row) => row.isMember),
+                      });
+                    },
+                  },
+                  {
+                    key: 'transfer',
+                    label: t('org.transfer.action'),
+                    onSelect: (selected) => {
+                      setTarget(null);
+                      setAsk({
+                        kind: 'transfer',
+                        rows: selected
+                          .map((row) => row.original)
+                          .filter((row) => row.isMember),
+                      });
+                    },
+                  },
+                  {
+                    key: 'remove',
+                    label: t('org.membership.leave'),
+                    onSelect: (selected) =>
+                      editor.askRemove(
+                        selected
+                          .map((row) => row.original)
+                          .filter((row) => row.isMember)
+                          .map(membershipOf),
+                      ),
+                  },
+                ]
+              : undefined
+          }
+          renderCard={renderCard}
+        />
+      </div>
       {editor.dialogs}
+      {adding ? (
+        <AddPeopleDialog
+          unit={unit}
+          roles={roles}
+          onClose={() => setAdding(false)}
+          onDone={reload}
+        />
+      ) : null}
       <ConfirmAction
         open={ask?.kind === 'head'}
         destructive={false}
-        title={t('org.positions.replaceHeadTitle', {
-          unit: unit.title,
-        })}
+        title={t('org.positions.replaceHeadTitle', { unit: unit.title })}
         description={
-          ask
+          ask?.kind === 'head'
             ? t('org.positions.replaceHeadDescription', {
-                old: ask.old.name,
+                old: ask.old,
                 name: ask.row.name,
               })
             : ''
         }
-        confirmLabel={t('org.positions.makeHead')}
+        confirmLabel={t('org.positions.replaceHeadConfirm')}
+        error={ask?.kind === 'head' ? errorBlock : undefined}
         busy={busy}
-        onCancel={() => setAsk(null)}
+        onCancel={() => setAsk(undefined)}
         onConfirm={() => {
-          if (ask) void makeHead(ask.row);
+          if (ask?.kind === 'head') void makeHead(ask.row);
         }}
       />
-    </div>
+      <ConfirmAction
+        open={ask?.kind === 'primaries'}
+        destructive={false}
+        title={t('org.members.replaceTitle', {
+          count: ask?.kind === 'primaries' ? ask.losing.length : 0,
+        })}
+        description={
+          ask?.kind === 'primaries' ? (
+            <span className='flex flex-col gap-1'>
+              <span>
+                {t('org.members.replaceDescription', { unit: unit.title })}
+              </span>
+              {ask.losing.slice(0, 6).map((row) => (
+                <span key={row.userId}>
+                  {t('org.members.replaceLine', {
+                    name: row.name,
+                    from: row.title ?? row.unitId,
+                    to: unit.title,
+                  })}
+                </span>
+              ))}
+            </span>
+          ) : (
+            ''
+          )
+        }
+        confirmLabel={t('org.members.replaceConfirm')}
+        error={ask?.kind === 'primaries' ? errorBlock : undefined}
+        busy={busy}
+        onCancel={() => setAsk(undefined)}
+        onConfirm={() => {
+          if (ask?.kind === 'primaries')
+            void savePrimaries(ask.rows, ask.losing);
+        }}
+      />
+      {ask?.kind === 'transfer' ? (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !busy) setAsk(undefined);
+          }}
+        >
+          <DialogContent
+            className={cn('sm:max-w-md', PHONE_SHEET, TOUCH_BUTTONS)}
+          >
+            <DialogHeader>
+              <DialogTitle>
+                {transferRows.length === 1 && transferRows[0]
+                  ? t('org.transfer.titleOne', { name: transferRows[0].name })
+                  : t('org.transfer.title', { count: transferRows.length })}
+              </DialogTitle>
+              <DialogDescription>
+                {t('org.transfer.description', { unit: unit.title })}
+              </DialogDescription>
+            </DialogHeader>
+            {errorBlock}
+            <Field>
+              <FieldLabel htmlFor='org-transfer-target'>
+                {t('org.transfer.target')}
+              </FieldLabel>
+              <OrgUnitPicker
+                id='org-transfer-target'
+                label={t('org.transfer.target')}
+                value={target?.id ?? null}
+                valueLabel={target?.title}
+                onChange={(id, option) =>
+                  setTarget(id ? { id, title: option?.title ?? id } : null)
+                }
+                invalid={target?.id === unit.id}
+              />
+            </Field>
+            {target && target.id !== unit.id ? (
+              <p
+                data-slot='transfer-preview'
+                className='rounded-lg border bg-muted px-3 py-2 text-sm'
+              >
+                {t('org.transfer.preview', {
+                  from: unit.title,
+                  to: target.title,
+                })}
+              </p>
+            ) : null}
+            <DialogFooter>
+              <Button
+                variant='outline'
+                disabled={busy}
+                onClick={() => setAsk(undefined)}
+              >
+                {t('settings.cancel')}
+              </Button>
+              <PendingButton
+                busy={busy}
+                disabled={!target || target.id === unit.id}
+                onClick={() => {
+                  if (target)
+                    void transfer(transferRows, target.id, target.title);
+                }}
+              >
+                {t('org.transfer.confirm')}
+              </PendingButton>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+      {ask?.kind === 'titles' ? (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !busy) setAsk(undefined);
+          }}
+        >
+          <DialogContent
+            className={cn('sm:max-w-md', PHONE_SHEET, TOUCH_BUTTONS)}
+          >
+            <DialogHeader>
+              <DialogTitle>
+                {t('org.membersTab.titlesTitle', { count: titleRows.length })}
+              </DialogTitle>
+              <DialogDescription>
+                {t('org.membership.titleHint', { unit: unit.title })}
+              </DialogDescription>
+            </DialogHeader>
+            {errorBlock}
+            <div className='flex flex-col gap-1.5'>
+              <Label htmlFor='org-members-titles'>
+                {t('org.members.jobTitle')}
+              </Label>
+              <Input
+                id='org-members-titles'
+                value={titleDraft}
+                maxLength={100}
+                onChange={(event) => setTitleDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') void saveTitles(titleRows);
+                }}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                variant='outline'
+                disabled={busy}
+                onClick={() => setAsk(undefined)}
+              >
+                {t('settings.cancel')}
+              </Button>
+              <PendingButton
+                busy={busy}
+                onClick={() => void saveTitles(titleRows)}
+              >
+                {t('org.members.saveTitle')}
+              </PendingButton>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </>
   );
 }

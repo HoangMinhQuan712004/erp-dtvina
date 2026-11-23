@@ -8,7 +8,8 @@ import { withTone } from '#lib/module-tone';
 
 /**
  * System settings → Organisation (docs/design/organization.md), beside Users and Permission management because units,
- * heads and deputies decide who inherits which roles. The view, the selected unit and its tab live in the query.
+ * heads and deputies decide who inherits which roles. The selected unit (`u`), its tab (`t`), the chart or the people in
+ * no unit (`v`) and the search (`q`) live in the query (organization-ui.md, session T-C1).
  */
 const organizationRoutes: AppClientRouteContribution = defineAppRoutes([
   {
@@ -27,8 +28,7 @@ const organizationRoutes: AppClientRouteContribution = defineAppRoutes([
     breadcrumb: { title: 'org.title' },
     componentLoader: () => import('./index.js'),
     // Adding and editing a unit are route dialogs over the page (redo 2026-11-21): a link or a reload reopens them,
-    // and closing returns to the view with its query. They change units, so they need the update permission. A unit
-    // opened from the table is a drawer (below).
+    // and closing returns to the page with its query. They change units, so they need the update permission.
     children: [
       {
         name: 'settingsOrganizationUnitNew',
@@ -41,7 +41,7 @@ const organizationRoutes: AppClientRouteContribution = defineAppRoutes([
         presentation: { kind: 'dialog', title: 'org.form.createTitle' },
         componentLoader: () => import('./unit-form.js'),
       },
-      // Editing from the tree, the chart or a table row's menu: the dialog alone over the view.
+      // Editing from the tree, a unit's header or the chart: the dialog alone over the page.
       {
         name: 'settingsOrganizationUnitEdit',
         path: 'units/edit/:unitId',
@@ -53,14 +53,14 @@ const organizationRoutes: AppClientRouteContribution = defineAppRoutes([
         presentation: { kind: 'dialog', title: 'org.form.editTitle' },
         componentLoader: () => import('./unit-edit.js'),
       },
-      // A unit opened from the table (docs/design/drawer.md, 2026-11-22): the right-hand drawer over the table, with
-      // the edit dialog stacked on it at `units/:unitId/edit`, the address the edit dialog had before, so an old link
-      // still opens that unit's form.
+      // A unit opened from the table was a drawer here (docs/design/drawer.md, 2026-11-22). The table went with the
+      // page redo (organization-ui.md, T-C1), so the address now opens the page at that unit (`?u=`); the route id and
+      // its child stay because stored page grants and old links name them, and `units/:unitId/edit` still opens the
+      // edit dialog over the page.
       {
         name: 'settingsOrganizationUnit',
         path: 'units/:unitId',
         auth: 'required',
-        presentation: { kind: 'drawer', title: 'org.detail.label' },
         componentLoader: () => import('./unit-drawer.js'),
         children: [
           {

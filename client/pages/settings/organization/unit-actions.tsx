@@ -1,6 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { cn } from 'cn';
 
@@ -33,6 +33,7 @@ import { SettingsError } from '../shared.js';
 import {
   branchDeletable,
   neighbourOf,
+  totalMembers,
   orgErrorKey,
   parentOf,
   pathTitle,
@@ -42,6 +43,7 @@ import {
   unitTone,
   type DropPosition,
   type OrgTree,
+  type ArchiveImpact,
   type OrgUnitRow,
   type UnitDeletion,
 } from './model.js';
@@ -54,12 +56,8 @@ export interface UnitActionsHost {
   /** Select a unit (or none) in the address. */
   readonly select: (id: string | undefined) => void;
   readonly selected?: string;
-  /**
-   * The unit whose drawer is open (docs/design/drawer.md, "Mở bản ghi bằng ngăn ở các module"): its "Edit" stacks the
-   * edit dialog on the drawer (`units/:unitId/edit`); elsewhere the dialog opens alone over the view
-   * (`units/edit/:unitId`).
-   */
-  readonly drawerUnit?: string;
+  /** Opens the whole-tree chart at a unit ("Xem trên sơ đồ", the first item of a unit's menu). */
+  readonly onChart?: (unitId: string) => void;
 }
 
 type Pending =
@@ -71,6 +69,7 @@ type Pending =
       readonly position: DropPosition;
     }
   | { readonly kind: 'pickParent'; readonly unit: OrgUnitRow }
+  | { readonly kind: 'pickParentMany'; readonly units: readonly OrgUnitRow[] }
   | { readonly kind: 'checking'; readonly unit: OrgUnitRow }
   | {
       readonly kind: 'delete';
@@ -96,13 +95,72 @@ export function useUnitActions(host: UnitActionsHost) {
   const toaster = useToaster();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { tree, canUpdate, reload, select, selected, drawerUnit } = host;
+  const { tree, canUpdate, reload, select, selected, onChart } = host;
   const [pending, setPending] = useState<Pending>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const [parentPick, setParentPick] = useState<string | null>(null);
   // Read out by the page's live region after a move, which a toast alone may not reach (review: tree a11y).
   const [announcement, setAnnouncement] = useState('');
+  // What archiving the units in the question would stop (organization-ui.md, "Hộp thoại": said in figures, never a
+  // block): `GET /org/units/:unitId/archiveImpact` per unit, summed.
+  const [impact, setImpact] = useState<{
+    readonly ids: string;
+    readonly value?: ArchiveImpact;
+    readonly failed?: boolean;
+  }>();
+  const archiving =
+    pending?.kind === 'archive'
+      ? pending.units.map((unit) => unit.id).join(',')
+      : '';
+  useEffect(() => {
+    if (!archiving) return;
+    const controller = new AbortController();
+    const ids = archiving.split(',');
+    void Promise.all(
+      ids.map((id) =>
+        api.request<{ data: ArchiveImpact }>({
+          path: `org/units/${encodeURIComponent(id)}/archiveImpact`,
+          signal: controller.signal,
+        }),
+      ),
+    ).then(
+      (answers) => {
+        const sum = answers
+          .map((answer) => answer.data)
+          .reduce<ArchiveImpact>(
+            (total, one) => ({
+              ...total,
+              units: total.units + one.units,
+              people: total.people + one.people,
+              roleLosses: {
+                people: total.roleLosses.people + one.roleLosses.people,
+                roles: [...total.roleLosses.roles, ...one.roleLosses.roles],
+              },
+              steps: {
+                count: total.steps.count + one.steps.count,
+                units: total.steps.units + one.steps.units,
+              },
+            }),
+            {
+              unitId: ids[0] ?? '',
+              archived: false,
+              units: 0,
+              people: 0,
+              roleLosses: { people: 0, roles: [] },
+              steps: { count: 0, units: 0 },
+              roleUnitLimits: { assignments: 0, people: 0, roles: 0 },
+            },
+          );
+        setImpact({ ids: archiving, value: sum });
+      },
+      () => {
+        if (!controller.signal.aborted)
+          setImpact({ ids: archiving, failed: true });
+      },
+    );
+    return () => controller.abort();
+  }, [api, archiving]);
 
   const close = () => {
     if (busy) return;
@@ -122,10 +180,7 @@ export function useUnitActions(host: UnitActionsHost) {
   const edit = (unit: string) => {
     const next = new URLSearchParams(params);
     void navigate({
-      pathname:
-        unit === drawerUnit
-          ? `units/${encodeURIComponent(unit)}/edit`
-          : `units/edit/${encodeURIComponent(unit)}`,
+      pathname: `units/edit/${encodeURIComponent(unit)}`,
       search: `?${next.toString()}`,
     });
   };
@@ -314,7 +369,11 @@ export function useUnitActions(host: UnitActionsHost) {
     return true;
   };
 
-  /** The menu of one unit, in the same order everywhere; destructive last. */
+  /**
+   * The menu of one unit, in the same order everywhere (organization-ui.md, "Đầu chi tiết"): Xem trên sơ đồ, Sửa thông
+   * tin, Thêm đơn vị con, Chuyển cấp trên…, Lên trên and Xuống dưới (reordering without a mouse), Lưu trữ… or Khôi
+   * phục, Xoá last. A viewer who may only read keeps "Xem trên sơ đồ" and sees the rest switched off.
+   */
   const menuFor = (
     unit: OrgUnitRow,
     options: { readonly open?: () => void } = {},
@@ -326,8 +385,44 @@ export function useUnitActions(host: UnitActionsHost) {
         label: t('org.actions.open'),
         onClick: options.open,
       });
-    if (!canUpdate) return actions;
-    const parent = parentOf(tree, unit.id);
+    if (onChart)
+      actions.push({
+        key: 'chart',
+        label: t('org.actions.viewOnChart'),
+        onClick: () => onChart(unit.id),
+      });
+    if (!canUpdate) {
+      actions.push(
+        { key: 'edit', label: t('org.actions.editInfo'), disabled: true },
+        ...(unit.active
+          ? [
+              {
+                key: 'child',
+                label: t('org.actions.addChild'),
+                disabled: true,
+              },
+              {
+                key: 'moveTo',
+                label: t('org.actions.moveTo'),
+                disabled: true,
+              },
+            ]
+          : []),
+        {
+          key: unit.active ? 'archive' : 'restore',
+          label: unit.active
+            ? t('org.actions.archiveAsk')
+            : t('org.actions.restore'),
+          disabled: true,
+        },
+      );
+      return actions;
+    }
+    actions.push({
+      key: 'edit',
+      label: t('org.actions.editInfo'),
+      onClick: () => edit(unit.id),
+    });
     if (unit.active)
       actions.push(
         {
@@ -336,27 +431,15 @@ export function useUnitActions(host: UnitActionsHost) {
           onClick: () => create(unit.id),
         },
         {
-          key: 'sibling',
-          label: t('org.actions.addSibling'),
-          onClick: () => create(parent),
+          key: 'moveTo',
+          label: t('org.actions.moveTo'),
+          onClick: () => {
+            setError(undefined);
+            setParentPick(parentOf(tree, unit.id));
+            setPending({ kind: 'pickParent', unit });
+          },
         },
       );
-    actions.push(
-      {
-        key: 'edit',
-        label: t('org.actions.edit'),
-        onClick: () => edit(unit.id),
-      },
-      {
-        key: 'moveTo',
-        label: t('org.actions.moveTo'),
-        onClick: () => {
-          setError(undefined);
-          setParentPick(parent);
-          setPending({ kind: 'pickParent', unit });
-        },
-      },
-    );
     const up = neighbourOf(tree, unit.id, 'up');
     const down = neighbourOf(tree, unit.id, 'down');
     if (up)
@@ -376,7 +459,7 @@ export function useUnitActions(host: UnitActionsHost) {
     if (unit.active)
       actions.push({
         key: 'archive',
-        label: t('org.actions.archive'),
+        label: t('org.actions.archiveAsk'),
         destructive: true,
         onClick: () => {
           setError(undefined);
@@ -397,6 +480,29 @@ export function useUnitActions(host: UnitActionsHost) {
       onClick: () => void startDelete(unit),
     });
     return actions;
+  };
+
+  /** Moves several units under one new parent, one request each (Đơn vị con's bulk "Chuyển cấp trên…"). */
+  const moveMany = async (
+    units: readonly OrgUnitRow[],
+    parent: string | null,
+  ) => {
+    const done = await run(async () => {
+      for (const unit of units)
+        await api.request({
+          path: `org/units/${encodeURIComponent(unit.id)}/move`,
+          method: 'POST',
+          json: { targetId: parent, position: 'into' },
+        });
+    });
+    if (done) {
+      toaster.show({
+        type: 'success',
+        title: t('org.move.doneMany', { count: units.length }),
+      });
+      setPending(undefined);
+      reload();
+    }
   };
 
   const message = orgErrorKey(error);
@@ -438,7 +544,26 @@ export function useUnitActions(host: UnitActionsHost) {
             ? t('org.archive.title', { name: first.title })
             : t('org.archive.titleMany', { count: pending.units.length })
         }
-        description={t('org.archive.description')}
+        description={
+          <span className='flex flex-col gap-2'>
+            {impact?.value && impact.ids === archiving ? (
+              <span data-slot='archive-impact'>
+                {t('org.archive.impact', {
+                  units: impact.value.units,
+                  people: impact.value.roleLosses.people,
+                })}
+                {impact.value.steps.count
+                  ? ` ${t('org.archive.impactSteps', { count: impact.value.steps.count })}`
+                  : ''}
+              </span>
+            ) : impact?.failed && impact.ids === archiving ? null : (
+              <span className='text-muted-foreground'>
+                {t('org.archive.counting')}
+              </span>
+            )}
+            <span>{t('org.archive.nothingDeleted')}</span>
+          </span>
+        }
         confirmLabel={t('org.actions.archive')}
         busy={busy}
         error={errorBlock}
@@ -498,6 +623,25 @@ export function useUnitActions(host: UnitActionsHost) {
             />
             <FieldDescription>{t('org.form.parentHint')}</FieldDescription>
           </Field>
+          {!unchanged ? (
+            <p
+              data-slot='move-preview'
+              className='rounded-lg border bg-muted px-3 py-2 text-sm'
+            >
+              {t('org.move.preview', {
+                path: [
+                  parentPick
+                    ? pathTitle(tree, parentPick)
+                    : t('org.form.topLevel'),
+                  pending.unit.title,
+                ].join(' / '),
+              })}{' '}
+              {t('org.move.previewPeople', {
+                units: subtreeOf(tree, pending.unit.id).size - 1,
+                people: totalMembers(tree, pending.unit.id),
+              })}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button variant='outline' disabled={busy} onClick={close}>
               {t('settings.cancel')}
@@ -508,6 +652,61 @@ export function useUnitActions(host: UnitActionsHost) {
               onClick={() =>
                 void sendMove(pending.unit, parentPick, 'into', true)
               }
+            >
+              {t('org.move.confirm')}
+            </PendingButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  } else if (pending?.kind === 'pickParentMany') {
+    const excluded = new Set(
+      pending.units.flatMap((unit) => [...subtreeOf(tree, unit.id)]),
+    );
+    const invalid = parentPick !== null && excluded.has(parentPick);
+    dialog = (
+      <Dialog open onOpenChange={(open) => (!open ? close() : undefined)}>
+        <DialogContent
+          className={cn('sm:max-w-md', PHONE_SHEET, TOUCH_BUTTONS)}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {t('org.move.pickTitleMany', { count: pending.units.length })}
+            </DialogTitle>
+            <DialogDescription>{t('org.move.description')}</DialogDescription>
+          </DialogHeader>
+          {errorBlock}
+          <Field>
+            <FieldLabel htmlFor='org-move-many-parent'>
+              {t('org.move.newParent')}
+            </FieldLabel>
+            <OrgUnitPicker
+              id='org-move-many-parent'
+              label={t('org.move.newParent')}
+              value={parentPick}
+              valueLabel={parentPick ? pathTitle(tree, parentPick) : undefined}
+              rootLabel={t('org.form.topLevel')}
+              excludeSubtreeOf={
+                pending.units.length === 1 ? pending.units[0]?.id : undefined
+              }
+              toneOf={(id) => unitTone(tree, id)}
+              invalid={invalid}
+              onChange={(id) => setParentPick(id)}
+            />
+            {invalid ? (
+              <FieldDescription className='text-destructive'>
+                {t('org.errors.PARENT_CYCLE')}
+              </FieldDescription>
+            ) : null}
+          </Field>
+          <DialogFooter>
+            <Button variant='outline' disabled={busy} onClick={close}>
+              {t('settings.cancel')}
+            </Button>
+            <PendingButton
+              busy={busy}
+              disabled={invalid}
+              onClick={() => void moveMany(pending.units, parentPick)}
             >
               {t('org.move.confirm')}
             </PendingButton>
@@ -661,6 +860,19 @@ export function useUnitActions(host: UnitActionsHost) {
       setPending({ kind: 'archive', units });
     },
     restore: (units: readonly OrgUnitRow[]) => setActive(units, true),
+    /** "Chuyển cấp trên…" for one or several units (the header's menu, Đơn vị con's bulk action). */
+    pickParent: (units: readonly OrgUnitRow[]) => {
+      setError(undefined);
+      const [first] = units;
+      if (!first) return;
+      if (units.length === 1) {
+        setParentPick(parentOf(tree, first.id));
+        setPending({ kind: 'pickParent', unit: first });
+      } else {
+        setParentPick(null);
+        setPending({ kind: 'pickParentMany', units });
+      }
+    },
     busy,
     dialog,
     announcement,

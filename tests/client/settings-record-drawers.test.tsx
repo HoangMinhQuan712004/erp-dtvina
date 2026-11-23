@@ -135,13 +135,14 @@ function routeNamed(contribution: AppClientRouteContribution, name: string) {
 
 describe('the routes of the record drawers', () => {
   it('declares each record as a drawer at its address and keeps its permission', () => {
+    // The unit drawer went with the table (organization-ui.md, T-C1): its address stays, for old links and stored
+    // grants, and now opens the page at the unit; the edit dialog keeps the address and the update permission it had.
     expect(
       routeNamed(organizationRoutes, 'settingsOrganizationUnit'),
-    ).toMatchObject({
-      path: 'units/:unitId',
-      presentation: { kind: 'drawer' },
-    });
-    // The unit's edit dialog keeps the address and the update permission it had, now stacked on the drawer.
+    ).toMatchObject({ path: 'units/:unitId' });
+    expect(
+      routeNamed(organizationRoutes, 'settingsOrganizationUnit'),
+    ).not.toHaveProperty('presentation');
     expect(
       routeNamed(organizationRoutes, 'settingsOrganizationUnitDrawerEdit'),
     ).toMatchObject({
@@ -224,57 +225,39 @@ const answerOrganization = (call: ApiCall) => {
 };
 
 describe('a unit of Organisation', () => {
-  it('opens from its row in the table in a drawer, with Edit stacked on it and back', async () => {
-    const user = userEvent.setup();
+  it('opens an old unit address as the page at that unit, replacing it in history', async () => {
     await render(
       organization,
-      '/settings/organization?view=list',
+      '/settings/organization/units/p2?view=list&tab=members',
       answerOrganization,
     );
-    const name = await screen.findByRole('link', { name: 'Unit p2' }, LOAD);
-    // A real address, for a new tab.
-    expect(name).toHaveAttribute(
-      'href',
-      '/settings/organization/units/p2?view=list',
-    );
-    await user.click(name);
-    expect(location()).toBe('/settings/organization/units/p2?view=list');
-    const drawer = await screen.findByRole('dialog', { name: 'Unit p2' }, LOAD);
-    expect(drawer).toHaveAttribute('data-presentation', 'drawer');
-    await user.click(within(drawer).getByRole('button', { name: 'Edit' }));
-    expect(location()).toBe('/settings/organization/units/p2/edit?view=list');
-    const edit = await screen.findByRole('dialog', { name: 'Edit Unit p2' });
-    // Stacked: the drawer stays under the dialog.
-    expect(drawer).toBeInTheDocument();
-    expect(edit).toHaveAttribute('data-presentation', 'dialog');
-    await user.click(within(edit).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() =>
-      expect(location()).toBe('/settings/organization/units/p2?view=list'),
-    );
-    // Under the dialog, hidden from assistive technology while the dialog is open.
     expect(
-      screen.getByRole('dialog', { name: 'Unit p2', hidden: true }),
+      await screen.findByRole('heading', { name: 'Unit p2', level: 2 }, LOAD),
     ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(location()).toBe('/settings/organization?u=p2&t=members'),
+    );
+    expect(
+      document.querySelector('[data-presentation="drawer"]'),
+    ).not.toBeInTheDocument();
   });
 
-  it('opens the old edit address as the dialog over the unit drawer', async () => {
+  it('opens the old edit address as the dialog over the page, and closing lands on the unit', async () => {
+    const user = userEvent.setup();
     await render(
       organization,
       '/settings/organization/units/p2/edit',
       answerOrganization,
     );
-    expect(
-      await screen.findByRole('dialog', { name: 'Edit Unit p2' }, LOAD),
-    ).toBeInTheDocument();
-    // Under the dialog, which hides it from assistive technology while it is open.
-    const drawer = document.querySelector<HTMLElement>(
-      '[data-slot="route-overlay-content"][data-presentation="drawer"]',
+    const edit = await screen.findByRole(
+      'dialog',
+      { name: 'Edit Unit p2' },
+      LOAD,
     );
-    expect(drawer).toHaveAttribute('aria-hidden', 'true');
+    await user.click(within(edit).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(location()).toBe('/settings/organization?u=p2'));
     expect(
-      within(drawer!).getByText('Unit p2', {
-        selector: '[data-slot="dialog-title"]',
-      }),
+      await screen.findByRole('heading', { name: 'Unit p2', level: 2 }, LOAD),
     ).toBeInTheDocument();
   });
 });

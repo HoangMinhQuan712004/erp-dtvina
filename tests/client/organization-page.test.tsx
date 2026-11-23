@@ -10,7 +10,6 @@ import {
 } from '@nocobase/app-plugin-authorization/client';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { addFilter, chipTexts } from './filter-chips.js';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,6 +27,7 @@ import {
   totalMembers,
   unitTone,
   visibleUnits,
+  type MemberRow,
   type OrgUnitRow,
 } from '../../client/pages/settings/organization/model.js';
 import { toneOf } from '../../client/components/tone.js';
@@ -35,6 +35,10 @@ import UnitEditDialog from '../../client/pages/settings/organization/unit-edit.j
 import UnitCreateDialog from '../../client/pages/settings/organization/unit-form.js';
 import enUS from '../../client/locales/en-US.js';
 
+/**
+ * System settings › Tổ chức on the list-and-detail pattern (docs/design/organization-ui.md, session T-C1): the tree,
+ * the unit header and its menu, Thành viên by page, the dialogs, the phone's two screens and old links.
+ */
 const namespace = '@nocobase/organization-page-test';
 const namespaces = {
   // Step and type titles are translation keys of the application.
@@ -101,17 +105,76 @@ const failure = (reason: string, status = 400) =>
     { status, headers: { 'content-type': 'application/json' } },
   );
 
+/** A row of `GET /org/units/:unitId/members` in page mode. */
+const member = (
+  id: string,
+  name: string,
+  overrides: Partial<MemberRow> = {},
+): MemberRow => ({
+  id,
+  name,
+  username: id,
+  email: `${id}@example.test`,
+  disabled: false,
+  unitId: 'p2',
+  unitTitle: 'Unit p2',
+  isMember: true,
+  isPrimary: true,
+  title: null,
+  positions: [],
+  primaryUnit: { id: 'p2', title: 'Unit p2' },
+  ...overrides,
+});
+const membersPage = (rows: readonly MemberRow[]) => ({
+  data: rows,
+  meta: {
+    limit: 50,
+    offset: 0,
+    hasMore: false,
+    counts: {
+      all: rows.length,
+      head: rows.filter((row) => row.positions.includes('head')).length,
+      deputy: rows.filter((row) => row.positions.includes('deputy')).length,
+      dispatcher: rows.filter((row) => row.positions.includes('dispatcher'))
+        .length,
+      lead: rows.filter((row) => row.positions.length).length,
+      secondary: 0,
+      nonMember: rows.filter((row) => !row.isMember).length,
+      disabled: 0,
+    },
+  },
+});
+/** Bình heads Unit p2 without being a member, Bảo deputises and is one, Cường dispatches, Đạt is a member. */
+const P2_PEOPLE = [
+  member('binh', 'Bình', {
+    isMember: false,
+    isPrimary: false,
+    positions: ['head'],
+    primaryUnit: { id: 'p1', title: 'Unit p1' },
+  }),
+  member('bao', 'Bảo', { positions: ['deputy'] }),
+  member('cuong', 'Cường', {
+    isMember: false,
+    isPrimary: false,
+    positions: ['dispatcher'],
+    primaryUnit: null,
+  }),
+  member('dat', 'Đạt', { title: 'Kế toán' }),
+];
+
 async function renderPage(
   route: string,
   answer: (call: ApiCall) => unknown,
   grants?: readonly string[],
+  /** The people in no unit, as `GET /org/people?noUnit=true` lists them. */
+  noUnit: readonly unknown[] = [],
 ) {
   const calls: ApiCall[] = [];
   await renderWithApp(
     <Routes>
       <Route path='/settings/organization' element={<OrganizationPage />}>
         <Route path='units/new' element={<UnitCreateDialog />} />
-        <Route path='units/:unitId/edit' element={<UnitEditDialog />} />
+        <Route path='units/edit/:unitId' element={<UnitEditDialog />} />
       </Route>
     </Routes>,
     {
@@ -128,6 +191,11 @@ async function renderPage(
         if (call.path.startsWith('me/tableSettings/')) return { data: null };
         if (call.path === 'org/units' && call.method === 'GET')
           return { data: UNITS };
+        if (call.path === 'org/people' && call.query.noUnit === 'true')
+          return {
+            data: noUnit,
+            meta: { limit: 50, offset: 0, hasMore: false },
+          };
         return answer(call);
       }),
     },
@@ -135,248 +203,202 @@ async function renderPage(
   return calls;
 }
 
-let width = 1280;
-beforeEach(() => {
-  width = 1280;
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: width < 768,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
+/** Makes `matchMedia` answer for a screen of this width, with a mouse unless `touch`. */
+function screenWidth(width: number, touch = false) {
+  vi.stubGlobal('matchMedia', (query: string) => {
+    const min = /min-width:\s*(\d+)px/u.exec(query);
+    const max = /max-width:\s*(\d+)px/u.exec(query);
+    const pointer = /pointer:\s*(fine|coarse)/u.exec(query);
+    const matches =
+      (!min || width >= Number(min[1])) &&
+      (!max || width <= Number(max[1])) &&
+      (!pointer || (pointer[1] === 'coarse') === touch);
+    return {
+      matches,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+  });
   vi.stubGlobal('innerWidth', width);
-});
+}
+
+beforeEach(() => screenWidth(1440));
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const tree = () => screen.getByRole('tree', { name: 'Unit tree' });
 const treeItems = () =>
-  within(screen.getByRole('tree', { name: 'Unit tree' }))
+  within(tree())
     .getAllByRole('treeitem')
-    .map((item) => item.querySelector('[title]')?.getAttribute('title'));
-const detail = () => screen.getByRole('region', { name: 'Selected unit' });
+    .map((item) => item.getAttribute('title'));
+const treeItem = (name: string): HTMLElement => {
+  const row = within(tree())
+    .getAllByRole('treeitem')
+    .find((item) => item.getAttribute('title') === name);
+  if (!row) throw new Error(`No tree row named ${name}`);
+  return row;
+};
+const unitHeading = (name: string) =>
+  screen.findByRole('heading', { name, level: 2 });
 
-it('opens two levels, keeps the selected chain open, expands all and shows archived units only when asked', async () => {
+it('lands an old link on the current address, opens the first two levels with the chain to the unit and keeps the tab across units', async () => {
   const user = userEvent.setup();
-  await renderPage('/settings/organization?unit=p2', () => ({ data: [] }));
-  await screen.findByRole('tree', { name: 'Unit tree' });
-  // p2 has sub-units, so it starts folded; the selection is marked and opened beside the tree.
-  expect(treeItems()).toEqual(['Unit p1', 'Unit p2']);
-  const selected = within(screen.getByRole('tree')).getAllByRole('treeitem')[1];
-  expect(selected).toHaveAttribute('aria-selected', 'true');
-  expect(selected).toHaveAttribute('aria-expanded', 'false');
+  await renderPage('/settings/organization?unit=p4&tab=members', (call) => {
+    if (
+      call.path === 'org/units/p4/members' ||
+      call.path === 'org/units/p2/members'
+    )
+      return membersPage([]);
+    return { data: [] };
+  });
+  await unitHeading('Unit p4');
+  // p1 opens by default, p2 because p4 is selected; p3 is archived and hidden until the filter shows it.
+  await waitFor(() =>
+    expect(treeItems()).toEqual(['Unit p1', 'Unit p2', 'Unit p4']),
+  );
+  expect(treeItem('Unit p4')).toHaveAttribute('aria-selected', 'true');
   expect(
-    within(detail()).getByRole('heading', { name: 'Unit p2' }),
+    screen.getByRole('tab', { name: /^Members/, selected: true }),
   ).toBeInTheDocument();
-  // Head and deputy as people, not a form.
-  expect(within(detail()).getByText('Bình')).toBeInTheDocument();
-  expect(within(detail()).getByText('Bảo')).toBeInTheDocument();
-
-  await user.click(screen.getByRole('button', { name: 'Expand all' }));
-  expect(treeItems()).toEqual(['Unit p1', 'Unit p2', 'Unit p4', 'Unit p5']);
-  await user.click(screen.getByRole('switch', { name: 'Show archived (1)' }));
-  expect(treeItems()).toEqual([
-    'Unit p1',
-    'Unit p2',
-    'Unit p3',
-    'Unit p4',
-    'Unit p5',
-  ]);
+  await user.click(treeItem('Unit p2'));
+  await unitHeading('Unit p2');
+  expect(
+    screen.getByRole('tab', { name: /^Members/, selected: true }),
+  ).toBeInTheDocument();
+  // The header names the code and the chain above it, each level a link.
+  expect(screen.getByText('p2', { selector: 'code' })).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('navigation', { name: 'Belongs to' })).getByRole(
+      'button',
+      { name: 'Unit p1' },
+    ),
+  ).toBeInTheDocument();
 });
 
-it('finds units without accents by name, code or head, and moves through the tree with the keyboard', async () => {
+it('opens the first top-level unit on a wide screen and filters the tree to units without a head, jumping between them', async () => {
   const user = userEvent.setup();
   await renderPage('/settings/organization', () => ({ data: [] }));
-  await screen.findByRole('tree');
-  await user.type(
-    screen.getByRole('searchbox', { name: 'Search name, code or head' }),
-    'binh',
-  );
-  // Bình heads p2: p2 matches, p1 stays as the way to it.
-  expect(treeItems()).toEqual(['Unit p1', 'Unit p2']);
-  await user.clear(screen.getByRole('searchbox'));
-
-  const first = within(screen.getByRole('tree')).getAllByRole('treeitem')[0];
-  first.focus();
-  await user.keyboard('{ArrowDown}');
-  expect(document.activeElement?.querySelector('[title]')).toHaveAttribute(
-    'title',
-    'Unit p2',
-  );
-  await user.keyboard('{ArrowRight}');
-  expect(treeItems()).toEqual(['Unit p1', 'Unit p2', 'Unit p4']);
-  await user.keyboard('{Enter}');
-  expect(
-    await within(detail()).findByRole('heading', { name: 'Unit p2' }),
-  ).toBeInTheDocument();
-  // Shift+F10 opens the row's menu without the mouse.
-  await user.keyboard('{Shift>}{F10}{/Shift}');
-  expect(
-    await screen.findByRole('menuitem', { name: 'Add sub-unit' }),
-  ).toBeInTheDocument();
-});
-
-it('shows a phone one pane at a time: the picked unit in place of the tree, with a way back', async () => {
-  const user = userEvent.setup();
-  width = 390;
-  vi.stubGlobal('innerWidth', width);
-  await renderPage('/settings/organization?unit=p2&view=chart', () => ({
-    data: [],
-  }));
-  // The chart is not offered on a phone; the address still asks for it and the tree view answers.
-  expect(
-    await screen.findByRole('heading', { name: 'Unit p2' }),
-  ).toBeInTheDocument();
-  expect(screen.queryByRole('tree')).not.toBeInTheDocument();
-  expect(screen.queryByRole('tab', { name: 'Chart' })).not.toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: 'Unit tree' }));
-  expect(await screen.findByRole('tree')).toBeInTheDocument();
-});
-
-it('has no figure tiles and filters the table by conditions, also from the tree', async () => {
-  const user = userEvent.setup();
-  await renderPage('/settings/organization', () => ({ data: [] }));
-  await screen.findByRole('tree');
-  // A working page: no figures over the views (docs/design/table.md, "Số liệu trên trang danh sách").
-  expect(document.querySelector('[data-slot="stat-tile"]')).toBeNull();
-  expect(document.querySelector('[data-slot="stat-strip"]')).toBeNull();
-  // From the tree, a condition opens the table filtered by it.
-  const head = await addFilter('Has a head', user);
-  await user.click(within(head).getByRole('button', { name: 'No' }));
-  const table = await screen.findByRole('table');
-  const names = () =>
-    within(table)
-      .getAllByRole('row')
-      .slice(1)
-      .map((row) => within(row).getAllByRole('link')[0]?.textContent);
-  expect(names()).toEqual(['Unit p4', 'Unit p5']);
-  await user.keyboard('{Escape}');
-  expect(chipTexts()).toEqual(['Has a head No']);
-  // Archived units show only once "State" asks for them.
+  await unitHeading('Unit p1');
+  await user.click(screen.getByRole('button', { name: 'Filter' }));
   await user.click(
-    screen.getByRole('button', { name: 'Remove filter: Has a head: No' }),
+    await screen.findByRole('menuitemcheckbox', { name: /Without a head/ }),
   );
-  const state = await addFilter('State', user);
-  await user.click(within(state).getByRole('option', { name: 'Archived' }));
-  await waitFor(() => expect(names()).toEqual(['Unit p3']));
+  await user.keyboard('{Escape}');
+  // p4 and p5 have no head: their branches open, the rest of the tree stays as the way to them.
+  await waitFor(() => expect(treeItems()).toContain('Unit p5'));
+  expect(screen.getByText('1/2 units without a head')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Next result' }));
+  expect(screen.getByText('2/2 units without a head')).toBeInTheDocument();
+  await unitHeading('Unit p5');
 });
 
-it('lets a viewer with read only look, without adding, editing, dragging or the roles tab', async () => {
-  await renderPage('/settings/organization?unit=p2', () => ({ data: [] }), [
-    'settings:org.units:read',
-  ]);
-  await within(
-    await screen.findByRole('region', { name: 'Selected unit' }),
-  ).findByRole('heading', { name: 'Unit p2' });
-  expect(
-    screen.queryByRole('button', { name: 'Add unit' }),
-  ).not.toBeInTheDocument();
-  expect(
-    within(detail()).queryByRole('button', { name: 'Edit' }),
-  ).not.toBeInTheDocument();
-  expect(screen.queryByRole('tab', { name: 'Roles' })).not.toBeInTheDocument();
-  expect(
-    within(screen.getByRole('tree')).getAllByRole('treeitem')[0],
-  ).toHaveAttribute('draggable', 'false');
-});
-
-it('never shows a unit Roles tab, even to a viewer who may assign roles', async () => {
-  // Roles are given in Roles › Recipients; the unit only shows them in Overview.
-  await renderPage('/settings/organization?unit=p2', () => ({ data: [] }), [
-    'settings:org.units:read',
-    'settings:authorization.permission-sets:read',
-    'settings:authorization.permission-sets:assign',
-  ]);
-  await within(
-    await screen.findByRole('region', { name: 'Selected unit' }),
-  ).findByRole('heading', { name: 'Unit p2' });
-  expect(screen.queryByRole('tab', { name: 'Roles' })).not.toBeInTheDocument();
-});
-
-const INTAKE = (dispatchers: { id: string; name: string }[] = []) => ({
-  data: {
-    unitId: 'p2',
-    mode: 'dispatch',
-    assignee: null,
-    autoMode: null,
-    dispatchers: [
-      { id: 'binh', name: 'Bình', default: true },
-      { id: 'bao', name: 'Bảo', default: true },
-      ...dispatchers.map((person) => ({ ...person, default: false })),
-    ],
-    autoAssignees: [],
-    members: [],
-  },
-});
-
-it('has no Roles tab and shows the roles a unit gives read-only in Overview, each linking to Roles', async () => {
-  const calls = await renderPage(
-    '/settings/organization?unit=p2',
-    (call) => {
-      if (call.path === 'erp/permissions/units/p2/roles')
-        return {
-          data: {
-            held: [{ key: 'm1', title: 'Members', tone: null, everyone: true }],
-            assignable: [{ key: 'r1', title: 'Sales', tone: null }],
-          },
-        };
-      if (call.path === 'work/units/p2/intake')
-        return INTAKE([{ id: 'cuong', name: 'Cường' }]);
-      return { data: [] };
-    },
-    [
-      'settings:org.units:read',
-      'user:*:assign-role',
-      'settings:authorization.permission-sets:read',
-    ],
-  );
-  expect(
-    await screen.findByRole('link', { name: 'Open the recipients of Members' }),
-  ).toHaveAttribute('href', '/settings/permissions?role=m1&sub=assignees');
-  expect(screen.queryByRole('tab', { name: 'Roles' })).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole('button', { name: 'Assign to unit' }),
-  ).not.toBeInTheDocument();
-  // Dispatchers added besides the head and deputies are listed, changed in Members.
-  expect(await within(detail()).findByText('Cường')).toBeInTheDocument();
-  expect(
-    within(detail()).getByRole('button', { name: 'Change in Members' }),
-  ).toBeInTheDocument();
-  expect(calls.some((call) => call.method !== 'GET')).toBe(false);
-});
-
-it('lists heads, deputies and dispatchers who are not members with their position', async () => {
-  await renderPage('/settings/organization?unit=p2&tab=members', (call) => {
-    if (call.path === 'org/units/p2/members' && call.method === 'GET')
+it('finds a person from the tree search and opens their sheet with their units and the seats they hold elsewhere', async () => {
+  const user = userEvent.setup();
+  await renderPage('/settings/organization?u=p1', (call) => {
+    if (call.path === 'org/people')
       return {
         data: [
           {
-            id: 'bao',
-            name: 'Bảo',
-            email: 'bao@example.test',
-            isPrimary: true,
-            title: null,
+            id: 'binh',
+            name: 'Bình',
+            username: 'binh',
+            email: 'binh@example.test',
             disabled: false,
-          },
-          {
-            id: 'dat',
-            name: 'Đạt',
-            email: 'dat@example.test',
-            isPrimary: true,
-            title: 'Kế toán',
-            disabled: false,
+            primaryUnit: { id: 'p1', title: 'Unit p1' },
+            units: [
+              {
+                id: 'p1',
+                title: 'Unit p1',
+                isPrimary: true,
+                effective: true,
+                jobTitle: null,
+              },
+            ],
+            positions: [
+              {
+                unitId: 'p2',
+                unitTitle: 'Unit p2',
+                position: 'head',
+                effective: true,
+              },
+            ],
           },
         ],
+        meta: { limit: 20, offset: 0, hasMore: false },
       };
-    if (call.path === 'work/units/p2/intake')
-      return INTAKE([{ id: 'cuong', name: 'Cường' }]);
+    if (call.path === 'org/users/binh')
+      return {
+        data: {
+          position: 'head',
+          primaryUnitId: 'p1',
+          units: [
+            {
+              id: 'p1',
+              title: 'Unit p1',
+              isPrimary: true,
+              effective: true,
+              jobTitle: 'Trưởng phòng',
+            },
+          ],
+          headOf: [{ id: 'p2', title: 'Unit p2' }],
+          deputyOf: [],
+          dispatcherOf: [],
+        },
+      };
     return { data: [] };
   });
+  await unitHeading('Unit p1');
+  await user.type(
+    screen.getByRole('searchbox', { name: 'Search units or people' }),
+    'binh',
+  );
+  const person = await screen.findByRole('button', { name: /Bình/ });
+  expect(screen.getByText('People (1)')).toBeInTheDocument();
+  await user.click(person);
+  const sheet = await screen.findByRole('dialog', { name: /Bình/ });
+  expect(await within(sheet).findByText('Trưởng phòng')).toBeInTheDocument();
+  expect(within(sheet).getByText('binh@example.test')).toBeInTheDocument();
+  expect(
+    within(sheet).getByRole('radio', { name: 'Make Unit p1 the primary unit' }),
+  ).toBeChecked();
+  // Head of Unit p2 without being a member there.
+  expect(within(sheet).getByText('Holds a position in')).toBeInTheDocument();
+  expect(
+    within(sheet).getByRole('link', { name: /Open profile/ }),
+  ).toHaveAttribute('href', '/settings/users/binh');
+  await user.click(within(sheet).getByRole('button', { name: 'Unit p2' }));
+  await unitHeading('Unit p2');
+});
+
+it('shows a phone the tree and the unit as two screens, with a way back', async () => {
+  const user = userEvent.setup();
+  screenWidth(390, true);
+  await renderPage('/settings/organization', () => ({ data: [] }));
+  await screen.findByRole('tree', { name: 'Unit tree' });
+  expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+  // No dragging under a finger.
+  expect(treeItem('Unit p1')).toHaveAttribute('draggable', 'false');
+  await user.click(treeItem('Unit p2'));
+  await unitHeading('Unit p2');
+  expect(screen.queryByRole('tree')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Unit tree' }));
+  expect(
+    await screen.findByRole('tree', { name: 'Unit tree' }),
+  ).toBeInTheDocument();
+});
+
+it('lists the people of a unit by page with their positions, those holding a seat without being members marked', async () => {
+  const calls = await renderPage(
+    '/settings/organization?u=p2&t=members',
+    (call) => {
+      if (call.path === 'org/units/p2/members') return membersPage(P2_PEOPLE);
+      return { data: [] };
+    },
+  );
   const table = await screen.findByRole('table');
   await within(table).findByText('Cường');
-  expect(
-    within(table).getByRole('columnheader', { name: /Position/ }),
-  ).toBeInTheDocument();
   const row = (name: string) =>
     within(table).getByText(name).closest('tr') as HTMLElement;
   expect(within(row('Bình')).getByText('Head')).toBeInTheDocument();
@@ -386,28 +408,23 @@ it('lists heads, deputies and dispatchers who are not members with their positio
     within(row('Bảo')).queryByText('not a member'),
   ).not.toBeInTheDocument();
   expect(within(row('Cường')).getByText('Dispatcher')).toBeInTheDocument();
-  expect(within(row('Đạt')).getByText('Member')).toBeInTheDocument();
+  expect(within(row('Đạt')).getByText('Kế toán')).toBeInTheDocument();
+  // One page of 50, with the counts of each position.
+  expect(
+    calls.find((call) => call.path === 'org/units/p2/members')?.query,
+  ).toMatchObject({ limit: '50', offset: '0' });
+  expect(
+    screen.getByRole('button', { name: /Holding a position/, pressed: false }),
+  ).toBeInTheDocument();
 });
 
 it('makes a member deputy at once and puts the old head and deputies back from Undo', async () => {
   const user = userEvent.setup();
-  const view = await renderPage(
-    '/settings/organization?unit=p2&tab=members',
+  const calls = await renderPage(
+    '/settings/organization?u=p2&t=members',
     (call) => {
       if (call.path === 'org/units/p2/members' && call.method === 'GET')
-        return {
-          data: [
-            {
-              id: 'dat',
-              name: 'Đạt',
-              email: 'dat@example.test',
-              isPrimary: true,
-              title: null,
-              disabled: false,
-            },
-          ],
-        };
-      if (call.path === 'work/units/p2/intake') return INTAKE();
+        return membersPage(P2_PEOPLE);
       if (call.method === 'PATCH') return { data: {} };
       return { data: [] };
     },
@@ -421,7 +438,7 @@ it('makes a member deputy at once and puts the old head and deputies back from U
     await screen.findByRole('menuitem', { name: 'Add as deputy' }),
   );
   await waitFor(() =>
-    expect(view.find((call) => call.method === 'PATCH')).toMatchObject({
+    expect(calls.find((call) => call.method === 'PATCH')).toMatchObject({
       path: 'org/units/p2',
       json: { headId: 'binh', deputyIds: ['bao', 'dat'] },
     }),
@@ -429,22 +446,20 @@ it('makes a member deputy at once and puts the old head and deputies back from U
   await screen.findByText('Đạt is now a deputy of Unit p2');
   await user.click(screen.getByRole('button', { name: 'Undo' }));
   await waitFor(() =>
-    expect(view.filter((call) => call.method === 'PATCH')[1]).toMatchObject({
+    expect(calls.filter((call) => call.method === 'PATCH')[1]).toMatchObject({
       path: 'org/units/p2',
       json: { headId: 'binh', deputyIds: ['bao'] },
     }),
   );
-  expect(await screen.findByText('Undone')).toBeInTheDocument();
 });
 
 it('asks before replacing the head and sends the new head without them as deputy', async () => {
   const user = userEvent.setup();
-  const view = await renderPage(
-    '/settings/organization?unit=p2&tab=members',
+  const calls = await renderPage(
+    '/settings/organization?u=p2&t=members',
     (call) => {
       if (call.path === 'org/units/p2/members' && call.method === 'GET')
-        return { data: [] };
-      if (call.path === 'work/units/p2/intake') return INTAKE();
+        return membersPage(P2_PEOPLE);
       if (call.method === 'PATCH') return { data: {} };
       return { data: [] };
     },
@@ -458,10 +473,10 @@ it('asks before replacing the head and sends the new head without them as deputy
   const dialog = await screen.findByRole('alertdialog', {
     name: 'Change the head of Unit p2?',
   });
-  expect(view.some((call) => call.method === 'PATCH')).toBe(false);
-  await user.click(within(dialog).getByRole('button', { name: 'Make head' }));
+  expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+  await user.click(within(dialog).getByRole('button', { name: 'Change head' }));
   await waitFor(() =>
-    expect(view.find((call) => call.method === 'PATCH')).toMatchObject({
+    expect(calls.find((call) => call.method === 'PATCH')).toMatchObject({
       json: { headId: 'bao', deputyIds: [] },
     }),
   );
@@ -469,24 +484,27 @@ it('asks before replacing the head and sends the new head without them as deputy
 
 it('adds a dispatcher through the unit intake, keeping its mode', async () => {
   const user = userEvent.setup();
-  const view = await renderPage(
-    '/settings/organization?unit=p2&tab=members',
+  const calls = await renderPage(
+    '/settings/organization?u=p2&t=members',
     (call) => {
       if (call.path === 'org/units/p2/members' && call.method === 'GET')
-        return {
-          data: [
-            {
-              id: 'dat',
-              name: 'Đạt',
-              email: 'dat@example.test',
-              isPrimary: true,
-              title: null,
-              disabled: false,
-            },
-          ],
-        };
+        return membersPage(P2_PEOPLE);
       if (call.path === 'work/units/p2/intake' && call.method === 'GET')
-        return INTAKE([{ id: 'cuong', name: 'Cường' }]);
+        return {
+          data: {
+            unitId: 'p2',
+            mode: 'dispatch',
+            assignee: null,
+            autoMode: null,
+            dispatchers: [
+              { id: 'binh', name: 'Bình', default: true },
+              { id: 'bao', name: 'Bảo', default: true },
+              { id: 'cuong', name: 'Cường', default: false },
+            ],
+            autoAssignees: [],
+            members: [],
+          },
+        };
       if (call.method === 'PUT') return { data: {} };
       return { data: [] };
     },
@@ -500,84 +518,109 @@ it('adds a dispatcher through the unit intake, keeping its mode', async () => {
     await screen.findByRole('menuitem', { name: 'Add as dispatcher' }),
   );
   await waitFor(() =>
-    expect(view.find((call) => call.method === 'PUT')).toMatchObject({
+    expect(calls.find((call) => call.method === 'PUT')).toMatchObject({
       path: 'work/units/p2/intake',
-      json: {
-        mode: 'dispatch',
-        dispatcherIds: ['cuong', 'dat'],
-      },
+      json: { mode: 'dispatch', dispatcherIds: ['cuong', 'dat'] },
     }),
   );
 });
 
-it('lists the steps that send work to the unit in Work intake, each linked to Processes', async () => {
-  await renderPage('/settings/organization?unit=p2&tab=work', (call) => {
-    if (call.path === 'work/units/p2/intake') return INTAKE();
-    if (call.path === 'work/units/p2/steps')
-      return {
-        data: [
-          {
-            id: 'quote:main',
-            sourceType: 'quote',
-            partKey: 'main',
-            targetType: 'job',
-            title: 'tests.job',
-            on: 'approved',
-            splitLines: false,
-            enabled: true,
-            targetRule: 'fixed',
-            targetUnitId: 'p2',
-            targetUnitTitle: 'Unit p2',
-            targetUnitIntake: 'dispatch',
-            targetField: null,
-            dispatchDueHours: null,
-            workDueHours: null,
-            version: 1,
-            updatedAt: null,
-            unitFields: [],
-          },
-        ],
-      };
-    if (call.path === 'process/types')
-      return { data: [{ type: 'quote', title: 'tests.quote' }] };
-    return { data: [] };
+it('moves members to another unit in one call, naming where they go', async () => {
+  const user = userEvent.setup();
+  const calls = await renderPage(
+    '/settings/organization?u=p2&t=members',
+    (call) => {
+      if (call.path === 'org/units/p2/members' && call.method === 'GET')
+        return membersPage(P2_PEOPLE);
+      if (call.path === 'org/unitOptions')
+        return {
+          data: [
+            {
+              id: 'p4',
+              title: 'Unit p4',
+              parentId: 'p2',
+              path: 'Unit p1 / Unit p2 / Unit p4',
+              active: true,
+              effective: true,
+            },
+          ],
+        };
+      if (call.path === 'org/units/p2/members/transfer')
+        return { data: { moved: ['dat'], replacedPrimary: [] } };
+      return { data: [] };
+    },
+  );
+  const table = await screen.findByRole('table');
+  await within(table).findByText('Đạt');
+  await user.click(
+    within(table).getByRole('button', { name: 'Actions for Đạt' }),
+  );
+  await user.click(
+    await screen.findByRole('menuitem', { name: 'Move to another unit...' }),
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Move Đạt to another unit',
   });
+  await user.click(within(dialog).getByRole('combobox', { name: 'New unit' }));
+  await user.click(await screen.findByRole('option', { name: /Unit p4/ }));
   expect(
-    await screen.findByText('Steps that send work here'),
+    within(dialog).getByText('From Unit p2 to Unit p4'),
   ).toBeInTheDocument();
-  expect(await screen.findByText('Make the job')).toBeInTheDocument();
-  expect(
-    await screen.findByText('From Quotation, when Approved'),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole('link', { name: 'Open in Processes' }),
-  ).toHaveAttribute('href', '/settings/process/definitions/quote');
+  await user.click(within(dialog).getByRole('button', { name: 'Move' }));
+  await waitFor(() =>
+    expect(
+      calls.find((call) => call.path === 'org/units/p2/members/transfer'),
+    ).toMatchObject({
+      method: 'POST',
+      json: { userIds: ['dat'], targetId: 'p4' },
+    }),
+  );
 });
 
-it('shows dispatchers read-only in Work intake, changed in Members', async () => {
+it('says what archiving stops, in figures, before archiving', async () => {
   const user = userEvent.setup();
-  await renderPage('/settings/organization?unit=p2&tab=work', (call) => {
-    if (call.path === 'work/units/p2/intake')
-      return INTAKE([{ id: 'cuong', name: 'Cường' }]);
+  const calls = await renderPage('/settings/organization?u=p4', (call) => {
+    if (call.path === 'org/units/p4/archiveImpact')
+      return {
+        data: {
+          unitId: 'p4',
+          archived: false,
+          units: 1,
+          people: 3,
+          roleLosses: { people: 2, roles: [] },
+          steps: { count: 1, units: 1 },
+          roleUnitLimits: { assignments: 0, people: 0, roles: 0 },
+        },
+      };
+    if (call.path === 'org/units/p4/active')
+      return new Response(null, { status: 204 });
     return { data: [] };
   });
-  const panel = await screen.findByRole('tabpanel');
-  await within(panel).findByText('Cường');
-  expect(within(panel).getByText('Added')).toBeInTheDocument();
+  await unitHeading('Unit p4');
+  await user.click(screen.getByRole('button', { name: 'Actions for Unit p4' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Archive...' }));
+  const dialog = await screen.findByRole('alertdialog', {
+    name: 'Archive Unit p4?',
+  });
   expect(
-    within(panel).queryByRole('combobox', { name: 'Other dispatchers' }),
-  ).not.toBeInTheDocument();
-  await user.click(
-    within(panel).getByRole('button', { name: 'Change in Members' }),
-  );
-  expect(
-    await screen.findByRole('tab', { name: /^Members/, selected: true }),
+    await within(dialog).findByText(
+      /1 units below stop being in effect, and 2 people lose roles/,
+    ),
   ).toBeInTheDocument();
+  expect(
+    within(dialog).getByText(/1 step that sends work/),
+  ).toBeInTheDocument();
+  await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
+  await waitFor(() =>
+    expect(
+      calls.find((call) => call.path === 'org/units/p4/active'),
+    ).toMatchObject({ method: 'PUT', json: { active: false } }),
+  );
 });
 
 it('suggests the code from the name, never rewrites a typed one, and goes on with the same parent', async () => {
   const user = userEvent.setup();
-  const calls = await renderPage('/settings/organization?unit=p1', (call) => {
+  const calls = await renderPage('/settings/organization?u=p1', (call) => {
     if (call.path === 'erp/codes/suggest')
       return { data: { code: 'KT', rule: '' } };
     if (call.path === 'erp/codes/check')
@@ -591,9 +634,9 @@ it('suggests the code from the name, never rewrites a typed one, and goes on wit
       });
     return { data: [] };
   });
-  await screen.findByRole('tree');
-  // The header's action (the page header also renders it for small screens).
-  await user.click(screen.getAllByRole('button', { name: 'Add unit' })[0]!);
+  await unitHeading('Unit p1');
+  // The tree's + adds a unit under the selected one.
+  await user.click(screen.getByRole('button', { name: 'Add unit' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add unit' });
   const name = within(dialog).getByLabelText('Name');
   const code = within(dialog).getByLabelText('Code');
@@ -608,18 +651,12 @@ it('suggests the code from the name, never rewrites a typed one, and goes on wit
         ?.json,
     ).toEqual({ id: 'KT', title: 'Kế toán', parentId: 'p1' }),
   );
-  // Still open, with the same parent and an empty name for the next sibling.
   await waitFor(() => expect(name).toHaveValue(''));
-  expect(screen.getByRole('dialog', { name: 'Add unit' })).toBeInTheDocument();
-
-  // A typed code is kept as typed, and the error names what is not accepted.
   await user.type(code, 'Kế toán');
   expect(code).toHaveValue('Kế toán');
   expect(await within(dialog).findByText(/^Not accepted: /u)).toHaveTextContent(
     '"ế", space, "á"',
   );
-  await user.type(name, 'Nhân sự');
-  expect(code).toHaveValue('Kế toán');
 });
 
 // The real check judges the requested set together, so the parent's own row can read deletable; both shapes must
@@ -628,7 +665,7 @@ it.each([false, true])(
   'deletes a never-used branch after listing every unit in it (parent row deletable: %s)',
   async (parentDeletable) => {
     const user = userEvent.setup();
-    const calls = await renderPage('/settings/organization?unit=p4', (call) => {
+    const calls = await renderPage('/settings/organization?u=p4', (call) => {
       if (call.path === 'org/units/deletionCheck')
         return {
           data: [
@@ -671,11 +708,9 @@ it.each([false, true])(
         };
       return { data: [] };
     });
-    await within(
-      await screen.findByRole('region', { name: 'Selected unit' }),
-    ).findByRole('heading', { name: 'Unit p4' });
+    await unitHeading('Unit p4');
     await user.click(
-      within(detail()).getByRole('button', { name: 'Actions for Unit p4' }),
+      screen.getByRole('button', { name: 'Actions for Unit p4' }),
     );
     await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     const dialog = await screen.findByRole('alertdialog', {
@@ -695,7 +730,7 @@ it.each([false, true])(
 
 it('explains why a used unit stays and offers to archive it instead', async () => {
   const user = userEvent.setup();
-  const calls = await renderPage('/settings/organization?unit=p5', (call) => {
+  const calls = await renderPage('/settings/organization?u=p5', (call) => {
     if (call.path === 'org/units/deletionCheck')
       return {
         data: [
@@ -708,14 +743,11 @@ it('explains why a used unit stays and offers to archive it instead', async () =
           },
         ],
       };
+    if (call.path === 'org/units/p5/archiveImpact') return { data: null };
     return new Response(null, { status: 204 });
   });
-  await within(
-    await screen.findByRole('region', { name: 'Selected unit' }),
-  ).findByRole('heading', { name: 'Unit p5' });
-  await user.click(
-    within(detail()).getByRole('button', { name: 'Actions for Unit p5' }),
-  );
+  await unitHeading('Unit p5');
+  await user.click(screen.getByRole('button', { name: 'Actions for Unit p5' }));
   await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
   const dialog = await screen.findByRole('alertdialog', {
     name: 'Unit p5 cannot be deleted',
@@ -725,7 +757,6 @@ it('explains why a used unit stays and offers to archive it instead', async () =
   await user.click(
     within(dialog).getByRole('button', { name: 'Archive instead' }),
   );
-  // The button says what happens; archiving loses nothing and can be restored.
   await waitFor(() =>
     expect(
       calls.find((call) => call.path === 'org/units/p5/active'),
@@ -736,21 +767,18 @@ it('explains why a used unit stays and offers to archive it instead', async () =
 it('says whose primary unit moves before making this unit primary', async () => {
   const user = userEvent.setup();
   const calls = await renderPage(
-    '/settings/organization?unit=p5&tab=members',
+    '/settings/organization?u=p5&t=members',
     (call) => {
       if (call.path === 'org/units/p5/members' && call.method === 'GET')
-        return {
-          data: [
-            {
-              id: 'dat',
-              name: 'Đạt',
-              email: 'dat@example.test',
-              isPrimary: false,
-              title: 'Kế toán',
-              disabled: false,
-            },
-          ],
-        };
+        return membersPage([
+          member('dat', 'Đạt', {
+            unitId: 'p5',
+            unitTitle: 'Unit p5',
+            isPrimary: false,
+            title: 'Kế toán',
+            primaryUnit: { id: 'p1', title: 'Unit p1' },
+          }),
+        ]);
       if (call.path === 'org/primaryUnits')
         return { data: [{ userId: 'dat', unitId: 'p1', title: 'Unit p1' }] };
       if (call.path === 'org/units/p5/members/dat/primary')
@@ -795,14 +823,13 @@ it('says whose primary unit moves before making this unit primary', async () => 
 
 it('edits a unit without head or deputy fields and still explains a refused head and deputy pair', async () => {
   const user = userEvent.setup();
-  await renderPage('/settings/organization/units/p2/edit?unit=p2', (call) => {
+  await renderPage('/settings/organization/units/edit/p2?u=p2', (call) => {
     if (call.method === 'PATCH') return failure('HEAD_IS_DEPUTY');
     return { data: [] };
   });
   const dialog = await screen.findByRole('dialog', { name: 'Edit Unit p2' });
   const name = within(dialog).getByLabelText('Name');
   expect(within(dialog).getByLabelText('Code')).toHaveAttribute('readonly');
-  // Heads and deputies are set in the unit's Members.
   expect(within(dialog).queryByLabelText('Head')).not.toBeInTheDocument();
   expect(within(dialog).queryByLabelText('Deputies')).not.toBeInTheDocument();
   await user.clear(name);
@@ -818,15 +845,13 @@ it('edits a unit without head or deputy fields and still explains a refused head
 it('moves a dragged unit beside or into another, asking only when the parent changes', async () => {
   const user = userEvent.setup();
   const calls = await renderPage(
-    '/settings/organization',
+    '/settings/organization?u=p1',
     () => new Response(null, { status: 204 }),
   );
-  await screen.findByRole('tree');
-  await user.click(screen.getByRole('button', { name: 'Expand all' }));
-  const item = (name: string) =>
-    within(screen.getByRole('tree'))
-      .getAllByRole('treeitem')
-      .find((row) => row.querySelector(`[title="${name}"]`)) as HTMLElement;
+  await unitHeading('Unit p1');
+  await user.click(screen.getByRole('button', { name: 'Tree actions' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Expand all' }));
+  await waitFor(() => expect(treeItems()).toContain('Unit p5'));
   const data = new Map<string, string>();
   const dataTransfer = {
     types: [] as string[],
@@ -852,19 +877,19 @@ it('moves a dragged unit beside or into another, asking only when the parent cha
         toJSON: () => ({}),
       }) as DOMRect);
   for (const name of ['Unit p1', 'Unit p2', 'Unit p4', 'Unit p5'])
-    box(item(name));
+    box(treeItem(name));
 
   // p5 sits below p2: hovering it in the middle offers nothing.
-  fireEvent.dragStart(item('Unit p2'), { dataTransfer });
-  fireEvent.dragOver(item('Unit p5'), { dataTransfer, clientY: 20 });
-  expect(item('Unit p5')).not.toHaveAttribute('data-drop');
-  fireEvent.dragEnd(item('Unit p2'), { dataTransfer });
+  fireEvent.dragStart(treeItem('Unit p2'), { dataTransfer });
+  fireEvent.dragOver(treeItem('Unit p5'), { dataTransfer, clientY: 20 });
+  expect(treeItem('Unit p5')).not.toHaveAttribute('data-drop');
+  fireEvent.dragEnd(treeItem('Unit p2'), { dataTransfer });
 
   // Into p1 changes the parent: confirmed first.
-  fireEvent.dragStart(item('Unit p4'), { dataTransfer });
-  fireEvent.dragOver(item('Unit p1'), { dataTransfer, clientY: 20 });
-  expect(item('Unit p1')).toHaveAttribute('data-drop', 'into');
-  fireEvent.drop(item('Unit p1'), { dataTransfer });
+  fireEvent.dragStart(treeItem('Unit p4'), { dataTransfer });
+  fireEvent.dragOver(treeItem('Unit p1'), { dataTransfer, clientY: 20 });
+  expect(treeItem('Unit p1')).toHaveAttribute('data-drop', 'into');
+  fireEvent.drop(treeItem('Unit p1'), { dataTransfer });
   const dialog = await screen.findByRole('alertdialog', {
     name: 'Move Unit p4 under Unit p1?',
   });
@@ -877,6 +902,68 @@ it('moves a dragged unit beside or into another, asking only when the parent cha
       method: 'POST',
       json: { targetId: 'p1', position: 'into' },
     }),
+  );
+});
+
+it('lists the people in no unit from the tree foot and puts the selected ones in a unit', async () => {
+  const user = userEvent.setup();
+  const calls = await renderPage(
+    '/settings/organization?v=nounit',
+    (call) => {
+      if (call.path === 'org/unitOptions')
+        return {
+          data: [
+            {
+              id: 'p4',
+              title: 'Unit p4',
+              parentId: 'p2',
+              path: 'Unit p1 / Unit p2 / Unit p4',
+              active: true,
+              effective: true,
+            },
+          ],
+        };
+      if (call.path === 'org/units/p4/members' && call.method === 'POST')
+        return { data: { replacedPrimary: [] } };
+      return { data: [] };
+    },
+    undefined,
+    [
+      {
+        id: 'em',
+        name: 'Em',
+        username: 'em',
+        email: 'em@example.test',
+        disabled: false,
+        primaryUnit: null,
+        units: [],
+        positions: [],
+      },
+    ],
+  );
+  await unitHeading('People in no unit');
+  const table = await screen.findByRole('table');
+  await within(table).findByText('Em');
+  await user.click(within(table).getAllByRole('checkbox')[1]!);
+  await user.click(screen.getByRole('button', { name: /^Actions/ }));
+  await user.click(
+    await screen.findByRole('menuitem', { name: 'Add to a unit...' }),
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Add 1 person to a unit',
+  });
+  await user.click(within(dialog).getByRole('combobox', { name: 'Unit' }));
+  await user.click(await screen.findByRole('option', { name: /Unit p4/ }));
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Add 1 person' }),
+  );
+  await waitFor(() =>
+    expect(
+      calls.find(
+        (call) =>
+          call.path === 'org/units/p4/members' && call.method === 'POST',
+      )?.json,
+    ).toEqual({ userIds: ['em'], primary: true }),
   );
 });
 

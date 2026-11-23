@@ -9,6 +9,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
@@ -25,6 +26,7 @@ export function UnitMenu({
   onOpenChange,
   returnFocus,
   focusable = true,
+  note,
   className,
 }: {
   readonly label: string;
@@ -39,6 +41,8 @@ export function UnitMenu({
    * tree pattern: an item holds no interactive element of its own).
    */
   readonly focusable?: boolean;
+  /** A line at the top of the menu, such as why the edit items are off for a reader. */
+  readonly note?: string;
   readonly className?: string;
 }): ReactElement | null {
   if (!actions.length) return null;
@@ -67,6 +71,13 @@ export function UnitMenu({
         className='w-auto min-w-44'
         finalFocus={returnFocus}
       >
+        {note ? (
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className='max-w-64 font-normal whitespace-normal text-muted-foreground'>
+              {note}
+            </DropdownMenuLabel>
+          </DropdownMenuGroup>
+        ) : null}
         {regular.length ? (
           <DropdownMenuGroup>
             {regular.map((action) => (
