@@ -5,7 +5,11 @@ import { Pencil, X } from 'lucide-react';
 import { useCallback, useMemo, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
-import { DataTable, PersonCell } from '#components/data-table';
+import {
+  DataTable,
+  PersonCell,
+  type DataTableCardParts,
+} from '#components/data-table';
 import { RecordLink } from '#components/record-link';
 import { ToneChip } from '#components/tone-chip';
 import { Button } from '#components/ui/button';
@@ -235,7 +239,7 @@ export function RecipientsTable({
   );
 
   const renderCard = useCallback(
-    (row: { original: RoleRecipient }) => (
+    (row: { original: RoleRecipient }, card: DataTableCardParts) => (
       <div className='flex items-start gap-2'>
         <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
           <PersonCell
@@ -247,10 +251,10 @@ export function RecipientsTable({
           />
           <div className={cn('pl-8')}>{chips(row.original)}</div>
         </div>
-        {removeButton(row.original)}
+        {card.actions}
       </div>
     ),
-    [chips, name, removeButton, secondary],
+    [chips, name, secondary],
   );
 
   return (
@@ -282,7 +286,6 @@ export function RecipientsTable({
           : 'permissionAdmin.assignees.noRecipients',
       )}
       renderCard={renderCard}
-      actionsColumnId={null}
     />
   );
 }
