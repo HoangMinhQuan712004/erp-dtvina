@@ -1,13 +1,770 @@
-import { useEffect, type ReactElement } from 'react';
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
+import { Pencil, TriangleAlert } from 'lucide-react';
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 
-import { MatrixEditor } from '../matrix-editor.js';
-import type { RolePermissionsProps } from './types.js';
+import {
+  DetailDrawer,
+  EmptyLine,
+  SegmentedFilter,
+  TabToolbar,
+} from '#components/list-detail';
+import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
+import { Button } from '#components/ui/button';
 
-/** First cut of the seam: the existing editor until the Lưới and Tổng quan layouts land. */
+import { clearSubParams, rolePath, useRoles, useTitle } from '../data.js';
+import {
+  EMPTY_ACCESS,
+  errorKey,
+  isConflict,
+  type DataScope,
+  type GroupLevel,
+  type RoleDetail,
+  type RoleSummary,
+} from '../model.js';
+import {
+  BulkDialog,
+  CopyDialog,
+  ReviewDialog,
+  SectionDialog,
+  type SectionTarget,
+} from './dialogs.js';
+import { Grid, type GridHandlers } from './grid.js';
+import { ModulePanel } from './module-panel.js';
+import {
+  addFrom,
+  applyPreset,
+  changedModules,
+  counts,
+  cycleGroup,
+  draftOf,
+  mapModules,
+  matrixOf,
+  setAction,
+  setColumn,
+  setGroup,
+  setScope,
+  setScopes,
+  visibleSections,
+  type ColumnKey,
+  type Draft,
+  type MatrixModule,
+  type Preset,
+} from './modules.js';
+import { Overview } from './overview.js';
+import { Legend } from './parts.js';
+import { MatrixSaveBar } from './save-bar.js';
+import type { PermissionLayout, RolePermissionsProps } from './types.js';
+import { useHistory, useUndoKeys } from './use-history.js';
+import { usePermissionLayout } from './use-layout.js';
+import { useMatrixModel, useModuleDescription } from './use-model.js';
+
+/**
+ * The Quyền tab of a role (docs/design/roles-page-ui.md, mục 6): TabToolbar, Lưới or Tổng quan, the module's
+ * DetailDrawer and, while editing, the SaveBar. Viewing and editing are the same screen: "Sửa quyền" makes the cells
+ * clickable and keeps the layout, filters, search, scroll position and open module. The draft is saved in one request
+ * with the revision it was loaded at.
+ */
 export function RolePermissions({
+  catalog,
+  adminItems,
+  role,
+  canEdit,
+  params,
+  safeGo,
   onLayoutChange,
-  ...props
+  onDirty,
+  registerDiscard,
+  onSaved,
+  onReload,
 }: RolePermissionsProps): ReactElement {
-  useEffect(() => onLayoutChange('overview'), [onLayoutChange]);
-  return <MatrixEditor {...props} />;
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const title = useTitle();
+  const describe = useModuleDescription();
+  const roleName = title(role.title, role.key);
+  const model = useMatrixModel(catalog, adminItems);
+  const incoming = useMemo(
+    () => draftOf(model, role.matrix),
+    [model, role.matrix],
+  );
+  // What the draft started from: the role as loaded, with its revision. A newer role from the server replaces it only
+  // while nothing is pending, so an edit is never diffed against, or saved over, a version its author never saw.
+  const [base, setBase] = useState(() => ({
+    draft: incoming,
+    revision: role.revision,
+    matrix: role.matrix,
+  }));
+  const saved = base.draft;
+  const history = useHistory<Draft>(() => saved);
+  const draft = history.value;
+  const [editing, setEditing] = useState(
+    () => canEdit && params.get('edit') === '1',
+  );
+  const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const [dialog, setDialog] = useState<'review' | 'copy' | 'bulk'>();
+  const [sectionDialog, setSectionDialog] = useState<string>();
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+
+  // `edit=1` (a new role opens here in edit mode) is read once and dropped from the address.
+  const editParam = params.get('edit');
+  useEffect(() => {
+    if (editParam) safeGo({ edit: undefined }, true);
+  }, [editParam, safeGo]);
+
+  const changed = useMemo(
+    () => changedModules(model, saved, draft),
+    [model, saved, draft],
+  );
+  const dirty = changed.size > 0;
+
+  // A newer role from the server (saved here, or reloaded) replaces the draft unless edits are pending; after a
+  // conflict, "Tải lại" brings the new version and drops the edits the alert said were not saved. Adjusted while
+  // rendering, so no frame shows the old draft against the new role.
+  if (base.draft !== incoming && (!dirty || conflict)) {
+    setBase({ draft: incoming, revision: role.revision, matrix: role.matrix });
+    history.reset(incoming);
+    setConflict(false);
+  }
+
+  useEffect(() => onDirty(dirty, saving), [dirty, saving, onDirty]);
+  useEffect(() => () => onDirty(false, false), [onDirty]);
+  useEffect(() => {
+    registerDiscard(() => {
+      history.reset(saved);
+      setEditing(false);
+    });
+  }, [registerDiscard, history, saved]);
+  useEffect(() => () => registerDiscard(undefined), [registerDiscard]);
+  // The draft as last rendered, for handlers that report what they changed; they stay the same function across ticks
+  // so the memoized rows do not re-render.
+  const draftRef = useRef(draft);
+  useLayoutEffect(() => {
+    draftRef.current = draft;
+  });
+  useUndoKeys(editing, history);
+
+  // Layout: Tổng quan the first time, then the last choice on this device; a phone shows Tổng quan only.
+  const layout = usePermissionLayout();
+  const shown: PermissionLayout = layout.shown;
+  useEffect(() => onLayoutChange(shown), [shown, onLayoutChange]);
+
+  // Filters live in the address (q, granted, risk); typing updates the list at once and the address shortly after.
+  const [query, setQuery] = useState(() => params.get('q') ?? '');
+  const deferredQuery = useDeferredValue(query);
+  const queryParam = params.get('q') ?? '';
+  useEffect(() => {
+    if (query === queryParam) return;
+    const timer = window.setTimeout(
+      () => safeGo({ q: query || undefined }, true),
+      300,
+    );
+    return () => window.clearTimeout(timer);
+  }, [query, queryParam, safeGo]);
+  const savedCounts = useMemo(() => counts(model, saved), [model, saved]);
+  const grantedParam = params.get('granted');
+  // Opens on "Đã cấp"; a role with nothing there says so in one line instead (see `nothingYet`).
+  const granted = grantedParam !== '0';
+  const risk = params.get('risk') === '1';
+  const filter = useMemo(
+    () => ({ query: deferredQuery, granted, risk }),
+    [deferredQuery, granted, risk],
+  );
+  const sections = useMemo(
+    () => visibleSections(model, draft, filter),
+    [model, draft, filter],
+  );
+  const draftCounts = useMemo(() => counts(model, draft), [model, draft]);
+
+  const requestedModule = params.get('m') ?? undefined;
+  const openModule = requestedModule
+    ? model.byKey.get(requestedModule)
+    : undefined;
+  const open = useCallback(
+    (key: string | undefined) => safeGo({ m: key }, true),
+    [safeGo],
+  );
+
+  // ---- edits: each one is a step of Hoàn tác ----
+  const apply = history.apply;
+  const change = useCallback(
+    (
+      key: string,
+      update: (module: MatrixModule, access: Draft[string]) => Draft[string],
+    ) =>
+      apply((old) => {
+        const module = model.byKey.get(key);
+        if (!module) return old;
+        const access = old[key] ?? EMPTY_ACCESS;
+        const next = update(module, access);
+        return next === access ? old : { ...old, [key]: next };
+      }),
+    [apply, model],
+  );
+  const notify = useCallback(
+    (text: string) => toaster.show({ type: 'info', title: text }),
+    [toaster],
+  );
+  const sectionOf = useCallback(
+    (key: string) => model.sections.find((section) => section.key === key),
+    [model],
+  );
+
+  const handlers = useMemo<GridHandlers>(() => {
+    // Reaches the rows on screen, so a filter narrows it.
+    const setSectionPreset = (
+      sectionKey: string,
+      preset: Preset,
+      modules: readonly MatrixModule[],
+    ) => {
+      apply(
+        (old) =>
+          mapModules(old, modules, (module, access) =>
+            applyPreset(module, access, preset),
+          ).draft,
+      );
+      notify(
+        t('permissionMatrix.section.levelSet', {
+          level: t(`permissionMatrix.presets.${preset}`),
+          count: modules.length,
+          section: sectionOf(sectionKey)?.title ?? '',
+        }),
+      );
+    };
+    return {
+      onOpen: (key) => open(key),
+      onToggle: (key, action) =>
+        change(key, (module, access) =>
+          setAction(module, access, action, !access.actions.includes(action)),
+        ),
+      onScope: (key, scope) =>
+        change(key, (module, access) => setScope(module, access, scope)),
+      onCycleGroup: (key, group) =>
+        change(key, (_module, access) => cycleGroup(access, group)),
+      onColumn: (modules, column, on) => {
+        const result = setColumn(draftRef.current, modules, column, on);
+        const count = result.changed;
+        apply(() => result.draft);
+        notify(
+          t(
+            on
+              ? 'permissionMatrix.bulk.turnedOn'
+              : 'permissionMatrix.bulk.turnedOff',
+            { action: t(`permissionMatrix.columns.full.${column}`), count },
+          ),
+        );
+      },
+      onScopes: (modules, scope) => {
+        const result = setScopes(draftRef.current, modules, scope);
+        apply(() => result.draft);
+        const scopeText = t(`docs.scopes.${scope.slice(4)}`);
+        notify(
+          result.skipped
+            ? t('permissionMatrix.grid.scopeSkipped', {
+                scope: scopeText,
+                count: result.changed,
+                skipped: result.skipped,
+              })
+            : t('permissionMatrix.grid.scopeSet', {
+                scope: scopeText,
+                count: result.changed,
+              }),
+        );
+      },
+      onSectionPreset: setSectionPreset,
+      onSectionDialog: (key) => setSectionDialog(key),
+      onCollapse: (key) =>
+        setCollapsed((old) => {
+          const next = new Set(old);
+          if (next.has(key)) next.delete(key);
+          else next.add(key);
+          return next;
+        }),
+      onCollapseAll: () =>
+        setCollapsed((old) =>
+          old.size
+            ? new Set()
+            : new Set(model.sections.map((section) => section.key)),
+        ),
+    };
+  }, [apply, change, model, notify, open, sectionOf, t, setSectionDialog]);
+
+  const save = async () => {
+    setSaving(true);
+    setError(undefined);
+    try {
+      const response = await api.request<{ data: RoleDetail }>({
+        path: rolePath(role.key),
+        method: 'PUT',
+        json: {
+          expectedRevision: base.revision ?? '',
+          matrix: matrixOf(model, draft, base.matrix),
+        },
+      });
+      toaster.show({
+        type: 'success',
+        title: t('permissionMatrix.edit.saved', { role: roleName }),
+      });
+      setDialog(undefined);
+      setEditing(false);
+      const next = draftOf(model, response.data.matrix);
+      setBase({
+        draft: next,
+        revision: response.data.revision,
+        matrix: response.data.matrix,
+      });
+      history.reset(next);
+      onSaved(response.data);
+    } catch (next) {
+      if (isConflict(next)) setConflict(true);
+      else setError(next);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const discard = () => {
+    const kept = draft;
+    const count = changed.size;
+    history.reset(saved);
+    setEditing(false);
+    setConflict(false);
+    setError(undefined);
+    if (!count) return;
+    const id = `matrix-discard:${role.key}`;
+    toaster.show({
+      id,
+      type: 'info',
+      title: t('permissionMatrix.edit.discarded', { count }),
+      action: {
+        label: t('permissionMatrix.edit.undoDiscard'),
+        onClick: () => {
+          setEditing(true);
+          history.apply(() => kept);
+          toaster.close(id);
+        },
+      },
+    });
+  };
+
+  const roles = useRoles();
+  const copyFrom = async (source: RoleSummary) => {
+    try {
+      const response = await api.request<{ data: RoleDetail }>({
+        path: rolePath(source.key),
+      });
+      const from = draftOf(model, response.data.matrix);
+      history.apply((old) => addFrom(model, old, from).draft);
+      setDialog(undefined);
+      notify(
+        t('permissionMatrix.copy.done', {
+          role: title(source.title, source.key),
+        }),
+      );
+    } catch (next) {
+      toaster.show({
+        type: 'error',
+        title: t(errorKey(next) ?? 'permissionMatrix.copy.failed'),
+      });
+    }
+  };
+
+  const applySection = (input: {
+    readonly target: SectionTarget;
+    readonly actions: readonly ColumnKey[];
+    readonly scope?: DataScope;
+  }) => {
+    const section = sectionDialog ? sectionOf(sectionDialog) : undefined;
+    if (!section) return;
+    const modules = section.modules.filter(
+      (module) =>
+        input.target === 'all' ||
+        (input.target === 'documents'
+          ? module.kind === 'document'
+          : module.kind === 'catalog'),
+    );
+    // Nhân bản and Nhập last, so Tạo is on before them.
+    const order = [...input.actions].sort(
+      (a, b) =>
+        Number(a === 'duplicate' || a === 'import') -
+        Number(b === 'duplicate' || b === 'import'),
+    );
+    apply((old) => {
+      let next = old;
+      for (const column of order)
+        next = setColumn(next, modules, column, true).draft;
+      if (input.scope) next = setScopes(next, modules, input.scope).draft;
+      return next;
+    });
+    setSectionDialog(undefined);
+    notify(
+      t('permissionMatrix.section.applied', {
+        count: modules.length,
+        section: section.title,
+      }),
+    );
+  };
+
+  const reviewItems = useMemo(
+    () =>
+      dialog === 'review'
+        ? model.modules
+            .filter((module) => changed.has(module.key))
+            .map((module) => ({
+              key: module.key,
+              title: module.title,
+              subtitle: sectionOf(module.section)?.title ?? '',
+              module,
+            }))
+        : [],
+    [dialog, model, changed, sectionOf],
+  );
+  const bulkModules = useMemo(
+    () =>
+      dialog === 'bulk' ? sections.flatMap((section) => section.visible) : [],
+    [dialog, sections],
+  );
+
+  const clearFilters = () => {
+    setQuery('');
+    safeGo({ q: undefined, granted: '0', risk: undefined }, true);
+  };
+  const noMatch = (
+    <EmptyLine
+      action={
+        <Button variant='outline' size='sm' onClick={clearFilters}>
+          {t('permissionMatrix.filter.clear')}
+        </Button>
+      }
+    >
+      {t('permissionMatrix.filter.noMatch')}
+    </EmptyLine>
+  );
+  const startEditing = () => {
+    setEditing(true);
+    setConflict(false);
+    // Nothing granted yet: show every module, since there is nothing under "Đã cấp" to edit.
+    if (!savedCounts.any && grantedParam !== '0')
+      safeGo({ granted: '0' }, true);
+  };
+  const editButton = (
+    <Button
+      size='sm'
+      className='pointer-coarse:h-10'
+      disabled={!canEdit}
+      title={canEdit ? undefined : t('permissionMatrix.edit.notAllowed')}
+      onClick={startEditing}
+    >
+      <Pencil aria-hidden />
+      {t('permissionMatrix.edit.start')}
+    </Button>
+  );
+
+  const noTypesLine = model.noTypes ? (
+    <EmptyLine>{t('permissionMatrix.empty.noTypes')}</EmptyLine>
+  ) : null;
+  // A role with nothing yet shows one line and the button, instead of an empty matrix.
+  const nothingYet =
+    !editing && !savedCounts.any && granted && !requestedModule;
+
+  let content: ReactElement;
+  if (nothingYet) {
+    content = (
+      <div className='min-h-0 flex-1 overflow-y-auto p-3 md:p-5'>
+        {noTypesLine}
+        <EmptyLine action={canEdit ? editButton : undefined}>
+          {t('permissionMatrix.empty.noPermissions')}
+        </EmptyLine>
+      </div>
+    );
+  } else if (shown === 'grid') {
+    content = (
+      <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
+        {noTypesLine ? <div className='px-3 md:px-5'>{noTypesLine}</div> : null}
+        <div
+          className='min-h-0 flex-1 overflow-auto overscroll-contain'
+          data-matrix-scroll='grid'
+        >
+          <Grid
+            columns={model.columns}
+            sections={sections}
+            draft={draft}
+            changed={changed}
+            editing={editing}
+            collapsed={collapsed}
+            selected={openModule?.key}
+            total={model.modules.length}
+            handlers={handlers}
+            empty={noMatch}
+          />
+        </div>
+      </div>
+    );
+  } else {
+    content = (
+      <div
+        className='min-h-0 min-w-0 flex-1 overflow-y-auto p-3 md:p-5'
+        data-matrix-scroll='overview'
+      >
+        <div className='flex flex-col gap-3'>
+          <Legend />
+          {noTypesLine}
+          {sections.length ? (
+            <Overview
+              sections={sections}
+              draft={draft}
+              changed={changed}
+              editing={editing}
+              selected={openModule?.key}
+              riskMode={risk}
+              onOpen={handlers.onOpen}
+              onSectionPreset={handlers.onSectionPreset}
+              onSectionDialog={handlers.onSectionDialog}
+            />
+          ) : (
+            noMatch
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className='flex min-h-0 flex-1 flex-col'
+      data-permission-layout={shown}
+    >
+      <TabToolbar
+        search={{
+          value: query,
+          onSearch: setQuery,
+          label: t('permissionMatrix.filter.search'),
+        }}
+        end={
+          <>
+            {layout.canSwitch ? (
+              <SegmentedFilter<PermissionLayout>
+                label={t('permissionMatrix.layout.label')}
+                value={layout.chosen}
+                options={[
+                  { value: 'grid', label: t('permissionMatrix.layout.grid') },
+                  {
+                    value: 'overview',
+                    label: t('permissionMatrix.layout.overview'),
+                  },
+                ]}
+                onChange={layout.choose}
+              />
+            ) : null}
+            {editing ? (
+              shown === 'overview' ? (
+                <Button
+                  variant='outline'
+                  size='sm'
+                  className='pointer-coarse:h-10'
+                  onClick={() => setDialog('bulk')}
+                >
+                  {t('permissionMatrix.edit.bulk')}
+                </Button>
+              ) : null
+            ) : (
+              editButton
+            )}
+          </>
+        }
+      >
+        <SegmentedFilter<'all' | 'granted'>
+          label={t('permissionMatrix.filter.show')}
+          value={granted ? 'granted' : 'all'}
+          options={[
+            {
+              value: 'all',
+              label: t('permissionMatrix.filter.all'),
+              count: draftCounts.all,
+            },
+            {
+              value: 'granted',
+              label: t('permissionMatrix.filter.granted'),
+              count: draftCounts.granted,
+            },
+          ]}
+          onChange={(value) =>
+            safeGo({ granted: value === 'granted' ? '1' : '0' }, true)
+          }
+        />
+        <Button
+          variant='outline'
+          size='sm'
+          aria-pressed={risk}
+          title={t('permissionMatrix.filter.riskHint')}
+          className={cn(
+            'shrink-0 font-normal pointer-coarse:h-10',
+            risk &&
+              'border-tone-orange-border bg-tone-orange-surface text-tone-orange-foreground hover:bg-tone-orange-surface',
+          )}
+          onClick={() => safeGo({ risk: risk ? undefined : '1' }, true)}
+        >
+          <TriangleAlert aria-hidden className='text-(--status-warning)' />
+          {t('permissionMatrix.filter.risk')}
+          <span className='text-xs text-muted-foreground tabular-nums'>
+            {draftCounts.risk}
+          </span>
+        </Button>
+      </TabToolbar>
+
+      {conflict ? (
+        <Alert variant='destructive' className='mx-3 mt-3 w-auto md:mx-5'>
+          <AlertTitle>{t('permissionMatrix.edit.conflict')}</AlertTitle>
+          <AlertDescription className='flex flex-wrap items-center gap-2'>
+            {t('permissionMatrix.edit.conflictDescription')}
+            <Button variant='outline' size='sm' onClick={onReload}>
+              {t('permissionMatrix.edit.reload')}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {error ? (
+        <Alert variant='destructive' className='mx-3 mt-3 w-auto md:mx-5'>
+          <AlertDescription>
+            {t(errorKey(error) ?? 'permissionMatrix.edit.failed')}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <div className='flex min-h-0 flex-1'>
+        {content}
+        <DetailDrawer
+          open={Boolean(openModule)}
+          title={openModule?.title ?? ''}
+          description={
+            openModule
+              ? describe(openModule, sectionOf(openModule.section)?.title ?? '')
+              : undefined
+          }
+          onClose={() => open(undefined)}
+        >
+          {openModule ? (
+            <ModulePanel
+              module={openModule}
+              access={draft[openModule.key] ?? EMPTY_ACCESS}
+              editing={editing}
+              onToggle={(action) => handlers.onToggle(openModule.key, action)}
+              onScope={(scope) => handlers.onScope(openModule.key, scope)}
+              onGroup={(group, level: GroupLevel | 'hidden') =>
+                change(openModule.key, (_module, access) =>
+                  setGroup(access, group, level),
+                )
+              }
+              onPreset={(preset) =>
+                change(openModule.key, (module, access) =>
+                  applyPreset(module, access, preset),
+                )
+              }
+              onByModule={
+                dirty
+                  ? undefined
+                  : () =>
+                      safeGo({
+                        ...clearSubParams(),
+                        tab: 'byModule',
+                        module: openModule.key,
+                      })
+              }
+            />
+          ) : null}
+        </DetailDrawer>
+      </div>
+
+      {editing ? (
+        <MatrixSaveBar
+          label={t('permissionMatrix.edit.editing', { role: roleName })}
+          count={
+            dirty
+              ? t('permissionMatrix.edit.changes', { count: changed.size })
+              : undefined
+          }
+          canUndo={history.canUndo}
+          canRedo={history.canRedo}
+          onUndo={history.undo}
+          onRedo={history.redo}
+          extra={
+            <Button
+              variant='outline'
+              size='sm'
+              className='ml-1 pointer-coarse:h-10 max-md:hidden'
+              disabled={saving}
+              onClick={() => setDialog('copy')}
+            >
+              {t('permissionMatrix.edit.copy')}
+            </Button>
+          }
+          onReview={() => setDialog('review')}
+          onDiscard={discard}
+          onSave={() => void save()}
+          saving={saving}
+          blocked={conflict}
+        />
+      ) : null}
+
+      <ReviewDialog
+        open={dialog === 'review'}
+        onOpenChange={(next) => setDialog(next ? 'review' : undefined)}
+        items={reviewItems}
+        saved={saved}
+        draft={draft}
+        summary={t('permissionMatrix.review.summary', {
+          count: changed.size,
+          role: roleName,
+        })}
+        saveLabel={t('permissionMatrix.review.save', { count: changed.size })}
+        saving={saving}
+        onRevert={(key) => change(key, () => saved[key] ?? EMPTY_ACCESS)}
+        onSave={() => void save()}
+      />
+      {dialog === 'copy' ? (
+        <CopyDialog
+          open
+          onOpenChange={(next) => setDialog(next ? 'copy' : undefined)}
+          roles={roles.data?.data}
+          current={role.key}
+          title={(item) => title(item.title, item.key)}
+          onPick={copyFrom}
+        />
+      ) : null}
+      <BulkDialog
+        open={dialog === 'bulk'}
+        onOpenChange={(next) => setDialog(next ? 'bulk' : undefined)}
+        columns={model.columns.filter((column) =>
+          bulkModules.some((module) =>
+            module.actions.some((action) => action.column === column.key),
+          ),
+        )}
+        count={bulkModules.length}
+        onApply={(column, on) => {
+          handlers.onColumn(bulkModules, column, on);
+          setDialog(undefined);
+        }}
+      />
+      <SectionDialog
+        section={sectionDialog ? sectionOf(sectionDialog) : undefined}
+        onOpenChange={(next) => !next && setSectionDialog(undefined)}
+        onApply={applySection}
+      />
+    </div>
+  );
 }

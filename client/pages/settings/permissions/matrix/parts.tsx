@@ -1,0 +1,302 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
+import { Check, Minus, TriangleAlert } from 'lucide-react';
+import { memo, type ReactElement, type ReactNode } from 'react';
+
+import type { DataScope } from '../model.js';
+import { LEVELS, type Level, type TriState } from './modules.js';
+
+/** The colour of a level, from the theme tokens `--permission-*`. */
+const LEVEL_BG: Readonly<Record<Level, string>> = {
+  none: 'bg-(--permission-none)',
+  view: 'bg-(--permission-view)',
+  entry: 'bg-(--permission-entry)',
+  risk: 'bg-(--permission-risk)',
+  full: 'bg-(--permission-full)',
+};
+
+/** A level as a small coloured square, named for assistive technology and on hover. */
+export const LevelSwatch = memo(function LevelSwatch({
+  level,
+  className,
+}: {
+  readonly level: Level;
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const label = t(`permissionMatrix.levels.${level}`);
+  return (
+    <span
+      role='img'
+      aria-label={label}
+      title={label}
+      className={cn(
+        'inline-block size-3 shrink-0 rounded-sm',
+        LEVEL_BG[level],
+        className,
+      )}
+    />
+  );
+});
+
+const SCOPE_BARS: Readonly<Record<DataScope, number>> = {
+  'erp.all': 3,
+  'erp.unit': 2,
+  'erp.personal': 1,
+};
+
+/** Three bars for Tất cả, two for Cùng đơn vị, one for Cá nhân. */
+export const ScopeMeter = memo(function ScopeMeter({
+  scope,
+  className,
+}: {
+  readonly scope: DataScope | null;
+  readonly className?: string;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (!scope) return null;
+  const filled = SCOPE_BARS[scope];
+  const label = t(`docs.scopes.${scope.slice(4)}`);
+  return (
+    <span
+      role='img'
+      aria-label={label}
+      title={label}
+      className={cn('inline-flex h-3 shrink-0 items-end gap-0.5', className)}
+    >
+      {[1, 2, 3].map((bar) => (
+        <span
+          key={bar}
+          className={cn(
+            'w-1 rounded-[1px]',
+            bar === 1 ? 'h-1.5' : bar === 2 ? 'h-2.25' : 'h-3',
+            bar <= filled ? 'bg-(--tone-magenta)' : 'bg-(--permission-none)',
+          )}
+        />
+      ))}
+    </span>
+  );
+});
+
+/** The level colours, the scope bars, the risk mark and "+N": one line above the overview. */
+export function Legend({
+  className,
+}: {
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div
+      className={cn(
+        'flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground',
+        className,
+      )}
+    >
+      {LEVELS.map((level) => (
+        <span key={level} className='inline-flex items-center gap-1.5'>
+          <span
+            className={cn('size-3 rounded-sm', LEVEL_BG[level])}
+            aria-hidden
+          />
+          {t(`permissionMatrix.levels.${level}`)}
+        </span>
+      ))}
+      {(['erp.all', 'erp.unit', 'erp.personal'] as const).map((scope) => (
+        <span key={scope} className='inline-flex items-center gap-1.5'>
+          <ScopeMeter scope={scope} />
+          <span aria-hidden>{t(`docs.scopes.${scope.slice(4)}`)}</span>
+        </span>
+      ))}
+      <span className='inline-flex items-center gap-1 text-(--status-warning)'>
+        <TriangleAlert aria-hidden className='size-3.5' />
+        {t('permissionMatrix.legend.risk')}
+      </span>
+      <span>{t('permissionMatrix.legend.own')}</span>
+    </div>
+  );
+}
+
+/** A section's modules as one bar of level colours, widest level first. */
+export function LevelBar({
+  levels,
+  className,
+}: {
+  readonly levels: readonly Level[];
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const count = (level: Level) =>
+    levels.filter((item) => item === level).length;
+  const title = LEVELS.filter((level) => count(level))
+    .map((level) => `${t(`permissionMatrix.levels.${level}`)}: ${count(level)}`)
+    .join(', ');
+  return (
+    <span
+      role='img'
+      aria-label={title}
+      title={title}
+      className={cn(
+        'flex h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-(--permission-none)',
+        className,
+      )}
+    >
+      {(['full', 'risk', 'entry', 'view'] as const).map((level) =>
+        count(level) ? (
+          <span
+            key={level}
+            className={LEVEL_BG[level]}
+            style={{
+              width: `${(count(level) / Math.max(levels.length, 1)) * 100}%`,
+            }}
+          />
+        ) : null,
+      )}
+    </span>
+  );
+}
+
+/** A choice of a few values, as radio buttons in one rounded strip. */
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  disabled,
+  onChange,
+  className,
+}: {
+  readonly label: string;
+  readonly value: T | undefined;
+  readonly options: readonly { readonly value: T; readonly label: ReactNode }[];
+  readonly disabled?: boolean;
+  readonly onChange?: (value: T) => void;
+  readonly className?: string;
+}): ReactElement {
+  return (
+    <div
+      role='radiogroup'
+      aria-label={label}
+      aria-disabled={disabled || undefined}
+      className={cn(
+        'inline-flex max-w-full flex-wrap gap-0.5 rounded-lg bg-muted p-0.5',
+        className,
+      )}
+    >
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type='button'
+            role='radio'
+            aria-checked={on}
+            disabled={disabled}
+            onClick={() => onChange?.(option.value)}
+            className={cn(
+              'inline-flex h-7 items-center rounded-md px-2.5 text-sm whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-10',
+              on
+                ? 'bg-card font-medium text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground',
+              disabled && 'cursor-default hover:text-muted-foreground',
+              disabled && on && 'hover:text-foreground',
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One action as a small toggle: filled when granted, a ⚠ for a high-risk one. */
+export function ActionToggle({
+  label,
+  on,
+  risk,
+  disabled,
+  title,
+  onToggle,
+  size = 'md',
+}: {
+  readonly label: string;
+  readonly on: boolean;
+  readonly risk: boolean;
+  readonly disabled: boolean;
+  readonly title?: string;
+  readonly onToggle?: () => void;
+  readonly size?: 'sm' | 'md';
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <button
+      type='button'
+      aria-pressed={on}
+      disabled={disabled}
+      title={title}
+      onClick={onToggle}
+      className={cn(
+        'inline-flex items-center gap-1 rounded-md border px-2 whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        size === 'sm'
+          ? 'h-6 text-xs pointer-coarse:h-8'
+          : 'h-7 text-sm pointer-coarse:h-10',
+        on
+          ? risk
+            ? 'border-(--permission-risk) bg-tone-orange-surface text-tone-orange-foreground'
+            : 'border-tone-blue-border bg-tone-blue-surface text-tone-blue-foreground'
+          : 'border-border bg-background text-muted-foreground',
+        !disabled && !on && 'hover:bg-muted hover:text-foreground',
+        disabled && !on && 'opacity-60',
+        disabled && 'cursor-default',
+      )}
+    >
+      {on ? <Check aria-hidden className='size-3' /> : null}
+      {label}
+      {risk ? (
+        <>
+          <TriangleAlert
+            aria-hidden
+            className='size-3 text-(--status-warning)'
+          />
+          <span className='sr-only'>{t('permissionMatrix.legend.risk')}</span>
+        </>
+      ) : null}
+    </button>
+  );
+}
+
+/**
+ * The square of one grid cell. Read-only it is a picture of the state (granted strong, not granted faint); editing it
+ * is the visual inside a 40px button the grid owns.
+ */
+export function CheckMark({
+  state,
+  risk,
+  readOnly,
+}: {
+  readonly state: TriState;
+  readonly risk: boolean;
+  readonly readOnly: boolean;
+}): ReactElement {
+  const filled = state !== 'none';
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'inline-flex size-4.5 items-center justify-center rounded-[5px] border',
+        filled
+          ? risk
+            ? 'border-(--permission-risk) bg-(--permission-risk) text-primary-foreground'
+            : 'border-primary bg-primary text-primary-foreground'
+          : readOnly
+            ? 'border-border bg-transparent opacity-60'
+            : 'border-input bg-background',
+      )}
+    >
+      {state === 'all' ? (
+        <Check className='size-3.5' strokeWidth={3} />
+      ) : state === 'some' ? (
+        <Minus className='size-3.5' strokeWidth={3} />
+      ) : null}
+    </span>
+  );
+}

@@ -12,7 +12,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { addFilter, chipTexts } from './filter-chips.js';
 import { Route, Routes } from 'react-router';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 
 import PermissionsPage from '../../client/pages/settings/permissions/index.js';
 import enUS from '../../client/locales/en-US.js';
@@ -106,6 +106,9 @@ const conflict = () =>
     { status: 409, headers: { 'content-type': 'application/json' } },
   );
 
+// The permission layout is remembered per device; each test starts from the default.
+afterEach(() => window.localStorage.removeItem('erp2.roles.permissionLayout'));
+
 async function renderPage(
   answer: (call: ApiCall) => unknown = () => ({ data: [] }),
   actions: readonly string[] = ['read', 'update', 'create', 'delete', 'assign'],
@@ -151,6 +154,21 @@ async function renderPage(
   return calls;
 }
 
+/** The open module's DetailDrawer: a pane beside the tab, or a sheet on a narrow screen. */
+async function openModule(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: /Order A/u }));
+  return (await screen.findByText('Document of General')).closest(
+    '[data-slot="detail-drawer"]',
+  ) as HTMLElement;
+}
+
+async function startEditing(user: ReturnType<typeof userEvent.setup>) {
+  const edit = await screen.findByRole('button', { name: 'Edit permissions' });
+  // Editable once the viewer's permissions are known.
+  await waitFor(() => expect(edit).toBeEnabled());
+  await user.click(edit);
+}
+
 it('opens the first role, marks a change in words and saves it with the loaded revision', async () => {
   const user = userEvent.setup();
   const calls = await renderPage((call) =>
@@ -175,14 +193,13 @@ it('opens the first role, marks a change in words and saves it with the loaded r
   );
   // The description shows in the role list and in the role's header.
   expect((await screen.findAllByText('Creates orders'))[0]).toBeVisible();
-  const edit = await screen.findByRole('checkbox', { name: /^Edit Order A/u });
-  expect(edit).not.toBeChecked();
-  // Editable once the viewer's permissions are known.
-  await waitFor(() => expect(edit).not.toHaveAttribute('aria-disabled'));
-  expect(screen.queryByText('Changed, not saved')).not.toBeInTheDocument();
+  await startEditing(user);
+  const drawer = await openModule(user);
+  const edit = within(drawer).getByRole('button', { name: /^Edit/u });
+  expect(edit).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByText('No changes yet')).toBeVisible();
   await user.click(edit);
-  expect((await screen.findAllByText('Changed, not saved'))[0]).toBeVisible();
-  expect(screen.getByText('1 changes')).toBeVisible();
+  expect(screen.getByText('1 module changed')).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
     expect(
@@ -199,13 +216,13 @@ it('opens the first role, marks a change in words and saves it with the loaded r
       },
     }),
   );
-  // The saved role replaces the draft: nothing is left to save.
+  // The saved role replaces the draft: nothing is left to save, and viewing shows it.
   await waitFor(() =>
-    expect(screen.queryByText('1 changes')).not.toBeInTheDocument(),
+    expect(screen.queryByText('1 module changed')).not.toBeInTheDocument(),
   );
   expect(
-    await screen.findByRole('checkbox', { name: /^Edit Order A/u }),
-  ).toBeChecked();
+    within(await openModule(user)).getByRole('button', { name: /^Edit/u }),
+  ).toHaveAttribute('aria-pressed', 'true');
 });
 
 it('explains a role someone else saved meanwhile and offers a reload', async () => {
@@ -213,11 +230,9 @@ it('explains a role someone else saved meanwhile and offers a reload', async () 
   await renderPage((call) =>
     call.method === 'PUT' ? conflict() : { data: [] },
   );
-  const remove = await screen.findByRole('checkbox', {
-    name: /^Delete Order A/u,
-  });
-  await waitFor(() => expect(remove).not.toHaveAttribute('aria-disabled'));
-  await user.click(remove);
+  await startEditing(user);
+  const drawer = await openModule(user);
+  await user.click(within(drawer).getByRole('button', { name: /^Delete/u }));
   await user.click(screen.getByRole('button', { name: 'Save' }));
   const alert = await screen.findByText('Someone else just saved this role');
   expect(alert).toBeVisible();
@@ -228,15 +243,20 @@ it('explains a role someone else saved meanwhile and offers a reload', async () 
     ),
   ).toBeVisible();
   // The draft stays on screen until the user reloads.
-  expect(screen.getAllByText('Changed, not saved')[0]).toBeVisible();
+  expect(screen.getByText('1 module changed')).toBeVisible();
 });
 
 it('shows a viewer without the update permission everything read-only', async () => {
+  const user = userEvent.setup();
   await renderPage(undefined, ['read']);
-  expect(await screen.findByText('You can only view roles.')).toBeVisible();
-  expect(
-    await screen.findByRole('checkbox', { name: /^View Order A/u }),
-  ).toHaveAttribute('aria-disabled', 'true');
+  const edit = await screen.findByRole('button', { name: 'Edit permissions' });
+  expect(edit).toBeDisabled();
+  expect(edit).toHaveAttribute(
+    'title',
+    "You can't edit this role's permissions",
+  );
+  const drawer = await openModule(user);
+  expect(within(drawer).getByRole('button', { name: /^View/u })).toBeDisabled();
   expect(
     screen.queryByRole('button', { name: 'New role' }),
   ).not.toBeInTheDocument();
@@ -640,7 +660,9 @@ it('lets a system administrator give the role to everyone signed in', async () =
   ).toBeInTheDocument();
 });
 
-it('names the first column by kind, keeps the information groups column and dims groups without View', async () => {
+it('shows the grid with its module column and information groups, dimming groups without View', async () => {
+  const user = userEvent.setup();
+  window.localStorage.setItem('erp2.roles.permissionLayout', 'grid');
   await renderPage(
     (call) =>
       call.path === 'erp/permissions/roles/plain' && call.method === 'GET'
@@ -659,18 +681,19 @@ it('names the first column by kind, keeps the information groups column and dims
     undefined,
     [{ ...SUMMARY, key: 'plain', title: 'Plain' }],
   );
+  // A role with nothing says so; "All" shows every module.
   expect(
-    await screen.findByRole('columnheader', { name: 'Document type' }),
+    await screen.findByText('This role has no permissions yet.'),
+  ).toBeVisible();
+  await user.click(screen.getByRole('button', { name: /^All\s*\d/u }));
+  expect(
+    await screen.findByRole('columnheader', { name: /1 module/u }),
   ).toBeInTheDocument();
   expect(
     screen.getByRole('columnheader', { name: 'Information groups' }),
   ).toBeInTheDocument();
   // Without View the group stays, dimmed, and says why instead of disappearing.
-  const chip = await screen.findByLabelText('Prices: Needs View');
-  expect(chip).toHaveAttribute('title', 'Needs View');
-  expect(
-    screen.queryByRole('button', { name: /Prices/ }),
-  ).not.toBeInTheDocument();
+  expect(screen.getByTitle('Needs View first')).toHaveTextContent('Prices');
 });
 
 /** A refusal as the server writes it. */

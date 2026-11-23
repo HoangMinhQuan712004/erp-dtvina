@@ -203,6 +203,17 @@
   --audit-security-foreground: var(--tone-violet-foreground);
   --audit-admin: var(--tone-lime);
   --audit-admin-foreground: var(--tone-lime-foreground);
+  /* Permission levels of the role matrix (docs/design/roles-page-ui.md, mục 6): none grey, view blue, data entry
+     teal, with a high-risk action orange, everything violet. */
+  --permission-none: color-mix(
+    in srgb,
+    var(--muted-foreground) 28%,
+    var(--card)
+  );
+  --permission-view: var(--tone-blue);
+  --permission-entry: var(--tone-teal);
+  --permission-risk: var(--tone-orange);
+  --permission-full: var(--tone-violet);
   --primary-foreground: #ffffff;
   --secondary: #f5f5f7;
   --secondary-foreground: #333333;
@@ -369,6 +380,17 @@
   --audit-security-foreground: var(--tone-violet-foreground);
   --audit-admin: var(--tone-lime);
   --audit-admin-foreground: var(--tone-lime-foreground);
+  /* Permission levels of the role matrix (docs/design/roles-page-ui.md, mục 6): none grey, view blue, data entry
+     teal, with a high-risk action orange, everything violet. */
+  --permission-none: color-mix(
+    in srgb,
+    var(--muted-foreground) 28%,
+    var(--card)
+  );
+  --permission-view: var(--tone-blue);
+  --permission-entry: var(--tone-teal);
+  --permission-risk: var(--tone-orange);
+  --permission-full: var(--tone-violet);
   --primary-foreground: #1d1d1f;
   --secondary: #2a2a2c;
   --secondary-foreground: #f5f5f7;

@@ -1,0 +1,322 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
+import { Ellipsis, TriangleAlert } from 'lucide-react';
+import { memo, type ReactElement } from 'react';
+
+import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+
+import { EMPTY_ACCESS, type TypeAccess } from '../model.js';
+import {
+  isRisk,
+  levelOf,
+  PRESETS,
+  summaryOf,
+  type Draft,
+  type MatrixModule,
+  type Preset,
+  type VisibleSection,
+} from './modules.js';
+import { LevelBar, LevelSwatch, ScopeMeter } from './parts.js';
+
+export interface OverviewProps {
+  readonly sections: readonly VisibleSection[];
+  readonly draft: Draft;
+  readonly changed: ReadonlySet<string>;
+  readonly editing: boolean;
+  readonly selected: string | undefined;
+  /** "⚠ Rủi ro" is on: each line names its high-risk actions. */
+  readonly riskMode: boolean;
+  readonly onOpen: (key: string) => void;
+  readonly onSectionPreset?: (
+    section: string,
+    preset: Preset,
+    modules: readonly MatrixModule[],
+  ) => void;
+  readonly onSectionDialog?: (section: string) => void;
+}
+
+/** Tổng quan (mục 6): one card per subsystem, one line per module with its level, ⚠N, +N and scope. */
+export function Overview({
+  sections,
+  draft,
+  changed,
+  editing,
+  selected,
+  riskMode,
+  onOpen,
+  onSectionPreset,
+  onSectionDialog,
+}: OverviewProps): ReactElement {
+  return (
+    <div className='columns-[19rem] gap-4'>
+      {sections.map((section) => (
+        <SectionCard
+          key={section.key}
+          section={section}
+          draft={draft}
+          changed={changed}
+          editing={editing}
+          selected={selected}
+          riskMode={riskMode}
+          onOpen={onOpen}
+          onSectionPreset={onSectionPreset}
+          onSectionDialog={onSectionDialog}
+        />
+      ))}
+    </div>
+  );
+}
+
+function SectionCard({
+  section,
+  draft,
+  changed,
+  editing,
+  selected,
+  riskMode,
+  onOpen,
+  onSectionPreset,
+  onSectionDialog,
+}: Omit<OverviewProps, 'sections'> & {
+  readonly section: VisibleSection;
+}): ReactElement {
+  const { t } = useTranslation();
+  const access = (module: MatrixModule) => draft[module.key] ?? EMPTY_ACCESS;
+  const granted = section.modules.filter(
+    (module) => access(module).actions.length,
+  ).length;
+  const documents = section.visible.filter(
+    (module) => module.kind === 'document',
+  );
+  const catalogs = section.visible.filter(
+    (module) => module.kind === 'catalog',
+  );
+  const admin = section.visible.filter((module) => module.kind === 'admin');
+  const headings = new Set(admin.map((module) => module.heading));
+  const line = (module: MatrixModule) => (
+    <OverviewLine
+      key={module.key}
+      module={module}
+      access={access(module)}
+      selected={selected === module.key}
+      changed={changed.has(module.key)}
+      riskMode={riskMode}
+      onOpen={onOpen}
+    />
+  );
+  const sub = (title: string, modules: readonly MatrixModule[]) =>
+    modules.length ? (
+      <li key={title}>
+        <h3 className='px-3 pt-2 pb-0.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase'>
+          {title}
+        </h3>
+        <ul>{modules.map(line)}</ul>
+      </li>
+    ) : null;
+  return (
+    <section
+      aria-label={section.title}
+      className='mb-4 break-inside-avoid rounded-xl border bg-card'
+    >
+      <header className='flex h-11 items-center gap-2 border-b pr-1.5 pl-3'>
+        <h2 className='min-w-0 flex-1 truncate text-sm font-semibold'>
+          {section.title}
+        </h2>
+        <LevelBar
+          levels={section.modules.map((module) =>
+            levelOf(module, access(module)),
+          )}
+        />
+        <span
+          className='text-xs text-muted-foreground tabular-nums'
+          title={t('permissionMatrix.overview.sectionCount', {
+            granted,
+            total: section.modules.length,
+          })}
+        >
+          {granted}/{section.modules.length}
+        </span>
+        {editing && onSectionPreset ? (
+          <SectionMenu
+            section={section}
+            onPreset={(key, preset) =>
+              onSectionPreset(key, preset, section.visible)
+            }
+            onDialog={onSectionDialog}
+          />
+        ) : (
+          <span className='w-1.5' />
+        )}
+      </header>
+      <ul className='py-1'>
+        {documents.length && catalogs.length ? (
+          <>
+            {sub(t('permissionMatrix.overview.documents'), documents)}
+            {sub(t('permissionMatrix.overview.catalogs'), catalogs)}
+          </>
+        ) : (
+          [...documents, ...catalogs].map(line)
+        )}
+        {headings.size > 1
+          ? [...headings].map((heading) =>
+              sub(
+                heading ?? '',
+                admin.filter((module) => module.heading === heading),
+              ),
+            )
+          : admin.map(line)}
+      </ul>
+    </section>
+  );
+}
+
+export function SectionMenu({
+  section,
+  onPreset,
+  onDialog,
+}: {
+  readonly section: { readonly key: string; readonly title: string };
+  readonly onPreset: (section: string, preset: Preset) => void;
+  readonly onDialog?: (section: string) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            className='pointer-coarse:size-10'
+            aria-label={t('permissionMatrix.section.menu', {
+              section: section.title,
+            })}
+          >
+            <Ellipsis />
+          </Button>
+        }
+      />
+      <DropdownMenuContent align='end' className='w-56'>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            {t('permissionMatrix.section.setLevel')}
+          </DropdownMenuLabel>
+          {PRESETS.map((preset) => (
+            <DropdownMenuItem
+              key={preset}
+              onClick={() => onPreset(section.key, preset)}
+            >
+              {t(`permissionMatrix.presets.${preset}`)}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+        {onDialog ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => onDialog(section.key)}>
+              {t('permissionMatrix.section.choose')}
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const OverviewLine = memo(function OverviewLine({
+  module,
+  access,
+  selected,
+  changed,
+  riskMode,
+  onOpen,
+}: {
+  readonly module: MatrixModule;
+  readonly access: TypeAccess;
+  readonly selected: boolean;
+  readonly changed: boolean;
+  readonly riskMode: boolean;
+  readonly onOpen: (key: string) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const summary = summaryOf(module, access);
+  const risky = access.actions.filter((name) => isRisk(module, name));
+  return (
+    <li>
+      <button
+        type='button'
+        aria-current={selected || undefined}
+        onClick={() => onOpen(module.key)}
+        data-module={module.key}
+        className={cn(
+          'flex min-h-8 w-full items-center gap-2 px-3 py-1 text-left text-sm outline-none hover:bg-(--hover) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset pointer-coarse:min-h-11',
+          selected && 'bg-accent',
+          changed && !selected && 'bg-(--status-warning-background)',
+        )}
+      >
+        <LevelSwatch level={summary.level} />
+        <span className='flex min-w-0 flex-1 flex-col'>
+          <span
+            className={cn(
+              'truncate',
+              summary.level === 'none' && 'text-muted-foreground',
+            )}
+          >
+            {module.title}
+          </span>
+          {riskMode && risky.length ? (
+            <span className='truncate text-xs text-(--status-warning)'>
+              {risky
+                .map(
+                  (name) =>
+                    module.actions.find((action) => action.name === name)
+                      ?.title ?? name,
+                )
+                .join(', ')}
+            </span>
+          ) : null}
+        </span>
+        {changed ? (
+          <span className='sr-only'>{t('permissionMatrix.changed')}</span>
+        ) : null}
+        {summary.risky && !riskMode ? (
+          <span
+            className='inline-flex items-center gap-0.5 text-xs text-(--status-warning) tabular-nums'
+            title={t('permissionMatrix.overview.risky', {
+              count: summary.risky,
+            })}
+          >
+            <TriangleAlert aria-hidden className='size-3' />
+            {summary.risky}
+            <span className='sr-only'>
+              {t('permissionMatrix.overview.risky', { count: summary.risky })}
+            </span>
+          </span>
+        ) : null}
+        {summary.own ? (
+          <span
+            className='text-xs text-muted-foreground tabular-nums'
+            title={t('permissionMatrix.overview.own', { count: summary.own })}
+          >
+            +{summary.own}
+            <span className='sr-only'>
+              {t('permissionMatrix.overview.own', { count: summary.own })}
+            </span>
+          </span>
+        ) : null}
+        {module.scopes.length ? (
+          <ScopeMeter scope={access.scope} className='w-3.5' />
+        ) : null}
+      </button>
+    </li>
+  );
+});
