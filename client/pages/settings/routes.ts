@@ -66,10 +66,11 @@ const systemSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
     ],
   },
   {
-    // Application change: the template's generic Roles page is replaced by Phân quyền (docs/design/permissions.md,
-    // mục 4): a matrix of every document type per role, assignments to people, units and positions, role comparison,
-    // each person's effective permissions and the permission trail. `./roles.js` and `./role-form.js` stay in the
-    // source, unregistered: the plugin's generic editor cannot express data scopes per type or information groups.
+    // Application change: the template's generic Roles page is replaced by Vai trò (docs/design/permissions.md,
+    // mục 4, and access-redesign.md): a matrix of every document type per role, who receives it (people, units,
+    // positions), role comparison and the permission history. The id and path keep the older "permissions" name, as
+    // stored page grants name them. The template's generic Roles editor was removed: it cannot express data scopes
+    // per type or information groups.
     parent: 'settingsAccount',
     name: 'settingsPermissions',
     path: '/permissions',
@@ -101,12 +102,13 @@ const systemSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
         componentLoader: () => import('./permissions/role-dialog.js'),
       },
       {
+        // Vai trò has no Người dùng tab since 2026-11-23 (docs/design/access-redesign.md): an old link opens the
+        // person's profile at its Quyền tab. The route id and grant stay, so stored page grants still name it.
         name: 'settingsPermissionUser',
         path: 'users/:userId',
         authz: { resource: { type: 'user', id: '*' }, action: 'read' },
-        // One profile per person (UX review F5): the Users profile, opened as a drawer over Phân quyền.
-        presentation: { kind: 'drawer', title: 'userAdmin.profile.title' },
-        componentLoader: () => import('./user-admin/profile.js'),
+        componentLoader: () =>
+          import('./user-admin/permission-user-redirect.js'),
       },
     ],
   },

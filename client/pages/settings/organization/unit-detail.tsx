@@ -1,4 +1,3 @@
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArchiveIcon,
@@ -12,12 +11,11 @@ import {
   UserRoundPlusIcon,
   UsersRoundIcon,
 } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import { cn } from 'cn';
 
 import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
-import { PersonAvatar } from '#components/person-avatar';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -30,7 +28,6 @@ import {
   type DetailTab,
   totalMembers,
   unitTone,
-  type OrgPerson,
   type OrgTree,
   type OrgUnitRow,
 } from './model.js';
@@ -38,12 +35,15 @@ import type { UnitActions } from './unit-actions.js';
 import { UnitIntakeTab } from './unit-intake.js';
 import { UnitMembers } from './unit-members.js';
 import { UnitMenu } from './unit-menu.js';
-import { UnitRoles } from './unit-roles.js';
+import { Block, PersonCard } from './detail-parts.js';
+import { UnitOverviewExtras } from './unit-overview.js';
 
 /**
- * The selected unit as a page to read (Organization redo 2026-11-21, UX review F13 and F15): who leads it, how many
- * people it holds with and without its sub-units, its sub-units, its members and its roles. Editing opens the form
- * ("Edit"); a viewer who may only read sees this same page with no edit controls rather than a greyed-out form.
+ * The selected unit as a page to read (Organization redo 2026-11-21, UX review F13 and F15; access-redesign.md): who
+ * leads and dispatches it, the roles it gives, how it takes work, how many people it holds with and without its
+ * sub-units, its sub-units and its members. Positions are set in Thành viên, roles in Vai trò › Người nhận; Tổng quan
+ * only shows them. Editing opens the form ("Edit"); a viewer who may only read sees this same page with no edit
+ * controls rather than a greyed-out form.
  */
 export function UnitDetail({
   unit,
@@ -53,7 +53,6 @@ export function UnitDetail({
   onSelect,
   onBack,
   canUpdate,
-  canAssignRoles,
   actions,
   reload,
 }: {
@@ -65,8 +64,6 @@ export function UnitDetail({
   /** A phone shows the detail in place of the tree; this goes back to it. */
   readonly onBack?: () => void;
   readonly canUpdate: boolean;
-  /** "Người dùng: gán vai trò": shows the Roles tab and allows changing it (organization.md). */
-  readonly canAssignRoles: boolean;
   readonly actions: UnitActions;
   readonly reload: () => void;
 }): ReactElement {
@@ -76,7 +73,7 @@ export function UnitDetail({
   const activeChildren = children.filter((child) => child.effective);
   const total = totalMembers(tree, unit.id);
   const ancestors = ancestorsOf(tree, unit.id).reverse();
-  const tabs = DETAIL_TABS.filter((item) => item !== 'roles' || canAssignRoles);
+  const tabs = DETAIL_TABS;
   const shownTab = tabs.includes(tab) ? tab : 'overview';
 
   return (
@@ -233,7 +230,8 @@ export function UnitDetail({
                     <Button
                       variant='outline'
                       size='sm'
-                      onClick={() => actions.edit(unit.id, 'head')}
+                      // The head is set in Thành viên (access-redesign.md), not in the unit's form.
+                      onClick={() => onTab('members')}
                     >
                       {t('org.detail.pickHead')}
                     </Button>
@@ -249,6 +247,12 @@ export function UnitDetail({
               ))}
             </div>
           </Block>
+          <UnitOverviewExtras
+            key={unit.id}
+            unit={unit}
+            tone={tone}
+            onTab={onTab}
+          />
           <Block
             icon={NetworkIcon}
             tone={tone}
@@ -335,19 +339,13 @@ export function UnitDetail({
             />
           ) : null}
         </TabsContent>
-        {canAssignRoles ? (
-          <TabsContent value='roles' className='pt-4'>
-            {shownTab === 'roles' ? (
-              <UnitRoles key={unit.id} unit={unit} />
-            ) : null}
-          </TabsContent>
-        ) : null}
         <TabsContent value='work' className='pt-4'>
           {shownTab === 'work' ? (
             <UnitIntakeTab
               key={unit.id}
               unit={unit}
               canUpdate={canUpdate && unit.active}
+              onMembers={() => onTab('members')}
             />
           ) : null}
         </TabsContent>
@@ -375,73 +373,6 @@ function Figure({
       <dd className='font-heading text-xl leading-7 font-semibold tabular-nums'>
         {value}
       </dd>
-    </div>
-  );
-}
-
-/** A block of the detail: framed on all four sides, its title with a 24px tile (visual-language.md, "Thẻ khối"). */
-function Block({
-  icon,
-  tone,
-  title,
-  count,
-  action,
-  children,
-}: {
-  readonly icon: Parameters<typeof IconTile>[0]['icon'];
-  readonly tone: Parameters<typeof IconTile>[0]['tone'];
-  readonly title: string;
-  readonly count?: number;
-  readonly action?: ReactNode;
-  readonly children: ReactNode;
-}): ReactElement {
-  return (
-    <section className='flex flex-col gap-3 rounded-xl border p-3 sm:p-4'>
-      <div className='flex items-center gap-2'>
-        <IconTile icon={icon} tone={tone} size={24} />
-        <h3 className='flex-1 text-sm font-semibold'>
-          {title}
-          {count !== undefined ? (
-            <span className='ml-1.5 font-normal text-muted-foreground tabular-nums'>
-              {count}
-            </span>
-          ) : null}
-        </h3>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** A head or a deputy: avatar, name, what they are here. */
-function PersonCard({
-  person,
-  role,
-}: {
-  readonly person: OrgPerson;
-  readonly role: string;
-}): ReactElement {
-  const canReadUsers = useCan({
-    resource: { type: 'user', id: '*' },
-    action: 'read',
-  }).can;
-  return (
-    <div className='flex min-w-0 items-center gap-3 rounded-lg border p-3'>
-      <PersonAvatar id={person.id} name={person.name} size={40} decorative />
-      <span className='flex min-w-0 flex-col'>
-        {canReadUsers ? (
-          <RecordLink
-            to={`/settings/users/${encodeURIComponent(person.id)}`}
-            className='truncate'
-          >
-            {person.name}
-          </RecordLink>
-        ) : (
-          <span className='truncate font-medium'>{person.name}</span>
-        )}
-        <span className='text-xs text-muted-foreground'>{role}</span>
-      </span>
     </div>
   );
 }

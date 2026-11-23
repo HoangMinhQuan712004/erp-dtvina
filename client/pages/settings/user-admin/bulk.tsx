@@ -21,20 +21,16 @@ import {
 } from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 
 import { useUserPermission } from '../hooks.js';
+import { RolePicker } from '../permissions/role-assign.js';
+import { useUndoableChange } from '../permissions/undo-change.js';
 import { SettingsError, SettingsLoading } from '../shared.js';
 import {
   chunk,
   deletionReasonKey,
   reasonKey,
+  refusalKey,
   type DeletionRow,
 } from './model.js';
 import {
@@ -343,7 +339,12 @@ export function BulkUnitDialog({
   );
 }
 
-/** Gán vai trò and Gỡ vai trò for many people (`POST /erp/permissions/roles/:key/users`); units and positions stay. */
+/**
+ * Gán vai trò and Gỡ vai trò for many people (`POST /erp/permissions/roles/:key/users`); units and positions stay. The
+ * role is picked with the shared picker of the profile's Quyền tab and the change is saved the same way: at once, with
+ * Hoàn tác in the toast (access-redesign.md). Hoàn tác reverses only the people this change moved, read from the role's
+ * holders before it.
+ */
 export function BulkRoleDialog({
   people,
   mode,
@@ -357,42 +358,73 @@ export function BulkRoleDialog({
   const api = useApiClient();
   const toaster = useToaster();
   const roles = useRoleCatalog();
+  const change = useUndoableChange();
   const id = useId();
   const [role, setRole] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const choices = roles.options.filter((option) =>
-    mode === 'add' ? option.assignable !== false : option.removable !== false,
-  );
+  const choices = roles.options
+    .filter((option) =>
+      mode === 'add' ? option.assignable !== false : option.removable !== false,
+    )
+    .map((option) => ({
+      value: option.value,
+      label: roles.title(option.value),
+    }));
   const close = (changed: boolean) => {
     setRole(null);
     setError(undefined);
     onClose(changed);
+  };
+  const send = async (key: string, field: 'add' | 'remove', ids: string[]) => {
+    for (const part of chunk(ids, 500))
+      await api.request({
+        path: `erp/permissions/roles/${encodeURIComponent(key)}/users`,
+        method: 'POST',
+        json: { [field]: part },
+      });
   };
   const save = async () => {
     if (!role || !people) return;
     setBusy(true);
     setError(undefined);
     try {
-      for (const part of chunk(
-        people.map((person) => person.id),
-        500,
-      ))
-        await api.request({
-          path: `erp/permissions/roles/${encodeURIComponent(role)}/users`,
-          method: 'POST',
-          json: mode === 'add' ? { add: part } : { remove: part },
+      const before = await api.request<{
+        data: { users: readonly { id: string }[] };
+      }>({
+        path: `erp/permissions/roles/${encodeURIComponent(role)}/assignments`,
+      });
+      const held = new Set(before.data.users.map((user) => user.id));
+      const moved = people
+        .map((person) => person.id)
+        .filter((user) => (mode === 'add' ? !held.has(user) : held.has(user)));
+      const title = roles.title(role);
+      if (!moved.length) {
+        toaster.show({
+          type: 'success',
+          title: t('userAdmin.bulk.roleUnchanged', { role: title }),
         });
-      toaster.show({
-        type: 'success',
+        close(false);
+        return;
+      }
+      await change({
+        apply: () => send(role, mode, moved),
+        undo: () => send(role, mode === 'add' ? 'remove' : 'add', moved),
         title: t(
           mode === 'add'
             ? 'userAdmin.bulk.roleAdded'
             : 'userAdmin.bulk.roleRemoved',
-          { count: people.length, role: roles.title(role) },
+          { count: moved.length, role: title },
         ),
+        undone: t('permissionAdmin.assign.undone'),
+        onDone: () => onClose(true),
+        onUndoError: (failure) =>
+          toaster.show({
+            type: 'error',
+            title: t(refusalKey(failure) ?? 'settings.failed'),
+          }),
       });
-      close(true);
+      setRole(null);
     } catch (next) {
       setError(next);
     } finally {
@@ -436,25 +468,15 @@ export function BulkRoleDialog({
               <Label htmlFor={`${id}-role`}>
                 {t('userAdmin.columns.role')} *
               </Label>
-              <Select
-                items={choices.map((option) => ({
-                  value: option.value,
-                  label: roles.title(option.value),
-                }))}
+              <RolePicker
+                id={`${id}-role`}
+                label={t('userAdmin.columns.role')}
+                placeholder={t('userAdmin.bulk.pickRole')}
+                choices={choices}
                 value={role}
-                onValueChange={(next) => setRole(next ? String(next) : null)}
-              >
-                <SelectTrigger id={`${id}-role`} className='w-full'>
-                  <SelectValue placeholder={t('userAdmin.bulk.pickRole')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {choices.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {roles.title(option.value)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                className='sm:w-full'
+                onPick={setRole}
+              />
             </div>
           )}
           {error ? <SettingsError error={error} inline /> : null}

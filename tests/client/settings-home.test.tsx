@@ -61,7 +61,7 @@ it('groups the modules an administrator may open into categories of cards that o
   const cards = within(account).getAllByRole('link');
   expect(cards.map((card) => card.textContent)).toEqual([
     'UsersManage accounts, access and active sessions.',
-    'PermissionsRoles by job, who holds them, and what each person can really do.',
+    'RolesRoles by job, who holds them, and what each person can really do.',
   ]);
   expect(cards[0]).toHaveAttribute('href', '/main/settings/users');
   expect(cards[1]).toHaveAttribute('href', '/main/settings/permissions');
@@ -108,5 +108,5 @@ it('links the System settings breadcrumb back to the home from a module view', a
   expect(
     await within(trail).findByRole('link', { name: 'System settings' }),
   ).toHaveAttribute('href', '/main/settings');
-  expect(within(trail).getByText('Permissions')).toBeVisible();
+  expect(within(trail).getByText('Roles')).toBeVisible();
 });

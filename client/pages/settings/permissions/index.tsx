@@ -13,20 +13,14 @@ import { ShieldCheck, ShieldPlus } from 'lucide-react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { ScrollTabs } from '#components/scroll-tabs';
-import { Button } from '#components/ui/button';
 import { Tabs, TabsContent } from '#components/ui/tabs';
 
-import {
-  useRolePermission,
-  useSettingsLeave,
-  useUserPermission,
-} from '../hooks.js';
+import { useRolePermission, useSettingsLeave } from '../hooks.js';
 import { CompareTab } from './compare-tab.js';
 import { LogTab } from './log-tab.js';
 import { RolesTab } from './roles-tab.js';
-import { UsersTab } from './users-tab.js';
 
-const TABS = ['roles', 'compare', 'users', 'log'] as const;
+const TABS = ['roles', 'compare', 'log'] as const;
 type Tab = (typeof TABS)[number];
 // eslint-disable-next-line react-refresh/only-export-components -- shared with the log route check
 export const PERMISSION_LOG = { type: 'settings', id: 'erp.permissionLog' };
@@ -53,8 +47,9 @@ export interface PermissionsOutlet {
 }
 
 /**
- * System settings → Phân quyền (docs/design/permissions.md, mục 4). The route needs Roles view; Người dùng needs
- * Users view and Nhật ký đổi quyền its own permission, so those tabs appear only with them. The tab, role, sub-tab,
+ * System settings → Vai trò (docs/design/permissions.md, mục 4; access-redesign.md): tabs Vai trò, So sánh and Lịch sử
+ * quyền. The route needs Roles view; Lịch sử quyền needs its own permission, so that tab appears only with it. A
+ * person's access lives in their profile (Người dùng › hồ sơ › Quyền); an old `?tab=users` link lands on Vai trò. The tab, role, sub-tab,
  * subsystem and view live in the address, so a reload or a shared link opens the same place. Every change of the
  * address is a navigation, and the page's leave guard asks before one drops an unsaved matrix or assignment draft
  * (review response 5); a subsystem or view change keeps the draft and passes the guard.
@@ -62,11 +57,8 @@ export interface PermissionsOutlet {
 export default function PermissionsPage(): ReactElement {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const canUsers = useUserPermission('read');
   const canLog = useCan({ resource: PERMISSION_LOG, action: 'read' }).can;
-  const tabs = TABS.filter(
-    (tab) => (tab !== 'users' || canUsers) && (tab !== 'log' || canLog),
-  );
+  const tabs = TABS.filter((tab) => tab !== 'log' || canLog);
   const requested = params.get('tab');
   const tab: Tab = tabs.find((item) => item === requested) ?? 'roles';
 
@@ -143,17 +135,6 @@ export default function PermissionsPage(): ReactElement {
               }
             : undefined
         }
-        actions={
-          tab === 'users' ? (
-            <Button
-              variant='outline'
-              nativeButton={false}
-              render={<Link to='/settings/users' />}
-            >
-              {t('permissionAdmin.users.manageAccounts')}
-            </Button>
-          ) : null
-        }
       />
       <Tabs
         value={tab}
@@ -177,11 +158,6 @@ export default function PermissionsPage(): ReactElement {
         <TabsContent value='compare' className='pt-4'>
           {tab === 'compare' ? <CompareTab {...controls} /> : null}
         </TabsContent>
-        {canUsers ? (
-          <TabsContent value='users' className='pt-4'>
-            {tab === 'users' ? <UsersTab {...controls} /> : null}
-          </TabsContent>
-        ) : null}
         {canLog ? (
           <TabsContent value='log' className='pt-4'>
             {tab === 'log' ? <LogTab {...controls} /> : null}

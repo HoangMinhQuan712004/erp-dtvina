@@ -299,18 +299,14 @@ describe('audit trail', () => {
     expect(headers(table)).toContain('Module');
 
     // One at a time: a module replaces the subsystem.
-    await user.click(
-      within(editor).getByRole('option', { name: 'Permissions' }),
-    );
+    await user.click(within(editor).getByRole('option', { name: 'Roles' }));
     await waitFor(() => expect(calls.at(-1)?.module).toBe('permissions'));
     expect(calls.at(-1)?.subsystem).toBeUndefined();
     await waitFor(() => expect(headers(table)).not.toContain('Module'));
     expect(search().get('module')).toBe('permissions');
     await user.keyboard('{Escape}');
     // The condition is a chip; the button carries no count.
-    expect(chipTexts()).toEqual([
-      'Subsystem / module System settings › Permissions',
-    ]);
+    expect(chipTexts()).toEqual(['Subsystem / module System settings › Roles']);
     expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
   });
 

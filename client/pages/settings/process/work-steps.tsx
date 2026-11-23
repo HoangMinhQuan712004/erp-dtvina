@@ -1,13 +1,16 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ClipboardList, Pencil } from 'lucide-react';
 import { useId, useState, type ReactElement } from 'react';
+import { Link } from 'react-router';
 
 import {
   TARGET_RULES,
   useRefreshWork,
   workRefusal,
   type TargetRule,
+  type UnitIntake,
   type WorkStep,
 } from '#components/assignment/model';
 import { IconTile } from '#components/icon-tile';
@@ -104,6 +107,7 @@ export function WorkSteps({
                 <span className='text-sm break-words'>
                   {targetText(t, step)}
                 </span>
+                <StepIntake step={step} />
                 <span className='text-sm text-muted-foreground tabular-nums'>
                   {t('assignment.steps.deadlines', {
                     dispatch: hoursText(t, step.dispatchDueHours),
@@ -149,6 +153,54 @@ export function WorkSteps({
 }
 
 type Translate = ReturnType<typeof useTranslation>['t'];
+
+/**
+ * How the step's receiving unit takes its work (access-redesign.md, "Quy trình › Phân việc"): read from that unit's
+ * Nhận việc, with a link there, where it is set. A unit picked per document has no one answer.
+ */
+function StepIntake({
+  step,
+}: {
+  readonly step: WorkStep;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const canReadOrg = useCan({
+    resource: { type: 'settings', id: 'org.units' },
+    action: 'read',
+  }).can;
+  const fixed = step.targetRule === 'fixed' ? step.targetUnitId : null;
+  const intake = useListData<{ data: UnitIntake }>(
+    `work/units/${encodeURIComponent(fixed ?? '-')}/intake`,
+    { active: Boolean(fixed) && canReadOrg },
+  );
+  if (step.targetRule !== 'fixed')
+    return (
+      <span className='text-sm text-muted-foreground break-words'>
+        {t('assignment.steps.intakePerDocument')}
+      </span>
+    );
+  const mode = intake.data?.data.mode;
+  if (!fixed || !mode) return null;
+  return (
+    <span className='flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground'>
+      <span className='break-words'>
+        {t('assignment.steps.intakeOf', {
+          unit: step.targetUnitTitle ?? fixed,
+          mode: t(`assignment.intake.modes.${mode}.title`),
+        })}
+      </span>
+      <Link
+        to={{
+          pathname: '/settings/organization',
+          search: `?unit=${encodeURIComponent(fixed)}&tab=work`,
+        }}
+        className='inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline md:min-h-0'
+      >
+        {t('assignment.steps.openIntake')}
+      </Link>
+    </span>
+  );
+}
 
 function hoursText(t: Translate, hours: number | null): string {
   return hours

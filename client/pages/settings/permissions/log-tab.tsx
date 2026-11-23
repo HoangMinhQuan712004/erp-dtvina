@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMemo, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 
 import { usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
@@ -13,42 +13,24 @@ import {
 } from '#components/ui/select';
 
 import { dayBoundary } from '../audit/model.js';
-import {
-  useAdminItems,
-  useAdminLabel,
-  useCatalog,
-  useRoles,
-  useTitle,
-} from './data.js';
+import { useRoles, useTitle } from './data.js';
 import type { PageControls } from './index.js';
-import { TrailList } from './trail.js';
+import { PermissionHistory } from './trail.js';
 
 /**
- * Nhật ký đổi quyền (permissions.md, mục 7): every role change, assignment and organisation change that moves
+ * Lịch sử quyền, the page's own tab (permissions.md, mục 7; access-redesign.md): every role change, assignment and organisation change that moves
  * permissions, newest first. Filters live in the address (`logRole`, `from`, `to`) like the audit page's; dates use
  * the shared `DateRangeField`, the advanced filter's range panel.
  */
 export function LogTab({ params, safeGo }: PageControls): ReactElement {
   const { t } = useTranslation();
-  // Administration grants (the user accounts item among them) read by their titles, as in a role's own history.
-  const adminLabel = useAdminLabel(useAdminItems().items);
   const title = useTitle();
   const roles = useRoles();
-  const catalog = useCatalog();
   const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
   const role = params.get('logRole') ?? '';
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
   const filtered = Boolean(role || from || to);
-  const typeTitle = useMemo(() => {
-    const types = new Map(
-      (catalog.data?.data.types ?? []).map((type) => [type.key, type.title]),
-    );
-    return (key: string) => {
-      const value = types.get(key);
-      return value ? t(value, { defaultValue: value }) : key;
-    };
-  }, [catalog.data, t]);
   const items = [
     { value: 'all', label: t('permissionAdmin.trail.anyRole') },
     ...(roles.data?.data ?? []).map((item) => ({
@@ -109,14 +91,12 @@ export function LogTab({ params, safeGo }: PageControls): ReactElement {
           </Button>
         ) : null}
       </div>
-      <TrailList
+      <PermissionHistory
         query={{
           role: role || undefined,
           from: dayBoundary(from, false),
           to: dayBoundary(to, true),
         }}
-        typeTitle={typeTitle}
-        adminLabel={adminLabel}
         emptyMessage={filtered ? t('permissionAdmin.trail.noMatch') : undefined}
       />
     </div>

@@ -1,21 +1,20 @@
 /** System settings → Permissions (docs/design/permissions.md, sections 4, 7, 8). Spread into `permissionAdmin`. */
 const permissionAdmin = {
-  title: 'Permissions',
+  title: 'Roles',
   description:
     'Roles by job, who holds them, and what each person can really do.',
   tabs: {
     roles: 'Roles',
-    compare: 'Compare roles',
-    users: 'Users',
-    log: 'Permission log',
+    compare: 'Compare',
+    log: 'Permission history',
   },
   settings: {
-    log: 'Permission log',
+    log: 'Permission history',
     actions: { read: 'View' },
   },
   // The role list's Filter menu (docs/design/table.md, "Lọc nâng cao"), once presets.
   filters: {
-    holders: 'People holding it',
+    holders: 'Recipients',
     privileged: 'Full access',
   },
   deleteRole: {
@@ -35,9 +34,11 @@ const permissionAdmin = {
     removeAll: 'Remove all and delete',
   },
   role: {
-    privileged: 'Full access',
+    privileged: 'Full system access',
     privilegedHint:
-      'Holders pass every permission check; the matrix does not apply to them.',
+      'Skips every permission check. Only a system administrator assigns it.',
+    privilegedAssign:
+      'Only a system administrator assigns a role with full system access. You can see who receives it.',
     listLabel: 'Roles',
     search: 'Search roles',
     holders_one: '{{count}} assignment',
@@ -47,9 +48,9 @@ const permissionAdmin = {
     permissionCount_one: '{{count}} permission',
     permissionCount_other: '{{count}} permissions',
     allPermissions: 'Every permission',
-    holdersOf: 'Holders of {{name}}',
-    peopleCount_one: '{{count}} holder',
-    peopleCount_other: '{{count}} holders',
+    holdersOf: 'Recipients of {{name}}',
+    peopleCount_one: '{{count}} recipient',
+    peopleCount_other: '{{count}} recipients',
     noMatch: 'No role matches.',
     filteredEmpty: 'No role matches the filters in use.',
     select: 'Role',
@@ -66,17 +67,18 @@ const permissionAdmin = {
       'Still assigned {{count}} times. Remove every assignment first.',
     deleteTitle: 'Delete role {{name}}?',
     deleteDescription:
-      'This cannot be undone. The permission log keeps the changes made to this role.',
+      'This cannot be undone. The permission history keeps the changes made to this role.',
     deleted: 'Role deleted.',
     protected: 'This role is managed by the system and is read-only.',
-    unrestricted: 'Unrestricted: holders skip every permission check.',
+    unrestricted:
+      'Full system access: recipients skip every permission check; the matrix does not apply to them.',
     readOnly: 'You can only view roles.',
     emptyTitle: 'No roles yet',
     emptyDescription: 'Create the first role for one job in the company.',
     sub: {
       permissions: 'Permissions',
-      assignees: 'Assigned to',
-      history: 'History',
+      assignees: 'Recipients',
+      history: 'Permission history',
     },
     dialog: {
       tone: 'Colour',
@@ -113,7 +115,10 @@ const permissionAdmin = {
       'Personal: documents the viewer created or owns, with every document straight above and below them in the chain.',
     scopeHelpExample:
       'Example: Lan creates A-001, Hùng creates B-12 from A-001. With Personal, Lan sees B-12 and Hùng sees A-001: they share one chain.',
-    search: 'Search modules',
+    search: 'Search types',
+    typeColumn: 'Document type',
+    catalogColumn: 'Catalog',
+    groupNeedsView: 'Needs View',
     viewMode: 'View',
     compact: 'Compact',
     perAction: 'Per action',
@@ -122,7 +127,7 @@ const permissionAdmin = {
     module: 'Module',
     access: 'Access',
     scope: 'Scope',
-    groups: 'Can also see',
+    groups: 'Information groups',
     level: {
       none: 'None',
       view: 'View only',
@@ -145,8 +150,8 @@ const permissionAdmin = {
     targetAll: 'every visible row',
     noTypes: 'No document types yet',
     noTypesDescription:
-      'Each subsystem adds its document types and catalogs when it is built. Administration already works.',
-    noMatch: 'No module matches.',
+      'Permissions per document type and catalog will show here once there are some. Administration already works.',
+    noMatch: 'No type matches.',
     adminItem: 'Administration item',
     adminActions: 'Allowed',
     noAdmin: 'No administration items.',
@@ -166,7 +171,7 @@ const permissionAdmin = {
     changed: 'Changed, not saved',
   },
   assignees: {
-    users: 'Assigned directly',
+    users: 'People',
     addUsers: 'Add people',
     remove: 'Remove {{name}}',
     noUsers: 'Not assigned to anyone directly.',
@@ -178,26 +183,39 @@ const permissionAdmin = {
     noUnits: 'Not assigned to any unit.',
     unitDisabled: 'Off',
     positions: 'By position',
-    heads: 'Assign to every unit head',
-    deputies: 'Assign to every unit deputy',
-    everyone:
-      'This role is assigned to everyone by default. Only root administration can change that.',
-    save: 'Save assignments',
-    saved: 'Assignments saved.',
+    heads: 'Every unit head',
+    deputies: 'Every unit deputy',
+    headsShort: 'every unit head',
+    deputiesShort: 'every unit deputy',
+    everyoneTitle: 'Everyone signed in',
+    everyoneOn: 'On',
+    everyoneOff: 'Off',
+    everyoneOnlyAdmin: 'Only a system administrator can change this.',
     recipients: 'Who receives the role',
-    recipientCount: '{{count}} people receive this role',
+    recipientCount: 'Who actually receives it: {{count}} people',
     recipientsCapped: 'Showing {{shown}} of {{count}} people.',
     noRecipients: 'Nobody receives this role yet.',
     readOnly: 'You can view but not assign roles.',
     person: 'Person',
     source: 'Received through',
   },
+  // Shared assignment parts (access-redesign.md): saved at once, Undo in the toast.
+  assign: {
+    undo: 'Undo',
+    undone: 'Undone',
+    remove: 'Remove {{name}}',
+    addRole: 'Add a role',
+    added: 'Gave {{role}} to {{name}}',
+    addUndone: 'Took {{role}} back from {{name}}',
+    removed: 'Took {{role}} from {{name}}',
+    removeUndone: 'Gave {{role}} back to {{name}}',
+  },
   via: {
     direct: 'Directly',
     unit: 'Through unit {{unit}}',
     head: 'As a unit head',
     deputy: 'As a unit deputy',
-    everyone: 'Default for everyone',
+    everyone: 'Everyone',
   },
   trail: {
     rolesAdded: 'Roles added: {{roles}}',

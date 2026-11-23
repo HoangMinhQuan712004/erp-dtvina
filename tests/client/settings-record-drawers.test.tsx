@@ -169,10 +169,17 @@ describe('the routes of the record drawers', () => {
     expect(routeNamed(processRoutes, 'processDefinition')).not.toHaveProperty(
       'breadcrumb',
     );
-    for (const name of ['settingsUser', 'settingsPermissionUser'])
-      expect(routeNamed(settingsRoutes, name)).toMatchObject({
-        presentation: { kind: 'drawer' },
-      });
+    expect(routeNamed(settingsRoutes, 'settingsUser')).toMatchObject({
+      presentation: { kind: 'drawer' },
+    });
+    // The old person page of Phân quyền is now a redirect to the profile's Access tab, keeping its id and permission.
+    expect(routeNamed(settingsRoutes, 'settingsPermissionUser')).toMatchObject({
+      path: 'users/:userId',
+      authz: { resource: { type: 'user', id: '*' }, action: 'read' },
+    });
+    expect(
+      routeNamed(settingsRoutes, 'settingsPermissionUser'),
+    ).not.toHaveProperty('presentation');
   });
 });
 

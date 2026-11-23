@@ -38,12 +38,8 @@ import { Tabs, TabsContent } from '#components/ui/tabs';
 import { useAncestorSearch } from '../../../routing/route-context.js';
 import { useSettingsData, useUserPermission } from '../hooks.js';
 import { AccessPanel, SignIns } from '../permissions/person-access.js';
-import { TrailList } from '../permissions/trail.js';
-import {
-  useAdminItems,
-  useAdminLabel,
-  useRoleTone,
-} from '../permissions/data.js';
+import { PermissionHistory } from '../permissions/trail.js';
+import { useRoleTone } from '../permissions/data.js';
 import { ConfirmAction, SettingsError, SettingsLoading } from '../shared.js';
 import { DeleteUsersDialog } from './bulk.js';
 import { AccountTab } from './account-tab.js';
@@ -63,11 +59,11 @@ import {
 } from './parts.js';
 import { useRoleCatalog, useSelfId, useUnitTone } from './hooks.js';
 import { ResetPasswordDialog } from './password.js';
-import { RolesEditor } from './roles-editor.js';
 import { SessionsTab } from './sessions-tab.js';
 import { UnitsTab } from './units-tab.js';
 
-const TABS = ['account', 'units', 'access', 'sessions', 'history'] as const;
+// The order of access-redesign.md, "Hồ sơ": Tài khoản, Quyền, Đơn vị, Phiên và đăng nhập, Lịch sử.
+const TABS = ['account', 'access', 'units', 'sessions', 'history'] as const;
 type Tab = (typeof TABS)[number];
 
 function Fact({
@@ -88,10 +84,11 @@ function Fact({
 }
 
 /**
- * One profile per person (UX review F5, design.md §3.2), reached from Người dùng and from Phân quyền › Người dùng: the
- * header names the person and holds the account actions, a row of facts answers "who is this" at a glance, and five
- * tabs (in the URL as `userTab`) hold the account, units, roles and effective access, sessions and history. Tabs the
- * viewer may not read are left out.
+ * One profile per person (UX review F5, design.md §3.2; access-redesign.md, "Hồ sơ"), reached from Người dùng, from
+ * a link elsewhere and from the old Phân quyền › Người dùng address (redirected to `?userTab=access`): the header names
+ * the person and holds the account actions, a row of facts answers "who is this" at a glance, and five tabs (in the URL
+ * as `userTab`) hold the account, roles and effective access, units, sessions and history. Tabs the viewer may not read
+ * are left out.
  *
  * Application change (docs/design/drawer.md, "Mở bản ghi bằng ngăn ở các module", 2026-11-22): the profile opens in the
  * right-hand drawer over the list it came from, at the same address as the child page it was. It is wider by default
@@ -108,7 +105,6 @@ export default function UserProfile(): ReactElement {
   const self = useSelfId() === userId;
   const owner = useResolvedPath('..').pathname;
   const detail = useResolvedPath('.').pathname;
-  const fromPermissions = /\/permissions\/?$/u.test(owner);
   const ownerSearch = useAncestorSearch(owner, USER_LIST_KEYS);
   const detailSearch = useAncestorSearch(detail, USER_LIST_KEYS);
 
@@ -129,15 +125,10 @@ export default function UserProfile(): ReactElement {
   const roles = useRoleCatalog();
   const unitTone = useUnitTone();
   const roleToneOf = useRoleTone();
-  const admin = useAdminItems();
-  const adminLabel = useAdminLabel(admin.items);
 
   const listLevel = {
-    label: fromPermissions ? t('permissionAdmin.title') : t('settings.users'),
-    to: {
-      pathname: owner,
-      search: fromPermissions ? '?tab=users' : ownerSearch,
-    },
+    label: t('settings.users'),
+    to: { pathname: owner, search: ownerSearch },
   };
   const recordLevel = {
     label: user?.name ?? t('userAdmin.profile.title'),
@@ -409,17 +400,22 @@ export default function UserProfile(): ReactElement {
           </TabsContent>
           {canOrg ? (
             <TabsContent value='units' className='pt-4'>
-              <UnitsTab userId={user.id} onSaved={reload} />
+              <UnitsTab
+                userId={user.id}
+                userName={user.name}
+                onSaved={reload}
+              />
             </TabsContent>
           ) : null}
           {canAccess || canAssign ? (
             <TabsContent value='access' className='flex flex-col gap-6 pt-4'>
               {tab === 'access' ? (
                 <>
-                  <RolesEditor user={user} onSaved={reload} />
-                  {canAccess ? (
-                    <AccessPanel key={user.updatedAt} userId={user.id} />
-                  ) : null}
+                  <AccessPanel
+                    user={user}
+                    canRead={canAccess}
+                    onSaved={reload}
+                  />
                 </>
               ) : null}
             </TabsContent>
@@ -437,10 +433,7 @@ export default function UserProfile(): ReactElement {
                     <h2 className='text-sm font-semibold'>
                       {t('userAdmin.profile.permissionHistory')}
                     </h2>
-                    <TrailList
-                      query={{ userId: user.id }}
-                      adminLabel={adminLabel}
-                    />
+                    <PermissionHistory query={{ userId: user.id }} />
                   </section>
                 ) : null}
                 {canAudit ? <SignIns userId={user.id} /> : null}

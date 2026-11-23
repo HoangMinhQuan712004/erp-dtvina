@@ -34,16 +34,20 @@ import { UserPicker } from './user-picker.js';
 
 /**
  * Tab "Nhận việc" of a unit (assignment.md, "Cài đặt hệ thống → Tổ chức"): how the work sent to the unit is taken,
- * its dispatchers besides the head and deputies, the person of Giao thẳng, and the rule and people of Chia tự động.
+ * the person of Giao thẳng, and the rule and people of Chia tự động. Its dispatchers (head, deputies and the people
+ * added) are shown only: they are set in Thành viên (access-redesign.md).
  * Reads `GET /api/work/units/:unitId/intake` (`settings:org.units` read); saves with `PUT` (update). A change applies to
  * work arriving after it; what already waits stays where it is.
  */
 export function UnitIntakeTab({
   unit,
   canUpdate,
+  onMembers,
 }: {
   readonly unit: OrgUnitRow;
   readonly canUpdate: boolean;
+  /** Opens Thành viên, where dispatchers are set. */
+  readonly onMembers?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const intake = useListData<{ data: UnitIntake }>(
@@ -80,6 +84,7 @@ export function UnitIntakeTab({
       unitId={unit.id}
       intake={data}
       canUpdate={canUpdate}
+      onMembers={onMembers}
       onSaved={intake.reload}
     />
   );
@@ -89,11 +94,13 @@ function IntakeForm({
   unitId,
   intake,
   canUpdate,
+  onMembers,
   onSaved,
 }: {
   readonly unitId: string;
   readonly intake: UnitIntake;
   readonly canUpdate: boolean;
+  readonly onMembers?: () => void;
   readonly onSaved: () => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -106,9 +113,8 @@ function IntakeForm({
   const [autoMode, setAutoMode] = useState<AutoMode>(
     intake.autoMode ?? 'roundRobin',
   );
-  const [extra, setExtra] = useState<readonly PersonRef[]>(
-    intake.dispatchers.filter((person) => !person.default),
-  );
+  // Dispatchers are set in Thành viên (access-redesign.md); saving here keeps them as they are.
+  const extra = intake.dispatchers.filter((person) => !person.default);
   const [auto, setAuto] = useState<readonly string[]>(
     intake.autoAssignees.map((person) => person.id),
   );
@@ -363,11 +369,11 @@ function IntakeForm({
         title={t('assignment.intake.dispatchers')}
       >
         <p className='text-sm text-muted-foreground'>
-          {t('assignment.intake.dispatchersHint')}
+          {t('assignment.intake.dispatchersReadOnly')}
         </p>
-        {fixed.length ? (
+        {fixed.length || extra.length ? (
           <ul className='flex flex-wrap gap-2'>
-            {fixed.map((person) => (
+            {[...fixed, ...extra].map((person) => (
               <li
                 key={person.id}
                 className='flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-1.5'
@@ -381,7 +387,9 @@ function IntakeForm({
                 <span className='grid min-w-0'>
                   <span className='text-sm break-words'>{person.name}</span>
                   <span className='text-xs text-muted-foreground'>
-                    {t('assignment.intake.defaultDispatcher')}
+                    {person.default
+                      ? t('assignment.intake.defaultDispatcher')
+                      : t('assignment.intake.addedDispatcher')}
                   </span>
                 </span>
               </li>
@@ -392,21 +400,17 @@ function IntakeForm({
             {t('assignment.intake.noLeader')}
           </p>
         )}
-        <div className='grid gap-1.5'>
-          <Label htmlFor={`${id}-dispatchers`}>
-            {t('assignment.intake.extraDispatchers')}
-          </Label>
-          <UserPicker
-            id={`${id}-dispatchers`}
-            label={t('assignment.intake.extraDispatchers')}
-            multiple
-            value={extra}
-            exclude={fixed.map((person) => person.id)}
-            onChange={setExtra}
-            disabled={!canUpdate}
-            placeholder={t('assignment.intake.noExtra')}
-          />
-        </div>
+        {onMembers ? (
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            className='self-start pointer-coarse:min-h-11'
+            onClick={onMembers}
+          >
+            {t('org.overview.editInMembers')}
+          </Button>
+        ) : null}
       </Section>
       {canUpdate ? (
         <div className='flex flex-wrap items-center gap-3'>

@@ -246,7 +246,7 @@ const zhCN: AppResource = {
     modules: {
       accounts: '账号和登录',
       users: '用户',
-      permissions: '权限',
+      permissions: '角色',
       organization: '组织',
       audit: '审计日志',
       numbering: '单据编号',
@@ -524,7 +524,7 @@ const zhCN: AppResource = {
         data: '新建、编辑、删除记录，状态变化和审批',
         export: '导出、打印、下载附件和已记录的查看',
         security: '登录、退出、密码、API key 和被拒绝的访问',
-        admin: '权限、组织、用户、流程、编号和其他设置',
+        admin: '角色、组织、用户、流程、编号和其他设置',
       },
       description:
         '每组日志保留多久。系统每天分批删除过期的行，每次删除也会被记录。',
@@ -661,7 +661,6 @@ const zhCN: AppResource = {
     tabs: {
       overview: '概览',
       members: '成员',
-      roles: '角色',
       work: '接收工作',
     },
     tree: {
@@ -886,27 +885,6 @@ const zhCN: AppResource = {
       emptyDescription: '在上方添加人员。一个人可以属于多个部门。',
       emptyReadOnly: '没有人直接属于该部门。',
     },
-    roles: {
-      description:
-        '在此分配的角色会到达 {{name}} 及其下级部门的每位成员。按岗位的角色仍分配给个人。',
-      adminNote:
-        '此处不提供拥有全部权限的角色：它们只能在权限管理中逐个分配给人员。',
-      pick: '选择角色',
-      assign: '分配给部门',
-      assigned: '已分配角色',
-      role: '角色',
-      source: '来源',
-      direct: '分配给本部门',
-      default: '所有人的默认角色',
-      whoHolds: '谁持有此角色',
-      noneTitle: '没有部门角色',
-      none: '该部门尚未分配角色。',
-      revoke: '收回',
-      revoked: '已收回角色',
-      revokeTitle: '收回 {{role}}？',
-      revokeDescription:
-        '{{name}} 及其下级部门的成员将失去此角色，除非他们从其他来源获得。',
-    },
     picker: {
       none: '未选择',
       search: '按姓名或邮箱搜索',
@@ -917,7 +895,7 @@ const zhCN: AppResource = {
     user: {
       section: '部门',
       none: '不属于任何部门。',
-      position: '职务',
+      position: '职位',
       positions: { head: '负责人', deputy: '副职', staff: '员工' },
       units: '所属',
       primary: '主',
@@ -957,6 +935,56 @@ const zhCN: AppResource = {
       archived: '已归档',
       hasHead: '有负责人',
       empty: '空部门',
+    },
+    // Positions in a unit and the shared membership editor (access-redesign.md, "Tab Thành viên").
+    positions: {
+      column: '职位',
+      names: {
+        head: '负责人',
+        deputy: '副职',
+        dispatcher: '调度',
+        member: '成员',
+      },
+      notMember: '不是成员',
+      makeHead: '设为负责人',
+      addDeputy: '添加为副职',
+      addDispatcher: '添加为调度人',
+      drop: '取消职位：{{position}}',
+      headSet: '{{name}} 已成为 {{unit}} 的负责人',
+      deputyAdded: '{{name}} 已成为 {{unit}} 的副职',
+      dispatcherAdded: '{{name}} 已成为 {{unit}} 的调度人',
+      dropped: '已取消 {{name}} 的职位：{{position}}',
+      replaceHeadTitle: '更换 {{unit}} 的负责人？',
+      replaceHeadDescription:
+        '{{name}} 将接替 {{old}} 担任负责人。{{old}} 如是成员则仍是成员。',
+    },
+    membership: {
+      added: '已将 {{name}} 加入 {{unit}}',
+      addUndone: '已将 {{name}} 移出 {{unit}}',
+      primarySet: '{{unit}} 已成为 {{name}} 的主部门',
+      titleSaved: '已保存 {{name}} 的职称',
+      titleHint: '在 {{unit}} 的职称，仅用于显示。留空即删除。',
+      leave: '移出部门',
+      leaveTitle: '将 {{name}} 移出 {{unit}}？',
+      leaveDescription:
+        '此人将失去通过此部门获得的角色，除非仍可从其他途径获得。点通知中的撤销可恢复。',
+      removed: '已将 {{name}} 移出 {{unit}}',
+      removedMany_one: '已将 {{count}} 人移出部门',
+      removedMany_other: '已将 {{count}} 人移出部门',
+      undone: '已撤销',
+    },
+    overview: {
+      dispatchers: '添加的调度人',
+      dispatchersHint:
+        '负责人和副职默认调度。这里添加的人也接收并分派发往本部门的工作。',
+      editInMembers: '在成员中修改',
+      roles: '通过本部门获得的角色',
+      rolesHint:
+        '本部门及下级部门的所有成员都获得这些角色。在 角色 › 获得者 中分配。',
+      noRoles: '本部门尚未分配任何角色。',
+      openRole: '打开 {{role}} 的获得者',
+      intake: '接收工作的方式',
+      openIntake: '查看工作接收',
     },
   },
   // 共用的部门选择器（client/components/org-unit-picker.tsx），用于组织页面和用户表单。
@@ -2052,6 +2080,9 @@ const zhCN: AppResource = {
       laterOnly: '更改适用于保存后生成的工作；已生成的工作保留原设置。',
       save: '保存',
       saved: '已保存分派步骤。',
+      intakePerDocument: '接收方式取决于每张单据的部门。',
+      intakeOf: '{{unit}} 按 {{mode}} 接收工作。',
+      openIntake: '查看工作接收',
     },
     intake: {
       mode: '接收方式',
@@ -2109,6 +2140,9 @@ const zhCN: AppResource = {
       saved: '已保存接收方式。',
       laterOnly: '适用于保存后到达的工作。',
       failed: '无法加载部门的接收方式。',
+      dispatchersReadOnly:
+        '负责人、副职和在成员中添加的人一起接收并分派发往本部门的工作。',
+      addedDispatcher: '已添加',
     },
     errors: {
       ITEM_NOT_FOUND: '这项工作不属于你，或已不存在。',
@@ -2198,7 +2232,7 @@ const zhCN: AppResource = {
     figures: {
       users_one: '{{total}} 名用户',
       users_other: '{{total}} 名用户',
-      usersLocked: '{{total}} 名已锁定',
+      usersLocked: '{{total}} 名已停用',
       roles_one: '{{total}} 个角色',
       roles_other: '{{total}} 个角色',
       rolesUnassigned: '{{total}} 个未分配',
@@ -2223,9 +2257,9 @@ const zhCN: AppResource = {
       todoHint: '等待你处理的请求',
       todoNone: '没有等待你处理的事项',
       users: '用户',
-      usersLocked_one: '{{total}} 个账号已锁定',
-      usersLocked_other: '{{total}} 个账号已锁定',
-      usersNoneLocked: '没有被锁定的账号',
+      usersLocked_one: '{{total}} 个账号已停用',
+      usersLocked_other: '{{total}} 个账号已停用',
+      usersNoneLocked: '没有已停用的账号',
       units: '单位',
       unitsWithoutHead_one: '{{total}} 个单位没有负责人',
       unitsWithoutHead_other: '{{total}} 个单位没有负责人',
@@ -2524,13 +2558,6 @@ const zhCN: AppResource = {
     passwordRule: '{{min}} 到 {{max}} 个字符。',
     usernameRule:
       '3 到 30 个字符：不带重音的字母、数字、下划线（_）和点（.）。',
-    roles: {
-      save: '保存角色',
-      saved: '已保存 {{name}} 的角色',
-      undo: '撤销',
-      restored: '已恢复 {{name}} 原来的角色',
-      hint: '通过部门或职位获得的角色列在下方，需在分配处修改。',
-    },
     you: '（你）',
     never: '从未登录',
     unknown: '未知',
@@ -2639,6 +2666,7 @@ const zhCN: AppResource = {
       roleAdded_other: '已为 {{count}} 人分配 {{role}}',
       roleRemoved_one: '已移除 {{count}} 人的 {{role}}',
       roleRemoved_other: '已移除 {{count}} 人的 {{role}}',
+      roleUnchanged: '没有变化：所选的人与 {{role}} 的关系已是如此。',
     },
     delete: {
       title_one: '删除 {{count}} 个账号？',
@@ -2707,9 +2735,11 @@ const zhCN: AppResource = {
       emptyTitle: '未加入任何部门',
       emptyHint: '在下方添加部门。第一个部门将成为主部门。',
       emptyReadOnly: '部门由组织管理员设置。',
-      headHint: '负责人和副职在组织页面的部门中设置。',
+      headHint: '负责人、副职和调度人在组织页面部门的成员中设置。',
       primaryChange: '主部门将从 {{from}} 改为 {{to}}。',
       saved: '已保存部门',
+      listLabel: '此人的部门',
+      editInOrg: '在组织中修改',
     },
     sessions: {
       count_one: '当前在 {{count}} 台设备上登录。',
@@ -2727,12 +2757,12 @@ const zhCN: AppResource = {
       missingHint: '账号可能已被删除。列表中显示现有账号。',
       backToList: '返回{{list}}',
       selfNote: '这是你自己的账号：不能在这里停用或删除。',
-      permissionHistory: '权限变更',
+      permissionHistory: '权限历史',
       tabs: {
         label: '资料分区',
         account: '账号',
         units: '部门',
-        access: '角色与实际权限',
+        access: '权限',
         sessions: '会话与登录',
         history: '历史',
       },

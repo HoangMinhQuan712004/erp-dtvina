@@ -256,7 +256,10 @@ export function GroupsCell({
   readonly cycle: (access: TypeAccess, group: string) => TypeAccess;
 }): ReactElement | null {
   const { t } = useTranslation();
-  if (!type.groups.length || !access.actions.includes('view')) return null;
+  if (!type.groups.length) return null;
+  // Without Xem the chips stay, dimmed, and say why they cannot change (access-redesign.md, "Tab Quyền").
+  const needsView = !access.actions.includes('view');
+  const needsViewText = t('permissionAdmin.matrix.groupNeedsView');
   return (
     <div className='flex flex-wrap gap-1'>
       {type.groups.map((group) => {
@@ -266,6 +269,19 @@ export function GroupsCell({
         const Icon = GROUP_ICON[level];
         const groupTitle = t(group.title, { defaultValue: group.title });
         const levelTitle = t(`docs.groupLevels.${level}`);
+        if (needsView)
+          // A disabled button gets no hover title, so the dimmed chip is a span that carries "Cần quyền Xem".
+          return (
+            <span
+              key={group.key}
+              title={needsViewText}
+              aria-label={`${groupTitle}: ${needsViewText}`}
+              className='inline-flex h-6 items-center gap-1 rounded-[min(var(--radius-md),10px)] border border-dashed px-2 text-xs text-muted-foreground opacity-60'
+            >
+              <EyeOff aria-hidden className='size-3' />
+              {groupTitle}
+            </span>
+          );
         return (
           <Button
             key={group.key}
@@ -287,6 +303,12 @@ export function GroupsCell({
           </Button>
         );
       })}
+      {needsView ? (
+        // A finger cannot hover: the reason is written out on touch screens.
+        <span className='hidden text-xs text-muted-foreground pointer-coarse:inline'>
+          {needsViewText}
+        </span>
+      ) : null}
     </div>
   );
 }

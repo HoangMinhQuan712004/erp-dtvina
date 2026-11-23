@@ -10,6 +10,8 @@ import { Label } from '#components/ui/label';
 
 import { useSettingsData } from '../hooks.js';
 import { SettingsError, SettingsLoading } from '../shared.js';
+import { PersonRoles } from '../user-admin/person-roles.js';
+import type { ErpUser } from '../user-admin/model.js';
 import {
   queryOf,
   useAdminItems,
@@ -17,7 +19,6 @@ import {
   useCatalog,
   useTitle,
 } from './data.js';
-import { useViaLabel } from './data.js';
 import { useActionLabel } from './data.js';
 import {
   SCOPE_LABEL,
@@ -86,23 +87,39 @@ interface DocumentCheck {
 }
 
 /**
- * One person's access (permissions.md, mục 4 "Người dùng"), the "Vai trò và quyền" tab of the user profile: roles with
- * how each is held, what they add up to per document type and per administration item (named, never by resource id),
- * and a check of one document. Units, sign-ins and history have their own tabs in the profile.
+ * The profile's Quyền tab (access-redesign.md, "Hồ sơ"): Vai trò đang có (direct roles changed in place, every other
+ * way of holding shown with a link), then Quyền thực tế per document type and administration item (named, never by
+ * resource id), then Kiểm tra một chứng từ. Without Roles view only the direct roles show.
  */
 export function AccessPanel({
-  userId,
+  user,
+  canRead,
+  onSaved,
 }: {
-  readonly userId: string;
+  readonly user: ErpUser;
+  /** Roles view: the effective permissions and the check need it. */
+  readonly canRead: boolean;
+  readonly onSaved: () => void;
 }): ReactElement {
   const effective = useSettingsData<{ data: Effective }>(
-    `erp/permissions/users/${encodeURIComponent(userId)}/effective`,
+    `erp/permissions/users/${encodeURIComponent(user.id)}/effective`,
+    { active: canRead },
   );
   const person = effective.data?.data;
+  const changed = () => {
+    onSaved();
+    if (canRead) effective.reload();
+  };
+  if (!canRead) return <PersonRoles user={user} onSaved={changed} />;
   if (effective.error)
     return <SettingsError error={effective.error} retry={effective.reload} />;
   if (!person) return <SettingsLoading />;
-  return <PersonAccess person={person} />;
+  return (
+    <div className='flex flex-col gap-6'>
+      <PersonRoles user={user} held={person.roles} onSaved={changed} />
+      <PersonAccess person={person} />
+    </div>
+  );
 }
 
 function Section({
@@ -127,7 +144,6 @@ function PersonAccess({
 }): ReactElement {
   const { t } = useTranslation();
   const title = useTitle();
-  const viaLabel = useViaLabel();
   const action = useActionLabel();
   const catalog = useCatalog();
   const admin = useAdminItems();
@@ -158,30 +174,6 @@ function PersonAccess({
           </AlertDescription>
         </Alert>
       ) : null}
-      <Section title={t('permissionAdmin.users.sheet.roles')}>
-        {person.roles.length ? (
-          <ul className='flex flex-col gap-2'>
-            {person.roles.map((role) => (
-              <li key={role.key} className='flex flex-col gap-0.5 text-sm'>
-                <span className='font-medium'>
-                  {title(role.title, role.key)}
-                </span>
-                <span className='text-muted-foreground'>
-                  {role.via.map(viaLabel).join(', ')}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className='text-sm text-muted-foreground'>
-            {t('permissionAdmin.users.noRoles')}
-          </p>
-        )}
-        <p className='text-xs text-muted-foreground'>
-          {t('permissionAdmin.users.sheet.sum')}
-        </p>
-      </Section>
-
       <Section title={t('permissionAdmin.users.sheet.effective')}>
         {person.documents.length ? (
           <ul className='flex flex-col divide-y rounded-lg border'>

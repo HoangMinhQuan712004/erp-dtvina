@@ -256,7 +256,7 @@ const enUS = {
     modules: {
       accounts: 'Accounts and sign-in',
       users: 'Users',
-      permissions: 'Permissions',
+      permissions: 'Roles',
       organization: 'Organization',
       audit: 'Audit',
       numbering: 'Document numbering',
@@ -537,7 +537,7 @@ const enUS = {
         export: 'Exports, prints, downloaded attachments and recorded views',
         security: 'Sign-ins, sign-outs, passwords, API keys and refused access',
         admin:
-          'Permissions, organisation, users, processes, numbering and other settings',
+          'Roles, organisation, users, processes, numbering and other settings',
       },
       description:
         'How long each group of the audit trail is kept. Expired rows are deleted every day, in small batches, and each deletion is recorded.',
@@ -687,7 +687,6 @@ const enUS = {
     tabs: {
       overview: 'Overview',
       members: 'Members',
-      roles: 'Roles',
       work: 'Work intake',
     },
     tree: {
@@ -919,27 +918,6 @@ const enUS = {
         'Add people above. A person can belong to several units.',
       emptyReadOnly: 'Nobody belongs to this unit directly.',
     },
-    roles: {
-      description:
-        'Roles assigned here reach every member of {{name}} and of the units below it. Roles for a job are still assigned to each person.',
-      adminNote:
-        'Roles with full access are not offered here: they are given to people one by one in Permission management.',
-      pick: 'Choose a role',
-      assign: 'Assign to unit',
-      assigned: 'Role assigned',
-      role: 'Role',
-      source: 'Source',
-      direct: 'Assigned to this unit',
-      default: 'Default for everyone',
-      whoHolds: 'Who holds this role',
-      noneTitle: 'No unit roles',
-      none: 'No role is assigned to this unit.',
-      revoke: 'Revoke',
-      revoked: 'Role revoked',
-      revokeTitle: 'Revoke {{role}}?',
-      revokeDescription:
-        'Members of {{name}} and the units below it lose this role unless they receive it elsewhere.',
-    },
     picker: {
       none: 'None selected',
       search: 'Search by name or email',
@@ -993,6 +971,57 @@ const enUS = {
       archived: 'Archived',
       hasHead: 'Has a head',
       empty: 'Empty unit',
+    },
+    // Positions in a unit and the shared membership editor (access-redesign.md, "Tab Thành viên").
+    positions: {
+      column: 'Position',
+      names: {
+        head: 'Head',
+        deputy: 'Deputy',
+        dispatcher: 'Dispatcher',
+        member: 'Member',
+      },
+      notMember: 'not a member',
+      makeHead: 'Make head',
+      addDeputy: 'Add as deputy',
+      addDispatcher: 'Add as dispatcher',
+      drop: 'Remove position {{position}}',
+      headSet: '{{name}} is now head of {{unit}}',
+      deputyAdded: '{{name}} is now a deputy of {{unit}}',
+      dispatcherAdded: '{{name}} now dispatches for {{unit}}',
+      dropped: '{{name}} is no longer {{position}}',
+      replaceHeadTitle: 'Change the head of {{unit}}?',
+      replaceHeadDescription:
+        '{{name}} replaces {{old}} as head. {{old}} stays a member if they are one.',
+    },
+    membership: {
+      added: 'Added {{name}} to {{unit}}',
+      addUndone: 'Took {{name}} out of {{unit}}',
+      primarySet: '{{unit}} is now the primary unit of {{name}}',
+      titleSaved: 'Saved the job title of {{name}}',
+      titleHint:
+        'The job title in {{unit}}, for display only. Leave it empty to remove it.',
+      leave: 'Remove from unit',
+      leaveTitle: 'Remove {{name}} from {{unit}}?',
+      leaveDescription:
+        'They lose the roles received through this unit unless another way still gives them. Undo in the notice puts them back.',
+      removed: 'Removed {{name}} from {{unit}}',
+      removedMany_one: 'Removed {{count}} person from the unit',
+      removedMany_other: 'Removed {{count}} people from the unit',
+      undone: 'Undone',
+    },
+    overview: {
+      dispatchers: 'Added dispatchers',
+      dispatchersHint:
+        'The head and deputies dispatch already. People added here also take and share the work sent to the unit.',
+      editInMembers: 'Change in Members',
+      roles: 'Roles received through this unit',
+      rolesHint:
+        'Every member of the unit and of the units below receives these roles. They are given in Roles › Recipients.',
+      noRoles: 'This unit gives no role.',
+      openRole: 'Open the recipients of {{role}}',
+      intake: 'How it takes work',
+      openIntake: 'Open Work intake',
     },
   },
   // The shared unit picker (client/components/org-unit-picker.tsx), used by Organization and by user forms.
@@ -2138,6 +2167,10 @@ const enUS = {
         'Changes apply to work made after saving; work already made keeps its settings.',
       save: 'Save',
       saved: 'Step saved.',
+      intakePerDocument:
+        'How the work is taken depends on the unit of each document.',
+      intakeOf: '{{unit}} takes work by {{mode}}.',
+      openIntake: 'Open Work intake',
     },
     intake: {
       mode: 'How the unit takes work',
@@ -2197,6 +2230,9 @@ const enUS = {
       saved: 'How the unit takes work is saved.',
       laterOnly: 'Applies to work arriving after saving.',
       failed: 'Could not load how this unit takes work.',
+      dispatchersReadOnly:
+        'The head, deputies and the people added in Members take and share the work sent to the unit.',
+      addedDispatcher: 'Added',
     },
     errors: {
       ITEM_NOT_FOUND: 'This work is not yours, or it is gone.',
@@ -2293,7 +2329,7 @@ const enUS = {
     figures: {
       users_one: '{{total}} user',
       users_other: '{{total}} users',
-      usersLocked: '{{total}} locked',
+      usersLocked: '{{total}} disabled',
       roles_one: '{{total}} role',
       roles_other: '{{total}} roles',
       rolesUnassigned: '{{total}} held by nobody',
@@ -2318,9 +2354,9 @@ const enUS = {
       todoHint: 'Requests waiting on you',
       todoNone: 'Nothing waiting on you',
       users: 'Users',
-      usersLocked_one: '{{total}} locked account',
-      usersLocked_other: '{{total}} locked accounts',
-      usersNoneLocked: 'No locked accounts',
+      usersLocked_one: '{{total}} disabled account',
+      usersLocked_other: '{{total}} disabled accounts',
+      usersNoneLocked: 'No disabled accounts',
       units: 'Units',
       unitsWithoutHead_one: '{{total}} without a head',
       unitsWithoutHead_other: '{{total}} without a head',
@@ -2640,13 +2676,6 @@ const enUS = {
     passwordRule: '{{min}} to {{max}} characters.',
     usernameRule:
       '3 to 30 characters: letters without accents, digits, underscore (_) and dot (.).',
-    roles: {
-      save: 'Save roles',
-      saved: 'Roles saved for {{name}}',
-      undo: 'Undo',
-      restored: 'Previous roles restored for {{name}}',
-      hint: 'Roles held through a unit or a position are listed below and change where they are assigned.',
-    },
     you: '(you)',
     never: 'Never signed in',
     unknown: 'Unknown',
@@ -2762,6 +2791,8 @@ const enUS = {
       roleAdded_other: 'Assigned {{role}} to {{count}} people',
       roleRemoved_one: 'Removed {{role}} from {{count}} person',
       roleRemoved_other: 'Removed {{role}} from {{count}} people',
+      roleUnchanged:
+        'Nothing changed: everyone chosen already stood that way with {{role}}.',
     },
     delete: {
       title_one: 'Delete {{count}} account?',
@@ -2833,9 +2864,12 @@ const enUS = {
       emptyTitle: 'Not in any unit',
       emptyHint: 'Add a unit below. The first one becomes the primary unit.',
       emptyReadOnly: 'Units are set by people who manage the organisation.',
-      headHint: 'Heads and deputies are set on the unit, in Organisation.',
+      headHint:
+        "Heads, deputies and dispatchers are set in the unit's Members, in Organisation.",
       primaryChange: 'The primary unit changes from {{from}} to {{to}}.',
       saved: 'Units saved',
+      listLabel: 'Units of this person',
+      editInOrg: 'Change in Organisation',
     },
     sessions: {
       count_one: 'Signed in on {{count}} device now.',
@@ -2855,12 +2889,12 @@ const enUS = {
       backToList: 'Back to {{list}}',
       selfNote:
         'This is your own account: you cannot disable or delete it here.',
-      permissionHistory: 'Permission changes',
+      permissionHistory: 'Permission history',
       tabs: {
         label: 'Profile sections',
         account: 'Account',
         units: 'Units',
-        access: 'Roles and access',
+        access: 'Access',
         sessions: 'Sessions',
         history: 'History',
       },

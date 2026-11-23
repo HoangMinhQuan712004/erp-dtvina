@@ -440,7 +440,8 @@ export function orgErrorKey(error: unknown): string | undefined {
 
 /** The tabs of a selected unit, in order; the tab lives in `?tab=`. */
 // 'work' is the unit's "Nhận việc" (assignment.md, phase 10).
-export const DETAIL_TABS = ['overview', 'members', 'roles', 'work'] as const;
+// No Roles tab since access-redesign.md: a unit's roles are given in Vai trò › Người nhận and shown in Tổng quan.
+export const DETAIL_TABS = ['overview', 'members', 'work'] as const;
 export type DetailTab = (typeof DETAIL_TABS)[number];
 
 export type CodeProblem = 'EMPTY' | 'TOO_LONG' | 'BAD_START' | 'BAD_CHARACTERS';

@@ -1,6 +1,12 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { PendingButton } from '#components/pending-button';
 import {
@@ -13,7 +19,14 @@ import {
 } from '#components/ui/table';
 
 import { SettingsError, SettingsLoading } from '../shared.js';
-import { queryOf, useRoles, useTitle } from './data.js';
+import {
+  queryOf,
+  useAdminItems,
+  useAdminLabel,
+  useCatalog,
+  useRoles,
+  useTitle,
+} from './data.js';
 import type { TrailRow } from './model.js';
 
 export interface TrailQuery {
@@ -41,6 +54,40 @@ interface TypeChange {
   readonly type: string;
   readonly before: { actions: string[] };
   readonly after: { actions: string[] };
+}
+
+/**
+ * Lịch sử quyền (access-redesign.md): the one permission history table, by the same name everywhere: the Vai trò page's
+ * own tab, a role's tab (`role`) and the person's history in their profile (`userId`). It names document types and
+ * administration items itself, so every place reads the same.
+ */
+export function PermissionHistory({
+  query,
+  emptyMessage,
+}: {
+  readonly query: TrailQuery;
+  readonly emptyMessage?: ReactNode;
+}): ReactElement {
+  const { t } = useTranslation();
+  const catalog = useCatalog();
+  const adminLabel = useAdminLabel(useAdminItems().items);
+  const typeTitle = useMemo(() => {
+    const types = new Map(
+      (catalog.data?.data.types ?? []).map((type) => [type.key, type.title]),
+    );
+    return (key: string) => {
+      const value = types.get(key);
+      return value ? t(value, { defaultValue: value }) : key;
+    };
+  }, [catalog.data, t]);
+  return (
+    <TrailList
+      query={query}
+      typeTitle={typeTitle}
+      adminLabel={adminLabel}
+      emptyMessage={emptyMessage}
+    />
+  );
 }
 
 /**

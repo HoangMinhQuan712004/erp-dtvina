@@ -46,12 +46,10 @@ import {
   orgErrorKey,
   pathTitle,
   unitTone,
-  type OrgPerson,
   type OrgTree,
   type OrgUnitRow,
 } from './model.js';
 import type { UnitActions } from './unit-actions.js';
-import { UserPicker } from './user-picker.js';
 
 /** What the Organization page hands its route dialogs. */
 export interface OrganizationOutlet {
@@ -62,7 +60,6 @@ export interface OrganizationOutlet {
   readonly drawer?: {
     readonly actions: UnitActions;
     readonly canUpdate: boolean;
-    readonly canAssignRoles: boolean;
     /** Tells the page which unit's drawer is open, so "Edit" stacks on it and the page leaves its dialogs to it. */
     readonly setOpen: (unitId: string | undefined) => void;
     /** Opens another unit's drawer, such as a sub-unit picked in this one. */
@@ -74,8 +71,6 @@ interface Values {
   readonly title: string;
   readonly code: string;
   readonly parentId: string | null;
-  readonly head: OrgPerson | null;
-  readonly deputies: readonly OrgPerson[];
   /** The colour picked for a top-level unit; null hashes it from the code. */
   readonly tone: IdentityTone | null;
 }
@@ -93,15 +88,13 @@ interface CodeCheck {
 }
 
 const DELAY_MS = 300;
-const sameIds = (a: readonly OrgPerson[], b: readonly OrgPerson[]) =>
-  a.length === b.length &&
-  a.every((person, index) => person.id === b[index]?.id);
 
 /**
  * Add and edit a unit as route dialogs over the Organization page (`units/new?parent=`, `units/:unitId/edit`). Creating
  * suggests the code from the name until the code is typed by hand, checks it as it is typed, and can go on with the
- * same parent ("Create and add another", UX review F8). Head and deputy exclude each other (F12); the parent picker
- * searches without accents and leaves archived units out (F10).
+ * same parent ("Create and add another", UX review F8). The parent picker searches without accents and leaves
+ * archived units out (F10). Name, code, parent and colour only: the head, deputies and dispatchers are set in the
+ * unit's Thành viên (access-redesign.md, "Form đơn vị").
  */
 export function UnitForm({
   mode,
@@ -125,7 +118,6 @@ export function UnitForm({
   const back = () => {
     const next = new URLSearchParams(params);
     next.delete('parent');
-    next.delete('focus');
     const text = next.toString();
     // Both dialogs are one route below the page, so ".." is the page (route-relative).
     return { pathname: '..', search: text ? `?${text}` : '' };
@@ -152,7 +144,6 @@ export function UnitForm({
           ? params.get('parent') || null
           : (unit?.parentId ?? null)
       }
-      focusHead={params.get('focus') === 'head'}
       formId={formId}
       titleRef={titleRef}
       closeTo={back()}
@@ -187,7 +178,6 @@ function UnitFormBody({
   unit,
   tree,
   initialParent,
-  focusHead,
   formId,
   titleRef,
   closeTo,
@@ -199,7 +189,6 @@ function UnitFormBody({
   readonly unit?: OrgUnitRow;
   readonly tree?: OrgTree;
   readonly initialParent: string | null;
-  readonly focusHead: boolean;
   readonly formId: string;
   readonly titleRef: React.RefObject<HTMLInputElement | null>;
   readonly closeTo: { pathname: string; search: string };
@@ -213,8 +202,6 @@ function UnitFormBody({
     title: '',
     code: '',
     parentId: initialParent,
-    head: null,
-    deputies: [],
     tone: null,
   };
   const stored: Values = unit
@@ -222,8 +209,6 @@ function UnitFormBody({
         title: unit.title,
         code: unit.id,
         parentId: unit.parentId,
-        head: unit.head,
-        deputies: unit.deputies,
         tone: toneValue(unit.tone),
       }
     : blank;
@@ -309,10 +294,6 @@ function UnitFormBody({
     mode === 'create' &&
     (taken || (codeProblem !== null && (codeProblem !== 'EMPTY' || submitted)));
   const titleMissing = submitted && !values.title.trim();
-  const headIsDeputy =
-    values.head !== null &&
-    values.deputies.some((person) => person.id === values.head?.id);
-  const deputyError = headIsDeputy || reason === 'HEAD_IS_DEPUTY';
   const characterList = local.characters
     .map((character) =>
       character === ' ' ? t('org.code.space') : `"${character}"`,
@@ -326,17 +307,13 @@ function UnitFormBody({
       : codeProblem
         ? t(`codes.problems.${codeProblem}`)
         : undefined;
-  const fieldReasons = new Set([
-    'UNIT_EXISTS',
-    'INVALID_UNIT_CODE',
-    'HEAD_IS_DEPUTY',
-  ]);
+  const fieldReasons = new Set(['UNIT_EXISTS', 'INVALID_UNIT_CODE']);
   const formError = reason && fieldReasons.has(reason) ? undefined : error;
   const formMessage = orgErrorKey(formError);
 
   const submit = async () => {
     setSubmitted(true);
-    if (!values.title.trim() || headIsDeputy) return;
+    if (!values.title.trim()) return;
     if (mode === 'create' && (local.problem || taken)) return;
     setBusy(true);
     setError(undefined);
@@ -349,12 +326,8 @@ function UnitFormBody({
             id: values.code,
             title: values.title.trim(),
             parentId: values.parentId,
-            ...(values.head ? { headId: values.head.id } : {}),
             ...(values.parentId === null && values.tone
               ? { tone: values.tone }
-              : {}),
-            ...(values.deputies.length
-              ? { deputyIds: values.deputies.map((person) => person.id) }
               : {}),
           },
         });
@@ -381,12 +354,6 @@ function UnitFormBody({
               : {}),
             ...(values.parentId !== saved.parentId
               ? { parentId: values.parentId }
-              : {}),
-            ...((values.head?.id ?? null) !== (saved.head?.id ?? null)
-              ? { headId: values.head?.id ?? null }
-              : {}),
-            ...(!sameIds(values.deputies, saved.deputies)
-              ? { deputyIds: values.deputies.map((person) => person.id) }
               : {}),
             ...(values.tone !== saved.tone ? { tone: values.tone } : {}),
           },
@@ -490,7 +457,7 @@ function UnitFormBody({
               id={`${formId}-title`}
               value={values.title}
               maxLength={200}
-              autoFocus={!focusHead}
+              autoFocus
               aria-invalid={titleMissing || undefined}
               onCompositionStart={() => setComposing(true)}
               onCompositionEnd={() => setComposing(false)}
@@ -600,51 +567,6 @@ function UnitFormBody({
             <FieldDescription>{t('org.form.toneHint')}</FieldDescription>
           </Field>
         ) : null}
-        <div className='grid gap-4 sm:grid-cols-2'>
-          <Field>
-            <FieldLabel htmlFor={`${formId}-head`}>
-              {t('org.form.head')}
-            </FieldLabel>
-            <UserPicker
-              id={`${formId}-head`}
-              label={t('org.form.head')}
-              placeholder={t('org.form.noHead')}
-              value={values.head ? [values.head] : []}
-              exclude={values.deputies.map((person) => person.id)}
-              purpose={unit ? 'head' : undefined}
-              unitId={unit?.id}
-              clearLabel={t('org.form.clearHead')}
-              onChange={(people) => update({ head: people[0] ?? null })}
-            />
-            {focusHead ? <AutoFocus target={`${formId}-head`} /> : null}
-            <FieldDescription>{t('org.form.headHint')}</FieldDescription>
-          </Field>
-          <Field data-invalid={deputyError || undefined}>
-            <FieldLabel htmlFor={`${formId}-deputies`}>
-              {t('org.form.deputies')}
-            </FieldLabel>
-            <UserPicker
-              id={`${formId}-deputies`}
-              label={t('org.form.deputies')}
-              placeholder={t('org.form.noDeputies')}
-              multiple
-              value={values.deputies}
-              exclude={values.head ? [values.head.id] : []}
-              purpose={unit ? 'deputy' : undefined}
-              unitId={unit?.id}
-              invalid={deputyError}
-              onChange={(people) => {
-                if (reason === 'HEAD_IS_DEPUTY') setError(undefined);
-                update({ deputies: people });
-              }}
-            />
-            {deputyError ? (
-              <FieldError>{t('org.errors.HEAD_IS_DEPUTY')}</FieldError>
-            ) : (
-              <FieldDescription>{t('org.form.deputiesHint')}</FieldDescription>
-            )}
-          </Field>
-        </div>
         {mode === 'create' ? (
           <div className='flex items-center gap-2 sm:hidden'>
             <Checkbox
@@ -660,18 +582,6 @@ function UnitFormBody({
       </FeedbackForm>
     </RouteDialog>
   );
-}
-
-/** Puts focus on the head picker when the dialog was opened by "Pick a head". */
-function AutoFocus({ target }: { readonly target: string }): null {
-  useEffect(() => {
-    const timer = setTimeout(
-      () => document.getElementById(target)?.focus(),
-      50,
-    );
-    return () => clearTimeout(timer);
-  }, [target]);
-  return null;
 }
 
 export default function UnitCreateDialog(): ReactElement {

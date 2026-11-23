@@ -13,7 +13,6 @@ import { ApiClientError, useApiClient, useToaster } from '@nocobase/app-client';
 import {
   type UsersClient,
   type ManagedUser,
-  type UsersOptions,
   type UserRoleValue,
   type UserRoleScopeOption,
 } from '@nocobase/app-plugin-users/client/user-client';
@@ -39,7 +38,7 @@ import {
   ComboboxItem,
   ComboboxEmpty,
 } from '#components/ui/combobox';
-import { ConfirmAction, SettingsError, SettingsLoading } from './shared.js';
+import { SettingsError, SettingsLoading } from './shared.js';
 import { OrgUnitPicker } from '#components/org-unit-picker';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { errorDetails } from './user-admin/model.js';
@@ -211,9 +210,7 @@ function UserEditor(): ReactElement {
       parent.reload();
     }
   }, [data.error, parent]);
-  const options = useSettingsData<{ data: UsersOptions }>('users/options');
   const canCreate = useUserPermission('create');
-  const canAssign = useUserPermission('assign-role', userId ?? '*');
   const canUpdate = useUserPermission('update', userId ?? '*');
   const [draftFields, setDraftFields] = useState<{
     name: string;
@@ -228,44 +225,6 @@ function UserEditor(): ReactElement {
     email: initial?.email ?? '',
     password: '',
   };
-  const [roleDraft, setRoleDraft] = useState<Record<string, UserRoleValue>>({});
-  const defaults = creating
-    ? Object.fromEntries(
-        (options.data?.data.roleScopes ?? [])
-          .filter((scope) => scope.defaultValue !== undefined)
-          .map((scope) => [scope.key, scope.defaultValue!]),
-      )
-    : {};
-  const roles = { ...defaults, ...(initial?.roleScopes ?? {}), ...roleDraft };
-  const changedRoles = Object.fromEntries(
-    Object.entries(roleDraft).filter(
-      ([key, value]) =>
-        JSON.stringify(value) !==
-        JSON.stringify(
-          initial?.roleScopes[key] ?? (typeof value === 'string' ? '' : []),
-        ),
-    ),
-  );
-  const removedRoles = (options.data?.data.roleScopes ?? []).flatMap(
-    (scope) => {
-      const before = initial?.roleScopes[scope.key] ?? [];
-      const after = roles[scope.key] ?? [];
-      return (typeof before === 'string' ? [before] : before)
-        .filter(
-          (key) => !(typeof after === 'string' ? [after] : after).includes(key),
-        )
-        .map((key) => {
-          const option = scope.options.find((item) => item.value === key);
-          return option?.labelI18nKey
-            ? t(option.labelI18nKey, {
-                ns: option.labelI18nNs,
-                defaultValue: option.label,
-              })
-            : (option?.label ?? key);
-        });
-    },
-  );
-  const [confirmRoles, setConfirmRoles] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [dirty, setDirty] = useState(false);
   const { session } = useAuthentication();
@@ -355,9 +314,9 @@ function UserEditor(): ReactElement {
       });
     return;
   };
-  const save = async (form: HTMLFormElement, confirmed = false) => {
-    // Creating needs only `create`; the role picker shows (and roles are sent) only for someone who may assign them.
-    // Roles of an existing account are changed in its profile's Roles tab, not here (acceptance review 2026-11-21).
+  const save = async (form: HTMLFormElement) => {
+    // No roles here (access-redesign.md, "Form tạo người"): a new account opens on its profile's Quyền tab, where roles
+    // are given with the one shared assignment component; an existing account's roles are changed there too.
     if (busy || !(creating ? canCreate : canUpdate)) return;
     setSubmitted(true);
     if (
@@ -370,36 +329,7 @@ function UserEditor(): ReactElement {
       form.querySelector<HTMLInputElement>('input:invalid')?.focus();
       return;
     }
-    if (
-      data.error ||
-      data.loading ||
-      (canAssign && (options.loading || options.error || !options.data))
-    )
-      return;
-    if (creating && canAssign) {
-      const missing = (options.data?.data.roleScopes ?? []).filter(
-        (scope) => scope.requiredOnCreate && !roles[scope.key]?.length,
-      );
-      if (missing.length) {
-        setServerErrors(
-          Object.fromEntries(
-            missing.map((scope) => [scope.key, t('settings.required')]),
-          ),
-        );
-        document
-          .getElementById(
-            `${formId}-roles-${encodeURIComponent(missing[0].key)}`,
-          )
-          ?.focus();
-        return;
-      }
-    }
-    if (!creating && !canUpdate && Object.keys(changedRoles).length === 0)
-      return;
-    if (!creating && removedRoles.length > 0 && !confirmed) {
-      setConfirmRoles(true);
-      return;
-    }
+    if (data.error || data.loading) return;
     setRequestBusy(true);
     setError(undefined);
     setServerErrors({});
@@ -412,19 +342,11 @@ function UserEditor(): ReactElement {
             ...(fields.username.trim()
               ? { username: fields.username.trim() }
               : { username: undefined }),
-            ...(canAssign ? { roleScopes: roles } : {}),
           }
         : {
-            ...(canUpdate
-              ? {
-                  name: fields.name.trim(),
-                  email: fields.email.trim(),
-                  username: fields.username.trim() || null,
-                }
-              : {}),
-            ...(canAssign && Object.keys(changedRoles).length
-              ? { roleScopes: changedRoles }
-              : {}),
+            name: fields.name.trim(),
+            email: fields.email.trim(),
+            username: fields.username.trim() || null,
           };
       // The application's account routes wrap the Users plugin's and answer a taken email or username per field, naming
       // who holds it (UX review F7); the body and the key are the same as the plugin's.
@@ -468,20 +390,22 @@ function UserEditor(): ReactElement {
         }),
         ...(unitFailed ? { description: t('userAdmin.form.unitFailed') } : {}),
       });
-      setConfirmRoles(false);
       leave.allow();
-      // A new account opens on its profile, where units, roles and sessions continue (design.md §3.3).
+      // A new account opens on its profile's Quyền tab, where its roles are given (access-redesign.md).
       void navigate(
         creating
           ? {
               pathname: `${listPath}/${encodeURIComponent(updated.id)}`,
-              search: location.search,
+              search: (() => {
+                const next = new URLSearchParams(location.search);
+                next.set('userTab', 'access');
+                return `?${next.toString()}`;
+              })(),
             }
           : closeTo,
         { replace: true },
       );
     } catch (next) {
-      setConfirmRoles(false);
       const fieldMessages = fieldErrorsOf(next);
       if (Object.keys(fieldMessages).length) {
         setServerErrors(fieldMessages);
@@ -524,19 +448,8 @@ function UserEditor(): ReactElement {
           type='submit'
           disabled={
             busy ||
-            (!creating &&
-              (!dirty ||
-                (!canUpdate && Object.keys(changedRoles).length === 0))) ||
-            Boolean(data.error) ||
-            (!creating &&
-              (data.loading ||
-                (canAssign &&
-                  (options.loading ||
-                    Boolean(options.error) ||
-                    !options.data)))) ||
-            (creating &&
-              canAssign &&
-              (options.loading || Boolean(options.error) || !options.data))
+            (!creating && (!dirty || data.loading)) ||
+            Boolean(data.error)
           }
         >
           {t(creating ? 'settings.create' : 'settings.save')}
@@ -547,7 +460,6 @@ function UserEditor(): ReactElement {
   const body = (
     <>
       <SettingsError error={data.error} retry={data.reload} />
-      <SettingsError error={options.error} retry={options.reload} />
       {!creating && data.loading ? (
         <SettingsLoading />
       ) : (
@@ -627,36 +539,6 @@ function UserEditor(): ReactElement {
                 }}
               />
             ) : null}
-            {(creating && canAssign
-              ? (options.data?.data.roleScopes ?? [])
-              : []
-            ).map((scope) => (
-              <div key={scope.key}>
-                <RoleSelection
-                  scope={scope}
-                  id={`${formId}-roles-${encodeURIComponent(scope.key)}`}
-                  error={serverErrors[scope.key]}
-                  disabled={!canAssign || busy}
-                  value={
-                    roles[scope.key] ?? (scope.selection === 'single' ? '' : [])
-                  }
-                  onChange={(value) => {
-                    setRoleDraft((old) => ({ ...old, [scope.key]: value }));
-                    setServerErrors((old) => ({ ...old, [scope.key]: '' }));
-                    setDirty(true);
-                  }}
-                />
-                {serverErrors[scope.key] && (
-                  <p
-                    data-feedback-field-error
-                    id={`${formId}-roles-${encodeURIComponent(scope.key)}-error`}
-                    className='text-xs text-destructive'
-                  >
-                    {serverErrors[scope.key]}
-                  </p>
-                )}
-              </div>
-            ))}
             {/* The person's units are edited in the profile's Đơn vị tab; creating picks the primary one here. */}
             {creating && canOrg ? (
               <div className='grid gap-4 sm:grid-cols-2'>
@@ -717,17 +599,6 @@ function UserEditor(): ReactElement {
         footer={actions}
       >
         {body}
-        <ConfirmAction
-          open={confirmRoles}
-          title={t('settings.revokeRoleTitle', { name: fields.name })}
-          description={`${t('settings.revokeRoleHint')} ${removedRoles.join(', ')}`}
-          confirmLabel={t('settings.save')}
-          busy={busy}
-          onCancel={() => setConfirmRoles(false)}
-          onConfirm={() => {
-            if (formRef.current) void save(formRef.current, true);
-          }}
-        />
       </RouteDialog>
     );
   return (

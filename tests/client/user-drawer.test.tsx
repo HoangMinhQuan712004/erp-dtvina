@@ -66,8 +66,6 @@ async function renderUsers(
   withRole = false,
   actions: string[] = [],
   initialRoles: Record<string, string[]> = {},
-  requiredRole = false,
-  defaultRole = false,
 ) {
   let current = { ...original, roleScopes: initialRoles };
   let roleFailure = false;
@@ -104,8 +102,7 @@ async function renderUsers(
                     key: 'app',
                     label: 'Application',
                     selection: 'multiple',
-                    requiredOnCreate: requiredRole,
-                    ...(defaultRole ? { defaultValue: ['member'] } : {}),
+                    requiredOnCreate: false,
                     options: [
                       { value: 'member', label: 'Member' },
                       { value: 'sales', label: 'Sales team' },
@@ -438,77 +435,62 @@ it('blocks closing and duplicate submission until the unified save completes', a
   ).toHaveLength(1);
 });
 
-it('focuses and describes the required role dropdown when creating without a role', async () => {
+it('creates an account without a role field and opens its profile on the Access tab', async () => {
   const user = userEvent.setup();
-  const view = await renderUsers('/users', '/create', true, true, [], {}, true);
+  const created = { ...original, id: 'bob', name: 'Bob', username: null };
+  const calls = vi.fn(({ path, method }: { path: string; method: string }) => {
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options')
+      return {
+        data: {
+          roleScopes: [
+            {
+              key: 'app',
+              label: 'Application',
+              selection: 'multiple',
+              requiredOnCreate: false,
+              defaultValue: ['member'],
+              options: [{ value: 'member', label: 'Member' }],
+            },
+          ],
+        },
+      };
+    if (path === 'erp/users' && method === 'POST') return { data: created };
+    return { data: [original], meta: { total: 41 } };
+  });
+  await renderWithApp(<Pages base='/users' />, {
+    route: `/users/create${search}`,
+    namespace,
+    namespaces,
+    services,
+    fetch: answerApi(calls),
+  });
   await user.type(
     await screen.findByRole('textbox', { name: 'Name *' }),
-    'New user',
+    'Bob',
   );
+  // Roles are given in the profile's Access tab (access-redesign.md), never in this form.
+  expect(
+    screen.queryByRole('combobox', { name: 'Application' }),
+  ).not.toBeInTheDocument();
   await user.type(
     screen.getByRole('textbox', { name: 'Email *' }),
-    'new@example.test',
+    'bob@example.test',
   );
   await user.type(
     screen.getByLabelText(`${enUS.settings.password} *`),
     'long-enough-password',
   );
   await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
-  const roles = screen.getByRole('combobox', {
-    name: 'Application',
-    exact: true,
-  });
-  await waitFor(() => expect(roles).toHaveFocus());
-  expect(roles).toHaveAttribute('aria-invalid', 'true');
-  expect(roles).toHaveAccessibleDescription(enUS.settings.required);
-  expect(
-    view.calls.mock.calls.filter(([call]) => call.method === 'POST'),
-  ).toHaveLength(0);
-});
-
-it('uses Member only as a creation default and respects explicitly cleared selection', async () => {
-  const user = userEvent.setup();
-  const view = await renderUsers(
-    '/users',
-    '/create',
-    true,
-    true,
-    [],
-    {},
-    false,
-    true,
-  );
-  const roles = await screen.findByRole('combobox', {
-    name: 'Application',
-    exact: true,
-  });
-  expect(roles).toHaveTextContent('Member');
-  await user.click(roles);
-  await user.click(
-    await screen.findByRole('option', { name: 'Member', exact: true }),
-  );
-  await user.keyboard('{Escape}');
-  expect(roles).not.toHaveTextContent('Member');
-  expect(screen.getByText(enUS.settings.noRoleAccess)).toBeVisible();
-  await user.type(screen.getByRole('textbox', { name: 'Name *' }), 'Roleless');
-  await user.type(
-    screen.getByRole('textbox', { name: 'Email *' }),
-    'roleless@example.test',
-  );
-  await user.type(
-    screen.getByLabelText(`${enUS.settings.password} *`),
-    'Roleless-test-123!',
-  );
-  await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
   await waitFor(() =>
-    expect(view.calls).toHaveBeenCalledWith(
-      expect.objectContaining({
-        method: 'POST',
-        path: 'erp/users',
-        json: expect.objectContaining({ roleScopes: { app: [] } }),
-      }),
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      `/users/bob${search}&userTab=access`,
     ),
   );
+  const post = calls.mock.calls.find(([call]) => call.method === 'POST')?.[0];
+  expect(post).toMatchObject({ path: 'erp/users' });
+  expect(post).not.toHaveProperty('json.roleScopes');
 });
 
 it('has no figure tiles and narrows the users list by conditions, one chip each', async () => {

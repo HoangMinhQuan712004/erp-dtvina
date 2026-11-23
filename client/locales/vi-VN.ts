@@ -257,7 +257,7 @@ const viVN: AppResource = {
     modules: {
       accounts: 'Tài khoản và đăng nhập',
       users: 'Người dùng',
-      permissions: 'Phân quyền',
+      permissions: 'Vai trò',
       organization: 'Tổ chức',
       audit: 'Nhật ký',
       numbering: 'Đánh số chứng từ',
@@ -539,7 +539,7 @@ const viVN: AppResource = {
         security:
           'Đăng nhập, đăng xuất, mật khẩu, API key và lần bị từ chối quyền',
         admin:
-          'Phân quyền, tổ chức, người dùng, quy trình, đánh số và cài đặt khác',
+          'Vai trò, tổ chức, người dùng, quy trình, đánh số và cài đặt khác',
       },
       description:
         'Mỗi loại thao tác được lưu bao lâu. Hằng ngày hệ thống xoá theo lô các dòng đã quá hạn, và mỗi lần xoá cũng được ghi lại.',
@@ -685,7 +685,6 @@ const viVN: AppResource = {
     tabs: {
       overview: 'Tổng quan',
       members: 'Thành viên',
-      roles: 'Vai trò',
       work: 'Nhận việc',
     },
     tree: {
@@ -918,27 +917,6 @@ const viVN: AppResource = {
         'Thêm người ở ô phía trên. Một người có thể thuộc nhiều đơn vị.',
       emptyReadOnly: 'Chưa có ai thuộc trực tiếp đơn vị này.',
     },
-    roles: {
-      description:
-        'Vai trò gán ở đây tới mọi thành viên của {{name}} và của các đơn vị bên dưới. Vai trò theo công việc vẫn gán cho từng người.',
-      adminNote:
-        'Vai trò toàn quyền không có trong danh sách: chúng chỉ được gán cho từng người ở trang Phân quyền.',
-      pick: 'Chọn vai trò',
-      assign: 'Gán cho đơn vị',
-      assigned: 'Đã gán vai trò',
-      role: 'Vai trò',
-      source: 'Nguồn',
-      direct: 'Gán cho đơn vị này',
-      default: 'Mặc định cho mọi người',
-      whoHolds: 'Ai đang giữ vai trò này',
-      noneTitle: 'Chưa có vai trò đơn vị',
-      none: 'Đơn vị này chưa được gán vai trò nào.',
-      revoke: 'Thu hồi',
-      revoked: 'Đã thu hồi vai trò',
-      revokeTitle: 'Thu hồi {{role}}?',
-      revokeDescription:
-        'Thành viên của {{name}} và các đơn vị bên dưới mất vai trò này, trừ khi họ còn nhận nó từ nguồn khác.',
-    },
     picker: {
       none: 'Chưa chọn',
       search: 'Tìm theo tên hoặc email',
@@ -949,7 +927,7 @@ const viVN: AppResource = {
     user: {
       section: 'Đơn vị',
       none: 'Chưa thuộc đơn vị nào.',
-      position: 'Chức vụ',
+      position: 'Vị trí',
       positions: { head: 'Trưởng', deputy: 'Phó', staff: 'Nhân viên' },
       units: 'Thuộc',
       primary: 'chính',
@@ -994,6 +972,56 @@ const viVN: AppResource = {
       archived: 'Đã lưu trữ',
       hasHead: 'Có trưởng đơn vị',
       empty: 'Đơn vị trống',
+    },
+    // Positions in a unit and the shared membership editor (access-redesign.md, "Tab Thành viên").
+    positions: {
+      column: 'Vị trí',
+      names: {
+        head: 'Trưởng',
+        deputy: 'Phó',
+        dispatcher: 'Điều phối',
+        member: 'Thành viên',
+      },
+      notMember: 'không là thành viên',
+      makeHead: 'Đặt làm trưởng',
+      addDeputy: 'Thêm làm phó',
+      addDispatcher: 'Thêm làm người điều phối',
+      drop: 'Bỏ vị trí {{position}}',
+      headSet: 'Đã đặt {{name}} làm trưởng {{unit}}',
+      deputyAdded: 'Đã thêm {{name}} làm phó {{unit}}',
+      dispatcherAdded: 'Đã thêm {{name}} làm người điều phối {{unit}}',
+      dropped: 'Đã bỏ vị trí {{position}} của {{name}}',
+      replaceHeadTitle: 'Đổi trưởng {{unit}}?',
+      replaceHeadDescription:
+        '{{name}} sẽ thay {{old}} làm trưởng. {{old}} vẫn là thành viên nếu đang là thành viên.',
+    },
+    membership: {
+      added: 'Đã thêm {{name}} vào {{unit}}',
+      addUndone: 'Đã bỏ {{name}} khỏi {{unit}}',
+      primarySet: '{{unit}} là đơn vị chính của {{name}}',
+      titleSaved: 'Đã lưu chức danh của {{name}}',
+      titleHint: 'Chức danh ở {{unit}}, chỉ để hiện. Để trống để bỏ.',
+      leave: 'Bỏ khỏi đơn vị',
+      leaveTitle: 'Bỏ {{name}} khỏi {{unit}}?',
+      leaveDescription:
+        'Người này mất các vai trò nhận qua đơn vị này, trừ khi còn nhận từ đường khác. Bấm Hoàn tác ở thông báo để đưa lại.',
+      removed: 'Đã bỏ {{name}} khỏi {{unit}}',
+      removedMany_one: 'Đã bỏ {{count}} người khỏi đơn vị',
+      removedMany_other: 'Đã bỏ {{count}} người khỏi đơn vị',
+      undone: 'Đã hoàn tác',
+    },
+    overview: {
+      dispatchers: 'Người điều phối được thêm',
+      dispatchersHint:
+        'Trưởng và phó điều phối sẵn. Người được thêm cũng nhận và chia việc gửi về đơn vị.',
+      editInMembers: 'Sửa ở Thành viên',
+      roles: 'Vai trò nhận qua đơn vị này',
+      rolesHint:
+        'Mọi thành viên của đơn vị và các đơn vị bên dưới nhận các vai trò này. Gán ở Vai trò › Người nhận.',
+      noRoles: 'Đơn vị này chưa được gán vai trò nào.',
+      openRole: 'Mở người nhận của {{role}}',
+      intake: 'Cách nhận việc',
+      openIntake: 'Xem Nhận việc',
     },
   },
   // Ô chọn đơn vị dùng chung (client/components/org-unit-picker.tsx), cho trang Tổ chức và form người dùng.
@@ -2124,6 +2152,9 @@ const viVN: AppResource = {
         'Thay đổi áp cho việc sinh ra sau khi lưu; việc đã có giữ cài đặt cũ.',
       save: 'Lưu',
       saved: 'Đã lưu bước phân việc.',
+      intakePerDocument: 'Cách nhận việc tuỳ đơn vị của từng chứng từ.',
+      intakeOf: '{{unit}} nhận theo {{mode}}.',
+      openIntake: 'Xem Nhận việc',
     },
     intake: {
       mode: 'Cách nhận việc',
@@ -2184,6 +2215,9 @@ const viVN: AppResource = {
       saved: 'Đã lưu cách nhận việc.',
       laterOnly: 'Áp cho việc đến sau khi lưu.',
       failed: 'Chưa tải được cách nhận việc của đơn vị.',
+      dispatchersReadOnly:
+        'Trưởng, phó và người được thêm ở Thành viên cùng nhận và chia việc gửi về đơn vị.',
+      addedDispatcher: 'Được thêm',
     },
     errors: {
       ITEM_NOT_FOUND: 'Việc này không phải của bạn, hoặc không còn nữa.',
@@ -2279,7 +2313,7 @@ const viVN: AppResource = {
     figures: {
       users_one: '{{total}} người dùng',
       users_other: '{{total}} người dùng',
-      usersLocked: '{{total}} bị khoá',
+      usersLocked: '{{total}} đã tắt',
       roles_one: '{{total}} vai trò',
       roles_other: '{{total}} vai trò',
       rolesUnassigned: '{{total}} chưa gán cho ai',
@@ -2304,9 +2338,9 @@ const viVN: AppResource = {
       todoHint: 'Yêu cầu đang chờ bạn',
       todoNone: 'Không có việc chờ bạn',
       users: 'Người dùng',
-      usersLocked_one: '{{total}} tài khoản bị khoá',
-      usersLocked_other: '{{total}} tài khoản bị khoá',
-      usersNoneLocked: 'Không có tài khoản bị khoá',
+      usersLocked_one: '{{total}} tài khoản đã tắt',
+      usersLocked_other: '{{total}} tài khoản đã tắt',
+      usersNoneLocked: 'Không có tài khoản nào đã tắt',
       units: 'Đơn vị',
       unitsWithoutHead_one: '{{total}} đơn vị chưa có trưởng',
       unitsWithoutHead_other: '{{total}} đơn vị chưa có trưởng',
@@ -2625,13 +2659,6 @@ const viVN: AppResource = {
     passwordRule: 'Từ {{min}} đến {{max}} ký tự.',
     usernameRule:
       'Từ 3 đến 30 ký tự: chữ không dấu, chữ số, dấu gạch dưới (_) và dấu chấm (.).',
-    roles: {
-      save: 'Lưu vai trò',
-      saved: 'Đã lưu vai trò của {{name}}',
-      undo: 'Hoàn tác',
-      restored: 'Đã trả lại vai trò cũ cho {{name}}',
-      hint: 'Vai trò có qua đơn vị hoặc chức vụ được liệt kê bên dưới và đổi ở nơi gán.',
-    },
     you: '(bạn)',
     never: 'Chưa đăng nhập',
     unknown: 'Chưa rõ',
@@ -2737,7 +2764,7 @@ const viVN: AppResource = {
       roleRemoveTitle_other: 'Gỡ vai trò của {{count}} người',
       roleAddHint: 'Thêm vào các vai trò họ đang có.',
       roleRemoveHint:
-        'Chỉ gỡ phần gán trực tiếp. Vai trò có qua đơn vị hoặc chức vụ vẫn giữ.',
+        'Chỉ gỡ phần gán trực tiếp. Vai trò nhận qua đơn vị hoặc vị trí vẫn giữ.',
       roleAddSubmit_one: 'Gán cho {{count}} người',
       roleAddSubmit_other: 'Gán cho {{count}} người',
       roleRemoveSubmit_one: 'Gỡ của {{count}} người',
@@ -2746,6 +2773,8 @@ const viVN: AppResource = {
       roleAdded_other: 'Đã gán {{role}} cho {{count}} người',
       roleRemoved_one: 'Đã gỡ {{role}} của {{count}} người',
       roleRemoved_other: 'Đã gỡ {{role}} của {{count}} người',
+      roleUnchanged:
+        'Không ai đổi: mọi người đã chọn đều như vậy với {{role}}.',
     },
     delete: {
       title_one: 'Xoá {{count}} tài khoản?',
@@ -2817,9 +2846,12 @@ const viVN: AppResource = {
       emptyTitle: 'Chưa thuộc đơn vị nào',
       emptyHint: 'Thêm đơn vị ở dưới. Đơn vị đầu tiên thành đơn vị chính.',
       emptyReadOnly: 'Đơn vị do người quản lý tổ chức gán.',
-      headHint: 'Trưởng và phó được đặt ở chính đơn vị, trong trang Tổ chức.',
+      headHint:
+        'Trưởng, phó và người điều phối được đặt ở Thành viên của đơn vị, trong Tổ chức.',
       primaryChange: 'Đơn vị chính sẽ đổi từ {{from}} sang {{to}}.',
       saved: 'Đã lưu đơn vị',
+      listLabel: 'Đơn vị của người này',
+      editInOrg: 'Sửa ở Tổ chức',
     },
     sessions: {
       count_one: 'Đang đăng nhập trên {{count}} thiết bị.',
@@ -2838,12 +2870,12 @@ const viVN: AppResource = {
         'Có thể tài khoản đã bị xoá. Danh sách có các tài khoản còn lại.',
       backToList: 'Về {{list}}',
       selfNote: 'Đây là tài khoản của bạn: không tự tắt hay xoá ở đây được.',
-      permissionHistory: 'Thay đổi quyền',
+      permissionHistory: 'Lịch sử quyền',
       tabs: {
         label: 'Các phần của hồ sơ',
         account: 'Tài khoản',
         units: 'Đơn vị',
-        access: 'Vai trò và quyền thực tế',
+        access: 'Quyền',
         sessions: 'Phiên và đăng nhập',
         history: 'Lịch sử',
       },

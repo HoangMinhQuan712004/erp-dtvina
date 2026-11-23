@@ -119,9 +119,8 @@ export function useUnitActions(host: UnitActionsHost) {
     else next.set('parent', '');
     void navigate({ pathname: 'units/new', search: `?${next.toString()}` });
   };
-  const edit = (unit: string, focus?: 'head') => {
+  const edit = (unit: string) => {
     const next = new URLSearchParams(params);
-    if (focus) next.set('focus', focus);
     void navigate({
       pathname:
         unit === drawerUnit

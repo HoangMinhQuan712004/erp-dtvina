@@ -186,7 +186,7 @@ export function useActorHref(): (event: AuditEvent) => string | undefined {
       event.actorType === 'user' &&
       event.actorId &&
       !event.apiKeyName
-        ? `/settings/permissions/users/${encodeURIComponent(event.actorId)}`
+        ? `/settings/users/${encodeURIComponent(event.actorId)}?userTab=access`
         : undefined,
     [canReadUsers, canOpenPermissions],
   );

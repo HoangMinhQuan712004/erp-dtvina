@@ -1,10 +1,11 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef, Row, Table } from '@tanstack/react-table';
-import { CircleHelp, Pencil, ShieldAlert } from 'lucide-react';
+import { CircleHelp, FileStack, Pencil, ShieldAlert } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
 import { DataTable, type DataTableBulkAction } from '#components/data-table';
+import { EmptyState } from '#components/empty-state';
 import { PendingButton } from '#components/pending-button';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -245,13 +246,15 @@ export function MatrixEditor({
         </Button>
       </div>
 
+      {/* No document type yet (access-redesign.md): say so where the rows will be; Quản trị above still works. */}
       {!subsystems.length ? (
-        <p className='text-sm text-muted-foreground'>
-          <span className='font-medium text-foreground'>
-            {t('permissionAdmin.matrix.noTypes')}.
-          </span>{' '}
-          {t('permissionAdmin.matrix.noTypesDescription')}
-        </p>
+        <EmptyState
+          icon={FileStack}
+          tone='violet'
+          className='rounded-lg border py-8'
+          title={t('permissionAdmin.matrix.noTypes')}
+          description={t('permissionAdmin.matrix.noTypesDescription')}
+        />
       ) : null}
       {current === ADMIN_SUBSYSTEM ? (
         <AdminSection
@@ -303,6 +306,7 @@ export function MatrixEditor({
                   </h2>
                   <TypeTable
                     tableId={`settings.permissions.${kind}.${view}`}
+                    kind={kind}
                     types={rows}
                     draft={draft}
                     changed={changed}
@@ -406,6 +410,8 @@ function ScopeHelp(): ReactElement {
 
 interface TypeTableProps {
   readonly tableId: string;
+  /** Names the first column: "Loại chứng từ" over documents, "Danh mục" over catalogs (access-redesign.md). */
+  readonly kind: 'catalog' | 'document';
   readonly types: readonly CatalogType[];
   readonly draft: RoleMatrix;
   readonly changed: ReadonlySet<string>;
@@ -422,6 +428,7 @@ const targetRows = (table: Table<CatalogType>): readonly Row<CatalogType>[] => {
 
 function TypeTable({
   tableId,
+  kind,
   types,
   draft,
   changed,
@@ -437,10 +444,15 @@ function TypeTable({
     disabled,
     onChange: (next: TypeAccess) => onChange(type, next),
   });
+  const typeLabel = t(
+    kind === 'catalog'
+      ? 'permissionAdmin.matrix.catalogColumn'
+      : 'permissionAdmin.matrix.typeColumn',
+  );
   const moduleColumn: ColumnDef<CatalogType> = {
     id: 'module',
-    header: t('permissionAdmin.matrix.module'),
-    meta: { label: t('permissionAdmin.matrix.module') },
+    header: typeLabel,
+    meta: { label: typeLabel },
     enableHiding: false,
     cell: ({ row }) => (
       <div className='flex min-w-40 flex-col items-start gap-1'>
@@ -457,6 +469,15 @@ function TypeTable({
     meta: { label: t('permissionAdmin.matrix.scope') },
     cell: ({ row }) => <ScopeCell {...cell(row.original)} />,
   };
+  // Nhóm thông tin in both views (access-redesign.md, "Tab Quyền").
+  const groupsColumn: ColumnDef<CatalogType> = {
+    id: 'groups',
+    header: t('permissionAdmin.matrix.groups'),
+    meta: { label: t('permissionAdmin.matrix.groups') },
+    cell: ({ row }) => (
+      <GroupsCell {...cell(row.original)} cycle={cycleGroup} />
+    ),
+  };
   const standard = STANDARD_DOCUMENT_ACTIONS.filter((name) =>
     types.some((type) => type.actions.some((action) => action.name === name)),
   );
@@ -471,14 +492,7 @@ function TypeTable({
             cell: ({ row }) => <AccessCell {...cell(row.original)} />,
           },
           scopeColumn,
-          {
-            id: 'groups',
-            header: t('permissionAdmin.matrix.groups'),
-            meta: { label: t('permissionAdmin.matrix.groups') },
-            cell: ({ row }) => (
-              <GroupsCell {...cell(row.original)} cycle={cycleGroup} />
-            ),
-          },
+          groupsColumn,
         ]
       : [
           moduleColumn,
@@ -570,6 +584,7 @@ function TypeTable({
             },
           },
           scopeColumn,
+          groupsColumn,
         ];
 
   const bulkActions = (): readonly DataTableBulkAction<CatalogType>[] =>

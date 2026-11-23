@@ -61,7 +61,6 @@ export default function UnitDrawer(): ReactElement {
           }
           onSelect={drawer.open}
           canUpdate={drawer.canUpdate}
-          canAssignRoles={drawer.canAssignRoles}
           actions={drawer.actions}
           reload={outlet.reload}
         />

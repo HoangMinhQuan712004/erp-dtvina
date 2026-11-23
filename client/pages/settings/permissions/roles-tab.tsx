@@ -1,3 +1,4 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ShieldCheck, ShieldPlus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
@@ -33,7 +34,6 @@ import {
   useAdminItems,
   rolePath,
   roleTone,
-  useAdminLabel,
   useCatalog,
   useRoles,
   useTitle,
@@ -44,7 +44,7 @@ import type { RoleAssignments, RoleDetail, RoleSummary } from './model.js';
 import { RoleDeleteDialog } from './role-delete-dialog.js';
 import { RoleInfoDialog } from './role-info-dialog.js';
 import { PrivilegedLabel, RoleNav } from './role-nav.js';
-import { TrailList } from './trail.js';
+import { PermissionHistory } from './trail.js';
 import { useMediaQuery } from '../organization/use-media-query.js';
 
 const SUBS = ['permissions', 'assignees', 'history'] as const;
@@ -73,6 +73,8 @@ export function RolesTab({
   const canUpdate = useRolePermission('update');
   const canDelete = useRolePermission('delete');
   const canAssign = useRolePermission('assign');
+  // Only a system administrator assigns a role that skips every check (access-redesign.md, "Tab Người nhận").
+  const viewerUnrestricted = useCan('unrestricted').can;
   const roles = useRoles();
   const catalog = useCatalog();
   const admin = useAdminItems();
@@ -137,16 +139,6 @@ export function RolesTab({
       : undefined;
   const sub = SUBS.find((item) => item === params.get('sub')) ?? 'permissions';
   const adminItems = admin.items;
-  const adminLabel = useAdminLabel(adminItems);
-  const typeTitle = useMemo(() => {
-    const types = new Map(
-      (catalog.data?.data.types ?? []).map((type) => [type.key, type.title]),
-    );
-    return (key: string) => {
-      const value = types.get(key);
-      return value ? t(value, { defaultValue: value }) : key;
-    };
-  }, [catalog.data, t]);
 
   const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -352,7 +344,10 @@ export function RolesTab({
                   value: item,
                   label: t(`permissionAdmin.role.sub.${item}`),
                   count:
-                    item === 'assignees' ? selected.assignments : undefined,
+                    // People who receive the role, each once (access-redesign.md, "Đếm người").
+                    item === 'assignees'
+                      ? holders.data?.data?.recipientCount
+                      : undefined,
                 }))}
               />
               <TabsContent value='permissions' className='pt-4'>
@@ -384,9 +379,13 @@ export function RolesTab({
                   <AssigneesPanel
                     key={selected.key}
                     roleKey={selected.key}
-                    canAssign={canAssign && !selected.unrestricted}
-                    onDirty={onDirty}
-                    registerDiscard={registerDiscard}
+                    roleName={name}
+                    canAssign={canAssign}
+                    locked={
+                      selected.unrestricted && !viewerUnrestricted
+                        ? t('permissionAdmin.role.privilegedAssign')
+                        : undefined
+                    }
                     onSaved={() => {
                       reloadRoles();
                       holders.reload();
@@ -396,11 +395,7 @@ export function RolesTab({
               </TabsContent>
               <TabsContent value='history' className='pt-4'>
                 {sub === 'history' ? (
-                  <TrailList
-                    query={{ role: selected.key }}
-                    typeTitle={typeTitle}
-                    adminLabel={adminLabel}
-                  />
+                  <PermissionHistory query={{ role: selected.key }} />
                 ) : null}
               </TabsContent>
             </Tabs>
