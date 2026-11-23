@@ -84,12 +84,11 @@ and follow [files.md](files.md).
 | users         | `server/users/`                                | [users-permissions](users-permissions.md) | documents (search helpers), organization (tree), telemetry |
 | permissions   | `server/permissions/`                          | [users-permissions](users-permissions.md) | documents, organization, users                             |
 
-`documents` and `process` import each other, and one pair of files forms a runtime cycle: `server/documents/service.ts`
-constructs `DocumentProcess` from `server/process/documents.ts`, which takes `DocumentError` and `coerce` back from
-`server/documents/service.ts`. The other edges (`documents/registry.ts` → `process/declaration.ts`,
-`process/engine.ts` → `documents/registry.ts`) close no loop. Do not add another. The planned fix moves
-`DocumentError`, `coerce` and the line input types into a module of their own under `server/documents/` that imports
-only types, re-exported by `service.ts`, so `server/process/documents.ts` no longer imports the service.
+`documents` and `process` call each other as modules, but no file imports its way back to itself: `server/` has no
+file-level import cycle. `process` takes from `documents` only `registry.ts` and `values.ts` (`DocumentError`,
+`coerce`, the line input types; it imports only types, and `service.ts` re-exports it); `documents` takes
+`declaration.ts`, `lifecycle.ts` and `documents.ts` from `process`. Never import `server/documents/service.ts` from
+`server/process/`; a new cycle is a design change to raise first.
 Several modules import constants from providers (`APP_NAMESPACE`, `appText` from `server/providers/audit.ts`, for
 example `server/approval/notify.ts:14`; `ORG_SUBJECTS` in `server/permissions/service.ts:38`): an existing reverse
 edge, not a pattern to extend. The organisation tree is read only through `OrganizationService` and the pure
@@ -347,8 +346,7 @@ Do not copy these patterns; each has a Target or is reported here for the coordi
 - `DataTable` renders rows inline without memoised row components (`client/components/data-table/data-table.tsx:1116`)
   (#10, C1); Excel history polls every 2 s in a hidden tab (`client/pages/excel/history.tsx:233`, P1).
 - Two rate limiters count per process (section 7, D9); sweeps handle 500 items per minute (B5).
-- The import cycle `server/documents/service.ts` ↔ `server/process/documents.ts` and domain modules importing constants
-  from `server/providers/` (section 3).
+- Domain modules importing constants from `server/providers/` (section 3).
 
 ## 14. Checklist for a new feature
 

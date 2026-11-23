@@ -15,7 +15,7 @@ import {
   DocumentError,
   type DocumentLineInput,
   type DocumentLinesInput,
-} from '../documents/service.js';
+} from '../documents/values.js';
 import type { ProcessCause, ProcessEngine } from './engine.js';
 import { directSources, round, type LockedEntry } from './progress.js';
 
