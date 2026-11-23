@@ -208,7 +208,13 @@ export interface AuditQuery {
   readonly actionPrefix?: string;
   readonly objectType?: string;
   readonly objectId?: string;
-  /** With `objectType` and `objectId`: also rows on other objects that link this one (`AuditEventInput.links`). */
+  /**
+   * With `objectType` instead of `objectId`: rows on any of these objects of that type, at most
+   * `AUDIT_MAX_OBJECT_IDS` (a branch of the organisation, organization-ui.md "Tab Tổng quan"); empty matches nothing.
+   * Read through the (objectType, objectId, occurredAt) index, and with `includeLinked` the links' primary key.
+   */
+  readonly objectIds?: readonly string[];
+  /** With `objectType` and `objectId` (or `objectIds`): also rows on other objects that link them (`AuditEventInput.links`). */
   readonly includeLinked?: boolean;
   readonly ip?: string;
   readonly result?: AuditResult;
@@ -292,6 +298,8 @@ const MAX_PAGE = 100;
 export const AUDIT_TOTAL_CAP = 1000;
 /** At most this many values in one list filter. */
 export const AUDIT_MAX_VALUES = 100;
+/** The most objects `AuditQuery.objectIds` names in one query; more are cut off. */
+export const AUDIT_MAX_OBJECT_IDS = 500;
 const API_KEY_TTL_MS = 5 * 60 * 1000;
 
 /** Where a row sits in a sorted list: the sort, the filter it was read under, its part and its keys. */
@@ -813,8 +821,16 @@ export class AuditService {
       query.includeLinked && query.objectType && query.objectId
         ? { type: query.objectType, id: query.objectId }
         : undefined;
+    const many =
+      query.objectIds && query.objectType
+        ? {
+            type: query.objectType,
+            ids: [...new Set(query.objectIds)].slice(0, AUDIT_MAX_OBJECT_IDS),
+          }
+        : undefined;
     for (const [key, column] of equals) {
-      if (linked && (key === 'objectType' || key === 'objectId')) continue;
+      if ((linked || many) && (key === 'objectType' || key === 'objectId'))
+        continue;
       const value = query[key];
       if (typeof value === 'string' && value)
         select = select.where(column, '=', value);
@@ -838,6 +854,31 @@ export class AuditService {
           ),
         ]),
       );
+    // Several objects of one type: their own rows, and with `includeLinked` the rows linking any of them.
+    if (many)
+      select = !many.ids.length
+        ? select.where('id', '=', '\u0000none')
+        : query.includeLinked
+          ? select.where((eb) =>
+              eb.or([
+                eb.and([
+                  eb('objectType', '=', many.type),
+                  eb('objectId', 'in', many.ids),
+                ]),
+                eb(
+                  'id',
+                  'in',
+                  eb
+                    .selectFrom(AUDIT_LINKS_TABLE)
+                    .select(`${AUDIT_LINKS_TABLE}.eventId`)
+                    .where(`${AUDIT_LINKS_TABLE}.objectType`, '=', many.type)
+                    .where(`${AUDIT_LINKS_TABLE}.objectId`, 'in', many.ids),
+                ),
+              ]),
+            )
+          : select
+              .where('objectType', '=', many.type)
+              .where('objectId', 'in', many.ids);
     const lists: [keyof AuditQuery, string][] = [
       ['categories', 'category'],
       ['actorIds', 'actorId'],

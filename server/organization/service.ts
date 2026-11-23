@@ -52,7 +52,8 @@ export type OrgErrorReason =
   | 'HEAD_IS_DEPUTY'
   | 'MOVE_TARGET_INVALID'
   | 'PRIMARY_NOT_UNIQUE'
-  | 'INTAKE_INVALID';
+  | 'INTAKE_INVALID'
+  | 'TRANSFER_TARGET_INVALID';
 
 /** A refusal the routes turn into an `ApiError` with this reason, which the page translates. */
 export class OrgError extends Error {
@@ -1699,6 +1700,149 @@ export class OrganizationService {
       .where('unitId', '=', unitId)
       .where('userId', '=', userId)
       .execute();
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Writes of the reworked Tổ chức page (organization-ui.md, section 10, "Phiên T-S")
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /**
+   * "Chuyển sang đơn vị khác": moves people from one unit to another in one transaction. Each keeps their job title
+   * (a title already set in the target stays), and takes the target as primary when the source was their primary unit.
+   * Someone already moved (no longer in the source, already in the target) is skipped, so the same request sent twice
+   * changes nothing the second time; someone in neither is refused with `MEMBER_NOT_FOUND`. The target must exist, be in
+   * effect and differ from the source (`TRANSFER_TARGET_INVALID`, field `targetId`). One trail row per person
+   * (`org.memberTransfer` on the person, linked to both units), plus the per-person access rows.
+   */
+  async transferMembers(
+    sourceId: string,
+    userIds: readonly string[],
+    targetId: string,
+  ): Promise<OrgWriteResult & { readonly moved: readonly string[] }> {
+    return this.database.connection().transaction(async (transaction) => {
+      const snapshot = await this.snapshotIn(transaction);
+      const source = this.unitOf(snapshot, sourceId);
+      const target = snapshot.units.get(targetId);
+      if (!target || targetId === sourceId || !snapshot.effective.has(targetId))
+        throw new OrgError(
+          'TRANSFER_TARGET_INVALID',
+          !target
+            ? `Unit ${targetId} not found.`
+            : targetId === sourceId
+              ? 'People are moved to another unit.'
+              : `Unit ${targetId} is turned off.`,
+          'targetId',
+        );
+      const inSource = new Map(
+        (snapshot.members.get(sourceId) ?? []).map((row) => [row.userId, row]),
+      );
+      const inTarget = new Map(
+        (snapshot.members.get(targetId) ?? []).map((row) => [row.userId, row]),
+      );
+      const wanted = [...new Set(userIds)];
+      const missing = wanted.find(
+        (id) => !inSource.has(id) && !inTarget.has(id),
+      );
+      if (missing !== undefined)
+        throw new OrgError(
+          'MEMBER_NOT_FOUND',
+          `${missing} is not a member of this unit.`,
+        );
+      const moving = wanted.filter((id) => inSource.has(id));
+      if (!moving.length)
+        return { changedUsers: [], replacedPrimary: [], moved: [] };
+      const joining = moving.filter((id) => !inTarget.has(id));
+      await this.assertUsers(transaction, joining);
+      const names = await this.namesIn(transaction, moving);
+      const now = new Date();
+      for (const userId of moving) {
+        const from = inSource.get(userId)!;
+        const already = inTarget.get(userId);
+        await transaction.query
+          .deleteFrom(ORG_TABLES.memberships)
+          .where('unitId', '=', sourceId)
+          .where('userId', '=', userId)
+          .execute();
+        if (already) {
+          if ((already.title ?? null) === null && from.title)
+            await transaction.query
+              .updateTable(ORG_TABLES.memberships)
+              .set({ title: from.title })
+              .where('unitId', '=', targetId)
+              .where('userId', '=', userId)
+              .execute();
+          if (from.isPrimary && !already.isPrimary)
+            await this.markPrimary(transaction, targetId, userId);
+        } else
+          await transaction.query
+            .insertInto(ORG_TABLES.memberships)
+            .values({
+              unitId: targetId,
+              userId,
+              isPrimary: from.isPrimary,
+              title: from.title ?? null,
+              createdAt: now,
+            })
+            .execute();
+        const jobTitle = already?.title ?? from.title ?? null;
+        await this.record(transaction, {
+          category: 'admin',
+          action: 'org.memberTransfer',
+          objectType: 'user',
+          objectId: userId,
+          ...(names.has(userId) ? { objectLabel: names.get(userId) } : {}),
+          changes: {
+            fields: { unitId: { from: sourceId, to: targetId } },
+            details: {
+              fromTitle: source.title,
+              toTitle: target.title,
+              jobTitle,
+              primary: from.isPrimary,
+            },
+          },
+          links: [
+            { type: 'orgUnit', id: sourceId },
+            { type: 'orgUnit', id: targetId },
+          ],
+        });
+      }
+      await this.recordAccessChange(
+        transaction,
+        source,
+        moving.map((userId) => ({ userId, change: 'memberRemoved' })),
+      );
+      await this.recordAccessChange(
+        transaction,
+        target,
+        joining.map((userId) => ({ userId, change: 'memberAdded' })),
+      );
+      return {
+        ...(await this.finish(transaction, moving)),
+        // The target takes the place of the source as primary: name it as replaced for each such person (F22).
+        replacedPrimary: moving
+          .filter((id) => inSource.get(id)!.isPrimary)
+          .map((id) => ({ userId: id, unitId: sourceId, title: source.title })),
+        moved: moving,
+      };
+    });
+  }
+
+  /**
+   * Roles held "tại đơn vị" naming any of these units (role-units.ts), for "Lưu trữ…": read in chunks of 500 units, so
+   * a big branch stays within every database's parameter limit; the statements grow with the branch, not with rows.
+   */
+  async roleUnitLimitsIn(
+    unitIds: readonly string[],
+  ): Promise<Awaited<ReturnType<typeof readRoleUnitLimits>>> {
+    const connection = this.database.connection();
+    const rows: Awaited<ReturnType<typeof readRoleUnitLimits>> = [];
+    for (let at = 0; at < unitIds.length; at += 500)
+      rows.push(
+        ...(await readRoleUnitLimits(connection, {
+          unitIds: unitIds.slice(at, at + 500),
+        })),
+      );
+    return rows;
   }
 }
 

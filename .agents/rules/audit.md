@@ -60,6 +60,10 @@ from `server/audit/http-middleware.ts`.
   of the cursor's fingerprint.
 - Lists (`categories`, `actorIds`, `actions`, `unitIds`) are comma-separated, at most 100 values; units include their
   sub-units from the organisation snapshot unless `unitDescendants=false`.
+- In the service only (not a URL parameter of `GET /api/audit/events`): `AuditQuery.objectIds` with `objectType` reads
+  the rows of several objects of one type, at most `AUDIT_MAX_OBJECT_IDS` (500), through `ix_audit_events_object`;
+  with `includeLinked` also the rows linking any of them (`pk_audit_links`). Tổ chức › Tổng quan reads a branch's
+  recent `org.*` rows this way ([organization.md](organization.md)).
 - `GET /api/audit/modules` lists the declared modules that have rows, one index probe each, kept for a minute.
 - The filters' pickers use `GET /api/audit/options/people` (`UserDirectory`, disabled people included) and
   `GET /api/audit/options/units` (organisation snapshot, archived units included, with `parentId`): `?search=` matched

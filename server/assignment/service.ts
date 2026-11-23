@@ -2264,6 +2264,31 @@ export class AssignmentService implements WorkGate {
     }
     return moved;
   }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Tổ chức › Tổng quan and Lưu trữ… (organization-ui.md, "Phiên T-S")
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /**
+   * How many steps switched on send their work to each unit as their fixed receiver, as {@link stepsTo} counts them,
+   * for many units at once: one read of the steps whatever the number of units. Units without a step are left out.
+   */
+  async stepCountsTo(
+    unitIds: Iterable<string>,
+  ): Promise<ReadonlyMap<string, number>> {
+    const wanted = new Set(unitIds);
+    const counts = new Map<string, number>();
+    if (!wanted.size) return counts;
+    for (const step of await this.steps())
+      if (
+        step.enabled &&
+        step.targetRule === 'fixed' &&
+        step.targetUnitId &&
+        wanted.has(step.targetUnitId)
+      )
+        counts.set(step.targetUnitId, (counts.get(step.targetUnitId) ?? 0) + 1);
+    return counts;
+  }
 }
 
 function settingsOf(row: Record<string, unknown>): StepSettings {

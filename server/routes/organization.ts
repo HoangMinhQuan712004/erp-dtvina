@@ -16,8 +16,25 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
+import { assignmentServiceToken } from '../assignment/service.js';
+import {
+  AUDIT_MAX_OBJECT_IDS,
+  auditServiceToken,
+  type AuditEventRow,
+} from '../audit/service.js';
 import { normalizeSearch, searchWords } from '../documents/search.js';
 import { DOCUMENT_IDENTITY_TONES } from '../documents/tone.js';
+import {
+  archiveImpact,
+  findPeople,
+  MEMBER_FILTERS,
+  memberPage,
+  OVERVIEW_ISSUES,
+  resolveLines,
+  unitOverview,
+  type OrgPerson,
+  type TextMatch,
+} from '../organization/queries.js';
 import {
   OrgError,
   organizationServiceToken,
@@ -90,6 +107,39 @@ const MembersQuery = z
   .object({
     // `subtree`: the unit's members and those of every unit below it, one row per membership.
     scope: z.enum(['direct', 'subtree']).optional(),
+    // Any of the next five asks for a page (organization-ui.md, "Phiên T-S" 1); without them the old list, capped.
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
+    q: z.string().max(100).optional(),
+    position: z.enum(MEMBER_FILTERS).optional(),
+    counts: z.enum(['true', 'false']).optional(),
+  })
+  .strict();
+/** The old answer of `GET /org/units/:unitId/members` without paging: at most this many rows. */
+const LEGACY_MEMBERS_CAP = 1000;
+const TransferInput = z
+  .object({
+    userIds: z.array(userId).min(1).max(200),
+    targetId: unitCode,
+  })
+  .strict();
+const ResolveInput = z
+  .object({
+    lines: z.array(z.string().max(320)).min(1).max(200),
+    /** The unit people are being added to: lines naming its members are reported as `alreadyMember`. */
+    unitId: unitCode.optional(),
+  })
+  .strict();
+const PeopleQuery = z
+  .object({
+    q: z.string().max(100).optional(),
+    /** Only enabled people in no unit at all. */
+    noUnit: z
+      .enum(['true', 'false'])
+      .optional()
+      .transform((value) => value === 'true'),
+    limit: z.coerce.number().int().min(1).max(50).optional(),
+    offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
   })
   .strict();
 const ActiveInput = z.object({ active: z.boolean() }).strict();
@@ -205,6 +255,7 @@ const SummarySchema = z.object({
 const MemberSchema = z.object({
   id: z.string(),
   name: z.string(),
+  /** Empty for a caller who may only read Tổ chức. */
   email: z.string(),
   isPrimary: z.boolean(),
   title: z.string().nullable(),
@@ -213,6 +264,160 @@ const MemberSchema = z.object({
   unitId: z.string(),
   unitTitle: z.string(),
 });
+
+const unitRefSchema = z.object({ id: z.string(), title: z.string() });
+const heldPosition = z.enum(['head', 'deputy', 'dispatcher']);
+const MemberRowSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  username: z.string().nullable(),
+  /** Null for a caller who may only read Tổ chức (decision 4). */
+  email: z.string().nullable(),
+  disabled: z.boolean(),
+  unitId: z.string(),
+  unitTitle: z.string(),
+  isMember: z.boolean(),
+  isPrimary: z.boolean(),
+  title: z.string().nullable(),
+  positions: z.array(heldPosition),
+  primaryUnit: unitRefSchema.nullable(),
+});
+const PersonSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  username: z.string().nullable(),
+  email: z.string().nullable(),
+  disabled: z.boolean(),
+  primaryUnit: unitRefSchema.nullable(),
+  units: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      isPrimary: z.boolean(),
+      effective: z.boolean(),
+      jobTitle: z.string().nullable(),
+    }),
+  ),
+  positions: z.array(
+    z.object({
+      unitId: z.string(),
+      unitTitle: z.string(),
+      position: heldPosition,
+      effective: z.boolean(),
+    }),
+  ),
+});
+const resolvedLine = z.object({
+  line: z.string(),
+  id: z.string(),
+  name: z.string(),
+  username: z.string().nullable(),
+  email: z.string(),
+});
+const ResolutionSchema = z.object({
+  matched: z.array(resolvedLine),
+  unknown: z.array(z.string()),
+  duplicate: z.array(resolvedLine),
+  alreadyMember: z.array(resolvedLine),
+  disabled: z.array(resolvedLine),
+});
+const ArchiveImpactSchema = z.object({
+  unitId: z.string(),
+  archived: z.boolean(),
+  units: z.number(),
+  people: z.number(),
+  roleLosses: z.object({
+    people: z.number(),
+    roles: z.array(z.object({ key: z.string(), people: z.number() })),
+  }),
+  steps: z.object({ count: z.number(), units: z.number() }),
+  roleUnitLimits: z.object({
+    assignments: z.number(),
+    people: z.number(),
+    roles: z.number(),
+  }),
+});
+const overviewPerson = z.object({
+  id: z.string(),
+  name: z.string(),
+  disabled: z.boolean(),
+});
+const OverviewSchema = z.object({
+  unitId: z.string(),
+  counts: z.object({
+    people: z.number(),
+    direct: z.number(),
+    secondary: z.number(),
+    units: z.number(),
+    depth: z.number(),
+    archived: z.number(),
+  }),
+  issues: z.array(
+    z.object({
+      key: z.enum(OVERVIEW_ISSUES),
+      count: z.number(),
+      samples: z.array(
+        z.union([
+          z.object({ id: z.string(), title: z.string() }),
+          z.object({ userId: z.string(), name: z.string() }),
+        ]),
+      ),
+    }),
+  ),
+  lead: z.object({
+    head: overviewPerson
+      .extend({ isMember: z.boolean(), jobTitle: z.string().nullable() })
+      .nullable(),
+    deputies: z.array(overviewPerson.extend({ isMember: z.boolean() })),
+    dispatchers: z.array(overviewPerson),
+    intake: z.object({
+      mode: z.enum(['dispatch', 'direct', 'auto', 'pool']),
+      assignee: overviewPerson.nullable(),
+      autoMode: z.enum(['roundRobin', 'leastOpen']).nullable(),
+    }),
+    steps: z.number(),
+  }),
+  children: z.object({
+    total: z.number(),
+    items: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        tone: z.string().nullable(),
+        active: z.boolean(),
+        effective: z.boolean(),
+        head: overviewPerson.nullable(),
+        subtreeMemberCount: z.number(),
+        childCount: z.number(),
+      }),
+    ),
+  }),
+  recent: z.array(
+    z.object({
+      id: z.string(),
+      occurredAt: z.string(),
+      actorId: z.string().nullable(),
+      actorName: z.string().nullable(),
+      action: z.string(),
+      objectType: z.string().nullable(),
+      objectId: z.string().nullable(),
+      objectLabel: z.string().nullable(),
+    }),
+  ),
+});
+const byName = new Intl.Collator('vi', { sensitivity: 'base' });
+/** Rows of "Thay đổi gần đây" on Tổng quan. */
+const RECENT_ROWS = 6;
+
+/** The accent-insensitive search of `q` as a predicate over a text; undefined without words. */
+function matcherOf(q: string | undefined): TextMatch | undefined {
+  const words = searchWords(q);
+  if (!words.length) return undefined;
+  return (text) => {
+    const normalized = normalizeSearch(text);
+    return words.every((word) => normalized.includes(word));
+  };
+}
 
 const STATUS: Record<
   OrgErrorReason,
@@ -229,6 +434,7 @@ const STATUS: Record<
   HEAD_IS_DEPUTY: 'FAILED_PRECONDITION',
   MOVE_TARGET_INVALID: 'INVALID_ARGUMENT',
   PRIMARY_NOT_UNIQUE: 'INVALID_ARGUMENT',
+  TRANSFER_TARGET_INVALID: 'INVALID_ARGUMENT',
 };
 
 /** The service's refusals as API errors whose `reason` the page translates; anything else propagates. */
@@ -348,6 +554,65 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
         await authzOf(context).require({ resource: SETTINGS, action });
         await next();
       });
+
+    /** Whether the caller may change Tổ chức: only they receive addresses (organization-ui.md, decision 4). */
+    const mayEdit = (context: Context) =>
+      authzOf(context).can({ resource: SETTINGS, action: 'update' });
+
+    /** Everyone the Users directory lists, by id: in memory, checked against the `user` table once per request. */
+    async function peopleIndex(): Promise<Map<string, OrgPerson>> {
+      return new Map(
+        (await directory().people()).map((person) => [person.id, person]),
+      );
+    }
+
+    /** Steps sent to each unit as fixed receiver, through the assignment service when it is registered. */
+    async function stepCounts(
+      unitIds: readonly string[],
+    ): Promise<ReadonlyMap<string, number>> {
+      return app.container.has(assignmentServiceToken)
+        ? app.container.resolve(assignmentServiceToken).stepCountsTo(unitIds)
+        : new Map();
+    }
+
+    /**
+     * The last `org.*` trail rows on these units or linking them (a person moved between them), newest first. A branch
+     * larger than `AUDIT_MAX_OBJECT_IDS` is read in chunks, each through the (objectType, objectId, occurredAt) index.
+     */
+    async function recentChanges(unitIds: readonly string[]) {
+      if (!app.container.has(auditServiceToken)) return [];
+      const rows: AuditEventRow[] = [];
+      for (let at = 0; at < unitIds.length; at += AUDIT_MAX_OBJECT_IDS) {
+        const page = await app.container.resolve(auditServiceToken).list(
+          {
+            objectType: 'orgUnit',
+            objectIds: unitIds.slice(at, at + AUDIT_MAX_OBJECT_IDS),
+            includeLinked: true,
+            actionPrefix: 'org.',
+            limit: RECENT_ROWS,
+          },
+          () => true,
+        );
+        rows.push(...page.data);
+      }
+      return rows
+        .sort(
+          (a, b) =>
+            b.occurredAt.localeCompare(a.occurredAt) ||
+            b.id.localeCompare(a.id),
+        )
+        .slice(0, RECENT_ROWS)
+        .map((row) => ({
+          id: row.id,
+          occurredAt: row.occurredAt,
+          actorId: row.actorId,
+          actorName: row.actorName,
+          action: row.action,
+          objectType: row.objectType,
+          objectId: row.objectId,
+          objectLabel: row.objectLabel,
+        }));
+    }
 
     router.use('/org/*', auth.required(), authz.middleware());
 
@@ -508,12 +773,14 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
       allowed('read'),
       describeRoute({
         tags: ['Organization'],
-        summary: "List a unit's members",
+        summary: "List a unit's members, by page",
         description:
-          'Direct members by default; `scope=subtree` adds the members of every unit below it, one row per membership, each naming its unit. Requires `settings:org.units` read.',
+          'Direct members by default; `scope=subtree` adds every unit below it, one row per person and unit. With any of `limit` (1-100, default 50), `offset`, `q`, `position` or `counts` the answer is a page: the members and the people holding a seat there without being members (head, deputies, named dispatchers; `isMember` false), seat holders first (Trưởng, Phó, Điều phối) then by name; `q` matches name, username and job title without accents; `position` is one of `head`, `deputy`, `dispatcher`, `lead` (any seat), `secondary` (kiêm nhiệm: a member whose primary unit is another), `nonMember`, `disabled`; `meta.hasMore` tells whether another page follows; `meta.counts` (on the first page, or with `counts=true`) counts every `position` value and `all` over the rows `q` keeps. Without those parameters the old list of members, at most 1 000. `email` is only sent to callers with `settings:org.units` update: null in a page, empty in the old list otherwise. Requires `settings:org.units` read.',
         operationId: 'listOrgUnitMembers',
         responses: {
-          '200': dataResponse(z.array(MemberSchema)),
+          '200': dataResponse(
+            z.union([z.array(MemberRowSchema), z.array(MemberSchema)]),
+          ),
           '404': apiErrorResponse(404),
           ...errors,
         },
@@ -522,7 +789,8 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
       apiValidator('query', MembersQuery),
       async (context) => {
         const { unitId } = context.req.valid('param');
-        const subtree = context.req.valid('query').scope === 'subtree';
+        const query = context.req.valid('query');
+        const subtree = query.scope === 'subtree';
         const snapshot = await organization().snapshot();
         if (!snapshot.units.has(unitId))
           throw new ApiError({
@@ -531,21 +799,54 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
             domain: 'organization',
             message: `Unit ${unitId} not found.`,
           });
+        const showEmail = await mayEdit(context);
+        const paged =
+          query.limit !== undefined ||
+          query.offset !== undefined ||
+          query.q !== undefined ||
+          query.position !== undefined ||
+          query.counts !== undefined;
+        if (paged) {
+          const limit = query.limit ?? 50;
+          const offset = query.offset ?? 0;
+          const page = memberPage(snapshot, await peopleIndex(), {
+            unitId,
+            subtree,
+            match: matcherOf(query.q),
+            position: query.position,
+            limit,
+            offset,
+            counts:
+              query.counts === undefined
+                ? offset === 0
+                : query.counts === 'true',
+            showEmail,
+          });
+          return context.json({
+            data: page.rows,
+            meta: {
+              limit,
+              offset,
+              hasMore: page.hasMore,
+              ...(page.counts ? { counts: page.counts } : {}),
+            },
+          });
+        }
         const units = subtree
           ? [unitId, ...descendantsOf(snapshot, unitId)]
           : [unitId];
-        const members = units.flatMap(
-          (unit) => snapshot.members.get(unit) ?? [],
-        );
-        const names = await people(members.map((row) => row.userId));
+        const members = units
+          .flatMap((unit) => snapshot.members.get(unit) ?? [])
+          .slice(0, LEGACY_MEMBERS_CAP);
+        const index = await peopleIndex();
         return context.json({
           data: members
             .map((row) => {
-              const user = names.get(row.userId);
+              const user = index.get(row.userId);
               return {
                 id: row.userId,
                 name: user?.name ?? row.userId,
-                email: user?.email ?? '',
+                email: showEmail ? (user?.email ?? '') : '',
                 isPrimary: row.isPrimary,
                 title: row.title ?? null,
                 disabled: user?.disabled ?? true,
@@ -1066,6 +1367,195 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
             deputyOf: deputyUnits(snapshot, target).map(unit),
             dispatcherOf: namedDispatcherUnits(snapshot, target).map(unit),
           },
+        });
+      },
+    );
+
+    router.post(
+      '/org/units/:unitId/members/transfer',
+      allowed('update'),
+      describeRoute({
+        tags: ['Organization'],
+        summary: 'Move members to another unit',
+        description:
+          'In one transaction each person leaves this unit for `targetId`, keeping their job title (one already set in the target stays); when this was their primary unit the target becomes it, and `replacedPrimary` names this unit for them. Someone already moved (not here, already in the target) is skipped, so a retry changes nothing; someone in neither unit: 404 `MEMBER_NOT_FOUND`, and nothing moves. The target must exist, be in effect and be another unit: 400 `TRANSFER_TARGET_INVALID` (field `targetId`). Head, deputy and dispatcher seats are not moved. One `org.memberTransfer` row per person on the trail, linked to both units. `moved` lists who moved. Requires `settings:org.units` update.',
+        operationId: 'transferOrgUnitMembers',
+        responses: {
+          '200': dataResponse(
+            z.object({ moved: z.array(z.string()), replacedPrimary: Replaced }),
+          ),
+          '404': apiErrorResponse(404),
+          ...errors,
+        },
+      }),
+      apiValidator('param', UnitParams),
+      apiValidator('json', TransferInput),
+      async (context) => {
+        const { userIds, targetId } = context.req.valid('json');
+        const result = await translate(() =>
+          organization().transferMembers(
+            context.req.valid('param').unitId,
+            userIds,
+            targetId,
+          ),
+        );
+        return context.json({
+          data: {
+            moved: result.moved,
+            replacedPrimary: result.replacedPrimary ?? [],
+          },
+        });
+      },
+    );
+
+    router.post(
+      '/org/members/resolve',
+      allowed('update'),
+      describeRoute({
+        tags: ['Organization'],
+        summary: 'Match a pasted list of usernames or addresses to people',
+        description:
+          '"Dán danh sách" of the Add people dialog: at most 200 lines, each trimmed and compared without case with usernames and addresses; empty lines are ignored. Each person is reported once, under the first line naming them: `matched` (enabled, not in `unitId`: the ones to add), `alreadyMember` (in `unitId`), `disabled` (a disabled account, which cannot be added), `duplicate` (named by an earlier line); lines matching nobody are in `unknown`. Changes nothing. Requires `settings:org.units` update.',
+        operationId: 'resolveOrgMembers',
+        responses: { '200': dataResponse(ResolutionSchema), ...errors },
+      }),
+      apiValidator('json', ResolveInput),
+      async (context) => {
+        const { lines, unitId } = context.req.valid('json');
+        const snapshot = await organization().snapshot();
+        if (unitId && !snapshot.units.has(unitId))
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'UNIT_NOT_FOUND',
+            domain: 'organization',
+            message: `Unit ${unitId} not found.`,
+            fieldViolations: [
+              {
+                field: 'unitId',
+                reason: 'UNIT_NOT_FOUND',
+                description: `Unit ${unitId} not found.`,
+              },
+            ],
+          });
+        return context.json({
+          data: resolveLines(
+            snapshot,
+            await directory().people(),
+            lines,
+            unitId,
+          ),
+        });
+      },
+    );
+
+    router.get(
+      '/org/people',
+      allowed('read'),
+      describeRoute({
+        tags: ['Organization'],
+        summary: 'Find people and where they work',
+        description:
+          'The person search of Tổ chức, open to a reader: `q` matches name and username without accents (and the address, for a caller who may see it); `noUnit=true` keeps the enabled people in no unit. By name, `limit` 1-50 (default 20) from `offset`; `meta.hasMore` tells whether more follow. Each person comes with their units (job title, primary, in effect), the seats they hold (head, deputy, dispatcher, member there or not) and their primary unit. `email` is null unless the caller has `settings:org.units` update. Requires `settings:org.units` read.',
+        operationId: 'findOrgPeople',
+        responses: { '200': dataResponse(z.array(PersonSchema)), ...errors },
+      }),
+      apiValidator('query', PeopleQuery),
+      async (context) => {
+        const query = context.req.valid('query');
+        const limit = query.limit ?? 20;
+        const offset = query.offset ?? 0;
+        const snapshot = await organization().snapshot();
+        const result = findPeople(snapshot, await directory().people(), {
+          match: matcherOf(query.q),
+          noUnit: query.noUnit,
+          limit,
+          offset,
+          showEmail: await mayEdit(context),
+        });
+        return context.json({
+          data: result.rows,
+          meta: { limit, offset, hasMore: result.hasMore },
+        });
+      },
+    );
+
+    router.get(
+      '/org/units/:unitId/archiveImpact',
+      allowed('update'),
+      describeRoute({
+        tags: ['Organization'],
+        summary: 'What archiving a unit would do',
+        description:
+          'Told before "Lưu trữ…", never a refusal: `units` below it now in effect that would stop with it, `people` in the branch, `roleLosses` (people who would stop holding at least one role, compared role by role so someone keeping it another way is not counted, and per role how many), `steps` switched on that send work to the branch (`count`, and how many `units` they reach), and `roleUnitLimits` (roles held "tại đơn vị" naming the branch: they stay given but stop covering these units). `archived` is true when the unit is already off. Requires `settings:org.units` update.',
+        operationId: 'getOrgUnitArchiveImpact',
+        responses: {
+          '200': dataResponse(ArchiveImpactSchema),
+          '404': apiErrorResponse(404),
+          ...errors,
+        },
+      }),
+      apiValidator('param', UnitParams),
+      async (context) => {
+        const { unitId } = context.req.valid('param');
+        const snapshot = await organization().snapshot();
+        if (!snapshot.units.has(unitId))
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'UNIT_NOT_FOUND',
+            domain: 'organization',
+            message: `Unit ${unitId} not found.`,
+          });
+        const branch = [unitId, ...descendantsOf(snapshot, unitId)];
+        return context.json({
+          data: archiveImpact(snapshot, {
+            unitId,
+            assignments: await authz.permissionSets.listAssignments(),
+            stepsByUnit: await stepCounts(branch),
+            limits: await organization().roleUnitLimitsIn(branch),
+          }),
+        });
+      },
+    );
+
+    router.get(
+      '/org/units/:unitId/overview',
+      allowed('read'),
+      describeRoute({
+        tags: ['Organization'],
+        summary: "A branch's overview: numbers, what to fix, who leads it",
+        description:
+          'Tổng quan in one call, over the unit and every unit below it in effect (all of them when the unit itself is off). `counts`: `people` in the branch each once, `direct` members, `secondary` of them (primary unit elsewhere), `units` below in effect, `depth`, `archived` units below turned off. `issues`: always in the order `noHead`, `empty` (nobody in it or below), `noDispatcher` (Điều phối with no enabled head, deputy or named dispatcher), `noReceiver` (a step sends work there and nobody enabled can take it, as routing decides), `archivedSteps` (a unit of the branch not in effect still receives a step), `disabledMembers` (people of the branch whose account is disabled), and for a top-level unit `noUnit` (enabled people in no unit); each with `count` (0 included) and three `samples` (`{id, title}` units in tree order, `{userId, name}` people by name). `lead`: head (member or not, job title), deputies, named dispatchers, intake and the steps sent to this unit. `children`: the first 12 direct sub-units (in effect, unless the unit is off) and `total`. `recent`: the last 6 `org.*` trail rows on the units of the branch or linking them. Requires `settings:org.units` read.',
+        operationId: 'getOrgUnitOverview',
+        responses: {
+          '200': dataResponse(OverviewSchema),
+          '404': apiErrorResponse(404),
+          ...errors,
+        },
+      }),
+      apiValidator('param', UnitParams),
+      async (context) => {
+        const { unitId } = context.req.valid('param');
+        const snapshot = await organization().snapshot();
+        if (!snapshot.units.has(unitId))
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'UNIT_NOT_FOUND',
+            domain: 'organization',
+            message: `Unit ${unitId} not found.`,
+          });
+        const branch = [unitId, ...descendantsOf(snapshot, unitId)];
+        const everyone = await directory().people();
+        const overview = unitOverview(snapshot, {
+          unitId,
+          people: new Map(everyone.map((person) => [person.id, person])),
+          everyone: [...everyone].sort(
+            (a, b) =>
+              byName.compare(a.name, b.name) || a.id.localeCompare(b.id),
+          ),
+          stepsByUnit: await stepCounts(branch),
+        });
+        return context.json({
+          data: { ...overview, recent: await recentChanges(branch) },
         });
       },
     );
