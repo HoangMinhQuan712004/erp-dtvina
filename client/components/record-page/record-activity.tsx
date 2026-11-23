@@ -14,7 +14,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 
 import { useRecordPage } from './context.js';
-import { usePagedFeed } from './use-paged-feed.js';
+import { usePagedFeed, type FeedFirstPage } from './use-paged-feed.js';
 import {
   activityActor,
   activityCause,
@@ -143,10 +143,13 @@ function SystemRun({
 export function RecordActivityFeed({
   type,
   recordId,
+  first,
   refreshKey,
 }: {
   readonly type: string;
   readonly recordId: string;
+  /** The first page, read by `RecordPage` beside its bundle (`useFeedFirstPage`). */
+  readonly first: FeedFirstPage<RecordActivity>;
   /** Change it to read the first page again, such as after a save or a step. */
   readonly refreshKey?: unknown;
 }): ReactElement {
@@ -154,6 +157,7 @@ export function RecordActivityFeed({
   const headingId = useId();
   const feed = usePagedFeed<RecordActivity>(
     `${recordPath(type, recordId)}/activity`,
+    first,
     refreshKey,
   );
   const { items, next, loading } = feed;

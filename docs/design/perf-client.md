@@ -1,7 +1,8 @@
 # Hiệu năng giao diện và tải trang
 
 Trạng thái: bản thiết kế của đợt hiệu năng ([perf-program.md](perf-program.md)), viết ngày 2026-11-23 theo code ở commit
-`7143229`. Chỉ là tài liệu: chưa sửa code, chưa build, chưa đo lại. Mảng này xử lý chỗ nghẽn 10 của
+`7143229`. Cùng ngày chủ dự án cho làm bậc 1: C1, C2, P1, Q1, S1 đã làm, có test và số đo trong vitest ở
+[mục 7](#kết-quả-bậc-1-2026-11-23); phép đo trên bản build (jank-pages, Lighthouse, HAR) chưa chạy. Mảng này xử lý chỗ nghẽn 10 của
 [architecture.md](architecture.md) mục 6, cộng phần còn thiếu ở mục 5: kích thước bundle, tải trang đầu, polling, cache
 tài nguyên tĩnh.
 
@@ -15,31 +16,31 @@ hơn nhiều và phải đo lại (mục 7). Chỗ nào ghi "hiểu biết chung
 
 ## Tóm tắt quyết định
 
-| Mã  | Quyết định                                                                                                       | Bậc cần               |
-| --- | ---------------------------------------------------------------------------------------------------------------- | --------------------- |
-| C1  | `DataTable` vẽ mỗi dòng bằng một component memo, các giá trị bố cục gom thành một object ổn định                 | 1 (làm ngay)          |
-| C2  | `useListData` giữ tham chiếu của dòng không đổi khi đọc lại (structural sharing)                                 | 1                     |
-| C3  | Link trong ô bảng không theo dõi địa chỉ (chỉ làm nếu đo bản build còn vượt ngân sách)                           | 1, có điều kiện       |
-| C4  | Không ảo hoá dòng khi cỡ trang tối đa 100; chỉ ảo hoá khi một lần vẽ quá 200 dòng                                | không cần ở bậc nào   |
-| C5  | Không bật React Compiler chỉ vì bảng                                                                             | không                 |
-| B1  | Đo bundle bằng `rollup-plugin-visualizer` và manifest của Vite, cộng Lighthouse trên bản build                   | 1 (đo trước mọi việc) |
-| B2  | Nạp trước chunk của route khi người dùng sắp mở (rê hay focus menu, nhấn xuống một dòng)                         | 1                     |
-| B3  | Tách vendor ổn định (React, router, TanStack, Base UI) thành chunk riêng, chỉ sau khi đo                         | 2                     |
-| B4  | ELK chạy trong Web Worker thật thay cho bản bundled chạy trên luồng chính, khi đo thấy khựng                     | khi sơ đồ lớn         |
-| P1  | Lịch sử Excel ngừng hỏi lại khi tab ẩn                                                                           | 1                     |
-| P2  | Tiến độ Excel: task đang xếp hàng hỏi 5 s, đang chạy giữ 1 s                                                     | 2                     |
-| P3  | Tiến độ Excel qua realtime (topic của người dùng, sự kiện mang snapshot có số phiên bản), giữ đọc đối chiếu 30 s | 3                     |
-| P4  | Việc nền 15 s, Hộp thư và chuông: giữ nguyên                                                                     | không                 |
-| Q1  | Trang bản ghi đọc bình luận và hoạt động song song với bundle                                                    | 1                     |
-| Q2  | Bundle của trang bản ghi chở luôn chi tiết task duyệt đang chờ                                                   | 1–2 (server)          |
-| Q3  | Bundle chuyển sang React Query và được nạp trước cùng chunk khi nhấn xuống một dòng                              | 2                     |
-| Q4  | `useListData` dựng trên QueryClient để gộp request trùng, giữ hành vi "đọc mới khi mount"                        | 3                     |
-| S1  | Tệp không có hash trong `/assets` (logo, favicon, icon của push) bỏ cache 1 năm, còn 1 ngày                      | 1                     |
-| S2  | Caddy tự gửi `/main/assets/*` từ đĩa với tệp nén sẵn (zstd, br, gzip), Node không còn gửi tĩnh                   | 2–3                   |
-| S3  | Nén JSON API: đã có `encode zstd gzip`; chỉ kiểm lại                                                             | 1 (kiểm)              |
-| F1  | Font Inter: đo xem Windows có tải cả latin-ext; tự khai `@font-face` chỉ khi chủ dự án chấp nhận                 | 1, có điều kiện       |
-| F2  | lucide-react giữ import theo tên; cấm `DynamicIcon` và import cả bộ `icons`                                      | luật                  |
-| F3  | Service Worker không cache gì; giữ nguyên                                                                        | không                 |
+| Mã  | Quyết định                                                                                                          | Bậc cần               |
+| --- | ------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| C1  | Đã làm 2026-11-23. `DataTable` vẽ mỗi dòng bằng một component memo, các giá trị bố cục gom thành một object ổn định | 1 (làm ngay)          |
+| C2  | Đã làm 2026-11-23. `useListData` giữ tham chiếu của dòng không đổi khi đọc lại (structural sharing)                 | 1                     |
+| C3  | Link trong ô bảng không theo dõi địa chỉ (chỉ làm nếu đo bản build còn vượt ngân sách)                              | 1, có điều kiện       |
+| C4  | Không ảo hoá dòng khi cỡ trang tối đa 100; chỉ ảo hoá khi một lần vẽ quá 200 dòng                                   | không cần ở bậc nào   |
+| C5  | Không bật React Compiler chỉ vì bảng                                                                                | không                 |
+| B1  | Đo bundle bằng `rollup-plugin-visualizer` và manifest của Vite, cộng Lighthouse trên bản build                      | 1 (đo trước mọi việc) |
+| B2  | Nạp trước chunk của route khi người dùng sắp mở (rê hay focus menu, nhấn xuống một dòng)                            | 1                     |
+| B3  | Tách vendor ổn định (React, router, TanStack, Base UI) thành chunk riêng, chỉ sau khi đo                            | 2                     |
+| B4  | ELK chạy trong Web Worker thật thay cho bản bundled chạy trên luồng chính, khi đo thấy khựng                        | khi sơ đồ lớn         |
+| P1  | Đã làm 2026-11-23. Lịch sử Excel ngừng hỏi lại khi tab ẩn                                                           | 1                     |
+| P2  | Tiến độ Excel: task đang xếp hàng hỏi 5 s, đang chạy giữ 1 s                                                        | 2                     |
+| P3  | Tiến độ Excel qua realtime (topic của người dùng, sự kiện mang snapshot có số phiên bản), giữ đọc đối chiếu 30 s    | 3                     |
+| P4  | Việc nền 15 s, Hộp thư và chuông: giữ nguyên                                                                        | không                 |
+| Q1  | Đã làm 2026-11-23. Trang bản ghi đọc bình luận và hoạt động song song với bundle                                    | 1                     |
+| Q2  | Bundle của trang bản ghi chở luôn chi tiết task duyệt đang chờ                                                      | 1–2 (server)          |
+| Q3  | Bundle chuyển sang React Query và được nạp trước cùng chunk khi nhấn xuống một dòng                                 | 2                     |
+| Q4  | `useListData` dựng trên QueryClient để gộp request trùng, giữ hành vi "đọc mới khi mount"                           | 3                     |
+| S1  | Đã làm 2026-11-23. Tệp không có hash trong `/assets` (logo, favicon, icon của push) bỏ cache 1 năm, còn 1 ngày      | 1                     |
+| S2  | Caddy tự gửi `/main/assets/*` từ đĩa với tệp nén sẵn (zstd, br, gzip), Node không còn gửi tĩnh                      | 2–3                   |
+| S3  | Nén JSON API: đã có `encode zstd gzip`; chỉ kiểm lại                                                                | 1 (kiểm)              |
+| F1  | Font Inter: đo xem Windows có tải cả latin-ext; tự khai `@font-face` chỉ khi chủ dự án chấp nhận                    | 1, có điều kiện       |
+| F2  | lucide-react giữ import theo tên; cấm `DynamicIcon` và import cả bộ `icons`                                         | luật                  |
+| F3  | Service Worker không cache gì; giữ nguyên                                                                           | không                 |
 
 ## 1. DataTable vẽ lại cả bảng khi mở ngăn
 
@@ -153,6 +154,26 @@ phải có test cho cả bốn cách bấm, và phải xem lại mỗi lần nâ
 `search/type-results.tsx:23`). Memo đưa chi phí vẽ lại về số dòng thật sự đổi; lần vẽ đầu 100 dòng là việc ảo hoá
 không đáng đổi lấy các cái giá kể trên. Ngưỡng xét lại: một màn hình vẽ hơn 200 dòng trong một lần (danh sách không chia
 trang, cuộn vô hạn), hoặc đo bản build thấy lần vẽ đầu trang 100 dòng chặn quá 100 ms ở CPU ×4.
+
+### Đã làm (2026-11-23)
+
+`DataTableRow` và `DataTableCard` trong `client/components/data-table/data-table.tsx` là `memo` với hàm so sánh riêng.
+Khác bản thiết kế một chỗ: không so `cells`, vì TanStack dựng lại mọi `Row` (và mảng ô của nó) mỗi khi mảng `data` đổi,
+nên chỉ một dòng đổi cũng làm mọi dòng vẽ lại. Dòng so bằng `row.id`, `row.original` (C2 giữ tham chiếu), `row.index`,
+mảng cột đang hiện (`table.getVisibleLeafColumns()`, đổi khi định nghĩa cột, thứ tự hay ẩn hiện đổi) và `selected`;
+cộng `layout` và `onRowClick`. `layout` là object thuần dựng mỗi lần vẽ rồi giữ theo nội dung (khoá JSON), nên không có
+danh sách phụ thuộc nào để bỏ sót. Thẻ phone so thêm tham chiếu `renderCard`; Nhật ký đã bọc nó bằng `useCallback`
+(`client/pages/settings/audit/events.tsx`). Luật cho host ghi ở JSDoc `renderCard` và
+[components.md](../../.agents/rules/components.md).
+
+C2: `useListData` gộp kết quả đọc vào dữ liệu đang hiện bằng `replaceEqualDeep` của `@tanstack/react-query`
+(`client/hooks/use-list-data.ts`), cho mọi khoảng 51 chỗ gọi. Đã rà các chỗ suy state từ `data` (`useLocalCopy` ở
+cài đặt thông báo): không chỗ nào cần tham chiếu mới khi nội dung giống hệt.
+
+Một khác biệt người dùng có thể thấy: đọc lại mà các dòng giống hệt thì dòng đang chọn được giữ, trước đây mọi lần đọc
+lại đều bỏ chọn. Luật "trang mới hay truy vấn mới thì bỏ chọn" vẫn đúng (khác trang, khác lọc, dữ liệu đổi thì vẫn bỏ
+chọn), và sau một thao tác hàng loạt bảng vẫn tự bỏ chọn như cũ; chỉ lần đọc nền không đổi gì (polling, thông báo thay
+đổi của bản ghi khác) không còn xoá lựa chọn.
 
 ### Vì sao chức năng không đổi
 
@@ -331,6 +352,10 @@ Lịch sử Excel xuống mức theo sự kiện. Realtime đã có broker Redis
 trình ([redis-plugins.md](redis-plugins.md) mục Realtime). Thêm tải cho server realtime: khoảng 1,4 sự kiện mỗi giây
 mỗi task đang chạy, tối đa số task đang chạy bằng số tiến trình, không đáng kể.
 
+**Đã làm P1 (2026-11-23).** `useRefreshWhile` ở `client/pages/excel/history.tsx` tắt hẳn bộ hẹn giờ khi tab ẩn (không
+chỉ bỏ qua lượt hỏi), khi tab hiện lại thì đọc ngay một lần rồi chạy lại nhịp 2 s; vẫn chỉ chạy khi trang có task đang
+chạy. Test `tests/client/excel-history-polling.test.tsx`.
+
 **P4.** Việc nền giữ 15 s (trang quản trị, ít người, đã dừng khi ẩn). Hộp thư và chuông giữ nguyên: đọc lại khi focus là
 hành vi của plugin `app-plugin-notification-in-app` 2.0.0-beta.6, đổi phải vá plugin, và phép tính trên cho thấy chưa
 cần. Đo lại ở mục 7.
@@ -379,6 +404,12 @@ router mà không chờ kết quả cho dữ liệu không thiết yếu
 **Q1 (bậc 1, chỉ client).** Kéo hai lần đọc đầu của bình luận và hoạt động lên `RecordPage`, gửi cùng lúc với bundle, rồi
 truyền kết quả xuống. Hai nấc thành một. Cách làm: tách phần "trang đầu" của `usePagedFeed` thành hook gọi được từ
 `RecordPage`, giữ phần "tải thêm" ở dưới. Người dùng thấy cùng nội dung, sớm hơn; quyền không đổi vì cùng endpoint.
+
+**Đã làm Q1 (2026-11-23).** `useFeedFirstPage` (`client/components/record-page/use-paged-feed.ts`) đọc trang đầu;
+`RecordPage` gọi nó cho bình luận và hoạt động ngay sau bundle, trong cùng component, nên ba request rời cùng một commit;
+`usePagedFeed` nhận kết quả đó và giữ phần "tải thêm", `refreshKey` vẫn đọc lại hoạt động sau khi lưu. Cái giá: trang
+đầu của hai feed về thì `RecordPage` và `LoadedRecordPage` vẽ lại thêm (trước chỉ hai khối feed vẽ lại). Test thêm ở
+`tests/client/record-page.test.tsx`.
 
 **Q2 (bậc 1–2, server).** Bundle chở luôn chi tiết task duyệt mà người xem đang phải xử lý (hôm nay chỉ có
 `approval.taskId`). Luật của trang bản ghi đã nói "extend the bundle on the server instead"
@@ -457,6 +488,16 @@ tệp này trong `scripts/make-app-icons.mjs` và sửa `index.html`, manifest t
 phải sửa cả chỗ đó, để sau. Cú pháp phải thử trên một Caddy riêng như files.md đã làm
 ([Caddy: header](https://caddyserver.com/docs/caddyfile/directives/header),
 [Caddy: reverse_proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)).
+
+**Đã làm S1 (2026-11-23), ở Node thay vì Caddy.** `server/spa/public-asset-cache.ts` là một HTTP middleware chỉ gắn vào
+`<base>/assets/*`: sau khi `registerSpaRoutes` trả lời, nếu tên tệp nằm trong `PUBLIC_ASSET_FILES` (đúng danh sách của
+`public/assets/`, cộng `manifest.json` vừa chuyển vào đó) và header là `immutable` của bản build thì đổi thành
+`public, max-age=86400`. Chunk có hash, `index.html` và header của Vite dev giữ nguyên. Lý do không sửa Caddy: header
+đi cùng code, có test (`tests/server/public-asset-cache.test.ts`, test này cũng hỏng nếu thêm tệp vào `public/assets`
+mà quên danh sách), đúng sau bất kỳ proxy nào, và không phải sửa cấu hình máy đang chạy. `registerSpaRoutes` không có
+tuỳ chọn cache theo tệp nên phải sửa header trên đường ra; ghi chú ở `server/app.ts` và
+[build-and-deploy.md](../../.agents/rules/build-and-deploy.md). Khi dùng `CDN_BASE_URL` thì CDN gửi các tệp này và
+luật cache của CDN áp dụng. Khối Caddy ở trên không cần nữa.
 
 **S2 (bậc 2–3).** Caddy tự gửi tài nguyên có hash từ `dist/client/assets` với tệp nén sẵn, Node chỉ còn là đường dự
 phòng:
@@ -549,6 +590,32 @@ từ có bản ghi có bình luận, hoạt động và một task duyệt đang
 7. Tĩnh: `curl -sI -H 'Accept-Encoding: zstd'` cho một chunk JS, `index.html`, `favicon.ico`, một danh sách JSON; ghi
    `Cache-Control`, `Content-Encoding`, cỡ.
 8. Font: tab Network trên Windows, trang tiếng Việt, ghi các tệp woff2 tải về.
+
+### Kết quả bậc 1 (2026-11-23)
+
+Đo trong vitest (jsdom, React dev), một worker, dưới `flock /tmp/erp2-heavy.lock`; "trước" là cùng test chạy trên code
+trước khi sửa. Bảng ở `tests/client/data-table-row-memo.test.tsx` là `DataTable` 50 dòng, 8 cột, mỗi ô 3 component
+đếm bằng React `<Profiler>` (giống `ActorMark`, chip, link của Nhật ký); host truyền prop viết thẳng như
+`audit/events.tsx`. Đơn vị là số lần vẽ component trong ô.
+
+| Phép đo                                                  | Trước                      | Sau                              |
+| -------------------------------------------------------- | -------------------------- | -------------------------------- |
+| Host vẽ lại với prop mới, cùng dữ liệu (như khi mở ngăn) | 1.200                      | 0                                |
+| Chọn một dòng                                            | 1.200                      | 24                               |
+| Dữ liệu mới, một dòng đổi                                | 1.200                      | 24                               |
+| `useListData` đọc lại, các dòng giống hệt                | 2.400 (hai lần vẽ cả bảng) | 0                                |
+| `useListData` đọc lại, một dòng đổi                      | không đo                   | 24                               |
+| Thẻ phone, host vẽ lại, `renderCard` giữ tham chiếu      | 50                         | 0                                |
+| Đổi định nghĩa cột                                       | mọi dòng vẽ lại            | mọi dòng vẽ lại (đúng ý)         |
+| Lịch sử Excel, có task chạy, tab ẩn 60 s                 | 30 request                 | 0                                |
+| Lịch sử Excel, tab hiện 10 s                             | 5 request                  | 5                                |
+| Lịch sử Excel, tab hiện lại                              | chờ tới nhịp kế            | 1 request ngay, rồi 2 s một lần  |
+| Trang bản ghi, request đã gửi khi bundle chưa về         | 1 (bundle)                 | 3 (bundle, bình luận, hoạt động) |
+
+Con số 2.491 lần vẽ khi mở ngăn ở Nhật ký là phép đo Playwright trên Vite dev (mục 1), chưa đo lại: cần
+`jank-pages.mjs` trên bản build (phép đo 1 ở trên). Sau C1 phần còn lại khi mở ngăn là các `Link` theo dõi địa chỉ (C3)
+và khung app. Header của S1 kiểm bằng test với `registerSpaRoutes` thật; chưa `curl -I` trên tên miền vì máy đang chạy
+`pnpm dev` (phép đo 7 làm khi deploy bản build).
 
 ## 8. Còn mở
 

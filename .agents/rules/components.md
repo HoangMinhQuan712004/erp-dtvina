@@ -186,6 +186,12 @@ của bảng"). The working canvas `--background` is white (DESIGN.md's `canvas`
   out, shown as day/month/year in the viewer's language, clearable, named by its `label`. Never a native
   `type='date'` input. `react-day-picker` and `date-fns` are client-only devDependencies.
 - Phone lists give `renderCard`: Users, Organization members, the audit trail and the permission users tab do.
+- `DataTable` draws each body row and phone card as a memoised component (perf-client.md C1): a row draws again only
+  when its record (`original`), its index, the visible columns, its selection or the table's geometry changes. So a
+  cell's output depends only on what its column definition receives; keep `columns` in `useMemo` listing everything the
+  cells read (a new array is correct, but draws every row with the host); and keep `renderCard` in `useCallback`
+  listing everything the card reads, never hidden behind a ref, or a card keeps an old value (the audit trail does
+  this). `useListData` keeps unchanged rows' references (C2), so a re-read with nothing changed draws no row.
 
 ## Control shape and touch size (owner order 2026-11-21)
 

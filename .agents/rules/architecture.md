@@ -276,9 +276,9 @@ The process that writes clears its own entry at once. Permissions are never cach
   the snapshot from a route, and a reconcile read kept because Pub/Sub drops messages during an outage.
 - **Polling (Now)**: React Query's `refetchInterval` stops in a hidden tab (`client/components/excel/model.ts:139`); a
   hand-written interval checks `document.visibilityState` (`client/pages/settings/background-jobs/index.tsx:305`).
-  Every new poll stops while the tab is hidden and polls only while something is running. **Target** P1, P3 of
-  [perf-client.md](../../docs/design/perf-client.md); **Pending owner decision** (owner item 8): queued Excel tasks poll
-  every 5 s (P2).
+  Every new poll stops while the tab is hidden and polls only while something is running, as the Excel history does
+  (`client/pages/excel/history.tsx`, P1 of [perf-client.md](../../docs/design/perf-client.md)). **Target** P2 (tier 2,
+  owner accepted item 8 on 2026-11-23: queued Excel tasks poll every 5 s), P3.
 - **Notices (Now)**: a notifier sends one notice per recipient and event, its key the notification's idempotency key
   ([approval.md](approval.md), "Notices and the sweep"), checks the switches of System settings › Thông báo just before
   building, and splits by person so one failure stays one person's ([notifications.md](notifications.md)). New scenarios
@@ -298,14 +298,17 @@ The process that writes clears its own entry at once. Permissions are never cach
 
 ## 11. Client
 
-- **Data loading (Now)**: `useListData` reads once per distinct path and on mount; React Query only where already used.
-  Do not give business data a long `staleTime`: lists and records must show other people's changes when reopened
-  (perf-client.md section 4). **Target** Q1 (record page reads comments and activity in parallel with its bundle),
-  Q3, Q4.
+- **Data loading (Now)**: `useListData` reads once per distinct path and on mount, and keeps the references of parts
+  equal to what it shows (`replaceEqualDeep`, perf-client.md C2); React Query only where already used. Do not give
+  business data a long `staleTime`: lists and records must show other people's changes when reopened (perf-client.md
+  section 4). A page starts the reads that need only its route's ids in the same component, side by side, not after
+  another read arrives: the record page reads the first comments and activity beside its bundle (Q1,
+  `client/components/record-page/use-paged-feed.ts`). **Target** Q3, Q4.
 - **Tables (Now)**: lists use `DataTable` with URL state (`useTableUrlState`) as [components.md](components.md) and
-  [shell.md](shell.md) describe; pages are at most 100 rows, so rows are not virtualised (perf-client.md C4).
-  **Target** C1, C2: memoised rows and stable row references (#10). New table code must not add per-render work per
-  row.
+  [shell.md](shell.md) describe; pages are at most 100 rows, so rows are not virtualised (perf-client.md C4). Rows and
+  phone cards are memoised components (C1): a host keeps `columns` in `useMemo` and `renderCard` in `useCallback` with
+  everything they read, and a cell's output depends only on its record, its column and the row's selection
+  ([components.md](components.md)). New table code must not add per-render work per row.
 - **Lazy routes (Now)**: section 3; never import a page eagerly from `client/routes.ts`. **Target** B2: prefetch the
   chunk on hover or focus.
 - **Icons (Now)**: `lucide-react` named imports only; never `DynamicIcon` or the whole `icons` set (perf-client.md F2).
@@ -343,8 +346,6 @@ Do not copy these patterns; each has a Target or is reported here for the coordi
   `server/providers/organization.ts:120`) (#7, Target 3a); the user directory holds the whole user table and runs a
   full-table stamp per request (#8, Target 4).
 - Export reads every matching id into one array (`server/documents/service.ts:986`) (#9, Target 5).
-- `DataTable` renders rows inline without memoised row components (`client/components/data-table/data-table.tsx:1116`)
-  (#10, C1); Excel history polls every 2 s in a hidden tab (`client/pages/excel/history.tsx:233`, P1).
 - Two rate limiters count per process (section 7, D9); sweeps handle 500 items per minute (B5).
 - Domain modules importing constants from `server/providers/` (section 3).
 

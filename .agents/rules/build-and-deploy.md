@@ -14,6 +14,15 @@ Upload the static files from `dist/client/` to that CDN prefix with their direct
 
 For a Docker source build, pass `--build-arg CDN_BASE_URL=https://cdn.example.com/my-app/v1/`. With `DIST=prebuilt`, set `CDN_BASE_URL` when building `dist/` beforehand. Neither a prebuilt image's build argument nor `docker run -e CDN_BASE_URL=...` can change compiled asset URLs.
 
+## Cache of the unhashed public assets
+
+A build serves `dist/client/assets/` through `registerSpaRoutes`, which marks every file there `immutable` for a year.
+The files copied from `public/assets/` keep their names (favicons, logos, the web push icons, `manifest.json`), so
+`server/spa/public-asset-cache.ts`, registered in `server/app.ts`, turns that header into one day for exactly those
+files (perf-client.md S1); hashed chunks keep their year. Add a file to `public/assets/` and add its name to
+`PUBLIC_ASSET_FILES` there: `tests/server/public-asset-cache.test.ts` fails until both match. With `CDN_BASE_URL` the
+CDN serves these files and its own cache rules apply instead.
+
 ## Packing the build for a deployment
 
 `pnpm build --tar` writes `storage/exports/dist.tar.gz` after the build. The archive holds `dist/` as a directory next to `config.example.yml`, with the `Dockerfile` and `Dockerfile.dockerignore`, so extracting it produces exactly those paths rather than scattering `server/` and `node_modules/` into whatever directory you unpacked in, and a server can build the image from it alone with `docker build --build-arg DIST=prebuilt .`.

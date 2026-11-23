@@ -24,6 +24,7 @@ import { spaRootRoutes } from '@nocobase/app-server/spa';
 
 import { auditHttpMiddleware } from './audit/http-middleware.js';
 import { apiKeyGuardMiddleware } from './security/api-key-guard.js';
+import { publicAssetCacheMiddleware } from './spa/public-asset-cache.js';
 import { requestTelemetryMiddleware } from './telemetry/middleware.js';
 import { accountGuardMiddleware } from './users/account-guard.js';
 
@@ -60,6 +61,10 @@ export function createApp(runtime: AppRuntimeContext): Application {
   app.addHttpMiddleware(accountGuardMiddleware);
   app.addHttpMiddleware(sessionHttpMiddleware);
   app.addHttpMiddleware(i18nHttpMiddleware);
+  // Application change (perf-client.md S1): the build marks every file under `/assets/` immutable for a year, also the
+  // unhashed logos, icons and manifest copied from `public/assets/`; those get one day. `registerSpaRoutes` takes no
+  // per-file cache option, so the header is corrected on the way out, for those files only.
+  app.addHttpMiddleware(publicAssetCacheMiddleware);
   app.addRoutes(healthCheckApiRoutes);
   app.addRuntimeContributions(runtime);
   app.addRoutes(spaRootRoutes);

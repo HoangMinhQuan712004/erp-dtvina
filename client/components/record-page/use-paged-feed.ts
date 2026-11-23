@@ -20,19 +20,35 @@ interface Extra<T> {
   readonly next: string | null | undefined;
 }
 
+/** The first page of a feed, as `useFeedFirstPage` reads it. */
+export type FeedFirstPage<T> = ReturnType<
+  typeof useListData<{ data: Paged<T> }>
+>;
+
 /**
- * A record page's feed (comments, activity), newest first, twenty at a time: the first page through `useListData`,
+ * Reads the first page of a record page's feed (comments, activity). `RecordPage` calls it beside its bundle, so the
+ * three requests leave together instead of the feeds waiting for the bundle (perf-client.md Q1); the feed below takes
+ * the result through `usePagedFeed`.
+ */
+export function useFeedFirstPage<T extends { readonly id: string }>(
+  path: string,
+): FeedFirstPage<T> {
+  return useListData<{ data: Paged<T> }>(
+    buildListPath(path, { limit: PAGE_SIZE }),
+    { keepPreviousData: true },
+  );
+}
+
+/**
+ * A record page's feed (comments, activity), newest first, twenty at a time: the first page from `useFeedFirstPage`,
  * the older ones on request. `refreshKey` reads the first page again, such as after a save or a step.
  */
 export function usePagedFeed<T extends { readonly id: string }>(
   path: string,
+  first: FeedFirstPage<T>,
   refreshKey?: unknown,
 ) {
   const api = useApiClient();
-  const first = useListData<{ data: Paged<T> }>(
-    buildListPath(path, { limit: PAGE_SIZE }),
-    { keepPreviousData: true },
-  );
   const { reload } = first;
   const initialRef = useRef(true);
   useEffect(() => {

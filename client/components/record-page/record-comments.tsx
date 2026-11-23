@@ -36,7 +36,7 @@ import {
   type PersonRef,
   type RecordComment,
 } from './model.js';
-import { usePagedFeed } from './use-paged-feed.js';
+import { usePagedFeed, type FeedFirstPage } from './use-paged-feed.js';
 
 const MAX_LENGTH = 4000;
 const SEARCH_DELAY_MS = 250;
@@ -348,10 +348,13 @@ export function RecordComments({
   recordId,
   canComment,
   count,
+  first,
 }: {
   readonly type: string;
   readonly recordId: string;
   readonly canComment: boolean;
+  /** The first page, read by `RecordPage` beside its bundle (`useFeedFirstPage`). */
+  readonly first: FeedFirstPage<RecordComment>;
   /** The number the page bundle counted, for the heading before the list loads. */
   readonly count?: number;
 }): ReactElement {
@@ -363,6 +366,7 @@ export function RecordComments({
   const targetId = searchParams.get('comment');
   const feed = usePagedFeed<RecordComment>(
     `${recordPath(type, recordId)}/comments`,
+    first,
   );
   const { items, next, loading } = feed;
   const [doomed, setDoomed] = useState<RecordComment | null>(null);

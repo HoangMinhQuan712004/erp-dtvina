@@ -226,11 +226,32 @@ export function ExcelHistory({
   );
 }
 
-/** Reads the list again every two seconds while one of its tasks runs. */
+/**
+ * Reads the list again every two seconds while one of its tasks runs and the tab is visible (perf-client.md P1): a
+ * hidden tab sends nothing, and showing it again reads once at once, then every two seconds again.
+ */
 function useRefreshWhile(active: boolean, reload: () => void) {
   useEffect(() => {
     if (!active) return undefined;
-    const id = window.setInterval(reload, 2000);
-    return () => window.clearInterval(id);
+    let timer: number | undefined;
+    const start = () => {
+      timer ??= window.setInterval(reload, 2000);
+    };
+    const stop = () => {
+      window.clearInterval(timer);
+      timer = undefined;
+    };
+    const onVisibility = () => {
+      if (document.visibilityState !== 'visible') return stop();
+      if (timer !== undefined) return;
+      reload();
+      start();
+    };
+    if (document.visibilityState === 'visible') start();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [active, reload]);
 }

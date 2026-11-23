@@ -328,6 +328,69 @@ describe('RecordPage', () => {
     expect(reads).not.toContain('GET documents/orders/records/r1');
   });
 
+  it('asks for the first comments and activity together with the bundle, not after it (perf-client.md Q1)', async () => {
+    // Hold the bundle: under the old waterfall nothing else was asked for until it arrived.
+    let releaseBundle: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      releaseBundle = resolve;
+    });
+    const sent: string[] = [];
+    const holdingFetch = async (request: Request): Promise<Response> => {
+      const path = new URL(request.url).pathname.replace(/^.*?\/api\//, '');
+      sent.push(`${request.method} ${path}`);
+      if (path === 'documents/orders/records/r1/page') await held;
+      return answer(request);
+    };
+    await renderWithApp(
+      <Routes>
+        <Route path='/orders/:id' element={<OrdersPage />} />
+      </Routes>,
+      {
+        route: '/orders/r1',
+        namespace: packageMetadata.name,
+        namespaces: { [packageMetadata.name]: copy },
+        fetch: holdingFetch,
+      },
+    );
+    await waitFor(() =>
+      expect(sent).toEqual(
+        expect.arrayContaining([
+          'GET documents/orders/records/r1/page',
+          'GET documents/orders/records/r1/comments',
+          'GET documents/orders/records/r1/activity',
+        ]),
+      ),
+    );
+    // All three left while the bundle was still held: one round trip instead of two.
+    expect(
+      screen.queryByRole('heading', { level: 1, name: 'SO-001' }),
+    ).toBeNull();
+    expect(sent.slice(0, 3)).toEqual([
+      'GET documents/orders/records/r1/page',
+      'GET documents/orders/records/r1/comments',
+      'GET documents/orders/records/r1/activity',
+    ]);
+    releaseBundle();
+    await screen.findByRole('heading', { level: 1, name: 'SO-001' });
+    expect(await screen.findByText('Please check')).toBeInTheDocument();
+    expect(
+      await screen.findByText('moved the status from Draft to In review', {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
+    // The feeds are not read a second time once the page mounts.
+    expect(
+      sent.filter(
+        (call) => call === 'GET documents/orders/records/r1/comments',
+      ),
+    ).toHaveLength(1);
+    expect(
+      sent.filter(
+        (call) => call === 'GET documents/orders/records/r1/activity',
+      ),
+    ).toHaveLength(1);
+  });
+
   it('opens the tab named in detailTab and writes the tab to the URL', async () => {
     await renderPage('/orders/r1?detailTab=terms');
     expect(screen.getByRole('tab', { name: 'Terms' })).toHaveAttribute(

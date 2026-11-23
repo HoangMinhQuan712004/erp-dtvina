@@ -1,4 +1,5 @@
 import { ApiClientError, useApiClient } from '@nocobase/app-client';
+import { replaceEqualDeep } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   useDataChange,
@@ -87,7 +88,17 @@ export function useListData<T>(
     void api.request<T>({ path, signal: request.signal }).then(
       (data) => {
         if (!request.signal.aborted && ticket === generationRef.current)
-          setResult({ path, key, data });
+          // perf-client.md C2: parts equal to what is shown keep their references (structural sharing, as React
+          // Query does by default), so a re-read with unchanged rows draws no row again and an edited row draws
+          // alone. The value is the server's answer either way.
+          setResult((old) => ({
+            path,
+            key,
+            data:
+              old.data === undefined
+                ? data
+                : replaceEqualDeep<T>(old.data, data),
+          }));
       },
       (error: unknown) => {
         if (request.signal.aborted || ticket !== generationRef.current) return;

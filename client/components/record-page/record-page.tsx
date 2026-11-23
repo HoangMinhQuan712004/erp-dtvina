@@ -97,12 +97,15 @@ import {
   recordPath,
   resolveTab,
   tabsWithErrors,
+  type RecordActivity,
+  type RecordComment,
   type RecordPageBundle,
 } from './model.js';
 import { RecordActivityFeed } from './record-activity.js';
 import { RecordComments } from './record-comments.js';
 import { RecordSideColumn, RecordSummaryFold } from './record-side.js';
 import { StatusPath } from './status-path.js';
+import { useFeedFirstPage, type FeedFirstPage } from './use-paged-feed.js';
 
 /** The page width from which the side column stands beside the content (48rem; plan.md, "Layout"). */
 const WIDE_PX = 768;
@@ -408,7 +411,8 @@ function ErrorPage({
  * type's tabs (the open one in `detailTab` of the URL), the 280px side column, and Bình luận and Hoạt động under every
  * tab. Below 48rem of page width the side column folds into one block under the header. The same page views and edits:
  * a draft or a returned document is editable when the person may update it; anything else reads only. One request
- * (`GET …/page`) returns the record with the side column's light blocks; comments and activity read on their own.
+ * (`GET …/page`) returns the record with the side column's light blocks; the first pages of comments and activity are
+ * read beside it, in parallel, and handed down (perf-client.md Q1).
  */
 export function RecordPage(props: RecordPageProps): ReactElement {
   const { type, recordId, list, presentation = 'page' } = props;
@@ -417,6 +421,14 @@ export function RecordPage(props: RecordPageProps): ReactElement {
     {
       keepPreviousData: true,
     },
+  );
+  // perf-client.md Q1: the first pages of comments and activity need only the type and the id, so they are asked for
+  // together with the bundle rather than once it has arrived; same endpoints, same permissions.
+  const comments = useFeedFirstPage<RecordComment>(
+    `${recordPath(type, recordId)}/comments`,
+  );
+  const activity = useFeedFirstPage<RecordActivity>(
+    `${recordPath(type, recordId)}/activity`,
   );
   const data = bundle.data?.data;
   usePageBreadcrumb(
@@ -440,7 +452,13 @@ export function RecordPage(props: RecordPageProps): ReactElement {
     return <ErrorPage error={bundle.error} retry={bundle.reload} list={list} />;
   if (!data) return <LoadingPage />;
   return (
-    <LoadedRecordPage {...props} data={data} reloadBundle={bundle.reload} />
+    <LoadedRecordPage
+      {...props}
+      data={data}
+      reloadBundle={bundle.reload}
+      comments={comments}
+      activity={activity}
+    />
   );
 }
 
@@ -462,9 +480,13 @@ function LoadedRecordPage({
   onDiscard,
   data,
   reloadBundle,
+  comments,
+  activity,
 }: RecordPageProps & {
   readonly data: RecordPageBundle;
   readonly reloadBundle: () => void;
+  readonly comments: FeedFirstPage<RecordComment>;
+  readonly activity: FeedFirstPage<RecordActivity>;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -1074,10 +1096,12 @@ function LoadedRecordPage({
                 recordId={recordId}
                 canComment={data.permissions.comment}
                 count={data.commentCount}
+                first={comments}
               />
               <RecordActivityFeed
                 type={type}
                 recordId={recordId}
+                first={activity}
                 refreshKey={refreshKey}
               />
             </div>

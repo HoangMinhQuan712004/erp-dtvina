@@ -57,6 +57,7 @@ import {
   type ReactElement,
   type ReactNode,
   Fragment,
+  memo,
   useEffect,
   useCallback,
   useLayoutEffect,
@@ -222,6 +223,12 @@ export interface DataTableProps<TData, TValue = unknown> {
    * (mobile.md M3.1). Place `card.actions` where the card's layout wants it;
    * a card that does not read it gets it in its top-right corner, so a card
    * never silently drops the row's actions.
+   *
+   * Cards are memoised by this function's reference (perf-client.md C1): keep
+   * it with `useCallback` listing everything it reads, such as the page's
+   * search for its links. Never hide what it reads behind a ref, or a card
+   * keeps showing the old value. A new function on every render is correct
+   * but draws every card again with the host.
    */
   readonly renderCard?: (
     row: Row<TData>,
@@ -902,9 +909,46 @@ export function DataTable<TData, TValue = unknown>({
   const filler = fixedLayout ? (
     <TableHead aria-hidden data-slot='data-table-filler' className='p-0' />
   ) : null;
-  const fillerCell = fixedLayout ? (
-    <TableCell aria-hidden data-slot='data-table-filler' className='p-0' />
-  ) : null;
+  // perf-client.md C1: each body row is a memoised `DataTableRow`, so a host re-render (a drawer opening, a toolbar
+  // change) or a selection change draws only the rows whose content changed. What a row needs from the table's
+  // geometry is gathered into one plain object, kept by content: it changes, and every row draws again, only when a
+  // width, a pin, the first column or the filler changes, as when a column is dragged or resized.
+  const visibleColumns = table.getVisibleLeafColumns();
+  const layoutKey = JSON.stringify({
+    cells: Object.fromEntries(
+      visibleIds.map((id) => {
+        const width = widthOf(id);
+        return [
+          id,
+          {
+            width,
+            pinned: pinnedOf(id),
+            left: pinnedStyle(id)?.left,
+            first: id === firstDataColumn || undefined,
+            truncate:
+              (width !== undefined && declared.includes(id)) || undefined,
+          },
+        ];
+      }),
+    ),
+    fillerBefore: fixedLayout ? fillerBefore : null,
+    settingsCell: !hasActionsColumn,
+  } satisfies RowLayout);
+  const rowLayout = useMemo(
+    () => JSON.parse(layoutKey) as RowLayout,
+    [layoutKey],
+  );
+  // The host usually passes a new `onRowClick` on every render; rows get one stable function that calls the latest.
+  // It runs only from a click, so reading the latest is what the host meant.
+  const onRowClickRef = useRef(onRowClick);
+  useLayoutEffect(() => {
+    onRowClickRef.current = onRowClick;
+  });
+  const stableRowClick = useCallback(
+    (row: Row<TData>) => onRowClickRef.current?.(row),
+    [],
+  );
+  const rowClick = onRowClick ? stableRowClick : undefined;
   const columnSpan = headerColumnCount + (fixedLayout ? 1 : 0);
   const colgroup = fixedLayout ? (
     <colgroup>
@@ -1117,6 +1161,10 @@ export function DataTable<TData, TValue = unknown>({
                 <DataTableCard
                   key={row.id}
                   row={row}
+                  original={row.original}
+                  index={row.index}
+                  columns={visibleColumns}
+                  selected={row.getIsSelected()}
                   render={cards}
                   actionsColumnId={actionsColumnId}
                 />
@@ -1313,56 +1361,16 @@ export function DataTable<TData, TValue = unknown>({
                 ) : null}
                 {showRows
                   ? rows.map((row) => (
-                      <TableRow
+                      <DataTableRow
                         key={row.id}
-                        data-state={
-                          row.getIsSelected() ? 'selected' : undefined
-                        }
-                        className={onRowClick ? 'cursor-pointer' : undefined}
-                        onClick={onRowClick ? () => onRowClick(row) : undefined}
-                      >
-                        {row.getVisibleCells().map((cell) => {
-                          const id = cell.column.id;
-                          const width = widthOf(id);
-                          const align = metaOf(
-                            cell.column as Column<unknown, unknown>,
-                          ).align;
-                          return (
-                            <Fragment key={cell.id}>
-                              {id === fillerBefore ? fillerCell : null}
-                              <TableCell
-                                data-column={id}
-                                data-pinned={pinnedOf(id)}
-                                data-first={id === firstDataColumn || undefined}
-                                className={cn(
-                                  align === 'end' && 'text-right tabular-nums',
-                                  width !== undefined &&
-                                    declared.includes(id) &&
-                                    'truncate',
-                                )}
-                                style={{
-                                  ...widthStyle(width),
-                                  ...pinnedStyle(id),
-                                }}
-                              >
-                                {flexRender(
-                                  cell.column.columnDef.cell,
-                                  cell.getContext(),
-                                )}
-                              </TableCell>
-                            </Fragment>
-                          );
-                        })}
-                        {hasActionsColumn ? null : (
-                          <>
-                            {fillerCell}
-                            <TableCell
-                              data-column='settings'
-                              data-pinned='end'
-                            />
-                          </>
-                        )}
-                      </TableRow>
+                        row={row}
+                        original={row.original}
+                        index={row.index}
+                        columns={visibleColumns}
+                        selected={row.getIsSelected()}
+                        layout={rowLayout}
+                        onRowClick={rowClick}
+                      />
                     ))
                   : null}
               </TableBody>
@@ -1406,19 +1414,145 @@ export function DataTable<TData, TValue = unknown>({
   );
 }
 
+/** What a body row takes from the table's geometry, per visible column id (see `layoutKey` in `DataTable`). */
+interface RowLayout {
+  readonly cells: Readonly<
+    Record<
+      string,
+      {
+        readonly width?: number;
+        readonly pinned?: Pinned;
+        readonly left?: CSSProperties['left'];
+        readonly first?: true;
+        readonly truncate?: true;
+      }
+    >
+  >;
+  /** The column the filler cell stands before, once the table has a fixed layout; `null` before that. */
+  readonly fillerBefore: string | null;
+  /** The table has no row actions column, so each row ends with the empty cell under the gear. */
+  readonly settingsCell: boolean;
+}
+
 /**
- * One phone card: the host's `renderCard` and the row's actions cell (mobile.md M3.1). Actions the card does not
- * place itself go to its top-right corner, with room kept for them so they never cover its text.
+ * What a memoised row or card shows, besides the `Row` object itself: TanStack builds new `Row` objects whenever
+ * `data` changes, so rows compare by the record (`original`, kept by `useListData` when unchanged), its place, the
+ * visible columns (a new array when the column definitions, their order or visibility change), and the selection.
  */
-function DataTableCard<TData>({
-  row,
-  render,
-  actionsColumnId,
-}: {
+interface RowIdentity<TData> {
   readonly row: Row<TData>;
+  readonly original: TData;
+  readonly index: number;
+  readonly columns: readonly Column<TData, unknown>[];
+  readonly selected: boolean;
+}
+
+function sameRow<TData>(
+  previous: RowIdentity<TData>,
+  next: RowIdentity<TData>,
+): boolean {
+  return (
+    previous.row.id === next.row.id &&
+    previous.original === next.original &&
+    previous.index === next.index &&
+    previous.columns === next.columns &&
+    previous.selected === next.selected
+  );
+}
+
+interface DataTableRowProps<TData> extends RowIdentity<TData> {
+  readonly layout: RowLayout;
+  readonly onRowClick?: (row: Row<TData>) => void;
+}
+
+/**
+ * One body row (perf-client.md C1). It draws again only when `sameRow` or its `layout` or click handler says it
+ * changed; a cell's output must therefore depend only on its record, its column definition and the row's selection,
+ * which is what a column definition receives. Rendering behaviour is the inline row the table drew before.
+ */
+function DataTableRowImpl<TData>({
+  row,
+  selected,
+  layout,
+  onRowClick,
+}: DataTableRowProps<TData>): ReactElement {
+  const filler = (
+    <TableCell aria-hidden data-slot='data-table-filler' className='p-0' />
+  );
+  return (
+    <TableRow
+      data-state={selected ? 'selected' : undefined}
+      className={onRowClick ? 'cursor-pointer' : undefined}
+      onClick={onRowClick ? () => onRowClick(row) : undefined}
+    >
+      {row.getVisibleCells().map((cell) => {
+        const id = cell.column.id;
+        const own = layout.cells[id] ?? {};
+        const align = metaOf(cell.column as Column<unknown, unknown>).align;
+        return (
+          <Fragment key={cell.id}>
+            {id === layout.fillerBefore ? filler : null}
+            <TableCell
+              data-column={id}
+              data-pinned={own.pinned}
+              data-first={own.first}
+              className={cn(
+                align === 'end' && 'text-right tabular-nums',
+                own.truncate && 'truncate',
+              )}
+              style={{
+                ...widthStyle(own.width),
+                ...(own.left === undefined ? {} : { left: own.left }),
+              }}
+            >
+              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            </TableCell>
+          </Fragment>
+        );
+      })}
+      {layout.settingsCell ? (
+        <>
+          {layout.fillerBefore === null ? null : filler}
+          <TableCell data-column='settings' data-pinned='end' />
+        </>
+      ) : null}
+    </TableRow>
+  );
+}
+
+const DataTableRow = memo(
+  DataTableRowImpl,
+  (previous, next) =>
+    sameRow(previous, next) &&
+    previous.layout === next.layout &&
+    previous.onRowClick === next.onRowClick,
+) as typeof DataTableRowImpl;
+
+interface DataTableCardProps<TData> extends RowIdentity<TData> {
   readonly render: NonNullable<DataTableProps<TData>['renderCard']>;
   readonly actionsColumnId: string | null;
-}): ReactElement {
+}
+
+/**
+ * One phone card: the host's `renderCard` and the row's actions cell (mobile.md M3.1). Actions the card does not
+ * place itself go to its top-right corner, with room kept for them so they never cover its text. Memoised like
+ * `DataTableRow`, and by the reference of `renderCard`, which runs while the card draws: a host keeps it with
+ * `useCallback` listing everything the card reads, or every card draws again with the host.
+ */
+const DataTableCard = memo(
+  DataTableCardImpl,
+  (previous, next) =>
+    sameRow(previous, next) &&
+    previous.render === next.render &&
+    previous.actionsColumnId === next.actionsColumnId,
+) as typeof DataTableCardImpl;
+
+function DataTableCardImpl<TData>({
+  row,
+  selected,
+  render,
+  actionsColumnId,
+}: DataTableCardProps<TData>): ReactElement {
   const cell =
     actionsColumnId === null
       ? undefined
@@ -1444,7 +1578,7 @@ function DataTableCard<TData>({
   return (
     <li
       data-slot='data-table-card'
-      data-state={row.getIsSelected() ? 'selected' : undefined}
+      data-state={selected ? 'selected' : undefined}
       className={placed ? undefined : 'relative [&>*:first-child]:pr-14'}
     >
       {content}

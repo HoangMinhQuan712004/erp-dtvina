@@ -2,6 +2,7 @@ import type {
   ColumnDef,
   OnChangeFn,
   PaginationState,
+  Row,
   SortingState,
 } from '@tanstack/react-table';
 import {
@@ -689,6 +690,57 @@ export default function AuditEventsPage(): ReactElement {
     );
     return list;
   }, [t, labels, actorHref, placeOf, scopedToModule, unitTone, hasUnits]);
+  // Phone cards are memoised by this function's reference (perf-client.md C1), so it lists what a card reads.
+  const renderCard = useCallback(
+    (row: Row<AuditEvent>) => {
+      const event = row.original;
+      const place = placeOf(event);
+      const detail = labels.actorDetail(event);
+      return (
+        <Link
+          to={{
+            pathname: encodeURIComponent(event.id),
+            search: pageSearch,
+          }}
+          className='flex flex-col gap-1 rounded-lg border border-border bg-card p-3 text-sm'
+        >
+          <span className='flex items-start justify-between gap-2'>
+            <span className='flex min-w-0 items-center gap-2 font-medium'>
+              <ActionMark event={event} />
+              <ActionName code={event.action} />
+            </span>
+            {event.result === 'success' ? null : (
+              <ResultLabel result={event.result} size='sm' />
+            )}
+          </span>
+          {/* Who, as on the desktop row: the avatar (or the tile of the system or a key), the name and account, then
+                the unit chips. */}
+          <span className='flex min-w-0 items-center gap-2'>
+            <ActorMark event={event} name={labels.actor(event)} size={24} />
+            <Stacked primary={labels.actor(event)} secondary={detail} />
+          </span>
+          <ActorUnits event={event} unitTone={unitTone} />
+          {event.objectType ? (
+            <span className='truncate'>
+              {event.objectLabel ??
+                (event.objectType === 'route'
+                  ? event.objectId
+                  : labels.objectType(event.objectType))}
+            </span>
+          ) : null}
+          {!scopedToModule && place.module ? (
+            <span className='truncate text-xs text-muted-foreground'>
+              {[place.subsystem, place.module].filter(Boolean).join(' › ')}
+            </span>
+          ) : null}
+          <span className='text-xs text-muted-foreground tabular-nums'>
+            {labels.time(event.occurredAt)}
+          </span>
+        </Link>
+      );
+    },
+    [placeOf, labels, unitTone, scopedToModule, pageSearch],
+  );
 
   const linkChips = AUDIT_LINK_FILTERS.flatMap((key) => {
     const value = state.links[key];
@@ -812,53 +864,7 @@ export default function AuditEventsPage(): ReactElement {
         }}
         toolbar={() => <>{linkChips}</>}
         // A phone shows each row as a card that opens the same drawer (mobile.md M3.1).
-        renderCard={(row) => {
-          const event = row.original;
-          const place = placeOf(event);
-          const detail = labels.actorDetail(event);
-          return (
-            <Link
-              to={{
-                pathname: encodeURIComponent(event.id),
-                search: pageSearch,
-              }}
-              className='flex flex-col gap-1 rounded-lg border border-border bg-card p-3 text-sm'
-            >
-              <span className='flex items-start justify-between gap-2'>
-                <span className='flex min-w-0 items-center gap-2 font-medium'>
-                  <ActionMark event={event} />
-                  <ActionName code={event.action} />
-                </span>
-                {event.result === 'success' ? null : (
-                  <ResultLabel result={event.result} size='sm' />
-                )}
-              </span>
-              {/* Who, as on the desktop row: the avatar (or the tile of the system or a key), the name and account, then
-                  the unit chips. */}
-              <span className='flex min-w-0 items-center gap-2'>
-                <ActorMark event={event} name={labels.actor(event)} size={24} />
-                <Stacked primary={labels.actor(event)} secondary={detail} />
-              </span>
-              <ActorUnits event={event} unitTone={unitTone} />
-              {event.objectType ? (
-                <span className='truncate'>
-                  {event.objectLabel ??
-                    (event.objectType === 'route'
-                      ? event.objectId
-                      : labels.objectType(event.objectType))}
-                </span>
-              ) : null}
-              {!scopedToModule && place.module ? (
-                <span className='truncate text-xs text-muted-foreground'>
-                  {[place.subsystem, place.module].filter(Boolean).join(' › ')}
-                </span>
-              ) : null}
-              <span className='text-xs text-muted-foreground tabular-nums'>
-                {labels.time(event.occurredAt)}
-              </span>
-            </Link>
-          );
-        }}
+        renderCard={renderCard}
         onRowClick={(row) => openRow(row.original.id)}
       />
       <Outlet />
