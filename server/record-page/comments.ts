@@ -2,13 +2,18 @@ import { randomUUID } from 'node:crypto';
 
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
-import { executeIdempotentMutation } from '@nocobase/app-server/router';
+import {
+  executeIdempotentMutation,
+  mutationDigest,
+  mutationReceiptCollection,
+} from '@nocobase/app-server/router';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import {
   createServiceToken,
   type ServiceToken,
 } from '@nocobase/service-provider';
 
+import type { NoticeOutbox } from '../approval/outbox.js';
 import type { AuditService } from '../audit/service.js';
 import { fromTokens, toTokens } from '../documents/registry.js';
 import type {
@@ -117,6 +122,11 @@ export interface RecordCommentDependencies {
   readonly notifier: MentionNotifier;
   /** Scopes operation keys the way the standard writes do (server/providers/submission.ts). */
   readonly appName: string;
+  /**
+   * Where the mention notices wait for their job, written with the comment (perf-background.md, B1); without it they
+   * are sent after the commit.
+   */
+  readonly outbox?: () => NoticeOutbox | undefined;
 }
 
 export class RecordCommentService {
@@ -187,7 +197,8 @@ export class RecordCommentService {
   /**
    * Writes a comment under the caller's operation key: the comment and its audit row in one transaction with the
    * receipt, so a retried click answers the first comment again (`replayed`) instead of writing a second one. The
-   * people named are told after the commit, only on the first execution.
+   * people named are told by notices written with the comment and sent in a job after the commit, only on the first
+   * execution.
    */
   async create(
     caller: DocumentCaller,
@@ -213,11 +224,24 @@ export class RecordCommentService {
     const names = await this.names([caller.userId, ...mentionIds]);
     const label = recordLabel(record);
     const connection = this.deps.database.connection();
+    const principal = `${this.deps.appName}:${caller.userId}`;
+    const operation = `recordComments.create:${type}:${recordId}`;
+    // Who is told, judged before the transaction for the same reason; the notices are written with the comment. A retry
+    // finds its receipt first (one indexed read) and judges nobody: it tells nobody either.
+    const retry = await connection.query
+      .selectFrom(mutationReceiptCollection)
+      .select(['id'])
+      .where('id', '=', mutationDigest([principal, operation, operationKey]))
+      .executeTakeFirst();
+    const told = retry
+      ? undefined
+      : await this.mentionTargets(caller, type, recordId, mentionIds);
+    const outbox = this.deps.outbox?.();
     const result = await executeIdempotentMutation<RecordComment>({
       connection,
       key: operationKey,
-      principal: `${this.deps.appName}:${caller.userId}`,
-      operation: `recordComments.create:${type}:${recordId}`,
+      principal,
+      operation,
       input: { body, mentions: mentionIds },
       // The view scope was checked above, for the first attempt and for a replay alike.
       authorize: () => undefined,
@@ -249,11 +273,21 @@ export class RecordCommentService {
             details: { commentId: id, mentions: mentionIds.length },
           },
         });
-        return this.view(row, names, caller.userId);
+        const comment = this.view(row, names, caller.userId);
+        if (outbox && told)
+          await outbox.write(
+            tx,
+            'comment',
+            `comment:${id}`,
+            this.mentionNotices(told, type, recordId, label, comment),
+          );
+        return comment;
       },
     });
-    if (!result.replayed)
-      await this.notify(caller, type, recordId, label, result.data);
+    if (!result.replayed && !outbox && told)
+      await this.deps.notifier.deliver(
+        this.mentionNotices(told, type, recordId, label, result.data),
+      );
     return { comment: result.data, replayed: result.replayed };
   }
 
@@ -305,26 +339,26 @@ export class RecordCommentService {
   }
 
   /**
-   * The notices of one new comment: each person named but the author, when that person may view the record, judged
-   * with their own roles and automatic sources (no denied row is written for those who may not).
+   * Who a new comment's mentions tell: each person named but the author, when that person may view the record, judged
+   * with their own roles and automatic sources (no denied row is written for those who may not). Undefined when
+   * nobody is told or no channel is configured.
    */
-  private async notify(
+  private async mentionTargets(
     caller: DocumentCaller,
     type: string,
     recordId: string,
-    label: string | undefined,
-    comment: RecordComment,
-  ): Promise<void> {
+    mentionIds: readonly string[],
+  ): Promise<
+    { readonly userIds: string[]; readonly typeTitle: string } | undefined
+  > {
     const notifier = this.deps.notifier;
-    const targets = comment.mentions.filter(
-      (person) => person.id !== caller.userId,
-    );
-    if (!targets.length || !notifier.configured) return;
+    const targets = mentionIds.filter((id) => id !== caller.userId);
+    if (!targets.length || !notifier.configured) return undefined;
     const documents = this.deps.documents();
     const authz = this.deps.authz();
     const recipients: string[] = [];
-    for (const person of targets) {
-      const principal = { type: 'user', id: person.id } as const;
+    for (const id of targets) {
+      const principal = { type: 'user', id } as const;
       const context = authz.for({
         principal,
         subjects: [
@@ -333,31 +367,36 @@ export class RecordCommentService {
         ],
       });
       if (
-        await documents.canView(
-          { authz: context, userId: person.id },
-          type,
-          recordId,
-        )
+        await documents.canView({ authz: context, userId: id }, type, recordId)
       )
-        recipients.push(person.id);
+        recipients.push(id);
     }
-    if (!recipients.length) return;
-    const typeTitle = await notifier.typeTitle(
-      documents.type(type).title,
-      type,
-    );
-    const notices: MentionNotice[] = recipients.map((userId) => ({
+    if (!recipients.length) return undefined;
+    return {
+      userIds: recipients,
+      typeTitle: await notifier.typeTitle(documents.type(type).title, type),
+    };
+  }
+
+  /** The mention notices of one new comment, one per person told. */
+  private mentionNotices(
+    told: { readonly userIds: readonly string[]; readonly typeTitle: string },
+    type: string,
+    recordId: string,
+    label: string | undefined,
+    comment: RecordComment,
+  ): MentionNotice[] {
+    return told.userIds.map((userId) => ({
       key: `comment:${comment.id}:mention:${userId}`,
       userId,
       commentId: comment.id,
       variables: {
-        type: typeTitle,
+        type: told.typeTitle,
         number: label ?? '',
         author: comment.author.name,
       },
       path: recordPath(type, recordId, comment.id),
     }));
-    await notifier.deliver(notices);
   }
 
   /** Enabled people among `ids`, in one read per hundred. */

@@ -254,9 +254,26 @@ export class OrganizationService {
     return this.cached;
   }
 
-  /** A fresh snapshot read through `connection`, for checks inside a transaction; never cached. */
+  /**
+   * A fresh snapshot read through `connection`, for a transaction that writes the organisation and must see its own
+   * rows before the version is raised; never cached.
+   */
   async snapshotIn(connection: DatabaseConnection): Promise<OrgSnapshot> {
     return this.load(connection, await this.versionOf(connection));
+  }
+
+  /**
+   * The snapshot for a transaction that only reads the tree (perf-database.md, 3a): the version is read through `tx`,
+   * and when it is the version of the snapshot this process holds, that snapshot is the tree `tx` sees, since every
+   * write raises the version in its own transaction. Otherwise (the tree changed since, or `tx` itself raised the
+   * version) it is loaded through `tx` like {@link snapshotIn} and not kept, as `tx` may not commit. One query instead of
+   * six while the tree is unchanged.
+   */
+  async snapshotFor(tx: DatabaseConnection): Promise<OrgSnapshot> {
+    const version = await this.versionOf(tx);
+    const cached = this.cached;
+    if (cached?.version === version) return cached;
+    return this.load(tx, version);
   }
 
   private async versionOf(connection: DatabaseConnection): Promise<number> {

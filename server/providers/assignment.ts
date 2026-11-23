@@ -13,6 +13,7 @@ import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { noticeOutboxToken } from '../approval/outbox.js';
 import { approvalServiceToken } from '../approval/service.js';
 import {
   WORK_PUSH_HOOK,
@@ -72,6 +73,8 @@ export default class AssignmentProvider extends ServiceProvider<Application> {
                 logger: {
                   warn: (bindings: object, message: string) =>
                     logger.warn(bindings, message),
+                  info: (bindings: object, message: string) =>
+                    logger.info(bindings, message),
                 },
               }
             : {}),
@@ -91,6 +94,7 @@ export default class AssignmentProvider extends ServiceProvider<Application> {
             : undefined,
         engine: () => container.resolve(processEngineToken),
         notifier,
+        outbox: container.resolve(noticeOutboxToken),
       });
     });
     container.singleton(workGateToken, () =>
@@ -103,6 +107,18 @@ export default class AssignmentProvider extends ServiceProvider<Application> {
     const service = container.resolve(assignmentServiceToken);
     const notification =
       this.app.config.get<NotificationConfigInput>('notification');
+    // The notice outbox's rows of work changes go back to the work notifier (perf-background.md, B1).
+    this.releases.push(
+      container
+        .resolve(noticeOutboxToken)
+        .register('assignment', (notices) =>
+          service.notifier.deliver(
+            notices as unknown as Parameters<
+              typeof service.notifier.deliver
+            >[0],
+          ),
+        ),
+    );
     // A work notice is pushed only while the item still concerns its recipient.
     if (container.has(webPushServiceToken))
       this.releases.push(

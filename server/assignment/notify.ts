@@ -2,6 +2,7 @@ import type { NotificationTemplateDefinition } from '@nocobase/app-plugin-notifi
 
 import {
   gateOf,
+  isIdempotencyConflict,
   type ApprovalNotifier,
   type NotifierDependencies,
   type Translate,
@@ -124,7 +125,10 @@ export class WorkNotifier {
     return this.approval.typeTitle(titleKey, typeKey);
   }
 
-  /** Queues each notice; returns the keys accepted. Called after the commit, never inside a transaction. */
+  /**
+   * Queues each notice; returns the keys accepted (and those already in the notification log). Called from the
+   * notice outbox's job after the commit, never inside a transaction; a key left out is tried again by the outbox.
+   */
   async deliver(notices: readonly WorkNotice[]): Promise<string[]> {
     const service = this.deps.notifications();
     if (!service || !notices.length || !this.configured) return [];
@@ -147,7 +151,8 @@ export class WorkNotifier {
     for (const notice of notices) {
       try {
         const content = renderWorkNotice(notice.kind, notice.variables, t);
-        // Asked just before building: a notice queued before a switch went off still goes.
+        // Asked when the notice is built and handed over (in the outbox's job): a channel switched off while the
+        // notice still waits in the outbox is not used; once handed to the notification service, it goes.
         const rule = await gateOf(
           this.approval.settings,
           workScenarioId(notice.kind),
@@ -208,6 +213,15 @@ export class WorkNotifier {
         });
         delivered.push(notice.key);
       } catch (error) {
+        // B1a: already in the notification log with other content; it had its effect once.
+        if (isIdempotencyConflict(error)) {
+          delivered.push(notice.key);
+          this.deps.logger?.info?.(
+            { key: notice.key },
+            'work notice already queued',
+          );
+          continue;
+        }
         this.deps.logger?.warn(
           { key: notice.key, error: (error as Error).message },
           'work notice not queued',

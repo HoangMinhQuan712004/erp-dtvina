@@ -11,6 +11,7 @@ import {
 import type { Knex } from 'knex';
 
 import type { AuditEventInput, AuditService } from '../audit/service.js';
+import type { NoticeOutbox, QueuedNotice } from './outbox.js';
 import {
   docKey,
   fromTokens,
@@ -125,6 +126,8 @@ export interface ApprovalDependencies {
   readonly audit: () => AuditService | undefined;
   readonly engine: () => ProcessEngine;
   readonly notifier: ApprovalNotifier;
+  /** Where a step's notices wait for their job (perf-background.md, B1); without it they are sent after the commit. */
+  readonly outbox?: NoticeOutbox;
 }
 
 interface FlowRow {
@@ -1802,10 +1805,43 @@ export class ApprovalService implements ApprovalGate {
           });
     }
     const notices = work.notices.splice(0);
-    if (notices.length)
-      work.tx.afterCommit(async () => {
-        await this.deliver(notices);
-      });
+    await this.queue(work.tx, `approval:run:${work.run.id}`, notices);
+  }
+
+  /**
+   * The notices of a change, written to the outbox inside its transaction: they leave once it commits, in a job, so
+   * the person who acted does not wait for them and a crash after the commit does not lose them. Nothing is written
+   * when no channel is configured (the resend sweep then finds them unsent, as before).
+   */
+  private async queue(
+    tx: DatabaseConnection,
+    scope: string,
+    notices: readonly NoticeSpec[],
+  ): Promise<void> {
+    if (!notices.length || !this.deps.notifier.configured) return;
+    const outbox = this.deps.outbox;
+    if (outbox) {
+      await outbox.write(tx, 'approval', scope, notices);
+      return;
+    }
+    tx.afterCommit(async () => {
+      await this.deliver(notices);
+    });
+  }
+
+  /** The outbox's handler: notices read back from a row (dates are text there); answers the keys handed over. */
+  async deliverQueued(notices: readonly QueuedNotice[]): Promise<string[]> {
+    const specs = (
+      notices as unknown as readonly (Omit<NoticeSpec, 'start' | 'end'> & {
+        readonly start?: string;
+        readonly end?: string;
+      })[]
+    ).map((notice): NoticeSpec => ({
+      ...notice,
+      start: notice.start ? new Date(notice.start) : undefined,
+      end: notice.end ? new Date(notice.end) : undefined,
+    }));
+    return this.deliver(specs);
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -2700,15 +2736,35 @@ export class ApprovalService implements ApprovalGate {
     const connection = this.database.connection();
     const row = await this.delegation(id);
     if (!row || row.startedAt || row.cancelledAt) return;
-    const claimed = await connection.query
-      .updateTable(APPROVAL_TABLES.delegations)
-      .set({ startedAt: new Date() })
-      .where('id', '=', id)
-      .where('startedAt', 'is', null)
-      .execute();
-    if ((claimed.updatedCount ?? 0) === 0) return;
     const from = String(row.fromUserId);
     const to = String(row.toUserId);
+    const notice: NoticeSpec = {
+      key: `approval:delegation:${id}`,
+      kind: 'delegation',
+      userId: to,
+      type: '',
+      number: null,
+      submitterId: from,
+      fromId: from,
+      start: new Date(iso(row.startsAt)),
+      end: new Date(iso(row.endsAt)),
+      path: '/inbox?kind=approval&approvalView=pending',
+      delegationId: id,
+    };
+    // The start is claimed once, and X's notice is written with the claim: a crash after it does not lose the notice.
+    const outbox = this.deps.outbox;
+    const claimed = await connection.transaction(async (tx) => {
+      const result = await tx.query
+        .updateTable(APPROVAL_TABLES.delegations)
+        .set({ startedAt: new Date() })
+        .where('id', '=', id)
+        .where('startedAt', 'is', null)
+        .execute();
+      if ((result.updatedCount ?? 0) === 0) return false;
+      if (outbox) await this.queue(tx, `approval:delegation:${id}`, [notice]);
+      return true;
+    });
+    if (!claimed) return;
     const types = json(row.types) as string[] | null;
     if (bool(row.moveExisting)) {
       let query = connection.query
@@ -2753,21 +2809,7 @@ export class ApprovalService implements ApprovalGate {
         }).catch(() => undefined);
       }
     }
-    await this.deliver([
-      {
-        key: `approval:delegation:${id}`,
-        kind: 'delegation',
-        userId: to,
-        type: '',
-        number: null,
-        submitterId: from,
-        fromId: from,
-        start: new Date(iso(row.startsAt)),
-        end: new Date(iso(row.endsAt)),
-        path: '/inbox?kind=approval&approvalView=pending',
-        delegationId: id,
-      },
-    ]);
+    if (!outbox) await this.deliver([notice]);
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -2835,8 +2877,11 @@ export class ApprovalService implements ApprovalGate {
             },
           });
         }
+        // With the reminder marks: a crash after this commit no longer loses a reminder.
+        if (this.deps.outbox)
+          await this.queue(tx, 'approval:remind', reminders);
       });
-      await this.deliver(reminders);
+      if (!this.deps.outbox) await this.deliver(reminders);
     }
 
     const due = (
@@ -2877,6 +2922,8 @@ export class ApprovalService implements ApprovalGate {
         .execute<Record<string, unknown>>()
     ).map(runOf);
     const resend: NoticeSpec[] = [];
+    /** The run each notice is about, for the outbox check below. */
+    const runOfNotice = new Map<string, string>();
     if (unsent.length) {
       const runs = await this.runsById(unsent.map((task) => task.runId));
       for (const task of unsent) {
@@ -2899,6 +2946,7 @@ export class ApprovalService implements ApprovalGate {
           path: taskPath(task.id),
           taskId: task.id,
         });
+        runOfNotice.set(`approval:task:${task.id}`, run.id);
       }
     }
     for (const run of ended)
@@ -2912,7 +2960,15 @@ export class ApprovalService implements ApprovalGate {
         path: runPath(run),
         runId: run.id,
       });
-    if (resend.length) await this.deliver(resend);
+    // A run whose notices are still in the outbox is left to its job, so the two never send at once.
+    const scopeOf = (spec: NoticeSpec) =>
+      `approval:run:${spec.runId ?? runOfNotice.get(spec.key) ?? ''}`;
+    const waiting =
+      this.deps.outbox && resend.length
+        ? await this.deps.outbox.pendingScopes(resend.map(scopeOf))
+        : new Set<string>();
+    const resendNow = resend.filter((spec) => !waiting.has(scopeOf(spec)));
+    if (resendNow.length) await this.deliver(resendNow);
 
     const starting = await connection.query
       .selectFrom(APPROVAL_TABLES.delegations)
@@ -2928,7 +2984,7 @@ export class ApprovalService implements ApprovalGate {
     return {
       reminded: remind.length,
       overdue: due.length,
-      resent: resend.length,
+      resent: resendNow.length,
       delegations: starting.length,
     };
   }
@@ -3045,8 +3101,8 @@ export class ApprovalService implements ApprovalGate {
   }
 
   /** Builds the notices' text (names, the type's title) and hands them over; marks what was accepted as sent. */
-  private async deliver(specs: readonly NoticeSpec[]): Promise<void> {
-    if (!specs.length) return;
+  private async deliver(specs: readonly NoticeSpec[]): Promise<string[]> {
+    if (!specs.length) return [];
     const notifier = this.deps.notifier;
     const names = await this.names(
       specs.flatMap((spec) => [
@@ -3108,6 +3164,7 @@ export class ApprovalService implements ApprovalGate {
         .set({ notifiedAt: now })
         .where('id', 'in', runIds)
         .execute();
+    return [...delivered];
   }
 
   /** The web push hook: a task notice is pushed only while the task is still the recipient's to decide. */

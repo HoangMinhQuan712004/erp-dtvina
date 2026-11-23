@@ -68,9 +68,16 @@ path under `definition.`); see `server/approval/flow.ts` for its shape and limit
 ## Notices and the sweep
 
 - One notice per recipient and event, its key the notification's idempotency key: `approval:task:<id>`,
-  `approval:task:<id>:remind`, `approval:run:<id>:returned|approved`, `approval:delegation:<id>`. They are sent after
-  the commit; one that failed is sent again by the sweep a minute later. Content is the type, number, submitter and
-  what to do, never a field value.
+  `approval:task:<id>:remind`, `approval:run:<id>:returned|approved`, `approval:delegation:<id>`. A step writes its
+  notices to the notice outbox inside its transaction (`ApprovalService.queue`, scope `approval:run:<id>`; reminders
+  with their `remindedAt` marks, scope `approval:remind`), and a job sends them after the commit
+  ([notifications.md](notifications.md), "The outbox"); the person who acted never waits for them. `deliverQueued` is
+  the outbox's handler: it builds the names and type title and marks `notifiedAt`. The sweep's resend of unmarked
+  tasks and runs is the second net and skips a run whose outbox row is still pending. The delegation notice is
+  written with the claim of `startedAt` (scope `approval:delegation:<id>`); the resend goes straight to the notifier
+  (already in a job). A notice the notification log already holds
+  with other content (`IDEMPOTENCY_KEY_CONFLICT`) counts as sent, so it is not resent forever. Content is the type,
+  number, submitter and what to do, never a field value.
 - Channels are the first configured `in-app`, `web-push` and email channel of `notification.channels`. Push goes only
   to enabled devices and through the `erp2.approval` `beforeSend` hook, which drops a task notice once the task is no
   longer the recipient's. The seven scenarios are in the template directory (`erp2.approval.<kind>`), whose metadata

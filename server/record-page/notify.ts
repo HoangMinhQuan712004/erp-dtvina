@@ -7,6 +7,7 @@ import type { I18nRuntime } from '@nocobase/i18n';
 
 import {
   gateOf,
+  isIdempotencyConflict,
   type ApprovalChannels,
   type Translate,
 } from '../approval/notify.js';
@@ -124,8 +125,9 @@ export class MentionNotifier {
   }
 
   /**
-   * Hands each notice to the notification service, after the comment's transaction committed; returns the keys it
-   * accepted. A notice that fails to queue is logged and not tried again: a mention is a courtesy, the comment stays.
+   * Hands each notice to the notification service, from the notice outbox's job after the comment's transaction
+   * committed; returns the keys it accepted, those with nothing to send and those already in the notification log. A
+   * key left out is tried again by the outbox.
    */
   async deliver(notices: readonly MentionNotice[]): Promise<string[]> {
     const service = this.deps.notifications();
@@ -167,7 +169,11 @@ export class MentionNotifier {
               dedupeKey: notice.key,
             };
         }
-        if (!Object.keys(messages).length) continue;
+        // Every channel off or unconfigured for this person: nothing to send, and nothing to try again.
+        if (!Object.keys(messages).length) {
+          delivered.push(notice.key);
+          continue;
+        }
         await service.send({
           idempotencyKey: notice.key,
           source: { type: MENTION_SCENARIO, referenceId: notice.commentId },
@@ -175,6 +181,11 @@ export class MentionNotifier {
         });
         delivered.push(notice.key);
       } catch (error) {
+        // B1a: already in the notification log with other content; it had its effect once.
+        if (isIdempotencyConflict(error)) {
+          delivered.push(notice.key);
+          continue;
+        }
         this.deps.logger?.warn(
           { key: notice.key, error: (error as Error).message },
           'mention notice not queued',

@@ -306,3 +306,83 @@ test('reads the tree once per request and again only after a write', async ({
   expect(after).not.toBe(first);
   expect(after.units.get('p3')?.title).toBe('Phòng 3 mới');
 });
+
+test('inside a transaction the tree costs one query while it is unchanged, and is read again once it changed (perf 3a)', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  await buildExample(admin);
+  const organization = app.container.resolve(organizationServiceToken);
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const knex = await connection.client<{
+    on(event: 'query', listener: () => void): void;
+    off(event: 'query', listener: () => void): void;
+  }>();
+  /** The queries `read` sends, and what it answers. */
+  const counted = async <T>(read: () => Promise<T>) => {
+    let queries = 0;
+    const listener = () => {
+      queries += 1;
+    };
+    knex.on('query', listener);
+    try {
+      return { value: await read(), queries };
+    } finally {
+      knex.off('query', listener);
+    }
+  };
+  const held = await organization.snapshot();
+  /** The transaction's BEGIN goes out with its first query: send that one before counting. */
+  const begun = (tx: typeof connection) =>
+    tx.query.selectFrom('orgState').select('id').execute();
+
+  // Before: the version and the five tables, every time. After: the version only, and the snapshot already held.
+  await connection.transaction(async (tx) => {
+    await begun(tx);
+    const before = await counted(() => organization.snapshotIn(tx));
+    const after = await counted(() => organization.snapshotFor(tx));
+    expect(before.queries).toBe(6);
+    expect(after.queries).toBe(1);
+    expect(after.value).toBe(held);
+    expect(before.value.units.get('p3')?.title).toBe('Phòng 3');
+  });
+
+  // Another write committed since: the version differs, so the tree is read through the transaction, and the newer
+  // tree is not kept from a transaction that may not commit.
+  await organization.updateUnit('p3', { title: 'Phòng 3 mới' });
+  await connection.transaction(async (tx) => {
+    await begun(tx);
+    const fresh = await counted(() => organization.snapshotFor(tx));
+    expect(fresh.queries).toBe(6);
+    expect(fresh.value.units.get('p3')?.title).toBe('Phòng 3 mới');
+  });
+  expect(organization.peek()).toBe(held);
+
+  // A transaction that raised the version itself sees its own rows.
+  const current = await organization.snapshot();
+  await connection
+    .transaction(async (tx) => {
+      await tx.query
+        .updateTable('orgUnits')
+        .set({ title: 'Phòng 3 tạm' })
+        .where('id', '=', 'p3')
+        .execute();
+      await tx.query
+        .updateTable('orgState')
+        .set({ version: current.version + 1 })
+        .where('id', '=', 1)
+        .execute();
+      const own = await organization.snapshotFor(tx);
+      expect(own.version).toBe(current.version + 1);
+      expect(own.units.get('p3')?.title).toBe('Phòng 3 tạm');
+      throw new Error('roll back');
+    })
+    .catch((error: Error) => expect(error.message).toBe('roll back'));
+  await connection.transaction(async (tx) => {
+    await begun(tx);
+    const after = await counted(() => organization.snapshotFor(tx));
+    expect(after.queries).toBe(1);
+    expect(after.value.units.get('p3')?.title).toBe('Phòng 3 mới');
+  });
+});

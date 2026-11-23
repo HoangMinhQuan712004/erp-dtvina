@@ -59,7 +59,12 @@ Someone else's item is 404 whatever the role; who may act is the person's place 
 - `GET|PUT /work/units/:unitId/intake` (`settings:org.units` read / update).
 - Notices open `/inbox?workItem=<id>`; their key is `work:<item>:<seq>:<kind>:<user>`. Channels follow the table of
   assignment.md (`CHANNELS` in `notify.ts`); push goes through the `erp2.assignment` `beforeSend` hook, which drops a
-  notice once the item no longer concerns its recipient.
+  notice once the item no longer concerns its recipient. Every change writes its notices to the notice outbox inside
+  its transaction (`finish`, source `assignment`, scope `work:<item>` or `work:many`), with their words already built
+  (titles, unit, deadline, actor), and a job hands them to `WorkNotifier.deliver` after the commit, so a crash after
+  the commit no longer loses them ([notifications.md](notifications.md), "The outbox").
+- A change inside a step's transaction reads the tree with `snapshotFor(tx)`: one version query, the tree from memory
+  while that version is current ([organization.md](organization.md), "Reading the tree").
 
 ## The sweep
 

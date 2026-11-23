@@ -9,6 +9,7 @@ import {
 import type { Knex } from 'knex';
 
 import { formatTime } from '../approval/notify.js';
+import type { NoticeOutbox } from '../approval/outbox.js';
 import type { AuditService } from '../audit/service.js';
 import {
   docKey,
@@ -94,6 +95,8 @@ export interface WorkDependencies {
   readonly audit: () => AuditService | undefined;
   readonly engine: () => ProcessEngine;
   readonly notifier: WorkNotifier;
+  /** Where a change's notices wait for their job (perf-background.md, B1); without it they are sent after the commit. */
+  readonly outbox?: NoticeOutbox;
 }
 
 /** What an administrator sets on a step in Quy trình › Phân việc. */
@@ -609,16 +612,30 @@ export class AssignmentService implements WorkGate {
     };
   }
 
-  /** The sources' access columns, then the notices once the transaction commits. */
+  /**
+   * The sources' access columns, then the notices: written to the outbox inside the change's transaction, so they
+   * leave in a job once it commits and a crash after the commit does not lose them (perf-background.md, B1).
+   */
   private async finish(change: Change): Promise<void> {
     for (const source of change.sources.values())
       await this.syncSource(change.tx, source.type, source.id);
     change.sources.clear();
     const notices = change.notices.splice(0);
-    if (notices.length)
-      change.tx.afterCommit(async () => {
-        await this.deps.notifier.deliver(notices);
-      });
+    if (!notices.length || !this.deps.notifier.configured) return;
+    const outbox = this.deps.outbox;
+    if (outbox) {
+      const items = [...new Set(notices.map((notice) => notice.itemId))];
+      await outbox.write(
+        change.tx,
+        'assignment',
+        items.length === 1 ? `work:${items[0]}` : 'work:many',
+        notices,
+      );
+      return;
+    }
+    change.tx.afterCommit(async () => {
+      await this.deps.notifier.deliver(notices);
+    });
   }
 
   /**
@@ -1057,8 +1074,9 @@ export class AssignmentService implements WorkGate {
     const ends = step.to === 'cancelled' || step.to === 'closed';
     const below = step.to === 'cancelled' && type.sources.length > 0;
     if (!makes.length && !ends && !below) return;
-    // Inside the step's transaction: the organisation is read through it, never through the root connection.
-    const snapshot = await this.deps.organization().snapshotIn(tx);
+    // Inside the step's transaction: the version is read through it, never through the root connection; the tree
+    // comes from memory while that version is current (perf-database.md, 3a).
+    const snapshot = await this.deps.organization().snapshotFor(tx);
     const change = this.newChange(tx, snapshot, null);
     for (const part of makes) await this.make(change, type, part, step);
     if (ends) await this.cancelOf(change, step.type, step.id, step.to);
@@ -1223,7 +1241,7 @@ export class AssignmentService implements WorkGate {
     if (!found) return;
     const change = this.newChange(
       tx,
-      await this.deps.organization().snapshotIn(tx),
+      await this.deps.organization().snapshotFor(tx),
       null,
     );
     await this.reopenFor(change, document.type, document.id);
@@ -1317,7 +1335,7 @@ export class AssignmentService implements WorkGate {
       readonly number: string | null;
     },
   ): Promise<void> {
-    const snapshot = await this.deps.organization().snapshotIn(tx);
+    const snapshot = await this.deps.organization().snapshotFor(tx);
     const change = this.newChange(tx, snapshot, plan.userId);
     for (const id of plan.itemIds) {
       await this.lockItem(tx, id);

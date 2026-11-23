@@ -11,7 +11,9 @@ import { notificationServiceToken } from '@nocobase/app-plugin-notification/serv
 import type { Application } from '@nocobase/app-server/application';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
+import { noticeOutboxToken } from '../../server/approval/outbox.js';
 import { auditServiceToken } from '../../server/audit/service.js';
+import { documentServiceToken } from '../../server/documents/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   FAKE_TYPES,
@@ -27,6 +29,10 @@ import {
  */
 // Sessions and the chain are built by the first test that runs; slow on a loaded machine.
 vi.setConfig({ testTimeout: 300_000 });
+
+/** Notices leave through the outbox in a job after the commit (perf-background.md, B1): wait until it is empty. */
+const settle = (app: Application) =>
+  app.container.resolve(noticeOutboxToken).idle();
 
 const test = createAppTest({
   createServer: createStandaloneServer,
@@ -695,14 +701,22 @@ test('a mention tells only the people named who may view the record, without the
   await chain(w, connection);
   const notifications = app.container.resolve(notificationServiceToken);
   const sent = vi.spyOn(notifications, 'send');
+  const commentKey = `${Date.now()}.${randomUUID()}`;
+  const mentioning = {
+    body: 'Bí mật 123 456, @mai @binh xem giúp',
+    mentions: [w.ids.mai, w.ids.binh, w.ids.lan],
+  };
   try {
     const reply = await api<{
       id: string;
       mentions: { id: string; name: string }[];
-    }>(w.as.lan, `/documents/A/records/${docs.a}/comments`, {
-      body: 'Bí mật 123 456, @mai @binh xem giúp',
-      mentions: [w.ids.mai, w.ids.binh, w.ids.lan],
-    });
+    }>(
+      w.as.lan,
+      `/documents/A/records/${docs.a}/comments`,
+      mentioning,
+      'POST',
+      commentKey,
+    );
     expect(reply.status).toBe(201);
     const comment = reply.body.data!;
     expect(comment.mentions.map((person) => person.name).sort()).toEqual([
@@ -710,6 +724,7 @@ test('a mention tells only the people named who may view the record, without the
       'Người lan',
       'Người mai',
     ]);
+    await settle(app);
     const keys = sent.mock.calls.map(([input]) => input.idempotencyKey);
     // Mai may view A; Bình may not; Lan wrote it.
     expect(keys).toContain(`comment:${comment.id}:mention:${w.ids.mai}`);
@@ -744,6 +759,29 @@ test('a mention tells only the people named who may view the record, without the
       () => true,
     );
     expect(denied.data).toEqual([]);
+
+    // The same click again: answered from its receipt, nobody judged and nobody told again.
+    const canView = vi.spyOn(
+      app.container.resolve(documentServiceToken),
+      'canView',
+    );
+    const before = sent.mock.calls.length;
+    try {
+      const again = await api<{ id: string }>(
+        w.as.lan,
+        `/documents/A/records/${docs.a}/comments`,
+        mentioning,
+        'POST',
+        commentKey,
+      );
+      expect(again.status).toBe(201);
+      expect(again.body.data!.id).toBe(comment.id);
+      await settle(app);
+      expect(canView).not.toHaveBeenCalled();
+      expect(sent.mock.calls.length).toBe(before);
+    } finally {
+      canView.mockRestore();
+    }
   } finally {
     sent.mockRestore();
   }

@@ -1,7 +1,7 @@
 # Hiệu năng: thông báo và việc nền
 
-Trạng thái: đề xuất thiết kế, viết ngày 2026-11-23 theo code ở commit `7143229`. Chưa sửa code, config hay plugin nào;
-mọi bản vá dưới đây chỉ ở mức thiết kế và chỉ làm khi chủ dự án nói "làm đi". Thuộc đợt thiết kế hiệu năng
+Trạng thái: đề xuất thiết kế, viết ngày 2026-11-23 theo code ở commit `7143229`. Chủ dự án nói "làm đi" cùng ngày; B1
+và B1a đã làm ngày 2026-11-23 (xem "Đã làm" cuối mục B1). Các mục khác vẫn ở mức thiết kế. Thuộc đợt thiết kế hiệu năng
 ([perf-program.md](perf-program.md)), mảng "Thông báo và việc nền", chỗ nghẽn 1, 4, 5, 6 của
 [architecture.md](architecture.md) mục 6. Bậc 1, 2, 3 là ba quy mô giả định trong perf-program.md.
 
@@ -16,19 +16,19 @@ Thông báo, cùng nhật ký gửi (`notificationDispatches`, `notificationDeli
 
 ## Tóm tắt quyết định đề xuất
 
-| #   | Quyết định                                                                                                      | Bậc cần                      |
-| --- | --------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| B1  | Notice ghi vào outbox trong chính transaction nghiệp vụ; job tách người nhận theo lô 200; request trả ngay      | 1                            |
-| B1a | Notifier coi lỗi `IDEMPOTENCY_KEY_CONFLICT` là "đã xếp hàng" (sửa lỗi vòng gửi lại vô tận đang có)              | 1                            |
-| B2  | Vá `app-plugin-notification`: claim và mở attempt bằng một câu, bỏ các câu đọc lại; từ khoảng 15–17 xuống 8 câu | 2                            |
-| B2a | Notifier đọc thiết bị web push theo lô thay vì mỗi người một câu                                                | 2                            |
-| B3  | Excel: backend riêng, hai hàng "nhỏ" và "lớn", mỗi người một việc lớn chạy cùng lúc                             | 1 (hai hàng), 2 (theo người) |
-| B3a | Tách tiến trình chỉ chạy việc nền, theo D5 của perf-multiprocess.md (công tắc `JOBS_REDIS_CONSUME`)             | 2                            |
-| B4  | Tìm kiếm chung: giới hạn số kết nối dùng cùng lúc, đồng hồ tính từ lúc có kết nối, hạn tổng của cả request      | 1 khi quá 6 loại             |
-| B4a | Chỉ mục tìm chung dùng chung chỉ xét khi đo thấy B4 không đủ ở trên 30 loại                                     | 3, có điều kiện              |
-| B5  | Quét duyệt và phân việc chạy hết hàng tới trong một lượt (có hạn giờ), notice đi qua outbox; index một phần     | 2                            |
-| B5a | Vòng 1 giây của plugin Mail: chủ dự án chọn bỏ đăng ký plugin hay giữ                                           | 3                            |
-| B6  | Danh sách số đo phải làm lại trên Postgres                                                                      | trước mọi bậc                |
+| #   | Quyết định                                                                                                         | Bậc cần                      |
+| --- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| B1  | Đã làm: notice ghi vào outbox trong chính transaction nghiệp vụ; job tách người nhận theo lô 200; request trả ngay | 1                            |
+| B1a | Đã làm: notifier coi lỗi `IDEMPOTENCY_KEY_CONFLICT` là "đã xếp hàng" (sửa lỗi vòng gửi lại vô tận)                 | 1                            |
+| B2  | Vá `app-plugin-notification`: claim và mở attempt bằng một câu, bỏ các câu đọc lại; từ khoảng 15–17 xuống 8 câu    | 2                            |
+| B2a | Notifier đọc thiết bị web push theo lô thay vì mỗi người một câu                                                   | 2                            |
+| B3  | Excel: backend riêng, hai hàng "nhỏ" và "lớn", mỗi người một việc lớn chạy cùng lúc                                | 1 (hai hàng), 2 (theo người) |
+| B3a | Tách tiến trình chỉ chạy việc nền, theo D5 của perf-multiprocess.md (công tắc `JOBS_REDIS_CONSUME`)                | 2                            |
+| B4  | Tìm kiếm chung: giới hạn số kết nối dùng cùng lúc, đồng hồ tính từ lúc có kết nối, hạn tổng của cả request         | 1 khi quá 6 loại             |
+| B4a | Chỉ mục tìm chung dùng chung chỉ xét khi đo thấy B4 không đủ ở trên 30 loại                                        | 3, có điều kiện              |
+| B5  | Quét duyệt và phân việc chạy hết hàng tới trong một lượt (có hạn giờ), notice đi qua outbox; index một phần        | 2                            |
+| B5a | Vòng 1 giây của plugin Mail: chủ dự án chọn bỏ đăng ký plugin hay giữ                                              | 3                            |
+| B6  | Danh sách số đo phải làm lại trên Postgres                                                                         | trước mọi bậc                |
 
 ## B1. Thông báo hàng loạt ra khỏi request của người bấm
 
@@ -102,7 +102,7 @@ RETURNING notices`. Không lấy được thì dừng (tiến trình khác đang
 5. Xong lô thì `status = 'done'`. Lô có notice không xếp được (lỗi khác conflict) giữ `pending` để lượt sau thử lại;
    những notice đã xếp được không gửi lại nhờ khoá idempotency.
 6. Lịch quét mỗi phút (thêm vào lịch `erp2.approval` sẵn có hoặc một lịch `erp2.notices`) nhặt dòng `pending` cũ hơn
-   30 s mà lease đã hết và thêm job lại.
+   3 phút (bản đầu ghi 30 s; xem "Đã làm") mà lease đã hết và thêm job lại.
 
 Lượt gửi lại theo `notifiedAt` của duyệt giữ nguyên làm lưới thứ hai cho dữ liệu cũ, thêm điều kiện bỏ qua vòng duyệt
 còn dòng outbox chưa xong (`NOT EXISTS` trên index `scope`), nên không chạy song song với đợt đang gửi.
@@ -116,7 +116,8 @@ Bậc cần: 1. Ở bậc 1 một tiến trình, phần xếp hàng 500 người
 ### Vì sao chức năng không đổi
 
 Người nhận, kênh, nội dung và khoá do chính notifier hôm nay dựng, chỉ chạy muộn hơn vài giây và ở job. Công tắc vẫn
-hỏi "ngay trước khi dựng", đúng luật hiện có ("tin đã vào hàng đợi trước lúc tắt vẫn đi" tính từ lúc dựng); cài đặt vốn
+hỏi "ngay trước khi dựng", tức lúc job gửi: tin còn trong outbox lúc công tắc tắt thì không đi kênh đó, tin đã giao
+cho plugin trước lúc tắt vẫn đi; cài đặt vốn
 đã được đọc lại sau tối đa 5 s ở tiến trình khác. Nhật ký gửi của plugin không đổi. Nhật ký nghiệp vụ không đổi (notice
 chưa bao giờ ghi nhật ký). Thứ tự: trong một lô giữ đúng thứ tự hôm nay; giữa các lô của cùng một sự kiện có thể xen
 nhau, mỗi người vẫn nhận đúng một notice cho mỗi sự kiện; giữa hai sự kiện khác request vốn chưa bao giờ có thứ tự bảo
@@ -138,6 +139,41 @@ Outbox thêm một bảng và một job phải theo dõi; job hỏng lâu thì n
 SigNoz khi có dòng `pending` cũ hơn 5 phút. Lùi lại: một cờ cấu hình chọn lại đường `afterCommit(deliver)` cũ; bảng để
 nguyên. Nếu Redis không vào được, request vẫn trả (job thêm sau commit, lỗi chỉ ghi log) và lịch quét gửi sau khi Redis
 về; hôm nay request cũng không lỗi trong trường hợp đó nhưng notice phân việc mất.
+
+### Đã làm (2026-11-23)
+
+Bảng `noticeOutbox` (migration `202611231100_create_notice_outbox`, có `down`) và `NoticeOutbox` trong
+`server/approval/outbox.ts`; luật dùng ở `.agents/rules/notifications.md`, mục "The outbox". Khác bản thiết kế ở vài
+chỗ nhỏ:
+
+- Cột thêm `leaseToken` (kiểm khi đánh dấu xong, để tiến trình mất lease không ghi đè), `abandoned` (số lần claim mà
+  tiến trình chết giữa chừng; 3 lần thì `failed`) và trạng thái `failed` sau 20 lần thử; lần thử sau chờ 1, 2 … 30
+  phút. Lease gia hạn sau mỗi 50 notice. Index `(status, createdAt)`, `(status, doneAt)` cho dọn dẹp (xoá theo lô 500,
+  tối đa 10 s mỗi lượt) và `(scope, status)`, không dùng index một phần.
+- Job chạy trên backend riêng `noticeOutbox`, concurrency 2 (khoá `notification.outboxJobs`; không có thì lùi về
+  `notification.jobs`), để 2 dòng cộng 8 Delivery còn chỗ cho request trong pool 10. Lượt quét nhặt dòng `pending` cũ
+  hơn 3 phút (không phải 30 s), để dòng đang xếp hàng sau dòng khác không bị thêm job thừa.
+- Lease lấy bằng câu `UPDATE` có điều kiện trên `attempts` cũ, không dùng `RETURNING`, để chạy giống nhau trên SQLite.
+- Notice phân việc giữ nguyên chữ đã dựng lúc ghi (tên loại, đơn vị, hạn, người làm), vì hôm nay chúng được dựng trong
+  transaction; notice duyệt và nhắc tên chỉ mang mã như thiết kế. Công tắc và lời sửa vẫn hỏi lúc dựng trong job.
+- Bình luận: người được nhắc có quyền xem hay không được xét trước transaction của bình luận (trước đây xét sau commit),
+  rồi notice ghi vào outbox cùng bình luận. Lượt lặp lại cùng khoá tìm thấy receipt trước và không xét ai.
+- Nhắc hạn duyệt trong lượt quét cũng đi qua outbox, cùng transaction ghi `remindedAt`; notice uỷ quyền đi qua outbox
+  cùng transaction ghi `startedAt`. Lượt gửi lại theo `notifiedAt` vẫn gọi notifier thẳng (đã ở trong job) và bỏ qua
+  vòng duyệt còn dòng outbox `pending`.
+- Chưa làm cờ cấu hình lùi về đường `afterCommit`: không có jobs service thì service tự gửi sau commit như cũ.
+
+Số đo trên máy dev, Postgres 17 cùng máy (RTT gần 0), Gửi duyệt và notice "được duyệt" chỉ kênh Hộp thư, trung vị 3
+lần:
+
+| Phép đo                                       | Trước (trong request) | Sau (trong request) |
+| --------------------------------------------- | --------------------- | ------------------- |
+| Gửi duyệt một cấp 33 người, thời gian request | 506 ms                | 73 ms               |
+| 500 notice: phần request phải chờ             | 6,1 s                 | 4,6 ms (ghi outbox) |
+| 2.500 notice: phần request phải chờ           | 47,7 s                | 16 ms (ghi outbox)  |
+
+Phần gửi (6,1 s và 47,7 s ở trên) nay chạy trong job. Test: `tests/server/approval.test.ts` và
+`tests/server/assignment.test.ts`, các ca "perf B1" và "perf B1a", chạy trên SQLite và Postgres.
 
 ## B2. Bớt câu SQL của mỗi Delivery trong plugin Notification
 

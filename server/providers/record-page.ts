@@ -15,6 +15,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider, type ServiceToken } from '@nocobase/service-provider';
 
 import { channelsOf } from '../approval/notify.js';
+import { noticeOutboxToken } from '../approval/outbox.js';
 import { approvalServiceToken } from '../approval/service.js';
 import { assignmentServiceToken } from '../assignment/service.js';
 import { auditServiceToken } from '../audit/service.js';
@@ -83,6 +84,7 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
         audit: () => optional(auditServiceToken),
         notifier,
         appName: this.app.appName,
+        outbox: () => optional(noticeOutboxToken),
       });
     });
     container.singleton(
@@ -114,6 +116,19 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
 
   override async boot(): Promise<void> {
     const container = this.app.container;
+    // The notice outbox's rows of comments go back to the mention notifier (perf-background.md, B1).
+    if (container.has(noticeOutboxToken)) {
+      const mentions = container.resolve(recordCommentServiceToken).notifier;
+      this.releases.push(
+        container
+          .resolve(noticeOutboxToken)
+          .register('comment', (notices) =>
+            mentions.deliver(
+              notices as unknown as Parameters<typeof mentions.deliver>[0],
+            ),
+          ),
+      );
+    }
     if (!container.has(notificationTemplateRegistryToken)) return;
     const notifier = container.resolve(recordCommentServiceToken).notifier;
     const notification =

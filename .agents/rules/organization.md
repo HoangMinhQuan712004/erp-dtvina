@@ -13,7 +13,12 @@ in [build-decisions.md](../../docs/design/build-decisions.md), phase 5.
   `server/permissions/service.ts` (sorting `GET /api/erp/permissions/users`) put `orgMemberships`, `orgUnits` and
   `orgUnitDeputies` in SQL subqueries, always narrowed to the snapshot's `effective` units. Such a subquery reads no
   rows into the feature; anything that needs units in memory still goes through the snapshot.
-- Inside a transaction that must see its own writes, use `snapshotIn(transaction)`; it is never cached.
+- Inside a transaction that only reads the tree (a step that makes work, a check passed a transaction), use
+  `snapshotFor(transaction)`: it reads the version through the transaction and answers the snapshot this process holds
+  when the versions match (one query instead of six), otherwise loads through the transaction without keeping the
+  result (perf-database.md, 3a). Inside an organisation write, which must see its own rows before it raises the
+  version, use `snapshotIn(transaction)`; it is never cached. Never read the tree through the root connection inside
+  a transaction: on SQLite the transaction holds the only connection.
 - Every rule over the tree is a pure function in `server/organization/tree.ts`: effective units, superiors at level
   N (`headAtLevel`, `deputiesAtLevel`, `headChain`, `ofUnit`), the "Same unit" scope (`scopeUnits`), position and
   primary unit. Approval, assignment and data-scope code calls these; do not re-implement walking the tree.

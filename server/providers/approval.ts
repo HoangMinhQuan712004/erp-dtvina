@@ -13,6 +13,7 @@ import { i18nToken } from '@nocobase/app-server/i18n';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken } from '@nocobase/db';
+import { Job, type JobExecutor } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
@@ -21,6 +22,7 @@ import {
   PUSH_HOOK,
   templateDefinitions,
 } from '../approval/notify.js';
+import { NoticeOutbox, noticeOutboxToken } from '../approval/outbox.js';
 import { ApprovalService, approvalServiceToken } from '../approval/service.js';
 import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
 import { auditServiceToken } from '../audit/service.js';
@@ -31,6 +33,8 @@ import { approvalGateToken } from '../process/approval.js';
 import { processEngineToken } from '../process/engine.js';
 
 const SWEEP_MS = 60_000;
+/** The job of one notice outbox row (perf-background.md, B1). */
+const NOTICE_JOB = 'erp2/notice-fanout';
 
 /**
  * The approval engine (build-plan.md, phase 9; docs/design/approval.md): the service behind the process's
@@ -41,10 +45,31 @@ export default class ApprovalProvider extends ServiceProvider<Application> {
   readonly name = 'erp2/approval';
   private readonly releases: (() => void)[] = [];
   private schedule?: { shutdown(): Promise<void> };
+  private noticeJobs?: JobExecutor;
+  private noticeSchedule?: { shutdown(): Promise<void> };
 
   override register(): void {
     const container = this.app.container;
     const config = this.app.config;
+    // The notice outbox of approvals, work and comments; its jobs run on the notification jobs backend.
+    container.singleton(noticeOutboxToken, () => {
+      const logger = container.has(loggingToken)
+        ? container.resolve(loggingToken).getLogger('notice-outbox')
+        : undefined;
+      return new NoticeOutbox({
+        database: container.resolve(databaseManagerToken),
+        ...(logger
+          ? {
+              logger: {
+                info: (bindings: object, message: string) =>
+                  logger.info(bindings, message),
+                warn: (bindings: object, message: string) =>
+                  logger.warn(bindings, message),
+              },
+            }
+          : {}),
+      });
+    });
     container.singleton(approvalServiceToken, () => {
       const app = config.get<AppIdentityConfig>('app');
       const logger = container.has(loggingToken)
@@ -82,6 +107,8 @@ export default class ApprovalProvider extends ServiceProvider<Application> {
               logger: {
                 warn: (bindings: object, message: string) =>
                   logger.warn(bindings, message),
+                info: (bindings: object, message: string) =>
+                  logger.info(bindings, message),
               },
             }
           : {}),
@@ -101,6 +128,7 @@ export default class ApprovalProvider extends ServiceProvider<Application> {
             : undefined,
         engine: () => container.resolve(processEngineToken),
         notifier,
+        outbox: container.resolve(noticeOutboxToken),
       });
     });
     container.singleton(approvalGateToken, () =>
@@ -112,6 +140,11 @@ export default class ApprovalProvider extends ServiceProvider<Application> {
     const container = this.app.container;
     const service = container.resolve(approvalServiceToken);
     const notifier = service.notifier;
+    this.releases.push(
+      container
+        .resolve(noticeOutboxToken)
+        .register('approval', (notices) => service.deliverQueued(notices)),
+    );
     const notification =
       this.app.config.get<NotificationConfigInput>('notification');
     // A task notice is pushed only while it is still the recipient's to decide; other notices always.
@@ -179,11 +212,76 @@ export default class ApprovalProvider extends ServiceProvider<Application> {
     });
     await schedule.setup();
     this.schedule = schedule;
+    await this.startOutbox();
+  }
+
+  /**
+   * One job per outbox row, on the backend `notification.outboxJobs` names (a few at a time, so the rows' queries leave
+   * room in the pool for requests and Deliveries), else the Deliveries' (`notification.jobs`), else `jobs.default`;
+   * and a sweep every minute for rows whose job never ran. Every process registers the job, so any process may send
+   * any row.
+   */
+  private async startOutbox(): Promise<void> {
+    const container = this.app.container;
+    const outbox = container.resolve(noticeOutboxToken);
+    const executors = container.resolve(jobExecutorServiceToken);
+    const backend = outboxJobsOf(
+      this.app.config.get<OutboxJobsConfig>('notification'),
+    );
+    const jobs = executors.getJobExecutor('erp2.notices', backend);
+    const NoticeFanoutJob = createNoticeJob(outbox);
+    jobs.registerJob(NoticeFanoutJob);
+    await jobs.setup();
+    this.noticeJobs = jobs;
+    outbox.useDispatcher(async (id) => {
+      await jobs.addJob(new NoticeFanoutJob({ id }));
+    }, backend);
+    const schedule = executors.getScheduleExecutor('erp2.notices');
+    await schedule.addJob({
+      name: 'notice-outbox-sweep',
+      options: { every: SWEEP_MS },
+      payload: {},
+      execute: async () => {
+        await outbox.sweep();
+      },
+    });
+    await schedule.setup();
+    this.noticeSchedule = schedule;
   }
 
   override async shutdown(): Promise<void> {
     for (const release of this.releases.splice(0)) release();
+    if (this.app.container.has(noticeOutboxToken))
+      this.app.container.resolve(noticeOutboxToken).useDispatcher(undefined);
     await this.schedule?.shutdown();
     this.schedule = undefined;
+    await this.noticeSchedule?.shutdown();
+    this.noticeSchedule = undefined;
+    await this.noticeJobs?.shutdown();
+    this.noticeJobs = undefined;
   }
+}
+
+/** The application's keys in the `notification` section: where the Deliveries and the notice outbox jobs run. */
+export interface OutboxJobsConfig {
+  readonly jobs?: string;
+  readonly outboxJobs?: string;
+}
+
+/** The jobs configuration of the notice outbox: its own when named, else the Deliveries', else `jobs.default`. */
+export function outboxJobsOf(
+  notification: OutboxJobsConfig | undefined,
+): string | undefined {
+  return notification?.outboxJobs ?? notification?.jobs;
+}
+
+/** One notice outbox row by id; the outbox is captured by closure (a job is rebuilt from its payload). */
+function createNoticeJob(outbox: NoticeOutbox) {
+  return class NoticeFanoutJob extends Job<{ id: string }> {
+    public static readonly jobName: string = NOTICE_JOB;
+
+    public async execute(): Promise<void> {
+      await outbox.run(this.payload.id);
+    }
+  };
 }

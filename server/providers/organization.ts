@@ -114,10 +114,10 @@ export default class OrganizationProvider extends ServiceProvider<Application> {
                 ),
               ]
             : [],
-        // Protected assignment checks pass their transaction; read through it.
+        // Protected assignment checks pass their transaction; the version is read through it (perf-database.md, 3a).
         filterActive: async (ids, transaction) => {
           const snapshot = transaction
-            ? await organization.snapshotIn(transaction)
+            ? await organization.snapshotFor(transaction)
             : await organization.snapshot();
           return ids.filter((id) => snapshot.effective.has(id));
         },

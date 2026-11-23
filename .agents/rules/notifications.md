@@ -15,12 +15,47 @@ claims the Delivery, prepares, sends and records the attempt: about 25 statement
 about 20 ms of this process's CPU on PostgreSQL, almost all of it in the plugin's bookkeeping and the query layer, not
 in Web Push encryption (about 1 ms per device). That bookkeeping is the plugin's; it is not patched here.
 
-- The notifiers queue one person after another (about 15 ms of CPU each on PostgreSQL: 36 s for 2,500 people). The
-  approval notifier runs in the approval transaction's `afterCommit`, and `transaction()` resolves only after it, so
-  the approver's request waits for the whole batch. Queueing several people at once was measured and gained nothing:
-  the work is CPU in this process, shared with the Delivery jobs. For a group of thousands, move the batch off the
-  request (a job of its own) rather than parallelising it.
+- The notifiers queue one person after another (about 15 ms of CPU each on PostgreSQL: 36 s for 2,500 people). They
+  run in a job of the notice outbox (below), never in the request: the person who acted does not wait for them.
+  Queueing several people at once was measured and gained nothing: the work is CPU in this process, shared with the
+  Delivery jobs.
 - Split by person as the notifiers do, so one failure stays one person's.
+- A key the notification log already holds for a different request (`IDEMPOTENCY_KEY_CONFLICT`: a device added or
+  words rewritten since the first attempt) counts as sent (`isIdempotencyConflict` in `server/approval/notify.ts`): the
+  notice had its effect once, and trying again would conflict again forever (perf-background.md, B1a).
+
+## The outbox
+
+Approval steps and reminders, delegations starting, work changes and comments write their notices to `noticeOutbox`
+inside the business transaction (`NoticeOutbox.write` in `server/approval/outbox.ts`, migration
+`202611231100_create_notice_outbox`), at most 200 to a row, as plain specs with their idempotency key: a commit always
+carries its notices, a rollback (a savepoint of a receipt too) none (perf-background.md, B1). After the commit each row
+becomes one `erp2/notice-fanout` job on executor `erp2.notices`; a failure to queue only logs.
+
+The job takes the row under a lease (a conditional update of `attempts`, 2 minutes, renewed after every 50 notices, a
+token checked when it finishes), hands its notices to the handler of its source 50 at a time (`approval` →
+`ApprovalService.deliverQueued`, `assignment` → `WorkNotifier.deliver`, `comment` → `MentionNotifier.deliver`,
+registered by each provider at boot) and marks it `done`. Notices not handed over stay in the row, which waits 1, 2 …
+30 minutes before the next attempt and is kept `failed` after 20 attempts. A claim whose process died leaves its token
+behind; the next claim counts it in `abandoned`, and after 3 the row is kept `failed` instead of taking process after
+process down. The `notice-outbox-sweep` schedule (every minute, one process per tick) queues again pending rows older
+than 3 minutes whose lease ran out, and deletes done rows after 7 days and failed ones after 30, 500 to a statement for
+at most 10 s. Two processes never send one row at once; a notice handed over twice (a lease that expired mid-batch)
+still has effect once through its key.
+
+Backend: `notification.outboxJobs` names it, else `notification.jobs`, else `jobs.default` (`outboxJobsOf` in
+`server/providers/approval.ts`). Give it a backend of its own at concurrency 2: a row is database work (about 6
+queries per notice, one at a time), so 2 rows plus the 8 Deliveries leave room for requests in a pool of 10, where
+sharing the Deliveries' backend at 8 would take 16. `config.yml` declares `noticeOutbox` (password
+`JOBS_NOTICE_OUTBOX_REDIS_PASSWORD`); `config.example.yml` shows it.
+
+- The switches of System settings › Thông báo and the rewritten words are read by the notifier when the job builds
+  the notice: a channel switched off while a notice still waits in the outbox is not used; a notice already handed to
+  the notification service goes. A row's notices keep the order they were written in.
+- A new notice to people goes through `outbox.write(tx, source, scope, notices)` in the action's transaction, with a
+  handler registered for its source; never a new `afterCommit` loop. Without the outbox (no jobs service), the services
+  fall back to sending after the commit.
+- Tests wait for the notices with `NoticeOutbox.idle()` (it runs free rows itself and waits for leased ones).
 
 ## Jobs backend and concurrency
 
@@ -84,6 +119,9 @@ the upstream release has them.
 
 - `tests/server/push-transport.test.ts`: connection and signature reuse, Retry-After, the delivery result for
   404/410/429/5xx. It needs the patched plugin.
+- `tests/server/approval.test.ts` ("perf B1", "perf B1a"), `tests/server/assignment.test.ts` ("perf B1"): a group
+  approval answers while every send is held, each notice leaves once, three takers of one row send once, a row whose
+  job never came is sent by the outbox sweep and not by the resend sweep, a conflicting key is not resent.
 - `tests/server/web-push-performance.test.ts`: 200, 1,000 and 5,000 devices through the approval notifier, on a local
   stand-in push service (`push-fake-service.mjs`, `push-stand-in.ts`) with fake subscription keys. Slow: run it alone
   under the heavy lock with `--maxWorkers=1`; its header lists the environment variables (sizes, simulated round trip,

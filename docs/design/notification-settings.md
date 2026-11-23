@@ -226,7 +226,8 @@ Kiểm khi lưu:
   kênh, bật hay tắt, ai đổi, lúc nào. Chỉ lưu những gì khác mặc định; xoá dòng là về mặc định. Migration riêng, có `down`.
 - Một service `NotificationSwitchboard` trả lời "loại X, kênh Y có gửi không", đọc bảng trên, giữ trong bộ nhớ và làm
   mới qua realtime khi có người đổi (ứng dụng chạy nhiều tiến trình). Các notifier hỏi service này ngay trước khi dựng
-  tin; tin đã vào hàng đợi trước lúc tắt vẫn đi.
+  tin, tức lúc job của outbox gửi (perf-background.md, B1): tin còn nằm trong outbox lúc công tắc tắt thì không đi kênh
+  đó; tin đã giao cho plugin Notification trước lúc tắt vẫn đi.
 - API: xem [Hợp đồng API](#hợp-đồng-api).
 - Gửi thử dùng `notificationService.send` với khoá idempotency riêng cho mỗi lần bấm, nguồn `erp2.notification-test`,
   để lần gửi thử nằm trong lịch sử như mọi lần gửi khác và lọc ra được.

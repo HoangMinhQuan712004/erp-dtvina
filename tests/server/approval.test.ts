@@ -12,6 +12,7 @@ import type { Application } from '@nocobase/app-server/application';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
 import { createStandaloneServer } from '../../server/standalone.js';
+import { noticeOutboxToken } from '../../server/approval/outbox.js';
 import { approvalServiceToken } from '../../server/approval/service.js';
 import { registerFakeTypes } from './documents-fixture.js';
 import { keyed, operationKey } from './submission-fixture.js';
@@ -45,6 +46,9 @@ const send = (body: unknown, method = 'POST') => ({
 });
 type Session = Awaited<ReturnType<typeof signIn>>;
 const PASSWORD = 'Member-test-123!';
+/** Notices leave through the outbox in a job after the commit (perf-background.md, B1): wait until it is empty. */
+const settle = (app: Application) =>
+  app.container.resolve(noticeOutboxToken).idle();
 const HOUR = 60 * 60 * 1000;
 
 interface Reply {
@@ -1099,6 +1103,7 @@ test('overdue: nothing, escalate to the head, approve or reject; reminders befor
     )!;
     expect(system.actorType).toBe('system');
     // The reminders went out, once each.
+    await settle(app);
     const keys = sent.mock.calls.map(([input]) => input.idempotencyKey);
     for (const id of Object.values(docs)) {
       const [task] = await tasks(connection, id);
@@ -1169,6 +1174,7 @@ test('notices carry the type, number, submitter and what to do: never a field of
       note: 'bí mật',
     });
     const task = await taskOf(as.p28, a);
+    await settle(app);
     const assigned = sent.mock.calls.find(
       ([input]) => input.idempotencyKey === `approval:task:${task}`,
     )![0];
@@ -1188,6 +1194,7 @@ test('notices carry the type, number, submitter and what to do: never a field of
     expect(await approval.stillPending(task, ids.p29)).toBe(false);
     await approves(as.p28, a);
     expect(await approval.stillPending(task, ids.p28)).toBe(false);
+    await settle(app);
     const run = sent.mock.calls.find(([input]) =>
       input.idempotencyKey.endsWith(':approved'),
     );
@@ -1346,6 +1353,7 @@ test('UI routes: fields, people, the record summary, names in a flow and the run
     });
     await approves(as.p28, a);
     // The submitter's notice opens the round in the Inbox's approval view.
+    await settle(app);
     const approved = sent.mock.calls.find(([input]) =>
       input.idempotencyKey.endsWith(':approved'),
     )![0] as { messages: { inbox: { target: { path: string } } } };
@@ -1414,9 +1422,17 @@ test('performance: Gửi duyệt with 4 levels and 10 approvers, the Inbox count
       delete (approval as unknown as Record<string, unknown>)[name];
     };
   };
+  // The notices are not sent: the notification plugin's Delivery jobs run beside the submit, and their queries are not
+  // the submit's.
+  const notifications = app.container.resolve(notificationServiceToken);
+  const unsent = vi
+    .spyOn(notifications, 'send')
+    .mockResolvedValue({} as Awaited<ReturnType<typeof notifications.send>>);
   // Warm: the first submit of the process fills the caches (flow versions, table metadata).
   await submitted(as.dat, 'SPERF');
   const a = await draft(as.dat, 'SPERF');
+  // The notices of the warm-up leave in a job; its queries are not the submit's.
+  await settle(app);
   const restore = [counted('prepareSubmit'), counted('openRun')];
   knex.on('query', listener);
   try {
@@ -1429,6 +1445,7 @@ test('performance: Gửi duyệt with 4 levels and 10 approvers, the Inbox count
   expect(count).toBeLessThanOrEqual(15);
 
   // The Inbox count is one query, on the (assigneeId, status) index.
+  await settle(app);
   count = 0;
   depth = 1;
   knex.on('query', listener);
@@ -1449,7 +1466,7 @@ test('performance: Gửi duyệt with 4 levels and 10 approvers, the Inbox count
   }>();
 
   // The sweep reads 500 at a time: 520 reminders take two passes.
-  const notifications = app.container.resolve(notificationServiceToken);
+  unsent.mockRestore();
   const quiet = vi
     .spyOn(notifications, 'send')
     .mockResolvedValue({} as Awaited<ReturnType<typeof notifications.send>>);
@@ -1542,8 +1559,10 @@ test('one operation key decides, comments, delegates and saves a flow once', asy
   const sent = vi.spyOn(notifications, 'send');
   const key = operationKey();
   const first = await keyed(as.p31, approve, { comment: 'Đồng ý' }, key);
+  await settle(app);
   const notified = sent.mock.calls.length;
   const again = await keyed(as.p31, approve, { comment: 'Đồng ý' }, key);
+  await settle(app);
   expect(notified).toBeGreaterThan(0);
   expect(sent.mock.calls.length).toBe(notified);
   sent.mockRestore();
@@ -1694,4 +1713,255 @@ test('one operation key decides, comments, delegates and saves a flow once', asy
   const another = await keyed(admin, '/approvals/flows', body, operationKey());
   expect(another.status).toBe(200);
   expect(await titled()).toHaveLength(2);
+});
+
+test('a group approval answers without waiting for its notices, which then leave once per person (perf B1)', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { admin, as, ids } = await world(app, testApp, database);
+  const outbox = app.container.resolve(noticeOutboxToken);
+  const group = PEOPLE.filter((name) => /^p\d+$/u.test(name)).map(
+    (name) => ids[name],
+  );
+  await flow(admin, 'SOUTBOX', [
+    { title: 'Một', groups: [{ sources: [users(...group)], mode: 'all' }] },
+  ]);
+  await settle(app);
+  const notifications = app.container.resolve(notificationServiceToken);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  // Every send waits until released: a request that waited for its notices would never answer.
+  const sent = vi.spyOn(notifications, 'send').mockImplementation(async () => {
+    await held;
+    return {} as Awaited<ReturnType<typeof notifications.send>>;
+  });
+  try {
+    const id = await draft(as.dat, 'SOUTBOX');
+    const reply = await Promise.race([
+      step(as.dat, id, 'submit'),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error('Gửi duyệt waited for its notices')),
+          20_000,
+        ),
+      ),
+    ]);
+    expect(reply.status).toBe(200);
+    const [run] = await runs(connection, id);
+    // The notices were written with the step, in one row (at most 200 to a row), and nothing has been sent yet.
+    const rows = await connection.query
+      .selectFrom('noticeOutbox')
+      .selectAll()
+      .where('scope', '=', `approval:run:${run!.id}`)
+      .execute<{ id: string; status: string; notices: string }>();
+    expect(rows).toHaveLength(1);
+    expect(JSON.parse(rows[0]!.notices)).toHaveLength(group.length);
+    expect(sent.mock.calls.length).toBeLessThanOrEqual(1);
+
+    release();
+    await settle(app);
+    const keys = sent.mock.calls.map(([input]) => input.idempotencyKey);
+    const taskRows = await connection.query
+      .selectFrom('approvalTasks')
+      .select(['id', 'notifiedAt'])
+      .where('recordId', '=', id)
+      .execute<{ id: string; notifiedAt: unknown }>();
+    expect(taskRows).toHaveLength(group.length);
+    for (const task of taskRows) {
+      expect(
+        keys.filter((key) => key === `approval:task:${task.id}`),
+      ).toHaveLength(1);
+      expect(task.notifiedAt).toBeTruthy();
+    }
+    // Done once: the row again, from two processes at once, and the sweep send nothing more.
+    const before = sent.mock.calls.length;
+    expect(
+      await Promise.all([outbox.run(rows[0]!.id), outbox.run(rows[0]!.id)]),
+    ).toEqual([false, false]);
+    expect(
+      (await outbox.sweep(new Date(Date.now() + 5 * 60_000))).requeued,
+    ).toBe(0);
+    await settle(app);
+    expect(sent.mock.calls.length).toBe(before);
+    const [row] = await connection.query
+      .selectFrom('noticeOutbox')
+      .select(['status', 'attempts'])
+      .where('id', '=', rows[0]!.id)
+      .execute<{ status: string; attempts: unknown }>();
+    expect([row!.status, Number(row!.attempts)]).toEqual(['done', 1]);
+  } finally {
+    release();
+    sent.mockRestore();
+  }
+});
+
+test('two processes taking one outbox row at once send each notice once (perf B1)', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { admin, as, ids } = await world(app, testApp, database);
+  const outbox = app.container.resolve(noticeOutboxToken);
+  await flow(admin, 'STWICE', [
+    {
+      title: 'Một',
+      groups: [{ sources: [users(ids.p30, ids.p31, ids.p32)], mode: 'all' }],
+    },
+  ]);
+  await settle(app);
+  // No job after the commit: the row waits, as after a crash, and three "processes" take it together.
+  const enqueue = vi.spyOn(outbox, 'enqueue').mockResolvedValue(undefined);
+  const notifications = app.container.resolve(notificationServiceToken);
+  const sent = vi.spyOn(notifications, 'send');
+  try {
+    const id = await submitted(as.dat, 'STWICE');
+    enqueue.mockRestore();
+    const [run] = await runs(connection, id);
+    const [row] = await connection.query
+      .selectFrom('noticeOutbox')
+      .select(['id'])
+      .where('scope', '=', `approval:run:${run!.id}`)
+      .execute<{ id: string }>();
+    const taken = await Promise.all([
+      outbox.run(row!.id),
+      outbox.run(row!.id),
+      outbox.run(row!.id),
+    ]);
+    expect(taken.filter(Boolean)).toHaveLength(1);
+    await settle(app);
+    const keys = sent.mock.calls.map(([input]) => input.idempotencyKey);
+    for (const task of await tasks(connection, id))
+      expect(
+        keys.filter((key) => key === `approval:task:${task.id}`),
+      ).toHaveLength(1);
+  } finally {
+    enqueue.mockRestore();
+    sent.mockRestore();
+  }
+});
+
+test('notices of a process that died after the commit are sent by the outbox sweep, never twice by the resend sweep (perf B1)', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { admin, as, ids } = await world(app, testApp, database);
+  const outbox = app.container.resolve(noticeOutboxToken);
+  const approval = app.container.resolve(approvalServiceToken);
+  await flow(admin, 'SCRASH', [
+    { title: 'Một', groups: [{ sources: [users(ids.p32)] }] },
+  ]);
+  await settle(app);
+  const enqueue = vi.spyOn(outbox, 'enqueue').mockResolvedValue(undefined);
+  const notifications = app.container.resolve(notificationServiceToken);
+  const sent = vi.spyOn(notifications, 'send');
+  try {
+    const id = await submitted(as.dat, 'SCRASH');
+    enqueue.mockRestore();
+    const [task] = await tasks(connection, id);
+    const key = `approval:task:${task!.id}`;
+    const count = () =>
+      sent.mock.calls.filter(([input]) => input.idempotencyKey === key).length;
+    expect(count()).toBe(0);
+    // The resend sweep, past its minute, leaves the run to its outbox row.
+    await approval.sweep(new Date(Date.now() + 2 * 60_000));
+    expect(count()).toBe(0);
+    // The outbox sweep takes the row only once it is 3 minutes old and its job never came: a row whose job is still
+    // waiting in Redis behind others is left to that job.
+    expect((await outbox.sweep(new Date())).requeued).toBe(0);
+    expect(
+      (await outbox.sweep(new Date(Date.now() + 2 * 60_000))).requeued,
+    ).toBe(0);
+    expect(
+      (await outbox.sweep(new Date(Date.now() + 3 * 60_000 + 1_000))).requeued,
+    ).toBeGreaterThanOrEqual(1);
+    await settle(app);
+    expect(count()).toBe(1);
+    await approval.sweep(new Date(Date.now() + 2 * 60_000));
+    expect(count()).toBe(1);
+  } finally {
+    enqueue.mockRestore();
+    sent.mockRestore();
+  }
+});
+
+test('a notice already in the notification log with other content counts as sent: no endless resend (perf B1a)', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { admin, as, ids } = await world(app, testApp, database);
+  const approval = app.container.resolve(approvalServiceToken);
+  const notifications = app.container.resolve(notificationServiceToken);
+
+  // The real plugin: the same key with other words is a conflict, and the notifier takes it as queued.
+  const notice = {
+    key: `approval:test:${randomUUID()}`,
+    kind: 'approved' as const,
+    userId: ids.p33,
+    path: '/inbox',
+    variables: { type: 'A', number: 'A-1', submitter: 'Người dat' },
+  };
+  expect(await approval.notifier.deliver([notice])).toEqual([notice.key]);
+  const conflict = vi.spyOn(notifications, 'send');
+  try {
+    expect(
+      await approval.notifier.deliver([
+        { ...notice, variables: { ...notice.variables, number: 'A-2' } },
+      ]),
+    ).toEqual([notice.key]);
+    await expect(conflict.mock.results[0]!.value).rejects.toMatchObject({
+      code: 'IDEMPOTENCY_KEY_CONFLICT',
+    });
+  } finally {
+    conflict.mockRestore();
+  }
+
+  // The sweep: a task whose mark was lost after its Delivery, sent again and answered with a conflict, is marked.
+  await flow(admin, 'SCONFLICT', [
+    { title: 'Một', groups: [{ sources: [users(ids.p33)] }] },
+  ]);
+  const id = await submitted(as.dat, 'SCONFLICT');
+  await settle(app);
+  const [task] = await tasks(connection, id);
+  const key = `approval:task:${task!.id}`;
+  await connection.query
+    .updateTable('approvalTasks')
+    .set({ notifiedAt: null, createdAt: new Date(Date.now() - 5 * 60_000) })
+    .where('id', '=', task!.id)
+    .execute();
+  const sent = vi
+    .spyOn(notifications, 'send')
+    .mockImplementation(async (input) => {
+      if (input.idempotencyKey === key)
+        throw Object.assign(new Error('conflict'), {
+          code: 'IDEMPOTENCY_KEY_CONFLICT',
+        });
+      return {} as Awaited<ReturnType<typeof notifications.send>>;
+    });
+  try {
+    const count = () =>
+      sent.mock.calls.filter(([input]) => input.idempotencyKey === key).length;
+    await approval.sweep();
+    expect(count()).toBe(1);
+    const [marked] = await connection.query
+      .selectFrom('approvalTasks')
+      .select(['notifiedAt'])
+      .where('id', '=', task!.id)
+      .execute<{ notifiedAt: unknown }>();
+    expect(marked!.notifiedAt).toBeTruthy();
+    await approval.sweep();
+    await approval.sweep();
+    expect(count()).toBe(1);
+  } finally {
+    sent.mockRestore();
+  }
 });

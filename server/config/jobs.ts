@@ -9,8 +9,8 @@ import {
 } from '@nocobase/app-server/jobs';
 
 /**
- * The memory backend keeps single-process persistence; config.yml adds the shared Redis backends `redis` and
- * `notifications` (@erp2/app-plugin-jobs-redis) and selects them. Their passwords come from the environment.
+ * The memory backend keeps single-process persistence; config.yml adds the shared Redis backends `redis`,
+ * `notifications` and `noticeOutbox` (@erp2/app-plugin-jobs-redis) and selects them. Their passwords come from the environment.
  */
 const jobs: AppConfigFactory<AppJobsConfig> = defineAppConfig({
   defaults: ({ paths }) => ({
@@ -28,6 +28,15 @@ const jobs: AppConfigFactory<AppJobsConfig> = defineAppConfig({
       secret: true,
       required: false,
     }),
+    JOBS_NOTICE_OUTBOX_REDIS_PASSWORD: envString(
+      'backends.noticeOutbox.connection.password',
+      {
+        description:
+          'Password of the Redis server behind jobs.backends.noticeOutbox (the notice outbox jobs), when configured.',
+        secret: true,
+        required: false,
+      },
+    ),
     JOBS_NOTIFICATIONS_REDIS_PASSWORD: envString(
       'backends.notifications.connection.password',
       {

@@ -68,6 +68,12 @@ describe('application config', () => {
           connection: { host: '127.0.0.1', port: 6379 },
           concurrency: 8,
         },
+        // The notice outbox rows, two at a time per process (.agents/rules/architecture.md, "Pool").
+        noticeOutbox: {
+          adapter: 'redis',
+          connection: { host: '127.0.0.1', port: 6379 },
+          concurrency: 2,
+        },
       },
     });
   });

@@ -108,11 +108,15 @@ name; give new migrations an unused timestamp).
   comment, its audit row `record.comment` and the receipt in one transaction); only the author deletes, softly
   (`deletedAt`), audited `record.commentDelete`. The audit rows carry the comment's id, never its text. `mentions` is
   the `|id|id|` token list, so "comments that mention me" is a plain `LIKE`.
-- **Mentions** are told after the commit, once (not on a replay), to each person named but the author who may view the
-  record, judged with that person's own roles (`authz.for` with `subjects.resolveFor`) and automatic sources. Key
+- **Mentions** are told once (not on a replay), to each person named but the author who may view the record, judged
+  before the comment's transaction with that person's own roles (`authz.for` with `subjects.resolveFor`) and
+  automatic sources; a retry under the same key finds its receipt first and judges nobody. The notices are written to
+  the notice outbox with the comment (source `comment`, scope
+  `comment:<id>`) and sent by a job after the commit ([notifications.md](notifications.md), "The outbox"). Key
   `comment:<commentId>:mention:<userId>`; channels are the in-app and web push ones of `channelsOf` (no email); the
   text is the author, the type title and the number, never the comment. The target is
-  `/records/<type>/<id>?comment=<commentId>`, which the client resolves to the type's record page. A failed send is logged, not retried (no sweep).
+  `/records/<type>/<id>?comment=<commentId>`, which the client resolves to the type's record page. A failed send stays
+  in its outbox row and is tried again; a person with every channel off counts as told.
   The scenario `erp2.recordComment.mention` is in the template directory with synthetic preview; its metadata keys are
   `recordComments.templates.*` in the client locales, its text `recordComments.notices.mention` in `server/locales`.
 - **Activity** reads `AuditService.list` on the record with `includeLinked` (rows of other documents its steps caused),

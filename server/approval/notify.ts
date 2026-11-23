@@ -178,9 +178,24 @@ export interface NotifierDependencies {
   /** `https://erp.example.com`: email links; none without it. */
   readonly publicOrigin?: string;
   readonly locale: string;
-  readonly logger?: { warn(bindings: object, message: string): void };
+  readonly logger?: {
+    warn(bindings: object, message: string): void;
+    info?(bindings: object, message: string): void;
+  };
   /** System settings › Thông báo: the switches and the rewritten words. */
   readonly settings?: () => NotificationSettingsService | undefined;
+}
+
+/**
+ * The notification plugin's answer to a key it already logged for a different request
+ * (`NotificationIdempotencyConflictError`): that notice was queued once, which is all its key promises.
+ */
+export function isIdempotencyConflict(error: unknown): boolean {
+  return (
+    !!error &&
+    typeof error === 'object' &&
+    (error as { code?: unknown }).code === 'IDEMPOTENCY_KEY_CONFLICT'
+  );
 }
 
 /** The name of the push hook: it checks again, on every attempt, that a task notice still concerns its recipient. */
@@ -244,8 +259,9 @@ export class ApprovalNotifier {
   }
 
   /**
-   * Hands each notice to the notification service; returns the keys it accepted. A notice that fails to queue stays
-   * unsent and is tried again by the sweep. Called after the step's transaction committed, never inside it.
+   * Hands each notice to the notification service; returns the keys it accepted, and those already in the
+   * notification log (B1a). A notice that fails to queue stays unsent and is tried again (the outbox, the sweep).
+   * Called after the step's transaction committed, from the outbox's job or the sweep, never inside a transaction.
    */
   async deliver(notices: readonly Notice[]): Promise<string[]> {
     const service = this.deps.notifications();
@@ -270,7 +286,8 @@ export class ApprovalNotifier {
         const content = renderNotice(notice.kind, notice.variables, t);
         const messages: Record<string, object> = {};
         const { inbox, push, email } = this.deps.channels;
-        // Asked just before building: a notice queued before a switch went off still goes.
+        // Asked when the notice is built and handed over (in the outbox's job): a channel switched off while the
+        // notice still waits in the outbox is not used; once handed to the notification service, it goes.
         const open = await gateOf(
           this.settings,
           approvalScenarioId(notice.kind),
@@ -333,6 +350,16 @@ export class ApprovalNotifier {
         });
         delivered.push(notice.key);
       } catch (error) {
+        // B1a: the key is already in the notification log with other content (a device added, words rewritten since
+        // the first attempt). The notice had its effect; trying again would only conflict again, forever.
+        if (isIdempotencyConflict(error)) {
+          delivered.push(notice.key);
+          this.deps.logger?.info?.(
+            { key: notice.key },
+            'approval notice already queued',
+          );
+          continue;
+        }
         this.deps.logger?.warn(
           { key: notice.key, error: (error as Error).message },
           'approval notice not queued',

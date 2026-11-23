@@ -12,6 +12,7 @@ import type { Application } from '@nocobase/app-server/application';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
 import { createStandaloneServer } from '../../server/standalone.js';
+import { noticeOutboxToken } from '../../server/approval/outbox.js';
 import { assignmentServiceToken } from '../../server/assignment/service.js';
 import { registerFakeTypes } from './documents-fixture.js';
 import { keyed, operationKey } from './submission-fixture.js';
@@ -22,6 +23,10 @@ import { keyed, operationKey } from './submission-fixture.js';
  * it its own way. Each test uses its own A, so the work of one never meets another's.
  */
 vi.setConfig({ testTimeout: 300_000 });
+
+/** Notices leave through the outbox in a job after the commit (perf-background.md, B1): wait until it is empty. */
+const settle = (app: Application) =>
+  app.container.resolve(noticeOutboxToken).idle();
 
 const test = createAppTest({
   createServer: createStandaloneServer,
@@ -392,6 +397,7 @@ test(
       workUnits: '|wp1|',
     });
     // Phòng 1's head is told and finds it in Hàng chờ; Hùng does not see it.
+    await settle(app);
     expect(sent.mock.calls.map(([input]) => input.idempotencyKey)).toContain(
       `work:${item.id}:1:queued:${ids.truong}`,
     );
@@ -670,6 +676,7 @@ test('Trả lại goes back to the queue of the unit that gave it; Chia lại ta
     viewerUsers: '',
     workUnits: '|wp1|wt1|',
   });
+  await settle(app);
   const keys = sent.mock.calls.map(([input]) => input.idempotencyKey);
   expect(keys.some((key) => key.endsWith(`:returned:${ids.totruong}`))).toBe(
     true,
@@ -687,6 +694,7 @@ test('Trả lại goes back to the queue of the unit that gave it; Chia lại ta
     assigneeId: null,
     unitPath: '|wp1|',
   });
+  await settle(app);
   expect(
     sent.mock.calls.some(([input]) =>
       input.idempotencyKey.endsWith(`:takenBack:${ids.lan}`),
@@ -825,6 +833,7 @@ test('a cancelled source cancels its work; B deleted or cancelled gives the work
   expect(await only(connection, cancelled.id)).toMatchObject({
     status: 'cancelled',
   });
+  await settle(app);
   expect(
     sent.mock.calls.some(([input]) =>
       input.idempotencyKey.endsWith(`:cancelled:${ids.truong}`),
@@ -946,6 +955,7 @@ test('deadlines: past the dispatch deadline the dispatchers are reminded, one mo
   await service.sweep(new Date(now + 2 * HOUR + 60_000));
   expect((await only(connection, queued.id)).remindedAt).toBeTruthy();
   expect((await only(connection, working.id)).remindedAt).toBeFalsy();
+  await settle(app);
   expect(
     keys().some(
       (key) =>
@@ -956,6 +966,7 @@ test('deadlines: past the dispatch deadline the dispatchers are reminded, one mo
   // 4 hours: one more deadline, to the head of Phòng 1; Lan's work is past its own.
   await service.sweep(new Date(now + 4 * HOUR + 60_000));
   expect((await only(connection, queued.id)).escalatedAt).toBeTruthy();
+  await settle(app);
   expect(
     keys().some(
       (key) =>
@@ -964,6 +975,7 @@ test('deadlines: past the dispatch deadline the dispatchers are reminded, one mo
     ),
   ).toBe(true);
   expect((await only(connection, working.id)).remindedAt).toBeTruthy();
+  await settle(app);
   expect(
     keys().some(
       (key) =>
@@ -974,6 +986,7 @@ test('deadlines: past the dispatch deadline the dispatchers are reminded, one mo
   // 8 hours: Lan's work goes to Tổ 1's dispatchers.
   await service.sweep(new Date(now + 8 * HOUR + 60_000));
   expect((await only(connection, working.id)).escalatedAt).toBeTruthy();
+  await settle(app);
   expect(
     keys().some(
       (key) =>
@@ -982,8 +995,10 @@ test('deadlines: past the dispatch deadline the dispatchers are reminded, one mo
     ),
   ).toBe(true);
   // Once each.
+  await settle(app);
   const before = sent.mock.calls.length;
   await service.sweep(new Date(now + 8 * HOUR + 60_000));
+  await settle(app);
   expect(
     sent.mock.calls
       .slice(before)
@@ -1274,12 +1289,14 @@ test('one operation key moves work once: Chia cho, Trả lại, Tách dòng and 
     'true',
   ]);
   expect(await count('work.return')).toBe(1);
+  await settle(app);
   const returnNotices = sentNotices.mock.calls.filter(([input]) =>
     input.idempotencyKey.includes(':returned:'),
   );
   expect(returnNotices.length).toBeGreaterThan(0);
   const calls = sentNotices.mock.calls.length;
   await keyed(as.hung, `/work/items/${id}/return`, reason, back);
+  await settle(app);
   expect(sentNotices.mock.calls.length).toBe(calls);
   sentNotices.mockRestore();
 
@@ -1318,4 +1335,43 @@ test('one operation key moves work once: Chia cho, Trả lại, Tách dòng and 
     409,
     'STEP_CONFLICT',
   ]);
+});
+
+test('a work notice is not lost when the process dies after the commit: the outbox sweep sends it once (perf B1)', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { admin, ids } = await world(app, testApp, database);
+  const outbox = app.container.resolve(noticeOutboxToken);
+  await settle(app);
+  // No job after the commit, as when the process dies between COMMIT and the hand-over.
+  const enqueue = vi.spyOn(outbox, 'enqueue').mockResolvedValue(undefined);
+  const notifications = app.container.resolve(notificationServiceToken);
+  const sent = vi.spyOn(notifications, 'send');
+  try {
+    const a = await approvedA(admin);
+    enqueue.mockRestore();
+    const item = await only(connection, a.id);
+    const key = `work:${item.id}:1:queued:${ids.truong}`;
+    const count = () =>
+      sent.mock.calls.filter(([input]) => input.idempotencyKey === key).length;
+    expect(count()).toBe(0);
+    const [row] = await connection.query
+      .selectFrom('noticeOutbox')
+      .select(['status', 'source'])
+      .where('scope', '=', `work:${item.id}`)
+      .execute<{ status: string; source: string }>();
+    expect(row).toEqual({ status: 'pending', source: 'assignment' });
+    await outbox.sweep(new Date(Date.now() + 3 * 60_000 + 1_000));
+    await settle(app);
+    expect(count()).toBe(1);
+    await outbox.sweep(new Date(Date.now() + 10 * 60_000));
+    await settle(app);
+    expect(count()).toBe(1);
+  } finally {
+    enqueue.mockRestore();
+    sent.mockRestore();
+  }
 });
