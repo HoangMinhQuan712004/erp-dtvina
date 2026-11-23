@@ -112,6 +112,7 @@ Mỗi mục ghi đề xuất của người điều phối; chi tiết ở tài 
 7. Mỗi người một việc Excel lớn chạy cùng lúc (perf-background.md B3). Đề xuất: chấp nhận.
 8. Tiến độ Excel khi đang xếp hàng hỏi 5 giây, "Đang chờ" sang thanh tiến độ trễ tối đa 4 giây (perf-client.md P2).
    Đề xuất: chấp nhận.
-9. Gửi issue lên NocoBase về cache Collection (perf-database.md mục 8). Việc đưa ra ngoài, cần anh/chị đồng ý.
+9. Gửi issue lên NocoBase về cache Collection (perf-database.md mục 8). Chủ dự án quyết 2026-11-23: không gửi; giữ bản
+   vá `@nocobase/db` trong app.
 10. Nơi chạy thật cài được `pg_bigm` không (chỉ cần ở bậc 3), và từ ngắn dưới 3 ký tự chờ Enter ở bậc 2 (perf-database.md
     mục 6).
