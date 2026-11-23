@@ -97,6 +97,19 @@ export function UnitIntakeTab({
   );
 }
 
+/** The Nhận việc tab as the reworked page mounts it (organization-ui.md, "Đường nối giữa T-C1 và T-C2"). */
+export function UnitIntake({
+  unitId,
+  canEdit,
+}: {
+  readonly unitId: string;
+  readonly canEdit: boolean;
+}): ReactElement {
+  return (
+    <UnitIntakeTab unit={{ id: unitId } as OrgUnitRow} canUpdate={canEdit} />
+  );
+}
+
 /**
  * Các bước gửi việc về đây (access-redesign.md, "Tổ chức › Nhận việc"): the enabled steps whose receiver is fixed to
  * this unit, from `GET /api/work/units/:unitId/steps`, each with its source and a link to it in Quy trình. Steps
