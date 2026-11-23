@@ -1,0 +1,124 @@
+import { foldSearchText, searchWords } from '#lib/search-text';
+
+import { hasNobody, lacksHead } from '../chart/model.js';
+import type { OrgTree, OrgUnitRow } from '../model.js';
+import type { OverviewIssueKey } from './model.js';
+
+/** The chips the page counts itself, from the list of units it already has. */
+export const LOCAL_FILTERS = ['noHead', 'empty', 'arch'] as const;
+/** The chips only Tổng quan opens (`f`), since only the server knows intake and steps. */
+export const SERVER_FILTERS = ['noDisp', 'noRecv', 'archSteps'] as const;
+export type LocalFilter = (typeof LOCAL_FILTERS)[number];
+export type ServerFilter = (typeof SERVER_FILTERS)[number];
+export type ChildFilter = LocalFilter | ServerFilter;
+
+/** The overview issue behind each server chip. */
+export const SERVER_ISSUE: Record<ServerFilter, OverviewIssueKey> = {
+  noDisp: 'noDispatcher',
+  noRecv: 'noReceiver',
+  archSteps: 'archivedSteps',
+};
+
+export function isServerFilter(value: string | null): value is ServerFilter {
+  return (SERVER_FILTERS as readonly string[]).includes(value ?? '');
+}
+
+export function isChildFilter(value: string | null): value is ChildFilter {
+  return (
+    isServerFilter(value) ||
+    (LOCAL_FILTERS as readonly string[]).includes(value ?? '')
+  );
+}
+
+export interface ChildRow {
+  readonly unit: OrgUnitRow;
+  /** 0 for a direct sub-unit, 1 for one below it, and so on: the indent of Mọi cấp. */
+  readonly level: number;
+  /** Tree order, so the table unsorted reads like the tree. */
+  readonly order: number;
+  /** Sub-units of this row in effect. */
+  readonly childCount: number;
+}
+
+/** The direct sub-units, or every unit below (`all`), in tree order; walked without recursion for deep trees. */
+export function branchRows(
+  tree: OrgTree,
+  unitId: string,
+  all: boolean,
+): ChildRow[] {
+  const rows: ChildRow[] = [];
+  const pending: { unit: OrgUnitRow; level: number }[] = [];
+  const push = (parent: string, level: number) => {
+    const children = tree.children.get(parent) ?? [];
+    for (let index = children.length - 1; index >= 0; index -= 1)
+      pending.push({ unit: children[index], level });
+  };
+  push(unitId, 0);
+  const seen = new Set<string>([unitId]);
+  while (pending.length) {
+    const { unit, level } = pending.pop() as {
+      unit: OrgUnitRow;
+      level: number;
+    };
+    if (seen.has(unit.id)) continue;
+    seen.add(unit.id);
+    rows.push({
+      unit,
+      level,
+      order: rows.length,
+      childCount: (tree.children.get(unit.id) ?? []).filter(
+        (child) => child.effective,
+      ).length,
+    });
+    if (all) push(unit.id, level + 1);
+  }
+  return rows;
+}
+
+/** Out of effect: archived itself or under an archived unit. The default view hides these, as the tree does. */
+const outOfEffect = (unit: OrgUnitRow) => !unit.effective;
+
+const LOCAL_TESTS: Record<LocalFilter, (unit: OrgUnitRow) => boolean> = {
+  noHead: lacksHead,
+  empty: hasNobody,
+  arch: outOfEffect,
+};
+
+/** The figures on the three local chips. */
+export function filterCounts(
+  rows: readonly ChildRow[],
+): Record<LocalFilter, number> {
+  const counts = { noHead: 0, empty: 0, arch: 0 };
+  for (const { unit } of rows)
+    for (const key of LOCAL_FILTERS)
+      if (LOCAL_TESTS[key](unit)) counts[key] += 1;
+  return counts;
+}
+
+/**
+ * The rows the table shows. Without a chip: the units in effect, or every row when the unit itself is out of effect
+ * (all of its sub-units are, and an empty table would hide them). A local chip keeps the rows it counts; a server chip
+ * keeps the units Tổng quan sampled (`samples`). The search then looks in name and code without accents.
+ */
+export function shownRows(
+  rows: readonly ChildRow[],
+  options: {
+    readonly unitEffective: boolean;
+    readonly filter: ChildFilter | null;
+    readonly samples?: ReadonlySet<string>;
+    readonly search: string;
+  },
+): ChildRow[] {
+  const { filter, samples, unitEffective } = options;
+  const words = searchWords(options.search);
+  return rows.filter(({ unit }) => {
+    if (filter && isServerFilter(filter)) {
+      if (!samples?.has(unit.id)) return false;
+    } else if (filter) {
+      if (!LOCAL_TESTS[filter](unit)) return false;
+    } else if (unitEffective && !unit.effective) return false;
+    if (!words.length) return true;
+    const text = foldSearchText(`${unit.title} ${unit.id}`);
+    return words.every((word) => text.includes(word));
+  });
+}
