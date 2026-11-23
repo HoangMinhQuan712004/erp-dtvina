@@ -1,8 +1,8 @@
 # Đợt thiết kế hiệu năng
 
-Trạng thái: bốn tài liệu đã viết và nghiệm thu (2026-11-23), chờ chủ dự án quyết các mục ở [Cần chủ dự án
-quyết](#cần-chủ-dự-án-quyết). Chỉ viết tài liệu; code và bản vá chỉ làm khi chủ dự án nói
-"làm đi". Nền là [architecture.md](architecture.md) (cái đang có, chỗ nghẽn xếp hạng) và
+Trạng thái: bốn tài liệu đã viết và nghiệm thu (2026-11-23); chủ dự án đã quyết các mục ở [Cần chủ dự án
+quyết](#cần-chủ-dự-án-quyết) và nói "làm đi" cùng ngày. Đang làm bậc 1, hai lỗi có sẵn (B1, B1a) và gỡ plugin Mail;
+bậc 2 và 3 làm khi app chạy nhiều tiến trình. Nền là [architecture.md](architecture.md) (cái đang có, chỗ nghẽn xếp hạng) và
 [performance-research.md](performance-research.md) (hướng có nguồn).
 
 Mục tiêu của chủ dự án: app không nghẽn khi dữ liệu và số người dùng tăng; được chỉnh plugin miễn chức năng không đổi
@@ -98,7 +98,9 @@ Bậc 3: PgBouncer (D7), tiến độ Excel qua realtime (P3), gộp request tr�
 
 ## Cần chủ dự án quyết
 
-Mỗi mục ghi đề xuất của người điều phối; chi tiết ở tài liệu được dẫn.
+Mỗi mục ghi đề xuất của người điều phối; chi tiết ở tài liệu được dẫn. Chủ dự án quyết ngày 2026-11-23: theo mọi đề
+xuất (mục 1 tới 8 và mục 10), không gửi issue ở mục 9, và cho làm. Mục 10: `pg_bigm` để tới bậc 3 mới hỏi lại nơi
+chạy thật; từ dưới 3 ký tự chờ Enter khi làm bậc 2.
 
 1. Quy mô đích và phần cứng bản chạy thật. Đề xuất: giữ ba bậc giả định ở trên cho tới khi có số thật.
 2. Đăng nhập phụ thuộc Redis khi chạy nhiều tiến trình (perf-multiprocess.md D1). Đề xuất: chấp nhận; cách khác thêm một
