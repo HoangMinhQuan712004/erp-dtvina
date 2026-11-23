@@ -91,6 +91,12 @@ export interface GridProps {
 }
 
 const GROUP_ORDER: readonly ColumnGroup[] = ['read', 'entry', 'risk'];
+/**
+ * A name in the sticky column: one line with an ellipsis under a mouse (the title shows the rest); on touch, where
+ * there is no hover and the column is narrower, up to two lines so a long Vietnamese name reads in full.
+ */
+const NAME_TEXT =
+  'min-w-0 truncate pointer-coarse:line-clamp-2 pointer-coarse:leading-snug pointer-coarse:break-words pointer-coarse:whitespace-normal';
 const STICKY_NAME =
   'sticky left-0 z-10 w-56 min-w-56 max-w-56 border-r bg-card pointer-coarse:w-48 pointer-coarse:min-w-48 pointer-coarse:max-w-48';
 
@@ -569,7 +575,7 @@ function GroupRowView({
               {collapsed ? <ChevronRight /> : <ChevronDown />}
             </Button>
           ) : null}
-          <span className='min-w-0 flex-1 truncate'>{label}</span>
+          <span className={cn('flex-1', NAME_TEXT)}>{label}</span>
           {section ? (
             <span
               className='px-1 text-xs font-normal text-muted-foreground tabular-nums'
@@ -796,9 +802,9 @@ const ModuleRow = memo(function ModuleRow({
             type='button'
             onClick={() => handlers.onOpen(module.key)}
             title={t('permissionMatrix.grid.open', { module: module.title })}
-            className='min-w-0 flex-1 truncate text-left outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-10'
+            className='flex min-w-0 flex-1 items-center text-left outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-10'
           >
-            {module.title}
+            <span className={NAME_TEXT}>{module.title}</span>
           </button>
           {module.kind === 'catalog' ? (
             <span

@@ -133,6 +133,84 @@ for (const width of [1440, 1024, 768, 390]) {
   });
 }
 
+// The catalog with long Vietnamese names, in this browser only (the server is not touched).
+const LONG_NAME = 'Phiếu đề nghị thanh toán';
+const LONG_CATALOG = {
+  ...BIG_CATALOG,
+  types: BIG_CATALOG.types.map((type, index) =>
+    index === 0 ? { ...type, title: LONG_NAME } : type,
+  ),
+};
+
+async function withBigCatalog(page: Page, catalog: object = BIG_CATALOG) {
+  await page.route(/\/api\/erp\/permissions\/catalog(\?.*)?$/u, (route) =>
+    route.fulfill({ json: { data: catalog } }),
+  );
+  await page.route(
+    /\/api\/erp\/permissions\/roles\/([^/?]+)(\?.*)?$/u,
+    async (route) => {
+      if (route.request().method() !== 'GET') return route.abort();
+      const response = await route.fetch();
+      const body = (await response.json()) as { data: object };
+      return route.fulfill({
+        json: {
+          data: {
+            ...body.data,
+            unrestricted: false,
+            editable: true,
+            matrix: bigMatrix(),
+          },
+        },
+      });
+    },
+  );
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.setItem('erp2.roles.permissionLayout', 'grid');
+    } catch {
+      // The test switches by hand below if storage is blocked.
+    }
+  });
+}
+
+test('reads a long name in full on a 768px touch screen', async ({
+  browser,
+}) => {
+  const { context, page } = await open(browser, 768);
+  try {
+    await withBigCatalog(page, LONG_CATALOG);
+    await page.goto(`${applicationUrl}/settings/permissions?granted=0`);
+    await expect(tab(page)).toHaveAttribute('data-permission-layout', 'grid', {
+      timeout: 30_000,
+    });
+    await page.getByRole('button', { name: EDIT }).click();
+    const name = page
+      .locator('[data-matrix-scroll] tbody th button span')
+      .filter({ hasText: LONG_NAME });
+    await expect(name).toBeVisible();
+    // Neither cut at the side nor clipped below: two lines at most, all of it shown.
+    const clipped = await name.evaluate((element) => {
+      const box = element as unknown as {
+        scrollWidth: number;
+        clientWidth: number;
+        scrollHeight: number;
+        clientHeight: number;
+      };
+      return (
+        box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight
+      );
+    });
+    expect(clipped).toBe(false);
+    if (screenshots)
+      await page.screenshot({
+        path: `${screenshots}/matrix-grid-edit-768-long-name.png`,
+      });
+    await page.getByRole('button', { name: EXIT }).click();
+  } finally {
+    await context.close();
+  }
+});
+
 function summary(values: readonly number[]) {
   const sorted = [...values].sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)]!;
@@ -148,36 +226,7 @@ test('stays smooth on 50 modules: tick, search and layout switch', async ({
   const { context, page } = await open(browser, 1440);
   try {
     // The catalog and the role come from the fake 50-module catalog, in this browser only.
-    await page.route(/\/api\/erp\/permissions\/catalog(\?.*)?$/u, (route) =>
-      route.fulfill({ json: { data: BIG_CATALOG } }),
-    );
-    await page.route(
-      /\/api\/erp\/permissions\/roles\/([^/?]+)(\?.*)?$/u,
-      async (route) => {
-        if (route.request().method() !== 'GET') return route.abort();
-        const response = await route.fetch();
-        const body = (await response.json()) as {
-          data: { unrestricted: boolean };
-        };
-        return route.fulfill({
-          json: {
-            data: {
-              ...body.data,
-              unrestricted: false,
-              editable: true,
-              matrix: bigMatrix(),
-            },
-          },
-        });
-      },
-    );
-    await page.addInitScript(() => {
-      try {
-        window.localStorage.setItem('erp2.roles.permissionLayout', 'grid');
-      } catch {
-        // The test switches by hand below if storage is blocked.
-      }
-    });
+    await withBigCatalog(page);
     await page.goto(`${applicationUrl}/settings/permissions?granted=0`);
     await expect(tab(page)).toHaveAttribute('data-permission-layout', 'grid', {
       timeout: 30_000,

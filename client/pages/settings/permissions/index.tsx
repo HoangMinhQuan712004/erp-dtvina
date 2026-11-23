@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { ShieldCheck } from 'lucide-react';
 import {
   useCallback,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -116,9 +117,15 @@ export default function PermissionsPage(): ReactElement {
   const registerDiscard = useCallback((discard: (() => void) | undefined) => {
     discardRef.current = discard;
   }, []);
+  // react-router makes a new `setParams` whenever the search changes. Through a ref `go` stays the same function, so
+  // the matrix's handlers (and its 50 memoized rows) do not change each time a filter or the open module is written.
+  const setParamsRef = useRef(setParams);
+  useLayoutEffect(() => {
+    setParamsRef.current = setParams;
+  });
   const go = useCallback<Go>(
     (next, replace = false) =>
-      setParams(
+      setParamsRef.current(
         (current) => {
           const result = new URLSearchParams(current);
           for (const [key, value] of Object.entries(next))
@@ -128,7 +135,7 @@ export default function PermissionsPage(): ReactElement {
         },
         { replace },
       ),
-    [setParams],
+    [],
   );
   const { allow } = leave;
   const safeGo = useCallback<Go>(
