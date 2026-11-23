@@ -84,7 +84,6 @@ const orgChart = {
       noRecv: 'Có việc gửi về, không ai nhận',
       archSteps: 'Lưu trữ còn việc gửi về',
     },
-    samplesOnly: 'Đang hiện {{shown}} đơn vị đầu trong {{count}}.',
     create: 'Đơn vị con',
     readOnly: 'Bạn chỉ có quyền xem Tổ chức',
     readOnlyLabel: 'Vì sao không sửa được',

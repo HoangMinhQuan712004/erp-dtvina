@@ -176,3 +176,29 @@ export function fixtureSteps(unitId: string) {
     },
   ];
 }
+
+/**
+ * `GET /api/org/units` as the server answers it since the intake and issue flags: every unit's intake, and with
+ * `?issues=true` its noDisp / noRecv / archSteps flags (made up from the unit's place, head and state).
+ */
+export function fixtureUnitList(withIssues: boolean) {
+  return fixtureUnits.map((unit, at) => {
+    const mode = MODES[at % MODES.length] ?? 'dispatch';
+    const row = {
+      ...unit,
+      intake: {
+        mode,
+        assigneeId: mode === 'direct' ? `${unit.id}-m0` : null,
+        autoMode: mode === 'auto' ? 'leastOpen' : null,
+      },
+    };
+    if (!withIssues) return row;
+    const issues: ('noDisp' | 'noRecv' | 'archSteps')[] = [];
+    if (unit.effective && mode === 'dispatch' && unit.head === null)
+      issues.push('noDisp');
+    if (unit.effective && mode === 'direct' && at % 5 === 0)
+      issues.push('noRecv');
+    if (!unit.effective && at % 3 === 0) issues.push('archSteps');
+    return { ...row, issues };
+  });
+}

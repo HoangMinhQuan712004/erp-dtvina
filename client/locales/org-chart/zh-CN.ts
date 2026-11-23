@@ -83,7 +83,6 @@ const orgChart = {
       noRecv: '有工作送达但无人接收',
       archSteps: '已归档仍有工作送达',
     },
-    samplesOnly: '显示 {{count}} 个中的前 {{shown}} 个单位。',
     create: '下级单位',
     readOnly: '你只能查看组织',
     readOnlyLabel: '为什么无法编辑',

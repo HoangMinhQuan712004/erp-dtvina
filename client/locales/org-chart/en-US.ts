@@ -84,7 +84,6 @@ const orgChart = {
       noRecv: 'Work sent, nobody receives',
       archSteps: 'Archived, still sent work',
     },
-    samplesOnly: 'Showing the first {{shown}} units of {{count}}.',
     create: 'Sub-unit',
     readOnly: 'You can only view Organization',
     readOnlyLabel: 'Why you cannot edit',

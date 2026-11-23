@@ -1,23 +1,39 @@
+import type { IntakeMode } from '#components/assignment/model';
 import { foldSearchText, searchWords } from '#lib/search-text';
 
 import { hasNobody, lacksHead } from '../chart/model.js';
 import type { OrgTree, OrgUnitRow } from '../model.js';
-import type { OverviewIssueKey } from './model.js';
 
-/** The chips the page counts itself, from the list of units it already has. */
+/** The chips counted from the page's own list of units. */
 export const LOCAL_FILTERS = ['noHead', 'empty', 'arch'] as const;
-/** The chips only Tổng quan opens (`f`), since only the server knows intake and steps. */
+/** The chips counted from `GET /org/units?issues=true`: only the server knows intake receivers and steps. */
 export const SERVER_FILTERS = ['noDisp', 'noRecv', 'archSteps'] as const;
 export type LocalFilter = (typeof LOCAL_FILTERS)[number];
 export type ServerFilter = (typeof SERVER_FILTERS)[number];
 export type ChildFilter = LocalFilter | ServerFilter;
 
-/** The overview issue behind each server chip. */
-export const SERVER_ISSUE: Record<ServerFilter, OverviewIssueKey> = {
-  noDisp: 'noDispatcher',
-  noRecv: 'noReceiver',
-  archSteps: 'archivedSteps',
+/**
+ * A unit as `GET /org/units` gives it since the intake and issue flags (organization.md, "The reworked page"):
+ * `intake` always, `issues` only with `?issues=true`. `OrgUnitRow` (the page shell's type) does not name them yet.
+ */
+export type FlaggedUnit = OrgUnitRow & {
+  readonly intake?: {
+    readonly mode: IntakeMode;
+    readonly assigneeId?: string | null;
+    readonly autoMode?: string | null;
+  } | null;
+  readonly issues?: readonly ServerFilter[];
 };
+
+/** Each unit's server flags, by id. */
+export type UnitFlags = ReadonlyMap<string, readonly ServerFilter[]>;
+
+export function unitFlags(units: readonly FlaggedUnit[]): UnitFlags {
+  const flags = new Map<string, readonly ServerFilter[]>();
+  for (const unit of units)
+    if (unit.issues?.length) flags.set(unit.id, unit.issues);
+  return flags;
+}
 
 export function isServerFilter(value: string | null): value is ServerFilter {
   return (SERVER_FILTERS as readonly string[]).includes(value ?? '');
@@ -84,36 +100,46 @@ const LOCAL_TESTS: Record<LocalFilter, (unit: OrgUnitRow) => boolean> = {
   arch: outOfEffect,
 };
 
-/** The figures on the three local chips. */
+/** The figures on the chips; the server ones only once the flags are read (`flags`). */
 export function filterCounts(
   rows: readonly ChildRow[],
-): Record<LocalFilter, number> {
-  const counts = { noHead: 0, empty: 0, arch: 0 };
-  for (const { unit } of rows)
+  flags?: UnitFlags,
+): Record<ChildFilter, number> {
+  const counts = {
+    noHead: 0,
+    empty: 0,
+    arch: 0,
+    noDisp: 0,
+    noRecv: 0,
+    archSteps: 0,
+  };
+  for (const { unit } of rows) {
     for (const key of LOCAL_FILTERS)
       if (LOCAL_TESTS[key](unit)) counts[key] += 1;
+    for (const key of flags?.get(unit.id) ?? []) counts[key] += 1;
+  }
   return counts;
 }
 
 /**
  * The rows the table shows. Without a chip: the units in effect, or every row when the unit itself is out of effect
  * (all of its sub-units are, and an empty table would hide them). A local chip keeps the rows it counts; a server chip
- * keeps the units Tổng quan sampled (`samples`). The search then looks in name and code without accents.
+ * keeps the rows the server flagged (`flags`). The search then looks in name and code without accents.
  */
 export function shownRows(
   rows: readonly ChildRow[],
   options: {
     readonly unitEffective: boolean;
     readonly filter: ChildFilter | null;
-    readonly samples?: ReadonlySet<string>;
+    readonly flags?: UnitFlags;
     readonly search: string;
   },
 ): ChildRow[] {
-  const { filter, samples, unitEffective } = options;
+  const { filter, flags, unitEffective } = options;
   const words = searchWords(options.search);
   return rows.filter(({ unit }) => {
     if (filter && isServerFilter(filter)) {
-      if (!samples?.has(unit.id)) return false;
+      if (!flags?.get(unit.id)?.includes(filter)) return false;
     } else if (filter) {
       if (!LOCAL_TESTS[filter](unit)) return false;
     } else if (unitEffective && !unit.effective) return false;

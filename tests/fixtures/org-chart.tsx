@@ -14,7 +14,7 @@ import {
   fixtureIntake,
   fixtureOverview,
   fixtureSteps,
-  fixtureUnits,
+  fixtureUnitList,
 } from './org-chart-data';
 
 // Browser fixture for the whole-tree chart of Tổ chức (.agents/rules/org-chart.md): the real application shell and a
@@ -40,10 +40,15 @@ const json = (body: unknown, status = 200) =>
 const realFetch = window.fetch.bind(window);
 window.fetch = (input, init) => {
   const request = new Request(input, init);
-  const path = new URL(request.url).pathname.replace(/^.*?\/api\//, '');
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/^.*?\/api\//, '');
   if (big && request.method === 'GET') {
     if (path === 'org/units')
-      return Promise.resolve(json({ data: fixtureUnits }));
+      return Promise.resolve(
+        json({
+          data: fixtureUnitList(url.searchParams.get('issues') === 'true'),
+        }),
+      );
     const work = /^work\/units\/([^/]+)\/(intake|steps)$/u.exec(path);
     if (work?.[1]) {
       const id = decodeURIComponent(work[1]);

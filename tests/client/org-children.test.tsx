@@ -13,9 +13,10 @@ import {
   type UnitChildrenProps,
 } from '../../client/pages/settings/organization/overview/index.js';
 import type { OrgUnitRow } from '../../client/pages/settings/organization/model.js';
+import type { FlaggedUnit } from '../../client/pages/settings/organization/overview/children-model.js';
 import enUS from '../../client/locales/en-US.js';
 
-/** Tab Đơn vị con (organization-ui.md, mục 5): scope, chips, the chips Tổng quan opens, bulk actions, read-only. */
+/** Tab Đơn vị con (organization-ui.md, mục 5): scope, chips, the server's flags, intake, bulk actions, read-only. */
 const namespace = '@nocobase/org-children-test';
 const namespaces = {
   [namespace]: { 'en-US': async () => ({ default: enUS }) },
@@ -24,8 +25,8 @@ const namespaces = {
 const unit = (
   id: string,
   parentId: string | null,
-  options: Partial<OrgUnitRow> = {},
-): OrgUnitRow => ({
+  options: Partial<FlaggedUnit> = {},
+): FlaggedUnit => ({
   id,
   title: options.title ?? `Unit ${id}`,
   parentId,
@@ -37,14 +38,19 @@ const unit = (
   memberCount: 3,
   subtreeMemberCount: 3,
   tone: null,
+  intake: { mode: 'dispatch', assigneeId: null, autoMode: null },
   ...options,
 });
 
 // sales has three direct sub-units: north (with a team below), south (no head) and old (archived, a team below it).
-const units: OrgUnitRow[] = [
+const units: FlaggedUnit[] = [
   unit('root', null, { title: 'An Phát' }),
   unit('sales', 'root', { title: 'Kinh doanh' }),
-  unit('north', 'sales', { title: 'Miền Bắc', sortOrder: 1 }),
+  unit('north', 'sales', {
+    title: 'Miền Bắc',
+    sortOrder: 1,
+    intake: { mode: 'direct', assigneeId: 'u1', autoMode: null },
+  }),
   unit('north.team', 'north', {
     title: 'Tổ Hà Nội',
     memberCount: 0,
@@ -67,41 +73,27 @@ const units: OrgUnitRow[] = [
   }),
 ];
 
+// What `GET /org/units?issues=true` adds: north and its team have nobody to dispatch, the team's steps reach nobody,
+// the archived depot still receives a step.
+const FLAGS: Record<string, FlaggedUnit['issues']> = {
+  north: ['noDisp'],
+  'north.team': ['noDisp', 'noRecv'],
+  old: ['archSteps'],
+};
+
 let calls: ApiCall[];
 const api = (call: ApiCall) => {
   calls.push(call);
-  if (call.path === 'org/units/sales/overview')
+  if (call.path === 'org/units' && call.query?.issues === 'true')
     return {
-      data: {
-        unitId: 'sales',
-        counts: {},
-        issues: [
-          {
-            key: 'noHead',
-            count: 1,
-            samples: [{ id: 'south', title: 'Miền Nam' }],
-          },
-          { key: 'empty', count: 1, samples: [] },
-          {
-            key: 'noDispatcher',
-            count: 5,
-            samples: [
-              { id: 'north', title: 'Miền Bắc' },
-              { id: 'north.team', title: 'Tổ Hà Nội' },
-            ],
-          },
-          { key: 'noReceiver', count: 0, samples: [] },
-          { key: 'archivedSteps', count: 0, samples: [] },
-          { key: 'disabledMembers', count: 0, samples: [] },
-        ],
-        lead: null,
-        children: { total: 0, items: [] },
-        recent: [],
-      },
+      data: units.map((row) => ({ ...row, issues: FLAGS[row.id] ?? [] })),
     };
   if (call.path.startsWith('me/tableSettings')) return { data: null };
   return new Response(null, { status: 404 });
 };
+const flagReads = () =>
+  calls.filter((call) => call.path === 'org/units' && call.query?.issues)
+    .length;
 
 beforeEach(() => {
   calls = [];
@@ -124,11 +116,13 @@ function Host({
   readonly callbacks: Callbacks;
 }): ReactElement {
   const [params, setParams] = useState(() => new URLSearchParams(initial));
+  // The page's list after a write: a new array the tab must read its flags again for.
+  const [list, setList] = useState<readonly OrgUnitRow[]>(units);
   return (
     <>
       <UnitChildren
-        unit={units.find((row) => row.id === unitId) as OrgUnitRow}
-        units={units}
+        unit={list.find((row) => row.id === unitId) as OrgUnitRow}
+        units={list}
         canEdit={canEdit}
         params={params}
         go={(patch) =>
@@ -143,6 +137,18 @@ function Host({
         {...callbacks}
       />
       <output data-testid='params'>{params.toString()}</output>
+      <button
+        type='button'
+        onClick={() =>
+          setList((before) =>
+            before.map((row) =>
+              row.id === 'south' ? { ...row, memberCount: 4 } : row,
+            ),
+          )
+        }
+      >
+        page reloaded
+      </button>
     </>
   );
 }
@@ -197,9 +203,6 @@ describe('UnitChildren', () => {
     expect(
       screen.getByRole('button', { name: /^Archived\s*2$/u }),
     ).toBeInTheDocument();
-    // Tổng quan's chips are not offered here.
-    expect(screen.queryByRole('button', { name: /No dispatcher/u })).toBeNull();
-
     await userEvent.click(
       screen.getByRole('button', { name: /^No head\s*1$/u }),
     );
@@ -216,24 +219,64 @@ describe('UnitChildren', () => {
     expect(screen.getByText('Out of effect')).toBeInTheDocument();
   });
 
-  it("opens Tổng quan's chip on the units the overview names, saying how many there are", async () => {
-    await render({ initial: 'all=1&f=noDisp' });
-    await waitFor(() => expect(names()).toEqual(['Miền Bắc', 'Tổ Hà Nội']));
+  it('counts and narrows to the three server chips from the flags, reading them once', async () => {
+    const user = userEvent.setup();
+    await render({ initial: 'all=1' });
+    const noDisp = await screen.findByRole('button', {
+      name: /^No dispatcher\s*2$/u,
+    });
     expect(
-      screen.getByRole('button', { name: /^No dispatcher\s*5$/u }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    expect(
-      screen.getByText('Showing the first 2 units of 5.'),
+      screen.getByRole('button', { name: /^Work sent, nobody receives\s*1$/u }),
     ).toBeInTheDocument();
     expect(
-      calls.filter((call) => call.path === 'org/units/sales/overview'),
-    ).toHaveLength(1);
+      screen.getByRole('button', { name: /^Archived, still sent work\s*1$/u }),
+    ).toBeInTheDocument();
+    await user.click(noDisp);
+    expect(screen.getByTestId('params')).toHaveTextContent('f=noDisp');
+    expect(names()).toEqual(['Miền Bắc', 'Tổ Hà Nội']);
+    await user.click(
+      screen.getByRole('button', { name: /^Archived, still sent work\s*1$/u }),
+    );
+    expect(names()).toEqual(['Kho cũ']);
+    expect(flagReads()).toBe(1);
+    expect(calls.some((call) => call.path.endsWith('/overview'))).toBe(false);
   });
 
-  it('does not read the overview for the chips it counts itself', async () => {
-    await render({ initial: 'f=noHead' });
-    expect(names()).toEqual(['Miền Nam']);
-    expect(calls.some((call) => call.path.endsWith('/overview'))).toBe(false);
+  it('counts the server chips over the scope shown and hides those at 0', async () => {
+    await render();
+    expect(
+      await screen.findByRole('button', { name: /^No dispatcher\s*1$/u }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /nobody receives/u }),
+    ).toBeNull();
+  });
+
+  it("opens Tổng quan's chip at once and lists every flagged unit when the flags arrive", async () => {
+    await render({ initial: 'all=1&f=noRecv' });
+    expect(
+      screen.getByRole('button', { name: 'Work sent, nobody receives' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(names()).toEqual(['Tổ Hà Nội']));
+    expect(
+      screen.getByRole('button', { name: /^Work sent, nobody receives\s*1$/u }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it("shows each unit's intake and reads the flags again when the page list changes", async () => {
+    const user = userEvent.setup();
+    await render();
+    const table = screen.getByRole('table');
+    expect(
+      within(table).getByRole('columnheader', { name: /Work intake/u }),
+    ).toBeInTheDocument();
+    const north = within(table).getByRole('link', { name: 'Miền Bắc' });
+    expect(north.closest('tr')).toHaveTextContent('Direct');
+    const south = within(table).getByRole('link', { name: 'Miền Nam' });
+    expect(south.closest('tr')).toHaveTextContent('Dispatch');
+    await waitFor(() => expect(flagReads()).toBe(1));
+    await user.click(screen.getByRole('button', { name: 'page reloaded' }));
+    await waitFor(() => expect(flagReads()).toBe(2));
   });
 
   it('searches name and code without accents', async () => {

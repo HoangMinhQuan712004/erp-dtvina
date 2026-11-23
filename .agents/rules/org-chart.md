@@ -31,11 +31,15 @@ tabs) imports them only through `chart/index.ts` and `overview/index.ts`.
 - One URL key `f` holds the one chip on (`noHead`, `empty`, `arch`, `noDisp`, `noRecv`, `archSteps`); `all=1` lists
   every level. The rows come from the page's `GET /api/org/units`, in tree order (`branchRows` in
   `overview/children-model.ts`).
-- `noHead`, `empty` and `arch` are counted from those rows. `noDisp`, `noRecv` and `archSteps` need data the unit list
-  does not carry: the chip shows only while `f` names it (arriving from Overview) and keeps the overview's sample ids,
-  with the note "showing the first n of count". When `/org/units` gains those fields, count them locally like the
-  others.
-- The "Cách nhận việc" column shows only when the rows carry `intake`.
+- `noHead`, `empty` and `arch` are counted from those rows. `noDisp`, `noRecv` and `archSteps` are counted from
+  `GET /api/org/units?issues=true` (each unit's `issues`, organization.md "The reworked page"), which the tab reads
+  itself so the page and its other tabs never pay for the steps read. The path is the same for every unit, so moving
+  between units reads nothing more; the tab reads it again when the page's list changes (a new `units` array). Until
+  the flags arrive the server chips are hidden, except one already on through `f`, shown without a figure.
+- The "Cách nhận việc" column comes from each row's `intake` (always sent since that change). `FlaggedUnit` in
+  `children-model.ts` names `intake` and `issues` until the page's `OrgUnitRow` does.
+- The table's `columns` are memoised: TanStack renders each cell function as a component, so new functions on every
+  render remount every cell and lose a click landing during a re-render.
 - Pass `listState` to `DataTable`: it treats only its own column filters as filtering, so without it a chip that leaves
   nothing shows the "all archived" empty state.
 
@@ -66,7 +70,9 @@ All copy is in `client/locales/org-chart/{en-US,zh-CN,vi-VN}.ts`, spread into th
   and `assignment-ui.test.tsx` for the intake tab.
 - Browser fixture: `tests/fixtures/org-chart.html` (signed in, under the dev server) mounts the real shell plus
   `/fixture/org-chart`. `?data=big` (default) answers the unit list, overview, intake and steps in the browser with the
-  generated 436-unit tree from `tests/fixtures/org-chart-units.ts`; `?data=real` reads the server. `tab=overview`, `tab=children` or `tab=work` shows that tab of unit `u` instead of the chart; `ro=1` is a read-only viewer. Nothing is written.
+  generated 436-unit tree from `tests/fixtures/org-chart-units.ts`; `?data=real` reads the server. `tab=overview`,
+  `tab=children` or `tab=work` shows that tab of unit `u` instead of the chart; `ro=1` is a read-only viewer. Nothing
+  is written.
 - Measure against a production build, never the dev server (React's development build is several times slower):
   `APP_BASE_PATH=/main pnpm exec vite build --config tests/fixtures/org-chart.vite.mts`, then copy the
   `<script id="nocobase-runtime-config">` element from the page the dev server serves for the fixture into

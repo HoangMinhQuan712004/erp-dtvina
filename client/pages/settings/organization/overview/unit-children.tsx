@@ -3,14 +3,15 @@ import type { ColumnDef, SortingState } from '@tanstack/react-table';
 import { Building2Icon, PlusIcon } from 'lucide-react';
 import {
   useCallback,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from 'react';
 
-import type { IntakeMode } from '#components/assignment/model';
 import {
   DataTable,
   DataTableSearch,
@@ -31,16 +32,17 @@ import { lacksHead } from '../chart/model.js';
 import { buildTree, unitTone, type OrgUnitRow } from '../model.js';
 import {
   LOCAL_FILTERS,
-  SERVER_ISSUE,
+  SERVER_FILTERS,
   branchRows,
   filterCounts,
   isChildFilter,
   isServerFilter,
   shownRows,
+  unitFlags,
   type ChildFilter,
   type ChildRow,
+  type FlaggedUnit,
 } from './children-model.js';
-import { overviewPath, type UnitOverviewData } from './model.js';
 
 export interface UnitChildrenProps {
   readonly unit: OrgUnitRow;
@@ -57,15 +59,10 @@ export interface UnitChildrenProps {
   readonly onCreate: (parentId: string) => void;
 }
 
-/**
- * A unit row as a server that sends each unit's intake would give it. `GET /org/units` does not today, so the column
- * "Cách nhận việc" shows only once it does (organization-ui.md, mục 5, "Tab Đơn vị con").
- */
-type UnitWithIntake = OrgUnitRow & {
-  readonly intake?: { readonly mode: IntakeMode } | null;
-};
-
 const PAGE_SIZE = 100;
+const peopleOf = (row: OrgUnitRow) => row.subtreeMemberCount ?? row.memberCount;
+/** The unit list with each unit's noDisp / noRecv / archSteps flags; read only while this tab shows. */
+const FLAGGED_UNITS = 'org/units?issues=true';
 
 /**
  * Tab Đơn vị con (organization-ui.md, mục 5): the direct sub-units or every unit below, chips that narrow them, and
@@ -106,40 +103,38 @@ export function UnitChildren({
     [tree, unit.id],
   );
   const base = all ? everyLevel : direct;
-  const counts = useMemo(() => filterCounts(base), [base]);
 
-  // The three chips Tổng quan opens need the server: its overview names the first three units of each.
-  const overview = useListData<{ data: UnitOverviewData }>(
-    overviewPath(unit.id),
-    { active: serverFilter !== null },
+  // The three server chips read the unit list once more with each unit's flags (organization.md, "The reworked
+  // page"). Only this tab asks for them, so the page and its other tabs never pay for the steps read; the same path
+  // for every unit, so moving between units reads nothing more. Read again when the page's list changes (a move,
+  // an archive, an intake change), since the flags follow it.
+  const flagged = useListData<{ data: FlaggedUnit[] }>(FLAGGED_UNITS);
+  const flaggedList = flagged.data?.data;
+  const flags = useMemo(
+    () => (flaggedList ? unitFlags(flaggedList) : undefined),
+    [flaggedList],
   );
-  const issue = serverFilter
-    ? overview.data?.data.issues.find(
-        (item) => item.key === SERVER_ISSUE[serverFilter],
-      )
-    : undefined;
-  const samples = useMemo(
-    () =>
-      new Set(
-        (issue?.samples ?? []).flatMap((sample) =>
-          'id' in sample ? [sample.id] : [],
-        ),
-      ),
-    [issue],
-  );
+  const reloadFlags = flagged.reload;
+  const flagsReadForRef = useRef(units);
+  useEffect(() => {
+    if (flagsReadForRef.current === units) return;
+    flagsReadForRef.current = units;
+    reloadFlags();
+  }, [reloadFlags, units]);
 
+  const counts = useMemo(() => filterCounts(base, flags), [base, flags]);
   const rows = useMemo(
     () =>
       shownRows(base, {
         unitEffective: unit.effective,
         filter,
-        samples,
+        flags,
         search,
       }),
-    [base, filter, samples, search, unit.effective],
+    [base, filter, flags, search, unit.effective],
   );
   const withIntake = units.some(
-    (row) => (row as UnitWithIntake).intake !== undefined,
+    (row) => (row as FlaggedUnit).intake !== undefined,
   );
   const indent = all && sorting.length === 0;
   const filtered = filter !== null || search.trim().length > 0;
@@ -201,8 +196,6 @@ export function UnitChildren({
     ),
     [open],
   );
-  const peopleOf = (row: OrgUnitRow) =>
-    row.subtreeMemberCount ?? row.memberCount;
 
   const rowActions = useCallback(
     (row: OrgUnitRow) => (
@@ -235,98 +228,115 @@ export function UnitChildren({
     [onArchive, onCreate, onMove, onSelect, t],
   );
 
-  const columns: ColumnDef<ChildRow>[] = [
-    {
-      id: 'title',
-      accessorFn: (row) => row.unit.title,
-      header: t('orgChart.children.columns.unit'),
-      meta: { label: t('orgChart.children.columns.unit') },
-      enableHiding: false,
-      sortingFn: (a, b) =>
-        a.original.unit.title.localeCompare(b.original.unit.title, 'vi'),
-      cell: ({ row }) => (
-        <div
-          className='flex min-w-0 items-center gap-2'
-          // Mọi cấp indents by level while the table keeps the tree's order; a sort flattens it.
-          style={
-            indent
-              ? { paddingInlineStart: `${Math.min(row.original.level, 8)}rem` }
-              : undefined
-          }
-        >
-          <TileCell
-            icon={Building2Icon}
-            tone={unitTone(tree, row.original.unit.id)}
-            size={24}
-            primary={nameLink(row.original.unit)}
-            className='min-w-0'
-          />
-          {stateBadge(row.original.unit)}
-        </div>
-      ),
-    },
-    {
-      id: 'head',
-      accessorFn: (row) => row.unit.head?.name ?? '',
-      header: t('orgChart.children.columns.head'),
-      meta: { label: t('orgChart.children.columns.head') },
-      sortingFn: (a, b) =>
-        (a.original.unit.head?.name ?? '').localeCompare(
-          b.original.unit.head?.name ?? '',
-          'vi',
-        ),
-      cell: ({ row }) => headCell(row.original.unit),
-    },
-    {
-      id: 'people',
-      accessorFn: (row) => peopleOf(row.unit),
-      header: t('orgChart.children.columns.people'),
-      meta: { label: t('orgChart.children.columns.people'), align: 'end' },
-      cell: ({ row }) => {
-        const people = peopleOf(row.original.unit);
-        return (
-          <span
-            className={
-              people ? 'tabular-nums' : 'text-muted-foreground tabular-nums'
+  // Kept while nothing they show changed: TanStack renders each cell function as a component, so new functions on
+  // every render would remount every cell (a click landing as the flags arrive would be lost).
+  const columns = useMemo<ColumnDef<ChildRow>[]>(
+    () => [
+      {
+        id: 'title',
+        accessorFn: (row) => row.unit.title,
+        header: t('orgChart.children.columns.unit'),
+        meta: { label: t('orgChart.children.columns.unit') },
+        enableHiding: false,
+        sortingFn: (a, b) =>
+          a.original.unit.title.localeCompare(b.original.unit.title, 'vi'),
+        cell: ({ row }) => (
+          <div
+            className='flex min-w-0 items-center gap-2'
+            // Mọi cấp indents by level while the table keeps the tree's order; a sort flattens it.
+            style={
+              indent
+                ? {
+                    paddingInlineStart: `${Math.min(row.original.level, 8)}rem`,
+                  }
+                : undefined
             }
           >
-            {people}
-          </span>
-        );
+            <TileCell
+              icon={Building2Icon}
+              tone={unitTone(tree, row.original.unit.id)}
+              size={24}
+              primary={nameLink(row.original.unit)}
+              className='min-w-0'
+            />
+            {stateBadge(row.original.unit)}
+          </div>
+        ),
       },
-    },
-    ...(withIntake
-      ? [
-          {
-            id: 'intake',
-            accessorFn: (row: ChildRow) =>
-              (row.unit as UnitWithIntake).intake?.mode ?? 'dispatch',
-            header: t('orgChart.children.columns.intake'),
-            meta: { label: t('orgChart.children.columns.intake') },
-            cell: ({ row }: { row: { original: ChildRow } }) =>
-              t(
-                `assignment.intake.modes.${(row.original.unit as UnitWithIntake).intake?.mode ?? 'dispatch'}.title`,
+      {
+        id: 'head',
+        accessorFn: (row) => row.unit.head?.name ?? '',
+        header: t('orgChart.children.columns.head'),
+        meta: { label: t('orgChart.children.columns.head') },
+        sortingFn: (a, b) =>
+          (a.original.unit.head?.name ?? '').localeCompare(
+            b.original.unit.head?.name ?? '',
+            'vi',
+          ),
+        cell: ({ row }) => headCell(row.original.unit),
+      },
+      {
+        id: 'people',
+        accessorFn: (row) => peopleOf(row.unit),
+        header: t('orgChart.children.columns.people'),
+        meta: { label: t('orgChart.children.columns.people'), align: 'end' },
+        cell: ({ row }) => {
+          const people = peopleOf(row.original.unit);
+          return (
+            <span
+              className={
+                people ? 'tabular-nums' : 'text-muted-foreground tabular-nums'
+              }
+            >
+              {people}
+            </span>
+          );
+        },
+      },
+      ...(withIntake
+        ? [
+            {
+              id: 'intake',
+              accessorFn: (row: ChildRow) =>
+                (row.unit as FlaggedUnit).intake?.mode ?? 'dispatch',
+              header: t('orgChart.children.columns.intake'),
+              meta: { label: t('orgChart.children.columns.intake') },
+              cell: ({ row }: { row: { original: ChildRow } }) =>
+                t(
+                  `assignment.intake.modes.${(row.original.unit as FlaggedUnit).intake?.mode ?? 'dispatch'}.title`,
+                ),
+            } satisfies ColumnDef<ChildRow>,
+          ]
+        : []),
+      ...(canEdit
+        ? [
+            {
+              id: 'actions',
+              header: () => (
+                <span className='sr-only'>
+                  {t('orgChart.children.columns.actions')}
+                </span>
               ),
-          } satisfies ColumnDef<ChildRow>,
-        ]
-      : []),
-    ...(canEdit
-      ? [
-          {
-            id: 'actions',
-            header: () => (
-              <span className='sr-only'>
-                {t('orgChart.children.columns.actions')}
-              </span>
-            ),
-            enableSorting: false,
-            enableHiding: false,
-            cell: ({ row }: { row: { original: ChildRow } }) =>
-              rowActions(row.original.unit),
-          } satisfies ColumnDef<ChildRow>,
-        ]
-      : []),
-  ];
+              enableSorting: false,
+              enableHiding: false,
+              cell: ({ row }: { row: { original: ChildRow } }) =>
+                rowActions(row.original.unit),
+            } satisfies ColumnDef<ChildRow>,
+          ]
+        : []),
+    ],
+    [
+      canEdit,
+      headCell,
+      indent,
+      nameLink,
+      rowActions,
+      stateBadge,
+      t,
+      tree,
+      withIntake,
+    ],
+  );
 
   const bulkActions = canEdit
     ? (selected: readonly { original: ChildRow }[]) => {
@@ -418,7 +428,7 @@ export function UnitChildren({
       </EmptyLine>
     );
 
-  const chip = (key: ChildFilter, count: number) => (
+  const chip = (key: ChildFilter, count: number | null) => (
     <Toggle
       key={key}
       variant='outline'
@@ -427,26 +437,17 @@ export function UnitChildren({
       className='h-8 gap-1.5 px-2.5 font-normal data-pressed:border-tone-amber data-pressed:bg-tone-amber-surface data-pressed:text-tone-amber-foreground'
     >
       {t(`orgChart.children.filters.${key}`)}
-      <span className='text-xs tabular-nums opacity-80'>{count}</span>
+      {count === null ? null : (
+        <span className='text-xs tabular-nums opacity-80'>{count}</span>
+      )}
     </Toggle>
   );
-  const chips = [
-    ...LOCAL_FILTERS.filter((key) => counts[key] > 0 || filter === key).map(
-      (key) => chip(key, counts[key]),
-    ),
-    // A server chip shows only while Tổng quan's link has it on.
-    ...(serverFilter ? [chip(serverFilter, issue?.count ?? 0)] : []),
-  ];
-
-  const sampleNote =
-    serverFilter && issue && issue.count > samples.size ? (
-      <p className='text-sm text-muted-foreground'>
-        {t('orgChart.children.samplesOnly', {
-          shown: samples.size,
-          count: issue.count,
-        })}
-      </p>
-    ) : null;
+  // A chip at 0 is left out unless it is on; the server ones wait for their flags.
+  const chips = [...LOCAL_FILTERS, ...(flags ? SERVER_FILTERS : [])]
+    .filter((key) => counts[key] > 0 || filter === key)
+    .map((key) => chip(key, counts[key]));
+  // A server chip opened from Tổng quan shows at once, its figure once the flags arrive.
+  if (serverFilter && !flags) chips.push(chip(serverFilter, null));
 
   const scope = (
     <SegmentedFilter
@@ -475,7 +476,6 @@ export function UnitChildren({
 
   return (
     <div className='flex flex-col gap-3'>
-      {sampleNote}
       <DataTable<ChildRow>
         tableId='settings.org.children'
         columns={columns}
@@ -487,7 +487,7 @@ export function UnitChildren({
         onSortingChange={setSorting}
         // The rows are filtered here, not by the table: say which empty it is.
         listState={
-          serverFilter !== null && !overview.data && !overview.error
+          serverFilter !== null && !flags && !flagged.error
             ? 'loading'
             : rows.length
               ? 'ready'
