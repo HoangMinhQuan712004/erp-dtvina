@@ -15,7 +15,7 @@ import { Link } from 'react-router';
 
 import { DataTable, type DataTableCardParts } from '#components/data-table';
 import { IconTile } from '#components/icon-tile';
-import { EmptyLine, TabBody, TabToolbar } from '#components/list-detail';
+import { EmptyLine, TabBody } from '#components/list-detail';
 import { ToneChip } from '#components/tone-chip';
 import type { IdentityTone } from '#components/tone';
 import { Button } from '#components/ui/button';
@@ -478,24 +478,25 @@ export function PersonRoles({
 
   return (
     <>
-      <TabToolbar
-        end={
-          canAssign && scope ? (
-            <Button
-              disabled={busy || !options.length}
-              title={
-                options.length ? undefined : t('userAdmin.access.noChoices')
-              }
-              onClick={() => setAdding(true)}
-            >
-              <Plus />
-              {t('userAdmin.access.add')}
-            </Button>
-          ) : undefined
-        }
+      {/* The tab's toolbar, as `TabToolbar` draws it, with the tab's title where a search would be. `TabToolbar` puts
+          its children on a line of their own under the main button on a phone, which suits filters but not a title. */}
+      <div
+        data-slot='tab-toolbar'
+        className='flex shrink-0 items-center gap-2 border-b px-3 py-2.5 md:min-h-13 md:px-5'
       >
-        <h3 className='text-sm font-semibold'>{heading}</h3>
-      </TabToolbar>
+        <h3 className='min-w-0 flex-1 text-sm font-semibold'>{heading}</h3>
+        {canAssign && scope ? (
+          <Button
+            className='shrink-0'
+            disabled={busy || !options.length}
+            title={options.length ? undefined : t('userAdmin.access.noChoices')}
+            onClick={() => setAdding(true)}
+          >
+            <Plus />
+            {t('userAdmin.access.add')}
+          </Button>
+        ) : null}
+      </div>
       <TabBody className='flex flex-col gap-6'>
         <section aria-label={heading} className='flex flex-col gap-2'>
           {rows.length ? (
