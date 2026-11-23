@@ -164,7 +164,9 @@ const searchResult: SearchResult = {
 let session: unknown;
 let result: SearchResult = searchResult;
 const getSession = vi.fn(async () => ({ data: session }));
-const api = vi.fn(({ method, path }: ApiCall) => {
+/** A test's own answer to the sales order list, by its query; the one-row answer otherwise. */
+let salesOrdersFor: ((query: Record<string, unknown>) => unknown) | undefined;
+const api = vi.fn(({ method, path, query }: ApiCall) => {
   if (method === 'GET' && path === 'authorization/permissions')
     return { data: { unrestricted: true, permissions: [] } };
   if (method === 'GET' && path === 'search') return { data: result };
@@ -197,6 +199,12 @@ const api = vi.fn(({ method, path }: ApiCall) => {
         lines: [],
       },
     };
+  if (
+    method === 'GET' &&
+    path === 'documents/salesOrder/records' &&
+    salesOrdersFor
+  )
+    return { data: salesOrdersFor((query ?? {}) as Record<string, unknown>) };
   if (method === 'GET' && path === 'documents/salesOrder/records')
     return {
       data: {
@@ -550,6 +558,62 @@ describe('search page', () => {
       expect.stringMatching(/\/sales\/orders\/1$/u),
     );
     expect(screen.getByText('This type did not answer in time.')).toBeVisible();
+  });
+
+  it('pages a type tab past the first page with the kept total and “next” from hasMore', async () => {
+    const user = userEvent.setup();
+    salesOrdersFor = (query) => {
+      const offset = Number(query.offset ?? 0);
+      const items = Array.from(
+        { length: Math.min(20, 45 - offset) },
+        (_, index) => ({
+          id: String(offset + index + 1),
+          number: `SO-${offset + index + 1}`,
+          customerName: 'Order King',
+          status: 'draft',
+          createdAt: '2026-11-19T00:00:00Z',
+        }),
+      );
+      return {
+        items,
+        hasMore: offset + items.length < 45,
+        refs: { users: {}, units: {} },
+        // The server counts on the first page only, unless asked (perf-database.md 1a).
+        ...(offset === 0 || query.count === 'true'
+          ? { total: 45, totalCapped: false }
+          : {}),
+      };
+    };
+    try {
+      await renderShell('/search?q=order&type=salesOrder');
+      expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Go to next page' }));
+      expect(
+        await screen.findByRole('link', { name: 'SO-21' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Go to next page' }),
+      ).toBeEnabled();
+      const second = api.mock.calls
+        .map(([call]) => call)
+        .filter(
+          (call) =>
+            call.path === 'documents/salesOrder/records' &&
+            call.query?.offset === '20',
+        );
+      expect(second.map((call) => call.query?.count)).toEqual([undefined]);
+      await user.click(screen.getByRole('button', { name: 'Go to next page' }));
+      expect(
+        await screen.findByRole('link', { name: 'SO-41' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Page 3 of 3')).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Go to next page' }),
+      ).toBeDisabled();
+    } finally {
+      salesOrdersFor = undefined;
+    }
   });
 
   it("draws each section in the tone the server resolved for its type, else the type's hash", async () => {

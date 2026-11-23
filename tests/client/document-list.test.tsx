@@ -158,6 +158,9 @@ const lastQuery = () =>
     .filter((call) => call.path === 'documents/orders/records')
     .at(-1)?.query;
 
+const search = () =>
+  new URLSearchParams(screen.getByTestId('search').textContent ?? '');
+
 function LocationProbe(): ReactElement {
   const location = useLocation();
   const navigate = useNavigate();
@@ -571,6 +574,93 @@ describe('document list page', () => {
     expect(await screen.findByText('SO-1001')).toBeInTheDocument();
     expect(screen.getByText('Page 51')).toBeInTheDocument();
     expect(lastQuery()?.count).toBeUndefined();
+  });
+
+  it('learns a total that grew since it was counted, and reaches the new last page', async () => {
+    const user = userEvent.setup();
+    const row = (id: string) => ({ ...records.items[0]!, id, number: id });
+    // 45 records when the first page counts, 65 by the time the list turns pages.
+    let size = 45;
+    recordsFor = (query) => {
+      const offset = Number(query.offset ?? 0);
+      const items = Array.from(
+        { length: Math.max(0, Math.min(20, size - offset)) },
+        (_, index) => row(`SO-${offset + index + 1}`),
+      );
+      return {
+        items,
+        hasMore: offset + items.length < size,
+        refs: { users: {}, units: {} },
+        ...(offset === 0 || query.count === 'true'
+          ? { total: size, totalCapped: false }
+          : {}),
+      };
+    };
+    await renderAt();
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+    size = 65;
+    await user.click(screen.getByRole('button', { name: 'Go to next page' }));
+    expect(await screen.findByText('SO-21')).toBeInTheDocument();
+    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Go to next page' }));
+    // A full page with more after it, although the kept total ended on it: the same page is read again, counting.
+    expect(await screen.findByText('Page 3 of 4')).toBeInTheDocument();
+    const third = api.mock.calls
+      .map(([call]) => call)
+      .filter(
+        (call) =>
+          call.path === 'documents/orders/records' &&
+          call.query?.offset === '40',
+      )
+      .map((call) => call.query?.count);
+    expect(third).toEqual([undefined, 'true']);
+    await user.click(screen.getByRole('button', { name: 'Go to next page' }));
+    expect(await screen.findByText('SO-61')).toBeInTheDocument();
+    // The new last page stays: nothing moves it back to the old one.
+    expect(screen.getByText('Page 4 of 4')).toBeInTheDocument();
+    expect(search().get('page')).toBe('4');
+    expect(
+      screen.getByRole('button', { name: 'Go to next page' }),
+    ).toBeDisabled();
+  });
+
+  it('counts again on an empty page after records were deleted, and moves to the last page left', async () => {
+    const user = userEvent.setup();
+    const row = (id: string) => ({ ...records.items[0]!, id, number: id });
+    let size = 45;
+    recordsFor = (query) => {
+      const offset = Number(query.offset ?? 0);
+      const items = Array.from(
+        { length: Math.max(0, Math.min(20, size - offset)) },
+        (_, index) => row(`SO-${offset + index + 1}`),
+      );
+      return {
+        items,
+        hasMore: offset + items.length < size,
+        refs: { users: {}, units: {} },
+        ...(offset === 0 || query.count === 'true'
+          ? { total: size, totalCapped: false }
+          : {}),
+      };
+    };
+    await renderAt();
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+    size = 30;
+    await user.click(screen.getByRole('button', { name: 'Go to last page' }));
+    // Page 3 came back empty: counted again, the list goes to page 2, which is the last one now.
+    expect(await screen.findByText('SO-30')).toBeInTheDocument();
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
+    expect(search().get('page')).toBe('2');
+    expect(
+      api.mock.calls
+        .map(([call]) => call)
+        .filter(
+          (call) =>
+            call.path === 'documents/orders/records' &&
+            call.query?.offset === '40',
+        )
+        .map((call) => call.query?.count),
+    ).toEqual([undefined, 'true']);
   });
 
   it('shows a 403 on the type without a list', async () => {

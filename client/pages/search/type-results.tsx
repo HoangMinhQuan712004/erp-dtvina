@@ -17,6 +17,7 @@ import { RecordLink } from '#components/record-link';
 import { SearchHighlight } from '#components/search-highlight';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
+import { useKeptCount, useShownCount } from '#hooks/use-kept-count';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import { useTableUrlState } from '#hooks/use-table-url-state';
 
@@ -24,8 +25,10 @@ const PAGE_SIZES = [20, 50, 100] as const;
 
 interface RecordsPage {
   readonly items: readonly DocumentRecord[];
-  readonly total: number;
-  readonly totalCapped: boolean;
+  readonly hasMore: boolean;
+  /** Only on a page that counted (perf-database.md 1a); the tab keeps it while it turns pages. */
+  readonly total?: number;
+  readonly totalCapped?: boolean;
 }
 
 function text(value: unknown): string {
@@ -99,13 +102,26 @@ export function SearchTypeResults({
     defaultSorting: [],
   });
   const { pageIndex, pageSize } = table.paginationState;
-  const path = buildListPath(`documents/${encodeURIComponent(type)}/records`, {
+  const listBase = `documents/${encodeURIComponent(type)}/records`;
+  const listQuery = {
     q,
-    limit: pageSize,
-    offset: pageIndex * pageSize,
     sort: table.sortingState
       .map((sort) => `${sort.desc ? '-' : ''}${sort.id}`)
       .join(','),
+  };
+  const offset = pageIndex * pageSize;
+  // As the document list (perf-database.md 1a): the server counts on the first page, a later page asks only when no
+  // total is kept for this search and sort or the kept one proved out of date, and "next" follows `hasMore`. Asking
+  // `count=true` on every page would count again at each turn, which is what 1a removed.
+  const count = useKeptCount(
+    buildListPath(listBase, listQuery),
+    String(offset),
+  );
+  const path = buildListPath(listBase, {
+    ...listQuery,
+    limit: pageSize,
+    offset,
+    count: offset > 0 && count.ask ? 'true' : undefined,
   });
   const records = useListData<{ data: RecordsPage }>(path, {
     keepPreviousData: true,
@@ -113,6 +129,20 @@ export function SearchTypeResults({
   const current = records.path === path;
   const page = records.data?.data;
   const rows = page?.items ?? [];
+  const shownCount = useShownCount(
+    count,
+    current && page && !records.error
+      ? {
+          before: offset,
+          rows: page.items.length,
+          hasMore: page.hasMore,
+          counted:
+            page.total !== undefined
+              ? { total: page.total, capped: page.totalCapped === true }
+              : undefined,
+        }
+      : undefined,
+  );
 
   const columns = useMemo<ColumnDef<DocumentRecord>[]>(() => {
     const cells: {
@@ -219,7 +249,16 @@ export function SearchTypeResults({
         getRowId={(record) => record.id}
         manualPagination
         manualSorting
-        rowCount={current ? (page?.total ?? 0) : undefined}
+        rowCount={current ? (shownCount?.total ?? 0) : undefined}
+        pageBounds={
+          current && page
+            ? {
+                hasPrevious: pageIndex > 0,
+                hasNext: page.hasMore,
+                countCapped: shownCount?.capped ?? true,
+              }
+            : undefined
+        }
         paginationState={table.paginationState}
         onPaginationChange={table.onPaginationChange}
         sortingState={table.sortingState}

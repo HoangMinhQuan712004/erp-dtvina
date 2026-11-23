@@ -86,14 +86,14 @@ Con trỏ là base64url của `{v: 1, sort, chiều, dấu vân tay của filter
 dùng dưới thứ tự sắp hay bộ lọc khác trả 400 `DOC_CURSOR_MISMATCH` và trang quay về trang đầu, như nhật ký.
 
 - Thứ tự sắp mà mọi cột đều `NOT NULL` (mặc định `-createdAt`, cùng `createdAt`, `updatedAt`, `status`, các cột tiến độ
-  khai báo không rỗng) dùng `cursor` của Repository với `sort` y như hôm nay (các cột đã chọn rồi `id` tăng dần). App
+  khai báo không rỗng) dùng `cursor` của Repository với `sort` y như hôm nay (các cột đã chọn rồi `id` cùng chiều cột đầu). App
   thêm vào `filter` một điều kiện chặn đầu trên cột thứ nhất khi kiểu của nó so sánh được (ngày giờ, số), ví dụ
   `createdAt <= v` khi giảm dần, để Postgres quét một dải index rồi mới xét nhánh OR. Điều kiện này không đổi tập kết
   quả vì mọi dòng sau con trỏ đều thoả nó.
 - `prev` dùng `direction: 'backward'`; `last` đảo chiều mọi cột sắp, đọc `limit + 1` dòng rồi đảo lại, chỉ cho phép khi
   `total` chưa chạm trần (như nhật ký, `client/pages/settings/audit/events.tsx:470-490`).
 - Tìm có xếp hạng (có `q`, chưa chọn sắp): con trỏ ghi thêm phần (đúng số, bắt đầu bằng, còn lại). Phần đúng số tối đa
-  50 dòng đọc trọn; hai phần sau đi keyset trên `(createdAt giảm, id tăng)` y như phân trang hôm nay đi qua các phần.
+  50 dòng đọc trọn; hai phần sau đi keyset trên `(createdAt giảm, id giảm)` y như phân trang hôm nay đi qua các phần.
 - Thứ tự sắp có cột rỗng được (đa số trường nghiệp vụ, `number` khi còn nháp): Repository từ chối con trỏ trên cột đó,
   và bộ lọc của cột chữ không có phép lớn hơn, nhỏ hơn (`repository.js:733-790`), nên giữ offset kèm 1a. Trang sâu ở các
   thứ tự này vẫn tốn theo độ sâu; đo ở mục 9 rồi mới quyết có vá thêm hay không (Còn mở).
@@ -111,7 +111,7 @@ Phải kiểm bằng `EXPLAIN` có dòng `Presorted Key`.
 ### Vì sao chức năng không đổi
 
 Cùng Repository với cùng `withPolicy` (phạm vi và cột đọc được), cùng bộ lọc, cùng thứ tự sắp (cột đã chọn, rồi `id`
-tăng; NULL cuối như Repository vẫn làm). Con trỏ chỉ chứa giá trị cột sắp của dòng cuối, mà cột sắp đã phải đọc được
+cùng chiều cột đầu; NULL cuối như Repository vẫn làm). Con trỏ chỉ chứa giá trị cột sắp của dòng cuối, mà cột sắp đã phải đọc được
 (`assertReadable`, sắp theo trường của nhóm bị ẩn vẫn 400), nên không lộ gì người đó chưa thấy. Khác biệt duy nhất người
 dùng có thể thấy: khi có chứng từ mới chen vào giữa hai lần lật, offset lặp lại một dòng của trang trước, keyset thì
 không. Đây là sửa một lỗi trôi trang của offset, ghi lại để chủ dự án biết. `total` giữ từ trang đầu nên có thể cũ vài
@@ -135,10 +135,22 @@ SQLite. `GET /api/documents/:type/records` nhận `count=true|false`; không tru
 `total` và `totalCapped` thành tuỳ chọn trong phản hồi. Người gọi trên server cần tổng thì xin rõ: tìm kiếm chung,
 bước dò của xuất Excel, lịch sử chạy quy trình (`server/routes/process.ts`). Client: hook mới
 `client/hooks/use-kept-count.ts` giữ tổng của bộ lọc, chữ tìm và thứ tự sắp khi lật trang; danh sách
-(`client/components/document-list.tsx`) bật nút trang sau theo `hasMore`. Link mở thẳng một trang sau thì xin
-`count=true` đúng một lần cho vị trí đó.
+(`client/components/document-list.tsx`) và tab loại của trang Tìm kiếm (`client/pages/search/type-results.tsx`) bật nút
+trang sau theo `hasMore`. Link mở thẳng một trang sau thì xin `count=true` đúng một lần cho vị trí đó.
 
-Khác biệt người dùng thấy, đã chấp nhận ở trên: `total` giữ từ trang đầu nên có thể cũ khi người khác đang tạo; khi
+Sửa sau review cùng ngày:
+
+- Tab Tìm kiếm ban đầu không xin `count`, nên từ trang 2 hiện "Trang 2/1" và tắt nút trang sau. Giờ nó dùng chung hook
+  với danh sách. Không chọn gửi `count=true` mọi trang, vì như vậy mỗi lần lật trang lại đếm, đúng thứ 1a bỏ đi.
+- Tổng giữ lại bị cũ thì hỏng chuyển trang. Có bản ghi mới thì không tới được trang cuối mới: hàm sửa trang của
+  `use-table-url-state.ts` cứ đẩy về trang cuối theo tổng cũ. Có bản ghi bị xoá thì đứng ở một trang rỗng. Giờ mỗi
+  trang đọc về được đối chiếu với tổng giữ lại (`useShownCount`). Trang không còn trang sau và có dòng thì tổng chính
+  là `offset + số dòng`, và nhớ số đó. Trang còn trang sau mà tổng giữ lại kết thúc trên hay trước dòng cuối của nó,
+  hoặc trang rỗng ở `offset > 0`, thì coi như chưa biết tổng: không chạy hàm sửa trang, và đọc lại vị trí đó với
+  `count=true`, mỗi vị trí một lần. Nhật ký dùng cùng cách, lấy số dòng trước một trang theo số trang.
+
+Khác biệt người dùng thấy, đã chấp nhận ở trên: `total` giữ từ trang đầu nên có thể cũ khi người khác đang tạo, cho tới
+khi một trang đọc về cho thấy nó sai; khi
 đếm chạm trần, nút trang sau giờ đi tiếp được quá trang 50 (trước đó bị chặn vì trang cuối tính từ trần 1.000). Trên
 Postgres trang đầu giữ hai kết nối pool trong lúc chạy hai câu.
 
@@ -153,7 +165,10 @@ lần; bốn câu đầu là phiên, phiên bản cây và hai câu quyền củ
 **1c.** Luật trong `.agents/rules/documents.md`: mọi bảng chứng từ và danh mục có index đúng hai cột
 `(created_at, id)`, tên `ix_<bảng>_created`. `tests/server/documents-indexes.test.ts` kiểm từng loại đã đăng ký, có ca
 âm (chỉ có index `created_at` một cột thì báo thiếu); fixture `tests/server/documents-fixture.ts` đã thêm index. App
-chưa có loại chứng từ thật nên chưa có migration nào phải sửa.
+chưa có loại chứng từ thật nên chưa có migration nào phải sửa. Khoá phụ `id` của thứ tự sắp giờ chạy cùng chiều cột sắp
+đầu (`server/documents/service.ts`): thứ tự mặc định là `created_at` giảm rồi `id` giảm, đúng chiều đọc ngược index, nên
+Postgres không phải sắp thêm (trước đó là `id` tăng, index chỉ phục vụ được cột đầu). Thứ tự giữa các bản ghi trùng
+`created_at` đổi theo, nhưng không ai dựa vào nó; danh sách, xuất Excel và tìm có xếp hạng dùng chung một thứ tự.
 
 ## 2. Phạm vi dữ liệu ở 1 triệu và 10 triệu chứng từ
 
@@ -375,11 +390,38 @@ mục trong bộ nhớ, migration `down` xoá index, hàm và trigger.
 ### Đã làm (2026-11-23): dấu đổi
 
 Migration `database/main/migrations/202611231200_create_cache_stamps.ts` tạo `erpCacheStamps(key, version)` và dòng
-`users`. Postgres: một trigger cấp câu lệnh `AFTER INSERT OR UPDATE OF <cột> OR DELETE OR TRUNCATE` trên `user`, gọi hàm
-plpgsql đặt trong schema của bảng. SQLite: ba trigger cấp dòng. Chỉ các cột chỉ mục dùng mới làm tăng số (`id`, `name`,
-`username`, `email`, `kind`, `disabled_at`, `deleted_at`), nên đăng nhập hay sửa mô tả không làm nạp lại. Dialect khác chỉ
-có bảng, không dòng: `UserDirectory.stampOf` (`server/users/directory.ts`) thấy thiếu dòng thì dùng câu tổng hợp cũ. App
-không có bảng `user` thì migration chỉ tạo bảng. `down` xoá trigger, hàm và bảng.
+`users`. Chỉ các cột chỉ mục dùng mới làm tăng số (`id`, `name`, `username`, `email`, `kind`, `disabled_at`,
+`deleted_at`), nên đăng nhập hay sửa mô tả không làm nạp lại. Dialect khác chỉ có bảng, không dòng:
+`UserDirectory.stampOf` (`server/users/directory.ts`) thấy thiếu dòng thì dùng câu tổng hợp cũ. App không có bảng `user`
+thì migration chỉ tạo bảng. `down` xoá trigger, hàm và bảng.
+
+Postgres, làm lại sau review cùng ngày (migration chưa chạy ở môi trường thật nên sửa thẳng). Bản đầu dùng một trigger
+cấp câu lệnh `AFTER INSERT OR UPDATE OF <cột> OR DELETE OR TRUNCATE` cập nhật dòng đếm ngay trong câu ghi. Review chỉ ra
+hai rủi ro, cả hai đã dựng lại được trên Postgres 17:
+
+- `UPDATE OF <cột>` ghi phụ thuộc vào từng cột: `ALTER COLUMN name TYPE` báo "cannot alter type of a column used in a
+  trigger definition", `DROP COLUMN` bị chặn. Migration sau này của plugin Authentication sẽ hỏng.
+- Dòng đếm bị khoá từ lần ghi người đầu tiên tới hết transaction. Hai transaction sửa người theo thứ tự ngược nhau
+  (T1 sửa A, T2 sửa B, T1 sửa B) báo "deadlock detected", vì T2 chờ dòng đếm T1 đang giữ còn T1 chờ dòng B của T2.
+
+Review gợi ý dùng SEQUENCE. Không chọn vì `nextval` không theo transaction: thử với một transaction sửa tên rồi chờ 3
+giây, phiên khác thấy dấu đã là 2 trong khi tên vẫn là bản cũ. Một request đọc đúng lúc đó sẽ nạp bản cũ và giữ nó dưới
+dấu mới; sau commit dấu không đổi nữa nên bản cũ ở lại tới lần đổi sau. Cách đã làm:
+
+- Trigger ràng buộc cấp dòng `DEFERRABLE INITIALLY DEFERRED`, nên hàm chạy lúc COMMIT. Dòng đếm chỉ bị khoá trong lúc
+  commit, nên không còn hàng chờ sau một transaction dài. Kịch bản deadlock ở trên chạy xong cả hai: T1 chờ T2 commit
+  rồi đi tiếp. Số mới vẫn hiện ra đúng lúc dữ liệu mới hiện ra.
+- Hàm so các cột cần theo dõi bằng `to_jsonb(OLD) -> 'cột'` với `to_jsonb(NEW) -> 'cột'` và không khai báo cột nào, nên
+  không có phụ thuộc. Cột bị xoá thì vắng ở cả hai phía.
+- Mỗi transaction chỉ tăng một lần, đánh dấu bằng setting cục bộ `erp.users_stamped`. Thêm 100 người trong một câu chỉ
+  tăng 1.
+- Một trigger cấp câu lệnh riêng cho TRUNCATE, vì trigger cấp dòng không thấy nó.
+- Hàm nằm trong schema của bảng `erp_cache_stamps` và gọi bảng đó kèm schema. Trigger gọi hàm kèm schema. Hàm ghim
+  `search_path = pg_catalog, pg_temp`, nên một phiên có search path khác (schema test riêng, migration của plugin) vẫn
+  tăng đúng dòng đếm. Schema của bảng `user` và của bảng đếm được tra riêng, không giả định là một.
+
+SQLite giữ ba trigger cấp dòng có `UPDATE OF`: chỉ có một người ghi nên không có chờ hay deadlock. Khi SQLite dựng lại
+bảng để đổi cột thì trigger mất, không báo lỗi; `tests/server/user-search.test.ts` bắt chuyện đó.
 
 Số đo (`tests/server/request-query-counts.test.ts`, `tests/server/user-search.test.ts`, 10.000 người):
 
@@ -392,7 +434,9 @@ Số đo (`tests/server/request-query-counts.test.ts`, `tests/server/user-search
 Số câu không đổi vì câu dấu vẫn là một câu, chỉ thành đọc theo khoá chính; câu này chưa gom với các dấu khác (đó là
 phần gom dấu của mục 7, bậc 2). `tests/database/cache-stamps-migration.test.ts` chạy migration thật trên SQLite và
 Postgres: số tăng khi thêm, đổi tên, khoá, xoá mềm, xoá; không tăng khi chỉ đổi `updated_at` hay mô tả, và khi
-transaction rollback; sau `down` mọi thao tác trên `user` vẫn chạy.
+transaction rollback; sau `down` mọi thao tác trên `user` vẫn chạy. Riêng Postgres: hai lần sửa trong một transaction
+tăng một lần và chỉ hiện ra sau commit; kịch bản sửa ngược thứ tự chạy xong không deadlock; đổi kiểu `name`, xoá
+`username` rồi sửa người vẫn tăng; TRUNCATE tăng. Bỏ `DEFERRABLE INITIALLY DEFERRED` thì test hỏng.
 
 ## 5. Xuất Excel đọc theo con trỏ
 
@@ -481,7 +525,7 @@ bật theo từng nơi chạy; thiếu extension thì migration bỏ qua phần 
 bản ghi, vết phân quyền và xuất nhật ký không đếm nữa. `GET /api/audit/events` nhận `count=true|false`; không truyền
 thì chỉ đếm khi không có `cursor`. `count` không nằm trong dấu vân tay của con trỏ. Trang Nhật ký
 (`client/pages/settings/audit/events.tsx`) giữ tổng của trang đầu khi lật trang bằng `useKeptCount`, xin `count=true`
-khi link mở thẳng một trang sau, và `count=false` cho trang cuối khi đã biết tổng. Số câu: trang 1 vẫn 6, trang 2 từ 6
+khi link mở thẳng một trang sau hoặc khi một trang cho thấy tổng giữ lại đã cũ, và `count=false` cho trang cuối khi đã biết tổng. Số câu: trang 1 vẫn 6, trang 2 từ 6
 xuống 5 trên cả SQLite và Postgres. Phần soi plan từ hiếm (`EXPLAIN` trong `scripts/bench/audit-v2.mjs`) chưa làm.
 
 ## 7. Kiểm quyền mỗi request

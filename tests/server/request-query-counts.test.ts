@@ -26,9 +26,14 @@ const test = createAppTest({
   },
 });
 
+type Query = { sql: string; bindings?: readonly unknown[] };
 type Knex = {
-  on(event: 'query', listener: (query: { sql: string }) => void): void;
-  off(event: 'query', listener: (query: { sql: string }) => void): void;
+  on(event: 'query', listener: (query: Query) => void): void;
+  off(event: 'query', listener: (query: Query) => void): void;
+  transaction<T>(work: (trx: KnexRaw) => Promise<T>): Promise<T>;
+};
+type KnexRaw = {
+  raw<T = unknown>(sql: string, bindings?: readonly unknown[]): Promise<T>;
 };
 
 /** The statements one call runs; the fewest of three, so a plugin cache expiring once does not count. */
@@ -97,6 +102,13 @@ test('statements per request: document list, audit trail, user directory', async
   expect(second.body).toMatchObject({ data: { hasMore: true } });
   expect(second.body).not.toHaveProperty('data.total');
   expect(second.count).toBe(first.count - 1);
+  // Newest first, then `id` the same way (1c): the `(created_at, id)` index read backwards, with no sort step.
+  const pageSql = second.sql.find((sql) => /order by/iu.test(sql))!;
+  expect(pageSql).toMatch(/created_at.{0,3} desc, .{0,20}\bid.{0,3} desc/iu);
+  if (connection.dialect === 'postgres')
+    await expectNoSort(connection, () =>
+      admin.fetch(`/documents/${type.key}/records?limit=20&offset=20`),
+    );
   // Asked, a later page counts too.
   const asked = await statements(connection, () =>
     admin.fetch(`/documents/${type.key}/records?limit=20&offset=40&count=true`),
@@ -159,3 +171,33 @@ test('statements per request: document list, audit trail, user directory', async
       ].join('\n'),
     );
 }, 120_000);
+
+/**
+ * PostgreSQL's plan for the page query of a list request reads the `(created_at, id)` index and has no Sort node. The
+ * test table is small, so sequential scans are turned off to ask which index order the planner can use.
+ */
+async function expectNoSort(
+  connection: DatabaseConnection,
+  work: () => Promise<Response>,
+): Promise<void> {
+  const knex = await connection.client<Knex>();
+  const seen: Query[] = [];
+  const listener = (query: Query) => {
+    seen.push(query);
+  };
+  knex.on('query', listener);
+  expect((await work()).status).toBe(200);
+  knex.off('query', listener);
+  const page = seen.find((query) => /order by/iu.test(query.sql))!;
+  const plan = await knex.transaction(async (trx) => {
+    await trx.raw('SET LOCAL enable_seqscan = off');
+    const result = await trx.raw<{ rows: { 'QUERY PLAN': string }[] }>(
+      // The event shows PostgreSQL's numbered placeholders; `raw` takes `?`.
+      `EXPLAIN ${page.sql.replace(/\$\d+/gu, '?')}`,
+      page.bindings ?? [],
+    );
+    return result.rows.map((row) => row['QUERY PLAN']).join('\n');
+  });
+  expect(plan).toMatch(/Index Scan Backward using "?ix_\w+_created"?/u);
+  expect(plan).not.toMatch(/\bSort\b/u);
+}

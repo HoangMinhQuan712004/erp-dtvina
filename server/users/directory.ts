@@ -15,7 +15,8 @@ import { collator } from './sorted-list.js';
  *
  * The index is every person's id, name, username, email and status, without accents, in memory: about 200 bytes a
  * person, 2 MB for 10 000. It is rebuilt only when the `user` table changed, which one read per request tells: the
- * `users` row of `erpCacheStamps`, whose version triggers on the `user` table raise in the writing transaction
+ * `users` row of `erpCacheStamps`, whose version triggers on the `user` table raise as part of the writing transaction
+ * (at its COMMIT on PostgreSQL)
  * (migration `202611231200_create_cache_stamps`, docs/design/perf-database.md section 4). A search then filters in
  * memory and hands the matching ids to the plugin's own list (`userIds`), so the records, their shape and the
  * plugin's rules stay the plugin's. Measured in `tests/server/user-search.test.ts`.
@@ -24,8 +25,8 @@ import { collator } from './sorted-list.js';
  * the older aggregate over the whole table (row count, disabled and deleted counts, latest change times).
  *
  * Dependency to watch on plugin upgrades: the `user` table's `name`, `username`, `email`, `kind`, `disabledAt`,
- * `deletedAt` and `updatedAt` columns (Authentication plugin), as in `sorted-list.ts`; and the triggers, which a plugin
- * migration that rebuilds the table (SQLite rebuilds a table to drop or retype a column) removes silently.
+ * `deletedAt` and `updatedAt` columns (Authentication plugin), as in `sorted-list.ts`; and the SQLite triggers, which a
+ * plugin migration that rebuilds the table (SQLite rebuilds a table to drop or retype a column) removes silently.
  * `tests/server/user-search.test.ts`, which runs every migration, fails when an insert no longer reaches the index.
  */
 export interface DirectoryPerson {

@@ -30,7 +30,7 @@ import { RecordLink } from '#components/record-link';
 import { ToneChipList } from '#components/tone-chip';
 import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
-import { useKeptCount } from '#hooks/use-kept-count';
+import { useKeptCount, useShownCount } from '#hooks/use-kept-count';
 import { useListLocation } from '#hooks/use-list-location';
 import { usePageNavigate } from '#hooks/use-page-navigate';
 import { usePageSearch } from '#hooks/use-page-search';
@@ -358,7 +358,8 @@ export default function AuditEventsPage(): ReactElement {
     countKey.toString(),
     `${eventsParams.get('direction') ?? ''}:${eventsParams.get('cursor') ?? ''}`,
   );
-  if (eventsParams.has('cursor') && count.ask) eventsParams.set('count', 'true');
+  if (eventsParams.has('cursor') && count.ask)
+    eventsParams.set('count', 'true');
   else if (eventsParams.get('direction') === 'last' && !count.ask)
     eventsParams.set('count', 'false');
   const requestPath = `audit/events?${eventsParams}`;
@@ -375,16 +376,22 @@ export default function AuditEventsPage(): ReactElement {
   const hasCurrentResponse = request.path === requestPath;
   const rows = useMemo(() => request.data?.data ?? [], [request.data]);
   const meta = hasCurrentResponse ? request.data?.meta : undefined;
-  const { remember } = count;
-  useEffect(() => {
-    if (meta?.total !== undefined)
-      remember({ total: meta.total, capped: meta.totalCapped === true });
-  }, [meta, remember]);
-  const shownCount = meta
-    ? meta.total !== undefined
-      ? { total: meta.total, capped: meta.totalCapped === true }
-      : count.kept
-    : undefined;
+  // The kept total, checked against this page as the document list does. The rows before it are those of the pages
+  // before its number, which is what the page label counts.
+  const shownCount = useShownCount(
+    count,
+    meta && !request.error
+      ? {
+          before: (state.position.page - 1) * state.pageSize,
+          rows: rows.length,
+          hasMore: Boolean(meta.nextCursor),
+          counted:
+            meta.total !== undefined
+              ? { total: meta.total, capped: meta.totalCapped === true }
+              : undefined,
+        }
+      : undefined,
+  );
 
   /** One change of the list's URL; the position goes unless the change is a move between pages. */
   const update = useCallback(

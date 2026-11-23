@@ -281,7 +281,7 @@ The process that writes clears its own entry at once. Permissions are never cach
 
 ## 9. Realtime, polling and notices
 
-- **Realtime (Now)**: the application publishes no events of its own; the Inbox, authentication and mail plugins do,
+- **Realtime (Now)**: the application publishes no events of its own; the Inbox and authentication plugins do,
   and the Redis broker carries them across processes ([redis-plugins.md](redis-plugins.md), Realtime). A new live
   update follows the [realtime Skill](../skills/nocobase-realtime/SKILL.md): an authorized topic, the event as a hint,
   the snapshot from a route, and a reconcile read kept because Pub/Sub drops messages during an outage.

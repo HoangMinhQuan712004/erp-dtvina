@@ -20,12 +20,19 @@ What the Users and Phân quyền pages call beyond the plugins' own routes. Why 
 - Search ignores accents and case everywhere people are searched: `/erp/users?q=`, `/erp/permissions/users?search=`,
   `/erp/permissions/userOptions`, `/org/userOptions`. Use `userDirectoryToken`; never add a `LIKE` search of your own.
 - **The directory's stamp** is the `users` row of `erpCacheStamps`, read once per request by primary key; triggers on
-  the plugin's `user` table raise it in the writing transaction (migration `202611231200_create_cache_stamps`,
+  the plugin's `user` table raise it as part of the writing transaction (migration `202611231200_create_cache_stamps`,
   PostgreSQL and SQLite; other dialects keep the older aggregate stamp). Write users only through the plugins or SQL
-  that the triggers see; never disable them. A plugin migration that rebuilds the `user` table (SQLite rebuilds a table
-  to drop or retype a column) drops the triggers silently: after a Users or Authentication upgrade run
-  `tests/server/user-search.test.ts`, which boots every migration and fails when an insert no longer reaches the
-  directory, and recreate the triggers in a new migration if they are gone.
+  that the triggers see; never disable them.
+  - On PostgreSQL the raise is a deferred constraint trigger: it runs at COMMIT, once per transaction, so the counter
+    row is locked only while a transaction commits (no queue of user writes behind a long transaction, no deadlock
+    between two transactions writing people in opposite orders). It compares the watched columns through
+    `to_jsonb(OLD/NEW)` and declares no column, so a plugin migration may retype or drop one. Keep it transactional:
+    a SEQUENCE or any value that changes before COMMIT would let a reader cache the old rows under the new stamp.
+  - On SQLite three row triggers with `UPDATE OF` raise it in each statement (one writer, so no waiting). A plugin
+    migration that rebuilds the `user` table (SQLite rebuilds a table to drop or retype a column) drops them silently.
+  - After a Users or Authentication upgrade run `tests/server/user-search.test.ts`, which boots every migration and
+    fails when an insert no longer reaches the directory, and `tests/database/cache-stamps-migration.test.ts` on both
+    databases; recreate the triggers in a new migration if they are gone.
 - Not supported by the Authentication plugin, so not built: forcing a password change at next sign-in. The password
   generator belongs in the client.
 

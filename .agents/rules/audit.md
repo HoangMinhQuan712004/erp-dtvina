@@ -53,8 +53,10 @@ from `server/audit/http-middleware.ts`.
   `direction=last` reads the end without a cursor. `total` counts to 1 000 (`totalCapped`), only when asked
   (docs/design/perf-database.md 6): `count` in `AuditQuery` (off by default, so the record page's activity, the
   permission trail and the audit export never count), `count=true` on the route, which by default counts a request
-  without a cursor. The page keeps the first page's total while it turns pages (`useKeptCount`), asks `count=true` only
-  for a link opened on a later page, and `count=false` for the last page once it knows the total. `count` is not part
+  without a cursor. The page keeps the first page's total while it turns pages (`useKeptCount` and `useShownCount`, as
+  documents do: the rows before a page are those of the pages before its number), asks `count=true` for a link opened
+  on a later page or when a page shows the kept total out of date, and `count=false` for the last page once it knows
+  the total. `count` is not part
   of the cursor's fingerprint.
 - Lists (`categories`, `actorIds`, `actions`, `unitIds`) are comma-separated, at most 100 values; units include their
   sub-units from the organisation snapshot unless `unitDescendants=false`.

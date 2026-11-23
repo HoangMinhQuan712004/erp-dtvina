@@ -36,7 +36,7 @@ import { RecordLink } from '#components/record-link';
 import { rememberSequence } from '#components/record-page/model';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
-import { useKeptCount } from '#hooks/use-kept-count';
+import { useKeptCount, useShownCount } from '#hooks/use-kept-count';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import { usePageNavigate } from '#hooks/use-page-navigate';
 import { usePageSearch, usePageSearchParams } from '#hooks/use-page-search';
@@ -269,7 +269,10 @@ export function DocumentListPage({
   const offset = pageIndex * pageSize;
   // The server counts on the first page; a later page asks only when no total is kept for this query
   // (perf-database.md 1a), such as a link opened on page 3 or a filter changed on a later page.
-  const count = useKeptCount(buildListPath(listBase, listQuery), String(offset));
+  const count = useKeptCount(
+    buildListPath(listBase, listQuery),
+    String(offset),
+  );
   const requestPath = buildListPath(listBase, {
     ...listQuery,
     limit: pageSize,
@@ -283,16 +286,21 @@ export function DocumentListPage({
   const current = records.path === requestPath;
   const page = records.data?.data;
   const rows = page?.items ?? [];
-  const { remember } = count;
-  useEffect(() => {
-    if (current && page?.total !== undefined)
-      remember({ total: page.total, capped: page.totalCapped === true });
-  }, [current, page, remember]);
-  const shownCount = current
-    ? page?.total !== undefined
-      ? { total: page.total, capped: page.totalCapped === true }
-      : count.kept
-    : undefined;
+  // The kept total, checked against this page: records added or deleted since it was counted ask for a recount.
+  const shownCount = useShownCount(
+    count,
+    current && page && !records.error
+      ? {
+          before: offset,
+          rows: page.items.length,
+          hasMore: page.hasMore,
+          counted:
+            page.total !== undefined
+              ? { total: page.total, capped: page.totalCapped === true }
+              : undefined,
+        }
+      : undefined,
+  );
   // The record page's ‹ › walk this page of the list, in its filter and order (record-page.md, header).
   useEffect(() => {
     if (current && page)

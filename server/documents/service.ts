@@ -893,6 +893,12 @@ export class DocumentService {
         return { field, descending };
       },
     );
+    /**
+     * The last key, `id`, runs the way the first one does (perf-database.md 1c): newest first reads the
+     * `(created_at, id)` index backwards, which gives `id` descending, so the database needs no extra sort. The order
+     * among records with an equal first key is not one anybody relies on; it only has to be total.
+     */
+    const idDescending = sort[0]?.descending === true;
     const context: FilterContext = {
       userId: caller.userId,
       snapshot: await this.organization().snapshot(),
@@ -974,7 +980,7 @@ export class DocumentService {
                 ? s.field(item.field).desc()
                 : s.field(item.field).asc(),
             ),
-            s.field('id').asc(),
+            idDescending ? s.field('id').desc() : s.field('id').asc(),
           ],
         })) as DocumentRecord[];
       const items: DocumentRecord[] = ids.map((row) => ({ id: row.id }));
@@ -999,7 +1005,7 @@ export class DocumentService {
               ? s.field(item.field).desc()
               : s.field(item.field).asc(),
           ),
-          s.field('id').asc(),
+          idDescending ? s.field('id').desc() : s.field('id').asc(),
         ],
         limit: take,
         offset: skip,

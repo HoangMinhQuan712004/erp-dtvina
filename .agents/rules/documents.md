@@ -35,7 +35,8 @@ Its migration (self-contained, like every migration) spells out the common colum
 
 - **Every document and catalog table has an index on `(createdAt, id)`**, in that order
   (`c.index(['createdAt', 'id'], { name: 'ix_<table>_created' })`): the list's default order is newest first, then
-  `id`, and one index read then gives a page in order at any depth (docs/design/perf-database.md 1c). It also serves the
+  `id` in the same direction (the service runs `id` the way the first sort key runs), so reading the index backwards
+  gives a page in order at any depth with no extra sort (docs/design/perf-database.md 1c). It also serves the
   `createdAt` filter. A plain `(createdAt)` index does not satisfy it; `tests/server/documents-indexes.test.ts` checks
   every registered type for exactly these two columns.
 
@@ -125,8 +126,12 @@ gin_trgm_ops)`; `tests/server/documents-indexes.test.ts` checks it when it runs 
 - List totals are capped at `TOTAL_CAP` (1 000, `totalCapped`); show "1 000+". A page reads `limit + 1` records and
   answers `hasMore`; it counts only when asked (`count: true` in `DocumentService.list`, `count=true` on
   `GET /api/documents/:type/records`, which by default counts on the first page alone; docs/design/perf-database.md 1a).
-  A list keeps the total of its filter, search and sort while it turns pages (`useKeptCount`,
-  `client/hooks/use-kept-count.ts`) and drives "next" from `hasMore`. A server caller that shows a total passes
+  A list keeps the total of its filter, search and sort while it turns pages (`useKeptCount` before the request,
+  `useShownCount` on the response, `client/hooks/use-kept-count.ts`) and drives "next" from `hasMore`. Each page read
+  is checked against the kept total: the last page with rows gives the exact total; a page with more after it where
+  the kept total ended, or an empty page past the first, asks `count=true` again for that position. Every list of a
+  type's records does this, the type tab of the search page included (`client/pages/search/type-results.tsx`); never
+  send `count=true` on every page. A server caller that shows a total passes
   `count: true` (global search, the Excel export's probe, the run history).
 - Approvers (`approverUsers`) see every information group of their document; viewers (`viewerUsers`) and coordinators
   (`workUnits`) see what their roles show.

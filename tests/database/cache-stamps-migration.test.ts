@@ -1,5 +1,9 @@
 import path from 'node:path';
-import type { MigrationSource, QueryAdapter } from '@nocobase/db';
+import type {
+  DatabaseConnection,
+  MigrationSource,
+  QueryAdapter,
+} from '@nocobase/db';
 import { describeMigration } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
@@ -45,7 +49,10 @@ async function version(query: QueryAdapter): Promise<number> {
 describeMigration('202611231200_create_cache_stamps', {
   sources,
   before: async ({ connection }) => {
-    await connection.query.insertInto('user').values(person('before')).execute();
+    await connection.query
+      .insertInto('user')
+      .values(person('before'))
+      .execute();
   },
   up: async ({ connection, expectCollection }) => {
     expect(
@@ -92,6 +99,7 @@ describeMigration('202611231200_create_cache_stamps', {
       }),
     ).rejects.toThrow('roll back');
     expect(await version(query)).toBe(start + 5);
+    if (connection.dialect === 'postgres') await postgresChecks(connection);
   },
   down: async ({ connection, expectCollection }) => {
     await expectCollection('erpCacheStamps').not.toExist();
@@ -102,6 +110,102 @@ describeMigration('202611231200_create_cache_stamps', {
       .set({ name: 'Sau' })
       .where('id', '=', 'after')
       .execute();
-    await connection.query.deleteFrom('user').where('id', '=', 'after').execute();
+    await connection.query
+      .deleteFrom('user')
+      .where('id', '=', 'after')
+      .execute();
   },
 });
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+type KnexRaw = { raw<T = unknown>(sql: string): Promise<T> };
+type Knex = KnexRaw & {
+  transaction<T>(work: (trx: KnexRaw) => Promise<T>): Promise<T>;
+};
+
+/**
+ * PostgreSQL's trigger runs at COMMIT, once per transaction, and depends on no column (perf-database.md section 4,
+ * review of 2026-11-23).
+ */
+async function postgresChecks(connection: DatabaseConnection): Promise<void> {
+  const query = connection.query;
+  const start = await version(query);
+  await query
+    .insertInto('user')
+    .values([person('p1'), person('p2')])
+    .execute();
+  // One raise for the whole transaction, visible only once it commits: neither the writer nor another session sees a
+  // new version while the new rows are not yet visible to everyone.
+  await connection.transaction(async (tx) => {
+    for (const id of ['p1', 'p2'])
+      await tx.query
+        .updateTable('user')
+        .set({ name: `Đổi ${id}` })
+        .where('id', '=', id)
+        .execute();
+    expect(await version(tx.query)).toBe(start + 1);
+    expect(await version(query)).toBe(start + 1);
+  });
+  expect(await version(query)).toBe(start + 2);
+
+  // Two transactions writing people in opposite orders: the second waits for the first's row, never for the counter.
+  // With the counter raised in each writing statement, the first held the counter row and this deadlocked.
+  const rename = (tx: DatabaseConnection, id: string, name: string) =>
+    tx.query.updateTable('user').set({ name }).where('id', '=', id).execute();
+  let second: Promise<unknown> | undefined;
+  const first = connection.transaction(async (tx) => {
+    await rename(tx, 'p1', 'T1 p1');
+    second = connection.transaction(async (other) => {
+      await rename(other, 'p2', 'T2 p2');
+      await sleep(300);
+    });
+    second.catch(() => undefined);
+    await sleep(100);
+    await rename(tx, 'p2', 'T1 p2');
+  });
+  await expect(first).resolves.toBeUndefined();
+  await expect(second).resolves.toBeUndefined();
+  expect(await version(query)).toBe(start + 4);
+
+  // A later Authentication plugin migration may retype or drop a watched column. Run in a transaction that is rolled
+  // back (PostgreSQL DDL is transactional), so the schema compared after `down` is the plugin's own;
+  // `SET CONSTRAINTS ALL IMMEDIATE` fires the deferred trigger before the end.
+  const knex = await connection.client<Knex>();
+  const stampIn = async (trx: KnexRaw) =>
+    Number(
+      (
+        await trx.raw<{ rows: { version: unknown }[] }>(
+          `SELECT version FROM erp_cache_stamps WHERE key = 'users'`,
+        )
+      ).rows[0]?.version,
+    );
+  const rolledBack = (work: (trx: KnexRaw) => Promise<void>) =>
+    knex
+      .transaction(async (trx) => {
+        await work(trx);
+        throw new Error('undo the DDL');
+      })
+      .catch((error: Error) => {
+        if (error.message !== 'undo the DDL') throw error;
+      });
+  await rolledBack(async (trx) => {
+    await trx.raw('ALTER TABLE "user" ALTER COLUMN "name" TYPE varchar(300)');
+    await trx.raw('ALTER TABLE "user" DROP COLUMN "username"');
+    await trx.raw('SET CONSTRAINTS ALL IMMEDIATE');
+    await trx.raw(
+      `UPDATE "user" SET name = 'Sau khi đổi kiểu' WHERE id = 'p1'`,
+    );
+    await trx.raw(`UPDATE "user" SET name = 'Lần hai' WHERE id = 'p2'`);
+    // Once per transaction.
+    expect(await stampIn(trx)).toBe(start + 5);
+  });
+  // TRUNCATE, which row triggers never see.
+  await rolledBack(async (trx) => {
+    await trx.raw('TRUNCATE "user" CASCADE');
+    expect(await stampIn(trx)).toBe(start + 5);
+  });
+  expect(await version(query)).toBe(start + 4);
+  // `up` runs twice (applies, rolls back, applies again).
+  await query.deleteFrom('user').where('id', 'in', ['p1', 'p2']).execute();
+}

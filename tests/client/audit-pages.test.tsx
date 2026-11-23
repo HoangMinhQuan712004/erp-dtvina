@@ -591,6 +591,33 @@ describe('audit trail', () => {
     expect(reads[0]).toMatchObject({ count: 'true' });
   });
 
+  it('counts again when a later page shows the kept total is out of date', async () => {
+    const user = userEvent.setup();
+    // 60 events when the first page counts, 130 by the second; a page of 50 rows has more after it.
+    const rows = (prefix: string, count: number) =>
+      Array.from({ length: count }, (_, index) => event(`${prefix}${index}`));
+    const { calls, table } = await renderEvents(
+      '/settings/audit/events',
+      (query) =>
+        query.cursor === 'n1'
+          ? page(rows('b', 50), {
+              nextCursor: 'n2',
+              prevCursor: 'p2',
+              ...(query.count === 'true'
+                ? { total: 130 }
+                : { total: undefined, totalCapped: undefined }),
+            })
+          : page(rows('a', 50), { nextCursor: 'n1', total: 60 }),
+    );
+    await within(table).findAllByText('Sign in');
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Go to next page' }));
+    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument();
+    expect(
+      calls.filter((call) => call.cursor === 'n1').map((call) => call.count),
+    ).toEqual([undefined, 'true']);
+  });
+
   it('reads "Page N" alone and turns off the last page when the count is capped, without a count or a hint', async () => {
     const { table } = await renderEvents('/settings/audit/events', () =>
       page([event('e1')], { nextCursor: 'n1', total: 1000, totalCapped: true }),
