@@ -642,13 +642,8 @@ export function UnitMembers({
 
   const renderCard = useCallback(
     (row: { original: MemberRow }, parts: DataTableCardParts) => (
+      // The name cell brings its own avatar, so the card adds none.
       <div className='flex items-start gap-3 rounded-lg border bg-card p-3 text-sm'>
-        <PersonAvatar
-          id={row.original.id}
-          name={row.original.name}
-          size={32}
-          decorative
-        />
         <div className='flex min-w-0 flex-1 flex-col gap-1'>
           {nameCell(row.original)}
           {positionsCell(row.original)}

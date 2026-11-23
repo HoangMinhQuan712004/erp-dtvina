@@ -191,6 +191,10 @@ ids)` (tree.ts) turns the stored units into the effective units and everything e
 - Read-only (`settings:org.units` read only): the server sends no addresses; main buttons stay but are off with ⓘ, no
   row selection or row menus, nothing drags. Tests: `tests/client/organization-page.test.tsx`, `org-tree.test.tsx`,
   `org-add-people.test.tsx`, `org-read-only.test.tsx`, `settings-record-drawers.test.tsx` (the old unit address).
+  In a browser, `tests/playwright/organization-page.test.ts` runs find a person, paste a list, a non-member head and
+  Hoàn tác at 1440, 1024, 768 and 390 (touch below 1024). It signs in for real but answers `/api/org/*` and the grants
+  from an in-memory organisation, so it changes no data and needs no account with Organization rights; keep that
+  organisation in step with the contract above when the contract changes.
 
 ## Tests
 

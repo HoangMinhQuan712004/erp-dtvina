@@ -318,7 +318,8 @@ function PersonSheetBody({
               </StatusBadge>
             ) : null}
           </SheetTitle>
-          <SheetDescription className='truncate'>
+          {/* Wraps rather than clips: "Mở hồ sơ" shares the row (a long address breaks anywhere). */}
+          <SheetDescription className='wrap-anywhere'>
             {person.email || t('org.person.subtitle')}
           </SheetDescription>
         </div>
