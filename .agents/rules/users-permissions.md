@@ -184,8 +184,8 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
   2026-11-24 it is the wide-list variant of `#components/list-detail` (roles-page-ui.md mục 4, "Danh sách rộng"): the
   route's `presentation` is `child-page` (no longer a drawer), so the Users list stays mounted with its filters under
   it. `DetailPane` fills the layer; `DetailHeader` never scrolls (‹ back from 768px, a phone uses the shell's parent
-  arrow; avatar, name, state badge, primary unit and job title; "12 / 42" with Trước and Sau; account actions under
-  ⋯) and each tab has its own `TabBody`. Trước and Sau (`user-admin/profile-siblings.ts`) read the same page of
+  arrow; avatar, name, state badge, primary unit and job title; "12 / 42" with Trước and Sau in the header's `pager`; account
+  actions under ⋯ in `menu`) and each tab has its own `TabBody`. Trước and Sau (`user-admin/profile-siblings.ts`) read the same page of
   `GET /api/erp/users` the list reads, built by `user-admin/list-query.ts` (`userListParams`, `userListState`, shared
   with `users.tsx`; change the list's request there, not in one place), cross a page boundary and write the new `page`
   into the profile's address. The list's keys in the profile's own address win over the recorded ancestor search, so ‹
@@ -196,7 +196,7 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
   (`user-admin/permission-user-redirect.tsx`). The edit form at `:userId/edit` is a small dialog. The create form has no
   role field; after creating it opens the new profile on `access`.
 - Quyền tab: `permissions/person-access.tsx` `AccessPanel` renders the tab's toolbar and body through
-  `user-admin/person-roles.tsx` `PersonRoles`: a `TabToolbar` with "Thêm vai trò" (`user-admin/add-roles-dialog.tsx`,
+  `user-admin/person-roles.tsx` `PersonRoles`: a `TabToolbar` whose `title` is "Vai trò đang có" and whose `end` is "Thêm vai trò" (`user-admin/add-roles-dialog.tsx`,
   many roles at once with "Tại đơn vị"; units go only to roles with a Cùng đơn vị row, a refusal part-way takes back
   the roles already given), then in one `TabBody` a `DataTable` of the roles (Vai trò, Cách nhận as `VIA_TONES` chips,
   ✕), then Quyền thực tế and Kiểm tra một chứng từ (an `erp.unit` reason adds "X chỉ tại Phòng A" from `at`). The

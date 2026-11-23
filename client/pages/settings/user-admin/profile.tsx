@@ -270,7 +270,7 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
           <ChevronRight />
         </Button>
       </div>
-    ) : null;
+    ) : undefined;
 
   let content: ReactNode;
   if (missing)
@@ -415,49 +415,47 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
                   </span>
                 ) : undefined
               }
+              pager={pager}
               menu={
-                <div className='flex items-center gap-1'>
-                  {pager}
-                  {user ? (
-                    <RowActions
-                      label={t('settings.actionsFor', { name: user.name })}
-                      actions={[
-                        canReset && {
-                          key: 'reset',
-                          label: t('userAdmin.actions.resetPassword'),
-                          onClick: () => setResetting(true),
+                user ? (
+                  <RowActions
+                    label={t('settings.actionsFor', { name: user.name })}
+                    actions={[
+                      canReset && {
+                        key: 'reset',
+                        label: t('userAdmin.actions.resetPassword'),
+                        onClick: () => setResetting(true),
+                      },
+                      canRevoke && {
+                        key: 'revoke',
+                        label: t('settings.revokeSessions'),
+                        destructive: true,
+                        onClick: () => setAction('revoke'),
+                      },
+                      Boolean(user.disabledAt) &&
+                        canEnable && {
+                          key: 'enable',
+                          label: t('userAdmin.actions.enable'),
+                          onClick: () => setAction('enable'),
                         },
-                        canRevoke && {
-                          key: 'revoke',
-                          label: t('settings.revokeSessions'),
+                      !user.disabledAt &&
+                        canDisable &&
+                        !self && {
+                          key: 'disable',
+                          label: t('userAdmin.actions.disable'),
                           destructive: true,
-                          onClick: () => setAction('revoke'),
+                          onClick: () => setAction('disable'),
                         },
-                        Boolean(user.disabledAt) &&
-                          canEnable && {
-                            key: 'enable',
-                            label: t('userAdmin.actions.enable'),
-                            onClick: () => setAction('enable'),
-                          },
-                        !user.disabledAt &&
-                          canDisable &&
-                          !self && {
-                            key: 'disable',
-                            label: t('userAdmin.actions.disable'),
-                            destructive: true,
-                            onClick: () => setAction('disable'),
-                          },
-                        canDelete &&
-                          !self && {
-                            key: 'delete',
-                            label: t('userAdmin.actions.delete'),
-                            destructive: true,
-                            onClick: () => setDeleting(true),
-                          },
-                      ]}
-                    />
-                  ) : null}
-                </div>
+                      canDelete &&
+                        !self && {
+                          key: 'delete',
+                          label: t('userAdmin.actions.delete'),
+                          destructive: true,
+                          onClick: () => setDeleting(true),
+                        },
+                    ]}
+                  />
+                ) : undefined
               }
               tabs={
                 user ? (
