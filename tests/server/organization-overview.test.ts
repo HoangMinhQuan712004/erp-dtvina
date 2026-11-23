@@ -178,6 +178,46 @@ test('overview of a small branch: numbers, issues, lead, children, recent; and t
   expect(overview.recent.every((row) => row.action.startsWith('org.'))).toBe(
     true,
   );
+  // The same rules per unit in `GET /org/units?issues=true`, with each unit's intake.
+  const unitsPath = '/org/units?issues=true';
+  expect((await testApp.request(unitsPath)).status).toBe(401);
+  expect((await none.fetch(unitsPath)).status).toBe(403);
+  expect((await admin.fetch('/org/units?issues=maybe')).status).toBe(400);
+  const listed = (
+    await json<{
+      data: { id: string; intake: { mode: string }; issues?: string[] }[];
+    }>(await reader.fetch(unitsPath))
+  ).data;
+  const flags = new Map(listed.map((row) => [row.id, row.issues]));
+  expect([s, a, b, z].map((id) => flags.get(id))).toEqual([
+    [],
+    [],
+    ['noDisp', 'noRecv'],
+    ['archSteps'],
+  ]);
+  expect(listed.find((row) => row.id === a)?.intake).toEqual({
+    mode: 'pool',
+    assigneeId: null,
+    autoMode: null,
+  });
+  // Agrees with the overview of the branch.
+  const flagged = (flag: string) =>
+    [s, a, b, z].filter((id) => flags.get(id)?.includes(flag));
+  const sampled = (key: string) =>
+    (issue(overview, key)?.samples ?? []).map((item) =>
+      'id' in item ? item.id : item.userId,
+    );
+  expect(flagged('noDisp')).toEqual(sampled('noDispatcher'));
+  expect(flagged('noRecv')).toEqual(sampled('noReceiver'));
+  expect(flagged('archSteps')).toEqual(sampled('archivedSteps'));
+  // Without `issues=true`: no flags, and no read of the steps.
+  const plain = (
+    await json<{ data: { id: string; issues?: string[] }[] }>(
+      await reader.fetch('/org/units'),
+    )
+  ).data;
+  expect(plain.every((row) => row.issues === undefined)).toBe(true);
+
   // A person moved between two units of the branch shows first, through the trail row's links.
   expect(
     (
@@ -251,6 +291,33 @@ test('a generated tree of 401 units: bounded answer, queries that do not grow wi
   await units(admin, [
     { id: root, title: `Công ty ${t}`, headId: people[0].id },
   ]);
+  // `GET /org/units?issues=true` before the 400 units: its queries, warm, to compare with after.
+  const unitsQueries = async () => {
+    const client = await app.container
+      .resolve(databaseManagerToken)
+      .connection()
+      .client<{
+        on(event: 'query', listener: () => void): void;
+        off(event: 'query', listener: () => void): void;
+      }>();
+    await admin.fetch('/org/units?issues=true');
+    let queries = 0;
+    const listener = () => {
+      queries += 1;
+    };
+    client.on('query', listener);
+    try {
+      const response = await admin.fetch('/org/units?issues=true');
+      expect(response.status).toBe(200);
+      const body = await json<{ data: { id: string; issues?: string[] }[] }>(
+        response,
+      );
+      return { queries, count: body.data.length };
+    } finally {
+      client.off('query', listener);
+    }
+  };
+  const fewUnits = await unitsQueries();
   const rows: {
     id: string;
     title: string;
@@ -317,6 +384,9 @@ test('a generated tree of 401 units: bounded answer, queries that do not grow wi
     .where('id', '=', 1)
     .execute();
   expect(rows).toHaveLength(400);
+  const manyUnits = await unitsQueries();
+  expect(manyUnits.count).toBe(fewUnits.count + 400);
+  expect(manyUnits.queries).toBe(fewUnits.queries);
 
   const knex = await connection.client<{
     on(event: 'query', listener: () => void): void;

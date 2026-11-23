@@ -1,5 +1,4 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
-import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import {
@@ -34,6 +33,8 @@ import {
   unitOverview,
   type OrgPerson,
   type TextMatch,
+  UNIT_FLAGS,
+  unitFlags,
 } from '../organization/queries.js';
 import {
   OrgError,
@@ -48,6 +49,7 @@ import {
   deputyUnits,
   namedDispatcherUnits,
   headedUnits,
+  intakeOf,
   positionOf,
   primaryUnitOf,
   type OrgSnapshot,
@@ -243,7 +245,23 @@ const UnitSchema = z.object({
   /** People in the unit and every unit below it, each counted once however many of them they belong to. */
   subtreeMemberCount: z.number(),
   tone: z.string().nullable(),
+  /** How it takes work (Nhận việc); `dispatch` for a unit that never chose. */
+  intake: z.object({
+    mode: z.enum(['dispatch', 'direct', 'auto', 'pool']),
+    assigneeId: z.string().nullable(),
+    autoMode: z.enum(['roundRobin', 'leastOpen']).nullable(),
+  }),
+  /** With `issues=true` only: what to fix that only the server can tell (rules of the overview's issues). */
+  issues: z.array(z.enum(UNIT_FLAGS)).optional(),
 });
+const UnitsQuery = z
+  .object({
+    issues: z
+      .enum(['true', 'false'])
+      .optional()
+      .transform((value) => value === 'true'),
+  })
+  .strict();
 const SummarySchema = z.object({
   /** People in at least one unit in effect, each counted once. */
   people: z.number(),
@@ -507,32 +525,7 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
     const organization = () => app.container.resolve(organizationServiceToken);
-    const users = () => app.container.resolve(userAdministrationServiceToken);
     const directory = () => app.container.resolve(userDirectoryToken);
-
-    /** Display names of users, read in pages of 100 through the Users service. */
-    async function people(ids: Iterable<string>) {
-      const wanted = [...new Set(ids)];
-      const found = new Map<
-        string,
-        { id: string; name: string; email: string; disabled: boolean }
-      >();
-      for (let at = 0; at < wanted.length; at += 100) {
-        const page = await users().list({
-          userIds: wanted.slice(at, at + 100),
-          kind: 'all',
-          pageSize: 100,
-        });
-        for (const user of page.items)
-          found.set(user.id, {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            disabled: user.disabledAt !== null,
-          });
-      }
-      return found;
-    }
 
     // Permission runs ahead of the validators, so a caller without it learns nothing about the input.
     const allowed = (action: 'read' | 'update') =>
@@ -609,18 +602,20 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
         tags: ['Organization'],
         summary: 'List every unit of the organisation tree',
         description:
-          '`effective` is false when the unit or a unit above it is turned off. Requires `settings:org.units` read.',
+          "`effective` is false when the unit or a unit above it is turned off. `intake` is how the unit takes work (`dispatch` when never chosen). With `issues=true` each unit also carries `issues`, by the rules of the overview's: `noDisp` (in effect, Điều phối with no enabled head, deputy or named dispatcher), `noRecv` (in effect, a fixed step sends work there and nobody enabled can take it), `archSteps` (not in effect, a fixed step still sends work there); it costs one read of the work steps, whatever the number of units. Requires `settings:org.units` read.",
         operationId: 'listOrgUnits',
         responses: { '200': dataResponse(z.array(UnitSchema)), ...errors },
       }),
+      apiValidator('query', UnitsQuery),
       async (context) => {
         const snapshot = await organization().snapshot();
-        const names = await people(
-          [...snapshot.units.values()].flatMap((unit) => [
-            ...(unit.headId ? [unit.headId] : []),
-            ...(snapshot.deputies.get(unit.id) ?? []),
-          ]),
-        );
+        // Names from the Users directory (in memory, one stamp read): the queries do not grow with the units.
+        const names = await peopleIndex();
+        const withIssues = context.req.valid('query').issues;
+        const steps = withIssues
+          ? await stepCounts([...snapshot.units.keys()])
+          : new Map<string, number>();
+        const enabled = (id: string) => names.get(id)?.disabled === false;
         const named = (id: string) => ({
           id,
           name: names.get(id)?.name ?? id,
@@ -646,6 +641,10 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
             memberCount: (snapshot.members.get(unit.id) ?? []).length,
             subtreeMemberCount: reach.get(unit.id)?.size ?? 0,
             tone: unit.tone ?? null,
+            intake: intakeOf(snapshot, unit.id),
+            ...(withIssues
+              ? { issues: unitFlags(snapshot, unit.id, enabled, steps) }
+              : {}),
           })),
         });
       },

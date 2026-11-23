@@ -703,6 +703,68 @@ export function unitReceives(
   return false;
 }
 
+/** "Nhận việc kiểu Điều phối nhưng không có ai điều phối": intake `dispatch` (or never chosen), no enabled dispatcher. */
+export function lacksDispatcher(
+  snapshot: OrgSnapshot,
+  unitId: string,
+  enabled: (userId: string) => boolean,
+): boolean {
+  return (
+    intakeOf(snapshot, unitId).mode === 'dispatch' &&
+    !dispatchersOf(snapshot, unitId).some(enabled)
+  );
+}
+
+/** "Có bước gửi việc về nhưng không có ai nhận": a fixed step sends work here and {@link unitReceives} finds nobody. */
+export function lacksReceiver(
+  snapshot: OrgSnapshot,
+  unitId: string,
+  enabled: (userId: string) => boolean,
+  stepsByUnit: ReadonlyMap<string, number>,
+): boolean {
+  return (
+    (stepsByUnit.get(unitId) ?? 0) > 0 &&
+    !unitReceives(snapshot, unitId, enabled)
+  );
+}
+
+/** "Đơn vị đã lưu trữ vẫn có bước gửi việc về": not in effect, and a fixed step still sends work here. */
+export function archivedWithSteps(
+  snapshot: OrgSnapshot,
+  unitId: string,
+  stepsByUnit: ReadonlyMap<string, number>,
+): boolean {
+  return !snapshot.effective.has(unitId) && (stepsByUnit.get(unitId) ?? 0) > 0;
+}
+
+/** The flags of `GET /org/units?issues=true`, keyed as the Đơn vị con chips are. */
+export const UNIT_FLAGS = ['noDisp', 'noRecv', 'archSteps'] as const;
+export type UnitFlag = (typeof UNIT_FLAGS)[number];
+
+/**
+ * The three things to fix that only the server can tell, per unit, by the rules of {@link unitOverview}: `noDisp` and
+ * `noRecv` (its `noDispatcher`, `noReceiver`) for a unit in effect, `archSteps` (its `archivedSteps`) for one not in
+ * effect. A unit in effect counts in the overview of every live branch holding it, so the flags and the overview's
+ * counts agree for any unit in effect; an archived branch's overview also counts its archived units, which carry only
+ * `archSteps` here.
+ */
+export function unitFlags(
+  snapshot: OrgSnapshot,
+  unitId: string,
+  enabled: (userId: string) => boolean,
+  stepsByUnit: ReadonlyMap<string, number>,
+): UnitFlag[] {
+  if (!snapshot.effective.has(unitId))
+    return archivedWithSteps(snapshot, unitId, stepsByUnit)
+      ? ['archSteps']
+      : [];
+  const flags: UnitFlag[] = [];
+  if (lacksDispatcher(snapshot, unitId, enabled)) flags.push('noDisp');
+  if (lacksReceiver(snapshot, unitId, enabled, stepsByUnit))
+    flags.push('noRecv');
+  return flags;
+}
+
 const MAX_CHILDREN = 12;
 const SAMPLES = 3;
 
@@ -780,18 +842,14 @@ export function unitOverview(
 
   const noHead = branch.filter((id) => !snapshot.units.get(id)?.headId);
   const empty = branch.filter((id) => !reachOf(id).size);
-  const noDispatcher = branch.filter(
-    (id) =>
-      intakeOf(snapshot, id).mode === 'dispatch' &&
-      !dispatchersOf(snapshot, id).some(enabled),
+  const noDispatcher = branch.filter((id) =>
+    lacksDispatcher(snapshot, id, enabled),
   );
-  const noReceiver = branch.filter(
-    (id) =>
-      (input.stepsByUnit.get(id) ?? 0) > 0 &&
-      !unitReceives(snapshot, id, enabled),
+  const noReceiver = branch.filter((id) =>
+    lacksReceiver(snapshot, id, enabled, input.stepsByUnit),
   );
-  const archivedSteps = [unitId, ...below].filter(
-    (id) => !snapshot.effective.has(id) && (input.stepsByUnit.get(id) ?? 0) > 0,
+  const archivedSteps = [unitId, ...below].filter((id) =>
+    archivedWithSteps(snapshot, id, input.stepsByUnit),
   );
   const disabled = [...branchPeople].filter((id) => !enabled(id));
   const issues: OverviewIssue[] = [
