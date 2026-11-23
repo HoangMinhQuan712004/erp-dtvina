@@ -107,3 +107,57 @@ export function fixtureOverview(unitId: string): UnitOverviewData {
     recent: [],
   };
 }
+
+const MODES = ['dispatch', 'direct', 'auto', 'pool'] as const;
+
+/** A unit's intake (`GET /api/work/units/:id/intake`), the way picked by the unit's place in the list. */
+export function fixtureIntake(unitId: string) {
+  const unit = byId.get(unitId);
+  const at = fixtureUnits.findIndex((row) => row.id === unitId);
+  const members = Array.from(
+    { length: Math.min(unit?.memberCount ?? 0, 6) },
+    (_, index) => ({
+      id: `${unitId}-m${index}`,
+      name: `Thành viên ${index + 1}`,
+      open: (index * 3) % 7,
+    }),
+  );
+  const mode = MODES[Math.max(at, 0) % MODES.length] ?? 'dispatch';
+  return {
+    unitId,
+    mode,
+    assignee: mode === 'direct' ? (members[0] ?? null) : null,
+    autoMode: mode === 'auto' ? 'leastOpen' : null,
+    dispatchers: [
+      ...(unit?.head ? [{ ...unit.head, default: true }] : []),
+      ...(unit?.deputies ?? []).map((who) => ({ ...who, default: true })),
+      ...(members[2] ? [{ ...members[2], default: false }] : []),
+    ],
+    autoAssignees: mode === 'auto' ? members.slice(0, 3) : [],
+    members,
+  };
+}
+
+/** The steps sending work to a unit (`GET /api/work/units/:id/steps`): two for every third unit. */
+export function fixtureSteps(unitId: string) {
+  const at = fixtureUnits.findIndex((row) => row.id === unitId);
+  if (at % 3 !== 0) return [];
+  return [
+    {
+      id: `${unitId}-s1`,
+      sourceType: 'Đơn bán hàng',
+      partKey: 'delivery',
+      targetType: 'Phiếu giao hàng',
+      title: 'Giao hàng cho khách',
+      on: 'approved',
+    },
+    {
+      id: `${unitId}-s2`,
+      sourceType: 'Yêu cầu sửa chữa',
+      partKey: 'repair',
+      targetType: 'Phiếu sửa chữa',
+      title: 'Sửa chữa tại chỗ',
+      on: 'submitted',
+    },
+  ];
+}

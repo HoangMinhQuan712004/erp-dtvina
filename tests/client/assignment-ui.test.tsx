@@ -308,6 +308,10 @@ describe('unit intake tab', () => {
         ? { data: intake() }
         : { data: { ok: true } };
     });
+    // The way in use is a chip and a sentence; "Change intake" opens the four ways.
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Change intake' }),
+    );
     await userEvent.click(await screen.findByRole('radio', { name: /Direct/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(
@@ -324,6 +328,9 @@ describe('unit intake tab', () => {
         ? { data: intake() }
         : { data: { ok: true } };
     });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Change intake' }),
+    );
     await userEvent.click(
       await screen.findByRole('radio', { name: /Automatic/ }),
     );
@@ -353,12 +360,48 @@ describe('unit intake tab', () => {
     );
   });
 
-  it('a reader sees the intake without a Save button', async () => {
+  it('a reader sees the intake without a way to change it', async () => {
     await render(<UnitIntakeTab unit={unit} canUpdate={false} />, () => ({
       data: intake({ mode: 'pool' }),
     }));
-    const pool = await screen.findByRole('radio', { name: /Shared queue/ });
-    expect(pool.getAttribute('aria-checked')).toBe('true');
+    expect(
+      await screen.findByText(enUS.assignment.intake.modes.pool.title),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Change intake' }),
+    ).toHaveProperty('disabled', true);
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('asks before closing the dialog on a change, and closes at once without one', async () => {
+    const user = userEvent.setup();
+    await render(<UnitIntakeTab unit={unit} canUpdate />, () => ({
+      data: intake(),
+    }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Change intake' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: 'Change intake' }));
+    await user.click(
+      await screen.findByRole('radio', { name: /Shared queue/ }),
+    );
+    await user.keyboard('{Escape}');
+    const ask = await screen.findByRole('alertdialog');
+    await user.click(within(ask).getByRole('button', { name: 'Keep editing' }));
+    expect(
+      screen
+        .getByRole('radio', { name: /Shared queue/ })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Discard',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

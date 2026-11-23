@@ -114,6 +114,17 @@ const orgChart = {
     allArchived: '所有下级单位均已归档。',
     showArchived: '查看已归档单位',
   },
+  intake: {
+    change: '更改接收方式',
+    dialogTitle: '更改工作接收方式',
+    setInMembers: '分派人在“成员”标签中设置。',
+    nobodyPicked: '尚未选择接收人。',
+    autoTo: '按{{rule}}分给',
+    process: '流程',
+    step: '步骤',
+    flowColumn: '来源单据，生成单据',
+    flow: '{{source}} → {{target}}，在{{status}}时',
+  },
   issues: {
     noHead: '无负责人的单位',
     empty: '无人的单位',

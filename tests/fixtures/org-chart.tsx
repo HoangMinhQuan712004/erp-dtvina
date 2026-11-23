@@ -10,7 +10,12 @@ import appRuntime from '../../client/runtime';
 import '../../client/styles.css';
 import { initializeTheme } from '../../client/theme/theme-preferences';
 import { themePresets } from '../../client/theme/theme-presets';
-import { fixtureOverview, fixtureUnits } from './org-chart-data';
+import {
+  fixtureIntake,
+  fixtureOverview,
+  fixtureSteps,
+  fixtureUnits,
+} from './org-chart-data';
 
 // Browser fixture for the whole-tree chart of Tổ chức (.agents/rules/org-chart.md): the real application shell and a
 // signed-in session, plus one test-only route `/fixture/org-chart` that mounts `OrgChart` the way the page shell does.
@@ -39,6 +44,15 @@ window.fetch = (input, init) => {
   if (big && request.method === 'GET') {
     if (path === 'org/units')
       return Promise.resolve(json({ data: fixtureUnits }));
+    const work = /^work\/units\/([^/]+)\/(intake|steps)$/u.exec(path);
+    if (work?.[1]) {
+      const id = decodeURIComponent(work[1]);
+      return Promise.resolve(
+        json({
+          data: work[2] === 'intake' ? fixtureIntake(id) : fixtureSteps(id),
+        }),
+      );
+    }
     const overview = /^org\/units\/([^/]+)\/overview$/u.exec(path);
     if (overview?.[1])
       return Promise.resolve(

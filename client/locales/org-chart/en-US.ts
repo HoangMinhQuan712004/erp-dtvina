@@ -115,6 +115,17 @@ const orgChart = {
     allArchived: 'Every sub-unit is archived.',
     showArchived: 'Show archived units',
   },
+  intake: {
+    change: 'Change intake',
+    dialogTitle: 'Change how work is taken',
+    setInMembers: 'Dispatchers are set in the Members tab.',
+    nobodyPicked: 'Nobody picked yet.',
+    autoTo: 'Shared {{rule}} among',
+    process: 'Process',
+    step: 'Step',
+    flowColumn: 'From document, creates',
+    flow: '{{source}} → {{target}}, when {{status}}',
+  },
   issues: {
     noHead: 'Units without a head',
     empty: 'Units with nobody in them',

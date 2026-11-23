@@ -115,6 +115,17 @@ const orgChart = {
     allArchived: 'Các đơn vị con đều đã lưu trữ.',
     showArchived: 'Xem đơn vị đã lưu trữ',
   },
+  intake: {
+    change: 'Đổi cách nhận',
+    dialogTitle: 'Đổi cách nhận việc',
+    setInMembers: 'Người điều phối đặt ở tab Thành viên.',
+    nobodyPicked: 'Chưa chọn người nhận.',
+    autoTo: 'Chia kiểu {{rule}} cho',
+    process: 'Quy trình',
+    step: 'Bước',
+    flowColumn: 'Từ chứng từ, tạo chứng từ',
+    flow: '{{source}} → {{target}}, khi {{status}}',
+  },
   issues: {
     noHead: 'Đơn vị chưa có trưởng',
     empty: 'Đơn vị không có người',
