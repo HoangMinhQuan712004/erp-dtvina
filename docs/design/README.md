@@ -19,6 +19,7 @@ từ hay vai trò cụ thể nào.
 | [organization.md](organization.md)                   | cây đơn vị, trưởng, phó, thành viên, cấp trên                                     |
 | [permissions.md](permissions.md)                     | vai trò, thao tác chuẩn, quyền quản trị, giao diện Phân quyền, nhập và xuất Excel |
 | [access-redesign.md](access-redesign.md)             | làm lại Người dùng, Vai trò, Tổ chức; gán vai trò tại đơn vị (2026-11-23)         |
+| [roles-page-ui.md](roles-page-ui.md)                 | trang Vai trò, ma trận Lưới và Tổng quan, khuôn danh sách (chốt 2026-11-24)       |
 | [data-scope.md](data-scope.md)                       | phạm vi dữ liệu, chuỗi chứng từ, nhóm thông tin nhạy cảm, luật tự động            |
 | [process.md](process.md)                             | trạng thái, phần thực hiện, Huỷ, Đóng, Xoá, tiến độ, chuỗi chứng từ, tham số      |
 | [approval.md](approval.md)                           | luồng duyệt, cấp, nhóm, uỷ quyền, thao tác của người duyệt, Hộp thư               |

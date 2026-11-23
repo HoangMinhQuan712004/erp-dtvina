@@ -2745,3 +2745,11 @@ Phần server của [access-redesign.md](access-redesign.md). Không sửa plugi
 - Ngày 2026-11-23 chủ dự án bỏ tab So sánh của trang Vai trò (không cần tính năng này); link cũ `?tab=compare` mở tab
   Vai trò. Endpoint `GET /api/erp/permissions/compare` và hàm `compare` của service cũng đã gỡ theo lệnh chủ dự án
   (gọi giờ trả 404).
+
+### Làm lại giao diện trang Vai trò (2026-11-24)
+
+- Ngày 2026-11-24 chủ dự án duyệt [roles-page-ui.md](roles-page-ui.md): khuôn danh sách và chi tiết dùng chung; tab
+  Quyền có hai dạng Lưới và Tổng quan, cùng một giao diện cho xem và sửa (lần đầu Tổng quan, sau đó nhớ trên máy; điện
+  thoại chỉ Tổng quan); Người nhận một bảng có Tại đơn vị trong hộp thêm; Lịch sử chung và Theo module ở chân danh sách
+  vai trò; vai trò toàn quyền không có tab Quyền; Người dùng áp khuôn ngay sau, Tổ chức theo thiết kế riêng. Mô hình quyền
+  không đổi. Kế hoạch chia ba phiên code và các endpoint cần thêm ở mục 9 của tài liệu đó.

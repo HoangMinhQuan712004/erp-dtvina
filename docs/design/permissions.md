@@ -71,100 +71,35 @@ là được duyệt.
 
 ## 4. Giao diện Vai trò
 
-Bản mẫu bấm thử (chỉ chủ dự án mở được): https://claude.ai/artifact/9rYUv6PtxSWT3U41rJQtCZ.
+Giao diện trang **Cài đặt hệ thống → Vai trò** (`/settings/permissions`) theo [roles-page-ui.md](roles-page-ui.md), chốt
+ngày 2026-11-24; tài liệu đó thay phần giao diện từng ghi ở mục này (bố cục, tab, ma trận Gọn và Từng thao tác, tab Người
+nhận). Tóm tắt:
 
-Bản mẫu và các ví dụ trong mục này chỉ để tham khảo cách trình bày. Tên phân hệ, tên module, vai trò và người dùng trong
-đó đều là ví dụ. App sẽ có những phân hệ nào, mỗi phân hệ gồm những module nào thì chưa quyết định ở đây.
+- Trang theo khuôn danh sách và chi tiết: danh sách vai trò bên trái (tên, màu, số người nhận), chân danh sách có **Theo
+  module** và **Lịch sử chung**; chi tiết vai trò có tab Quyền, Người nhận, Lịch sử. Không còn tab Người dùng (quyền của
+  một người xem và gán ở hồ sơ, mục 8) và tab So sánh (bỏ theo lệnh chủ dự án ngày 2026-11-23).
+- **Tab Quyền** có hai dạng Lưới và Tổng quan, cùng một giao diện cho xem và sửa; ma trận vẽ từ catalog server trả, chịu
+  được vài chục module có bộ thao tác khác nhau.
+- **Tab Người nhận** là một bảng mọi người thật sự nhận vai trò, kèm hàng Cấp cho nhóm (đơn vị, mọi trưởng, mọi phó, mọi
+  người đã đăng nhập); thêm người có ô Tại đơn vị, lưu một lần, toast Hoàn tác.
 
-Nằm ở **Cài đặt hệ thống → Vai trò** (trước gọi là Phân quyền; làm lại theo [access-redesign.md](access-redesign.md),
-2026-11-23), gồm hai tab: **Vai trò**, **Lịch sử quyền**. Không còn tab Người dùng: quyền của một người xem
-và gán ở tab Quyền trong hồ sơ của người đó (mục 8). Tab So sánh đã bỏ theo lệnh chủ dự án ngày 2026-11-23.
+### Luật của ma trận
 
-Mọi module của một phân hệ hiện cùng lúc trên một bảng và sửa được ngay trên dòng, không phải mở từng dòng. Bảng phải
-dùng được dù phân hệ có ít hay nhiều module. Bản mẫu thử với phân hệ có tới 10 module.
+Luật quyền, giữ nguyên dù giao diện đổi (server kiểm cùng luật trong `server/permissions/matrix.ts` và từ chối ma trận
+sai):
 
-### Tab Vai trò
+- tích thao tác nào thì tự có Xem; bỏ Xem thì mọi thao tác bị bỏ theo và nhóm thông tin về Ẩn;
+- Nhân bản và Nhập chỉ bật được khi có Tạo; ô bị khoá nói lý do khi rê chuột hoặc chạm;
+- nhóm thông tin cần Xem; mức Ẩn, Xem, Xem và sửa; nhóm rủi ro cao có dấu ⚠;
+- phạm vi Tất cả, Cùng đơn vị, Cá nhân; danh mục chỉ có Tất cả và Cá nhân; luật chuỗi ở
+  [data-scope.md](data-scope.md#chuỗi-của-một-chứng-từ);
+- rủi ro cao gồm Xoá, Huỷ, Xuất Excel, Nhập Excel, và các thao tác hay nhóm được lập trình viên đánh dấu rủi ro cao;
+- cột In chỉ có khi có phần in ([platform.md](platform.md#in)).
 
-**Danh sách vai trò** bên trái: tên, màu, số người nhận (đếm người thật, mọi cách nhận, chỉ tài khoản đang bật). Bộ lọc
-"Số người nhận" lọc theo đúng số đó.
+### Lịch sử quyền
 
-**Đầu vai trò:** tên, câu mô tả công việc, mã, số người nhận; menu Sửa thông tin, Nhân bản, Xoá. Vai trò toàn quyền có
-nhãn "Toàn quyền hệ thống" và một câu: bỏ qua mọi kiểm tra quyền, chỉ quản trị hệ thống gán được.
-
-Bên dưới là ba tab con: Quyền, Người nhận, Lịch sử quyền.
-
-**Tab Quyền**, một hàng công cụ:
-
-- nút chọn phân hệ, mỗi nút ghi số module đã có quyền trên tổng số, ví dụ "Phân hệ 1 6/10". Nút tô màu cảnh báo
-  của theme (token có sẵn `--status-warning`, không phải màu trạng thái chứng từ) khi phân hệ có thay đổi chưa lưu. Nút cuối cùng là **Quản trị**, chứa các quyền quản trị ở mục 3;
-- nút "Phạm vi là gì?" mở một ô giải thích ngắn ba phạm vi và luật chuỗi, kèm ví dụ. Không ghi giải thích trên từng dòng;
-- ô tìm ghi "Tìm loại";
-- nút chuyển giữa hai cách xem: **Gọn** và **Từng thao tác**.
-
-Bảng chia hai nhóm **Danh mục** và **Chứng từ**. Bảng dùng kiểu bảng chung của app.
-
-Cách xem **Gọn**:
-
-```text
-☐  Danh mục          Quyền                                  Phạm vi        Nhóm thông tin
-   DANH MỤC
-☐  Danh mục X        [Tuỳ chỉnh ▾]  Xem, Tạo, Sửa           [Cá nhân ▾]    (N2) (N3 ⚠)
-☐  Danh mục Y        [Chỉ xem ▾]                            [Tất cả ▾]     (N1)
-   LOẠI CHỨNG TỪ
-☐  Chứng từ A        [Tuỳ chỉnh ▾]  Xem, Tạo, Sửa, Gửi +4   [Cá nhân ▾]    (N1) (N4 ⚠) (N2)
-☐  Chứng từ B        [Chỉ xem ▾]                            [Cá nhân ▾]    (N2)
-☐  Chứng từ C        [Không ▾]
-```
-
-- **Quyền:** Không, Chỉ xem (gồm Xem, và In khi có), Đầy đủ (mọi thao tác), Tuỳ chỉnh. Chỉ khi chọn Tuỳ chỉnh mới hiện danh
-  sách thao tác rút gọn. Bấm vào danh sách đó thì mở hộp tích từng thao tác, gồm cả thao tác riêng của module.
-- **Phạm vi:** Tất cả, Cùng đơn vị, Cá nhân. Dòng danh mục chỉ có Tất cả và Cá nhân. Luật chuỗi ở
-  [data-scope.md](data-scope.md#chuỗi-của-một-chứng-từ).
-- **Nhóm thông tin:** mỗi nhóm là một nút. Bấm lần lượt đổi mức Ẩn → Xem → Xem và sửa; mức Xem và sửa có thêm
-  biểu tượng bút trên nút. Nhóm rủi ro cao có dấu ⚠. Rủi ro cao gồm Xoá, Huỷ, Xuất Excel, Nhập Excel, và các nhóm
-  được lập trình viên đánh dấu rủi ro cao (ví dụ N3, N4).
-- Cột đầu ghi **Loại chứng từ** ở bảng chứng từ, **Danh mục** ở bảng danh mục.
-- Dòng chưa có Xem thì cột Phạm vi để trống; các chip nhóm thông tin vẫn hiện nhưng mờ, viền nét đứt, rê vào (hoặc
-  trên màn cảm ứng, một dòng chữ nhỏ) thấy "Cần quyền Xem". Không cho bấm, không biến mất.
-- Chưa có loại chứng từ nào thì một trạng thái trống nói "Chưa có loại chứng từ"; mục Quản trị vẫn dùng được.
-
-Cách xem **Từng thao tác**: mỗi thao tác là một cột ô tích (Xem, Tạo, Sửa, Xoá ⚠, Gửi duyệt, Huỷ ⚠, Nhân bản, Đổi người
-phụ trách, Xuất ⚠, Nhập ⚠), rồi tới Phạm vi và Nhóm thông tin (cột Nhóm thông tin có ở cả hai cách xem). Cột In chỉ thêm khi có phần in
-([platform.md](platform.md#in)).
-
-- Bấm tên cột thì bật hoặc tắt thao tác đó cho cả cột. Nếu đang chọn vài dòng thì chỉ áp cho các dòng đã chọn.
-- Ô không áp dụng thì để trống, ví dụ danh mục không có Gửi duyệt.
-- Module có thao tác riêng thì có nút "+1 riêng" cạnh tên.
-
-Áp cho cả hai cách xem:
-
-- **Sửa hàng loạt:** theo luật chọn nhiều dòng của bảng chung ([table.md](table.md)): tích chọn thì hàng tiêu đề hiện "N
-  mục đã chọn", menu Thao tác chứa Đặt quyền và Đặt phạm vi. Ô tích ở hàng tiêu đề chọn mọi dòng đang hiện.
-- **Tự giữ đúng quan hệ:** tích thao tác nào thì tự có Xem. Bỏ Xem thì mọi thao tác bị bỏ theo. Nhân bản chỉ bật được khi
-  có Tạo, rê chuột vào ô bị khoá sẽ hiện lý do.
-- **Lưu:** dòng đã sửa mà chưa lưu được tô nền màu cảnh báo. Thanh lưu ở đáy trang đếm số thay đổi, có nút Bỏ thay đổi và Lưu.
-  Đổi sang vai trò khác khi chưa lưu thì hỏi lại. Người khác vừa lưu cùng vai trò thì báo và cho tải lại.
-
-**Tab Người nhận** (khác ma trận: mỗi thay đổi lưu ngay, thông báo có nút Hoàn tác làm thay đổi ngược lại):
-
-- **Người:** thêm, gỡ; mỗi người có dòng "tại đơn vị" (trống là mọi đơn vị) và nút Đổi đơn vị mở hộp chọn đơn vị, gợi ý
-  trước các đơn vị người đó thuộc, làm trưởng hay phó. Vai trò chưa có dòng nào ở phạm vi Cùng đơn vị thì hộp nói rõ ghi
-  đơn vị chưa có tác dụng. Gỡ rồi Hoàn tác thì gán lại đúng các đơn vị cũ. Vai trò toàn quyền không ghi đơn vị;
-- **Đơn vị:** gán cho mọi thành viên của đơn vị và đơn vị cấp dưới;
-- **Theo vị trí:** hai công tắc Mọi trưởng đơn vị, Mọi phó đơn vị;
-- **Mọi người đã đăng nhập:** một công tắc, luôn hiện bật hay tắt, kèm số tài khoản đang bật. Chỉ quản trị hệ thống đổi
-  được; người khác thấy câu "Chỉ quản trị hệ thống đổi được", còn vai trò do hệ thống quản lý thì thấy câu nói vậy;
-- **Ai thực sự nhận:** bảng Người, Cách nhận (Trực tiếp, Trực tiếp tại Phòng A, Qua đơn vị Phòng 1, Là trưởng Phòng 2,
-  Là phó Phòng 2, Mọi người), mỗi người một dòng dù nhận nhiều đường; có ô tìm và phân trang phía server.
-- Vai trò toàn quyền: chỉ người giữ toàn quyền hệ thống thấy nút thêm và gỡ; người khác thấy câu giải thích, không phải
-  câu thiếu quyền.
-
-**Tab Lịch sử quyền:** bảng Lịch sử quyền chung, lọc sẵn theo vai trò này, dạng cũ → mới (mục 7).
-
-### Tab Lịch sử quyền
-
-Xem mục 7. Một component bảng duy nhất, tên "Lịch sử quyền" ở cả ba nơi: tab này, tab của từng vai trò và phần thay đổi
-quyền trong Lịch sử của hồ sơ người dùng.
+Xem mục 7. Một component bảng duy nhất, tên "Lịch sử quyền" ở mọi nơi: mục Lịch sử chung của trang Vai trò, tab Lịch sử
+của từng vai trò và phần thay đổi quyền trong Lịch sử của hồ sơ người dùng.
 
 ### Quy tắc trình bày
 

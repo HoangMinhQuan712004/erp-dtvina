@@ -3,7 +3,8 @@
 Trạng thái: chủ dự án đồng ý ngày 2026-11-23 ("làm đi"), đang làm. Tài liệu này thay các phần giao diện tương ứng ở
 [permissions.md](permissions.md) (mục 4, 8), [organization.md](organization.md) (mục Giao diện) và
 [assignment.md](assignment.md) (mục Giao diện, phần Tổ chức và Quy trình). Chỗ nào hai bên khác nhau thì theo tài liệu
-này; khi làm xong, các tài liệu kia được sửa cho khớp.
+này; khi làm xong, các tài liệu kia được sửa cho khớp. Giao diện trang Vai trò và khuôn danh sách và chi tiết dùng chung
+đã chuyển sang [roles-page-ui.md](roles-page-ui.md) (chốt 2026-11-24); mục Vai trò dưới đây chỉ còn tóm tắt.
 
 ## Vì sao làm lại
 
@@ -119,27 +120,18 @@ quyền lạ "Người dùng: gán vai trò" để mở nó); ô Trưởng, Phó
 
 ### Vai trò
 
-- Tab của trang: **Vai trò**, **Lịch sử quyền**. Tab So sánh đã bỏ theo lệnh chủ dự án ngày 2026-11-23.
-- **Danh sách vai trò** bên trái: tên, màu, số người nhận (đếm người). Bộ lọc "Số người nhận" lọc theo đúng số đó.
-- **Đầu vai trò**: tên, mô tả, mã, số người nhận, menu Sửa thông tin, Nhân bản, Xoá. Vai trò toàn quyền có nhãn
-  "Toàn quyền hệ thống" và một câu: bỏ qua mọi kiểm tra quyền, chỉ quản trị hệ thống gán được.
-- **Tab Quyền** (ma trận):
-  - cột đầu ghi **Loại chứng từ** ở bảng chứng từ, **Danh mục** ở bảng danh mục; ô tìm ghi "Tìm loại";
-  - cột **Nhóm thông tin** (thay "Được xem thêm") có ở cả hai cách xem Gọn và Từng thao tác;
-  - chưa có Xem thì chip nhóm hiện mờ, rê vào thấy "Cần quyền Xem", không biến mất;
-  - giữ nháp, thanh lưu, báo xung đột như hiện nay;
-  - chưa có loại chứng từ nào thì một trạng thái trống nói rõ "Chưa có loại chứng từ; quyền theo loại sẽ hiện ở đây khi
-    có", và mục Quản trị vẫn dùng được.
-- **Tab Người nhận**, lưu ngay, có Hoàn tác:
-  - **Người**: thêm, gỡ; mỗi người có ô "tại đơn vị" (mặc định trống là mọi đơn vị);
-  - **Đơn vị**: thêm, gỡ (mọi thành viên của đơn vị và đơn vị con);
-  - **Theo vị trí**: hai công tắc Mọi trưởng đơn vị, Mọi phó đơn vị;
-  - **Mọi người đã đăng nhập**: xem mục 2 của Mô hình;
-  - bảng **Ai thực sự nhận**: Người, Cách nhận (Trực tiếp, Trực tiếp tại Phòng A, Qua đơn vị Phòng 1, Là trưởng Phòng 2,
-    Là phó Phòng 2, Mọi người), mỗi người một dòng dù nhận nhiều đường; số dòng là số người nhận.
-  - Vai trò toàn quyền: chỉ người giữ toàn quyền hệ thống thấy nút thêm; người khác thấy câu giải thích, không phải câu
-    thiếu quyền.
-- **Tab Lịch sử quyền**: bảng Lịch sử quyền chung, lọc sẵn theo vai trò.
+Giao diện trang Vai trò theo [roles-page-ui.md](roles-page-ui.md), chốt ngày 2026-11-24; tài liệu đó thay phần ghi ở
+đây trước đó. Những điểm thuộc mô hình vẫn giữ như mục Mô hình và Chỗ sửa của từng quan hệ:
+
+- danh sách vai trò bên trái với số người nhận (đếm người); chân danh sách có **Theo module** (một module, mọi vai trò)
+  và **Lịch sử chung**; không còn hàng tab trang, tab So sánh đã bỏ theo lệnh chủ dự án ngày 2026-11-23;
+- tab **Quyền**: ma trận hai dạng Lưới và Tổng quan, cùng một giao diện cho xem và sửa, giữ nháp rồi Lưu, báo xung đột;
+- tab **Người nhận**, lưu ngay có Hoàn tác: một bảng mọi người thật sự nhận (mỗi người một dòng dù nhận nhiều đường, kèm
+  nhãn cách nhận), hàng Cấp cho nhóm (đơn vị, Mọi trưởng, Mọi phó, Mọi người đã đăng nhập), hộp Thêm người nhận có ô
+  "tại đơn vị" trong cùng một lần lưu; gỡ rồi Hoàn tác thì gán lại đúng các đơn vị cũ;
+- tab **Lịch sử**: bảng Lịch sử quyền chung, lọc sẵn theo vai trò;
+- vai trò toàn quyền không có tab Quyền; chỉ người giữ toàn quyền hệ thống thấy nút thêm và gỡ, người khác thấy câu giải
+  thích, không phải câu thiếu quyền.
 
 ### Tổ chức
 
@@ -166,7 +158,7 @@ việc. Nơi nhận theo trường hoặc theo đơn vị của chứng từ th�
 
 ### Lịch sử quyền
 
-Một component bảng duy nhất, tên "Lịch sử quyền" ở mọi nơi: tab chung của trang Vai trò, tab của từng vai trò (lọc theo
+Một component bảng duy nhất, tên "Lịch sử quyền" ở mọi nơi: mục Lịch sử chung của trang Vai trò, tab của từng vai trò (lọc theo
 vai trò), phần thay đổi quyền trong Lịch sử của hồ sơ (lọc theo người).
 
 ### Quyền theo trang

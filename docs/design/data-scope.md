@@ -28,7 +28,7 @@ Vai trò: Vai trò 2
 └───────────────┴──────────────────────────────┴────────────────────────┴──────────────────┘
 ```
 
-Phác thảo để giải thích ba thứ cần đặt; giao diện đã chốt ở [permissions.md](permissions.md#4-giao-diện-phân-quyền).
+Phác thảo để giải thích ba thứ cần đặt; giao diện đã chốt ở [roles-page-ui.md](roles-page-ui.md#6-ma-trận-quyền-tab-quyền).
 
 1. **Được làm gì:** tích các thao tác Xem, Tạo, Sửa, Huỷ…
 2. **Thấy những cái nào:** chọn **một** phạm vi, xem bảng dưới.
@@ -119,7 +119,7 @@ Quyền được làm gì vẫn do các thao tác đã tích quyết định. Ph
   - báo cáo và số tổng;
   - xuất Excel, API; bản in khi có phần in.
 - Mỗi nhóm có ba mức cho từng vai trò: **Ẩn** (mặc định), **Xem**, **Xem và sửa**. Ví dụ muốn sửa một trường trong
-  nhóm N1 thì nhóm N1 phải ở mức Xem và sửa. Trang Vai trò đặt mức này ngay trên nút của nhóm ([permissions.md](permissions.md#4-giao-diện-phân-quyền)).
+  nhóm N1 thì nhóm N1 phải ở mức Xem và sửa. Trang Vai trò đặt mức này ngay trên nút của nhóm ([roles-page-ui.md](roles-page-ui.md#6-ma-trận-quyền-tab-quyền)).
 - Nên thiết kế chứng từ sau chép sẵn những gì bộ phận sau cần. Ví dụ B chép sẵn từ A những trường người lập B cần,
   để họ ít phải mở A.
 
