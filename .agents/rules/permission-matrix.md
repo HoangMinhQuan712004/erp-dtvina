@@ -62,17 +62,21 @@ revision. The matrix only shows and edits it.
 ## Performance
 
 50 modules × 11 columns (422 cells), development build on the real site, from the click to the second frame after it
-(`tests/playwright/permission-matrix.test.ts`, the last test, 2026-11-24):
+(`tests/playwright/permission-matrix.test.ts`, the last test, 2026-11-24; runs differ by about 20% with the box's load):
 
-| CPU | tick median / max | search median / max | layout switch median / max |
-| --- | ----------------- | ------------------- | -------------------------- |
-| x1  | 80 / 173 ms       | 322 / 424 ms        | 245 / 409 ms               |
-| x4  | 271 / 693 ms      | 3737 / 5125 ms      | 1552 / 1835 ms             |
+| CPU | tick median / max | search median / max | open a module median / max | layout switch median / max |
+| --- | ----------------- | ------------------- | -------------------------- | -------------------------- |
+| x1  | 77 / 205 ms       | 383 / 467 ms        | 101 / 145 ms               | 283 / 422 ms               |
+| x4  | 312 / 878 ms      | 3767 / 5550 ms      | 142 / 368 ms               | 1350 / 1689 ms             |
 
 Before the memo work, a tick took 230 ms at x1. A profile of a search puts most of its time in `jsxDEV` (debug
-element creation, development build only). The test asserts the x1 tick median below 100 ms. Keep these rules, or a
-tick re-renders every row again:
+element creation, development build only) for the rows it mounts. The test asserts the x1 tick median below 100 ms, and
+`tests/client/permission-matrix-renders.test.tsx` counts row renders when the address changes (38 with an unstable `go`,
+at most 4 now). Keep these rules, or every row renders again:
 
+- The page's `go` (`permissions/index.tsx`) reads `setParams` through a ref and never changes: react-router makes a new
+  `setSearchParams` on each search change, and `go` → `safeGo` → `open` → `handlers` would change with it each time
+  `q`, `m` or a filter is written.
 - `ModuleRow` is memoized. Every prop it gets must be stable across a tick: `handlers` is one memo, `firstOfGroup` and
   `groups` are memoized in `Grid`, and its access is `draft[key]`, so only the changed module's row gets a new object.
 - `GroupRow` (subsystem, Mọi chứng từ, Mọi danh mục) and `ColumnHeader` compare a draft-derived `signature` and the

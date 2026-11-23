@@ -299,6 +299,35 @@ test('stays smooth on 50 modules: tick, search and layout switch', async ({
           return times;
         },
       );
+      const opens: number[] = await page.evaluate(
+        // Opening a module writes `m` to the address: the rows must not all render again for it.
+        async () => {
+          const wait = () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            );
+          const names = [
+            ...document.querySelectorAll<HTMLButtonElement>(
+              '[data-matrix-scroll] tbody th button[title]',
+            ),
+          ];
+          const times: number[] = [];
+          for (let index = 0; index < 6; index += 1) {
+            const before = window.location.search;
+            const start = performance.now();
+            names[(index * 7 + 3) % names.length]!.click();
+            for (let frame = 0; frame < 120; frame += 1) {
+              await wait();
+              if (window.location.search !== before) break;
+            }
+            await wait();
+            times.push(performance.now() - start);
+          }
+          return times;
+        },
+      );
       await page.getByRole('button', { name: EXIT }).click();
       const switches: number[] = [];
       for (let round = 0; round < 3; round += 1)
@@ -331,6 +360,7 @@ test('stays smooth on 50 modules: tick, search and layout switch', async ({
         cells,
         tick: summary(ticks),
         search: summary(searches),
+        openModule: summary(opens),
         layoutSwitch: summary(switches),
       };
     }
