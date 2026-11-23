@@ -151,6 +151,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/process.md](.agents/rules/process.md)                             | Declaring a type's process, execution parts, parameters, follow-up actions, steps or progress, and the approval seam |
 | [.agents/rules/approval.md](.agents/rules/approval.md)                           | Approval flows, runs, tasks, delegation, approval APIs, notices, the sweep, approval screens and their components    |
 | [.agents/rules/users-permissions.md](.agents/rules/users-permissions.md)         | Deleting, disabling, searching or inviting accounts, account guards, role keys, bulk role changes, the trail         |
+| [.agents/rules/permission-matrix.md](.agents/rules/permission-matrix.md)         | A role's Quyền tab, Lưới/Tổng quan, "Theo module", the moduleAccess API, matrix editing, history and performance     |
 | [.agents/rules/record-page.md](.agents/rules/record-page.md)                     | Building a record's page, its tabs, side blocks, comments, activity, attachments, or the page bundle endpoint        |
 | [.agents/rules/import-export.md](.agents/rules/import-export.md)                 | Excel export of a list or the audit trail, the import template, imports, previews, undo, Excel history, settings     |
 | [.agents/rules/files.md](.agents/rules/files.md)                                 | Any endpoint that receives or sends a stored file, upload limits, Range/304, a proxy sending files (Caddy)           |
