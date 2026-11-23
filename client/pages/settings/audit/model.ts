@@ -187,6 +187,7 @@ export const AUDIT_ACTIONS = {
     'org.memberAdd',
     'org.memberRemove',
     'org.primarySet',
+    'org.memberTransfer',
     // Phase 10 (docs/design/assignment.md): a unit's "Nhận việc".
     'org.intake',
   ],

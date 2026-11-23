@@ -349,6 +349,7 @@ const enUS = {
         memberAdd: 'Add members',
         memberRemove: 'Remove member',
         primarySet: 'Set primary unit',
+        memberTransfer: 'Move members to another unit',
         intake: 'Change how a unit takes work',
       },
       permission: {
@@ -954,6 +955,8 @@ const enUS = {
       PRIMARY_NOT_UNIQUE: 'Mark only one unit as primary.',
       UNIT_IN_USE:
         'This unit was used, so it can only be archived, not deleted.',
+      TRANSFER_TARGET_INVALID:
+        'The chosen unit cannot take these people: it does not exist, is archived or is this unit.',
     },
     permissions: {
       section: 'Organization',

@@ -418,4 +418,45 @@ describe('list and detail pattern', () => {
     );
     expect(screen.getAllByRole('tab')).toHaveLength(5);
   });
+
+  it('a drawer outside a ListDetail follows the screen: a bottom sheet on a phone, a pane on a wide screen', async () => {
+    function Lone(): ReactElement {
+      const [open, setOpen] = useState(false);
+      return (
+        <div className='flex'>
+          <button type='button' onClick={() => setOpen(true)}>
+            Open module
+          </button>
+          <DetailDrawer
+            open={open}
+            title='Module A'
+            onClose={() => setOpen(false)}
+          >
+            Module detail
+          </DetailDrawer>
+        </div>
+      );
+    }
+    screenWidth(390);
+    const user = userEvent.setup();
+    const { unmount } = await renderWithApp(<Lone />, {
+      namespace,
+      namespaces,
+    });
+    await user.click(screen.getByRole('button', { name: 'Open module' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Module A' }),
+    ).toHaveTextContent('Module detail');
+    expect(
+      screen.queryByRole('complementary', { name: 'Module A' }),
+    ).not.toBeInTheDocument();
+    unmount();
+
+    screenWidth(1440);
+    await renderWithApp(<Lone />, { namespace, namespaces });
+    await user.click(screen.getByRole('button', { name: 'Open module' }));
+    expect(
+      screen.getByRole('complementary', { name: 'Module A' }),
+    ).toBeVisible();
+  });
 });

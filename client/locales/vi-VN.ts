@@ -350,6 +350,7 @@ const viVN: AppResource = {
         memberAdd: 'Thêm thành viên',
         memberRemove: 'Bỏ thành viên',
         primarySet: 'Đặt đơn vị chính',
+        memberTransfer: 'Chuyển thành viên sang đơn vị khác',
         intake: 'Đổi cách nhận việc của đơn vị',
       },
       permission: {
@@ -955,6 +956,8 @@ const viVN: AppResource = {
       PRIMARY_NOT_UNIQUE: 'Chỉ đánh dấu một đơn vị chính.',
       UNIT_IN_USE:
         'Đơn vị này đã được dùng nên chỉ lưu trữ được, không xoá được.',
+      TRANSFER_TARGET_INVALID:
+        'Không chuyển được tới đơn vị đã chọn: đơn vị không còn, đã lưu trữ hoặc chính là đơn vị này.',
     },
     permissions: {
       section: 'Tổ chức',

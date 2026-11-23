@@ -43,14 +43,25 @@ export interface ListDetailState {
   readonly closeList: () => void;
 }
 
-export const ListDetailContext = createContext<ListDetailState>({
-  width: 'wide',
-  listInline: true,
-  openList: () => {},
-  closeList: () => {},
-});
+/** The state a `ListDetail` provides; null outside one. */
+export const ListDetailContext = createContext<ListDetailState | null>(null);
 
-/** The state of the enclosing `ListDetail`; outside one, a wide screen with the list inline. */
+const nothing = () => {};
+
+/**
+ * The state of the enclosing `ListDetail`. Outside one (a `DetailDrawer` in a page of its own, such as the profile's
+ * Quyền tab) the width still follows the screen, so a phone gets a bottom sheet rather than a 352px pane; there is no
+ * list there, so it reads as inline and opening or closing it does nothing.
+ */
 export function useListDetail(): ListDetailState {
-  return useContext(ListDetailContext);
+  const context = useContext(ListDetailContext);
+  const width = useListDetailWidth();
+  return (
+    context ?? {
+      width,
+      listInline: true,
+      openList: nothing,
+      closeList: nothing,
+    }
+  );
 }

@@ -337,6 +337,7 @@ const zhCN: AppResource = {
         memberAdd: '添加成员',
         memberRemove: '移除成员',
         primarySet: '设置主部门',
+        memberTransfer: '将成员转到其他单位',
         intake: '更改部门接收方式',
       },
       permission: {
@@ -918,6 +919,8 @@ const zhCN: AppResource = {
       MOVE_TARGET_INVALID: '不能把部门移到自身之内或自身旁边。',
       PRIMARY_NOT_UNIQUE: '只能标记一个主部门。',
       UNIT_IN_USE: '此部门已被使用，只能归档，不能删除。',
+      TRANSFER_TARGET_INVALID:
+        '无法转到所选单位：该单位不存在、已归档或就是本单位。',
     },
     permissions: {
       section: '组织',
