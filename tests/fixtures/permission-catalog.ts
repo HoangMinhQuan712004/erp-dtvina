@@ -5,7 +5,7 @@
  * document type yet, so the matrix must work from whatever the server sends; this is the "big" end of that range.
  * Titles are plain text: the matrix translates a title with itself as the default.
  */
-import type { AdminItem } from '../../client/pages/settings/permissions/data.js';
+import type { AdminItem } from '../../client/pages/settings/permissions/admin-item.js';
 import type {
   Catalog,
   CatalogType,

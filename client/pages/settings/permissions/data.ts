@@ -1,13 +1,11 @@
-import type {
-  AuthorizationOptionsResponse,
-  LocalizedText,
-} from '@nocobase/app-plugin-authorization/client';
+import type { AuthorizationOptionsResponse } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useMemo } from 'react';
 
 import { IDENTITY_TONES, toneOf, type IdentityTone } from '#components/tone';
 
 import { useRolePermission, useSettingsData } from '../hooks.js';
+import type { AdminItem } from './admin-item.js';
 import type {
   AssignmentVia,
   Catalog,
@@ -16,6 +14,8 @@ import type {
   RoleSummary,
   Title,
 } from './model.js';
+
+export type { AdminItem } from './admin-item.js';
 
 export const ROLES_PATH = 'erp/permissions/roles';
 export const rolePath = (key: string) =>
@@ -78,19 +78,6 @@ export function useViaLabel() {
       ? t(`permissionAdmin.via.${via.kind}At`, { units })
       : t(`permissionAdmin.via.${via.kind}`);
   };
-}
-
-export interface AdminItem {
-  readonly section: LocalizedText;
-  readonly resource: { readonly type: string; readonly id: string };
-  readonly title: LocalizedText;
-  readonly description?: LocalizedText;
-  readonly actions: readonly {
-    name: string;
-    title: LocalizedText;
-    /** Marked in the matrix (UX review F18): only the user accounts item says which actions are high risk. */
-    highRisk?: boolean;
-  }[];
 }
 
 /**
