@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, Pencil, TriangleAlert } from 'lucide-react';
 import {
   memo,
   useCallback,
+  useMemo,
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
@@ -111,14 +112,23 @@ export function Grid({
 }: GridProps): ReactElement {
   const { t } = useTranslation();
   const allVisible = sections.flatMap((section) => section.visible);
-  const groups = GROUP_ORDER.map((group) => ({
-    group,
-    count: columns.filter((column) => column.group === group).length,
-  })).filter((item) => item.count);
-  const firstOfGroup = new Set(
-    groups.map(
-      (item) => columns.find((column) => column.group === item.group)!.key,
-    ),
+  // Kept between renders: the memoized rows take it, and a new set each time would re-render every row on a tick.
+  const groups = useMemo(
+    () =>
+      GROUP_ORDER.map((group) => ({
+        group,
+        count: columns.filter((column) => column.group === group).length,
+      })).filter((item) => item.count),
+    [columns],
+  );
+  const firstOfGroup = useMemo(
+    () =>
+      new Set(
+        groups.map(
+          (item) => columns.find((column) => column.group === item.group)!.key,
+        ),
+      ),
+    [groups, columns],
   );
   const anyCollapsed = sections.some((section) => collapsed.has(section.key));
 

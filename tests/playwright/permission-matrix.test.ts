@@ -1,0 +1,301 @@
+/// <reference lib="dom" />
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test';
+
+import { BIG_CATALOG, bigMatrix } from '../fixtures/permission-catalog.js';
+
+// The Quyền tab of a role (docs/design/roles-page-ui.md, mục 6) against the running application, at 1440, 1024, 768
+// (touch) and 390px: the layout switch, the grid's touch cells, the page inside the viewport. Nothing is saved: editing
+// is entered and left with Thoát. The last test swaps the catalog and the role for the 50-module fake catalog in the
+// browser only (the server is not touched) and measures a tick, a search and a layout switch.
+// Run with APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… [SCREENSHOTS=dir]
+//   pnpm exec playwright test tests/playwright/permission-matrix.test.ts
+const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
+const email = process.env.E2E_EMAIL;
+const password = process.env.E2E_PASSWORD;
+const screenshots = process.env.SCREENSHOTS;
+test.skip(
+  !applicationUrl || !email || !password,
+  'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.',
+);
+
+const GRID = /^(Lưới|Grid|网格)$/u;
+const OVERVIEW = /^(Tổng quan|Overview|概览)$/u;
+const EDIT = /^(Sửa quyền|Edit permissions|编辑权限)$/u;
+const EXIT = /^(Thoát|Exit|退出|Bỏ thay đổi|Discard changes|放弃修改)$/u;
+
+async function open(
+  browser: Browser,
+  width: number,
+): Promise<{ context: BrowserContext; page: Page }> {
+  const touch = width <= 768;
+  const context = await browser.newContext({
+    viewport: { width, height: width < 768 ? 844 : 900 },
+    hasTouch: touch,
+    isMobile: width < 768,
+  });
+  const response = await context.request.post(
+    `${applicationUrl}/api/auth/sign-in/email`,
+    {
+      data: { email, password },
+      headers: { origin: new URL(applicationUrl!).origin },
+    },
+  );
+  expect(response.status()).toBe(200);
+  const page = await context.newPage();
+  return { context, page };
+}
+
+const fitsTheViewport = (page: Page) =>
+  page
+    .locator('html')
+    .evaluate(
+      (element) =>
+        (element as unknown as { scrollWidth: number }).scrollWidth <=
+        (element as unknown as { clientWidth: number }).clientWidth,
+    );
+
+const tab = (page: Page) => page.locator('[data-permission-layout]');
+
+async function gotoPermissions(page: Page) {
+  await page.goto(`${applicationUrl}/settings/permissions`);
+  await expect(tab(page)).toBeVisible({ timeout: 30_000 });
+}
+
+for (const width of [1440, 1024, 768, 390]) {
+  test(`shows the Quyền tab at ${width}px`, async ({ browser }) => {
+    const { context, page } = await open(browser, width);
+    try {
+      await gotoPermissions(page);
+      // A device that never chose: Tổng quan.
+      await page.evaluate(() =>
+        window.localStorage.removeItem('erp2.roles.permissionLayout'),
+      );
+      await page.reload();
+      await expect(tab(page)).toHaveAttribute(
+        'data-permission-layout',
+        'overview',
+      );
+      const toGrid = page.getByRole('button', { name: GRID });
+      if (width < 768) {
+        // A phone shows Tổng quan only, with no switch.
+        await expect(toGrid).toHaveCount(0);
+      } else {
+        await toGrid.click();
+        await expect(tab(page)).toHaveAttribute(
+          'data-permission-layout',
+          'grid',
+        );
+        await expect(
+          page.locator('[data-matrix-scroll="grid"] table'),
+        ).toBeVisible();
+        // Remembered on this device.
+        await page.reload();
+        await expect(tab(page)).toHaveAttribute(
+          'data-permission-layout',
+          'grid',
+        );
+        const edit = page.getByRole('button', { name: EDIT });
+        if (await edit.isEnabled()) {
+          await edit.click();
+          const cell = page.locator('[data-cell]').first();
+          if (await cell.count()) {
+            const box = await cell.boundingBox();
+            expect(box!.width).toBeGreaterThanOrEqual(40);
+            expect(box!.height).toBeGreaterThanOrEqual(40);
+          }
+          expect(await fitsTheViewport(page)).toBe(true);
+          if (screenshots)
+            await page.screenshot({
+              path: `${screenshots}/matrix-grid-edit-${width}.png`,
+            });
+          await page.getByRole('button', { name: EXIT }).click();
+        }
+        if (screenshots)
+          await page.screenshot({
+            path: `${screenshots}/matrix-grid-${width}.png`,
+          });
+        await page.getByRole('button', { name: OVERVIEW }).click();
+      }
+      expect(await fitsTheViewport(page)).toBe(true);
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/matrix-overview-${width}.png`,
+        });
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+function summary(values: readonly number[]) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)]!;
+  return {
+    median: Math.round(median * 10) / 10,
+    max: Math.round(sorted.at(-1)! * 10) / 10,
+  };
+}
+
+test('stays smooth on 50 modules: tick, search and layout switch', async ({
+  browser,
+}) => {
+  const { context, page } = await open(browser, 1440);
+  try {
+    // The catalog and the role come from the fake 50-module catalog, in this browser only.
+    await page.route(/\/api\/erp\/permissions\/catalog(\?.*)?$/u, (route) =>
+      route.fulfill({ json: { data: BIG_CATALOG } }),
+    );
+    await page.route(
+      /\/api\/erp\/permissions\/roles\/([^/?]+)(\?.*)?$/u,
+      async (route) => {
+        if (route.request().method() !== 'GET') return route.abort();
+        const response = await route.fetch();
+        const body = (await response.json()) as {
+          data: { unrestricted: boolean };
+        };
+        return route.fulfill({
+          json: {
+            data: {
+              ...body.data,
+              unrestricted: false,
+              editable: true,
+              matrix: bigMatrix(),
+            },
+          },
+        });
+      },
+    );
+    await page.addInitScript(() => {
+      try {
+        window.localStorage.setItem('erp2.roles.permissionLayout', 'grid');
+      } catch {
+        // The test switches by hand below if storage is blocked.
+      }
+    });
+    await page.goto(`${applicationUrl}/settings/permissions?granted=0`);
+    await expect(tab(page)).toHaveAttribute('data-permission-layout', 'grid', {
+      timeout: 30_000,
+    });
+    // A role the viewer may edit is needed; the first one usually is.
+    const edit = page.getByRole('button', { name: EDIT });
+    await expect(edit).toBeEnabled();
+    const results: Record<string, unknown> = {};
+    const cdp = await context.newCDPSession(page);
+    for (const rate of [1, 4]) {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+      await edit.click();
+      const cells = await page.locator('[data-cell]:not([disabled])').count();
+      expect(cells).toBeGreaterThan(300);
+      const ticks: number[] = await page.evaluate(
+        // Milliseconds from the action to the second animation frame after it: the frame that shows the result.
+        async () => {
+          const wait = () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            );
+          const list = [
+            ...document.querySelectorAll<HTMLButtonElement>(
+              '[data-cell]:not([disabled])',
+            ),
+          ];
+          const times: number[] = [];
+          for (let index = 0; index < 20; index += 1) {
+            const cell = list[(index * 37) % list.length]!;
+            const start = performance.now();
+            cell.click();
+            await wait();
+            times.push(performance.now() - start);
+          }
+          return times;
+        },
+      );
+      const searches: number[] = await page.evaluate(
+        // Milliseconds from the action to the second animation frame after it: the frame that shows the result.
+        async () => {
+          const wait = () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            );
+          const input = document.querySelector<HTMLInputElement>(
+            '[data-slot="tab-toolbar"] input',
+          )!;
+          const setter = Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            'value',
+          )!.set!;
+          const times: number[] = [];
+          for (const text of ['order', '', 'pay', '', 'item', '']) {
+            const before = document.querySelectorAll('tbody tr').length;
+            const start = performance.now();
+            setter.call(input, text);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            // The rows follow the search through a deferred value: wait until they change.
+            for (let frame = 0; frame < 120; frame += 1) {
+              await wait();
+              if (document.querySelectorAll('tbody tr').length !== before)
+                break;
+            }
+            times.push(performance.now() - start);
+          }
+          return times;
+        },
+      );
+      await page.getByRole('button', { name: EXIT }).click();
+      const switches: number[] = [];
+      for (let round = 0; round < 3; round += 1)
+        for (const [name, layout] of [
+          [OVERVIEW, 'overview'],
+          [GRID, 'grid'],
+        ] as const) {
+          const button = page.getByRole('button', { name });
+          const elapsed = await button.evaluate(async (element, target) => {
+            const wait = () =>
+              new Promise<void>((resolve) =>
+                requestAnimationFrame(() =>
+                  requestAnimationFrame(() => resolve()),
+                ),
+              );
+            const start = performance.now();
+            (element as HTMLButtonElement).click();
+            while (
+              document
+                .querySelector('[data-permission-layout]')
+                ?.getAttribute('data-permission-layout') !== target
+            )
+              await wait();
+            await wait();
+            return performance.now() - start;
+          }, layout);
+          switches.push(elapsed);
+        }
+      results[`cpu x${rate}`] = {
+        cells,
+        tick: summary(ticks),
+        search: summary(searches),
+        layoutSwitch: summary(switches),
+      };
+    }
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    test.info().annotations.push({
+      type: 'performance',
+      description: JSON.stringify(results),
+    });
+    console.log(`PERF ${JSON.stringify(results)}`);
+    // A tick paints within a frame budget a person does not notice (100ms, RAIL) even on a 4x slower CPU.
+    expect(
+      (results['cpu x4'] as { tick: { median: number } }).tick.median,
+    ).toBeLessThan(100);
+  } finally {
+    await context.close();
+  }
+});
