@@ -66,7 +66,7 @@ let calls: ApiCall[] = [];
  * The list "q=p" sorted by name, 20 a page: page 1 holds `first` (p01…p20), page 2 holds p21. Every profile is the
  * person of its id.
  */
-async function render(route: string) {
+async function render(route: string, { unrestricted = true } = {}) {
   calls = [];
   const page = (n: number) =>
     n === 1
@@ -91,7 +91,7 @@ async function render(route: string) {
       fetch: answerApi((call) => {
         calls.push(call);
         if (call.path === 'authorization/permissions')
-          return { data: { unrestricted: true, permissions: [] } };
+          return { data: { unrestricted, permissions: [] } };
         const path = call.path;
         const query = call.query ?? {};
         if (path === 'erp/users' && query.q === 'p')
@@ -204,4 +204,37 @@ it('has no Previous and Next for a person who is not on the list page, as when o
   expect(
     within(profile).getByRole('button', { name: 'Back to the list' }),
   ).toBeInTheDocument();
+});
+
+const policyCalls = () =>
+  calls.filter((call) => call.path === 'erp/users/passwordPolicy').length;
+
+it('makes no password policy request for a viewer without reset-password', async () => {
+  // Without reset-password: no menu item, and no request the server would refuse with a 403.
+  await render('/settings/users/p99?userTab=account', { unrestricted: false });
+  await screen.findByRole('region', { name: 'Person p99' }, LOAD);
+  await waitFor(() =>
+    expect(calls.some((call) => call.path === 'users/p99')).toBe(true),
+  );
+  expect(policyCalls()).toBe(0);
+});
+
+it('asks for the password policy once the dialog opens, not before', async () => {
+  const user = userEvent.setup();
+  await render('/settings/users/p99?userTab=account');
+  const profile = await screen.findByRole(
+    'region',
+    { name: 'Person p99' },
+    LOAD,
+  );
+  const menu = await within(profile).findByRole('button', {
+    name: 'Actions for Person p99',
+  });
+  expect(policyCalls()).toBe(0);
+  await user.click(menu);
+  await user.click(
+    await screen.findByRole('menuitem', { name: 'Reset password' }),
+  );
+  await screen.findByRole('dialog', LOAD);
+  await waitFor(() => expect(policyCalls()).toBe(1));
 });

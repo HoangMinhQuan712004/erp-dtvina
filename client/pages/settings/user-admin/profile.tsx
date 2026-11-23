@@ -527,11 +527,15 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
             }}
             onConfirm={() => void run()}
           />
-          <ResetPasswordDialog
-            user={user}
-            open={resetting}
-            onClose={() => setResetting(false)}
-          />
+          {/* Mounted only while open and allowed: the dialog reads the password policy, which a viewer without
+              reset-password is refused (a 403 on every profile otherwise). */}
+          {canReset && resetting ? (
+            <ResetPasswordDialog
+              user={user}
+              open
+              onClose={() => setResetting(false)}
+            />
+          ) : null}
           <DeleteUsersDialog
             people={
               deleting
