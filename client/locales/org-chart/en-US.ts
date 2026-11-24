@@ -118,6 +118,8 @@ const orgChart = {
     change: 'Change intake',
     dialogTitle: 'Change how work is taken',
     setInMembers: 'Dispatchers are set in the Members tab.',
+    left: 'Left the unit',
+    dropLeft: 'Remove {{name}}, who left the unit',
     nobodyPicked: 'Nobody picked yet.',
     autoTo: 'Shared {{rule}} among',
     process: 'Process',

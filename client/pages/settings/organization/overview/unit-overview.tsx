@@ -457,12 +457,12 @@ function Children({
         {items.slice(0, CHILDREN_SHOWN).map((item) => (
           <li
             key={item.id}
-            className='grid min-h-9 grid-cols-[minmax(0,1.4fr)_minmax(3rem,1fr)_2.75rem] items-center gap-2.5'
+            className='grid min-h-9 grid-cols-[minmax(0,1.4fr)_minmax(3rem,1fr)_2.75rem] items-center gap-2.5 pointer-coarse:min-h-11'
           >
             <button
               type='button'
               title={item.title}
-              className='flex min-w-0 items-center gap-2 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+              className='flex min-w-0 items-center gap-2 self-stretch rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
               onClick={() => onSelect(item.id)}
             >
               <IconTile icon={Building2Icon} tone={tone} size={24} />

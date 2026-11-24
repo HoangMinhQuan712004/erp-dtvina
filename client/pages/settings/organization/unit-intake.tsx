@@ -7,6 +7,7 @@ import {
   InboxIcon,
   RotateCcwIcon,
   WorkflowIcon,
+  XIcon,
 } from 'lucide-react';
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -270,7 +271,14 @@ function IntakePeople({
         </span>
         {intake.autoAssignees.length ? (
           <ol className='flex flex-wrap items-center gap-x-4 gap-y-2'>
-            {intake.autoAssignees.map((who) => person(who))}
+            {intake.autoAssignees.map((who) =>
+              person(
+                who,
+                isMember(intake, who.id) ? null : (
+                  <ToneChip tone='slate'>{t('orgChart.intake.left')}</ToneChip>
+                ),
+              ),
+            )}
           </ol>
         ) : (
           <p className='text-sm text-muted-foreground'>
@@ -473,7 +481,11 @@ function IntakeDialog({
           assigneeId: mode === 'direct' ? (assignee?.id ?? null) : null,
           autoMode: mode === 'auto' ? autoMode : null,
           dispatcherIds: extra.map((person) => person.id),
-          autoAssigneeIds: mode === 'auto' ? [...auto] : [],
+          // Only members: someone who left the unit since is refused by the server (INTAKE_INVALID).
+          autoAssigneeIds:
+            mode === 'auto'
+              ? auto.filter((user) => isMember(intake, user))
+              : [],
         },
       });
       toaster.show({ type: 'success', title: t('assignment.intake.saved') });
@@ -640,6 +652,44 @@ function IntakeDialog({
                         const picked = auto.includes(user);
                         const at = auto.indexOf(user);
                         const name = memberName(user);
+                        // Picked once, since moved out of the unit: said so, with a button to drop them.
+                        if (!isMember(intake, user))
+                          return (
+                            <li
+                              key={user}
+                              className='flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 md:min-h-9'
+                            >
+                              <PersonAvatar
+                                id={user}
+                                name={name}
+                                size={24}
+                                decorative
+                              />
+                              <span className='min-w-0 text-sm break-words text-muted-foreground'>
+                                {name}
+                              </span>
+                              <ToneChip tone='slate'>
+                                {t('orgChart.intake.left')}
+                              </ToneChip>
+                              <Button
+                                type='button'
+                                variant='ghost'
+                                size='icon'
+                                className='ml-auto pointer-coarse:size-11'
+                                aria-label={t('orgChart.intake.dropLeft', {
+                                  name,
+                                })}
+                                title={t('orgChart.intake.dropLeft', { name })}
+                                onClick={() =>
+                                  setAuto((current) =>
+                                    current.filter((value) => value !== user),
+                                  )
+                                }
+                              >
+                                <XIcon />
+                              </Button>
+                            </li>
+                          );
                         const open =
                           intake.members.find((person) => person.id === user)
                             ?.open ?? 0;
@@ -791,4 +841,9 @@ function Section({
       {children}
     </section>
   );
+}
+
+/** Whether a person is still a member of the unit the intake belongs to. */
+function isMember(intake: UnitIntake, userId: string): boolean {
+  return intake.members.some((person) => person.id === userId);
 }

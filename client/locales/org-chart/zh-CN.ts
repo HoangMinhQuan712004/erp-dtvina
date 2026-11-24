@@ -117,6 +117,8 @@ const orgChart = {
     change: '更改接收方式',
     dialogTitle: '更改工作接收方式',
     setInMembers: '分派人在“成员”标签中设置。',
+    left: '已离开单位',
+    dropLeft: '移除已离开单位的 {{name}}',
     nobodyPicked: '尚未选择接收人。',
     autoTo: '按{{rule}}分给',
     process: '流程',

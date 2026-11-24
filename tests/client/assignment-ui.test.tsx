@@ -360,6 +360,51 @@ describe('unit intake tab', () => {
     );
   });
 
+  it('marks a picked person who left the unit, offers to drop them and never sends them', async () => {
+    const calls: ApiCall[] = [];
+    const user = userEvent.setup();
+    await render(<UnitIntakeTab unit={unit} canUpdate />, (call) => {
+      calls.push(call);
+      return call.method === 'GET'
+        ? {
+            data: intake({
+              mode: 'auto',
+              autoMode: 'roundRobin',
+              autoAssignees: [
+                { id: 'gone', name: 'Gia' },
+                { id: 'gone2', name: 'Giang' },
+                { id: 'y', name: 'Yen' },
+              ],
+            }),
+          }
+        : { data: { ok: true } };
+    });
+    // The tab says so beside the name.
+    const gia = await screen.findByText('Gia');
+    expect(gia.closest('li')).toHaveTextContent('Left the unit');
+    await user.click(screen.getByRole('button', { name: 'Change intake' }));
+    const dialog = await screen.findByRole('dialog');
+    const row = within(dialog).getByText('Gia').closest('li') as HTMLElement;
+    expect(row).toHaveTextContent('Left the unit');
+    expect(within(row).queryByRole('checkbox')).toBeNull();
+    await user.click(
+      within(row).getByRole('button', {
+        name: 'Remove Gia, who left the unit',
+      }),
+    );
+    expect(within(dialog).queryByText('Gia')).toBeNull();
+    // Giang is left in the list but not sent: the server refuses a non-member.
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(calls).toContainEqual(
+        expect.objectContaining({
+          method: 'PUT',
+          json: expect.objectContaining({ autoAssigneeIds: ['y'] }),
+        }),
+      ),
+    );
+  });
+
   it('a reader sees the intake without a way to change it', async () => {
     await render(<UnitIntakeTab unit={unit} canUpdate={false} />, () => ({
       data: intake({ mode: 'pool' }),

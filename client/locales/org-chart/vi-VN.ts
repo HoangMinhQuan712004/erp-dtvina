@@ -118,6 +118,8 @@ const orgChart = {
     change: 'Đổi cách nhận',
     dialogTitle: 'Đổi cách nhận việc',
     setInMembers: 'Người điều phối đặt ở tab Thành viên.',
+    left: 'Đã rời đơn vị',
+    dropLeft: 'Bỏ {{name}}, người đã rời đơn vị',
     nobodyPicked: 'Chưa chọn người nhận.',
     autoTo: 'Chia kiểu {{rule}} cho',
     process: 'Quy trình',
