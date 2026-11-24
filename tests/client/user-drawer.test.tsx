@@ -347,7 +347,7 @@ it('retains the draft on a failed save and keeps one discard guard', async () =>
 });
 
 it('links readers to the profile and hides account actions for read-only users', async () => {
-  await renderUsers('/users', '', false, true, ['read']);
+  const { calls } = await renderUsers('/users', '', false, true, ['read']);
   // Reading is enough for the profile (F5); every account action stays hidden.
   expect(
     await screen.findByRole('link', { name: 'Alice', exact: true }),
@@ -359,6 +359,10 @@ it('links readers to the profile and hides account actions for read-only users',
     expect(
       screen.queryByRole('button', { name, exact: true }),
     ).not.toBeInTheDocument();
+  // The bulk role dialog is not mounted until opened, so a viewer who may not read Vai trò gets no refused request.
+  expect(
+    calls.mock.calls.some(([call]) => call.path === 'erp/permissions/roles'),
+  ).toBe(false);
 });
 
 it('keeps the editor read-only without management permission', async () => {

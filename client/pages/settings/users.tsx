@@ -1086,11 +1086,15 @@ export default function UsersPage(): ReactElement {
         people={dialog?.kind === 'unit' ? dialog.people : undefined}
         onClose={closeDialog}
       />
-      <BulkRoleDialog
-        people={dialog?.kind === 'role' ? dialog.people : undefined}
-        mode={dialog?.kind === 'role' ? dialog.mode : 'add'}
-        onClose={closeDialog}
-      />
+      {/* Mounted only while open: it reads the roles' holders, which a viewer who may not read Vai trò is refused
+          (a 403 on every visit to the list otherwise). */}
+      {dialog?.kind === 'role' ? (
+        <BulkRoleDialog
+          people={dialog.people}
+          mode={dialog.mode}
+          onClose={closeDialog}
+        />
+      ) : null}
       <DeleteUsersDialog
         people={dialog?.kind === 'delete' ? dialog.people : undefined}
         onClose={closeDialog}
