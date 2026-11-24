@@ -26,9 +26,10 @@ import { cn } from 'cn';
  * A resizable right-hand drawer (docs/design/drawer.md, "Co giãn"; .agents/rules/components.md#route-drawer). The
  * drawer's left edge drags; the narrowest is the drawer's own default width (its `className`, measured), the widest is
  * the viewport minus `DRAWER_GUTTER`, so a strip of the page behind always shows. Below `PHONE_WIDTH` the drawer takes
- * the whole width as before and nothing is resizable. Every drawer can also open to the whole content area with the
- * icon button in its top left corner (owner, 2026-11-22; drawer.md "Co giãn" item 9). Both are kept per person and kind
- * of drawer.
+ * the whole width as before and nothing is resizable. Every drawer can also be expanded with the icon button in its top
+ * left corner (owner, 2026-11-22; drawer.md "Co giãn" item 9): it stays a drawer over the dimmed page, full height
+ * over the header too, and only its left edge moves to the right edge of the visible sidebar (owner, 2026-11-24).
+ * Both are kept per person and kind of drawer.
  *
  * shadcn's Resizable is made for panes laid side by side inside a page, not for a modal panel on the viewport's edge,
  * so the handle is a separator of the drawer's own (drawer.md, "Tham chiếu").
@@ -73,7 +74,10 @@ function naturalWidth(popup: HTMLElement): number {
   return width;
 }
 
-/** Where the application's content area is: everything but the navigation and the header. */
+/**
+ * Where the application's content area is: everything but the navigation. Its left is the right edge of the sidebar as
+ * it shows now (open, collapsed to its icons, or closed), where an expanded drawer begins.
+ */
 function contentArea(): DOMRect | undefined {
   const main =
     document.querySelector<HTMLElement>('[data-slot="app-content"]') ??
@@ -84,7 +88,7 @@ function contentArea(): DOMRect | undefined {
 export interface DrawerSize {
   /** Inline sizes for the drawer panel. */
   readonly style: CSSProperties | undefined;
-  /** False on a phone, and while the drawer fills the content area. */
+  /** False on a phone, and while the drawer is expanded. */
   readonly resizable: boolean;
   readonly expanded: boolean;
   readonly expandable: boolean;
@@ -111,7 +115,7 @@ export function useDrawerSize({
   readonly enabled: boolean;
   /** The fixed key its width is kept under; without one the width lasts for this opening. */
   readonly resizeKey?: string;
-  /** False keeps the drawer from opening to the whole content area; every drawer may by default. */
+  /** False keeps the drawer from expanding up to the sidebar; every drawer may by default. */
   readonly expandable?: boolean;
   /** The drawer's own classes, which set its default width: measured again when they change. */
   readonly className?: string;
@@ -178,15 +182,11 @@ export function useDrawerSize({
 
   let style: CSSProperties | undefined;
   if (enabled && !phone) {
+    // Expanded, the drawer keeps its place on the right and its full height over the header; only its left edge moves,
+    // to the right edge of the sidebar as it shows. The sidebar stays visible under the backdrop (owner, 2026-11-24:
+    // the earlier full size, a framed page under the header, was not what they wanted).
     if (expanded && area)
-      style = {
-        top: area.top,
-        left: area.left,
-        width: area.width,
-        height: area.height,
-        maxWidth: 'none',
-        maxHeight: 'none',
-      };
+      style = { left: Math.max(0, area.left), width: 'auto', maxWidth: 'none' };
     else if (width > minWidth && minWidth > 0) style = { maxWidth: width };
   }
   return {
@@ -320,8 +320,8 @@ export function DrawerResizeHandle({
 }
 
 /**
- * "Expand to full size" and "Collapse" in the drawer's top left corner (owner, 2026-11-22): an icon of two arrows
- * pointing out, then in. Clear of the resize edge and of the title, 44px under a finger; not on a phone, where the
+ * "Expand" and "Collapse" in the drawer's top left corner (owner, 2026-11-22): an icon of two arrows pointing out, then
+ * in. Expanded, the drawer reaches the sidebar's right edge; Collapse returns it to the width it had. Clear of the resize edge and of the title, 44px under a finger; not on a phone, where the
  * drawer is already the whole screen.
  */
 export function DrawerExpandButton({

@@ -390,10 +390,6 @@ label:has(> .sr-only:focus-visible),
 [data-slot='route-overlay-content'][data-presentation='dialog'] {
   border-radius: var(--radius-xl);
 }
-/* A drawer at full size is the content area itself, framed by the sidebar's and the header's own lines. */
-[data-slot='route-overlay-content'][data-expanded] {
-  border: 0;
-}
 :is([data-slot='dialog-title'], [data-slot='alert-dialog-title']) {
   font-size: var(--text-lg);
   font-weight: 600;

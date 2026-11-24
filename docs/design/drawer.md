@@ -50,10 +50,11 @@ thật bằng chuột và bàn phím; ba mẫu sau chỉ đọc hướng dẫn v
 8. **Điện thoại** (dưới 640px): ngăn chiếm hết bề ngang như hôm nay, không có mép kéo.
 9. **Nút phóng hết cỡ ở mọi ngăn** (chủ dự án chốt 2026-11-22, cả các module Cài đặt hệ thống): một nút chỉ có icon ở
    góc trên bên trái của ngăn, trước tiêu đề. Icon là hai mũi tên ở hai góc đối nhau hướng ra ngoài (`Maximize2`); bấm thì
-   ngăn phóng hết vùng nội dung của app (thanh điều hướng và thanh trên vẫn còn). Khi đang hết cỡ icon đổi thành hai mũi
-   tên hướng vào nhau (`Minimize2`), bấm thì về bề rộng trước đó. Nút có `aria-label` và tooltip "Mở rộng hết cỡ" / "Thu
-   về", `aria-pressed` theo trạng thái, chỗ bấm 44px khi cảm ứng, không đè lên mép kéo hay tiêu đề. Chế độ hết cỡ nhớ theo
-   người và loại ngăn như bề rộng. Trên điện thoại không có nút.
+   ngăn mở rộng sang trái tới mép phải của thanh bên, vẫn là ngăn (xem điểm 3 của mục "Chứng từ và danh mục", chủ dự án
+   sửa lại ngày 2026-11-24). Khi đang hết cỡ icon đổi thành hai mũi tên hướng vào nhau (`Minimize2`), bấm thì về bề rộng
+   trước đó. Nút có `aria-label` và tooltip "Mở rộng hết cỡ" / "Thu về", `aria-pressed` theo trạng thái, chỗ bấm 44px khi
+   cảm ứng, không đè lên mép kéo hay tiêu đề. Chế độ hết cỡ nhớ theo người và loại ngăn như bề rộng. Trên điện thoại không
+   có nút.
 10. **Giữ nguyên phần còn lại**: trượt từ phải vào, trang phía sau mờ và không bấm được, bấm ra ngoài hoặc Esc là đóng,
     địa chỉ trang đổi theo bản ghi đang mở, nút quay lại của trình duyệt đóng ngăn, ngăn sửa hay xác nhận mở chồng lên
     ngăn ([overlay](../../.agents/skills/nocobase-app-development/references/frontend/references/overlay.md)).
@@ -98,10 +99,17 @@ chính là trang của bản ghi. Không có trang chi tiết thứ hai.
    tab, cột tóm tắt, bình luận, hoạt động, tệp đính kèm. Xem và sửa đều ở trong ngăn.
 2. **Bố cục theo bề rộng của ngăn.** Ngăn hẹp thì mọi phần xếp một cột, cột tóm tắt thành khối gập được dưới header (như
    "Màn hình hẹp" của record-page.md). Kéo ngăn đủ rộng thì cột tóm tắt hiện bên phải như trang đầy đủ.
-3. **Nút "Mở trang đầy đủ"** ở đầu ngăn phóng chính ngăn đó ra hết vùng nội dung của app: thanh điều hướng và thanh trên
-   của app vẫn còn, danh sách phía sau không còn thấy. Nội dung và địa chỉ không đổi. Bấm lại ("Thu về") thì ngăn về bề
-   rộng trước đó và danh sách hiện lại phía sau. Chế độ này được nhớ như bề rộng: ai hay xem hết cỡ thì lần sau mở là hết
-   cỡ.
+3. **Nút "Mở rộng hết cỡ"** ở đầu ngăn mở rộng chính ngăn đó, và nó vẫn là ngăn (chủ dự án quyết định 2026-11-24, thay
+   cách cũ "thanh điều hướng và thanh trên của app vẫn còn", tức ngăn thành một trang có khung nằm dưới thanh trên):
+   - vẫn là lớp phủ trượt từ phải, cao hết cửa sổ, đè lên cả thanh trên của app như ngăn bình thường;
+   - chỉ khác là mép trái kéo tới mép phải của thanh bên. Thanh bên vẫn thấy, nằm dưới lớp mờ; bấm vào đó là đóng ngăn
+     như bấm ra ngoài ngăn bình thường;
+   - thanh bên đang thu gọn còn icon hay đang đóng thì mép trái theo mép phải của phần thanh bên đang hiện;
+   - không có khung riêng và không chui xuống dưới thanh trên.
+
+   Nội dung và địa chỉ không đổi. Bấm lại ("Thu về") thì ngăn về bề rộng trước đó. Chế độ này được nhớ như bề rộng: ai
+   hay xem hết cỡ thì lần sau mở là hết cỡ.
+
 4. **Một địa chỉ cho mỗi bản ghi.** Ngăn là route con của danh sách. Gửi link, tải lại trang hay mở từ thông báo đều ra
    danh sách với ngăn của bản ghi đó đang mở. Ctrl hoặc Cmd + bấm, hoặc bấm chuột giữa vào một dòng, mở địa chỉ đó ở tab
    mới. Bản ghi được nhắc tới từ trang khác (Hộp thư, chứng từ liên quan) mở cùng ngăn đó, theo quy tắc "an overlay opens
@@ -163,10 +171,10 @@ Chỗ lệch và việc còn lại:
 - Lớp mờ: quy tắc chung trong `client/styles.css` đặt `backdrop-filter: blur(4px)` cho mọi lớp phủ và thắng mọi class,
   nên lần sửa đầu bằng class không có tác dụng. Nay lớp phủ của ngăn mang `data-presentation="drawer"` và có quy tắc riêng
   `backdrop-filter: none` (đo trên site: `none`).
-- Hết cỡ: ngăn phủ đúng vùng nội dung, không còn lớp phủ, không viền; thanh bên và thanh trên hiện và bấm được như thường
-  (ngăn khi đó không modal, bấm ra ngoài không đóng; Esc và nút × vẫn đóng). Đã thử trên site ở 1440 và 1024: bấm phóng và
-  thu ba lần, cuộn trong ngăn, đổi cỡ cửa sổ, thu gọn thanh bên, mở thanh bên dạng sheet ở 1024, tải lại khi đang hết cỡ
-  (khung đầu tiên đã hết cỡ, nhờ bản sao cấu hình trong trình duyệt); không có lỗi console.
+- Hết cỡ (làm lại 2026-11-24 theo chủ dự án): ngăn vẫn modal, có lớp mờ, cao hết cửa sổ; chỉ mép trái đặt bằng mép trái
+  của vùng nội dung (`[data-slot="app-content"]`, tức mép phải thanh bên đang hiện), mép phải giữ ở cạnh cửa sổ. Cách
+  2026-11-22 (ngăn phủ đúng vùng nội dung dưới thanh trên, không lớp mờ, không modal) đã bỏ. Ảnh ở
+  `storage/ui-workflow/fixes-1124/drawer-expand/`.
 - Nút phóng và mép kéo, đo trên site (Loại thông báo và hồ sơ người dùng): ở 1440 và 1024 nút 28px tại góc trái trên, ở
   768 có cảm ứng nút và mép 44px; ở 390 không có nút, không có mép. Không đè tiêu đề, không đè mép, không cuộn ngang ở
   cả bốn cỡ. Ở 768 hồ sơ người dùng (tối đa 768px) chiếm hết bề ngang, nửa mép kéo nằm ngoài màn hình nhưng vẫn kéo hẹp

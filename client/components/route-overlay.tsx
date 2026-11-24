@@ -348,10 +348,9 @@ function RouteOverlayFrame({
       <ParentPopupContext.Provider value={popupRef}>
         <Dialog
           open
-          // Full size is the page (drawer.md "Co giãn" item 9): the navigation and the header around it stay usable,
-          // so nothing covers them and a click there does not close the drawer. Escape and × still close it.
-          modal={!size.expanded}
-          disablePointerDismissal={size.expanded}
+          // Expanded or not, a drawer is a modal panel over the dimmed page (owner, 2026-11-24; drawer.md "Co giãn"
+          // item 9): expanding only moves its left edge to the sidebar's, so a click on the dimmed sidebar closes it
+          // as it does beside a drawer of normal width.
           onOpenChange={(open) => {
             if (!open)
               void close().catch((error: unknown) => {
@@ -364,14 +363,12 @@ function RouteOverlayFrame({
             {/* Application change (docs/design/drawer.md, "Hết khựng"): a drawer's backdrop dims without blurring. Blurring
                 the whole page behind a full-height panel cost frames on a slow CPU (14 janky frames down to 6 with the
                 blur off, measured 2026-11-22), and the page should stay legible beside the drawer. */}
-            {size.expanded ? null : (
-              <DialogOverlay
-                forceRender
-                // The blur comes from the unlayered overlay rule in styles.css, which a utility cannot override; the
-                // drawer's overlay is marked for its own rule there.
-                data-presentation={drawer ? 'drawer' : 'dialog'}
-              />
-            )}
+            <DialogOverlay
+              forceRender
+              // The blur comes from the unlayered overlay rule in styles.css, which a utility cannot override; the
+              // drawer's overlay is marked for its own rule there.
+              data-presentation={drawer ? 'drawer' : 'dialog'}
+            />
             <DialogPrimitive.Popup
               ref={attachPopup}
               data-slot='route-overlay-content'

@@ -31,10 +31,10 @@ Application change in `client/components/route-overlay.tsx` and `drawer-resize.t
 
 - slides in over 200ms (`duration-200 ease-out`, none under reduced motion) and closes at once; `transition-none` keeps width and position from animating, so a dragged edge follows the pointer frame by frame. The backdrop dims without blur.
 - resizes from its left edge (`DrawerResizeHandle`, role `separator`, 12px under a mouse and 44px under a finger, arrows ±32px, Home, End, Enter and a double click for the default). The narrowest width is the drawer's own class width, measured with transitions off; the widest is the viewport less 240px. A drag writes the width straight onto the panel and renders nothing until release, then saves once. Below 640px there is no edge.
-- opens over the whole content area (`[data-slot="app-content"]`, else `main`) from the icon button in its top left corner (`Maximize2` / `Minimize2`, `drawer.expand` / `drawer.collapse`, tooltip, `aria-pressed`); `expandable={false}` leaves it out. None on a phone.
+- expands from the icon button in its top left corner (`Maximize2` / `Minimize2`, `drawer.expand` / `drawer.collapse`, tooltip, `aria-pressed`); `expandable={false}` leaves it out. None on a phone. Expanded it is still a drawer (owner, 2026-11-24): modal, over the dimmed page, full height over the app header; only its left edge moves, to the left of the content area (`[data-slot="app-content"]`, else `main`), which is the right edge of the sidebar as it shows (open, icons only or closed). `useDrawerSize` sets just `left` and `width: auto`; the earlier full size, a framed page under the header with no backdrop, is gone and must not come back. Collapse returns to the stored width.
 - keeps width and full size per person in `/api/me/tableSettings/drawer.<key>` under `drawer` (`useDrawerSettings`, schema in `server/providers/table-settings.ts`). The key is the route's name, or `resizeKey` when two routes show one drawer (`userProfile`, `documents.<type>`). Outside an application (a bare component test) nothing is saved. A copy in `localStorage` (`erp2.drawerSettings.<id>`) is read synchronously when a drawer opens, so a remembered width or full size shows on the first frame; a change waiting out the 300ms delay is sent when the drawer closes.
 - opens at its final width before its page module or data load: a drawer wider than `sm:max-w-xl` declares its class in `client/components/drawer-widths.ts` (`DRAWER_WIDTH`, by route name) and passes the same constant to its `RouteDrawer`. A drawer missing there opens at the standard width the first time and jumps.
-- dims its backdrop without blur through `[data-slot='dialog-overlay'][data-presentation='drawer']` in `client/styles.css`: the unlayered overlay rule there beats any utility class. At full size there is no backdrop, no border, and the dialog is not modal (`modal={false}`, `disablePointerDismissal`), so the sidebar and header stay usable.
+- dims its backdrop without blur through `[data-slot='dialog-overlay'][data-presentation='drawer']` in `client/styles.css`: the unlayered overlay rule there beats any utility class. Expanded keeps the same backdrop, border and modality as any drawer; a click on the dimmed sidebar closes it.
 - lays its body out by its own width: the body is `@container/drawer`, so content uses `@md/drawer:`, `@3xl/drawer:` and the like, never `sm:`/`xl:` for its columns.
 - `bare` makes the head a slim bar with only the two buttons and an `sr-only` title, for a body with its own header; `DocumentRecordDrawer` (`client/components/record-page/record-drawer.tsx`) uses it to put a whole `RecordPage` (`presentation='drawer'`, no breadcrumb, `@container/record`) in a drawer.
 
@@ -305,8 +305,10 @@ the state the owner opened. These rules apply to every page and shared component
 **States to open and screenshot before reporting UI as done**, in addition to the responsive check above: every
 popover, menu and select opened with the longest real names; the empty state and the one-record state; edit mode as
 well as read mode; a selection of several rows; and production-sized data (a history holding one bulk change of 40+
-people, a unit path three levels deep, an activity line about a transfer). Use the real dev data, not a fixture with
-short names.
+people, a unit path three levels deep, an activity line about a transfer); every drawer normal, expanded, collapsed
+back, and expanded with the sidebar collapsed, checking that expanded it still covers the header, keeps the dim
+backdrop and starts at the sidebar's right edge (Route drawer above). Use the real dev data, not a fixture with short
+names.
 
 1. **Pickers fit their content.** A popover that lists names is at least 280px wide (a unit picker about 320–360px).
    Each option is one line: the name, its parent path muted and truncated, the full path in a tooltip. An option

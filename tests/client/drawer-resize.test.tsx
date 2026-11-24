@@ -261,7 +261,7 @@ describe('a resizable drawer', () => {
 });
 
 describe("a record's drawer", () => {
-  it('opens to the whole content area and back, remembering the choice', async () => {
+  it('expands up to the sidebar as a drawer still, and back, remembering the choice', async () => {
     const { user, panel } = await openDrawer('Open record', 'Record body');
     const expand = screen.getByRole('button', { name: enUS.drawer.expand });
     await user.click(expand);
@@ -270,9 +270,18 @@ describe("a record's drawer", () => {
     });
     expect(collapse).toHaveAttribute('aria-pressed', 'true');
     expect(panel).toHaveAttribute('data-expanded');
+    // Owner, 2026-11-24: only the left edge moves, to the sidebar's right edge (the content area's left, 280px); the
+    // drawer keeps its full height over the header (no inline top or height) and reaches the right edge.
     expect(panel.style.left).toBe('280px');
-    expect(panel.style.top).toBe('48px');
-    expect(panel.style.width).toBe('1160px');
+    expect(panel.style.width).toBe('auto');
+    expect(panel.style.top).toBe('');
+    expect(panel.style.height).toBe('');
+    // Still a modal drawer over the dimmed page, sidebar included.
+    expect(
+      document.querySelector(
+        '[data-slot="dialog-overlay"][data-presentation="drawer"]',
+      ),
+    ).toBeInTheDocument();
     // Full size has no edge to drag.
     expect(
       screen.queryByRole('separator', { name: enUS.drawer.resize }),
