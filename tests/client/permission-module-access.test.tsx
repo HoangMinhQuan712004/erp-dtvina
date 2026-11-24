@@ -252,7 +252,7 @@ describe('Theo module', () => {
     ).toBeNull();
 
     await user.click(
-      within(bar).getByRole('button', { name: 'Review changes' }),
+      within(bar).getByRole('button', { name: '2 roles changed' }),
     );
     const dialog = await screen.findByRole('dialog', {
       name: 'Review changes',

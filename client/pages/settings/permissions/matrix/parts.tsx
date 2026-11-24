@@ -95,7 +95,12 @@ export const ScopeMeter = memo(function ScopeMeter({
  * What the colours and marks of the matrix mean, behind one "Chú giải" button in the toolbar instead of a long line
  * above the matrix (components.md, owner's review of 2026-11-24, rule 4). The label hides below 768px.
  */
-export function LegendButton(): ReactElement {
+export function LegendButton({
+  note,
+}: {
+  /** A line under the legend that is true of the whole matrix, such as "no types yet". */
+  readonly note?: string;
+} = {}): ReactElement {
   const { t } = useTranslation();
   const label = t('permissionMatrix.legend.button');
   return (
@@ -117,6 +122,9 @@ export function LegendButton(): ReactElement {
       <PopoverContent align='end' className='w-80'>
         <PopoverTitle>{label}</PopoverTitle>
         <Legend />
+        {note ? (
+          <p className='border-t pt-2 text-xs text-muted-foreground'>{note}</p>
+        ) : null}
       </PopoverContent>
     </Popover>
   );

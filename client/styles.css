@@ -201,6 +201,18 @@
   color: var(--muted-foreground);
 }
 
+/* A toast never covers a SaveBar (docs/design/roles-page-ui.md, mục 4): while an editing session's bar floats at the
+   foot of the screen, the toasts stand above it instead of over Bỏ thay đổi and Lưu. The bar is one line (54px, 62px on
+   touch) 12px off the bottom from 768px up, and two lines (114px) on a phone. */
+body:has([data-slot='save-bar']) [data-slot='toast-viewport'] {
+  bottom: 5.5rem;
+}
+@media (width < 48rem) {
+  body:has([data-slot='save-bar']) [data-slot='toast-viewport'] {
+    bottom: calc(9rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* DESIGN.md `text-link`: links inside running copy are Action Blue (`--primary`). The primitives' descriptions and
    the sign-in pages style their links grey, turning blue or dark only on hover; the underline and its hover stay
    theirs. Navigation, record titles and buttons styled as links are not running copy and keep their colors. */

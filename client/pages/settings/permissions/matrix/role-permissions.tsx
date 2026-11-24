@@ -3,7 +3,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import {
   Copy,
-  Info,
   ListChecks,
   Pencil,
   ShieldCheck,
@@ -503,13 +502,6 @@ export function RolePermissions({
     </Button>
   );
 
-  // True of every role while the catalog has no types, so it is a small note under the matrix, never its first line.
-  const noTypesNote = model.noTypes ? (
-    <p className='flex shrink-0 items-start gap-1.5 border-t px-3 py-2 text-xs text-muted-foreground md:px-5'>
-      <Info aria-hidden className='mt-px size-3.5 shrink-0' />
-      {t('permissionMatrix.empty.noTypes')}
-    </p>
-  ) : null;
   // Only "Đã cấp" chosen on purpose can be empty (a role with nothing opens on "Tất cả"): one block with the way out.
   // "Sửa quyền" stays in the toolbar only.
   const nothingYet =
@@ -534,7 +526,6 @@ export function RolePermissions({
             </Button>
           }
         />
-        {noTypesNote}
       </div>
     );
   } else {
@@ -616,7 +607,6 @@ export function RolePermissions({
         ) : (
           overview
         )}
-        {noTypesNote}
       </div>
     );
   }
@@ -636,7 +626,13 @@ export function RolePermissions({
           // The layout switch stays last: entering edit mode only removes "Sửa quyền" to its left, nothing moves
           // (owner's review rule 5). Editing actions live in the SaveBar.
           <>
-            <LegendButton />
+            {/* True of every role while the catalog has no types, so it is a line in the legend, never a band of
+                its own above the SaveBar (owner's review rule 10). */}
+            <LegendButton
+              note={
+                model.noTypes ? t('permissionMatrix.empty.noTypes') : undefined
+              }
+            />
             {editing ? null : editButton}
             {layout.canSwitch ? (
               <SegmentedFilter<PermissionLayout>
@@ -772,11 +768,17 @@ export function RolePermissions({
           onRedo={history.redo}
           extra={
             <>
-              {/* Below 54rem of tab width (the role list beside it at 1024 and 1280) the two show their icon only,
-                  named by aria-label and title, so the bar keeps one line. The tab root is the @container. */}
+              {/* Ghost tools beside Hoàn tác and Làm lại, after a rule (owner's review rule 10). Below 54rem of tab
+                  width (the role list beside it at 1024 and 1280) they show their icon only, named by aria-label and
+                  title, so the bar keeps one line. The tab root is the @container. */}
+              <span
+                aria-hidden
+                className='mx-1 h-5 w-px bg-border max-md:hidden'
+              />
               <Button
-                variant='outline'
-                className='ml-1 pointer-coarse:h-10 max-md:hidden'
+                variant='ghost'
+                size='sm'
+                className='pointer-coarse:h-10 max-md:hidden'
                 disabled={saving}
                 aria-label={t('permissionMatrix.edit.copy')}
                 title={t('permissionMatrix.edit.copy')}
@@ -788,7 +790,8 @@ export function RolePermissions({
                 </span>
               </Button>
               <Button
-                variant='outline'
+                variant='ghost'
+                size='sm'
                 className='pointer-coarse:h-10 max-md:hidden'
                 disabled={saving}
                 aria-label={t('permissionMatrix.edit.bulk')}

@@ -182,6 +182,7 @@ const permissionMatrix = {
     discard: '放弃修改',
     exit: '退出',
     save: '保存',
+    saving: '正在保存…',
     copy: '从…复制',
     bulk: '按列开关…',
     saved: '已保存 {{role}} 的权限',

@@ -277,7 +277,7 @@ describe('the Quyền tab, viewing', () => {
     expect(search()).toContain('module=doc%3Asales1');
   });
 
-  it("works on today's site: no document type, a line saying so, the administration items", async () => {
+  it("works on today's site: no document type, a line in the legend saying so, the administration items", async () => {
     const user = userEvent.setup();
     await renderTab({
       catalog: EMPTY_CATALOG,
@@ -292,11 +292,17 @@ describe('the Quyền tab, viewing', () => {
       },
     });
     expect(
+      await screen.findByRole('region', { name: 'Administration' }),
+    ).toBeVisible();
+    // No band of its own at the foot of the matrix (owner's review rule 10): the line is in the legend.
+    expect(
+      screen.queryByText(/There are no document types or catalogs yet/u),
+    ).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Legend' }));
+    expect(
       await screen.findByText(/There are no document types or catalogs yet/u),
     ).toBeVisible();
-    expect(
-      screen.getByRole('region', { name: 'Administration' }),
-    ).toBeVisible();
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Grid' }));
     expect(
       screen.getByRole('img', { name: 'Audit trail: Read: granted' }),
@@ -434,7 +440,9 @@ describe('the Quyền tab, editing', () => {
       screen.getByRole('checkbox', { name: 'Quotation: Create' }),
     );
     await user.click(screen.getByRole('checkbox', { name: 'Customer: Print' }));
-    await user.click(screen.getByRole('button', { name: 'Review changes' }));
+    // The count in the SaveBar is the button that opens the review; there is no separate "Review changes" button.
+    expect(screen.queryByRole('button', { name: 'Review changes' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: '2 modules changed' }));
     const dialog = await screen.findByRole('dialog', {
       name: 'Review changes',
     });

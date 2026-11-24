@@ -184,6 +184,7 @@ const permissionMatrix = {
     discard: 'Bỏ thay đổi',
     exit: 'Thoát',
     save: 'Lưu',
+    saving: 'Đang lưu…',
     copy: 'Sao chép từ…',
     bulk: 'Bật/tắt theo cột…',
     saved: 'Đã lưu quyền của {{role}}',

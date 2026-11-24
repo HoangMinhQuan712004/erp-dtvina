@@ -90,10 +90,13 @@ export function TabBody({
 }
 
 /**
- * The save bar of an editing session (mục 4, `SaveBar`): 56px at the foot of the detail, at the foot of the screen
- * on a phone with the safe area kept. Only while editing. The caller passes the words and buttons: "Đang sửa … của X",
- * the count of changes, Hoàn tác and Làm lại, the session's own actions, then Xem thay đổi, Bỏ thay đổi (or Thoát)
- * and Lưu.
+ * The save bar of an editing session (mục 4, `SaveBar`): the only bar at the foot of the tab, only while editing. It
+ * floats: a card with a light shadow, inset by the toolbar's margin so its edge lines up with the search above (owner's
+ * review rule 10). On a phone it sits at the foot of the screen with the safe area kept, the words and tools on the
+ * first line and the two end buttons splitting the second. The caller passes the words and buttons: "Đang sửa …",
+ * the state of the changes (a button that opens the review once something changed), the session's tools as ghost
+ * icon buttons in `start`, then in `end` one secondary button (Bỏ thay đổi or Thoát) and Lưu, the bar's one primary
+ * button.
  */
 export function SaveBar({
   title,
@@ -102,11 +105,11 @@ export function SaveBar({
   end,
 }: {
   readonly title: ReactNode;
-  /** Such as "3 module đã đổi". */
+  /** Such as "3 module đã đổi", a button that opens the review. */
   readonly status?: ReactNode;
-  /** Undo, redo and the session's own actions. */
+  /** Undo, redo and the session's own tools, ghost buttons. */
   readonly start?: ReactNode;
-  /** Review, discard or exit, save. */
+  /** Discard or exit (secondary), then save (the one primary button). */
   readonly end: ReactNode;
 }): ReactElement {
   return (
@@ -114,9 +117,9 @@ export function SaveBar({
       data-slot='save-bar'
       role='region'
       aria-label={typeof title === 'string' ? title : undefined}
-      className='flex shrink-0 flex-wrap items-center gap-2 border-t bg-background px-3 py-2 max-md:sticky max-md:bottom-0 max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))] md:min-h-14 md:px-5'
+      className='z-10 mx-3 mb-3 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-popover py-2 pr-2 pl-3 text-popover-foreground shadow-md max-md:sticky max-md:bottom-[max(0.75rem,env(safe-area-inset-bottom))] md:mx-5'
     >
-      <div className='flex min-w-0 flex-col'>
+      <div className='flex min-w-0 flex-col items-start'>
         <span className='truncate text-sm font-medium'>{title}</span>
         {status ? (
           <span className='text-xs text-muted-foreground tabular-nums'>
@@ -124,8 +127,12 @@ export function SaveBar({
           </span>
         ) : null}
       </div>
-      {start ? <div className='flex items-center gap-1'>{start}</div> : null}
-      <div className='ml-auto flex flex-wrap items-center justify-end gap-2'>
+      {start ? (
+        <div className='flex items-center gap-0.5 max-md:ml-auto'>{start}</div>
+      ) : null}
+      {/* On a phone the end takes a line of its own, its buttons sharing it, so the bar keeps the same two lines with
+          and without changes instead of wrapping once "Bỏ thay đổi" replaces "Thoát". */}
+      <div className='ml-auto flex items-center justify-end gap-2 max-md:basis-full max-md:*:flex-1'>
         {end}
       </div>
     </div>

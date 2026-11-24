@@ -352,15 +352,15 @@ names.
    does not sit at the top of every record.
    _Vai trò → Quyền:_ the default filter depends on the data. With no `granted` in the address, the tab opens on "Đã
    cấp" only when the role holds something; `granted=1|0` overrides it. A chosen-but-empty "Đã cấp" shows `EmptyState`,
-   whose action is "Hiện tất cả module", not a second "Sửa quyền". The note that the catalog has no types is one muted
-   footer line under the matrix. The colour legend is a "Chú giải" popover button (`LegendButton`,
+   whose action is "Hiện tất cả module", not a second "Sửa quyền". The note that the catalog has no types is the last
+   line of the "Chú giải" popover (`LegendButton`'s `note` prop), not a footer band (rule 10). The colour legend is a "Chú giải" popover button (`LegendButton`,
    `permissions/matrix/parts.tsx`), not a line above the content; reuse it for any legend longer than one short row.
 5. **Toolbars do not jump between modes.** Entering edit mode does not swap a button for a vaguer one in the same spot
    ("Sửa quyền" becoming "Hàng loạt…"). Editing actions live in the `SaveBar`. A label says what happens, and an
    ellipsis means a dialog opens, never a shortened word.
    _Vai trò → Quyền:_ the toolbar's end runs "Chú giải", then the view-mode action, then the layout switch last.
    Entering edit mode only removes "Sửa quyền", so nothing to its right moves. "Sao chép từ…" and "Bật/tắt theo
-   cột…" are SaveBar `start` extras, each with an icon. When the tab is narrower than 54rem they show only the icon,
+   cột…" are SaveBar `start` extras, ghost buttons with an icon (rule 10). When the tab is narrower than 54rem they show only the icon,
    named by `aria-label` and `title`. This is a container query: `@container` on the tab root and
    `@max-[54rem]:hidden` on the label. Use the same pattern when a SaveBar's extras would push it onto a second line.
 6. **Headers never truncate** (already a responsive-check rule, and "Xoá ⚠" / "X… ⚠" still shipped). A marker shared
@@ -399,6 +399,22 @@ names.
    `SegmentedFilter` (`#components/list-detail`) shown only for that mode. `DialogContent` is
    `flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden` plus `PHONE_SHEET` (a bottom sheet on a phone) and the
    form between header and `DialogFooter` scrolls. Another mode dialog copies this markup.
+10. **The foot of a page has one bar, and an edit bar has exactly one primary button.** No note, hint or legend sits
+    as a band of its own above or below the save bar; it goes in a popover ("Chú giải") or on the page it belongs to.
+    The bar lines up with the content above it, not with the screen edge. Its tools (undo, redo, the session's own
+    actions) are ghost buttons with an icon; the change count is itself the button that opens the review, instead of
+    a separate "Xem thay đổi"; leaving (Thoát, Bỏ thay đổi) is one secondary button; Lưu is the only primary button
+    and keeps its normal width. No row of same-sized outline buttons.
+    Done in the shared `SaveBar` (`#components/list-detail`, `tab-parts.tsx`): a floating card (`rounded-lg border
+bg-popover shadow-md`) inset by the toolbar's margin (`mx-3 md:mx-5 mb-3`), so its edge lines up with the search;
+    on a phone it sticks to the foot of the screen in two fixed lines, the words and tools first and the two end
+    buttons splitting the second, the same with and without changes. `MatrixSaveBar`
+    (`permissions/matrix/save-bar.tsx`), the only caller today (Vai trò › Quyền and Theo module), renders the count as
+    a link-styled button with `aria-haspopup='dialog'` that opens the review, "Đang lưu…" in its place while saving,
+    `variant='secondary'` for Thoát and Bỏ thay đổi, and a `PendingButton` Lưu whose `pendingLabel` is "Lưu", so the
+    spinner does not widen it. `client/styles.css` lifts the toast viewport above the bar while one is on screen
+    (`body:has([data-slot='save-bar'])`), so a toast never covers Lưu. Another editing session passes its words and
+    buttons to `SaveBar` in the same order.
 
 Each fix of 2026-11-24 records the component or prop it added under the rule it implements, so the next page reuses
 it instead of solving it again.

@@ -7,8 +7,10 @@ import { PendingButton } from '#components/pending-button';
 import { Button } from '#components/ui/button';
 
 /**
- * The SaveBar of a matrix editing session, on the shared bar (mục 4): what is being edited, the change count, Hoàn tác
- * and Làm lại, the session's own actions, Xem thay đổi, Bỏ thay đổi (Thoát while nothing changed) and Lưu.
+ * The SaveBar of a matrix editing session, on the shared bar (mục 4, owner's review rule 10): what is being edited and
+ * the state of the changes, which is itself the button that opens the review ("3 module đã đổi"); the tools as ghost
+ * icon buttons (Hoàn tác, Làm lại, then the session's own in `extra`); Bỏ thay đổi (Thoát while nothing changed) as the
+ * one secondary button and Lưu as the one primary button.
  */
 export function MatrixSaveBar({
   label,
@@ -24,7 +26,7 @@ export function MatrixSaveBar({
   saving,
   blocked,
 }: {
-  /** "Đang sửa quyền của Kế toán". */
+  /** "Đang sửa quyền". */
   readonly label: string;
   /** "3 module đã đổi", or undefined for none. */
   readonly count: string | undefined;
@@ -32,6 +34,7 @@ export function MatrixSaveBar({
   readonly canRedo: boolean;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
+  /** The session's own tools: ghost buttons with an icon, `size='sm'`. */
   readonly extra?: ReactNode;
   readonly onReview: () => void;
   readonly onDiscard: () => void;
@@ -42,15 +45,28 @@ export function MatrixSaveBar({
 }): ReactElement {
   const { t } = useTranslation();
   const dirty = count !== undefined;
+  const tool = 'pointer-coarse:size-10';
   return (
     <SaveBar
       title={label}
       status={
-        <span
-          aria-live='polite'
-          className={dirty ? 'text-foreground' : undefined}
-        >
-          {count ?? t('permissionMatrix.edit.noChanges')}
+        <span aria-live='polite'>
+          {saving ? (
+            t('permissionMatrix.edit.saving')
+          ) : dirty ? (
+            // The count says what changed and opens the list of it: no separate "Xem thay đổi" button.
+            <button
+              type='button'
+              className='-mx-1 rounded-sm px-1 font-medium text-primary underline decoration-primary/40 underline-offset-2 outline-none hover:decoration-primary focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:py-1'
+              title={t('permissionMatrix.edit.review')}
+              aria-haspopup='dialog'
+              onClick={onReview}
+            >
+              {count}
+            </button>
+          ) : (
+            t('permissionMatrix.edit.noChanges')
+          )}
         </span>
       }
       start={
@@ -58,7 +74,7 @@ export function MatrixSaveBar({
           <Button
             variant='ghost'
             size='icon-sm'
-            className='pointer-coarse:size-10'
+            className={tool}
             disabled={!canUndo || saving}
             aria-label={t('permissionMatrix.edit.undo')}
             title={t('permissionMatrix.edit.undo')}
@@ -69,7 +85,7 @@ export function MatrixSaveBar({
           <Button
             variant='ghost'
             size='icon-sm'
-            className='pointer-coarse:size-10'
+            className={tool}
             disabled={!canRedo || saving}
             aria-label={t('permissionMatrix.edit.redo')}
             title={t('permissionMatrix.edit.redo')}
@@ -83,15 +99,7 @@ export function MatrixSaveBar({
       end={
         <>
           <Button
-            variant='outline'
-            className='pointer-coarse:h-10'
-            disabled={!dirty || saving}
-            onClick={onReview}
-          >
-            {t('permissionMatrix.edit.review')}
-          </Button>
-          <Button
-            variant='outline'
+            variant='secondary'
             className='pointer-coarse:h-10'
             disabled={saving}
             onClick={onDiscard}
@@ -102,9 +110,11 @@ export function MatrixSaveBar({
                 : 'permissionMatrix.edit.exit',
             )}
           </Button>
+          {/* The pending label is the button's own word, so Lưu keeps its normal width; "Đang lưu…" is the status. */}
           <PendingButton
             busy={saving}
             disabled={!dirty || blocked}
+            pendingLabel={t('permissionMatrix.edit.save')}
             className='pointer-coarse:h-10'
             onClick={onSave}
           >

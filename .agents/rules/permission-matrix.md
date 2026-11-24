@@ -63,14 +63,17 @@ revision. The matrix only shows and edits it.
 - Column headers are never truncated: each standard column is as wide as its short label, and the ⚠ of the risk
   columns is on the RỦI RO group header once. The column menu's title gives the full action name.
 - The toolbar's end is "Chú giải" (`LegendButton`, a popover with the levels, scopes and marks; its label hides below
-  768px), then "Sửa quyền" while viewing, then the layout switch, which never moves. Editing actions are in the SaveBar:
-  Hoàn tác, Làm lại, "Sao chép từ…" and "Bật/tắt theo cột…" (`BulkDialog`, on the modules shown). Below 54rem of tab
-  width the two extras show only their icon (container query on the tab root). The SaveBar title is "Đang sửa quyền";
-  the header names the role.
+  768px), then "Sửa quyền" while viewing, then the layout switch, which never moves. Editing actions are in the SaveBar
+  (`MatrixSaveBar`, components.md rule 10), a floating card lined up with the toolbar: the title "Đang sửa quyền" (the
+  header names the role) over the count, which is the button that opens `ReviewDialog`; ghost tools Hoàn tác, Làm lại,
+  then after a rule "Sao chép từ…" and "Bật/tắt theo cột…" (`BulkDialog`, on the modules shown), which show only their
+  icon below 54rem of tab width (container query on the tab root); then Thoát or Bỏ thay đổi (secondary) and Lưu, the
+  one primary button. Theo module uses the same bar without the two extras.
 - Tổng quan lays its cards out in CSS columns. A role with one subsystem gets one full-width card (`column-span: all`)
   whose lines flow in columns of their own, so half the width is never left blank.
 - A role with nothing on a chosen Đã cấp shows `EmptyState` with "Hiện tất cả module". While the catalog has no
-  document types or catalogs, one muted line says so under the matrix, in both layouts.
+  document types or catalogs, the last line of the "Chú giải" popover says so; nothing sits between the matrix and the
+  SaveBar.
 
 ## Performance
 

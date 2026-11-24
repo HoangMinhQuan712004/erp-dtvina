@@ -185,6 +185,7 @@ const permissionMatrix = {
     discard: 'Discard changes',
     exit: 'Exit',
     save: 'Save',
+    saving: 'Saving…',
     copy: 'Copy from…',
     bulk: 'Set a column…',
     saved: 'Permissions of {{role}} saved',
