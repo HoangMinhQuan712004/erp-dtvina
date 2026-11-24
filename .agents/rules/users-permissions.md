@@ -193,7 +193,7 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
   drawer. Inside, the wide-list parts of `#components/list-detail` (roles-page-ui.md mục 4, "Danh sách rộng"):
   `DetailPane` fills the drawer; `DetailHeader` never scrolls (avatar, name, state badge, primary unit and job title;
   "12 / 42" with Trước and Sau in the header's `pager`, only over the Users list; account actions under ⋯ in `menu`;
-  no back button, × closes) and each tab has its own `TabBody`. Unsaved account fields (`AccountTab onDirtyChange`)
+  no back button, × closes) and each tab has its own `TabBody`. Tài khoản (`user-admin/account-tab.tsx`) draws its own `TabBody` and, only while a field differs, the `SaveBar` (Huỷ, Lưu, Ctrl+S); a reader sees values and no bar. Unsaved account fields (`AccountTab onDirtyChange`)
   make the drawer ask before every way of closing. Trước and Sau (`user-admin/profile-siblings.ts`) read the same page of
   `GET /api/erp/users` the list reads, built by `user-admin/list-query.ts` (`userListParams`, `userListState`, shared
   with `users.tsx`; change the list's request there, not in one place), cross a page boundary and write the new `page`

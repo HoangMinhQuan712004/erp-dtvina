@@ -357,16 +357,15 @@ function Profile({
     );
   else if (!user) content = <DetailSkeleton header={false} />;
   else if (tab === 'account')
+    // The tab draws its own body and, while editing, the SaveBar under it.
     content = (
-      <TabBody>
-        <AccountTab
-          key={user.updatedAt}
-          user={user}
-          lastSignInAt={enriched ? enriched.lastSignInAt : undefined}
-          onSaved={reload}
-          onDirtyChange={setAccountDirty}
-        />
-      </TabBody>
+      <AccountTab
+        key={user.updatedAt}
+        user={user}
+        lastSignInAt={enriched ? enriched.lastSignInAt : undefined}
+        onSaved={reload}
+        onDirtyChange={setAccountDirty}
+      />
     );
   else if (tab === 'units')
     content = (

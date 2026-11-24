@@ -511,3 +511,35 @@ it('shows a reader the account as values, with no inputs, and an editor the inpu
     within(profile).queryByRole('button', { name: 'Save' }),
   ).not.toBeInTheDocument();
 });
+
+it('shows the save bar only while the account differs, cancels it, and saves with Ctrl+S', async () => {
+  const user = userEvent.setup();
+  await render('/settings/users/p99');
+  const profile = await screen.findByRole(
+    'region',
+    { name: 'Person p99' },
+    LOAD,
+  );
+  const field = await within(profile).findByRole('textbox', { name: /^Name/u });
+  // Nothing changed: no bar and no button under the fields (owner's review rules 5 and 10).
+  expect(
+    within(profile).queryByRole('button', { name: 'Save' }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Unsaved' })).toBeNull();
+  await user.type(field, ' X');
+  const bar = await screen.findByRole('region', { name: 'Unsaved' });
+  expect(within(bar).getByText('Ctrl+S to save')).toBeInTheDocument();
+  await user.click(within(bar).getByRole('button', { name: 'Cancel' }));
+  expect(field).toHaveValue('Person p99');
+  expect(screen.queryByRole('region', { name: 'Unsaved' })).toBeNull();
+  await user.type(field, ' Y');
+  await screen.findByRole('region', { name: 'Unsaved' });
+  await user.keyboard('{Control>}s{/Control}');
+  await waitFor(() =>
+    expect(
+      calls.find(
+        (call) => call.path === 'erp/users/p99' && call.method === 'PATCH',
+      )?.json,
+    ).toMatchObject({ name: 'Person p99 Y' }),
+  );
+});

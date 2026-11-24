@@ -3064,6 +3064,8 @@ const enUS = {
         'The account was created, but adding it to the unit failed. Add the unit in the profile.',
     },
     account: {
+      unsaved: 'Unsaved',
+      saveShortcut: '{{keys}} to save',
       notSet: 'Not set',
       emailVerified: 'Email verified',
       yes: 'Yes',

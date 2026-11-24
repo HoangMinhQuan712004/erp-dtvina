@@ -2,6 +2,7 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 
+import { SaveBar, TabBody } from '#components/list-detail';
 import { PendingButton } from '#components/pending-button';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
@@ -23,7 +24,9 @@ type Field = 'name' | 'username' | 'email';
 
 /**
  * Tài khoản: name, username and email edited in place (design review), then the account's own facts. Errors land on
- * the field they are about; a duplicate names who holds the value.
+ * the field they are about; a duplicate names who holds the value. It renders the tab's body and, only once a field
+ * differs from the saved account, the floating `SaveBar` at the foot of the drawer (Chưa lưu, Huỷ, Lưu, Ctrl+S; owner's
+ * review rules 5 and 10): no button sits under the fields. A reader sees values, no inputs and no bar (rule 12).
  */
 export function AccountTab({
   user,
@@ -63,6 +66,22 @@ export function AccountTab({
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+  // Ctrl+S (⌘S) saves while there is something to save, as the matrix's SaveBar does.
+  const canSave = canUpdate && dirty && !busy;
+  useEffect(() => {
+    if (!canSave) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (event.key.toLowerCase() !== 's') return;
+      event.preventDefault();
+      formRef.current?.requestSubmit();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canSave]);
+  const mac =
+    typeof navigator !== 'undefined' &&
+    /Mac|iP(hone|ad)/u.test(navigator.platform);
   const empty: Partial<Record<Field, boolean>> = {
     name: !draft.name.trim(),
     email: !draft.email.trim(),
@@ -117,72 +136,167 @@ export function AccountTab({
   const known = Object.keys(messages).length > 0;
   const refusal = refusalKey(error);
   return (
-    <div className='grid gap-6 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]'>
-      {canUpdate ? (
-        <form
-          ref={formRef}
-          noValidate
-          className='flex flex-col gap-4'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          {fields.map((field) => {
-            const message = fieldError(field.key);
-            return (
-              <div key={field.key} className='flex flex-col gap-2'>
-                <Label htmlFor={`${id}-${field.key}`}>
-                  {field.label}
-                  {field.key === 'username' ? '' : ' *'}
-                </Label>
-                <Input
-                  id={`${id}-${field.key}`}
-                  name={field.key}
-                  type={field.type}
-                  autoComplete='off'
-                  value={draft[field.key]}
-                  disabled={busy}
-                  aria-invalid={Boolean(message) || undefined}
-                  aria-describedby={
-                    message ? `${id}-${field.key}-error` : undefined
-                  }
-                  onChange={(event) => {
-                    setDraft((old) => ({
-                      ...old,
-                      [field.key]: event.target.value,
-                    }));
-                    setRetyped((old) => new Set(old).add(field.key));
-                  }}
-                />
-                {message ? (
-                  <p
-                    id={`${id}-${field.key}-error`}
-                    className='text-xs text-destructive'
-                  >
-                    {message}
+    <>
+      <TabBody>
+        <div className='grid gap-6 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]'>
+          {canUpdate ? (
+            <form
+              id={`${id}-form`}
+              ref={formRef}
+              noValidate
+              className='flex flex-col gap-4'
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save();
+              }}
+            >
+              {fields.map((field) => {
+                const message = fieldError(field.key);
+                return (
+                  <div key={field.key} className='flex flex-col gap-2'>
+                    <Label htmlFor={`${id}-${field.key}`}>
+                      {field.label}
+                      {field.key === 'username' ? '' : ' *'}
+                    </Label>
+                    <Input
+                      id={`${id}-${field.key}`}
+                      name={field.key}
+                      type={field.type}
+                      autoComplete='off'
+                      value={draft[field.key]}
+                      disabled={busy}
+                      aria-invalid={Boolean(message) || undefined}
+                      aria-describedby={
+                        message ? `${id}-${field.key}-error` : undefined
+                      }
+                      onChange={(event) => {
+                        setDraft((old) => ({
+                          ...old,
+                          [field.key]: event.target.value,
+                        }));
+                        setRetyped((old) => new Set(old).add(field.key));
+                      }}
+                    />
+                    {message ? (
+                      <p
+                        id={`${id}-${field.key}-error`}
+                        className='text-xs text-destructive'
+                      >
+                        {message}
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              })}
+              {error && !known ? (
+                refusal ? (
+                  <p role='alert' className='text-sm text-destructive'>
+                    {t(refusal)}
                   </p>
-                ) : null}
-              </div>
-            );
-          })}
-          {error && !known ? (
-            refusal ? (
-              <p role='alert' className='text-sm text-destructive'>
-                {t(refusal)}
+                ) : (
+                  <SettingsError error={error} inline />
+                )
+              ) : null}
+            </form>
+          ) : (
+            // Without the update permission the fields are values to read, never inputs (owner's review of 2026-11-24,
+            // components.md item 12): label over value, as the facts beside them.
+            <div className='flex flex-col gap-4'>
+              <dl className='flex flex-col gap-3 text-sm'>
+                {fields.map((field) => (
+                  <div key={field.key} className='flex min-w-0 flex-col gap-1'>
+                    <dt className='text-xs text-muted-foreground'>
+                      {field.label}
+                    </dt>
+                    <dd className='break-words'>
+                      {draft[field.key] || (
+                        <span className='text-muted-foreground'>
+                          {t('userAdmin.account.notSet')}
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className='text-sm text-muted-foreground'>
+                {t('userAdmin.form.readOnly')}
               </p>
-            ) : (
-              <SettingsError error={error} inline />
-            )
-          ) : null}
-          <div className='flex gap-2'>
-            <PendingButton type='submit' busy={busy} disabled={!dirty}>
-              {t('settings.save')}
-            </PendingButton>
-            {dirty ? (
+            </div>
+          )}
+          <div className='flex flex-col gap-4'>
+            <AccountStatus user={user} />
+            <dl className='grid content-start gap-3 text-sm sm:grid-cols-2'>
+              <div className='flex flex-col gap-1'>
+                <dt className='text-xs text-muted-foreground'>
+                  {t('userAdmin.account.emailVerified')}
+                </dt>
+                <dd>
+                  {user.emailVerified
+                    ? t('userAdmin.account.yes')
+                    : t('userAdmin.account.no')}
+                </dd>
+              </div>
+              <div className='flex flex-col gap-1'>
+                <dt className='text-xs text-muted-foreground'>
+                  {t('userAdmin.columns.created')}
+                </dt>
+                <dd className='tabular-nums'>
+                  {formatDate(user.createdAt, i18n.language, true)}
+                </dd>
+              </div>
+              <div className='flex flex-col gap-1'>
+                <dt className='text-xs text-muted-foreground'>
+                  {t('userAdmin.columns.lastSignIn')}
+                </dt>
+                <dd>
+                  {lastSignInAt === undefined ? (
+                    '…'
+                  ) : (
+                    <LastActive iso={lastSignInAt} />
+                  )}
+                </dd>
+              </div>
+              <div className='flex flex-col gap-1'>
+                <dt className='text-xs text-muted-foreground'>
+                  {t('userAdmin.account.updated')}
+                </dt>
+                <dd className='tabular-nums'>
+                  {formatDate(user.updatedAt, i18n.language, true)}
+                </dd>
+              </div>
+              {user.disabledAt ? (
+                <div className='flex flex-col gap-1'>
+                  <dt className='text-xs text-muted-foreground'>
+                    {t('userAdmin.account.disabledAt')}
+                  </dt>
+                  <dd className='tabular-nums'>
+                    {formatDate(user.disabledAt, i18n.language, true)}
+                  </dd>
+                </div>
+              ) : null}
+              <div className='flex flex-col gap-1 sm:col-span-2'>
+                <dt className='text-xs text-muted-foreground'>
+                  {t('userAdmin.account.id')}
+                </dt>
+                <dd className='text-xs break-all text-muted-foreground'>
+                  {user.id}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </TabBody>
+      {canUpdate && dirty ? (
+        <SaveBar
+          title={t('userAdmin.account.unsaved')}
+          status={t('userAdmin.account.saveShortcut', {
+            keys: mac ? '⌘S' : 'Ctrl+S',
+          })}
+          end={
+            <>
               <Button
-                type='button'
-                variant='outline'
+                variant='secondary'
+                className='pointer-coarse:h-10'
                 disabled={busy}
                 onClick={() => {
                   setDraft(initial);
@@ -190,96 +304,22 @@ export function AccountTab({
                   setTried(false);
                 }}
               >
-                {t('userAdmin.form.undo')}
+                {t('settings.cancel')}
               </Button>
-            ) : null}
-          </div>
-        </form>
-      ) : (
-        // Without the update permission the fields are values to read, never inputs (owner's review of 2026-11-24,
-        // components.md item 12): label over value, as the facts beside them.
-        <div className='flex flex-col gap-4'>
-          <dl className='flex flex-col gap-3 text-sm'>
-            {fields.map((field) => (
-              <div key={field.key} className='flex min-w-0 flex-col gap-1'>
-                <dt className='text-xs text-muted-foreground'>{field.label}</dt>
-                <dd className='break-words'>
-                  {draft[field.key] || (
-                    <span className='text-muted-foreground'>
-                      {t('userAdmin.account.notSet')}
-                    </span>
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <p className='text-sm text-muted-foreground'>
-            {t('userAdmin.form.readOnly')}
-          </p>
-        </div>
-      )}
-      <div className='flex flex-col gap-4'>
-        <AccountStatus user={user} />
-        <dl className='grid content-start gap-3 text-sm sm:grid-cols-2'>
-          <div className='flex flex-col gap-1'>
-            <dt className='text-xs text-muted-foreground'>
-              {t('userAdmin.account.emailVerified')}
-            </dt>
-            <dd>
-              {user.emailVerified
-                ? t('userAdmin.account.yes')
-                : t('userAdmin.account.no')}
-            </dd>
-          </div>
-          <div className='flex flex-col gap-1'>
-            <dt className='text-xs text-muted-foreground'>
-              {t('userAdmin.columns.created')}
-            </dt>
-            <dd className='tabular-nums'>
-              {formatDate(user.createdAt, i18n.language, true)}
-            </dd>
-          </div>
-          <div className='flex flex-col gap-1'>
-            <dt className='text-xs text-muted-foreground'>
-              {t('userAdmin.columns.lastSignIn')}
-            </dt>
-            <dd>
-              {lastSignInAt === undefined ? (
-                '…'
-              ) : (
-                <LastActive iso={lastSignInAt} />
-              )}
-            </dd>
-          </div>
-          <div className='flex flex-col gap-1'>
-            <dt className='text-xs text-muted-foreground'>
-              {t('userAdmin.account.updated')}
-            </dt>
-            <dd className='tabular-nums'>
-              {formatDate(user.updatedAt, i18n.language, true)}
-            </dd>
-          </div>
-          {user.disabledAt ? (
-            <div className='flex flex-col gap-1'>
-              <dt className='text-xs text-muted-foreground'>
-                {t('userAdmin.account.disabledAt')}
-              </dt>
-              <dd className='tabular-nums'>
-                {formatDate(user.disabledAt, i18n.language, true)}
-              </dd>
-            </div>
-          ) : null}
-          <div className='flex flex-col gap-1 sm:col-span-2'>
-            <dt className='text-xs text-muted-foreground'>
-              {t('userAdmin.account.id')}
-            </dt>
-            <dd className='text-xs break-all text-muted-foreground'>
-              {user.id}
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </div>
+              <PendingButton
+                type='submit'
+                form={`${id}-form`}
+                busy={busy}
+                pendingLabel={t('settings.save')}
+                className='pointer-coarse:h-10'
+              >
+                {t('settings.save')}
+              </PendingButton>
+            </>
+          }
+        />
+      ) : null}
+    </>
   );
 }
 
