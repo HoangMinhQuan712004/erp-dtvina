@@ -339,6 +339,7 @@ const zhCN: AppResource = {
         memberRemove: '移除成员',
         primarySet: '设置主部门',
         memberTransfer: '将成员转到其他单位',
+        memberTransferUndo: '撤销将成员转到其他单位',
         intake: '更改部门接收方式',
       },
       permission: {

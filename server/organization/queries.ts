@@ -344,8 +344,7 @@ export function findPeople(
     .filter(
       (person) =>
         (!input.noUnit ||
-          (!person.disabled &&
-            !(snapshot.membershipsOf.get(person.id) ?? []).length)) &&
+          (!person.disabled && inNoUnit(snapshot, person.id))) &&
         (!match ||
           match(
             input.showEmail
@@ -765,6 +764,43 @@ export function unitFlags(
   return flags;
 }
 
+/**
+ * "Người chưa có đơn vị": in no unit in effect, as the Users page's filter `unit=none` and its `withoutUnit` count
+ * (`server/users/list-columns.ts`, `inNoUnit`); a person left only in turned-off units is in none. Service accounts
+ * are not people (the directory lists `kind = 'person'` only); a system administrator is a person like any other, as
+ * on the Users page.
+ */
+export function inNoUnit(snapshot: OrgSnapshot, userId: string): boolean {
+  return !(snapshot.membershipsOf.get(userId) ?? []).some((row) =>
+    snapshot.effective.has(row.unitId),
+  );
+}
+
+/**
+ * The people of a unit and of the units below it that count, each person once: below a unit in effect, only the units
+ * in effect (a turned-off unit's people no longer count above it); below a unit not in effect, every unit, so an
+ * archived branch still shows who is in it. One rule for `subtreeMemberCount` of `GET /org/units` and the overview's
+ * `counts.people`, `empty` and children. Memoized per call, so every unit of a tree costs one walk.
+ */
+export function branchReach(
+  snapshot: OrgSnapshot,
+): (unitId: string) => ReadonlySet<string> {
+  const reach = new Map<string, Set<string>>();
+  const reachOf = (id: string): Set<string> => {
+    const known = reach.get(id);
+    if (known) return known;
+    const set = new Set<string>();
+    reach.set(id, set);
+    for (const row of snapshot.members.get(id) ?? []) set.add(row.userId);
+    const live = snapshot.effective.has(id);
+    for (const child of snapshot.children.get(id) ?? [])
+      if (!live || snapshot.effective.has(child))
+        for (const userId of reachOf(child)) set.add(userId);
+    return set;
+  };
+  return reachOf;
+}
+
 const MAX_CHILDREN = 12;
 const SAMPLES = 3;
 
@@ -802,19 +838,8 @@ export function unitOverview(
     };
   };
 
-  // People of each unit with everything below it, each once (as `GET /org/units` counts them).
-  const reach = new Map<string, Set<string>>();
-  const reachOf = (id: string): Set<string> => {
-    const known = reach.get(id);
-    if (known) return known;
-    const set = new Set<string>();
-    reach.set(id, set);
-    for (const row of snapshot.members.get(id) ?? []) set.add(row.userId);
-    for (const child of snapshot.children.get(id) ?? [])
-      if (!live || snapshot.effective.has(child))
-        for (const userId of reachOf(child)) set.add(userId);
-    return set;
-  };
+  // People of each unit with the units below it that count, each once (as `GET /org/units` counts them).
+  const reachOf = branchReach(snapshot);
   const branchPeople = reachOf(unitId);
   const direct = snapshot.members.get(unitId) ?? [];
 
@@ -866,8 +891,7 @@ export function unitOverview(
   ];
   if (!unit.parentId) {
     const noUnit = input.everyone.filter(
-      (item) =>
-        !item.disabled && !(snapshot.membershipsOf.get(item.id) ?? []).length,
+      (item) => !item.disabled && inNoUnit(snapshot, item.id),
     );
     issues.push({
       key: 'noUnit',

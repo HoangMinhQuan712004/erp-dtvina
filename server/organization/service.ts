@@ -19,6 +19,7 @@ import {
   type IntakeMode,
   createsCycle,
   descendantsOf,
+  intakeOf,
   type OrgMembership,
   type OrgSnapshot,
   type OrgUnit,
@@ -880,6 +881,7 @@ export class OrganizationService {
           userId,
           members.get(userId)!.isPrimary,
         );
+      await this.dropAutoSeats(transaction, snapshot, unitId, removed);
       await this.record(transaction, {
         category: 'admin',
         action: 'org.memberRemove',
@@ -918,6 +920,138 @@ export class OrganizationService {
       (row) => row.unitId !== unitId && !alsoLeaving.has(row.unitId),
     );
     if (next) await this.markPrimary(transaction, next.unitId, userId);
+  }
+
+  /**
+   * Takes people who leave `unitId` off its Chia tự động list, inside the transaction that takes them out: work is dealt
+   * only to members, so a name left behind deals nothing and makes the next save of Nhận việc refuse (`INTAKE_INVALID`).
+   * When that empties the list of a unit in `auto` mode, the unit goes to `dispatch`: an empty list means every member,
+   * while the router already sent the unit's work to its dispatchers once nobody named was left. One `org.intake` row
+   * on the unit when anything changed. Returns each person's place in the list and the intake replaced, for an undo.
+   */
+  private async dropAutoSeats(
+    transaction: DatabaseConnection,
+    snapshot: OrgSnapshot,
+    unitId: string,
+    userIds: readonly string[],
+  ): Promise<AutoSeatDrop | null> {
+    const listed = snapshot.autoAssignees.get(unitId) ?? [];
+    const leaving = new Set(userIds.filter((id) => listed.includes(id)));
+    if (!leaving.size) return null;
+    const rows = await transaction.query
+      .selectFrom(ORG_TABLES.autoAssignees)
+      .select(['userId', 'sortOrder'])
+      .where('unitId', '=', unitId)
+      .where('userId', 'in', [...leaving])
+      .execute<{ userId: string; sortOrder: unknown }>();
+    await transaction.query
+      .deleteFrom(ORG_TABLES.autoAssignees)
+      .where('unitId', '=', unitId)
+      .where('userId', 'in', [...leaving])
+      .execute();
+    const intake = intakeOf(snapshot, unitId);
+    const replaced =
+      intake.mode === 'auto' && listed.every((id) => leaving.has(id))
+        ? { mode: 'auto' as const, autoMode: intake.autoMode }
+        : null;
+    if (replaced)
+      await transaction.query
+        .updateTable(ORG_TABLES.units)
+        .set({
+          intakeMode: 'dispatch',
+          intakeAutoMode: null,
+          updatedAt: new Date(),
+        })
+        .where('id', '=', unitId)
+        .execute();
+    const unit = snapshot.units.get(unitId)!;
+    const removed = listed.filter((id) => leaving.has(id));
+    await this.record(transaction, {
+      category: 'admin',
+      action: 'org.intake',
+      objectType: 'orgUnit',
+      objectId: unitId,
+      objectLabel: unit.title,
+      changes: {
+        ...(replaced
+          ? {
+              fields: {
+                mode: { from: 'auto', to: 'dispatch' },
+                ...(replaced.autoMode
+                  ? { autoMode: { from: replaced.autoMode, to: null } }
+                  : {}),
+              },
+            }
+          : {}),
+        rows: { autoAssignees: { added: [], removed, changed: [] } },
+        details: { membersLeft: removed },
+      },
+    });
+    return {
+      seats: new Map(
+        rows.map((row) => [String(row.userId), Number(row.sortOrder)]),
+      ),
+      replaced,
+    };
+  }
+
+  /** Puts back what {@link dropAutoSeats} took, for an undo: the people at their places, and `auto` when it was left. */
+  private async restoreAutoSeats(
+    transaction: DatabaseConnection,
+    snapshot: OrgSnapshot,
+    unitId: string,
+    seats: ReadonlyMap<string, number>,
+    replaced: AutoSeatDrop['replaced'],
+  ): Promise<void> {
+    const listed = snapshot.autoAssignees.get(unitId) ?? [];
+    const back = [...seats].filter(([userId]) => !listed.includes(userId));
+    // Back to `auto` only while nobody changed the intake since: still `dispatch`, nobody named.
+    const intake = intakeOf(snapshot, unitId);
+    const reopen = replaced && intake.mode === 'dispatch' && !listed.length;
+    if (!back.length && !reopen) return;
+    const now = new Date();
+    for (const [userId, sortOrder] of back)
+      await transaction.query
+        .insertInto(ORG_TABLES.autoAssignees)
+        .values({ unitId, userId, sortOrder, createdAt: now })
+        .execute();
+    if (reopen)
+      await transaction.query
+        .updateTable(ORG_TABLES.units)
+        .set({
+          intakeMode: 'auto',
+          intakeAutoMode: replaced.autoMode,
+          updatedAt: now,
+        })
+        .where('id', '=', unitId)
+        .execute();
+    const unit = snapshot.units.get(unitId)!;
+    await this.record(transaction, {
+      category: 'admin',
+      action: 'org.intake',
+      objectType: 'orgUnit',
+      objectId: unitId,
+      objectLabel: unit.title,
+      changes: {
+        ...(reopen
+          ? {
+              fields: {
+                mode: { from: 'dispatch', to: 'auto' },
+                ...(replaced.autoMode
+                  ? { autoMode: { from: null, to: replaced.autoMode } }
+                  : {}),
+              },
+            }
+          : {}),
+        rows: {
+          autoAssignees: {
+            added: back.map(([userId]) => userId),
+            removed: [],
+            changed: [],
+          },
+        },
+      },
+    });
   }
 
   /** Sets a member's job title in a unit; null clears it. Recorded as a change of the unit's members. */
@@ -1012,7 +1146,7 @@ export class OrganizationService {
           : null;
       const now = new Date();
       const removedSet = new Set(removed);
-      for (const unitId of removed)
+      for (const unitId of removed) {
         await this.dropMembership(
           transaction,
           snapshot,
@@ -1021,6 +1155,8 @@ export class OrganizationService {
           false,
           removedSet,
         );
+        await this.dropAutoSeats(transaction, snapshot, unitId, [userId]);
+      }
       for (const unitId of added)
         await transaction.query
           .insertInto(ORG_TABLES.memberships)
@@ -1773,6 +1909,12 @@ export class OrganizationService {
         ).map((row) => [String(row.userId), instantOf(row.createdAt)]),
       );
       const now = new Date();
+      const autoDrop = await this.dropAutoSeats(
+        transaction,
+        snapshot,
+        sourceId,
+        moving,
+      );
       for (const userId of moving) {
         const from = inSource.get(userId)!;
         const already = inTarget.get(userId);
@@ -1830,7 +1972,11 @@ export class OrganizationService {
                   isPrimary: from.isPrimary,
                   title: from.title ?? null,
                   createdAt: (joined.get(userId) ?? now).toISOString(),
+                  autoSortOrder: autoDrop?.seats.get(userId) ?? null,
                 },
+                ...(autoDrop?.replaced
+                  ? { sourceIntake: autoDrop.replaced }
+                  : {}),
                 target: already
                   ? {
                       isPrimary: already.isPrimary,
@@ -1874,7 +2020,8 @@ export class OrganizationService {
    * date (so it takes its old place in the person's units), and the target membership removed or returned to its title
    * and primary flag. Refused with `TRANSFER_UNDO_STALE` (field `userIds`) when a person's latest transfer is not that
    * one, or their memberships changed since; nothing is put back then. A person already put back is skipped, so a
-   * retry changes nothing. Recorded as an `org.memberTransfer` back, with `details.undoOf` naming the row undone.
+   * retry changes nothing. Recorded as `org.memberTransferUndo` (from the target back to the source, as a move row
+   * records it), with `details.undoOf` naming the row undone.
    */
   async undoTransfer(
     sourceId: string,
@@ -1892,7 +2039,7 @@ export class OrganizationService {
         .select(['id', 'objectId', 'changes'])
         .where('objectType', '=', 'user')
         .where('objectId', 'in', wanted)
-        .where('action', '=', 'org.memberTransfer')
+        .where('action', 'in', ['org.memberTransfer', 'org.memberTransferUndo'])
         .orderBy('occurredAt', 'desc')
         .orderBy('id', 'desc')
         .execute<{ id: string; objectId: string; changes: unknown }>();
@@ -1988,7 +2135,7 @@ export class OrganizationService {
           .execute();
         await this.record(transaction, {
           category: 'admin',
-          action: 'org.memberTransfer',
+          action: 'org.memberTransferUndo',
           objectType: 'user',
           objectId: userId,
           ...(names.has(userId) ? { objectLabel: names.get(userId) } : {}),
@@ -2008,6 +2155,25 @@ export class OrganizationService {
           ],
         });
       }
+      // The Chia tự động places the move took in the source, and anyone named in the target since, as the move left it.
+      await this.dropAutoSeats(
+        transaction,
+        snapshot,
+        targetId,
+        plan.filter((item) => !item.before.target).map((item) => item.userId),
+      );
+      const seats = new Map<string, number>();
+      for (const { userId, before } of plan)
+        if (typeof before.source.autoSortOrder === 'number')
+          seats.set(userId, before.source.autoSortOrder);
+      await this.restoreAutoSeats(
+        transaction,
+        snapshot,
+        sourceId,
+        seats,
+        plan.find((item) => item.before.sourceIntake)?.before.sourceIntake ??
+          null,
+      );
       await this.recordAccessChange(
         transaction,
         target,
@@ -2052,6 +2218,15 @@ export const organizationServiceToken: ServiceToken<OrganizationService> =
   createServiceToken<OrganizationService>('erp2.organization');
 
 /** What a transfer's trail row keeps (`transferMembers`), as {@link OrganizationService.undoTransfer} reads it. */
+/** What {@link OrganizationService} `dropAutoSeats` took: each person's place, and the intake left for `dispatch`. */
+interface AutoSeatDrop {
+  readonly seats: ReadonlyMap<string, number>;
+  readonly replaced: {
+    readonly mode: 'auto';
+    readonly autoMode: AutoMode | null;
+  } | null;
+}
+
 interface TransferChanges {
   readonly fields?: {
     readonly unitId?: { readonly from?: unknown; readonly to?: unknown };
@@ -2063,7 +2238,11 @@ interface TransferChanges {
         readonly isPrimary: boolean;
         readonly title: string | null;
         readonly createdAt: string;
+        /** The person's place in the source's Chia tự động list, which the move took; null or absent when none. */
+        readonly autoSortOrder?: number | null;
       };
+      /** The source's intake when the move emptied its Chia tự động list and turned it to `dispatch`. */
+      readonly sourceIntake?: AutoSeatDrop['replaced'];
       readonly target: {
         readonly isPrimary: boolean;
         readonly title: string | null;

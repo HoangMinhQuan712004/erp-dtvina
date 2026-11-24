@@ -56,7 +56,13 @@ Someone else's item is 404 whatever the role; who may act is the person's place 
 - `GET /work/documents/:type/:id`: the work of one source for the record page (needs the right to view it).
 - `GET /work/steps?type=` (`settings:process` read), `PUT /work/steps/:stepId` (`settings:process` `assignment`,
   `expectedVersion` → 409 `STEP_CONFLICT`).
-- `GET|PUT /work/units/:unitId/intake` (`settings:org.units` read / update).
+- `GET|PUT /work/units/:unitId/intake` (`settings:org.units` read / update). `GET` lists in `autoAssignees` members
+  only. A person who leaves a unit (moved, removed, their units replaced on the Users page) leaves its Chia tự động
+  list in the same transaction (`OrganizationService.dropAutoSeats`, one `org.intake` row); when that empties the list
+  of a unit in `auto` mode the unit goes to `dispatch`, since an empty list deals to every member while the router had
+  already sent the work to the dispatchers. The undo of a move puts the place back, and `auto` when it was left and the
+  intake is untouched since. Migration `202611241000_drop_left_auto_assignees` (irreversible) removed the names left
+  before 2026-11-24 by the same rule, with no trail row.
 - `GET /work/units/:unitId/steps` (`settings:org.units` read): the enabled steps whose receiver is fixed to this unit
   (`targetRule: 'fixed'`, `targetUnitId`), each a `WorkStepView` with `targetUnitIntake` (the unit's intake mode), for
   the unit's "Nhận việc" tab; 404 `ITEM_NOT_FOUND` for an unknown unit. Steps choosing the unit by rule are not listed.

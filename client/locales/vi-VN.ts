@@ -352,6 +352,7 @@ const viVN: AppResource = {
         memberRemove: 'Bỏ thành viên',
         primarySet: 'Đặt đơn vị chính',
         memberTransfer: 'Chuyển thành viên sang đơn vị khác',
+        memberTransferUndo: 'Hoàn tác chuyển thành viên về đơn vị cũ',
         intake: 'Đổi cách nhận việc của đơn vị',
       },
       permission: {

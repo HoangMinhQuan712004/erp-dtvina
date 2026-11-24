@@ -638,7 +638,7 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
         tags: ['Work'],
         summary: 'How a unit takes work',
         description:
-          'Its mode (`dispatch`, `direct`, `auto`, `pool`), the person of Giao thẳng, the rule and people of Chia tự động (with their unfinished work and who round robin gives the next item to), and the dispatchers: the head and deputies (`default`) and the people named. Needs `settings:org.units` read.',
+          'Its mode (`dispatch`, `direct`, `auto`, `pool`), the person of Giao thẳng, the rule and people of Chia tự động (members only, with their unfinished work and who round robin gives the next item to), and the dispatchers: the head and deputies (`default`) and the people named. Needs `settings:org.units` read.',
         operationId: 'getUnitIntake',
         responses: { '200': dataResponse(Anything), ...errors },
       }),
@@ -657,9 +657,13 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
             const fixed = dispatchersOf(snapshot, unitId).filter(
               (user) => !named.includes(user),
             );
-            const auto = snapshot.autoAssignees.get(unitId) ?? [];
             const members = (snapshot.members.get(unitId) ?? []).map(
               (row) => row.userId,
+            );
+            // Members only: work is dealt to members, and `PUT` refuses anyone else, so a name left by someone who
+            // has gone would only make the page's next save fail.
+            const auto = (snapshot.autoAssignees.get(unitId) ?? []).filter(
+              (user) => members.includes(user),
             );
             const people = await names([
               ...fixed,

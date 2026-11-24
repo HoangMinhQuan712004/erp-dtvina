@@ -35,6 +35,7 @@ import {
   type TextMatch,
   UNIT_FLAGS,
   unitFlags,
+  branchReach,
 } from '../organization/queries.js';
 import {
   OrgError,
@@ -405,12 +406,42 @@ const OverviewSchema = z.object({
       objectType: z.string().nullable(),
       objectId: z.string().nullable(),
       objectLabel: z.string().nullable(),
+      move: z
+        .object({
+          from: z.object({ id: z.string(), title: z.string().nullable() }),
+          to: z.object({ id: z.string(), title: z.string().nullable() }),
+        })
+        .nullable(),
     }),
   ),
 });
 const byName = new Intl.Collator('vi', { sensitivity: 'base' });
 /** Rows of "Thay đổi gần đây" on Tổng quan. */
 const RECENT_ROWS = 6;
+
+/**
+ * Where a person went, for a row of `org.memberTransfer` or `org.memberTransferUndo` (the unit ids of
+ * `changes.fields.unitId` and the titles the row kept); null for any other row.
+ */
+function moveOf(row: AuditEventRow) {
+  if (
+    row.action !== 'org.memberTransfer' &&
+    row.action !== 'org.memberTransferUndo'
+  )
+    return null;
+  const changes = row.changes as {
+    fields?: { unitId?: { from?: unknown; to?: unknown } };
+    details?: { fromTitle?: unknown; toTitle?: unknown };
+  } | null;
+  const unit = changes?.fields?.unitId;
+  if (typeof unit?.from !== 'string' || typeof unit.to !== 'string')
+    return null;
+  const title = (value: unknown) => (typeof value === 'string' ? value : null);
+  return {
+    from: { id: unit.from, title: title(changes?.details?.fromTitle) },
+    to: { id: unit.to, title: title(changes?.details?.toTitle) },
+  };
+}
 
 /** The accent-insensitive search of `q` as a predicate over a text; undefined without words. */
 function matcherOf(q: string | undefined): TextMatch | undefined {
@@ -590,6 +621,7 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
           objectType: row.objectType,
           objectId: row.objectId,
           objectLabel: row.objectLabel,
+          move: moveOf(row),
         }));
     }
 
@@ -620,14 +652,8 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
           id,
           name: names.get(id)?.name ?? id,
         });
-        // Each person is added to their unit and every unit above it, so a branch counts them once.
-        const reach = new Map<string, Set<string>>();
-        for (const [unitId, members] of snapshot.members)
-          for (const unit of [unitId, ...ancestorsOf(snapshot, unitId)]) {
-            let set = reach.get(unit);
-            if (!set) reach.set(unit, (set = new Set()));
-            for (const member of members) set.add(member.userId);
-          }
+        // The overview's rule: below a unit in effect, only the units in effect count.
+        const reach = branchReach(snapshot);
         return context.json({
           data: [...snapshot.units.values()].map((unit) => ({
             id: unit.id,
@@ -639,7 +665,7 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
             active: unit.active,
             effective: snapshot.effective.has(unit.id),
             memberCount: (snapshot.members.get(unit.id) ?? []).length,
-            subtreeMemberCount: reach.get(unit.id)?.size ?? 0,
+            subtreeMemberCount: reach(unit.id).size,
             tone: unit.tone ?? null,
             intake: intakeOf(snapshot, unit.id),
             ...(withIssues
@@ -1363,7 +1389,7 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
         tags: ['Organization'],
         summary: 'Undo a move of members to another unit',
         description:
-          "Hoàn tác of `POST /org/units/:unitId/members/transfer` with the same `unitId`, `userIds` and `targetId`: each person gets back exactly what the move changed, read from its trail row: the membership here with its job title, primary flag and join date (so `GET /org/users/:userId` lists the units as before), and the one in the target removed or returned to its title and primary flag. 400 `TRANSFER_UNDO_STALE` (field `userIds`), and nothing is put back, when a person's latest move is not that one or their memberships changed since. Someone already put back is skipped, so a retry changes nothing; `restored` lists who was put back. Recorded as an `org.memberTransfer` back with `details.undoOf`. Requires `settings:org.units` update.",
+          "Hoàn tác of `POST /org/units/:unitId/members/transfer` with the same `unitId`, `userIds` and `targetId`: each person gets back exactly what the move changed, read from its trail row: the membership here with its job title, primary flag and join date (so `GET /org/users/:userId` lists the units as before), and the one in the target removed or returned to its title and primary flag. 400 `TRANSFER_UNDO_STALE` (field `userIds`), and nothing is put back, when a person's latest move is not that one or their memberships changed since. Someone already put back is skipped, so a retry changes nothing; `restored` lists who was put back. Recorded as `org.memberTransferUndo` with `details.undoOf`; the Chia tự động place the move took is put back. Requires `settings:org.units` update.",
         operationId: 'undoOrgUnitMembersTransfer',
         responses: {
           '200': dataResponse(z.object({ restored: z.array(z.string()) })),

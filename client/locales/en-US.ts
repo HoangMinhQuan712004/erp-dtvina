@@ -351,6 +351,7 @@ const enUS = {
         memberRemove: 'Remove member',
         primarySet: 'Set primary unit',
         memberTransfer: 'Move members to another unit',
+        memberTransferUndo: 'Undo moving members to another unit',
         intake: 'Change how a unit takes work',
       },
       permission: {
