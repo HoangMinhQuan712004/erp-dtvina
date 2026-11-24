@@ -103,10 +103,7 @@ On the development build at x1 a tick takes about 70 ms; the test asserts it bel
   address written, the role list reloaded) does not reach them.
 - Menus in rows and headers (`SectionMenu`, the column menu) use `LazyMenu`: a plain button until first used. Never
   mount a Base UI Menu, Select, Tooltip or Popover root per row or column.
-- Safe address changes go through `SafeNavigationQueue` (`permissions/index.tsx`): one at a time, merged while one is
-  in flight. The navigation guard of `@nocobase/app-client` remembers a single approved navigation, and a second one
-  sent before the first was accepted asked "Bỏ các thay đổi?" over an unsaved draft. The performance test asserts the
-  question never shows while it searches and opens modules.
+- `safeGo` (`permissions/index.tsx`) calls the leave guard's `allow()` and then `go`. Changes sent before the page reads the previous one back are merged (`unreadRef`), because react-router builds each one from the last rendered search. Two safe changes in a row used to ask "Bỏ các thay đổi?" over an unsaved draft. The patched navigation guard ([shell.md](shell.md), "Navigation guard patch") fixed that. The performance test asserts the question never shows while it searches and opens modules.
 - The page's `go` (`permissions/index.tsx`) reads `setParams` through a ref and never changes: react-router makes a new
   `setSearchParams` on each search change, and `go` → `safeGo` → `open` → `handlers` would change with it each time
   `q`, `m` or a filter is written.

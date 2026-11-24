@@ -1,0 +1,92 @@
+diff --git a/dist/navigation-guard-provider.js b/dist/navigation-guard-provider.js
+index a4a621c51b35fc77e0a05f1e71a446333ef8db2e..1a7f46ec902cb66da2d72662165f3770ee6cfee8 100644
+--- a/dist/navigation-guard-provider.js
++++ b/dist/navigation-guard-provider.js
+@@ -12,6 +12,33 @@ function historyIndex(navigator) {
+         ? state.idx
+         : undefined;
+ }
++/*
++ * PATCH (application, .agents/rules/shell.md "Navigation guard patch"): upstream kept one approval slot
++ * (`approvedRef`). A second guarded PUSH/REPLACE sent before the first location was decided overwrote it, the first
++ * decision consumed it, and the second location then looked like an unapproved POP: a page with a draft asked
++ * "Discard changes?" after two allowed address changes in a row. Every approval is now remembered with the key of the
++ * history entry it produced and consumed when that location arrives, together with older approvals it superseded.
++ */
++function approvalKey(navigator) {
++    const key = navigator.location?.key;
++    return typeof key === 'string' ? key : undefined;
++}
++function takeApproval(approvals, key) {
++    // An approval without a key (a navigator that does not expose its location) matches like upstream's single slot.
++    const at = approvals.findIndex((approval) => approval.key === undefined || approval.key === key);
++    if (at < 0)
++        return null;
++    return approvals.splice(0, at + 1);
++}
++function contiguousApprovals(taken, acceptedIndex, index) {
++    let expected = acceptedIndex;
++    for (const approval of taken) {
++        if (expected === undefined || approval.index !== expected)
++            return false;
++        expected = approval.index + approval.delta;
++    }
++    return index === expected;
++}
+ /**
+  * A stable boundary below the host router and above its routes. Browser POP has already reached the router here;
+  * keep publishing the accepted location until guards allow the new one, so a declined traversal cannot unmount
+@@ -29,7 +56,8 @@ export function NavigationGuardProvider({ children, }) {
+     // Only entries observed in one continuous router history segment have comparable indexes.
+     const [historyEntries] = useState(() => new Map([[incoming.location.key, historyIndex(navigator)]]));
+     const restoringRef = useRef(false);
+-    const approvedRef = useRef(null);
++    // PATCH: one entry per approved PUSH/REPLACE, oldest first (was `approvedRef`, a single slot).
++    const approvalsRef = useRef([]);
+     const generationRef = useRef(0);
+     const pendingRef = useRef(false);
+     useLayoutEffect(() => {
+@@ -80,14 +108,22 @@ export function NavigationGuardProvider({ children, }) {
+         ...navigator,
+         push: (...args) => {
+             requestNavigation({ action: 'push' }, () => {
+-                approvedRef.current = { index: historyIndex(navigator), delta: 1 };
++                const index = historyIndex(navigator);
+                 navigator.push(...args);
++                // PATCH: the history entry exists once push() returns; its location is decided later.
++                approvalsRef.current.push({ index, delta: 1, key: approvalKey(navigator) });
++                if (approvalsRef.current.length > 64)
++                    approvalsRef.current.shift();
+             });
+         },
+         replace: (...args) => {
+             requestNavigation({ action: 'replace' }, () => {
+-                approvedRef.current = { index: historyIndex(navigator), delta: 0 };
++                const index = historyIndex(navigator);
+                 navigator.replace(...args);
++                // PATCH: the history entry exists once replace() returns; its location is decided later.
++                approvalsRef.current.push({ index, delta: 0, key: approvalKey(navigator) });
++                if (approvalsRef.current.length > 64)
++                    approvalsRef.current.shift();
+             });
+         },
+     }), [requestNavigation, navigator]);
+@@ -102,14 +138,12 @@ export function NavigationGuardProvider({ children, }) {
+             if (incoming === accepted.context)
+                 return;
+             const index = historyIndex(navigator);
+-            const wasApproved = approvedRef.current;
+-            approvedRef.current = null;
++            // PATCH: take this location's approval and the older ones it superseded, never a later one.
++            const taken = takeApproval(approvalsRef.current, incoming.location.key);
++            const wasApproved = taken !== null;
+             const tracked = index !== undefined &&
+                 historyEntries.get(incoming.location.key) === index;
+-            const contiguous = wasApproved !== null &&
+-                wasApproved.index !== undefined &&
+-                wasApproved.index === accepted.index &&
+-                index === wasApproved.index + wasApproved.delta;
++            const contiguous = taken !== null && contiguousApprovals(taken, accepted.index, index);
+             const accept = () => {
+                 if (!tracked && !contiguous)
+                     historyEntries.clear();

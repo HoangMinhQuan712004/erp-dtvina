@@ -7,7 +7,13 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router';
@@ -215,8 +221,10 @@ function Probe(): ReactElement {
 /** A type page as a real one would be: its form state lifted, its save through the documents API. */
 function OrdersPage({
   save,
+  notesTab = false,
 }: {
   readonly save?: () => Promise<void>;
+  readonly notesTab?: boolean;
 }): ReactElement {
   const [note, setNote] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -258,19 +266,29 @@ function OrdersPage({
           fields: ['paymentTerms', 'lines'],
           content: <p>Terms tab</p>,
         },
+        ...(notesTab
+          ? [{ value: 'notes', label: 'Notes', content: <p>Notes tab</p> }]
+          : []),
         { value: 'empty', label: 'Empty', hidden: true, content: null },
       ]}
     />
   );
 }
 
-async function renderPage(route = '/orders/r1', save?: () => Promise<void>) {
+async function renderPage(
+  route = '/orders/r1',
+  save?: () => Promise<void>,
+  notesTab = false,
+) {
   const view = await renderWithApp(
     <RouteLeaveBoundary hidden={false}>
       <Probe />
       <Link to='/elsewhere'>Elsewhere</Link>
       <Routes>
-        <Route path='/orders/:id' element={<OrdersPage save={save} />} />
+        <Route
+          path='/orders/:id'
+          element={<OrdersPage save={save} notesTab={notesTab} />}
+        />
         <Route path='/elsewhere' element={<p>Another page</p>} />
       </Routes>
     </RouteLeaveBoundary>,
@@ -416,6 +434,22 @@ describe('RecordPage', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Elsewhere' }));
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/orders/r1');
+  });
+
+  it('switches tabs twice in a row over unsaved changes without asking (navigation guard patch)', async () => {
+    await renderPage('/orders/r1', undefined, true);
+    await userEvent.type(screen.getByLabelText('Note'), 'x');
+    const terms = screen.getByRole('tab', { name: 'Terms' });
+    const notes = screen.getByRole('tab', { name: 'Notes' });
+    // The second switch is sent after the first location rendered and before the guard decided it.
+    fireEvent.click(terms);
+    notes.click();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByTestId('location')).toHaveTextContent('detailTab=notes');
+    expect(screen.getByText('Not saved')).toBeInTheDocument();
   });
 
   it('marks the hidden tab of a failed field and moves to it', async () => {
