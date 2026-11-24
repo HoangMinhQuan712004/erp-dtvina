@@ -213,7 +213,8 @@ export function FoldingFilterBar({
               <PopoverContent
                 align='start'
                 aria-label={t('filterBar.filters')}
-                className='w-[min(26rem,calc(100vw-2rem))]'
+                // 30rem: Loại's buttons scroll rather than wrap off a phone, and a unit's five need this much.
+                className='w-[min(30rem,calc(100vw-2rem))]'
               >
                 {open ? panel : null}
               </PopoverContent>

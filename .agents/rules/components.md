@@ -366,7 +366,8 @@ names.
    `TabToolbar` is a container (`@container/log`), the inline filters show from `@min-[50rem]/log` (`@min-[66rem]/log`
    with Vai trò). Narrower, the time range stays and the rest fold into one outline "Lọc" button that counts the
    filters on (a filled count chip, the button tinted, `aria-label` "Lọc, 2 bộ lọc đang bật"). On a phone
-   (`PHONE_QUERY`) it opens a bottom `Sheet` (`max-h-[85dvh]`, safe-area padding), elsewhere a `Popover`. The folded
+   (`PHONE_QUERY`) it opens a bottom `Sheet` (`max-h-[85dvh]`, safe-area padding), elsewhere a `Popover` 30rem wide (Loại's buttons scroll
+   instead of wrapping off a phone, and a unit's five labels need that width). The folded
    filters stand labelled one under another, with "Xoá bộ lọc" and "Xong" at the foot. The panel mounts only while
    open, so the inline and folded controls never both exist for a screen reader or a test. A container query, not a
    viewport one, folds a narrow drawer or pane on a wide screen too. One control may ride beside "Lọc" (`extra`, a
