@@ -23,7 +23,9 @@ revision. The matrix only shows and edits it.
 ## Address and device state
 
 - Quyền: `m` is the open module (`doc:<type>` or `admin:<type>:<id>`), `q` the search (written 300ms after typing; the
-  list follows at once), `granted=0` for Tất cả (the default is Đã cấp), `risk=1` for Rủi ro.
+  list follows at once), `granted=1` for Đã cấp and `granted=0` for Tất cả, `risk=1` for Rủi ro. Without `granted` the
+  tab opens on Đã cấp when the saved role holds anything and on Tất cả when it holds nothing, so a new role shows its
+  modules at Chưa có instead of an empty page.
   `edit=1` opens edit mode once and is dropped from the address. The page's `clearSubParams()` clears them all when the
   role or view changes.
 - Lưới or Tổng quan is per device: `localStorage['erp2.roles.permissionLayout']` (use-layout.ts). It reads as Tổng quan
@@ -56,8 +58,19 @@ revision. The matrix only shows and edits it.
 - Five levels, each a theme token: `--permission-none`, `view`, `entry`, `risk`, `full`
   (`client/theme/themes/*.css`). `levelOf` in modules.ts decides the level. There are 11 standard columns in three
   groups (Đọc, Nhập liệu, Rủi ro); everything else is "Thao tác riêng". A column that no module has is not shown.
-- In edit mode, cells are 40px on touch (`pointer-coarse:`). The name column and the header stay sticky. A phone shows
-  Tổng quan only, and editing there uses the DetailDrawer.
+- In edit mode, cells are 40px on touch (`pointer-coarse:`). The name column (224px, 208px on touch) and the header
+  stay sticky. A phone shows Tổng quan only, and editing there uses the DetailDrawer.
+- Column headers are never truncated: each standard column is as wide as its short label, and the ⚠ of the risk
+  columns is on the RỦI RO group header once. The column menu's title gives the full action name.
+- The toolbar's end is "Chú giải" (`LegendButton`, a popover with the levels, scopes and marks; its label hides below
+  768px), then "Sửa quyền" while viewing, then the layout switch, which never moves. Editing actions are in the SaveBar:
+  Hoàn tác, Làm lại, "Sao chép từ…" and "Bật/tắt theo cột…" (`BulkDialog`, on the modules shown). Below 54rem of tab
+  width the two extras show only their icon (container query on the tab root). The SaveBar title is "Đang sửa quyền";
+  the header names the role.
+- Tổng quan lays its cards out in CSS columns. A role with one subsystem gets one full-width card (`column-span: all`)
+  whose lines flow in columns of their own, so half the width is never left blank.
+- A role with nothing on a chosen Đã cấp shows `EmptyState` with "Hiện tất cả module". While the catalog has no
+  document types or catalogs, one muted line says so under the matrix, in both layouts.
 
 ## Performance
 
@@ -122,5 +135,6 @@ On the development build at x1 a tick takes about 70 ms; the test asserts it bel
   `bigMatrix()`, `EMPTY_CATALOG`, and `FIXTURE_TEXTS` for the strict translation harness.
 - `tests/client/permission-matrix.test.tsx` (Quyền), `tests/client/permission-module-access.test.tsx` (Theo module),
   `tests/server/permission-module-access.test.ts` (the route), and `tests/playwright/permission-matrix.test.ts` at
-  1440, 1024, 768 (touch) and 390, plus the performance test. The Playwright file is `.test.ts` because of the config's
+  1440, 1024, 768 (touch) and 390, plus the performance test. In the grid it asserts that no column header is cut
+  (`cutHeaders`). The Playwright file is `.test.ts` because of the config's
   `testMatch`. The performance test swaps the catalog and the role in the browser only and aborts every write.

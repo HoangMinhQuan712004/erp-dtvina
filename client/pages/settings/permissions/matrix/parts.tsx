@@ -1,12 +1,19 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { Check, Minus, TriangleAlert } from 'lucide-react';
+import { Check, Info, Minus, TriangleAlert } from 'lucide-react';
 import { memo, useState, type ReactElement, type ReactNode } from 'react';
 
+import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from '#components/ui/popover';
 
 import type { DataScope } from '../model.js';
 import { LEVELS, type Level, type TriState } from './modules.js';
@@ -84,39 +91,78 @@ export const ScopeMeter = memo(function ScopeMeter({
 });
 
 /** The level colours, the scope bars, the risk mark and "+N": one line above the overview. */
-export function Legend({
-  className,
-}: {
-  readonly className?: string;
-}): ReactElement {
+/**
+ * What the colours and marks of the matrix mean, behind one "Chú giải" button in the toolbar instead of a long line
+ * above the matrix (components.md, owner's review of 2026-11-24, rule 4). The label hides below 768px.
+ */
+export function LegendButton(): ReactElement {
   const { t } = useTranslation();
+  const label = t('permissionMatrix.legend.button');
   return (
-    <div
-      className={cn(
-        'flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground',
-        className,
-      )}
-    >
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            variant='outline'
+            size='sm'
+            className='shrink-0 font-normal pointer-coarse:h-10 max-md:pointer-coarse:w-10'
+            aria-label={label}
+            title={label}
+          />
+        }
+      >
+        <Info aria-hidden />
+        <span className='max-md:hidden'>{label}</span>
+      </PopoverTrigger>
+      <PopoverContent align='end' className='w-80'>
+        <PopoverTitle>{label}</PopoverTitle>
+        <Legend />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function Legend(): ReactElement {
+  const { t } = useTranslation();
+  const heading =
+    'pt-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase';
+  const item = 'flex items-center gap-2';
+  return (
+    <div className='grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm'>
+      <p className={cn(heading, 'col-span-2')}>
+        {t('permissionMatrix.legend.levels')}
+      </p>
       {LEVELS.map((level) => (
-        <span key={level} className='inline-flex items-center gap-1.5'>
+        <span key={level} className={item}>
           <span
-            className={cn('size-3 rounded-sm', LEVEL_BG[level])}
+            className={cn('size-3 shrink-0 rounded-sm', LEVEL_BG[level])}
             aria-hidden
           />
           {t(`permissionMatrix.levels.${level}`)}
         </span>
       ))}
+      <p className={cn(heading, 'col-span-2')}>
+        {t('permissionMatrix.columns.scope')}
+      </p>
       {(['erp.all', 'erp.unit', 'erp.personal'] as const).map((scope) => (
-        <span key={scope} className='inline-flex items-center gap-1.5'>
+        <span key={scope} className={item}>
           <ScopeMeter scope={scope} />
           <span aria-hidden>{t(`docs.scopes.${scope.slice(4)}`)}</span>
         </span>
       ))}
-      <span className='inline-flex items-center gap-1 text-(--status-warning)'>
-        <TriangleAlert aria-hidden className='size-3.5' />
+      <p className={cn(heading, 'col-span-2')}>
+        {t('permissionMatrix.legend.marks')}
+      </p>
+      <span className={cn(item, 'col-span-2')}>
+        <TriangleAlert
+          aria-hidden
+          className='size-3.5 shrink-0 text-(--status-warning)'
+        />
         {t('permissionMatrix.legend.risk')}
       </span>
-      <span>{t('permissionMatrix.legend.own')}</span>
+      <span className={cn(item, 'col-span-2')}>
+        {t('permissionMatrix.legend.own')}
+      </span>
     </div>
   );
 }

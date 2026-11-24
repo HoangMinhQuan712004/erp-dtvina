@@ -62,6 +62,20 @@ const fitsTheViewport = (page: Page) =>
 
 const tab = (page: Page) => page.locator('[data-permission-layout]');
 
+/** Column headers whose text does not fit (components.md, owner's review rule 6: headers never truncate). */
+const cutHeaders = (page: Page) =>
+  page.locator('[data-matrix-scroll="grid"] thead th').evaluateAll((cells) =>
+    cells
+      .filter((cell) => {
+        const box = cell as unknown as {
+          scrollWidth: number;
+          clientWidth: number;
+        };
+        return box.scrollWidth > box.clientWidth + 1;
+      })
+      .map((cell) => (cell as unknown as { textContent: string }).textContent),
+  );
+
 async function gotoPermissions(page: Page) {
   await page.goto(`${applicationUrl}/settings/permissions`);
   await expect(tab(page)).toBeVisible({ timeout: 30_000 });
@@ -109,6 +123,7 @@ for (const width of [1440, 1024, 768, 390]) {
             expect(box!.width).toBeGreaterThanOrEqual(40);
             expect(box!.height).toBeGreaterThanOrEqual(40);
           }
+          expect(await cutHeaders(page)).toEqual([]);
           expect(await fitsTheViewport(page)).toBe(true);
           if (screenshots)
             await page.screenshot({
@@ -201,6 +216,8 @@ test('reads a long name in full on a 768px touch screen', async ({
       );
     });
     expect(clipped).toBe(false);
+    // Every standard column of the big catalog, risk group included, reads in full.
+    expect(await cutHeaders(page)).toEqual([]);
     if (screenshots)
       await page.screenshot({
         path: `${screenshots}/matrix-grid-edit-768-long-name.png`,

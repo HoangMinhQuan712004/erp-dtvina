@@ -317,11 +317,25 @@ short names.
    default filter that would leave the page empty (such as "Đã cấp 0") starts on "Tất cả" instead. An empty state is a
    block with an icon, one sentence and one action that is not already visible. A note that is true of every record
    does not sit at the top of every record.
+   _Vai trò → Quyền:_ the default filter depends on the data. With no `granted` in the address, the tab opens on "Đã
+   cấp" only when the role holds something; `granted=1|0` overrides it. A chosen-but-empty "Đã cấp" shows `EmptyState`,
+   whose action is "Hiện tất cả module", not a second "Sửa quyền". The note that the catalog has no types is one muted
+   footer line under the matrix. The colour legend is a "Chú giải" popover button (`LegendButton`,
+   `permissions/matrix/parts.tsx`), not a line above the content; reuse it for any legend longer than one short row.
 5. **Toolbars do not jump between modes.** Entering edit mode does not swap a button for a vaguer one in the same spot
    ("Sửa quyền" becoming "Hàng loạt…"). Editing actions live in the `SaveBar`. A label says what happens, and an
    ellipsis means a dialog opens, never a shortened word.
+   _Vai trò → Quyền:_ the toolbar's end runs "Chú giải", then the view-mode action, then the layout switch last.
+   Entering edit mode only removes "Sửa quyền", so nothing to its right moves. "Sao chép từ…" and "Bật/tắt theo
+   cột…" are SaveBar `start` extras, each with an icon. When the tab is narrower than 54rem they show only the icon,
+   named by `aria-label` and `title`. This is a container query: `@container` on the tab root and
+   `@max-[54rem]:hidden` on the label. Use the same pattern when a SaveBar's extras would push it onto a second line.
 6. **Headers never truncate** (already a responsive-check rule, and "Xoá ⚠" / "X… ⚠" still shipped). A marker shared
    by a group of columns (⚠ on the risk columns) goes once on the group header, not in every column.
+   _Vai trò → Quyền:_ standard grid columns size to their label: `whitespace-nowrap`, no `max-w`, and full words
+   ("Nhân bản", "Đổi phụ trách", not "N.bản" and "Đổi PT"). `cutHeaders` in `tests/playwright/permission-matrix.test.ts`
+   fails when any `thead th` has a `scrollWidth` larger than its `clientWidth`, at 1440, 1024 and 768. Copy that check
+   into the browser test of any new table.
 7. **Figures are tiles, not a sentence.** Counts on an Overview are `StatStrip`-style tiles aligned with the cards'
    grid, never loose text between the cards.
    Done on Tổ chức › Tổng quan with `StatStrip` and `StatTile` (`#components/stat-tile`): four tiles (icon in the

@@ -303,20 +303,33 @@ describe('the Quyền tab, viewing', () => {
     ).toBeVisible();
   });
 
-  it('says a role has nothing yet and offers editing; read-only viewers get no button', async () => {
+  it('opens a role with nothing on All, and says so in one block only when Granted is chosen', async () => {
     const user = userEvent.setup();
     await renderTab({ matrix: { documents: {}, admin: [] } });
-    expect(
-      await screen.findByText('This role has no permissions yet.'),
-    ).toBeVisible();
-    const buttons = screen.getAllByRole('button', { name: 'Edit permissions' });
-    await user.click(buttons.at(-1)!);
-    // Editing shows every module, so there is something to tick.
+    // Nothing granted: "All" is the default, every module shows at "None" instead of an empty page.
     expect(
       await screen.findByRole('region', { name: 'Inventory' }),
     ).toBeVisible();
+    expect(screen.getByRole('button', { name: /^All\s*\d/u })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.queryByText('This role has no permissions yet')).toBeNull();
+    // Granted chosen on purpose: one empty block, its own way out, and "Edit permissions" only in the toolbar.
+    await user.click(screen.getByRole('button', { name: /^Granted\s*0/u }));
     expect(
-      screen.getByRole('region', { name: 'Editing permissions of Sales' }),
+      await screen.findByText('This role has no permissions yet'),
+    ).toBeVisible();
+    expect(
+      screen.getAllByRole('button', { name: 'Edit permissions' }),
+    ).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Show all modules' }));
+    expect(
+      await screen.findByRole('region', { name: 'Inventory' }),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Edit permissions' }));
+    expect(
+      screen.getByRole('region', { name: 'Editing permissions' }),
     ).toBeVisible();
   });
 });
@@ -335,7 +348,7 @@ describe('the Quyền tab, editing', () => {
       await screen.findByRole('button', { name: 'Edit permissions' }),
     );
     const bar = screen.getByRole('region', {
-      name: 'Editing permissions of Sales',
+      name: 'Editing permissions',
     });
     expect(within(bar).getByText('No changes yet')).toBeVisible();
 
@@ -437,7 +450,7 @@ describe('the Quyền tab, editing', () => {
     ).toBeVisible();
   });
 
-  it('sets a level for a whole subsystem from Tổng quan and offers Bulk…', async () => {
+  it('sets a level for a whole subsystem from Tổng quan; column changes sit in the save bar', async () => {
     const user = userEvent.setup();
     const { rendered } = await renderTab();
     await user.click(
@@ -454,7 +467,15 @@ describe('the Quyền tab, editing', () => {
         'Data entry set on 7 modules of Purchasing',
       ),
     );
-    expect(screen.getByRole('button', { name: 'Bulk…' })).toBeVisible();
+    const bar = screen.getByRole('region', {
+      name: 'Editing permissions',
+    });
+    expect(
+      within(bar).getByRole('button', { name: 'Set a column…' }),
+    ).toBeVisible();
+    expect(
+      within(bar).getByRole('button', { name: 'Copy from…' }),
+    ).toBeVisible();
     expect(screen.getByText('7 modules changed')).toBeVisible();
   });
 
@@ -497,7 +518,7 @@ describe('the Quyền tab, editing', () => {
     await renderTab({ route: '/roles?edit=1' });
     expect(
       await screen.findByRole('region', {
-        name: 'Editing permissions of Sales',
+        name: 'Editing permissions',
       }),
     ).toBeVisible();
     await waitFor(() => expect(search()).not.toContain('edit='));

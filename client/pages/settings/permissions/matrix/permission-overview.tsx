@@ -7,7 +7,7 @@ import { EMPTY_ACCESS } from '../model.js';
 import { ModulePanel } from './module-panel.js';
 import { draftOf, visibleSections } from './modules.js';
 import { Overview } from './overview.js';
-import { Legend } from './parts.js';
+import { LegendButton } from './parts.js';
 import type { PermissionOverviewProps } from './types.js';
 import { useMatrixModel, useModuleDescription } from './use-model.js';
 
@@ -39,7 +39,9 @@ export function PermissionOverview({
       <div className='flex min-w-0 flex-1 flex-col gap-3'>
         {sections.length ? (
           <>
-            <Legend />
+            <div className='flex justify-end'>
+              <LegendButton />
+            </div>
             <Overview
               sections={sections}
               draft={draft}

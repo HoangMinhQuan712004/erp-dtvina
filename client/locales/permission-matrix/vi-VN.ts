@@ -18,6 +18,9 @@ const permissionMatrix = {
     full: 'Đầy đủ',
   },
   legend: {
+    button: 'Chú giải',
+    levels: 'Mức quyền',
+    marks: 'Ký hiệu',
     risk: 'Thao tác rủi ro',
     own: '+N: thao tác riêng',
   },
@@ -39,7 +42,10 @@ const permissionMatrix = {
   empty: {
     noTypes:
       'Chưa có loại chứng từ hay danh mục nào. Khi có, chúng hiện ở đây theo phân hệ.',
-    noPermissions: 'Vai trò chưa có quyền nào.',
+    noPermissions: 'Vai trò chưa có quyền nào',
+    noPermissionsHint:
+      'Bấm Sửa quyền để bật quyền cho từng module, hoặc sao chép từ một vai trò có sẵn.',
+    showAll: 'Hiện tất cả module',
   },
   columns: {
     module_one: '{{count}} module',
@@ -58,8 +64,8 @@ const permissionMatrix = {
       create: 'Tạo',
       update: 'Sửa',
       submit: 'Gửi',
-      duplicate: 'N.bản',
-      changeOwner: 'Đổi PT',
+      duplicate: 'Nhân bản',
+      changeOwner: 'Đổi phụ trách',
       delete: 'Xoá',
       cancel: 'Huỷ',
       export: 'Xuất',
@@ -133,7 +139,7 @@ const permissionMatrix = {
     applied_other: 'Đã áp cho {{count}} module của {{section}}',
   },
   bulk: {
-    title: 'Hàng loạt',
+    title: 'Bật/tắt theo cột',
     applyTo_one: 'Áp cho {{count}} module đang hiện.',
     applyTo_other: 'Áp cho {{count}} module đang hiện.',
     action: 'Thao tác',
@@ -168,7 +174,7 @@ const permissionMatrix = {
   edit: {
     start: 'Sửa quyền',
     notAllowed: 'Bạn không được sửa quyền của vai trò này',
-    editing: 'Đang sửa quyền của {{role}}',
+    editing: 'Đang sửa quyền',
     changes_one: '{{count}} module đã đổi',
     changes_other: '{{count}} module đã đổi',
     noChanges: 'Chưa đổi gì',
@@ -179,7 +185,7 @@ const permissionMatrix = {
     exit: 'Thoát',
     save: 'Lưu',
     copy: 'Sao chép từ…',
-    bulk: 'Hàng loạt…',
+    bulk: 'Bật/tắt theo cột…',
     saved: 'Đã lưu quyền của {{role}}',
     failed: 'Không lưu được. Thử lại sau.',
     discarded_one: 'Đã bỏ thay đổi ở {{count}} module',

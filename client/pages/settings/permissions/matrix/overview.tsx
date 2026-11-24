@@ -60,6 +60,7 @@ export const Overview = memo(function Overview({
         <SectionCard
           key={section.key}
           section={section}
+          alone={sections.length === 1}
           draft={draft}
           changed={changed}
           editing={editing}
@@ -84,8 +85,11 @@ function SectionCard({
   onOpen,
   onSectionPreset,
   onSectionDialog,
+  alone,
 }: Omit<OverviewProps, 'sections'> & {
   readonly section: VisibleSection;
+  /** The only card: it spans the width and its lines flow in columns, instead of half the width and a blank half. */
+  readonly alone: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const access = (module: MatrixModule) => draft[module.key] ?? EMPTY_ACCESS;
@@ -113,7 +117,7 @@ function SectionCard({
   );
   const sub = (title: string, modules: readonly MatrixModule[]) =>
     modules.length ? (
-      <li key={title}>
+      <li key={title} className='break-inside-avoid'>
         <h3 className='px-3 pt-2 pb-0.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase'>
           {title}
         </h3>
@@ -123,7 +127,10 @@ function SectionCard({
   return (
     <section
       aria-label={section.title}
-      className='mb-4 break-inside-avoid rounded-xl border bg-card'
+      className={cn(
+        'mb-4 break-inside-avoid rounded-xl border bg-card',
+        alone && '[column-span:all]',
+      )}
     >
       <header className='flex h-11 items-center gap-2 border-b pr-1.5 pl-3'>
         <h2 className='min-w-0 flex-1 truncate text-sm font-semibold'>
@@ -155,7 +162,7 @@ function SectionCard({
           <span className='w-1.5' />
         )}
       </header>
-      <ul className='py-1'>
+      <ul className={cn('py-1', alone && 'columns-[18rem] gap-x-2')}>
         {documents.length && catalogs.length ? (
           <>
             {sub(t('permissionMatrix.overview.documents'), documents)}
@@ -249,7 +256,7 @@ const OverviewLine = memo(function OverviewLine({
   const summary = summaryOf(module, access);
   const risky = access.actions.filter((name) => isRisk(module, name));
   return (
-    <li>
+    <li className='break-inside-avoid'>
       <button
         type='button'
         aria-current={selected || undefined}

@@ -18,6 +18,9 @@ const permissionMatrix = {
     full: 'Full',
   },
   legend: {
+    button: 'Legend',
+    levels: 'Access levels',
+    marks: 'Marks',
     risk: 'Risky action',
     own: '+N: own actions',
   },
@@ -39,7 +42,10 @@ const permissionMatrix = {
   empty: {
     noTypes:
       'There are no document types or catalogs yet. When there are, they show here by subsystem.',
-    noPermissions: 'This role has no permissions yet.',
+    noPermissions: 'This role has no permissions yet',
+    noPermissionsHint:
+      'Choose Edit permissions to turn on access module by module, or copy it from an existing role.',
+    showAll: 'Show all modules',
   },
   columns: {
     module_one: '{{count}} module',
@@ -134,7 +140,7 @@ const permissionMatrix = {
     applied_other: 'Applied to {{count}} modules of {{section}}',
   },
   bulk: {
-    title: 'Bulk change',
+    title: 'Set a column',
     applyTo_one: 'Applies to the {{count}} module shown.',
     applyTo_other: 'Applies to the {{count}} modules shown.',
     action: 'Action',
@@ -169,7 +175,7 @@ const permissionMatrix = {
   edit: {
     start: 'Edit permissions',
     notAllowed: "You can't edit this role's permissions",
-    editing: 'Editing permissions of {{role}}',
+    editing: 'Editing permissions',
     changes_one: '{{count}} module changed',
     changes_other: '{{count}} modules changed',
     noChanges: 'No changes yet',
@@ -180,7 +186,7 @@ const permissionMatrix = {
     exit: 'Exit',
     save: 'Save',
     copy: 'Copy from…',
-    bulk: 'Bulk…',
+    bulk: 'Set a column…',
     saved: 'Permissions of {{role}} saved',
     failed: "Couldn't save. Try again later.",
     discarded_one: 'Discarded changes in {{count}} module',

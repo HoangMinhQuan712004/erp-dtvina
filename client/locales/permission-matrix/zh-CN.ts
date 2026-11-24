@@ -18,6 +18,9 @@ const permissionMatrix = {
     full: '全部',
   },
   legend: {
+    button: '图例',
+    levels: '权限级别',
+    marks: '标记',
     risk: '高风险操作',
     own: '+N：专有操作',
   },
@@ -38,7 +41,9 @@ const permissionMatrix = {
   },
   empty: {
     noTypes: '还没有单据类型或目录。有了之后会按子系统显示在这里。',
-    noPermissions: '此角色还没有任何权限。',
+    noPermissions: '此角色还没有任何权限',
+    noPermissionsHint: '点击编辑权限逐个模块开启权限，或从现有角色复制。',
+    showAll: '显示全部模块',
   },
   columns: {
     module_one: '{{count}} 个模块',
@@ -132,7 +137,7 @@ const permissionMatrix = {
     applied_other: '已应用于 {{section}} 的 {{count}} 个模块',
   },
   bulk: {
-    title: '批量修改',
+    title: '按列开关',
     applyTo_one: '应用于当前显示的 {{count}} 个模块。',
     applyTo_other: '应用于当前显示的 {{count}} 个模块。',
     action: '操作',
@@ -167,7 +172,7 @@ const permissionMatrix = {
   edit: {
     start: '编辑权限',
     notAllowed: '你不能编辑此角色的权限',
-    editing: '正在编辑 {{role}} 的权限',
+    editing: '正在编辑权限',
     changes_one: '{{count}} 个模块已修改',
     changes_other: '{{count}} 个模块已修改',
     noChanges: '尚未修改',
@@ -178,7 +183,7 @@ const permissionMatrix = {
     exit: '退出',
     save: '保存',
     copy: '从…复制',
-    bulk: '批量…',
+    bulk: '按列开关…',
     saved: '已保存 {{role}} 的权限',
     failed: '保存失败，请稍后重试。',
     discarded_one: '已放弃 {{count}} 个模块的修改',

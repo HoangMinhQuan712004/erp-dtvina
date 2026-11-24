@@ -102,7 +102,7 @@ const GROUP_ORDER: readonly ColumnGroup[] = ['read', 'entry', 'risk'];
 const NAME_TEXT =
   'min-w-0 truncate pointer-coarse:line-clamp-2 pointer-coarse:leading-snug pointer-coarse:break-words pointer-coarse:whitespace-normal';
 const STICKY_NAME =
-  'sticky left-0 z-10 w-56 min-w-56 max-w-56 border-r bg-card pointer-coarse:w-48 pointer-coarse:min-w-48 pointer-coarse:max-w-48';
+  'sticky left-0 z-10 w-56 min-w-56 max-w-56 border-r bg-card pointer-coarse:w-52 pointer-coarse:min-w-52 pointer-coarse:max-w-52';
 
 /**
  * Lưới (mục 6): rows are modules grouped by subsystem with a row per subsystem and, when it has both, one for every
@@ -298,7 +298,16 @@ export const Grid = memo(function Grid({
                 'top-0 border-l text-center text-[11px] tracking-wide uppercase',
               )}
             >
-              {t(`permissionMatrix.columns.groupTitles.${item.group}`)}
+              <span className='inline-flex items-center gap-1'>
+                {t(`permissionMatrix.columns.groupTitles.${item.group}`)}
+                {/* The risk mark goes once on the group, not on every column (owner's review rule 6). */}
+                {item.group === 'risk' ? (
+                  <TriangleAlert
+                    aria-hidden
+                    className='size-3 shrink-0 text-(--status-warning)'
+                  />
+                ) : null}
+              </span>
             </th>
           ))}
           <th className={cn(headerCell, 'top-0 border-l')} colSpan={3} />
@@ -332,7 +341,7 @@ export const Grid = memo(function Grid({
               scope='col'
               className={cn(
                 headerCell,
-                'top-7 w-10 min-w-10 text-center pointer-coarse:w-11 pointer-coarse:min-w-11',
+                'top-7 min-w-10 px-1.5 text-center whitespace-nowrap pointer-coarse:min-w-11',
                 firstOfGroup.has(column.key) && 'border-l',
               )}
             >
@@ -403,25 +412,11 @@ function ColumnHeaderView({
 }): ReactElement {
   const { t } = useTranslation();
   const full = t(`permissionMatrix.columns.full.${column.key}`);
-  const content = (
-    <>
-      <span className='truncate'>
-        {t(`permissionMatrix.columns.short.${column.key}`)}
-      </span>
-      {column.group === 'risk' ? (
-        <TriangleAlert
-          aria-hidden
-          className='size-2.5 shrink-0 text-(--status-warning)'
-        />
-      ) : null}
-    </>
-  );
+  // Never truncated: the column is as wide as its label (owner's review rule 6).
+  const content = t(`permissionMatrix.columns.short.${column.key}`);
   if (!editing)
     return (
-      <span
-        title={full}
-        className='inline-flex max-w-10 items-center justify-center gap-0.5'
-      >
+      <span title={full} className='inline-flex items-center justify-center'>
         {content}
         <span className='sr-only'>{full}</span>
       </span>
@@ -434,7 +429,7 @@ function ColumnHeaderView({
           type='button'
           title={t('permissionMatrix.grid.columnMenu', { action: full })}
           aria-label={t('permissionMatrix.grid.columnMenu', { action: full })}
-          className='inline-flex h-7 max-w-10 items-center justify-center gap-0.5 rounded-md px-0.5 outline-none hover:bg-(--hover) hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-10'
+          className='inline-flex h-7 items-center justify-center rounded-md px-1 outline-none hover:bg-(--hover) hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-10'
         >
           {content}
         </button>

@@ -1,7 +1,14 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { Pencil, TriangleAlert } from 'lucide-react';
+import {
+  Copy,
+  Info,
+  ListChecks,
+  Pencil,
+  ShieldCheck,
+  TriangleAlert,
+} from 'lucide-react';
 import {
   Activity,
   useCallback,
@@ -19,6 +26,7 @@ import {
   SegmentedFilter,
   TabToolbar,
 } from '#components/list-detail';
+import { EmptyState } from '#components/empty-state';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 
@@ -62,7 +70,7 @@ import {
   type Preset,
 } from './modules.js';
 import { Overview } from './overview.js';
-import { KeepWhileHidden, Legend } from './parts.js';
+import { KeepWhileHidden, LegendButton } from './parts.js';
 import { MatrixSaveBar } from './save-bar.js';
 import type { PermissionLayout, RolePermissionsProps } from './types.js';
 import { useHistory, useUndoKeys } from './use-history.js';
@@ -184,8 +192,10 @@ export function RolePermissions({
   }, [query, queryParam, safeGo]);
   const savedCounts = useMemo(() => counts(model, saved), [model, saved]);
   const grantedParam = params.get('granted');
-  // Opens on "Đã cấp"; a role with nothing there says so in one line instead (see `nothingYet`).
-  const granted = grantedParam !== '0';
+  // Opens on "Đã cấp" when the role holds anything, otherwise on "Tất cả", so a new role shows its modules at "Chưa có"
+  // instead of an empty page (components.md, owner's review rule 4). `granted=1` or `0` in the address overrides it.
+  const granted =
+    grantedParam === null ? savedCounts.any : grantedParam !== '0';
   const risk = params.get('risk') === '1';
   const filter = useMemo(
     () => ({ query, granted, risk }),
@@ -478,8 +488,7 @@ export function RolePermissions({
     setEditing(true);
     setConflict(false);
     // Nothing granted yet: show every module, since there is nothing under "Đã cấp" to edit.
-    if (!savedCounts.any && grantedParam !== '0')
-      safeGo({ granted: '0' }, true);
+    if (!savedCounts.any && granted) safeGo({ granted: '0' }, true);
   };
   const editButton = (
     <Button
@@ -494,21 +503,38 @@ export function RolePermissions({
     </Button>
   );
 
-  const noTypesLine = model.noTypes ? (
-    <EmptyLine>{t('permissionMatrix.empty.noTypes')}</EmptyLine>
+  // True of every role while the catalog has no types, so it is a small note under the matrix, never its first line.
+  const noTypesNote = model.noTypes ? (
+    <p className='flex shrink-0 items-start gap-1.5 border-t px-3 py-2 text-xs text-muted-foreground md:px-5'>
+      <Info aria-hidden className='mt-px size-3.5 shrink-0' />
+      {t('permissionMatrix.empty.noTypes')}
+    </p>
   ) : null;
-  // A role with nothing yet shows one line and the button, instead of an empty matrix.
+  // Only "Đã cấp" chosen on purpose can be empty (a role with nothing opens on "Tất cả"): one block with the way out.
+  // "Sửa quyền" stays in the toolbar only.
   const nothingYet =
     !editing && !savedCounts.any && granted && !requestedModule;
 
   let content: ReactElement;
   if (nothingYet) {
     content = (
-      <div className='min-h-0 flex-1 overflow-y-auto p-3 md:p-5'>
-        {noTypesLine}
-        <EmptyLine action={canEdit ? editButton : undefined}>
-          {t('permissionMatrix.empty.noPermissions')}
-        </EmptyLine>
+      <div className='min-h-0 flex-1 overflow-y-auto'>
+        <EmptyState
+          icon={ShieldCheck}
+          tone='violet'
+          title={t('permissionMatrix.empty.noPermissions')}
+          description={t('permissionMatrix.empty.noPermissionsHint')}
+          action={
+            <Button
+              variant='outline'
+              className='pointer-coarse:h-10'
+              onClick={() => safeGo({ granted: '0' }, true)}
+            >
+              {t('permissionMatrix.empty.showAll')}
+            </Button>
+          }
+        />
+        {noTypesNote}
       </div>
     );
   } else {
@@ -539,7 +565,6 @@ export function RolePermissions({
         data-matrix-scroll='overview'
       >
         <div className='flex flex-col gap-3'>
-          <Legend />
           {sections.length ? (
             <Overview
               sections={sections}
@@ -581,10 +606,8 @@ export function RolePermissions({
         </Activity>
       );
     };
-    // The line saying there are no types yet shows once, above whichever layout is shown.
     content = (
       <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
-        {noTypesLine ? <div className='px-3 md:px-5'>{noTypesLine}</div> : null}
         {layout.canSwitch ? (
           <div className='relative min-h-0 min-w-0 flex-1'>
             {pane('grid', grid)}
@@ -593,13 +616,14 @@ export function RolePermissions({
         ) : (
           overview
         )}
+        {noTypesNote}
       </div>
     );
   }
 
   return (
     <div
-      className='flex min-h-0 flex-1 flex-col'
+      className='@container flex min-h-0 min-w-0 flex-1 flex-col'
       data-permission-layout={shown}
     >
       <TabToolbar
@@ -609,7 +633,11 @@ export function RolePermissions({
           label: t('permissionMatrix.filter.search'),
         }}
         end={
+          // The layout switch stays last: entering edit mode only removes "Sửa quyền" to its left, nothing moves
+          // (owner's review rule 5). Editing actions live in the SaveBar.
           <>
+            <LegendButton />
+            {editing ? null : editButton}
             {layout.canSwitch ? (
               <SegmentedFilter<PermissionLayout>
                 label={t('permissionMatrix.layout.label')}
@@ -624,20 +652,6 @@ export function RolePermissions({
                 onChange={layout.choose}
               />
             ) : null}
-            {editing ? (
-              shown === 'overview' ? (
-                <Button
-                  variant='outline'
-                  size='sm'
-                  className='pointer-coarse:h-10'
-                  onClick={() => setDialog('bulk')}
-                >
-                  {t('permissionMatrix.edit.bulk')}
-                </Button>
-              ) : null
-            ) : (
-              editButton
-            )}
           </>
         }
       >
@@ -745,7 +759,8 @@ export function RolePermissions({
 
       {editing ? (
         <MatrixSaveBar
-          label={t('permissionMatrix.edit.editing', { role: roleName })}
+          // The role is named in the header above; the bar says what is going on, so it fits one line at 1440.
+          label={t('permissionMatrix.edit.editing')}
           count={
             dirty
               ? t('permissionMatrix.edit.changes', { count: changed.size })
@@ -756,15 +771,36 @@ export function RolePermissions({
           onUndo={history.undo}
           onRedo={history.redo}
           extra={
-            <Button
-              variant='outline'
-              size='sm'
-              className='ml-1 pointer-coarse:h-10 max-md:hidden'
-              disabled={saving}
-              onClick={() => setDialog('copy')}
-            >
-              {t('permissionMatrix.edit.copy')}
-            </Button>
+            <>
+              {/* Below 54rem of tab width (the role list beside it at 1024 and 1280) the two show their icon only,
+                  named by aria-label and title, so the bar keeps one line. The tab root is the @container. */}
+              <Button
+                variant='outline'
+                className='ml-1 pointer-coarse:h-10 max-md:hidden'
+                disabled={saving}
+                aria-label={t('permissionMatrix.edit.copy')}
+                title={t('permissionMatrix.edit.copy')}
+                onClick={() => setDialog('copy')}
+              >
+                <Copy aria-hidden />
+                <span className='@max-[54rem]:hidden'>
+                  {t('permissionMatrix.edit.copy')}
+                </span>
+              </Button>
+              <Button
+                variant='outline'
+                className='pointer-coarse:h-10 max-md:hidden'
+                disabled={saving}
+                aria-label={t('permissionMatrix.edit.bulk')}
+                title={t('permissionMatrix.edit.bulk')}
+                onClick={() => setDialog('bulk')}
+              >
+                <ListChecks aria-hidden />
+                <span className='@max-[54rem]:hidden'>
+                  {t('permissionMatrix.edit.bulk')}
+                </span>
+              </Button>
+            </>
           }
           onReview={() => setDialog('review')}
           onDiscard={discard}

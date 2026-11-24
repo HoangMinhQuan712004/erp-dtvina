@@ -704,7 +704,6 @@ it('lets a system administrator give the role to everyone signed in', async () =
 });
 
 it('shows the grid with its module column and information groups, dimming groups without View', async () => {
-  const user = userEvent.setup();
   window.localStorage.setItem('erp2.roles.permissionLayout', 'grid');
   await renderPage(
     (call) =>
@@ -724,11 +723,7 @@ it('shows the grid with its module column and information groups, dimming groups
     undefined,
     [{ ...SUMMARY, key: 'plain', title: 'Plain' }],
   );
-  // A role with nothing says so; "All" shows every module.
-  expect(
-    await screen.findByText('This role has no permissions yet.'),
-  ).toBeVisible();
-  await user.click(screen.getByRole('button', { name: /^All\s*\d/u }));
+  // A role with nothing opens on "All", every module shown at "None".
   expect(
     await screen.findByRole('columnheader', { name: /1 module/u }),
   ).toBeInTheDocument();
