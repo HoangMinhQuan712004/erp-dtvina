@@ -216,9 +216,22 @@ describe('DangerDialog', () => {
           },
         ]}
         onConfirm={onConfirm}
+        note='Deleting cannot be undone.'
       />
     );
   }
+
+  it('shows the footer note only while the destructive option is chosen', async () => {
+    const user = userEvent.setup();
+    await renderWithApp(<Danger onConfirm={vi.fn()} />, app);
+    expect(screen.queryByText('Deleting cannot be undone.')).toBeNull();
+    await user.click(screen.getByRole('radio', { name: /Delete for good/u }));
+    expect(screen.getByText('Deleting cannot be undone.')).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('radio', { name: /Disable the account/u }),
+    );
+    expect(screen.queryByText('Deleting cannot be undone.')).toBeNull();
+  });
 
   it('lists the concrete consequence and chooses the safer way first', async () => {
     const onConfirm = vi.fn();

@@ -25,6 +25,8 @@ export interface DangerOption {
   readonly destructive?: boolean;
   /** The text to type before this option can be confirmed; only for what cannot be undone and has a history. */
   readonly confirmText?: string;
+  /** The footer's note while this option is chosen; replaces the dialog's `note`. */
+  readonly note?: ReactNode;
 }
 
 export interface DangerDialogProps {
@@ -50,7 +52,10 @@ export interface DangerDialogProps {
   readonly tone?: 'danger' | 'neutral';
   /** Replaces the red tile of the head (a person's avatar for a neutral action on one account). */
   readonly lead?: ReactNode;
-  /** Said on the left of the footer, for what cannot be undone ("Không hoàn tác được"). */
+  /**
+   * Said on the left of the footer, for what cannot be undone ("Không hoàn tác được"). It shows only while an option
+   * marked `destructive` is chosen; a safe option says nothing unless it has its own `note`.
+   */
   readonly note?: ReactNode;
   readonly size?: OverlaySize;
   /** The footer's primary button is disabled while this is true (nothing to do). */
@@ -113,7 +118,9 @@ export function DangerDialog({
       }
       footer={
         <OverlayFooter
-          cleanText={note ?? ' '}
+          cleanText={
+            option?.note ?? (option?.destructive ? note : undefined) ?? ' '
+          }
           primary={{
             label: option?.action ?? '',
             destructive,
