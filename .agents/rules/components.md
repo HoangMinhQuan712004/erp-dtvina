@@ -273,6 +273,50 @@ an error. A change passes only when all of these hold at all three sizes:
 beside the title from 640px, never ellipsized); `StatStrip` is a two-column grid below 56rem of its own width (a
 container query) and one row above.
 
+## Owner's review of 2026-11-24: what must not ship again
+
+The owner rejected eight screens of Vai trò and Tổ chức as ugly (screenshots and fixes in
+`storage/ui-workflow/fixes-1124/`). Every one had passed its tests and the responsive check, because nobody had opened
+the state the owner opened. These rules apply to every page and shared component.
+
+**States to open and screenshot before reporting UI as done**, in addition to the responsive check above: every
+popover, menu and select opened with the longest real names; the empty state and the one-record state; edit mode as
+well as read mode; a selection of several rows; and production-sized data (a history holding one bulk change of 40+
+people, a unit path three levels deep, an activity line about a transfer). Use the real dev data, not a fixture with
+short names.
+
+1. **Pickers fit their content.** A popover that lists names is at least 280px wide (a unit picker about 320–360px).
+   Each option is one line: the name, its parent path muted and truncated, the full path in a tooltip. An option
+   wrapping onto three lines is a defect.
+2. **One operation is one history row.** Rows that one actor wrote in one action (a bulk assignment) show as one row,
+   such as "Super Admin thêm 42 người vào vai trò", which expands to the names. Inside a record's own history, drop the
+   words that repeat that record. A history's header sticks. "Tải thêm" is never a small button off to the left.
+3. **Activity lines are short.** Lead with the object and the change ("Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án"); the actor
+   and the time go on a muted second line, the time relative or with its date, never a bare hh:mm:ss. Clamp a line to
+   two rows, and never let a card overflow its column.
+4. **One action, one place.** The same button never shows twice on one screen (a toolbar and an empty state). A
+   default filter that would leave the page empty (such as "Đã cấp 0") starts on "Tất cả" instead. An empty state is a
+   block with an icon, one sentence and one action that is not already visible. A note that is true of every record
+   does not sit at the top of every record.
+5. **Toolbars do not jump between modes.** Entering edit mode does not swap a button for a vaguer one in the same spot
+   ("Sửa quyền" becoming "Hàng loạt…"). Editing actions live in the `SaveBar`. A label says what happens, and an
+   ellipsis means a dialog opens, never a shortened word.
+6. **Headers never truncate** (already a responsive-check rule, and "Xoá ⚠" / "X… ⚠" still shipped). A marker shared
+   by a group of columns (⚠ on the risk columns) goes once on the group header, not in every column.
+7. **Figures are tiles, not a sentence.** Counts on an Overview are `StatStrip`-style tiles aligned with the cards'
+   grid, never loose text between the cards.
+8. **The bulk-selection bar shows its common actions.** The two or three common actions are buttons, the rest go in ⋯,
+   with one count and a clear button. A selected row has one continuous background, checkbox cell included, and the
+   count is not repeated in the footer. Fix this in the shared component (`DataTable`, `#components/list-detail`) so
+   every list gets it.
+9. **Choice dialogs stay short.** Show modes as a compact grid of small option tiles (an icon and a one-line
+   description, with details only for the chosen mode). A dependent option ("Kiểu chia") appears only when it applies.
+   The body scrolls between a fixed header and footer, and the content the dialog exists for (its "Người nhận" list)
+   is visible without scrolling at 1024×768.
+
+Each fix of 2026-11-24 records the component or prop it added under the rule it implements, so the next page reuses
+it instead of solving it again.
+
 ## Three colour layers and the identity components (2026-11-21)
 
 `docs/design/visual-language.md` adds an identity layer on purpose; DESIGN.md (top note) still governs the action
