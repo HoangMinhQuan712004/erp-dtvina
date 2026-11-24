@@ -378,21 +378,20 @@ label:has(> .sr-only:focus-visible),
   outline-offset: 2px;
 }
 
-/* Overlays in a light frame: a faint, blurred backdrop, and the content
-   framed by the general border alone, as a card is, without the primitive's
-   ring or a heavy shadow. The plugins' copies of these primitives take it
-   too; unlayered, so it wins over their utilities. */
-:is(
-  [data-slot='dialog-overlay'],
-  [data-slot='alert-dialog-overlay'],
-  [data-slot='sheet-overlay']
-) {
-  background: rgb(0 0 0 / 0.1);
-  backdrop-filter: blur(4px);
+/* Overlays (docs/design/dialogs.md "Token"; owner choice of direction A, 2026-11-24): the backdrop only darkens, it
+   never blurs, and the dialog stands in one soft shadow and the general border. Dialogs and alert dialogs take
+   `--overlay-scrim`; every panel beside the page (a right-hand drawer, a sheet) takes the lighter
+   `--overlay-scrim-panel`, so the page stays legible next to it. The plugins' copies of these primitives take both
+   too; unlayered, so they win over the primitives' utilities (`bg-black/10`, `backdrop-blur-xs`). */
+:is([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay']) {
+  background: var(--overlay-scrim);
+  backdrop-filter: none;
 }
-/* Application change (docs/design/drawer.md, "Hết khựng"): a right-hand drawer's backdrop dims without blurring, so the
-   page beside it stays legible and a slow machine does not drop frames repainting the blur. */
-[data-slot='dialog-overlay'][data-presentation='drawer'] {
+:is(
+  [data-slot='sheet-overlay'],
+  [data-slot='dialog-overlay'][data-presentation='drawer']
+) {
+  background: var(--overlay-scrim-panel);
   backdrop-filter: none;
 }
 :is(
@@ -403,8 +402,64 @@ label:has(> .sr-only:focus-visible),
   border: 1px solid var(--border);
   box-shadow: none;
 }
+:is(
+  [data-slot='dialog-content'],
+  [data-slot='alert-dialog-content'],
+  [data-slot='route-overlay-content'][data-presentation='dialog']
+) {
+  box-shadow: var(--overlay-shadow);
+}
 [data-slot='route-overlay-content'][data-presentation='dialog'] {
-  border-radius: var(--radius-xl);
+  border-radius: var(--overlay-radius);
+}
+/* A dialog that is a bottom sheet on a phone has square bottom corners: the unlayered radius above would otherwise
+   beat the `max-sm:rounded-b-none` of the sheet's utilities. */
+@media (max-width: 639px) {
+  [data-slot='route-overlay-content'][data-presentation='dialog'] {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+}
+/* The identity dialog (`#components/overlay`, `data-form='identity'`): it opens by fading in and rising 8px over
+   `--overlay-enter`, a phone sheet slides up over 220ms, and it closes at once. No motion under "reduce motion". Done
+   here, not with the primitives' `animate-in` utilities, whose zoom would fight the rise. */
+@keyframes overlay-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes overlay-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+[data-form='identity'][data-open] {
+  animation: overlay-rise var(--overlay-enter) ease-out;
+}
+[data-form='identity'][data-closed] {
+  animation: none;
+}
+@media (max-width: 639px) {
+  [data-form='identity'][data-open] {
+    animation: overlay-sheet-up 220ms ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-form='identity'][data-open] {
+    animation: none;
+  }
+}
+/* Groups of fields in an identity dialog are divided by one hairline and never framed. A sibling rule, not one on the
+   body, because a form element often sits between the body and its groups. */
+[data-slot='form-section'] ~ [data-slot='form-section'] {
+  border-top: 1px solid var(--border);
+  padding-top: calc(var(--spacing) * 5);
+}
+/* A field of an identity dialog whose value differs from the saved one carries `data-changed='true'`: its border takes a
+   blue tint, the same signal as "Đã sửa …" in the footer (docs/design/dialogs.md, "Trường"). */
+:is([data-slot='input'], [data-slot='textarea'])[data-changed='true'] {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--input));
 }
 :is([data-slot='dialog-title'], [data-slot='alert-dialog-title']) {
   font-size: var(--text-lg);
@@ -434,6 +489,24 @@ label:has(> .sr-only:focus-visible),
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: center;
+}
+/* The footer stands on the dialog's own colour with a thin rule above it, never a grey band (docs/design/dialogs.md,
+   "Hộp hiện nay sai ở đâu" 4), and from 640px its buttons hug their text, 88px at least; only on a phone do two share
+   the row (the rule below). The primitive's `bg-muted/30` is overridden here, the primitive stays as the CLI wrote it. */
+:is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer']) {
+  background: var(--popover);
+}
+@media (min-width: 640px) {
+  :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer'])
+    > :is(
+      [data-slot='button'],
+      [data-slot='dialog-close'],
+      [data-slot='alert-dialog-action'],
+      [data-slot='alert-dialog-cancel']
+    ) {
+    min-width: 5.5rem;
+    align-self: center;
+  }
 }
 /* On a phone the footer's actions share one row instead of stacking full width (three stacked buttons took 170px,
    29% of an iPhone 13; responsive review 2026-11-21): Cancel left, the action right, as on a desktop, each 44px under

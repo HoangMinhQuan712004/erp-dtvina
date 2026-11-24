@@ -104,6 +104,8 @@ describe('theme token contract', () => {
           ([key]) =>
             key !== '--spacing' &&
             key !== '--radius' &&
+            // The dialog's edge padding is a dimension: 24px, Compact 20px (docs/design/dialogs.md, "Token").
+            key !== '--overlay-pad' &&
             !key.startsWith('--text-'),
         ),
       );

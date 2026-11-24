@@ -111,7 +111,12 @@ for (const kind of [
           preset === 'compact' ? '14.4px' : '16px',
         );
         if (width > 640 && kind !== 'alert-small')
-          expect(result.cancel.width).toBeLessThan(result.submit.width);
+          // Direction A: the buttons hug their text with a floor of 88px (docs/design/dialogs.md), so neither stretches
+          // across the footer and neither is narrower than the floor.
+          for (const button of [result.cancel, result.submit]) {
+            expect(button.width).toBeGreaterThanOrEqual(87);
+            expect(button.width).toBeLessThan(260);
+          }
         if (preset === 'default') await screenshot(page, `${kind}-${width}-en`);
       });
     }

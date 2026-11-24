@@ -2781,9 +2781,28 @@ const viVN: AppResource = {
     suggest: 'Gợi ý từ tên',
   },
   // Reasons the account, unit and role administration routes answer with (.agents/rules/users-permissions.md).
+  // Form dialogs, direction A (docs/design/dialogs.md): the strings the shared overlay components write.
+  overlay: {
+    optional: 'không bắt buộc',
+    clean: 'Chưa có thay đổi',
+    changed: 'Đã sửa {{fields}}',
+    changedMany_one: 'Đã sửa {{count}} trường',
+    changedMany_other: 'Đã sửa {{count}} trường',
+    undo: 'Hoàn tác',
+    errors_one: '{{count}} lỗi cần sửa',
+    errors_other: '{{count}} lỗi cần sửa',
+    saving: 'Đang lưu…',
+    working: 'Đang xử lý…',
+    typeToConfirm: 'Gõ "{{value}}" để xác nhận',
+    moveSubjects_one: 'Người được chuyển ({{count}})',
+    moveSubjects_other: 'Người được chuyển ({{count}})',
+  },
   userAdmin: {
     // Invitations on the Users page (2026-11-21).
     invite: {
+      eyebrow: 'Lời mời',
+      rolesGroup: 'Vai trò ban đầu',
+      sending: 'Đang gửi…',
       action: 'Mời',
       title: 'Mời người dùng',
       description:
@@ -3005,6 +3024,17 @@ const viVN: AppResource = {
         'Kể cả trình duyệt này: bạn sẽ bị đăng xuất và phải đăng nhập lại.',
     },
     bulk: {
+      unitEyebrow: 'Đổi đơn vị',
+      losesPrimary: 'Thôi là đơn vị chính ở {{from}}',
+      oldUnit: 'đơn vị cũ',
+      unitTarget: 'Đơn vị mới',
+      previewPrimary: 'Từ nay {{unit}} là đơn vị chính của họ.',
+      previewKeep: 'Họ được thêm vào {{unit}}, đơn vị chính giữ nguyên.',
+      unitReady: 'Các đơn vị khác của họ giữ nguyên.',
+      pickUnitFirst: 'Chọn đơn vị để tiếp tục.',
+      roleAddEyebrow: 'Gán vai trò',
+      roleRemoveEyebrow: 'Gỡ vai trò',
+      pickRoleFirst: 'Chọn vai trò để tiếp tục.',
       unit: 'Gán vào đơn vị…',
       roleAdd: 'Gán vai trò…',
       roleRemove: 'Gỡ vai trò…',
@@ -3070,6 +3100,18 @@ const viVN: AppResource = {
         'Không ai đổi: mọi người đã chọn đều như vậy với {{role}}.',
     },
     delete: {
+      eyebrow: 'Tắt hoặc xoá tài khoản',
+      optDisable_one: 'Tắt {{count}} tài khoản',
+      optDisable_other: 'Tắt {{count}} tài khoản',
+      optDisableHint:
+        'Bị đăng xuất và không đăng nhập được nữa, lịch sử còn nguyên. Bật lại lúc nào cũng được.',
+      disableAction_one: 'Tắt {{count}} tài khoản',
+      disableAction_other: 'Tắt {{count}} tài khoản',
+      optDelete_one: 'Xoá vĩnh viễn {{count}} tài khoản',
+      optDelete_other: 'Xoá vĩnh viễn {{count}} tài khoản',
+      optDeleteHint: 'Mất hẳn, không khôi phục được.',
+      confirmWord: 'xoá',
+      note: 'Xoá vĩnh viễn thì không hoàn tác được.',
       title_one: 'Xoá {{count}} tài khoản?',
       title_other: 'Xoá {{count}} tài khoản?',
       titleOne: 'Xoá "{{name}}"?',
@@ -3088,6 +3130,10 @@ const viVN: AppResource = {
       resultTitle: 'Xoá tài khoản',
     },
     password: {
+      resetNote: 'Người đó dùng mật khẩu mới từ lần đăng nhập sau.',
+      sessionsGroup: 'Phiên đăng nhập',
+      sessionsHint:
+        'Mật khẩu cũ có thể còn đang dùng trên một thiết bị nào đó.',
       new: 'Mật khẩu mới',
       show: 'Hiện mật khẩu',
       hide: 'Ẩn mật khẩu',
@@ -3106,6 +3152,19 @@ const viVN: AppResource = {
         'Chưa thu hồi được các phiên cũ, người này vẫn đang đăng nhập ở thiết bị cũ.',
     },
     form: {
+      newEyebrow: 'Tài khoản mới',
+      signIn: 'Đăng nhập',
+      signInHint:
+        'Tên đăng nhập gồm 3–30 ký tự: chữ, số, dấu chấm hoặc gạch dưới. Email dùng để nhận thư và đặt lại mật khẩu.',
+      passwordHint:
+        'Mật khẩu đầu tiên của tài khoản. Hãy gửi cho người đó qua kênh riêng.',
+      unitGroup: 'Nơi làm việc',
+      unitHint:
+        'Chọn nếu người này vào làm ở một đơn vị ngay. Bỏ trống thì thêm sau ở hồ sơ.',
+      createSubmit: 'Tạo tài khoản',
+      createNote: 'Tạo xong, hồ sơ mở ở tab Quyền để gán vai trò.',
+      moreInProfile: 'Đơn vị, vai trò và mật khẩu đổi ở hồ sơ.',
+      openProfile: 'Mở hồ sơ',
       required: 'Bắt buộc nhập',
       undo: 'Bỏ thay đổi',
       readOnly: 'Bạn xem được tài khoản này nhưng không sửa được.',

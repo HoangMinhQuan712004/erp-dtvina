@@ -343,7 +343,7 @@ describe("a document's record drawer", () => {
       name: /discard/i,
     });
     expect(location()).toBe('/orders/r1');
-    await user.click(within(question).getByRole('button', { name: 'Cancel' }));
+    await user.click(within(question).getByRole('button', { name: 'Keep editing' }));
     expect(within(drawer).getByLabelText('Delivery note')).toHaveValue(
       'Call first',
     );
@@ -354,7 +354,7 @@ describe("a document's record drawer", () => {
       }),
     );
     const again = await screen.findByRole('alertdialog', { name: /discard/i });
-    await user.click(within(again).getByRole('button', { name: 'Confirm' }));
+    await user.click(within(again).getByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(location()).toBe('/orders'));
   });
 

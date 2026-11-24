@@ -95,6 +95,7 @@ export function ConfirmAction({
   title,
   description,
   confirmLabel,
+  cancelLabel,
   error,
   busy,
   onCancel,
@@ -105,6 +106,8 @@ export function ConfirmAction({
   readonly title: string;
   readonly description: ReactNode;
   readonly confirmLabel?: string;
+  /** The words of the way back; "Huỷ" unless a question needs its own ("Tiếp tục sửa"). */
+  readonly cancelLabel?: string;
   readonly error?: ReactNode;
   readonly busy: boolean;
   readonly onCancel: () => void;
@@ -132,7 +135,7 @@ export function ConfirmAction({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>
-            {t('settings.cancel')}
+            {cancelLabel ?? t('settings.cancel')}
           </AlertDialogCancel>
           <Button
             variant={destructive ? 'destructive' : 'default'}

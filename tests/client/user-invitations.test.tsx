@@ -198,10 +198,10 @@ describe('user invitations', () => {
     expect(list).toHaveAttribute('href', '/settings/users/invitations');
     await user.click(screen.getByRole('button', { name: words.invite.action }));
     const dialog = await screen.findByRole('dialog', {
-      name: words.invite.title,
+      name: new RegExp(words.invite.title, 'u'),
     });
     const emails = within(dialog).getByRole('textbox', {
-      name: `${words.invite.emails} *`,
+      name: words.invite.emails,
     });
     await user.type(emails, 'new@example.test, not-an-address');
     await user.click(

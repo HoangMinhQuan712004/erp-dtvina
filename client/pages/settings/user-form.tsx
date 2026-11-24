@@ -1,6 +1,3 @@
-import { PendingButton } from '#components/pending-button';
-import { cn } from '#lib/utils';
-import { PHONE_SHEET } from '#lib/phone-sheet';
 import { FeedbackForm } from '#components/feedback-form';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useSubmission } from '@nocobase/app-client';
@@ -18,7 +15,9 @@ import {
 } from '@nocobase/app-plugin-users/client/user-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
+import { UserPlus } from 'lucide-react';
 import {
+  Link,
   useLocation,
   useNavigate,
   useOutletContext,
@@ -26,6 +25,15 @@ import {
   useResolvedPath,
 } from 'react-router';
 import { RouteDialog } from '#components/route-dialog';
+import {
+  FormField,
+  FormSection,
+  OverlayHeader,
+  PersonLead,
+  TileLead,
+  type OverlayFooterProps,
+} from '#components/overlay';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
@@ -41,8 +49,9 @@ import {
 import { SettingsError, SettingsLoading } from './shared.js';
 import { OrgUnitPicker } from '#components/org-unit-picker';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { errorDetails } from './user-admin/model.js';
-import { usePasswordPolicy } from './user-admin/hooks.js';
+import { errorDetails, type ErpUser } from './user-admin/model.js';
+import { UnitChip, UserStateBadge } from './user-admin/parts.js';
+import { usePasswordPolicy, useUnitTone } from './user-admin/hooks.js';
 import { PasswordField } from './user-admin/password.js';
 
 export function RoleSelection({
@@ -100,9 +109,8 @@ export function RoleSelection({
     : t('settings.selectRoles');
   return (
     <div className='flex flex-col gap-2'>
-      <Label htmlFor={triggerId}>
+      <Label htmlFor={triggerId} className='text-[13px] leading-5'>
         {label}
-        {scope.requiredOnCreate ? ' *' : ''}
       </Label>
       <Combobox
         items={items}
@@ -185,6 +193,8 @@ export function RoleSelection({
   );
 }
 
+const FIELD_KEYS = ['name', 'username', 'email'] as const;
+
 function UserEditor(): ReactElement {
   const { userId } = useParams();
   const creating = !userId;
@@ -226,13 +236,35 @@ function UserEditor(): ReactElement {
     password: '',
   };
   const formRef = useRef<HTMLFormElement>(null);
-  const [dirty, setDirty] = useState(false);
+  const [unit, setUnit] = useState<{ id: string; title: string } | null>(null);
+  const [jobTitle, setJobTitle] = useState('');
   const { session } = useAuthentication();
   const submission = useSubmission({
     scope: `${session?.user.id}:settings:user:${userId}`,
   });
   const [requestBusy, setRequestBusy] = useState(false);
   const busy = requestBusy || submission.submitting;
+  // Edit: some of the three fields differ from the saved account. Create: anything typed or picked.
+  const savedFields = {
+    name: initial?.name ?? '',
+    username: initial?.username ?? '',
+    email: initial?.email ?? '',
+  };
+  const changedKeys = creating
+    ? []
+    : FIELD_KEYS.filter(
+        (key) => fields[key].trim() !== savedFields[key].trim(),
+      );
+  const dirty = creating
+    ? Boolean(
+        fields.name ||
+        fields.username ||
+        fields.email ||
+        fields.password ||
+        unit ||
+        jobTitle,
+      )
+    : changedKeys.length > 0;
   const leave = useSettingsLeave(dirty, busy);
   const [error, setError] = useState<unknown>();
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
@@ -242,8 +274,6 @@ function UserEditor(): ReactElement {
     resource: { type: 'settings', id: 'org.units' },
     action: 'update',
   }).can;
-  const [unit, setUnit] = useState<{ id: string; title: string } | null>(null);
-  const [jobTitle, setJobTitle] = useState('');
   // Errors the server names a field for (409 duplicates with the holder, 400 password rule): shown under that field.
   const fieldErrorsOf = (next: unknown): Record<string, string> => {
     if (!(next instanceof ApiClientError)) return {};
@@ -285,9 +315,8 @@ function UserEditor(): ReactElement {
 
   const listPath = useResolvedPath('..').pathname;
   const closeTo = { pathname: listPath, search: location.search };
-  const fieldError = (name: keyof typeof fields): string | undefined => {
-    if (!submitted) return;
-    if (serverErrors[name]) return serverErrors[name];
+  // What is wrong with a field as it stands, whether or not the form was submitted yet.
+  const rule = (name: keyof typeof fields): string | undefined => {
     if (
       (name === 'name' || (name === 'password' && creating)) &&
       !fields[name].trim()
@@ -314,19 +343,24 @@ function UserEditor(): ReactElement {
       });
     return;
   };
+  const fieldError = (name: keyof typeof fields): string | undefined => {
+    if (!submitted) return;
+    return serverErrors[name] || rule(name);
+  };
   const save = async (form: HTMLFormElement) => {
     // No roles here (access-redesign.md, "Form tạo người"): a new account opens on its profile's Quyền tab, where roles
     // are given with the one shared assignment component; an existing account's roles are changed there too.
     if (busy || !(creating ? canCreate : canUpdate)) return;
     setSubmitted(true);
     if (
-      !fields.name.trim() ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email) ||
-      (creating &&
-        (fields.password.length < policy.minLength ||
-          fields.password.length > policy.maxLength))
+      (['name', 'username', 'email', 'password'] as const).some((name) =>
+        rule(name),
+      )
     ) {
-      form.querySelector<HTMLInputElement>('input:invalid')?.focus();
+      // The first field that is wrong takes the cursor, once the errors are drawn.
+      requestAnimationFrame(() =>
+        form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      );
       return;
     }
     if (data.error || data.loading) return;
@@ -365,7 +399,6 @@ function UserEditor(): ReactElement {
             .then(({ data }) => data),
       );
       if (!updated) return;
-      setDirty(false);
       // The primary unit chosen on creation: a second request, so a refusal leaves the account created and says so.
       let unitFailed = false;
       if (creating && unit)
@@ -431,31 +464,101 @@ function UserEditor(): ReactElement {
     );
     return () => cancelAnimationFrame(frame);
   }, [creating, data.error, data.loading, formId]);
-  const actions = (
-    <>
-      <Button
-        variant='outline'
-        disabled={busy}
-        onClick={() => void navigate(closeTo, { replace: true })}
-      >
-        {t('settings.cancel')}
-      </Button>
-      {allowed && (
-        <PendingButton
-          busy={busy}
-          pendingLabel={t('settings.saving')}
-          form={formId}
-          type='submit'
-          disabled={
-            busy ||
-            (!creating && (!dirty || data.loading)) ||
-            Boolean(data.error)
-          }
-        >
-          {t(creating ? 'settings.create' : 'settings.save')}
-        </PendingButton>
-      )}
-    </>
+
+  // The head says whose account this is: the person, the state, the primary unit and a fact worth knowing.
+  const unitTone = useUnitTone();
+  const row = useSettingsData<{ data: readonly ErpUser[] }>(
+    `erp/users?pageSize=5&q=${encodeURIComponent(initial?.email ?? '')}`,
+    { active: !creating && Boolean(initial?.email) },
+  );
+  const enriched = row.data?.data.find((item) => item.id === userId);
+  const header = creating ? (
+    <OverlayHeader
+      lead={
+        <TileLead icon={UserPlus} tone='blue' label={t('settings.newUser')} />
+      }
+      eyebrow={t('userAdmin.form.newEyebrow')}
+      title={t('settings.newUser')}
+    />
+  ) : (
+    <OverlayHeader
+      lead={
+        userId && initial ? (
+          <PersonLead id={userId} name={initial.name} />
+        ) : undefined
+      }
+      eyebrow={initial ? t('settings.editUser') : undefined}
+      title={initial?.name ?? t('settings.editUser')}
+      meta={
+        initial ? (
+          <>
+            <UserStateBadge user={initial} size='sm' />
+            {enriched?.primaryUnit ? (
+              <UnitChip
+                id={enriched.primaryUnit.id}
+                title={enriched.primaryUnit.title}
+                tone={unitTone}
+              />
+            ) : null}
+            {enriched?.lastSignInAt === null ? (
+              <StatusBadge tone='info' size='sm'>
+                {t('userAdmin.never')}
+              </StatusBadge>
+            ) : null}
+          </>
+        ) : undefined
+      }
+    />
+  );
+  const errorCount = FIELD_ERROR_KEYS.filter((name) => fieldError(name)).length;
+  const status: OverlayFooterProps = {
+    primary: {
+      label: t(creating ? 'userAdmin.form.createSubmit' : 'settings.save'),
+      form: formId,
+      busy,
+      pendingLabel: t('settings.saving'),
+      disabled:
+        !allowed ||
+        busy ||
+        (!creating && (!dirty || data.loading)) ||
+        Boolean(data.error),
+    },
+    changed: changedKeys.map((key) => t(`settings.${key}`)),
+    onUndo: () => {
+      setDraftFields(undefined);
+      setServerErrors({});
+      setSubmitted(false);
+    },
+    errorCount,
+    note: creating ? t('userAdmin.form.createNote') : undefined,
+    onCancel: () => void navigate(closeTo, { replace: true }),
+  };
+  const field = (name: (typeof FIELD_KEYS)[number]) => (
+    <FormField
+      id={`${formId}-${name}`}
+      label={t(`settings.${name}`)}
+      optional={name === 'username'}
+      error={fieldError(name)}
+    >
+      <Input
+        id={`${formId}-${name}`}
+        name={name}
+        required={name !== 'username'}
+        type={name === 'email' ? 'email' : 'text'}
+        autoComplete='off'
+        disabled={!(creating ? allowed : canUpdate) || busy}
+        value={fields[name]}
+        data-changed={changedKeys.includes(name) ? 'true' : undefined}
+        aria-invalid={Boolean(fieldError(name))}
+        aria-describedby={
+          fieldError(name) ? `${formId}-${name}-error` : undefined
+        }
+        onChange={(event) => {
+          setDraftFields(() => ({ ...fields, [name]: event.target.value }));
+          setServerErrors((old) => ({ ...old, [name]: '' }));
+        }}
+      />
+    </FormField>
   );
   const body = (
     <>
@@ -476,76 +579,45 @@ function UserEditor(): ReactElement {
               void save(event.currentTarget);
             }}
             noValidate
-            className='flex flex-col gap-4'
+            className='flex flex-col gap-5'
           >
-            {(['name', 'username', 'email'] as (keyof typeof fields)[]).map(
-              (name) => (
-                <div key={name} className='flex flex-col gap-2'>
-                  <Label htmlFor={`${formId}-${name}`}>
-                    {t(`settings.${name}`)}
-                    {name !== 'username' ? ' *' : ''}
-                  </Label>
-                  <Input
-                    id={`${formId}-${name}`}
-                    name={name}
-                    required={name !== 'username'}
-                    type={
-                      name === 'password'
-                        ? 'password'
-                        : name === 'email'
-                          ? 'email'
-                          : 'text'
-                    }
-                    autoComplete={name === 'password' ? 'new-password' : 'off'}
-                    disabled={!(creating ? allowed : canUpdate) || busy}
-                    value={fields[name]}
-                    aria-invalid={Boolean(fieldError(name))}
-                    aria-describedby={
-                      fieldError(name) ? `${formId}-${name}-error` : undefined
-                    }
-                    onChange={(event) => {
-                      setDraftFields(() => ({
-                        ...fields,
-                        [name]: event.target.value,
-                      }));
-                      setServerErrors((old) => ({ ...old, [name]: '' }));
-                      setDirty(true);
-                    }}
-                  />
-                  {fieldError(name) && (
-                    <p
-                      data-feedback-field-error
-                      id={`${formId}-${name}-error`}
-                      className='text-xs text-destructive'
-                    >
-                      {fieldError(name)}
-                    </p>
-                  )}
-                </div>
-              ),
-            )}
+            <FormSection>{field('name')}</FormSection>
+            <FormSection
+              title={t('userAdmin.form.signIn')}
+              description={t('userAdmin.form.signInHint')}
+              columns={2}
+            >
+              {field('username')}
+              {field('email')}
+            </FormSection>
             {creating ? (
-              <PasswordField
-                id={`${formId}-password`}
-                label={t('settings.password')}
-                value={fields.password}
-                policy={policy}
-                error={fieldError('password')}
-                disabled={!allowed || busy}
-                onChange={(value) => {
-                  setDraftFields(() => ({ ...fields, password: value }));
-                  setServerErrors((old) => ({ ...old, password: '' }));
-                  setDirty(true);
-                }}
-              />
+              <FormSection description={t('userAdmin.form.passwordHint')}>
+                <PasswordField
+                  id={`${formId}-password`}
+                  label={t('settings.password')}
+                  value={fields.password}
+                  policy={policy}
+                  error={fieldError('password')}
+                  disabled={!allowed || busy}
+                  onChange={(value) => {
+                    setDraftFields(() => ({ ...fields, password: value }));
+                    setServerErrors((old) => ({ ...old, password: '' }));
+                  }}
+                />
+              </FormSection>
             ) : null}
             {/* The person's units are edited in the profile's Đơn vị tab; creating picks the primary one here. */}
             {creating && canOrg ? (
-              <div className='grid gap-4 sm:grid-cols-2'>
-                <div className='flex flex-col gap-2'>
-                  <Label htmlFor={`${formId}-unit`}>
-                    {t('userAdmin.columns.unit')}
-                  </Label>
+              <FormSection
+                title={t('userAdmin.form.unitGroup')}
+                description={t('userAdmin.form.unitHint')}
+                columns={2}
+              >
+                <FormField
+                  id={`${formId}-unit`}
+                  label={t('userAdmin.columns.unit')}
+                  optional
+                >
                   <OrgUnitPicker
                     id={`${formId}-unit`}
                     label={t('userAdmin.columns.unit')}
@@ -554,33 +626,47 @@ function UserEditor(): ReactElement {
                     valueLabel={unit?.title}
                     clearable
                     disabled={busy}
-                    onChange={(next, option) => {
+                    onChange={(next, option) =>
                       setUnit(
                         next
                           ? { id: next, title: option?.title ?? next }
                           : null,
-                      );
-                      setDirty(true);
-                    }}
+                      )
+                    }
                   />
-                </div>
-                <div className='flex flex-col gap-2'>
-                  <Label htmlFor={`${formId}-jobTitle`}>
-                    {t('userAdmin.units.jobTitle')}
-                  </Label>
+                </FormField>
+                <FormField
+                  id={`${formId}-jobTitle`}
+                  label={t('userAdmin.units.jobTitle')}
+                  optional
+                >
                   <Input
                     id={`${formId}-jobTitle`}
                     name='jobTitle'
                     value={jobTitle}
                     maxLength={100}
                     disabled={!unit || busy}
-                    onChange={(event) => {
-                      setJobTitle(event.target.value);
-                      setDirty(true);
-                    }}
+                    onChange={(event) => setJobTitle(event.target.value)}
                   />
-                </div>
-              </div>
+                </FormField>
+              </FormSection>
+            ) : null}
+            {!creating && userId ? (
+              <p
+                data-slot='overlay-note'
+                className='rounded-lg bg-muted px-3 py-2.5 text-[12.5px] leading-[1.45] text-muted-foreground'
+              >
+                {t('userAdmin.form.moreInProfile')}{' '}
+                <Link
+                  className='text-primary underline-offset-4 hover:underline'
+                  to={{
+                    pathname: `${listPath}/${encodeURIComponent(userId)}`,
+                    search: location.search,
+                  }}
+                >
+                  {t('userAdmin.form.openProfile')}
+                </Link>
+              </p>
             ) : null}
           </FeedbackForm>
         )
@@ -588,31 +674,21 @@ function UserEditor(): ReactElement {
       {leave.dialog}
     </>
   );
-  if (!creating)
-    return (
-      <RouteDialog
-        title={t('settings.editUser')}
-        description={initial?.name}
-        className={cn('sm:max-w-md', PHONE_SHEET)}
-        closeTo={closeTo}
-        beforeClose={leave.guard}
-        footer={actions}
-      >
-        {body}
-      </RouteDialog>
-    );
   return (
     <RouteDialog
-      title={t('settings.newUser')}
-      className={cn('sm:max-w-xl', PHONE_SHEET)}
+      title={creating ? t('settings.newUser') : t('settings.editUser')}
+      size={creating ? 'lg' : 'md'}
+      header={header}
+      status={allowed ? status : undefined}
       closeTo={closeTo}
       beforeClose={leave.guard}
-      footer={actions}
     >
       {body}
     </RouteDialog>
   );
 }
+
+const FIELD_ERROR_KEYS = ['name', 'username', 'email', 'password'] as const;
 
 export default function UserForm(): ReactElement {
   const { userId } = useParams();

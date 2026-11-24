@@ -1,3 +1,4 @@
+import { PHONE_SHEET } from '#lib/phone-sheet';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type {
@@ -53,7 +54,6 @@ import { useMembershipEditor, type Membership } from './membership.js';
 import {
   MEMBER_FILTERS,
   orgErrorKey,
-  PHONE_SHEET,
   TOUCH_BUTTONS,
   type MemberCounts,
   type MemberFilter,

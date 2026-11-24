@@ -143,7 +143,7 @@ describe('template system settings', () => {
     );
     expect((await screen.findAllByText(enUS.settings.failed))[0]).toBeVisible();
     expect(
-      screen.getByRole('button', { name: 'Create', exact: true }),
+      screen.getByRole('button', { name: 'Create account', exact: true }),
     ).toBeDisabled();
     expect(
       screen.getAllByRole('button', { name: 'Retry' }).length,

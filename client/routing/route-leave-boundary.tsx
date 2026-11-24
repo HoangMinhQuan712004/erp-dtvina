@@ -179,16 +179,27 @@ function useBeforeUnload(dirty: boolean): void {
 }
 
 function promptDialog(prompt: Prompt | undefined): ReactElement | null {
-  return prompt ? (
+  return prompt ? <LeavePrompt prompt={prompt} /> : null;
+}
+
+/**
+ * "Bỏ các thay đổi?" with the words of the two ways out: keep editing (the way back) and discard. Application change
+ * (docs/design/dialogs.md, step 4): the generic "Huỷ" and "Xác nhận" left it unclear which one lost the changes.
+ */
+function LeavePrompt({ prompt }: { readonly prompt: Prompt }): ReactElement {
+  const { t } = useTranslation();
+  return (
     <ConfirmAction
       open
       title={prompt.title}
       description={prompt.description}
+      confirmLabel={t('routeOverlay.discard')}
+      cancelLabel={t('routeOverlay.keepEditing')}
       busy={false}
       onCancel={() => prompt.owner.decide(false)}
       onConfirm={() => prompt.owner.decide(true)}
     />
-  ) : null;
+  );
 }
 
 /** The shell owns leave decisions and their UI, outside every page's Activity and its nested routes. */

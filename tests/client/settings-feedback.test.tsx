@@ -270,7 +270,7 @@ it.each(['disable', 'enable', 'revokeSessions'] as const)(
     );
     expect(view.toasts()).toHaveLength(0);
     expect(
-      within(dialog).getByRole('button', { name: enUS.settings.saving }),
+      within(dialog).getByRole('button', { name: label, exact: true }),
     ).toBeDisabled();
     expect(
       within(dialog).getByRole('button', { name: enUS.settings.cancel }),

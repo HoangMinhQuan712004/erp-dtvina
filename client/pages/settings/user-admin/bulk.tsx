@@ -1,24 +1,24 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleCheck, CircleX } from 'lucide-react';
+import { Building2, CircleCheck, CircleX, ListChecks } from 'lucide-react';
 import { useEffect, useId, useState, type ReactElement } from 'react';
 
 import { OrgUnitPicker } from '#components/org-unit-picker';
-import { cn } from '#lib/utils';
-import { PHONE_SHEET } from '#lib/phone-sheet';
-import { PendingButton } from '#components/pending-button';
+import {
+  DangerDialog,
+  FormDialog,
+  FormField,
+  FormSection,
+  MoveDialog,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+  type DangerOption,
+} from '#components/overlay';
+import { ToneChip } from '#components/tone-chip';
 import { PersonAvatar } from '#components/person-avatar';
 import { Alert, AlertDescription } from '#components/ui/alert';
-import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 
@@ -39,6 +39,7 @@ import {
 import {
   runBulk,
   useRoleCatalog,
+  useUnitTone,
   type BulkPerson,
   type ResultRow,
 } from './hooks.js';
@@ -60,75 +61,54 @@ export function BulkResultDialog({
   const { t } = useTranslation();
   const done = rows?.filter((row) => row.ok).length ?? 0;
   return (
-    <Dialog open={Boolean(rows)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        className={cn('max-h-[calc(100dvh-2rem)] overflow-y-auto', PHONE_SHEET)}
-      >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            {t('userAdmin.bulk.resultSummary', {
-              done,
-              skipped: (rows?.length ?? 0) - done,
-            })}
-          </DialogDescription>
-        </DialogHeader>
-        <ul className='flex max-h-80 flex-col gap-2 overflow-y-auto text-sm'>
-          {(rows ?? [])
-            .slice()
-            .sort((a, b) => Number(a.ok) - Number(b.ok))
-            .map((row) => (
-              <li key={row.id} className='flex items-start gap-2'>
-                {row.ok ? (
-                  <CircleCheck
-                    aria-hidden
-                    className='mt-0.5 size-4 shrink-0 text-(--status-success)'
-                  />
-                ) : (
-                  <CircleX
-                    aria-hidden
-                    className='mt-0.5 size-4 shrink-0 text-destructive'
-                  />
-                )}
-                <span className='flex min-w-0 flex-col'>
-                  <span className='font-medium'>{row.name}</span>
-                  <span className='text-xs text-muted-foreground'>
-                    {row.ok ? t('userAdmin.bulk.ok') : t(reasonKey(row.reason))}
-                  </span>
+    <FormDialog
+      open={Boolean(rows)}
+      onClose={onClose}
+      size='sm'
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={ListChecks} tone='slate' />}
+          title={title}
+        />
+      }
+      footer={
+        <OverlayFooter
+          hideCancel
+          cleanText={t('userAdmin.bulk.resultSummary', {
+            done,
+            skipped: (rows?.length ?? 0) - done,
+          })}
+          primary={{ label: t('userAdmin.bulk.close'), onClick: onClose }}
+        />
+      }
+    >
+      <ul className='flex flex-col gap-3 text-sm'>
+        {(rows ?? [])
+          .slice()
+          .sort((a, b) => Number(a.ok) - Number(b.ok))
+          .map((row) => (
+            <li key={row.id} className='flex items-start gap-2.5'>
+              {row.ok ? (
+                <CircleCheck
+                  aria-hidden
+                  className='mt-0.5 size-4 shrink-0 text-(--status-success)'
+                />
+              ) : (
+                <CircleX
+                  aria-hidden
+                  className='mt-0.5 size-4 shrink-0 text-destructive'
+                />
+              )}
+              <span className='flex min-w-0 flex-col'>
+                <span className='font-medium break-words'>{row.name}</span>
+                <span className='text-xs text-muted-foreground'>
+                  {row.ok ? t('userAdmin.bulk.ok') : t(reasonKey(row.reason))}
                 </span>
-              </li>
-            ))}
-        </ul>
-        <DialogFooter>
-          <Button onClick={onClose}>{t('userAdmin.bulk.close')}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function PeopleList({
-  people,
-}: {
-  readonly people: readonly BulkPerson[];
-}): ReactElement {
-  return (
-    <ul className='flex max-h-36 flex-wrap gap-1.5 overflow-y-auto'>
-      {people.map((person) => (
-        <li
-          key={person.id}
-          className='inline-flex h-7 items-center gap-1.5 rounded-[calc(var(--radius)*0.45)] border pr-2.5 pl-0.5 text-sm'
-        >
-          <PersonAvatar
-            id={person.id}
-            name={person.name}
-            size={24}
-            decorative
-          />
-          {person.name}
-        </li>
-      ))}
-    </ul>
+              </span>
+            </li>
+          ))}
+      </ul>
+    </FormDialog>
   );
 }
 
@@ -146,6 +126,7 @@ export function BulkUnitDialog({
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
+  const unitTone = useUnitTone();
   const id = useId();
   const [unit, setUnit] = useState<{ id: string; title: string } | null>(null);
   const [primary, setPrimary] = useState(true);
@@ -192,8 +173,6 @@ export function BulkUnitDialog({
     primary && unit
       ? (current ?? []).filter((row) => row.unitId && row.unitId !== unit.id)
       : [];
-  const nameOf = (userId: string) =>
-    people?.find((person) => person.id === userId)?.name ?? userId;
   const save = async () => {
     if (!unit || !people) return;
     setBusy(true);
@@ -228,121 +207,116 @@ export function BulkUnitDialog({
     }
   };
   return (
-    <Dialog
+    <MoveDialog
       open={Boolean(people)}
-      onOpenChange={(open) => {
-        if (!open && !busy) {
+      onClose={() => {
+        reset();
+        onClose(false);
+      }}
+      busy={busy}
+      dirty={Boolean(unit || title.trim())}
+      eyebrow={t('userAdmin.bulk.unitEyebrow')}
+      title={t('userAdmin.bulk.unitTitle', { count: people?.length ?? 0 })}
+      subjects={(people ?? []).map((person) => ({
+        id: person.id,
+        name: person.name,
+        note: losing.some((row) => row.userId === person.id)
+          ? t('userAdmin.bulk.losesPrimary', {
+              from:
+                losing.find((row) => row.userId === person.id)?.title ??
+                t('userAdmin.bulk.oldUnit'),
+            })
+          : undefined,
+      }))}
+      subjectsDescription={t('userAdmin.bulk.unitHint')}
+      targetTitle={t('userAdmin.bulk.unitTarget')}
+      target={
+        <FormField id={`${id}-unit`} label={t('userAdmin.units.unit')}>
+          <OrgUnitPicker
+            id={`${id}-unit`}
+            label={t('userAdmin.units.unit')}
+            placeholder={t('userAdmin.units.pick')}
+            value={unit?.id ?? null}
+            valueLabel={unit?.title}
+            onChange={(next, option) =>
+              setUnit(next ? { id: next, title: option?.title ?? next } : null)
+            }
+            disabled={busy}
+          />
+        </FormField>
+      }
+      preview={
+        unit
+          ? {
+              to: (
+                <ToneChip tone={unitTone(unit.id)} icon={Building2}>
+                  {unit.title}
+                </ToneChip>
+              ),
+              note: t(
+                primary
+                  ? 'userAdmin.bulk.previewPrimary'
+                  : 'userAdmin.bulk.previewKeep',
+                { count: people?.length ?? 0, unit: unit.title },
+              ),
+            }
+          : undefined
+      }
+      footer={{
+        primary: {
+          label: t('userAdmin.bulk.unitSubmit', { count: people?.length ?? 0 }),
+          onClick: () => void save(),
+          disabled: !unit,
+          busy,
+        },
+        note: unit
+          ? t('userAdmin.bulk.unitReady')
+          : t('userAdmin.bulk.pickUnitFirst'),
+        onCancel: () => {
           reset();
           onClose(false);
-        }
+        },
       }}
     >
-      <DialogContent
-        className={cn(
-          'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg',
-          PHONE_SHEET,
-        )}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {t('userAdmin.bulk.unitTitle', { count: people?.length ?? 0 })}
-          </DialogTitle>
-          <DialogDescription>{t('userAdmin.bulk.unitHint')}</DialogDescription>
-        </DialogHeader>
-        <div className='flex flex-col gap-4'>
-          <PeopleList people={people ?? []} />
-          <div className='flex flex-col gap-2'>
-            <Label htmlFor={`${id}-unit`}>{t('userAdmin.units.unit')} *</Label>
-            <OrgUnitPicker
-              id={`${id}-unit`}
-              label={t('userAdmin.units.unit')}
-              placeholder={t('userAdmin.units.pick')}
-              value={unit?.id ?? null}
-              valueLabel={unit?.title}
-              onChange={(next, option) =>
-                setUnit(
-                  next ? { id: next, title: option?.title ?? next } : null,
-                )
-              }
-              disabled={busy}
-            />
-          </div>
-          <div className='flex flex-col gap-2'>
-            <Label htmlFor={`${id}-title`}>
-              {t('userAdmin.units.jobTitle')}
-            </Label>
-            <Input
-              id={`${id}-title`}
-              value={title}
-              maxLength={100}
-              disabled={busy}
-              placeholder={t('userAdmin.units.jobTitleKeep')}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </div>
-          <div className='flex items-start gap-2'>
-            <Checkbox
-              id={`${id}-primary`}
-              checked={primary}
-              disabled={busy}
-              onCheckedChange={(next) => setPrimary(next === true)}
-            />
-            <Label htmlFor={`${id}-primary`} className='font-normal'>
-              {t('userAdmin.bulk.makePrimary')}
-            </Label>
-          </div>
-          {primary && unit && answer?.ids === ids && answer.failed ? (
-            <Alert>
-              <AlertDescription>
-                {t('userAdmin.bulk.primaryCheckFailed')}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          {losing.length ? (
-            <Alert>
-              <AlertDescription>
-                <span className='font-medium text-foreground'>
-                  {t('userAdmin.bulk.primaryReplaced', {
-                    count: losing.length,
-                  })}
-                </span>
-                <ul className='mt-1 flex flex-col gap-0.5'>
-                  {losing.map((row) => (
-                    <li key={row.userId}>
-                      {t('userAdmin.bulk.primaryFromTo', {
-                        name: nameOf(row.userId),
-                        from: row.title ?? row.unitId,
-                        to: unit?.title ?? '',
-                      })}
-                    </li>
-                  ))}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          {error ? <SettingsError error={error} inline /> : null}
-        </div>
-        <DialogFooter>
-          <Button
-            variant='outline'
+      <FormSection columns={2}>
+        <FormField
+          id={`${id}-title`}
+          label={t('userAdmin.units.jobTitle')}
+          optional
+        >
+          <Input
+            id={`${id}-title`}
+            value={title}
+            maxLength={100}
             disabled={busy}
-            onClick={() => {
-              reset();
-              onClose(false);
-            }}
+            placeholder={t('userAdmin.units.jobTitleKeep')}
+            onChange={(event) => setTitle(event.target.value)}
+          />
+        </FormField>
+        <div className='flex items-start gap-2.5 pt-6 max-sm:pt-0'>
+          <Checkbox
+            id={`${id}-primary`}
+            checked={primary}
+            disabled={busy}
+            onCheckedChange={(next) => setPrimary(next === true)}
+          />
+          <Label
+            htmlFor={`${id}-primary`}
+            className='text-[13px] leading-5 font-normal'
           >
-            {t('settings.cancel')}
-          </Button>
-          <PendingButton
-            busy={busy}
-            disabled={!unit}
-            onClick={() => void save()}
-          >
-            {t('userAdmin.bulk.unitSubmit', { count: people?.length ?? 0 })}
-          </PendingButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            {t('userAdmin.bulk.makePrimary')}
+          </Label>
+        </div>
+      </FormSection>
+      {primary && unit && answer?.ids === ids && answer.failed ? (
+        <Alert>
+          <AlertDescription>
+            {t('userAdmin.bulk.primaryCheckFailed')}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {error ? <SettingsError error={error} inline /> : null}
+    </MoveDialog>
   );
 }
 
@@ -484,100 +458,87 @@ export function BulkRoleDialog({
     }
   };
   return (
-    <Dialog
+    <MoveDialog
       open={Boolean(people)}
-      onOpenChange={(open) => !open && !busy && close(false)}
+      onClose={() => close(false)}
+      busy={busy}
+      dirty={Boolean(role)}
+      eyebrow={t(
+        mode === 'add'
+          ? 'userAdmin.bulk.roleAddEyebrow'
+          : 'userAdmin.bulk.roleRemoveEyebrow',
+      )}
+      title={t(
+        mode === 'add'
+          ? 'userAdmin.bulk.roleAddTitle'
+          : 'userAdmin.bulk.roleRemoveTitle',
+        { count: people?.length ?? 0 },
+      )}
+      subjects={(people ?? []).map((person) => ({
+        id: person.id,
+        name: person.name,
+      }))}
+      subjectsDescription={t(
+        mode === 'add'
+          ? 'userAdmin.bulk.roleAddHint'
+          : 'userAdmin.bulk.roleRemoveHint',
+      )}
+      targetTitle={t('userAdmin.columns.role')}
+      target={
+        roles.loading && !roles.options.length ? (
+          <SettingsLoading />
+        ) : (
+          <FormField id={`${id}-role`} label={t('userAdmin.columns.role')}>
+            <RolePicker
+              id={`${id}-role`}
+              label={t('userAdmin.columns.role')}
+              placeholder={t('userAdmin.bulk.pickRole')}
+              choices={choices}
+              value={role}
+              className='sm:w-full'
+              onPick={setRole}
+            />
+          </FormField>
+        )
+      }
+      footer={{
+        primary: {
+          label: t(
+            mode === 'add'
+              ? 'userAdmin.bulk.roleAddSubmit'
+              : 'userAdmin.bulk.roleRemoveSubmit',
+            { count: people?.length ?? 0 },
+          ),
+          onClick: () => void save(),
+          disabled: !role,
+          busy,
+          destructive: mode === 'remove',
+        },
+        note: role ? undefined : t('userAdmin.bulk.pickRoleFirst'),
+        onCancel: () => close(false),
+      }}
     >
-      <DialogContent
-        className={cn(
-          'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg',
-          PHONE_SHEET,
-        )}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {t(
-              mode === 'add'
-                ? 'userAdmin.bulk.roleAddTitle'
-                : 'userAdmin.bulk.roleRemoveTitle',
-              { count: people?.length ?? 0 },
-            )}
-          </DialogTitle>
-          <DialogDescription>
-            {t(
-              mode === 'add'
-                ? 'userAdmin.bulk.roleAddHint'
-                : 'userAdmin.bulk.roleRemoveHint',
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        <div className='flex flex-col gap-4'>
-          <PeopleList people={people ?? []} />
-          {roles.loading && !roles.options.length ? (
-            <SettingsLoading />
-          ) : (
-            <div className='flex flex-col gap-2'>
-              <Label htmlFor={`${id}-role`}>
-                {t('userAdmin.columns.role')} *
-              </Label>
-              <RolePicker
-                id={`${id}-role`}
-                label={t('userAdmin.columns.role')}
-                placeholder={t('userAdmin.bulk.pickRole')}
-                choices={choices}
-                value={role}
-                className='sm:w-full'
-                onPick={setRole}
-              />
-            </div>
-          )}
-          {mode === 'add' && role && !summary?.unrestricted ? (
-            <div className='flex flex-col gap-1'>
-              <UnitsField
-                value={units}
-                onChange={setUnits}
-                disabled={busy}
-                unitScoped={summary?.unitScoped}
-              />
-              <p className='text-xs text-muted-foreground'>
-                {t('permissionAdmin.units.bulkHint')}
-              </p>
-            </div>
-          ) : null}
-          {error ? (
-            refusalOf(error) ? (
-              <p role='alert' className='text-sm text-destructive'>
-                {t(refusalOf(error) as string)}
-              </p>
-            ) : (
-              <SettingsError error={error} inline />
-            )
-          ) : null}
-        </div>
-        <DialogFooter>
-          <Button
-            variant='outline'
+      {mode === 'add' && role && !summary?.unrestricted ? (
+        <FormSection>
+          <UnitsField
+            value={units}
+            onChange={setUnits}
             disabled={busy}
-            onClick={() => close(false)}
-          >
-            {t('settings.cancel')}
-          </Button>
-          <PendingButton
-            busy={busy}
-            disabled={!role}
-            variant={mode === 'remove' ? 'destructive' : 'default'}
-            onClick={() => void save()}
-          >
-            {t(
-              mode === 'add'
-                ? 'userAdmin.bulk.roleAddSubmit'
-                : 'userAdmin.bulk.roleRemoveSubmit',
-              { count: people?.length ?? 0 },
-            )}
-          </PendingButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            unitScoped={summary?.unitScoped}
+            hint={t('permissionAdmin.units.bulkHint')}
+          />
+        </FormSection>
+      ) : null}
+      {error ? (
+        refusalOf(error) ? (
+          <p role='alert' className='text-sm text-destructive'>
+            {t(refusalOf(error) as string)}
+          </p>
+        ) : (
+          <SettingsError error={error} inline />
+        )
+      ) : null}
+    </MoveDialog>
   );
 }
 
@@ -673,119 +634,117 @@ export function DeleteUsersDialog({
       setBusy(undefined);
     }
   };
+  // The safer way first and chosen: disabling is undone with one click, deleting is not. A deletion of several accounts
+  // asks for a word to be typed; a single account that can be deleted was never used, so it has no history to lose.
+  const options: DangerOption[] = [
+    ...(disablable.length
+      ? [
+          {
+            value: 'disable',
+            label: t('userAdmin.delete.optDisable', {
+              count: disablable.length,
+            }),
+            description: t('userAdmin.delete.optDisableHint'),
+            action: t('userAdmin.delete.disableAction', {
+              count: disablable.length,
+            }),
+          },
+        ]
+      : []),
+    ...(deletable.length
+      ? [
+          {
+            value: 'delete',
+            label: t('userAdmin.delete.optDelete', { count: deletable.length }),
+            description: t('userAdmin.delete.optDeleteHint'),
+            action: t('userAdmin.delete.submit', { count: deletable.length }),
+            destructive: true,
+            confirmText:
+              deletable.length > 1
+                ? t('userAdmin.delete.confirmWord')
+                : undefined,
+          },
+        ]
+      : []),
+  ];
   return (
     <>
-      <Dialog
+      <DangerDialog
         open={Boolean(people) && !results}
-        onOpenChange={(open) => !open && !busy && onClose(false)}
+        onClose={() => onClose(false)}
+        busy={Boolean(busy)}
+        eyebrow={t('userAdmin.delete.eyebrow')}
+        title={
+          people?.length === 1
+            ? t('userAdmin.delete.titleOne', { name: people[0].name })
+            : t('userAdmin.delete.title', { count: people?.length ?? 0 })
+        }
+        consequences={[t('userAdmin.delete.policy')]}
+        options={options}
+        onConfirm={(value) => void run(value as 'delete' | 'disable')}
+        error={error ? <SettingsError error={error} inline /> : undefined}
+        note={
+          options.some((item) => item.destructive)
+            ? t('userAdmin.delete.note')
+            : undefined
+        }
       >
-        <DialogContent
-          className={cn(
-            'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg',
-            PHONE_SHEET,
-          )}
-        >
-          <DialogHeader>
-            <DialogTitle>
-              {people?.length === 1
-                ? t('userAdmin.delete.titleOne', { name: people[0].name })
-                : t('userAdmin.delete.title', { count: people?.length ?? 0 })}
-            </DialogTitle>
-            <DialogDescription>
-              {t('userAdmin.delete.policy')}
-            </DialogDescription>
-          </DialogHeader>
-          {checkError ? (
-            <SettingsError error={checkError} inline />
-          ) : !check ? (
-            <SettingsLoading />
-          ) : (
-            <div className='flex max-h-96 flex-col gap-4 overflow-y-auto text-sm'>
-              {deletable.length ? (
-                <section className='flex flex-col gap-1.5'>
-                  <h3 className='font-semibold'>
-                    {t('userAdmin.delete.canDelete', {
-                      count: deletable.length,
-                    })}
-                  </h3>
-                  <ul className='flex flex-col gap-1'>
-                    {deletable.map((row) => (
-                      <li key={row.id} className='flex items-center gap-2'>
-                        <PersonAvatar
-                          id={row.id}
-                          name={nameOf(row)}
-                          size={24}
-                          decorative
-                        />
-                        {nameOf(row)}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
-              {kept.length ? (
-                <section className='flex flex-col gap-1.5'>
-                  <h3 className='font-semibold'>
-                    {t('userAdmin.delete.cannotDelete', { count: kept.length })}
-                  </h3>
-                  <ul className='flex flex-col gap-2'>
-                    {kept.map((row) => (
-                      <li key={row.id} className='flex items-start gap-2'>
-                        <PersonAvatar
-                          id={row.id}
-                          name={nameOf(row)}
-                          size={24}
-                          decorative
-                        />
-                        <span className='flex min-w-0 flex-col'>
-                          <span>{nameOf(row)}</span>
-                          <span className='text-xs text-muted-foreground'>
-                            {row.reasons
-                              .map((reason) => t(deletionReasonKey(reason)))
-                              .join(', ')}
-                          </span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
-            </div>
-          )}
-          {error ? <SettingsError error={error} inline /> : null}
-          <DialogFooter>
-            <Button
-              variant='outline'
-              disabled={Boolean(busy)}
-              onClick={() => onClose(false)}
-            >
-              {t('settings.cancel')}
-            </Button>
-            {disablable.length ? (
-              <PendingButton
-                variant='outline'
-                busy={busy === 'disable'}
-                disabled={Boolean(busy)}
-                onClick={() => void run('disable')}
-              >
-                {t('userAdmin.delete.disableInstead', {
-                  count: disablable.length,
-                })}
-              </PendingButton>
-            ) : null}
+        {checkError ? (
+          <SettingsError error={checkError} inline />
+        ) : !check ? (
+          <SettingsLoading />
+        ) : (
+          <div className='flex flex-col gap-4 text-sm'>
             {deletable.length ? (
-              <PendingButton
-                variant='destructive'
-                busy={busy === 'delete'}
-                disabled={Boolean(busy)}
-                onClick={() => void run('delete')}
-              >
-                {t('userAdmin.delete.submit', { count: deletable.length })}
-              </PendingButton>
+              <section className='flex flex-col gap-1.5'>
+                <h3 className='text-[13px] font-semibold'>
+                  {t('userAdmin.delete.canDelete', { count: deletable.length })}
+                </h3>
+                <ul className='flex flex-col gap-1'>
+                  {deletable.map((row) => (
+                    <li key={row.id} className='flex items-center gap-2'>
+                      <PersonAvatar
+                        id={row.id}
+                        name={nameOf(row)}
+                        size={24}
+                        decorative
+                      />
+                      {nameOf(row)}
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ) : null}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            {kept.length ? (
+              <section className='flex flex-col gap-1.5'>
+                <h3 className='text-[13px] font-semibold'>
+                  {t('userAdmin.delete.cannotDelete', { count: kept.length })}
+                </h3>
+                <ul className='flex flex-col gap-2'>
+                  {kept.map((row) => (
+                    <li key={row.id} className='flex items-start gap-2'>
+                      <PersonAvatar
+                        id={row.id}
+                        name={nameOf(row)}
+                        size={24}
+                        decorative
+                      />
+                      <span className='flex min-w-0 flex-col'>
+                        <span>{nameOf(row)}</span>
+                        <span className='text-xs text-muted-foreground'>
+                          {row.reasons
+                            .map((reason) => t(deletionReasonKey(reason)))
+                            .join(', ')}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
+        )}
+      </DangerDialog>
       <BulkResultDialog
         title={t('userAdmin.delete.resultTitle')}
         rows={results}

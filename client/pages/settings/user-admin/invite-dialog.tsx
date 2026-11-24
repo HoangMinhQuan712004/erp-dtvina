@@ -7,21 +7,27 @@ import {
   type UserRoleValue,
 } from '@nocobase/app-plugin-users/client/user-client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { Check, CircleAlert, Copy, MailCheck, UserRound } from 'lucide-react';
+import {
+  Check,
+  CircleAlert,
+  Copy,
+  MailCheck,
+  MailPlus,
+  UserRound,
+} from 'lucide-react';
 import { useId, useMemo, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
-import { PendingButton } from '#components/pending-button';
-import { Button } from '#components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
-import { Label } from '#components/ui/label';
+  FieldHint,
+  FormDialog,
+  FormField,
+  FormSection,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
+import { Button } from '#components/ui/button';
 import {
   Select,
   SelectContent,
@@ -30,8 +36,6 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { Textarea } from '#components/ui/textarea';
-import { PHONE_SHEET } from '#lib/phone-sheet';
-import { cn } from '#lib/utils';
 
 import { useUserPermission } from '../hooks.js';
 import { SettingsError } from '../shared.js';
@@ -245,65 +249,113 @@ export function InviteDialog({
     results?.filter((row) => row.outcome === 'invited' && row.emailSent)
       .length ?? 0;
 
+  const errorCount = touched
+    ? Number(Boolean(emailError)) + Number(missingRole)
+    : 0;
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent
-        className={cn(
-          'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg',
-          PHONE_SHEET,
-        )}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {results
+    <FormDialog
+      open={open}
+      onClose={close}
+      size='md'
+      busy={busy}
+      dirty={!results && text.trim() !== ''}
+      header={
+        <OverlayHeader
+          lead={
+            <TileLead
+              icon={MailPlus}
+              tone='blue'
+              label={t('userAdmin.invite.title')}
+            />
+          }
+          eyebrow={t('userAdmin.invite.eyebrow')}
+          title={
+            results
               ? t('userAdmin.invite.resultTitle')
-              : t('userAdmin.invite.title')}
-          </DialogTitle>
-          <DialogDescription>
-            {results
+              : t('userAdmin.invite.title')
+          }
+          description={
+            results
               ? t('userAdmin.invite.resultDescription', {
                   count: results.length,
                   sent: sentCount,
                 })
-              : t('userAdmin.invite.description')}
-          </DialogDescription>
-        </DialogHeader>
-        {results ? (
-          <ul className='flex min-w-0 flex-col gap-2'>
-            {results.map((result) => (
-              <ResultRow
-                key={result.email}
-                result={result}
-                profileHref={profileHref}
-              />
-            ))}
-            {listHref ? (
-              // A third footer button wraps on a phone (styles.css, dialog footer): the list is a text link instead.
-              <li className='text-sm'>
-                <Link
-                  className='inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline sm:min-h-0'
-                  to={listHref}
-                  onClick={close}
-                >
-                  {t('userAdmin.invite.openList')}
-                </Link>
-              </li>
-            ) : null}
-          </ul>
+              : t('userAdmin.invite.description')
+          }
+        />
+      }
+      footer={
+        results ? (
+          <OverlayFooter
+            cleanText={t('userAdmin.invite.resultDescription', {
+              count: results.length,
+              sent: sentCount,
+            })}
+            cancelLabel={t('userAdmin.invite.more')}
+            onCancel={reset}
+            primary={{ label: t('userAdmin.invite.done'), onClick: close }}
+          />
         ) : (
-          <form
-            id={`${id}-form`}
-            noValidate
-            className='flex flex-col gap-4'
-            onSubmit={(event) => {
-              event.preventDefault();
-              void send();
+          <OverlayFooter
+            errorCount={errorCount}
+            changed={text.trim() ? [t('userAdmin.invite.emails')] : undefined}
+            onUndo={reset}
+            primary={{
+              label:
+                emails.length > 1
+                  ? t('userAdmin.invite.submitMany', { count: emails.length })
+                  : t('userAdmin.invite.submit'),
+              form: `${id}-form`,
+              busy,
+              pendingLabel: t('userAdmin.invite.sending'),
             }}
-          >
-            <div className='flex flex-col gap-2'>
-              <Label htmlFor={`${id}-emails`}>
-                {t('userAdmin.invite.emails')} *
-              </Label>
+          />
+        )
+      }
+    >
+      {results ? (
+        <ul className='flex min-w-0 flex-col gap-2'>
+          {results.map((result) => (
+            <ResultRow
+              key={result.email}
+              result={result}
+              profileHref={profileHref}
+            />
+          ))}
+          {listHref ? (
+            // A third footer button wraps on a phone: the list is a text link instead.
+            <li className='text-sm'>
+              <Link
+                className='inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline sm:min-h-0'
+                to={listHref}
+                onClick={close}
+              >
+                {t('userAdmin.invite.openList')}
+              </Link>
+            </li>
+          ) : null}
+        </ul>
+      ) : (
+        <form
+          id={`${id}-form`}
+          noValidate
+          className='flex flex-col gap-5'
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send();
+          }}
+        >
+          <FormSection description={t('userAdmin.invite.description')}>
+            <FormField
+              id={`${id}-emails`}
+              label={t('userAdmin.invite.emails')}
+              error={touched ? emailError : undefined}
+              hint={
+                emails.length
+                  ? t('userAdmin.invite.count', { count: emails.length })
+                  : t('userAdmin.invite.emailsHint')
+              }
+            >
               <Textarea
                 id={`${id}-emails`}
                 value={text}
@@ -314,121 +366,89 @@ export function InviteDialog({
                 spellCheck={false}
                 placeholder={t('userAdmin.invite.emailsPlaceholder')}
                 aria-invalid={touched && emailError ? true : undefined}
-                aria-describedby={`${id}-emails-hint`}
+                aria-describedby={
+                  touched && emailError
+                    ? `${id}-emails-error`
+                    : `${id}-emails-hint`
+                }
                 disabled={busy}
                 onChange={(event) => setText(event.target.value)}
                 onBlur={() => text && setTouched(true)}
               />
-              <p
-                id={`${id}-emails-hint`}
-                className={cn(
-                  'text-xs',
-                  touched && emailError
-                    ? 'text-destructive'
-                    : 'text-muted-foreground',
-                )}
-                role={touched && emailError ? 'alert' : undefined}
-              >
-                {touched && emailError
-                  ? emailError
-                  : emails.length
-                    ? t('userAdmin.invite.count', { count: emails.length })
-                    : t('userAdmin.invite.emailsHint')}
-              </p>
-              {again.length ? (
-                <p className='text-xs text-muted-foreground'>
-                  {t('userAdmin.invite.again', {
-                    emails: again.join(', '),
-                    count: again.length,
-                  })}
-                </p>
-              ) : null}
-            </div>
+            </FormField>
+            {again.length ? (
+              <FieldHint>
+                {t('userAdmin.invite.again', {
+                  emails: again.join(', '),
+                  count: again.length,
+                })}
+              </FieldHint>
+            ) : null}
+          </FormSection>
+          <FormSection
+            title={t('userAdmin.invite.rolesGroup')}
+            description={
+              scope
+                ? t('userAdmin.invite.rolesHint')
+                : t('userAdmin.invite.noRoles')
+            }
+          >
             {scope ? (
-              <div className='flex flex-col gap-1'>
-                <RoleSelection
-                  scope={scope}
-                  value={roleValue}
-                  disabled={busy}
-                  onChange={setRoles}
-                  error={
-                    touched && missingRole
-                      ? t('userAdmin.invite.errors.role')
-                      : undefined
-                  }
-                />
-                <p className='text-xs text-muted-foreground'>
-                  {t('userAdmin.invite.rolesHint')}
-                </p>
-              </div>
-            ) : (
-              <p className='text-xs text-muted-foreground'>
-                {t('userAdmin.invite.noRoles')}
-              </p>
-            )}
-            {locales.length > 1 ? (
-              <div className='flex flex-col gap-2'>
-                <Label htmlFor={`${id}-locale`}>
-                  {t('userAdmin.invite.language')}
-                </Label>
-                <Select
-                  items={locales.map((item) => ({
-                    value: item.locale,
-                    label: item.label,
-                  }))}
-                  value={locale ?? current}
-                  onValueChange={(next) => next && setLocale(String(next))}
-                  disabled={busy}
+              <RoleSelection
+                scope={scope}
+                value={roleValue}
+                disabled={busy}
+                onChange={setRoles}
+                error={
+                  touched && missingRole
+                    ? t('userAdmin.invite.errors.role')
+                    : undefined
+                }
+              />
+            ) : null}
+          </FormSection>
+          {locales.length > 1 ? (
+            <FormSection
+              title={t('userAdmin.invite.language')}
+              description={t('userAdmin.invite.languageHint')}
+            >
+              <Select
+                items={locales.map((item) => ({
+                  value: item.locale,
+                  label: item.label,
+                }))}
+                value={locale ?? current}
+                onValueChange={(next) => next && setLocale(String(next))}
+                disabled={busy}
+              >
+                <SelectTrigger
+                  id={`${id}-locale`}
+                  aria-label={t('userAdmin.invite.language')}
+                  className='w-full'
                 >
-                  <SelectTrigger id={`${id}-locale`} className='w-full'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {locales.map((item) => (
-                      <SelectItem key={item.locale} value={item.locale}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className='text-xs text-muted-foreground'>
-                  {t('userAdmin.invite.languageHint')}
-                </p>
-              </div>
-            ) : null}
-            {error ? (
-              refusal ? (
-                <p role='alert' className='text-sm text-destructive'>
-                  {t(refusal)}
-                </p>
-              ) : (
-                <SettingsError error={error} inline />
-              )
-            ) : null}
-          </form>
-        )}
-        <DialogFooter>
-          {results ? (
-            <>
-              <Button variant='outline' onClick={reset}>
-                {t('userAdmin.invite.more')}
-              </Button>
-              <Button onClick={close}>{t('userAdmin.invite.done')}</Button>
-            </>
-          ) : (
-            <>
-              <Button variant='outline' disabled={busy} onClick={close}>
-                {t('settings.cancel')}
-              </Button>
-              <PendingButton type='submit' form={`${id}-form`} busy={busy}>
-                {emails.length > 1
-                  ? t('userAdmin.invite.submitMany', { count: emails.length })
-                  : t('userAdmin.invite.submit')}
-              </PendingButton>
-            </>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {locales.map((item) => (
+                    <SelectItem key={item.locale} value={item.locale}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormSection>
+          ) : null}
+          {error ? (
+            refusal ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {t(refusal)}
+              </p>
+            ) : (
+              <SettingsError error={error} inline />
+            )
+          ) : null}
+        </form>
+      )}
+    </FormDialog>
   );
 }

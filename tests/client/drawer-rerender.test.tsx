@@ -221,7 +221,7 @@ describe('a drawer over a list page', () => {
       'utf8',
     );
     expect(css).toMatch(
-      /\[data-slot='dialog-overlay'\]\[data-presentation='drawer'\]\s*\{\s*backdrop-filter:\s*none;/u,
+      /\[data-slot='dialog-overlay'\]\[data-presentation='drawer'\]\s*\)\s*\{[^}]*backdrop-filter:\s*none;/u,
     );
   });
 });

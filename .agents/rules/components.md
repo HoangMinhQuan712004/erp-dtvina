@@ -517,9 +517,9 @@ it instead of solving it again.
 ## Form dialogs: direction A, the identity dialog (owner choice 2026-11-24)
 
 The owner found the form dialogs "too plain" and chose direction A of [docs/design/dialogs.md](../../docs/design/dialogs.md)
-(mockup `storage/ui-workflow/dialogs/mockup.html`, shots `A-*.png`). It is decided, not yet built: every new or changed
-dialog follows it, and the build replaces the existing ones in the order of that doc's "Kế hoạch triển khai". The doc
-holds the full rules and the six new overlay tokens; the essentials:
+(mockup `storage/ui-workflow/dialogs/mockup.html`, shots `A-*.png`). It is decided and built for the Users page (phase 1,
+2026-11-25); every new or changed dialog follows it, and the other pages (Tổ chức, Vai trò, Đánh số) are replaced in the
+order of that doc's "Kế hoạch triển khai". The doc holds the full rules and the six overlay tokens; the essentials:
 
 - **Where a task opens.** Already on a record's drawer or page: edit in place in its tab with `SaveBar`, never a dialog
   over the drawer for that record's own fields. A short task from a list or the bulk bar (quick create, edit up to 8
@@ -562,6 +562,40 @@ The build adds a browser test that opens each dialog at 1440, 1024, 768 and 390 
 in top by more than 1px, the chip row, body and footer do not share a left edge, an option name is taller than one
 line, or list text is cut; screenshots of clean, dirty and error states with the longest dev names, as in "States to
 open" above.
+
+### Overlays: the identity dialog in code (`#components/overlay`)
+
+Never hand-build a dialog's head, groups or footer; compose these. Strings go through `overlay.*` and the page's own keys
+(en-US, vi-VN and zh-CN). The Users page is the reference: `client/pages/settings/user-form.tsx` (a route dialog),
+`user-admin/password.tsx` and `invite-dialog.tsx` (`FormDialog`), `user-admin/bulk.tsx` (`MoveDialog`, `DangerDialog`).
+
+- `OverlayHeader({ lead, eyebrow, title, description, meta })`. `lead` is `PersonLead` (44px avatar), `TileLead` (icon
+  tile), `DangerLead` or `StackLead` (32px avatars, 6px overlap). `eyebrow` names the task, `title` the record, `meta`
+  holds the chips on their own row. The dialog's accessible name is eyebrow plus title; `description` is read aloud only.
+- `FormSection({ title, description, columns: 1 | 2 })` is one group: the hairline between groups comes from the sibling
+  rule in `client/styles.css`, never from a border you add. Two columns apply only from 30rem of dialog width (container
+  query), so a narrow dialog stacks them. `FormField({ id, label, optional, hint, error })` writes the label, the
+  "không bắt buộc" word (never `*`), `FieldHint` and `FieldError` (role alert, `data-feedback-field-error`) and wires
+  `aria-describedby`; mark a changed input with `data-changed='true'` to tint its border.
+- `OverlayFooter({ primary: { label, form | onClick, disabled, busy, pendingLabel, destructive }, changed, onUndo,
+errorCount, note, cleanText, onCancel, cancelLabel, hideCancel, extra })`. The status line shows, in this priority:
+  the error count (with Hoàn tác beside it), saving, the changed fields (with Hoàn tác), the note, "Chưa có thay đổi".
+  Give the primary button a label that names the task; Ctrl/⌘ ↵ presses it from any field while it is enabled.
+- `FormDialog({ open, onClose, size: 'sm' | 'md' | 'lg' | 'xl', header, footer, children, dirty, busy, role })`: a
+  centred dialog (a bottom sheet below 640px). With `dirty`, Esc, the close button and Cancel ask first ("Bỏ thay đổi" or
+  "Tiếp tục sửa"); nothing closes while `busy`. `DangerDialog({ title, eyebrow, meta, consequences, options, onConfirm,
+tone, ... })` lists the consequences, preselects the first (safer) option and asks for the typed word only for an option
+  with `confirmText`; it is an `alertdialog`. `MoveDialog({ subjects, preview, target, footer, ... })` names the people
+  moved, then the target field, then the from → to chips with their sentence on a row below.
+- A route dialog (`RouteDialog` in `client/components/route-overlay.tsx`) takes the same frame when it is given `header`,
+  `size` or `status` (an `OverlayFooter` props object). To avoid a frame jump while its page loads, list the route name in
+  `client/components/overlay/identity-routes.ts` (`identityDialogSizeOf`). The close guard stays the navigation guard of
+  the route, relabelled "Bỏ thay đổi" / "Tiếp tục sửa".
+- A dirty form computes `changed` from the saved values, never from "has the user typed"; Hoàn tác resets the draft.
+- Tests: `tests/client/overlay-dialogs.test.tsx` (footer states, Hoàn tác, Ctrl ↵, Esc, danger, move) and
+  `tests/playwright/identity-dialogs.test.ts` (the alignment table above at 1440/1024/768/390; run it with `APP_URL`,
+  `E2E_EMAIL`, `E2E_PASSWORD`, optionally `SHOTS_DIR` and `SCHEME=dark`). Not yet converted: the DataTable's own bulk
+  confirmations (enable, disable, revoke) and `ConfirmAction` in the profile and sessions tab.
 
 ## Three colour layers and the identity components (2026-11-21)
 

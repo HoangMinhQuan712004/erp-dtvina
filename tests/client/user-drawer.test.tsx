@@ -199,10 +199,10 @@ it.each(['/users', '/settings/users'])(
         name: enUS.userAdmin.actions.edit,
       }),
     );
-    const panel = await screen.findByRole('dialog', { name: 'Edit user' });
+    const panel = await screen.findByRole('dialog', { name: /Edit user/ });
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(panel).toHaveAttribute('data-presentation', 'dialog');
-    const name = await within(panel).findByRole('textbox', { name: 'Name *' });
+    const name = await within(panel).findByRole('textbox', { name: 'Name' });
     await waitFor(() => expect(name).toHaveFocus());
     await user.click(
       within(panel).getByRole('button', { name: 'Cancel', exact: true }),
@@ -222,7 +222,7 @@ it.each(['/users', '/settings/users'])(
   async (base) => {
     const user = userEvent.setup();
     const view = await renderUsers(base, '/alice/edit');
-    const name = await screen.findByRole('textbox', { name: 'Name *' });
+    const name = await screen.findByRole('textbox', { name: 'Name' });
     await waitFor(() => expect(name).toHaveValue('Alice'));
     const save = screen.getByRole('button', { name: 'Save', exact: true });
     expect(
@@ -282,7 +282,7 @@ it('edits the account fields only and leaves every role assignment untouched', a
     app: ['root', 'sales', 'legacy-role'],
     external: ['retained'],
   });
-  const name = await screen.findByRole('textbox', { name: 'Name *' });
+  const name = await screen.findByRole('textbox', { name: 'Name' });
   await waitFor(() => expect(name).toHaveValue('Alice'));
   expect(screen.getByTestId('location')).toHaveTextContent(
     `/users/alice/edit${search}`,
@@ -320,7 +320,7 @@ it('retains the draft on a failed save and keeps one discard guard', async () =>
   const user = userEvent.setup();
   const view = await renderUsers('/users', '/alice/edit', true, true);
   view.failRole();
-  const name = await screen.findByRole('textbox', { name: 'Name *' });
+  const name = await screen.findByRole('textbox', { name: 'Name' });
   await waitFor(() => expect(name).toHaveValue('Alice'));
   await user.type(name, ' draft');
   await user.click(screen.getByRole('button', { name: 'Save', exact: true }));
@@ -330,13 +330,13 @@ it('retains the draft on a failed save and keeps one discard guard', async () =>
   await user.click(screen.getByRole('button', { name: 'Close', exact: true }));
   const confirm = await screen.findByRole('alertdialog');
   await user.click(
-    within(confirm).getByRole('button', { name: 'Cancel', exact: true }),
+    within(confirm).getByRole('button', { name: 'Keep editing', exact: true }),
   );
   expect(name).toHaveValue('Alice draft');
   await user.click(screen.getByRole('button', { name: 'Close', exact: true }));
   await user.click(
     within(await screen.findByRole('alertdialog')).getByRole('button', {
-      name: 'Confirm',
+      name: 'Discard',
       exact: true,
     }),
   );
@@ -367,7 +367,7 @@ it('links readers to the profile and hides account actions for read-only users',
 
 it('keeps the editor read-only without management permission', async () => {
   await renderUsers('/users', '/alice/edit', false, true);
-  expect(await screen.findByRole('textbox', { name: 'Name *' })).toBeDisabled();
+  expect(await screen.findByRole('textbox', { name: 'Name' })).toBeDisabled();
   expect(
     screen.queryByRole('combobox', { name: 'Application', exact: true }),
   ).not.toBeInTheDocument();
@@ -381,7 +381,7 @@ it('gives role-only managers no account editor: their roles live in the profile'
     'read',
     'assign-role',
   ]);
-  expect(await screen.findByRole('textbox', { name: 'Name *' })).toBeDisabled();
+  expect(await screen.findByRole('textbox', { name: 'Name' })).toBeDisabled();
   expect(
     screen.queryByRole('combobox', { name: 'Application', exact: true }),
   ).not.toBeInTheDocument();
@@ -415,7 +415,7 @@ it('blocks closing and duplicate submission until the unified save completes', a
     services,
     fetch: answerApi(calls),
   });
-  const name = await screen.findByRole('textbox', { name: 'Name *' });
+  const name = await screen.findByRole('textbox', { name: 'Name' });
   await waitFor(() => expect(name).toHaveValue('Alice'));
   await user.type(name, ' changed');
   await user.click(screen.getByRole('button', { name: 'Save', exact: true }));
@@ -470,23 +470,20 @@ it('creates an account without a role field and opens its profile on the Access 
     services,
     fetch: answerApi(calls),
   });
-  await user.type(
-    await screen.findByRole('textbox', { name: 'Name *' }),
-    'Bob',
-  );
+  await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Bob');
   // Roles are given in the profile's Access tab (access-redesign.md), never in this form.
   expect(
     screen.queryByRole('combobox', { name: 'Application' }),
   ).not.toBeInTheDocument();
   await user.type(
-    screen.getByRole('textbox', { name: 'Email *' }),
+    screen.getByRole('textbox', { name: 'Email' }),
     'bob@example.test',
   );
   await user.type(
-    screen.getByLabelText(`${enUS.settings.password} *`),
+    screen.getByLabelText(new RegExp(`^${enUS.settings.password}`, 'u')),
     'long-enough-password',
   );
-  await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
+  await user.click(screen.getByRole('button', { name: /^Create account/u }));
   await waitFor(() =>
     expect(screen.getByTestId('location')).toHaveTextContent(
       `/users/bob${search}&userTab=access`,

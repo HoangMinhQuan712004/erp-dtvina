@@ -1,3 +1,4 @@
+import { PHONE_SHEET } from '#lib/phone-sheet';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { XIcon } from 'lucide-react';
@@ -32,7 +33,6 @@ import type { UnitRoleChip } from './detail-parts.js';
 import {
   orgErrorKey,
   pastedLines,
-  PHONE_SHEET,
   TOUCH_BUTTONS,
   type OrgPosition,
   type OrgUnitRow,

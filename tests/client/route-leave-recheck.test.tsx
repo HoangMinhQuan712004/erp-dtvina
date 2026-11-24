@@ -66,7 +66,7 @@ it('cancels a shell leave confirmation on concealment and requires a fresh decis
   expect(screen.queryByRole('alertdialog')).toBeNull();
   await user.click(screen.getByRole('link', { name: 'Leave page' }));
   const question = await screen.findByRole('alertdialog');
-  await user.click(within(question).getByRole('button', { name: 'Confirm' }));
+  await user.click(within(question).getByRole('button', { name: 'Discard' }));
   await waitFor(() => expect(screen.getByText('Other page')).toBeVisible());
   const after = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(after);

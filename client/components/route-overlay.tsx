@@ -23,6 +23,16 @@ import {
   useDrawerSize,
 } from '#components/drawer-resize';
 import { drawerWidthOf, rememberDrawerWidth } from '#components/drawer-widths';
+import {
+  IDENTITY_PANEL,
+  OVERLAY_SIZE,
+  OverlayBody,
+  OverlayCloseContext,
+  OverlayFooter,
+  OverlayHeader,
+  type OverlayFooterProps,
+  type OverlaySize,
+} from '#components/overlay';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -88,11 +98,30 @@ export interface RouteOverlayProps {
    * phone); until one does, they sit in the drawer's top corners.
    */
   readonly bare?: boolean;
+  /**
+   * The identity dialog (docs/design/dialogs.md, direction A, owner choice 2026-11-24): an `OverlayHeader` with the
+   * record's lead, task line, name and chips. Giving `header`, `size` or `status` to a `RouteDialog` draws the dialog
+   * in the identity frame: a fixed header and footer, the body the only part that scrolls, one soft shadow, a bottom
+   * sheet with a grab bar on a phone. `title` still names the route while it loads and is the accessible name when
+   * there is no `header`. A drawer ignores all three. Application change; see `.agents/rules/components.md`,
+   * "Overlays: the identity dialog".
+   */
+  readonly header?: ReactNode;
+  /** `sm` 480px, `md` 600px (the default), `lg` 720px, `xl` 880px. */
+  readonly size?: OverlaySize;
+  /**
+   * The footer of an identity dialog as data: what changed (with Hoàn tác), the error count, the sentence that says
+   * what happens, and the primary button that names the task. Ignored when `footer` is given. See `OverlayFooter`.
+   */
+  readonly status?: OverlayFooterProps;
 }
 
 /** What a page's `RouteDrawer` hands to the panel the application opened, beyond the host's own configuration. */
 type DrawerHostConfig = RouteOverlayHostConfig &
-  Pick<RouteOverlayProps, 'resizeKey' | 'expandable' | 'bare'>;
+  Pick<
+    RouteOverlayProps,
+    'resizeKey' | 'expandable' | 'bare' | 'header' | 'size' | 'status'
+  >;
 
 // Lets an overlay rendered through another overlay's outlet return focus into
 // the enclosing panel. Two overlays reached by one URL mount in the same
@@ -185,6 +214,11 @@ export interface RouteOverlayHostProps {
   readonly concealed?: boolean;
   /** The drawer's width key until the page names its own: the route's name (drawer.md, "Co giãn" item 6). */
   readonly resizeKey?: string;
+  /**
+   * The size of a route dialog that uses the identity frame (`identityDialogSizeOf(route.name)`), so it opens in that
+   * frame at once instead of changing frame when its page module configures it. The page's own `size` wins.
+   */
+  readonly identitySize?: OverlaySize;
   readonly children?: ReactNode;
 }
 
@@ -201,6 +235,7 @@ export function RouteOverlayHost({
   ready = false,
   concealed = false,
   resizeKey,
+  identitySize,
   children,
 }: RouteOverlayHostProps): ReactElement {
   const [config, setConfig] = useState<DrawerHostConfig | null>(null);
@@ -232,6 +267,9 @@ export function RouteOverlayHost({
       resizeKey={page?.resizeKey ?? resizeKey}
       expandable={page?.expandable}
       bare={page?.bare}
+      header={shown?.header}
+      size={page?.size ?? (drawer ? undefined : identitySize)}
+      status={shown?.status}
     >
       <RouteOverlayHostContext.Provider value={host}>
         {children}
@@ -253,10 +291,16 @@ function RouteOverlayFrame({
   resizeKey,
   expandable,
   bare = false,
+  header,
+  size: overlaySize,
+  status,
 }: RouteOverlayProps & {
   readonly drawer?: boolean;
   readonly closeBlocked?: boolean;
 }): ReactElement {
+  // Application change (dialogs.md, step 2): a route dialog that gives a header, a size or a status is an identity dialog.
+  const identity =
+    !drawer && (header != null || overlaySize != null || status != null);
   const { t } = useTranslation();
   const parentPopup = useContext(ParentPopupContext);
   const popupRef = useRef<HTMLDivElement>(null);
@@ -351,6 +395,16 @@ function RouteOverlayFrame({
     return request;
   }, [beforeClose, closeBlocked, closeScope, closeTo, location, navigate]);
   const value = useMemo(() => ({ close, isClosing }), [close, isClosing]);
+  const overlayClose = useMemo(
+    () => ({
+      requestClose: () => {
+        void close().catch((error: unknown) => {
+          console.error('Failed to close route overlay', error);
+        });
+      },
+    }),
+    [close],
+  );
   const closeButton = (inline: boolean) => (
     <DialogClose
       render={
@@ -380,149 +434,189 @@ function RouteOverlayFrame({
 
   return (
     <RouteOverlayContext.Provider value={value}>
-      {/* Covers the panel body too, so an overlay placed at this page's outlet
+      <OverlayCloseContext.Provider value={overlayClose}>
+        {/* Covers the panel body too, so an overlay placed at this page's outlet
           finds the enclosing panel without knowing where the outlet lives. */}
-      <ParentPopupContext.Provider value={popupRef}>
-        <Dialog
-          open
-          // Expanded or not, a drawer is a modal panel over the dimmed page (owner, 2026-11-24; drawer.md "Co giãn"
-          // item 9): expanding only moves its left edge to the sidebar's, so a click on the dimmed sidebar closes it
-          // as it does beside a drawer of normal width.
-          onOpenChange={(open) => {
-            if (!open)
-              void close().catch((error: unknown) => {
-                console.error('Failed to close route overlay', error);
-              });
-          }}
-        >
-          <DialogPortal ref={setPortal}>
-            {/* Each nested panel needs its own backdrop above its parent panel. */}
-            {/* Application change (docs/design/drawer.md, "Hết khựng"): a drawer's backdrop dims without blurring. Blurring
+        <ParentPopupContext.Provider value={popupRef}>
+          <Dialog
+            open
+            // Expanded or not, a drawer is a modal panel over the dimmed page (owner, 2026-11-24; drawer.md "Co giãn"
+            // item 9): expanding only moves its left edge to the sidebar's, so a click on the dimmed sidebar closes it
+            // as it does beside a drawer of normal width.
+            onOpenChange={(open) => {
+              if (!open)
+                void close().catch((error: unknown) => {
+                  console.error('Failed to close route overlay', error);
+                });
+            }}
+          >
+            <DialogPortal ref={setPortal}>
+              {/* Each nested panel needs its own backdrop above its parent panel. */}
+              {/* Application change (docs/design/drawer.md, "Hết khựng"): a drawer's backdrop dims without blurring. Blurring
                 the whole page behind a full-height panel cost frames on a slow CPU (14 janky frames down to 6 with the
                 blur off, measured 2026-11-22), and the page should stay legible beside the drawer. */}
-            <DialogOverlay
-              forceRender
-              // The blur comes from the unlayered overlay rule in styles.css, which a utility cannot override; the
-              // drawer's overlay is marked for its own rule there.
-              data-presentation={drawer ? 'drawer' : 'dialog'}
-            />
-            <DialogPrimitive.Popup
-              ref={attachPopup}
-              data-slot='route-overlay-content'
-              data-presentation={drawer ? 'drawer' : 'dialog'}
-              // Under a finger the panel itself takes focus: no ring on the close button and no on-screen keyboard
-              // jumping over a bottom sheet the person has not read yet (responsive review 2026-11-21). A keyboard or
-              // a mouse keeps the default, the first field.
-              // Application change (owner review 2026-11-24): a drawer always focuses its own panel. Its first tabbable
-              // element is the resize handle on its left edge, and focusing it on open drew the handle's line down the
-              // whole edge whenever the drawer opened from an address. The panel draws nothing on a focus that came from
-              // code or a pointer; Tab then reaches the handle, and only that draws a ring (see `drawer-resize.tsx`).
-              initialFocus={(openType) =>
-                drawer ||
-                (openType !== 'keyboard' &&
-                  typeof window.matchMedia === 'function' &&
-                  window.matchMedia('(pointer: coarse)').matches)
-                  ? (popupRef.current ?? true)
-                  : true
-              }
-              finalFocus={() => {
-                const previous = previousFocusRef.current;
-                if (parentPopup?.current) {
-                  return previous?.isConnected &&
-                    parentPopup.current.contains(previous)
-                    ? previous
-                    : parentPopup.current;
+              <DialogOverlay
+                forceRender
+                // The blur comes from the unlayered overlay rule in styles.css, which a utility cannot override; the
+                // drawer's overlay is marked for its own rule there.
+                data-presentation={drawer ? 'drawer' : 'dialog'}
+              />
+              <DialogPrimitive.Popup
+                ref={attachPopup}
+                data-slot='route-overlay-content'
+                data-presentation={drawer ? 'drawer' : 'dialog'}
+                data-form={identity ? 'identity' : undefined}
+                // Under a finger the panel itself takes focus: no ring on the close button and no on-screen keyboard
+                // jumping over a bottom sheet the person has not read yet (responsive review 2026-11-21). A keyboard or
+                // a mouse keeps the default, the first field.
+                // Application change (owner review 2026-11-24): a drawer always focuses its own panel. Its first tabbable
+                // element is the resize handle on its left edge, and focusing it on open drew the handle's line down the
+                // whole edge whenever the drawer opened from an address. The panel draws nothing on a focus that came from
+                // code or a pointer; Tab then reaches the handle, and only that draws a ring (see `drawer-resize.tsx`).
+                initialFocus={(openType) =>
+                  drawer ||
+                  (openType !== 'keyboard' &&
+                    typeof window.matchMedia === 'function' &&
+                    window.matchMedia('(pointer: coarse)').matches)
+                    ? (popupRef.current ?? true)
+                    : true
                 }
-                return true;
-              }}
-              className={cn(
-                // The frame of `DialogContent` (position, surface, ring, motion), laid out as a column so the header and
-                // footer stay fixed while only the body scrolls within the viewport cap.
-                'fixed top-1/2 left-1/2 z-50 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95',
-                // Route dialogs hold the 5-8 field forms of guideline I1, hence wider than the plain dialog's default.
-                'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl',
-                // Application change (owner, 2026-11-21: phone and tablet are first-class): below 640px a dialog is a
-                // bottom sheet across the full width, its footer within thumb reach and clear of the home indicator.
-                !drawer &&
-                  'max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-h-[calc(100dvh-0.75rem)] max-sm:max-w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)] max-sm:data-open:zoom-in-100 max-sm:data-open:slide-in-from-bottom-8',
-                // The viewport constraints are deliberate; all ordinary styling uses theme tokens.
-                drawer &&
-                  'top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 rounded-none sm:max-w-xl data-open:slide-in-from-right data-open:zoom-in-100',
-                // Application change (drawer.md, "Hết khựng"): the drawer slides in over 200ms, easing out, so the slide is
-                // seen rather than swallowed by the first frame as the 100ms entrance was; closing stays instant, as the
-                // owner asked. Reduced motion skips the slide.
-                // Only the entrance animation is timed: no transition on the panel, so its width follows a dragged edge
-                // frame by frame (`transition: all 200ms` left the edge up to 93px behind the pointer, 2026-11-22).
-                drawer &&
-                  'transition-none duration-200 ease-out motion-reduce:data-open:animate-none',
-                // The resize handle sits half outside the left edge; a drawer has no rounded corners to clip.
-                drawer && 'overflow-visible',
-                // Application change (owner review 2026-11-24): when Tab puts focus on the resize handle, the `--ring`
-                // goes round the whole panel, drawn inside its edges by a layer above the content, because a drawer
-                // pinned to the right edge would show an outer ring only on its left side.
-                drawer &&
-                  'after:pointer-events-none after:absolute after:inset-0 after:z-20 after:ring-2 after:ring-ring after:ring-inset after:hidden has-[[data-slot=drawer-resize-handle]:focus-visible]:after:block',
-                className,
-              )}
-              style={size.style}
-              data-expanded={size.expanded ? '' : undefined}
-            >
-              {drawer ? <DrawerResizeHandle size={size} /> : null}
-              {/* The regions reproduce `DialogContent`'s `p-6 gap-5` around the dialog primitives, split so the body can
+                finalFocus={() => {
+                  const previous = previousFocusRef.current;
+                  if (parentPopup?.current) {
+                    return previous?.isConnected &&
+                      parentPopup.current.contains(previous)
+                      ? previous
+                      : parentPopup.current;
+                  }
+                  return true;
+                }}
+                className={cn(
+                  identity
+                    ? // The identity dialog: its own frame, size and phone sheet (`#components/overlay`).
+                      [IDENTITY_PANEL, OVERLAY_SIZE[overlaySize ?? 'md']]
+                    : [
+                        // The frame of `DialogContent` (position, surface, ring, motion), laid out as a column so the header and
+                        // footer stay fixed while only the body scrolls within the viewport cap.
+                        'fixed top-1/2 left-1/2 z-50 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95',
+                        // Route dialogs hold the 5-8 field forms of guideline I1, hence wider than the plain dialog's default.
+                        'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl',
+                      ],
+                  // Application change (owner, 2026-11-21: phone and tablet are first-class): below 640px a dialog is a
+                  // bottom sheet across the full width, its footer within thumb reach and clear of the home indicator.
+                  !drawer &&
+                    !identity &&
+                    'max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-h-[calc(100dvh-0.75rem)] max-sm:max-w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)] max-sm:data-open:zoom-in-100 max-sm:data-open:slide-in-from-bottom-8',
+                  // The viewport constraints are deliberate; all ordinary styling uses theme tokens.
+                  drawer &&
+                    'top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 rounded-none sm:max-w-xl data-open:slide-in-from-right data-open:zoom-in-100',
+                  // Application change (drawer.md, "Hết khựng"): the drawer slides in over 200ms, easing out, so the slide is
+                  // seen rather than swallowed by the first frame as the 100ms entrance was; closing stays instant, as the
+                  // owner asked. Reduced motion skips the slide.
+                  // Only the entrance animation is timed: no transition on the panel, so its width follows a dragged edge
+                  // frame by frame (`transition: all 200ms` left the edge up to 93px behind the pointer, 2026-11-22).
+                  drawer &&
+                    'transition-none duration-200 ease-out motion-reduce:data-open:animate-none',
+                  // The resize handle sits half outside the left edge; a drawer has no rounded corners to clip.
+                  drawer && 'overflow-visible',
+                  // Application change (owner review 2026-11-24): when Tab puts focus on the resize handle, the `--ring`
+                  // goes round the whole panel, drawn inside its edges by a layer above the content, because a drawer
+                  // pinned to the right edge would show an outer ring only on its left side.
+                  drawer &&
+                    'after:pointer-events-none after:absolute after:inset-0 after:z-20 after:ring-2 after:ring-ring after:ring-inset after:hidden has-[[data-slot=drawer-resize-handle]:focus-visible]:after:block',
+                  className,
+                )}
+                style={size.style}
+                data-expanded={size.expanded ? '' : undefined}
+              >
+                {drawer ? <DrawerResizeHandle size={size} /> : null}
+                {/* The regions reproduce `DialogContent`'s `p-6 gap-5` around the dialog primitives, split so the body can
                   scroll on its own: the header and body own the padding, and the body's top padding is the gap. */}
-              <header
-                data-slot='route-overlay-header'
-                // The expand button sits in the top left corner, before the title. A bare drawer has no visible head:
-                // its body's record head holds the title and the two buttons.
-                className={cn(
-                  'shrink-0',
-                  bare ? 'sr-only' : 'px-6 pt-6',
-                  !bare &&
-                    size.expandable &&
-                    'pl-14 pointer-coarse:pl-[4.75rem]',
+                {identity ? (
+                  <>
+                    <div data-slot='route-overlay-header' className='contents'>
+                      {header ?? (
+                        <OverlayHeader
+                          title={title}
+                          description={description}
+                        />
+                      )}
+                    </div>
+                    <OverlayBody data-slot='route-overlay-body'>
+                      {children}
+                    </OverlayBody>
+                    {(footer ??
+                      (status ? <OverlayFooter {...status} /> : null)) !=
+                      null && (
+                      <footer
+                        data-slot='route-overlay-footer'
+                        className='shrink-0'
+                      >
+                        {footer ?? <OverlayFooter {...status!} />}
+                      </footer>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <header
+                      data-slot='route-overlay-header'
+                      // The expand button sits in the top left corner, before the title. A bare drawer has no visible head:
+                      // its body's record head holds the title and the two buttons.
+                      className={cn(
+                        'shrink-0',
+                        bare ? 'sr-only' : 'px-6 pt-6',
+                        !bare &&
+                          size.expandable &&
+                          'pl-14 pointer-coarse:pl-[4.75rem]',
+                      )}
+                    >
+                      <DialogHeader>
+                        <DialogTitle>{title}</DialogTitle>
+                        {description != null && (
+                          <DialogDescription>{description}</DialogDescription>
+                        )}
+                      </DialogHeader>
+                    </header>
+                    <div
+                      data-slot='route-overlay-body'
+                      className={cn(
+                        'min-h-0 flex-1 overflow-y-auto',
+                        !bare && 'px-6 pt-5',
+                        !bare && (footer != null ? 'pb-5' : 'pb-6'),
+                        // The drawer's content lays itself out by the drawer's width, not the screen's (drawer.md item 7):
+                        // `@3xl/drawer:` and the like inside.
+                        drawer && '@container/drawer',
+                      )}
+                    >
+                      <DrawerHeadContext.Provider value={head}>
+                        {children}
+                      </DrawerHeadContext.Provider>
+                    </div>
+                    {footer != null && (
+                      <footer
+                        data-slot='route-overlay-footer'
+                        className='shrink-0'
+                      >
+                        {/* `DialogFooter` pulls itself out of `DialogContent`'s padding with negative margins; here it
+                        already sits at the panel's edges, and the panel clips the corners. */}
+                        <DialogFooter className='mx-0 mb-0 rounded-none'>
+                          {footer}
+                        </DialogFooter>
+                      </footer>
+                    )}
+                  </>
                 )}
-              >
-                <DialogHeader>
-                  <DialogTitle>{title}</DialogTitle>
-                  {description != null && (
-                    <DialogDescription>{description}</DialogDescription>
-                  )}
-                </DialogHeader>
-              </header>
-              <div
-                data-slot='route-overlay-body'
-                className={cn(
-                  'min-h-0 flex-1 overflow-y-auto',
-                  !bare && 'px-6 pt-5',
-                  !bare && (footer != null ? 'pb-5' : 'pb-6'),
-                  // The drawer's content lays itself out by the drawer's width, not the screen's (drawer.md item 7):
-                  // `@3xl/drawer:` and the like inside.
-                  drawer && '@container/drawer',
+                {headControls ? null : (
+                  <>
+                    {drawer ? <DrawerExpandButton size={size} /> : null}
+                    {closeButton(false)}
+                  </>
                 )}
-              >
-                <DrawerHeadContext.Provider value={head}>
-                  {children}
-                </DrawerHeadContext.Provider>
-              </div>
-              {footer != null && (
-                <footer data-slot='route-overlay-footer' className='shrink-0'>
-                  {/* `DialogFooter` pulls itself out of `DialogContent`'s padding with negative margins; here it
-                      already sits at the panel's edges, and the panel clips the corners. */}
-                  <DialogFooter className='mx-0 mb-0 rounded-none'>
-                    {footer}
-                  </DialogFooter>
-                </footer>
-              )}
-              {headControls ? null : (
-                <>
-                  {drawer ? <DrawerExpandButton size={size} /> : null}
-                  {closeButton(false)}
-                </>
-              )}
-            </DialogPrimitive.Popup>
-          </DialogPortal>
-        </Dialog>
-      </ParentPopupContext.Provider>
+              </DialogPrimitive.Popup>
+            </DialogPortal>
+          </Dialog>
+        </ParentPopupContext.Provider>
+      </OverlayCloseContext.Provider>
     </RouteOverlayContext.Provider>
   );
 }

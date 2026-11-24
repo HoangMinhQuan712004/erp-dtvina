@@ -22,6 +22,7 @@ import {
   RouteChildPageHost,
   RouteChildPageHostBoundary,
 } from '#components/route-child-page';
+import { identityDialogSizeOf } from '#components/overlay';
 import {
   RouteOverlayHost,
   RouteOverlayHostBoundary,
@@ -189,6 +190,10 @@ export function ClientRoute({ route }: ClientRouteProps): ReactElement {
           // Application change (docs/design/drawer.md, "Co giãn" item 6): a drawer's width is kept per person under
           // the route's name unless the page's `RouteDrawer` names its own key.
           resizeKey={kind === 'drawer' ? route.name : undefined}
+          // Application change (docs/design/dialogs.md): a route dialog already on the identity frame opens in it at once.
+          identitySize={
+            kind === 'dialog' ? identityDialogSizeOf(route.name) : undefined
+          }
         >
           {content}
         </RouteOverlayHost>

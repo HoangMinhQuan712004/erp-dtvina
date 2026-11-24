@@ -9,20 +9,18 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Check, Copy, Eye, EyeOff, WandSparkles } from 'lucide-react';
 import { useId, useMemo, useState, type ReactElement } from 'react';
 
-import { cn } from '#lib/utils';
-import { PHONE_SHEET } from '#lib/phone-sheet';
-import { PendingButton } from '#components/pending-button';
+import {
+  FieldError,
+  FieldHint,
+  FormDialog,
+  FormSection,
+  OverlayFooter,
+  OverlayHeader,
+  PersonLead,
+} from '#components/overlay';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import {
   InputGroup,
   InputGroupAddon,
@@ -65,10 +63,14 @@ export function PasswordField({
   const length = value.length;
   const fits = length >= policy.minLength && length <= policy.maxLength;
   return (
-    <div className='flex flex-col gap-2'>
-      <Label htmlFor={id}>
+    <div className='flex min-w-0 flex-col gap-1.5'>
+      <Label htmlFor={id} className='text-[13px] leading-5'>
         {label}
-        {required ? ' *' : ''}
+        {required ? null : (
+          <span className='text-xs font-normal text-muted-foreground'>
+            {t('overlay.optional')}
+          </span>
+        )}
       </Label>
       <InputGroup>
         <InputGroupInput
@@ -120,25 +122,22 @@ export function PasswordField({
           ) : null}
         </InputGroupAddon>
       </InputGroup>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <p
-          id={`${id}-rule`}
-          aria-live='polite'
-          className={
-            error ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'
-          }
-        >
-          {error ??
-            t('userAdmin.passwordRule', {
+      <div className='flex flex-wrap items-start justify-between gap-2'>
+        {error ? (
+          <FieldError id={`${id}-rule`}>{error}</FieldError>
+        ) : (
+          <FieldHint id={`${id}-rule`}>
+            {t('userAdmin.passwordRule', {
               min: policy.minLength,
               max: policy.maxLength,
             })}
-          {!error && length > 0 ? (
-            <span className={fits ? 'ml-2' : 'ml-2 text-foreground'}>
-              {t('userAdmin.password.count', { count: length })}
-            </span>
-          ) : null}
-        </p>
+            {length > 0 ? (
+              <span className={fits ? 'ml-2' : 'ml-2 text-foreground'}>
+                {t('userAdmin.password.count', { count: length })}
+              </span>
+            ) : null}
+          </FieldHint>
+        )}
         <Button
           type='button'
           variant='ghost'
@@ -261,30 +260,47 @@ export function ResetPasswordDialog({
   };
   const refusal = refusalKey(error);
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent
-        className={cn(
-          'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md',
-          PHONE_SHEET,
-        )}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {t('userAdmin.password.resetTitle', { name: user.name })}
-          </DialogTitle>
-          <DialogDescription>
-            {t('userAdmin.password.resetHint')}
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          id={`${id}-form`}
-          noValidate
-          className='flex flex-col gap-4'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void run();
+    <FormDialog
+      open={open}
+      onClose={close}
+      size='md'
+      busy={busy}
+      dirty={password.length > 0}
+      header={
+        <OverlayHeader
+          lead={<PersonLead id={user.id} name={user.name} />}
+          eyebrow={t('userAdmin.actions.resetPassword')}
+          title={user.name}
+        />
+      }
+      footer={
+        <OverlayFooter
+          primary={{
+            label: t('userAdmin.password.reset'),
+            form: `${id}-form`,
+            busy,
+            pendingLabel: t('settings.saving'),
           }}
-        >
+          errorCount={fieldError ? 1 : 0}
+          changed={password ? [t('userAdmin.password.new')] : undefined}
+          onUndo={() => {
+            setPassword('');
+            setSubmitted(false);
+          }}
+          note={t('userAdmin.password.resetNote')}
+        />
+      }
+    >
+      <form
+        id={`${id}-form`}
+        noValidate
+        className='flex flex-col gap-5'
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run();
+        }}
+      >
+        <FormSection description={t('userAdmin.password.resetHint')}>
           <PasswordField
             id={`${id}-password`}
             label={t('userAdmin.password.new')}
@@ -294,38 +310,38 @@ export function ResetPasswordDialog({
             error={fieldError}
             disabled={busy}
           />
-          {canRevoke ? (
-            <div className='flex items-start gap-2'>
+        </FormSection>
+        {canRevoke ? (
+          <FormSection
+            title={t('userAdmin.password.sessionsGroup')}
+            description={t('userAdmin.password.sessionsHint')}
+          >
+            <div className='flex items-start gap-2.5'>
               <Checkbox
                 id={`${id}-signout`}
                 checked={signOut}
                 disabled={busy}
                 onCheckedChange={(next) => setSignOut(next === true)}
               />
-              <Label htmlFor={`${id}-signout`} className='font-normal'>
+              <Label
+                htmlFor={`${id}-signout`}
+                className='text-[13px] leading-5 font-normal'
+              >
                 {t('userAdmin.password.signOutEverywhere')}
               </Label>
             </div>
-          ) : null}
-          {error ? (
-            refusal ? (
-              <Alert variant='destructive'>
-                <AlertDescription>{t(refusal)}</AlertDescription>
-              </Alert>
-            ) : (
-              <SettingsError error={error} inline />
-            )
-          ) : null}
-        </form>
-        <DialogFooter>
-          <Button variant='outline' disabled={busy} onClick={close}>
-            {t('settings.cancel')}
-          </Button>
-          <PendingButton busy={busy} type='submit' form={`${id}-form`}>
-            {t('userAdmin.password.reset')}
-          </PendingButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </FormSection>
+        ) : null}
+        {error ? (
+          refusal ? (
+            <Alert variant='destructive'>
+              <AlertDescription>{t(refusal)}</AlertDescription>
+            </Alert>
+          ) : (
+            <SettingsError error={error} inline />
+          )
+        ) : null}
+      </form>
+    </FormDialog>
   );
 }

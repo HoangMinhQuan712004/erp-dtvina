@@ -208,6 +208,7 @@
     "#extensions/*": "./client/extensions/*.js",
     "#pages/*": "./client/pages/*.js",
     "#components/data-table": "./client/components/data-table/index.js",
+    "#components/overlay": "./client/components/overlay/index.js",
     "#components/list-detail": "./client/components/list-detail/index.js"
   },
   "scripts": {

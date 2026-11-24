@@ -489,10 +489,6 @@ export const TOUCH_BUTTONS = [
   'pointer-coarse:[&_[data-slot=record-link]]:after:absolute pointer-coarse:[&_[data-slot=record-link]]:after:-inset-x-1 pointer-coarse:[&_[data-slot=record-link]]:after:-inset-y-3.5',
 ].join(' ');
 
-/** On a phone, a short dialog becomes a sheet at the bottom sized to its content (responsive audit 2026-11-21). */
-export const PHONE_SHEET =
-  'max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:max-w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none';
-
 /** A dialog of this page fills a phone's screen, as a sheet (owner rule 2026-11-21). */
 export const PHONE_FULL_SCREEN =
   'max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none';

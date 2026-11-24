@@ -2795,9 +2795,28 @@ const enUS = {
     suggest: 'Suggest from the name',
   },
   // Reasons the account, unit and role administration routes answer with (.agents/rules/users-permissions.md).
+  // Form dialogs, direction A (docs/design/dialogs.md): the strings the shared overlay components write.
+  overlay: {
+    optional: 'optional',
+    clean: 'No changes yet',
+    changed: 'Changed {{fields}}',
+    changedMany_one: 'Changed {{count}} field',
+    changedMany_other: 'Changed {{count}} fields',
+    undo: 'Undo',
+    errors_one: '{{count}} error to fix',
+    errors_other: '{{count}} errors to fix',
+    saving: 'Saving…',
+    working: 'Working…',
+    typeToConfirm: 'Type "{{value}}" to confirm',
+    moveSubjects_one: 'Person being moved ({{count}})',
+    moveSubjects_other: 'People being moved ({{count}})',
+  },
   userAdmin: {
     // Invitations on the Users page (2026-11-21).
     invite: {
+      eyebrow: 'Invitation',
+      rolesGroup: 'Starting roles',
+      sending: 'Sending…',
       action: 'Invite',
       title: 'Invite people',
       description:
@@ -3020,6 +3039,17 @@ const enUS = {
         'This includes this browser: you will be signed out and need to sign in again.',
     },
     bulk: {
+      unitEyebrow: 'Change unit',
+      losesPrimary: 'Stops being primary at {{from}}',
+      oldUnit: 'the old unit',
+      unitTarget: 'New unit',
+      previewPrimary: '{{unit}} becomes their primary unit.',
+      previewKeep: 'They are added to {{unit}}; their primary unit stays.',
+      unitReady: 'Their other units stay.',
+      pickUnitFirst: 'Choose a unit to continue.',
+      roleAddEyebrow: 'Assign role',
+      roleRemoveEyebrow: 'Remove role',
+      pickRoleFirst: 'Choose a role to continue.',
       unit: 'Add to unit…',
       roleAdd: 'Assign role…',
       roleRemove: 'Remove role…',
@@ -3086,6 +3116,18 @@ const enUS = {
         'Nothing changed: everyone chosen already stood that way with {{role}}.',
     },
     delete: {
+      eyebrow: 'Disable or delete accounts',
+      optDisable_one: 'Disable {{count}} account',
+      optDisable_other: 'Disable {{count}} accounts',
+      optDisableHint:
+        'Signed out and unable to sign in, history untouched. Re-enable any time.',
+      disableAction_one: 'Disable {{count}} account',
+      disableAction_other: 'Disable {{count}} accounts',
+      optDelete_one: 'Delete {{count}} account permanently',
+      optDelete_other: 'Delete {{count}} accounts permanently',
+      optDeleteHint: 'Gone for good, cannot be restored.',
+      confirmWord: 'delete',
+      note: 'A permanent delete cannot be undone.',
       title_one: 'Delete {{count}} account?',
       title_other: 'Delete {{count}} accounts?',
       titleOne: 'Delete "{{name}}"?',
@@ -3104,6 +3146,9 @@ const enUS = {
       resultTitle: 'Delete accounts',
     },
     password: {
+      resetNote: 'The person uses the new password from their next sign-in.',
+      sessionsGroup: 'Sign-in sessions',
+      sessionsHint: 'The old password may still be in use on some device.',
       new: 'New password',
       show: 'Show password',
       hide: 'Hide password',
@@ -3122,6 +3167,21 @@ const enUS = {
         'Signing out their other sessions failed; their old sessions are still open.',
     },
     form: {
+      newEyebrow: 'New account',
+      signIn: 'Sign-in',
+      signInHint:
+        'A username is 3–30 characters: letters, digits, dots or underscores. The email receives mail and password resets.',
+      passwordHint:
+        "The account's first password. Hand it to the person privately.",
+      unitGroup: 'Workplace',
+      unitHint:
+        'Choose one if the person joins a unit right away. Leave it empty to add one later in the profile.',
+      createSubmit: 'Create account',
+      createNote:
+        'Once created, the profile opens on the Access tab to give roles.',
+      moreInProfile:
+        'Units, roles and the password are changed in the profile.',
+      openProfile: 'Open profile',
       required: 'Required',
       undo: 'Undo changes',
       readOnly: 'You can view this account but not change it.',

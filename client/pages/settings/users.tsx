@@ -61,7 +61,8 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { EmptyState } from '#components/empty-state';
 import { RowActions } from '#components/row-actions';
-import { ConfirmAction, SettingsError } from './shared.js';
+import { SettingsError } from './shared.js';
+import { DangerDialog, PersonLead } from '#components/overlay';
 import {
   BulkResultDialog,
   BulkRoleDialog,
@@ -222,22 +223,30 @@ function UserActions({
             },
         ]}
       />
-      <ConfirmAction
+      <DangerDialog
         open={Boolean(action)}
-        destructive={action !== 'enable'}
+        tone={action === 'enable' ? 'neutral' : 'danger'}
+        lead={
+          action === 'enable' ? (
+            <PersonLead id={user.id} name={user.name} />
+          ) : undefined
+        }
         title={t(
           `settings.${action === 'disable' ? 'disableTitle' : action === 'enable' ? 'enableTitle' : 'revokeTitle'}`,
           { name: user.name },
         )}
-        description={t(
-          action === 'disable'
-            ? 'settings.disableHint'
-            : action === 'enable'
-              ? 'settings.enableHint'
-              : self
-                ? 'userAdmin.actions.revokeSelfHint'
-                : 'settings.revokeHint',
-        )}
+        meta={<UserStateBadge user={user} size='sm' />}
+        consequences={[
+          t(
+            action === 'disable'
+              ? 'settings.disableHint'
+              : action === 'enable'
+                ? 'settings.enableHint'
+                : self
+                  ? 'userAdmin.actions.revokeSelfHint'
+                  : 'settings.revokeHint',
+          ),
+        ]}
         error={
           error ? (
             refusal ? (
@@ -249,15 +258,21 @@ function UserActions({
             )
           ) : undefined
         }
-        confirmLabel={t(
-          action === 'enable'
-            ? 'userAdmin.actions.enable'
-            : action === 'disable'
-              ? 'userAdmin.actions.disable'
-              : 'settings.revokeSessions',
-        )}
+        options={[
+          {
+            value: action ?? 'disable',
+            action: t(
+              action === 'enable'
+                ? 'userAdmin.actions.enable'
+                : action === 'disable'
+                  ? 'userAdmin.actions.disable'
+                  : 'settings.revokeSessions',
+            ),
+            label: '',
+          },
+        ]}
         busy={busy || submission.submitting}
-        onCancel={() => {
+        onClose={() => {
           setAction(undefined);
           setError(undefined);
         }}

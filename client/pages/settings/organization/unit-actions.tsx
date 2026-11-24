@@ -1,3 +1,4 @@
+import { PHONE_SHEET } from '#lib/phone-sheet';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
@@ -37,7 +38,6 @@ import {
   orgErrorKey,
   parentOf,
   pathTitle,
-  PHONE_SHEET,
   TOUCH_BUTTONS,
   subtreeOf,
   unitTone,
