@@ -290,6 +290,14 @@ unit, a role, a user, a document, a catalog record, and anything added later.
   Nhật ký tab. It never shows a growing list, and never a link to the global audit page in place of the tab.
 - The tab follows the audit permission the record already has. A person who cannot read the record's audit does not
   see the tab; hide it, never show it empty.
+  _Tổ chức (owner decision B, 2026-11-24):_ a unit's Nhật ký follows the read permission of Tổ chức, because Tổng
+  quan already shows those rows to the same readers and the HR role holds Tổ chức without the audit trail. Its own
+  endpoint (`GET /api/org/units/:unitId/log`) returns only the `org.*` rows of the unit and, on request, of the units
+  below it, never another branch's or another module's, and needs no new permission key. Opening a line's "Chi tiết
+  thao tác" drawer still needs the audit trail's grant; without it the lines are text.
+- A line of the tab opens the shared "Chi tiết thao tác" drawer (`client/pages/settings/audit/event-detail.tsx`)
+  declared as a child route of the record's own page (overlay.md, "The same drawer over another page"), never a link
+  to the audit page. A viewer without the audit grant gets no link; a line about many people still opens in place.
 - A new tab for an existing route needs its page-permission title (`client/pages/settings/page-permission-titles.ts`)
   when the tab is addressable.
 - Existing screens moved onto this rule on 2026-11-24: Vai trò and the user profile renamed their "Lịch sử" tab, Tổ
@@ -346,6 +354,10 @@ names.
    (`recentLines` in `server/organization/recent.ts`): `people` (first three of `peopleCount`), `fields`, and rule 2's
    grouping of the same change by one actor on one unit within a minute into one line with `count` ("2 lần"). Another
    activity list copies this split: kind icon, a sentence with names, a quiet who-and-when line, grouping on the server.
+   Since rule 11 Tổng quan shows three lines (`RECENT_ROWS`), the words live in `overview/change-words.tsx`
+   (`ChangeWords`, `MoveWords`; `withUnit={false}` drops the unit where a column names it) and their pieces in
+   `overview/change-slots.ts` (`CHANGE_ICONS`, `SLOT`, `fillSlots`), shared with the unit's Nhật ký tab, whose lines
+   name up to 50 people (`recentLines(rows, people, limit, LOG_PEOPLE)`) so a long list opens in place.
 4. **One action, one place.** The same button never shows twice on one screen (a toolbar and an empty state). A
    default filter that would leave the page empty (such as "Đã cấp 0") starts on "Tất cả" instead. An empty state is a
    block with an icon, one sentence and one action that is not already visible. A note that is true of every record
@@ -377,6 +389,8 @@ names.
    are a hint on "Đơn vị bên dưới" only when there are some. A unit with nothing below keeps one tile in the first
    place. Use `compact` where figures support a page; the default size stays for a summary page that leads with them
    (Home, through `StatStrip`).
+   _Superseded on Tổ chức › Tổng quan by rule 11:_ tiles there were still boxes beside boxes, so its figures became a
+   strip of plain numbers. `StatTile size='compact'` stays for a page whose figures sit among cards.
 8. **The bulk-selection bar shows its common actions.** The two or three common actions are buttons, the rest go in ⋯,
    with one count and a clear button. A selected row has one continuous background, checkbox cell included, and the
    count is not repeated in the footer. Fix this in the shared component (`DataTable`, `#components/list-detail`) so
@@ -415,6 +429,29 @@ bg-popover shadow-md`) inset by the toolbar's margin (`mx-3 md:mx-5 mb-3`), so i
     spinner does not widen it. `client/styles.css` lifts the toast viewport above the bar while one is on screen
     (`body:has([data-slot='save-bar'])`), so a toast never covers Lưu. Another editing session passes its words and
     buttons to `SaveBar` in the same order.
+11. **An Overview is not cards in cards.** Rejected on Tổ chức › Tổng quan (v2): a framed block for each part, tiles
+    inside a framed area, two columns of unequal framed blocks that never lined up, and a recent-changes list that
+    grew to fill half the tab. An Overview answers who leads, what needs doing, what is below and what changed lately,
+    with these choices:
+    - Figures are one strip of plain numbers divided by thin vertical lines, under them a hairline; no tile, no frame.
+    - Below, two columns separated by space, not frames: the main column (what needs doing, the structure, the recent
+      changes) and a side column of fixed width (who leads, how work comes in, the people). Sections are divided by a
+      hairline only, and each heading carries its count and, at the right, the one place it leads.
+    - Every list line has one shape: a 24px icon or avatar, a main line and a muted second line, a number, a chevron;
+      the whole line is the button, at least 44px tall. Different blocks never draw their rows differently.
+    - The change log stays out: at most three changes and a link that opens the record's Nhật ký tab ("A record's
+      change log is its own Nhật ký tab" above).
+    - Below about 680px of content it is one column in the order the owner reads it: figures, who leads, what needs
+      doing, the structure, the rest. The columns dissolve (`display: contents`) and `order` interleaves them.
+
+    Done in `UnitOverview` (`client/pages/settings/organization/overview/unit-overview.tsx`): `Figures` (a `grid` of
+    four numbers, two by two below 680px; three for a unit with nothing below), `Section` (heading, count, `more` link,
+    `border-b`, `order` for one column, `last` to drop the final line), `Line` (the one row shape) used by Cần xử lý,
+    Đơn vị con trực tiếp ("Trưởng: …" under each name) and, for a unit with nothing below, Thành viên (avatar, seat or
+    state badge, job title); the side column holds Người phụ trách (a `dl`), Nhận việc (mode chip, its target, the
+    steps, "Đổi") and Thành viên trực tiếp (`AvatarStack`). The container query is `@min-[680px]` on the tab's
+    `@container`. Another Overview copies `Section` and `Line` rather than drawing cards. Mockup and screenshots:
+    `storage/ui-workflow/fixes-1124/org-overview-v3/`.
 
 Each fix of 2026-11-24 records the component or prop it added under the rule it implements, so the next page reuses
 it instead of solving it again.

@@ -8,6 +8,8 @@ import type { PeopleIndex } from './queries.js';
  * `RECENT_GROUP_GAP_MS` (or in one request) are one line with `count`.
  */
 export const RECENT_PEOPLE = 3;
+/** The people a line of a unit's Nhật ký names, so a long list opens in place (`peopleLimit` of `recentLines`). */
+export const LOG_PEOPLE = 50;
 export const RECENT_GROUP_GAP_MS = 60_000;
 
 export interface RecentMove {
@@ -29,7 +31,28 @@ export interface RecentChange {
   readonly peopleCount: number;
   readonly fields: readonly string[];
   readonly count: number;
+  /** The unit the line is on (its trail object), for the Đơn vị column of a branch's log; null for a move of people. */
+  readonly unit: { readonly id: string; readonly title: string | null } | null;
 }
+
+/**
+ * The kinds of change the unit's Nhật ký filters by (components.md, "A record's change log is its own Nhật ký tab"),
+ * each a list of trail actions.
+ */
+export const LOG_KINDS = {
+  members: ['org.memberAdd', 'org.memberRemove', 'org.primarySet'],
+  transfers: ['org.memberTransfer', 'org.memberTransferUndo'],
+  units: [
+    'org.unitCreate',
+    'org.unitUpdate',
+    'org.unitMove',
+    'org.unitActivate',
+    'org.unitDeactivate',
+    'org.unitDelete',
+  ],
+  intake: ['org.intake'],
+} as const;
+export type LogKind = keyof typeof LOG_KINDS;
 
 type Rows = Record<
   string,
@@ -113,13 +136,14 @@ const groups = (row: AuditEventRow) =>
   row.action !== 'org.memberTransferUndo';
 
 /**
- * Shapes trail rows, newest first, into at most `limit` lines. Names come from `people`; a person no longer listed
- * there is left out of `people` but still counted in `peopleCount`.
+ * Shapes trail rows, newest first, into at most `limit` lines, each naming at most `peopleLimit` people. Names come
+ * from `people`; a person no longer listed there is left out of `people` but still counted in `peopleCount`.
  */
 export function recentLines(
   rows: readonly AuditEventRow[],
   people: PeopleIndex,
   limit: number,
+  peopleLimit: number = RECENT_PEOPLE,
 ): RecentChange[] {
   const lines: {
     line: RecentChange;
@@ -170,6 +194,10 @@ export function recentLines(
         peopleCount: 0,
         fields,
         count: 1,
+        unit:
+          row.objectType === 'orgUnit' && row.objectId
+            ? { id: row.objectId, title: row.objectLabel }
+            : null,
       },
     });
   }
@@ -180,7 +208,7 @@ export function recentLines(
         const person = people.get(id);
         return person ? [{ id, name: person.name }] : [];
       })
-      .slice(0, RECENT_PEOPLE),
+      .slice(0, peopleLimit),
     peopleCount: personIds.length,
   }));
 }

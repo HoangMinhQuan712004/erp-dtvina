@@ -100,6 +100,7 @@ matches, so a reader cannot ask "is X's address …". The route checks `can(upda
 | `POST /org/members/resolve`                     | U    | `{lines (1-200, each ≤320), unitId?}`                                                                                    | `{matched, alreadyMember, disabled, duplicate: [{line, id, name, username, email}], unknown: string[]}`. Lines trimmed, empty ignored, username or email without case; each person once, under the first line; `disabled` cannot be added; unknown `unitId`: 400 `UNIT_NOT_FOUND` (field `unitId`). Writes nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `GET /org/units/:unitId/archiveImpact`          | U    |                                                                                                                          | `{unitId, archived, units, people, roleLosses: {people, roles: [{key, people}]}, steps: {count, units}, roleUnitLimits: {assignments, people, roles}}`. `units`: units below now in effect that stop; `people`: in the branch now; `roleLosses` compares each role's holders before and after (direct, unit, head, deputy; a role given to every signed-in person is skipped), so someone keeping it another way is not counted; `steps`: fixed-receiver steps to the branch's live units; `roleUnitLimits`: roles held "tại đơn vị" naming the branch                                                                                                                                                                                                                                                                                                 |
 | `GET /org/units/:unitId/overview`               | R    |                                                                                                                          | see below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `GET /org/units/:unitId/log`                    | R    |                                                                                                                          | see below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 `GET /org/units/:unitId/overview` answers `{unitId, counts, issues, lead, children, recent}` over the branch: the unit
 and every unit below it in effect, or every unit below it when the unit itself is off.
@@ -118,15 +119,26 @@ and every unit below it in effect, or every unit below it when the unit itself i
 [{id, name, disabled}], intake: {mode, assignee|null, autoMode}, steps}`; `dispatchers` are the named ones only.
 - `children {total, items}`: the first 12 direct sub-units in effect (all when the unit is off), each `{id, title, tone,
 active, effective, head, subtreeMemberCount, childCount}`.
-- `recent`: the last 6 changes from the `org.*` trail rows on the branch's units or linking them (a transfer is on the
+- `recent`: the last 3 changes from the `org.*` trail rows on the branch's units or linking them (a transfer is on the
   person, linked to both units), each `{id, occurredAt, actorId, actorName, action, objectType, objectId, objectLabel,
 move, people, peopleCount, fields, count}`, `move` `{from: {id, title}, to: {id, title}}` for `org.memberTransfer` and
   `org.memberTransferUndo` (null otherwise); read through `AuditQuery.objectIds` in chunks of 500 units (audit.md), 30
   rows, shaped by `recentLines` (`server/organization/recent.ts`; org-chart.md says how): `people` names the first
   three of `peopleCount` people a line is about, `fields` what part of the unit changed, and the same change by one
-  actor on one unit within a minute is one line with `count`. Not a URL filter of the audit page: "Xem nhật ký" links
-  with `module=organization` today.
+  actor on one unit within a minute is one line with `count`. Each line also carries `unit` `{id, title}` (its trail
+  object when that is a unit, else null). Tổng quan's "Mở Nhật ký" opens the unit's Log tab.
 - Step counts come from `AssignmentService.stepCountsTo(unitIds)` (one read of the steps), the same rule as `stepsTo`.
+
+`GET /org/units/:unitId/log?subtree&kind&actorId&from&to&cursor` is a unit's Nhật ký (components.md, "A record's change
+log is its own Nhật ký tab"): the `org.*` trail rows on the unit or linking it, with `subtree=true` also on every unit
+below it (the first 500 units, `AUDIT_MAX_OBJECT_IDS`; `meta.partial` says when the branch was cut), never another
+branch's and never another module's. `kind` is `members`, `transfers`, `units` or `intake` (`LOG_KINDS` in
+`server/organization/recent.ts`). 30 rows a page by cursor, `{data, meta: {nextCursor, partial}}`, the lines shaped as
+`recent` with `people` naming up to 50 (`LOG_PEOPLE`) and grouping within the page; a bad cursor is 400
+`INVALID_CURSOR`, an unknown unit 404. It needs `settings:org.units` read and no audit grant (owner decision B,
+2026-11-24): Tổng quan already shows those rows to the same readers. Opening one row's detail
+(`GET /audit/events/:id`) still needs the audit grant. Tests: `organization-log.test.ts` (signed out 401, no grant
+403, a reader without the audit grant reading only the unit's own `org.*` rows, never a sibling branch's).
 
 One counting rule, `branchReach` in queries.ts, for `subtreeMemberCount` of `GET /org/units`, the tree's "Không có
 người", the overview's `counts.people`, `empty` and its children: below a unit in effect only the units in effect count
@@ -159,8 +171,9 @@ to}`, `details {fromTitle, toTitle, jobTitle, primary, before, after}`, or `{…
 - Memberships load in a fixed order, join date (`createdAt`) then unit and user codes, so a person's units and "the
   earliest remaining unit" that takes over as primary are stable on every database.
 - The unpaged members list (2026-11-24, T-S) was removed once no caller used it: every GET of
-  `/org/units/:unitId/members` comes from `unit-members.tsx` with `limit`; `membership.tsx`, `add-people-dialog.tsx`,
-  `user-form.tsx` and `user-admin/bulk.tsx` only POST there, and `user-admin/units-tab.tsx` reads `GET /org/users/:id`.
+  `/org/units/:unitId/members` comes with `limit`, from `unit-members.tsx` and from Tổng quan (`limit=8`, its member
+  lines and faces); `membership.tsx`, `add-people-dialog.tsx`, `user-form.tsx` and `user-admin/bulk.tsx` only POST
+  there, and `user-admin/units-tab.tsx` reads `GET /org/users/:id`.
 - Indexes: the overview's trail read uses `ix_audit_events_object` (objectType, objectId, occurredAt) and
   `pk_audit_links`; role limits `ix_erp_role_unit_limits_unit`. No migration was needed.
 - Tests: `tests/server/organization-members-page.test.ts`, `organization-people.test.ts` (no address for a reader),
@@ -202,8 +215,8 @@ ids)` (tree.ts) turns the stored units into the effective units and everything e
   no creation date, so none shows), ⋯ from `useUnitActions(...).menuFor` (`unit-actions.tsx`): Xem trên sơ đồ, Sửa thông
   tin, Thêm đơn vị con, Chuyển cấp trên…, Lên trên, Xuống dưới, Lưu trữ… (with `archiveImpact` figures) or Khôi phục,
   Xoá (checked on click). A reader gets the same list with every change item off and the note "Bạn chỉ có quyền xem".
-  Tabs: `overview`, `members`, `children` (only with sub-units), `work`; the Tổng quan, Đơn vị con and Nhận việc bodies
-  and the chart belong to T-C2 (`overview/`, `chart/`), imported only from their `index.ts`.
+  Tabs: `overview`, `members`, `children` (only with sub-units), `work`, `log`; the Tổng quan, Đơn vị con, Nhận việc and
+  Nhật ký bodies and the chart belong to T-C2 (`overview/`, `chart/`), imported only from their `index.ts`.
 - Thành viên (`unit-members.tsx`) reads the page mode of `GET /org/units/:unitId/members` (50 a page, counts kept per
   search and scope, position filter, "the units below"). Row menu: Đặt làm trưởng (asks when it replaces one), phó,
   điều phối, Bỏ vị trí, then the membership editor's items with "Chuyển sang đơn vị khác…" (`members/transfer`);

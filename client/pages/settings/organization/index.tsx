@@ -42,6 +42,7 @@ import {
 } from './model.js';
 import { NoUnitView } from './no-unit-view.js';
 import type { OverviewGo } from './overview/index.js';
+import { LOG_PARAMS } from './overview/model.js';
 import { useUnitActions } from './unit-actions.js';
 import { UnitDetail } from './unit-detail.js';
 import type { OrganizationOutlet } from './unit-form.js';
@@ -49,18 +50,26 @@ import { UnitTreePane } from './unit-tree.js';
 import { PersonSheet } from './user-units.js';
 
 /** The keys a unit's tabs keep in the address; they belong to the unit and go when another is picked. */
-const UNIT_KEYS = { mpos: null, msub: null, all: null, f: null } as const;
+// The tabs' own filters, cleared when another unit is selected: Thành viên, Đơn vị con, and Nhật ký (`LOG_PARAMS`).
+const UNIT_KEYS = {
+  mpos: null,
+  msub: null,
+  all: null,
+  f: null,
+  ...Object.fromEntries(LOG_PARAMS.map((key) => [key, null])),
+} as Readonly<Record<string, null>>;
 
 /**
  * System settings › Tổ chức, redone on the list-and-detail pattern (docs/design/organization-ui.md, session T-C1): the
- * unit tree on the left (dragged wider up to 440px, kept per browser), the selected unit on the right with four tabs,
+ * unit tree on the left (dragged wider up to 440px, kept per browser), the selected unit on the right with its tabs,
  * the whole-tree chart in place of the unit (`v=chart`), and "Người chưa có đơn vị" (`v=nounit`) from the tree's foot.
  *
  * The address holds `u` (unit), `t` (tab, kept across units), `v` (chart | nounit), `q` (the tree's search, shared
- * with the chart), `hl` (the chart's highlight) and the tabs' own keys (`mpos`, `msub`, `all`, `f`); an older link's
+ * with the chart), `hl` (the chart's highlight) and the tabs' own keys (`mpos`, `msub`, `all`, `f`, Nhật ký's `LOG_PARAMS`); an older link's
  * `unit`, `tab` and `view=chart` are rewritten on arrival. The tree's filters and which branches are open stay in the
  * page. A phone shows the tree and the unit as two screens; a tablet keeps the tree in a sheet from the unit header.
- * Adding and editing units are route dialogs over the page (`units/new`, `units/edit/:unitId`).
+ * Adding and editing units are route dialogs over the page (`units/new`, `units/edit/:unitId`); a line of Nhật ký
+ * opens the audit trail's "Chi tiết thao tác" drawer over it (`log/:eventId`).
  */
 export default function OrganizationPage(): ReactElement {
   const { t } = useTranslation();
@@ -180,6 +189,7 @@ export default function OrganizationPage(): ReactElement {
   const onGo = (next: OverviewGo) => {
     if ('noUnit' in next) go({ v: 'nounit' });
     else if ('chart' in next) go({ v: 'chart', hl: next.chart });
+    else if ('open' in next) go({ ...UNIT_KEYS, t: next.open });
     else if (next.tab === 'children')
       go({ t: 'children', all: '1', f: next.filter });
     else

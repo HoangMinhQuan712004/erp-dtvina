@@ -694,6 +694,7 @@ const viVN: AppResource = {
       overview: 'Tổng quan',
       members: 'Thành viên',
       work: 'Nhận việc',
+      log: 'Nhật ký',
     },
     tree: {
       create: 'Thêm đơn vị',

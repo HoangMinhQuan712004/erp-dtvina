@@ -19,7 +19,10 @@ import {
 import type { UnitOverviewData } from '../../client/pages/settings/organization/overview/model.js';
 import enUS from '../../client/locales/en-US.js';
 
-/** Tab Tổng quan (organization-ui.md, mục 5): seven issues, the zeros hidden, each line leading where it is fixed. */
+/**
+ * Tab Tổng quan (organization-ui.md, mục 5; components.md, owner's review rule 11): a strip of figures, seven issues with
+ * the zeros hidden, each line leading where it is fixed, the structure or the members, three changes and "Open Log".
+ */
 const namespace = '@nocobase/org-overview-test';
 const namespaces = {
   [namespace]: { 'en-US': async () => ({ default: enUS }) },
@@ -114,10 +117,32 @@ function overview(overrides: Partial<UnitOverviewData> = {}): UnitOverviewData {
   };
 }
 
-async function render(
-  data: UnitOverviewData,
-  options: { readonly canReadTrail?: boolean } = {},
-) {
+const member = (
+  id: string,
+  name: string,
+  extra: { positions?: ('head' | 'deputy')[]; disabled?: boolean } = {},
+) => ({
+  id,
+  name,
+  username: id,
+  email: null,
+  disabled: extra.disabled ?? false,
+  unitId: 'sales',
+  unitTitle: 'Sales',
+  isMember: true,
+  isPrimary: true,
+  title: `${name} title`,
+  positions: extra.positions ?? [],
+  primaryUnit: { id: 'sales', title: 'Sales' },
+});
+const MEMBERS = [
+  member('h', 'Head Person', { positions: ['head'] }),
+  member('d1', 'Deputy 1', { positions: ['deputy'] }),
+  member('m1', 'Lan', { disabled: true }),
+  member('m2', 'Minh'),
+];
+
+async function render(data: UnitOverviewData) {
   const onGo = vi.fn<(go: OverviewGo) => void>();
   const onSelect = vi.fn();
   const onPerson = vi.fn();
@@ -137,20 +162,13 @@ async function render(
       fetch: answerApi((call) => {
         calls.push(call);
         if (call.path === 'org/units/sales/overview') return { data };
-        if (call.path === 'authorization/permissions')
+        if (call.path === 'org/units/sales/members')
           return {
-            data: {
-              unrestricted: false,
-              permissions: options.canReadTrail
-                ? [
-                    {
-                      resource: { type: 'settings', id: 'audit.events' },
-                      actions: ['read'],
-                    },
-                  ]
-                : [],
-            },
+            data: MEMBERS,
+            meta: { limit: 8, offset: 0, hasMore: false },
           };
+        if (call.path === 'authorization/permissions')
+          return { data: { unrestricted: false, permissions: [] } };
         return new Response(null, { status: 404 });
       }),
     },
@@ -165,22 +183,25 @@ const issueLines = () =>
   );
 
 describe('UnitOverview', () => {
-  it('reads the branch in one call and shows its figures as tiles', async () => {
+  it('reads the branch and its first members, and shows its figures in one strip', async () => {
     const { calls } = await render(overview());
+    const reads = calls.filter((call) => call.path.startsWith('org/'));
+    expect(new Set(reads.map((call) => call.path))).toEqual(
+      new Set(['org/units/sales/overview', 'org/units/sales/members']),
+    );
     expect(
-      calls.filter((call) => call.path.startsWith('org/')).map((c) => c.path),
-    ).toEqual(['org/units/sales/overview']);
+      reads.find((call) => call.path === 'org/units/sales/members')?.query,
+    ).toMatchObject({ limit: '8', offset: '0' });
     const figures = screen.getByRole('group', {
       name: 'Figures of the branch',
     });
-    expect(
-      [...figures.querySelectorAll('[data-slot=stat-tile]')].map(
-        (tile) => tile.textContent,
-      ),
-    ).toEqual([
-      'People in the branch120',
-      'Direct members82 also elsewhere',
-      'Units below143 levels deep, 1 archived',
+    // Numbers in a strip, no tiles.
+    expect(figures.querySelector('[data-slot=stat-tile]')).toBeNull();
+    expect([...figures.children].map((figure) => figure.textContent)).toEqual([
+      '120People in the branch',
+      '8Direct members (2 also elsewhere)',
+      '14Units below (3 levels deep, 1 archived)',
+      '2Steps sending work here',
     ]);
   });
 
@@ -234,9 +255,12 @@ describe('UnitOverview', () => {
         children: { total: 0, items: [] },
       }),
     );
-    expect(screen.getByLabelText('Figures of the branch').textContent).toBe(
-      'Members4',
-    );
+    const figures = screen.getByLabelText('Figures of the branch');
+    expect([...figures.children].map((figure) => figure.textContent)).toEqual([
+      '4Members',
+      '0Also elsewhere',
+      '2Steps sending work here',
+    ]);
     await user.click(within(issueLines()[0]!).getAllByRole('button')[0]!);
     expect(onGo).toHaveBeenCalledWith({
       tab: 'members',
@@ -246,6 +270,39 @@ describe('UnitOverview', () => {
     expect(
       screen.queryByRole('region', { name: 'Direct sub-units' }),
     ).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Direct members' })).toBeNull();
+  });
+
+  it("lists the members of a unit with nothing below in the structure's place", async () => {
+    const user = userEvent.setup();
+    const { onGo, onPerson } = await render(
+      overview({
+        counts: {
+          people: 4,
+          direct: 4,
+          secondary: 0,
+          units: 0,
+          depth: 0,
+          archived: 0,
+        },
+        children: { total: 0, items: [] },
+      }),
+    );
+    const members = screen.getByRole('region', { name: 'Members' });
+    const lines = await within(members).findAllByRole('listitem');
+    // The avatar's initials, the name, the seat or state, then the job title, on every line.
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'PHead PersonHeadHead Person title',
+      '1Deputy 1DeputyDeputy 1 title',
+      'LLanDisabledLan title',
+      'MMinhMinh title',
+    ]);
+    await user.click(within(lines[3]!).getByRole('button'));
+    expect(onPerson).toHaveBeenCalledWith('m2');
+    await user.click(
+      within(members).getByRole('button', { name: 'Open Members' }),
+    );
+    expect(onGo).toHaveBeenLastCalledWith({ open: 'members' });
   });
 
   it('says so when nothing needs attention', async () => {
@@ -277,26 +334,48 @@ describe('UnitOverview', () => {
     });
     await user.click(within(lead).getByRole('button', { name: 'Head Person' }));
     expect(onPerson).toHaveBeenCalledWith('h');
-    expect(within(lead).getByText('2 steps send work here')).toBeTruthy();
+    // How work comes in is its own section, "Change" opening its tab.
+    const intake = screen.getByRole('region', { name: 'Work intake' });
+    expect(within(intake).getByText('2 steps send work here')).toBeTruthy();
+    await user.click(within(intake).getByRole('button', { name: 'Change' }));
+    expect(onGo).toHaveBeenLastCalledWith({ open: 'work' });
+  });
+
+  it('shows the direct members of a unit with units below as faces', async () => {
+    const user = userEvent.setup();
+    const { onGo } = await render(overview());
+    const direct = screen.getByRole('region', { name: 'Direct members' });
+    const faces = await within(direct).findByRole('group', {
+      name: 'Direct members',
+    });
+    expect(faces.querySelectorAll('[data-slot=avatar]')).toHaveLength(4);
+    await user.click(within(direct).getByRole('button', { name: 'View' }));
+    expect(onGo).toHaveBeenLastCalledWith({ open: 'members' });
   });
 
   it('lists twelve direct sub-units, opens one, and points to the tab for the rest', async () => {
     const user = userEvent.setup();
-    const { onSelect } = await render(overview());
+    const { onGo, onSelect } = await render(overview());
     const children = screen.getByRole('region', { name: 'Direct sub-units' });
     expect(within(children).getAllByRole('listitem')).toHaveLength(12);
     expect(within(children).getByLabelText('No head')).toBeTruthy();
     expect(
       within(children).getByText('2 more units, see the Sub-units tab.'),
     ).toBeTruthy();
-    await user.click(
-      within(children).getByRole('button', { name: /Child 3/u }),
-    );
+    // Each line names the sub-unit's head under it.
+    const chief = within(children).getByRole('button', { name: /Child 3/u });
+    expect(chief).toHaveTextContent('Head: Chief 3');
+    await user.click(chief);
     expect(onSelect).toHaveBeenCalledWith('c3');
+    await user.click(
+      within(children).getByRole('button', { name: 'Open Sub-units' }),
+    );
+    expect(onGo).toHaveBeenLastCalledWith({ open: 'children' });
   });
 
-  it('links the recent changes to the trail filtered by module, for a viewer who may read it', async () => {
-    await render(overview(), { canReadTrail: true });
+  it("opens the unit's Log tab from the recent changes, never the shared trail", async () => {
+    const user = userEvent.setup();
+    const { onGo } = await render(overview());
     const recent = screen.getByRole('region', { name: 'Recent changes' });
     const [line] = within(recent).getAllByRole('listitem');
     expect(within(line!).getAllByRole('paragraph')[1]).toHaveTextContent(
@@ -304,12 +383,9 @@ describe('UnitOverview', () => {
     );
     // The relative time shows the exact one on hover.
     expect(line!.querySelector('time')?.getAttribute('title')).toBeTruthy();
-    const link = await within(recent).findByRole('link', {
-      name: 'Open the audit trail',
-    });
-    expect(link.getAttribute('href')).toMatch(
-      /\/settings\/audit\/events\?module=organization$/u,
-    );
+    expect(within(recent).queryByRole('link')).toBeNull();
+    await user.click(within(recent).getByRole('button', { name: 'Open Log' }));
+    expect(onGo).toHaveBeenLastCalledWith({ open: 'log' });
   });
 
   it('says where a move of members and its undo went, each unit selectable', async () => {
@@ -424,11 +500,5 @@ describe('UnitOverview', () => {
     ]);
     // The mark beside a line is its kind, not an avatar of whoever made it.
     expect(recent.querySelector('[data-slot=avatar]')).toBeNull();
-  });
-
-  it('leaves the trail link out for a viewer who may not read it', async () => {
-    await render(overview());
-    const recent = screen.getByRole('region', { name: 'Recent changes' });
-    expect(within(recent).queryByRole('link')).toBeNull();
   });
 });

@@ -106,6 +106,11 @@ describe('app client routes', () => {
         name: 'settingsOrganizationUnitEdit',
         authorizedAs: 'settings:org.units',
       },
+      // A line of a unit's Nhật ký opens the audit trail's detail drawer over the page, on the audit grant.
+      {
+        name: 'settingsOrganizationAuditEvent',
+        authorizedAs: 'settings:audit.events',
+      },
       // A unit opened from the table is a drawer, its edit dialog stacked on it (docs/design/drawer.md).
       { name: 'settingsOrganizationUnit', authorizedAs: 'settings:org.units' },
       {
@@ -208,6 +213,7 @@ describe('app client routes', () => {
       '/settings/organization',
       '/settings/organization/units/new',
       '/settings/organization/units/edit/:unitId',
+      '/settings/organization/log/:eventId',
       '/settings/organization/units/:unitId',
       '/settings/organization/units/:unitId/edit',
       '/settings/organization/users/:userId',
@@ -275,6 +281,11 @@ describe('app client routes', () => {
       {
         name: 'settingsOrganizationUnitEdit',
         authorizedAs: 'settings:org.units',
+      },
+      // A line of a unit's Nhật ký opens the audit trail's detail drawer over the page, on the audit grant.
+      {
+        name: 'settingsOrganizationAuditEvent',
+        authorizedAs: 'settings:audit.events',
       },
       // A unit opened from the table is a drawer, its edit dialog stacked on it (docs/design/drawer.md).
       { name: 'settingsOrganizationUnit', authorizedAs: 'settings:org.units' },

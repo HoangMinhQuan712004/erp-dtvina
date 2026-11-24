@@ -443,7 +443,13 @@ export function orgErrorKey(error: unknown): string | undefined {
 // 'work' is the unit's "Nhận việc" (assignment.md, phase 10).
 // No Roles tab since access-redesign.md: a unit's roles are given in Vai trò › Người nhận and shown in Tổng quan.
 // 'children' (Đơn vị con) since the page redo (organization-ui.md, 2026-11-24), shown only for a unit with sub-units.
-export const DETAIL_TABS = ['overview', 'members', 'children', 'work'] as const;
+export const DETAIL_TABS = [
+  'overview',
+  'members',
+  'children',
+  'work',
+  'log',
+] as const;
 export type DetailTab = (typeof DETAIL_TABS)[number];
 
 export type CodeProblem = 'EMPTY' | 'TOO_LONG' | 'BAD_START' | 'BAD_CHARACTERS';

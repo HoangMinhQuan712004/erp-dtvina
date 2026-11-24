@@ -670,6 +670,7 @@ const zhCN: AppResource = {
       overview: '概览',
       members: '成员',
       work: '接收工作',
+      log: '日志',
     },
     tree: {
       create: '添加部门',

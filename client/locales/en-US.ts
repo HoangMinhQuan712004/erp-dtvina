@@ -696,6 +696,7 @@ const enUS = {
       overview: 'Overview',
       members: 'Members',
       work: 'Work intake',
+      log: 'Log',
     },
     tree: {
       create: 'Add unit',

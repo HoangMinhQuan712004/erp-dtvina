@@ -54,6 +54,25 @@ const members = (
 });
 
 describe('recentLines', () => {
+  it("names more people when asked, as a unit's Nhật ký does to open a line in place", () => {
+    const everyone = ['u-Son', 'u-Lan', 'u-Minh', 'u-Hoa', 'u-Quan'];
+    const [line] = recentLines(
+      [row('org.memberAdd', '20:00', members(everyone))],
+      people,
+      30,
+      50,
+    );
+    expect(line?.people.map((person) => person.name)).toEqual([
+      'Son',
+      'Lan',
+      'Minh',
+      'Hoa',
+      'Quan',
+    ]);
+    expect(line?.peopleCount).toBe(5);
+    expect(line?.unit).toEqual({ id: 'sales', title: 'Sales' });
+  });
+
   it('names the people a line is about, the first three of how many', () => {
     const [added, removed] = recentLines(
       [

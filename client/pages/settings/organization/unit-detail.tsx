@@ -37,6 +37,7 @@ import {
 import {
   UnitChildren,
   UnitIntake,
+  UnitLog,
   UnitOverview,
   type OverviewGo,
 } from './overview/index.js';
@@ -44,19 +45,22 @@ import type { UnitActions } from './unit-actions.js';
 import { UnitMembers } from './unit-members.js';
 import { UnitMenu } from './unit-menu.js';
 
-/** The tabs a unit shows: Đơn vị con only for a unit with sub-units (organization-ui.md, "Đầu chi tiết"). */
+/**
+ * The tabs a unit shows: Đơn vị con only for a unit with sub-units (organization-ui.md, "Đầu chi tiết"), and Nhật ký
+ * last, as every audited record's (components.md, "A record's change log is its own Nhật ký tab").
+ */
 function unitTabs(tree: OrgTree, unit: OrgUnitRow): DetailTab[] {
   const hasChildren = (tree.children.get(unit.id) ?? []).length > 0;
   return hasChildren
-    ? ['overview', 'members', 'children', 'work']
-    : ['overview', 'members', 'work'];
+    ? ['overview', 'members', 'children', 'work', 'log']
+    : ['overview', 'members', 'work', 'log'];
 }
 
 /**
  * The selected unit (organization-ui.md, mục 5 "Đầu chi tiết"): a 32px tile, the name, "Đã lưu trữ" or "Hết hiệu lực"
  * when a unit above is archived, Khôi phục for an archived unit, "Sơ đồ" (in ⋯ on a phone so the name keeps its room),
  * ⓘ (code, full path, the roles the unit gives) and ⋯; under the name the code and the chain above it, each level a
- * link. Four tabs, the open one kept in the address and kept across units.
+ * link. Up to five tabs, the open one kept in the address and kept across units.
  */
 export function UnitDetail({
   unit,
@@ -183,6 +187,17 @@ export function UnitDetail({
           onCreate={(parentId) => actions.create(parentId)}
         />
       </TabBody>
+    );
+  else if (shown === 'log')
+    body = (
+      <UnitLog
+        key={unit.id}
+        unitId={unit.id}
+        hasSubUnits={children.length > 0}
+        params={params}
+        go={go}
+        onSelect={onSelect}
+      />
     );
   else if (shown === 'work')
     body = (

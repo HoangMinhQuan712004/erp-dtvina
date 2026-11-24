@@ -63,6 +63,8 @@ export interface OverviewChange {
   readonly fields?: readonly string[];
   /** Consecutive trail rows of the same change by the same person grouped into this line. */
   readonly count?: number;
+  /** The unit the line is on, for the Đơn vị column of a branch's Nhật ký; null for a move of people. */
+  readonly unit?: { readonly id: string; readonly title: string | null } | null;
 }
 
 export interface UnitOverviewData {
@@ -134,6 +136,8 @@ export type OverviewGo =
       readonly position: 'lead' | 'disabled';
       readonly subtree: boolean;
     }
+  /** A tab as it opens, without filters: "Mở tab …", "Mở Nhật ký", "Đổi" of Nhận việc. */
+  | { readonly open: 'members' | 'children' | 'work' | 'log' }
   | { readonly noUnit: true }
   | { readonly chart: 'noHead' | 'empty' };
 
@@ -158,3 +162,53 @@ export function issueTarget(
   )[key];
   return { tab: 'children', filter };
 }
+
+/**
+ * The kinds the unit's Nhật ký filters by, each a list of trail actions: the server's `LOG_KINDS`
+ * (`server/organization/recent.ts`), which `kind` of `GET /api/org/units/:unitId/log` names.
+ */
+export const LOG_KINDS = {
+  members: ['org.memberAdd', 'org.memberRemove', 'org.primarySet'],
+  transfers: ['org.memberTransfer', 'org.memberTransferUndo'],
+  units: [
+    'org.unitCreate',
+    'org.unitUpdate',
+    'org.unitMove',
+    'org.unitActivate',
+    'org.unitDeactivate',
+    'org.unitDelete',
+  ],
+  intake: ['org.intake'],
+} as const;
+export type LogKind = keyof typeof LOG_KINDS;
+export const LOG_KIND_KEYS = Object.keys(LOG_KINDS) as LogKind[];
+
+/** The kind a trail action belongs to, for the Loại chip of a line. */
+export function logKindOf(action: string): LogKind | undefined {
+  return LOG_KIND_KEYS.find((kind) =>
+    (LOG_KINDS[kind] as readonly string[]).includes(action),
+  );
+}
+
+/** One page of `GET /api/org/units/:unitId/log`. */
+export interface UnitLogPage {
+  readonly data: readonly OverviewChange[];
+  readonly meta: {
+    readonly nextCursor: string | null;
+    /** The branch had more units than one request reads; the first ones were read. */
+    readonly partial: boolean;
+  };
+}
+
+/**
+ * The address keys of the Nhật ký tab, cleared when another unit is selected; "Bỏ lọc" clears all but `logOwn` ("1":
+ * the unit's own changes, without those below it, which a unit with sub-units shows by default).
+ */
+export const LOG_PARAMS = [
+  'from',
+  'to',
+  'logKind',
+  'logActor',
+  'logActorName',
+  'logOwn',
+] as const;

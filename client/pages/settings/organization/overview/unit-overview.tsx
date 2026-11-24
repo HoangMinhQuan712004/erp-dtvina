@@ -1,43 +1,34 @@
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  ArchiveIcon,
-  ArrowRightLeftIcon,
   Building2Icon,
+  ChevronRightIcon,
   HistoryIcon,
-  InboxIcon,
   LockIcon,
   NetworkIcon,
-  PencilIcon,
   RotateCcwIcon,
-  StarIcon,
-  Trash2Icon,
   TriangleAlertIcon,
-  Undo2Icon,
-  UserMinusIcon,
-  UserPlusIcon,
   UserRoundIcon,
-  UsersRoundIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { Fragment, type ReactElement, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import type { ReactElement, ReactNode } from 'react';
 import { cn } from 'cn';
 
 import { IconTile } from '#components/icon-tile';
 import { EmptyLine } from '#components/list-detail';
-import { PersonAvatar } from '#components/person-avatar';
-import { StatTile } from '#components/stat-tile';
+import { AvatarStack, PersonAvatar } from '#components/person-avatar';
 import { StatusBadge } from '#components/status-badge';
 import { TONE_CLASSES, type IdentityTone, type Tone } from '#components/tone';
 import { ToneChip } from '#components/tone-chip';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { unitToneOf } from '#components/unit-tone';
-import { useListData } from '#hooks/use-list-data';
+import { buildListPath, useListData } from '#hooks/use-list-data';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 
 import { useAuditLabels } from '../../audit/labels.js';
+import type { MemberPage, MemberRow } from '../model.js';
+import { CHANGE_ICONS, SLOT, fillSlots } from './change-slots.js';
+import { ChangeWords } from './change-words.js';
 import {
   issueTarget,
   openIssues,
@@ -47,7 +38,6 @@ import {
   type OverviewGo,
   type OverviewIssueKey,
   type OverviewPerson,
-  type OverviewChange,
   type UnitOverviewData,
 } from './model.js';
 
@@ -91,14 +81,23 @@ const MODE_TONES: Record<string, IdentityTone> = {
 const CHILDREN_SHOWN = 12;
 /** People on one line of Người phụ trách before "+n". */
 const PEOPLE_SHOWN = 4;
+/** Members read for the list of a unit with nothing below, and for the avatars of Thành viên trực tiếp. */
+const MEMBERS_READ = 8;
+/** Avatars of Thành viên trực tiếp before "+n". */
+const AVATARS_SHOWN = 6;
 
 /**
- * Tab Tổng quan (organization-ui.md, mục 5): the branch at a glance, so what needs fixing is one click from where it is
- * fixed. One call, `GET /api/org/units/:unitId/overview`: a line of figures, Cần xử lý (zeros hidden), the people in
- * charge, the direct sub-units by people and the recent changes. Two columns from 720px of content, one below.
+ * Tab Tổng quan (organization-ui.md, mục 5; components.md, owner's review rule 11): the branch at a glance, so what
+ * needs fixing is one click from where it is fixed. A line of figures with no frames, then two columns divided by lines
+ * alone: on the left what needs doing, the structure (the direct sub-units, or the members of a unit with nothing
+ * below) and the last three changes with "Mở Nhật ký"; on the right who leads, how work comes in and the direct
+ * members. Every list line has one shape: icon or avatar, a main line and a muted one, a number, a chevron. Below
+ * 680px of content one column, in the order: figures, who leads, what needs doing, structure, intake, changes, members.
+ * `GET /api/org/units/:unitId/overview`, and the first members from `GET /api/org/units/:unitId/members`.
  */
 export function UnitOverview({
   unitId,
+  canEdit,
   onGo,
   onSelect,
   onPerson,
@@ -106,6 +105,12 @@ export function UnitOverview({
 }: UnitOverviewProps): ReactElement {
   const { t } = useTranslation();
   const request = useListData<{ data: UnitOverviewData }>(overviewPath(unitId));
+  const members = useListData<MemberPage>(
+    buildListPath(`org/units/${encodeURIComponent(unitId)}/members`, {
+      limit: MEMBERS_READ,
+      offset: 0,
+    }),
+  );
   const data =
     request.data?.data.unitId === unitId ? request.data.data : undefined;
 
@@ -128,127 +133,248 @@ export function UnitOverview({
 
   const hasUnitsBelow = data.counts.units > 0 || data.children.total > 0;
   const blockTone = tone ?? unitToneOf(unitId);
+  // Rows of another unit (a reply arriving after the selection moved on) are never shown.
+  const memberRows = members.data?.data.filter((row) => row.unitId === unitId);
   return (
-    <div className='@container flex flex-col gap-3'>
-      <Figures data={data} hasUnitsBelow={hasUnitsBelow} tone={blockTone} />
-      {/* Two equal columns, so the figures' two-by-two (or one row of four) lines up with the cards below. */}
-      <div className='grid grid-cols-1 items-start gap-3 @min-[720px]:grid-cols-2'>
-        <div className='flex min-w-0 flex-col gap-3'>
+    <div className='@container flex flex-col'>
+      <Figures data={data} hasUnitsBelow={hasUnitsBelow} />
+      <div
+        className={cn(
+          'flex flex-col',
+          '@min-[680px]:grid @min-[680px]:grid-cols-[minmax(0,1fr)_17rem] @min-[680px]:items-start @min-[680px]:gap-x-8',
+        )}
+      >
+        {/* The two columns are boxes from 680px; below they dissolve, so `order` interleaves their sections. */}
+        <div className='contents @min-[680px]:flex @min-[680px]:min-w-0 @min-[680px]:flex-col'>
           <Issues data={data} hasUnitsBelow={hasUnitsBelow} onGo={onGo} />
-          <Children data={data} tone={blockTone} onSelect={onSelect} />
+          {hasUnitsBelow ? (
+            <Children
+              data={data}
+              tone={blockTone}
+              onGo={onGo}
+              onSelect={onSelect}
+            />
+          ) : (
+            <Members
+              count={data.counts.direct}
+              rows={memberRows}
+              failed={Boolean(members.error)}
+              onGo={onGo}
+              onPerson={onPerson}
+            />
+          )}
+          <Recent
+            data={data}
+            last={!hasUnitsBelow}
+            onGo={onGo}
+            onSelect={onSelect}
+          />
         </div>
-        <div className='flex min-w-0 flex-col gap-3'>
+        <div className='contents @min-[680px]:flex @min-[680px]:min-w-0 @min-[680px]:flex-col'>
           <Lead data={data} onGo={onGo} onPerson={onPerson} />
-          <Recent data={data} onSelect={onSelect} />
+          <Intake data={data} canEdit={canEdit} onGo={onGo} />
+          {hasUnitsBelow ? (
+            <DirectMembers
+              count={data.counts.direct}
+              rows={memberRows}
+              onGo={onGo}
+            />
+          ) : null}
         </div>
       </div>
     </div>
   );
 }
 
-/** A framed block: four borders, a heading line with what it links to at the right. */
-function Block({
+/**
+ * A section: a heading with its count and, at the right, where it leads; divided from the next by a line, never framed.
+ * `order` places it in the one-column order; `last` drops its line when it ends the page in one column.
+ */
+function Section({
   title,
-  note,
-  end,
+  count,
+  warn = false,
+  more,
+  order,
+  last = false,
   children,
-  label,
 }: {
   readonly title: string;
-  readonly note?: ReactNode;
-  readonly end?: ReactNode;
+  readonly count?: number;
+  readonly warn?: boolean;
+  readonly more?: { readonly label: string; readonly onClick: () => void };
+  readonly order: string;
+  readonly last?: boolean;
   readonly children: ReactNode;
-  readonly label?: string;
 }): ReactElement {
   return (
     <section
-      aria-label={label ?? title}
-      className='flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3 sm:p-4'
+      aria-label={title}
+      className={cn(
+        'flex min-w-0 flex-col gap-2 border-b py-4',
+        '@min-[680px]:order-none @min-[680px]:last:border-b-0',
+        order,
+        last && '@max-[680px]:border-b-0',
+      )}
     >
-      <div className='flex flex-wrap items-baseline gap-x-2 gap-y-1'>
+      <div className='flex min-h-6 items-center gap-2'>
         <h3 className='text-sm font-semibold'>{title}</h3>
-        {note ? (
-          <span className='text-sm text-muted-foreground'>{note}</span>
+        {count !== undefined ? (
+          <span
+            className={cn(
+              'text-xs font-medium tabular-nums',
+              warn
+                ? 'rounded-md bg-tone-amber-surface px-1.5 leading-[18px] text-tone-amber-foreground'
+                : 'text-muted-foreground',
+            )}
+          >
+            {count}
+          </span>
         ) : null}
-        {end ? <span className='ml-auto'>{end}</span> : null}
+        {more ? (
+          <Button
+            variant='link'
+            size='sm'
+            className='ml-auto h-auto p-0 font-normal'
+            onClick={more.onClick}
+          >
+            {more.label}
+          </Button>
+        ) : null}
       </div>
       {children}
     </section>
   );
 }
 
+/** The one shape of a list line: what it is, a main and a muted line, a number, a chevron; the whole line a button. */
+function Line({
+  lead,
+  main,
+  sub,
+  value,
+  muted = false,
+  label,
+  onClick,
+}: {
+  readonly lead: ReactNode;
+  readonly main: ReactNode;
+  readonly sub?: ReactNode;
+  readonly value?: ReactNode;
+  readonly muted?: boolean;
+  readonly label?: string;
+  readonly onClick: () => void;
+}): ReactElement {
+  return (
+    <button
+      type='button'
+      aria-label={label}
+      className='group -mx-2 flex min-h-11 w-[calc(100%+1rem)] min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+      onClick={onClick}
+    >
+      {lead}
+      <span className='flex min-w-0 flex-1 flex-col'>
+        <span
+          className={cn(
+            'flex min-w-0 items-center gap-1.5 text-sm',
+            muted && 'text-muted-foreground',
+          )}
+        >
+          {main}
+        </span>
+        {sub ? (
+          <span className='truncate text-xs text-muted-foreground'>{sub}</span>
+        ) : null}
+      </span>
+      {value}
+      <ChevronRightIcon
+        aria-hidden
+        className='size-4 shrink-0 text-muted-foreground'
+      />
+    </button>
+  );
+}
+
 /**
- * The branch's figures (components.md, owner's review rule 7): one row of three compact `StatTile`s across the cards'
- * width, each an icon in the tone of what it counts, a short label, the number and, when it needs saying, a muted hint
- * beside it. Archived units below are a hint on "units below", shown only when there are some; a unit with nothing
- * below has one tile, in the first of the three places.
+ * The branch's figures (components.md, owner's review rules 7 and 11): numbers in one strip, divided by thin lines, no
+ * tiles. A unit with units below counts the people in the branch, its direct members, the units below and the steps
+ * sending work here; a unit with nothing below its members, how many of them are secondary and the steps. Two by two
+ * below 680px of content, the three of a unit with nothing below on one line.
  */
 function Figures({
   data,
   hasUnitsBelow,
-  tone,
 }: {
   readonly data: UnitOverviewData;
   readonly hasUnitsBelow: boolean;
-  readonly tone: IdentityTone;
 }): ReactElement {
   const { t } = useTranslation();
   const { counts } = data;
-  const secondary = counts.secondary
-    ? t('orgChart.overview.stat.secondary', { count: counts.secondary })
-    : undefined;
   const depth = t('orgChart.overview.stat.depth', { count: counts.depth });
+  const figures: { label: string; value: number; hint?: string }[] =
+    hasUnitsBelow
+      ? [
+          { label: t('orgChart.overview.stat.people'), value: counts.people },
+          {
+            label: t('orgChart.overview.stat.direct'),
+            value: counts.direct,
+            hint: counts.secondary
+              ? t('orgChart.overview.stat.secondary', {
+                  count: counts.secondary,
+                })
+              : undefined,
+          },
+          {
+            label: t('orgChart.overview.stat.units'),
+            value: counts.units,
+            hint: counts.archived
+              ? t('orgChart.overview.stat.pair', {
+                  a: depth,
+                  b: t('orgChart.overview.stat.archived', {
+                    count: counts.archived,
+                  }),
+                })
+              : depth,
+          },
+          { label: t('orgChart.overview.stat.steps'), value: data.lead.steps },
+        ]
+      : [
+          { label: t('orgChart.overview.stat.members'), value: counts.direct },
+          {
+            label: t('orgChart.overview.stat.secondaryLabel'),
+            value: counts.secondary,
+          },
+          { label: t('orgChart.overview.stat.steps'), value: data.lead.steps },
+        ];
+  const four = figures.length === 4;
   return (
     <div
       role='group'
       aria-label={t('orgChart.overview.figures')}
-      className='grid grid-cols-3 gap-3'
-    >
-      {hasUnitsBelow ? (
-        <>
-          <StatTile
-            size='compact'
-            icon={UsersRoundIcon}
-            tone={tone}
-            label={t('orgChart.overview.stat.people')}
-            value={counts.people}
-          />
-          <StatTile
-            size='compact'
-            icon={UserRoundIcon}
-            tone='blue'
-            label={t('orgChart.overview.stat.direct')}
-            value={counts.direct}
-            hint={secondary}
-          />
-          <StatTile
-            size='compact'
-            icon={Building2Icon}
-            tone='teal'
-            label={t('orgChart.overview.stat.units')}
-            value={counts.units}
-            hint={
-              counts.archived
-                ? t('orgChart.overview.stat.pair', {
-                    a: depth,
-                    b: t('orgChart.overview.stat.archived', {
-                      count: counts.archived,
-                    }),
-                  })
-                : depth
-            }
-          />
-        </>
-      ) : (
-        <StatTile
-          size='compact'
-          icon={UsersRoundIcon}
-          tone={tone}
-          label={t('orgChart.overview.stat.members')}
-          value={counts.direct}
-          hint={secondary}
-        />
+      className={cn(
+        'grid gap-y-3 border-b pb-4',
+        four ? 'grid-cols-2 @min-[680px]:grid-cols-4' : 'grid-cols-3',
       )}
+    >
+      {figures.map((figure, index) => (
+        <div
+          key={figure.label}
+          className={cn(
+            'min-w-0 border-l px-4',
+            index === 0 && 'border-l-0 pl-0',
+            // Two by two in one column: the third starts a line.
+            four && index === 2 && '@max-[680px]:border-l-0 @max-[680px]:pl-0',
+          )}
+        >
+          <div className='text-2xl leading-8 font-semibold tracking-tight tabular-nums'>
+            {figure.value}
+          </div>
+          <div className='text-xs text-muted-foreground'>
+            {figure.label}
+            {figure.hint ? ` (${figure.hint})` : ''}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -264,17 +390,23 @@ function Issues({
 }): ReactElement {
   const { t } = useTranslation();
   const issues = openIssues(data.issues);
+  const charted = issues.some(
+    (issue) => issue.key === 'noHead' || issue.key === 'empty',
+  );
   return (
-    <Block
+    <Section
       title={t('orgChart.overview.issues')}
-      note={t('orgChart.overview.issuesScope')}
+      count={issues.length || undefined}
+      warn
+      order='order-2'
     >
       {issues.length ? (
-        <ul className='flex flex-col divide-y'>
+        <ul className='flex flex-col'>
           {issues.map((issue) => (
             <IssueLine
               key={issue.key}
               issue={issue}
+              spacer={charted}
               onOpen={() => onGo(issueTarget(issue.key, hasUnitsBelow))}
               onChart={
                 issue.key === 'noHead' || issue.key === 'empty'
@@ -289,16 +421,19 @@ function Issues({
           {t('orgChart.overview.noIssues')}
         </p>
       )}
-    </Block>
+    </Section>
   );
 }
 
 function IssueLine({
   issue,
+  spacer,
   onOpen,
   onChart,
 }: {
   readonly issue: OverviewIssue;
+  /** Keeps the numbers in one column when another line has the chart button. */
+  readonly spacer: boolean;
   readonly onOpen: () => void;
   readonly onChart?: () => void;
 }): ReactElement {
@@ -310,24 +445,23 @@ function IssueLine({
     ...(more ? [t('orgChart.card.more', { count: more })] : []),
   ].join(', ');
   return (
-    <li className='flex min-h-11 items-center gap-2.5 py-1'>
-      <IconTile icon={look.icon} tone={look.tone} size={24} />
-      <button
-        type='button'
-        className='group flex min-w-0 flex-1 flex-col items-start rounded-sm py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
-        onClick={onOpen}
-      >
-        <span className='text-sm group-hover:text-primary group-hover:underline'>
-          {t(`orgChart.issues.${issue.key}`)}
-        </span>
-        {samples ? (
-          <span className='w-full truncate text-xs text-muted-foreground'>
-            {samples}
-          </span>
-        ) : null}
-      </button>
-      <span className='min-w-8 text-right text-sm font-semibold tabular-nums'>
-        {issue.count}
+    <li className='flex min-w-0 items-center gap-1'>
+      <span className='min-w-0 flex-1'>
+        <Line
+          lead={<IconTile icon={look.icon} tone={look.tone} size={24} />}
+          main={
+            <span className='truncate'>
+              {t(`orgChart.issues.${issue.key}`)}
+            </span>
+          }
+          sub={samples || undefined}
+          value={
+            <span className='min-w-5 text-right text-sm font-medium tabular-nums'>
+              {issue.count}
+            </span>
+          }
+          onClick={onOpen}
+        />
       </span>
       {onChart ? (
         <Button
@@ -341,210 +475,93 @@ function IssueLine({
         >
           <NetworkIcon />
         </Button>
-      ) : (
+      ) : spacer ? (
         <span aria-hidden className='w-8 shrink-0' />
-      )}
+      ) : null}
     </li>
-  );
-}
-
-function Lead({
-  data,
-  onGo,
-  onPerson,
-}: {
-  readonly data: UnitOverviewData;
-  readonly onGo: (go: OverviewGo) => void;
-  readonly onPerson: (userId: string) => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const { lead } = data;
-  const toSeats = () =>
-    onGo({ tab: 'members', position: 'lead', subtree: false });
-  const person = (who: OverviewPerson, note?: ReactNode) => (
-    // A name is never cut: it wraps, and the badge and job title move to the next line when the column is narrow.
-    <span
-      key={who.id}
-      className='inline-flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5'
-    >
-      <PersonAvatar id={who.id} name={who.name} size={24} decorative />
-      <button
-        type='button'
-        data-slot='record-link'
-        className='min-w-0 text-left text-sm break-words hover:underline'
-        onClick={() => onPerson(who.id)}
-      >
-        {who.name}
-      </button>
-      {who.disabled ? (
-        <StatusBadge tone='neutral' size='sm'>
-          {t('orgChart.overview.disabled')}
-        </StatusBadge>
-      ) : null}
-      {note ? (
-        <span className='text-xs text-muted-foreground'>{note}</span>
-      ) : null}
-    </span>
-  );
-  const some = (people: readonly OverviewPerson[]) => (
-    <>
-      {people.slice(0, PEOPLE_SHOWN).map((who) => person(who))}
-      {people.length > PEOPLE_SHOWN ? (
-        <Button
-          variant='link'
-          size='sm'
-          className='h-auto p-0'
-          onClick={toSeats}
-        >
-          {t('orgChart.card.more', { count: people.length - PEOPLE_SHOWN })}
-        </Button>
-      ) : null}
-    </>
-  );
-  const line = (label: string, value: ReactNode) => (
-    <div className='flex items-start gap-2.5 py-1'>
-      <span className='w-20 shrink-0 pt-0.5 text-sm text-muted-foreground'>
-        {label}
-      </span>
-      <span className='flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-1.5'>
-        {value}
-      </span>
-    </div>
-  );
-  const leaders = lead.head !== null || lead.deputies.length > 0;
-  return (
-    <Block
-      title={t('orgChart.overview.lead')}
-      end={
-        <Button
-          variant='link'
-          size='sm'
-          className='h-auto p-0'
-          onClick={toSeats}
-        >
-          {t('orgChart.overview.inMembers')}
-        </Button>
-      }
-    >
-      {line(
-        t('orgChart.card.head'),
-        lead.head ? (
-          person(
-            lead.head,
-            lead.head.isMember
-              ? (lead.head.jobTitle ?? undefined)
-              : t('orgChart.overview.notMember'),
-          )
-        ) : (
-          <ToneChip tone='amber'>{t('orgChart.children.noHead')}</ToneChip>
-        ),
-      )}
-      {line(
-        t('orgChart.card.deputies'),
-        lead.deputies.length ? (
-          some(lead.deputies)
-        ) : (
-          <span className='text-sm text-muted-foreground'>
-            {t('orgChart.card.nobody')}
-          </span>
-        ),
-      )}
-      {line(
-        t('orgChart.overview.dispatch'),
-        <>
-          {leaders ? (
-            <span className='text-sm text-muted-foreground'>
-              {t('orgChart.overview.leaders')}
-            </span>
-          ) : null}
-          {some(lead.dispatchers)}
-          {!leaders && !lead.dispatchers.length ? (
-            <span className='text-sm text-muted-foreground'>
-              {t('orgChart.overview.nobodyDispatches')}
-            </span>
-          ) : null}
-        </>,
-      )}
-      {line(
-        t('orgChart.overview.intake'),
-        <>
-          <ToneChip tone={MODE_TONES[lead.intake.mode] ?? 'blue'}>
-            {t(`assignment.intake.modes.${lead.intake.mode}.title`)}
-          </ToneChip>
-          <span className='text-sm text-muted-foreground'>
-            {lead.steps
-              ? t('orgChart.overview.steps', { count: lead.steps })
-              : t('orgChart.overview.noSteps')}
-          </span>
-        </>,
-      )}
-    </Block>
   );
 }
 
 function Children({
   data,
   tone,
+  onGo,
   onSelect,
 }: {
   readonly data: UnitOverviewData;
   readonly tone: IdentityTone;
+  readonly onGo: (go: OverviewGo) => void;
   readonly onSelect: (unitId: string) => void;
-}): ReactElement | null {
+}): ReactElement {
   const { t } = useTranslation();
   const { items, total } = data.children;
   const widest = Math.max(1, ...items.map((item) => item.subtreeMemberCount));
-  if (!total) return null;
   return (
-    <Block
+    <Section
       title={t('orgChart.overview.children')}
-      note={<span className='tabular-nums'>{total}</span>}
+      count={total}
+      more={{
+        label: t('orgChart.overview.openChildren'),
+        onClick: () => onGo({ open: 'children' }),
+      }}
+      order='order-3'
     >
-      <ul className='flex flex-col'>
-        {items.slice(0, CHILDREN_SHOWN).map((item) => (
-          <li
-            key={item.id}
-            className='grid min-h-9 grid-cols-[minmax(0,1.4fr)_minmax(3rem,1fr)_2.75rem] items-center gap-2.5 pointer-coarse:min-h-11'
-          >
-            <button
-              type='button'
-              title={item.title}
-              className='flex min-w-0 items-center gap-2 self-stretch rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
-              onClick={() => onSelect(item.id)}
-            >
-              <IconTile icon={Building2Icon} tone={tone} size={24} />
-              <span
-                className={cn(
-                  'min-w-0 truncate text-sm hover:underline',
-                  !item.effective && 'text-muted-foreground',
-                )}
-              >
-                {item.title}
-              </span>
-              {item.effective && item.head === null ? (
-                <TriangleAlertIcon
-                  aria-label={t('orgChart.children.noHead')}
-                  className='size-4 shrink-0 text-tone-amber-foreground'
-                />
-              ) : null}
-            </button>
-            <span
-              aria-hidden
-              className='h-2 overflow-hidden rounded-sm bg-muted'
-            >
-              <span
-                className={cn('block h-full', TONE_CLASSES[tone].strong)}
-                style={{
-                  width: `${Math.max(2, (item.subtreeMemberCount / widest) * 100)}%`,
-                }}
+      {total ? (
+        <ul className='flex flex-col'>
+          {items.slice(0, CHILDREN_SHOWN).map((item) => (
+            <li key={item.id}>
+              <Line
+                lead={<IconTile icon={Building2Icon} tone={tone} size={24} />}
+                main={
+                  <>
+                    <span className='truncate' title={item.title}>
+                      {item.title}
+                    </span>
+                    {item.effective && item.head === null ? (
+                      <TriangleAlertIcon
+                        aria-label={t('orgChart.children.noHead')}
+                        className='size-4 shrink-0 text-tone-amber-foreground'
+                      />
+                    ) : null}
+                  </>
+                }
+                muted={!item.effective}
+                sub={
+                  item.head
+                    ? t('orgChart.overview.childHead', { name: item.head.name })
+                    : t('orgChart.children.noHead')
+                }
+                value={
+                  <>
+                    <span
+                      aria-hidden
+                      className='h-1.5 w-12 shrink-0 overflow-hidden rounded-sm bg-muted @min-[440px]:w-24'
+                    >
+                      <span
+                        className={cn(
+                          'block h-full',
+                          TONE_CLASSES[tone].strong,
+                        )}
+                        style={{
+                          width: `${Math.max(2, (item.subtreeMemberCount / widest) * 100)}%`,
+                        }}
+                      />
+                    </span>
+                    <span className='min-w-5 text-right text-sm font-medium tabular-nums'>
+                      {item.subtreeMemberCount}
+                    </span>
+                  </>
+                }
+                onClick={() => onSelect(item.id)}
               />
-            </span>
-            <span className='text-right text-sm tabular-nums'>
-              {item.subtreeMemberCount}
-            </span>
-          </li>
-        ))}
-      </ul>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className='text-sm text-muted-foreground'>
+          {t('orgChart.overview.noChildrenInEffect')}
+        </p>
+      )}
       {total > CHILDREN_SHOWN ? (
         <p className='text-sm text-muted-foreground'>
           {t('orgChart.overview.moreChildren', {
@@ -552,40 +569,134 @@ function Children({
           })}
         </p>
       ) : null}
-    </Block>
+    </Section>
+  );
+}
+
+/** The members of a unit with nothing below, in the structure's place: avatar, name and seat, job title. */
+function Members({
+  count,
+  rows,
+  failed,
+  onGo,
+  onPerson,
+}: {
+  readonly count: number;
+  readonly rows: readonly MemberRow[] | undefined;
+  readonly failed: boolean;
+  readonly onGo: (go: OverviewGo) => void;
+  readonly onPerson: (userId: string) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const seat = (row: MemberRow) =>
+    row.positions.includes('head')
+      ? t('orgChart.overview.seatHead')
+      : row.positions.includes('deputy')
+        ? t('orgChart.overview.seatDeputy')
+        : null;
+  let body: ReactNode;
+  if (!count)
+    body = (
+      <p className='text-sm text-muted-foreground'>
+        {t('orgChart.overview.noMembers')}
+      </p>
+    );
+  else if (rows === undefined)
+    body = failed ? (
+      <p className='text-sm text-muted-foreground'>
+        {t('orgChart.overview.membersFailed')}
+      </p>
+    ) : (
+      <div aria-busy='true' className='flex flex-col gap-2'>
+        {[0, 1, 2].map((key) => (
+          <Skeleton key={key} className='h-9 w-full rounded-lg' />
+        ))}
+      </div>
+    );
+  else
+    body = (
+      <ul className='flex flex-col'>
+        {rows.map((row) => {
+          const place = seat(row);
+          return (
+            <li key={row.id}>
+              <Line
+                lead={
+                  <PersonAvatar
+                    id={row.id}
+                    name={row.name}
+                    size={24}
+                    decorative
+                  />
+                }
+                main={
+                  <>
+                    <span className='truncate'>{row.name}</span>
+                    {place ? (
+                      <StatusBadge tone='neutral' size='sm'>
+                        {place}
+                      </StatusBadge>
+                    ) : null}
+                    {row.disabled ? (
+                      <StatusBadge tone='danger' size='sm'>
+                        {t('orgChart.overview.disabled')}
+                      </StatusBadge>
+                    ) : null}
+                  </>
+                }
+                sub={row.title ?? undefined}
+                onClick={() => onPerson(row.id)}
+              />
+            </li>
+          );
+        })}
+      </ul>
+    );
+  return (
+    <Section
+      title={t('orgChart.overview.stat.members')}
+      count={count}
+      more={{
+        label: t('orgChart.overview.openMembers'),
+        onClick: () => onGo({ open: 'members' }),
+      }}
+      order='order-3'
+    >
+      {body}
+      {rows && count > rows.length ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('orgChart.overview.moreMembers', { count: count - rows.length })}
+        </p>
+      ) : null}
+    </Section>
   );
 }
 
 function Recent({
   data,
+  last,
+  onGo,
   onSelect,
 }: {
   readonly data: UnitOverviewData;
+  readonly last: boolean;
+  readonly onGo: (go: OverviewGo) => void;
   readonly onSelect: (unitId: string) => void;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const labels = useAuditLabels();
-  const canReadTrail = useCan({
-    resource: { type: 'settings', id: 'audit.events' },
-    action: 'read',
-  }).can;
   return (
-    <Block
+    <Section
       title={t('orgChart.overview.recent')}
-      end={
-        canReadTrail ? (
-          <Link
-            // The trail cannot be narrowed to a branch by address yet: the module stands in (organization.md).
-            to='/settings/audit/events?module=organization'
-            className='text-sm text-primary underline-offset-4 hover:underline'
-          >
-            {t('orgChart.overview.trail')}
-          </Link>
-        ) : null
-      }
+      more={{
+        label: t('orgChart.overview.openLog'),
+        onClick: () => onGo({ open: 'log' }),
+      }}
+      order='order-5'
+      last={last}
     >
       {data.recent.length ? (
-        <ul className='flex min-w-0 flex-col divide-y'>
+        <ul className='flex min-w-0 flex-col'>
           {data.recent.map((change) => {
             const actor = change.actorName ?? t('audit.system');
             const kind = CHANGE_ICONS[change.action] ?? {
@@ -594,7 +705,7 @@ function Recent({
             };
             const when = relativeTime(change.occurredAt, i18n.language);
             return (
-              <li key={change.id} className='flex min-w-0 gap-2.5 py-2'>
+              <li key={change.id} className='flex min-w-0 gap-2.5 py-1.5'>
                 {/* What kind of change, never who made it: the line itself may name another person. */}
                 <IconTile
                   icon={kind.icon}
@@ -602,7 +713,7 @@ function Recent({
                   size={24}
                   className='mt-px'
                 />
-                <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                <div className='flex min-w-0 flex-1 flex-col'>
                   {/* What changed, short: at most two lines. */}
                   <p className='line-clamp-2 text-sm break-words'>
                     <ChangeWords change={change} onSelect={onSelect} />
@@ -644,176 +755,230 @@ function Recent({
           {t('orgChart.overview.noRecent')}
         </p>
       )}
-    </Block>
+    </Section>
   );
 }
 
-/** Marks a name's place in a translated sentence; control characters never occur in a name. */
-const SLOT = (key: string) => `\u0001${key}\u0001`;
-
-/** Puts the parts back into a sentence translated with `SLOT` placeholders, so word order stays the language's. */
-function fillSlots(
-  text: string,
-  parts: Readonly<Record<string, ReactNode>>,
-): ReactNode {
-  return text
-    .split('\u0001')
-    .map((part, index) =>
-      index % 2 === 0 ? part : <Fragment key={part}>{parts[part]}</Fragment>,
-    );
-}
-
-/** The kind of a change, as an icon and a tone: the list reads by kind at a glance (owner's review rule 3). */
-const CHANGE_ICONS: Readonly<
-  Record<string, { readonly icon: LucideIcon; readonly tone: Tone }>
-> = {
-  'org.memberTransfer': { icon: ArrowRightLeftIcon, tone: 'blue' },
-  'org.memberTransferUndo': { icon: Undo2Icon, tone: 'slate' },
-  'org.memberAdd': { icon: UserPlusIcon, tone: 'green' },
-  'org.memberRemove': { icon: UserMinusIcon, tone: 'rose' },
-  'org.primarySet': { icon: StarIcon, tone: 'amber' },
-  'org.unitCreate': { icon: Building2Icon, tone: 'teal' },
-  'org.unitUpdate': { icon: PencilIcon, tone: 'violet' },
-  'org.unitMove': { icon: NetworkIcon, tone: 'cyan' },
-  'org.unitActivate': { icon: RotateCcwIcon, tone: 'teal' },
-  'org.unitDeactivate': { icon: ArchiveIcon, tone: 'slate' },
-  'org.unitDelete': { icon: Trash2Icon, tone: 'rose' },
-  'org.intake': { icon: InboxIcon, tone: 'orange' },
-};
-
-/** The fields of a unit a change line can name; other keys are left out of "Sửa …". */
-const NAMED_FIELDS = new Set([
-  'title',
-  'parentId',
-  'headId',
-  'deputies',
-  'sortOrder',
-  'tone',
-  'memberTitle',
-  'mode',
-  'autoMode',
-  'autoAssignees',
-]);
-
-/**
- * The main line of a change: "Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án", "Thêm Bùi Thanh Sơn vào Tổ dự án", "Sửa tên,
- * trưởng: Tổ dự án". A change the line cannot say better falls back to "action: object".
- */
-function ChangeWords({
-  change,
-  onSelect,
+function Lead({
+  data,
+  onGo,
+  onPerson,
 }: {
-  readonly change: OverviewChange;
-  readonly onSelect: (unitId: string) => void;
-}): ReactElement {
-  const { t, i18n } = useTranslation();
-  const labels = useAuditLabels();
-  const unit = change.objectLabel ?? '';
-  if (change.move)
-    return (
-      <>
-        {change.action === 'org.memberTransferUndo' ? (
-          <StatusBadge tone='neutral' size='sm' className='mr-1.5 align-middle'>
-            {t('orgChart.overview.undone')}
-          </StatusBadge>
-        ) : null}
-        {unit ? `${unit}: ` : ''}
-        <MoveWords move={change.move} onSelect={onSelect} />
-      </>
-    );
-  const names = (change.people ?? []).map((person) => person.name);
-  const more = (change.peopleCount ?? names.length) - names.length;
-  const people = names.length
-    ? more > 0
-      ? t('orgChart.overview.change.peopleMore', {
-          names: new Intl.ListFormat(i18n.language, {
-            style: 'short',
-            type: 'unit',
-          }).format(names),
-          count: more,
-        })
-      : new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(
-          names,
-        )
-    : null;
-  const fields = (change.fields ?? []).filter((field) =>
-    NAMED_FIELDS.has(field),
-  );
-  let words: string | null = null;
-  if (people && change.action === 'org.memberAdd')
-    words = t('orgChart.overview.change.memberAdd', { people, unit });
-  else if (people && change.action === 'org.memberRemove')
-    words = t('orgChart.overview.change.memberRemove', { people, unit });
-  else if (change.action === 'org.unitUpdate') {
-    if (people && fields.length === 1 && fields[0] === 'memberTitle')
-      words = t('orgChart.overview.change.memberTitle', { people, unit });
-    else if (fields.length)
-      words = t('orgChart.overview.change.unitUpdate', {
-        what: new Intl.ListFormat(i18n.language, {
-          style: 'short',
-          type: 'unit',
-        }).format(fields.map((field) => t(`orgChart.overview.field.${field}`))),
-        unit,
-      });
-  } else if (change.action === 'org.intake')
-    words = t('orgChart.overview.change.intake', { unit });
-  return (
-    <>{words ?? `${labels.action(change.action)}${unit ? `: ${unit}` : ''}`}</>
-  );
-}
-
-/**
- * "A → B" for a move of members or its Hoàn tác, each unit a button that selects it. The words are one translated
- * key (a language may write them otherwise) and the two names are put back in as buttons.
- */
-function MoveWords({
-  move,
-  onSelect,
-}: {
-  readonly move: NonNullable<OverviewChange['move']>;
-  readonly onSelect: (unitId: string) => void;
+  readonly data: UnitOverviewData;
+  readonly onGo: (go: OverviewGo) => void;
+  readonly onPerson: (userId: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const unit = (ref: { readonly id: string; readonly title: string }) => (
+  const { lead } = data;
+  const toSeats = () =>
+    onGo({ tab: 'members', position: 'lead', subtree: false });
+  const name = (who: OverviewPerson) => (
     <button
       type='button'
       data-slot='record-link'
-      className='font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
-      onClick={() => onSelect(ref.id)}
+      className='min-w-0 truncate text-left text-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+      title={who.name}
+      onClick={() => onPerson(who.id)}
     >
-      {ref.title}
+      {who.name}
     </button>
   );
-  return (
+  const disabled = (who: OverviewPerson) =>
+    who.disabled ? (
+      <StatusBadge tone='neutral' size='sm'>
+        {t('orgChart.overview.disabled')}
+      </StatusBadge>
+    ) : null;
+  const person = (who: OverviewPerson) => (
+    <span key={who.id} className='flex min-w-0 items-center gap-2'>
+      <PersonAvatar id={who.id} name={who.name} size={24} decorative />
+      {name(who)}
+      {disabled(who)}
+    </span>
+  );
+  const some = (people: readonly OverviewPerson[]) => (
     <>
-      {fillSlots(
-        t('orgChart.overview.moveShort', {
-          from: SLOT('from'),
-          to: SLOT('to'),
-        }),
-        { from: unit(move.from), to: unit(move.to) },
-      )}
+      {people.slice(0, PEOPLE_SHOWN).map(person)}
+      {people.length > PEOPLE_SHOWN ? (
+        <Button
+          variant='link'
+          size='sm'
+          className='h-auto w-fit p-0'
+          onClick={toSeats}
+        >
+          {t('orgChart.card.more', { count: people.length - PEOPLE_SHOWN })}
+        </Button>
+      ) : null}
     </>
+  );
+  const leaders = lead.head !== null || lead.deputies.length > 0;
+  const muted = (text: string) => (
+    <span className='text-sm text-muted-foreground'>{text}</span>
+  );
+  return (
+    <Section title={t('orgChart.overview.lead')} order='order-1'>
+      <dl className='grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-2 gap-y-2.5'>
+        <dt className='text-sm leading-8 text-muted-foreground'>
+          {t('orgChart.card.head')}
+        </dt>
+        <dd className='flex min-h-8 min-w-0 items-center'>
+          {lead.head ? (
+            <span className='flex min-w-0 items-center gap-2'>
+              <PersonAvatar
+                id={lead.head.id}
+                name={lead.head.name}
+                size={32}
+                decorative
+              />
+              <span className='flex min-w-0 flex-col'>
+                <span className='flex min-w-0 items-center gap-1.5'>
+                  {name(lead.head)}
+                  {disabled(lead.head)}
+                </span>
+                <span className='truncate text-xs text-muted-foreground'>
+                  {lead.head.isMember
+                    ? (lead.head.jobTitle ?? '')
+                    : t('orgChart.overview.notMember')}
+                </span>
+              </span>
+            </span>
+          ) : (
+            <ToneChip tone='amber'>{t('orgChart.children.noHead')}</ToneChip>
+          )}
+        </dd>
+        <dt className='text-sm leading-8 text-muted-foreground'>
+          {t('orgChart.card.deputies')}
+        </dt>
+        <dd className='flex min-h-8 min-w-0 flex-col justify-center gap-1.5'>
+          {lead.deputies.length
+            ? some(lead.deputies)
+            : muted(t('orgChart.card.nobody'))}
+        </dd>
+        <dt className='text-sm leading-8 text-muted-foreground'>
+          {t('orgChart.overview.dispatch')}
+        </dt>
+        <dd className='flex min-h-8 min-w-0 flex-col justify-center gap-1.5'>
+          {leaders ? muted(t('orgChart.overview.leaders')) : null}
+          {some(lead.dispatchers)}
+          {!leaders && !lead.dispatchers.length
+            ? muted(t('orgChart.overview.nobodyDispatches'))
+            : null}
+        </dd>
+      </dl>
+    </Section>
   );
 }
 
-/** The bones of the tab while it loads: the figures line and the four blocks. */
+/** How work comes in: the mode, what it hands to, and the steps sending work here; "Đổi" opens the tab. */
+function Intake({
+  data,
+  canEdit,
+  onGo,
+}: {
+  readonly data: UnitOverviewData;
+  readonly canEdit: boolean;
+  readonly onGo: (go: OverviewGo) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { intake, steps } = data.lead;
+  const hint =
+    intake.mode === 'direct' && intake.assignee
+      ? intake.assignee.name
+      : intake.mode === 'auto' && intake.autoMode
+        ? t(`assignment.intake.autoModes.${intake.autoMode}.title`, {
+            defaultValue: '',
+          })
+        : '';
+  return (
+    <Section
+      title={t('orgChart.overview.intake')}
+      more={{
+        label: canEdit
+          ? t('orgChart.overview.changeIntake')
+          : t('orgChart.overview.see'),
+        onClick: () => onGo({ open: 'work' }),
+      }}
+      order='order-4'
+    >
+      <div className='flex flex-wrap items-center gap-2'>
+        <ToneChip tone={MODE_TONES[intake.mode] ?? 'blue'}>
+          {t(`assignment.intake.modes.${intake.mode}.title`)}
+        </ToneChip>
+        {hint ? (
+          <span className='text-xs text-muted-foreground'>{hint}</span>
+        ) : null}
+      </div>
+      <p className='text-xs text-muted-foreground'>
+        {steps
+          ? t('orgChart.overview.steps', { count: steps })
+          : t('orgChart.overview.noSteps')}
+      </p>
+    </Section>
+  );
+}
+
+/** The direct members of a unit with units below, as faces: who is in it at a glance, "Xem" for the list. */
+function DirectMembers({
+  count,
+  rows,
+  onGo,
+}: {
+  readonly count: number;
+  readonly rows: readonly MemberRow[] | undefined;
+  readonly onGo: (go: OverviewGo) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const label = t('orgChart.overview.stat.direct');
+  return (
+    <Section
+      title={label}
+      count={count}
+      more={
+        count
+          ? {
+              label: t('orgChart.overview.see'),
+              onClick: () => onGo({ open: 'members' }),
+            }
+          : undefined
+      }
+      order='order-6'
+      last
+    >
+      {!count ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('orgChart.card.nobody')}
+        </p>
+      ) : rows ? (
+        <AvatarStack
+          label={label}
+          size={32}
+          max={AVATARS_SHOWN}
+          people={rows}
+        />
+      ) : (
+        <Skeleton className='h-8 w-40 rounded-full' />
+      )}
+    </Section>
+  );
+}
+
+/** The bones of the tab while it loads: the figures strip and the two columns of sections. */
 function OverviewSkeleton(): ReactElement {
   return (
-    <div aria-busy='true' className='@container flex flex-col gap-3'>
-      <div className='grid grid-cols-3 gap-3'>
-        {[0, 1, 2].map((key) => (
-          <Skeleton key={key} className='h-16 w-full rounded-xl' />
+    <div aria-busy='true' className='@container flex flex-col gap-4'>
+      <div className='grid grid-cols-2 gap-3 border-b pb-4 @min-[680px]:grid-cols-4'>
+        {[0, 1, 2, 3].map((key) => (
+          <Skeleton key={key} className='h-12 w-full rounded-lg' />
         ))}
       </div>
-      <div className='grid grid-cols-1 gap-3 @min-[720px]:grid-cols-2'>
-        <div className='flex flex-col gap-3'>
-          <Skeleton className='h-48 w-full rounded-xl' />
-          <Skeleton className='h-40 w-full rounded-xl' />
+      <div className='grid grid-cols-1 gap-8 @min-[680px]:grid-cols-[minmax(0,1fr)_17rem]'>
+        <div className='flex flex-col gap-4'>
+          <Skeleton className='h-32 w-full rounded-lg' />
+          <Skeleton className='h-40 w-full rounded-lg' />
         </div>
-        <div className='flex flex-col gap-3'>
-          <Skeleton className='h-40 w-full rounded-xl' />
-          <Skeleton className='h-48 w-full rounded-xl' />
+        <div className='flex flex-col gap-4'>
+          <Skeleton className='h-32 w-full rounded-lg' />
+          <Skeleton className='h-20 w-full rounded-lg' />
         </div>
       </div>
     </div>

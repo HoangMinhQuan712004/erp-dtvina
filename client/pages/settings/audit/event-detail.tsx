@@ -205,7 +205,11 @@ function EventBody({ event }: { readonly event: AuditEvent }): ReactElement {
   const modules = useSettingsData<{ data: AuditModule[] }>('audit/modules');
   const changes = event.changes;
   const place = labels.place(event, modules.data?.data ?? []);
-  const listPath = location.pathname.replace(/\/[^/]+\/?$/u, '');
+  // Beside the trail the list is the page under the drawer; over another page (a unit's Nhật ký, `log/:eventId`)
+  // "Cùng phiên" and "Cùng đối tượng" lead to the trail itself.
+  const listPath = /\/audit\/events\/[^/]+\/?$/u.test(location.pathname)
+    ? location.pathname.replace(/\/[^/]+\/?$/u, '')
+    : '/settings/audit/events';
   const session = new URLSearchParams({ sessionId: event.sessionId ?? '' });
   const object = new URLSearchParams({
     objectType: event.objectType ?? '',

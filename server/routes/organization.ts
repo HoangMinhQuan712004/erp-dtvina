@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { assignmentServiceToken } from '../assignment/service.js';
 import {
   AUDIT_MAX_OBJECT_IDS,
+  AuditCursorError,
   auditServiceToken,
   type AuditEventRow,
 } from '../audit/service.js';
@@ -38,7 +39,12 @@ import {
   unitFlags,
   branchReach,
 } from '../organization/queries.js';
-import { recentLines } from '../organization/recent.js';
+import {
+  LOG_KINDS,
+  LOG_PEOPLE,
+  recentLines,
+  type LogKind,
+} from '../organization/recent.js';
 import {
   OrgError,
   organizationServiceToken,
@@ -418,14 +424,30 @@ const OverviewSchema = z.object({
       peopleCount: z.number(),
       fields: z.array(z.string()),
       count: z.number(),
+      unit: z
+        .object({ id: z.string(), title: z.string().nullable() })
+        .nullable(),
     }),
   ),
 });
+const LogLineSchema = OverviewSchema.shape.recent.element;
+const LogQuery = z
+  .object({
+    subtree: z.enum(['true', 'false']).optional(),
+    kind: z.enum(Object.keys(LOG_KINDS) as [LogKind, ...LogKind[]]).optional(),
+    actorId: z.string().min(1).max(64).optional(),
+    from: z.iso.datetime({ offset: true }).optional(),
+    to: z.iso.datetime({ offset: true }).optional(),
+    cursor: z.string().min(1).max(512).optional(),
+  })
+  .strict();
 const byName = new Intl.Collator('vi', { sensitivity: 'base' });
 /** Rows of "Thay đổi gần đây" on Tổng quan. */
-const RECENT_ROWS = 6;
+const RECENT_ROWS = 3;
 /** Trail rows read for them: consecutive rows of one change group into one line (`recentLines`). */
 const RECENT_READ = 30;
+/** Trail rows a page of a unit's Nhật ký reads. */
+const LOG_ROWS = 30;
 
 /**
  * Where a person went, for a row of `org.memberTransfer` or `org.memberTransferUndo` (the unit ids of
@@ -1511,7 +1533,7 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
         tags: ['Organization'],
         summary: "A branch's overview: numbers, what to fix, who leads it",
         description:
-          'Tổng quan in one call, over the unit and every unit below it in effect (all of them when the unit itself is off). `counts`: `people` in the branch each once, `direct` members, `secondary` of them (primary unit elsewhere), `units` below in effect, `depth`, `archived` units below turned off. `issues`: always in the order `noHead`, `empty` (nobody in it or below), `noDispatcher` (Điều phối with no enabled head, deputy or named dispatcher), `noReceiver` (a step sends work there and nobody enabled can take it, as routing decides), `archivedSteps` (a unit of the branch not in effect still receives a step), `disabledMembers` (people of the branch whose account is disabled), and for a top-level unit `noUnit` (enabled people in no unit); each with `count` (0 included) and three `samples` (`{id, title}` units in tree order, `{userId, name}` people by name). `lead`: head (member or not, job title), deputies, named dispatchers, intake and the steps sent to this unit. `children`: the first 12 direct sub-units (in effect, unless the unit is off) and `total`. `recent`: the last 6 changes from the `org.*` trail rows on the units of the branch or linking them; consecutive rows by one actor doing the same to one unit within a minute are one line with `count`, `people` names the first 3 of `peopleCount` people a line is about (added, removed, job title changed), `fields` what part of the unit changed (field names, `deputies`, `memberTitle`, `autoAssignees`), `move` where a move of members went. Requires `settings:org.units` read.',
+          'Tổng quan in one call, over the unit and every unit below it in effect (all of them when the unit itself is off). `counts`: `people` in the branch each once, `direct` members, `secondary` of them (primary unit elsewhere), `units` below in effect, `depth`, `archived` units below turned off. `issues`: always in the order `noHead`, `empty` (nobody in it or below), `noDispatcher` (Điều phối with no enabled head, deputy or named dispatcher), `noReceiver` (a step sends work there and nobody enabled can take it, as routing decides), `archivedSteps` (a unit of the branch not in effect still receives a step), `disabledMembers` (people of the branch whose account is disabled), and for a top-level unit `noUnit` (enabled people in no unit); each with `count` (0 included) and three `samples` (`{id, title}` units in tree order, `{userId, name}` people by name). `lead`: head (member or not, job title), deputies, named dispatchers, intake and the steps sent to this unit. `children`: the first 12 direct sub-units (in effect, unless the unit is off) and `total`. `recent`: the last 3 changes from the `org.*` trail rows on the units of the branch or linking them; consecutive rows by one actor doing the same to one unit within a minute are one line with `count`, `people` names the first 3 of `peopleCount` people a line is about (added, removed, job title changed), `fields` what part of the unit changed (field names, `deputies`, `memberTitle`, `autoAssignees`), `move` where a move of members went. Requires `settings:org.units` read.',
         operationId: 'getOrgUnitOverview',
         responses: {
           '200': dataResponse(OverviewSchema),
@@ -1545,6 +1567,83 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
         return context.json({
           data: { ...overview, recent: await recentChanges(branch, people) },
         });
+      },
+    );
+
+    router.get(
+      '/org/units/:unitId/log',
+      allowed('read'),
+      describeRoute({
+        tags: ['Organization'],
+        summary: "A unit's Nhật ký: every change to it, newest first",
+        description:
+          "The unit's own `org.*` trail rows and those linking it (a move of a person between units is on the person, linked to both), with `subtree=true` also those of every unit below it (at most the first 500 units of the branch; `meta.partial` says when it was cut). Only `org.*` rows: what Tổng quan's `recent` already shows a reader of the organisation, so `settings:org.units` read is enough and no audit permission is needed. Lines are shaped as `recent` (`people` naming up to 50, `fields`, `move`, `unit`, and consecutive rows of one change grouped into `count`, within the page). `kind` is one of `members`, `transfers`, `units`, `intake`; `actorId`, `from` and `to` narrow further. 30 lines a page from `cursor` (`meta.nextCursor`). Requires `settings:org.units` read.",
+        operationId: 'getOrgUnitLog',
+        responses: {
+          '200': dataResponse(z.array(LogLineSchema)),
+          '404': apiErrorResponse(404),
+          ...errors,
+        },
+      }),
+      apiValidator('param', UnitParams),
+      apiValidator('query', LogQuery),
+      async (context) => {
+        const { unitId } = context.req.valid('param');
+        const query = context.req.valid('query');
+        const snapshot = await organization().snapshot();
+        if (!snapshot.units.has(unitId))
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'UNIT_NOT_FOUND',
+            domain: 'organization',
+            message: `Unit ${unitId} not found.`,
+          });
+        if (!app.container.has(auditServiceToken))
+          return context.json({
+            data: [],
+            meta: { nextCursor: null, partial: false },
+          });
+        const branch =
+          query.subtree === 'true'
+            ? [unitId, ...descendantsOf(snapshot, unitId)]
+            : [unitId];
+        const people = await peopleIndex();
+        try {
+          const page = await app.container.resolve(auditServiceToken).list(
+            {
+              objectType: 'orgUnit',
+              objectIds: branch.slice(0, AUDIT_MAX_OBJECT_IDS),
+              includeLinked: true,
+              actionPrefix: 'org.',
+              ...(query.kind ? { actions: [...LOG_KINDS[query.kind]] } : {}),
+              ...(query.actorId ? { actorId: query.actorId } : {}),
+              ...(query.from ? { from: new Date(query.from) } : {}),
+              ...(query.to ? { to: new Date(query.to) } : {}),
+              ...(query.cursor ? { cursor: query.cursor } : {}),
+              limit: LOG_ROWS,
+            },
+            () => true,
+          );
+          return context.json({
+            data: recentLines(page.data, people, LOG_ROWS, LOG_PEOPLE),
+            meta: {
+              nextCursor: page.nextCursor,
+              partial: branch.length > AUDIT_MAX_OBJECT_IDS,
+            },
+          });
+        } catch (error) {
+          if (error instanceof AuditCursorError)
+            throw new ApiError({
+              status: 'INVALID_ARGUMENT',
+              reason: 'INVALID_CURSOR',
+              domain: 'organization',
+              message: error.message,
+              fieldViolations: [
+                { field: 'cursor', description: error.message },
+              ],
+            });
+          throw error;
+        }
       },
     );
 

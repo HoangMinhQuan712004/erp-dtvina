@@ -1,4 +1,4 @@
-# Organisation chart and the unit tabs Overview, Sub-units, Intake
+# Organisation chart and the unit tabs Overview, Sub-units, Intake, Log
 
 The design is [docs/design/organization-ui.md](../../docs/design/organization-ui.md), mục 5, 6, 7 and 10; the shared
 tree and its server rules are in [organization.md](organization.md). This file covers what session T-C2 built under
@@ -47,26 +47,53 @@ tabs) imports them only through `chart/index.ts` and `overview/index.ts`.
 
 ## Overview tab (`overview/unit-overview.tsx`)
 
-- One call: `GET /api/org/units/:unitId/overview`. `issues` always lists every issue, zeros included; the tab hides the
-  zeros. "No head" counts the unit itself, root included.
+- Laid out by components.md, owner's review rule 11 (mockup v3 in `storage/ui-workflow/fixes-1124/org-overview-v3/`):
+  a strip of figures, then a main column (Cần xử lý, the direct sub-units or for a unit with nothing below its
+  members, Thay đổi gần đây) and a 17rem side column (Người phụ trách, Nhận việc, Thành viên trực tiếp as faces),
+  sections divided by hairlines, every list line one `Line`. Below 680px of the tab's content one column: figures,
+  lead, issues, structure, intake, recent, people.
+- Two calls: `GET /api/org/units/:unitId/overview`, and `GET /api/org/units/:unitId/members?limit=8&offset=0` for the
+  member lines and faces (rows of another unit are dropped). `issues` always lists every issue, zeros included; the
+  tab hides the zeros. "No head" counts the unit itself, root included.
 - Where each issue line leads is `issueTarget` in `overview/model.ts`. A unit with nothing below opens Members filtered
   to the people in charge rather than an empty Sub-units tab.
 - `tone` is an optional prop; without it the bars use `unitToneOf(unitId)`. The page shell should pass
   `unitTone(tree, unit.id)` so the bars match the unit's block colour.
-- The trail link (`/settings/audit/events?module=organization`) shows only with `settings:audit.events` read.
-- The figures are three compact `StatTile`s in one row (components.md, owner's review rule 7): people in the branch,
-  direct members (hint: how many also belong elsewhere), units below (hint: levels deep, and archived ones when there
-  are some). A unit with nothing below has one tile, Thành viên.
+- Each heading's link opens a tab without filters through `onGo({ open })` (`members`, `children`, `work`, `log`); the
+  page clears the tabs' own keys with it. "Mở Nhật ký" opens the unit's Nhật ký tab, never the shared audit page.
+- The figures are plain numbers in one strip: people in the branch, direct members (how many also belong elsewhere),
+  units below (levels deep, and archived ones when there are some) and the steps sending work here; a unit with
+  nothing below shows Thành viên, Kiêm nhiệm and the steps.
 - Thay đổi gần đây (rules 2 and 3): an icon of the kind of change (`CHANGE_ICONS`), then "Thêm Bùi Thanh Sơn vào Tổ dự
   án", "Bỏ … khỏi …", "Sửa tên, trưởng: …", "Đổi cách nhận việc: …" (`ChangeWords`, keys `orgChart.overview.change.*`
   and `field.*`), clamped to two rows, then a muted "actor, 3 giờ trước" whose `<time title>` holds the exact time. A
   move of members or its Hoàn tác reads "Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án" from `recent[].move`, each unit a button
   that selects it (`MoveWords`), the undo led by a "Hoàn tác" badge. A field key with no `field.*` label is left out of
   "Sửa …"; a line with no names or fields falls back to "action: object".
+- `recent` holds at most three lines (`RECENT_ROWS`). The words are `ChangeWords` in `overview/change-words.tsx`, their
+  pieces (`CHANGE_ICONS`, `SLOT`, `fillSlots`) in `overview/change-slots.ts`, both shared with the Log tab.
 - `recent` comes from `recentLines` (`server/organization/recent.ts`): it reads 30 trail rows, names the people a row
   is about (`people`, first three of `peopleCount`), lists the changed `fields`, and makes the same change by one actor
   on one unit within a minute (or one request) one line with `count`, except moves. Test it without a database in
   `tests/server/org-recent-lines.test.ts`.
+
+## Log tab (`overview/unit-log.tsx`)
+
+- The unit's Nhật ký (components.md, "A record's change log is its own Nhật ký tab"), last of the tabs, for every
+  reader of Tổ chức (owner decision B). `GET /api/org/units/:unitId/log` (organization.md) pages 30 lines by cursor;
+  the next page loads when the full-width "Tải thêm" scrolls into view.
+- One toolbar row: Khoảng thời gian, Loại (`all`, `members`, `transfers`, `units`, `intake`; `LOG_KINDS` in
+  `overview/model.ts` mirrors the server's), Người làm, and for a unit with units below the "Gồm các cấp dưới" switch,
+  on by default; Người làm and the switch wrap together, so the switch never sits alone on a line. The address keys
+  are `LOG_PARAMS` (`from`, `to`, `logKind`, `logActor`, `logActorName`, `logOwn=1` for the unit alone); selecting
+  another unit clears them.
+- Table from md (Thời gian, Người làm, Loại, Thay đổi, and Đơn vị while the branch is shown), cards on a phone. The
+  change words leave the unit out (`withUnit={false}`); a line about more than three people opens in place to name up
+  to 50.
+- With `settings:audit.events` read the time is a link to `log/:eventId` and a click on the line follows it: the
+  audit trail's "Chi tiết thao tác" drawer, a child route of the page (`settingsOrganizationAuditEvent`, its own
+  `authz` on the audit grant), whose "Cùng phiên" and "Cùng đối tượng" lead to the trail. Without the grant the lines
+  are text. Buttons inside a line (a unit) never open it.
 
 ## Intake tab (`unit-intake.tsx`)
 
@@ -86,7 +113,8 @@ All copy is in `client/locales/org-chart/{en-US,zh-CN,vi-VN}.ts`, spread into th
 ## Checking it
 
 - Client tests: `org-chart-layout.test.ts`, `org-chart.test.tsx`, `org-children.test.tsx`, `org-overview.test.tsx`,
-  and `assignment-ui.test.tsx` for the intake tab.
+  `org-unit-log.test.tsx`, and `assignment-ui.test.tsx` for the intake tab. Server: `organization-log.test.ts` (who may
+  read a unit's log and what it never returns) and `org-recent-lines.test.ts`.
 - Browser fixture: `tests/fixtures/org-chart.html` (signed in, under the dev server) mounts the real shell plus
   `/fixture/org-chart`. `?data=big` (default) answers the unit list, overview, intake and steps in the browser with the
   generated 436-unit tree from `tests/fixtures/org-chart-units.ts`; `?data=real` reads the server. `tab=overview`,

@@ -53,6 +53,20 @@ const organizationRoutes: AppClientRouteContribution = defineAppRoutes([
         presentation: { kind: 'dialog', title: 'org.form.editTitle' },
         componentLoader: () => import('./unit-edit.js'),
       },
+      // A line of a unit's Nhật ký tab opens the audit trail's "Chi tiết thao tác" drawer over this page (overlay.md,
+      // "The same drawer over another page"), with the same module. It reads `GET /api/audit/events/:id`, so it needs
+      // the audit trail's grant on top of this page's; without it a line is plain text (`unit-log.tsx`).
+      {
+        name: 'settingsOrganizationAuditEvent',
+        path: 'log/:eventId',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'audit.events' },
+          action: 'read',
+        },
+        presentation: { kind: 'drawer', title: 'audit.detail.title' },
+        componentLoader: () => import('../audit/event-detail.js'),
+      },
       // A unit opened from the table was a drawer here (docs/design/drawer.md, 2026-11-22). The table went with the
       // page redo (organization-ui.md, T-C1), so the address now opens the page at that unit (`?u=`); the route id and
       // its child stay because stored page grants and old links name them, and `units/:unitId/edit` still opens the
