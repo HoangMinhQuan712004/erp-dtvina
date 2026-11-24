@@ -17,7 +17,8 @@ import type { OverviewChange } from '../../client/pages/settings/organization/ov
 import enUS from '../../client/locales/en-US.js';
 
 /**
- * A unit's Nhật ký tab (components.md, "A record's change log is its own Nhật ký tab"): one toolbar row, the branch by
+ * A unit's Nhật ký tab (components.md, "A record's change log is its own Nhật ký tab"): one toolbar row (the shared
+ * folding filter bar), the branch by
  * default for a unit with units below, kind chips and short change words, pages by cursor, and a line that opens the
  * shared "Chi tiết thao tác" drawer only for a viewer who may read the audit trail.
  */
@@ -98,7 +99,7 @@ async function render(
       fetch: answerApi((call) => {
         calls.push(call);
         if (call.path === 'org/units/sales/log')
-          return call.query.cursor
+          return call.query?.cursor
             ? {
                 data: [line('b1', 'org.intake')],
                 meta: { nextCursor: null, partial: false },
@@ -164,24 +165,78 @@ describe('UnitLog', () => {
     ]);
   });
 
-  it('keeps every filter in one toolbar row and the switch beside Done by', async () => {
+  it('keeps one toolbar row: the time, "Filter" counting Kind and Done by, and the switch beside them', async () => {
     const user = userEvent.setup();
-    const { go } = await render();
-    const toolbar = document.querySelector('[data-slot=tab-toolbar]')!;
-    const subtree = within(toolbar as HTMLElement).getByRole('switch', {
+    const { go } = await render({
+      params: 'logKind=members&logActor=u5&logActorName=Son',
+    });
+    const toolbar = document.querySelector<HTMLElement>(
+      '[data-slot=tab-toolbar]',
+    )!;
+    // The switch stands on the line while it fits (the default without layout).
+    const subtree = within(toolbar).getByRole('switch', {
       name: 'Include units below',
     });
-    // The switch wraps with Done by, never on a line of its own.
-    // The label's wrapper holds the switch; the group around it holds Done by.
-    const group = within(toolbar as HTMLElement).getByText(
-      'Include units below',
-    ).parentElement?.parentElement;
-    expect(group?.textContent).toContain('Done by');
-    expect(group?.textContent).not.toContain('Moves');
     await user.click(subtree);
     expect(go).toHaveBeenLastCalledWith({ logOwn: '1' });
-    await user.click(screen.getByRole('button', { name: 'Moves' }));
+    // The folded filters: "Filter" counts the two on, and the panel names them.
+    await user.click(
+      within(toolbar).getByRole('button', { name: 'Filter, 2 on' }),
+    );
+    const panel = await screen.findByRole('dialog', { name: 'Filters' });
+    expect(
+      within(panel).getByRole('group', { name: 'Kind' }),
+    ).toBeInTheDocument();
+    expect(
+      within(panel).getByRole('combobox', { name: 'Done by' }),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByRole('switch')).toBeNull();
+    await user.click(within(panel).getByRole('button', { name: 'Moves' }));
     expect(go).toHaveBeenLastCalledWith({ logKind: 'transfers' });
+    await user.click(
+      within(panel).getByRole('button', { name: 'Clear filters' }),
+    );
+    expect(go).toHaveBeenLastCalledWith({
+      logKind: null,
+      logActor: null,
+      logActorName: null,
+    });
+  });
+
+  it('moves the switch into the panel when the bar is too narrow for it, and counts it there while off', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    const width = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockReturnValue(358);
+    try {
+      const { go } = await render({ params: 'logOwn=1' });
+      const toolbar = document.querySelector<HTMLElement>(
+        '[data-slot=tab-toolbar]',
+      )!;
+      expect(within(toolbar).queryByRole('switch')).toBeNull();
+      await user.click(
+        within(toolbar).getByRole('button', { name: 'Filter, 1 on' }),
+      );
+      const panel = await screen.findByRole('dialog', { name: 'Filters' });
+      const subtree = within(panel).getByRole('switch', {
+        name: 'Include units below',
+      });
+      expect(subtree.getAttribute('aria-checked')).toBe('false');
+      await user.click(
+        within(panel).getByRole('button', { name: 'Clear filters' }),
+      );
+      expect(go).toHaveBeenCalledWith({ logOwn: null });
+    } finally {
+      width.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('reads the unit alone without the switch when nothing is below it, and with the filters of the address', async () => {

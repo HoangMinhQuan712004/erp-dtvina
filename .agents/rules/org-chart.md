@@ -84,9 +84,11 @@ tabs) imports them only through `chart/index.ts` and `overview/index.ts`.
 - The unit's Nhật ký (components.md, "A record's change log is its own Nhật ký tab"), last of the tabs, for every
   reader of Tổ chức (owner decision B). `GET /api/org/units/:unitId/log` (organization.md) pages 30 lines by cursor;
   the next page loads when the full-width "Tải thêm" scrolls into view.
-- One toolbar row: Khoảng thời gian, Loại (`all`, `members`, `transfers`, `units`, `intake`; `LOG_KINDS` in
-  `overview/model.ts` mirrors the server's), Người làm, and for a unit with units below the "Gồm các cấp dưới" switch,
-  on by default; Người làm and the switch wrap together, so the switch never sits alone on a line. The address keys
+- One toolbar row, the shared `FoldingFilterBar` (components.md, review rule 2): Khoảng thời gian, Loại (`all`,
+  `members`, `transfers`, `units`, `intake`; `LOG_KINDS` in `overview/model.ts` mirrors the server's), Người làm, and
+  for a unit with units below the "Gồm các cấp dưới" switch, on by default. Below 50rem of bar (66rem with the switch)
+  Loại and Người làm fold behind "Lọc"; the switch stays beside it while the line has 32rem and otherwise goes into
+  the sheet or popover, so at 390 the first line sits right under one filter row. The address keys
   are `LOG_PARAMS` (`from`, `to`, `logKind`, `logActor`, `logActorName`, `logOwn=1` for the unit alone); selecting
   another unit clears them.
 - Table from md (Thời gian, Người làm, Loại, Thay đổi, and Đơn vị while the branch is shown), cards on a phone. The

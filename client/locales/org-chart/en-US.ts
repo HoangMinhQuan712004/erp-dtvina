@@ -225,7 +225,6 @@ const orgChart = {
     actor: 'Done by',
     clearActor: 'Clear Done by',
     subtree: 'Include units below',
-    clear: 'Clear filters',
     time: 'Time',
     change: 'Change',
     unit: 'Unit',

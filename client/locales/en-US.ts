@@ -52,6 +52,14 @@ const enUS = {
     read: 'Read',
     openInbox: 'Open the inbox',
   },
+  // The folding filter bar of every Nhật ký tab (client/components/list-detail/filter-bar.tsx).
+  filterBar: {
+    filter: 'Filter',
+    filterOn: 'Filter, {{count}} on',
+    filters: 'Filters',
+    done: 'Done',
+    clear: 'Clear filters',
+  },
   // Application change (UI redesign 2026-11-21): the day field `#components/date-picker`.
   // The range and day pickers of the advanced filter (client/components/date-range-panel.tsx).
   dateRange: {

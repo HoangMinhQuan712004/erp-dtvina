@@ -53,6 +53,14 @@ const viVN: AppResource = {
     read: 'Đã đọc',
     openInbox: 'Mở hộp thư',
   },
+  // The folding filter bar of every Nhật ký tab (client/components/list-detail/filter-bar.tsx).
+  filterBar: {
+    filter: 'Lọc',
+    filterOn: 'Lọc, {{count}} bộ lọc đang bật',
+    filters: 'Bộ lọc',
+    done: 'Xong',
+    clear: 'Xoá bộ lọc',
+  },
   // Application change (UI redesign 2026-11-21): the day field `#components/date-picker`.
   // The range and day pickers of the advanced filter (client/components/date-range-panel.tsx).
   dateRange: {

@@ -43,6 +43,14 @@ const zhCN: AppResource = {
     read: '已读',
     openInbox: '打开收件箱',
   },
+  // The folding filter bar of every Nhật ký tab (client/components/list-detail/filter-bar.tsx).
+  filterBar: {
+    filter: '筛选',
+    filterOn: '筛选，已启用 {{count}} 个',
+    filters: '筛选',
+    done: '完成',
+    clear: '清除筛选',
+  },
   // Application change (UI redesign 2026-11-21): the day field `#components/date-picker`.
   // The range and day pickers of the advanced filter (client/components/date-range-panel.tsx).
   dateRange: {

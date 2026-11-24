@@ -224,7 +224,6 @@ const orgChart = {
     actor: '操作人',
     clearActor: '清除操作人',
     subtree: '包含下级',
-    clear: '清除筛选',
     time: '时间',
     change: '变更',
     unit: '单位',

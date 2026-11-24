@@ -225,7 +225,6 @@ const orgChart = {
     actor: 'Người làm',
     clearActor: 'Bỏ chọn Người làm',
     subtree: 'Gồm các cấp dưới',
-    clear: 'Bỏ lọc',
     time: 'Thời gian',
     change: 'Thay đổi',
     unit: 'Đơn vị',

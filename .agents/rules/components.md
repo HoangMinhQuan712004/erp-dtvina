@@ -290,7 +290,7 @@ unit, a role, a user, a document, a catalog record, and anything added later.
   bulk operation drawn as one row (`TrailList` and `groupTrail`, see rule 2 of the review below).
 - The tab drops what the screen already names: a role's Nhật ký does not repeat the role, a person's does not repeat
   the person, a unit's does not repeat the unit. Its filter bar folds to one "Lọc" button with a count when the toolbar
-  is narrow (rule 2 below: `HistoryToolbar`, bottom sheet on a phone, popover elsewhere).
+  is narrow (rule 2 below: `FoldingFilterBar`, bottom sheet on a phone, popover elsewhere).
 - No other tab carries the log. An Overview may show at most three of the latest changes, with a link that opens the
   Nhật ký tab. It never shows a growing list, and never a link to the global audit page in place of the tab.
 - The tab follows the audit permission the record already has. A person who cannot read the record's audit does not
@@ -360,16 +360,20 @@ names.
    in `trail.tsx`); a unit's Nhật ký drops the unit the same way. A line that names another object (a group the person
    belongs to) keeps it.
    The log's filters never push its first row down. On a phone the time, four Loại buttons and Người làm took about
-   200px above the first row. `HistoryToolbar` (`client/pages/settings/permissions/log-tab.tsx`, shared by Vai trò ›
-   Nhật ký, Nhật ký chung and the profile's Nhật ký) keeps every filter on one line only while its own width allows it:
+   200px above the first row. `FoldingFilterBar` (`#components/list-detail`, `filter-bar.tsx`; used by `HistoryToolbar`
+   in `client/pages/settings/permissions/log-tab.tsx` for Vai trò › Nhật ký, Nhật ký chung and the profile's Nhật ký,
+   and by a unit's Nhật ký) keeps every filter on one line only while its own width allows it:
    `TabToolbar` is a container (`@container/log`), the inline filters show from `@min-[50rem]/log` (`@min-[66rem]/log`
    with Vai trò). Narrower, the time range stays and the rest fold into one outline "Lọc" button that counts the
    filters on (a filled count chip, the button tinted, `aria-label` "Lọc, 2 bộ lọc đang bật"). On a phone
    (`PHONE_QUERY`) it opens a bottom `Sheet` (`max-h-[85dvh]`, safe-area padding), elsewhere a `Popover`. The folded
    filters stand labelled one under another, with "Xoá bộ lọc" and "Xong" at the foot. The panel mounts only while
    open, so the inline and folded controls never both exist for a screen reader or a test. A container query, not a
-   viewport one, folds a narrow drawer or pane on a wide screen too. Another log toolbar (a unit's Nhật ký) reuses
-   `HistoryToolbar` or copies this split.
+   viewport one, folds a narrow drawer or pane on a wide screen too. One control may ride beside "Lọc" (`extra`, a
+   unit's "Gồm các cấp dưới"): it stays on the line while the line is at least 32rem wide, measured with a
+   `ResizeObserver` because the panel sits in a portal outside the container, and below that it moves into the panel,
+   where it counts as a filter while off its default and "Xoá bộ lọc" resets it. Every later log toolbar uses
+   `FoldingFilterBar`; none builds its own fold (round of 2026-11-24, a unit's Nhật ký took three rows at 390).
 3. **Activity lines are short.** Lead with the object and the change ("Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án"); the actor
    and the time go on a muted second line, the time relative or with its date, never a bare hh:mm:ss. Clamp a line to
    two rows, and never let a card overflow its column.

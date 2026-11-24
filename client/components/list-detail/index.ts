@@ -5,6 +5,11 @@
 export { DetailDrawer } from './detail-drawer.js';
 export { DetailHeader, DetailTabs } from './detail-header.js';
 export {
+  FoldingFilterBar,
+  type FoldingFilter,
+  type FoldingFilterExtra,
+} from './filter-bar.js';
+export {
   PHONE_QUERY,
   TWO_PANES_QUERY,
   useListDetail,

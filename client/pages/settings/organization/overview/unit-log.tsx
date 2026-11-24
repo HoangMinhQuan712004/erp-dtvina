@@ -17,14 +17,13 @@ import { usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
 import {
   EmptyLine,
+  FoldingFilterBar,
   SegmentedFilter,
   TabBody,
-  TabToolbar,
 } from '#components/list-detail';
 import { PendingButton } from '#components/pending-button';
 import type { Tone } from '#components/tone';
 import { ToneChip } from '#components/tone-chip';
-import { Button } from '#components/ui/button';
 import { Label } from '#components/ui/label';
 import { Switch } from '#components/ui/switch';
 import {
@@ -87,8 +86,9 @@ export interface UnitLogProps {
 /**
  * A unit's Nhật ký tab (components.md, "A record's change log is its own Nhật ký tab"; org-chart.md, "Nhật ký"): every
  * organisation change to the unit, and with "Gồm các cấp dưới" (on by default for a unit with units below) to those
- * below it, newest first, from `GET /api/org/units/:unitId/log`, 30 lines a page by cursor. One toolbar row: time,
- * Loại, Người làm and the switch, the last two wrapping together. A line opens the shared "Chi tiết thao tác" drawer
+ * below it, newest first, from `GET /api/org/units/:unitId/log`, 30 lines a page by cursor. One toolbar row, the
+ * shared `FoldingFilterBar`: the time, and Loại and Người làm folded behind "Lọc" while the bar is narrow, with the
+ * switch beside them while it fits and in the panel otherwise. A line opens the shared "Chi tiết thao tác" drawer
  * over the page (`log/:eventId`) for a viewer who may read the audit trail; for anyone else it is plain text, and a
  * line about many people still opens in place to name them all. The filters live in the address.
  */
@@ -313,87 +313,105 @@ export function UnitLog({
     );
   };
 
-  const subtreeId = `org-log-subtree-${unitId}`;
+  const kindFilter = (
+    <SegmentedFilter
+      label={t('orgChart.log.kind')}
+      value={kind ?? 'all'}
+      options={[
+        { value: 'all', label: t('orgChart.log.all') },
+        ...LOG_KIND_KEYS.map((value) => ({
+          value,
+          label: t(`orgChart.log.kinds.${value}`),
+        })),
+      ]}
+      onChange={(next) => go({ logKind: next === 'all' ? null : next })}
+    />
+  );
+  const actorFilter = (
+    <UserPicker
+      label={t('orgChart.log.actor')}
+      placeholder={t('orgChart.log.actor')}
+      clearLabel={t('orgChart.log.clearActor')}
+      value={
+        actor ? [{ id: actor, name: params.get('logActorName') ?? actor }] : []
+      }
+      onChange={(picked) => {
+        const person = picked[0];
+        go({
+          logActor: person?.id ?? null,
+          logActorName: person?.name ?? null,
+        });
+      }}
+    />
+  );
+  // "Gồm các cấp dưới" stays on the line beside the time and "Lọc" while it fits, and otherwise moves into the panel.
+  const subtreeSwitch = (id: string) => (
+    <span className='flex shrink-0 items-center gap-2'>
+      <Switch
+        id={id}
+        checked={subtree}
+        onCheckedChange={(checked) => go({ logOwn: checked ? null : '1' })}
+      />
+      <Label htmlFor={id} className='font-normal whitespace-nowrap'>
+        {t('orgChart.log.subtree')}
+      </Label>
+    </span>
+  );
   const toolbar = (
-    <TabToolbar>
-      <DateRangeField
-        className='w-full sm:w-48'
-        label={t('orgChart.log.range')}
-        from={from}
-        to={to}
-        presets={presets}
-        onChange={(start, end) => go({ from: start || null, to: end || null })}
-      />
-      <SegmentedFilter
-        label={t('orgChart.log.kind')}
-        value={kind ?? 'all'}
-        options={[
-          { value: 'all', label: t('orgChart.log.all') },
-          ...LOG_KIND_KEYS.map((value) => ({
-            value,
-            label: t(`orgChart.log.kinds.${value}`),
-          })),
-        ]}
-        onChange={(next) => go({ logKind: next === 'all' ? null : next })}
-      />
-      {/* Người làm and the switch are one group that wraps as a whole and never inside, so the switch never hangs
-          alone on a line of its own; on a phone the picker gives up its width to keep the switch beside it. */}
-      <span className='flex max-w-full items-center gap-x-4 max-sm:w-full'>
-        <span className='min-w-0 max-sm:flex-1 sm:w-48'>
-          <UserPicker
-            label={t('orgChart.log.actor')}
-            placeholder={t('orgChart.log.actor')}
-            clearLabel={t('orgChart.log.clearActor')}
-            value={
-              actor
-                ? [{ id: actor, name: params.get('logActorName') ?? actor }]
-                : []
-            }
-            onChange={(picked) => {
-              const person = picked[0];
-              go({
-                logActor: person?.id ?? null,
-                logActorName: person?.name ?? null,
-              });
-            }}
-          />
-        </span>
-        {hasSubUnits ? (
-          <span className='flex shrink-0 items-center gap-2'>
-            <Switch
-              id={subtreeId}
-              checked={subtree}
-              onCheckedChange={(checked) =>
-                go({ logOwn: checked ? null : '1' })
-              }
-            />
-            <Label
-              htmlFor={subtreeId}
-              className='font-normal whitespace-nowrap'
-            >
-              {t('orgChart.log.subtree')}
-            </Label>
-          </span>
-        ) : null}
-      </span>
-      {filtered ? (
-        <Button
-          variant='ghost'
-          onClick={() =>
-            go(
-              Object.fromEntries(
-                LOG_PARAMS.filter((key) => key !== 'logOwn').map((key) => [
-                  key,
-                  null,
-                ]),
-              ),
-            )
+    <FoldingFilterBar
+      unfoldAt={hasSubUnits ? 'lg' : 'md'}
+      range={
+        <DateRangeField
+          className='min-w-0 flex-1 sm:w-56 sm:flex-none'
+          label={t('orgChart.log.range')}
+          from={from}
+          to={to}
+          presets={presets}
+          onChange={(start, end) =>
+            go({ from: start || null, to: end || null })
           }
-        >
-          {t('orgChart.log.clear')}
-        </Button>
-      ) : null}
-    </TabToolbar>
+        />
+      }
+      filters={[
+        {
+          key: 'kind',
+          label: t('orgChart.log.kind'),
+          inline: kindFilter,
+          panel: kindFilter,
+        },
+        {
+          key: 'actor',
+          label: t('orgChart.log.actor'),
+          inline: <div className='w-48'>{actorFilter}</div>,
+          panel: actorFilter,
+        },
+      ]}
+      active={[kind, actor].filter(Boolean).length}
+      filtered={filtered}
+      onClearFolded={() =>
+        go({ logKind: null, logActor: null, logActorName: null })
+      }
+      onClear={() =>
+        go(
+          Object.fromEntries(
+            LOG_PARAMS.filter((key) => key !== 'logOwn').map((key) => [
+              key,
+              null,
+            ]),
+          ),
+        )
+      }
+      extra={
+        hasSubUnits
+          ? {
+              inline: subtreeSwitch(`org-log-subtree-${unitId}`),
+              panel: subtreeSwitch(`org-log-subtree-panel-${unitId}`),
+              active: !subtree,
+              reset: () => go({ logOwn: null }),
+            }
+          : undefined
+      }
+    />
   );
 
   let body: ReactNode;

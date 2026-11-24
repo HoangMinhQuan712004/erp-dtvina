@@ -916,11 +916,11 @@ it('opens Lịch sử chung from the foot of the list and filters it by kind', a
   ).toBeGreaterThan(1);
   // A narrow toolbar folds Loại, Người làm and Vai trò behind one "Filter" button that counts the filters on.
   const filter = screen.getByRole('button', {
-    name: words.trail.filterOn.replace('{{count}}', '1'),
+    name: enUS.filterBar.filterOn.replace('{{count}}', '1'),
   });
   await user.click(filter);
   const panel = await screen.findByRole('dialog', {
-    name: words.trail.filters,
+    name: enUS.filterBar.filters,
   });
   expect(
     within(panel).getByRole('group', { name: words.history.kind }),
@@ -934,13 +934,15 @@ it('opens Lịch sử chung from the foot of the list and filters it by kind', a
   await user.click(
     within(panel).getByRole('button', { name: words.trail.clear }),
   );
-  await waitFor(() => expect(filter).toHaveAccessibleName(words.trail.filter));
+  await waitFor(() =>
+    expect(filter).toHaveAccessibleName(enUS.filterBar.filter),
+  );
   await user.click(
-    within(panel).getByRole('button', { name: words.trail.done }),
+    within(panel).getByRole('button', { name: enUS.filterBar.done }),
   );
   await waitFor(() =>
     expect(
-      screen.queryByRole('dialog', { name: words.trail.filters }),
+      screen.queryByRole('dialog', { name: enUS.filterBar.filters }),
     ).not.toBeInTheDocument(),
   );
 });

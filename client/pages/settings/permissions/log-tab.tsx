@@ -1,9 +1,8 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { History, ListFilter } from 'lucide-react';
-import { useCallback, useState, type ReactElement } from 'react';
+import { History } from 'lucide-react';
+import { useCallback, type ReactElement } from 'react';
 import { useLocation, type To } from 'react-router';
-import { cn } from 'cn';
 
 import { usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
@@ -11,25 +10,10 @@ import { IconTile } from '#components/icon-tile';
 import {
   DetailHeader,
   DetailPane,
-  PHONE_QUERY,
+  FoldingFilterBar,
   SegmentedFilter,
   TabBody,
-  TabToolbar,
-  useMediaQuery,
 } from '#components/list-detail';
-import { Button } from '#components/ui/button';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '#components/ui/popover';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '#components/ui/sheet';
 import {
   Select,
   SelectContent,
@@ -59,7 +43,8 @@ const kindOf = (params: URLSearchParams): HistoryKind | undefined =>
  * shared link keeps it. While the toolbar is wide enough for them all on one line they stand in it; narrower (a phone, a
  * tablet, a drawer), the time stays and the rest go behind one "Lọc" button with the number of filters on, opening a
  * bottom sheet on a phone and a popover elsewhere (components.md rule 2: the log's first row is never pushed down by
- * its filters). The widths are the toolbar's own, by container query, so a narrow pane on a wide screen folds too.
+ * its filters). The widths are the toolbar's own, by container query, so a narrow pane on a wide screen folds too. The
+ * bar itself is the shared `FoldingFilterBar`, which a unit's Nhật ký uses as well.
  */
 export function HistoryToolbar({
   params,
@@ -73,8 +58,6 @@ export function HistoryToolbar({
   const { t } = useTranslation();
   const title = useTitle();
   const roles = useRoles();
-  const phone = useMediaQuery(PHONE_QUERY);
-  const [open, setOpen] = useState(false);
   const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
@@ -151,75 +134,10 @@ export function HistoryToolbar({
       </SelectContent>
     </Select>
   );
-  // The folded filters, one under another with their names; the panel's own buttons clear them or close it.
-  const panel = (
-    <div className='flex flex-col gap-4'>
-      <div className='flex flex-col gap-1.5'>
-        <span className='text-sm font-medium'>
-          {t('permissionAdmin.history.kind')}
-        </span>
-        {kindFilter}
-      </div>
-      <div className='flex flex-col gap-1.5'>
-        <span className='text-sm font-medium'>
-          {t('permissionAdmin.trail.filterActor')}
-        </span>
-        {actorFilter}
-      </div>
-      {withRole ? (
-        <div className='flex flex-col gap-1.5'>
-          <span className='text-sm font-medium'>
-            {t('permissionAdmin.trail.filterRole')}
-          </span>
-          {roleFilter('w-full')}
-        </div>
-      ) : null}
-      <div className='flex justify-end gap-2'>
-        {folded ? (
-          <Button
-            variant='ghost'
-            onClick={() =>
-              safeGo({
-                logKind: undefined,
-                logActor: undefined,
-                logActorName: undefined,
-                ...(withRole ? { logRole: undefined } : {}),
-              })
-            }
-          >
-            {t('permissionAdmin.trail.clear')}
-          </Button>
-        ) : null}
-        <Button onClick={() => setOpen(false)}>
-          {t('permissionAdmin.trail.done')}
-        </Button>
-      </div>
-    </div>
-  );
-  const filterLabel = folded
-    ? t('permissionAdmin.trail.filterOn', { count: folded })
-    : t('permissionAdmin.trail.filter');
-  const filterButton = (
-    <Button
-      variant='outline'
-      aria-label={filterLabel}
-      className={cn(folded && 'border-primary/40 text-primary')}
-    />
-  );
-  const filterContent = (
-    <>
-      <ListFilter aria-hidden />
-      {t('permissionAdmin.trail.filter')}
-      {folded ? (
-        <span className='rounded-sm bg-primary px-1.5 text-xs leading-5 text-primary-foreground tabular-nums'>
-          {folded}
-        </span>
-      ) : null}
-    </>
-  );
   return (
-    <TabToolbar className='@container/log'>
-      <div className='flex w-full flex-wrap items-center gap-2'>
+    <FoldingFilterBar
+      unfoldAt={withRole ? 'lg' : 'md'}
+      range={
         <DateRangeField
           className='min-w-0 flex-1 sm:w-56 sm:flex-none'
           label={t('permissionAdmin.trail.range')}
@@ -230,58 +148,43 @@ export function HistoryToolbar({
             safeGo({ from: start || undefined, to: end || undefined })
           }
         />
-        {/* Wide enough: every filter on the line. */}
-        <div
-          className={cn(
-            'hidden items-center gap-2',
-            withRole ? '@min-[66rem]/log:flex' : '@min-[50rem]/log:flex',
-          )}
-        >
-          {kindFilter}
-          <div className='w-48'>{actorFilter}</div>
-          {withRole ? roleFilter('w-48') : null}
-        </div>
-        {/* Narrower: "Lọc" with the number on, the panel only while open. */}
-        <div
-          className={
-            withRole ? '@min-[66rem]/log:hidden' : '@min-[50rem]/log:hidden'
-          }
-        >
-          {phone ? (
-            <Sheet open={open} onOpenChange={setOpen}>
-              <SheetTrigger render={filterButton}>{filterContent}</SheetTrigger>
-              <SheetContent
-                side='bottom'
-                className='max-h-[85dvh] gap-0 overflow-y-auto rounded-t-xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))]'
-              >
-                <SheetHeader className='p-0 pb-4'>
-                  <SheetTitle>{t('permissionAdmin.trail.filters')}</SheetTitle>
-                </SheetHeader>
-                {open ? panel : null}
-              </SheetContent>
-            </Sheet>
-          ) : (
-            <Popover open={open} onOpenChange={setOpen}>
-              <PopoverTrigger render={filterButton}>
-                {filterContent}
-              </PopoverTrigger>
-              <PopoverContent
-                align='start'
-                aria-label={t('permissionAdmin.trail.filters')}
-                className='w-[min(26rem,calc(100vw-2rem))]'
-              >
-                {open ? panel : null}
-              </PopoverContent>
-            </Popover>
-          )}
-        </div>
-        {filtered ? (
-          <Button variant='ghost' onClick={clear}>
-            {t('permissionAdmin.trail.clear')}
-          </Button>
-        ) : null}
-      </div>
-    </TabToolbar>
+      }
+      filters={[
+        {
+          key: 'kind',
+          label: t('permissionAdmin.history.kind'),
+          inline: kindFilter,
+          panel: kindFilter,
+        },
+        {
+          key: 'actor',
+          label: t('permissionAdmin.trail.filterActor'),
+          inline: <div className='w-48'>{actorFilter}</div>,
+          panel: actorFilter,
+        },
+        ...(withRole
+          ? [
+              {
+                key: 'role',
+                label: t('permissionAdmin.trail.filterRole'),
+                inline: roleFilter('w-48'),
+                panel: roleFilter('w-full'),
+              },
+            ]
+          : []),
+      ]}
+      active={folded}
+      filtered={filtered}
+      onClearFolded={() =>
+        safeGo({
+          logKind: undefined,
+          logActor: undefined,
+          logActorName: undefined,
+          ...(withRole ? { logRole: undefined } : {}),
+        })
+      }
+      onClear={clear}
+    />
   );
 }
 
