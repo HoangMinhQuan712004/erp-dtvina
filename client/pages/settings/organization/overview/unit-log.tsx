@@ -317,7 +317,7 @@ export function UnitLog({
   const toolbar = (
     <TabToolbar>
       <DateRangeField
-        className='w-full sm:w-56'
+        className='w-full sm:w-48'
         label={t('orgChart.log.range')}
         from={from}
         to={to}
@@ -336,9 +336,10 @@ export function UnitLog({
         ]}
         onChange={(next) => go({ logKind: next === 'all' ? null : next })}
       />
-      {/* Người làm and the switch wrap as one group, so the switch never hangs alone on a line of its own. */}
-      <span className='flex max-w-full flex-wrap items-center gap-x-4 gap-y-2'>
-        <span className='w-full sm:w-48'>
+      {/* Người làm and the switch are one group that wraps as a whole and never inside, so the switch never hangs
+          alone on a line of its own; on a phone the picker gives up its width to keep the switch beside it. */}
+      <span className='flex max-w-full items-center gap-x-4 max-sm:w-full'>
+        <span className='min-w-0 max-sm:flex-1 sm:w-48'>
           <UserPicker
             label={t('orgChart.log.actor')}
             placeholder={t('orgChart.log.actor')}
@@ -358,7 +359,7 @@ export function UnitLog({
           />
         </span>
         {hasSubUnits ? (
-          <span className='flex items-center gap-2'>
+          <span className='flex shrink-0 items-center gap-2'>
             <Switch
               id={subtreeId}
               checked={subtree}
@@ -374,24 +375,24 @@ export function UnitLog({
             </Label>
           </span>
         ) : null}
-        {filtered ? (
-          <Button
-            variant='ghost'
-            onClick={() =>
-              go(
-                Object.fromEntries(
-                  LOG_PARAMS.filter((key) => key !== 'logOwn').map((key) => [
-                    key,
-                    null,
-                  ]),
-                ),
-              )
-            }
-          >
-            {t('orgChart.log.clear')}
-          </Button>
-        ) : null}
       </span>
+      {filtered ? (
+        <Button
+          variant='ghost'
+          onClick={() =>
+            go(
+              Object.fromEntries(
+                LOG_PARAMS.filter((key) => key !== 'logOwn').map((key) => [
+                  key,
+                  null,
+                ]),
+              ),
+            )
+          }
+        >
+          {t('orgChart.log.clear')}
+        </Button>
+      ) : null}
     </TabToolbar>
   );
 
@@ -474,7 +475,7 @@ export function UnitLog({
                     {changeOf(line)}
                   </TableCell>
                   {subtree ? (
-                    <TableCell className='align-top whitespace-normal'>
+                    <TableCell className='align-top whitespace-nowrap'>
                       {unitOf(line)}
                     </TableCell>
                   ) : null}

@@ -172,7 +172,12 @@ describe('UnitLog', () => {
       name: 'Include units below',
     });
     // The switch wraps with Done by, never on a line of its own.
-    expect(subtree.closest('.flex-wrap')?.textContent).toContain('Done by');
+    // The label's wrapper holds the switch; the group around it holds Done by.
+    const group = within(toolbar as HTMLElement).getByText(
+      'Include units below',
+    ).parentElement?.parentElement;
+    expect(group?.textContent).toContain('Done by');
+    expect(group?.textContent).not.toContain('Moves');
     await user.click(subtree);
     expect(go).toHaveBeenLastCalledWith({ logOwn: '1' });
     await user.click(screen.getByRole('button', { name: 'Moves' }));
