@@ -563,7 +563,7 @@ it('moves members to another unit in one call, naming where they go', async () =
     await screen.findByRole('menuitem', { name: 'Move to another unit...' }),
   );
   const dialog = await screen.findByRole('dialog', {
-    name: 'Move Đạt to another unit',
+    name: /Move Đạt to another unit$/u,
   });
   await user.click(within(dialog).getByRole('combobox', { name: 'New unit' }));
   await user.click(await screen.findByRole('option', { name: /Unit p4/ }));
@@ -604,7 +604,7 @@ it('says what archiving stops, in figures, before archiving', async () => {
   await user.click(screen.getByRole('button', { name: 'Actions for Unit p4' }));
   await user.click(await screen.findByRole('menuitem', { name: 'Archive...' }));
   const dialog = await screen.findByRole('alertdialog', {
-    name: 'Archive Unit p4?',
+    name: /Archive Unit p4\?$/u,
   });
   expect(
     await within(dialog).findByText(
@@ -718,7 +718,7 @@ it.each([false, true])(
     );
     await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     const dialog = await screen.findByRole('alertdialog', {
-      name: 'Delete Unit p4 and 1 sub-unit?',
+      name: /Delete Unit p4 and 1 sub-unit\?$/u,
     });
     expect(within(dialog).getByText('Unit p5')).toBeInTheDocument();
     await user.click(
@@ -754,7 +754,7 @@ it('explains why a used unit stays and offers to archive it instead', async () =
   await user.click(screen.getByRole('button', { name: 'Actions for Unit p5' }));
   await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
   const dialog = await screen.findByRole('alertdialog', {
-    name: 'Unit p5 cannot be deleted',
+    name: /Unit p5 cannot be deleted$/u,
   });
   expect(within(dialog).getByText('Had members before')).toBeInTheDocument();
   expect(calls.some((call) => call.path === 'org/units/delete')).toBe(false);
@@ -805,7 +805,7 @@ it('says whose primary unit moves before making this unit primary', async () => 
     await screen.findByRole('menuitem', { name: 'Make primary unit' }),
   );
   const dialog = await screen.findByRole('alertdialog', {
-    name: "Change 1 person's primary unit?",
+    name: /Change 1 person's primary unit\?$/u,
   });
   expect(
     within(dialog).getByText('Đạt: from Unit p1 to Unit p5'),
@@ -831,7 +831,7 @@ it('edits a unit without head or deputy fields and still explains a refused head
     if (call.method === 'PATCH') return failure('HEAD_IS_DEPUTY');
     return { data: [] };
   });
-  const dialog = await screen.findByRole('dialog', { name: 'Edit Unit p2' });
+  const dialog = await screen.findByRole('dialog', { name: /Edit unit\s*Unit p2$/u });
   const name = within(dialog).getByLabelText('Name');
   expect(within(dialog).getByLabelText('Code')).toHaveAttribute('readonly');
   expect(within(dialog).queryByLabelText('Head')).not.toBeInTheDocument();
@@ -895,7 +895,7 @@ it('moves a dragged unit beside or into another, asking only when the parent cha
   expect(treeItem('Unit p1')).toHaveAttribute('data-drop', 'into');
   fireEvent.drop(treeItem('Unit p1'), { dataTransfer });
   const dialog = await screen.findByRole('alertdialog', {
-    name: 'Move Unit p4 under Unit p1?',
+    name: /Move Unit p4 under Unit p1\?$/u,
   });
   expect(calls.some((call) => call.path.endsWith('/move'))).toBe(false);
   await user.click(within(dialog).getByRole('button', { name: 'Move' }));
@@ -952,7 +952,7 @@ it('lists the people in no unit from the tree foot and puts the selected ones in
   // The only bulk action is a button in the bar, not a menu item.
   await user.click(screen.getByRole('button', { name: 'Add to a unit...' }));
   const dialog = await screen.findByRole('dialog', {
-    name: 'Add 1 person to a unit',
+    name: /Add 1 person to a unit$/u,
   });
   await user.click(within(dialog).getByRole('combobox', { name: 'Unit' }));
   await user.click(await screen.findByRole('option', { name: /Unit p4/ }));

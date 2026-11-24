@@ -5,21 +5,18 @@ import { Link, type To } from 'react-router';
 import { cn } from 'cn';
 
 import { IconTile } from '#components/icon-tile';
-import { PendingButton } from '#components/pending-button';
+import {
+  FormDialog,
+  FormSection,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
 import { PersonAvatar } from '#components/person-avatar';
 import { StatusBadge } from '#components/status-badge';
-import type { IdentityTone } from '#components/tone';
+import { toneOf, type IdentityTone } from '#components/tone';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
-import { PHONE_SHEET } from '#lib/phone-sheet';
 import {
   Select,
   SelectContent,
@@ -231,22 +228,53 @@ export function AddRecipientsDialog({
   const [units, setUnits] = useState<UnitChoice[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const add = () => {
+    setBusy(true);
+    setError(undefined);
+    void onAdd(people, unitScoped ? units : [])
+      .then(onClose)
+      .catch(setError)
+      .finally(() => setBusy(false));
+  };
   return (
-    <Dialog open onOpenChange={(next) => !next && !busy && onClose()}>
-      <DialogContent
-        className={cn(
-          'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg',
-          PHONE_SHEET,
-        )}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {t('permissionAdmin.recipients.addTitle', { role: roleName })}
-          </DialogTitle>
-          <DialogDescription className='sr-only'>
-            {t('permissionAdmin.recipients.addDescription')}
-          </DialogDescription>
-        </DialogHeader>
+    <FormDialog
+      open
+      onClose={onClose}
+      size='md'
+      busy={busy}
+      dirty={people.length > 0}
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={ShieldCheck} tone={toneOf(roleName)} />}
+          eyebrow={t('permissionAdmin.recipients.eyebrow')}
+          title={roleName}
+          description={t('permissionAdmin.recipients.addDescription')}
+        />
+      }
+      footer={
+        <OverlayFooter
+          note={t('permissionAdmin.recipients.addDescription')}
+          primary={{
+            label: people.length
+              ? t('permissionAdmin.recipients.addCount', {
+                  count: people.length,
+                })
+              : t('permissionAdmin.recipients.add'),
+            busy,
+            disabled: !people.length,
+            onClick: add,
+          }}
+        />
+      }
+    >
+      {error ? (
+        <Alert variant='destructive'>
+          <AlertDescription>
+            {t(errorKey(error) ?? 'settings.failed')}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      <FormSection>
         <div className='flex flex-col gap-2'>
           <UserPicker
             label={t('permissionAdmin.recipients.people')}
@@ -263,6 +291,8 @@ export function AddRecipientsDialog({
             }
           />
         </div>
+      </FormSection>
+      <FormSection>
         <UnitsField
           value={units}
           onChange={setUnits}
@@ -272,37 +302,7 @@ export function AddRecipientsDialog({
           disableWhenUnscoped
           hint={t('permissionAdmin.recipients.unitsHint')}
         />
-        {error ? (
-          <Alert variant='destructive'>
-            <AlertDescription>
-              {t(errorKey(error) ?? 'settings.failed')}
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        <DialogFooter>
-          <Button variant='outline' disabled={busy} onClick={onClose}>
-            {t('settings.cancel')}
-          </Button>
-          <PendingButton
-            busy={busy}
-            disabled={!people.length}
-            onClick={() => {
-              setBusy(true);
-              setError(undefined);
-              void onAdd(people, unitScoped ? units : [])
-                .then(onClose)
-                .catch(setError)
-                .finally(() => setBusy(false));
-            }}
-          >
-            {people.length
-              ? t('permissionAdmin.recipients.addCount', {
-                  count: people.length,
-                })
-              : t('permissionAdmin.recipients.add')}
-          </PendingButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </FormSection>
+    </FormDialog>
   );
 }

@@ -4,20 +4,17 @@ import { FlaskConical, RotateCw } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useOutletContext, useParams } from 'react-router';
 
-import { PendingButton } from '#components/pending-button';
+import {
+  FormDialog,
+  FormField,
+  FormSection,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
 import { RouteDrawer } from '#components/route-drawer';
 import { StatusBadge } from '#components/status-badge';
-import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
-import { Label } from '#components/ui/label';
 import { Skeleton } from '#components/ui/skeleton';
 import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
@@ -141,22 +138,41 @@ export function RetryDialog({
             ? t('notificationSettings.retry.denied')
             : t('notificationSettings.retry.failed');
   return (
-    <Dialog open={delivery !== null} onOpenChange={close}>
-      <DialogContent className='sm:max-w-md'>
-        <DialogHeader>
-          <DialogTitle>{t('notificationSettings.retry.title')}</DialogTitle>
-          <DialogDescription>
-            {t('notificationSettings.retry.description', {
-              channel: channel
-                ? t(`notificationSettings.channel.${channel}`)
-                : (delivery?.channelName ?? ''),
-            })}
-          </DialogDescription>
-        </DialogHeader>
-        <div className='grid gap-1.5'>
-          <Label htmlFor='notification-retry-reason'>
-            {t('notificationSettings.retry.reason')}
-          </Label>
+    <FormDialog
+      open={delivery !== null}
+      onClose={() => close(false)}
+      busy={submission.submitting}
+      size='sm'
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={RotateCw} tone='amber' />}
+          eyebrow={t('notificationSettings.retry.eyebrow')}
+          title={t('notificationSettings.retry.title')}
+        />
+      }
+      footer={
+        <OverlayFooter
+          cleanText={t('notificationSettings.retry.description', {
+            channel: channel
+              ? t(`notificationSettings.channel.${channel}`)
+              : (delivery?.channelName ?? ''),
+          })}
+          cancelLabel={t('notificationSettings.retry.cancel')}
+          primary={{
+            label: t('notificationSettings.retry.confirm'),
+            busy: submission.submitting,
+            onClick: () => void send(),
+          }}
+        />
+      }
+    >
+      <FormSection>
+        <FormField
+          id='notification-retry-reason'
+          label={t('notificationSettings.retry.reason')}
+          error={message}
+          hint={t('notificationSettings.retry.reasonHint')}
+        >
           <Textarea
             id='notification-retry-reason'
             value={reason}
@@ -164,29 +180,9 @@ export function RetryDialog({
             rows={2}
             onChange={(event) => setReason(event.target.value)}
           />
-          <span className='text-xs text-muted-foreground'>
-            {t('notificationSettings.retry.reasonHint')}
-          </span>
-        </div>
-        {message ? (
-          <Alert variant='destructive' role='alert'>
-            <AlertDescription>{message}</AlertDescription>
-          </Alert>
-        ) : null}
-        <DialogFooter>
-          <Button variant='outline' onClick={() => close(false)}>
-            {t('notificationSettings.retry.cancel')}
-          </Button>
-          <PendingButton
-            busy={submission.submitting}
-            onClick={() => void send()}
-          >
-            <RotateCw aria-hidden />
-            {t('notificationSettings.retry.confirm')}
-          </PendingButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </FormField>
+      </FormSection>
+    </FormDialog>
   );
 }
 

@@ -11,15 +11,14 @@ import {
 } from 'lucide-react';
 import { useId, useState, type ReactElement } from 'react';
 
-import { Button } from '#components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
+  DangerLead,
+  FormDialog,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
+import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -322,54 +321,55 @@ function CommentDialog({
   }
   const current = action ?? shown ?? 'approve';
   return (
-    <Dialog open={action !== null} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t(`approval.decide.${current}Title`)}</DialogTitle>
-          <DialogDescription>
-            {t('approval.decide.commentHint')}
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          id={`${commentId}-form`}
-          className='grid gap-2'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void onSend(current, comment.trim());
+    <FormDialog
+      open={action !== null}
+      onClose={() => onOpenChange(false)}
+      busy={busy}
+      size='sm'
+      header={
+        <OverlayHeader
+          lead={
+            current === 'disagree' ? (
+              <DangerLead />
+            ) : (
+              <TileLead icon={Check} tone='green' />
+            )
+          }
+          title={t(`approval.decide.${current}Title`)}
+        />
+      }
+      footer={
+        <OverlayFooter
+          cleanText={t('approval.decide.commentHint')}
+          primary={{
+            label: t(`approval.decide.${current}`),
+            form: `${commentId}-form`,
+            destructive: current === 'disagree',
+            busy,
           }}
-        >
-          <Label htmlFor={commentId}>{t('approval.decide.comment')}</Label>
-          <Textarea
-            id={commentId}
-            value={comment}
-            onChange={(event) => setComment(event.target.value)}
-            placeholder={t('approval.decide.commentPlaceholder')}
-            maxLength={2000}
-            rows={3}
-            autoFocus
-          />
-        </form>
-        <DialogFooter>
-          <Button
-            variant='outline'
-            className='pointer-coarse:min-h-11'
-            onClick={() => onOpenChange(false)}
-            disabled={busy}
-          >
-            {t('approval.decide.cancel')}
-          </Button>
-          <Button
-            type='submit'
-            form={`${commentId}-form`}
-            variant={current === 'disagree' ? 'destructive' : 'default'}
-            className='pointer-coarse:min-h-11'
-            disabled={busy}
-          >
-            {t(`approval.decide.${current}`)}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        />
+      }
+    >
+      <form
+        id={`${commentId}-form`}
+        className='grid gap-2'
+        onSubmit={(event) => {
+          event.preventDefault();
+          void onSend(current, comment.trim());
+        }}
+      >
+        <Label htmlFor={commentId}>{t('approval.decide.comment')}</Label>
+        <Textarea
+          id={commentId}
+          value={comment}
+          onChange={(event) => setComment(event.target.value)}
+          placeholder={t('approval.decide.commentPlaceholder')}
+          maxLength={2000}
+          rows={3}
+          autoFocus
+        />
+      </form>
+    </FormDialog>
   );
 }
 
@@ -408,115 +408,106 @@ function RejectDialog({
   const [tried, setTried] = useState(false);
   const choose = task.returnTargets.length > 0;
   const missing = !reason.trim();
+  // A new opening starts from the carried reason, not from what the last one left.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setReason(initialReason);
+      setTarget('submitter');
+      setTried(false);
+    }
+  }
   return (
-    <Dialog
+    <FormDialog
       open={open}
-      onOpenChange={(next) => {
-        if (next) {
-          setReason(initialReason);
-          setTarget('submitter');
-          setTried(false);
-        }
-        onOpenChange(next);
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('approval.decide.rejectTitle')}</DialogTitle>
-          <DialogDescription>
-            {t(
-              `approval.decide.returnTo.${task.level?.returnTo ?? 'submitter'}`,
-              {
-                defaultValue: t('approval.decide.returnTo.submitter'),
-              },
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          id={`${reasonId}-form`}
-          className='grid gap-4'
-          onSubmit={(event) => {
-            event.preventDefault();
-            setTried(true);
-            if (missing) return;
-            void onReject({
-              reason: reason.trim(),
-              ...(choose
-                ? {
-                    returnTo:
-                      target === 'submitter' ? 'submitter' : Number(target),
-                  }
-                : {}),
-            });
+      onClose={() => onOpenChange(false)}
+      busy={busy}
+      size='sm'
+      header={
+        <OverlayHeader
+          lead={<DangerLead />}
+          title={t('approval.decide.rejectTitle')}
+        />
+      }
+      footer={
+        <OverlayFooter
+          cleanText={t(
+            `approval.decide.returnTo.${task.level?.returnTo ?? 'submitter'}`,
+            { defaultValue: t('approval.decide.returnTo.submitter') },
+          )}
+          primary={{
+            label: t('approval.decide.reject'),
+            form: `${reasonId}-form`,
+            destructive: true,
+            busy,
           }}
-        >
-          <div className='grid gap-2'>
-            <Label htmlFor={reasonId}>{t('approval.decide.reason')}</Label>
-            <Textarea
-              id={reasonId}
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              maxLength={2000}
-              rows={4}
-              aria-invalid={tried && missing}
-              aria-describedby={
-                tried && missing ? `${reasonId}-error` : undefined
-              }
-              autoFocus
-            />
-            {tried && missing ? (
-              <p id={`${reasonId}-error`} className='text-sm text-destructive'>
-                {t('approval.errors.REASON_REQUIRED')}
-              </p>
-            ) : null}
-          </div>
-          {choose ? (
-            <div className='grid gap-2'>
-              <Label htmlFor={targetId}>
-                {t('approval.decide.sendBackTo')}
-              </Label>
-              <ChoiceSelect
-                id={targetId}
-                value={target}
-                onChange={setTarget}
-                options={[
-                  {
-                    value: 'submitter',
-                    label: t('approval.decide.toSubmitter'),
-                  },
-                  ...task.returnTargets.map((level) => ({
-                    value: String(level.index),
-                    label: t('approval.decide.toLevel', {
-                      index: level.index + 1,
-                      title: level.title,
-                    }),
-                  })),
-                ]}
-              />
-            </div>
+        />
+      }
+    >
+      <form
+        id={`${reasonId}-form`}
+        className='grid gap-4'
+        onSubmit={(event) => {
+          event.preventDefault();
+          setTried(true);
+          if (missing) return;
+          void onReject({
+            reason: reason.trim(),
+            ...(choose
+              ? {
+                  returnTo:
+                    target === 'submitter' ? 'submitter' : Number(target),
+                }
+              : {}),
+          });
+        }}
+      >
+        <div className='grid gap-2'>
+          <Label htmlFor={reasonId}>{t('approval.decide.reason')}</Label>
+          <Textarea
+            id={reasonId}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            maxLength={2000}
+            rows={4}
+            aria-invalid={tried && missing}
+            aria-describedby={
+              tried && missing ? `${reasonId}-error` : undefined
+            }
+            autoFocus
+          />
+          {tried && missing ? (
+            <p id={`${reasonId}-error`} className='text-sm text-destructive'>
+              {t('approval.errors.REASON_REQUIRED')}
+            </p>
           ) : null}
-        </form>
-        <DialogFooter>
-          <Button
-            variant='outline'
-            className='pointer-coarse:min-h-11'
-            onClick={() => onOpenChange(false)}
-            disabled={busy}
-          >
-            {t('approval.decide.cancel')}
-          </Button>
-          <Button
-            type='submit'
-            form={`${reasonId}-form`}
-            variant='destructive'
-            className='pointer-coarse:min-h-11'
-            disabled={busy}
-          >
-            {t('approval.decide.reject')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+        {choose ? (
+          <div className='grid gap-2'>
+            <Label htmlFor={targetId}>{t('approval.decide.sendBackTo')}</Label>
+            <ChoiceSelect
+              id={targetId}
+              value={target}
+              onChange={setTarget}
+              options={[
+                {
+                  value: 'submitter',
+                  label: t('approval.decide.toSubmitter'),
+                },
+                ...task.returnTargets.map((level) => ({
+                  value: String(level.index),
+                  label: t('approval.decide.toLevel', {
+                    index: level.index + 1,
+                    title: level.title,
+                  }),
+                })),
+              ]}
+            />
+          </div>
+        ) : null}
+      </form>
+    </FormDialog>
   );
 }
 
@@ -554,97 +545,93 @@ function PeopleDialog({
   const missingPeople = chosen.length === 0;
   const missingNote = needsNote && !note.trim();
   return (
-    <Dialog open={action !== null} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t(`approval.decide.${current}`)}</DialogTitle>
-          <DialogDescription>
-            {t(`approval.decide.${current}Hint`)}
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          id={`${noteId}-form`}
-          className='grid gap-4'
-          onSubmit={(event) => {
-            event.preventDefault();
-            setTried(true);
-            if (missingPeople || missingNote) return;
-            const trimmed = note.trim();
-            const json: Record<string, unknown> =
-              current === 'consult'
-                ? {
-                    userIds: chosen.map((person) => person.id),
-                    ...(trimmed ? { comment: trimmed } : {}),
-                  }
-                : current === 'addWith'
-                  ? { userIds: chosen.map((person) => person.id) }
-                  : current === 'addAfter'
-                    ? { userId: chosen[0].id }
-                    : { userId: chosen[0].id, reason: trimmed };
-            void onSend(current, json);
+    <FormDialog
+      open={action !== null}
+      onClose={() => onOpenChange(false)}
+      busy={busy}
+      size='sm'
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={Users} tone='blue' />}
+          title={t(`approval.decide.${current}`)}
+        />
+      }
+      footer={
+        <OverlayFooter
+          cleanText={t(`approval.decide.${current}Hint`)}
+          primary={{
+            label: t(`approval.decide.${current}Submit`),
+            form: `${noteId}-form`,
+            destructive: false,
+            busy,
           }}
-        >
+        />
+      }
+    >
+      <form
+        id={`${noteId}-form`}
+        className='grid gap-4'
+        onSubmit={(event) => {
+          event.preventDefault();
+          setTried(true);
+          if (missingPeople || missingNote) return;
+          const trimmed = note.trim();
+          const json: Record<string, unknown> =
+            current === 'consult'
+              ? {
+                  userIds: chosen.map((person) => person.id),
+                  ...(trimmed ? { comment: trimmed } : {}),
+                }
+              : current === 'addWith'
+                ? { userIds: chosen.map((person) => person.id) }
+                : current === 'addAfter'
+                  ? { userId: chosen[0].id }
+                  : { userId: chosen[0].id, reason: trimmed };
+          void onSend(current, json);
+        }}
+      >
+        <div className='grid gap-2'>
+          <UserPicker
+            label={t(
+              single ? 'approval.decide.person' : 'approval.decide.people',
+            )}
+            multiple={!single}
+            value={chosen}
+            onChange={(next) => setChosen(single ? next.slice(-1) : next)}
+            source='approvals/userOptions'
+            invalid={tried && missingPeople}
+          />
+          {tried && missingPeople ? (
+            <p className='text-sm text-destructive'>
+              {t('approval.decide.pickSomeone')}
+            </p>
+          ) : null}
+        </div>
+        {takesNote ? (
           <div className='grid gap-2'>
-            <UserPicker
-              label={t(
-                single ? 'approval.decide.person' : 'approval.decide.people',
+            <Label htmlFor={noteId}>
+              {t(
+                needsNote
+                  ? 'approval.decide.reason'
+                  : 'approval.decide.question',
               )}
-              multiple={!single}
-              value={chosen}
-              onChange={(next) => setChosen(single ? next.slice(-1) : next)}
-              source='approvals/userOptions'
-              invalid={tried && missingPeople}
+            </Label>
+            <Textarea
+              id={noteId}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              maxLength={2000}
+              rows={3}
+              aria-invalid={tried && missingNote}
             />
-            {tried && missingPeople ? (
+            {tried && missingNote ? (
               <p className='text-sm text-destructive'>
-                {t('approval.decide.pickSomeone')}
+                {t('approval.errors.REASON_REQUIRED')}
               </p>
             ) : null}
           </div>
-          {takesNote ? (
-            <div className='grid gap-2'>
-              <Label htmlFor={noteId}>
-                {t(
-                  needsNote
-                    ? 'approval.decide.reason'
-                    : 'approval.decide.question',
-                )}
-              </Label>
-              <Textarea
-                id={noteId}
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                maxLength={2000}
-                rows={3}
-                aria-invalid={tried && missingNote}
-              />
-              {tried && missingNote ? (
-                <p className='text-sm text-destructive'>
-                  {t('approval.errors.REASON_REQUIRED')}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </form>
-        <DialogFooter>
-          <Button
-            variant='outline'
-            className='pointer-coarse:min-h-11'
-            onClick={() => onOpenChange(false)}
-            disabled={busy}
-          >
-            {t('approval.decide.cancel')}
-          </Button>
-          <Button
-            type='submit'
-            form={`${noteId}-form`}
-            className='pointer-coarse:min-h-11'
-            disabled={busy}
-          >
-            {t(`approval.decide.${current}Submit`)}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        ) : null}
+      </form>
+    </FormDialog>
   );
 }

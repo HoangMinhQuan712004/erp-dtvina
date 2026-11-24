@@ -17,19 +17,17 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useTranslation } from '@nocobase/i18n/client';
-import { GripVerticalIcon } from 'lucide-react';
+import { Columns3, GripVerticalIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
+import {
+  FormDialog,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
 
 import {
@@ -229,67 +227,80 @@ export function ColumnSettingsDialog({
     onOpenChange(false);
   };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='sm:max-w-xl'>
-        <DialogHeader>
-          <DialogTitle>
-            {t('dataTable.columns.title', { defaultValue: 'Column settings' })}
-          </DialogTitle>
-          <DialogDescription>
-            {t('dataTable.columns.description', {
-              defaultValue:
-                'Drag to reorder, choose which columns show, their width and which stay pinned while scrolling.',
-            })}
-          </DialogDescription>
-        </DialogHeader>
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          modifiers={[restrictToVerticalAxis]}
-          onDragEnd={onDragEnd}
+    <FormDialog
+      open={open}
+      onClose={() => onOpenChange(false)}
+      size='lg'
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={Columns3} tone='slate' />}
+          title={t('dataTable.columns.title', {
+            defaultValue: 'Column settings',
+          })}
+        />
+      }
+      footer={
+        <OverlayFooter
+          cleanText={t('dataTable.columns.description', {
+            defaultValue:
+              'Drag to reorder, choose which columns show, their width and which stay pinned while scrolling.',
+          })}
+          errorCount={invalid ? 1 : 0}
+          extra={
+            <Button
+              variant='ghost'
+              size='sm'
+              onClick={() => {
+                onReset();
+                onOpenChange(false);
+              }}
+            >
+              {t('dataTable.columns.reset', {
+                defaultValue: 'Reset to default',
+              })}
+            </Button>
+          }
+          primary={{
+            label: t('dataTable.columns.update', { defaultValue: 'Update' }),
+            disabled: invalid,
+            onClick: update,
+          }}
+        />
+      }
+    >
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        modifiers={[restrictToVerticalAxis]}
+        onDragEnd={onDragEnd}
+      >
+        <SortableContext
+          items={[...value.order]}
+          strategy={verticalListSortingStrategy}
         >
-          <SortableContext
-            items={[...value.order]}
-            strategy={verticalListSortingStrategy}
-          >
-            <ul className='flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto'>
-              {value.order.map((id) => (
-                <ColumnRow
-                  key={id}
-                  id={id}
-                  label={labelOf(id)}
-                  draft={value}
-                  canHide={canHide(id)}
-                  onChange={change}
-                />
-              ))}
-            </ul>
-          </SortableContext>
-        </DndContext>
-        {invalid ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {t('dataTable.columns.invalidWidth', {
-              defaultValue: 'Widths are whole numbers from {{min}} to {{max}}.',
-              min: MIN_COLUMN_WIDTH,
-              max: MAX_COLUMN_WIDTH,
-            })}
-          </p>
-        ) : null}
-        <DialogFooter>
-          <Button
-            variant='outline'
-            onClick={() => {
-              onReset();
-              onOpenChange(false);
-            }}
-          >
-            {t('dataTable.columns.reset', { defaultValue: 'Reset to default' })}
-          </Button>
-          <Button disabled={invalid} onClick={update}>
-            {t('dataTable.columns.update', { defaultValue: 'Update' })}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <ul className='flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto'>
+            {value.order.map((id) => (
+              <ColumnRow
+                key={id}
+                id={id}
+                label={labelOf(id)}
+                draft={value}
+                canHide={canHide(id)}
+                onChange={change}
+              />
+            ))}
+          </ul>
+        </SortableContext>
+      </DndContext>
+      {invalid ? (
+        <p role='alert' className='text-sm text-destructive'>
+          {t('dataTable.columns.invalidWidth', {
+            defaultValue: 'Widths are whole numbers from {{min}} to {{max}}.',
+            min: MIN_COLUMN_WIDTH,
+            max: MAX_COLUMN_WIDTH,
+          })}
+        </p>
+      ) : null}
+    </FormDialog>
   );
 }

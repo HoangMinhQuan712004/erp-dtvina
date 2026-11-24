@@ -158,7 +158,10 @@ export function OverlayFooter({
     busy: Boolean(primary.busy),
     pendingLabel: primary.pendingLabel ?? t('settings.saving'),
     disabled: primary.disabled,
-    variant: primary.destructive ? 'destructive' : 'default',
+    // A destructive primary is a solid red button that names the task (Atlassian "danger"), never the pale tinted
+    // `destructive` variant of the primitive, which reads as disabled. The variant stays `default` and the colours are
+    // overridden here, so `client/components/ui/` is untouched.
+    variant: 'default',
     ...(primary.form
       ? { type: 'submit' as const, form: primary.form }
       : { type: 'button' as const, onClick: primary.onClick }),
@@ -216,7 +219,13 @@ export function OverlayFooter({
         <PendingButton
           ref={primaryRef}
           {...buttonProps}
-          className={cn('min-w-22', hideCancel && 'max-sm:col-span-full')}
+          className={cn(
+            // `transition-none`: enabling the button is instant, not a 150ms fade that a quick glance reads as locked.
+            'min-w-22 transition-none',
+            primary.destructive &&
+              'bg-destructive text-primary-foreground hover:bg-destructive/90 focus-visible:border-destructive focus-visible:ring-destructive/40',
+            hideCancel && 'max-sm:col-span-full',
+          )}
         />
       </div>
     </div>

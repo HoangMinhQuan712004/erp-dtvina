@@ -1,34 +1,22 @@
-import { PHONE_SHEET } from '#lib/phone-sheet';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { cn } from 'cn';
+import { Building2 } from 'lucide-react';
 
 import { OrgUnitPicker } from '#components/org-unit-picker';
-import { PendingButton } from '#components/pending-button';
 import { StatusBadge } from '#components/status-badge';
 import type { RowAction } from '#components/row-actions';
+import {
+  ConfirmDialog,
+  FormDialog,
+  FormField,
+  FormSection,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
 import { Alert, AlertDescription } from '#components/ui/alert';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '#components/ui/alert-dialog';
-import { Button } from '#components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
-import { Field, FieldDescription, FieldLabel } from '#components/ui/field';
 
 import { SettingsError } from '../shared.js';
 import {
@@ -38,7 +26,6 @@ import {
   orgErrorKey,
   parentOf,
   pathTitle,
-  TOUCH_BUTTONS,
   subtreeOf,
   unitTone,
   type DropPosition,
@@ -534,11 +521,16 @@ export function useUnitActions(host: UnitActionsHost) {
     </ul>
   );
 
+  const unitLead = (unitId: string) => (
+    <TileLead icon={Building2} tone={unitTone(tree, unitId)} />
+  );
   let dialog: ReactNode = null;
   if (pending?.kind === 'archive') {
     const [first] = pending.units;
     dialog = (
-      <Confirm
+      <ConfirmDialog
+        onClose={close}
+        eyebrow={t('org.dialog.archive')}
         title={
           pending.units.length === 1 && first
             ? t('org.archive.title', { name: first.title })
@@ -567,7 +559,6 @@ export function useUnitActions(host: UnitActionsHost) {
         confirmLabel={t('org.actions.archive')}
         busy={busy}
         error={errorBlock}
-        onCancel={close}
         onConfirm={() => void setActive(pending.units, false)}
       />
     );
@@ -577,7 +568,11 @@ export function useUnitActions(host: UnitActionsHost) {
         ? pending.target
         : parentOf(tree, pending.target);
     dialog = (
-      <Confirm
+      <ConfirmDialog
+        tone='neutral'
+        onClose={close}
+        lead={unitLead(pending.unit.id)}
+        eyebrow={t('org.dialog.move')}
         title={t('org.move.title', {
           unit: pending.unit.title,
           parent: titleOf(parent),
@@ -585,9 +580,7 @@ export function useUnitActions(host: UnitActionsHost) {
         description={t('org.move.description')}
         confirmLabel={t('org.move.confirm')}
         busy={busy}
-        primary
         error={errorBlock}
-        onCancel={close}
         onConfirm={() =>
           void sendMove(pending.unit, pending.target, pending.position, true)
         }
@@ -596,21 +589,38 @@ export function useUnitActions(host: UnitActionsHost) {
   } else if (pending?.kind === 'pickParent') {
     const unchanged = parentPick === parentOf(tree, pending.unit.id);
     dialog = (
-      <Dialog open onOpenChange={(open) => (!open ? close() : undefined)}>
-        <DialogContent
-          className={cn('sm:max-w-md', PHONE_SHEET, TOUCH_BUTTONS)}
-        >
-          <DialogHeader>
-            <DialogTitle>
-              {t('org.move.pickTitle', { name: pending.unit.title })}
-            </DialogTitle>
-            <DialogDescription>{t('org.move.description')}</DialogDescription>
-          </DialogHeader>
-          {errorBlock}
-          <Field>
-            <FieldLabel htmlFor='org-move-parent'>
-              {t('org.form.parent')}
-            </FieldLabel>
+      <FormDialog
+        open
+        onClose={close}
+        busy={busy}
+        header={
+          <OverlayHeader
+            lead={unitLead(pending.unit.id)}
+            eyebrow={t('org.dialog.move')}
+            title={t('org.move.pickTitle', { name: pending.unit.title })}
+            description={t('org.move.description')}
+          />
+        }
+        footer={
+          <OverlayFooter
+            note={t('org.move.description')}
+            primary={{
+              label: t('org.move.confirm'),
+              busy,
+              disabled: unchanged,
+              onClick: () =>
+                void sendMove(pending.unit, parentPick, 'into', true),
+            }}
+          />
+        }
+      >
+        {errorBlock}
+        <FormSection>
+          <FormField
+            id='org-move-parent'
+            label={t('org.form.parent')}
+            hint={t('org.form.parentHint')}
+          >
             <OrgUnitPicker
               id='org-move-parent'
               label={t('org.form.parent')}
@@ -621,13 +631,14 @@ export function useUnitActions(host: UnitActionsHost) {
               toneOf={(id) => unitTone(tree, id)}
               onChange={(id) => setParentPick(id)}
             />
-            <FieldDescription>{t('org.form.parentHint')}</FieldDescription>
-          </Field>
-          {!unchanged ? (
-            <p
-              data-slot='move-preview'
-              className='rounded-lg border bg-muted px-3 py-2 text-sm'
-            >
+          </FormField>
+        </FormSection>
+        {!unchanged ? (
+          <div
+            data-slot='move-preview'
+            className='flex flex-col gap-2 rounded-lg bg-muted p-3 text-sm'
+          >
+            <p>
               {t('org.move.preview', {
                 path: [
                   parentPick
@@ -635,51 +646,56 @@ export function useUnitActions(host: UnitActionsHost) {
                     : t('org.form.topLevel'),
                   pending.unit.title,
                 ].join(' / '),
-              })}{' '}
+              })}
+            </p>
+            <p className='text-xs leading-[1.45] text-muted-foreground'>
               {t('org.move.previewPeople', {
                 units: subtreeOf(tree, pending.unit.id).size - 1,
                 people: totalMembers(tree, pending.unit.id),
               })}
             </p>
-          ) : null}
-          <DialogFooter>
-            <Button variant='outline' disabled={busy} onClick={close}>
-              {t('settings.cancel')}
-            </Button>
-            <PendingButton
-              busy={busy}
-              disabled={unchanged}
-              onClick={() =>
-                void sendMove(pending.unit, parentPick, 'into', true)
-              }
-            >
-              {t('org.move.confirm')}
-            </PendingButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        ) : null}
+      </FormDialog>
     );
   } else if (pending?.kind === 'pickParentMany') {
     const excluded = new Set(
       pending.units.flatMap((unit) => [...subtreeOf(tree, unit.id)]),
     );
     const invalid = parentPick !== null && excluded.has(parentPick);
+    const [first] = pending.units;
     dialog = (
-      <Dialog open onOpenChange={(open) => (!open ? close() : undefined)}>
-        <DialogContent
-          className={cn('sm:max-w-md', PHONE_SHEET, TOUCH_BUTTONS)}
-        >
-          <DialogHeader>
-            <DialogTitle>
-              {t('org.move.pickTitleMany', { count: pending.units.length })}
-            </DialogTitle>
-            <DialogDescription>{t('org.move.description')}</DialogDescription>
-          </DialogHeader>
-          {errorBlock}
-          <Field>
-            <FieldLabel htmlFor='org-move-many-parent'>
-              {t('org.move.newParent')}
-            </FieldLabel>
+      <FormDialog
+        open
+        onClose={close}
+        busy={busy}
+        header={
+          <OverlayHeader
+            lead={first ? unitLead(first.id) : undefined}
+            eyebrow={t('org.dialog.move')}
+            title={t('org.move.pickTitleMany', { count: pending.units.length })}
+            description={t('org.move.description')}
+          />
+        }
+        footer={
+          <OverlayFooter
+            note={t('org.move.description')}
+            primary={{
+              label: t('org.move.confirm'),
+              busy,
+              disabled: invalid,
+              onClick: () => void moveMany(pending.units, parentPick),
+            }}
+          />
+        }
+      >
+        {errorBlock}
+        <FormSection>
+          <FormField
+            id='org-move-many-parent'
+            label={t('org.move.newParent')}
+            error={invalid ? t('org.errors.PARENT_CYCLE') : undefined}
+          >
             <OrgUnitPicker
               id='org-move-many-parent'
               label={t('org.move.newParent')}
@@ -693,48 +709,27 @@ export function useUnitActions(host: UnitActionsHost) {
               invalid={invalid}
               onChange={(id) => setParentPick(id)}
             />
-            {invalid ? (
-              <FieldDescription className='text-destructive'>
-                {t('org.errors.PARENT_CYCLE')}
-              </FieldDescription>
-            ) : null}
-          </Field>
-          <DialogFooter>
-            <Button variant='outline' disabled={busy} onClick={close}>
-              {t('settings.cancel')}
-            </Button>
-            <PendingButton
-              busy={busy}
-              disabled={invalid}
-              onClick={() => void moveMany(pending.units, parentPick)}
-            >
-              {t('org.move.confirm')}
-            </PendingButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </FormField>
+        </FormSection>
+      </FormDialog>
     );
   } else if (pending?.kind === 'checking') {
     dialog = (
-      <AlertDialog open onOpenChange={(open) => (!open ? close() : undefined)}>
-        <AlertDialogContent className={TOUCH_BUTTONS}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('org.deletion.title', { name: pending.unit.title })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('org.deletion.checking')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('settings.cancel')}</AlertDialogCancel>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        onClose={close}
+        eyebrow={t('org.dialog.delete')}
+        title={t('org.deletion.title', { name: pending.unit.title })}
+        description={t('org.deletion.checking')}
+        confirmLabel={t('org.deletion.confirm')}
+        disabled
+        onConfirm={close}
+      />
     );
   } else if (pending?.kind === 'delete') {
     dialog = (
-      <Confirm
+      <ConfirmDialog
+        onClose={close}
+        eyebrow={t('org.dialog.delete')}
         title={
           pending.branch
             ? t('org.deletion.branchTitle', {
@@ -755,15 +750,18 @@ export function useUnitActions(host: UnitActionsHost) {
         }
         busy={busy}
         error={errorBlock}
-        onCancel={close}
+        note={t('org.dialog.irreversible')}
         onConfirm={() => void deleteUnits(pending.ids)}
       >
         {pending.branch ? (
           // Every unit that goes, so nothing is deleted unseen (review: delete dialogs).
-          <ul className='flex max-h-56 flex-col gap-1 overflow-y-auto rounded-lg border p-2 text-sm'>
+          <ul className='flex max-h-56 flex-col gap-1 overflow-y-auto text-sm'>
             {pending.ids.map((id) => (
-              <li key={id} className='flex min-w-0 items-center gap-2'>
-                <span className='truncate'>
+              <li
+                key={id}
+                className='flex min-w-0 flex-wrap items-center gap-x-2'
+              >
+                <span className='break-words'>
                   {tree.byId.get(id)?.title ?? id}
                 </span>
                 <span className='shrink-0 font-mono text-xs text-muted-foreground'>
@@ -773,7 +771,7 @@ export function useUnitActions(host: UnitActionsHost) {
             ))}
           </ul>
         ) : null}
-      </Confirm>
+      </ConfirmDialog>
     );
   } else if (pending?.kind === 'blocked') {
     const own = pending.rows.find((row) => row.id === pending.unit.id);
@@ -782,69 +780,53 @@ export function useUnitActions(host: UnitActionsHost) {
         !row.deletable &&
         !row.reasons.every((reason) => reason === 'HAS_CHILDREN'),
     );
+    const canArchive =
+      pending.unit.active && (own?.archivable ?? true) && canUpdate;
     dialog = (
-      <AlertDialog open onOpenChange={(open) => (!open ? close() : undefined)}>
-        <AlertDialogContent className={TOUCH_BUTTONS}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('org.deletion.blockedTitle', { name: pending.unit.title })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pending.unit.active
-                ? t('org.deletion.blockedDescription')
-                : t('org.deletion.blockedArchived')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {errorBlock}
-          {blockers.length ? reasonList(blockers) : null}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>
-              {t('org.common.close')}
-            </AlertDialogCancel>
-            {pending.unit.active && (own?.archivable ?? true) && canUpdate ? (
-              <PendingButton
-                busy={busy}
-                onClick={() => void setActive([pending.unit], false)}
-              >
-                {t('org.deletion.archiveInstead')}
-              </PendingButton>
-            ) : null}
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        tone='neutral'
+        onClose={close}
+        lead={unitLead(pending.unit.id)}
+        eyebrow={t('org.dialog.delete')}
+        title={t('org.deletion.blockedTitle', { name: pending.unit.title })}
+        description={
+          pending.unit.active
+            ? t('org.deletion.blockedDescription')
+            : t('org.deletion.blockedArchived')
+        }
+        informational={!canArchive}
+        cancelLabel={t('org.common.close')}
+        confirmLabel={t('org.deletion.archiveInstead')}
+        busy={busy}
+        error={errorBlock}
+        onConfirm={() => void setActive([pending.unit], false)}
+      >
+        {blockers.length ? reasonList(blockers) : null}
+      </ConfirmDialog>
     );
   } else if (pending?.kind === 'kept') {
     const archivable = pending.rows
       .map((row) => tree.byId.get(row.id))
       .filter((unit): unit is OrgUnitRow => Boolean(unit?.active));
     dialog = (
-      <AlertDialog open onOpenChange={(open) => (!open ? close() : undefined)}>
-        <AlertDialogContent className={TOUCH_BUTTONS}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('org.deletion.keptTitle', { count: pending.rows.length })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('org.deletion.keptDescription')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {errorBlock}
-          {reasonList(pending.rows)}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>
-              {t('org.common.close')}
-            </AlertDialogCancel>
-            {archivable.length ? (
-              <PendingButton
-                busy={busy}
-                onClick={() => void setActive(archivable, false)}
-              >
-                {t('org.deletion.archiveKept', { count: archivable.length })}
-              </PendingButton>
-            ) : null}
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        tone='neutral'
+        onClose={close}
+        lead={<TileLead icon={Building2} tone='slate' />}
+        eyebrow={t('org.dialog.delete')}
+        title={t('org.deletion.keptTitle', { count: pending.rows.length })}
+        description={t('org.deletion.keptDescription')}
+        informational={!archivable.length}
+        cancelLabel={t('org.common.close')}
+        confirmLabel={t('org.deletion.archiveKept', {
+          count: archivable.length,
+        })}
+        busy={busy}
+        error={errorBlock}
+        onConfirm={() => void setActive(archivable, false)}
+      >
+        {reasonList(pending.rows)}
+      </ConfirmDialog>
     );
   }
 
@@ -880,58 +862,3 @@ export function useUnitActions(host: UnitActionsHost) {
 }
 
 export type UnitActions = ReturnType<typeof useUnitActions>;
-
-/** A confirmation: red for archive and delete, the primary colour for a move, which loses nothing. */
-// eslint-disable-next-line react-refresh/only-export-components -- private to the hook's dialogs, never exported
-function Confirm({
-  title,
-  description,
-  confirmLabel,
-  busy,
-  error,
-  primary = false,
-  onCancel,
-  onConfirm,
-  children,
-}: {
-  readonly title: string;
-  readonly description: ReactNode;
-  readonly confirmLabel: string;
-  readonly busy: boolean;
-  readonly error?: ReactNode;
-  readonly primary?: boolean;
-  readonly onCancel: () => void;
-  readonly onConfirm: () => void;
-  readonly children?: ReactNode;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <AlertDialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy) onCancel();
-      }}
-    >
-      <AlertDialogContent className={TOUCH_BUTTONS}>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        {children}
-        {error}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>
-            {t('settings.cancel')}
-          </AlertDialogCancel>
-          <PendingButton
-            busy={busy}
-            variant={primary ? 'default' : 'destructive'}
-            onClick={onConfirm}
-          >
-            {confirmLabel}
-          </PendingButton>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}

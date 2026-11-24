@@ -1,4 +1,3 @@
-import { PHONE_SHEET } from '#lib/phone-sheet';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type {
@@ -26,27 +25,29 @@ import {
   type SegmentOption,
 } from '#components/list-detail';
 import { OrgUnitPicker } from '#components/org-unit-picker';
-import { PendingButton } from '#components/pending-button';
 import { PersonAvatar } from '#components/person-avatar';
 import { RowActions, type RowAction } from '#components/row-actions';
 import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
-import { Field, FieldLabel } from '#components/ui/field';
+  FormDialog,
+  FormField,
+  FormSection,
+  MoveDialog,
+  OverlayFooter,
+  OverlayHeader,
+  StackLead,
+} from '#components/overlay';
+import { ToneChip } from '#components/tone-chip';
+import { Building2 } from 'lucide-react';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import { Switch } from '#components/ui/switch';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 
 import { useUndoableChange } from '../permissions/undo-change.js';
+import { useUnitTone } from '../user-admin/hooks.js';
 import { ConfirmAction, SettingsError } from '../shared.js';
 import { AddPeopleDialog, updateDispatchers } from './add-people-dialog.js';
 import { RoleChips, useUnitRoles } from './detail-parts.js';
@@ -976,31 +977,34 @@ export function UnitMembers({
         }}
       />
       {ask?.kind === 'transfer' ? (
-        <Dialog
+        <MoveDialog
           open
-          onOpenChange={(open) => {
-            if (!open && !busy) setAsk(undefined);
-          }}
-        >
-          <DialogContent
-            // Wide enough for a unit picker of about 360px (components.md rule 1).
-            className={cn('sm:max-w-lg', PHONE_SHEET, TOUCH_BUTTONS)}
-          >
-            <DialogHeader>
-              <DialogTitle>
-                {transferRows.length === 1 && transferRows[0]
-                  ? t('org.transfer.titleOne', { name: transferRows[0].name })
-                  : t('org.transfer.title', { count: transferRows.length })}
-              </DialogTitle>
-              <DialogDescription>
-                {t('org.transfer.description', { unit: unit.title })}
-              </DialogDescription>
-            </DialogHeader>
-            {errorBlock}
-            <Field>
-              <FieldLabel htmlFor='org-transfer-target'>
-                {t('org.transfer.target')}
-              </FieldLabel>
+          onClose={() => setAsk(undefined)}
+          busy={busy}
+          eyebrow={t('org.dialog.transfer')}
+          title={
+            transferRows.length === 1 && transferRows[0]
+              ? t('org.transfer.titleOne', { name: transferRows[0].name })
+              : t('org.transfer.title', { count: transferRows.length })
+          }
+          meta={<UnitToneChip id={unit.id} title={unit.title} />}
+          subjects={transferRows.map((row) => ({
+            id: row.id,
+            name: row.name,
+          }))}
+          subjectsDescription={t('org.transfer.description', {
+            unit: unit.title,
+          })}
+          target={
+            <FormField
+              id='org-transfer-target'
+              label={t('org.transfer.target')}
+              error={
+                target?.id === unit.id
+                  ? t('org.errors.PARENT_CYCLE')
+                  : undefined
+              }
+            >
               <OrgUnitPicker
                 id='org-transfer-target'
                 label={t('org.transfer.target')}
@@ -1023,91 +1027,112 @@ export function UnitMembers({
                 }
                 invalid={target?.id === unit.id}
               />
-            </Field>
-            {target && target.id !== unit.id ? (
-              <p
-                data-slot='transfer-preview'
-                className='rounded-lg border bg-muted px-3 py-2 text-sm'
-              >
-                {t('org.transfer.preview', {
-                  from: unit.title,
-                  to: target.title,
-                })}
-              </p>
-            ) : null}
-            <DialogFooter>
-              <Button
-                variant='outline'
-                disabled={busy}
-                onClick={() => setAsk(undefined)}
-              >
-                {t('settings.cancel')}
-              </Button>
-              <PendingButton
-                busy={busy}
-                disabled={!target || target.id === unit.id}
-                onClick={() => {
-                  if (target)
-                    void transfer(transferRows, target.id, target.title);
-                }}
-              >
-                {t('org.transfer.confirm')}
-              </PendingButton>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </FormField>
+          }
+          preview={
+            target && target.id !== unit.id
+              ? {
+                  from: <UnitToneChip id={unit.id} title={unit.title} />,
+                  to: <UnitToneChip id={target.id} title={target.title} />,
+                  note: t('org.transfer.preview', {
+                    from: unit.title,
+                    to: target.title,
+                  }),
+                }
+              : undefined
+          }
+          footer={{
+            primary: {
+              label: t('org.transfer.confirm'),
+              busy,
+              disabled: !target || target.id === unit.id,
+              onClick: () => {
+                if (target)
+                  void transfer(transferRows, target.id, target.title);
+              },
+            },
+          }}
+        />
       ) : null}
       {ask?.kind === 'titles' ? (
-        <Dialog
+        <FormDialog
           open
-          onOpenChange={(open) => {
-            if (!open && !busy) setAsk(undefined);
-          }}
+          onClose={() => setAsk(undefined)}
+          busy={busy}
+          dirty={titleDraft.trim() !== ''}
+          header={
+            <OverlayHeader
+              lead={
+                <StackLead
+                  people={titleRows.map((row) => ({
+                    id: row.id,
+                    name: row.name,
+                  }))}
+                />
+              }
+              eyebrow={t('org.dialog.titles')}
+              title={t('org.membersTab.titlesTitle', {
+                count: titleRows.length,
+              })}
+              description={t('org.membership.titleHint', { unit: unit.title })}
+              meta={<UnitToneChip id={unit.id} title={unit.title} />}
+            />
+          }
+          footer={
+            <OverlayFooter
+              primary={{
+                label: t('org.members.saveTitle'),
+                form: 'org-members-titles-form',
+                busy,
+              }}
+            />
+          }
         >
-          <DialogContent
-            className={cn('sm:max-w-md', PHONE_SHEET, TOUCH_BUTTONS)}
+          {errorBlock}
+          <form
+            id='org-members-titles-form'
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveTitles(titleRows);
+            }}
           >
-            <DialogHeader>
-              <DialogTitle>
-                {t('org.membersTab.titlesTitle', { count: titleRows.length })}
-              </DialogTitle>
-              <DialogDescription>
-                {t('org.membership.titleHint', { unit: unit.title })}
-              </DialogDescription>
-            </DialogHeader>
-            {errorBlock}
-            <div className='flex flex-col gap-1.5'>
-              <Label htmlFor='org-members-titles'>
-                {t('org.members.jobTitle')}
-              </Label>
-              <Input
+            <FormSection>
+              <FormField
                 id='org-members-titles'
-                value={titleDraft}
-                maxLength={100}
-                onChange={(event) => setTitleDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') void saveTitles(titleRows);
-                }}
-              />
-            </div>
-            <DialogFooter>
-              <Button
-                variant='outline'
-                disabled={busy}
-                onClick={() => setAsk(undefined)}
+                label={t('org.members.jobTitle')}
+                hint={t('org.membership.titleHint', { unit: unit.title })}
               >
-                {t('settings.cancel')}
-              </Button>
-              <PendingButton
-                busy={busy}
-                onClick={() => void saveTitles(titleRows)}
-              >
-                {t('org.members.saveTitle')}
-              </PendingButton>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+                <Input
+                  id='org-members-titles'
+                  value={titleDraft}
+                  maxLength={100}
+                  onChange={(event) => setTitleDraft(event.target.value)}
+                />
+              </FormField>
+            </FormSection>
+          </form>
+        </FormDialog>
       ) : null}
     </>
+  );
+}
+
+/**
+ * A unit's chip in its identity tone. The tone needs the organisation's tree, so the read happens here and only while
+ * a dialog that shows the chip is open, never on the members table itself (a re-render there would close a row menu).
+ */
+function UnitToneChip({
+  id,
+  title,
+}: {
+  readonly id: string;
+  readonly title: string;
+}): ReactElement {
+  const unitTone = useUnitTone();
+  return (
+    <ToneChip tone={unitTone(id)} icon={Building2}>
+      {title}
+    </ToneChip>
   );
 }

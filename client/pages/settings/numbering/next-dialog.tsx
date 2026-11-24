@@ -14,10 +14,10 @@ import { DatePicker } from '#components/date-picker';
 import { FeedbackForm } from '#components/feedback-form';
 import { Loading } from '#components/loading';
 import { OrgUnitPicker } from '#components/org-unit-picker';
-import { PendingButton } from '#components/pending-button';
+import { OverlayHeader, TileLead } from '#components/overlay';
+import { ListOrdered } from 'lucide-react';
 import { RouteDialog } from '#components/route-dialog';
 import { Alert, AlertDescription } from '#components/ui/alert';
-import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 
@@ -122,35 +122,46 @@ function NextNumberForm(): ReactElement {
     }
   };
 
+  const dialogTitle = t('numbering.admin.next.title');
   return (
     <RouteDialog
-      className='sm:max-w-md'
-      title={t('numbering.admin.next.title')}
+      title={dialogTitle}
+      size='md'
       description={
         series
           ? t('numbering.admin.next.description', { pattern: series.pattern })
           : undefined
       }
-      closeTo={closeTo}
-      footer={
-        <>
-          <Button
-            variant='outline'
-            disabled={busy}
-            onClick={() => void navigate(closeTo, { replace: true })}
-          >
-            {t('settings.cancel')}
-          </Button>
-          <PendingButton
-            busy={busy}
-            form={formId}
-            type='submit'
-            disabled={!series}
-          >
-            {t('numbering.admin.next.save')}
-          </PendingButton>
-        </>
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={ListOrdered} tone='teal' />}
+          title={dialogTitle}
+          description={
+            series
+              ? t('numbering.admin.next.description', {
+                  pattern: series.pattern,
+                })
+              : undefined
+          }
+        />
       }
+      status={{
+        primary: {
+          label: t('numbering.admin.next.save'),
+          form: formId,
+          busy,
+          disabled: !series,
+          pendingLabel: t('settings.saving'),
+        },
+        changed: value ? [t('numbering.admin.next.value')] : [],
+        onUndo: () => setValue(''),
+        errorCount: nextMessage ? 1 : 0,
+        note: series
+          ? t('numbering.admin.next.description', { pattern: series.pattern })
+          : undefined,
+        onCancel: () => void navigate(closeTo, { replace: true }),
+      }}
+      closeTo={closeTo}
     >
       {!outlet?.state ? (
         <Loading />

@@ -3,18 +3,9 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
 
-import { cn } from '#lib/utils';
-import { PHONE_SHEET } from '#lib/phone-sheet';
-import { PendingButton } from '#components/pending-button';
-import { Button } from '#components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
+import { ConfirmDialog, TileLead } from '#components/overlay';
+import { toneOf } from '#components/tone';
+import { ShieldCheck } from 'lucide-react';
 
 import { useRolePermission, useSettingsData } from '../hooks.js';
 import { SettingsError, SettingsLoading } from '../shared.js';
@@ -131,58 +122,32 @@ export function RoleDeleteDialog({
     : [];
   const message = errorKey(error);
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && !busy && onClose()}>
-      <DialogContent
-        className={cn(
-          'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg',
-          PHONE_SHEET,
-        )}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {t('permissionAdmin.role.deleteTitle', { name })}
-          </DialogTitle>
-          <DialogDescription>
-            {held
-              ? t('permissionAdmin.deleteRole.held', {
-                  count: data?.recipientCount ?? 0,
-                })
-              : t('permissionAdmin.role.deleteDescription')}
-          </DialogDescription>
-        </DialogHeader>
-        {assignments.error ? (
-          <SettingsError
-            error={assignments.error}
-            retry={assignments.reload}
-            inline
-          />
-        ) : !data ? (
-          <SettingsLoading />
-        ) : held ? (
-          <div className='flex flex-col gap-3 text-sm'>
-            {groups.map((group) => (
-              <section key={group.key} className='flex flex-col gap-1'>
-                <h3 className='font-semibold'>{group.label}</h3>
-                <ul className='flex flex-wrap gap-1.5'>
-                  {group.items.map((item) => (
-                    <li
-                      key={item.key}
-                      className='rounded-[calc(var(--radius)*0.45)] border px-2.5 py-0.5 text-sm'
-                    >
-                      {item.label}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-            {!canAssign ? (
-              <p className='text-muted-foreground'>
-                {t('permissionAdmin.deleteRole.needAssign')}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-        {error ? (
+    <ConfirmDialog
+      open={open}
+      onClose={onClose}
+      size='md'
+      lead={<TileLead icon={ShieldCheck} tone={toneOf(roleKey)} />}
+      eyebrow={t('permissionAdmin.role.dialog.deleteEyebrow')}
+      title={t('permissionAdmin.role.deleteTitle', { name })}
+      description={
+        held
+          ? t('permissionAdmin.deleteRole.held', {
+              count: data?.recipientCount ?? 0,
+            })
+          : t('permissionAdmin.role.deleteDescription')
+      }
+      confirmLabel={
+        held
+          ? t('permissionAdmin.deleteRole.removeAll')
+          : t('permissionAdmin.role.delete')
+      }
+      busy={busy}
+      // A role still held can only be deleted by someone who may also take it away from those who hold it.
+      disabled={!data || (held && !canAssign)}
+      note={t('permissionAdmin.role.dialog.deleteNote')}
+      onConfirm={() => void remove()}
+      error={
+        error ? (
           message ? (
             <p role='alert' className='text-sm text-destructive'>
               {t(message)}
@@ -190,24 +155,41 @@ export function RoleDeleteDialog({
           ) : (
             <SettingsError error={error} inline />
           )
-        ) : null}
-        <DialogFooter>
-          <Button variant='outline' disabled={busy} onClick={onClose}>
-            {t('settings.cancel')}
-          </Button>
-          {data && (!held || canAssign) ? (
-            <PendingButton
-              variant='destructive'
-              busy={busy}
-              onClick={() => void remove()}
-            >
-              {held
-                ? t('permissionAdmin.deleteRole.removeAll')
-                : t('permissionAdmin.role.delete')}
-            </PendingButton>
+        ) : undefined
+      }
+    >
+      {assignments.error ? (
+        <SettingsError
+          error={assignments.error}
+          retry={assignments.reload}
+          inline
+        />
+      ) : !data ? (
+        <SettingsLoading />
+      ) : held ? (
+        <div className='flex flex-col gap-3 text-sm'>
+          {groups.map((group) => (
+            <section key={group.key} className='flex flex-col gap-1'>
+              <h3 className='font-semibold'>{group.label}</h3>
+              <ul className='flex flex-wrap gap-1.5'>
+                {group.items.map((item) => (
+                  <li
+                    key={item.key}
+                    className='rounded-[calc(var(--radius)*0.45)] border px-2.5 py-0.5 text-sm'
+                  >
+                    {item.label}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          {!canAssign ? (
+            <p className='text-muted-foreground'>
+              {t('permissionAdmin.deleteRole.needAssign')}
+            </p>
           ) : null}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+      ) : null}
+    </ConfirmDialog>
   );
 }

@@ -156,6 +156,7 @@ const notificationSettings = {
     recipient: 'Người nhận thông báo',
   },
   test: {
+    eyebrow: 'Gửi thử',
     open: 'Gửi thử cho tôi',
     title: 'Gửi thử cho tôi',
     description:
@@ -286,6 +287,7 @@ const notificationSettings = {
     unknown: 'Không có trả lời',
   },
   retry: {
+    eyebrow: 'Lần gửi',
     open: 'Gửi lại',
     title: 'Gửi lại lần gửi này?',
     description: 'Lần gửi qua {{channel}} được xếp hàng lại.',

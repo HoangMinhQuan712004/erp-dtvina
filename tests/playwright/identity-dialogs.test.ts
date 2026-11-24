@@ -207,6 +207,27 @@ async function bulk(page: Page, action: string) {
   await page.getByRole('menuitem', { name: action }).click();
 }
 
+const members = async (page: Page) => {
+  await page.goto(`${applicationUrl}/settings/organization?u=KD.BL&t=members`);
+  await expect(page.getByRole('checkbox').nth(3)).toBeVisible({
+    timeout: 30000,
+  });
+};
+
+const roleMenu = async (page: Page, item: RegExp) => {
+  await page.goto(`${applicationUrl}/settings/permissions`);
+  await page
+    .getByRole('button', { name: 'Thao tác cho Kế toán trưởng' })
+    .click();
+  await page.getByRole('menuitem', { name: item }).click();
+};
+
+const editMatrix = async (page: Page) => {
+  await page.goto(`${applicationUrl}/settings/permissions`);
+  await page.getByRole('button', { name: 'Sửa quyền' }).click();
+  await expect(page.getByRole('button', { name: 'Thoát' })).toBeVisible();
+};
+
 const list = (page: Page) => page.goto(`${applicationUrl}/settings/users`);
 const rows = async (page: Page) => {
   await list(page);
@@ -271,6 +292,153 @@ const scenarios: Scenario[] = [
       await rows(page);
       await select(page, 2);
       await bulk(page, 'Xoá…');
+    },
+  },
+  // Tổ chức (step 3 of docs/design/dialogs.md). The unit is the dev data's Tổ bán lẻ, with five members.
+  {
+    name: 'org-unit-new',
+    open: async (page) => {
+      await page.goto(`${applicationUrl}/settings/organization/units/new`);
+    },
+  },
+  {
+    name: 'org-unit-edit',
+    open: async (page) => {
+      await page.goto(
+        `${applicationUrl}/settings/organization/units/edit/KD.BL`,
+      );
+    },
+  },
+  {
+    name: 'org-transfer',
+    open: async (page) => {
+      await members(page);
+      await select(page, 3);
+      await bulk(page, 'Chuyển đơn vị');
+    },
+  },
+  {
+    name: 'org-titles',
+    open: async (page) => {
+      await members(page);
+      await select(page, 3);
+      await bulk(page, 'Đổi chức danh');
+    },
+  },
+  {
+    name: 'org-add-people',
+    open: async (page) => {
+      await members(page);
+      await page
+        .getByRole('button', { name: 'Thêm người', exact: true })
+        .click();
+    },
+  },
+  {
+    name: 'org-intake',
+    open: async (page) => {
+      await page.goto(`${applicationUrl}/settings/organization?u=KD.BL&t=work`);
+      await page.getByRole('button', { name: 'Đổi cách nhận' }).click();
+    },
+  },
+  {
+    name: 'org-archive',
+    open: async (page) => {
+      await page.goto(`${applicationUrl}/settings/organization?u=KD.BL`);
+      await page
+        .getByRole('button', { name: 'Thao tác với Tổ bán lẻ' })
+        .first()
+        .click();
+      await page.getByRole('menuitem', { name: /^Lưu trữ/ }).click();
+    },
+  },
+  {
+    name: 'org-move-parent',
+    open: async (page) => {
+      await page.goto(`${applicationUrl}/settings/organization?u=KD.BL`);
+      await page
+        .getByRole('button', { name: 'Thao tác với Tổ bán lẻ' })
+        .first()
+        .click();
+      await page.getByRole('menuitem', { name: /^Chuyển tới/ }).click();
+    },
+  },
+  {
+    name: 'org-delete',
+    open: async (page) => {
+      await page.goto(`${applicationUrl}/settings/organization?u=KD.BL`);
+      await page
+        .getByRole('button', { name: 'Thao tác với Tổ bán lẻ' })
+        .first()
+        .click();
+      await page.getByRole('menuitem', { name: /^Xoá/ }).click();
+    },
+  },
+  // Vai trò. The role is the dev data's first one, Kế toán trưởng, with two direct recipients.
+  {
+    name: 'role-new',
+    open: async (page) => {
+      await page.goto(`${applicationUrl}/settings/permissions/roles/new`);
+    },
+  },
+  {
+    name: 'role-copy',
+    open: async (page) => {
+      await roleMenu(page, /Nhân bản/);
+    },
+  },
+  {
+    name: 'role-info',
+    open: async (page) => {
+      await roleMenu(page, /Sửa thông tin/);
+    },
+  },
+  {
+    name: 'role-delete',
+    open: async (page) => {
+      await roleMenu(page, /^Xoá/);
+    },
+  },
+  {
+    name: 'role-recipients',
+    open: async (page) => {
+      await page.goto(`${applicationUrl}/settings/permissions?sub=assignees`);
+      await page.getByRole('button', { name: 'Thêm người nhận' }).click();
+    },
+  },
+  {
+    name: 'role-units',
+    open: async (page) => {
+      await page.goto(`${applicationUrl}/settings/permissions?sub=assignees`);
+      await page
+        .getByRole('button', { name: /^Đổi đơn vị của / })
+        .first()
+        .click();
+    },
+  },
+  {
+    name: 'matrix-copy',
+    open: async (page) => {
+      await editMatrix(page);
+      await page.getByRole('button', { name: 'Sao chép từ…' }).click();
+    },
+  },
+  {
+    name: 'matrix-bulk',
+    open: async (page) => {
+      await editMatrix(page);
+      await page.getByRole('button', { name: 'Bật/tắt theo cột…' }).click();
+    },
+  },
+  {
+    name: 'matrix-section',
+    open: async (page) => {
+      await editMatrix(page);
+      await page
+        .getByRole('button', { name: /^Thao tác cho (?!Kế toán trưởng)/ })
+        .first()
+        .click();
+      await page.getByRole('menuitem', { name: /thao tác và phạm vi/ }).click();
     },
   },
 ];
@@ -365,6 +533,71 @@ test.describe('the footer', () => {
     await expect(page.getByLabel('Tên', { exact: true })).toBeFocused();
   });
 
+  test('Lưu works the moment something is typed, and is not faded', async ({
+    page,
+  }) => {
+    await signIn(page);
+    const person = await longestName(page);
+    await page.goto(`${applicationUrl}/settings/users/${person.id}/edit`);
+    await settle(page);
+    // Nothing is saved: any write to the users API is caught and refused.
+    const writes: string[] = [];
+    await page.route('**/api/erp/users/**', async (route) => {
+      if (route.request().method() === 'GET') return route.continue();
+      writes.push(route.request().method());
+      return route.abort();
+    });
+    await page.getByLabel('Tên', { exact: true }).fill(`${person.name} Jr`);
+    // No wait between typing and pressing: the button must already be enabled and fully drawn.
+    const look = await page.evaluate(() => {
+      const button = [
+        ...document.querySelectorAll('[data-slot=overlay-actions] button'),
+      ].pop() as HTMLButtonElement;
+      const style = getComputedStyle(button);
+      return {
+        disabled: button.disabled,
+        opacity: style.opacity,
+        background: style.backgroundColor,
+      };
+    });
+    expect(look.disabled).toBe(false);
+    expect(look.opacity).toBe('1');
+    expect(look.background).not.toMatch(/ \/ |, 0\.\d+\)/u);
+    await page.getByRole('button', { name: /^Lưu/ }).click();
+    await expect.poll(() => writes.length).toBeGreaterThan(0);
+  });
+
+  test('a danger dialog offers the safe option first and chosen, with a solid red button', async ({
+    page,
+  }) => {
+    await signIn(page);
+    await rows(page);
+    await select(page, 2);
+    await bulk(page, 'Xoá…');
+    await settle(page);
+    const dialog = dialogOf(page);
+    // The deletion check answers after the dialog opens; the choice appears with it.
+    await expect(dialog.getByRole('radiogroup')).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(dialog.getByRole('radio').first()).toBeChecked();
+    await expect(dialog.getByRole('radiogroup')).toContainText(/Tắt/);
+    const labels = await dialog
+      .locator('[role=radiogroup] label')
+      .allInnerTexts();
+    expect(labels[0]).toMatch(/^Tắt/u);
+    const primary = dialog.locator('[data-slot=overlay-actions] button').last();
+    await expect(primary).toContainText(/^Tắt/u);
+    // The destructive choice turns the button red and solid (no transparency in its colour).
+    await dialog.locator('[role=radiogroup] label').nth(1).click();
+    await expect(primary).toContainText(/^Xoá/u);
+    const background = await primary.evaluate(
+      (button) => getComputedStyle(button).backgroundColor,
+    );
+    expect(background).not.toMatch(/ \/ |, 0\.\d+\)/u);
+    expect(background).not.toBe('rgba(0, 0, 0, 0)');
+  });
+
   test('asks before Esc throws changes away', async ({ page }) => {
     await signIn(page);
     const person = await longestName(page);
@@ -388,6 +621,53 @@ test.describe('the footer', () => {
     await expect(dialogOf(page)).toBeVisible();
     await expect(name).toHaveValue(`${person.name} Jr`);
     await page.keyboard.press('Escape');
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Bỏ thay đổi' })
+      .click();
+    await expect(dialogOf(page)).toHaveCount(0);
+  });
+
+  test('org dialogs: the footer follows what is typed, and Esc with changes asks first', async ({
+    page,
+  }) => {
+    await signIn(page);
+    // Sửa đơn vị: a route dialog.
+    await page.goto(`${applicationUrl}/settings/organization/units/edit/KD.BL`);
+    await settle(page);
+    await page.waitForTimeout(500);
+    const status = page.locator('[data-slot=overlay-status]');
+    const save = page.getByRole('button', { name: /^Lưu/ });
+    await expect(status).toContainText('Chưa có thay đổi');
+    await expect(save).toBeDisabled();
+    const title = page.getByLabel('Tên', { exact: true });
+    await title.fill('Tổ bán lẻ x');
+    await expect(status).toContainText('Đã sửa Tên');
+    await expect(save).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('alertdialog')).toContainText(
+      'Bỏ các thay đổi?',
+    );
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Tiếp tục sửa' })
+      .click();
+    await page.getByRole('button', { name: 'Hoàn tác' }).click();
+    await expect(status).toContainText('Chưa có thay đổi');
+    await page.keyboard.press('Escape');
+    await expect(dialogOf(page)).toHaveCount(0);
+
+    // Đổi cách nhận việc: a dialog of the page; choosing another way is a change.
+    await page.goto(`${applicationUrl}/settings/organization?u=KD.BL&t=work`);
+    await page.getByRole('button', { name: 'Đổi cách nhận' }).click();
+    await settle(page);
+    await expect(status).toContainText('Áp cho việc đến sau');
+    await page.getByText('Hàng chờ chung', { exact: true }).first().click();
+    await expect(status).toContainText('Đã sửa');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('alertdialog')).toContainText(
+      'Bỏ các thay đổi?',
+    );
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Bỏ thay đổi' })

@@ -122,6 +122,7 @@ const permissionMatrix = {
     own_other: '已授予 {{count}} 个专有操作',
   },
   section: {
+    eyebrow: '按分系统设置权限',
     menu: '{{section}} 的操作',
     setLevel: '为整个子系统设置级别',
     choose: '选择操作和范围…',
@@ -137,6 +138,7 @@ const permissionMatrix = {
     applied_other: '已应用于 {{section}} 的 {{count}} 个模块',
   },
   bulk: {
+    eyebrow: '批量设置权限',
     title: '按列开关',
     applyTo_one: '应用于当前显示的 {{count}} 个模块。',
     applyTo_other: '应用于当前显示的 {{count}} 个模块。',
@@ -195,6 +197,7 @@ const permissionMatrix = {
     reload: '重新加载',
   },
   review: {
+    eyebrow: '保存权限',
     title: '查看修改',
     summary_one: '{{role}} 将有 {{count}} 个模块变化',
     summary_other: '{{role}} 将有 {{count}} 个模块变化',
@@ -210,6 +213,7 @@ const permissionMatrix = {
     save_other: '保存 {{count}} 个模块',
   },
   copy: {
+    eyebrow: '复制权限',
     title: '从其他角色复制',
     hint: '把所选角色的权限加入当前草稿。已有权限保持不变。',
     search: '搜索角色',

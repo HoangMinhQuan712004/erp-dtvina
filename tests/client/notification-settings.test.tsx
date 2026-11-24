@@ -945,7 +945,9 @@ describe('System settings › Notifications › a notice type', () => {
     await user.click(
       await within(drawer).findByRole('button', { name: copy.test.open }, LOAD),
     );
-    const dialog = await screen.findByRole('dialog', { name: copy.test.title });
+    const dialog = await screen.findByRole('dialog', {
+      name: new RegExp(`${copy.test.title}$`, 'u'),
+    });
     // Push is off for everyone: it is not chosen at first, inbox and email are.
     expect(
       within(dialog).getByRole('checkbox', { name: /Inbox/u }),
@@ -1052,7 +1054,7 @@ describe('System settings › Notifications › Delivery history', () => {
       within(drawer).getByRole('button', { name: copy.retry.open }),
     );
     const dialog = await screen.findByRole('dialog', {
-      name: copy.retry.title,
+      name: new RegExp(`${copy.retry.title.replace('?', '\\?')}$`, 'u'),
     });
     await user.type(
       within(dialog).getByLabelText(copy.retry.reason),

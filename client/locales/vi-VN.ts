@@ -741,6 +741,19 @@ const viVN: AppResource = {
     notFound:
       'Đơn vị này đã bị xoá, hoặc đã lưu trữ trong khi đơn vị lưu trữ đang ẩn.',
     common: { close: 'Đóng' },
+    // Eyebrows of the unit dialogs (identity dialogs, docs/design/dialogs.md).
+    dialog: {
+      archive: 'Lưu trữ đơn vị',
+      move: 'Chuyển đơn vị',
+      delete: 'Xoá đơn vị',
+      irreversible: 'Không hoàn tác được.',
+      transfer: 'Đổi đơn vị',
+      titles: 'Chức danh',
+      title: 'Sửa chức danh',
+      primary: 'Đổi đơn vị chính',
+      edit: 'Sửa đơn vị',
+      addPeople: 'Thêm người',
+    },
     empty: {
       title: 'Chưa có đơn vị nào',
       description:
@@ -1277,6 +1290,7 @@ const viVN: AppResource = {
         'Đã thêm {{names}} làm thành viên nhưng không lưu được vị trí, và không gỡ lại được. Xem lại ở tab Thành viên.',
     },
     noUnit: {
+      dialogEyebrow: 'Thêm vào đơn vị',
       title: 'Người chưa có đơn vị',
       count: '{{count}}',
       countMore: '{{count}}+',
@@ -2155,6 +2169,7 @@ const viVN: AppResource = {
       failed: 'Chưa thực hiện được. Thử lại.',
     },
     delegation: {
+      eyebrow: 'Uỷ quyền',
       mine: 'Uỷ quyền của tôi',
       mineHint: 'Khi bạn vắng mặt, người khác duyệt thay bạn.',
       new: 'Uỷ quyền duyệt',
@@ -2405,6 +2420,7 @@ const viVN: AppResource = {
       on: 'Đang bật',
       off: 'Đang tắt',
       edit: 'Sửa',
+      eyebrow: 'Bước giao việc',
       editDescription:
         'Bước này có sinh việc không, việc gửi về đâu, và hai hạn.',
       enabled: 'Sinh việc ở bước này',
@@ -3115,10 +3131,13 @@ const viVN: AppResource = {
       title_one: 'Xoá {{count}} tài khoản?',
       title_other: 'Xoá {{count}} tài khoản?',
       titleOne: 'Xoá "{{name}}"?',
+      titleBoth_one: 'Tắt hoặc xoá {{count}} tài khoản?',
+      titleBoth_other: 'Tắt hoặc xoá {{count}} tài khoản?',
+      titleBothOne: 'Tắt hoặc xoá "{{name}}"?',
       policy:
         'Chỉ xoá được tài khoản chưa dùng bao giờ. Tài khoản đã dùng chỉ tắt được, để lịch sử vẫn đọc được.',
-      canDelete_one: 'Sẽ bị xoá ({{count}})',
-      canDelete_other: 'Sẽ bị xoá ({{count}})',
+      canDelete_one: 'Chưa dùng bao giờ, xoá được ({{count}})',
+      canDelete_other: 'Chưa dùng bao giờ, xoá được ({{count}})',
       cannotDelete_one: 'Không xoá được ({{count}})',
       cannotDelete_other: 'Không xoá được ({{count}})',
       disableInstead_one: 'Tắt {{count}} tài khoản thay vì xoá',

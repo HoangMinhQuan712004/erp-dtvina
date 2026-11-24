@@ -95,6 +95,12 @@ const permissionAdmin = {
       description: 'Job description',
       submit: 'Create role',
       created: 'Role created.',
+      createNote:
+        'A new role is assigned to no one; pick its permissions after creating it.',
+      copyNote: 'The copy is assigned to no one.',
+      infoEyebrow: 'Edit role details',
+      deleteEyebrow: 'Delete role',
+      deleteNote: 'This cannot be undone.',
     },
   },
   matrix: {
@@ -219,6 +225,8 @@ const permissionAdmin = {
     removeUndone: 'Gave {{role}} back to {{name}}',
   },
   units: {
+    eyebrow: 'Units of the role',
+    field: 'Units',
     label: 'At units',
     everyUnit: 'Every unit',
     heldAt: 'At {{units}}',
@@ -419,6 +427,7 @@ const permissionAdmin = {
     },
   },
   recipients: {
+    eyebrow: 'Add recipients',
     add: 'Add recipients',
     addCount_one: 'Add {{count}} person',
     addCount_other: 'Add {{count}} people',

@@ -12,15 +12,16 @@ import {
 import { FeedbackForm } from '#components/feedback-form';
 import { Loading } from '#components/loading';
 import { OrgUnitPicker } from '#components/org-unit-picker';
-import { PendingButton } from '#components/pending-button';
-import { RouteDialog } from '#components/route-dialog';
-import { Button } from '#components/ui/button';
 import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from '#components/ui/field';
+  FormField,
+  FormSection,
+  OverlayHeader,
+  TileLead,
+  type OverlayFooterProps,
+} from '#components/overlay';
+import { ToneChip } from '#components/tone-chip';
+import { Building2 } from 'lucide-react';
+import { RouteDialog } from '#components/route-dialog';
 import { Checkbox } from '#components/ui/checkbox';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
@@ -41,8 +42,6 @@ import {
 import { SettingsError } from '../shared.js';
 import {
   codeProblemOf,
-  PHONE_FULL_SCREEN,
-  TOUCH_BUTTONS,
   orgErrorKey,
   pathTitle,
   unitTone,
@@ -117,8 +116,14 @@ export function UnitForm({
     return (
       <RouteDialog
         title={t('org.form.editTitle')}
+        size='md'
+        header={
+          <OverlayHeader
+            lead={<TileLead icon={Building2} tone='slate' />}
+            title={t('org.form.editTitle')}
+          />
+        }
         closeTo={back()}
-        className={cn(PHONE_FULL_SCREEN, TOUCH_BUTTONS)}
       >
         {tree ? <SettingsError error={{ status: 404 }} /> : <Loading />}
       </RouteDialog>
@@ -367,60 +372,89 @@ function UnitFormBody({
   const toneOf = tree
     ? (unitIdValue: string) => unitTone(tree, unitIdValue)
     : undefined;
+  // What differs from the stored unit (edit) or what was typed or picked (create), named for the footer.
+  const changedFields =
+    mode === 'edit'
+      ? [
+          ...(values.title.trim() !== saved.title.trim()
+            ? [t('org.form.title')]
+            : []),
+          ...(values.parentId !== saved.parentId ? [t('org.form.parent')] : []),
+          ...(values.tone !== saved.tone ? [t('org.form.tone')] : []),
+        ]
+      : [
+          ...(values.title.trim() ? [t('org.form.title')] : []),
+          ...(codeEdited && values.code ? [t('org.form.code')] : []),
+        ];
+  const errorCount =
+    (titleMissing ? 1 : 0) + (showCodeError && codeMessage ? 1 : 0);
+  const headTone = unit && tree ? unitTone(tree, unit.id) : 'slate';
+  const header = (
+    <OverlayHeader
+      lead={<TileLead icon={Building2} tone={headTone} />}
+      eyebrow={mode === 'create' ? undefined : t('org.dialog.edit')}
+      title={
+        mode === 'create' ? t('org.form.createTitle') : (unit?.title ?? '')
+      }
+      description={
+        mode === 'create' ? t('org.form.createDescription') : undefined
+      }
+      meta={
+        values.parentId && tree ? (
+          <ToneChip tone={unitTone(tree, values.parentId)} icon={Building2}>
+            {pathTitle(tree, values.parentId)}
+          </ToneChip>
+        ) : undefined
+      }
+    />
+  );
+  const status: OverlayFooterProps = {
+    primary: {
+      label: mode === 'create' ? t('org.form.create') : t('org.form.save'),
+      form: formId,
+      busy: busy && (!again || keepAdding),
+      disabled: busy || (mode === 'edit' && changedFields.length === 0),
+      pendingLabel: t('settings.saving'),
+    },
+    changed: changedFields,
+    onUndo: () => {
+      setValues(saved);
+      setCodeEdited(false);
+      setSubmitted(false);
+      setError(undefined);
+    },
+    errorCount,
+    onCancel: () => void navigate(closeTo, { replace: true }),
+    extra:
+      mode === 'create' ? (
+        <button
+          type='button'
+          disabled={busy}
+          className='w-fit rounded-sm text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:hidden'
+          onClick={() => {
+            // A plain button, so Enter in a field still means "Create"; it submits the same form.
+            againRef.current = true;
+            setAgain(true);
+            (
+              document.getElementById(formId) as HTMLFormElement | null
+            )?.requestSubmit();
+          }}
+        >
+          {t('org.form.createAndNext')}
+        </button>
+      ) : undefined,
+  };
   return (
     <RouteDialog
-      className={cn(PHONE_FULL_SCREEN, TOUCH_BUTTONS)}
       title={
         mode === 'create'
           ? t('org.form.createTitle')
           : t('org.form.editTitleFor', { name: unit?.title ?? '' })
       }
-      description={
-        mode === 'create' ? t('org.form.createDescription') : undefined
-      }
+      size='md'
+      header={header}
+      status={status}
       closeTo={closeTo}
-      footer={
-        <>
-          <Button
-            variant='outline'
-            disabled={busy}
-            onClick={() => void navigate(closeTo, { replace: true })}
-          >
-            {t('settings.cancel')}
-          </Button>
-          {mode === 'create' ? (
-            <PendingButton
-              variant='outline'
-              className='max-sm:hidden'
-              busy={busy && again}
-              disabled={busy}
-              type='button'
-              onClick={() => {
-                // A plain button, so Enter in a field still means "Create"; it submits the same form.
-                againRef.current = true;
-                setAgain(true);
-                (
-                  document.getElementById(formId) as HTMLFormElement | null
-                )?.requestSubmit();
-              }}
-            >
-              {t('org.form.createAndNext')}
-            </PendingButton>
-          ) : null}
-          <PendingButton
-            busy={busy && (!again || keepAdding)}
-            disabled={busy}
-            type='submit'
-            form={formId}
-            onClick={() => {
-              againRef.current = mode === 'create' && keepAdding;
-              setAgain(againRef.current);
-            }}
-          >
-            {mode === 'create' ? t('org.form.create') : t('org.form.save')}
-          </PendingButton>
-        </>
-      }
     >
       <FeedbackForm
         id={formId}
@@ -438,23 +472,29 @@ function UnitFormBody({
             )
           ) : undefined
         }
-        className='flex flex-col gap-4'
+        className='flex flex-col gap-5'
         onSubmit={(event) => {
           event.preventDefault();
           return submit();
         }}
       >
-        <div className='grid gap-4 sm:grid-cols-2'>
-          <Field data-invalid={titleMissing || undefined}>
-            <FieldLabel htmlFor={`${formId}-title`}>
-              {t('org.form.title')}
-            </FieldLabel>
+        <FormSection>
+          <FormField
+            id={`${formId}-title`}
+            label={t('org.form.title')}
+            error={titleMissing ? t('org.form.titleRequired') : undefined}
+          >
             <Input
               ref={titleRef}
               id={`${formId}-title`}
               value={values.title}
               maxLength={200}
               autoFocus
+              data-changed={
+                mode === 'edit' && values.title.trim() !== saved.title.trim()
+                  ? 'true'
+                  : undefined
+              }
               aria-invalid={titleMissing || undefined}
               onCompositionStart={() => setComposing(true)}
               onCompositionEnd={() => setComposing(false)}
@@ -466,14 +506,19 @@ function UnitFormBody({
                 )
               }
             />
-            {titleMissing ? (
-              <FieldError>{t('org.form.titleRequired')}</FieldError>
-            ) : null}
-          </Field>
-          <Field data-invalid={showCodeError || undefined}>
-            <FieldLabel htmlFor={`${formId}-code`}>
-              {t('org.form.code')}
-            </FieldLabel>
+          </FormField>
+          <FormField
+            id={`${formId}-code`}
+            label={t('org.form.code')}
+            error={showCodeError && codeMessage ? codeMessage : undefined}
+            hint={
+              mode === 'create'
+                ? codeEdited || !values.code
+                  ? t('codes.rule')
+                  : `${t('org.code.suggested')} ${t('codes.rule')}`
+                : t('org.form.codeFixed')
+            }
+          >
             <Input
               id={`${formId}-code`}
               value={values.code}
@@ -484,7 +529,6 @@ function UnitFormBody({
               spellCheck={false}
               className='font-mono'
               aria-invalid={showCodeError || undefined}
-              aria-describedby={`${formId}-code-rule`}
               onChange={(event) => {
                 setCodeEdited(true);
                 if (reason === 'UNIT_EXISTS' || reason === 'INVALID_UNIT_CODE')
@@ -492,78 +536,70 @@ function UnitFormBody({
                 update({ code: event.target.value });
               }}
             />
-            {showCodeError && codeMessage ? (
-              <FieldError>{codeMessage}</FieldError>
-            ) : null}
-            <FieldDescription id={`${formId}-code-rule`}>
-              {mode === 'create'
-                ? codeEdited || !values.code
-                  ? t('codes.rule')
-                  : `${t('org.code.suggested')} ${t('codes.rule')}`
-                : t('org.form.codeFixed')}
-            </FieldDescription>
-          </Field>
-        </div>
-        <Field>
-          <FieldLabel htmlFor={`${formId}-parent`}>
-            {t('org.form.parent')}
-          </FieldLabel>
-          <OrgUnitPicker
+          </FormField>
+        </FormSection>
+        <FormSection>
+          <FormField
             id={`${formId}-parent`}
             label={t('org.form.parent')}
-            value={values.parentId}
-            valueLabel={
-              values.parentId && tree
-                ? pathTitle(tree, values.parentId)
-                : undefined
-            }
-            rootLabel={t('org.form.topLevel')}
-            excludeSubtreeOf={unit?.id}
-            toneOf={toneOf}
-            onChange={(parentId) => update({ parentId })}
-          />
-          <FieldDescription>{t('org.form.parentHint')}</FieldDescription>
-        </Field>
-        {values.parentId === null ? (
-          // Only a top-level unit has a colour of its own; its sub-units take it (visual-language.md step 5).
-          <Field>
-            <FieldLabel htmlFor={`${formId}-tone`}>
-              {t('org.form.tone')}
-            </FieldLabel>
-            <Select
-              items={[
-                { value: 'auto', label: t('org.form.toneAuto') },
-                ...IDENTITY_TONES.map((tone) => ({
-                  value: tone,
-                  label: t(`org.form.tones.${tone}`),
-                })),
-              ]}
-              value={values.tone ?? 'auto'}
-              onValueChange={(next) =>
-                update({ tone: toneValue(next ? String(next) : null) })
+            hint={t('org.form.parentHint')}
+          >
+            <OrgUnitPicker
+              id={`${formId}-parent`}
+              label={t('org.form.parent')}
+              value={values.parentId}
+              valueLabel={
+                values.parentId && tree
+                  ? pathTitle(tree, values.parentId)
+                  : undefined
               }
+              rootLabel={t('org.form.topLevel')}
+              excludeSubtreeOf={unit?.id}
+              toneOf={toneOf}
+              onChange={(parentId) => update({ parentId })}
+            />
+          </FormField>
+          {values.parentId === null ? (
+            // Only a top-level unit has a colour of its own; its sub-units take it (visual-language.md step 5).
+            <FormField
+              id={`${formId}-tone`}
+              label={t('org.form.tone')}
+              hint={t('org.form.toneHint')}
             >
-              <SelectTrigger id={`${formId}-tone`} className='w-full'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='auto'>
-                  <ToneSwatch
-                    tone={hashedTone(values.code || unit?.id || '')}
-                  />
-                  {t('org.form.toneAuto')}
-                </SelectItem>
-                {IDENTITY_TONES.map((tone) => (
-                  <SelectItem key={tone} value={tone}>
-                    <ToneSwatch tone={tone} />
-                    {t(`org.form.tones.${tone}`)}
+              <Select
+                items={[
+                  { value: 'auto', label: t('org.form.toneAuto') },
+                  ...IDENTITY_TONES.map((tone) => ({
+                    value: tone,
+                    label: t(`org.form.tones.${tone}`),
+                  })),
+                ]}
+                value={values.tone ?? 'auto'}
+                onValueChange={(next) =>
+                  update({ tone: toneValue(next ? String(next) : null) })
+                }
+              >
+                <SelectTrigger id={`${formId}-tone`} className='w-full'>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='auto'>
+                    <ToneSwatch
+                      tone={hashedTone(values.code || unit?.id || '')}
+                    />
+                    {t('org.form.toneAuto')}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FieldDescription>{t('org.form.toneHint')}</FieldDescription>
-          </Field>
-        ) : null}
+                  {IDENTITY_TONES.map((tone) => (
+                    <SelectItem key={tone} value={tone}>
+                      <ToneSwatch tone={tone} />
+                      {t(`org.form.tones.${tone}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+          ) : null}
+        </FormSection>
         {mode === 'create' ? (
           <div className='flex items-center gap-2 sm:hidden'>
             <Checkbox

@@ -4,6 +4,7 @@ import { Network } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import { IconTile } from '#components/icon-tile';
+import { ConfirmDialog, TileLead } from '#components/overlay';
 import { PersonAvatar } from '#components/person-avatar';
 import {
   Command,
@@ -13,13 +14,6 @@ import {
   CommandItem,
   CommandList,
 } from '#components/ui/command';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 import {
@@ -50,26 +44,29 @@ export function DispatchDialog({
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='max-h-[90dvh] gap-3 overflow-hidden p-0 sm:max-w-md'>
-        <DialogHeader className='px-4 pt-4'>
-          <DialogTitle>{t('assignment.dispatch.title')}</DialogTitle>
-          <DialogDescription>
-            {t('assignment.dispatch.description', { count: itemIds.length })}
-          </DialogDescription>
-        </DialogHeader>
-        {open ? (
-          <Candidates
-            unitId={unitId}
-            itemIds={itemIds}
-            onDone={() => {
-              onOpenChange(false);
-              onDone();
-            }}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      open={open}
+      onClose={() => onOpenChange(false)}
+      informational
+      lead={<TileLead icon={Network} tone='teal' />}
+      title={t('assignment.dispatch.title')}
+      description={t('assignment.dispatch.description', {
+        count: itemIds.length,
+      })}
+      confirmLabel=''
+      onConfirm={() => undefined}
+    >
+      {open ? (
+        <Candidates
+          unitId={unitId}
+          itemIds={itemIds}
+          onDone={() => {
+            onOpenChange(false);
+            onDone();
+          }}
+        />
+      ) : null}
+    </ConfirmDialog>
   );
 }
 
@@ -131,7 +128,7 @@ function Candidates({
   }
   if (!data)
     return (
-      <div className='grid gap-2 px-4 pb-4' aria-busy='true'>
+      <div className='grid gap-2' aria-busy='true'>
         {list.error ? (
           <p role='alert' className='text-sm text-destructive'>
             {t('assignment.dispatch.failed')}
@@ -148,7 +145,7 @@ function Candidates({
   return (
     // The search box is 44px tall on touch: the primitive's group is fixed at 32px, so it is raised from here.
     <Command
-      className='rounded-none! border-t pointer-coarse:[&_[data-slot=input-group]]:h-11!'
+      className='rounded-md! border pointer-coarse:[&_[data-slot=input-group]]:h-11!'
       loop
     >
       <CommandInput

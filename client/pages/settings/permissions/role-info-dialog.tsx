@@ -2,21 +2,18 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useId, useState, type ReactElement } from 'react';
 
-import { PendingButton } from '#components/pending-button';
-import { IDENTITY_TONES, type IdentityTone } from '#components/tone';
-import { Button } from '#components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
+  FormDialog,
+  FormField,
+  FormSection,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
+import { IDENTITY_TONES, toneOf, type IdentityTone } from '#components/tone';
 import { Input } from '#components/ui/input';
-import { Label } from '#components/ui/label';
 import { Textarea } from '#components/ui/textarea';
-import { PHONE_SHEET } from '#lib/phone-sheet';
+import { ShieldCheck } from 'lucide-react';
 
 import { SettingsError } from '../shared.js';
 import { rolePath } from './data.js';
@@ -85,30 +82,83 @@ export function RoleInfoDialog({
     }
   };
   const known = errorKey(error);
+  const savedTone = IDENTITY_TONES.includes(role.tone as IdentityTone)
+    ? (role.tone as IdentityTone)
+    : null;
+  const changed = [
+    ...(name.trim() !== currentName.trim()
+      ? [t('permissionAdmin.role.dialog.name')]
+      : []),
+    ...(description.trim() !== (role.description ?? '').trim()
+      ? [t('permissionAdmin.role.dialog.description')]
+      : []),
+    ...(tone !== savedTone ? [t('permissionAdmin.role.dialog.tone')] : []),
+  ];
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && !busy && onClose()}>
-      <DialogContent className={PHONE_SHEET}>
-        <DialogHeader>
-          <DialogTitle>
-            {t('permissionAdmin.role.editTitle', { name: currentName })}
-          </DialogTitle>
-          <DialogDescription>
-            {t('permissionAdmin.role.code', { key: role.key })}
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          id={`${id}-form`}
-          noValidate
-          className='flex flex-col gap-4'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      size='md'
+      busy={busy}
+      dirty={changed.length > 0}
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={ShieldCheck} tone={tone ?? toneOf(role.key)} />}
+          eyebrow={t('permissionAdmin.role.dialog.infoEyebrow')}
+          title={currentName}
+          description={t('permissionAdmin.role.code', { key: role.key })}
+          meta={
+            <span className='font-mono text-xs text-muted-foreground'>
+              {role.key}
+            </span>
+          }
+        />
+      }
+      footer={
+        <OverlayFooter
+          changed={changed}
+          onUndo={() => {
+            setName(currentName);
+            setDescription(role.description ?? '');
+            setTone(savedTone);
+            setSubmitted(false);
+            setError(undefined);
           }}
-        >
-          <div className='flex flex-col gap-1.5'>
-            <Label htmlFor={`${id}-name`}>
-              {t('permissionAdmin.role.dialog.name')} *
-            </Label>
+          errorCount={nameMissing ? 1 : 0}
+          primary={{
+            label: t('settings.save'),
+            form: `${id}-form`,
+            busy,
+            pendingLabel: t('settings.saving'),
+            disabled: changed.length === 0,
+          }}
+        />
+      }
+    >
+      {error ? (
+        known ? (
+          <p role='alert' className='text-sm text-destructive'>
+            {t(known)}
+          </p>
+        ) : (
+          <SettingsError error={error} inline />
+        )
+      ) : null}
+      <form
+        id={`${id}-form`}
+        noValidate
+        className='flex flex-col gap-5'
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <FormSection>
+          <FormField
+            id={`${id}-name`}
+            label={t('permissionAdmin.role.dialog.name')}
+            error={nameMissing ? t('settings.required') : undefined}
+          >
             <Input
               id={`${id}-name`}
               value={name}
@@ -116,19 +166,17 @@ export function RoleInfoDialog({
               required
               disabled={busy}
               aria-invalid={nameMissing || undefined}
-              aria-describedby={nameMissing ? `${id}-name-error` : undefined}
+              data-changed={
+                name.trim() !== currentName.trim() ? 'true' : undefined
+              }
               onChange={(event) => setName(event.target.value)}
             />
-            {nameMissing ? (
-              <p id={`${id}-name-error`} className='text-sm text-destructive'>
-                {t('settings.required')}
-              </p>
-            ) : null}
-          </div>
-          <div className='flex flex-col gap-1.5'>
-            <Label htmlFor={`${id}-description`}>
-              {t('permissionAdmin.role.dialog.description')}
-            </Label>
+          </FormField>
+          <FormField
+            id={`${id}-description`}
+            label={t('permissionAdmin.role.dialog.description')}
+            optional
+          >
             <Textarea
               id={`${id}-description`}
               value={description}
@@ -137,7 +185,9 @@ export function RoleInfoDialog({
               disabled={busy}
               onChange={(event) => setDescription(event.target.value)}
             />
-          </div>
+          </FormField>
+        </FormSection>
+        <FormSection>
           <RoleToneField
             id={`${id}-tone`}
             roleKey={role.key}
@@ -145,25 +195,8 @@ export function RoleInfoDialog({
             disabled={busy}
             onChange={setTone}
           />
-          {error ? (
-            known ? (
-              <p role='alert' className='text-sm text-destructive'>
-                {t(known)}
-              </p>
-            ) : (
-              <SettingsError error={error} inline />
-            )
-          ) : null}
-        </form>
-        <DialogFooter>
-          <Button variant='outline' disabled={busy} onClick={onClose}>
-            {t('settings.cancel')}
-          </Button>
-          <PendingButton busy={busy} form={`${id}-form`} type='submit'>
-            {t('settings.save')}
-          </PendingButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </FormSection>
+      </form>
+    </FormDialog>
   );
 }

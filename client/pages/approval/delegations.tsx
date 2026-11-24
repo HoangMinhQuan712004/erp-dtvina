@@ -1,22 +1,20 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ArrowRight, CalendarRange, Plus, UserRoundCheck } from 'lucide-react';
+import { ArrowRight, CalendarRange, UserRoundCheck } from 'lucide-react';
 import { useId, useState, type ReactElement } from 'react';
 
 import { refusalOf } from '#components/approval/model';
 import { EmptyState } from '#components/empty-state';
+import {
+  FormDialog,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
 import { PersonAvatar } from '#components/person-avatar';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import { Skeleton } from '#components/ui/skeleton';
@@ -305,219 +303,215 @@ export function DelegationDialog({
     period: !start || !end || end.getTime() <= start.getTime(),
   };
   const invalid = problems.from || problems.to || problems.period;
+  // Every opening starts afresh, whoever opens it.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) reset();
+  }
 
   return (
-    <Dialog
+    <FormDialog
       open={open}
-      onOpenChange={(next) => {
-        if (next) reset();
-        onOpenChange(next);
-      }}
+      onClose={() => onOpenChange(false)}
+      busy={busy}
+      size='lg'
+      dirty={
+        from.length > 0 ||
+        to.length > 0 ||
+        chosenTypes.length > 0 ||
+        moveExisting
+      }
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={UserRoundCheck} tone='violet' />}
+          eyebrow={t('approval.delegation.eyebrow')}
+          title={t(
+            admin
+              ? 'approval.delegation.newForTitle'
+              : 'approval.delegation.newTitle',
+          )}
+        />
+      }
+      footer={
+        <OverlayFooter
+          cleanText={t('approval.delegation.newHint')}
+          primary={{
+            label: t('approval.delegation.create'),
+            form: formId,
+            busy,
+          }}
+        />
+      }
     >
-      <DialogContent className='max-h-[90dvh] overflow-y-auto'>
-        <DialogHeader>
-          <DialogTitle>
-            {t(
-              admin
-                ? 'approval.delegation.newForTitle'
-                : 'approval.delegation.newTitle',
-            )}
-          </DialogTitle>
-          <DialogDescription>
-            {t('approval.delegation.newHint')}
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          id={formId}
-          className='grid gap-4'
-          onSubmit={(event) =>
-            void (async () => {
-              event.preventDefault();
-              setTried(true);
-              if (invalid || !start || !end) return;
-              setError(null);
-              try {
-                const json = {
-                  ...(admin ? { fromUserId: from[0].id } : {}),
-                  toUserId: to[0].id,
-                  startsAt: start.toISOString(),
-                  endsAt: end.toISOString(),
-                  types: chosenTypes.length ? chosenTypes : null,
-                  moveExisting,
-                };
-                const saved = await submission.run(
-                  { path, json },
-                  (key, signal, input) =>
-                    api
-                      .request({
-                        path: input.path,
-                        method: 'POST',
-                        json: input.json,
-                        headers: { 'Idempotency-Key': key },
-                        signal,
-                      })
-                      .then(() => true),
-                );
-                if (!saved) return;
-                toaster.show({
-                  type: 'success',
-                  title: t('approval.delegation.saved'),
-                });
-                onSaved();
-                onOpenChange(false);
-              } catch (failure) {
-                settleSubmission(submission, failure);
-                setError(
-                  t(
-                    isPendingSubmission(failure)
-                      ? PENDING_SUBMISSION_MESSAGE
-                      : (refusalOf(failure).key ??
-                          'approval.delegation.failed'),
-                  ),
-                );
-              }
-            })()
-          }
-        >
-          {admin ? (
-            <div className='grid gap-2'>
-              <UserPicker
-                label={t('approval.delegation.from')}
-                value={from}
-                onChange={(next) => setFrom(next.slice(-1))}
-                source='approvals/userOptions'
-                invalid={tried && problems.from}
-              />
-              {tried && problems.from ? (
-                <p className='text-sm text-destructive'>
-                  {t('approval.decide.pickSomeone')}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+      <form
+        id={formId}
+        className='grid gap-4'
+        onSubmit={(event) =>
+          void (async () => {
+            event.preventDefault();
+            setTried(true);
+            if (invalid || !start || !end) return;
+            setError(null);
+            try {
+              const json = {
+                ...(admin ? { fromUserId: from[0].id } : {}),
+                toUserId: to[0].id,
+                startsAt: start.toISOString(),
+                endsAt: end.toISOString(),
+                types: chosenTypes.length ? chosenTypes : null,
+                moveExisting,
+              };
+              const saved = await submission.run(
+                { path, json },
+                (key, signal, input) =>
+                  api
+                    .request({
+                      path: input.path,
+                      method: 'POST',
+                      json: input.json,
+                      headers: { 'Idempotency-Key': key },
+                      signal,
+                    })
+                    .then(() => true),
+              );
+              if (!saved) return;
+              toaster.show({
+                type: 'success',
+                title: t('approval.delegation.saved'),
+              });
+              onSaved();
+              onOpenChange(false);
+            } catch (failure) {
+              settleSubmission(submission, failure);
+              setError(
+                t(
+                  isPendingSubmission(failure)
+                    ? PENDING_SUBMISSION_MESSAGE
+                    : (refusalOf(failure).key ?? 'approval.delegation.failed'),
+                ),
+              );
+            }
+          })()
+        }
+      >
+        {admin ? (
           <div className='grid gap-2'>
             <UserPicker
-              label={t('approval.delegation.toPerson')}
-              value={to}
-              onChange={(next) => setTo(next.slice(-1))}
+              label={t('approval.delegation.from')}
+              value={from}
+              onChange={(next) => setFrom(next.slice(-1))}
               source='approvals/userOptions'
-              exclude={from.map((person) => person.id)}
-              invalid={tried && problems.to}
+              invalid={tried && problems.from}
             />
-            {tried && problems.to ? (
+            {tried && problems.from ? (
               <p className='text-sm text-destructive'>
                 {t('approval.decide.pickSomeone')}
               </p>
             ) : null}
           </div>
-          <div className='grid gap-4 sm:grid-cols-2'>
-            <div className='grid gap-2'>
-              <Label htmlFor={startId}>
-                {t('approval.delegation.startsAt')}
-              </Label>
-              <Input
-                id={startId}
-                type='datetime-local'
-                value={startsAt}
-                onChange={(event) => setStartsAt(event.target.value)}
-                className='pointer-coarse:min-h-11'
-              />
-            </div>
-            <div className='grid gap-2'>
-              <Label htmlFor={endId}>{t('approval.delegation.endsAt')}</Label>
-              <Input
-                id={endId}
-                type='datetime-local'
-                value={endsAt}
-                onChange={(event) => setEndsAt(event.target.value)}
-                aria-invalid={tried && problems.period}
-                className='pointer-coarse:min-h-11'
-              />
-            </div>
-            {tried && problems.period ? (
-              <p className='text-sm text-destructive sm:col-span-2'>
-                {t('approval.delegation.periodInvalid')}
-              </p>
-            ) : null}
-          </div>
-          {types?.length ? (
-            <fieldset className='grid gap-2'>
-              <legend className='mb-1 text-sm font-medium'>
-                {t('approval.delegation.types')}
-              </legend>
-              <p className='text-sm text-muted-foreground'>
-                {t('approval.delegation.typesHint')}
-              </p>
-              <div className='grid gap-1 sm:grid-cols-2'>
-                {types.map((type) => {
-                  const id = `${formId}-type-${type.key}`;
-                  return (
-                    <label
-                      key={type.key}
-                      htmlFor={id}
-                      className='flex min-h-11 items-center gap-2 text-sm'
-                    >
-                      <Checkbox
-                        id={id}
-                        checked={chosenTypes.includes(type.key)}
-                        onCheckedChange={(checked) =>
-                          setChosenTypes((old) =>
-                            checked
-                              ? [...old, type.key]
-                              : old.filter((key) => key !== type.key),
-                          )
-                        }
-                      />
-                      <span className='min-w-0 break-words'>{type.title}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-          ) : null}
-          <label
-            htmlFor={moveId}
-            className='flex min-h-11 items-start gap-2 text-sm'
-          >
-            <Checkbox
-              id={moveId}
-              checked={moveExisting}
-              onCheckedChange={(checked) => setMoveExisting(checked === true)}
-              className='mt-0.5'
-            />
-            <span className='grid gap-0.5'>
-              <span>{t('approval.delegation.moveExisting')}</span>
-              <span className='text-muted-foreground'>
-                {t('approval.delegation.moveExistingHint')}
-              </span>
-            </span>
-          </label>
-          {error ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {error}
+        ) : null}
+        <div className='grid gap-2'>
+          <UserPicker
+            label={t('approval.delegation.toPerson')}
+            value={to}
+            onChange={(next) => setTo(next.slice(-1))}
+            source='approvals/userOptions'
+            exclude={from.map((person) => person.id)}
+            invalid={tried && problems.to}
+          />
+          {tried && problems.to ? (
+            <p className='text-sm text-destructive'>
+              {t('approval.decide.pickSomeone')}
             </p>
           ) : null}
-        </form>
-        <DialogFooter>
-          <Button
-            variant='outline'
-            className='pointer-coarse:min-h-11'
-            onClick={() => onOpenChange(false)}
-            disabled={busy}
-          >
-            {t('approval.decide.cancel')}
-          </Button>
-          <Button
-            type='submit'
-            form={formId}
-            className='pointer-coarse:min-h-11'
-            disabled={busy}
-          >
-            <Plus aria-hidden />
-            {t('approval.delegation.create')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+        <div className='grid gap-4 sm:grid-cols-2'>
+          <div className='grid gap-2'>
+            <Label htmlFor={startId}>{t('approval.delegation.startsAt')}</Label>
+            <Input
+              id={startId}
+              type='datetime-local'
+              value={startsAt}
+              onChange={(event) => setStartsAt(event.target.value)}
+              className='pointer-coarse:min-h-11'
+            />
+          </div>
+          <div className='grid gap-2'>
+            <Label htmlFor={endId}>{t('approval.delegation.endsAt')}</Label>
+            <Input
+              id={endId}
+              type='datetime-local'
+              value={endsAt}
+              onChange={(event) => setEndsAt(event.target.value)}
+              aria-invalid={tried && problems.period}
+              className='pointer-coarse:min-h-11'
+            />
+          </div>
+          {tried && problems.period ? (
+            <p className='text-sm text-destructive sm:col-span-2'>
+              {t('approval.delegation.periodInvalid')}
+            </p>
+          ) : null}
+        </div>
+        {types?.length ? (
+          <fieldset className='grid gap-2'>
+            <legend className='mb-1 text-sm font-medium'>
+              {t('approval.delegation.types')}
+            </legend>
+            <p className='text-sm text-muted-foreground'>
+              {t('approval.delegation.typesHint')}
+            </p>
+            <div className='grid gap-1 sm:grid-cols-2'>
+              {types.map((type) => {
+                const id = `${formId}-type-${type.key}`;
+                return (
+                  <label
+                    key={type.key}
+                    htmlFor={id}
+                    className='flex min-h-11 items-center gap-2 text-sm'
+                  >
+                    <Checkbox
+                      id={id}
+                      checked={chosenTypes.includes(type.key)}
+                      onCheckedChange={(checked) =>
+                        setChosenTypes((old) =>
+                          checked
+                            ? [...old, type.key]
+                            : old.filter((key) => key !== type.key),
+                        )
+                      }
+                    />
+                    <span className='min-w-0 break-words'>{type.title}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        ) : null}
+        <label
+          htmlFor={moveId}
+          className='flex min-h-11 items-start gap-2 text-sm'
+        >
+          <Checkbox
+            id={moveId}
+            checked={moveExisting}
+            onCheckedChange={(checked) => setMoveExisting(checked === true)}
+            className='mt-0.5'
+          />
+          <span className='grid gap-0.5'>
+            <span>{t('approval.delegation.moveExisting')}</span>
+            <span className='text-muted-foreground'>
+              {t('approval.delegation.moveExistingHint')}
+            </span>
+          </span>
+        </label>
+        {error ? (
+          <p role='alert' className='text-sm text-destructive'>
+            {error}
+          </p>
+        ) : null}
+      </form>
+    </FormDialog>
   );
 }

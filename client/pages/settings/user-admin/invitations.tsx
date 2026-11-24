@@ -10,7 +10,7 @@ import {
 } from '@nocobase/app-plugin-users/client/user-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { CircleAlert, CircleCheck, MailPlus, MailX } from 'lucide-react';
+import { CircleAlert, CircleCheck, Link2, MailPlus, MailX } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { Link, useResolvedPath, useSearchParams } from 'react-router';
 
@@ -26,18 +26,9 @@ import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
 import { RowActions } from '#components/row-actions';
 import { StatusBadge } from '#components/status-badge';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
+import { ConfirmDialog, TileLead } from '#components/overlay';
 import { Button } from '#components/ui/button';
 import { useTableFilterUrlState } from '#hooks/use-table-url-state';
-import { PHONE_SHEET } from '#lib/phone-sheet';
-import { cn } from '#lib/utils';
 
 import { useAncestorSearch } from '../../../routing/route-context.js';
 import { useSettingsData, useUserPermission } from '../hooks.js';
@@ -645,31 +636,25 @@ export default function InvitationsPage(): ReactElement {
         }}
         onConfirm={() => void run()}
       />
-      <Dialog
+      <ConfirmDialog
         open={Boolean(link)}
-        onOpenChange={(open) => !open && setLink(undefined)}
+        onClose={() => setLink(undefined)}
+        informational
+        size='md'
+        lead={<TileLead icon={Link2} tone='blue' />}
+        title={t('userAdmin.invitations.linkTitle')}
+        description={t('userAdmin.invitations.linkHint', {
+          email: link?.email ?? '',
+        })}
+        confirmLabel=''
+        onConfirm={() => undefined}
       >
-        <DialogContent className={cn('sm:max-w-lg', PHONE_SHEET)}>
-          <DialogHeader>
-            <DialogTitle>{t('userAdmin.invitations.linkTitle')}</DialogTitle>
-            <DialogDescription>
-              {t('userAdmin.invitations.linkHint', {
-                email: link?.email ?? '',
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          {link ? (
-            <div className='min-w-0'>
-              <InviteLink url={link.url} email={link.email} />
-            </div>
-          ) : null}
-          <DialogFooter>
-            <Button onClick={() => setLink(undefined)}>
-              {t('userAdmin.invite.done')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        {link ? (
+          <div className='min-w-0'>
+            <InviteLink url={link.url} email={link.email} />
+          </div>
+        ) : null}
+      </ConfirmDialog>
     </RouteChildPage>
   );
 }

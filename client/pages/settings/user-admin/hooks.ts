@@ -91,10 +91,11 @@ export function useUnitTone(): (unitId: string) => IdentityTone {
   const parents = useMemo(
     () =>
       new Map(
-        (canRead ? (units.data?.data ?? []) : []).map((unit) => [
-          unit.id,
-          unit.parentId,
-        ]),
+        (
+          (canRead && Array.isArray(units.data?.data)
+            ? units.data.data
+            : []) as readonly { id: string; parentId: string | null }[]
+        ).map((unit) => [unit.id, unit.parentId] as const),
       ),
     [canRead, units.data],
   );

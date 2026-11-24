@@ -10,6 +10,16 @@ import type { OverlaySize } from './overlay-context.js';
 const IDENTITY_DIALOGS: Readonly<Record<string, OverlaySize>> = {
   settingsUserCreate: 'lg',
   settingsUserEdit: 'md',
+  settingsRoleNew: 'md',
+  numberingSeriesNew: 'lg',
+  numberingSeriesEdit: 'lg',
+  numberingSeriesDrawerEdit: 'lg',
+  numberingSeriesNext: 'md',
+  numberingSeriesDrawerNext: 'md',
+  processParameters: 'lg',
+  settingsOrganizationUnitNew: 'md',
+  settingsOrganizationUnitEdit: 'md',
+  settingsOrganizationUnitDrawerEdit: 'md',
 };
 
 export function identityDialogSizeOf(

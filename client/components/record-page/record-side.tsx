@@ -14,6 +14,13 @@ import { cn } from 'cn';
 
 import { ApprovalProgress } from '#components/approval/approval-progress';
 import { documentTypeTone } from '#components/command-palette-model';
+import {
+  FormDialog,
+  FormSection,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
 import { PersonAvatar } from '#components/person-avatar';
 import { RecordAttachments } from '#components/record-attachments';
 import { RecordLink } from '#components/record-link';
@@ -25,14 +32,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '#components/ui/collapsible';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import {
   Tooltip,
   TooltipContent,
@@ -487,14 +486,30 @@ function OwnerBlock(): ReactElement | null {
           {t('recordPage.owner.none')}
         </p>
       )}
-      <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
-        <DialogContent className='sm:max-w-md'>
-          <DialogHeader>
-            <DialogTitle>{t('recordPage.owner.title')}</DialogTitle>
-            <DialogDescription>
-              {t('recordPage.owner.description')}
-            </DialogDescription>
-          </DialogHeader>
+      <FormDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        busy={busy}
+        size='sm'
+        header={
+          <OverlayHeader
+            lead={<TileLead icon={UserRoundPen} tone='slate' />}
+            title={t('recordPage.owner.title')}
+          />
+        }
+        footer={
+          <OverlayFooter
+            cleanText={t('recordPage.owner.description')}
+            primary={{
+              label: t('recordPage.owner.save'),
+              busy,
+              disabled: !picked.length,
+              onClick: () => void save(),
+            }}
+          />
+        }
+      >
+        <FormSection>
           <UserPicker
             label={t('recordPage.owner.picker')}
             value={picked}
@@ -502,23 +517,8 @@ function OwnerBlock(): ReactElement | null {
             exclude={ownerId ? [ownerId] : []}
             source={`documents/${encodeURIComponent(type)}/options/ownerId`}
           />
-          <DialogFooter>
-            <Button
-              variant='outline'
-              onClick={() => setOpen(false)}
-              disabled={busy}
-            >
-              {t('recordPage.cancel')}
-            </Button>
-            <Button
-              onClick={() => void save()}
-              disabled={busy || !picked.length}
-            >
-              {t('recordPage.owner.save')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </FormSection>
+      </FormDialog>
     </Block>
   );
 }

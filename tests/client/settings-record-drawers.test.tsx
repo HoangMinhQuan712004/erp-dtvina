@@ -258,7 +258,7 @@ describe('a unit of Organisation', () => {
     );
     const edit = await screen.findByRole(
       'dialog',
-      { name: 'Edit Unit p2' },
+      { name: /Edit unit\s*Unit p2$/u },
       LOAD,
     );
     await user.click(within(edit).getByRole('button', { name: 'Cancel' }));

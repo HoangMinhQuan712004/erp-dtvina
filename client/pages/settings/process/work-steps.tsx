@@ -13,16 +13,14 @@ import {
   type WorkStep,
 } from '#components/assignment/model';
 import { IconTile } from '#components/icon-tile';
+import {
+  FormDialog,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
 import { OrgUnitPicker } from '#components/org-unit-picker';
 import { Button } from '#components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
@@ -334,161 +332,161 @@ function StepDialog({
   };
 
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-lg'>
-        <DialogHeader>
-          <DialogTitle>
-            {t(step.title, { defaultValue: step.partKey })}
-          </DialogTitle>
-          <DialogDescription>
-            {t('assignment.steps.editDescription')}
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          className='grid gap-4'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
+    <FormDialog
+      open
+      onClose={onClose}
+      busy={busy}
+      size='md'
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={ClipboardList} tone='violet' />}
+          eyebrow={t('assignment.steps.eyebrow')}
+          title={t(step.title, { defaultValue: step.partKey })}
+        />
+      }
+      footer={
+        <OverlayFooter
+          cleanText={t('assignment.steps.laterOnly')}
+          primary={{
+            label: t('assignment.steps.save'),
+            form: `${id}-form`,
+            busy,
           }}
-        >
-          <div className='flex items-center gap-3'>
-            <Switch
-              id={`${id}-enabled`}
-              checked={draft.enabled}
-              onCheckedChange={(checked) => update({ enabled: checked })}
-            />
-            <Label htmlFor={`${id}-enabled`} className='font-normal'>
-              {t('assignment.steps.enabled')}
-            </Label>
-          </div>
-          <fieldset className='grid gap-2'>
-            <legend className='mb-1 text-sm font-medium'>
-              {t('assignment.steps.target')}
-            </legend>
-            <RadioGroup
-              value={draft.targetRule}
-              onValueChange={(value) =>
-                update({ targetRule: value as TargetRule })
-              }
-              className='grid gap-0 divide-y rounded-md border'
-            >
-              {rules.map((rule) => (
-                <div key={rule} className='flex items-start gap-3 p-3'>
-                  <RadioGroupItem
-                    id={`${id}-${rule}`}
-                    value={rule}
-                    className='mt-0.5'
-                  />
-                  <Label
-                    htmlFor={`${id}-${rule}`}
-                    className='grid gap-0.5 leading-snug font-normal'
-                  >
-                    <span className='font-medium'>
-                      {t(`assignment.steps.rules.${rule}.title`)}
-                    </span>
-                    <span className='text-muted-foreground'>
-                      {t(`assignment.steps.rules.${rule}.description`)}
-                    </span>
-                  </Label>
-                </div>
-              ))}
-            </RadioGroup>
-          </fieldset>
-          {draft.targetRule === 'fixed' ? (
-            <div className='grid gap-1.5'>
-              <Label htmlFor={`${id}-unit`}>{t('assignment.steps.unit')}</Label>
-              <OrgUnitPicker
-                id={`${id}-unit`}
-                label={t('assignment.steps.unit')}
-                value={draft.targetUnitId}
-                valueLabel={draft.targetUnitTitle ?? undefined}
-                onChange={(unit, option) =>
-                  update({
-                    targetUnitId: unit,
-                    targetUnitTitle: option?.path ?? null,
-                  })
-                }
-                invalid={tried && missingUnit}
-              />
-              {tried && missingUnit ? (
-                <p role='alert' className='text-sm text-destructive'>
-                  {t('assignment.steps.unitRequired')}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-          {draft.targetRule === 'field' ? (
-            <div className='grid gap-1.5'>
-              <Label htmlFor={`${id}-field`}>
-                {t('assignment.steps.field')}
-              </Label>
-              <Select
-                value={draft.targetField ?? ''}
-                onValueChange={(value) =>
-                  update({ targetField: value ? String(value) : null })
-                }
-              >
-                <SelectTrigger
-                  id={`${id}-field`}
-                  className='w-full pointer-coarse:min-h-11'
-                  aria-invalid={(tried && missingField) || undefined}
+        />
+      }
+    >
+      <form
+        id={`${id}-form`}
+        className='flex flex-col gap-4'
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <div className='flex items-center gap-3'>
+          <Switch
+            id={`${id}-enabled`}
+            checked={draft.enabled}
+            onCheckedChange={(checked) => update({ enabled: checked })}
+          />
+          <Label htmlFor={`${id}-enabled`} className='font-normal'>
+            {t('assignment.steps.enabled')}
+          </Label>
+        </div>
+        <fieldset className='grid gap-2'>
+          <legend className='mb-1 text-sm font-medium'>
+            {t('assignment.steps.target')}
+          </legend>
+          <RadioGroup
+            value={draft.targetRule}
+            onValueChange={(value) =>
+              update({ targetRule: value as TargetRule })
+            }
+            className='grid gap-0 divide-y rounded-md border'
+          >
+            {rules.map((rule) => (
+              <div key={rule} className='flex items-start gap-3 p-3'>
+                <RadioGroupItem
+                  id={`${id}-${rule}`}
+                  value={rule}
+                  className='mt-0.5'
+                />
+                <Label
+                  htmlFor={`${id}-${rule}`}
+                  className='grid gap-0.5 leading-snug font-normal'
                 >
-                  <SelectValue>
-                    {(value: string) => {
-                      const field = step.unitFields.find(
-                        (entry) => entry.name === value,
-                      );
-                      return field
-                        ? t(field.title, { defaultValue: field.name })
-                        : t('assignment.steps.fieldPick');
-                    }}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {step.unitFields.map((field) => (
-                    <SelectItem key={field.name} value={field.name}>
-                      {t(field.title, { defaultValue: field.name })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {tried && missingField ? (
-                <p role='alert' className='text-sm text-destructive'>
-                  {t('assignment.steps.fieldRequired')}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-          <div className='grid gap-3 sm:grid-cols-2'>
-            <HoursField
-              id={`${id}-dispatch`}
-              label={t('assignment.steps.dispatchDue')}
-              value={draft.dispatchDueHours}
-              onChange={(value) => update({ dispatchDueHours: value })}
-              invalid={tried && dispatchHours === 'invalid'}
+                  <span className='font-medium'>
+                    {t(`assignment.steps.rules.${rule}.title`)}
+                  </span>
+                  <span className='text-muted-foreground'>
+                    {t(`assignment.steps.rules.${rule}.description`)}
+                  </span>
+                </Label>
+              </div>
+            ))}
+          </RadioGroup>
+        </fieldset>
+        {draft.targetRule === 'fixed' ? (
+          <div className='grid gap-1.5'>
+            <Label htmlFor={`${id}-unit`}>{t('assignment.steps.unit')}</Label>
+            <OrgUnitPicker
+              id={`${id}-unit`}
+              label={t('assignment.steps.unit')}
+              value={draft.targetUnitId}
+              valueLabel={draft.targetUnitTitle ?? undefined}
+              onChange={(unit, option) =>
+                update({
+                  targetUnitId: unit,
+                  targetUnitTitle: option?.path ?? null,
+                })
+              }
+              invalid={tried && missingUnit}
             />
-            <HoursField
-              id={`${id}-work`}
-              label={t('assignment.steps.workDue')}
-              value={draft.workDueHours}
-              onChange={(value) => update({ workDueHours: value })}
-              invalid={tried && workHours === 'invalid'}
-            />
+            {tried && missingUnit ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {t('assignment.steps.unitRequired')}
+              </p>
+            ) : null}
           </div>
-          <p className='text-sm text-muted-foreground'>
-            {t('assignment.steps.laterOnly')}
-          </p>
-          <DialogFooter>
-            <Button type='button' variant='outline' onClick={onClose}>
-              {t('assignment.cancel')}
-            </Button>
-            <Button type='submit' disabled={busy}>
-              {t('assignment.steps.save')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        ) : null}
+        {draft.targetRule === 'field' ? (
+          <div className='grid gap-1.5'>
+            <Label htmlFor={`${id}-field`}>{t('assignment.steps.field')}</Label>
+            <Select
+              value={draft.targetField ?? ''}
+              onValueChange={(value) =>
+                update({ targetField: value ? String(value) : null })
+              }
+            >
+              <SelectTrigger
+                id={`${id}-field`}
+                className='w-full pointer-coarse:min-h-11'
+                aria-invalid={(tried && missingField) || undefined}
+              >
+                <SelectValue>
+                  {(value: string) => {
+                    const field = step.unitFields.find(
+                      (entry) => entry.name === value,
+                    );
+                    return field
+                      ? t(field.title, { defaultValue: field.name })
+                      : t('assignment.steps.fieldPick');
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {step.unitFields.map((field) => (
+                  <SelectItem key={field.name} value={field.name}>
+                    {t(field.title, { defaultValue: field.name })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {tried && missingField ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {t('assignment.steps.fieldRequired')}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        <div className='grid gap-3 sm:grid-cols-2'>
+          <HoursField
+            id={`${id}-dispatch`}
+            label={t('assignment.steps.dispatchDue')}
+            value={draft.dispatchDueHours}
+            onChange={(value) => update({ dispatchDueHours: value })}
+            invalid={tried && dispatchHours === 'invalid'}
+          />
+          <HoursField
+            id={`${id}-work`}
+            label={t('assignment.steps.workDue')}
+            value={draft.workDueHours}
+            onChange={(value) => update({ workDueHours: value })}
+            invalid={tried && workHours === 'invalid'}
+          />
+        </div>
+      </form>
+    </FormDialog>
   );
 }
 

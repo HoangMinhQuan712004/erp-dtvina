@@ -4,14 +4,14 @@ import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router';
 
 import { refusalOf } from '#components/approval/model';
-import { PendingButton } from '#components/pending-button';
+import { OverlayHeader, TileLead } from '#components/overlay';
+import { cn } from 'cn';
+import { Workflow } from 'lucide-react';
 import { RouteDialog } from '#components/route-dialog';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import { Switch } from '#components/ui/switch';
-import { PHONE_SHEET } from '#lib/phone-sheet';
-import { cn } from '#lib/utils';
 
 import { typePath, type ProcessParameter } from './data.js';
 import type { DefinitionOutlet } from './definition.js';
@@ -135,34 +135,35 @@ export default function ProcessParametersDialog(): ReactElement {
     }
   }
 
+  const hint = t('process.admin.parameters.hint', {
+    type: t(detail.title, { defaultValue: detail.type }),
+  });
   return (
     <RouteDialog
       title={t('process.admin.parameters.title')}
-      description={t('process.admin.parameters.hint', {
-        type: t(detail.title, { defaultValue: detail.type }),
-      })}
-      className={cn('sm:max-w-lg', PHONE_SHEET)}
+      size='lg'
+      description={hint}
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={Workflow} tone='lime' />}
+          eyebrow={t('process.admin.parameters.title')}
+          title={t(detail.title, { defaultValue: detail.type })}
+          description={hint}
+        />
+      }
+      status={{
+        primary: {
+          label: t('process.admin.parameters.save'),
+          form: formId,
+          busy,
+          pendingLabel: t('settings.saving'),
+        },
+        changed: dirty ? [t('process.admin.parameters.title')] : [],
+        note: hint,
+        onCancel: () => void navigate(closeTo),
+      }}
       closeTo={closeTo}
       dirty={dirty && !busy}
-      footer={
-        <>
-          <Button
-            variant='outline'
-            className='pointer-coarse:min-h-11'
-            onClick={() => void navigate(closeTo)}
-          >
-            {t('approval.decide.cancel')}
-          </Button>
-          <PendingButton
-            type='submit'
-            form={formId}
-            busy={busy}
-            className='pointer-coarse:min-h-11'
-          >
-            {t('process.admin.parameters.save')}
-          </PendingButton>
-        </>
-      }
     >
       <form
         id={formId}

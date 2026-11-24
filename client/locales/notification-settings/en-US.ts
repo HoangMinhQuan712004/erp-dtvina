@@ -158,6 +158,7 @@ const notificationSettings = {
     recipient: 'The person it is for',
   },
   test: {
+    eyebrow: 'Test send',
     open: 'Send me a test',
     title: 'Send me a test',
     description:
@@ -290,6 +291,7 @@ const notificationSettings = {
     unknown: 'No answer',
   },
   retry: {
+    eyebrow: 'Delivery',
     open: 'Send again',
     title: 'Send this delivery again?',
     description: 'The {{channel}} delivery is queued again.',

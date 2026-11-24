@@ -101,7 +101,7 @@ it('adds the people a pasted list names, says which lines it could not use, and 
     return undefined;
   });
   const dialog = await screen.findByRole('dialog', {
-    name: 'Add people to Sales',
+    name: /Add people\s*Sales$/u,
   });
   await user.click(
     within(dialog).getByRole('button', { name: 'Paste a list' }),
@@ -168,7 +168,7 @@ it('makes someone head without making them a member, warns whose place they take
     return undefined;
   });
   const dialog = await screen.findByRole('dialog', {
-    name: 'Add people to Sales',
+    name: /Add people\s*Sales$/u,
   });
   await user.type(within(dialog).getByLabelText('People to add'), 'cuong');
   await user.click(
@@ -252,7 +252,7 @@ it('names only the new dispatchers, says who already dispatches, and Undo takes 
     return undefined;
   });
   const dialog = await screen.findByRole('dialog', {
-    name: 'Add people to Sales',
+    name: /Add people\s*Sales$/u,
   });
   await user.click(
     within(dialog).getByRole('button', { name: 'Paste a list' }),
@@ -332,7 +332,7 @@ it('takes the people back out when their seat is refused, and says nothing chang
     return undefined;
   });
   const dialog = await screen.findByRole('dialog', {
-    name: 'Add people to Sales',
+    name: /Add people\s*Sales$/u,
   });
   await user.type(within(dialog).getByLabelText('People to add'), 'cuong');
   await user.click(

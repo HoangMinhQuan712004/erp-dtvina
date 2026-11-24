@@ -1,3 +1,4 @@
+export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog.js';
 export {
   DangerDialog,
   type DangerDialogProps,

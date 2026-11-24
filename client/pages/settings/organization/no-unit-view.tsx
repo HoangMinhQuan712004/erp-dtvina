@@ -13,26 +13,16 @@ import {
 } from '#components/list-detail';
 import { IconTile } from '#components/icon-tile';
 import { OrgUnitPicker } from '#components/org-unit-picker';
-import { PendingButton } from '#components/pending-button';
+import { FormField, MoveDialog } from '#components/overlay';
 import { PersonAvatar } from '#components/person-avatar';
+import { ToneChip } from '#components/tone-chip';
 import { Button } from '#components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
-import { Field, FieldLabel } from '#components/ui/field';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 
 import { SettingsError } from '../shared.js';
 import { useMembershipEditor } from './membership.js';
 import {
   orgErrorKey,
-  PHONE_FULL_SCREEN,
-  TOUCH_BUTTONS,
   unitTone,
   type OrgPersonRef,
   type OrgTree,
@@ -258,25 +248,19 @@ export function NoUnitView({
           }
         />
       </TabBody>
-      <Dialog
+      <MoveDialog
         open={adding !== null}
-        onOpenChange={(next) => {
-          if (!next && !editor.busy) setAdding(null);
-        }}
-      >
-        <DialogContent className={`${PHONE_FULL_SCREEN} ${TOUCH_BUTTONS}`}>
-          <DialogHeader>
-            <DialogTitle>
-              {t('org.noUnit.addTitle', { count: adding?.length ?? 0 })}
-            </DialogTitle>
-            <DialogDescription>
-              {t('org.noUnit.addDescription')}
-            </DialogDescription>
-          </DialogHeader>
-          <Field>
-            <FieldLabel htmlFor='org-no-unit-target'>
-              {t('org.noUnit.target')}
-            </FieldLabel>
+        onClose={() => setAdding(null)}
+        busy={editor.busy}
+        eyebrow={t('org.noUnit.dialogEyebrow')}
+        title={t('org.noUnit.addTitle', { count: adding?.length ?? 0 })}
+        subjects={(adding ?? []).map((row) => ({
+          id: row.id,
+          name: row.name,
+        }))}
+        subjectsDescription={t('org.noUnit.addDescription')}
+        target={
+          <FormField id='org-no-unit-target' label={t('org.noUnit.target')}>
             <OrgUnitPicker
               id='org-no-unit-target'
               label={t('org.noUnit.target')}
@@ -290,21 +274,31 @@ export function NoUnitView({
                 )
               }
             />
-          </Field>
-          <DialogFooter>
-            <Button
-              variant='outline'
-              disabled={editor.busy}
-              onClick={() => setAdding(null)}
-            >
-              {t('actions.cancel')}
-            </Button>
-            <PendingButton busy={editor.busy} disabled={!target} onClick={add}>
-              {t('org.noUnit.addConfirm', { count: adding?.length ?? 0 })}
-            </PendingButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </FormField>
+        }
+        preview={
+          target
+            ? {
+                to: (
+                  <ToneChip
+                    tone={unitTone(tree, target.id)}
+                    icon={Building2Icon}
+                  >
+                    {target.title}
+                  </ToneChip>
+                ),
+              }
+            : undefined
+        }
+        footer={{
+          primary: {
+            label: t('org.noUnit.addConfirm', { count: adding?.length ?? 0 }),
+            busy: editor.busy,
+            disabled: !target,
+            onClick: add,
+          },
+        }}
+      />
       {editor.dialogs}
     </DetailPane>
   );

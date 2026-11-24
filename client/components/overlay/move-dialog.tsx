@@ -31,9 +31,8 @@ export interface MoveDialogProps extends Pick<
   /** What the list of subjects is called ("Người được chuyển"). */
   readonly subjectsTitle?: ReactNode;
   readonly subjectsDescription?: ReactNode;
-  /** The picker of the target, with its label (a `FormField`). Placed in its own group under the people. */
+  /** The picker of the target, with its label (a `FormField`). Placed in its own group, with no title, under the people. */
   readonly target?: ReactNode;
-  readonly targetTitle?: ReactNode;
   /** From → to chips on one row; the sentence under them goes on its own row. */
   readonly preview?: {
     readonly from?: ReactNode;
@@ -63,7 +62,6 @@ export function MoveDialog({
   subjectsTitle,
   subjectsDescription,
   target,
-  targetTitle,
   preview,
   footer,
   children,
@@ -121,7 +119,8 @@ export function MoveDialog({
           ))}
         </ul>
       </FormSection>
-      {target ? <FormSection title={targetTitle}>{target}</FormSection> : null}
+      {/* One field in a group: no group title, the field's own label names it (docs/design/dialogs.md, "Thẳng hàng"). */}
+      {target ? <FormSection>{target}</FormSection> : null}
       {children}
       {preview ? (
         <div

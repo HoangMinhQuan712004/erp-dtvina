@@ -1,36 +1,28 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
-import { cn } from 'cn';
+import { Building2 } from 'lucide-react';
 
-import { PendingButton } from '#components/pending-button';
+import {
+  ConfirmDialog,
+  FormDialog,
+  FormField,
+  FormSection,
+  OverlayFooter,
+  OverlayHeader,
+  PersonLead,
+  StackLead,
+} from '#components/overlay';
 import { PersonAvatar } from '#components/person-avatar';
 import type { RowAction } from '#components/row-actions';
+import { toneOf } from '#components/tone';
+import { ToneChip } from '#components/tone-chip';
 import { Alert, AlertDescription } from '#components/ui/alert';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '#components/ui/alert-dialog';
-import { Button } from '#components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
-import { Label } from '#components/ui/label';
 
 import { useUndoableChange } from '../permissions/undo-change.js';
 import { ConfirmAction, SettingsError } from '../shared.js';
-import { orgErrorKey, PHONE_FULL_SCREEN, TOUCH_BUTTONS } from './model.js';
+import { orgErrorKey } from './model.js';
 
 /**
  * The one way a membership is changed (access-redesign.md, "Chỗ sửa của từng quan hệ"): Tổ chức › Thành viên (a unit's
@@ -345,110 +337,120 @@ export function useMembershipEditor({
   const dialogs = (
     <>
       {ask?.kind === 'add' || ask?.kind === 'primary' ? (
-        <AlertDialog
-          open
-          onOpenChange={(open) => {
-            if (!open && !busy) setAsk(undefined);
-          }}
+        <ConfirmDialog
+          tone='neutral'
+          size='md'
+          onClose={() => setAsk(undefined)}
+          lead={
+            <StackLead
+              people={losingList.map((row) => ({
+                id: row.userId,
+                name: row.name,
+              }))}
+            />
+          }
+          eyebrow={t('org.dialog.primary')}
+          title={t('org.members.replaceTitle', { count: losingList.length })}
+          description={t('org.members.replaceDescription', {
+            unit: replaceUnit,
+          })}
+          confirmLabel={t('org.members.replaceConfirm')}
+          busy={busy}
+          error={errorBlock}
+          onConfirm={() =>
+            void (ask.kind === 'add'
+              ? doAdd(ask.unit, ask.people, ask.options, ask.losing)
+              : doPrimary(ask.member, ask.losing))
+          }
         >
-          <AlertDialogContent className={TOUCH_BUTTONS}>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                {t('org.members.replaceTitle', { count: losingList.length })}
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                {t('org.members.replaceDescription', { unit: replaceUnit })}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            {errorBlock}
-            <ul className='flex max-h-56 flex-col gap-2 overflow-y-auto text-sm'>
-              {losingList.map((row) => (
-                <li key={row.userId} className='flex items-center gap-2'>
-                  <PersonAvatar
-                    id={row.userId}
-                    name={row.name}
-                    size={24}
-                    decorative
-                  />
-                  <span className='min-w-0'>
-                    {t('org.members.replaceLine', {
-                      name: row.name,
-                      from: row.title ?? row.unitId,
-                      to: replaceUnit,
-                    })}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={busy}>
-                {t('settings.cancel')}
-              </AlertDialogCancel>
-              <PendingButton
-                busy={busy}
-                onClick={() =>
-                  void (ask.kind === 'add'
-                    ? doAdd(ask.unit, ask.people, ask.options, ask.losing)
-                    : doPrimary(ask.member, ask.losing))
-                }
-              >
-                {t('org.members.replaceConfirm')}
-              </PendingButton>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+          <ul className='flex max-h-56 flex-col gap-2 overflow-y-auto text-sm'>
+            {losingList.map((row) => (
+              <li key={row.userId} className='flex items-center gap-2'>
+                <PersonAvatar
+                  id={row.userId}
+                  name={row.name}
+                  size={24}
+                  decorative
+                />
+                <span className='min-w-0'>
+                  {t('org.members.replaceLine', {
+                    name: row.name,
+                    from: row.title ?? row.unitId,
+                    to: replaceUnit,
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </ConfirmDialog>
       ) : null}
       {ask?.kind === 'title' ? (
-        <Dialog
+        <FormDialog
           open
-          onOpenChange={(open) => {
-            if (!open && !busy) setAsk(undefined);
-          }}
+          onClose={() => setAsk(undefined)}
+          busy={busy}
+          dirty={titleDraft.trim() !== (ask.member.title ?? '')}
+          header={
+            <OverlayHeader
+              lead={
+                <PersonLead id={ask.member.userId} name={ask.member.name} />
+              }
+              eyebrow={t('org.dialog.title')}
+              title={ask.member.name}
+              description={t('org.membership.titleHint', {
+                unit: ask.member.unitTitle,
+              })}
+              meta={
+                <ToneChip tone={toneOf(ask.member.unitId)} icon={Building2}>
+                  {ask.member.unitTitle}
+                </ToneChip>
+              }
+            />
+          }
+          footer={
+            <OverlayFooter
+              changed={
+                titleDraft.trim() !== (ask.member.title ?? '')
+                  ? [t('org.members.jobTitle')]
+                  : []
+              }
+              onUndo={() => setTitleDraft(ask.member.title ?? '')}
+              primary={{
+                label: t('org.members.saveTitle'),
+                form: 'org-membership-title-form',
+                busy,
+              }}
+            />
+          }
         >
-          <DialogContent
-            className={cn('sm:max-w-md', PHONE_FULL_SCREEN, TOUCH_BUTTONS)}
+          {errorBlock}
+          <form
+            id='org-membership-title-form'
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveTitle(ask.member);
+            }}
           >
-            <DialogHeader>
-              <DialogTitle>
-                {t('org.members.editTitleFor', { name: ask.member.name })}
-              </DialogTitle>
-              <DialogDescription>
-                {t('org.membership.titleHint', { unit: ask.member.unitTitle })}
-              </DialogDescription>
-            </DialogHeader>
-            {errorBlock}
-            <div className='flex flex-col gap-1.5'>
-              <Label htmlFor='org-membership-title'>
-                {t('org.members.jobTitle')}
-              </Label>
-              <Input
+            <FormSection>
+              <FormField
                 id='org-membership-title'
-                value={titleDraft}
-                maxLength={100}
-                autoFocus
-                onChange={(event) => setTitleDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') void saveTitle(ask.member);
-                }}
-              />
-            </div>
-            <DialogFooter>
-              <Button
-                variant='outline'
-                disabled={busy}
-                onClick={() => setAsk(undefined)}
+                label={t('org.members.jobTitle')}
+                hint={t('org.membership.titleHint', {
+                  unit: ask.member.unitTitle,
+                })}
               >
-                {t('settings.cancel')}
-              </Button>
-              <PendingButton
-                busy={busy}
-                onClick={() => void saveTitle(ask.member)}
-              >
-                {t('org.members.saveTitle')}
-              </PendingButton>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+                <Input
+                  id='org-membership-title'
+                  value={titleDraft}
+                  maxLength={100}
+                  autoFocus
+                  onChange={(event) => setTitleDraft(event.target.value)}
+                />
+              </FormField>
+            </FormSection>
+          </form>
+        </FormDialog>
       ) : null}
       <ConfirmAction
         open={ask?.kind === 'remove'}

@@ -743,6 +743,19 @@ const enUS = {
     notFound:
       'This unit was deleted, or it is archived and archived units are hidden.',
     common: { close: 'Close' },
+    // Eyebrows of the unit dialogs (identity dialogs, docs/design/dialogs.md).
+    dialog: {
+      archive: 'Archive unit',
+      move: 'Move unit',
+      delete: 'Delete unit',
+      irreversible: 'This cannot be undone.',
+      transfer: 'Change unit',
+      titles: 'Job title',
+      title: 'Edit job title',
+      primary: 'Change primary unit',
+      edit: 'Edit unit',
+      addPeople: 'Add people',
+    },
     empty: {
       title: 'No units yet',
       description:
@@ -1275,6 +1288,7 @@ const enUS = {
         '{{names}} were added as members, but the position could not be saved and they could not be taken back out. Check the Members tab.',
     },
     noUnit: {
+      dialogEyebrow: 'Add to a unit',
       title: 'People in no unit',
       count: '{{count}}',
       countMore: '{{count}}+',
@@ -2166,6 +2180,7 @@ const enUS = {
       failed: 'That did not go through. Try again.',
     },
     delegation: {
+      eyebrow: 'Delegation',
       mine: 'My delegations',
       mineHint: 'While you are away, someone else approves for you.',
       new: 'Delegate my approvals',
@@ -2418,6 +2433,7 @@ const enUS = {
       on: 'On',
       off: 'Off',
       edit: 'Edit',
+      eyebrow: 'Work step',
       editDescription:
         'Whether this step makes work, where it goes, and the two deadlines.',
       enabled: 'Make work at this step',
@@ -3131,10 +3147,13 @@ const enUS = {
       title_one: 'Delete {{count}} account?',
       title_other: 'Delete {{count}} accounts?',
       titleOne: 'Delete "{{name}}"?',
+      titleBoth_one: 'Disable or delete {{count}} accounts?',
+      titleBoth_other: 'Disable or delete {{count}} accounts?',
+      titleBothOne: 'Disable or delete "{{name}}"?',
       policy:
         'Only an account that was never used can be deleted. A used one can only be disabled, so its history stays readable.',
-      canDelete_one: 'Will be deleted ({{count}})',
-      canDelete_other: 'Will be deleted ({{count}})',
+      canDelete_one: 'Never used, can be deleted ({{count}})',
+      canDelete_other: 'Never used, can be deleted ({{count}})',
       cannotDelete_one: 'Cannot be deleted ({{count}})',
       cannotDelete_other: 'Cannot be deleted ({{count}})',
       disableInstead_one: 'Disable {{count}} instead',

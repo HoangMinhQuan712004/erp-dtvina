@@ -124,6 +124,7 @@ const permissionMatrix = {
     own_other: '{{count}} own actions granted',
   },
   section: {
+    eyebrow: 'Permissions by subsystem',
     menu: 'Actions for {{section}}',
     setLevel: 'Set the level for the whole subsystem',
     choose: 'Choose actions and scope…',
@@ -140,6 +141,7 @@ const permissionMatrix = {
     applied_other: 'Applied to {{count}} modules of {{section}}',
   },
   bulk: {
+    eyebrow: 'Permissions in bulk',
     title: 'Set a column',
     applyTo_one: 'Applies to the {{count}} module shown.',
     applyTo_other: 'Applies to the {{count}} modules shown.',
@@ -199,6 +201,7 @@ const permissionMatrix = {
     reload: 'Reload',
   },
   review: {
+    eyebrow: 'Save permissions',
     title: 'Review changes',
     summary_one: '{{count}} module of {{role}} will change',
     summary_other: '{{count}} modules of {{role}} will change',
@@ -214,6 +217,7 @@ const permissionMatrix = {
     save_other: 'Save {{count}} modules',
   },
   copy: {
+    eyebrow: 'Copy permissions',
     title: 'Copy from another role',
     hint: "Adds the chosen role's permissions to this draft. Permissions already here stay.",
     search: 'Search roles',

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  ConfirmDialog,
   DangerDialog,
   FormDialog,
   FormField,
@@ -246,6 +247,45 @@ describe('DangerDialog', () => {
     expect(button).toBeEnabled();
     await user.click(button);
     expect(onConfirm).toHaveBeenCalledWith('delete');
+  });
+});
+
+describe('the primary button of a danger action', () => {
+  it('is a solid red button that names the task, never the pale tinted variant', async () => {
+    await renderWithApp(
+      <ConfirmDialog
+        onClose={vi.fn()}
+        title='Delete unit Retail?'
+        confirmLabel='Delete unit'
+        onConfirm={vi.fn()}
+      />,
+      app,
+    );
+    const button = screen.getByRole('button', { name: /^Delete unit/u });
+    expect(button.className).toContain('bg-destructive');
+    expect(button.className).not.toContain('bg-destructive/10');
+    expect(button.className).toContain('transition-none');
+  });
+
+  it('shows one Close button and no Cancel when there is nothing to confirm', async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    await renderWithApp(
+      <ConfirmDialog
+        informational
+        onClose={onClose}
+        title='Retail cannot be deleted'
+        confirmLabel='Archive'
+        onConfirm={vi.fn()}
+      />,
+      app,
+    );
+    expect(screen.queryByRole('button', { name: /^Cancel/u })).toBeNull();
+    // The × is the first Close; the footer's own Close is the last button.
+    await user.click(
+      screen.getAllByRole('button', { name: /^Close/u }).at(-1)!,
+    );
+    expect(onClose).toHaveBeenCalled();
   });
 });
 

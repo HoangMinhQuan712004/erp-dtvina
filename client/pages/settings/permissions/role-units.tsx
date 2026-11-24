@@ -1,11 +1,19 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Building2, Info, Pencil, Plus, X } from 'lucide-react';
+import { Building2, Info, Pencil, Plus, ShieldCheck, X } from 'lucide-react';
 import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useId, useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
-import { PendingButton } from '#components/pending-button';
+import {
+  FormDialog,
+  FormSection,
+  OverlayFooter,
+  OverlayHeader,
+  PersonLead,
+} from '#components/overlay';
+import { toneOf } from '#components/tone';
+import { ToneChip } from '#components/tone-chip';
 import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -18,16 +26,7 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from '#components/ui/combobox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { Label } from '#components/ui/label';
-import { PHONE_SHEET } from '#lib/phone-sheet';
 import { matchesSearch } from '#lib/search-text';
 
 import { useSettingsData } from '../hooks.js';
@@ -467,25 +466,50 @@ export function UnitsDialog({
   const same =
     value.length === units.length &&
     value.every((unit) => units.some((item) => item.id === unit.id));
+  const save = () => {
+    setBusy(true);
+    setError(undefined);
+    void onSave(value)
+      .then(onClose)
+      .catch(setError)
+      .finally(() => setBusy(false));
+  };
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && !busy && onClose()}>
-      <DialogContent
-        className={cn(
-          'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg',
-          PHONE_SHEET,
-        )}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {t('permissionAdmin.units.title', {
-              role: roleName,
-              name: personName,
-            })}
-          </DialogTitle>
-          <DialogDescription>
-            {t('permissionAdmin.units.description')}
-          </DialogDescription>
-        </DialogHeader>
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      size='md'
+      busy={busy}
+      dirty={!same}
+      header={
+        <OverlayHeader
+          lead={<PersonLead id={userId} name={personName} />}
+          eyebrow={t('permissionAdmin.units.eyebrow')}
+          title={personName}
+          description={t('permissionAdmin.units.description')}
+          meta={
+            <ToneChip tone={toneOf(roleName)} icon={ShieldCheck}>
+              {roleName}
+            </ToneChip>
+          }
+        />
+      }
+      footer={
+        <OverlayFooter
+          changed={same ? [] : [t('permissionAdmin.units.field')]}
+          onUndo={() => setValue([...units])}
+          note={t('permissionAdmin.units.description')}
+          primary={{
+            label: t('permissionAdmin.units.save'),
+            busy,
+            disabled: same,
+            onClick: save,
+          }}
+        />
+      }
+    >
+      {error ? <SettingsError error={error} inline /> : null}
+      <FormSection>
         <UnitsField
           value={value}
           onChange={setValue}
@@ -493,27 +517,7 @@ export function UnitsDialog({
           disabled={busy}
           unitScoped={unitScoped}
         />
-        {error ? <SettingsError error={error} inline /> : null}
-        <DialogFooter>
-          <Button variant='outline' disabled={busy} onClick={onClose}>
-            {t('settings.cancel')}
-          </Button>
-          <PendingButton
-            busy={busy}
-            disabled={same}
-            onClick={() => {
-              setBusy(true);
-              setError(undefined);
-              void onSave(value)
-                .then(onClose)
-                .catch(setError)
-                .finally(() => setBusy(false));
-            }}
-          >
-            {t('permissionAdmin.units.save')}
-          </PendingButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </FormSection>
+    </FormDialog>
   );
 }

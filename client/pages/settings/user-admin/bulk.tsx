@@ -229,9 +229,8 @@ export function BulkUnitDialog({
           : undefined,
       }))}
       subjectsDescription={t('userAdmin.bulk.unitHint')}
-      targetTitle={t('userAdmin.bulk.unitTarget')}
       target={
-        <FormField id={`${id}-unit`} label={t('userAdmin.units.unit')}>
+        <FormField id={`${id}-unit`} label={t('userAdmin.bulk.unitTarget')}>
           <OrgUnitPicker
             id={`${id}-unit`}
             label={t('userAdmin.units.unit')}
@@ -483,7 +482,6 @@ export function BulkRoleDialog({
           ? 'userAdmin.bulk.roleAddHint'
           : 'userAdmin.bulk.roleRemoveHint',
       )}
-      targetTitle={t('userAdmin.columns.role')}
       target={
         roles.loading && !roles.options.length ? (
           <SettingsLoading />
@@ -598,10 +596,13 @@ export function DeleteUsersDialog({
     people?.find((person) => person.id === row.id)?.name ?? row.name ?? row.id;
   const deletable = (check ?? []).filter((row) => row.deletable);
   const kept = (check ?? []).filter((row) => !row.deletable);
-  const disablable = kept.filter(
+  // Disabling is offered for every account that can be disabled, also one never used and so deletable: it is the safer
+  // way and is undone with one click. The server's `archivable` is false for a deletable row (it means "can only be
+  // disabled"), so a deletable row counts here by its own guard having passed.
+  const disablable = (check ?? []).filter(
     (row) =>
       canDisable &&
-      row.archivable &&
+      (row.deletable || row.archivable) &&
       !people?.find((person) => person.id === row.id)?.disabledAt,
   );
   const request = <T,>(path: string, json: unknown) =>
@@ -675,9 +676,20 @@ export function DeleteUsersDialog({
         busy={Boolean(busy)}
         eyebrow={t('userAdmin.delete.eyebrow')}
         title={
+          // With the safe option on offer the question is "Tắt hoặc xoá", not just "Xoá".
           people?.length === 1
-            ? t('userAdmin.delete.titleOne', { name: people[0].name })
-            : t('userAdmin.delete.title', { count: people?.length ?? 0 })
+            ? t(
+                disablable.length
+                  ? 'userAdmin.delete.titleBothOne'
+                  : 'userAdmin.delete.titleOne',
+                { name: people[0].name },
+              )
+            : t(
+                disablable.length
+                  ? 'userAdmin.delete.titleBoth'
+                  : 'userAdmin.delete.title',
+                { count: people?.length ?? 0 },
+              )
         }
         consequences={[t('userAdmin.delete.policy')]}
         options={options}

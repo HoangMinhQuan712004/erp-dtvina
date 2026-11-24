@@ -4,6 +4,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  Building2,
   InboxIcon,
   RotateCcwIcon,
   ShuffleIcon,
@@ -30,30 +31,17 @@ import {
 import { FeedbackForm } from '#components/feedback-form';
 import { IconTile } from '#components/icon-tile';
 import { InfoTip, SegmentedFilter } from '#components/list-detail';
-import { PendingButton } from '#components/pending-button';
+import {
+  FormDialog,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
 import { PersonAvatar } from '#components/person-avatar';
 import type { IdentityTone } from '#components/tone';
 import { ToneChip } from '#components/tone-chip';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { Label } from '#components/ui/label';
 import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
 import { Skeleton } from '#components/ui/skeleton';
@@ -66,10 +54,10 @@ import {
   TableRow,
 } from '#components/ui/table';
 import { useListData } from '#hooks/use-list-data';
-import { PHONE_SHEET } from '#lib/phone-sheet';
 
 import { TOUCH_BUTTONS, type OrgUnitRow } from './model.js';
 import { UserPicker } from './user-picker.js';
+import { useUnitTone } from '../user-admin/hooks.js';
 
 /** Each way of taking work keeps one identity tone on its chip. */
 const MODE_TONES: Record<IntakeMode, IdentityTone> = {
@@ -172,7 +160,7 @@ export function UnitIntakeTab({
         <IntakeDialog
           // A new read starts the dialog again from what is stored.
           key={JSON.stringify(data)}
-          unitId={unit.id}
+          unit={unit}
           intake={data}
           onClose={() => setEditing(false)}
           onSaved={() => {
@@ -188,13 +176,19 @@ export function UnitIntakeTab({
 /** The Nhận việc tab as the reworked page mounts it (organization-ui.md, "Đường nối giữa T-C1 và T-C2"). */
 export function UnitIntake({
   unitId,
+  unitTitle,
   canEdit,
 }: {
   readonly unitId: string;
+  /** The unit's name, for the head of the "Đổi cách nhận" dialog. */
+  readonly unitTitle: string;
   readonly canEdit: boolean;
 }): ReactElement {
   return (
-    <UnitIntakeTab unit={{ id: unitId } as OrgUnitRow} canUpdate={canEdit} />
+    <UnitIntakeTab
+      unit={{ id: unitId, title: unitTitle } as OrgUnitRow}
+      canUpdate={canEdit}
+    />
   );
 }
 
@@ -421,17 +415,19 @@ function StepsHere({ unitId }: { readonly unitId: string }): ReactElement {
  * closing it with a change asks first, with the overlay's own words.
  */
 function IntakeDialog({
-  unitId,
+  unit,
   intake,
   onClose,
   onSaved,
 }: {
-  readonly unitId: string;
+  readonly unit: OrgUnitRow;
   readonly intake: UnitIntake;
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const unitId = unit.id;
+  const unitTone = useUnitTone();
   const api = useApiClient();
   const toaster = useToaster();
   const refresh = useRefreshWork();
@@ -448,7 +444,6 @@ function IntakeDialog({
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const [asking, setAsking] = useState(false);
   const extra = intake.dispatchers.filter((person) => !person.default);
   const missingAssignee = mode === 'direct' && !assignee;
 
@@ -465,6 +460,27 @@ function IntakeDialog({
     auto: [...auto],
   };
   const changed = JSON.stringify(values) !== JSON.stringify(saved);
+  // The fields that differ from what is stored, named for the footer.
+  const changedFields = [
+    ...(mode !== saved.mode ? [t('assignment.intake.mode')] : []),
+    ...(mode === 'direct' && values.assignee !== saved.assignee
+      ? [t('assignment.intake.assignee')]
+      : []),
+    ...(mode === 'auto' && autoMode !== saved.autoMode
+      ? [t('assignment.intake.autoMode')]
+      : []),
+    ...(mode === 'auto' &&
+    JSON.stringify(values.auto) !== JSON.stringify(saved.auto)
+      ? [t('assignment.intake.autoAssignees')]
+      : []),
+  ];
+  const undo = () => {
+    setMode(intake.mode);
+    setAssignee(intake.assignee);
+    setAutoMode(intake.autoMode ?? 'roundRobin');
+    setAuto(intake.autoAssignees.map((person) => person.id));
+    setTried(false);
+  };
 
   const memberName = (user: string) =>
     intake.members.find((person) => person.id === user)?.name ??
@@ -509,12 +525,6 @@ function IntakeDialog({
     }
   }
 
-  const leave = () => {
-    if (busy) return;
-    if (changed) setAsking(true);
-    else onClose();
-  };
-
   const move = (user: string, by: -1 | 1) =>
     setAuto((current) => {
       const at = current.indexOf(user);
@@ -527,296 +537,271 @@ function IntakeDialog({
     });
 
   return (
-    <>
-      <Dialog
-        open
-        onOpenChange={(open) => {
-          if (!open) leave();
+    <FormDialog
+      open
+      onClose={onClose}
+      size='md'
+      busy={busy}
+      dirty={changed}
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={InboxIcon} tone='teal' />}
+          eyebrow={t('orgChart.intake.dialogTitle')}
+          title={unit.title}
+          description={t('assignment.intake.laterOnly')}
+          meta={
+            <ToneChip tone={unitTone(unit.id)} icon={Building2}>
+              {unit.title}
+            </ToneChip>
+          }
+        />
+      }
+      footer={
+        <OverlayFooter
+          changed={changedFields}
+          onUndo={undo}
+          note={t('assignment.intake.laterOnly')}
+          primary={{
+            label: t('assignment.intake.save'),
+            form: formId,
+            busy,
+          }}
+        />
+      }
+    >
+      <FeedbackForm
+        id={formId}
+        noValidate
+        submitting={busy}
+        values={() => values}
+        savedValues={saved}
+        error={error}
+        errorContent={error ? t(workRefusal(error).key) : undefined}
+        className='flex flex-col gap-5'
+        onSubmit={(event) => {
+          event.preventDefault();
+          return save();
         }}
       >
-        <DialogContent
-          className={cn(
-            'flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-lg',
-            PHONE_SHEET,
-            TOUCH_BUTTONS,
-          )}
-        >
-          <DialogHeader className='shrink-0'>
-            <DialogTitle>{t('orgChart.intake.dialogTitle')}</DialogTitle>
-            <DialogDescription>
-              {t('assignment.intake.laterOnly')}
-            </DialogDescription>
-          </DialogHeader>
-          <FeedbackForm
-            id={formId}
-            noValidate
-            submitting={busy}
-            values={() => values}
-            savedValues={saved}
-            error={error}
-            errorContent={error ? t(workRefusal(error).key) : undefined}
-            className='-mx-6 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6'
-            onSubmit={(event) => {
-              event.preventDefault();
-              return save();
-            }}
+        {/* Four small cards, two by two: an icon, the name and one line; the chosen one's full sentence below. */}
+        <div className='grid gap-2'>
+          <RadioGroup
+            value={mode}
+            onValueChange={(value) => setMode(value as IntakeMode)}
+            aria-label={t('assignment.intake.mode')}
+            className='grid grid-cols-2 gap-2'
           >
-            {/* Four small cards, two by two: an icon, the name and one line; the chosen one's full sentence below. */}
-            <div className='grid gap-2'>
-              <RadioGroup
-                value={mode}
-                onValueChange={(value) => setMode(value as IntakeMode)}
-                aria-label={t('assignment.intake.mode')}
-                className='grid grid-cols-2 gap-2'
+            {INTAKE_MODES.map((value) => (
+              <Label
+                key={value}
+                htmlFor={`${id}-${value}`}
+                className='flex min-h-11 min-w-0 cursor-pointer items-start gap-2.5 rounded-lg border bg-card p-2.5 leading-snug font-normal has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-data-checked:border-primary has-data-checked:bg-accent'
               >
-                {INTAKE_MODES.map((value) => (
-                  <Label
-                    key={value}
-                    htmlFor={`${id}-${value}`}
-                    className='flex min-h-11 min-w-0 cursor-pointer items-start gap-2.5 rounded-lg border bg-card p-2.5 leading-snug font-normal has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-data-checked:border-primary has-data-checked:bg-accent'
-                  >
-                    {/* The radio renders a hidden input beside it; wrapped, neither takes a place in the card's row. */}
-                    <span className='sr-only'>
-                      <RadioGroupItem id={`${id}-${value}`} value={value} />
-                    </span>
-                    <IconTile
-                      icon={MODE_ICONS[value]}
-                      tone={MODE_TONES[value]}
-                      size={32}
-                    />
-                    <span className='grid min-w-0 gap-0.5'>
-                      <span className='font-medium'>
-                        {t(`assignment.intake.modes.${value}.title`)}
-                      </span>
-                      <span className='text-xs text-muted-foreground'>
-                        {t(`orgChart.intake.short.${value}`)}
-                      </span>
-                    </span>
-                  </Label>
-                ))}
-              </RadioGroup>
+                {/* The radio renders a hidden input beside it; wrapped, neither takes a place in the card's row. */}
+                <span className='sr-only'>
+                  <RadioGroupItem id={`${id}-${value}`} value={value} />
+                </span>
+                <IconTile
+                  icon={MODE_ICONS[value]}
+                  tone={MODE_TONES[value]}
+                  size={32}
+                />
+                <span className='grid min-w-0 gap-0.5'>
+                  <span className='font-medium'>
+                    {t(`assignment.intake.modes.${value}.title`)}
+                  </span>
+                  <span className='text-xs text-muted-foreground'>
+                    {t(`orgChart.intake.short.${value}`)}
+                  </span>
+                </span>
+              </Label>
+            ))}
+          </RadioGroup>
+          <p className='text-sm text-muted-foreground'>
+            {t(`assignment.intake.modes.${mode}.description`)}
+          </p>
+        </div>
+        {mode === 'direct' ? (
+          <div className='grid gap-1.5'>
+            <Label htmlFor={`${id}-assignee`}>
+              {t('assignment.intake.assignee')}
+            </Label>
+            <UserPicker
+              id={`${id}-assignee`}
+              label={t('assignment.intake.assignee')}
+              value={assignee ? [assignee] : []}
+              onChange={(people) => setAssignee(people[0] ?? null)}
+              invalid={tried && missingAssignee}
+            />
+            {tried && missingAssignee ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {t('assignment.intake.assigneeRequired')}
+              </p>
+            ) : (
               <p className='text-sm text-muted-foreground'>
-                {t(`assignment.intake.modes.${mode}.description`)}
+                {t('assignment.intake.assigneeHint')}
+              </p>
+            )}
+          </div>
+        ) : null}
+        {mode === 'auto' ? (
+          <div className='grid gap-3'>
+            <div className='grid gap-1.5'>
+              <span className='text-sm font-medium'>
+                {t('assignment.intake.autoMode')}
+              </span>
+              <SegmentedFilter
+                label={t('assignment.intake.autoMode')}
+                value={autoMode}
+                options={AUTO_MODES.map((value) => ({
+                  value,
+                  label: t(`assignment.intake.autoModes.${value}.title`),
+                }))}
+                onChange={setAutoMode}
+              />
+              <p className='text-sm text-muted-foreground'>
+                {t(`assignment.intake.autoModes.${autoMode}.description`)}
               </p>
             </div>
-            {mode === 'direct' ? (
-              <div className='grid gap-1.5'>
-                <Label htmlFor={`${id}-assignee`}>
-                  {t('assignment.intake.assignee')}
-                </Label>
-                <UserPicker
-                  id={`${id}-assignee`}
-                  label={t('assignment.intake.assignee')}
-                  value={assignee ? [assignee] : []}
-                  onChange={(people) => setAssignee(people[0] ?? null)}
-                  invalid={tried && missingAssignee}
-                />
-                {tried && missingAssignee ? (
-                  <p role='alert' className='text-sm text-destructive'>
-                    {t('assignment.intake.assigneeRequired')}
-                  </p>
-                ) : (
-                  <p className='text-sm text-muted-foreground'>
-                    {t('assignment.intake.assigneeHint')}
-                  </p>
-                )}
-              </div>
-            ) : null}
-            {mode === 'auto' ? (
-              <div className='grid gap-3'>
-                <div className='grid gap-1.5'>
-                  <span className='text-sm font-medium'>
-                    {t('assignment.intake.autoMode')}
-                  </span>
-                  <SegmentedFilter
-                    label={t('assignment.intake.autoMode')}
-                    value={autoMode}
-                    options={AUTO_MODES.map((value) => ({
-                      value,
-                      label: t(`assignment.intake.autoModes.${value}.title`),
-                    }))}
-                    onChange={setAutoMode}
-                  />
-                  <p className='text-sm text-muted-foreground'>
-                    {t(`assignment.intake.autoModes.${autoMode}.description`)}
-                  </p>
-                </div>
-                <fieldset className='grid gap-2'>
-                  <legend className='mb-1 text-sm font-medium'>
-                    {t('assignment.intake.autoAssignees')}
-                  </legend>
-                  <p className='text-sm text-muted-foreground'>
-                    {auto.length
-                      ? t('assignment.intake.autoAssigneesPicked', {
-                          count: auto.length,
-                        })
-                      : t('assignment.intake.everyMember')}
-                  </p>
-                  {ordered.length ? (
-                    <ul className='grid divide-y rounded-lg border'>
-                      {ordered.map((user) => {
-                        const picked = auto.includes(user);
-                        const at = auto.indexOf(user);
-                        const name = memberName(user);
-                        // Picked once, since moved out of the unit: said so, with a button to drop them.
-                        if (!isMember(intake, user))
-                          return (
-                            <li
-                              key={user}
-                              className='flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 md:min-h-9'
-                            >
-                              <PersonAvatar
-                                id={user}
-                                name={name}
-                                size={24}
-                                decorative
-                              />
-                              <span className='min-w-0 text-sm break-words text-muted-foreground'>
-                                {name}
-                              </span>
-                              <ToneChip tone='slate'>
-                                {t('orgChart.intake.left')}
-                              </ToneChip>
-                              <Button
-                                type='button'
-                                variant='ghost'
-                                size='icon'
-                                className='ml-auto pointer-coarse:size-11'
-                                aria-label={t('orgChart.intake.dropLeft', {
-                                  name,
-                                })}
-                                title={t('orgChart.intake.dropLeft', { name })}
-                                onClick={() =>
-                                  setAuto((current) =>
-                                    current.filter((value) => value !== user),
-                                  )
-                                }
-                              >
-                                <XIcon />
-                              </Button>
-                            </li>
-                          );
-                        const open =
-                          intake.members.find((person) => person.id === user)
-                            ?.open ?? 0;
-                        return (
-                          <li
-                            key={user}
-                            className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2'
+            <fieldset className='grid gap-2'>
+              <legend className='mb-1 text-sm font-medium'>
+                {t('assignment.intake.autoAssignees')}
+              </legend>
+              <p className='text-sm text-muted-foreground'>
+                {auto.length
+                  ? t('assignment.intake.autoAssigneesPicked', {
+                      count: auto.length,
+                    })
+                  : t('assignment.intake.everyMember')}
+              </p>
+              {ordered.length ? (
+                <ul className='grid divide-y rounded-lg border'>
+                  {ordered.map((user) => {
+                    const picked = auto.includes(user);
+                    const at = auto.indexOf(user);
+                    const name = memberName(user);
+                    // Picked once, since moved out of the unit: said so, with a button to drop them.
+                    if (!isMember(intake, user))
+                      return (
+                        <li
+                          key={user}
+                          className='flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 md:min-h-9'
+                        >
+                          <PersonAvatar
+                            id={user}
+                            name={name}
+                            size={24}
+                            decorative
+                          />
+                          <span className='min-w-0 text-sm break-words text-muted-foreground'>
+                            {name}
+                          </span>
+                          <ToneChip tone='slate'>
+                            {t('orgChart.intake.left')}
+                          </ToneChip>
+                          <Button
+                            type='button'
+                            variant='ghost'
+                            size='icon'
+                            className='ml-auto pointer-coarse:size-11'
+                            aria-label={t('orgChart.intake.dropLeft', {
+                              name,
+                            })}
+                            title={t('orgChart.intake.dropLeft', { name })}
+                            onClick={() =>
+                              setAuto((current) =>
+                                current.filter((value) => value !== user),
+                              )
+                            }
                           >
-                            <label className='flex min-h-11 min-w-0 flex-1 items-center gap-3 md:min-h-9'>
-                              <Checkbox
-                                checked={picked}
-                                onCheckedChange={(next) =>
-                                  setAuto((current) =>
-                                    next
-                                      ? [...current, user]
-                                      : current.filter(
-                                          (value) => value !== user,
-                                        ),
-                                  )
-                                }
-                              />
-                              <PersonAvatar
-                                id={user}
-                                name={name}
-                                size={24}
-                                decorative
-                              />
-                              <span className='min-w-0 text-sm break-words'>
-                                {name}
-                              </span>
-                            </label>
-                            <span className='text-xs text-muted-foreground tabular-nums'>
-                              {t('assignment.dispatch.openCount', {
-                                count: open,
+                            <XIcon />
+                          </Button>
+                        </li>
+                      );
+                    const open =
+                      intake.members.find((person) => person.id === user)
+                        ?.open ?? 0;
+                    return (
+                      <li
+                        key={user}
+                        className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2'
+                      >
+                        <label className='flex min-h-11 min-w-0 flex-1 items-center gap-3 md:min-h-9'>
+                          <Checkbox
+                            checked={picked}
+                            onCheckedChange={(next) =>
+                              setAuto((current) =>
+                                next
+                                  ? [...current, user]
+                                  : current.filter((value) => value !== user),
+                              )
+                            }
+                          />
+                          <PersonAvatar
+                            id={user}
+                            name={name}
+                            size={24}
+                            decorative
+                          />
+                          <span className='min-w-0 text-sm break-words'>
+                            {name}
+                          </span>
+                        </label>
+                        <span className='text-xs text-muted-foreground tabular-nums'>
+                          {t('assignment.dispatch.openCount', {
+                            count: open,
+                          })}
+                        </span>
+                        {picked ? (
+                          <span className='flex items-center gap-1'>
+                            <Button
+                              type='button'
+                              variant='ghost'
+                              size='icon'
+                              className='pointer-coarse:size-11'
+                              disabled={at === 0}
+                              aria-label={t('assignment.intake.moveUp', {
+                                name,
                               })}
-                            </span>
-                            {picked ? (
-                              <span className='flex items-center gap-1'>
-                                <Button
-                                  type='button'
-                                  variant='ghost'
-                                  size='icon'
-                                  className='pointer-coarse:size-11'
-                                  disabled={at === 0}
-                                  aria-label={t('assignment.intake.moveUp', {
-                                    name,
-                                  })}
-                                  title={t('assignment.intake.moveUp', {
-                                    name,
-                                  })}
-                                  onClick={() => move(user, -1)}
-                                >
-                                  <ArrowUpIcon />
-                                </Button>
-                                <Button
-                                  type='button'
-                                  variant='ghost'
-                                  size='icon'
-                                  className='pointer-coarse:size-11'
-                                  disabled={at === auto.length - 1}
-                                  aria-label={t('assignment.intake.moveDown', {
-                                    name,
-                                  })}
-                                  title={t('assignment.intake.moveDown', {
-                                    name,
-                                  })}
-                                  onClick={() => move(user, 1)}
-                                >
-                                  <ArrowDownIcon />
-                                </Button>
-                              </span>
-                            ) : null}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : (
-                    <p className='text-sm text-muted-foreground'>
-                      {t('assignment.intake.noMembers')}
-                    </p>
-                  )}
-                </fieldset>
-              </div>
-            ) : null}
-          </FeedbackForm>
-          <DialogFooter className='shrink-0'>
-            <Button variant='outline' disabled={busy} onClick={leave}>
-              {t('settings.cancel')}
-            </Button>
-            <PendingButton busy={busy} type='submit' form={formId}>
-              {t('assignment.intake.save')}
-            </PendingButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <AlertDialog open={asking} onOpenChange={setAsking}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('routeOverlay.discardTitle')}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('routeOverlay.discardDescription')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>
-              {t('routeOverlay.keepEditing')}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setAsking(false);
-                onClose();
-              }}
-            >
-              {t('routeOverlay.discard')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+                              title={t('assignment.intake.moveUp', {
+                                name,
+                              })}
+                              onClick={() => move(user, -1)}
+                            >
+                              <ArrowUpIcon />
+                            </Button>
+                            <Button
+                              type='button'
+                              variant='ghost'
+                              size='icon'
+                              className='pointer-coarse:size-11'
+                              disabled={at === auto.length - 1}
+                              aria-label={t('assignment.intake.moveDown', {
+                                name,
+                              })}
+                              title={t('assignment.intake.moveDown', {
+                                name,
+                              })}
+                              onClick={() => move(user, 1)}
+                            >
+                              <ArrowDownIcon />
+                            </Button>
+                          </span>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className='text-sm text-muted-foreground'>
+                  {t('assignment.intake.noMembers')}
+                </p>
+              )}
+            </fieldset>
+          </div>
+        ) : null}
+      </FeedbackForm>
+    </FormDialog>
   );
 }
 

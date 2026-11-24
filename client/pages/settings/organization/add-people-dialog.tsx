@@ -1,39 +1,34 @@
-import { PHONE_SHEET } from '#lib/phone-sheet';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { XIcon } from 'lucide-react';
+import { Building2, XIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useState, type ReactElement } from 'react';
-import { cn } from 'cn';
 
 import type { UnitIntake } from '#components/assignment/model';
 import { SegmentedFilter } from '#components/list-detail';
-import { PendingButton } from '#components/pending-button';
+import {
+  FormDialog,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
 import { PersonAvatar } from '#components/person-avatar';
 import { SearchHighlight } from '#components/search-highlight';
 import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import { Textarea } from '#components/ui/textarea';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 
 import { useUndoableChange } from '../permissions/undo-change.js';
+import { useUnitTone } from '../user-admin/hooks.js';
 import { SettingsError } from '../shared.js';
 import type { UnitRoleChip } from './detail-parts.js';
 import {
   orgErrorKey,
   pastedLines,
-  TOUCH_BUTTONS,
   type OrgPosition,
   type OrgUnitRow,
   type PeoplePage,
@@ -111,6 +106,7 @@ export function AddPeopleDialog({
   const { t } = useTranslation();
   const api = useApiClient();
   const change = useUndoableChange();
+  const unitTone = useUnitTone();
   const id = useId();
   const [mode, setMode] = useState<'pick' | 'paste'>('pick');
   const [seat, setSeat] = useState<Seat>('member');
@@ -412,393 +408,380 @@ export function AddPeopleDialog({
   const pickedIds = new Set(picked.map((person) => person.id));
 
   return (
-    <Dialog
+    <FormDialog
       open
-      onOpenChange={(open) => {
-        if (!open && !busy) onClose();
-      }}
-    >
-      <DialogContent
-        className={cn(
-          'flex max-h-[90dvh] flex-col sm:max-w-lg max-sm:max-h-[90dvh]',
-          PHONE_SHEET,
-          TOUCH_BUTTONS,
-        )}
-      >
-        <DialogHeader>
-          <DialogTitle>{t('org.add.title', { unit: unit.title })}</DialogTitle>
-          <DialogDescription className='sr-only'>
-            {t('org.add.description')}
-          </DialogDescription>
-        </DialogHeader>
-        <div className='-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1'>
-          {partial ? (
-            <Alert variant='destructive' data-slot='seat-failed'>
-              <AlertDescription>
-                {partial === 'reverted'
-                  ? t('org.add.seatFailedReverted')
-                  : t('org.add.seatFailedKept', { names: names(joining) })}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          {message ? (
-            <Alert variant='destructive'>
-              <AlertDescription>{t(message)}</AlertDescription>
-            </Alert>
-          ) : (
-            <SettingsError error={error} />
-          )}
-          <SegmentedFilter
-            label={t('org.add.how')}
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: 'pick', label: t('org.add.pick') },
-              { value: 'paste', label: t('org.add.paste') },
-            ]}
-          />
-          {mode === 'pick' ? (
-            <div className='flex flex-col gap-1.5'>
-              <Label htmlFor={`${id}-search`}>{t('org.add.people')}</Label>
-              {picked.length ? (
-                <ul
-                  aria-label={t('org.add.chosen')}
-                  className='flex flex-wrap gap-1'
-                >
-                  {picked.map((person) => (
-                    <li
-                      key={person.id}
-                      className='inline-flex h-7 items-center gap-1 rounded-md border bg-muted pr-0.5 pl-1 text-sm'
-                    >
-                      <PersonAvatar
-                        id={person.id}
-                        name={person.name}
-                        size={24}
-                        decorative
-                        className='size-5'
-                      />
-                      <span className='max-w-40 truncate'>{person.name}</span>
-                      <Button
-                        variant='ghost'
-                        size='icon-xs'
-                        aria-label={t('org.add.unpick', { name: person.name })}
-                        title={t('org.add.unpick', { name: person.name })}
-                        onClick={() =>
-                          setPicked((old) =>
-                            old.filter((row) => row.id !== person.id),
-                          )
-                        }
-                      >
-                        <XIcon />
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              <Input
-                id={`${id}-search`}
-                type='search'
-                value={query}
-                autoComplete='off'
-                placeholder={
-                  picked.length
-                    ? t('org.add.searchMore')
-                    : t('org.add.searchPlaceholder')
-                }
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              {searched ? (
-                <ul
-                  aria-label={t('org.add.results')}
-                  className='flex max-h-56 flex-col overflow-y-auto rounded-lg border p-1'
-                >
-                  {!options.data && !options.error ? (
-                    <li className='px-2 py-1.5 text-sm text-muted-foreground'>
-                      {t('org.picker.loading')}
-                    </li>
-                  ) : hits.length ? (
-                    hits.map((person) => {
-                      const here = person.units.some(
-                        (row) => row.id === unit.id,
-                      );
-                      const off =
-                        person.disabled ||
-                        pickedIds.has(person.id) ||
-                        (here && seat === 'member');
-                      return (
-                        <li key={person.id}>
-                          <button
-                            type='button'
-                            disabled={off}
-                            className='flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-11'
-                            onClick={() => {
-                              setPicked((old) => [
-                                ...old,
-                                {
-                                  id: person.id,
-                                  name: person.name,
-                                  member: here,
-                                },
-                              ]);
-                              setQuery('');
-                            }}
-                          >
-                            <PersonAvatar
-                              id={person.id}
-                              name={person.name}
-                              size={24}
-                              decorative
-                            />
-                            <span className='min-w-0 flex-1 truncate'>
-                              <SearchHighlight
-                                text={person.name}
-                                query={searched}
-                              />
-                            </span>
-                            <span className='shrink-0 truncate text-xs text-muted-foreground'>
-                              {person.disabled
-                                ? t('org.members.disabled')
-                                : here
-                                  ? t('org.add.here')
-                                  : (person.primaryUnit?.title ??
-                                    t('org.tree.personNoUnit'))}
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })
-                  ) : (
-                    <li className='px-2 py-1.5 text-sm text-muted-foreground'>
-                      {options.error
-                        ? t('org.picker.failed')
-                        : t('org.picker.empty')}
-                    </li>
-                  )}
-                </ul>
-              ) : (
-                <p className='text-xs text-muted-foreground'>
-                  {t('org.add.searchHint')}
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className='flex flex-col gap-1.5'>
-              <Label htmlFor={`${id}-paste`}>{t('org.add.pasteLabel')}</Label>
-              <Textarea
-                id={`${id}-paste`}
-                value={paste}
-                rows={5}
-                placeholder={t('org.add.pastePlaceholder')}
-                onChange={(event) => setPaste(event.target.value)}
-              />
-              {pastedLines(paste).length > 200 ? (
-                <p className='text-xs text-(--status-warning)'>
-                  {t('org.add.pasteLimit')}
-                </p>
-              ) : null}
-              {resolved?.text === paste && resolved.error ? (
-                <SettingsError error={resolved.error} />
-              ) : answer ? (
-                <div
-                  data-slot='paste-result'
-                  className='flex flex-col gap-1 rounded-lg border bg-muted px-3 py-2 text-sm'
-                >
-                  <span>
-                    {t('org.add.matched', { count: answer.matched.length })}
-                  </span>
-                  {answer.alreadyMember.length ? (
-                    <span className='text-muted-foreground'>
-                      {t('org.add.alreadyMember', {
-                        count: answer.alreadyMember.length,
-                        names: answer.alreadyMember
-                          .map((row) => row.name)
-                          .join(', '),
-                      })}
-                    </span>
-                  ) : null}
-                  {answer.duplicate.length ? (
-                    <span className='text-muted-foreground'>
-                      {t('org.add.duplicate', {
-                        lines: answer.duplicate
-                          .map((row) => row.line)
-                          .join(', '),
-                      })}
-                    </span>
-                  ) : null}
-                  {answer.disabled.length ? (
-                    <span className='text-(--status-warning)'>
-                      {t('org.add.disabled', {
-                        names: answer.disabled
-                          .map((row) => row.name)
-                          .join(', '),
-                      })}
-                    </span>
-                  ) : null}
-                  {answer.unknown.length ? (
-                    <span className='text-(--status-warning)'>
-                      {t('org.add.unknown', {
-                        lines: answer.unknown.join(', '),
-                      })}
-                    </span>
-                  ) : null}
-                </div>
-              ) : pastedLines(paste).length ? (
-                <p className='text-xs text-muted-foreground'>
-                  {t('org.add.resolving')}
-                </p>
-              ) : null}
-            </div>
-          )}
-
-          <div className='flex flex-col gap-2'>
-            <span className='text-sm font-medium'>
-              {t('org.positions.column')}
-            </span>
-            <SegmentedFilter
-              label={t('org.positions.column')}
-              value={seat}
-              onChange={(next) => {
-                setSeat(next);
-                // Decision 3: a seat starts with "Cũng là thành viên" ticked.
-                setAlso(true);
-              }}
-              options={(
-                ['member', 'head', 'deputy', 'dispatcher'] as const
-              ).map((value) => ({
-                value,
-                label: t(`org.positions.names.${value}`),
-              }))}
-            />
-            {seat !== 'member' ? (
-              <div className='flex items-center gap-2'>
-                <Checkbox
-                  id={`${id}-also`}
-                  checked={also}
-                  onCheckedChange={(checked) => setAlso(checked === true)}
-                />
-                <Label htmlFor={`${id}-also`} className='font-normal'>
-                  {t('org.add.also')}
-                </Label>
-              </div>
-            ) : null}
-            {tooMany ? (
-              <p className='text-sm text-(--status-warning)'>
-                {t('org.add.oneHead')}
-              </p>
-            ) : null}
-            {already.length && people.length ? (
-              <p
-                data-slot='already-seated'
-                className='text-sm text-muted-foreground'
-              >
-                {t('org.add.alreadySeated', {
-                  position: t(`org.positions.names.${seat}`),
-                  names: names(already),
-                })}
-              </p>
-            ) : null}
-            {replacing ? (
-              <p
-                data-slot='replace-head'
-                className='text-sm text-(--status-warning)'
-              >
-                {t('org.add.replaceHead', { name: replacing.name })}
-              </p>
-            ) : null}
-          </div>
-
-          {joins ? (
-            <>
-              <div className='flex flex-col gap-1.5'>
-                <Label htmlFor={`${id}-title`}>
-                  {t('org.members.jobTitle')}
-                  <span className='font-normal text-muted-foreground'>
-                    {t('org.add.titleHint')}
-                  </span>
-                </Label>
-                <Input
-                  id={`${id}-title`}
-                  value={title}
-                  maxLength={100}
-                  placeholder={t('org.members.titlePlaceholder')}
-                  onChange={(event) => setTitle(event.target.value)}
-                />
-              </div>
-              <div className='flex flex-col gap-1'>
-                <div className='flex items-center gap-2'>
-                  <Checkbox
-                    id={`${id}-primary`}
-                    checked={primary}
-                    onCheckedChange={(checked) => setPrimary(checked === true)}
-                  />
-                  <Label htmlFor={`${id}-primary`} className='font-normal'>
-                    {t('org.members.asPrimary')}
-                  </Label>
-                </div>
-                {losing.length ? (
-                  <p
-                    data-slot='primary-moves'
-                    className='text-xs text-muted-foreground'
-                  >
-                    {t('org.add.primaryMoves', {
-                      count: losing.length,
-                      names: losing
-                        .slice(0, 4)
-                        .map((row) =>
-                          t('org.add.primaryFrom', {
-                            name:
-                              people.find((person) => person.id === row.userId)
-                                ?.name ?? row.userId,
-                            unit: row.title ?? row.unitId,
-                          }),
-                        )
-                        .join(', '),
-                    })}
-                  </p>
-                ) : null}
-              </div>
-            </>
-          ) : null}
-
-          {roles?.length && joins ? (
-            <p className='text-xs text-muted-foreground'>
-              {t('org.add.roles', {
-                roles: roles.map((role) => role.name).join(', '),
-              })}
-            </p>
-          ) : null}
-          {people.length && mode === 'paste' ? (
-            <p className='flex flex-wrap items-center gap-1 text-xs'>
-              {people.slice(0, 12).map((person) => (
-                <StatusBadge key={person.id} tone='neutral' size='sm'>
-                  {person.name}
-                </StatusBadge>
-              ))}
-              {people.length > 12 ? (
-                <span className='text-muted-foreground'>
-                  +{people.length - 12}
-                </span>
-              ) : null}
-            </p>
-          ) : null}
-        </div>
-        <DialogFooter>
-          <Button variant='outline' disabled={busy} onClick={onClose}>
-            {t('settings.cancel')}
-          </Button>
-          <PendingButton
-            busy={busy}
-            disabled={!ready}
-            onClick={() => void submit()}
-          >
-            {head
+      onClose={onClose}
+      size='lg'
+      busy={busy}
+      dirty={picked.length > 0 || paste.trim() !== ''}
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={Building2} tone={unitTone(unit.id)} />}
+          eyebrow={t('org.dialog.addPeople')}
+          title={unit.title}
+          description={t('org.add.description')}
+        />
+      }
+      footer={
+        <OverlayFooter
+          primary={{
+            label: head
               ? t('org.add.submitHead')
               : seat === 'member'
                 ? t('org.add.submit', { count: joining.length })
-                : t('org.add.submitSeat', { count: people.length })}
-          </PendingButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+                : t('org.add.submitSeat', { count: people.length }),
+            busy,
+            disabled: !ready,
+            onClick: () => void submit(),
+          }}
+        />
+      }
+    >
+      <div className='flex flex-col gap-4'>
+        {partial ? (
+          <Alert variant='destructive' data-slot='seat-failed'>
+            <AlertDescription>
+              {partial === 'reverted'
+                ? t('org.add.seatFailedReverted')
+                : t('org.add.seatFailedKept', { names: names(joining) })}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {message ? (
+          <Alert variant='destructive'>
+            <AlertDescription>{t(message)}</AlertDescription>
+          </Alert>
+        ) : (
+          <SettingsError error={error} />
+        )}
+        <SegmentedFilter
+          label={t('org.add.how')}
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'pick', label: t('org.add.pick') },
+            { value: 'paste', label: t('org.add.paste') },
+          ]}
+        />
+        {mode === 'pick' ? (
+          <div className='flex flex-col gap-1.5'>
+            <Label htmlFor={`${id}-search`}>{t('org.add.people')}</Label>
+            {picked.length ? (
+              <ul
+                aria-label={t('org.add.chosen')}
+                className='flex flex-wrap gap-1'
+              >
+                {picked.map((person) => (
+                  <li
+                    key={person.id}
+                    className='inline-flex h-7 items-center gap-1 rounded-md border bg-muted pr-0.5 pl-1 text-sm'
+                  >
+                    <PersonAvatar
+                      id={person.id}
+                      name={person.name}
+                      size={24}
+                      decorative
+                      className='size-5'
+                    />
+                    <span className='max-w-40 truncate'>{person.name}</span>
+                    <Button
+                      variant='ghost'
+                      size='icon-xs'
+                      aria-label={t('org.add.unpick', { name: person.name })}
+                      title={t('org.add.unpick', { name: person.name })}
+                      onClick={() =>
+                        setPicked((old) =>
+                          old.filter((row) => row.id !== person.id),
+                        )
+                      }
+                    >
+                      <XIcon />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <Input
+              id={`${id}-search`}
+              type='search'
+              value={query}
+              autoComplete='off'
+              placeholder={
+                picked.length
+                  ? t('org.add.searchMore')
+                  : t('org.add.searchPlaceholder')
+              }
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            {searched ? (
+              <ul
+                aria-label={t('org.add.results')}
+                className='flex max-h-56 flex-col overflow-y-auto rounded-lg border p-1'
+              >
+                {!options.data && !options.error ? (
+                  <li className='px-2 py-1.5 text-sm text-muted-foreground'>
+                    {t('org.picker.loading')}
+                  </li>
+                ) : hits.length ? (
+                  hits.map((person) => {
+                    const here = person.units.some((row) => row.id === unit.id);
+                    const off =
+                      person.disabled ||
+                      pickedIds.has(person.id) ||
+                      (here && seat === 'member');
+                    return (
+                      <li key={person.id}>
+                        <button
+                          type='button'
+                          disabled={off}
+                          className='flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-11'
+                          onClick={() => {
+                            setPicked((old) => [
+                              ...old,
+                              {
+                                id: person.id,
+                                name: person.name,
+                                member: here,
+                              },
+                            ]);
+                            setQuery('');
+                          }}
+                        >
+                          <PersonAvatar
+                            id={person.id}
+                            name={person.name}
+                            size={24}
+                            decorative
+                          />
+                          <span className='min-w-0 flex-1 truncate'>
+                            <SearchHighlight
+                              text={person.name}
+                              query={searched}
+                            />
+                          </span>
+                          <span className='shrink-0 truncate text-xs text-muted-foreground'>
+                            {person.disabled
+                              ? t('org.members.disabled')
+                              : here
+                                ? t('org.add.here')
+                                : (person.primaryUnit?.title ??
+                                  t('org.tree.personNoUnit'))}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })
+                ) : (
+                  <li className='px-2 py-1.5 text-sm text-muted-foreground'>
+                    {options.error
+                      ? t('org.picker.failed')
+                      : t('org.picker.empty')}
+                  </li>
+                )}
+              </ul>
+            ) : (
+              <p className='text-xs text-muted-foreground'>
+                {t('org.add.searchHint')}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className='flex flex-col gap-1.5'>
+            <Label htmlFor={`${id}-paste`}>{t('org.add.pasteLabel')}</Label>
+            <Textarea
+              id={`${id}-paste`}
+              value={paste}
+              rows={5}
+              placeholder={t('org.add.pastePlaceholder')}
+              onChange={(event) => setPaste(event.target.value)}
+            />
+            {pastedLines(paste).length > 200 ? (
+              <p className='text-xs text-(--status-warning)'>
+                {t('org.add.pasteLimit')}
+              </p>
+            ) : null}
+            {resolved?.text === paste && resolved.error ? (
+              <SettingsError error={resolved.error} />
+            ) : answer ? (
+              <div
+                data-slot='paste-result'
+                className='flex flex-col gap-1 rounded-lg border bg-muted px-3 py-2 text-sm'
+              >
+                <span>
+                  {t('org.add.matched', { count: answer.matched.length })}
+                </span>
+                {answer.alreadyMember.length ? (
+                  <span className='text-muted-foreground'>
+                    {t('org.add.alreadyMember', {
+                      count: answer.alreadyMember.length,
+                      names: answer.alreadyMember
+                        .map((row) => row.name)
+                        .join(', '),
+                    })}
+                  </span>
+                ) : null}
+                {answer.duplicate.length ? (
+                  <span className='text-muted-foreground'>
+                    {t('org.add.duplicate', {
+                      lines: answer.duplicate.map((row) => row.line).join(', '),
+                    })}
+                  </span>
+                ) : null}
+                {answer.disabled.length ? (
+                  <span className='text-(--status-warning)'>
+                    {t('org.add.disabled', {
+                      names: answer.disabled.map((row) => row.name).join(', '),
+                    })}
+                  </span>
+                ) : null}
+                {answer.unknown.length ? (
+                  <span className='text-(--status-warning)'>
+                    {t('org.add.unknown', {
+                      lines: answer.unknown.join(', '),
+                    })}
+                  </span>
+                ) : null}
+              </div>
+            ) : pastedLines(paste).length ? (
+              <p className='text-xs text-muted-foreground'>
+                {t('org.add.resolving')}
+              </p>
+            ) : null}
+          </div>
+        )}
+
+        <div className='flex flex-col gap-2'>
+          <span className='text-sm font-medium'>
+            {t('org.positions.column')}
+          </span>
+          <SegmentedFilter
+            label={t('org.positions.column')}
+            value={seat}
+            onChange={(next) => {
+              setSeat(next);
+              // Decision 3: a seat starts with "Cũng là thành viên" ticked.
+              setAlso(true);
+            }}
+            options={(['member', 'head', 'deputy', 'dispatcher'] as const).map(
+              (value) => ({
+                value,
+                label: t(`org.positions.names.${value}`),
+              }),
+            )}
+          />
+          {seat !== 'member' ? (
+            <div className='flex items-center gap-2'>
+              <Checkbox
+                id={`${id}-also`}
+                checked={also}
+                onCheckedChange={(checked) => setAlso(checked === true)}
+              />
+              <Label htmlFor={`${id}-also`} className='font-normal'>
+                {t('org.add.also')}
+              </Label>
+            </div>
+          ) : null}
+          {tooMany ? (
+            <p className='text-sm text-(--status-warning)'>
+              {t('org.add.oneHead')}
+            </p>
+          ) : null}
+          {already.length && people.length ? (
+            <p
+              data-slot='already-seated'
+              className='text-sm text-muted-foreground'
+            >
+              {t('org.add.alreadySeated', {
+                position: t(`org.positions.names.${seat}`),
+                names: names(already),
+              })}
+            </p>
+          ) : null}
+          {replacing ? (
+            <p
+              data-slot='replace-head'
+              className='text-sm text-(--status-warning)'
+            >
+              {t('org.add.replaceHead', { name: replacing.name })}
+            </p>
+          ) : null}
+        </div>
+
+        {joins ? (
+          <>
+            <div className='flex flex-col gap-1.5'>
+              <Label htmlFor={`${id}-title`}>
+                {t('org.members.jobTitle')}
+                <span className='font-normal text-muted-foreground'>
+                  {t('org.add.titleHint')}
+                </span>
+              </Label>
+              <Input
+                id={`${id}-title`}
+                value={title}
+                maxLength={100}
+                placeholder={t('org.members.titlePlaceholder')}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            </div>
+            <div className='flex flex-col gap-1'>
+              <div className='flex items-center gap-2'>
+                <Checkbox
+                  id={`${id}-primary`}
+                  checked={primary}
+                  onCheckedChange={(checked) => setPrimary(checked === true)}
+                />
+                <Label htmlFor={`${id}-primary`} className='font-normal'>
+                  {t('org.members.asPrimary')}
+                </Label>
+              </div>
+              {losing.length ? (
+                <p
+                  data-slot='primary-moves'
+                  className='text-xs text-muted-foreground'
+                >
+                  {t('org.add.primaryMoves', {
+                    count: losing.length,
+                    names: losing
+                      .slice(0, 4)
+                      .map((row) =>
+                        t('org.add.primaryFrom', {
+                          name:
+                            people.find((person) => person.id === row.userId)
+                              ?.name ?? row.userId,
+                          unit: row.title ?? row.unitId,
+                        }),
+                      )
+                      .join(', '),
+                  })}
+                </p>
+              ) : null}
+            </div>
+          </>
+        ) : null}
+
+        {roles?.length && joins ? (
+          <p className='text-xs text-muted-foreground'>
+            {t('org.add.roles', {
+              roles: roles.map((role) => role.name).join(', '),
+            })}
+          </p>
+        ) : null}
+        {people.length && mode === 'paste' ? (
+          <p className='flex flex-wrap items-center gap-1 text-xs'>
+            {people.slice(0, 12).map((person) => (
+              <StatusBadge key={person.id} tone='neutral' size='sm'>
+                {person.name}
+              </StatusBadge>
+            ))}
+            {people.length > 12 ? (
+              <span className='text-muted-foreground'>
+                +{people.length - 12}
+              </span>
+            ) : null}
+          </p>
+        ) : null}
+      </div>
+    </FormDialog>
   );
 }

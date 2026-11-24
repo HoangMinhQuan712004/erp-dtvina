@@ -60,7 +60,11 @@ export default function OrgChartHost(): ReactElement {
               onCreate={(id) => setOpened(`create ${id}`)}
             />
           ) : tab === 'work' ? (
-            <UnitIntake unitId={unit.id} canEdit={canEdit && unit.active} />
+            <UnitIntake
+              unitId={unit.id}
+              unitTitle={unit.title}
+              canEdit={canEdit && unit.active}
+            />
           ) : (
             <UnitOverview
               unitId={unit.id}

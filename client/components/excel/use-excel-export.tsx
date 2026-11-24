@@ -1,5 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { FileSpreadsheet } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
@@ -7,15 +8,8 @@ import {
   TaskProgress,
   type TaskProgressStatus,
 } from '#components/task-progress';
+import { ConfirmDialog, TileLead } from '#components/overlay';
 import { Button } from '#components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { useSubmissions } from '#hooks/use-submissions';
 
 import type { ExcelExportBody } from './export-menu.js';
@@ -121,43 +115,42 @@ export function useExcelExport(): {
     (task?.total ?? 0) > BACKGROUND_ROWS ||
     (task?.total === null && task?.status === 'running');
   const dialog = (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className='sm:max-w-md'>
-        <DialogHeader>
-          <DialogTitle>{t('excel.export.dialogTitle')}</DialogTitle>
-          <DialogDescription>
-            {t('excel.export.dialogDescription')}
-          </DialogDescription>
-        </DialogHeader>
-        <TaskProgress
-          status={status}
-          label={label}
-          statusLabel={task ? t(`excel.status.${task.status}`) : undefined}
-          processed={task?.processed}
-          total={task?.total}
-          continuesInBackground={big}
-          message={
-            task?.status === 'failed'
-              ? t('excel.export.failed')
-              : big
-                ? t('excel.export.background')
-                : undefined
-          }
-        />
-        <DialogFooter>
-          <Button
-            variant='outline'
-            nativeButton={false}
-            render={<Link to='/excel' />}
-          >
-            {t('excel.page.open')}
-          </Button>
-          <Button variant='outline' onClick={() => setOpen(false)}>
-            {t('excel.close')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      open={open}
+      onClose={() => setOpen(false)}
+      informational
+      lead={<TileLead icon={FileSpreadsheet} tone='green' />}
+      title={t('excel.export.dialogTitle')}
+      description={t('excel.export.dialogDescription')}
+      confirmLabel=''
+      onConfirm={() => undefined}
+      extra={
+        <Button
+          variant='link'
+          className='h-auto justify-self-start px-0'
+          nativeButton={false}
+          render={<Link to='/excel' />}
+        >
+          {t('excel.page.open')}
+        </Button>
+      }
+    >
+      <TaskProgress
+        status={status}
+        label={label}
+        statusLabel={task ? t(`excel.status.${task.status}`) : undefined}
+        processed={task?.processed}
+        total={task?.total}
+        continuesInBackground={big}
+        message={
+          task?.status === 'failed'
+            ? t('excel.export.failed')
+            : big
+              ? t('excel.export.background')
+              : undefined
+        }
+      />
+    </ConfirmDialog>
   );
   return { start, dialog };
 }

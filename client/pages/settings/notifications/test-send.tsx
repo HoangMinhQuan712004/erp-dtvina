@@ -1,22 +1,19 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { History, Send } from 'lucide-react';
+import { FlaskConical, History } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
-import { PendingButton } from '#components/pending-button';
+import {
+  FormDialog,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
 import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { Spinner } from '#components/ui/spinner';
 
 import {
@@ -170,21 +167,19 @@ export function TestSendDialog({
   readonly canLogs: boolean;
 }): ReactElement {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='sm:max-w-md'>
-        {/* Mounted per opening: the choice starts afresh and closing stops following the last send. */}
-        {open ? (
-          <TestSendBody
-            onOpenChange={onOpenChange}
-            scenario={scenario}
-            channels={channels}
-            draft={draft}
-            draftInvalid={draftInvalid}
-            canLogs={canLogs}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    // Mounted per opening: the choice starts afresh and closing stops following the last send.
+    open ? (
+      <TestSendBody
+        onOpenChange={onOpenChange}
+        scenario={scenario}
+        channels={channels}
+        draft={draft}
+        draftInvalid={draftInvalid}
+        canLogs={canLogs}
+      />
+    ) : (
+      <></>
+    )
   );
 }
 
@@ -223,18 +218,43 @@ function TestSendBody({
   );
   const waiting = Boolean(run.state.waitSeconds);
   return (
-    <>
-      <DialogHeader>
-        <DialogTitle>{t('notificationSettings.test.title')}</DialogTitle>
-        <DialogDescription>
-          {t(
+    <FormDialog
+      open
+      onClose={() => onOpenChange(false)}
+      size='sm'
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={FlaskConical} tone='violet' />}
+          eyebrow={t('notificationSettings.test.eyebrow')}
+          title={t('notificationSettings.test.title')}
+        />
+      }
+      footer={
+        <OverlayFooter
+          cleanText={t(
             draft
               ? 'notificationSettings.test.descriptionDraft'
               : 'notificationSettings.test.description',
             { name: textOf(t, scenario.name) },
           )}
-        </DialogDescription>
-      </DialogHeader>
+          cancelLabel={t('notificationSettings.test.close')}
+          primary={{
+            label: t('notificationSettings.test.send'),
+            busy: run.submitting,
+            disabled:
+              picked.size === 0 ||
+              available.length === 0 ||
+              waiting ||
+              draftInvalid,
+            onClick: () =>
+              void run.send(paths.scenarioTest(scenario.id), {
+                channels: CHANNEL_KEYS.filter((key) => picked.has(key)),
+                ...(draft ? { draft } : {}),
+              }),
+          }}
+        />
+      }
+    >
       <fieldset className='grid gap-1'>
         <legend className='mb-1 text-sm font-medium'>
           {t('notificationSettings.test.channels')}
@@ -301,29 +321,6 @@ function TestSendBody({
         canLogs={canLogs}
         onOpenHistory={() => onOpenChange(false)}
       />
-      <DialogFooter>
-        <Button variant='outline' onClick={() => onOpenChange(false)}>
-          {t('notificationSettings.test.close')}
-        </Button>
-        <PendingButton
-          busy={run.submitting}
-          disabled={
-            picked.size === 0 ||
-            available.length === 0 ||
-            waiting ||
-            draftInvalid
-          }
-          onClick={() =>
-            void run.send(paths.scenarioTest(scenario.id), {
-              channels: CHANNEL_KEYS.filter((key) => picked.has(key)),
-              ...(draft ? { draft } : {}),
-            })
-          }
-        >
-          <Send aria-hidden />
-          {t('notificationSettings.test.send')}
-        </PendingButton>
-      </DialogFooter>
-    </>
+    </FormDialog>
   );
 }

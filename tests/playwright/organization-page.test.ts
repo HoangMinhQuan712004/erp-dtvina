@@ -643,10 +643,10 @@ for (const width of live ? [1440, 390] : [1440, 1024, 768, 390]) {
         name: /^(Thêm người|Add people)$/u,
       });
       await press(addPeople);
-      // The toast is a dialog too, and names the unit; the box is the one titled "Thêm người vào …".
+      // The toast is a dialog too, and names the unit; the box is the one named "Thêm người" and the unit (identity dialog).
       const dialog = page.getByRole('dialog', {
         name: new RegExp(
-          `^(Thêm người vào|Add people to) ${plan.unit.title}$`,
+          `^(Thêm người|Add people) ${plan.unit.title}$`,
           'u',
         ),
       });
@@ -771,7 +771,7 @@ for (const width of live ? [1440, 390] : [1440, 1024, 768, 390]) {
       );
       const move = page.getByRole('dialog', {
         name: new RegExp(
-          `^(Chuyển|Move) ${plan.transfer.name} (sang đơn vị khác|to another unit)$`,
+          `^(Đổi đơn vị|Change unit) (Chuyển|Move) ${plan.transfer.name} (sang đơn vị khác|to another unit)$`,
           'u',
         ),
       });
@@ -985,7 +985,7 @@ for (const width of live ? [1440, 390] : [1440, 1024, 768, 390]) {
         else {
           await press(change);
           const dialog = page.getByRole('dialog', {
-            name: 'Đổi cách nhận việc',
+            name: /^Đổi cách nhận việc/u,
           });
           await expect(dialog).toBeVisible();
           if (shots)

@@ -87,6 +87,11 @@ const permissionAdmin = {
       description: '岗位描述',
       submit: '创建角色',
       created: '角色已创建。',
+      createNote: '新角色尚未分配给任何人，创建后再选择权限。',
+      copyNote: '副本尚未分配给任何人。',
+      infoEyebrow: '编辑角色信息',
+      deleteEyebrow: '删除角色',
+      deleteNote: '此操作无法撤销。',
     },
   },
   matrix: {
@@ -207,6 +212,8 @@ const permissionAdmin = {
     removeUndone: '已将 {{role}} 重新分配给 {{name}}',
   },
   units: {
+    eyebrow: '角色所在部门',
+    field: '部门',
     label: '适用部门',
     everyUnit: '所有部门',
     heldAt: '限于 {{units}}',
@@ -400,6 +407,7 @@ const permissionAdmin = {
     },
   },
   recipients: {
+    eyebrow: '添加接收人',
     add: '添加获得者',
     addCount_one: '添加 {{count}} 人',
     addCount_other: '添加 {{count}} 人',

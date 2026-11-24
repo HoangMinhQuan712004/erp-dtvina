@@ -124,6 +124,7 @@ const permissionMatrix = {
     own_other: '{{count}} thao tác riêng đã cấp',
   },
   section: {
+    eyebrow: 'Quyền theo phân hệ',
     menu: 'Thao tác cho {{section}}',
     setLevel: 'Đặt mức cho cả phân hệ',
     choose: 'Chọn thao tác và phạm vi…',
@@ -139,6 +140,7 @@ const permissionMatrix = {
     applied_other: 'Đã áp cho {{count}} module của {{section}}',
   },
   bulk: {
+    eyebrow: 'Quyền hàng loạt',
     title: 'Bật/tắt theo cột',
     applyTo_one: 'Áp cho {{count}} module đang hiện.',
     applyTo_other: 'Áp cho {{count}} module đang hiện.',
@@ -198,6 +200,7 @@ const permissionMatrix = {
     reload: 'Tải lại',
   },
   review: {
+    eyebrow: 'Lưu quyền',
     title: 'Xem thay đổi',
     summary_one: '{{count}} module của {{role}} sẽ đổi',
     summary_other: '{{count}} module của {{role}} sẽ đổi',
@@ -213,6 +216,7 @@ const permissionMatrix = {
     save_other: 'Lưu {{count}} module',
   },
   copy: {
+    eyebrow: 'Sao chép quyền',
     title: 'Sao chép từ vai trò khác',
     hint: 'Thêm quyền của vai trò được chọn vào bản đang sửa. Quyền đang có giữ nguyên.',
     search: 'Tìm vai trò',

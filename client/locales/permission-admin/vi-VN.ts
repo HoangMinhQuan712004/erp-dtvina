@@ -93,6 +93,11 @@ const permissionAdmin = {
       description: 'Mô tả công việc',
       submit: 'Tạo vai trò',
       created: 'Đã tạo vai trò.',
+      createNote: 'Vai trò mới chưa gán cho ai, tạo xong thì chọn quyền.',
+      copyNote: 'Bản sao chưa gán cho ai.',
+      infoEyebrow: 'Sửa thông tin vai trò',
+      deleteEyebrow: 'Xoá vai trò',
+      deleteNote: 'Không hoàn tác được.',
     },
   },
   matrix: {
@@ -216,6 +221,8 @@ const permissionAdmin = {
     removeUndone: 'Đã gán lại {{role}} cho {{name}}',
   },
   units: {
+    eyebrow: 'Đơn vị của vai trò',
+    field: 'Đơn vị',
     label: 'Tại đơn vị',
     everyUnit: 'Mọi đơn vị',
     heldAt: 'Tại {{units}}',
@@ -417,6 +424,7 @@ const permissionAdmin = {
     },
   },
   recipients: {
+    eyebrow: 'Thêm người nhận',
     add: 'Thêm người nhận',
     addCount_one: 'Thêm {{count}} người',
     addCount_other: 'Thêm {{count}} người',

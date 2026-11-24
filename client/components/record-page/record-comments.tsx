@@ -13,17 +13,8 @@ import { useSearchParams } from 'react-router';
 import { cn } from 'cn';
 
 import { PersonAvatar } from '#components/person-avatar';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
+import { ConfirmDialog } from '#components/overlay';
 import { Skeleton } from '#components/ui/skeleton';
 import { Textarea } from '#components/ui/textarea';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
@@ -477,30 +468,16 @@ export function RecordComments({
           {t('recordPage.comments.loadFailed')}
         </p>
       ) : null}
-      <AlertDialog
+      <ConfirmDialog
         open={doomed !== null}
-        onOpenChange={(open) => !open && setDoomed(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('recordPage.comments.deleteTitle')}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('recordPage.comments.deleteDescription')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('recordPage.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              onClick={() => doomed && void remove(doomed)}
-            >
-              {t('recordPage.comments.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onClose={() => setDoomed(null)}
+        eyebrow={t('recordPage.comments.title')}
+        title={t('recordPage.comments.deleteTitle')}
+        description={t('recordPage.comments.deleteDescription')}
+        cancelLabel={t('recordPage.cancel')}
+        confirmLabel={t('recordPage.comments.delete')}
+        onConfirm={() => doomed && void remove(doomed)}
+      />
     </section>
   );
 }

@@ -5,10 +5,21 @@ import {
   useSubmission,
   useToaster,
 } from '@nocobase/app-client';
+import {
+  ConfirmDialog,
+  DangerLead,
+  FormDialog,
+  FormField,
+  FormSection,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ChevronLeft,
   ChevronRight,
+  CircleHelp,
   Copy,
   FileText,
   Link2,
@@ -40,25 +51,7 @@ import { useDrawerHeadControls } from '#components/drawer-head';
 import { IconTile } from '#components/icon-tile';
 import { ScrollTabs } from '#components/scroll-tabs';
 import { StatusBadge } from '#components/status-badge';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -66,7 +59,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
-import { Label } from '#components/ui/label';
 import { Skeleton } from '#components/ui/skeleton';
 import { Tabs, TabsContent } from '#components/ui/tabs';
 import { Textarea } from '#components/ui/textarea';
@@ -309,46 +301,54 @@ function ReasonDialog({
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
   return (
-    <Dialog
+    <FormDialog
       open={step !== null}
-      onOpenChange={(open) => !open && !busy && onCancel()}
+      onClose={onCancel}
+      busy={busy}
+      size='sm'
+      header={
+        <OverlayHeader
+          lead={
+            step?.name === 'cancel' ? (
+              <DangerLead />
+            ) : (
+              <TileLead icon={CircleHelp} tone='slate' />
+            )
+          }
+          title={step?.label ?? ''}
+        />
+      }
+      footer={
+        <OverlayFooter
+          cleanText=' '
+          primary={{
+            label: step?.label ?? '',
+            destructive: step?.name === 'cancel',
+            busy,
+            disabled: step?.required === true && !reason.trim(),
+            onClick: () => onConfirm(reason.trim()),
+          }}
+        />
+      }
     >
-      <DialogContent className='sm:max-w-md'>
-        <DialogHeader>
-          <DialogTitle>{step?.label}</DialogTitle>
-          <DialogDescription>
-            {t('recordPage.reason.description')}
-          </DialogDescription>
-        </DialogHeader>
-        <div className='grid gap-2'>
-          <Label htmlFor='record-step-reason'>
-            {t(
-              step?.required
-                ? 'recordPage.reason.required'
-                : 'recordPage.reason.optional',
-            )}
-          </Label>
+      <FormSection description={t('recordPage.reason.description')}>
+        <FormField
+          id='record-step-reason'
+          label={t(
+            step?.required
+              ? 'recordPage.reason.required'
+              : 'recordPage.reason.optional',
+          )}
+        >
           <Textarea
             id='record-step-reason'
             value={reason}
             maxLength={500}
             onChange={(event) => setReason(event.target.value)}
           />
-        </div>
-        <DialogFooter>
-          <Button variant='outline' onClick={onCancel} disabled={busy}>
-            {t('recordPage.cancel')}
-          </Button>
-          <Button
-            variant={step?.name === 'cancel' ? 'destructive' : 'default'}
-            disabled={busy || (step?.required === true && !reason.trim())}
-            onClick={() => onConfirm(reason.trim())}
-          >
-            {step?.label}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </FormField>
+      </FormSection>
+    </FormDialog>
   );
 }
 
@@ -1146,33 +1146,15 @@ function LoadedRecordPage({
         onCancel={() => setStep(null)}
         onConfirm={(reason) => step && void runStep(step.name, reason)}
       />
-      <AlertDialog
+      <ConfirmDialog
         open={confirmDelete}
-        onOpenChange={(open) => !open && !deleting && setConfirmDelete(false)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('recordPage.deleteTitle', { title: defaultTitle(record) })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('recordPage.deleteDescription')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>
-              {t('recordPage.cancel')}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              disabled={deleting}
-              onClick={() => void remove()}
-            >
-              {t('docs.actions.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onClose={() => !deleting && setConfirmDelete(false)}
+        title={t('recordPage.deleteTitle', { title: defaultTitle(record) })}
+        description={t('recordPage.deleteDescription')}
+        confirmLabel={t('docs.actions.delete')}
+        busy={deleting}
+        onConfirm={() => void remove()}
+      />
     </RecordPageContext.Provider>
   );
 }

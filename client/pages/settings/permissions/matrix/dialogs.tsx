@@ -1,19 +1,16 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { cn } from 'cn';
 import { ShieldCheck, Undo2 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import { IconTile } from '#components/icon-tile';
-import { PendingButton } from '#components/pending-button';
-import { Button } from '#components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
+  FormDialog,
+  FormSection,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
+import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { matchesSearch } from '#lib/search-text';
 
@@ -72,109 +69,113 @@ export function ReviewDialog({
       ? t(`docs.scopes.${scope.slice(4)}`)
       : t('permissionMatrix.review.none');
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn('sm:max-w-2xl', MATRIX_SHEET)}>
-        <DialogHeader>
-          <DialogTitle>{t('permissionMatrix.review.title')}</DialogTitle>
-          <DialogDescription>{summary}</DialogDescription>
-        </DialogHeader>
-        {items.length ? (
-          <ul className='-mx-2 flex max-h-[60dvh] flex-col overflow-y-auto'>
-            {items.map(({ key, title, subtitle, module }) => {
-              const before = saved[key] ?? EMPTY_ACCESS;
-              const after = draft[key] ?? EMPTY_ACCESS;
-              const change = changeOf(module, before, after);
-              return (
-                <li
-                  key={key}
-                  className='flex items-start gap-3 border-b px-2 py-2.5 last:border-b-0 max-sm:flex-wrap'
-                >
-                  <LevelSwatch
-                    level={levelOf(module, after)}
-                    className='mt-1'
-                  />
-                  <div className='flex w-40 shrink-0 flex-col max-sm:w-auto max-sm:flex-1'>
-                    <span className='font-medium'>{title}</span>
-                    <span className='text-xs text-muted-foreground'>
-                      {subtitle}
+    <FormDialog
+      open={open}
+      onClose={() => onOpenChange(false)}
+      size='xl'
+      busy={saving}
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={ShieldCheck} tone='violet' />}
+          eyebrow={t('permissionMatrix.review.eyebrow')}
+          title={t('permissionMatrix.review.title')}
+          description={summary}
+        />
+      }
+      footer={
+        <OverlayFooter
+          note={summary}
+          cancelLabel={t('permissionMatrix.review.keepEditing')}
+          primary={{
+            label: saveLabel,
+            busy: saving,
+            disabled: !items.length,
+            onClick: onSave,
+          }}
+        />
+      }
+    >
+      {items.length ? (
+        <ul className='-mx-2 flex flex-col'>
+          {items.map(({ key, title, subtitle, module }) => {
+            const before = saved[key] ?? EMPTY_ACCESS;
+            const after = draft[key] ?? EMPTY_ACCESS;
+            const change = changeOf(module, before, after);
+            return (
+              <li
+                key={key}
+                className='flex items-start gap-3 border-b px-2 py-2.5 last:border-b-0 max-sm:flex-wrap'
+              >
+                <LevelSwatch level={levelOf(module, after)} className='mt-1' />
+                <div className='flex w-40 shrink-0 flex-col max-sm:w-auto max-sm:flex-1'>
+                  <span className='font-medium'>{title}</span>
+                  <span className='text-xs text-muted-foreground'>
+                    {subtitle}
+                  </span>
+                </div>
+                <div className='flex min-w-0 flex-1 flex-col gap-0.5 text-sm max-sm:order-last max-sm:basis-full max-sm:pl-6'>
+                  {change.added.length ? (
+                    <span className='text-tone-green-foreground'>
+                      {t('permissionMatrix.review.added', {
+                        actions: change.added
+                          .map((name) => actionTitle(module, name))
+                          .join(', '),
+                      })}
                     </span>
-                  </div>
-                  <div className='flex min-w-0 flex-1 flex-col gap-0.5 text-sm max-sm:order-last max-sm:basis-full max-sm:pl-6'>
-                    {change.added.length ? (
-                      <span className='text-tone-green-foreground'>
-                        {t('permissionMatrix.review.added', {
-                          actions: change.added
-                            .map((name) => actionTitle(module, name))
-                            .join(', '),
-                        })}
-                      </span>
-                    ) : null}
-                    {change.removed.length ? (
-                      <span className='text-tone-rose-foreground'>
-                        {t('permissionMatrix.review.removed', {
-                          actions: change.removed
-                            .map((name) => actionTitle(module, name))
-                            .join(', '),
-                        })}
-                      </span>
-                    ) : null}
-                    {change.scope ? (
-                      <span>
-                        {t('permissionMatrix.review.scope', {
-                          from: scopeText(change.scope.from),
-                          to: scopeText(change.scope.to),
-                        })}
-                      </span>
-                    ) : null}
-                    {change.groups.map((group) => (
-                      <span key={group.key}>
-                        {t('permissionMatrix.review.group', {
-                          group:
-                            module.groups.find((item) => item.key === group.key)
-                              ?.title ?? group.key,
-                          from: t(`docs.groupLevels.${group.from}`),
-                          to: t(`docs.groupLevels.${group.to}`),
-                        })}
-                      </span>
-                    ))}
-                  </div>
-                  <Button
-                    variant='ghost'
-                    size='icon-sm'
-                    className='pointer-coarse:size-10'
-                    aria-label={t('permissionMatrix.review.revert', {
-                      module: title,
-                    })}
-                    title={t('permissionMatrix.review.revert', {
-                      module: title,
-                    })}
-                    onClick={() => onRevert(key)}
-                  >
-                    <Undo2 />
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className='text-sm text-muted-foreground'>
-            {t('permissionMatrix.review.nothingLeft')}
-          </p>
-        )}
-        <DialogFooter>
-          <Button variant='outline' onClick={() => onOpenChange(false)}>
-            {t('permissionMatrix.review.keepEditing')}
-          </Button>
-          <PendingButton
-            busy={saving}
-            disabled={!items.length}
-            onClick={onSave}
-          >
-            {saveLabel}
-          </PendingButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+                  ) : null}
+                  {change.removed.length ? (
+                    <span className='text-tone-rose-foreground'>
+                      {t('permissionMatrix.review.removed', {
+                        actions: change.removed
+                          .map((name) => actionTitle(module, name))
+                          .join(', '),
+                      })}
+                    </span>
+                  ) : null}
+                  {change.scope ? (
+                    <span>
+                      {t('permissionMatrix.review.scope', {
+                        from: scopeText(change.scope.from),
+                        to: scopeText(change.scope.to),
+                      })}
+                    </span>
+                  ) : null}
+                  {change.groups.map((group) => (
+                    <span key={group.key}>
+                      {t('permissionMatrix.review.group', {
+                        group:
+                          module.groups.find((item) => item.key === group.key)
+                            ?.title ?? group.key,
+                        from: t(`docs.groupLevels.${group.from}`),
+                        to: t(`docs.groupLevels.${group.to}`),
+                      })}
+                    </span>
+                  ))}
+                </div>
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  className='pointer-coarse:size-10'
+                  aria-label={t('permissionMatrix.review.revert', {
+                    module: title,
+                  })}
+                  title={t('permissionMatrix.review.revert', {
+                    module: title,
+                  })}
+                  onClick={() => onRevert(key)}
+                >
+                  <Undo2 />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className='text-sm text-muted-foreground'>
+          {t('permissionMatrix.review.nothingLeft')}
+        </p>
+      )}
+    </FormDialog>
   );
 }
 
@@ -203,60 +204,73 @@ export function CopyDialog({
       matchesSearch(`${title(role)} ${role.key}`, query),
   );
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn('sm:max-w-md', MATRIX_SHEET)}>
-        <DialogHeader>
-          <DialogTitle>{t('permissionMatrix.copy.title')}</DialogTitle>
-          <DialogDescription>
-            {t('permissionMatrix.copy.hint')}
-          </DialogDescription>
-        </DialogHeader>
-        <Input
-          type='search'
-          value={query}
-          placeholder={t('permissionMatrix.copy.search')}
-          aria-label={t('permissionMatrix.copy.search')}
-          onChange={(event) => setQuery(event.target.value)}
+    <FormDialog
+      open={open}
+      onClose={() => onOpenChange(false)}
+      size='md'
+      busy={busy !== undefined}
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={ShieldCheck} tone='violet' />}
+          eyebrow={t('permissionMatrix.copy.eyebrow')}
+          title={t('permissionMatrix.copy.title')}
+          description={t('permissionMatrix.copy.hint')}
         />
-        <ul className='-mx-2 flex max-h-[50dvh] flex-col overflow-y-auto'>
-          {roles === undefined ? (
-            <li className='px-2 py-2 text-sm text-muted-foreground'>
-              {t('permissionMatrix.copy.loading')}
+      }
+      footer={
+        <OverlayFooter
+          note={t('permissionMatrix.copy.hint')}
+          hideCancel={false}
+          primary={{
+            label: t('actions.close'),
+            onClick: () => onOpenChange(false),
+          }}
+        />
+      }
+    >
+      <Input
+        type='search'
+        value={query}
+        placeholder={t('permissionMatrix.copy.search')}
+        aria-label={t('permissionMatrix.copy.search')}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      <ul className='-mx-2 flex flex-col'>
+        {roles === undefined ? (
+          <li className='px-2 py-2 text-sm text-muted-foreground'>
+            {t('permissionMatrix.copy.loading')}
+          </li>
+        ) : list.length ? (
+          list.map((role) => (
+            <li key={role.key}>
+              <button
+                type='button'
+                disabled={busy !== undefined}
+                onClick={() => {
+                  setBusy(role.key);
+                  void onPick(role).finally(() => setBusy(undefined));
+                }}
+                className='flex h-10 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-(--hover) focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 pointer-coarse:h-11'
+              >
+                <IconTile icon={ShieldCheck} tone={roleTone(role)} size={24} />
+                <span className='min-w-0 flex-1 break-words'>
+                  {title(role)}
+                </span>
+                {busy === role.key ? (
+                  <span className='text-xs text-muted-foreground'>
+                    {t('permissionMatrix.copy.loading')}
+                  </span>
+                ) : null}
+              </button>
             </li>
-          ) : list.length ? (
-            list.map((role) => (
-              <li key={role.key}>
-                <button
-                  type='button'
-                  disabled={busy !== undefined}
-                  onClick={() => {
-                    setBusy(role.key);
-                    void onPick(role).finally(() => setBusy(undefined));
-                  }}
-                  className='flex h-10 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-(--hover) focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 pointer-coarse:h-11'
-                >
-                  <IconTile
-                    icon={ShieldCheck}
-                    tone={roleTone(role)}
-                    size={24}
-                  />
-                  <span className='min-w-0 flex-1 truncate'>{title(role)}</span>
-                  {busy === role.key ? (
-                    <span className='text-xs text-muted-foreground'>
-                      {t('permissionMatrix.copy.loading')}
-                    </span>
-                  ) : null}
-                </button>
-              </li>
-            ))
-          ) : (
-            <li className='px-2 py-2 text-sm text-muted-foreground'>
-              {t('permissionMatrix.copy.empty')}
-            </li>
-          )}
-        </ul>
-      </DialogContent>
-    </Dialog>
+          ))
+        ) : (
+          <li className='px-2 py-2 text-sm text-muted-foreground'>
+            {t('permissionMatrix.copy.empty')}
+          </li>
+        )}
+      </ul>
+    </FormDialog>
   );
 }
 
@@ -277,26 +291,44 @@ export function BulkDialog({
   const { t } = useTranslation();
   const [column, setColumn] = useState<ColumnKey>();
   const [on, setOn] = useState<'on' | 'off'>();
+  const close = () => {
+    setColumn(undefined);
+    setOn(undefined);
+    onOpenChange(false);
+  };
   return (
-    <Dialog
+    <FormDialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next) {
-          setColumn(undefined);
-          setOn(undefined);
-        }
-        onOpenChange(next);
-      }}
+      onClose={close}
+      size='md'
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={ShieldCheck} tone='violet' />}
+          eyebrow={t('permissionMatrix.bulk.eyebrow')}
+          title={t('permissionMatrix.bulk.title')}
+          description={t('permissionMatrix.bulk.applyTo', { count })}
+        />
+      }
+      footer={
+        <OverlayFooter
+          note={t('permissionMatrix.bulk.applyTo', { count })}
+          cancelLabel={t('permissionMatrix.cancel')}
+          onCancel={close}
+          primary={{
+            label: t('permissionMatrix.apply'),
+            disabled: !column || !on,
+            onClick: () => {
+              if (column && on) onApply(column, on === 'on');
+              setColumn(undefined);
+              setOn(undefined);
+            },
+          }}
+        />
+      }
     >
-      <DialogContent className={cn('sm:max-w-lg', MATRIX_SHEET)}>
-        <DialogHeader>
-          <DialogTitle>{t('permissionMatrix.bulk.title')}</DialogTitle>
-          <DialogDescription>
-            {t('permissionMatrix.bulk.applyTo', { count })}
-          </DialogDescription>
-        </DialogHeader>
+      <FormSection>
         <div className='flex flex-col gap-1.5'>
-          <span className='text-xs font-medium text-muted-foreground'>
+          <span className='text-[13px] font-medium'>
             {t('permissionMatrix.bulk.action')}
           </span>
           <Segmented<ColumnKey>
@@ -310,7 +342,7 @@ export function BulkDialog({
           />
         </div>
         <div className='flex flex-col gap-1.5'>
-          <span className='text-xs font-medium text-muted-foreground'>
+          <span className='text-[13px] font-medium'>
             {t('permissionMatrix.bulk.what')}
           </span>
           <Segmented<'on' | 'off'>
@@ -323,23 +355,8 @@ export function BulkDialog({
             onChange={setOn}
           />
         </div>
-        <DialogFooter>
-          <Button variant='outline' onClick={() => onOpenChange(false)}>
-            {t('permissionMatrix.cancel')}
-          </Button>
-          <Button
-            disabled={!column || !on}
-            onClick={() => {
-              if (column && on) onApply(column, on === 'on');
-              setColumn(undefined);
-              setOn(undefined);
-            }}
-          >
-            {t('permissionMatrix.apply')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </FormSection>
+    </FormDialog>
   );
 }
 
@@ -389,28 +406,45 @@ export function SectionDialog({
     setActions([]);
     setScope(undefined);
   };
+  const close = () => {
+    reset();
+    onOpenChange(false);
+  };
   return (
-    <Dialog
+    <FormDialog
       open={section !== undefined}
-      onOpenChange={(next) => {
-        if (!next) reset();
-        onOpenChange(next);
-      }}
+      onClose={close}
+      size='md'
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={ShieldCheck} tone='violet' />}
+          eyebrow={t('permissionMatrix.section.eyebrow')}
+          title={t('permissionMatrix.section.title', {
+            section: section?.title ?? '',
+          })}
+          description={t('permissionMatrix.section.hint')}
+        />
+      }
+      footer={
+        <OverlayFooter
+          note={t('permissionMatrix.section.hint')}
+          cancelLabel={t('permissionMatrix.cancel')}
+          onCancel={close}
+          primary={{
+            label: t('permissionMatrix.apply'),
+            disabled: !actions.length && !scope,
+            onClick: () => {
+              onApply({ target: effective, actions, scope });
+              reset();
+            },
+          }}
+        />
+      }
     >
-      <DialogContent className={cn('sm:max-w-lg', MATRIX_SHEET)}>
-        <DialogHeader>
-          <DialogTitle>
-            {t('permissionMatrix.section.title', {
-              section: section?.title ?? '',
-            })}
-          </DialogTitle>
-          <DialogDescription>
-            {t('permissionMatrix.section.hint')}
-          </DialogDescription>
-        </DialogHeader>
-        {hasDocuments && hasCatalogs ? (
+      {hasDocuments && hasCatalogs ? (
+        <FormSection>
           <div className='flex flex-col gap-1.5'>
-            <span className='text-xs font-medium text-muted-foreground'>
+            <span className='text-[13px] font-medium'>
               {t('permissionMatrix.section.applyTo')}
             </span>
             <Segmented<SectionTarget>
@@ -430,9 +464,11 @@ export function SectionDialog({
               onChange={setTarget}
             />
           </div>
-        ) : null}
+        </FormSection>
+      ) : null}
+      <FormSection>
         <div className='flex flex-col gap-1.5'>
-          <span className='text-xs font-medium text-muted-foreground'>
+          <span className='text-[13px] font-medium'>
             {t('permissionMatrix.section.actions')}
           </span>
           <div className='flex flex-wrap gap-1.5'>
@@ -454,9 +490,11 @@ export function SectionDialog({
             ))}
           </div>
         </div>
-        {scoped ? (
+      </FormSection>
+      {scoped ? (
+        <FormSection>
           <div className='flex flex-col gap-1.5'>
-            <span className='text-xs font-medium text-muted-foreground'>
+            <span className='text-[13px] font-medium'>
               {t('permissionMatrix.columns.scope')}
             </span>
             <Segmented<DataScope>
@@ -474,22 +512,8 @@ export function SectionDialog({
               {t('permissionMatrix.section.catalogScope')}
             </span>
           </div>
-        ) : null}
-        <DialogFooter>
-          <Button variant='outline' onClick={() => onOpenChange(false)}>
-            {t('permissionMatrix.cancel')}
-          </Button>
-          <Button
-            disabled={!actions.length && !scope}
-            onClick={() => {
-              onApply({ target: effective, actions, scope });
-              reset();
-            }}
-          >
-            {t('permissionMatrix.apply')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </FormSection>
+      ) : null}
+    </FormDialog>
   );
 }

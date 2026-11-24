@@ -29,17 +29,8 @@ import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
 import { RowActions } from '#components/row-actions';
 import type { Tone } from '#components/tone';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
+import { ConfirmDialog } from '#components/overlay';
 import { Skeleton } from '#components/ui/skeleton';
 import {
   FilePreviewDialog,
@@ -544,39 +535,21 @@ export function RecordAttachments({
           if (!open) setPreviewing(null);
         }}
       />
-      <AlertDialog
+      <ConfirmDialog
         open={removing !== null}
-        onOpenChange={(open) => {
-          if (!open && busyId === null) setRemoving(null);
+        onClose={() => setRemoving(null)}
+        busy={busyId !== null}
+        eyebrow={t('recordAttachments.title')}
+        title={t('recordAttachments.removeTitle')}
+        description={t('recordAttachments.removeDescription', {
+          name: removing?.filename ?? '',
+        })}
+        cancelLabel={t('recordAttachments.cancel')}
+        confirmLabel={t('recordAttachments.removeConfirm')}
+        onConfirm={() => {
+          if (removing) void remove(removing);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('recordAttachments.removeTitle')}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('recordAttachments.removeDescription', {
-                name: removing?.filename ?? '',
-              })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busyId !== null}>
-              {t('recordAttachments.cancel')}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              disabled={busyId !== null}
-              onClick={() => {
-                if (removing) void remove(removing);
-              }}
-            >
-              {t('recordAttachments.removeConfirm')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
     </section>
   );
 }

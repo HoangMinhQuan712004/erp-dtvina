@@ -9,13 +9,16 @@ import {
 } from 'react-router';
 
 import { FeedbackForm } from '#components/feedback-form';
-import { PendingButton } from '#components/pending-button';
-import { PHONE_SHEET } from '#lib/phone-sheet';
+import {
+  FormField,
+  FormSection,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
+import { ShieldCheck } from 'lucide-react';
 import { RouteDialog } from '#components/route-dialog';
-import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
-import { Label } from '#components/ui/label';
-import type { IdentityTone } from '#components/tone';
+import { toneOf, type IdentityTone } from '#components/tone';
 import { Textarea } from '#components/ui/textarea';
 
 import { SettingsError } from '../shared.js';
@@ -166,13 +169,24 @@ export default function RoleDialog(): ReactElement {
     }
   };
 
+  const changed = [
+    ...(name.trim() ? [t('permissionAdmin.role.dialog.name')] : []),
+    ...(keyTouched && key ? [t('permissionAdmin.role.dialog.key')] : []),
+    ...(description.trim()
+      ? [t('permissionAdmin.role.dialog.description')]
+      : []),
+    ...(tone ? [t('permissionAdmin.role.dialog.tone')] : []),
+  ];
+  const errorCount = (nameMissing ? 1 : 0) + (keyInvalid || exists ? 1 : 0);
+  const dialogTitle = copy
+    ? t('permissionAdmin.role.dialog.copyTitle', { name: sourceName })
+    : t('permissionAdmin.role.dialog.createTitle');
+  const leave = () =>
+    void navigate(back(new URLSearchParams(params)), { replace: true });
   return (
     <RouteDialog
-      title={
-        copy
-          ? t('permissionAdmin.role.dialog.copyTitle', { name: sourceName })
-          : t('permissionAdmin.role.dialog.createTitle')
-      }
+      title={dialogTitle}
+      size='md'
       description={
         copy
           ? t('permissionAdmin.role.dialog.copyDescription', {
@@ -180,26 +194,45 @@ export default function RoleDialog(): ReactElement {
             })
           : undefined
       }
-      className={PHONE_SHEET}
-      closeTo={back(new URLSearchParams(params))}
-      footer={
-        <>
-          <Button
-            variant='outline'
-            disabled={busy}
-            onClick={() =>
-              void navigate(back(new URLSearchParams(params)), {
-                replace: true,
-              })
-            }
-          >
-            {t('settings.cancel')}
-          </Button>
-          <PendingButton busy={busy} form={formId} type='submit'>
-            {t('permissionAdmin.role.dialog.submit')}
-          </PendingButton>
-        </>
+      header={
+        <OverlayHeader
+          lead={
+            <TileLead icon={ShieldCheck} tone={tone ?? toneOf(key || 'role')} />
+          }
+          title={dialogTitle}
+          description={
+            copy
+              ? t('permissionAdmin.role.dialog.copyDescription', {
+                  name: sourceName,
+                })
+              : undefined
+          }
+        />
       }
+      status={{
+        primary: {
+          label: t('permissionAdmin.role.dialog.submit'),
+          form: formId,
+          busy,
+          pendingLabel: t('settings.saving'),
+        },
+        changed: copy ? [] : changed,
+        onUndo: () => {
+          setName('');
+          setKey('');
+          setKeyTouched(false);
+          setDescription('');
+          setTone(null);
+          setSubmitted(false);
+          setError(undefined);
+        },
+        errorCount,
+        note: copy
+          ? t('permissionAdmin.role.dialog.copyNote')
+          : t('permissionAdmin.role.dialog.createNote'),
+        onCancel: leave,
+      }}
+      closeTo={back(new URLSearchParams(params))}
     >
       <FeedbackForm
         id={formId}
@@ -215,86 +248,78 @@ export default function RoleDialog(): ReactElement {
             )
           ) : undefined
         }
-        className='flex flex-col gap-4'
+        className='flex flex-col gap-5'
         onSubmit={(event) => {
           event.preventDefault();
           // Returned so the overlay knows the save is running and lets its navigation through.
           return save();
         }}
       >
-        <div className='flex flex-col gap-1.5'>
-          <Label htmlFor={`${id}-name`}>
-            {t('permissionAdmin.role.dialog.name')} *
-          </Label>
-          <Input
+        <FormSection>
+          <FormField
             id={`${id}-name`}
-            value={name}
-            maxLength={120}
-            required
-            aria-invalid={nameMissing || undefined}
-            aria-describedby={nameMissing ? `${id}-name-error` : undefined}
-            onChange={(event) => setName(event.target.value)}
-          />
-          {/* The error in words, not only the red border (acceptance review 2026-11-21). */}
-          {nameMissing ? (
-            <p id={`${id}-name-error`} className='text-sm text-destructive'>
-              {t('settings.required')}
-            </p>
-          ) : null}
-        </div>
-        <div className='flex flex-col gap-1.5'>
-          <Label htmlFor={`${id}-key`}>
-            {t('permissionAdmin.role.dialog.key')}
-          </Label>
-          <Input
-            id={`${id}-key`}
-            value={key}
-            maxLength={64}
-            required
-            autoCapitalize='none'
-            spellCheck={false}
-            aria-invalid={keyInvalid || exists || undefined}
-            aria-describedby={`${id}-key-hint`}
-            onChange={(event) => {
-              setKey(event.target.value);
-              setKeyTouched(true);
-              if (exists || serverProblem) setError(undefined);
-            }}
-          />
-          <p
-            id={`${id}-key-hint`}
-            className={
-              keyInvalid || exists
-                ? 'text-xs text-destructive'
-                : 'text-xs text-muted-foreground'
-            }
+            label={t('permissionAdmin.role.dialog.name')}
+            error={nameMissing ? t('settings.required') : undefined}
           >
-            {exists
-              ? t('codes.taken')
-              : keyInvalid
-                ? `${keyMessage} ${t('codes.rule')}`
-                : t('codes.rule')}
-          </p>
-        </div>
-        <div className='flex flex-col gap-1.5'>
-          <Label htmlFor={`${id}-description`}>
-            {t('permissionAdmin.role.dialog.description')}
-          </Label>
-          <Textarea
+            <Input
+              id={`${id}-name`}
+              value={name}
+              maxLength={120}
+              required
+              aria-invalid={nameMissing || undefined}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </FormField>
+          <FormField
+            id={`${id}-key`}
+            label={t('permissionAdmin.role.dialog.key')}
+            error={
+              exists
+                ? t('codes.taken')
+                : keyInvalid
+                  ? `${keyMessage} ${t('codes.rule')}`
+                  : undefined
+            }
+            hint={t('codes.rule')}
+          >
+            <Input
+              id={`${id}-key`}
+              value={key}
+              maxLength={64}
+              required
+              autoCapitalize='none'
+              spellCheck={false}
+              aria-invalid={keyInvalid || exists || undefined}
+              onChange={(event) => {
+                setKey(event.target.value);
+                setKeyTouched(true);
+                if (exists || serverProblem) setError(undefined);
+              }}
+            />
+          </FormField>
+          <FormField
             id={`${id}-description`}
-            value={description}
-            maxLength={1000}
-            rows={3}
-            onChange={(event) => setDescription(event.target.value)}
+            label={t('permissionAdmin.role.dialog.description')}
+            optional
+          >
+            <Textarea
+              id={`${id}-description`}
+              value={description}
+              maxLength={1000}
+              rows={3}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+          </FormField>
+        </FormSection>
+        <FormSection>
+          <RoleToneField
+            id={`${id}-tone`}
+            roleKey={key}
+            value={tone}
+            disabled={busy}
+            onChange={setTone}
           />
-        </div>
-        <RoleToneField
-          id={`${id}-tone`}
-          roleKey={key}
-          value={tone}
-          disabled={busy}
-          onChange={setTone}
-        />
+        </FormSection>
       </FeedbackForm>
     </RouteDialog>
   );

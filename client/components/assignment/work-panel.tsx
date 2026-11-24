@@ -23,18 +23,17 @@ import { Link, useNavigate } from 'react-router';
 
 import { documentTypeTone } from '#components/command-palette-model';
 import { IconTile } from '#components/icon-tile';
+import {
+  FormDialog,
+  FormField,
+  FormSection,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
-import { Label } from '#components/ui/label';
 import { Skeleton } from '#components/ui/skeleton';
 import { Textarea } from '#components/ui/textarea';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
@@ -528,33 +527,50 @@ function ReasonDialog({
   const [tried, setTried] = useState(false);
   const empty = !reason.trim();
   return (
-    <Dialog
+    <FormDialog
       open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next);
-        if (!next) {
-          setReason('');
-          setTried(false);
-        }
+      onClose={() => {
+        onOpenChange(false);
+        setReason('');
+        setTried(false);
       }}
-    >
-      <DialogContent className='sm:max-w-md'>
-        <DialogHeader>
-          <DialogTitle>{t('assignment.giveBack.title')}</DialogTitle>
-          <DialogDescription>
-            {t('assignment.giveBack.description')}
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          className='grid gap-3'
-          onSubmit={(event) => {
-            event.preventDefault();
-            setTried(true);
-            if (!empty) void onSubmit(reason.trim());
+      busy={busy}
+      size='sm'
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={Undo2} tone='amber' />}
+          title={t('assignment.giveBack.title')}
+        />
+      }
+      footer={
+        <OverlayFooter
+          cleanText={t('assignment.giveBack.description')}
+          primary={{
+            label: t('assignment.actions.giveBack'),
+            form: `${id}-form`,
+            busy,
           }}
-        >
-          <div className='grid gap-1.5'>
-            <Label htmlFor={id}>{t('assignment.giveBack.reason')}</Label>
+        />
+      }
+    >
+      <form
+        id={`${id}-form`}
+        onSubmit={(event) => {
+          event.preventDefault();
+          setTried(true);
+          if (!empty) void onSubmit(reason.trim());
+        }}
+      >
+        <FormSection>
+          <FormField
+            id={id}
+            label={t('assignment.giveBack.reason')}
+            error={
+              tried && empty
+                ? t('assignment.errors.REASON_REQUIRED')
+                : undefined
+            }
+          >
             <Textarea
               id={id}
               value={reason}
@@ -563,31 +579,10 @@ function ReasonDialog({
               aria-describedby={tried && empty ? `${id}-error` : undefined}
               onChange={(event) => setReason(event.target.value)}
             />
-            {tried && empty ? (
-              <p
-                id={`${id}-error`}
-                role='alert'
-                className='text-sm text-destructive'
-              >
-                {t('assignment.errors.REASON_REQUIRED')}
-              </p>
-            ) : null}
-          </div>
-          <DialogFooter>
-            <Button
-              type='button'
-              variant='outline'
-              onClick={() => onOpenChange(false)}
-            >
-              {t('assignment.cancel')}
-            </Button>
-            <Button type='submit' disabled={busy}>
-              {t('assignment.actions.giveBack')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          </FormField>
+        </FormSection>
+      </form>
+    </FormDialog>
   );
 }
 
@@ -609,20 +604,40 @@ export function SplitDialog({
   const [picked, setPicked] = useState<readonly string[]>([]);
   const valid = picked.length > 0 && picked.length < lines.length;
   return (
-    <Dialog
+    <FormDialog
       open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next);
-        if (!next) setPicked([]);
+      onClose={() => {
+        onOpenChange(false);
+        setPicked([]);
       }}
+      busy={busy}
+      size='sm'
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={Scissors} tone='blue' />}
+          title={t('assignment.split.title')}
+        />
+      }
+      footer={
+        <OverlayFooter
+          cleanText={
+            picked.length === lines.length
+              ? t('assignment.errors.LINES_INVALID')
+              : t('assignment.split.picked', {
+                  count: picked.length,
+                  total: lines.length,
+                })
+          }
+          primary={{
+            label: t('assignment.actions.split'),
+            disabled: !valid,
+            busy,
+            onClick: () => void onSubmit([...picked]),
+          }}
+        />
+      }
     >
-      <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-md'>
-        <DialogHeader>
-          <DialogTitle>{t('assignment.split.title')}</DialogTitle>
-          <DialogDescription>
-            {t('assignment.split.description')}
-          </DialogDescription>
-        </DialogHeader>
+      <FormSection description={t('assignment.split.description')}>
         <ul className='grid gap-1' aria-label={t('assignment.fields.lines')}>
           {lines.map((line) => {
             const checked = picked.includes(line.id);
@@ -647,26 +662,7 @@ export function SplitDialog({
             );
           })}
         </ul>
-        <p className='text-sm text-muted-foreground' aria-live='polite'>
-          {picked.length === lines.length
-            ? t('assignment.errors.LINES_INVALID')
-            : t('assignment.split.picked', {
-                count: picked.length,
-                total: lines.length,
-              })}
-        </p>
-        <DialogFooter>
-          <Button variant='outline' onClick={() => onOpenChange(false)}>
-            {t('assignment.cancel')}
-          </Button>
-          <Button
-            disabled={!valid || busy}
-            onClick={() => void onSubmit([...picked])}
-          >
-            {t('assignment.actions.split')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </FormSection>
+    </FormDialog>
   );
 }

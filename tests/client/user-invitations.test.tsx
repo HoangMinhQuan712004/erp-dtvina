@@ -334,7 +334,7 @@ describe('user invitations', () => {
 
     // The accepted one has no invitation action, only its profile.
     await user.click(
-      within(linkDialog).getByRole('button', { name: words.invite.done }),
+      within(linkDialog).getAllByRole('button', { name: 'Close' }).at(-1)!,
     );
     await user.click(
       within(table).getByRole('button', {

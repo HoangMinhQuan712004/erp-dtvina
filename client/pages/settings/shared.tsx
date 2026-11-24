@@ -3,19 +3,11 @@ import { ApiClientError } from '@nocobase/app-client';
 import { Link } from 'react-router';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
+import { ConfirmDialog } from '#components/overlay';
 import { Button } from '#components/ui/button';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
 import { ErrorCodeDescription } from '#components/error-code';
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogCancel,
-} from '#components/ui/alert-dialog';
 
 export function SettingsError({
   error,
@@ -90,6 +82,11 @@ export function SettingsLoading(): ReactElement {
     </div>
   );
 }
+/**
+ * A one-question confirmation. Since 2026-11-25 it is the identity dialog (`ConfirmDialog`, docs/design/dialogs.md,
+ * "Nguy hiểm"): the lead and the question in the head, the sentences in the body, a footer whose primary button names
+ * the task, solid red when `destructive`. Callers keep this signature; pass `eyebrow` (the task) where it helps.
+ */
 export function ConfirmAction({
   open,
   title,
@@ -101,6 +98,8 @@ export function ConfirmAction({
   onCancel,
   onConfirm,
   destructive = true,
+  eyebrow,
+  lead,
 }: {
   readonly open: boolean;
   readonly title: string;
@@ -114,40 +113,26 @@ export function ConfirmAction({
   readonly onConfirm: () => void;
   /** Red only for an action that removes or locks something; re-enabling an account confirms in the primary colour. */
   readonly destructive?: boolean;
+  /** The task in a small line above the question ("Xoá bình luận"). */
+  readonly eyebrow?: ReactNode;
+  /** Replaces the default tile (red warning for a danger, a question mark otherwise). */
+  readonly lead?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={open}
-      onOpenChange={(value) => {
-        if (!value && !busy) onCancel();
-      }}
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          {/* UX review 2026-11-21, F27: callers pass paragraphs, and the primitive renders a <p>, so a paragraph inside a
-              paragraph broke hydration on every confirm. A <div> keeps the description's role and style. */}
-          <AlertDialogDescription render={<div />}>
-            {description}
-          </AlertDialogDescription>
-          {error}
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>
-            {cancelLabel ?? t('settings.cancel')}
-          </AlertDialogCancel>
-          <Button
-            variant={destructive ? 'destructive' : 'default'}
-            disabled={busy}
-            onClick={onConfirm}
-          >
-            {busy
-              ? t('settings.saving')
-              : (confirmLabel ?? t('settings.confirm'))}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      onClose={onCancel}
+      title={title}
+      eyebrow={eyebrow}
+      lead={lead}
+      description={description}
+      error={error}
+      busy={busy}
+      tone={destructive ? 'danger' : 'neutral'}
+      confirmLabel={confirmLabel ?? t('settings.confirm')}
+      cancelLabel={cancelLabel}
+      onConfirm={onConfirm}
+    />
   );
 }

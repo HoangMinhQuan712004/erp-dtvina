@@ -1,4 +1,5 @@
 import type { ListState } from '@nocobase/app-client';
+import { ConfirmDialog } from '#components/overlay';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ChevronLeftIcon,
@@ -10,16 +11,6 @@ import {
 } from 'lucide-react';
 import { ListFeedback, ListFeedbackActions } from '#components/list-feedback';
 import { RefreshIndicator } from '#components/loading';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import {
@@ -2108,37 +2099,19 @@ function SelectionBar<TData>({
           </Button>
         </>
       )}
-      <AlertDialog
+      <ConfirmDialog
         open={confirm !== undefined}
-        onOpenChange={(open) => {
-          if (!open && !busy) setConfirm(undefined);
+        onClose={() => {
+          if (!busy) setConfirm(undefined);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{confirm?.destructive?.title}</AlertDialogTitle>
-            {confirm?.destructive?.description ? (
-              <AlertDialogDescription>
-                {confirm.destructive.description}
-              </AlertDialogDescription>
-            ) : null}
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>
-              {t('dataTable.cancel')}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              disabled={busy}
-              onClick={() => {
-                if (confirm) void run(confirm);
-              }}
-            >
-              {confirm?.destructive?.confirmLabel}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={confirm?.destructive?.title ?? ''}
+        description={confirm?.destructive?.description}
+        confirmLabel={confirm?.destructive?.confirmLabel ?? ''}
+        busy={busy}
+        onConfirm={() => {
+          if (confirm) void run(confirm);
+        }}
+      />
     </div>
   );
 }

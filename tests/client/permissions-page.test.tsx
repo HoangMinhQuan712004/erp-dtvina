@@ -470,7 +470,7 @@ it('lists every recipient once with how they receive the role, changes units at 
     screen.getByRole('button', { name: 'Change the units of Lan' }),
   );
   const dialog = await screen.findByRole('dialog', {
-    name: 'Units of Sales for Lan',
+    name: /Units of the role\s*Lan$/u,
   });
   await user.click(
     within(dialog).getByRole('button', { name: 'Remove Unit 1' }),
@@ -552,7 +552,7 @@ it('adds several people at chosen units in one save, and Undo takes them all bac
   await waitFor(() => expect(add).toBeEnabled());
   await user.click(add);
   const dialog = await screen.findByRole('dialog', {
-    name: 'Add recipients: Sales',
+    name: /Add recipients\s*Sales$/u,
   });
   await user.click(
     within(dialog).getByRole('combobox', { name: words.recipients.people }),
@@ -609,7 +609,7 @@ it('takes back only the people the save added when someone gave the role to one 
   await waitFor(() => expect(add).toBeEnabled());
   await user.click(add);
   const dialog = await screen.findByRole('dialog', {
-    name: 'Add recipients: Sales',
+    name: /Add recipients\s*Sales$/u,
   });
   await user.click(
     within(dialog).getByRole('combobox', { name: words.recipients.people }),

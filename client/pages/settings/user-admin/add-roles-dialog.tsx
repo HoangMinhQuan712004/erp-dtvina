@@ -1,26 +1,20 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ShieldCheck } from 'lucide-react';
 import { useId, useState, type ReactElement } from 'react';
-import { cn } from 'cn';
 
 import { IconTile } from '#components/icon-tile';
-import { PendingButton } from '#components/pending-button';
+import {
+  FormDialog,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
 import type { IdentityTone } from '#components/tone';
 import { Alert, AlertDescription } from '#components/ui/alert';
-import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import { matchesSearch } from '#lib/search-text';
-import { PHONE_SHEET } from '#lib/phone-sheet';
 
 import { errorKey } from '../permissions/model.js';
 import { UnitsField, type UnitChoice } from '../permissions/role-units.js';
@@ -85,111 +79,105 @@ export function AddRolesDialog({
   const refusal = refusalKey(error) ?? errorKey(error);
 
   return (
-    <Dialog open onOpenChange={(next) => !next && !busy && onClose()}>
-      <DialogContent
-        className={cn(
-          'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg',
-          PHONE_SHEET,
-        )}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {t('userAdmin.access.addTitle', { name: personName })}
-          </DialogTitle>
-          <DialogDescription className='sr-only'>
-            {t('userAdmin.access.addDescription')}
-          </DialogDescription>
-        </DialogHeader>
-        <fieldset className='flex min-w-0 flex-col gap-2'>
-          <legend className='mb-2 text-sm font-medium'>
-            {t('userAdmin.access.roles')}
-          </legend>
-          {options.length > SEARCH_FROM ? (
-            <Input
-              type='search'
-              value={query}
-              aria-label={t('userAdmin.access.searchRoles')}
-              placeholder={t('userAdmin.access.searchRoles')}
-              disabled={busy}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          ) : null}
-          {shown.length ? (
-            <ul className='flex max-h-72 flex-col overflow-y-auto rounded-lg border'>
-              {shown.map((option) => {
-                const checkbox = `${id}-${option.key}`;
-                return (
-                  <li
-                    key={option.key}
-                    className='flex min-h-10 items-center gap-2.5 border-b px-3 last:border-b-0 pointer-coarse:min-h-11'
-                  >
-                    <Checkbox
-                      id={checkbox}
-                      checked={picked.includes(option.key)}
-                      disabled={busy}
-                      onCheckedChange={(next) =>
-                        toggle(option.key, next === true)
-                      }
-                    />
-                    <IconTile icon={ShieldCheck} tone={option.tone} size={24} />
-                    <Label
-                      htmlFor={checkbox}
-                      className='min-w-0 flex-1 cursor-pointer py-2 font-normal break-words'
-                    >
-                      {option.title}
-                    </Label>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className='py-2 text-sm text-muted-foreground'>
-              {options.length
-                ? t('userAdmin.access.noRoleMatch')
-                : t('userAdmin.access.noChoices')}
-            </p>
-          )}
-        </fieldset>
-        {canPickUnits ? (
-          <UnitsField
-            value={units}
-            onChange={setUnits}
-            userId={userId}
-            disabled={busy}
-            unitScoped={unitScoped}
-            disableWhenUnscoped
-            hint={t('userAdmin.access.unitsHint')}
-          />
-        ) : null}
-        {error ? (
-          <Alert variant='destructive'>
-            <AlertDescription>
-              {t(refusal ?? 'settings.failed')}
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        <DialogFooter>
-          <Button variant='outline' disabled={busy} onClick={onClose}>
-            {t('settings.cancel')}
-          </Button>
-          <PendingButton
-            busy={busy}
-            disabled={!picked.length}
-            onClick={() => {
+    <FormDialog
+      open
+      onClose={onClose}
+      busy={busy}
+      size='md'
+      dirty={picked.length > 0}
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={ShieldCheck} tone='violet' />}
+          title={t('userAdmin.access.addTitle', { name: personName })}
+        />
+      }
+      footer={
+        <OverlayFooter
+          cleanText={t('userAdmin.access.addDescription')}
+          primary={{
+            label: picked.length
+              ? t('userAdmin.access.addCount', { count: picked.length })
+              : t('userAdmin.access.add'),
+            busy,
+            disabled: !picked.length,
+            onClick: () => {
               setBusy(true);
               setError(undefined);
               void onAdd(picked, canPickUnits && unitScoped ? units : [])
                 .then(onClose)
                 .catch(setError)
                 .finally(() => setBusy(false));
-            }}
-          >
-            {picked.length
-              ? t('userAdmin.access.addCount', { count: picked.length })
-              : t('userAdmin.access.add')}
-          </PendingButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            },
+          }}
+        />
+      }
+    >
+      <fieldset className='flex min-w-0 flex-col gap-2'>
+        <legend className='mb-2 text-sm font-medium'>
+          {t('userAdmin.access.roles')}
+        </legend>
+        {options.length > SEARCH_FROM ? (
+          <Input
+            type='search'
+            value={query}
+            aria-label={t('userAdmin.access.searchRoles')}
+            placeholder={t('userAdmin.access.searchRoles')}
+            disabled={busy}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        ) : null}
+        {shown.length ? (
+          <ul className='flex max-h-72 flex-col overflow-y-auto rounded-lg border'>
+            {shown.map((option) => {
+              const checkbox = `${id}-${option.key}`;
+              return (
+                <li
+                  key={option.key}
+                  className='flex min-h-10 items-center gap-2.5 border-b px-3 last:border-b-0 pointer-coarse:min-h-11'
+                >
+                  <Checkbox
+                    id={checkbox}
+                    checked={picked.includes(option.key)}
+                    disabled={busy}
+                    onCheckedChange={(next) =>
+                      toggle(option.key, next === true)
+                    }
+                  />
+                  <IconTile icon={ShieldCheck} tone={option.tone} size={24} />
+                  <Label
+                    htmlFor={checkbox}
+                    className='min-w-0 flex-1 cursor-pointer py-2 font-normal break-words'
+                  >
+                    {option.title}
+                  </Label>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className='py-2 text-sm text-muted-foreground'>
+            {options.length
+              ? t('userAdmin.access.noRoleMatch')
+              : t('userAdmin.access.noChoices')}
+          </p>
+        )}
+      </fieldset>
+      {canPickUnits ? (
+        <UnitsField
+          value={units}
+          onChange={setUnits}
+          userId={userId}
+          disabled={busy}
+          unitScoped={unitScoped}
+          disableWhenUnscoped
+          hint={t('userAdmin.access.unitsHint')}
+        />
+      ) : null}
+      {error ? (
+        <Alert variant='destructive'>
+          <AlertDescription>{t(refusal ?? 'settings.failed')}</AlertDescription>
+        </Alert>
+      ) : null}
+    </FormDialog>
   );
 }

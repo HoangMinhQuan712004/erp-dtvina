@@ -1,4 +1,5 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { ConfirmDialog } from '#components/overlay';
 import { useQueryClient } from '@tanstack/react-query';
 import { Undo2Icon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
@@ -12,21 +13,11 @@ import {
   type ImportRecord,
 } from '#components/excel/model';
 import { Loading } from '#components/loading';
-import { PendingButton } from '#components/pending-button';
 import { RouteDrawer } from '#components/route-drawer';
 import {
   TaskProgress,
   type TaskProgressStatus,
 } from '#components/task-progress';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import {
@@ -202,24 +193,16 @@ function TaskBody({
       {task.kind === 'import' && task.seq ? (
         <ImportRecords task={task} />
       ) : null}
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('excel.undo.title', { seq: task.seq ?? '' })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('excel.undo.description')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('excel.cancel')}</AlertDialogCancel>
-            <PendingButton busy={undoing} onClick={() => void undo()}>
-              {t('excel.undo.confirm')}
-            </PendingButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirming}
+        onClose={() => !undoing && setConfirming(false)}
+        tone='neutral'
+        title={t('excel.undo.title', { seq: task.seq ?? '' })}
+        description={t('excel.undo.description')}
+        confirmLabel={t('excel.undo.confirm')}
+        busy={undoing}
+        onConfirm={() => void undo()}
+      />
     </div>
   );
 }

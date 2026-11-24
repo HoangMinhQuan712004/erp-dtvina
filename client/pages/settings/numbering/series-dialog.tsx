@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { LockIcon, PlusIcon, XIcon } from 'lucide-react';
+import { ListOrdered, LockIcon, PlusIcon, XIcon } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -22,7 +22,8 @@ import {
 import { FeedbackForm } from '#components/feedback-form';
 import { Loading } from '#components/loading';
 import { OrgUnitPicker } from '#components/org-unit-picker';
-import { PendingButton } from '#components/pending-button';
+import { OverlayHeader, TileLead } from '#components/overlay';
+import { ToneChip } from '#components/tone-chip';
 import { RouteDialog } from '#components/route-dialog';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -321,39 +322,44 @@ function SeriesForm(): ReactElement {
   };
 
   const typeName = outlet?.title ?? '';
+  const dialogTitle = t(
+    editing
+      ? 'numbering.admin.editor.editTitle'
+      : 'numbering.admin.editor.createTitle',
+  );
+  const dialogDescription = t(
+    editing
+      ? 'numbering.admin.editor.editDescription'
+      : 'numbering.admin.editor.createDescription',
+    { type: typeName },
+  );
   return (
     <RouteDialog
-      title={t(
-        editing
-          ? 'numbering.admin.editor.editTitle'
-          : 'numbering.admin.editor.createTitle',
-      )}
-      description={t(
-        editing
-          ? 'numbering.admin.editor.editDescription'
-          : 'numbering.admin.editor.createDescription',
-        { type: typeName },
-      )}
-      closeTo={closeTo}
-      footer={
-        <>
-          <Button
-            variant='outline'
-            disabled={busy}
-            onClick={() => void navigate(closeTo, { replace: true })}
-          >
-            {t('settings.cancel')}
-          </Button>
-          <PendingButton
-            busy={busy}
-            form={formId}
-            type='submit'
-            disabled={!state || missing}
-          >
-            {t('numbering.admin.editor.save')}
-          </PendingButton>
-        </>
+      title={dialogTitle}
+      size='lg'
+      description={dialogDescription}
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={ListOrdered} tone='teal' />}
+          title={dialogTitle}
+          description={dialogDescription}
+          meta={
+            typeName ? <ToneChip tone='teal'>{typeName}</ToneChip> : undefined
+          }
+        />
       }
+      status={{
+        primary: {
+          label: t('numbering.admin.editor.save'),
+          form: formId,
+          busy,
+          disabled: !state || missing,
+          pendingLabel: t('settings.saving'),
+        },
+        note: dialogDescription,
+        onCancel: () => void navigate(closeTo, { replace: true }),
+      }}
+      closeTo={closeTo}
     >
       {!state ? (
         <Loading />

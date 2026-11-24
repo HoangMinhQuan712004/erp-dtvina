@@ -444,10 +444,10 @@ describe('the Quyền tab, editing', () => {
     expect(screen.queryByRole('button', { name: 'Review changes' })).toBeNull();
     await user.click(screen.getByRole('button', { name: '2 modules changed' }));
     const dialog = await screen.findByRole('dialog', {
-      name: 'Review changes',
+      name: /Review changes$/u,
     });
     expect(
-      within(dialog).getByText('2 modules of Sales will change'),
+      within(dialog).getAllByText('2 modules of Sales will change').at(-1),
     ).toBeVisible();
     expect(within(dialog).getByText('Added: Create')).toBeVisible();
     await user.click(

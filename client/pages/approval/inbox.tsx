@@ -25,16 +25,10 @@ import {
 import { ApprovalTaskPanel } from '#components/approval/task-panel';
 import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
+import { ConfirmDialog } from '#components/overlay';
 import { documentTypeTone } from '#components/command-palette-model';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { Skeleton } from '#components/ui/skeleton';
 import { Switch } from '#components/ui/switch';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
@@ -539,15 +533,18 @@ function DialogShell({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-2xl'>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <div className='grid gap-3'>{children}</div>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      open={open}
+      onClose={() => onOpenChange(false)}
+      informational
+      size='lg'
+      title={title}
+      description={description}
+      confirmLabel=''
+      onConfirm={() => undefined}
+    >
+      {children}
+    </ConfirmDialog>
   );
 }
 

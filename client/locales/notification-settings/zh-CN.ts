@@ -145,6 +145,7 @@ const notificationSettings = {
     recipient: '通知的接收人',
   },
   test: {
+    eyebrow: '测试发送',
     open: '给我发送测试',
     title: '给我发送测试',
     description: '用示例值发送“{{name}}”，标记为测试，只发给你。',
@@ -271,6 +272,7 @@ const notificationSettings = {
     unknown: '无答复',
   },
   retry: {
+    eyebrow: '发送记录',
     open: '重新发送',
     title: '重新发送这次发送？',
     description: '{{channel}}的这次发送会重新排队。',

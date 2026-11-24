@@ -205,6 +205,7 @@ export function UnitDetail({
         <UnitIntake
           key={unit.id}
           unitId={unit.id}
+          unitTitle={unit.title}
           canEdit={canEdit && unit.active}
         />
       </TabBody>

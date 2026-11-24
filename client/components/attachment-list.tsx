@@ -25,17 +25,8 @@ import {
   type ReactNode,
 } from 'react';
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
+import { ConfirmDialog } from '#components/overlay';
 import { Dialog, DialogContent, DialogTitle } from '#components/ui/dialog';
 import { cn } from 'cn';
 
@@ -552,40 +543,26 @@ export function AttachmentPanel({
           />
         </>
       )}
-      <AlertDialog
+      <ConfirmDialog
         open={removing !== null}
-        onOpenChange={(open) => {
-          if (!open) setRemoving(null);
+        onClose={() => setRemoving(null)}
+        busy={busyId !== null}
+        eyebrow={labels.title}
+        title={labels.removeTitle}
+        description={fill(labels.removeDescription, {
+          name: removing?.name ?? '',
+        })}
+        cancelLabel={labels.cancel}
+        confirmLabel={labels.removeConfirm}
+        onConfirm={() => {
+          if (!removing || !onRemove) return;
+          setBusyId(removing.id);
+          void onRemove(removing)
+            .then(() => setRemoving(null))
+            .catch(() => undefined)
+            .finally(() => setBusyId(null));
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{labels.removeTitle}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {fill(labels.removeDescription, { name: removing?.name ?? '' })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busyId !== null}>
-              {labels.cancel}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              disabled={busyId !== null}
-              onClick={() => {
-                if (!removing || !onRemove) return;
-                setBusyId(removing.id);
-                void onRemove(removing)
-                  .then(() => setRemoving(null))
-                  .catch(() => undefined)
-                  .finally(() => setBusyId(null));
-              }}
-            >
-              {labels.removeConfirm}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
     </section>
   );
 }

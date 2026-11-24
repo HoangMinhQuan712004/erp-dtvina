@@ -6,14 +6,8 @@ import { Outlet } from 'react-router';
 import { useExcelTypes } from '#components/excel/model';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { ConfirmDialog, TileLead } from '#components/overlay';
 import { Button } from '#components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '#components/ui/dialog';
 import { usePageNavigate } from '#hooks/use-page-navigate';
 import { SHELL_PAGE_TONES } from '#lib/module-tone';
 
@@ -63,43 +57,43 @@ function TypePicker({
   const navigate = usePageNavigate();
   const types = useExcelTypes().data?.filter((type) => type.import) ?? [];
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='sm:max-w-md'>
-        <DialogHeader>
-          <DialogTitle>{t('excel.import.pickTitle')}</DialogTitle>
-          <DialogDescription>
-            {t('excel.import.pickDescription')}
-          </DialogDescription>
-        </DialogHeader>
-        <ul className='flex max-h-80 flex-col gap-1 overflow-y-auto'>
-          {types.map((type) => (
-            <li key={type.key}>
-              <Button
-                variant='ghost'
-                className='h-auto min-h-11 w-full justify-start text-left'
-                onClick={() => {
-                  onOpenChange(false);
-                  void navigate(
-                    `/excel/import/${encodeURIComponent(type.key)}`,
-                  );
-                }}
-              >
-                <FileSpreadsheetIcon />
-                <span className='flex flex-col'>
-                  <span>{t(type.title)}</span>
-                  <span className='text-xs text-muted-foreground'>
-                    {t(
-                      type.kind === 'catalog'
-                        ? 'excel.import.kindCatalog'
-                        : 'excel.import.kindDocument',
-                    )}
-                  </span>
+    <ConfirmDialog
+      open={open}
+      onClose={() => onOpenChange(false)}
+      informational
+      lead={<TileLead icon={FileSpreadsheetIcon} tone='green' />}
+      eyebrow={t('excel.import.start')}
+      title={t('excel.import.pickTitle')}
+      description={t('excel.import.pickDescription')}
+      confirmLabel=''
+      onConfirm={() => undefined}
+    >
+      <ul className='flex max-h-80 flex-col gap-1 overflow-y-auto'>
+        {types.map((type) => (
+          <li key={type.key}>
+            <Button
+              variant='ghost'
+              className='h-auto min-h-11 w-full justify-start text-left'
+              onClick={() => {
+                onOpenChange(false);
+                void navigate(`/excel/import/${encodeURIComponent(type.key)}`);
+              }}
+            >
+              <FileSpreadsheetIcon />
+              <span className='flex flex-col'>
+                <span>{t(type.title)}</span>
+                <span className='text-xs text-muted-foreground'>
+                  {t(
+                    type.kind === 'catalog'
+                      ? 'excel.import.kindCatalog'
+                      : 'excel.import.kindDocument',
+                  )}
                 </span>
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </DialogContent>
-    </Dialog>
+              </span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </ConfirmDialog>
   );
 }
