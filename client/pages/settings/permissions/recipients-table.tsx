@@ -17,6 +17,7 @@ import { cn } from 'cn';
 
 import { useViaChipLabel, VIA_TONES } from './data.js';
 import type { AssignmentVia, RoleRecipient, UnitRef } from './model.js';
+import { useProfileLink } from '../user-admin/profile-link.js';
 
 const NO_UNITS: readonly UnitRef[] = [];
 const ORG_UNITS = { type: 'settings', id: 'org.units' } as const;
@@ -78,6 +79,7 @@ export function RecipientsTable({
   const { t } = useTranslation();
   const chipLabel = useViaChipLabel();
   const canOpenProfile = useCan({ resource: USERS, action: 'read' }).can;
+  const profileLink = useProfileLink();
   const canOpenUnit = useCan({ resource: ORG_UNITS, action: 'read' }).can;
   const { editable, busy, onRemove, onEditUnits } = actions;
   // Two people with one name on the page are told apart by their address, the only second line a row gets.
@@ -184,10 +186,7 @@ export function RecipientsTable({
     (person: RoleRecipient) =>
       canOpenProfile ? (
         <RecordLink
-          to={{
-            pathname: `/settings/users/${encodeURIComponent(person.userId)}`,
-            search: '?userTab=access',
-          }}
+          to={profileLink(person.userId, 'access')}
           title={person.email ?? undefined}
         >
           {person.name}
@@ -195,7 +194,7 @@ export function RecipientsTable({
       ) : (
         <span title={person.email ?? undefined}>{person.name}</span>
       ),
-    [canOpenProfile],
+    [canOpenProfile, profileLink],
   );
 
   const columns = useMemo<ColumnDef<RoleRecipient>[]>(

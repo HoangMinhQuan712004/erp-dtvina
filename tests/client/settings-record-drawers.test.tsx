@@ -1,6 +1,6 @@
 // System settings modules that open a record in the right-hand drawer (docs/design/drawer.md, "Mở bản ghi bằng ngăn
 // ở các module", 2026-11-22): a unit of Organisation from its table, a numbering pattern from its row, a document
-// type's process definition, and a person's profile until it became a child page on 2026-11-24. Each keeps its address and its page permission; a unit's and a
+// type's process definition and a person's profile. Each keeps its address and its page permission; a unit's and a
 // pattern's "Edit" stacks the edit dialog on the drawer and closing it returns to the drawer. Started from
 // tests/client/page-harness.test.tsx.
 import type { AppClientRouteContribution } from '@nocobase/app-client/plugins';
@@ -170,20 +170,27 @@ describe('the routes of the record drawers', () => {
     expect(routeNamed(processRoutes, 'processDefinition')).not.toHaveProperty(
       'breadcrumb',
     );
-    // The profile left the drawer for a child page over the list on 2026-11-24 (roles-page-ui.md, mục 4), at the
-    // same address and with the same permission.
+    // The profile is a drawer over the page it opens from (owner, 2026-11-24, roles-page-ui.md, mục 4, "Biến thể"):
+    // the Users list at the same address, Vai trò at its old person address (same id and permission) and Tổ chức.
     expect(routeNamed(settingsRoutes, 'settingsUser')).toMatchObject({
       path: ':userId',
-      presentation: { kind: 'child-page' },
+      presentation: { kind: 'drawer' },
     });
-    // The old person page of Phân quyền is now a redirect to the profile's Access tab, keeping its id and permission.
+    expect(routeNamed(settingsRoutes, 'settingsUser')).not.toHaveProperty(
+      'breadcrumb',
+    );
     expect(routeNamed(settingsRoutes, 'settingsPermissionUser')).toMatchObject({
       path: 'users/:userId',
       authz: { resource: { type: 'user', id: '*' }, action: 'read' },
+      presentation: { kind: 'drawer' },
     });
     expect(
-      routeNamed(settingsRoutes, 'settingsPermissionUser'),
-    ).not.toHaveProperty('presentation');
+      routeNamed(organizationRoutes, 'settingsOrganizationUser'),
+    ).toMatchObject({
+      path: 'users/:userId',
+      authz: { resource: { type: 'user', id: '*' }, action: 'read' },
+      presentation: { kind: 'drawer' },
+    });
   });
 });
 
@@ -410,9 +417,9 @@ describe('a process definition', () => {
 });
 
 describe("a person's profile", () => {
-  // A child page over the list since 2026-11-24 (roles-page-ui.md, mục 4); the rest of its behaviour is tested in
-  // tests/client/user-profile.test.tsx.
-  it('opens as a child page, not a drawer, with its head and tabs', async () => {
+  // Behaviour inside the drawer (Trước, Sau, tabs, Nhật ký) is tested in tests/client/user-profile.test.tsx.
+  it('opens in a wide drawer that keeps its head and tabs and remembers its width under one key', async () => {
+    const user = userEvent.setup();
     await render(
       <Routes>
         <Route path='/settings/users/:userId' element={<UserDetail />} />
@@ -435,12 +442,28 @@ describe("a person's profile", () => {
         return { data: [] };
       },
     );
-    const profile = await screen.findByRole('region', { name: 'Alice' }, LOAD);
-    expect(profile.closest('[data-slot="route-child-page"]')).not.toBeNull();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const drawer = await screen.findByRole('dialog', { name: 'Alice' }, LOAD);
+    expect(drawer).toHaveAttribute('data-presentation', 'drawer');
+    expect(drawer).toHaveClass('sm:max-w-3xl', 'xl:max-w-5xl');
+    const profile = within(drawer).getByRole('region', { name: 'Alice' });
     expect(
       within(profile).getByRole('heading', { name: 'Alice' }),
     ).toBeVisible();
     expect(within(profile).getAllByRole('tab').length).toBeGreaterThan(1);
+    await user.click(
+      within(drawer).getByRole('button', { name: enUS.drawer.expand }),
+    );
+    await waitFor(() =>
+      expect(
+        calls.filter(
+          (call) =>
+            call.path.startsWith('me/tableSettings/') && call.method === 'PUT',
+        ),
+      ).toContainEqual(
+        expect.objectContaining({
+          path: 'me/tableSettings/drawer.userProfile',
+        }),
+      ),
+    );
   });
 });

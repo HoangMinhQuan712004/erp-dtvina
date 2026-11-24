@@ -35,6 +35,8 @@ export interface Sibling {
 export function useProfileSiblings(
   userId: string,
   listSearch: string,
+  /** False when the profile was not opened from the Users list: nothing is read and there is no place. */
+  active = true,
 ): {
   readonly position: number | undefined;
   readonly total: number;
@@ -47,7 +49,9 @@ export function useProfileSiblings(
     () => userListState(new URLSearchParams(listSearch)),
     [listSearch],
   );
-  const answer = useSettingsData<ListPage>(state.pathOf(state.page));
+  const answer = useSettingsData<ListPage>(state.pathOf(state.page), {
+    active,
+  });
   const rows = answer.data?.data;
   const total = answer.data?.meta?.total ?? 0;
   const index = rows ? rows.findIndex((row) => row.id === userId) : -1;

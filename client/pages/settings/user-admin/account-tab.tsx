@@ -29,11 +29,14 @@ export function AccountTab({
   user,
   lastSignInAt,
   onSaved,
+  onDirtyChange,
 }: {
   readonly user: ErpUser;
   /** From the list row; null: never signed in, undefined: not known yet. */
   readonly lastSignInAt?: string | null;
   readonly onSaved: () => void;
+  /** Whether the fields differ from the saved account, so the drawer asks before closing. */
+  readonly onDirtyChange?: (dirty: boolean) => void;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
@@ -56,6 +59,10 @@ export function AccountTab({
     draft.name !== initial.name ||
     draft.username !== initial.username ||
     draft.email !== initial.email;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   const empty: Partial<Record<Field, boolean>> = {
     name: !draft.name.trim(),
     email: !draft.email.trim(),

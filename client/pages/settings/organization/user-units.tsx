@@ -27,6 +27,7 @@ import { useSettingsData } from '../hooks.js';
 import { SettingsError, SettingsLoading } from '../shared.js';
 import { useMembershipEditor, type Membership } from './membership.js';
 import { ORG_SETTINGS, orgErrorKey, type OrgPersonRef } from './model.js';
+import { useProfileLink } from '../user-admin/profile-link.js';
 
 interface UnitRef {
   readonly id: string;
@@ -223,6 +224,7 @@ export function PersonSheet({
               onClose();
               onSelectUnit(unitId);
             }}
+            onOpenProfile={onClose}
             onChanged={onChanged}
           />
         ) : null}
@@ -235,16 +237,19 @@ function PersonSheetBody({
   person,
   toneOf,
   onSelectUnit,
+  onOpenProfile,
   onChanged,
 }: {
   readonly person: OrgPersonRef;
   readonly toneOf: (unitId: string) => IdentityTone;
   readonly onSelectUnit: (unitId: string) => void;
+  readonly onOpenProfile: () => void;
   readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const id = useId();
   const canEdit = useCan({ resource: ORG_SETTINGS, action: 'update' }).can;
+  const profileLink = useProfileLink();
   const canReadUsers = useCan({
     resource: { type: 'user', id: '*' },
     action: 'read',
@@ -325,7 +330,9 @@ function PersonSheetBody({
         </div>
         {canEdit && canReadUsers ? (
           <Link
-            to={`/settings/users/${encodeURIComponent(person.id)}`}
+            to={profileLink(person.id)}
+            // The profile drawer opens over the page; the sheet steps aside for it.
+            onClick={onOpenProfile}
             className='inline-flex shrink-0 items-center gap-1 text-sm text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11'
           >
             {t('org.person.openProfile')}

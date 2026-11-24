@@ -1,7 +1,6 @@
 import {
   ApiClientError,
   useApiClient,
-  usePageBreadcrumb,
   useSubmission,
   useToaster,
 } from '@nocobase/app-client';
@@ -18,7 +17,6 @@ import {
 } from 'react';
 import {
   Link,
-  Outlet,
   useLocation,
   useNavigate,
   useParams,
@@ -34,15 +32,16 @@ import {
   EmptyLine,
   InfoTip,
   TabBody,
-  useListDetailWidth,
 } from '#components/list-detail';
+import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { PersonAvatar } from '#components/person-avatar';
-import { RouteChildPage } from '#components/route-child-page';
+import { RouteDrawer } from '#components/route-drawer';
 import { RowActions } from '#components/row-actions';
 import { Button } from '#components/ui/button';
 
 import { useAncestorSearch } from '../../../routing/route-context.js';
 import { useSettingsData, useUserPermission } from '../hooks.js';
+import { HISTORY_PARAMS } from '../permissions/data.js';
 import { AccessPanel, SignIns } from '../permissions/person-access.js';
 import { ConfirmAction } from '../shared.js';
 import { AccountTab } from './account-tab.js';
@@ -61,25 +60,56 @@ import { UnitsTab } from './units-tab.js';
 const TABS = ['account', 'access', 'units', 'sessions', 'log'] as const;
 type Tab = (typeof TABS)[number];
 
+/** The profile's own address keys: closing the drawer drops them and keeps the page's. */
+const PROFILE_KEYS = ['userTab', ...HISTORY_PARAMS] as const;
+
 /**
- * One profile per person (access-redesign.md, "Hồ sơ"), on the wide-list variant of the list-and-detail pattern
- * (docs/design/roles-page-ui.md, mục 4, "Danh sách rộng" and "Người dùng theo khuôn"): a child page over the Users
- * list, so the list keeps its filters, scroll and selection underneath. The head (`DetailHeader`) never scrolls: ‹ back
- * to the list as it was filtered, the person, their state, primary unit and job title, their place in the filtered
- * list with Trước and Sau, and the account actions under ⋯. Five tabs, in the URL as `userTab`, each with a body that
- * is the one part that scrolls. Tabs the viewer may not read are left out.
- *
- * Application change (roles-page-ui.md, 2026-11-24): until then the profile was a right-hand drawer
- * (docs/design/drawer.md, 2026-11-22); the route now declares a `child-page` presentation at the same address, so
- * links and page grants stay.
+ * One profile per person (access-redesign.md, "Hồ sơ") in the right-hand drawer over the page it was opened from
+ * (docs/design/drawer.md, "Mở bản ghi bằng ngăn ở các module", 2026-11-22; chosen again by the owner on 2026-11-24 over
+ * a child page, roles-page-ui.md, mục 4, "Biến thể"). The drawer is `bare`: its slim bar holds expand and close, and
+ * the list-and-detail head (`DetailHeader`) never scrolls: the person, their state, primary unit and job title, their
+ * place in the filtered Users list with Trước and Sau (only when opened from that list), and the account actions
+ * under ⋯. Five tabs, in the address as `userTab`, each with a body that is the one part that scrolls. Tabs the viewer
+ * may not read are left out. It is wider by default than other drawers (1024px from 1280px, 768px below), for the
+ * effective-access table, and every route that shows it keeps one width (`resizeKey`). Unsaved account fields ask
+ * before every way of closing.
  */
 export default function UserProfile(): ReactElement {
-  const { userId = '' } = useParams();
-  // A new person (Trước, Sau) starts clean: no dialog, draft or tab state carries over.
-  return <Profile key={userId} userId={userId} />;
+  return <ProfileDrawer inList />;
 }
 
-function Profile({ userId }: { readonly userId: string }): ReactElement {
+/**
+ * The profile drawer for its route. `inList`: opened from the Users list, so Trước and Sau walk it; elsewhere (Vai
+ * trò, Tổ chức) there is no list to walk. `defaultTab`: the tab without `userTab` in the address.
+ */
+export function ProfileDrawer({
+  inList,
+  defaultTab = 'account',
+}: {
+  readonly inList: boolean;
+  readonly defaultTab?: Tab;
+}): ReactElement {
+  const { userId = '' } = useParams();
+  // A new person (Trước, Sau) starts clean: no dialog, draft or tab state carries over.
+  return (
+    <Profile
+      key={userId}
+      userId={userId}
+      inList={inList}
+      defaultTab={defaultTab}
+    />
+  );
+}
+
+function Profile({
+  userId,
+  inList,
+  defaultTab,
+}: {
+  readonly userId: string;
+  readonly inList: boolean;
+  readonly defaultTab: Tab;
+}): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -87,13 +117,18 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
   const location = useLocation();
   const client = useMemo(() => new UsersClient(api), [api]);
   const [params, setParams] = useSearchParams();
-  const width = useListDetailWidth();
   const self = useSelfId() === userId;
   const owner = useResolvedPath('..').pathname;
-  const detail = useResolvedPath('.').pathname;
-  const ownerSearch = useAncestorSearch(owner, USER_LIST_KEYS);
+  const ownerSearch = useAncestorSearch(owner, inList ? USER_LIST_KEYS : []);
   // Trước and Sau move the list's page in this address, so once it carries the list's keys they are the list's state.
-  const listSearch = listKeysOf(location.search) || ownerSearch;
+  const listSearch = inList ? listKeysOf(location.search) || ownerSearch : '';
+  // Closing returns to the page underneath as it was: its own keys stay, the profile's go.
+  const closeTo = useMemo(() => {
+    const next = new URLSearchParams(location.search);
+    for (const key of PROFILE_KEYS) next.delete(key);
+    const search = next.toString();
+    return { pathname: owner, search: search ? `?${search}` : '' };
+  }, [location.search, owner]);
 
   const account = useSettingsData<{ data: ErpUser }>(
     `users/${encodeURIComponent(userId)}`,
@@ -110,17 +145,9 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
     `erp/users/${encodeURIComponent(userId)}/sessions`,
   );
   const unitTone = useUnitTone();
-  const siblings = useProfileSiblings(userId, listSearch);
+  const siblings = useProfileSiblings(userId, listSearch, inList);
 
-  const listLevel = {
-    label: t('settings.users'),
-    to: { pathname: owner, search: listSearch },
-  };
-  const recordLevel = {
-    label: user?.name ?? t('userAdmin.profile.title'),
-    to: { pathname: detail, search: location.search },
-  };
-  usePageBreadcrumb([listLevel, recordLevel]);
+  // No breadcrumb of its own: a drawer is not a destination (overlay.md, 2.1); the page's trail stays.
 
   const canOrg = useCan({
     resource: { type: 'settings', id: 'org.units' },
@@ -166,12 +193,16 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
     );
   }, [rawTab, setParams]);
   const tab: Tab =
-    requested && visible.includes(requested) ? requested : 'account';
+    requested && visible.includes(requested)
+      ? requested
+      : visible.includes(defaultTab)
+        ? defaultTab
+        : 'account';
   const setTab = (next: string) =>
     setParams(
       (old) => {
         const copy = new URLSearchParams(old);
-        if (next === 'account') copy.delete('userTab');
+        if (next === defaultTab) copy.delete('userTab');
         else copy.set('userTab', next);
         return copy;
       },
@@ -184,6 +215,7 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
   const [resetting, setResetting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [stepping, setStepping] = useState(false);
+  const [accountDirty, setAccountDirty] = useState(false);
   const submission = useSubmission();
   const reload = () => {
     account.reload();
@@ -243,14 +275,6 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
   const missing =
     account.error instanceof ApiClientError && account.error.status === 404;
   const name = user?.name ?? t('userAdmin.profile.title');
-  const back =
-    width === 'phone'
-      ? // A phone has the shell's parent arrow at the same place (navigation.md): no second back button.
-        undefined
-      : {
-          label: t('userAdmin.profile.back'),
-          onClick: () => void navigate(listLevel.to),
-        };
 
   const pager =
     siblings.position !== undefined ? (
@@ -302,9 +326,11 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
               variant='outline'
               size='sm'
               nativeButton={false}
-              render={<Link to={listLevel.to} />}
+              render={<Link to={closeTo} />}
             >
-              {t('userAdmin.profile.backToList', { list: listLevel.label })}
+              {t('userAdmin.profile.backToList', {
+                list: t('settings.users'),
+              })}
             </Button>
           }
         >
@@ -336,6 +362,7 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
           user={user}
           lastSignInAt={enriched ? enriched.lastSignInAt : undefined}
           onSaved={reload}
+          onDirtyChange={setAccountDirty}
         />
       </TabBody>
     );
@@ -360,7 +387,15 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
   const unitCount = enriched?.unitCount ?? 1;
   const refusal = refusalKey(error);
   return (
-    <RouteChildPage>
+    <RouteDrawer
+      title={name}
+      bare
+      expandable
+      resizeKey='userProfile'
+      className={DRAWER_WIDTH.userProfile}
+      closeTo={closeTo}
+      dirty={tab === 'account' && accountDirty}
+    >
       <DetailPane label={name} className='h-full'>
         {!user && !account.error ? (
           <DetailSkeleton />
@@ -377,7 +412,6 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
               }
               title={name}
               switchLabel={t('userAdmin.profile.title')}
-              back={back}
               badge={
                 user ? (
                   <>
@@ -562,12 +596,11 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
               void api
                 .request({ path: `users/${encodeURIComponent(userId)}` })
                 .then(reload)
-                .catch(() => navigate(listLevel.to, { replace: true }));
+                .catch(() => navigate(closeTo, { replace: true }));
             }}
           />
         </>
       ) : null}
-      <Outlet context={{ listLevel, recordLevel, reload }} />
-    </RouteChildPage>
+    </RouteDrawer>
   );
 }

@@ -3,8 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 // A person's profile on the list-and-detail pattern (docs/design/roles-page-ui.md, mục 4, "Danh sách rộng" and
 // "Người dùng theo khuôn"), against the running application: read only, nothing is saved. From a searched Users list
-// the profile opens over it with its head, its place in the list and Trước and Sau; the head stays while the tab
-// scrolls; ‹ (or, on a phone, the header's parent arrow) returns to the list with its search. Below 1024px it is
+// the profile opens in a drawer over it with its head, its place in the list and Trước and Sau; the head stays while
+// the tab scrolls; closing the drawer returns to the list with its search. Below 1024px it is
 // driven by touch. Every width keeps the page inside the viewport. Signs in with an account that may read users and
 // roles, given by whoever runs it; SHOTS_DIR, when set, receives a screenshot per width. Run with
 // APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… pnpm exec playwright test tests/playwright/user-profile.test.ts
@@ -60,9 +60,10 @@ for (const width of [1440, 1024, 768, 390]) {
       await expect(firstName).toBeVisible();
       await press(firstName);
 
-      const profile = page.locator(
-        '[data-slot="route-child-page"] [data-detail-pane]',
+      const drawer = page.locator(
+        '[role="dialog"][data-presentation="drawer"]',
       );
+      const profile = drawer.locator('[data-detail-pane]');
       await expect(profile.getByRole('tab').first()).toBeVisible();
       await expect(page).toHaveURL(/[?&]q=%40/u);
       const next = profile.getByRole('button', {
@@ -98,19 +99,10 @@ for (const width of [1440, 1024, 768, 390]) {
         profile.getByRole('button', { name: /Người trước|Previous person/u }),
       ).toBeEnabled();
 
-      // Back to the list, with its search.
-      if (width < 768)
-        await press(page.locator('header').getByRole('link').first());
-      else
-        await press(
-          profile.getByRole('button', {
-            name: /Về danh sách|Back to the list/u,
-          }),
-        );
+      // Closing the drawer returns to the list, with its search.
+      await press(drawer.getByRole('button', { name: /^(Đóng|Close)$/u }));
       await expect(page).toHaveURL(/\/settings\/users\?q=%40$/u);
-      await expect(page.locator('[data-slot="route-child-page"]')).toHaveCount(
-        0,
-      );
+      await expect(drawer).toHaveCount(0);
       expect(await fitsTheViewport(page)).toBe(true);
     });
   });

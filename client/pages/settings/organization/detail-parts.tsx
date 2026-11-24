@@ -13,6 +13,7 @@ import { useListData } from '#hooks/use-list-data';
 
 import { roleTone, useTitle } from '../permissions/data.js';
 import type { OrgPerson, UnitRole } from './model.js';
+import { useProfileLink } from '../user-admin/profile-link.js';
 
 const ROLES_SETTINGS = {
   type: 'settings',
@@ -132,6 +133,7 @@ export function PersonCard({
   readonly person: OrgPerson;
   readonly role: string;
 }): ReactElement {
+  const profileLink = useProfileLink();
   const canReadUsers = useCan({
     resource: { type: 'user', id: '*' },
     action: 'read',
@@ -141,10 +143,7 @@ export function PersonCard({
       <PersonAvatar id={person.id} name={person.name} size={40} decorative />
       <span className='flex min-w-0 flex-col'>
         {canReadUsers ? (
-          <RecordLink
-            to={`/settings/users/${encodeURIComponent(person.id)}`}
-            className='truncate'
-          >
+          <RecordLink to={profileLink(person.id)} className='truncate'>
             {person.name}
           </RecordLink>
         ) : (

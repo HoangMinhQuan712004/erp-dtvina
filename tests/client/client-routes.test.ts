@@ -112,6 +112,8 @@ describe('app client routes', () => {
         name: 'settingsOrganizationUnitDrawerEdit',
         authorizedAs: 'settings:org.units',
       },
+      // A person's profile drawer over the page (owner, 2026-11-24), as under Người dùng and Vai trò.
+      { name: 'settingsOrganizationUser', authorizedAs: 'user:*' },
       // Application change: System settings → Audit, one settings item per tab (docs/design/audit.md).
       { name: 'auditEvents', authorizedAs: 'settings:audit.events' },
       { name: 'auditEvent', authorizedAs: 'settings:audit.events' },
@@ -208,6 +210,7 @@ describe('app client routes', () => {
       '/settings/organization/units/edit/:unitId',
       '/settings/organization/units/:unitId',
       '/settings/organization/units/:unitId/edit',
+      '/settings/organization/users/:userId',
       '/settings/audit/events',
       '/settings/audit/events/:eventId',
       '/settings/audit/retention',
@@ -279,6 +282,8 @@ describe('app client routes', () => {
         name: 'settingsOrganizationUnitDrawerEdit',
         authorizedAs: 'settings:org.units',
       },
+      // A person's profile drawer over the page (owner, 2026-11-24), as under Người dùng and Vai trò.
+      { name: 'settingsOrganizationUser', authorizedAs: 'user:*' },
       // Application change: System settings → Audit, one settings item per tab (docs/design/audit.md).
       { name: 'auditEvents', authorizedAs: 'settings:audit.events' },
       { name: 'auditEvent', authorizedAs: 'settings:audit.events' },

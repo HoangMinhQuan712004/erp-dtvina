@@ -47,15 +47,14 @@ const systemSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
         componentLoader: () => import('./user-admin/invitations.js'),
       },
       // The person's profile (redo 2026-11-21, storage/ui-workflow/redo-users-permissions/design.md §3.2): over the
-      // list, so the list keeps its filters and scroll. The same profile opens from Phân quyền. Since 2026-11-22 it is
-      // a drawer (docs/design/drawer.md) at the same address, so links and grants stay. Since 2026-11-24 it is a child
-      // page over the list (docs/design/roles-page-ui.md, mục 4, "Danh sách rộng"): the list stays mounted with its
-      // filters, the profile has the list-and-detail head with Trước, Sau and ‹ back to the list.
+      // list, so the list keeps its filters and scroll. Since 2026-11-22 it is a drawer (docs/design/drawer.md) at the
+      // same address, so links and grants stay; a drawer has no breadcrumb. It was a child page for a few hours on
+      // 2026-11-24; the owner chose the drawer again the same day (roles-page-ui.md, mục 4, "Biến thể"). Opened from
+      // Vai trò or Tổ chức it is the same drawer over that page (`settingsPermissionUser`, `settingsOrganizationUser`).
       {
         name: 'settingsUser',
         path: ':userId',
-        breadcrumb: { title: 'userAdmin.profile.title' },
-        presentation: { kind: 'child-page' },
+        presentation: { kind: 'drawer', title: 'userAdmin.profile.title' },
         componentLoader: () => import('./user-admin/profile.js'),
       },
       // A sibling of the profile: "Sửa thông tin" from a row's menu is a small dialog over the list, and closing it
@@ -105,13 +104,14 @@ const systemSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
         componentLoader: () => import('./permissions/role-dialog.js'),
       },
       {
-        // Vai trò has no Người dùng tab since 2026-11-23 (docs/design/access-redesign.md): an old link opens the
-        // person's profile at its Quyền tab. The route id and grant stay, so stored page grants still name it.
+        // A person's profile opened from Vai trò (Người nhận, a history line): the same drawer as under Người dùng, over
+        // this page with its role and tab kept (overlay.md: an overlay opens over the view the user is on). Without
+        // `userTab` it opens at Quyền, as this address always did. The route id and grant stay.
         name: 'settingsPermissionUser',
         path: 'users/:userId',
         authz: { resource: { type: 'user', id: '*' }, action: 'read' },
-        componentLoader: () =>
-          import('./user-admin/permission-user-redirect.js'),
+        presentation: { kind: 'drawer', title: 'userAdmin.profile.title' },
+        componentLoader: () => import('./user-admin/profile-over-roles.js'),
       },
     ],
   },

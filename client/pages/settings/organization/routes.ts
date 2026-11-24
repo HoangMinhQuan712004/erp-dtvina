@@ -76,6 +76,16 @@ const organizationRoutes: AppClientRouteContribution = defineAppRoutes([
           },
         ],
       },
+      // A person's profile opened from a unit's Thành viên or a person's sheet: the same drawer as under Người dùng,
+      // over this page with its unit and tab kept (overlay.md: an overlay opens over the view the user is on).
+      {
+        name: 'settingsOrganizationUser',
+        path: 'users/:userId',
+        auth: 'required',
+        authz: { resource: { type: 'user', id: '*' }, action: 'read' },
+        presentation: { kind: 'drawer', title: 'userAdmin.profile.title' },
+        componentLoader: () => import('../user-admin/profile-over-org.js'),
+      },
     ],
   },
 ]);

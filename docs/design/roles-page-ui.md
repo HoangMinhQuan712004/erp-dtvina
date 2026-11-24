@@ -142,14 +142,18 @@ Theo shell: sidebar module chỉ ghim từ 1280px; 768 tới 1279px chỉ thanh 
 
 - **Danh sách hẹp** (Vai trò): như sơ đồ trên, khi số bản ghi vừa đọc trong một cột (vài chục) và chỉ cần một con số để so.
 - **Danh sách rộng** (Người dùng): hàng trăm bản ghi, nhiều cột, thao tác hàng loạt. Danh sách là trang bảng đầy đủ
-  (`DataTable`); chi tiết là trang riêng cùng DetailHeader, DetailTabs, TabToolbar, TabBody, SaveBar, thêm nút Trước và
-  Sau (kèm "12 / 42") đi qua danh sách đang lọc và nút ‹ về danh sách giữ bộ lọc. Đầu chi tiết dính khi cuộn.
+  (`DataTable`); chi tiết mở bằng **ngăn** bên phải đè lên danh sách (chủ dự án chọn ngăn ngày 2026-11-24, giữ quyết định
+  ngày 22/11 của drawer.md), danh sách phía sau giữ bộ lọc. Trong ngăn là DetailHeader, DetailTabs, TabToolbar, TabBody,
+  SaveBar, thêm nút Trước và Sau (kèm "12 / 42") đi qua danh sách đang lọc; đóng ngăn (×, Esc, bấm ra ngoài) về đúng
+  danh sách đó, nên không có nút ‹. Đầu chi tiết dính khi cuộn. Ngăn mặc định rộng 1024px từ màn 1280px, 768px dưới đó,
+  kéo mép để đổi và phóng to được. Mở từ trang khác (Vai trò › Người nhận, Tổ chức) thì cùng ngăn đó đè lên trang đang
+  đứng, không có Trước và Sau.
 - **Dạng cây** (Tổ chức): theo organization-ui.md, dùng cùng các thành phần chi tiết.
 
 ### Người dùng theo khuôn
 
 Danh sách giữ như hiện nay (cột, lọc, hàng loạt, lời mời). Hồ sơ: đầu (ảnh, tên, nhãn Đang bật, đơn vị chính, chức danh,
-⋯), Trước và Sau, tab Tài khoản, Quyền, Đơn vị, Phiên và đăng nhập, Lịch sử. Tab Quyền: bảng vai trò đang có (cách nhận,
+⋯), Trước và Sau, tab Tài khoản, Quyền, Đơn vị, Phiên và đăng nhập, Nhật ký. Tab Quyền: bảng vai trò đang có (cách nhận,
 gán trực tiếp sửa tại chỗ kèm "tại đơn vị", nhận qua nguồn khác có link tới nơi sửa), hộp "Thêm vai trò" có "tại đơn vị",
 rồi **Quyền thực tế** bằng component Tổng quan của mục 6 ở chế độ chỉ đọc, mỗi module ghi thêm "từ vai trò …", rồi Kiểm
 tra một chứng từ. Mockup: trạng thái "Khuôn: Người dùng".

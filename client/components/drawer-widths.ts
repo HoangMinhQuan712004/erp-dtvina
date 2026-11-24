@@ -16,6 +16,7 @@ const BY_ROUTE: Readonly<Record<string, string>> = {
   notificationType: DRAWER_WIDTH.notificationType,
   settingsUser: DRAWER_WIDTH.userProfile,
   settingsPermissionUser: DRAWER_WIDTH.userProfile,
+  settingsOrganizationUser: DRAWER_WIDTH.userProfile,
   processDefinition: DRAWER_WIDTH.processDefinition,
   processRun: DRAWER_WIDTH.processRun,
 };

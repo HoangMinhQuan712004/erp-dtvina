@@ -367,7 +367,11 @@ it('finds a person from the tree search and opens their sheet with their units a
   expect(within(sheet).getByText('Holds a position in')).toBeInTheDocument();
   expect(
     within(sheet).getByRole('link', { name: /Open profile/ }),
-  ).toHaveAttribute('href', '/settings/users/binh');
+  ).toHaveAttribute(
+    'href',
+    // The profile drawer opens over this page, its unit kept (owner, 2026-11-24).
+    expect.stringMatching(/^\/settings\/organization\/users\/binh(\?|$)/u),
+  );
   await user.click(within(sheet).getByRole('button', { name: 'Unit p2' }));
   await unitHeading('Unit p2');
 });

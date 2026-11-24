@@ -1,7 +1,7 @@
-// The person's profile on the list-and-detail pattern (docs/design/roles-page-ui.md, mục 4, "Danh sách rộng" and
-// "Người dùng theo khuôn"): a child page over the Users list with ‹ back to the list as it was filtered, the person's
-// place in the filtered list and Trước and Sau across a page boundary, keeping the tab. Started from
-// tests/client/page-harness.test.tsx.
+// The person's profile (docs/design/roles-page-ui.md, mục 4, "Biến thể" and "Người dùng theo khuôn"): a drawer over
+// the Users list that closes back to the list as it was filtered, the person's place in the filtered list and Trước
+// and Sau across a page boundary, keeping the tab; the same drawer over Vai trò without them; Nhật ký; unsaved account
+// fields asking before closing. Started from tests/client/page-harness.test.tsx.
 import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
 import {
   AuthorizationClient,
@@ -19,6 +19,7 @@ import { Outlet, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
+import ProfileOverRoles from '../../client/pages/settings/user-admin/profile-over-roles.js';
 import UserProfile from '../../client/pages/settings/user-admin/profile.js';
 
 const namespace = '@nocobase/user-profile-test';
@@ -80,6 +81,9 @@ async function render(route: string, { unrestricted = true } = {}) {
         <Route path='/settings/users' element={<ListStub />}>
           <Route path=':userId' element={<UserProfile />} />
         </Route>
+        <Route path='/settings/permissions' element={<ListStub />}>
+          <Route path='users/:userId' element={<ProfileOverRoles />} />
+        </Route>
       </Routes>
       <LocationProbe />
     </>,
@@ -99,6 +103,24 @@ async function render(route: string, { unrestricted = true } = {}) {
             data: page(Number(query.page ?? 1)),
             meta: { total: 21 },
           };
+        const effective = /^erp\/permissions\/users\/(p\d+)\/effective$/u.exec(
+          path,
+        );
+        if (effective)
+          return {
+            data: {
+              userId: effective[1],
+              name: `Person ${effective[1]}`,
+              position: null,
+              primaryUnit: null,
+              unrestricted: false,
+              roles: [],
+              documents: [],
+              admin: [],
+            },
+          };
+        if (path === 'erp/permissions/catalog')
+          return { data: { types: [], highRiskActions: [] } };
         if (path === 'erp/permissions/log')
           return { data: [], meta: { nextCursor: null } };
         if (path === 'authorization/permissionSets/options')
@@ -134,8 +156,8 @@ it('shows the place in the filtered list and walks it with Previous and Next, ke
     { name: 'Person p02' },
     LOAD,
   );
-  // A child page over the list: the list stays mounted beneath it.
-  expect(profile.closest('[data-slot="route-child-page"]')).not.toBeNull();
+  // A drawer over the list: the list stays mounted beneath it.
+  expect(profile.closest('[data-presentation="drawer"]')).not.toBeNull();
   expect(screen.getByText('The list')).toBeInTheDocument();
   expect(
     await within(profile).findByLabelText('Person 2 of 21 in the list'),
@@ -186,9 +208,9 @@ it('crosses to the next page of the list after its last person, and the list fol
   expect(
     within(last).getByRole('button', { name: 'Next person' }),
   ).toBeDisabled();
-  // Back keeps the list's filters and its new page, without the profile's own keys.
+  // Closing keeps the list's filters and its new page, without the profile's own keys.
   await user.click(
-    within(last).getByRole('button', { name: 'Back to the list' }),
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }),
   );
   await waitFor(() =>
     expect(location()).toBe('/settings/users?q=p&sort=name&order=asc&page=2'),
@@ -205,9 +227,59 @@ it('has no Previous and Next for a person who is not on the list page, as when o
   expect(
     within(profile).queryByRole('button', { name: 'Next person' }),
   ).not.toBeInTheDocument();
+  // A drawer has no back button: × closes it.
   expect(
-    within(profile).getByRole('button', { name: 'Back to the list' }),
-  ).toBeInTheDocument();
+    within(profile).queryByRole('button', { name: 'Back to the list' }),
+  ).not.toBeInTheDocument();
+});
+
+it('opens over Vai trò at Quyền, with no Previous and Next, and closes back to the role as it was', async () => {
+  const user = userEvent.setup();
+  await render('/settings/permissions/users/p02?role=staff&sub=assignees');
+  const profile = await screen.findByRole(
+    'region',
+    { name: 'Person p02' },
+    LOAD,
+  );
+  expect(profile.closest('[data-presentation="drawer"]')).not.toBeNull();
+  expect(within(profile).getByRole('tab', { name: /Access/u })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  expect(
+    within(profile).queryByRole('button', { name: 'Next person' }),
+  ).not.toBeInTheDocument();
+  // No list to walk: the Users list's page is never read (the one person row is, by email).
+  expect(
+    calls.some((call) => call.path === 'erp/users' && call.query?.page),
+  ).toBe(false);
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }),
+  );
+  await waitFor(() =>
+    expect(location()).toBe('/settings/permissions?role=staff&sub=assignees'),
+  );
+});
+
+it('asks before closing while the account fields hold unsaved changes', async () => {
+  const user = userEvent.setup();
+  await render('/settings/users/p99');
+  const profile = await screen.findByRole(
+    'region',
+    { name: 'Person p99' },
+    LOAD,
+  );
+  const field = await within(profile).findByRole('textbox', { name: /^Name/u });
+  await user.clear(field);
+  await user.type(field, 'Someone else');
+  await user.click(
+    within(screen.getByRole('dialog', { name: 'Person p99' })).getByRole(
+      'button',
+      { name: 'Close' },
+    ),
+  );
+  expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+  expect(location()).toBe('/settings/users/p99');
 });
 
 const policyCalls = () =>

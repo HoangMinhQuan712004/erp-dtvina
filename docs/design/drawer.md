@@ -82,7 +82,7 @@ Hiện trạng (đọc từ các `routes.ts`, 2026-11-22):
 | Việc nền › việc lỗi        | ngăn                                                               | giữ, thêm co giãn                                |
 | Quy trình › Lần chạy       | ngăn                                                               | giữ, thêm co giãn                                |
 | Nhập và xuất Excel         | ngăn                                                               | giữ, thêm co giãn                                |
-| Người dùng                 | trang riêng (hồ sơ người dùng)                                     | đổi sang ngăn                                    |
+| Người dùng                 | trang riêng (hồ sơ người dùng)                                     | đổi sang ngăn (giữ, chủ dự án chốt lại 11-24)    |
 | Phân quyền › người dùng    | trang riêng (cùng hồ sơ người dùng)                                | đổi sang ngăn, cùng ngăn với Người dùng          |
 | Phân quyền › vai trò       | xem và sửa ngay trong trang (danh sách bên trái, ma trận bên phải) | đề xuất giữ, xem "Còn phải bàn"                  |
 | Tổ chức › đơn vị           | hộp thoại sửa                                                      | đổi sang ngăn (xem đơn vị, nút Sửa mở hộp thoại) |
@@ -124,7 +124,10 @@ chính là trang của bản ghi. Không có trang chi tiết thứ hai.
 
 - Hồ sơ người dùng hôm nay đã chia tab (Tài khoản, Đơn vị, Vai trò và quyền thực tế, Phiên đăng nhập, Lịch sử; tab
   nằm trên địa chỉ trang). Vào ngăn thì giữ nguyên các tab; tab quyền thực tế có bảng rộng, nên ngăn này mặc định rộng
-  hơn các ngăn khác. (Đã làm như vậy: mặc định 1024px ở màn hình từ 1280px, 768px dưới đó.)
+  hơn các ngăn khác. (Đã làm như vậy: mặc định 1024px ở màn hình từ 1280px, 768px dưới đó.) Ngày 2026-11-24 hồ sơ
+  từng bị đổi thành trang con trong vài giờ; chủ dự án chọn lại ngăn cùng ngày. Trong ngăn giữ đầu hồ sơ và các tab
+  Tài khoản, Quyền, Đơn vị, Phiên và đăng nhập, Nhật ký, có Trước và Sau khi mở từ danh sách Người dùng. Mở từ Vai trò
+  hay Tổ chức thì ngăn đè lên trang đó (route `settingsPermissionUser`, `settingsOrganizationUser`).
 - Phân quyền › vai trò: hôm nay là danh sách vai trò bên trái và ma trận quyền bên phải ngay trong trang. Ma trận rộng,
   đặt vào ngăn sẽ chật; đề xuất giữ như hiện nay. (Đã giữ.)
 

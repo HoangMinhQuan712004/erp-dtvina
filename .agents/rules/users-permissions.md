@@ -181,23 +181,29 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
   while the matrix reports layout `grid` through `onLayoutChange`; the role's name in the head then opens the list. So
   sánh was removed on the owner's order, 2026-11-23; an old `?tab=compare` or `?tab=roles` lands on the role view.
   Import from the matrix only through `permissions/matrix/index.ts`.
-- One profile per person: `client/pages/settings/user-admin/profile.tsx`, routed at `settings/users/:userId`. Since
-  2026-11-24 it is the wide-list variant of `#components/list-detail` (roles-page-ui.md mục 4, "Danh sách rộng"): the
-  route's `presentation` is `child-page` (no longer a drawer), so the Users list stays mounted with its filters under
-  it. `DetailPane` fills the layer; `DetailHeader` never scrolls (‹ back from 768px, a phone uses the shell's parent
-  arrow; avatar, name, state badge, primary unit and job title; "12 / 42" with Trước and Sau in the header's `pager`; account
-  actions under ⋯ in `menu`) and each tab has its own `TabBody`. Trước and Sau (`user-admin/profile-siblings.ts`) read the same page of
+- One profile per person: `client/pages/settings/user-admin/profile.tsx` (`ProfileDrawer`), a **drawer** (owner,
+  2026-11-22, chosen again on 2026-11-24 after a few hours as a child page; never turn it back into a page without
+  asking): `RouteDrawer` `bare`, `expandable`, `resizeKey='userProfile'`, `DRAWER_WIDTH.userProfile` (1024px from
+  1280px, 768px below). Three routes show it, each over the page it opens from and closing back to that page with its
+  own keys (`closeTo` drops `userTab` and the Nhật ký filters): `settingsUser` at `settings/users/:userId` (over the
+  list, with Trước and Sau), `settingsPermissionUser` at `settings/permissions/users/:userId` (over Vai trò, opens at
+  Quyền, `user-admin/profile-over-roles.tsx`) and `settingsOrganizationUser` at `settings/organization/users/:userId`
+  (over Tổ chức, `user-admin/profile-over-org.tsx`). Links from those pages use `user-admin/profile-link.ts`
+  `useProfileLink` (the page's own path and query plus `users/:id`); never link another page to the Users list's
+  drawer. Inside, the wide-list parts of `#components/list-detail` (roles-page-ui.md mục 4, "Danh sách rộng"):
+  `DetailPane` fills the drawer; `DetailHeader` never scrolls (avatar, name, state badge, primary unit and job title;
+  "12 / 42" with Trước and Sau in the header's `pager`, only over the Users list; account actions under ⋯ in `menu`;
+  no back button, × closes) and each tab has its own `TabBody`. Unsaved account fields (`AccountTab onDirtyChange`)
+  make the drawer ask before every way of closing. Trước and Sau (`user-admin/profile-siblings.ts`) read the same page of
   `GET /api/erp/users` the list reads, built by `user-admin/list-query.ts` (`userListParams`, `userListState`, shared
   with `users.tsx`; change the list's request there, not in one place), cross a page boundary and write the new `page`
-  into the profile's address. The list's keys in the profile's own address win over the recorded ancestor search, so ‹
-  returns to the page Trước and Sau reached. The component is keyed by `userId`, so moving to another person resets
+  into the profile's address. The list's keys in the profile's own address win over the recorded ancestor search, so
+  closing returns to the page Trước and Sau reached. The component is keyed by `userId`, so moving to another person resets
   every dialog and draft. Its tabs, in order, are `?userTab=account|access|units|sessions|log` (Tài khoản, Quyền,
   Đơn vị, Phiên và đăng nhập, Nhật ký); only Đơn vị and Phiên carry a count. Nhật ký (`user-admin/log-tab.tsx`
   `UserLog`, only with `erp.permissionLog: read`) is the person's permission trail with the role tab's
   `HistoryToolbar` (time, Loại, Người làm in the address), ungrouped; an old `userTab=history` is rewritten to `log`.
-  The latest sign-ins (`SignIns`, with `audit.events: read`) sit in Phiên và đăng nhập, never in Nhật ký. The old `settings/permissions/users/:userId`
-  keeps its route id `settingsPermissionUser` and `authz` and only redirects to `?userTab=access`
-  (`user-admin/permission-user-redirect.tsx`). The edit form at `:userId/edit` is a small dialog. The create form has no
+  The latest sign-ins (`SignIns`, with `audit.events: read`) sit in Phiên và đăng nhập, never in Nhật ký. The edit form at `:userId/edit` is a small dialog. The create form has no
   role field; after creating it opens the new profile on `access`.
 - Quyền tab: `permissions/person-access.tsx` `AccessPanel` renders the tab's toolbar and body through
   `user-admin/person-roles.tsx` `PersonRoles`: a `TabToolbar` whose `title` is "Vai trò đang có" and whose `end` is "Thêm vai trò" (`user-admin/add-roles-dialog.tsx`,
