@@ -36,6 +36,7 @@ import { ApprovalDecisionBar } from '#components/approval/decision-bar';
 import { taskPath, type TaskDetail } from '#components/approval/model';
 import { ApprovalSubmitActions } from '#components/approval/submit-actions';
 import { documentTypeTone } from '#components/command-palette-model';
+import { useDrawerHeadControls } from '#components/drawer-head';
 import { IconTile } from '#components/icon-tile';
 import { ScrollTabs } from '#components/scroll-tabs';
 import { StatusBadge } from '#components/status-badge';
@@ -496,6 +497,9 @@ function LoadedRecordPage({
   const toaster = useToaster();
   const navigate = useNavigate();
   const phone = useIsMobile();
+  // In its drawer the page's head holds the drawer's expand button first and its × last (owner, 2026-11-24).
+  const drawerHead = useDrawerHeadControls();
+  const drawerStart = drawerHead?.start ?? null;
   const [searchParams, setSearchParams] = useSearchParams();
   const linkTo = useLinkTo();
   const createPath = useCreateLinks();
@@ -921,15 +925,26 @@ function LoadedRecordPage({
   const header = (
     <header
       data-slot='record-header'
-      className='grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 px-4 pt-3 pb-2 @xl/record:grid-cols-[auto_minmax(0,1fr)_auto] @xl/record:px-6'
+      className={cn(
+        'grid gap-x-3 gap-y-2 px-4 pt-3 pb-2 @xl/record:px-6',
+        drawerStart
+          ? 'grid-cols-[auto_minmax(0,1fr)_auto] @xl/record:grid-cols-[auto_auto_minmax(0,1fr)_auto]'
+          : 'grid-cols-[minmax(0,1fr)_auto] @xl/record:grid-cols-[auto_minmax(0,1fr)_auto]',
+      )}
     >
+      {drawerStart ? <div className='self-start'>{drawerStart}</div> : null}
       <IconTile
         icon={FileText}
         tone={tone}
         size={40}
         className='row-span-1 @max-xl/record:hidden'
       />
-      <div className='min-w-0 @xl/record:col-start-2'>
+      <div
+        className={cn(
+          'min-w-0',
+          drawerStart ? '@xl/record:col-start-3' : '@xl/record:col-start-2',
+        )}
+      >
         <p className='text-xs text-muted-foreground'>
           {list ? (
             <Link
@@ -1013,6 +1028,7 @@ function LoadedRecordPage({
         ) : null}
         {menu}
         {primary}
+        {drawerHead?.end}
       </div>
     </header>
   );

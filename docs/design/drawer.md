@@ -163,8 +163,9 @@ Chỗ lệch và việc còn lại:
   (`edit/:seriesId`, `next/:seriesId`).
 - Quy trình › Định nghĩa và hồ sơ người dùng giữ nguyên địa chỉ, nên không cần chuyển hướng địa chỉ cũ.
 - Chứng từ và danh mục: chưa có loại thật nào, nên thử bằng một loại giả trong `tests/client/document-drawer.test.tsx`.
-  Ngăn có đầu là một thanh mảnh chỉ chứa nút phóng và nút đóng; header của trang bản ghi nằm ngay dưới, nên không lặp
-  tên bản ghi. Hỏi lại khi còn thay đổi chưa lưu dùng câu hỏi sẵn có của trang bản ghi (nút "Huỷ" / "Đồng ý"), không
+  Ngăn không có đầu riêng: nút phóng to đứng đầu và nút × đứng cuối hàng tên trong header của trang bản ghi, nên không
+  lặp tên bản ghi và không mất một thanh trống (chủ dự án 2026-11-24: trên điện thoại thanh đó cao 60px chỉ chứa ×; hồ
+  sơ người dùng cũng vậy, × cuối hàng tên của `DetailHeader`). Hỏi lại khi còn thay đổi chưa lưu dùng câu hỏi sẵn có của trang bản ghi (nút "Huỷ" / "Đồng ý"), không
   phải câu hỏi của ngăn.
 - Mở một nấc (sửa 2026-11-22 theo chủ dự án): trước đây ngăn Loại thông báo trượt vào ở 576px trong lúc trang con còn
   tải, rồi nhảy sang 1024px khi nội dung về (x 885 → 416 trong một khung, lúc 526ms). Nay bề rộng của ngăn khai báo theo

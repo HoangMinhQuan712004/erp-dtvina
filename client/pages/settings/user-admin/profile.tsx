@@ -66,8 +66,8 @@ const PROFILE_KEYS = ['userTab', ...HISTORY_PARAMS] as const;
 /**
  * One profile per person (access-redesign.md, "Hồ sơ") in the right-hand drawer over the page it was opened from
  * (docs/design/drawer.md, "Mở bản ghi bằng ngăn ở các module", 2026-11-22; chosen again by the owner on 2026-11-24 over
- * a child page, roles-page-ui.md, mục 4, "Biến thể"). The drawer is `bare`: its slim bar holds expand and close, and
- * the list-and-detail head (`DetailHeader`) never scrolls: the person, their state, primary unit and job title, their
+ * a child page, roles-page-ui.md, mục 4, "Biến thể"). The drawer is `bare`: the list-and-detail head (`DetailHeader`)
+ * holds its expand and close buttons in the name's row (components.md, Route drawer) and never scrolls: the person, their state, primary unit and job title, their
  * place in the filtered Users list with Trước and Sau (only when opened from that list), and the account actions
  * under ⋯. Five tabs, in the address as `userTab`, each with a body that is the one part that scrolls. Tabs the viewer
  * may not read are left out. It is wider by default than other drawers (1024px from 1280px, 768px below), for the

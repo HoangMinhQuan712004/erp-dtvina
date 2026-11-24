@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronLeft } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
+import { useDrawerHeadControls } from '#components/drawer-head';
 import { ScrollTabs, type ScrollTab } from '#components/scroll-tabs';
 import { Button } from '#components/ui/button';
 import { Tabs } from '#components/ui/tabs';
@@ -12,6 +13,8 @@ import { useListDetail } from './layout.js';
  * state label if any, the description, the record's ⋯ menu, and the tabs under it. The name and the description wrap,
  * never cut with "…" (components.md, "Responsive check"), so a phone shows a long description on two lines. It never scrolls. When the list is not beside it (one pane, or a detail that hides the list) the
  * name becomes a switcher that opens the list. Codes and technical details belong in "Sửa thông tin", not here.
+ * In a bare drawer (a user's profile) the drawer's expand button leads this row and its × ends it, so no empty bar
+ * sits above the name (owner, 2026-11-24).
  */
 export function DetailHeader({
   tile,
@@ -43,12 +46,15 @@ export function DetailHeader({
   readonly tabs?: ReactNode;
 }): ReactElement {
   const { listInline, openList } = useListDetail();
+  const drawer = useDrawerHeadControls();
+  const end = actions || pager || menu || drawer;
   return (
     <header
       data-slot='detail-header'
       className='shrink-0 border-b px-3 pt-3 md:px-5 md:pt-4'
     >
       <div className='flex min-w-0 items-start gap-2 md:gap-3'>
+        {drawer?.start}
         {back ? (
           <Button
             variant='ghost'
@@ -97,7 +103,7 @@ export function DetailHeader({
             </div>
           ) : null}
         </div>
-        {actions || pager || menu ? (
+        {end ? (
           <div className='flex shrink-0 items-center gap-1'>
             {actions}
             {pager ? (
@@ -106,6 +112,7 @@ export function DetailHeader({
               </div>
             ) : null}
             {menu}
+            {drawer?.end}
           </div>
         ) : null}
       </div>

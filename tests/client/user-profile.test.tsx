@@ -157,11 +157,23 @@ it('shows the place in the filtered list and walks it with Previous and Next, ke
     LOAD,
   );
   // A drawer over the list: the list stays mounted beneath it.
-  expect(profile.closest('[data-presentation="drawer"]')).not.toBeNull();
+  const drawer = profile.closest<HTMLElement>('[data-presentation="drawer"]');
+  expect(drawer).not.toBeNull();
   expect(screen.getByText('The list')).toBeInTheDocument();
   expect(
     await within(profile).findByLabelText('Person 2 of 21 in the list'),
   ).toHaveTextContent('2 / 21');
+  // The drawer's × ends the name's row, after Previous and Next, with no bar of its own above (owner, 2026-11-24).
+  const head = profile.querySelector('header')!;
+  expect(
+    within(drawer!).getAllByRole('button', { name: 'Close' }),
+  ).toHaveLength(1);
+  const close = within(head).getByRole('button', { name: 'Close' });
+  expect(
+    within(head)
+      .getByRole('button', { name: 'Next person' })
+      .compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   await user.click(
     within(profile).getByRole('button', { name: 'Previous person' }),
   );

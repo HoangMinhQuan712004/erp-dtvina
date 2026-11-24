@@ -16,6 +16,7 @@ import {
 import { useLocation, useNavigate, type To } from 'react-router';
 
 import { DiscardScope } from '#components/discard-guard';
+import { DrawerHeadContext } from '#components/drawer-head';
 import {
   DrawerExpandButton,
   DrawerResizeHandle,
@@ -76,13 +77,15 @@ export interface RouteOverlayProps {
    */
   readonly resizeKey?: string;
   /**
-   * Every drawer opens to the whole content area from the icon button in its top left corner, and back (owner,
-   * 2026-11-22; drawer.md "Co giãn"). `false` leaves the button out. Never on a phone.
+   * Every drawer expands up to the sidebar from the icon button in its top left corner, and back (owner, 2026-11-22
+   * and 2026-11-24; drawer.md "Co giãn"). `false` leaves the button out. Never on a phone.
    */
   readonly expandable?: boolean;
   /**
    * The body brings its own header and padding, as a record's page does (`DocumentRecordDrawer`): the title is read
-   * out but not shown, and the drawer's head is a slim bar holding only the expand and close buttons.
+   * out but not shown, and the drawer draws no head of its own. The record head shows the expand and close buttons in
+   * its first row through `useDrawerHeadControls` (owner, 2026-11-24: the slim bar that held them wasted 60px on a
+   * phone); until one does, they sit in the drawer's top corners.
    */
   readonly bare?: boolean;
 }
@@ -265,6 +268,14 @@ function RouteOverlayFrame({
     className,
   });
   const { attach } = size;
+  // A bare drawer's record head shows the expand and close buttons in its own first row (`#components/drawer-head`);
+  // the drawer draws them itself only while no head has claimed them.
+  const [headClaims, setHeadClaims] = useState(0);
+  const claimHead = useCallback(() => {
+    setHeadClaims((count) => count + 1);
+    return () => setHeadClaims((count) => count - 1);
+  }, []);
+  const headControls = bare && headClaims > 0;
   const attachPopup = useCallback(
     (node: HTMLDivElement | null) => {
       popupRef.current = node;
@@ -340,6 +351,32 @@ function RouteOverlayFrame({
     return request;
   }, [beforeClose, closeBlocked, closeScope, closeTo, location, navigate]);
   const value = useMemo(() => ({ close, isClosing }), [close, isClosing]);
+  const closeButton = (inline: boolean) => (
+    <DialogClose
+      render={
+        <Button
+          variant='ghost'
+          size='icon-sm'
+          className={inline ? 'shrink-0' : 'absolute top-2 right-2'}
+        />
+      }
+    >
+      <XIcon />
+      <span className='sr-only'>
+        {t('routeOverlay.close', { defaultValue: 'Close' })}
+      </span>
+    </DialogClose>
+  );
+  const head = bare
+    ? {
+        start:
+          drawer && size.expandable ? (
+            <DrawerExpandButton size={size} inline />
+          ) : null,
+        end: closeButton(true),
+        claim: claimHead,
+      }
+    : null;
 
   return (
     <RouteOverlayContext.Provider value={value}>
@@ -425,18 +462,17 @@ function RouteOverlayFrame({
                   scroll on its own: the header and body own the padding, and the body's top padding is the gap. */}
               <header
                 data-slot='route-overlay-header'
-                // The expand button sits in the top left corner, before the title.
+                // The expand button sits in the top left corner, before the title. A bare drawer has no visible head:
+                // its body's record head holds the title and the two buttons.
                 className={cn(
                   'shrink-0',
-                  bare
-                    ? 'h-11 border-b pointer-coarse:h-[3.75rem]'
-                    : 'px-6 pt-6',
+                  bare ? 'sr-only' : 'px-6 pt-6',
                   !bare &&
                     size.expandable &&
                     'pl-14 pointer-coarse:pl-[4.75rem]',
                 )}
               >
-                <DialogHeader className={bare ? 'sr-only' : undefined}>
+                <DialogHeader>
                   <DialogTitle>{title}</DialogTitle>
                   {description != null && (
                     <DialogDescription>{description}</DialogDescription>
@@ -454,7 +490,9 @@ function RouteOverlayFrame({
                   drawer && '@container/drawer',
                 )}
               >
-                {children}
+                <DrawerHeadContext.Provider value={head}>
+                  {children}
+                </DrawerHeadContext.Provider>
               </div>
               {footer != null && (
                 <footer data-slot='route-overlay-footer' className='shrink-0'>
@@ -465,21 +503,12 @@ function RouteOverlayFrame({
                   </DialogFooter>
                 </footer>
               )}
-              {drawer ? <DrawerExpandButton size={size} /> : null}
-              <DialogClose
-                render={
-                  <Button
-                    variant='ghost'
-                    size='icon-sm'
-                    className='absolute top-2 right-2'
-                  />
-                }
-              >
-                <XIcon />
-                <span className='sr-only'>
-                  {t('routeOverlay.close', { defaultValue: 'Close' })}
-                </span>
-              </DialogClose>
+              {headControls ? null : (
+                <>
+                  {drawer ? <DrawerExpandButton size={size} /> : null}
+                  {closeButton(false)}
+                </>
+              )}
             </DialogPrimitive.Popup>
           </DialogPortal>
         </Dialog>

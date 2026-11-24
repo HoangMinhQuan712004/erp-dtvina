@@ -292,7 +292,7 @@ describe("a document's record drawer", () => {
     ).toBeInTheDocument();
     expect(within(drawer).getByRole('tab', { name: 'Details' })).toBeVisible();
     expect(within(drawer).getByLabelText('Delivery note')).toBeInTheDocument();
-    // The full-size button sits in the drawer's head, off by default.
+    // The full-size button sits in the record's head, off by default.
     expect(
       within(drawer).getByRole('button', { name: enUS.drawer.expand }),
     ).toHaveAttribute('aria-pressed', 'false');
@@ -384,6 +384,37 @@ describe("a document's record drawer", () => {
     );
   });
 
+  it("shows the drawer's expand and close buttons in the record's head, with no bar of their own above it", async () => {
+    await renderAt('/orders/r1');
+    const drawer = await screen.findByRole('dialog', { name: 'Orders' }, LOAD);
+    await within(drawer).findByRole('heading', { name: 'SO-001' }, LOAD);
+    const head = drawer.querySelector<HTMLElement>(
+      '[data-slot="record-header"]',
+    )!;
+    const close = enUS.routeOverlay?.close ?? 'Close';
+    // One of each, in the head's first row: expand before the title, × after the actions (owner, 2026-11-24).
+    expect(within(drawer).getAllByRole('button', { name: close })).toHaveLength(
+      1,
+    );
+    expect(within(head).getByRole('button', { name: close })).toBeVisible();
+    expect(
+      within(head).getByRole('button', { name: enUS.drawer.expand }),
+    ).toBeVisible();
+    expect(
+      head.firstElementChild?.contains(
+        within(head).getByRole('button', { name: enUS.drawer.expand }),
+      ),
+    ).toBe(true);
+    expect(
+      head.querySelector('[data-slot="record-header-actions"]')
+        ?.lastElementChild,
+    ).toHaveAccessibleName(close);
+    // The drawer's own head is only read out.
+    expect(
+      drawer.querySelector('[data-slot="route-overlay-header"]'),
+    ).toHaveClass('sr-only');
+  });
+
   it('has neither the full-size button nor the edge on a phone', async () => {
     setViewport(390);
     await renderAt('/orders/r1');
@@ -395,5 +426,11 @@ describe("a document's record drawer", () => {
     expect(
       screen.queryByRole('separator', { name: enUS.drawer.resize }),
     ).toBeNull();
+    // × ends the title's row instead of a bar of its own.
+    expect(
+      within(
+        drawer.querySelector<HTMLElement>('[data-slot="record-header"]')!,
+      ).getByRole('button', { name: enUS.routeOverlay?.close ?? 'Close' }),
+    ).toBeVisible();
   });
 });

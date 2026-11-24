@@ -326,8 +326,11 @@ export function DrawerResizeHandle({
  */
 export function DrawerExpandButton({
   size,
+  inline = false,
 }: {
   readonly size: DrawerSize;
+  /** In the first row of a bare drawer's record head (`#components/drawer-head`) instead of its top left corner. */
+  readonly inline?: boolean;
 }): ReactElement | null {
   const { t } = useTranslation();
   if (!size.expandable) return null;
@@ -340,7 +343,11 @@ export function DrawerExpandButton({
             variant='ghost'
             size='icon-sm'
             data-slot='drawer-expand'
-            className='absolute top-2 left-4 pointer-coarse:left-6 pointer-coarse:size-11'
+            className={
+              inline
+                ? 'shrink-0'
+                : 'absolute top-2 left-4 pointer-coarse:left-6 pointer-coarse:size-11'
+            }
             aria-label={label}
             aria-pressed={size.expanded}
             onClick={size.toggleExpanded}

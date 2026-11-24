@@ -14,9 +14,10 @@ const recordDrawerKey = (type: string): string => `documents.${type}`;
  * right-hand drawer over the list (docs/design/drawer.md, "Chứng từ và danh mục: ngăn là trang của bản ghi").
  * Declare it as the list route's child with `presentation: { kind: 'drawer' }`, at the address `recordHref` gives, so a
  * link, a reload or a notice opens the list with this record's drawer. The page lays itself out by the drawer's width;
- * the top left button opens the drawer over the whole content area and back; the width and that choice are kept per
- * person and type. Unsaved changes ask before every way of closing, through the page's own question. No edge and no
- * full-size button on a phone, where the drawer is already the whole screen.
+ * the expand button first and × last in the page's own head widen the drawer up to the sidebar and close it (no bar of
+ * their own, owner 2026-11-24); the width and the expanded choice are kept per person and type. Unsaved changes ask
+ * before every way of closing, through the page's own question. No edge and no expand button on a phone, where the
+ * drawer is already the whole screen.
  */
 export function DocumentRecordDrawer(props: RecordPageProps): ReactElement {
   const { t } = useTranslation();
