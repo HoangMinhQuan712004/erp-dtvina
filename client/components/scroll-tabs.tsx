@@ -52,11 +52,16 @@ export function ScrollTabs({
   useLayoutEffect(() => {
     measure();
   }, [measure, tabs.length]);
+  // The strip itself and the tabs inside it: the tabs widen after the first measure without the strip changing (a
+  // count that arrives later, the web font replacing the fallback), and watching only the strip left a cut-off last
+  // tab with no chevron (user profile at 390, 2026-11-24).
   useEffect(() => {
     const node = scrollerRef.current;
     if (!node || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(node);
+    if (node.firstElementChild) observer.observe(node.firstElementChild);
+    void document.fonts?.ready.then(measure);
     return () => observer.disconnect();
   }, [measure]);
   useEffect(() => {
