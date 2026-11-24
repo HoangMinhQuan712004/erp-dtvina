@@ -153,7 +153,7 @@ describe('UnitLog', () => {
     expect(cells(2).slice(1)).toEqual([
       'Admin',
       'Unit edits',
-      'Edited head2 times',
+      'Edited head of unit2 times',
       'Retail',
     ]);
     expect(cells(3).slice(1)).toEqual([

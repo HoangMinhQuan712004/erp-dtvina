@@ -22,6 +22,9 @@ import type { Tone } from '#components/tone';
 /** People a line names before "và n người khác". */
 export const LINE_PEOPLE = 3;
 
+/** Fields of a unit an edit line names before "và n trường khác". */
+export const LINE_FIELDS = 2;
+
 /** Marks a name's place in a translated sentence; control characters never occur in a name. */
 export const SLOT = (key: string) => `\u0001${key}\u0001`;
 

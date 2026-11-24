@@ -65,11 +65,13 @@ tabs) imports them only through `chart/index.ts` and `overview/index.ts`.
   units below (levels deep, and archived ones when there are some) and the steps sending work here; a unit with
   nothing below shows Thành viên, Kiêm nhiệm and the steps.
 - Thay đổi gần đây (rules 2 and 3): an icon of the kind of change (`CHANGE_ICONS`), then "Thêm Bùi Thanh Sơn vào Tổ dự
-  án", "Bỏ … khỏi …", "Sửa tên, trưởng: …", "Đổi cách nhận việc: …" (`ChangeWords`, keys `orgChart.overview.change.*`
+  án", "Bỏ … khỏi …", "Sửa tên và trưởng đơn vị: …", "Đổi cách nhận việc: …" (`ChangeWords`, keys `orgChart.overview.change.*`
   and `field.*`), clamped to two rows, then a muted "actor, 3 giờ trước" whose `<time title>` holds the exact time. A
   move of members or its Hoàn tác reads "Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án" from `recent[].move`, each unit a button
   that selects it (`MoveWords`), the undo led by a "Hoàn tác" badge. A field key with no `field.*` label is left out of
-  "Sửa …"; a line with no names or fields falls back to "action: object".
+  "Sửa …"; at most two fields are named and the rest counted ("Sửa tên, trực thuộc và 2 trường khác: …",
+  `LINE_FIELDS`, `change.fieldsMore`); the head and deputies read "trưởng đơn vị", "phó đơn vị", never a bare "trưởng"
+  that reads like "trường". A line with no names or fields falls back to "action: object".
 - `recent` holds at most three lines (`RECENT_ROWS`). The words are `ChangeWords` in `overview/change-words.tsx`, their
   pieces (`CHANGE_ICONS`, `SLOT`, `fillSlots`) in `overview/change-slots.ts`, both shared with the Log tab.
 - `recent` comes from `recentLines` (`server/organization/recent.ts`): it reads 30 trail rows, names the people a row
@@ -116,7 +118,7 @@ All copy is in `client/locales/org-chart/{en-US,zh-CN,vi-VN}.ts`, spread into th
   `org-unit-log.test.tsx`, and `assignment-ui.test.tsx` for the intake tab. Server: `organization-log.test.ts` (who may
   read a unit's log and what it never returns) and `org-recent-lines.test.ts`.
 - Browser fixture: `tests/fixtures/org-chart.html` (signed in, under the dev server) mounts the real shell plus
-  `/fixture/org-chart`. `?data=big` (default) answers the unit list, overview, intake and steps in the browser with the
+  `/fixture/org-chart`. `?data=big` (default) answers the unit list, overview, a unit's members (`fixtureMembers`), intake and steps in the browser with the
   generated 436-unit tree from `tests/fixtures/org-chart-units.ts`; `?data=real` reads the server. `tab=overview`,
   `tab=children` or `tab=work` shows that tab of unit `u` instead of the chart; `ro=1` is a read-only viewer. Nothing
   is written.

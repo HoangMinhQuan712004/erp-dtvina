@@ -1,3 +1,7 @@
+import type {
+  MemberPage,
+  MemberRow,
+} from '../../client/pages/settings/organization/model';
 import type { UnitOverviewData } from '../../client/pages/settings/organization/overview/model';
 import { bigOrganisation } from './org-chart-units';
 
@@ -249,4 +253,69 @@ export function fixtureUnitList(withIssues: boolean) {
     if (!unit.effective && at % 3 === 0) issues.push('archSteps');
     return { ...row, issues };
   });
+}
+
+/**
+ * A unit's members (`GET /api/org/units/:id/members`, page mode): its head and deputies first, then made-up members up
+ * to the unit's `memberCount`, every third one with a job title, the fifth disabled. `limit` and `offset` page it;
+ * the counts come with every page. Search and position filters are not applied.
+ */
+export function fixtureMembers(
+  unitId: string,
+  limit: number,
+  offset: number,
+): MemberPage {
+  const unit = byId.get(unitId);
+  const total = unit?.memberCount ?? 0;
+  const row = (
+    id: string,
+    name: string,
+    positions: MemberRow['positions'],
+    index: number,
+  ): MemberRow => ({
+    id,
+    name,
+    username: id,
+    email: null,
+    disabled: index === 4,
+    unitId,
+    unitTitle: unit?.title ?? unitId,
+    isMember: true,
+    isPrimary: true,
+    title: index % 3 === 0 ? 'Chuyên viên' : null,
+    positions,
+    primaryUnit: { id: unitId, title: unit?.title ?? unitId },
+  });
+  const leaders = [
+    ...(unit?.head ? [{ ...unit.head, position: 'head' as const }] : []),
+    ...(unit?.deputies ?? []).map((who) => ({
+      ...who,
+      position: 'deputy' as const,
+    })),
+  ].slice(0, total);
+  const rows = Array.from({ length: total }, (_, index) => {
+    const leader = leaders[index];
+    return leader
+      ? row(leader.id, leader.name, [leader.position], index)
+      : row(`${unitId}-m${index}`, `Thành viên ${index + 1}`, [], index);
+  });
+  const lead = leaders.length;
+  return {
+    data: rows.slice(offset, offset + limit),
+    meta: {
+      limit,
+      offset,
+      hasMore: offset + limit < total,
+      counts: {
+        all: total,
+        head: unit?.head ? 1 : 0,
+        deputy: (unit?.deputies ?? []).length,
+        dispatcher: 0,
+        lead,
+        secondary: 0,
+        nonMember: 0,
+        disabled: total > 4 ? 1 : 0,
+      },
+    },
+  };
 }

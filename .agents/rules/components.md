@@ -376,7 +376,7 @@ names.
    Done in `Recent` (`client/pages/settings/organization/overview/unit-overview.tsx`, Tổ chức › Tổng quan). The mark
    beside a line is the kind of change (`CHANGE_ICONS`: a 24px `IconTile` per action), never the actor's avatar, since
    the line may lead with another person's name. The main line (`ChangeWords`, `line-clamp-2`) says who or what:
-   "Thêm Bùi Thanh Sơn vào Tổ dự án", "Sửa tên, trưởng: Tổ dự án", a transfer as `moveShort` (`{{from}} → {{to}}`) with
+   "Thêm Bùi Thanh Sơn vào Tổ dự án", "Sửa tên và trưởng đơn vị: Tổ dự án", a transfer as `moveShort` (`{{from}} → {{to}}`) with
    the unit names as `record-link` buttons. The muted second line is `byWhen` ("{{actor}}, {{when}}") with
    `relativeTime(at, locale)` from `#extensions/nocobase-inbox/model` in a visible `<time title>` holding the exact
    time. Translated sentences take React parts through `SLOT` and `fillSlots`. The server shapes the rows

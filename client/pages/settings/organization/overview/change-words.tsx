@@ -4,13 +4,13 @@ import type { ReactElement } from 'react';
 import { StatusBadge } from '#components/status-badge';
 
 import { useAuditLabels } from '../../audit/labels.js';
-import { LINE_PEOPLE, SLOT, fillSlots } from './change-slots.js';
+import { LINE_FIELDS, LINE_PEOPLE, SLOT, fillSlots } from './change-slots.js';
 import type { OverviewChange } from './model.js';
 
 /**
  * The words of one organisation change, shared by Tổng quan's "Thay đổi gần đây" and the unit's Nhật ký tab
  * (components.md, owner's review rules 2 and 3): "Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án", "Thêm Bùi Thanh Sơn vào Tổ dự
- * án", "Sửa tên, trưởng: Tổ dự án".
+ * án", "Sửa tên và trưởng đơn vị: Tổ dự án".
  */
 
 /** The fields of a unit a change line can name; other keys are left out of "Sửa …". */
@@ -75,10 +75,22 @@ export function ChangeWords({
   const fields = (change.fields ?? []).filter((field) =>
     NAMED_FIELDS.has(field),
   );
-  const what = new Intl.ListFormat(i18n.language, {
-    style: 'short',
-    type: 'unit',
-  }).format(fields.map((field) => t(`orgChart.overview.field.${field}`)));
+  // "tên", "tên và trưởng đơn vị", "tên, trực thuộc và 2 trường khác": at most LINE_FIELDS names, the rest counted.
+  const fieldNames = fields.map((field) =>
+    t(`orgChart.overview.field.${field}`),
+  );
+  const what =
+    fieldNames.length > LINE_FIELDS
+      ? t('orgChart.overview.change.fieldsMore', {
+          names: new Intl.ListFormat(i18n.language, {
+            style: 'short',
+            type: 'unit',
+          }).format(fieldNames.slice(0, LINE_FIELDS)),
+          count: fieldNames.length - LINE_FIELDS,
+        })
+      : new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(
+          fieldNames,
+        );
   let words: string | null = null;
   if (withUnit) {
     if (people && change.action === 'org.memberAdd')

@@ -482,6 +482,9 @@ describe('UnitOverview', () => {
             fields: ['memberTitle'],
           }),
           row('r5', 'org.memberAdd', { peopleCount: 1 }),
+          row('r6', 'org.unitUpdate', {
+            fields: ['title', 'parentId', 'headId', 'deputies'],
+          }),
         ],
       }),
     );
@@ -493,10 +496,12 @@ describe('UnitOverview', () => {
     ).toEqual([
       'Added Son to Sales',
       'Removed Lan, Minh, Hoa and 2 more from Sales',
-      'Changed name, head: Sales2 times',
+      'Changed name and head of unit: Sales2 times',
       'Changed the job title of Quan in Sales',
       // The person is no longer listed: the plain action label stands in.
       'Add members: Sales',
+      // Two fields by name, the rest counted, still one short line.
+      'Changed name, parent unit and 2 other fields: Sales',
     ]);
     // The mark beside a line is its kind, not an avatar of whoever made it.
     expect(recent.querySelector('[data-slot=avatar]')).toBeNull();

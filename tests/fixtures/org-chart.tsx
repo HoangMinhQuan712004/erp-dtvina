@@ -12,6 +12,7 @@ import { initializeTheme } from '../../client/theme/theme-preferences';
 import { themePresets } from '../../client/theme/theme-presets';
 import {
   fixtureIntake,
+  fixtureMembers,
   fixtureOverview,
   fixtureSteps,
   fixtureUnitList,
@@ -19,7 +20,7 @@ import {
 
 // Browser fixture for the whole-tree chart of Tổ chức (.agents/rules/org-chart.md): the real application shell and a
 // signed-in session, plus one test-only route `/fixture/org-chart` that mounts `OrgChart` the way the page shell does.
-// `?data=big` (default) answers `GET /api/org/units` and the overview in the browser with the generated 436-unit tree;
+// `?data=big` (default) answers `GET /api/org/units`, the overview and a unit's members in the browser with the generated 436-unit tree;
 // `?data=real` reads the running server. Nothing is written either way.
 // Open /main/tests/fixtures/org-chart.html?data=big (signed in); it moves itself to the fixture path.
 const params = new URLSearchParams(location.search);
@@ -58,6 +59,17 @@ window.fetch = (input, init) => {
         }),
       );
     }
+    const members = /^org\/units\/([^/]+)\/members$/u.exec(path);
+    if (members?.[1])
+      return Promise.resolve(
+        json(
+          fixtureMembers(
+            decodeURIComponent(members[1]),
+            Number(url.searchParams.get('limit') ?? 50),
+            Number(url.searchParams.get('offset') ?? 0),
+          ),
+        ),
+      );
     const overview = /^org\/units\/([^/]+)\/overview$/u.exec(path);
     if (overview?.[1])
       return Promise.resolve(
