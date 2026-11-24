@@ -9,6 +9,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { FileSpreadsheetIcon } from 'lucide-react';
 import { Outlet } from 'react-router';
 
 import {
@@ -658,6 +659,7 @@ export function DocumentListPage({
                     {
                       key: 'excel',
                       label: t('excel.export.selected'),
+                      icon: FileSpreadsheetIcon,
                       onSelect: (picked) =>
                         excel.start(
                           `excel/types/${encodeURIComponent(type)}/exports`,

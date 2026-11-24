@@ -5,7 +5,13 @@ import type {
   PaginationState,
   Updater,
 } from '@tanstack/react-table';
-import { CheckIcon, PlusIcon } from 'lucide-react';
+import {
+  ArrowRightLeftIcon,
+  CheckIcon,
+  PencilLineIcon,
+  PlusIcon,
+  UserMinusIcon,
+} from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
@@ -176,6 +182,8 @@ export function UnitMembers({
   const [target, setTarget] = useState<{
     readonly id: string;
     readonly title: string;
+    /** The units above it, muted beside its name in the picker. */
+    readonly above?: string;
   } | null>(null);
   const [titleDraft, setTitleDraft] = useState('');
 
@@ -843,32 +851,12 @@ export function UnitMembers({
           bulkActions={
             editable && !subtree
               ? () => [
-                  {
-                    key: 'primary',
-                    label: t('org.membersTab.bulkPrimary'),
-                    onSelect: (selected) =>
-                      void startPrimaries(
-                        selected
-                          .map((row) => row.original)
-                          .filter((row) => row.isMember),
-                      ),
-                  },
-                  {
-                    key: 'title',
-                    label: t('org.members.editTitle'),
-                    onSelect: (selected) => {
-                      setTitleDraft('');
-                      setAsk({
-                        kind: 'titles',
-                        rows: selected
-                          .map((row) => row.original)
-                          .filter((row) => row.isMember),
-                      });
-                    },
-                  },
+                  // Owner's review 2026-11-24 (components.md rule 8): moving, the job title and removal are the
+                  // buttons; making this the primary unit is seldom used and waits under ⋯.
                   {
                     key: 'transfer',
-                    label: t('org.transfer.action'),
+                    label: t('org.membersTab.bulkTransfer'),
+                    icon: ArrowRightLeftIcon,
                     onSelect: (selected) => {
                       setTarget(null);
                       setAsk({
@@ -880,14 +868,41 @@ export function UnitMembers({
                     },
                   },
                   {
+                    key: 'title',
+                    label: t('org.membersTab.bulkTitle'),
+                    icon: PencilLineIcon,
+                    onSelect: (selected) => {
+                      setTitleDraft('');
+                      setAsk({
+                        kind: 'titles',
+                        rows: selected
+                          .map((row) => row.original)
+                          .filter((row) => row.isMember),
+                      });
+                    },
+                  },
+                  {
                     key: 'remove',
-                    label: t('org.membership.leave'),
+                    label: t('org.membersTab.bulkRemove'),
+                    icon: UserMinusIcon,
                     onSelect: (selected) =>
                       editor.askRemove(
                         selected
                           .map((row) => row.original)
                           .filter((row) => row.isMember)
                           .map(membershipOf),
+                      ),
+                  },
+                  {
+                    key: 'primary',
+                    label: t('org.membersTab.bulkPrimary'),
+                    icon: CheckIcon,
+                    menu: true,
+                    onSelect: (selected) =>
+                      void startPrimaries(
+                        selected
+                          .map((row) => row.original)
+                          .filter((row) => row.isMember),
                       ),
                   },
                 ]
@@ -968,7 +983,8 @@ export function UnitMembers({
           }}
         >
           <DialogContent
-            className={cn('sm:max-w-md', PHONE_SHEET, TOUCH_BUTTONS)}
+            // Wide enough for a unit picker of about 360px (components.md rule 1).
+            className={cn('sm:max-w-lg', PHONE_SHEET, TOUCH_BUTTONS)}
           >
             <DialogHeader>
               <DialogTitle>
@@ -990,8 +1006,20 @@ export function UnitMembers({
                 label={t('org.transfer.target')}
                 value={target?.id ?? null}
                 valueLabel={target?.title}
+                valueHint={target?.above}
                 onChange={(id, option) =>
-                  setTarget(id ? { id, title: option?.title ?? id } : null)
+                  setTarget(
+                    id
+                      ? {
+                          id,
+                          title: option?.title ?? id,
+                          above: option?.path
+                            .split(' / ')
+                            .slice(0, -1)
+                            .join(' / '),
+                        }
+                      : null,
+                  )
                 }
                 invalid={target?.id === unit.id}
               />

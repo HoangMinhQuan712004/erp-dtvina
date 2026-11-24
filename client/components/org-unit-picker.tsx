@@ -40,6 +40,8 @@ export interface OrgUnitPickerProps {
   readonly value: string | null;
   /** The chosen unit's path or title, so the trigger reads before any search. */
   readonly valueLabel?: string;
+  /** Muted after `valueLabel` on the same line, cut short first: the units above a chosen unit shown by its title. */
+  readonly valueHint?: string;
   readonly onChange: (id: string | null, option?: OrgUnitOption) => void;
   /** Offers "(Top level)" as the first choice, standing for null: a parent picker. */
   readonly rootLabel?: string;
@@ -72,6 +74,7 @@ export function OrgUnitPicker({
   label,
   value,
   valueLabel,
+  valueHint,
   onChange,
   rootLabel,
   excludeSubtreeOf,
@@ -148,6 +151,9 @@ export function OrgUnitPicker({
       : (valueLabel ?? options.get(value)?.path ?? value);
   const depthOf = (option: OrgUnitOption) =>
     Math.max(0, option.path.split(' / ').length - 1);
+  // The units above, without the unit itself: the muted half of a search result's one line.
+  const parentPathOf = (option: OrgUnitOption) =>
+    option.path.split(' / ').slice(0, -1).join(' / ');
 
   return (
     <div className={cn('flex min-w-0 items-center gap-1', className)}>
@@ -180,16 +186,33 @@ export function OrgUnitPicker({
           }
         >
           <span
-            className={cn(
-              'min-w-0 truncate',
-              value === null && !rootLabel && 'text-muted-foreground',
-            )}
-            title={triggerText}
+            className='flex min-w-0 flex-1 items-baseline gap-2 text-left'
+            title={
+              value !== null && valueHint
+                ? `${valueHint} / ${triggerText}`
+                : triggerText
+            }
           >
-            {triggerText}
+            <span
+              className={cn(
+                'truncate',
+                value !== null && valueHint
+                  ? 'max-w-[65%] shrink-0'
+                  : 'min-w-0',
+                value === null && !rootLabel && 'text-muted-foreground',
+              )}
+            >
+              {triggerText}
+            </span>
+            {value !== null && valueHint ? (
+              <span className='min-w-0 truncate text-xs text-muted-foreground'>
+                {valueHint}
+              </span>
+            ) : null}
           </span>
         </ComboboxTrigger>
-        <ComboboxContent className='min-w-(--anchor-width) sm:min-w-80'>
+        {/* About 352px (components.md, owner's review 2026-11-24, rule 1), never wider than the screen. */}
+        <ComboboxContent className='max-w-[calc(100vw-2rem)] min-w-(--anchor-width) sm:min-w-[22rem]'>
           <ComboboxInput
             aria-label={t('orgUnitPicker.search')}
             placeholder={t('orgUnitPicker.search')}
@@ -212,10 +235,13 @@ export function OrgUnitPicker({
                 );
               const option = options.get(item);
               if (!option) return null;
+              const above = searching ? parentPathOf(option) : '';
+              // One line per unit (rule 1): the name, then in a search the units above it, muted and cut short;
+              // the whole path in the tooltip. The tree without a search shows the levels by indent instead.
               return (
-                <ComboboxItem key={item} value={item}>
+                <ComboboxItem key={item} value={item} title={option.path}>
                   <span
-                    className='flex min-w-0 items-center gap-2'
+                    className='flex w-full min-w-0 items-center gap-2'
                     style={
                       searching
                         ? undefined
@@ -227,14 +253,19 @@ export function OrgUnitPicker({
                       tone={toneOf ? toneOf(item) : unitToneOf(item, parentOf)}
                       size={24}
                     />
-                    <span className='flex min-w-0 flex-col'>
-                      <span className='truncate'>{option.title}</span>
-                      {searching && option.path !== option.title ? (
-                        <span className='truncate text-xs text-muted-foreground'>
-                          {option.path}
-                        </span>
-                      ) : null}
+                    <span
+                      className={cn(
+                        'truncate',
+                        above ? 'max-w-[65%] shrink-0' : 'min-w-0',
+                      )}
+                    >
+                      {option.title}
                     </span>
+                    {above ? (
+                      <span className='min-w-0 flex-1 truncate text-xs text-muted-foreground'>
+                        {above}
+                      </span>
+                    ) : null}
                     {!option.effective ? (
                       <span className='ml-auto shrink-0 text-xs text-muted-foreground'>
                         {t('orgUnitPicker.archived')}

@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef, PaginationState } from '@tanstack/react-table';
-import { UserRoundXIcon } from 'lucide-react';
+import { Building2Icon, UserRoundXIcon } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 
 import { DataTable } from '#components/data-table';
@@ -247,6 +247,7 @@ export function NoUnitView({
                   {
                     key: 'addTo',
                     label: t('org.noUnit.addTo'),
+                    icon: Building2Icon,
                     onSelect: (selected) => {
                       setTarget(null);
                       setAdding(selected.map((row) => row.original));

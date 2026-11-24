@@ -1,11 +1,12 @@
 import type { ListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  EllipsisIcon,
   Settings2Icon,
   XIcon,
+  type LucideIcon,
 } from 'lucide-react';
 import { ListFeedback, ListFeedbackActions } from '#components/list-feedback';
 import { RefreshIndicator } from '#components/loading';
@@ -96,12 +97,19 @@ import {
 } from '#components/ui/table';
 import { cn } from 'cn';
 
-/** One action on the selected rows, in the "Actions" menu that replaces the header row while rows are selected. */
+/**
+ * One action on the selected rows, in the bar that replaces the header row while rows are selected. The first three
+ * not marked `menu` are buttons in the bar, in the order given; the others go under its ⋯.
+ */
 export interface DataTableBulkAction<TData> {
   readonly key: string;
   readonly label: ReactNode;
+  /** The button's icon; a narrow bar shows the icon alone, the label kept as its name and tooltip. */
+  readonly icon?: LucideIcon;
+  /** Kept under ⋯ even when there is room for a button: an action seldom used. */
+  readonly menu?: boolean;
   readonly onSelect: (rows: readonly Row<TData>[]) => void | Promise<void>;
-  /** Placed last, after a line, in red, and asked about before it runs. */
+  /** Asked about before it runs; in red, and last after a line when it sits under ⋯. */
   readonly destructive?: {
     readonly title: ReactNode;
     readonly description?: ReactNode;
@@ -262,10 +270,11 @@ export interface DataTableProps<TData, TValue = unknown> {
    */
   readonly sortableColumns?: readonly string[];
   /**
-   * The actions a person may run on several rows at once. With it the table gets a checkbox column, Shift-click
-   * selects a range on the page, and while rows are selected the header row reads "N selected" with an "Actions" menu
-   * (docs/design/table.md, "Chọn nhiều dòng"). Return only the actions the viewer is allowed; an empty list, or no
-   * prop, means no checkboxes.
+   * The actions a person may run on several rows at once. With it the table gets a checkbox column (each card one
+   * too), Shift-click selects a range on the page, and while rows are selected the header row turns into the bulk
+   * bar: "N selected", the frequent actions as buttons, the rest under ⋯, and Clear; on cards the bar docks at the
+   * bottom of the screen (docs/design/table.md, "Chọn nhiều dòng"). The bar is the one place the count shows. Return
+   * only the actions the viewer is allowed; an empty list, or no prop, means no checkboxes.
    */
   readonly bulkActions?: (
     rows: readonly Row<TData>[],
@@ -275,6 +284,11 @@ export interface DataTableProps<TData, TValue = unknown> {
 export interface DataTableCardParts {
   /** The row's actions cell, or `null` when the table has no visible actions column. */
   readonly actions: ReactNode;
+  /**
+   * The row's selection checkbox, or `null` without bulk actions. A card that does not place it gets it at its
+   * top-left corner, with room kept for it.
+   */
+  readonly select: ReactNode;
 }
 
 /** The id TanStack Table gives a column definition. */
@@ -807,6 +821,11 @@ export function DataTable<TData, TValue = unknown>({
         wide &&
         container.scrollLeft + container.clientWidth <
           container.scrollWidth - 1;
+      // The pinned columns draw their line only while columns pass under them (styles.css, "Pinned cells").
+      if (back) container.dataset.scrollBack = 'true';
+      else delete container.dataset.scrollBack;
+      if (forward) container.dataset.scrollForward = 'true';
+      else delete container.dataset.scrollForward;
       setScrollable((old) =>
         old.back === back && old.forward === forward ? old : { back, forward },
       );
@@ -1167,25 +1186,21 @@ export function DataTable<TData, TValue = unknown>({
                   selected={row.getIsSelected()}
                   render={cards}
                   actionsColumnId={actionsColumnId}
+                  selectionColumnId={selectable ? selectionColumnId : null}
                 />
               ))}
             </ul>
           ) : null}
           {showRows && selectedRows.length ? (
-            // Cards have no header row to turn into the selection bar, so the bar sticks to the bottom of the screen
-            // while cards are selected: count, bulk actions, clear. It sits after the list in the flow, so at the end
-            // of the list it rests below the last card instead of covering it (responsive review 2026-11-21).
-            <div
-              data-slot='data-table-card-selection-bar'
-              className='sticky bottom-0 z-10 mt-2 rounded-lg border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-sm'
-            >
+            <CardSelectionBar phone={phone}>
               <SelectionBar
+                stacked={phone}
                 count={selectedRows.length}
                 actions={actions}
                 rows={selectedRows}
                 onDone={() => table.resetRowSelection()}
               />
-            </div>
+            </CardSelectionBar>
           ) : null}
         </div>
       ) : (
@@ -1403,7 +1418,8 @@ export function DataTable<TData, TValue = unknown>({
           <DataTablePagination
             table={table}
             pageSizeOptions={pageSizeOptions}
-            showSelectedCount={showSelectedCount}
+            // The bulk bar is the one place a selection is counted (owner's review 2026-11-24).
+            showSelectedCount={showSelectedCount && !selectable}
             disabled={loading || !showPagination}
             countPending={!showPagination}
             pageBounds={pageBounds}
@@ -1531,6 +1547,8 @@ const DataTableRow = memo(
 interface DataTableCardProps<TData> extends RowIdentity<TData> {
   readonly render: NonNullable<DataTableProps<TData>['renderCard']>;
   readonly actionsColumnId: string | null;
+  /** The checkbox column, or null for a list without bulk actions. */
+  readonly selectionColumnId: string | null;
 }
 
 /**
@@ -1544,7 +1562,8 @@ const DataTableCard = memo(
   (previous, next) =>
     sameRow(previous, next) &&
     previous.render === next.render &&
-    previous.actionsColumnId === next.actionsColumnId,
+    previous.actionsColumnId === next.actionsColumnId &&
+    previous.selectionColumnId === next.selectionColumnId,
 ) as typeof DataTableCardImpl;
 
 function DataTableCardImpl<TData>({
@@ -1552,13 +1571,14 @@ function DataTableCardImpl<TData>({
   selected,
   render,
   actionsColumnId,
+  selectionColumnId,
 }: DataTableCardProps<TData>): ReactElement {
-  const cell =
-    actionsColumnId === null
+  const cellOf = (id: string | null) =>
+    id === null
       ? undefined
-      : row
-          .getVisibleCells()
-          .find((candidate) => candidate.column.id === actionsColumnId);
+      : row.getVisibleCells().find((candidate) => candidate.column.id === id);
+  const cell = cellOf(actionsColumnId);
+  const selectCell = cellOf(selectionColumnId);
   // Phone tap targets are at least 32px (M8.1), even when the row's cell uses a smaller icon button.
   const actions = cell ? (
     <div
@@ -1568,20 +1588,38 @@ function DataTableCardImpl<TData>({
       {flexRender(cell.column.columnDef.cell, cell.getContext())}
     </div>
   ) : null;
+  // The checkbox of a list with bulk actions; under a finger its hit area is widened by styles.css.
+  const select = selectCell ? (
+    <div data-slot='data-table-card-select' className='flex shrink-0'>
+      {flexRender(selectCell.column.columnDef.cell, selectCell.getContext())}
+    </div>
+  ) : null;
   let placed = actions === null;
+  let selectPlaced = select === null;
   const content = render(row, {
     get actions() {
       placed = true;
       return actions;
+    },
+    get select() {
+      selectPlaced = true;
+      return select;
     },
   });
   return (
     <li
       data-slot='data-table-card'
       data-state={selected ? 'selected' : undefined}
-      className={placed ? undefined : 'relative [&>*:first-child]:pr-14'}
+      className={cn(
+        (!placed || !selectPlaced) && 'relative',
+        !placed && '[&>*:first-child]:pr-14',
+        !selectPlaced && '[&>*:first-child]:pl-11',
+      )}
     >
       {content}
+      {selectPlaced ? null : (
+        <div className='absolute top-3.5 left-3.5'>{select}</div>
+      )}
       {placed ? null : <div className='absolute top-2 right-2'>{actions}</div>}
     </li>
   );
@@ -1805,19 +1843,79 @@ function HeaderCell<TData>({
 }
 
 /**
- * The header row while rows are selected: "N selected", the "Actions" menu of what the viewer may do to them, and a
- * way out (docs/design/table.md, "Chọn nhiều dòng"). A destructive action is last, after a line, and asks first.
+ * The bulk bar on cards: docked at the bottom of the screen while cards are selected, full width on a phone, a floating
+ * bar over the list's column on a tablet showing cards. A spacer as tall as the bar ends the list, so the last card
+ * scrolls up out from under it (owner's review 2026-11-24: "trên điện thoại, thanh hàng loạt thành thanh đáy").
+ */
+function CardSelectionBar({
+  phone,
+  children,
+}: {
+  readonly phone: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
+  const spacerRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  const [column, setColumn] = useState<{ left: number; width: number }>();
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const list = spacerRef.current?.parentElement;
+    if (!bar || !list) return;
+    const measure = () => {
+      setHeight(bar.offsetHeight);
+      const box = list.getBoundingClientRect();
+      setColumn((old) =>
+        old?.left === box.left && old.width === box.width
+          ? old
+          : { left: box.left, width: box.width },
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <>
+      <div ref={spacerRef} aria-hidden='true' style={{ height: height + 8 }} />
+      <div
+        ref={barRef}
+        data-slot='data-table-card-selection-bar'
+        style={phone || !column ? undefined : column}
+        className={cn(
+          'fixed z-40 bg-background text-sm shadow-lg',
+          phone
+            ? 'inset-x-0 bottom-0 border-t px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]'
+            : 'bottom-[max(0.75rem,env(safe-area-inset-bottom))] rounded-lg border px-3 py-2',
+        )}
+      >
+        {children}
+      </div>
+    </>
+  );
+}
+
+/**
+ * The header row while rows are selected (docs/design/table.md, "Chọn nhiều dòng"): "N selected", up to three
+ * frequent actions as buttons, the others under ⋯, and Clear. A narrow bar keeps each button's icon and its label as
+ * the name and tooltip. `stacked` is the bottom bar of cards: the count and Clear on one line, the actions below as
+ * equal cells with the label under the icon. An action marked `destructive` asks before it runs.
  */
 function SelectionBar<TData>({
   count,
   actions,
   rows,
   onDone,
+  stacked = false,
 }: {
   readonly count: number;
   readonly actions: readonly DataTableBulkAction<TData>[];
   readonly rows: readonly Row<TData>[];
   readonly onDone: () => void;
+  readonly stacked?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const [confirm, setConfirm] = useState<DataTableBulkAction<TData>>();
@@ -1832,49 +1930,170 @@ function SelectionBar<TData>({
       setConfirm(undefined);
     }
   };
-  const safe = actions.filter((action) => !action.destructive);
-  const destructive = actions.filter((action) => action.destructive);
-  return (
-    <div className='flex items-center gap-3'>
-      <span className='font-semibold' aria-live='polite'>
-        {t('dataTable.selected', { count })}
-      </span>
-      {actions.length ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<Button variant='outline' size='sm' disabled={busy} />}
-          >
-            {t('dataTable.bulkActions')}
-            <ChevronDownIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align='start' className='w-auto min-w-40'>
-            {safe.map((action) => (
-              <DropdownMenuItem
-                key={action.key}
-                onClick={() => void run(action)}
-              >
-                {action.label}
-              </DropdownMenuItem>
-            ))}
-            {safe.length && destructive.length ? (
-              <DropdownMenuSeparator />
-            ) : null}
-            {destructive.map((action) => (
-              <DropdownMenuItem
-                key={action.key}
-                variant='destructive'
-                onClick={() => setConfirm(action)}
-              >
-                {action.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
-      <Button variant='ghost' size='sm' className='ml-auto' onClick={onDone}>
-        <XIcon />
-        {t('dataTable.clearSelection')}
+  const start = (action: DataTableBulkAction<TData>) => {
+    if (action.destructive) setConfirm(action);
+    else void run(action);
+  };
+  const shown = actions.filter((action) => !action.menu).slice(0, 3);
+  const rest = actions.filter((action) => !shown.includes(action));
+  const safe = rest.filter((action) => !action.destructive);
+  const destructive = rest.filter((action) => action.destructive);
+  const titleOf = (label: ReactNode) =>
+    typeof label === 'string' ? label : undefined;
+  const more = t('dataTable.moreActions');
+  const clear = t('dataTable.clearSelection');
+  const itemIcon = (action: DataTableBulkAction<TData>) =>
+    action.icon ? <action.icon aria-hidden='true' /> : null;
+
+  const buttons = shown.map((action) =>
+    stacked ? (
+      <Button
+        key={action.key}
+        variant={action.destructive ? 'destructive' : 'ghost'}
+        disabled={busy}
+        className='h-auto min-w-0 flex-col gap-1 px-0.5 py-1.5 text-xs font-normal whitespace-normal'
+        onClick={() => start(action)}
+      >
+        {itemIcon(action)}
+        <span className='line-clamp-2 text-center leading-tight'>
+          {action.label}
+        </span>
       </Button>
+    ) : (
+      <Button
+        key={action.key}
+        variant={action.destructive ? 'destructive' : 'outline'}
+        size='sm'
+        disabled={busy}
+        title={titleOf(action.label)}
+        className='shrink-0'
+        onClick={() => start(action)}
+      >
+        {itemIcon(action)}
+        <span className={action.icon ? '@max-xl:sr-only' : undefined}>
+          {action.label}
+        </span>
+      </Button>
+    ),
+  );
+  const menu = rest.length ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          stacked ? (
+            <Button
+              variant='ghost'
+              disabled={busy}
+              className='h-auto min-w-0 flex-col gap-1 px-0.5 py-1.5 text-xs font-normal'
+            />
+          ) : (
+            <Button
+              variant='outline'
+              size='icon-sm'
+              disabled={busy}
+              aria-label={more}
+              title={more}
+            />
+          )
+        }
+      >
+        <EllipsisIcon aria-hidden='true' />
+        {stacked ? <span className='leading-tight'>{more}</span> : null}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align={stacked ? 'end' : 'start'}
+        side={stacked ? 'top' : 'bottom'}
+        className='w-auto min-w-48'
+      >
+        {safe.map((action) => (
+          <DropdownMenuItem key={action.key} onClick={() => start(action)}>
+            {itemIcon(action)}
+            {action.label}
+          </DropdownMenuItem>
+        ))}
+        {safe.length && destructive.length ? <DropdownMenuSeparator /> : null}
+        {destructive.map((action) => (
+          <DropdownMenuItem
+            key={action.key}
+            variant='destructive'
+            onClick={() => setConfirm(action)}
+          >
+            {itemIcon(action)}
+            {action.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : null;
+  const counted = (
+    <span
+      className='shrink-0 font-semibold text-foreground tabular-nums'
+      aria-live='polite'
+    >
+      {t('dataTable.selected', { count })}
+    </span>
+  );
+
+  return (
+    <div
+      data-slot='data-table-bulk-bar'
+      className={cn(
+        'min-w-0',
+        stacked
+          ? 'flex flex-col gap-1.5'
+          : '@container flex items-center gap-2',
+      )}
+    >
+      {stacked ? (
+        <>
+          <div className='flex items-center gap-2'>
+            {counted}
+            <Button
+              variant='ghost'
+              size='sm'
+              className='ml-auto'
+              onClick={onDone}
+            >
+              <XIcon aria-hidden='true' />
+              {clear}
+            </Button>
+          </div>
+          {shown.length || rest.length ? (
+            <div
+              role='toolbar'
+              aria-label={t('dataTable.bulkActions')}
+              className='grid auto-cols-fr grid-flow-col gap-0.5'
+            >
+              {buttons}
+              {menu}
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <>
+          {counted}
+          {shown.length || rest.length ? (
+            <div
+              role='toolbar'
+              aria-label={t('dataTable.bulkActions')}
+              className='flex min-w-0 items-center gap-1.5'
+            >
+              {buttons}
+              {menu}
+            </div>
+          ) : null}
+          <Button
+            variant='ghost'
+            size='sm'
+            className='ml-auto shrink-0'
+            title={clear}
+            onClick={onDone}
+          >
+            <XIcon aria-hidden='true' />
+            <span className='@max-2xl:sr-only'>{clear}</span>
+          </Button>
+        </>
+      )}
       <AlertDialog
         open={confirm !== undefined}
         onOpenChange={(open) => {

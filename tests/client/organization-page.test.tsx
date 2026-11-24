@@ -945,10 +945,8 @@ it('lists the people in no unit from the tree foot and puts the selected ones in
   const table = await screen.findByRole('table');
   await within(table).findByText('Em');
   await user.click(within(table).getAllByRole('checkbox')[1]!);
-  await user.click(screen.getByRole('button', { name: /^Actions/ }));
-  await user.click(
-    await screen.findByRole('menuitem', { name: 'Add to a unit...' }),
-  );
+  // The only bulk action is a button in the bar, not a menu item.
+  await user.click(screen.getByRole('button', { name: 'Add to a unit...' }));
   const dialog = await screen.findByRole('dialog', {
     name: 'Add 1 person to a unit',
   });

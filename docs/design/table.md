@@ -185,8 +185,13 @@ Theo ERPNext, áp cho mọi bảng có thao tác hàng loạt:
 
 - Ô chọn ở đầu dòng; Shift + bấm chọn cả đoạn.
 - Ô ở hàng tiêu đề chọn hoặc bỏ cả trang, và hiện dấu "–" khi chỉ chọn một phần.
-- Khi có dòng được chọn, hàng tiêu đề đổi thành "N mục đã chọn". Nút chính của trang đổi thành menu "Thao tác" chứa
-  các thao tác hàng loạt mà người xem có quyền làm. Xoá nằm cuối, sau đường kẻ, chữ đỏ, có hỏi lại trước khi xoá.
+- Khi có dòng được chọn, hàng tiêu đề đổi thành thanh hàng loạt: "Đã chọn N mục", rồi tối đa ba thao tác hay dùng
+  hiện thẳng thành nút có biểu tượng, các thao tác ít dùng nằm trong ⋯ ("Thao tác khác"), cuối thanh là "Bỏ chọn".
+  Thanh hẹp thì nút chỉ còn biểu tượng, nhãn thành tên và tooltip. Thao tác nguy hiểm hỏi lại trước khi chạy; trong ⋯
+  nó nằm cuối, sau đường kẻ, chữ đỏ. Chỉ thanh này đếm số đã chọn, chân bảng không nhắc lại. Các dòng đã chọn liền
+  nhau thành một khối nền (chủ dự án duyệt lại 2026-11-24, thay cho menu "Thao tác" lấy theo ERPNext).
+- Trên điện thoại mỗi thẻ có ô chọn riêng, và thanh hàng loạt dính ở đáy màn hình: dòng trên là số đã chọn và "Bỏ
+  chọn", dòng dưới là các thao tác chia đều, biểu tượng trên nhãn.
 - Bảng con trong form hiện các nút Xoá / Sửa / Nhân bản N dòng ngay dưới bảng.
 - Bảng nào không có thao tác hàng loạt thì không có ô chọn.
 

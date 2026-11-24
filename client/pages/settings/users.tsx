@@ -44,7 +44,19 @@ import {
   type ReactElement,
 } from 'react';
 import { Link, Outlet, useLocation, useResolvedPath } from 'react-router';
-import { Mail, MailPlus, UserPlus, Users } from 'lucide-react';
+import {
+  Building2,
+  LogOut,
+  Mail,
+  MailPlus,
+  ShieldMinus,
+  ShieldPlus,
+  Trash2,
+  UserCheck,
+  UserPlus,
+  Users,
+  UserX,
+} from 'lucide-react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { EmptyState } from '#components/empty-state';
@@ -513,6 +525,7 @@ export default function UsersPage(): ReactElement {
             {
               key: 'unit',
               label: t('userAdmin.bulk.unit'),
+              icon: Building2,
               onSelect: (selected: readonly Row<ErpUser>[]) =>
                 open({ kind: 'unit', people: people(selected) }),
             },
@@ -523,12 +536,14 @@ export default function UsersPage(): ReactElement {
             {
               key: 'roleAdd',
               label: t('userAdmin.bulk.roleAdd'),
+              icon: ShieldPlus,
               onSelect: (selected: readonly Row<ErpUser>[]) =>
                 open({ kind: 'role', mode: 'add', people: people(selected) }),
             },
             {
               key: 'roleRemove',
               label: t('userAdmin.bulk.roleRemove'),
+              icon: ShieldMinus,
               onSelect: (selected: readonly Row<ErpUser>[]) =>
                 open({
                   kind: 'role',
@@ -543,6 +558,7 @@ export default function UsersPage(): ReactElement {
             {
               key: 'enable',
               label: t('userAdmin.bulk.enable'),
+              icon: UserCheck,
               onSelect: (selected: readonly Row<ErpUser>[]) =>
                 bulk(
                   'enable',
@@ -556,6 +572,7 @@ export default function UsersPage(): ReactElement {
             {
               key: 'delete',
               label: t('userAdmin.bulk.delete'),
+              icon: Trash2,
               onSelect: (selected: readonly Row<ErpUser>[]) =>
                 open({ kind: 'delete', people: people(selected) }),
             },
@@ -566,6 +583,7 @@ export default function UsersPage(): ReactElement {
             {
               key: 'revokeSessions',
               label: t('settings.revokeSessions'),
+              icon: LogOut,
               onSelect: (selected: readonly Row<ErpUser>[]) =>
                 bulk('revokeSessions', selected),
               destructive: {
@@ -585,6 +603,7 @@ export default function UsersPage(): ReactElement {
             {
               key: 'disable',
               label: t('userAdmin.bulk.disable'),
+              icon: UserX,
               onSelect: (selected: readonly Row<ErpUser>[]) =>
                 bulk(
                   'disable',

@@ -323,15 +323,15 @@ describe('UnitChildren', () => {
     const boxes = () => screen.getAllByRole('checkbox', { name: 'Select row' });
     await user.click(boxes()[0] as HTMLElement);
     await user.click(boxes()[2] as HTMLElement);
-    await user.click(screen.getByRole('button', { name: 'Actions' }));
-    const menu = await screen.findByRole('menu');
+    // Two bulk actions: both are buttons in the bar.
+    const bar = screen.getByRole('toolbar', { name: 'Actions' });
     expect(
-      within(menu)
-        .getAllByRole('menuitem')
+      within(bar)
+        .getAllByRole('button')
         .map((item) => item.textContent),
     ).toEqual(['Move 2 units under…', 'Archive 2 units…']);
     await user.click(
-      within(menu).getByRole('menuitem', { name: 'Move 2 units under…' }),
+      within(bar).getByRole('button', { name: 'Move 2 units under…' }),
     );
     expect(handlers.onMove).toHaveBeenCalledWith(['north', 'south']);
 

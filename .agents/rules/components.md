@@ -86,10 +86,12 @@ wrap a list in a card.
   settings", the gear at the end of the header row, which is also the only place to hide or pin a column. A pinned
   column keeps its place and sticks once horizontal scrolling reaches it. Name a column whose header is not plain
   text with `meta: { label }` for that dialog.
-- `bulkActions` turns on row checkboxes (Shift-click selects a range on the page), and while rows are selected the
-  header row reads "N selected" with the "Actions" menu; return only the actions the viewer may run, destructive ones
-  with `destructive` so they come last and ask first. A table without bulk actions has no checkboxes. A new page or a
-  new query clears the selection.
+- `bulkActions` turns on row checkboxes (Shift-click selects a range on the page; each phone card gets one too), and
+  while rows are selected the header row becomes the bulk bar: "N selected", the first three actions not marked
+  `menu` as buttons with their `icon`, the others under ⋯, and Clear (rule 8 of the owner's review below). Order the
+  actions most frequent first; return only the actions the viewer may run; `destructive` ones ask first, and under ⋯
+  come last after a line. The bar is the one place the count shows: the footer's "n of m selected" is off for a table
+  with bulk actions. A table without bulk actions has no checkboxes. A new page or a new query clears the selection.
 - Do not mount a dnd-kit `DndContext` around a table: it adds a live region (`role=status`) to every list and breaks
   the list's own loading announcements. The dialog uses dnd-kit only while it is open.
 - Phones keep the cards; none of the column interactions apply there.
@@ -231,8 +233,9 @@ circles only avatars and dots.
   a page. A mouse keeps desktop sizes.
 - `DataTable` on a screen narrower than its columns marks its container `data-scroll-x="true"`, keeps its bar visible
   (`scroll-shown`) and shows two "earlier / more columns" buttons above the table. In card mode a selection shows a
-  bar stuck to the bottom of the screen (count, bulk actions, clear) after the last card. The sortable-column arrow
-  always shows under touch, and the search's `/` hint only for a mouse.
+  bar docked at the bottom of the screen (fixed, full width on a phone, a floating bar over the list's column on a
+  tablet showing cards; a spacer as tall ends the list). On a phone its actions are equal cells, icon above label.
+  The sortable-column arrow always shows under touch, and the search's `/` hint only for a mouse.
 - `DataTable` re-measures column widths when the table's own width changes, and when the measured columns are wider
   than the table it caps the widest columns without a saved width (never below 96px, `fitColumns`) so a desktop
   table wraps or truncates instead of scrolling; `ToneChipList` wraps. Only widths a person dragged, or more columns
@@ -292,7 +295,11 @@ short names.
    `w-[min(22rem,calc(100vw-2rem))]` on `ComboboxContent`, units indented by depth in tree order, the search
    (`matchesSearch` over the path, so a parent's name finds its sub-units) shows the parent path after the name, each
    option has `title` and `aria-label` set to its path, and `ComboboxEmpty` holds an icon and a sentence. Any other
-   picker of things with a path copies that shape; `OrgUnitPicker` already follows it.
+   picker of things with a path copies that shape.
+   `OrgUnitPicker` (`#components/org-unit-picker`, every other unit picker) follows it too: its popover is at least
+   352px (`sm:min-w-[22rem]`), a search result is one line (name, then the units above it muted) with the full path as
+   `title`, and its `valueHint` prop shows a chosen unit's parent path muted beside its title in the trigger; give
+   `valueHint` the parent path when `valueLabel` is a bare title (Tổ chức's "Chuyển").
 2. **One operation is one history row.** Rows that one actor wrote in one action (a bulk assignment) show as one row,
    such as "Super Admin thêm 42 người vào vai trò", which expands to the names. Inside a record's own history, drop the
    words that repeat that record. A history's header sticks. "Tải thêm" is never a small button off to the left.
@@ -346,6 +353,12 @@ short names.
    with one count and a clear button. A selected row has one continuous background, checkbox cell included, and the
    count is not repeated in the footer. Fix this in the shared component (`DataTable`, `#components/list-detail`) so
    every list gets it.
+   Done in `DataTable`'s bulk bar: the first three `DataTableBulkAction`s not marked `menu: true` are buttons (give
+   each an `icon`; a narrow bar shows the icon with the label as name and tooltip), the rest go under ⋯ ("Thao tác
+   khác"); the footer drops its count whenever `bulkActions` is set; adjacent selected rows lose their inner corners
+   and rule, and pinned columns draw their edge only while the table is scrolled under them. On a phone each card gets
+   a checkbox (`DataTableCardParts.select`, placed top-left when the card does not place it) and the bar docks at the
+   bottom of the screen. A new page only orders its actions and marks the seldom ones `menu`.
 9. **Choice dialogs stay short.** Show modes as a compact grid of small option tiles (an icon and a one-line
    description, with details only for the chosen mode). A dependent option ("Kiểu chia") appears only when it applies.
    The body scrolls between a fixed header and footer, and the content the dialog exists for (its "Người nhận" list)

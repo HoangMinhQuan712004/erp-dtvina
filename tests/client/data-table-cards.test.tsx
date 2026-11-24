@@ -601,6 +601,52 @@ describe('DataTable card actions', () => {
     },
   ];
 
+  it('gives each card a checkbox with bulk actions and docks the bulk bar at the bottom of a phone', async () => {
+    stubViewport(true);
+    const user = userEvent.setup();
+    const archive = vi.fn();
+    await renderWithApp(
+      <DataTable
+        tableId={null}
+        columns={columns}
+        data={rows}
+        getRowId={(row) => row.id}
+        bulkActions={() => [
+          { key: 'archive', label: 'Archive', onSelect: archive },
+          { key: 'tag', label: 'Tag', menu: true, onSelect: archive },
+        ]}
+        renderCard={(row) => <article aria-label={row.original.id} />}
+      />,
+      { namespace, namespaces },
+    );
+    const cards = screen.getAllByRole('listitem');
+    await user.click(
+      within(cards[0]!).getByRole('checkbox', { name: 'Select row' }),
+    );
+    await user.click(
+      within(cards[2]!).getByRole('checkbox', { name: 'Select row' }),
+    );
+    expect(cards[0]).toHaveAttribute('data-state', 'selected');
+    const bar = document.querySelector(
+      '[data-slot="data-table-card-selection-bar"]',
+    );
+    expect(bar).toHaveClass('fixed', 'bottom-0');
+    expect(within(bar as HTMLElement).getByText('2 selected')).toBeVisible();
+    // The bar is the one place the count shows.
+    expect(screen.queryByText(/of 12 row/u)).toBeNull();
+    const tools = within(bar as HTMLElement).getByRole('toolbar', {
+      name: 'Actions',
+    });
+    expect(
+      within(tools)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Archive', 'More actions']);
+    await user.click(within(tools).getByRole('button', { name: 'Archive' }));
+    expect(archive.mock.calls[0]![0]).toHaveLength(2);
+    await waitFor(() => expect(screen.queryByText('2 selected')).toBeNull());
+  });
+
   it('adds the row menu to a card that does not place it', async () => {
     stubViewport(true);
     await renderWithApp(

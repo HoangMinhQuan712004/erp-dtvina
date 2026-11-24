@@ -1039,10 +1039,40 @@ label:has(> .sr-only:focus-visible),
   border-start-end-radius: 8px;
   border-end-end-radius: 8px;
 }
+/* Selected rows next to each other read as one block (owner's review 2026-11-24, components.md rule 8): no rounded
+   corners and no rule between them, the rule drawn in the rows' own colour since a collapsed border keeps its width. */
+[data-slot='table-body']
+  [data-slot='table-row'][data-state='selected']
+  + [data-slot='table-row'][data-state='selected']
+  > [data-slot='table-cell'] {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+[data-slot='table-body']
+  [data-slot='table-row'][data-state='selected']:has(
+    + [data-slot='table-row'][data-state='selected']
+  ) {
+  border-bottom-color: var(--row-surface);
+}
+[data-slot='table-body']
+  [data-slot='table-row'][data-state='selected']:has(
+    + [data-slot='table-row'][data-state='selected']
+  )
+  > [data-slot='table-cell'] {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+/* A selected card takes the selected row's ground and a primary edge all round. */
+[data-slot='data-table-card'][data-state='selected'] > :first-child {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  background: color-mix(in srgb, var(--primary) 6%, var(--card));
+}
 
 /* Pinned cells stick while the table scrolls sideways, on the ground of their row: the checkbox and the columns
    pinned in "Column settings" on the left, the row actions and the gear above them on the right. The last left one
-   and the right one draw a thin line where the scrolling columns pass under them. */
+   and the right one draw a thin line where the scrolling columns pass under them, only while some do: `DataTable`
+   marks its container `data-scroll-back` / `data-scroll-forward`. A table that fits draws none, so a selected row
+   stays one block (owner's review 2026-11-24). */
 [data-slot='data-table'] {
   --table-surface: var(--background);
 }
@@ -1069,10 +1099,14 @@ label:has(> .sr-only:focus-visible),
 [data-slot='data-table'] [data-pinned='end'] {
   right: 0;
 }
-[data-slot='data-table'] [data-pinned='start-edge'] {
+[data-slot='data-table']
+  [data-slot='table-container'][data-scroll-back]
+  [data-pinned='start-edge'] {
   box-shadow: inset -1px 0 0 var(--border);
 }
-[data-slot='data-table'] [data-pinned='end'] {
+[data-slot='data-table']
+  [data-slot='table-container'][data-scroll-forward]
+  [data-pinned='end'] {
   box-shadow: inset 1px 0 0 var(--border);
 }
 [data-slot='data-table'] [data-slot='table-head'][data-movable] {

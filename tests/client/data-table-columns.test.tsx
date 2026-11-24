@@ -228,12 +228,13 @@ describe('DataTable selection', () => {
         getRowId={(row) => row.id}
         paginationState={page}
         onPaginationChange={setPage}
-        showSelectedCount={false}
         bulkActions={() => [
           { key: 'archive', label: 'Archive', onSelect: onArchive },
+          { key: 'tag', label: 'Tag', menu: true, onSelect: onArchive },
           {
             key: 'delete',
             label: 'Delete',
+            menu: true,
             onSelect: onArchive,
             destructive: {
               title: 'Delete the selected rows?',
@@ -264,18 +265,22 @@ describe('DataTable selection', () => {
       'true',
       'false',
     ]);
-    // The header row now reads the count, with the actions the viewer may run.
+    // The header row now reads the count, the only place it shows: the footer does not repeat it.
     expect(screen.getByText('4 selected')).toBeVisible();
+    expect(screen.queryByText(/of 5 row/)).toBeNull();
     expect(
       screen.getByRole('checkbox', { name: 'Select all on this page' }),
     ).toHaveAttribute('data-indeterminate');
-    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    // A frequent action is a button; one marked `menu` waits under ⋯, the destructive one last.
+    const bar = screen.getByRole('toolbar', { name: 'Actions' });
+    expect(within(bar).getByRole('button', { name: 'Archive' })).toBeVisible();
+    await user.click(within(bar).getByRole('button', { name: 'More actions' }));
     const menu = await screen.findByRole('menu');
     expect(
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Archive', 'Delete']);
+    ).toEqual(['Tag', 'Delete']);
     // The destructive one asks first.
     await user.click(within(menu).getByRole('menuitem', { name: 'Delete' }));
     const confirm = await screen.findByRole('alertdialog');

@@ -1,6 +1,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef, SortingState } from '@tanstack/react-table';
-import { Building2Icon, PlusIcon } from 'lucide-react';
+import {
+  ArchiveIcon,
+  Building2Icon,
+  FolderInputIcon,
+  PlusIcon,
+} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -348,12 +353,14 @@ export function UnitChildren({
           {
             key: 'move',
             label: t('orgChart.children.moveMany', { count: ids.length }),
+            icon: FolderInputIcon,
             onSelect: () => onMove(ids),
           },
         ];
         if (active.length)
           list.push({
             key: 'archive',
+            icon: ArchiveIcon,
             label: t('orgChart.children.archiveMany', {
               count: active.length,
             }),
