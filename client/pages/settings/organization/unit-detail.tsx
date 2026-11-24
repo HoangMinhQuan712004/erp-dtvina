@@ -112,11 +112,12 @@ export function UnitDetail({
   ) : undefined;
 
   const description = (
-    <span className='inline-flex min-w-0 items-center gap-2'>
+    // The path wraps rather than being cut (components.md, "Responsive check"): three levels fit on a phone in two lines.
+    <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5'>
       <code className='shrink-0 font-mono text-xs'>{unit.id}</code>
       <nav
         aria-label={t('org.detail.path')}
-        className='flex min-w-0 items-center gap-0.5 truncate'
+        className='flex min-w-0 flex-wrap items-center gap-0.5'
       >
         {ancestors.length ? (
           ancestors.map((id, index) => (
@@ -126,7 +127,7 @@ export function UnitDetail({
               ) : null}
               <button
                 type='button'
-                className='max-w-48 truncate underline-offset-4 hover:text-foreground hover:underline'
+                className='text-left break-words underline-offset-4 hover:text-foreground hover:underline'
                 onClick={() => onSelect(id)}
               >
                 {tree.byId.get(id)?.title ?? id}

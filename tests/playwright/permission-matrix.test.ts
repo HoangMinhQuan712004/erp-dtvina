@@ -76,6 +76,32 @@ const cutHeaders = (page: Page) =>
       .map((cell) => (cell as unknown as { textContent: string }).textContent),
   );
 
+/** The record header's name and description cut with "…" or wider than their box (Responsive check: they wrap). */
+const cutHeader = (page: Page) =>
+  page
+    .locator(
+      '[data-slot="detail-header"] [data-slot="detail-description"], [data-slot="detail-header"] h2',
+    )
+    .evaluateAll((elements) =>
+      elements
+        .filter((element) => {
+          const box = element as unknown as {
+            scrollWidth: number;
+            clientWidth: number;
+          };
+          const style = getComputedStyle(element as unknown as Element);
+          return (
+            style.textOverflow === 'ellipsis' ||
+            style.webkitLineClamp !== 'none' ||
+            box.scrollWidth > box.clientWidth + 1
+          );
+        })
+        .map(
+          (element) =>
+            (element as unknown as { textContent: string }).textContent,
+        ),
+    );
+
 async function gotoPermissions(page: Page) {
   await page.goto(`${applicationUrl}/settings/permissions`);
   await expect(tab(page)).toBeVisible({ timeout: 30_000 });
@@ -86,6 +112,7 @@ for (const width of [1440, 1024, 768, 390]) {
     const { context, page } = await open(browser, width);
     try {
       await gotoPermissions(page);
+      expect(await cutHeader(page)).toEqual([]);
       // A device that never chose: Tổng quan.
       await page.evaluate(() =>
         window.localStorage.removeItem('erp2.roles.permissionLayout'),
@@ -124,6 +151,7 @@ for (const width of [1440, 1024, 768, 390]) {
             expect(box!.height).toBeGreaterThanOrEqual(40);
           }
           expect(await cutHeaders(page)).toEqual([]);
+          expect(await cutHeader(page)).toEqual([]);
           expect(await fitsTheViewport(page)).toBe(true);
           if (screenshots)
             await page.screenshot({
@@ -137,11 +165,30 @@ for (const width of [1440, 1024, 768, 390]) {
           });
         await page.getByRole('button', { name: OVERVIEW }).click();
       }
+      const editOverview = page.getByRole('button', { name: EDIT });
+      if (width < 768 && (await editOverview.isEnabled())) {
+        // A phone edits on Tổng quan; the header keeps its whole description there too.
+        await editOverview.click();
+        expect(await cutHeader(page)).toEqual([]);
+        expect(await fitsTheViewport(page)).toBe(true);
+        if (screenshots)
+          await page.screenshot({
+            path: `${screenshots}/matrix-overview-edit-${width}.png`,
+          });
+        await page.getByRole('button', { name: EXIT }).click();
+      }
       expect(await fitsTheViewport(page)).toBe(true);
       if (screenshots)
         await page.screenshot({
           path: `${screenshots}/matrix-overview-${width}.png`,
         });
+      // Theo module has the same kind of head: the module's name and subtitle wrap there too.
+      await page.goto(`${applicationUrl}/settings/permissions?tab=byModule`);
+      await expect(
+        page.locator('[data-slot="detail-header"] h2').first(),
+      ).toBeVisible({ timeout: 30_000 });
+      expect(await cutHeader(page)).toEqual([]);
+      expect(await fitsTheViewport(page)).toBe(true);
     } finally {
       await context.close();
     }

@@ -357,7 +357,11 @@ function ModuleRoles({
 
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
-      <header className='flex shrink-0 items-start gap-2 border-b px-3 py-3 md:px-5 md:py-4'>
+      {/* The module's name and its subtitle wrap, never cut with "…" (components.md, "Responsive check"). */}
+      <header
+        data-slot='detail-header'
+        className='flex shrink-0 items-start gap-2 border-b px-3 py-3 md:px-5 md:py-4'
+      >
         <Button
           variant='ghost'
           size='icon-sm'
@@ -376,8 +380,8 @@ function ModuleRoles({
             onPick={(key) => safeGo({ module: key }, true)}
           />
           <p
-            className='truncate text-sm text-muted-foreground'
-            title={subtitle}
+            data-slot='detail-description'
+            className='text-sm break-words text-muted-foreground'
           >
             {subtitle}
           </p>
@@ -955,9 +959,9 @@ function ModulePicker({
             aria-label={t('permissionMatrix.byModule.pick', {
               module: module.title,
             })}
-            className='h-auto max-w-full min-w-0 justify-start gap-2 self-start py-1 pr-2 pl-1.5 text-left pointer-coarse:min-h-10'
+            className='h-auto max-w-full min-w-0 justify-start gap-2 self-start py-1 pr-2 pl-1.5 text-left whitespace-normal pointer-coarse:min-h-10'
           >
-            <h2 className='min-w-0 truncate text-base font-semibold'>
+            <h2 className='min-w-0 text-base font-semibold break-words'>
               {module.title}
             </h2>
             <ChevronDown className='shrink-0 text-muted-foreground' />

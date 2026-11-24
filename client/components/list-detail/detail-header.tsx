@@ -9,8 +9,8 @@ import { useListDetail } from './layout.js';
 
 /**
  * The head of a record in the detail pane (mục 4, `DetailHeader`): a 32px identity tile, the name (16px, bold), a
- * state label if any, one line of description cut with "…" (the whole text in its tooltip), the record's ⋯ menu, and
- * the tabs under it. It never scrolls. When the list is not beside it (one pane, or a detail that hides the list) the
+ * state label if any, the description, the record's ⋯ menu, and the tabs under it. The name and the description wrap,
+ * never cut with "…" (components.md, "Responsive check"), so a phone shows a long description on two lines. It never scrolls. When the list is not beside it (one pane, or a detail that hides the list) the
  * name becomes a switcher that opens the list. Codes and technical details belong in "Sửa thông tin", not here.
  */
 export function DetailHeader({
@@ -44,7 +44,10 @@ export function DetailHeader({
 }): ReactElement {
   const { listInline, openList } = useListDetail();
   return (
-    <header className='shrink-0 border-b px-3 pt-3 md:px-5 md:pt-4'>
+    <header
+      data-slot='detail-header'
+      className='shrink-0 border-b px-3 pt-3 md:px-5 md:pt-4'
+    >
       <div className='flex min-w-0 items-start gap-2 md:gap-3'>
         {back ? (
           <Button
@@ -70,13 +73,13 @@ export function DetailHeader({
             ) : (
               <Button
                 variant='outline'
-                className='h-auto max-w-full min-w-0 justify-start gap-2 py-1 pr-2 pl-1.5 text-left'
+                className='h-auto max-w-full min-w-0 justify-start gap-2 py-1 pr-2 pl-1.5 text-left whitespace-normal'
                 aria-label={`${switchLabel}: ${title}`}
                 aria-haspopup='dialog'
                 onClick={openList}
               >
                 {tile}
-                <h2 className='min-w-0 truncate text-base font-semibold'>
+                <h2 className='min-w-0 text-base font-semibold break-words'>
                   {title}
                 </h2>
                 <ChevronDown className='shrink-0 text-muted-foreground' />
@@ -87,8 +90,8 @@ export function DetailHeader({
           {description ? (
             // A div, not a p: a description may hold block content (a unit's path is a <nav>), which a p cannot contain.
             <div
-              className='truncate text-sm text-muted-foreground'
-              title={typeof description === 'string' ? description : undefined}
+              data-slot='detail-description'
+              className='min-w-0 text-sm break-words text-muted-foreground'
             >
               {description}
             </div>

@@ -429,7 +429,7 @@ function Profile({
               }
               description={
                 enriched?.primaryUnit || enriched?.jobTitle ? (
-                  <span className='inline-flex items-center gap-1.5'>
+                  <span className='flex flex-wrap items-center gap-1.5'>
                     {enriched.primaryUnit ? (
                       <>
                         <UnitChip

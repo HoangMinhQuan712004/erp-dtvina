@@ -171,7 +171,7 @@ Owner's changes of 2026-11-21 (docs/design/table.md items 1, 2 and 4):
 user: System settings → Vai trò). `ListDetail` puts the list in a 240px aside from 1024px (272px from 1280px) and in a
 sheet below that (from the left on tablets, from the bottom on phones); `listHidden` gives the detail the whole width.
 `ListPane`/`ListRow` (one 40px line: 24px tile, name, one figure with its meaning in a tooltip; ↑↓ move between rows),
-`DetailHeader` (sticky; when the list is not beside it the title becomes the outline button that opens the list),
+`DetailHeader` (sticky; when the list is not beside it the title becomes the outline button that opens the list; the name and the description wrap, never cut with "…", checked by `cutHeader` in `tests/playwright/permission-matrix.test.ts`),
 `DetailTabs` (at most five tabs), `TabToolbar` (the search shrinks before the end button wraps; on a phone search and end share a line), `TabBody`, `SaveBar`, `SegmentedFilter` (shadcn `toggle-group`, one button per value with
 its count; joined from 768px, separate buttons that wrap on a phone), `InfoTip`, `EmptyLine`, the skeletons and `DetailDrawer`. "/" focuses the search of the detail pane first,
 then the list's, so every search box inside uses `shortcut={false}`. Optional parts, all off by default so Vai trò and

@@ -240,6 +240,24 @@ describe('list and detail pattern', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('never cuts the name or the description of the header with "…" (Responsive check): both wrap', async () => {
+    screenWidth(390);
+    await renderWithApp(<Workspace />, { namespace, namespaces });
+    const description = screen.getByText('What the role does');
+    const switcher = screen.getByRole('button', {
+      name: 'Pick another role: Kế toán trưởng',
+    });
+    for (const element of [
+      description,
+      within(switcher).getByRole('heading', { name: 'Kế toán trưởng' }),
+    ])
+      expect(element.className).not.toMatch(
+        /\b(truncate|line-clamp-\d|text-ellipsis|whitespace-nowrap)\b/u,
+      );
+    expect(description).toHaveClass('break-words');
+    expect(switcher.className).toMatch(/\bwhitespace-normal\b/u);
+  });
+
   it('a wide screen hides the list when asked (the permission grid) and keeps the switcher', async () => {
     screenWidth(1440);
     await renderWithApp(<Workspace listHidden />, { namespace, namespaces });
