@@ -118,64 +118,63 @@ export function AccountTab({
   const refusal = refusalKey(error);
   return (
     <div className='grid gap-6 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]'>
-      <form
-        ref={formRef}
-        noValidate
-        className='flex flex-col gap-4'
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        {fields.map((field) => {
-          const message = fieldError(field.key);
-          return (
-            <div key={field.key} className='flex flex-col gap-2'>
-              <Label htmlFor={`${id}-${field.key}`}>
-                {field.label}
-                {field.key === 'username' ? '' : ' *'}
-              </Label>
-              <Input
-                id={`${id}-${field.key}`}
-                name={field.key}
-                type={field.type}
-                autoComplete='off'
-                value={draft[field.key]}
-                readOnly={!canUpdate}
-                disabled={busy}
-                aria-invalid={Boolean(message) || undefined}
-                aria-describedby={
-                  message ? `${id}-${field.key}-error` : undefined
-                }
-                onChange={(event) => {
-                  setDraft((old) => ({
-                    ...old,
-                    [field.key]: event.target.value,
-                  }));
-                  setRetyped((old) => new Set(old).add(field.key));
-                }}
-              />
-              {message ? (
-                <p
-                  id={`${id}-${field.key}-error`}
-                  className='text-xs text-destructive'
-                >
-                  {message}
-                </p>
-              ) : null}
-            </div>
-          );
-        })}
-        {error && !known ? (
-          refusal ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {t(refusal)}
-            </p>
-          ) : (
-            <SettingsError error={error} inline />
-          )
-        ) : null}
-        {canUpdate ? (
+      {canUpdate ? (
+        <form
+          ref={formRef}
+          noValidate
+          className='flex flex-col gap-4'
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          {fields.map((field) => {
+            const message = fieldError(field.key);
+            return (
+              <div key={field.key} className='flex flex-col gap-2'>
+                <Label htmlFor={`${id}-${field.key}`}>
+                  {field.label}
+                  {field.key === 'username' ? '' : ' *'}
+                </Label>
+                <Input
+                  id={`${id}-${field.key}`}
+                  name={field.key}
+                  type={field.type}
+                  autoComplete='off'
+                  value={draft[field.key]}
+                  disabled={busy}
+                  aria-invalid={Boolean(message) || undefined}
+                  aria-describedby={
+                    message ? `${id}-${field.key}-error` : undefined
+                  }
+                  onChange={(event) => {
+                    setDraft((old) => ({
+                      ...old,
+                      [field.key]: event.target.value,
+                    }));
+                    setRetyped((old) => new Set(old).add(field.key));
+                  }}
+                />
+                {message ? (
+                  <p
+                    id={`${id}-${field.key}-error`}
+                    className='text-xs text-destructive'
+                  >
+                    {message}
+                  </p>
+                ) : null}
+              </div>
+            );
+          })}
+          {error && !known ? (
+            refusal ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {t(refusal)}
+              </p>
+            ) : (
+              <SettingsError error={error} inline />
+            )
+          ) : null}
           <div className='flex gap-2'>
             <PendingButton type='submit' busy={busy} disabled={!dirty}>
               {t('settings.save')}
@@ -195,12 +194,30 @@ export function AccountTab({
               </Button>
             ) : null}
           </div>
-        ) : (
+        </form>
+      ) : (
+        // Without the update permission the fields are values to read, never inputs (owner's review of 2026-11-24,
+        // components.md item 12): label over value, as the facts beside them.
+        <div className='flex flex-col gap-4'>
+          <dl className='flex flex-col gap-3 text-sm'>
+            {fields.map((field) => (
+              <div key={field.key} className='flex min-w-0 flex-col gap-1'>
+                <dt className='text-xs text-muted-foreground'>{field.label}</dt>
+                <dd className='break-words'>
+                  {draft[field.key] || (
+                    <span className='text-muted-foreground'>
+                      {t('userAdmin.account.notSet')}
+                    </span>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
           <p className='text-sm text-muted-foreground'>
             {t('userAdmin.form.readOnly')}
           </p>
-        )}
-      </form>
+        </div>
+      )}
       <div className='flex flex-col gap-4'>
         <AccountStatus user={user} />
         <dl className='grid content-start gap-3 text-sm sm:grid-cols-2'>

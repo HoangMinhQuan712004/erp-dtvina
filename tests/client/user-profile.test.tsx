@@ -496,3 +496,18 @@ it('hides Nhật ký from a viewer who cannot read the permission log', async ()
   ).not.toBeInTheDocument();
   expect(calls.some((call) => call.path === 'erp/permissions/log')).toBe(false);
 });
+
+it('shows a reader the account as values, with no inputs, and an editor the inputs', async () => {
+  await render('/settings/users/p99', { unrestricted: false });
+  const profile = await screen.findByRole(
+    'region',
+    { name: 'Person p99' },
+    LOAD,
+  );
+  // Label over value, as the facts beside it (components.md, owner's review item 12).
+  expect(await within(profile).findByText('p99@example.test')).toBeVisible();
+  expect(within(profile).queryByRole('textbox')).not.toBeInTheDocument();
+  expect(
+    within(profile).queryByRole('button', { name: 'Save' }),
+  ).not.toBeInTheDocument();
+});

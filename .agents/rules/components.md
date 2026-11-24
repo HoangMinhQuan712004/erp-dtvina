@@ -481,6 +481,12 @@ bg-popover shadow-md`) inset by the toolbar's margin (`mx-3 md:mx-5 mb-3`), so i
     `@container`. Another Overview copies `Section` and `Line` rather than drawing cards. Mockup and screenshots:
     `storage/ui-workflow/fixes-1124/org-overview-v3/`.
 
+12. **No inputs for a reader.** A person who may not change a record sees its fields as read-only values (a label
+    over the value, as the facts beside them), never as bordered inputs, read-only or not. Rejected on the user
+    profile's Tài khoản tab, where Tên, Tên đăng nhập and Email stayed inputs above "Bạn xem được tài khoản này nhưng
+    không sửa được". Done in `AccountTab` (`client/pages/settings/user-admin/account-tab.tsx`): without `update` it
+    draws a `dl` and no `<form>`; an empty value reads "Chưa đặt".
+
 Each fix of 2026-11-24 records the component or prop it added under the rule it implements, so the next page reuses
 it instead of solving it again.
 

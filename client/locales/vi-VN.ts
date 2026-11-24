@@ -3048,6 +3048,7 @@ const viVN: AppResource = {
         'Đã tạo tài khoản nhưng chưa gán được vào đơn vị. Hãy gán ở tab Đơn vị của hồ sơ.',
     },
     account: {
+      notSet: 'Chưa đặt',
       emailVerified: 'Email đã xác minh',
       yes: 'Có',
       no: 'Chưa',

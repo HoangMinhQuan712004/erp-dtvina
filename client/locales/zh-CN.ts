@@ -2928,6 +2928,7 @@ const zhCN: AppResource = {
       unitFailed: '账号已创建，但加入部门失败。请在资料的部门页签中添加。',
     },
     account: {
+      notSet: '未设置',
       emailVerified: '邮箱已验证',
       yes: '是',
       no: '否',
