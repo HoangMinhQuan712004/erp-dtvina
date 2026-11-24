@@ -3114,14 +3114,13 @@ const enUS = {
       backToList: 'Back to {{list}}',
       selfNote:
         'This is your own account: you cannot disable or delete it here.',
-      permissionHistory: 'Permission history',
       tabs: {
         label: 'Profile sections',
         account: 'Account',
         units: 'Units',
         access: 'Access',
         sessions: 'Sessions',
-        history: 'History',
+        log: 'Log',
       },
       // The profile on the list-and-detail pattern (roles-page-ui.md, mục 4, 2026-11-24).
       back: 'Back to the list',

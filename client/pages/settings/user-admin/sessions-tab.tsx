@@ -22,7 +22,7 @@ import {
 
 /**
  * Phiên và đăng nhập: the devices this person is signed in on now (`GET /erp/users/:userId/sessions`, never the
- * token), newest use first, and one action that ends all of them. Sign-in history lives in the Lịch sử tab.
+ * token), newest use first, and one action that ends all of them. The latest sign-ins sit under it in the same tab.
  */
 export function SessionsTab({
   user,

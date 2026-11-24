@@ -99,6 +99,10 @@ async function render(route: string, { unrestricted = true } = {}) {
             data: page(Number(query.page ?? 1)),
             meta: { total: 21 },
           };
+        if (path === 'erp/permissions/log')
+          return { data: [], meta: { nextCursor: null } };
+        if (path === 'authorization/permissionSets/options')
+          return { data: { sections: [] } };
         const profile = /^users\/(p\d+)$/u.exec(path);
         if (profile) return { data: person(profile[1]) };
         return { data: [] };
@@ -237,4 +241,70 @@ it('asks for the password policy once the dialog opens, not before', async () =>
   );
   await screen.findByRole('dialog', LOAD);
   await waitFor(() => expect(policyCalls()).toBe(1));
+});
+
+it('opens Nhật ký for an old "history" link and filters the person\'s trail by Loại in the address', async () => {
+  const user = userEvent.setup();
+  await render('/settings/users/p99?userTab=history');
+  const profile = await screen.findByRole(
+    'region',
+    { name: 'Person p99' },
+    LOAD,
+  );
+  await waitFor(() =>
+    expect(location()).toBe('/settings/users/p99?userTab=log'),
+  );
+  expect(within(profile).getByRole('tab', { name: 'Log' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  expect(
+    within(profile).queryByRole('tab', { name: /History/u }),
+  ).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(
+      calls.some(
+        (call) =>
+          call.path === 'erp/permissions/log' && call.query?.userId === 'p99',
+      ),
+    ).toBe(true),
+  );
+  // The toolbar of a role's Nhật ký: time, Loại and who made the change.
+  expect(
+    within(profile).getAllByLabelText('Date range').length,
+  ).toBeGreaterThan(0);
+  expect(
+    within(profile).getAllByRole('combobox', { name: 'By' }).length,
+  ).toBeGreaterThan(0);
+  await user.click(
+    within(profile).getByRole('button', { name: /^Recipients/u }),
+  );
+  await waitFor(() =>
+    expect(location()).toBe(
+      '/settings/users/p99?userTab=log&logKind=recipients',
+    ),
+  );
+  await waitFor(() =>
+    expect(
+      calls.some(
+        (call) =>
+          call.path === 'erp/permissions/log' &&
+          call.query?.userId === 'p99' &&
+          call.query.kind === 'recipients',
+      ),
+    ).toBe(true),
+  );
+});
+
+it('hides Nhật ký from a viewer who cannot read the permission log', async () => {
+  await render('/settings/users/p99?userTab=log', { unrestricted: false });
+  const profile = await screen.findByRole(
+    'region',
+    { name: 'Person p99' },
+    LOAD,
+  );
+  expect(
+    within(profile).queryByRole('tab', { name: 'Log' }),
+  ).not.toBeInTheDocument();
+  expect(calls.some((call) => call.path === 'erp/permissions/log')).toBe(false);
 });

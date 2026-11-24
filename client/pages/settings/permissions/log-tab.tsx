@@ -40,7 +40,7 @@ const kindOf = (params: URLSearchParams): HistoryKind | undefined =>
  * The history toolbar (mục 5): time, Loại as grouped buttons, Người làm, and for the shared history Vai trò. Every
  * filter lives in the address, so a reload or a shared link keeps it.
  */
-function HistoryToolbar({
+export function HistoryToolbar({
   params,
   safeGo,
   withRole,

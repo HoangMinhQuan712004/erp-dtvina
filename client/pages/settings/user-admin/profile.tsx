@@ -9,7 +9,13 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { UsersClient } from '@nocobase/app-plugin-users/client/user-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import {
   Link,
   Outlet,
@@ -38,7 +44,6 @@ import { Button } from '#components/ui/button';
 import { useAncestorSearch } from '../../../routing/route-context.js';
 import { useSettingsData, useUserPermission } from '../hooks.js';
 import { AccessPanel, SignIns } from '../permissions/person-access.js';
-import { PermissionHistory } from '../permissions/trail.js';
 import { ConfirmAction } from '../shared.js';
 import { AccountTab } from './account-tab.js';
 import { DeleteUsersDialog } from './bulk.js';
@@ -46,12 +51,14 @@ import { useSelfId, useUnitTone } from './hooks.js';
 import { refusalKey, USER_LIST_KEYS, type ErpUser } from './model.js';
 import { PositionChip, UnitChip, UserStateBadge } from './parts.js';
 import { ResetPasswordDialog } from './password.js';
+import { UserLog } from './log-tab.js';
 import { listKeysOf, useProfileSiblings } from './profile-siblings.js';
 import { SessionsTab } from './sessions-tab.js';
 import { UnitsTab } from './units-tab.js';
 
-// The order of access-redesign.md, "Hồ sơ": Tài khoản, Quyền, Đơn vị, Phiên và đăng nhập, Lịch sử.
-const TABS = ['account', 'access', 'units', 'sessions', 'history'] as const;
+// The order of access-redesign.md, "Hồ sơ": Tài khoản, Quyền, Đơn vị, Phiên và đăng nhập, Nhật ký. The change log is
+// its own tab, key `log` (components.md, "A record's change log is its own Nhật ký tab"); the old `history` redirects.
+const TABS = ['account', 'access', 'units', 'sessions', 'log'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -142,9 +149,22 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
     (tab) =>
       (tab !== 'units' || canOrg) &&
       (tab !== 'access' || canAccess || canAssign) &&
-      (tab !== 'history' || canLog || canAudit),
+      (tab !== 'log' || canLog),
   );
-  const requested = params.get('userTab') as Tab | null;
+  // "Lịch sử" became "Nhật ký" on 2026-11-24: an old link opens the new tab, and the address follows.
+  const rawTab = params.get('userTab');
+  const requested = (rawTab === 'history' ? 'log' : rawTab) as Tab | null;
+  useEffect(() => {
+    if (rawTab !== 'history') return;
+    setParams(
+      (old) => {
+        const copy = new URLSearchParams(old);
+        copy.set('userTab', 'log');
+        return copy;
+      },
+      { replace: true },
+    );
+  }, [rawTab, setParams]);
   const tab: Tab =
     requested && visible.includes(requested) ? requested : 'account';
   const setTab = (next: string) =>
@@ -329,24 +349,13 @@ function Profile({ userId }: { readonly userId: string }): ReactElement {
     content = <AccessPanel user={user} canRead={canAccess} onSaved={reload} />;
   else if (tab === 'sessions')
     content = (
-      <TabBody>
-        <SessionsTab user={user} onChanged={sessions.reload} />
-      </TabBody>
-    );
-  else
-    content = (
       <TabBody className='flex flex-col gap-6'>
-        {canLog ? (
-          <section className='flex flex-col gap-2'>
-            <h3 className='text-sm font-semibold'>
-              {t('userAdmin.profile.permissionHistory')}
-            </h3>
-            <PermissionHistory query={{ userId: user.id }} />
-          </section>
-        ) : null}
+        <SessionsTab user={user} onChanged={sessions.reload} />
+        {/* The latest sign-ins belong with the sessions; Nhật ký holds the changes made to the person's access. */}
         {canAudit ? <SignIns userId={user.id} /> : null}
       </TabBody>
     );
+  else content = <UserLog userId={user.id} />;
 
   const unitCount = enriched?.unitCount ?? 1;
   const refusal = refusalKey(error);

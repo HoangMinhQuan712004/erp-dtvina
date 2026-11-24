@@ -190,8 +190,11 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
   with `users.tsx`; change the list's request there, not in one place), cross a page boundary and write the new `page`
   into the profile's address. The list's keys in the profile's own address win over the recorded ancestor search, so ‹
   returns to the page Trước and Sau reached. The component is keyed by `userId`, so moving to another person resets
-  every dialog and draft. Its tabs, in order, are `?userTab=account|access|units|sessions|history` (Tài khoản, Quyền,
-  Đơn vị, Phiên và đăng nhập, Lịch sử); only Đơn vị and Phiên carry a count. The old `settings/permissions/users/:userId`
+  every dialog and draft. Its tabs, in order, are `?userTab=account|access|units|sessions|log` (Tài khoản, Quyền,
+  Đơn vị, Phiên và đăng nhập, Nhật ký); only Đơn vị and Phiên carry a count. Nhật ký (`user-admin/log-tab.tsx`
+  `UserLog`, only with `erp.permissionLog: read`) is the person's permission trail with the role tab's
+  `HistoryToolbar` (time, Loại, Người làm in the address), ungrouped; an old `userTab=history` is rewritten to `log`.
+  The latest sign-ins (`SignIns`, with `audit.events: read`) sit in Phiên và đăng nhập, never in Nhật ký. The old `settings/permissions/users/:userId`
   keeps its route id `settingsPermissionUser` and `authz` and only redirects to `?userTab=access`
   (`user-admin/permission-user-redirect.tsx`). The edit form at `:userId/edit` is a small dialog. The create form has no
   role field; after creating it opens the new profile on `access`.
@@ -226,7 +229,7 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
   `ASSIGNMENTS_CHANGED` the panel says so and reloads, never retrying; Recipients render without `email`, which only
   a `user:*` reader gets.
 - Lịch sử quyền is one component, `PermissionHistory` in `permissions/trail.tsx`, used by a role's tab, Lịch sử chung
-  (with the Vai trò column, `showRole`) and the profile's Lịch sử. Its filters (`log-tab.tsx` `HistoryToolbar`): dates,
+  (with the Vai trò column, `showRole`) and the profile's Nhật ký. Its filters (`log-tab.tsx` `HistoryToolbar`): dates,
   Loại (`logKind` → the log's `kind`), who made the change, and the role in Lịch sử chung.
 - `user-admin/` holds the parts: `model.ts` (types, reason keys, password generator), `hooks.ts` (role catalog, unit
   tone, password policy, field messages, `runBulk`, `useSelfId`), `parts.tsx` (person cell, chips, state badge),
