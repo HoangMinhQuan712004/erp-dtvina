@@ -255,7 +255,7 @@ export default function RoleDialog(): ReactElement {
           return save();
         }}
       >
-        <FormSection>
+        <FormSection title={t('permissionAdmin.role.dialog.identityGroup')}>
           <FormField
             id={`${id}-name`}
             label={t('permissionAdmin.role.dialog.name')}

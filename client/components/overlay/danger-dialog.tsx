@@ -97,7 +97,13 @@ export function DangerDialog({
   const typedOk =
     !mustType ||
     typed.trim().toLocaleLowerCase() === mustType.toLocaleLowerCase();
-  const destructive = tone === 'danger' && (option?.destructive ?? true);
+  // One option: a danger dialog's only action is the dangerous one. Several: only an option marked `destructive` is
+  // red, so the safe way offered first (disable rather than delete) keeps the ordinary primary button.
+  const destructive =
+    tone === 'danger' &&
+    (options.length > 1
+      ? option?.destructive === true
+      : (option?.destructive ?? true));
   return (
     <FormDialog
       open={open}

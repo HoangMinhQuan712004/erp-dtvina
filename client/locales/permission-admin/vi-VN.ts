@@ -93,6 +93,7 @@ const permissionAdmin = {
       description: 'Mô tả công việc',
       submit: 'Tạo vai trò',
       created: 'Đã tạo vai trò.',
+      identityGroup: 'Tên và mã',
       createNote: 'Vai trò mới chưa gán cho ai, tạo xong thì chọn quyền.',
       copyNote: 'Bản sao chưa gán cho ai.',
       infoEyebrow: 'Sửa thông tin vai trò',

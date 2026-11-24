@@ -95,6 +95,7 @@ const permissionAdmin = {
       description: 'Job description',
       submit: 'Create role',
       created: 'Role created.',
+      identityGroup: 'Name and key',
       createNote:
         'A new role is assigned to no one; pick its permissions after creating it.',
       copyNote: 'The copy is assigned to no one.',

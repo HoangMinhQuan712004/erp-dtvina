@@ -247,6 +247,18 @@ describe('DangerDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith('disable');
   });
 
+  it('keeps the safe option on the ordinary button and turns red only for the destructive one', async () => {
+    const user = userEvent.setup();
+    await renderWithApp(<Danger onConfirm={vi.fn()} />, app);
+    expect(
+      screen.getByRole('button', { name: /^Disable account/u }).className,
+    ).not.toContain('bg-destructive');
+    await user.click(screen.getByRole('radio', { name: /Delete for good/u }));
+    expect(
+      screen.getByRole('button', { name: /^Delete 2 accounts/u }).className,
+    ).toContain('bg-destructive');
+  });
+
   it('asks for the word only when the chosen way cannot be undone, and keeps the button off until it is typed', async () => {
     const onConfirm = vi.fn();
     const user = userEvent.setup();

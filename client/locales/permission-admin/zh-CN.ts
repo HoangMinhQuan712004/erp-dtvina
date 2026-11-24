@@ -87,6 +87,7 @@ const permissionAdmin = {
       description: '岗位描述',
       submit: '创建角色',
       created: '角色已创建。',
+      identityGroup: '名称与标识',
       createNote: '新角色尚未分配给任何人，创建后再选择权限。',
       copyNote: '副本尚未分配给任何人。',
       infoEyebrow: '编辑角色信息',

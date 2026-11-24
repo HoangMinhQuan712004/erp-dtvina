@@ -231,12 +231,6 @@ function TestSendBody({
       }
       footer={
         <OverlayFooter
-          cleanText={t(
-            draft
-              ? 'notificationSettings.test.descriptionDraft'
-              : 'notificationSettings.test.description',
-            { name: textOf(t, scenario.name) },
-          )}
           cancelLabel={t('notificationSettings.test.close')}
           primary={{
             label: t('notificationSettings.test.send'),
@@ -255,6 +249,14 @@ function TestSendBody({
         />
       }
     >
+      <p className='mb-3 text-sm text-muted-foreground'>
+        {t(
+          draft
+            ? 'notificationSettings.test.descriptionDraft'
+            : 'notificationSettings.test.description',
+          { name: textOf(t, scenario.name) },
+        )}
+      </p>
       <fieldset className='grid gap-1'>
         <legend className='mb-1 text-sm font-medium'>
           {t('notificationSettings.test.channels')}
