@@ -5,10 +5,10 @@ const permissionAdmin = {
     'Roles by job, who holds them, and what each person can really do.',
   tabs: {
     roles: 'Roles',
-    log: 'Permission history',
+    log: 'Permission log',
   },
   settings: {
-    log: 'Permission history',
+    log: 'Permission log',
     actions: { read: 'View' },
   },
   // The role list's Filter menu (docs/design/table.md, "Lọc nâng cao"), once presets.
@@ -64,7 +64,7 @@ const permissionAdmin = {
       'Still assigned {{count}} times. Remove every assignment first.',
     deleteTitle: 'Delete role {{name}}?',
     deleteDescription:
-      'This cannot be undone. The permission history keeps the changes made to this role.',
+      'This cannot be undone. The permission log keeps the changes made to this role.',
     deleted: 'Role deleted.',
     protected: 'This role is managed by the system and is read-only.',
     unrestricted:
@@ -407,7 +407,7 @@ const permissionAdmin = {
   /** The page on the list-and-detail pattern (docs/design/roles-page-ui.md, mục 4 and 5). */
   page: {
     byModule: 'By module',
-    log: 'All history',
+    log: 'Shared log',
     logDescription: 'Every permission change of every role',
     switchRole: 'Pick another role',
     loadFailed: 'The roles could not be loaded.',
@@ -415,7 +415,7 @@ const permissionAdmin = {
     sub: {
       permissions: 'Permissions',
       assignees: 'Recipients',
-      history: 'History',
+      log: 'Log',
     },
   },
   recipients: {

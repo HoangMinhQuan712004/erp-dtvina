@@ -912,3 +912,94 @@ test('activity: masked groups, the cause of an automatic step, and nothing about
     400,
   );
 });
+
+test('activity: the Nhật ký filters by kind, actor and time keep their cursor, and the actors list names only own rows', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const w = await world(app, testApp, database);
+  await chain(w, connection);
+  type Page = {
+    items: {
+      action: string;
+      occurredAt: string;
+      actor: { id: string | null };
+    }[];
+    nextCursor: string | null;
+  };
+  const activity = (session: Session, query: string) =>
+    api<Page>(session, `/documents/A/records/${docs.a}/activity${query}`);
+  const all = (await activity(w.as.lan, '?limit=50')).body.data!;
+  expect(all.items.length).toBeGreaterThan(1);
+
+  // Kind: the first part of the action.
+  const records = (await activity(w.as.lan, '?kind=record')).body.data!;
+  expect(records.items.length).toBeGreaterThan(0);
+  expect(records.items.every((item) => item.action.startsWith('record.'))).toBe(
+    true,
+  );
+  expect(
+    (await activity(w.as.lan, '?kind=approval')).body.data!.items.every(
+      (item) => item.action.startsWith('approval.'),
+    ),
+  ).toBe(true);
+  expect((await activity(w.as.lan, '?kind=other')).status).toBe(400);
+
+  // Actor: Lan's own rows only; the system's automatic steps are not hers.
+  const mine = (await activity(w.as.lan, `?actorId=${w.ids.lan}`)).body.data!;
+  expect(mine.items.length).toBeGreaterThan(0);
+  expect(mine.items.every((item) => item.actor.id === w.ids.lan)).toBe(true);
+
+  // Time: nothing after the newest row, everything from the oldest.
+  const newest = all.items[0].occurredAt;
+  const oldest = all.items[all.items.length - 1].occurredAt;
+  const later = new Date(Date.parse(newest) + 60_000).toISOString();
+  expect(
+    (await activity(w.as.lan, `?from=${encodeURIComponent(later)}`)).body.data!
+      .items,
+  ).toHaveLength(0);
+  expect(
+    (
+      await activity(
+        w.as.lan,
+        `?limit=50&from=${encodeURIComponent(oldest)}&to=${encodeURIComponent(later)}`,
+      )
+    ).body.data!.items,
+  ).toHaveLength(all.items.length);
+  expect((await activity(w.as.lan, '?from=yesterday')).status).toBe(400);
+
+  // Paging under a filter: the cursor belongs to it.
+  const first = (await activity(w.as.lan, '?kind=record&limit=1')).body.data!;
+  expect(first.nextCursor).toEqual(expect.any(String));
+  const cursor = encodeURIComponent(first.nextCursor!);
+  const second = await activity(
+    w.as.lan,
+    `?kind=record&limit=1&cursor=${cursor}`,
+  );
+  expect(second.status).toBe(200);
+  expect(second.body.data!.items[0]).not.toEqual(first.items[0]);
+  expect((await activity(w.as.lan, `?limit=1&cursor=${cursor}`)).status).toBe(
+    400,
+  );
+
+  // Who changed A: Lan, by name; reading it needs the right to view A.
+  const actors = await api<{ id: string; name: string | null }[]>(
+    w.as.hung,
+    `/documents/A/records/${docs.a}/activity/actors`,
+  );
+  expect(actors.status).toBe(200);
+  expect(actors.body.data).toContainEqual({ id: w.ids.lan, name: 'Người lan' });
+  expect(actors.body.data!.every((actor) => actor.id)).toBe(true);
+  expect(
+    (await api(w.as.tam, `/documents/A/records/${docs.a}/activity/actors`))
+      .status,
+  ).toBe(404);
+  // On B, Khoa made it; the row about A that B caused is not read for its actor.
+  const onB = await api<{ id: string }[]>(
+    w.as.lan,
+    `/documents/B/records/${docs.b}/activity/actors`,
+  );
+  expect(onB.body.data!.map((actor) => actor.id)).toEqual([w.ids.khoa]);
+});

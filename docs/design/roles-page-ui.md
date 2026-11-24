@@ -183,9 +183,9 @@ nhận". Tab Quyền, Người nhận 13, Lịch sử.
   vị tắt kèm câu "Vai trò chưa có phạm vi Cùng đơn vị nên ghi đơn vị chưa có tác dụng".
 - Điện thoại: mỗi người một thẻ, tên rồi các nhãn cách nhận xuống dòng.
 
-**Tab Lịch sử và Lịch sử chung.** Component `PermissionHistory` hiện có: Thời gian, Người làm, Loại, Thay đổi (cũ →
+**Tab Nhật ký và Nhật ký chung** (tên cũ Lịch sử, Lịch sử chung; đổi ngày 2026-11-24 theo luật tab Nhật ký, địa chỉ `sub=log`, link cũ `sub=history` tự chuyển). Component `PermissionHistory` hiện có: Thời gian, Người làm, Loại, Thay đổi (cũ →
 mới). Loại có ba giá trị theo đúng dòng lịch sử đã ghi: Người nhận (gán, gỡ), Sửa vai trò (quyền và thông tin lưu cùng
-một dòng), Tạo hoặc xoá vai trò; mỗi loại một màu. Lọc thời gian, loại, người làm. **Lịch sử chung** là mục cuối danh
+một dòng), Tạo hoặc xoá vai trò; mỗi loại một màu. Lọc thời gian, loại, người làm. **Nhật ký chung** là mục cuối danh
 sách vai trò (thay tab trang Lịch sử quyền), thêm cột và bộ lọc Vai trò; giữ địa chỉ `?tab=log` và quyền "Lịch sử quyền:
 xem" (không có quyền thì mục không hiện). Hồ sơ người dùng dùng lại, lọc theo người.
 

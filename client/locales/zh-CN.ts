@@ -3156,6 +3156,22 @@ const zhCN: AppResource = {
       deleteTitle: '删除这条评论？',
       deleteDescription: '查看此记录的所有人都将看不到它。',
     },
+    log: {
+      tab: '日志',
+      range: '时间范围',
+      kind: '类型',
+      anyKind: '所有类型',
+      kinds: {
+        record: '记录修改',
+        approval: '审批',
+        work: '工作',
+      },
+      actor: '操作人',
+      anyActor: '所有人',
+      clear: '清除筛选',
+      noMatch: '没有符合筛选的变更。',
+      repeated: '（{{count}} 次）',
+    },
     activity: {
       title: '动态',
       loadFailed: '无法加载动态。',

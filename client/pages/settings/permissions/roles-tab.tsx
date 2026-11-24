@@ -1,6 +1,6 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 
 import {
   DetailHeader,
@@ -18,6 +18,7 @@ import {
   clearSubParams,
   rolePath,
   subOf,
+  LEGACY_LOG_SUB,
   subsOf,
   type AdminItem,
 } from './data.js';
@@ -32,7 +33,7 @@ import { PrivilegedLabel, RoleTile } from './role-nav.js';
 
 /**
  * One role in the detail pane (roles-page-ui.md, mục 5): the head (tile, name, one line of description, ⋯ with Sửa
- * thông tin, Nhân bản, Xoá) and the tabs Quyền, Người nhận with its count, Lịch sử. A role that skips every check has
+ * thông tin, Nhân bản, Xoá) and the tabs Quyền, Người nhận with its count, Nhật ký. A role that skips every check has
  * the label "Toàn quyền hệ thống", its one sentence, and no Quyền tab. The tab lives in the address (`sub`).
  */
 export function RoleView({
@@ -72,6 +73,11 @@ export function RoleView({
   const [editing, setEditing] = useState(false);
 
   const goSub: Go = (next) => go({ ...clearSubParams(), ...next });
+  // An old link (`sub=history`) shows the Nhật ký tab and its address becomes `sub=log`, filters kept.
+  const legacySub = params.get('sub') === LEGACY_LOG_SUB;
+  useEffect(() => {
+    if (legacySub) go({ sub: 'log' }, true);
+  }, [legacySub, go]);
 
   return (
     <DetailPane label={name}>

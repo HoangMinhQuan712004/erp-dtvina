@@ -150,6 +150,21 @@ export interface ActivityPage {
 }
 
 export const MAX_ACTIVITY_PAGE = 50;
+export const MAX_ACTIVITY_ACTORS = 50;
+
+/** The kinds of the Nhật ký filter: the first part of an audit action (`record.update`, `approval.approve`, `work.done`). */
+export const ACTIVITY_KINDS = ['record', 'approval', 'work'] as const;
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+
+/** A page of a record's activity and the filters of its Nhật ký tab. */
+export interface ActivityQuery {
+  readonly cursor?: string;
+  readonly limit?: number;
+  readonly kind?: ActivityKind;
+  readonly actorId?: string;
+  readonly from?: Date;
+  readonly to?: Date;
+}
 
 /** Statuses in which unfinished parts are work waiting to be done. */
 const WORKING: readonly DocumentStatus[] = ['approved', 'active', 'paused'];
@@ -335,7 +350,7 @@ export class RecordPageService {
     typeKey: string,
     id: string,
     visible: AuditGroupVisibility,
-    input: { readonly cursor?: string; readonly limit?: number } = {},
+    input: ActivityQuery = {},
   ): Promise<ActivityPage> {
     const documents = this.deps.documents();
     await documents.get(caller, typeKey, id);
@@ -349,6 +364,11 @@ export class RecordPageService {
         results: ['success'],
         sort: 'time',
         order: 'desc',
+        // The filters of the Nhật ký tab; a cursor carries them, so the next page reads under the same ones.
+        ...(input.kind ? { actionPrefix: `${input.kind}.` } : {}),
+        ...(input.actorId ? { actorId: input.actorId } : {}),
+        ...(input.from ? { from: input.from } : {}),
+        ...(input.to ? { to: input.to } : {}),
         ...(input.cursor ? { cursor: input.cursor } : {}),
         limit: Math.min(Math.max(input.limit ?? 20, 1), MAX_ACTIVITY_PAGE),
       },
@@ -436,6 +456,25 @@ export class RecordPageService {
       });
     }
     return { items, nextCursor: page.nextCursor };
+  }
+
+  /**
+   * The people who changed the record, for the "Người làm" filter of its Nhật ký (at most `MAX_ACTIVITY_ACTORS`, by
+   * name). Only the record's own successful rows: a linked row about a document the viewer may not open never names its
+   * actor here. Needs the right to view the record, as the activity does.
+   */
+  async activityActors(
+    caller: DocumentCaller,
+    typeKey: string,
+    id: string,
+  ): Promise<{ id: string; name: string | null }[]> {
+    await this.deps.documents().get(caller, typeKey, id);
+    const audit = this.deps.audit();
+    if (!audit) return [];
+    return audit.actors(
+      { objectType: typeKey, objectId: id, results: ['success'] },
+      MAX_ACTIVITY_ACTORS,
+    );
   }
 }
 

@@ -482,6 +482,70 @@ export function foldSystemRuns(
   return result;
 }
 
+/** One person's rows of one action closer than this to the row before fold into one line (a bulk upload, a burst of edits). */
+export const ACTIVITY_RUN_GAP_MS = 60_000;
+
+export type ActivityEntry =
+  | { readonly kind: 'row'; readonly item: RecordActivity }
+  /** At least three automatic steps in a row. */
+  | { readonly kind: 'run'; readonly items: RecordActivity[] }
+  /** At least two rows of one person doing one action, each within `ACTIVITY_RUN_GAP_MS` of the one before. */
+  | { readonly kind: 'repeat'; readonly items: RecordActivity[] };
+
+/**
+ * The Nhật ký tab's lines (components.md, "A record's change log is its own Nhật ký tab"): runs of automatic steps as
+ * `foldSystemRuns` folds them, and one person repeating one action in a burst (five files attached, a dozen work items
+ * dispatched) as one line that opens to its rows, as the permission trail groups one bulk change (`groupTrail`).
+ */
+export function foldActivity(
+  items: readonly RecordActivity[],
+  gapMs = ACTIVITY_RUN_GAP_MS,
+): ActivityEntry[] {
+  const result: ActivityEntry[] = [];
+  let person: RecordActivity[] = [];
+  const flushPerson = () => {
+    if (person.length >= 2) result.push({ kind: 'repeat', items: person });
+    else for (const item of person) result.push({ kind: 'row', item });
+    person = [];
+  };
+  let system: RecordActivity[] = [];
+  const flushSystem = () => {
+    result.push(...foldSystemRuns(system));
+    system = [];
+  };
+  for (const item of items) {
+    if (item.actor.type === 'system') {
+      flushPerson();
+      system.push(item);
+      continue;
+    }
+    flushSystem();
+    const last = person[person.length - 1];
+    const joins =
+      last !== undefined &&
+      last.actor.id !== null &&
+      last.actor.id === item.actor.id &&
+      last.action === item.action &&
+      (last.onBehalfOf?.id ?? null) === (item.onBehalfOf?.id ?? null) &&
+      Math.abs(Date.parse(last.occurredAt) - Date.parse(item.occurredAt)) <=
+        gapMs;
+    if (!joins) flushPerson();
+    person.push(item);
+  }
+  flushPerson();
+  flushSystem();
+  return result;
+}
+
+/** The sentence of an action without its details, for a folded line: "đã đính kèm tệp", "đã làm: Sửa bản ghi". */
+export function activityActionSentence(action: string, t: Translate): string {
+  return ACTIVITY_SENTENCES.has(action)
+    ? t(`recordPage.activity.actions.${action}`)
+    : t('recordPage.activity.other', {
+        action: t(`audit.actions.${action}`, { defaultValue: action }),
+      });
+}
+
 /**
  * The mention being typed at the caret: the text after the last "@" that starts a word, when no space follows it
  * yet. `null` when the caret is not in a mention.

@@ -30,7 +30,15 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
 - Hoạt động is not drawn under the tabs. `RecordPage` adds a last tab "Nhật ký" (`detailTab=log`) holding the activity
   feed, after the type's own tabs, so no type declares it. This is the application rule for every audited record
   (owner, 2026-11-24): see [components.md](components.md#a-records-change-log-is-its-own-nhật-ký-tab-owner-rule-2026-11-24).
-  Comments stay where they are.
+  Comments stay where they are. Built as `RecordLogTab` (`record-activity.tsx`): filters Khoảng thời gian, Loại
+  (`record`, `approval`, `work`: the first part of the audit action) and Người làm, in the address as `logFrom`,
+  `logTo` (days), `logKind`, `logActor`, sent to `GET …/activity` as `from`/`to` (ISO), `kind`, `actorId`; a cursor is
+  valid only with the filters it was read under (`usePagedFeed`'s `query`). Người làm lists
+  `GET …/activity/actors` (the record's own rows only, so a linked document the viewer cannot open never names its
+  actor), read only once the tab is open. Lines fold with `foldActivity`: three automatic steps in a row, and one
+  person repeating one action within 60 s (`ACTIVITY_RUN_GAP_MS`). Reading the activity needs only the right to view
+  the record, so the tab shows for everyone who sees the page; the unfiltered first page is still read beside the
+  bundle.
 - Data: one `GET /api/documents/:type/records/:id/page` for the record and the side column's light blocks; comments
   and activity read on their own, twenty at a time (`usePagedFeed`). Do not add per-block requests for what the bundle
   can carry; extend the bundle on the server instead.

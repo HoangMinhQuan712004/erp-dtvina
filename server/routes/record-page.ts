@@ -25,6 +25,8 @@ import {
   type RecordCommentErrorReason,
 } from '../record-page/comments.js';
 import {
+  ACTIVITY_KINDS,
+  MAX_ACTIVITY_ACTORS,
   MAX_ACTIVITY_PAGE,
   recordPageServiceToken,
 } from '../record-page/service.js';
@@ -86,6 +88,13 @@ const pageQuery = (max: number) =>
     cursor: z.string().max(1000).optional(),
     limit: z.coerce.number().int().min(1).max(max).optional(),
   });
+/** The Nhật ký tab's filters on top of a page: the first part of the action, who did it, and a time range (ISO). */
+const ActivityQuery = pageQuery(MAX_ACTIVITY_PAGE).extend({
+  kind: z.enum(ACTIVITY_KINDS).optional(),
+  actorId: z.string().min(1).max(100).optional(),
+  from: z.iso.datetime({ offset: true }).optional(),
+  to: z.iso.datetime({ offset: true }).optional(),
+});
 const CommentInput = z
   .object({
     body: z
@@ -243,6 +252,7 @@ export const recordPageRoutes: AppApiRouteContribution<Application> =
       `${BASE}/comments`,
       `${BASE}/comments/*`,
       `${BASE}/activity`,
+      `${BASE}/activity/actors`,
     ])
       router.use(path, auth.required(), authorization);
 
@@ -357,7 +367,7 @@ export const recordPageRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags: ['Documents'],
         summary: "A record's activity",
-        description: `The audit rows of the record and of the documents whose automatic step it caused, successful ones only, newest first, \`limit\` at a time (default 20, at most ${MAX_ACTIVITY_PAGE}); pass \`nextCursor\` back as \`cursor\`. A field of an information group the caller lacks reads \`hidden\`. \`cause\` is the document that caused an automatic step; \`object\` the other document a row is about. A document the caller may not open is \`forbidden\`, without id or number, and a row about one is left out. Needs the right to view the record only (404 outside it).`,
+        description: `The audit rows of the record and of the documents whose automatic step it caused, successful ones only, newest first, \`limit\` at a time (default 20, at most ${MAX_ACTIVITY_PAGE}); pass \`nextCursor\` back as \`cursor\` with the same filters. Filters of the Nhật ký tab: \`kind\` (${ACTIVITY_KINDS.join(', ')}: the first part of the action), \`actorId\`, and \`from\`/\`to\` (ISO date-times, inclusive). A field of an information group the caller lacks reads \`hidden\`. \`cause\` is the document that caused an automatic step; \`object\` the other document a row is about. A document the caller may not open is \`forbidden\`, without id or number, and a row about one is left out. Needs the right to view the record only (404 outside it).`,
         operationId: 'listRecordActivity',
         responses: {
           '200': dataResponse(
@@ -370,21 +380,43 @@ export const recordPageRoutes: AppApiRouteContribution<Application> =
         },
       }),
       apiValidator('param', RecordParams),
-      apiValidator('query', pageQuery(MAX_ACTIVITY_PAGE)),
+      apiValidator('query', ActivityQuery),
       async (context) => {
         const { type, id } = context.req.valid('param');
-        const query = context.req.valid('query');
+        const { from, to, ...query } = context.req.valid('query');
         const caller = callerOf(context);
         const page = await translate(() =>
-          pages().activity(
-            caller,
-            type,
-            id,
-            groupVisibility(caller.authz),
-            query,
-          ),
+          pages().activity(caller, type, id, groupVisibility(caller.authz), {
+            ...query,
+            ...(from ? { from: new Date(from) } : {}),
+            ...(to ? { to: new Date(to) } : {}),
+          }),
         );
         return context.json({ data: page });
+      },
+    );
+
+    router.get(
+      `${BASE}/activity/actors`,
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Who changed a record',
+        description: `The people of the record's own successful audit rows, by name, at most ${MAX_ACTIVITY_ACTORS}: the choices of the Người làm filter of its Nhật ký tab. Rows of linked documents are not read, so a document the caller may not open never names its actor. Needs the right to view the record only (404 outside it).`,
+        operationId: 'listRecordActivityActors',
+        responses: {
+          '200': dataResponse(
+            z.array(z.object({ id: z.string(), name: z.string().nullable() })),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', RecordParams),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const actors = await translate(() =>
+          pages().activityActors(callerOf(context), type, id),
+        );
+        return context.json({ data: actors });
       },
     );
 

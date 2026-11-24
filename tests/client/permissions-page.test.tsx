@@ -339,7 +339,7 @@ it('gives a role that skips every check no Permissions tab', async () => {
   const tabs = await screen.findAllByRole('tab');
   expect(tabs.map((tab) => tab.textContent)).toEqual([
     expect.stringMatching(/^Recipients/u),
-    'History',
+    'Log',
   ]);
   expect(
     screen.getAllByText(enUS.permissionAdmin.role.privilegedHint)[0],
@@ -991,7 +991,7 @@ const logAnswer = (call: ApiCall) => {
 it("reads a bulk change as one line in a role's history, opens it to the names and continues it on the next page", async () => {
   const user = userEvent.setup();
   const calls = await renderPage(logAnswer);
-  await user.click(await screen.findByRole('tab', { name: 'History' }));
+  await user.click(await screen.findByRole('tab', { name: 'Log' }));
   // Phones get cards and wider screens a table; both are in the document here.
   const lines = await screen.findAllByRole('button', {
     name: words.trail.group.add.replace('{{count}}', '3'),

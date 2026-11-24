@@ -3298,6 +3298,22 @@ const viVN: AppResource = {
       deleteTitle: 'Xoá bình luận này?',
       deleteDescription: 'Bình luận bị xoá với mọi người xem bản ghi này.',
     },
+    log: {
+      tab: 'Nhật ký',
+      range: 'Khoảng thời gian',
+      kind: 'Loại',
+      anyKind: 'Mọi loại',
+      kinds: {
+        record: 'Sửa bản ghi',
+        approval: 'Duyệt',
+        work: 'Công việc',
+      },
+      actor: 'Người làm',
+      anyActor: 'Mọi người làm',
+      clear: 'Xoá bộ lọc',
+      noMatch: 'Không có thay đổi nào khớp bộ lọc.',
+      repeated: '({{count}} lần)',
+    },
     activity: {
       title: 'Hoạt động',
       loadFailed: 'Không tải được hoạt động.',

@@ -303,7 +303,7 @@ export function useViaChipLabel() {
   );
 }
 
-/** The address keys of the history filters, shared by a role's Lịch sử and Lịch sử chung. */
+/** The address keys of the log filters, shared by a role's Nhật ký and Nhật ký chung. */
 export const HISTORY_PARAMS = [
   'from',
   'to',
@@ -313,7 +313,8 @@ export const HISTORY_PARAMS = [
   'logRole',
 ] as const;
 
-export const ROLE_SUBS = ['permissions', 'assignees', 'history'] as const;
+/** A role's tabs; its change log is "Nhật ký" (`log`), components.md "A record's change log is its own tab". */
+export const ROLE_SUBS = ['permissions', 'assignees', 'log'] as const;
 export type RoleSub = (typeof ROLE_SUBS)[number];
 
 /**
@@ -337,8 +338,11 @@ export const SUB_PARAMS = [
 
 /** The tabs a role has: a role that skips every check has no Quyền (mục 5, "Vai trò toàn quyền"). */
 export function subsOf(role: Pick<RoleSummary, 'unrestricted'>): RoleSub[] {
-  return role.unrestricted ? ['assignees', 'history'] : [...ROLE_SUBS];
+  return role.unrestricted ? ['assignees', 'log'] : [...ROLE_SUBS];
 }
+
+/** The address of a role's Nhật ký before it was renamed; the page rewrites it to `log`. */
+export const LEGACY_LOG_SUB = 'history';
 
 /** The tab shown for the address: the one asked for when the role has it, else its first. */
 export function subOf(
@@ -346,7 +350,9 @@ export function subOf(
   requested: string | null,
 ): RoleSub {
   const subs = subsOf(role);
-  return subs.find((item) => item === requested) ?? subs[0];
+  // The tab was `history` until 2026-11-24; links saved before still open it.
+  const wanted = requested === LEGACY_LOG_SUB ? 'log' : requested;
+  return subs.find((item) => item === wanted) ?? subs[0];
 }
 
 export const clearSubParams = (): Record<string, undefined> =>

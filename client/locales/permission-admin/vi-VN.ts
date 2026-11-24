@@ -4,10 +4,10 @@ const permissionAdmin = {
   description: 'Vai trò theo công việc: làm được gì, và ai nhận.',
   tabs: {
     roles: 'Vai trò',
-    log: 'Lịch sử quyền',
+    log: 'Nhật ký quyền',
   },
   settings: {
-    log: 'Lịch sử quyền',
+    log: 'Nhật ký quyền',
     actions: { read: 'Xem' },
   },
   // The role list's Filter menu (docs/design/table.md, "Lọc nâng cao"), once presets.
@@ -62,7 +62,7 @@ const permissionAdmin = {
     deleteLocked: 'Còn {{count}} mục được gán. Gỡ hết rồi mới xoá được.',
     deleteTitle: 'Xoá vai trò {{name}}?',
     deleteDescription:
-      'Không hoàn tác được. Lịch sử quyền vẫn giữ các lần sửa vai trò này.',
+      'Không hoàn tác được. Nhật ký quyền vẫn giữ các lần sửa vai trò này.',
     deleted: 'Đã xoá vai trò.',
     protected: 'Vai trò này do hệ thống quản lý nên chỉ xem được.',
     unrestricted:
@@ -404,7 +404,7 @@ const permissionAdmin = {
   /** The page on the list-and-detail pattern (docs/design/roles-page-ui.md, mục 4 and 5). */
   page: {
     byModule: 'Theo module',
-    log: 'Lịch sử chung',
+    log: 'Nhật ký chung',
     logDescription: 'Mọi thay đổi quyền của mọi vai trò',
     switchRole: 'Chọn vai trò khác',
     loadFailed: 'Không tải được vai trò.',
@@ -413,7 +413,7 @@ const permissionAdmin = {
     sub: {
       permissions: 'Quyền',
       assignees: 'Người nhận',
-      history: 'Lịch sử',
+      log: 'Nhật ký',
     },
   },
   recipients: {

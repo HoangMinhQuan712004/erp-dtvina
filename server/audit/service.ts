@@ -1098,6 +1098,33 @@ export class AuditService {
     };
   }
 
+  /**
+   * The people who wrote the rows a query matches, at most `limit`, by name: the choices of the "Người làm" filter of a
+   * record's Nhật ký (components.md, "A record's change log is its own Nhật ký tab"). Rows without a person (system,
+   * anonymous) are left out. One grouped read on the query's own index.
+   */
+  async actors(
+    query: AuditQuery,
+    limit = 50,
+  ): Promise<{ id: string; name: string | null }[]> {
+    const rows = await this.filtered(query)
+      .select(['actorId', 'actorName'])
+      .where('actorId', 'is not', null)
+      .groupBy(['actorId', 'actorName'])
+      .limit(Math.min(Math.max(limit, 1), 200) * 2)
+      .execute<{ actorId: string; actorName: string | null }>();
+    const byId = new Map<string, string | null>();
+    for (const row of rows) {
+      const id = String(row.actorId);
+      if (!byId.has(id) || (!byId.get(id) && row.actorName))
+        byId.set(id, row.actorName);
+    }
+    return [...byId]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id))
+      .slice(0, limit);
+  }
+
   /** Whether a module has any row: one index probe (module, time). */
   async hasModule(module: string): Promise<boolean> {
     const row = await this.database

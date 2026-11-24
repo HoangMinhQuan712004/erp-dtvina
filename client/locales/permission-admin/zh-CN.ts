@@ -4,10 +4,10 @@ const permissionAdmin = {
   description: '按岗位设置角色、分配给谁，以及每个人实际能做什么。',
   tabs: {
     roles: '角色',
-    log: '权限历史',
+    log: '权限日志',
   },
   settings: {
-    log: '权限历史',
+    log: '权限日志',
     actions: { read: '查看' },
   },
   // The role list's Filter menu (docs/design/table.md, "Lọc nâng cao"), once presets.
@@ -58,7 +58,7 @@ const permissionAdmin = {
     more: '角色操作',
     deleteLocked: '仍有 {{count}} 项分配。全部移除后才能删除。',
     deleteTitle: '删除角色 {{name}}？',
-    deleteDescription: '无法撤销。权限历史仍保留此角色的修改记录。',
+    deleteDescription: '无法撤销。权限日志仍保留此角色的修改记录。',
     deleted: '角色已删除。',
     protected: '此角色由系统管理，只能查看。',
     unrestricted: '系统全部权限：获得者跳过所有权限检查，矩阵对其不适用。',
@@ -388,7 +388,7 @@ const permissionAdmin = {
   /** The page on the list-and-detail pattern (docs/design/roles-page-ui.md, mục 4 and 5). */
   page: {
     byModule: '按模块',
-    log: '全部历史',
+    log: '全部日志',
     logDescription: '所有角色的每一次权限变更',
     switchRole: '选择其他角色',
     loadFailed: '无法加载角色。',
@@ -396,7 +396,7 @@ const permissionAdmin = {
     sub: {
       permissions: '权限',
       assignees: '获得者',
-      history: '历史',
+      log: '日志',
     },
   },
   recipients: {

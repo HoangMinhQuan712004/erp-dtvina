@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   activityLines,
   commentParts,
+  foldActivity,
   foldSystemRuns,
   keptMentions,
   mentionQuery,
@@ -161,6 +162,16 @@ const api = vi.fn(({ method, path }: ApiCall) => {
     );
   if (method === 'GET' && path === 'documents/orders/records/r1/activity')
     return { data: { items: activity, nextCursor: null } };
+  if (
+    method === 'GET' &&
+    path === 'documents/orders/records/r1/activity/actors'
+  )
+    return {
+      data: [
+        { id: 'u-1', name: 'Lan Tran' },
+        { id: 'u-2', name: 'Minh Le' },
+      ],
+    };
   if (method === 'GET' && path === 'documents/orders/options/ownerId')
     return { data: [{ id: 'u-1', name: 'Lan Tran' }] };
   if (
@@ -317,7 +328,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('RecordPage', () => {
-  it('shows the record from one bundle call, with its status, tabs, comments and activity', async () => {
+  it('shows the record from one bundle call, with its status, tabs, comments and its Log tab last', async () => {
     await renderPage();
     expect(
       screen.getByRole('button', { name: /Status Draft: show the steps/ }),
@@ -327,7 +338,7 @@ describe('RecordPage', () => {
       within(tabs)
         .getAllByRole('tab')
         .map((tab) => tab.textContent),
-    ).toEqual(['Details', 'Terms']);
+    ).toEqual(['Details', 'Terms', 'Log']);
     expect(await screen.findByText('Please check')).toBeInTheDocument();
     expect(screen.getByText('@Lan Tran')).toBeInTheDocument();
     expect(
@@ -407,6 +418,63 @@ describe('RecordPage', () => {
         (call) => call === 'GET documents/orders/records/r1/activity',
       ),
     ).toHaveLength(1);
+  });
+
+  it('keeps the activity in its own Log tab, filtered by kind and person in the address', async () => {
+    const user = userEvent.setup();
+    await renderPage('/orders/r1?detailTab=log');
+    const panel = screen.getByRole('tabpanel', { name: 'Log' });
+    expect(
+      await within(panel).findByText(
+        'moved the status from Draft to In review',
+        {
+          exact: false,
+        },
+      ),
+    ).toBeInTheDocument();
+    // Comments stay under the tabs, never inside the log.
+    expect(within(panel).queryByText('Please check')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        api.mock.calls.some(
+          ([call]) =>
+            call.path === 'documents/orders/records/r1/activity/actors',
+        ),
+      ).toBe(true),
+    );
+    await user.click(within(panel).getByRole('combobox', { name: 'Kind' }));
+    await user.click(await screen.findByRole('option', { name: 'Approval' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        'logKind=approval',
+      ),
+    );
+    await user.click(within(panel).getByRole('combobox', { name: 'Done by' }));
+    await user.click(await screen.findByRole('option', { name: 'Minh Le' }));
+    await waitFor(() =>
+      expect(
+        api.mock.calls.some(
+          ([call]) =>
+            call.path === 'documents/orders/records/r1/activity' &&
+            call.query?.kind === 'approval' &&
+            call.query?.actorId === 'u-2',
+        ),
+      ).toBe(true),
+    );
+    await user.click(
+      within(panel).getByRole('button', { name: 'Clear filters' }),
+    );
+    expect(screen.getByTestId('location')).not.toHaveTextContent('logKind');
+  });
+
+  it('does not read who changed the record before its Log tab is opened', async () => {
+    await renderPage();
+    await screen.findByText('Please check');
+    expect(
+      api.mock.calls.some(
+        ([call]) => call.path === 'documents/orders/records/r1/activity/actors',
+      ),
+    ).toBe(false);
   });
 
   it('opens the tab named in detailTab and writes the tab to the URL', async () => {
@@ -680,6 +748,44 @@ describe('record page model', () => {
     expect(lines.map((line) => line.text)).toEqual([
       'recordPage.activity.actions.work.dispatch',
     ]);
+  });
+
+  it('folds one person repeating one action in a burst, and runs of automatic steps', () => {
+    const row = (
+      id: string,
+      actor: string | null,
+      action: string,
+      seconds: number,
+    ): RecordActivity => ({
+      id,
+      occurredAt: new Date(
+        Date.UTC(2026, 10, 21, 3) - seconds * 1000,
+      ).toISOString(),
+      action,
+      actor: actor
+        ? { type: 'user', id: actor, name: actor }
+        : { type: 'system', id: null, name: null },
+      changes: null,
+    });
+    const folded = foldActivity([
+      row('1', 'lan', 'record.attach', 0),
+      row('2', 'lan', 'record.attach', 5),
+      row('3', 'lan', 'record.attach', 20),
+      row('4', 'minh', 'record.attach', 25),
+      row('5', null, 'record.transition', 26),
+      row('6', null, 'record.transition', 27),
+      row('7', null, 'record.transition', 28),
+      row('8', 'lan', 'record.update', 30),
+      // Two minutes later: its own line.
+      row('9', 'lan', 'record.update', 200),
+    ]);
+    expect(
+      folded.map((entry) =>
+        entry.kind === 'row'
+          ? entry.item.id
+          : `${entry.kind}:${entry.items.map((item) => item.id).join('')}`,
+      ),
+    ).toEqual(['repeat:123', '4', 'run:567', '8', '9']);
   });
 
   it('folds runs of three or more system rows', () => {

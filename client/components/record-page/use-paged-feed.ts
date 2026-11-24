@@ -32,12 +32,19 @@ export type FeedFirstPage<T> = ReturnType<
  */
 export function useFeedFirstPage<T extends { readonly id: string }>(
   path: string,
+  /** Filters sent with every page (the Nhật ký tab's time, kind and actor). */
+  query: FeedQuery = NO_QUERY,
+  active = true,
 ): FeedFirstPage<T> {
   return useListData<{ data: Paged<T> }>(
-    buildListPath(path, { limit: PAGE_SIZE }),
-    { keepPreviousData: true },
+    buildListPath(path, { ...query, limit: PAGE_SIZE }),
+    { keepPreviousData: true, active },
   );
 }
+
+/** Filters of a feed, sent with its first page and every older one. */
+export type FeedQuery = Readonly<Record<string, string | undefined>>;
+const NO_QUERY: FeedQuery = {};
 
 /**
  * A record page's feed (comments, activity), newest first, twenty at a time: the first page from `useFeedFirstPage`,
@@ -47,6 +54,8 @@ export function usePagedFeed<T extends { readonly id: string }>(
   path: string,
   first: FeedFirstPage<T>,
   refreshKey?: unknown,
+  /** The filters `first` was read with; the cursor of a filtered page is valid only with them. */
+  query: FeedQuery = NO_QUERY,
 ) {
   const api = useApiClient();
   const { reload } = first;
@@ -80,7 +89,13 @@ export function usePagedFeed<T extends { readonly id: string }>(
     try {
       const response = await api.request<{ data: Paged<T> }>({
         path,
-        query: { limit: PAGE_SIZE, cursor: next },
+        query: {
+          ...Object.fromEntries(
+            Object.entries(query).filter(([, value]) => value !== undefined),
+          ),
+          limit: PAGE_SIZE,
+          cursor: next,
+        },
       });
       setExtra({
         ...own,

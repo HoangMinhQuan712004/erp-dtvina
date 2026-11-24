@@ -101,11 +101,14 @@ import {
   type RecordComment,
   type RecordPageBundle,
 } from './model.js';
-import { RecordActivityFeed } from './record-activity.js';
+import { RecordLogTab } from './record-activity.js';
 import { RecordComments } from './record-comments.js';
 import { RecordSideColumn, RecordSummaryFold } from './record-side.js';
 import { StatusPath } from './status-path.js';
 import { useFeedFirstPage, type FeedFirstPage } from './use-paged-feed.js';
+
+/** The value of the Nhật ký tab every record page ends with (`detailTab=log`). */
+export const LOG_TAB = 'log';
 
 /** The page width from which the side column stands beside the content (48rem; plan.md, "Layout"). */
 const WIDE_PX = 768;
@@ -408,8 +411,8 @@ function ErrorPage({
 
 /**
  * The shared page of one record (docs/design/record-page.md): a sticky header with the status and the actions, the
- * type's tabs (the open one in `detailTab` of the URL), the 280px side column, and Bình luận and Hoạt động under every
- * tab. Below 48rem of page width the side column folds into one block under the header. The same page views and edits:
+ * type's tabs (the open one in `detailTab` of the URL) and the Nhật ký tab after them, the 280px side column, and Bình
+ * luận under every tab. Below 48rem of page width the side column folds into one block under the header. The same page views and edits:
  * a draft or a returned document is editable when the person may update it; anything else reads only. One request
  * (`GET …/page`) returns the record with the side column's light blocks; the first pages of comments and activity are
  * read beside it, in parallel, and handed down (perf-client.md Q1).
@@ -523,9 +526,15 @@ function LoadedRecordPage({
     setRefreshKey((key) => key + 1);
   }, [reloadBundle]);
 
-  const tabs = useMemo(
-    () => givenTabs.filter((tab) => !tab.hidden),
-    [givenTabs],
+  // The type's tabs, then "Nhật ký", which every record page has and no type declares (components.md, "A record's
+  // change log is its own Nhật ký tab"): reading the activity needs only the right to view the record, so it is never
+  // hidden from someone who sees the page.
+  const tabs = useMemo<RecordTab[]>(
+    () => [
+      ...givenTabs.filter((tab) => !tab.hidden && tab.value !== LOG_TAB),
+      { value: LOG_TAB, label: t('recordPage.log.tab'), content: null },
+    ],
+    [givenTabs, t],
   );
   const activeTab = resolveTab(searchParams.get('detailTab'), tabs);
   const failedTabs = useMemo(
@@ -1086,9 +1095,19 @@ function LoadedRecordPage({
                   keepMounted
                   className='min-w-0'
                 >
-                  {typeof tab.content === 'function'
-                    ? tab.content(context)
-                    : tab.content}
+                  {tab.value === LOG_TAB ? (
+                    <RecordLogTab
+                      type={type}
+                      recordId={recordId}
+                      first={activity}
+                      refreshKey={refreshKey}
+                      open={activeTab === LOG_TAB}
+                    />
+                  ) : typeof tab.content === 'function' ? (
+                    tab.content(context)
+                  ) : (
+                    tab.content
+                  )}
                 </TabsContent>
               ))}
               <RecordComments
@@ -1097,12 +1116,6 @@ function LoadedRecordPage({
                 canComment={data.permissions.comment}
                 count={data.commentCount}
                 first={comments}
-              />
-              <RecordActivityFeed
-                type={type}
-                recordId={recordId}
-                first={activity}
-                refreshKey={refreshKey}
               />
             </div>
             {wide ? <RecordSideColumn /> : null}

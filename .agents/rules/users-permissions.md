@@ -173,9 +173,10 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
   list-and-detail pattern (`#components/list-detail`, docs/design/roles-page-ui.md mục 4–5): no page title or page
   tabs. The left list (`permissions/role-nav.tsx` `RoleListPane`) has one line per role (tile, name, `recipientCount`),
   the Lọc button with the one condition Số người nhận (`holders`, in the address), "+" Vai trò mới, then "Theo module"
-  (`?tab=byModule`, the matrix session's `ModuleAccess`) and "Lịch sử chung" (`?tab=log`, `permissions/log-tab.tsx`
-  `GeneralHistory`, only with `erp.permissionLog: read`). A role's tabs are `?sub=permissions|assignees|history`
-  (Quyền, Người nhận with its count, Lịch sử); a role with `unrestricted` has no Quyền (`data.ts` `subsOf`). Every key
+  (`?tab=byModule`, the matrix session's `ModuleAccess`) and "Nhật ký chung" (`?tab=log`, `permissions/log-tab.tsx`
+  `GeneralHistory`, only with `erp.permissionLog: read`). A role's tabs are `?sub=permissions|assignees|log`
+  (Quyền, Người nhận with its count, Nhật ký; renamed from `history`/Lịch sử on 2026-11-24, and `RoleView` rewrites an
+  old `sub=history` address to `sub=log` with `replace`); a role with `unrestricted` has no Quyền (`data.ts` `subsOf`). Every key
   a tab owns (`data.ts` `SUB_PARAMS`) is dropped when the role or the tab changes. The list hides in "Theo module" and
   while the matrix reports layout `grid` through `onLayoutChange`; the role's name in the head then opens the list. So
   sánh was removed on the owner's order, 2026-11-23; an old `?tab=compare` or `?tab=roles` lands on the role view.
@@ -228,9 +229,10 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
   when it runs (so Hoàn tác starts from what is stored then); every write's answer is kept as the latest. On 409
   `ASSIGNMENTS_CHANGED` the panel says so and reloads, never retrying; Recipients render without `email`, which only
   a `user:*` reader gets.
-- Lịch sử quyền is one component, `PermissionHistory` in `permissions/trail.tsx`, used by a role's tab, Lịch sử chung
-  (with the Vai trò column, `showRole`) and the profile's Nhật ký. Its filters (`log-tab.tsx` `HistoryToolbar`): dates,
-  Loại (`logKind` → the log's `kind`), who made the change, and the role in Lịch sử chung.
+- Nhật ký quyền is one component, `PermissionHistory` in `permissions/trail.tsx`, used by a role's Nhật ký, Nhật ký
+  chung (with the Vai trò column, `showRole`) and the profile's Nhật ký. Its filters (`log-tab.tsx` `HistoryToolbar`): dates,
+  Loại (`logKind` → the log's `kind`), who made the change, and the role in Nhật ký chung. The permission resource
+  `erp.permissionLog` keeps its id; only its title reads "Nhật ký quyền".
 - `user-admin/` holds the parts: `model.ts` (types, reason keys, password generator), `hooks.ts` (role catalog, unit
   tone, password policy, field messages, `runBulk`, `useSelfId`), `parts.tsx` (person cell, chips, state badge),
   `bulk.tsx` (unit, role, delete and result dialogs), `password.tsx`, `list-query.ts` (the list's request),

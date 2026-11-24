@@ -3310,6 +3310,22 @@ const enUS = {
       deleteTitle: 'Delete this comment?',
       deleteDescription: 'It is removed for everyone who views this record.',
     },
+    log: {
+      tab: 'Log',
+      range: 'Time range',
+      kind: 'Kind',
+      anyKind: 'Every kind',
+      kinds: {
+        record: 'Record changes',
+        approval: 'Approval',
+        work: 'Work',
+      },
+      actor: 'Done by',
+      anyActor: 'Anyone',
+      clear: 'Clear filters',
+      noMatch: 'No change matches the filters.',
+      repeated: '({{count}} times)',
+    },
     activity: {
       title: 'Activity',
       loadFailed: 'Activity could not be loaded.',

@@ -324,7 +324,7 @@ short names.
    such as "Super Admin thêm 42 người vào vai trò", which expands to the names. Inside a record's own history, drop the
    words that repeat that record. A history's header sticks. "Tải thêm" is never a small button off to the left.
    Done in `groupTrail` (`client/pages/settings/permissions/trail-groups.ts`) under `TrailList`, which Vai trò ›
-   Lịch sử, Lịch sử chung and a profile's Lịch sử quyền share: consecutive changes of who holds a role by one actor
+   Nhật ký, Nhật ký chung and a profile's permission log share: consecutive changes of who holds a role by one actor
    with the same change and reason group when they share a `requestId` or are at most 60 s apart (`GROUP_GAP_MS`); a
    role edit never groups. The line is a button with `aria-expanded` that opens the names below it. `TrailList` takes
    its scope from its query (`role`, `userId`, else everything) to drop the repeated role or person. Its header is
