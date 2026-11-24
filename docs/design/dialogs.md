@@ -1,6 +1,8 @@
 # Hộp thoại, ngăn và sửa tại chỗ
 
-Trạng thái: đề xuất thiết kế (2026-11-24), chờ chủ dự án chọn hướng và nói "làm đi". Chưa đụng code app.
+Trạng thái: **đã chọn hướng A** (chủ dự án, 2026-11-24: "tôi thiên hướng A"). Hướng B và C giữ lại bên dưới làm hồ sơ
+lựa chọn, không build. Quy tắc dùng chung đã chép vào `.agents/rules/components.md` (mục "Form dialogs"). Chưa đụng code
+app; build theo [Kế hoạch triển khai](#kế-hoạch-triển-khai-khi-chủ-dự-án-làm-đi) khi chủ dự án nói "làm đi".
 
 Bối cảnh: chủ dự án mở "Sửa người dùng" ở trang Người dùng và nói: "những cái popup mở lên như này nó đơn giản quá,
 tôi muốn ui/ux nó đẹp hơn". Khi xem bản nháp đầu của mockup, chủ dự án chê tiếp: "có những cái thụt thò khó chịu thế",
@@ -147,7 +149,11 @@ Giảm số hộp: sửa trong tab của bản ghi, chọn bằng ô tìm kiểu
 - Được: ít lớp chồng nhất, giống ERPNext, sửa ở đâu thấy kết quả ở đó. Mất: đổi nhiều nhất (route "Sửa" thành mở ngăn,
   tab Nhận việc phải có chế độ sửa); người quen hộp phải tìm chỗ mới; chuyển người kiểu ô tìm không có chỗ cho hậu quả dài.
 
-## Khuyến nghị: hướng A, cộng quy tắc đặt chỗ ở trên
+## Đã chọn: hướng A, cộng quy tắc đặt chỗ ở trên (chủ dự án, 2026-11-24)
+
+Phiên thiết kế đề xuất A; người điều phối nghiêng về B vì chủ dự án thích ngăn; chủ dự án chọn A. Không đảo quyết
+định nào trước đó: `drawer.md` (2026-11-22) đã ghi "tạo mới và form sửa vài trường vẫn là hộp thoại", A chỉ dựng lại
+hộp đó.
 
 Chọn A làm khuôn cho cả họ hộp, và dùng bảng "Khi nào dùng hộp, ngăn, hay sửa tại chỗ" để quyết từng chỗ. Lý do:
 
@@ -160,8 +166,8 @@ Chọn A làm khuôn cho cả họ hộp, và dùng bảng "Khi nào dùng hộp
 4. Phần đúng của C nằm ở quy tắc đặt chỗ: đang ở ngăn của bản ghi thì sửa tại chỗ (hồ sơ người dùng đã làm vậy ở tab Tài
    khoản). Hộp "Sửa người dùng" từ menu dòng vẫn giữ, vì từ danh sách nó nhanh hơn mở cả hồ sơ.
 
-Việc chủ dự án cần quyết: chọn hướng; nếu chọn A, có giữ menu dòng "Sửa thông tin" mở hộp (đề xuất giữ) hay chuyển sang
-mở hồ sơ ở tab Tài khoản như C.
+Menu dòng "Sửa thông tin" giữ mở hộp (theo đề xuất ở điểm 4; chủ dự án chọn A mà không đổi điểm này). Muốn chuyển sang
+mở hồ sơ ở tab Tài khoản thì chỉ đổi đích của mục menu, khuôn hộp không đổi.
 
 ## Quy tắc dùng chung (theo hướng A)
 

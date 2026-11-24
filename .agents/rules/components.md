@@ -419,6 +419,55 @@ bg-popover shadow-md`) inset by the toolbar's margin (`mx-3 md:mx-5 mb-3`), so i
 Each fix of 2026-11-24 records the component or prop it added under the rule it implements, so the next page reuses
 it instead of solving it again.
 
+## Form dialogs: direction A, the identity dialog (owner choice 2026-11-24)
+
+The owner found the form dialogs "too plain" and chose direction A of [docs/design/dialogs.md](../../docs/design/dialogs.md)
+(mockup `storage/ui-workflow/dialogs/mockup.html`, shots `A-*.png`). It is decided, not yet built: every new or changed
+dialog follows it, and the build replaces the existing ones in the order of that doc's "Kế hoạch triển khai". The doc
+holds the full rules and the six new overlay tokens; the essentials:
+
+- **Where a task opens.** Already on a record's drawer or page: edit in place in its tab with `SaveBar`, never a dialog
+  over the drawer for that record's own fields. A short task from a list or the bulk bar (quick create, edit up to 8
+  fields, pick or move, configure one thing, confirm, danger): a centred dialog. A record with tabs, a form over 8
+  fields or with line tables: `RouteDrawer`. A page only for full-screen editors. The row menu's "Sửa thông tin" keeps
+  its dialog.
+- **Sizes** `sm` 480 (confirm, danger), `md` 600 (edit, pick, move), `lg` 720, `xl` 880; height at most the window less
+  64px; header and footer fixed, only the body scrolls.
+- **Header has an identity**: a 44px avatar, module or unit icon tile, or an avatar stack (danger: light red tile), a
+  small line naming the task ("Sửa người dùng"), the record's name 18px bold; chips (status badge, unit, role, a
+  relevant fact) on their own row below. No "·".
+- **Body** in titled groups (13px bold title, one muted sentence, a thin rule between groups, no boxes). A group of one
+  field has no title. Optional fields say "không bắt buộc" in small muted text on the label line, never `*`. Errors sit
+  under the field with how to fix it or who holds the value; a save with errors focuses the first one.
+- **Footer**: left a status ("Chưa có thay đổi", "Đã sửa Email" with Hoàn tác, the error count, or what happens next);
+  right a text-style Huỷ and one primary button naming the task and count ("Chuyển 3 người", "Tắt tài khoản"), hugging
+  its text (min 88px), `Ctrl ↵` / Esc hints only with a mouse. Same background as the body, thin top rule.
+- **Danger**: the safer option first and preselected (Tắt before Xoá vĩnh viễn), the concrete consequences for this
+  record, a red button naming the action; type-to-confirm only when it cannot be undone and the record has history or
+  several are affected.
+- **Layer**: scrim darkens only (`--overlay-scrim`, no blur), one soft shadow, open 180ms fade and 8px rise, close at
+  once, no motion with reduced motion. **Phone (below 640px)**: a bottom sheet with a grab bar, sticky header and footer,
+  footer in two rows (status, then the two buttons sharing the row at 44px), no shortcut hints.
+
+**Alignment ("thụt thò", owner 2026-11-24).** Each misalignment the owner disliked in the first mockup is a rule:
+
+| Seen                                                                        | Rule                                                                                                                                                       |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A boxed "không bắt buộc" made one label taller, so paired inputs misaligned | "không bắt buộc" is small plain text on the label line; it never makes the label taller.                                                                   |
+| Of two fields in a row, only one had a hint, so the bottoms were uneven     | Paired fields both have no hint or both exactly one line; a long hint moves into the group's sentence.                                                     |
+| Name and chips indented by the avatar width: two left edges                 | Avatar and name share one row, vertically centred; the chip row starts at the body's left edge. Header, body and footer share one edge: 24px (phone 16px). |
+| Group title "Hồ sơ" right above the label "Tên"                             | A group of one field has no group title.                                                                                                                   |
+| One option tile's name wrapped to two lines beside one-line tiles           | Option names stay on one line; when one would wrap, drop columns (4 to 2).                                                                                 |
+| A long sentence beside the from → to chips squeezed into a narrow column    | The from → to chips take one row; the sentence always goes on its own row below.                                                                           |
+| Up, down, remove buttons on a phone pushed the name to wrap and cut         | Below 640px a row's secondary buttons fold into one ⋯ button (44px); names and sublines are never cut for buttons.                                         |
+| Stacked avatars hid the initials                                            | Stacked 32px avatars overlap at most 6px with a 2px ring of the dialog background.                                                                         |
+| A grey Lưu twice as wide as Huỷ                                             | Footer buttons hug their text (min 88px); only on a phone do the two share the row.                                                                        |
+
+The build adds a browser test that opens each dialog at 1440, 1024, 768 and 390 and fails when inputs in one row differ
+in top by more than 1px, the chip row, body and footer do not share a left edge, an option name is taller than one
+line, or list text is cut; screenshots of clean, dirty and error states with the longest dev names, as in "States to
+open" above.
+
 ## Three colour layers and the identity components (2026-11-21)
 
 `docs/design/visual-language.md` adds an identity layer on purpose; DESIGN.md (top note) still governs the action
