@@ -86,8 +86,8 @@ tabs) imports them only through `chart/index.ts` and `overview/index.ts`.
   the next page loads when the full-width "Tải thêm" scrolls into view.
 - One toolbar row, the shared `FoldingFilterBar` (components.md, review rule 2): Khoảng thời gian, Loại (`all`,
   `members`, `transfers`, `units`, `intake`; `LOG_KINDS` in `overview/model.ts` mirrors the server's), Người làm, and
-  for a unit with units below the "Gồm các cấp dưới" switch, on by default. Below 50rem of bar (66rem with the switch)
-  Loại and Người làm fold behind "Lọc"; the switch stays beside it while the line has 32rem and otherwise goes into
+  for a unit with units below the "Gồm các cấp dưới" switch, on by default. Below 66rem of bar (`unfoldAt='lg'`: the five
+  Loại labels need it even without the switch) Loại and Người làm fold behind "Lọc"; the switch stays beside it while the line has 32rem and otherwise goes into
   the sheet or popover, so at 390 the first line sits right under one filter row. The address keys
   are `LOG_PARAMS` (`from`, `to`, `logKind`, `logActor`, `logActorName`, `logOwn=1` for the unit alone); selecting
   another unit clears them.

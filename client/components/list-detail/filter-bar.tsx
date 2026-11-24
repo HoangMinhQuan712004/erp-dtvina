@@ -93,20 +93,29 @@ export function FoldingFilterBar({
   const [extraInline, setExtraInline] = useState(true);
   const hasExtra = Boolean(extra);
   useLayoutEffect(() => {
-    const element = lineRef.current;
-    if (!hasExtra || !element || typeof ResizeObserver === 'undefined') return;
+    // The bar itself, not the line: `TabToolbar` wraps its children in a box as wide as they are, so the line would
+    // shrink with the extra gone and never let it back.
+    const bar = lineRef.current?.closest<HTMLElement>(
+      '[data-slot=tab-toolbar]',
+    );
+    if (!hasExtra || !bar || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
       // Not laid out (hidden, or a test without layout): the extra keeps its place on the line.
-      if (!element.clientWidth) return;
+      if (!bar.clientWidth) return;
+      const style = getComputedStyle(bar);
+      const inner =
+        bar.clientWidth -
+        (Number.parseFloat(style.paddingLeft) || 0) -
+        (Number.parseFloat(style.paddingRight) || 0);
       const rem =
         Number.parseFloat(
           getComputedStyle(document.documentElement).fontSize,
         ) || 16;
-      setExtraInline(element.clientWidth >= EXTRA_REM * rem);
+      setExtraInline(inner >= EXTRA_REM * rem);
     };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(element);
+    observer.observe(bar);
     return () => observer.disconnect();
   }, [hasExtra]);
   const extraInPanel = Boolean(extra) && !extraInline;

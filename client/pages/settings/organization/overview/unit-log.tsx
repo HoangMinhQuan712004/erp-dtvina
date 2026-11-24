@@ -359,7 +359,8 @@ export function UnitLog({
   );
   const toolbar = (
     <FoldingFilterBar
-      unfoldAt={hasSubUnits ? 'lg' : 'md'}
+      // Loại's five labels are longer than the roles' four: the row needs 66rem even without the switch.
+      unfoldAt='lg'
       range={
         <DateRangeField
           className='min-w-0 flex-1 sm:w-56 sm:flex-none'

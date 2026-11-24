@@ -370,8 +370,9 @@ names.
    filters stand labelled one under another, with "Xoá bộ lọc" and "Xong" at the foot. The panel mounts only while
    open, so the inline and folded controls never both exist for a screen reader or a test. A container query, not a
    viewport one, folds a narrow drawer or pane on a wide screen too. One control may ride beside "Lọc" (`extra`, a
-   unit's "Gồm các cấp dưới"): it stays on the line while the line is at least 32rem wide, measured with a
-   `ResizeObserver` because the panel sits in a portal outside the container, and below that it moves into the panel,
+   unit's "Gồm các cấp dưới"): it stays on the line while the bar's content box is at least 32rem wide, measured on
+   `TabToolbar` itself with a `ResizeObserver` (the panel sits in a portal outside the container, and the toolbar's
+   inner box shrinks to its children, so measuring it would never let the control back), and below that it moves into the panel,
    where it counts as a filter while off its default and "Xoá bộ lọc" resets it. Every later log toolbar uses
    `FoldingFilterBar`; none builds its own fold (round of 2026-11-24, a unit's Nhật ký took three rows at 390).
 3. **Activity lines are short.** Lead with the object and the change ("Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án"); the actor
