@@ -22,7 +22,7 @@ Navigation groups retain their expanded or collapsed state while the navigation 
 
 ## Toasts
 
-The one toast host is `Toaster` from `client/components/ui/toast.tsx`, mounted by `client/react-providers.ts`; the primitive stays as the shadcn CLI writes it. Its placement is adjusted in `client/styles.css` beside the z-index lift: below 1024px, while a dialog, an alert dialog or a bottom sheet is open, the toasts stand 5.5rem above the screen's foot so they never cover that overlay's buttons (a toast's own "Hoàn tác" stays reachable too). Keep the rule when upgrading the primitive, and check a toast over an open dialog at 390px.
+The one toast host is `Toaster` from `client/components/ui/toast.tsx`, mounted by `client/react-providers.ts`; the primitive stays as the shadcn CLI writes it. Its placement is adjusted in `client/styles.css` beside the z-index lift: below 1024px, while a dialog, an alert dialog or a bottom sheet is open, the toasts stand 5.5rem above the screen's foot so they never cover that overlay's buttons (a toast's own "Hoàn tác" stays reachable too). While an editing session's `SaveBar` is on screen the toasts also stand above it (5.5rem, 9rem on a phone where the bar has two lines), so a toast never covers Lưu; the dialog rule comes later in the file and wins while a dialog covers the bar. Keep both rules when upgrading the primitive, and check a toast over an open dialog and over a save bar at 390px.
 
 ## Account menu and session
 
