@@ -28,6 +28,7 @@ import {
 } from '#components/ui/dialog';
 import { Label } from '#components/ui/label';
 import { PHONE_SHEET } from '#lib/phone-sheet';
+import { matchesSearch } from '#lib/search-text';
 
 import { useSettingsData } from '../hooks.js';
 import { SettingsError } from '../shared.js';
@@ -64,7 +65,19 @@ function usePermissionUnits(active = true) {
   });
 }
 
-/** Adds one unit: picking it adds it at once. */
+/** "Công ty / Khối KD / Phòng KD1" without its last part: the units above, or empty for a top-level unit. */
+const parentPath = (unit: PermissionUnit): string => {
+  const cut = unit.path.lastIndexOf(' / ');
+  return cut < 0 ? '' : unit.path.slice(0, cut);
+};
+const depthOf = (unit: PermissionUnit): number =>
+  unit.path.split(' / ').length - 1;
+
+/**
+ * Adds one unit: picking it adds it at once. The list is about 340px wide (components.md rule 1) and every option is
+ * one line: in tree order, each unit indented under its parent; while searching (name or path, without accents) the
+ * parent path follows the name, muted and truncated. The full path is the option's tooltip.
+ */
 export function UnitPicker({
   options,
   disabled,
@@ -84,12 +97,18 @@ export function UnitPicker({
   readonly onPick: (unit: PermissionUnit) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const [query, setQuery] = useState('');
   const byId = new Map(options.map((unit) => [unit.id, unit]));
   const text = label ?? t('permissionAdmin.assignees.pickUnits');
+  const searching = query.trim().length > 0;
   return (
     <Combobox
       items={options.map((unit) => unit.id)}
       itemToStringLabel={(unit: string) => byId.get(unit)?.path ?? unit}
+      filter={(unit: string, search: string) =>
+        matchesSearch(byId.get(unit)?.path ?? unit, search)
+      }
+      onInputValueChange={(next: string) => setQuery(next)}
       value={null}
       disabled={disabled}
       onValueChange={(next: string | null) => {
@@ -124,19 +143,60 @@ export function UnitPicker({
           <span className='min-w-0 truncate text-muted-foreground'>{text}</span>
         )}
       </ComboboxTrigger>
-      <ComboboxContent>
+      <ComboboxContent className='w-[min(22rem,calc(100vw-2rem))]'>
         <ComboboxInput
           aria-label={t('permissionAdmin.assignees.searchUnits')}
           placeholder={t('permissionAdmin.assignees.searchUnits')}
           showTrigger={false}
         />
-        <ComboboxEmpty>{t('org.picker.empty')}</ComboboxEmpty>
-        <ComboboxList>
-          {(unit: string) => (
-            <ComboboxItem key={unit} value={unit}>
-              {byId.get(unit)?.path ?? unit}
-            </ComboboxItem>
-          )}
+        <ComboboxEmpty>
+          <span className='flex flex-col items-center gap-1 py-2'>
+            <Building2 aria-hidden className='size-5 text-muted-foreground' />
+            {t('permissionAdmin.assignees.noUnitMatch')}
+          </span>
+        </ComboboxEmpty>
+        <ComboboxList className='max-h-80'>
+          {(item: string) => {
+            const unit = byId.get(item);
+            if (!unit) return null;
+            const parent = parentPath(unit);
+            return (
+              <ComboboxItem
+                key={item}
+                value={item}
+                title={unit.path}
+                // Read by its whole path: two units may share a name under different parents.
+                aria-label={unit.path}
+              >
+                <span
+                  className='flex min-w-0 flex-1 items-center gap-2'
+                  style={
+                    searching
+                      ? undefined
+                      : { paddingInlineStart: `${depthOf(unit) * 14}px` }
+                  }
+                >
+                  <Building2
+                    aria-hidden
+                    className='size-4 text-muted-foreground'
+                  />
+                  <span
+                    className={cn(
+                      'min-w-0 truncate',
+                      searching && parent && 'max-w-[65%] shrink-0',
+                    )}
+                  >
+                    {unit.title}
+                  </span>
+                  {searching && parent ? (
+                    <span className='min-w-0 truncate text-xs text-muted-foreground'>
+                      {parent}
+                    </span>
+                  ) : null}
+                </span>
+              </ComboboxItem>
+            );
+          }}
         </ComboboxList>
       </ComboboxContent>
     </Combobox>

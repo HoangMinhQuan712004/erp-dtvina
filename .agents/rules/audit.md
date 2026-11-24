@@ -64,6 +64,10 @@ from `server/audit/http-middleware.ts`.
   the rows of several objects of one type, at most `AUDIT_MAX_OBJECT_IDS` (500), through `ix_audit_events_object`;
   with `includeLinked` also the rows linking any of them (`pk_audit_links`). Tổ chức › Tổng quan reads a branch's
   recent `org.*` rows this way ([organization.md](organization.md)).
+- Every row keeps the `requestId` of the request that wrote it. The permission trail groups the rows of one bulk
+  change by it, or by time when each person was a request of its own (rule 2 of the owner's review in
+  [components.md](components.md)). A bulk operation that should read as one line writes all its rows in one request,
+  and no request writes two unrelated operations.
 - `GET /api/audit/modules` lists the declared modules that have rows, one index probe each, kept for a minute.
 - The filters' pickers use `GET /api/audit/options/people` (`UserDirectory`, disabled people included) and
   `GET /api/audit/options/units` (organisation snapshot, archived units included, with `parentId`): `?search=` matched

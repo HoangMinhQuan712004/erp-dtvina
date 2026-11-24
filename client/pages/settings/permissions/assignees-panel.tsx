@@ -566,14 +566,46 @@ function GroupGrants({
   };
   const everyoneLocked = everyone ? !everyone.editable : false;
 
+  // One ⓘ beside the title explains the whole row; the three groups are set apart by thin rules (components.md
+  // rule 1, owner's review of 2026-11-24: two ⓘ and even gaps made the row read as one run of words).
+  const rule = (
+    <span aria-hidden='true' className='hidden h-5 w-px bg-border sm:block' />
+  );
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className='flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-3 py-2.5'
+      className='flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-lg border px-3 py-2'
     >
-      <h3 id={`${id}-title`} className='text-sm font-medium'>
-        {t('permissionAdmin.recipients.group')}
-      </h3>
+      <div className='flex items-center gap-1'>
+        <h3 id={`${id}-title`} className='text-sm font-medium'>
+          {t('permissionAdmin.recipients.group')}
+        </h3>
+        <InfoTip label={t('permissionAdmin.recipients.groupInfo')}>
+          <span className='flex flex-col gap-1.5'>
+            <span>{t('permissionAdmin.assignees.unitsHint')}</span>
+            <span>{t('permissionAdmin.recipients.positionsHint')}</span>
+            {everyone ? (
+              <span>
+                {t('permissionAdmin.assignees.everyoneHint', {
+                  count: everyone.recipientCount,
+                })}
+                {everyoneLocked ? (
+                  <>
+                    {' '}
+                    {t(
+                      // A system administrator who still cannot change it is looking at a role the system manages.
+                      viewerUnrestricted
+                        ? 'permissionAdmin.assignees.everyoneProtected'
+                        : 'permissionAdmin.assignees.everyoneOnlyAdmin',
+                    )}
+                  </>
+                ) : null}
+              </span>
+            ) : null}
+          </span>
+        </InfoTip>
+      </div>
+      {rule}
       <div className='flex flex-wrap items-center gap-1.5'>
         {/* With nothing chosen, "+ Đơn vị" names the row by itself. */}
         {loaded.units.length || !editable ? (
@@ -623,23 +655,24 @@ function GroupGrants({
             {t('permissionAdmin.recipients.none')}
           </span>
         )}
-        <InfoTip label={t('permissionAdmin.recipients.unitsInfo')}>
-          {t('permissionAdmin.assignees.unitsHint')}
-        </InfoTip>
       </div>
-      {(['heads', 'deputies'] as const).map((field) => (
-        <div key={field} className='flex items-center gap-2'>
-          <Label htmlFor={`${id}-${field}`} className='font-normal'>
-            {t(`permissionAdmin.recipients.${field}`)}
-          </Label>
-          <Switch
-            id={`${id}-${field}`}
-            checked={loaded[field]}
-            disabled={!editable || busy}
-            onCheckedChange={(checked) => position(field, checked)}
-          />
-        </div>
-      ))}
+      {rule}
+      <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
+        {(['heads', 'deputies'] as const).map((field) => (
+          <div key={field} className='flex items-center gap-2'>
+            <Label htmlFor={`${id}-${field}`} className='font-normal'>
+              {t(`permissionAdmin.recipients.${field}`)}
+            </Label>
+            <Switch
+              id={`${id}-${field}`}
+              checked={loaded[field]}
+              disabled={!editable || busy}
+              onCheckedChange={(checked) => position(field, checked)}
+            />
+          </div>
+        ))}
+      </div>
+      {rule}
       <div className='flex items-center gap-2'>
         <Label
           htmlFor={`${id}-everyone`}
@@ -675,24 +708,6 @@ function GroupGrants({
         {everyoneLocked ? (
           <Lock aria-hidden='true' className='size-3.5 text-muted-foreground' />
         ) : null}
-        <InfoTip label={t('permissionAdmin.recipients.everyoneInfo')}>
-          {everyone
-            ? t('permissionAdmin.assignees.everyoneHint', {
-                count: everyone.recipientCount,
-              })
-            : null}
-          {everyoneLocked ? (
-            <>
-              {' '}
-              {t(
-                // A system administrator who still cannot change it is looking at a role the system manages.
-                viewerUnrestricted
-                  ? 'permissionAdmin.assignees.everyoneProtected'
-                  : 'permissionAdmin.assignees.everyoneOnlyAdmin',
-              )}
-            </>
-          ) : null}
-        </InfoTip>
       </div>
     </section>
   );

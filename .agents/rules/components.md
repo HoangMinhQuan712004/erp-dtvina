@@ -288,9 +288,22 @@ short names.
 1. **Pickers fit their content.** A popover that lists names is at least 280px wide (a unit picker about 320–360px).
    Each option is one line: the name, its parent path muted and truncated, the full path in a tooltip. An option
    wrapping onto three lines is a defect.
+   Done in `UnitPicker` (`client/pages/settings/permissions/role-units.tsx`, every role picker of units): the list is
+   `w-[min(22rem,calc(100vw-2rem))]` on `ComboboxContent`, units indented by depth in tree order, the search
+   (`matchesSearch` over the path, so a parent's name finds its sub-units) shows the parent path after the name, each
+   option has `title` and `aria-label` set to its path, and `ComboboxEmpty` holds an icon and a sentence. Any other
+   picker of things with a path copies that shape; `OrgUnitPicker` already follows it.
 2. **One operation is one history row.** Rows that one actor wrote in one action (a bulk assignment) show as one row,
    such as "Super Admin thêm 42 người vào vai trò", which expands to the names. Inside a record's own history, drop the
    words that repeat that record. A history's header sticks. "Tải thêm" is never a small button off to the left.
+   Done in `groupTrail` (`client/pages/settings/permissions/trail-groups.ts`) under `TrailList`, which Vai trò ›
+   Lịch sử, Lịch sử chung and a profile's Lịch sử quyền share: consecutive changes of who holds a role by one actor
+   with the same change and reason group when they share a `requestId` or are at most 60 s apart (`GROUP_GAP_MS`); a
+   role edit never groups. The line is a button with `aria-expanded` that opens the names below it. `TrailList` takes
+   its scope from its query (`role`, `userId`, else everything) to drop the repeated role or person. Its header is
+   `sticky top-0` on a plain `<table>` (the `Table` primitive's `overflow-x-auto` wrapper would capture the sticky),
+   and a full-width "Tải thêm" loads the next page when it scrolls into view (`IntersectionObserver`). Another
+   history copies the pure grouping function and these three choices.
 3. **Activity lines are short.** Lead with the object and the change ("Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án"); the actor
    and the time go on a muted second line, the time relative or with its date, never a bare hh:mm:ss. Clamp a line to
    two rows, and never let a card overflow its column.

@@ -456,7 +456,7 @@ it('lists every recipient once with how they receive the role, changes units at 
     screen.getByRole('switch', { name: words.assignees.everyoneTitle }),
   ).toHaveAttribute('aria-disabled', 'true');
   await user.click(
-    screen.getByRole('button', { name: words.recipients.everyoneInfo }),
+    screen.getByRole('button', { name: words.recipients.groupInfo }),
   );
   expect(
     (
@@ -678,7 +678,7 @@ it('lets a system administrator give the role to everyone signed in', async () =
     expect(everyone).not.toHaveAttribute('aria-disabled', 'true'),
   );
   await user.click(
-    screen.getByRole('button', { name: words.recipients.everyoneInfo }),
+    screen.getByRole('button', { name: words.recipients.groupInfo }),
   );
   expect(
     (
@@ -919,4 +919,147 @@ it('opens Lịch sử chung from the foot of the list and filters it by kind', a
   expect(
     (await screen.findAllByText(words.history.kinds.roleUpdate)).length,
   ).toBeGreaterThan(1);
+});
+
+it('lists units one per line in the group picker and finds them by name or path without accents', async () => {
+  const user = userEvent.setup();
+  await renderPage((call) =>
+    call.path === 'erp/permissions/units'
+      ? {
+          data: [
+            { id: 'u1', title: 'Unit 1', path: 'Unit 1' },
+            { id: 'dn', title: 'Chi nhánh Đà Nẵng', path: 'Chi nhánh Đà Nẵng' },
+            {
+              id: 'kdn',
+              title: 'Kho Đà Nẵng',
+              path: 'Chi nhánh Đà Nẵng / Kho Đà Nẵng',
+            },
+          ],
+        }
+      : recipientsAnswer(call, LOCKED_EVERYONE),
+  );
+  await user.click(await screen.findByRole('tab', { name: /^Recipients/ }));
+  const trigger = await screen.findByRole('combobox', {
+    name: words.recipients.addUnit,
+  });
+  await waitFor(() => expect(trigger).toBeEnabled());
+  await user.click(trigger);
+  // In tree order every unit is one option, named by its own title, its full path in the tooltip.
+  const store = await screen.findByRole('option', { name: /Kho Đà Nẵng/u });
+  expect(store).toHaveAttribute('title', 'Chi nhánh Đà Nẵng / Kho Đà Nẵng');
+  // The parent's name finds its sub-unit too, without accents; the parent path then follows the name.
+  await user.type(
+    screen.getByPlaceholderText(words.assignees.searchUnits),
+    'da nang',
+  );
+  await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(2));
+  expect(
+    within(screen.getByRole('option', { name: /Kho Đà Nẵng/u })).getByText(
+      'Chi nhánh Đà Nẵng',
+    ),
+  ).toBeInTheDocument();
+  await user.type(
+    screen.getByPlaceholderText(words.assignees.searchUnits),
+    ' zzz',
+  );
+  expect(
+    await screen.findByText(words.assignees.noUnitMatch),
+  ).toBeInTheDocument();
+});
+
+/** One bulk change: Super Admin gave Sales to people a fraction of a second apart, one request each. */
+const bulkRow = (name: string, index: number) => ({
+  id: `b${index}`,
+  occurredAt: new Date(
+    Date.UTC(2026, 10, 23, 8, 56, 40) - index * 200,
+  ).toISOString(),
+  actorId: 'admin',
+  actorName: 'Super Admin',
+  action: 'permission.userRoles',
+  objectType: 'user',
+  objectId: `p${index}`,
+  objectLabel: name,
+  changes: { details: { added: ['sales'], removed: [], roleScopes: {} } },
+  requestId: `r${index}`,
+});
+const logAnswer = (call: ApiCall) => {
+  if (call.path !== 'erp/permissions/log') return { data: [] };
+  if (call.query?.cursor === 'c2')
+    return { data: [bulkRow('Dũng', 3)], meta: { nextCursor: null } };
+  // The next page continues the same run.
+  return {
+    data: ['Kiều Thị Phương', 'Lan', 'Bình'].map(bulkRow),
+    meta: { nextCursor: 'c2' },
+  };
+};
+
+it("reads a bulk change as one line in a role's history, opens it to the names and continues it on the next page", async () => {
+  const user = userEvent.setup();
+  const calls = await renderPage(logAnswer);
+  await user.click(await screen.findByRole('tab', { name: 'History' }));
+  // Phones get cards and wider screens a table; both are in the document here.
+  const lines = await screen.findAllByRole('button', {
+    name: words.trail.group.add.replace('{{count}}', '3'),
+  });
+  expect(lines[0]).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByText('Kiều Thị Phương')).not.toBeInTheDocument();
+  await user.click(lines[0]);
+  expect(lines[0]).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getAllByText('Kiều Thị Phương').length).toBeGreaterThan(0);
+  // Inside the role's own history no line repeats the role, and "Load more" spans the trail.
+  expect(screen.queryByText(/to Sales/u)).not.toBeInTheDocument();
+  const more = screen.getByRole('button', { name: words.trail.loadMore });
+  expect(more).toHaveClass('w-full');
+  await user.click(more);
+  expect(
+    (
+      await screen.findAllByRole('button', {
+        name: words.trail.group.add.replace('{{count}}', '4'),
+      })
+    ).length,
+  ).toBeGreaterThan(0);
+  expect(
+    calls.some(
+      (call) =>
+        call.path === 'erp/permissions/log' &&
+        call.query?.role === 'sales' &&
+        call.query?.cursor === 'c2',
+    ),
+  ).toBe(true);
+});
+
+it('names the role of a bulk change in Lịch sử chung and keeps a single change of recipients on one short line', async () => {
+  const user = userEvent.setup();
+  await renderPage(
+    (call) =>
+      call.path === 'erp/permissions/log'
+        ? {
+            data: [
+              ...['Kiều Thị Phương', 'Lan'].map(bulkRow),
+              {
+                ...bulkRow('Chi', 9),
+                occurredAt: '2026-11-22T08:00:00.000Z',
+              },
+            ],
+            meta: { nextCursor: null },
+          }
+        : { data: [] },
+    undefined,
+    undefined,
+    [
+      {
+        resource: { type: 'settings', id: 'erp.permissionLog' },
+        actions: ['read'],
+      },
+    ],
+  );
+  await user.click(await screen.findByRole('button', { name: words.page.log }));
+  expect(
+    (
+      await screen.findAllByRole('button', {
+        name: 'Added 2 people to Sales',
+      })
+    ).length,
+  ).toBeGreaterThan(0);
+  expect(screen.getAllByText('Chi: added Sales').length).toBeGreaterThan(0);
 });
