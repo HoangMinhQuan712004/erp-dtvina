@@ -334,7 +334,7 @@ describe('unit intake tab', () => {
     await userEvent.click(
       await screen.findByRole('radio', { name: /Automatic/ }),
     );
-    await userEvent.click(screen.getByRole('radio', { name: /Least open/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Least open/ }));
     for (const name of ['Xuan', 'Zung'])
       await userEvent.click(
         within(screen.getByText(name).closest('li') as HTMLElement).getByRole(

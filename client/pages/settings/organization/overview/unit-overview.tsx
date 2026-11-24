@@ -1,21 +1,24 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  ArchiveIcon,
   Building2Icon,
   LockIcon,
   NetworkIcon,
   RotateCcwIcon,
   TriangleAlertIcon,
   UserRoundIcon,
+  UsersRoundIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { Fragment, useMemo, type ReactElement, type ReactNode } from 'react';
+import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
 import { IconTile } from '#components/icon-tile';
 import { EmptyLine } from '#components/list-detail';
 import { PersonAvatar } from '#components/person-avatar';
+import { StatTile, StatStrip } from '#components/stat-tile';
 import { StatusBadge } from '#components/status-badge';
 import { TONE_CLASSES, type IdentityTone, type Tone } from '#components/tone';
 import { ToneChip } from '#components/tone-chip';
@@ -23,6 +26,7 @@ import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { unitToneOf } from '#components/unit-tone';
 import { useListData } from '#hooks/use-list-data';
+import { relativeTime } from '#extensions/nocobase-inbox/model';
 
 import { useAuditLabels } from '../../audit/labels.js';
 import {
@@ -117,8 +121,9 @@ export function UnitOverview({
   const blockTone = tone ?? unitToneOf(unitId);
   return (
     <div className='@container flex flex-col gap-3'>
-      <Figures data={data} hasUnitsBelow={hasUnitsBelow} />
-      <div className='grid grid-cols-1 items-start gap-3 @min-[720px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]'>
+      <Figures data={data} hasUnitsBelow={hasUnitsBelow} tone={blockTone} />
+      {/* Two equal columns, so the figures' two-by-two (or one row of four) lines up with the cards below. */}
+      <div className='grid grid-cols-1 items-start gap-3 @min-[720px]:grid-cols-2'>
         <div className='flex min-w-0 flex-col gap-3'>
           <Issues data={data} hasUnitsBelow={hasUnitsBelow} onGo={onGo} />
           <Children data={data} tone={blockTone} onSelect={onSelect} />
@@ -163,47 +168,70 @@ function Block({
   );
 }
 
+/**
+ * The branch's figures (components.md, owner's review rule 7): `StatStrip` tiles on the cards' 12px grid, each an icon
+ * in the tone of what it counts, a short label, the number and, when it needs saying, one muted line.
+ */
 function Figures({
   data,
   hasUnitsBelow,
+  tone,
 }: {
   readonly data: UnitOverviewData;
   readonly hasUnitsBelow: boolean;
+  readonly tone: IdentityTone;
 }): ReactElement {
   const { t } = useTranslation();
   const { counts } = data;
-  const fact = (value: number, text: string) => (
-    <span className='text-sm text-muted-foreground'>
-      <b className='mr-1.5 text-xl font-semibold text-foreground tabular-nums'>
-        {value}
-      </b>
-      {text}
-    </span>
-  );
   const secondary = counts.secondary
-    ? t('orgChart.overview.secondary', { count: counts.secondary })
-    : '';
+    ? t('orgChart.overview.stat.secondary', { count: counts.secondary })
+    : undefined;
+  if (!hasUnitsBelow)
+    // One figure: the left column of the cards below, not a tile stretched across the pane.
+    return (
+      <div
+        role='group'
+        aria-label={t('orgChart.overview.figures')}
+        className='@container grid gap-3 @min-[720px]:grid-cols-2'
+      >
+        <StatTile
+          icon={UsersRoundIcon}
+          tone={tone}
+          label={t('orgChart.overview.stat.members')}
+          value={counts.direct}
+          hint={secondary}
+        />
+      </div>
+    );
   return (
-    <p
-      aria-label={t('orgChart.overview.figures')}
-      className='flex flex-wrap items-baseline gap-x-6 gap-y-1'
-    >
-      {hasUnitsBelow ? (
-        <>
-          {fact(counts.people, t('orgChart.overview.inBranch'))}
-          {fact(counts.direct, t('orgChart.overview.direct') + secondary)}
-          {fact(
-            counts.units,
-            t('orgChart.overview.unitsBelow', { depth: counts.depth }),
-          )}
-        </>
-      ) : (
-        fact(counts.direct, t('orgChart.overview.people') + secondary)
-      )}
-      {counts.archived
-        ? fact(counts.archived, t('orgChart.overview.archived'))
-        : null}
-    </p>
+    <StatStrip label={t('orgChart.overview.figures')}>
+      <StatTile
+        icon={UsersRoundIcon}
+        tone={tone}
+        label={t('orgChart.overview.stat.people')}
+        value={counts.people}
+      />
+      <StatTile
+        icon={UserRoundIcon}
+        tone='blue'
+        label={t('orgChart.overview.stat.direct')}
+        value={counts.direct}
+        hint={secondary}
+      />
+      <StatTile
+        icon={Building2Icon}
+        tone='teal'
+        label={t('orgChart.overview.stat.units')}
+        value={counts.units}
+        hint={t('orgChart.overview.stat.depth', { count: counts.depth })}
+      />
+      <StatTile
+        icon={ArchiveIcon}
+        tone='slate'
+        label={t('orgChart.overview.stat.archived')}
+        value={counts.archived}
+      />
+    </StatStrip>
   );
 }
 
@@ -517,13 +545,12 @@ function Recent({
   readonly data: UnitOverviewData;
   readonly onSelect: (unitId: string) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const labels = useAuditLabels();
   const canReadTrail = useCan({
     resource: { type: 'settings', id: 'audit.events' },
     action: 'read',
   }).can;
-  const today = useMemo(() => new Date().toDateString(), []);
   return (
     <Block
       title={t('orgChart.overview.recent')}
@@ -540,28 +567,56 @@ function Recent({
       }
     >
       {data.recent.length ? (
-        <ul className='flex flex-col divide-y'>
+        <ul className='flex min-w-0 flex-col divide-y'>
           {data.recent.map((change) => {
-            const at = new Date(change.occurredAt);
-            const parts = labels.timeParts(change.occurredAt);
+            const actor = change.actorName ?? t('audit.system');
             return (
-              <li key={change.id} className='flex gap-2.5 py-1.5 text-sm'>
-                <time
-                  dateTime={change.occurredAt}
-                  className='w-20 shrink-0 text-muted-foreground tabular-nums'
-                >
-                  {at.toDateString() === today ? parts.clock : parts.date}
-                </time>
-                <span className='min-w-0 break-words'>
-                  <b className='font-medium'>
-                    {change.actorName ?? t('audit.system')}
-                  </b>{' '}
-                  {labels.action(change.action)}
-                  {change.objectLabel ? `: ${change.objectLabel}` : ''}
-                  {change.move ? (
-                    <MoveWords move={change.move} onSelect={onSelect} />
-                  ) : null}
-                </span>
+              <li key={change.id} className='flex min-w-0 gap-2.5 py-2'>
+                <PersonAvatar
+                  id={change.actorId ?? 'system'}
+                  name={actor}
+                  size={24}
+                  decorative
+                />
+                <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                  {/* What changed, short: a move names the person and its two units; at most two lines. */}
+                  <p className='line-clamp-2 text-sm break-words'>
+                    {change.move ? (
+                      <>
+                        {change.action === 'org.memberTransferUndo' ? (
+                          <StatusBadge
+                            tone='neutral'
+                            size='sm'
+                            className='mr-1.5 align-middle'
+                          >
+                            {t('orgChart.overview.undone')}
+                          </StatusBadge>
+                        ) : null}
+                        {change.objectLabel ? `${change.objectLabel}: ` : ''}
+                        <MoveWords move={change.move} onSelect={onSelect} />
+                      </>
+                    ) : (
+                      <>
+                        {labels.action(change.action)}
+                        {change.objectLabel ? `: ${change.objectLabel}` : ''}
+                      </>
+                    )}
+                  </p>
+                  {/* Who and when, quieter: the time relative, the exact one on hover. */}
+                  <p className='truncate text-xs text-muted-foreground'>
+                    {t('orgChart.overview.byWhen', {
+                      actor,
+                      when: relativeTime(change.occurredAt, i18n.language),
+                    })}
+                    <time
+                      dateTime={change.occurredAt}
+                      title={labels.time(change.occurredAt)}
+                      className='sr-only'
+                    >
+                      {labels.time(change.occurredAt)}
+                    </time>
+                  </p>
+                </div>
               </li>
             );
           })}
@@ -579,8 +634,8 @@ function Recent({
 const SLOT = (key: string) => `\u0001${key}\u0001`;
 
 /**
- * ", từ A sang B" after a move of members or its Hoàn tác, each unit a button that selects it. The sentence is
- * translated whole (word order differs between languages) and the two names are put back in as buttons.
+ * "A → B" for a move of members or its Hoàn tác, each unit a button that selects it. The words are one translated
+ * key (a language may write them otherwise) and the two names are put back in as buttons.
  */
 function MoveWords({
   move,
@@ -590,7 +645,7 @@ function MoveWords({
   readonly onSelect: (unitId: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const text = t('orgChart.overview.move', {
+  const text = t('orgChart.overview.moveShort', {
     from: SLOT('from'),
     to: SLOT('to'),
   });
@@ -625,12 +680,12 @@ function MoveWords({
 function OverviewSkeleton(): ReactElement {
   return (
     <div aria-busy='true' className='@container flex flex-col gap-3'>
-      <div className='flex flex-wrap gap-6'>
-        <Skeleton className='h-7 w-36' />
-        <Skeleton className='h-7 w-28' />
-        <Skeleton className='h-7 w-44' />
+      <div className='grid grid-cols-2 gap-3 @min-[56rem]:grid-cols-4'>
+        {[0, 1, 2, 3].map((key) => (
+          <Skeleton key={key} className='h-20 w-full rounded-xl' />
+        ))}
       </div>
-      <div className='grid grid-cols-1 gap-3 @min-[720px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]'>
+      <div className='grid grid-cols-1 gap-3 @min-[720px]:grid-cols-2'>
         <div className='flex flex-col gap-3'>
           <Skeleton className='h-48 w-full rounded-xl' />
           <Skeleton className='h-40 w-full rounded-xl' />

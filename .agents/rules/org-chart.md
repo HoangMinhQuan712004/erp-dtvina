@@ -54,14 +54,23 @@ tabs) imports them only through `chart/index.ts` and `overview/index.ts`.
 - `tone` is an optional prop; without it the bars use `unitToneOf(unitId)`. The page shell should pass
   `unitTone(tree, unit.id)` so the bars match the unit's block colour.
 - The trail link (`/settings/audit/events?module=organization`) shows only with `settings:audit.events` read.
-- A recent move of members or its Hoàn tác (`org.memberTransfer`, `org.memberTransferUndo`) adds ", từ A sang B" from
-  `recent[].move`, each unit a button that selects it (`MoveWords`). The sentence is one key with `{{from}}` and
-  `{{to}}`, translated whole, and the names are put back in as buttons, since word order differs between languages.
+- The figures are `StatStrip` tiles (components.md, owner's review rule 7): people in the branch, direct members (hint:
+  how many also belong elsewhere), units below (hint: levels deep) and archived below; a unit with nothing below has
+  one tile, Thành viên. The cards below are two equal columns so the tiles line up with them; keep both together.
+- Thay đổi gần đây (rule 3): each line is "object: change" clamped to two rows, then a muted line "actor, 3 giờ trước"
+  (`byWhen` with `relativeTime`), the full time in a `<time title>`. A move of members or its Hoàn tác
+  (`org.memberTransfer`, `org.memberTransferUndo`) reads "Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án" from `recent[].move`,
+  each unit a button that selects it (`MoveWords`); the undo leads with a "Hoàn tác" badge. The change is one key,
+  `moveShort` with `{{from}}` and `{{to}}`, translated whole, and the names are put back in as buttons.
 
 ## Intake tab (`unit-intake.tsx`)
 
 - Reads `GET /api/work/units/:id/intake` and `.../steps`; the change dialog PUTs the intake keeping `dispatcherIds`
   (those are set on the Members tab).
+- The dialog follows owner's review rule 9 (components.md): the four modes as a two-by-two grid of small cards (icon,
+  name, `orgChart.intake.short.*`), the chosen mode's full sentence under it, "Kiểu chia" as a `SegmentedFilter` only
+  for Chia tự động, the body scrolling between a fixed header and footer, a bottom sheet on a phone. "Người nhận" is on
+  screen without scrolling at 1024×768; check it again when adding anything above the list.
 - The dialog is a plain `Dialog`, not a route overlay, so it asks before discarding changes with its own `AlertDialog`
   (the system `routeOverlay.discard*` strings). A plain dialog does not ask by itself.
 

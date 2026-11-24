@@ -6,6 +6,9 @@ import {
   ArrowUpIcon,
   InboxIcon,
   RotateCcwIcon,
+  ShuffleIcon,
+  UserRoundIcon,
+  UsersRoundIcon,
   WorkflowIcon,
   XIcon,
 } from 'lucide-react';
@@ -26,7 +29,7 @@ import {
 } from '#components/assignment/model';
 import { FeedbackForm } from '#components/feedback-form';
 import { IconTile } from '#components/icon-tile';
-import { InfoTip } from '#components/list-detail';
+import { InfoTip, SegmentedFilter } from '#components/list-detail';
 import { PendingButton } from '#components/pending-button';
 import { PersonAvatar } from '#components/person-avatar';
 import type { IdentityTone } from '#components/tone';
@@ -74,6 +77,14 @@ const MODE_TONES: Record<IntakeMode, IdentityTone> = {
   direct: 'violet',
   auto: 'teal',
   pool: 'amber',
+};
+
+/** And one icon, on the choice cards of Đổi cách nhận. */
+const MODE_ICONS: Record<IntakeMode, typeof InboxIcon> = {
+  dispatch: InboxIcon,
+  direct: UserRoundIcon,
+  auto: ShuffleIcon,
+  pool: UsersRoundIcon,
 };
 
 /**
@@ -550,33 +561,44 @@ function IntakeDialog({
               return save();
             }}
           >
-            <RadioGroup
-              value={mode}
-              onValueChange={(value) => setMode(value as IntakeMode)}
-              aria-label={t('assignment.intake.mode')}
-              className='grid gap-0 divide-y rounded-lg border'
-            >
-              {INTAKE_MODES.map((value) => (
-                <div key={value} className='flex items-start gap-3 p-3'>
-                  <RadioGroupItem
-                    id={`${id}-${value}`}
-                    value={value}
-                    className='mt-0.5'
-                  />
+            {/* Four small cards, two by two: an icon, the name and one line; the chosen one's full sentence below. */}
+            <div className='grid gap-2'>
+              <RadioGroup
+                value={mode}
+                onValueChange={(value) => setMode(value as IntakeMode)}
+                aria-label={t('assignment.intake.mode')}
+                className='grid grid-cols-2 gap-2'
+              >
+                {INTAKE_MODES.map((value) => (
                   <Label
+                    key={value}
                     htmlFor={`${id}-${value}`}
-                    className='grid min-w-0 gap-0.5 leading-snug font-normal'
+                    className='flex min-h-11 min-w-0 cursor-pointer items-start gap-2.5 rounded-lg border bg-card p-2.5 leading-snug font-normal has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-data-checked:border-primary has-data-checked:bg-accent'
                   >
-                    <span className='font-medium'>
-                      {t(`assignment.intake.modes.${value}.title`)}
+                    {/* The radio renders a hidden input beside it; wrapped, neither takes a place in the card's row. */}
+                    <span className='sr-only'>
+                      <RadioGroupItem id={`${id}-${value}`} value={value} />
                     </span>
-                    <span className='text-muted-foreground'>
-                      {t(`assignment.intake.modes.${value}.description`)}
+                    <IconTile
+                      icon={MODE_ICONS[value]}
+                      tone={MODE_TONES[value]}
+                      size={32}
+                    />
+                    <span className='grid min-w-0 gap-0.5'>
+                      <span className='font-medium'>
+                        {t(`assignment.intake.modes.${value}.title`)}
+                      </span>
+                      <span className='text-xs text-muted-foreground'>
+                        {t(`orgChart.intake.short.${value}`)}
+                      </span>
                     </span>
                   </Label>
-                </div>
-              ))}
-            </RadioGroup>
+                ))}
+              </RadioGroup>
+              <p className='text-sm text-muted-foreground'>
+                {t(`assignment.intake.modes.${mode}.description`)}
+              </p>
+            </div>
             {mode === 'direct' ? (
               <div className='grid gap-1.5'>
                 <Label htmlFor={`${id}-assignee`}>
@@ -602,39 +624,23 @@ function IntakeDialog({
             ) : null}
             {mode === 'auto' ? (
               <div className='grid gap-3'>
-                <fieldset className='grid gap-2'>
-                  <legend className='mb-1 text-sm font-medium'>
+                <div className='grid gap-1.5'>
+                  <span className='text-sm font-medium'>
                     {t('assignment.intake.autoMode')}
-                  </legend>
-                  <RadioGroup
+                  </span>
+                  <SegmentedFilter
+                    label={t('assignment.intake.autoMode')}
                     value={autoMode}
-                    onValueChange={(value) => setAutoMode(value as AutoMode)}
-                    className='grid gap-0 divide-y rounded-lg border'
-                  >
-                    {AUTO_MODES.map((value) => (
-                      <div key={value} className='flex items-start gap-3 p-3'>
-                        <RadioGroupItem
-                          id={`${id}-auto-${value}`}
-                          value={value}
-                          className='mt-0.5'
-                        />
-                        <Label
-                          htmlFor={`${id}-auto-${value}`}
-                          className='grid min-w-0 gap-0.5 leading-snug font-normal'
-                        >
-                          <span className='font-medium'>
-                            {t(`assignment.intake.autoModes.${value}.title`)}
-                          </span>
-                          <span className='text-muted-foreground'>
-                            {t(
-                              `assignment.intake.autoModes.${value}.description`,
-                            )}
-                          </span>
-                        </Label>
-                      </div>
-                    ))}
-                  </RadioGroup>
-                </fieldset>
+                    options={AUTO_MODES.map((value) => ({
+                      value,
+                      label: t(`assignment.intake.autoModes.${value}.title`),
+                    }))}
+                    onChange={setAutoMode}
+                  />
+                  <p className='text-sm text-muted-foreground'>
+                    {t(`assignment.intake.autoModes.${autoMode}.description`)}
+                  </p>
+                </div>
                 <fieldset className='grid gap-2'>
                   <legend className='mb-1 text-sm font-medium'>
                     {t('assignment.intake.autoAssignees')}

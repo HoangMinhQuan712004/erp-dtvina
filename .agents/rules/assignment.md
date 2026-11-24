@@ -102,7 +102,11 @@ in `client/pages/settings/audit/model.ts` and a name in the three client locales
   Nhận, Chia cho…, Tự làm, Tách dòng, Chia lại), `DispatchDialog`, `SplitDialog`, `model.ts` (shapes, query keys,
   `useRefreshWork`, `workRefusal`). A work item's status is a grey `StatusBadge tone='neutral'`, never the document
   palette.
-- Tổ chức: tab "Nhận việc" of a unit (`client/pages/settings/organization/unit-intake.tsx`, tab id `work`).
+- Tổ chức: tab "Nhận việc" of a unit (`client/pages/settings/organization/unit-intake.tsx`, tab id `work`). Its
+  "Đổi cách nhận việc" dialog is the reference for a mode dialog (components.md, owner's review rule 9): modes as a
+  two-by-two grid of small cards, the dependent "Kiểu chia" only for Chia tự động, the "Người nhận" list on screen at
+  1024×768 (details in [org-chart.md](org-chart.md), "Intake tab"). A new intake mode needs an icon in `MODE_ICONS`
+  and a short line in `orgChart.intake.short.*` as well as its `assignment.intake.modes.*` strings.
 - Quy trình: section "Phân việc" on a type's page (`client/pages/settings/process/work-steps.tsx`, shown only when the
   type has a work step).
 - `storage/ui-workflow/assignment/check-mocked.mjs` checks every screen with real-shaped data on phone, both tablets

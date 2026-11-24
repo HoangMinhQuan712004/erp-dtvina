@@ -307,6 +307,12 @@ short names.
 3. **Activity lines are short.** Lead with the object and the change ("Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án"); the actor
    and the time go on a muted second line, the time relative or with its date, never a bare hh:mm:ss. Clamp a line to
    two rows, and never let a card overflow its column.
+   Done in `Recent` (`client/pages/settings/organization/overview/unit-overview.tsx`, Tổ chức › Tổng quan): a 24px
+   `PersonAvatar` of the actor, the main line `line-clamp-2` as "object: change" (a transfer is one key `moveShort`,
+   `{{from}} → {{to}}`, whose names come back as `record-link` buttons through `MoveWords`; an undo leads with a
+   StatusBadge), and a `truncate` muted line from the key `byWhen` ("{{actor}}, {{when}}") with
+   `relativeTime(at, locale)` from `#extensions/nocobase-inbox/model` and the full time in `<time title>`. Another
+   activity list copies the two lines and these three helpers; the server caps it at six rows.
 4. **One action, one place.** The same button never shows twice on one screen (a toolbar and an empty state). A
    default filter that would leave the page empty (such as "Đã cấp 0") starts on "Tất cả" instead. An empty state is a
    block with an icon, one sentence and one action that is not already visible. A note that is true of every record
@@ -318,6 +324,10 @@ short names.
    by a group of columns (⚠ on the risk columns) goes once on the group header, not in every column.
 7. **Figures are tiles, not a sentence.** Counts on an Overview are `StatStrip`-style tiles aligned with the cards'
    grid, never loose text between the cards.
+   Done on Tổ chức › Tổng quan with `StatStrip` and `StatTile` (`#components/stat-tile`): four tiles (icon in the
+   tone of what it counts, label, number, one `hint`), and the cards below sit in two equal columns
+   (`@min-[720px]:grid-cols-2`) so the strip's two-by-two, or its row of four from 56rem, lines up with them. A single
+   figure is one tile in a grid of the same two columns, not a tile stretched across the pane.
 8. **The bulk-selection bar shows its common actions.** The two or three common actions are buttons, the rest go in ⋯,
    with one count and a clear button. A selected row has one continuous background, checkbox cell included, and the
    count is not repeated in the footer. Fix this in the shared component (`DataTable`, `#components/list-detail`) so
@@ -326,6 +336,14 @@ short names.
    description, with details only for the chosen mode). A dependent option ("Kiểu chia") appears only when it applies.
    The body scrolls between a fixed header and footer, and the content the dialog exists for (its "Người nhận" list)
    is visible without scrolling at 1024×768.
+   Done in the Đổi cách nhận việc dialog (`client/pages/settings/organization/unit-intake.tsx`): `RadioGroup` as
+   `grid grid-cols-2 gap-2`, each option a `Label` card (`has-data-checked:border-primary has-data-checked:bg-accent`,
+   `has-focus-visible:ring-3`) holding a 32px `IconTile` (`MODE_ICONS`, `MODE_TONES`), the name and one short line,
+   with the `RadioGroupItem` wrapped in `<span className='sr-only'>` (Base UI renders a hidden input beside it that
+   otherwise takes a place in the row); the chosen mode's full sentence sits under the grid. The dependent option is a
+   `SegmentedFilter` (`#components/list-detail`) shown only for that mode. `DialogContent` is
+   `flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden` plus `PHONE_SHEET` (a bottom sheet on a phone) and the
+   form between header and `DialogFooter` scrolls. Another mode dialog copies this markup.
 
 Each fix of 2026-11-24 records the component or prop it added under the rule it implements, so the next page reuses
 it instead of solving it again.

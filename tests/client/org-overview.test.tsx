@@ -160,15 +160,24 @@ const issueLines = () =>
   );
 
 describe('UnitOverview', () => {
-  it('reads the branch in one call and writes its figures in one line', async () => {
+  it('reads the branch in one call and shows its figures as tiles', async () => {
     const { calls } = await render(overview());
     expect(
       calls.filter((call) => call.path.startsWith('org/')).map((c) => c.path),
     ).toEqual(['org/units/sales/overview']);
-    const figures = screen.getByLabelText('Figures of the branch');
-    expect(figures.textContent).toBe(
-      '120people in the branch8direct, 2 also elsewhere14units below, 3 levels deep1archived',
-    );
+    const figures = screen.getByRole('group', {
+      name: 'Figures of the branch',
+    });
+    expect(
+      [...figures.querySelectorAll('[data-slot=stat-tile]')].map(
+        (tile) => tile.textContent,
+      ),
+    ).toEqual([
+      'People in the branch120',
+      'Direct members82 also elsewhere',
+      'Units below143 levels deep',
+      'Archived below1',
+    ]);
   });
 
   it('hides the issues at 0 and names three samples with how many more', async () => {
@@ -222,7 +231,7 @@ describe('UnitOverview', () => {
       }),
     );
     expect(screen.getByLabelText('Figures of the branch').textContent).toBe(
-      '4people',
+      'Members4',
     );
     await user.click(within(issueLines()[0]!).getAllByRole('button')[0]!);
     expect(onGo).toHaveBeenCalledWith({
@@ -285,7 +294,7 @@ describe('UnitOverview', () => {
   it('links the recent changes to the trail filtered by module, for a viewer who may read it', async () => {
     await render(overview(), { canReadTrail: true });
     const recent = screen.getByRole('region', { name: 'Recent changes' });
-    expect(within(recent).getByText('Admin')).toBeTruthy();
+    expect(within(recent).getByText(/^Admin, /u)).toBeTruthy();
     const link = await within(recent).findByRole('link', {
       name: 'Open the audit trail',
     });
@@ -320,11 +329,15 @@ describe('UnitOverview', () => {
     );
     const recent = screen.getByRole('region', { name: 'Recent changes' });
     const [undo, moved] = within(recent).getAllByRole('listitem');
-    expect(undo).toHaveTextContent(
-      'Admin Undo moving members to another unit: Lan, from North to Sales',
+    // A short line saying who went where, the undo marked; who did it and when below, quieter.
+    expect(within(undo!).getAllByRole('paragraph')[0]).toHaveTextContent(
+      'UndoneLan: North → Sales',
     );
-    expect(moved).toHaveTextContent(
-      'Admin Move members to another unit: Lan, from Sales to North',
+    expect(within(moved!).getAllByRole('paragraph')[0]).toHaveTextContent(
+      /^Lan: Sales → North$/u,
+    );
+    expect(within(moved!).getAllByRole('paragraph')[1]).toHaveTextContent(
+      /^Admin, /u,
     );
     await user.click(within(moved!).getByRole('button', { name: 'North' }));
     expect(onSelect).toHaveBeenCalledWith('n');
