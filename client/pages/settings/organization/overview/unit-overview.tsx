@@ -2,11 +2,20 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArchiveIcon,
+  ArrowRightLeftIcon,
   Building2Icon,
+  HistoryIcon,
+  InboxIcon,
   LockIcon,
   NetworkIcon,
+  PencilIcon,
   RotateCcwIcon,
+  StarIcon,
+  Trash2Icon,
   TriangleAlertIcon,
+  Undo2Icon,
+  UserMinusIcon,
+  UserPlusIcon,
   UserRoundIcon,
   UsersRoundIcon,
   type LucideIcon,
@@ -18,7 +27,7 @@ import { cn } from 'cn';
 import { IconTile } from '#components/icon-tile';
 import { EmptyLine } from '#components/list-detail';
 import { PersonAvatar } from '#components/person-avatar';
-import { StatTile, StatStrip } from '#components/stat-tile';
+import { StatTile } from '#components/stat-tile';
 import { StatusBadge } from '#components/status-badge';
 import { TONE_CLASSES, type IdentityTone, type Tone } from '#components/tone';
 import { ToneChip } from '#components/tone-chip';
@@ -169,8 +178,10 @@ function Block({
 }
 
 /**
- * The branch's figures (components.md, owner's review rule 7): `StatStrip` tiles on the cards' 12px grid, each an icon
- * in the tone of what it counts, a short label, the number and, when it needs saying, one muted line.
+ * The branch's figures (components.md, owner's review rule 7): one row of three compact `StatTile`s across the cards'
+ * width, each an icon in the tone of what it counts, a short label, the number and, when it needs saying, a muted hint
+ * beside it. Archived units below are a hint on "units below", shown only when there are some; a unit with nothing
+ * below has one tile, in the first of the three places.
  */
 function Figures({
   data,
@@ -186,52 +197,59 @@ function Figures({
   const secondary = counts.secondary
     ? t('orgChart.overview.stat.secondary', { count: counts.secondary })
     : undefined;
-  if (!hasUnitsBelow)
-    // One figure: the left column of the cards below, not a tile stretched across the pane.
-    return (
-      <div
-        role='group'
-        aria-label={t('orgChart.overview.figures')}
-        className='@container grid gap-3 @min-[720px]:grid-cols-2'
-      >
+  const depth = t('orgChart.overview.stat.depth', { count: counts.depth });
+  return (
+    <div
+      role='group'
+      aria-label={t('orgChart.overview.figures')}
+      className='grid grid-cols-3 gap-3'
+    >
+      {hasUnitsBelow ? (
+        <>
+          <StatTile
+            size='compact'
+            icon={UsersRoundIcon}
+            tone={tone}
+            label={t('orgChart.overview.stat.people')}
+            value={counts.people}
+          />
+          <StatTile
+            size='compact'
+            icon={UserRoundIcon}
+            tone='blue'
+            label={t('orgChart.overview.stat.direct')}
+            value={counts.direct}
+            hint={secondary}
+          />
+          <StatTile
+            size='compact'
+            icon={Building2Icon}
+            tone='teal'
+            label={t('orgChart.overview.stat.units')}
+            value={counts.units}
+            hint={
+              counts.archived
+                ? t('orgChart.overview.stat.pair', {
+                    a: depth,
+                    b: t('orgChart.overview.stat.archived', {
+                      count: counts.archived,
+                    }),
+                  })
+                : depth
+            }
+          />
+        </>
+      ) : (
         <StatTile
+          size='compact'
           icon={UsersRoundIcon}
           tone={tone}
           label={t('orgChart.overview.stat.members')}
           value={counts.direct}
           hint={secondary}
         />
-      </div>
-    );
-  return (
-    <StatStrip label={t('orgChart.overview.figures')}>
-      <StatTile
-        icon={UsersRoundIcon}
-        tone={tone}
-        label={t('orgChart.overview.stat.people')}
-        value={counts.people}
-      />
-      <StatTile
-        icon={UserRoundIcon}
-        tone='blue'
-        label={t('orgChart.overview.stat.direct')}
-        value={counts.direct}
-        hint={secondary}
-      />
-      <StatTile
-        icon={Building2Icon}
-        tone='teal'
-        label={t('orgChart.overview.stat.units')}
-        value={counts.units}
-        hint={t('orgChart.overview.stat.depth', { count: counts.depth })}
-      />
-      <StatTile
-        icon={ArchiveIcon}
-        tone='slate'
-        label={t('orgChart.overview.stat.archived')}
-        value={counts.archived}
-      />
-    </StatStrip>
+      )}
+    </div>
   );
 }
 
@@ -570,51 +588,51 @@ function Recent({
         <ul className='flex min-w-0 flex-col divide-y'>
           {data.recent.map((change) => {
             const actor = change.actorName ?? t('audit.system');
+            const kind = CHANGE_ICONS[change.action] ?? {
+              icon: HistoryIcon,
+              tone: 'slate' as const,
+            };
+            const when = relativeTime(change.occurredAt, i18n.language);
             return (
               <li key={change.id} className='flex min-w-0 gap-2.5 py-2'>
-                <PersonAvatar
-                  id={change.actorId ?? 'system'}
-                  name={actor}
+                {/* What kind of change, never who made it: the line itself may name another person. */}
+                <IconTile
+                  icon={kind.icon}
+                  tone={kind.tone}
                   size={24}
-                  decorative
+                  className='mt-px'
                 />
                 <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                  {/* What changed, short: a move names the person and its two units; at most two lines. */}
+                  {/* What changed, short: at most two lines. */}
                   <p className='line-clamp-2 text-sm break-words'>
-                    {change.move ? (
-                      <>
-                        {change.action === 'org.memberTransferUndo' ? (
-                          <StatusBadge
-                            tone='neutral'
-                            size='sm'
-                            className='mr-1.5 align-middle'
-                          >
-                            {t('orgChart.overview.undone')}
-                          </StatusBadge>
-                        ) : null}
-                        {change.objectLabel ? `${change.objectLabel}: ` : ''}
-                        <MoveWords move={change.move} onSelect={onSelect} />
-                      </>
-                    ) : (
-                      <>
-                        {labels.action(change.action)}
-                        {change.objectLabel ? `: ${change.objectLabel}` : ''}
-                      </>
-                    )}
+                    <ChangeWords change={change} onSelect={onSelect} />
+                    {(change.count ?? 1) > 1 ? (
+                      <span className='ml-1.5 text-xs whitespace-nowrap text-muted-foreground'>
+                        {t('orgChart.overview.change.times', {
+                          count: change.count,
+                        })}
+                      </span>
+                    ) : null}
                   </p>
                   {/* Who and when, quieter: the time relative, the exact one on hover. */}
                   <p className='truncate text-xs text-muted-foreground'>
-                    {t('orgChart.overview.byWhen', {
-                      actor,
-                      when: relativeTime(change.occurredAt, i18n.language),
-                    })}
-                    <time
-                      dateTime={change.occurredAt}
-                      title={labels.time(change.occurredAt)}
-                      className='sr-only'
-                    >
-                      {labels.time(change.occurredAt)}
-                    </time>
+                    {fillSlots(
+                      t('orgChart.overview.byWhen', {
+                        actor: SLOT('actor'),
+                        when: SLOT('when'),
+                      }),
+                      {
+                        actor,
+                        when: (
+                          <time
+                            dateTime={change.occurredAt}
+                            title={labels.time(change.occurredAt)}
+                          >
+                            {when}
+                          </time>
+                        ),
+                      },
+                    )}
                   </p>
                 </div>
               </li>
@@ -630,8 +648,119 @@ function Recent({
   );
 }
 
-/** Marks a unit's place in a translated sentence; control characters never occur in a unit's name. */
+/** Marks a name's place in a translated sentence; control characters never occur in a name. */
 const SLOT = (key: string) => `\u0001${key}\u0001`;
+
+/** Puts the parts back into a sentence translated with `SLOT` placeholders, so word order stays the language's. */
+function fillSlots(
+  text: string,
+  parts: Readonly<Record<string, ReactNode>>,
+): ReactNode {
+  return text
+    .split('\u0001')
+    .map((part, index) =>
+      index % 2 === 0 ? part : <Fragment key={part}>{parts[part]}</Fragment>,
+    );
+}
+
+/** The kind of a change, as an icon and a tone: the list reads by kind at a glance (owner's review rule 3). */
+const CHANGE_ICONS: Readonly<
+  Record<string, { readonly icon: LucideIcon; readonly tone: Tone }>
+> = {
+  'org.memberTransfer': { icon: ArrowRightLeftIcon, tone: 'blue' },
+  'org.memberTransferUndo': { icon: Undo2Icon, tone: 'slate' },
+  'org.memberAdd': { icon: UserPlusIcon, tone: 'green' },
+  'org.memberRemove': { icon: UserMinusIcon, tone: 'rose' },
+  'org.primarySet': { icon: StarIcon, tone: 'amber' },
+  'org.unitCreate': { icon: Building2Icon, tone: 'teal' },
+  'org.unitUpdate': { icon: PencilIcon, tone: 'violet' },
+  'org.unitMove': { icon: NetworkIcon, tone: 'cyan' },
+  'org.unitActivate': { icon: RotateCcwIcon, tone: 'teal' },
+  'org.unitDeactivate': { icon: ArchiveIcon, tone: 'slate' },
+  'org.unitDelete': { icon: Trash2Icon, tone: 'rose' },
+  'org.intake': { icon: InboxIcon, tone: 'orange' },
+};
+
+/** The fields of a unit a change line can name; other keys are left out of "Sửa …". */
+const NAMED_FIELDS = new Set([
+  'title',
+  'parentId',
+  'headId',
+  'deputies',
+  'sortOrder',
+  'tone',
+  'memberTitle',
+  'mode',
+  'autoMode',
+  'autoAssignees',
+]);
+
+/**
+ * The main line of a change: "Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án", "Thêm Bùi Thanh Sơn vào Tổ dự án", "Sửa tên,
+ * trưởng: Tổ dự án". A change the line cannot say better falls back to "action: object".
+ */
+function ChangeWords({
+  change,
+  onSelect,
+}: {
+  readonly change: OverviewChange;
+  readonly onSelect: (unitId: string) => void;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const labels = useAuditLabels();
+  const unit = change.objectLabel ?? '';
+  if (change.move)
+    return (
+      <>
+        {change.action === 'org.memberTransferUndo' ? (
+          <StatusBadge tone='neutral' size='sm' className='mr-1.5 align-middle'>
+            {t('orgChart.overview.undone')}
+          </StatusBadge>
+        ) : null}
+        {unit ? `${unit}: ` : ''}
+        <MoveWords move={change.move} onSelect={onSelect} />
+      </>
+    );
+  const names = (change.people ?? []).map((person) => person.name);
+  const more = (change.peopleCount ?? names.length) - names.length;
+  const people = names.length
+    ? more > 0
+      ? t('orgChart.overview.change.peopleMore', {
+          names: new Intl.ListFormat(i18n.language, {
+            style: 'short',
+            type: 'unit',
+          }).format(names),
+          count: more,
+        })
+      : new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(
+          names,
+        )
+    : null;
+  const fields = (change.fields ?? []).filter((field) =>
+    NAMED_FIELDS.has(field),
+  );
+  let words: string | null = null;
+  if (people && change.action === 'org.memberAdd')
+    words = t('orgChart.overview.change.memberAdd', { people, unit });
+  else if (people && change.action === 'org.memberRemove')
+    words = t('orgChart.overview.change.memberRemove', { people, unit });
+  else if (change.action === 'org.unitUpdate') {
+    if (people && fields.length === 1 && fields[0] === 'memberTitle')
+      words = t('orgChart.overview.change.memberTitle', { people, unit });
+    else if (fields.length)
+      words = t('orgChart.overview.change.unitUpdate', {
+        what: new Intl.ListFormat(i18n.language, {
+          style: 'short',
+          type: 'unit',
+        }).format(fields.map((field) => t(`orgChart.overview.field.${field}`))),
+        unit,
+      });
+  } else if (change.action === 'org.intake')
+    words = t('orgChart.overview.change.intake', { unit });
+  return (
+    <>{words ?? `${labels.action(change.action)}${unit ? `: ${unit}` : ''}`}</>
+  );
+}
 
 /**
  * "A → B" for a move of members or its Hoàn tác, each unit a button that selects it. The words are one translated
@@ -645,10 +774,6 @@ function MoveWords({
   readonly onSelect: (unitId: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const text = t('orgChart.overview.moveShort', {
-    from: SLOT('from'),
-    to: SLOT('to'),
-  });
   const unit = (ref: { readonly id: string; readonly title: string }) => (
     <button
       type='button'
@@ -661,17 +786,13 @@ function MoveWords({
   );
   return (
     <>
-      {text
-        .split('\u0001')
-        .map((part, index) =>
-          index % 2 === 0 ? (
-            part
-          ) : (
-            <Fragment key={part}>
-              {unit(part === 'from' ? move.from : move.to)}
-            </Fragment>
-          ),
-        )}
+      {fillSlots(
+        t('orgChart.overview.moveShort', {
+          from: SLOT('from'),
+          to: SLOT('to'),
+        }),
+        { from: unit(move.from), to: unit(move.to) },
+      )}
     </>
   );
 }
@@ -680,9 +801,9 @@ function MoveWords({
 function OverviewSkeleton(): ReactElement {
   return (
     <div aria-busy='true' className='@container flex flex-col gap-3'>
-      <div className='grid grid-cols-2 gap-3 @min-[56rem]:grid-cols-4'>
-        {[0, 1, 2, 3].map((key) => (
-          <Skeleton key={key} className='h-20 w-full rounded-xl' />
+      <div className='grid grid-cols-3 gap-3'>
+        {[0, 1, 2].map((key) => (
+          <Skeleton key={key} className='h-16 w-full rounded-xl' />
         ))}
       </div>
       <div className='grid grid-cols-1 gap-3 @min-[720px]:grid-cols-2'>

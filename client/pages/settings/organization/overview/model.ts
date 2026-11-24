@@ -53,6 +53,16 @@ export interface OverviewChange {
     readonly from: { readonly id: string; readonly title: string };
     readonly to: { readonly id: string; readonly title: string };
   } | null;
+  /**
+   * The people the change is about (added, removed, job title changed): the first three of `peopleCount`. The next four
+   * fields are absent from a server older than 2026-11-24; the line then falls back to "action: object".
+   */
+  readonly people?: readonly { readonly id: string; readonly name: string }[];
+  readonly peopleCount?: number;
+  /** What part of the unit changed: field names, `deputies`, `memberTitle`, `autoAssignees`. */
+  readonly fields?: readonly string[];
+  /** Consecutive trail rows of the same change by the same person grouped into this line. */
+  readonly count?: number;
 }
 
 export interface UnitOverviewData {

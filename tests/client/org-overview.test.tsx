@@ -103,6 +103,11 @@ function overview(overrides: Partial<UnitOverviewData> = {}): UnitOverviewData {
         objectType: 'unit',
         objectId: 'sales',
         objectLabel: 'Sales',
+        move: null,
+        people: [],
+        peopleCount: 0,
+        fields: ['title'],
+        count: 1,
       },
     ],
     ...overrides,
@@ -175,8 +180,7 @@ describe('UnitOverview', () => {
     ).toEqual([
       'People in the branch120',
       'Direct members82 also elsewhere',
-      'Units below143 levels deep',
-      'Archived below1',
+      'Units below143 levels deep, 1 archived',
     ]);
   });
 
@@ -294,7 +298,12 @@ describe('UnitOverview', () => {
   it('links the recent changes to the trail filtered by module, for a viewer who may read it', async () => {
     await render(overview(), { canReadTrail: true });
     const recent = screen.getByRole('region', { name: 'Recent changes' });
-    expect(within(recent).getByText(/^Admin, /u)).toBeTruthy();
+    const [line] = within(recent).getAllByRole('listitem');
+    expect(within(line!).getAllByRole('paragraph')[1]).toHaveTextContent(
+      /^Admin, /u,
+    );
+    // The relative time shows the exact one on hover.
+    expect(line!.querySelector('time')?.getAttribute('title')).toBeTruthy();
     const link = await within(recent).findByRole('link', {
       name: 'Open the audit trail',
     });
@@ -318,6 +327,10 @@ describe('UnitOverview', () => {
         from: { id: from, title: from === 'sales' ? 'Sales' : 'North' },
         to: { id: to, title: to === 'sales' ? 'Sales' : 'North' },
       },
+      people: [],
+      peopleCount: 0,
+      fields: ['unitId'],
+      count: 1,
     });
     const { onSelect } = await render(
       overview({
@@ -343,6 +356,74 @@ describe('UnitOverview', () => {
     expect(onSelect).toHaveBeenCalledWith('n');
     await user.click(within(undo!).getByRole('button', { name: 'Sales' }));
     expect(onSelect).toHaveBeenLastCalledWith('sales');
+  });
+
+  it('names who was added or removed and what was edited, one line for an edit saved twice', async () => {
+    const row = (
+      id: string,
+      action: string,
+      extra: {
+        people?: { id: string; name: string }[];
+        peopleCount?: number;
+        fields?: string[];
+        count?: number;
+      },
+    ) => ({
+      id,
+      occurredAt: '2026-11-20T08:15:00.000Z',
+      actorId: 'admin',
+      actorName: 'Admin',
+      action,
+      objectType: 'orgUnit',
+      objectId: 'sales',
+      objectLabel: 'Sales',
+      move: null,
+      people: extra.people ?? [],
+      peopleCount: extra.peopleCount ?? extra.people?.length ?? 0,
+      fields: extra.fields ?? [],
+      count: extra.count ?? 1,
+    });
+    await render(
+      overview({
+        recent: [
+          row('r1', 'org.memberAdd', {
+            people: [{ id: 'u1', name: 'Son' }],
+          }),
+          row('r2', 'org.memberRemove', {
+            people: [
+              { id: 'u2', name: 'Lan' },
+              { id: 'u3', name: 'Minh' },
+              { id: 'u4', name: 'Hoa' },
+            ],
+            peopleCount: 5,
+          }),
+          row('r3', 'org.unitUpdate', {
+            fields: ['title', 'headId', 'updatedAt'],
+            count: 2,
+          }),
+          row('r4', 'org.unitUpdate', {
+            people: [{ id: 'u5', name: 'Quan' }],
+            fields: ['memberTitle'],
+          }),
+          row('r5', 'org.memberAdd', { peopleCount: 1 }),
+        ],
+      }),
+    );
+    const recent = screen.getByRole('region', { name: 'Recent changes' });
+    expect(
+      within(recent)
+        .getAllByRole('listitem')
+        .map((item) => within(item).getAllByRole('paragraph')[0]!.textContent),
+    ).toEqual([
+      'Added Son to Sales',
+      'Removed Lan, Minh, Hoa and 2 more from Sales',
+      'Changed name, head: Sales2 times',
+      'Changed the job title of Quan in Sales',
+      // The person is no longer listed: the plain action label stands in.
+      'Add members: Sales',
+    ]);
+    // The mark beside a line is its kind, not an avatar of whoever made it.
+    expect(recent.querySelector('[data-slot=avatar]')).toBeNull();
   });
 
   it('leaves the trail link out for a viewer who may not read it', async () => {

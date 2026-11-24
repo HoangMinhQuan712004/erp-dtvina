@@ -32,11 +32,13 @@ import {
   resolveLines,
   unitOverview,
   type OrgPerson,
+  type PeopleIndex,
   type TextMatch,
   UNIT_FLAGS,
   unitFlags,
   branchReach,
 } from '../organization/queries.js';
+import { recentLines } from '../organization/recent.js';
 import {
   OrgError,
   organizationServiceToken,
@@ -412,37 +414,23 @@ const OverviewSchema = z.object({
           to: z.object({ id: z.string(), title: z.string().nullable() }),
         })
         .nullable(),
+      people: z.array(z.object({ id: z.string(), name: z.string() })),
+      peopleCount: z.number(),
+      fields: z.array(z.string()),
+      count: z.number(),
     }),
   ),
 });
 const byName = new Intl.Collator('vi', { sensitivity: 'base' });
 /** Rows of "Thay đổi gần đây" on Tổng quan. */
 const RECENT_ROWS = 6;
+/** Trail rows read for them: consecutive rows of one change group into one line (`recentLines`). */
+const RECENT_READ = 30;
 
 /**
  * Where a person went, for a row of `org.memberTransfer` or `org.memberTransferUndo` (the unit ids of
  * `changes.fields.unitId` and the titles the row kept); null for any other row.
  */
-function moveOf(row: AuditEventRow) {
-  if (
-    row.action !== 'org.memberTransfer' &&
-    row.action !== 'org.memberTransferUndo'
-  )
-    return null;
-  const changes = row.changes as {
-    fields?: { unitId?: { from?: unknown; to?: unknown } };
-    details?: { fromTitle?: unknown; toTitle?: unknown };
-  } | null;
-  const unit = changes?.fields?.unitId;
-  if (typeof unit?.from !== 'string' || typeof unit.to !== 'string')
-    return null;
-  const title = (value: unknown) => (typeof value === 'string' ? value : null);
-  return {
-    from: { id: unit.from, title: title(changes?.details?.fromTitle) },
-    to: { id: unit.to, title: title(changes?.details?.toTitle) },
-  };
-}
-
 /** The accent-insensitive search of `q` as a predicate over a text; undefined without words. */
 function matcherOf(q: string | undefined): TextMatch | undefined {
   const words = searchWords(q);
@@ -589,7 +577,10 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
      * The last `org.*` trail rows on these units or linking them (a person moved between them), newest first. A branch
      * larger than `AUDIT_MAX_OBJECT_IDS` is read in chunks, each through the (objectType, objectId, occurredAt) index.
      */
-    async function recentChanges(unitIds: readonly string[]) {
+    async function recentChanges(
+      unitIds: readonly string[],
+      people: PeopleIndex,
+    ) {
       if (!app.container.has(auditServiceToken)) return [];
       const rows: AuditEventRow[] = [];
       for (let at = 0; at < unitIds.length; at += AUDIT_MAX_OBJECT_IDS) {
@@ -599,30 +590,22 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
             objectIds: unitIds.slice(at, at + AUDIT_MAX_OBJECT_IDS),
             includeLinked: true,
             actionPrefix: 'org.',
-            limit: RECENT_ROWS,
+            // Room for the rows that group into one line.
+            limit: RECENT_READ,
           },
           () => true,
         );
         rows.push(...page.data);
       }
-      return rows
-        .sort(
+      return recentLines(
+        rows.sort(
           (a, b) =>
             b.occurredAt.localeCompare(a.occurredAt) ||
             b.id.localeCompare(a.id),
-        )
-        .slice(0, RECENT_ROWS)
-        .map((row) => ({
-          id: row.id,
-          occurredAt: row.occurredAt,
-          actorId: row.actorId,
-          actorName: row.actorName,
-          action: row.action,
-          objectType: row.objectType,
-          objectId: row.objectId,
-          objectLabel: row.objectLabel,
-          move: moveOf(row),
-        }));
+        ),
+        people,
+        RECENT_ROWS,
+      );
     }
 
     router.use('/org/*', auth.required(), authz.middleware());
@@ -1528,7 +1511,7 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
         tags: ['Organization'],
         summary: "A branch's overview: numbers, what to fix, who leads it",
         description:
-          'Tổng quan in one call, over the unit and every unit below it in effect (all of them when the unit itself is off). `counts`: `people` in the branch each once, `direct` members, `secondary` of them (primary unit elsewhere), `units` below in effect, `depth`, `archived` units below turned off. `issues`: always in the order `noHead`, `empty` (nobody in it or below), `noDispatcher` (Điều phối with no enabled head, deputy or named dispatcher), `noReceiver` (a step sends work there and nobody enabled can take it, as routing decides), `archivedSteps` (a unit of the branch not in effect still receives a step), `disabledMembers` (people of the branch whose account is disabled), and for a top-level unit `noUnit` (enabled people in no unit); each with `count` (0 included) and three `samples` (`{id, title}` units in tree order, `{userId, name}` people by name). `lead`: head (member or not, job title), deputies, named dispatchers, intake and the steps sent to this unit. `children`: the first 12 direct sub-units (in effect, unless the unit is off) and `total`. `recent`: the last 6 `org.*` trail rows on the units of the branch or linking them. Requires `settings:org.units` read.',
+          'Tổng quan in one call, over the unit and every unit below it in effect (all of them when the unit itself is off). `counts`: `people` in the branch each once, `direct` members, `secondary` of them (primary unit elsewhere), `units` below in effect, `depth`, `archived` units below turned off. `issues`: always in the order `noHead`, `empty` (nobody in it or below), `noDispatcher` (Điều phối with no enabled head, deputy or named dispatcher), `noReceiver` (a step sends work there and nobody enabled can take it, as routing decides), `archivedSteps` (a unit of the branch not in effect still receives a step), `disabledMembers` (people of the branch whose account is disabled), and for a top-level unit `noUnit` (enabled people in no unit); each with `count` (0 included) and three `samples` (`{id, title}` units in tree order, `{userId, name}` people by name). `lead`: head (member or not, job title), deputies, named dispatchers, intake and the steps sent to this unit. `children`: the first 12 direct sub-units (in effect, unless the unit is off) and `total`. `recent`: the last 6 changes from the `org.*` trail rows on the units of the branch or linking them; consecutive rows by one actor doing the same to one unit within a minute are one line with `count`, `people` names the first 3 of `peopleCount` people a line is about (added, removed, job title changed), `fields` what part of the unit changed (field names, `deputies`, `memberTitle`, `autoAssignees`), `move` where a move of members went. Requires `settings:org.units` read.',
         operationId: 'getOrgUnitOverview',
         responses: {
           '200': dataResponse(OverviewSchema),
@@ -1549,9 +1532,10 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
           });
         const branch = [unitId, ...descendantsOf(snapshot, unitId)];
         const everyone = await directory().people();
+        const people = new Map(everyone.map((person) => [person.id, person]));
         const overview = unitOverview(snapshot, {
           unitId,
-          people: new Map(everyone.map((person) => [person.id, person])),
+          people,
           everyone: [...everyone].sort(
             (a, b) =>
               byName.compare(a.name, b.name) || a.id.localeCompare(b.id),
@@ -1559,7 +1543,7 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
           stepsByUnit: await stepCounts(branch),
         });
         return context.json({
-          data: { ...overview, recent: await recentChanges(branch) },
+          data: { ...overview, recent: await recentChanges(branch, people) },
         });
       },
     );

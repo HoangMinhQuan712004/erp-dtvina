@@ -118,10 +118,13 @@ and every unit below it in effect, or every unit below it when the unit itself i
 [{id, name, disabled}], intake: {mode, assignee|null, autoMode}, steps}`; `dispatchers` are the named ones only.
 - `children {total, items}`: the first 12 direct sub-units in effect (all when the unit is off), each `{id, title, tone,
 active, effective, head, subtreeMemberCount, childCount}`.
-- `recent`: the last 6 `org.*` trail rows on the branch's units or linking them (a transfer is on the person, linked to
-  both units), each `{id, occurredAt, actorId, actorName, action, objectType, objectId, objectLabel, move}`, `move`
-  `{from: {id, title}, to: {id, title}}` for `org.memberTransfer` and `org.memberTransferUndo` (null otherwise); read through
-  `AuditQuery.objectIds` in chunks of 500 units (audit.md). Not a URL filter of the audit page: "Xem nhật ký" links
+- `recent`: the last 6 changes from the `org.*` trail rows on the branch's units or linking them (a transfer is on the
+  person, linked to both units), each `{id, occurredAt, actorId, actorName, action, objectType, objectId, objectLabel,
+move, people, peopleCount, fields, count}`, `move` `{from: {id, title}, to: {id, title}}` for `org.memberTransfer` and
+  `org.memberTransferUndo` (null otherwise); read through `AuditQuery.objectIds` in chunks of 500 units (audit.md), 30
+  rows, shaped by `recentLines` (`server/organization/recent.ts`; org-chart.md says how): `people` names the first
+  three of `peopleCount` people a line is about, `fields` what part of the unit changed, and the same change by one
+  actor on one unit within a minute is one line with `count`. Not a URL filter of the audit page: "Xem nhật ký" links
   with `module=organization` today.
 - Step counts come from `AssignmentService.stepCountsTo(unitIds)` (one read of the steps), the same rule as `stepsTo`.
 

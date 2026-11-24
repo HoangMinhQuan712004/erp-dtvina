@@ -126,15 +126,31 @@ export function fixtureOverview(unitId: string): UnitOverviewData {
                   action === 'org.memberTransfer'
                     ? { from: here, to: there }
                     : { from: there, to: here },
+                people: [],
+                peopleCount: 0,
+                fields: ['unitId'],
+                count: 1,
               };
             },
           )
         : []),
-      ...[
-        ['org.unitUpdate', 'Sửa thông tin'],
-        ['org.memberAdd', 'Thêm người'],
-        ['org.unitMove', 'Chuyển cấp trên'],
-      ].map(([action, label], index) => ({
+      // A unit edit saved twice in a row (one line, "2 lần"), two people added, a move to another parent.
+      ...(
+        [
+          ['org.unitUpdate', 'Sửa thông tin', ['title', 'headId'], [], 2],
+          [
+            'org.memberAdd',
+            'Thêm người',
+            [],
+            [
+              { id: 'u-son', name: 'Bùi Thanh Sơn' },
+              { id: 'u-lan', name: 'Lê Thị Lan' },
+            ],
+            1,
+          ],
+          ['org.unitMove', 'Chuyển cấp trên', ['parentId'], [], 1],
+        ] as const
+      ).map(([action, label, fields, people, count], index) => ({
         id: `${unitId}-r${index}`,
         occurredAt: new Date(
           Date.UTC(2026, 10, 23 - index, 2 + index),
@@ -146,6 +162,10 @@ export function fixtureOverview(unitId: string): UnitOverviewData {
         objectId: unitId,
         objectLabel: `${unit?.title ?? unitId} (${label})`,
         move: null,
+        people,
+        peopleCount: people.length,
+        fields,
+        count,
       })),
     ],
   };

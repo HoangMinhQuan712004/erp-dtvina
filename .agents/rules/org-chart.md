@@ -54,14 +54,19 @@ tabs) imports them only through `chart/index.ts` and `overview/index.ts`.
 - `tone` is an optional prop; without it the bars use `unitToneOf(unitId)`. The page shell should pass
   `unitTone(tree, unit.id)` so the bars match the unit's block colour.
 - The trail link (`/settings/audit/events?module=organization`) shows only with `settings:audit.events` read.
-- The figures are `StatStrip` tiles (components.md, owner's review rule 7): people in the branch, direct members (hint:
-  how many also belong elsewhere), units below (hint: levels deep) and archived below; a unit with nothing below has
-  one tile, Thành viên. The cards below are two equal columns so the tiles line up with them; keep both together.
-- Thay đổi gần đây (rule 3): each line is "object: change" clamped to two rows, then a muted line "actor, 3 giờ trước"
-  (`byWhen` with `relativeTime`), the full time in a `<time title>`. A move of members or its Hoàn tác
-  (`org.memberTransfer`, `org.memberTransferUndo`) reads "Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án" from `recent[].move`,
-  each unit a button that selects it (`MoveWords`); the undo leads with a "Hoàn tác" badge. The change is one key,
-  `moveShort` with `{{from}}` and `{{to}}`, translated whole, and the names are put back in as buttons.
+- The figures are three compact `StatTile`s in one row (components.md, owner's review rule 7): people in the branch,
+  direct members (hint: how many also belong elsewhere), units below (hint: levels deep, and archived ones when there
+  are some). A unit with nothing below has one tile, Thành viên.
+- Thay đổi gần đây (rules 2 and 3): an icon of the kind of change (`CHANGE_ICONS`), then "Thêm Bùi Thanh Sơn vào Tổ dự
+  án", "Bỏ … khỏi …", "Sửa tên, trưởng: …", "Đổi cách nhận việc: …" (`ChangeWords`, keys `orgChart.overview.change.*`
+  and `field.*`), clamped to two rows, then a muted "actor, 3 giờ trước" whose `<time title>` holds the exact time. A
+  move of members or its Hoàn tác reads "Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án" from `recent[].move`, each unit a button
+  that selects it (`MoveWords`), the undo led by a "Hoàn tác" badge. A field key with no `field.*` label is left out of
+  "Sửa …"; a line with no names or fields falls back to "action: object".
+- `recent` comes from `recentLines` (`server/organization/recent.ts`): it reads 30 trail rows, names the people a row
+  is about (`people`, first three of `peopleCount`), lists the changed `fields`, and makes the same change by one actor
+  on one unit within a minute (or one request) one line with `count`, except moves. Test it without a database in
+  `tests/server/org-recent-lines.test.ts`.
 
 ## Intake tab (`unit-intake.tsx`)
 

@@ -316,12 +316,16 @@ short names.
 3. **Activity lines are short.** Lead with the object and the change ("Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án"); the actor
    and the time go on a muted second line, the time relative or with its date, never a bare hh:mm:ss. Clamp a line to
    two rows, and never let a card overflow its column.
-   Done in `Recent` (`client/pages/settings/organization/overview/unit-overview.tsx`, Tổ chức › Tổng quan): a 24px
-   `PersonAvatar` of the actor, the main line `line-clamp-2` as "object: change" (a transfer is one key `moveShort`,
-   `{{from}} → {{to}}`, whose names come back as `record-link` buttons through `MoveWords`; an undo leads with a
-   StatusBadge), and a `truncate` muted line from the key `byWhen` ("{{actor}}, {{when}}") with
-   `relativeTime(at, locale)` from `#extensions/nocobase-inbox/model` and the full time in `<time title>`. Another
-   activity list copies the two lines and these three helpers; the server caps it at six rows.
+   Done in `Recent` (`client/pages/settings/organization/overview/unit-overview.tsx`, Tổ chức › Tổng quan). The mark
+   beside a line is the kind of change (`CHANGE_ICONS`: a 24px `IconTile` per action), never the actor's avatar, since
+   the line may lead with another person's name. The main line (`ChangeWords`, `line-clamp-2`) says who or what:
+   "Thêm Bùi Thanh Sơn vào Tổ dự án", "Sửa tên, trưởng: Tổ dự án", a transfer as `moveShort` (`{{from}} → {{to}}`) with
+   the unit names as `record-link` buttons. The muted second line is `byWhen` ("{{actor}}, {{when}}") with
+   `relativeTime(at, locale)` from `#extensions/nocobase-inbox/model` in a visible `<time title>` holding the exact
+   time. Translated sentences take React parts through `SLOT` and `fillSlots`. The server shapes the rows
+   (`recentLines` in `server/organization/recent.ts`): `people` (first three of `peopleCount`), `fields`, and rule 2's
+   grouping of the same change by one actor on one unit within a minute into one line with `count` ("2 lần"). Another
+   activity list copies this split: kind icon, a sentence with names, a quiet who-and-when line, grouping on the server.
 4. **One action, one place.** The same button never shows twice on one screen (a toolbar and an empty state). A
    default filter that would leave the page empty (such as "Đã cấp 0") starts on "Tất cả" instead. An empty state is a
    block with an icon, one sentence and one action that is not already visible. A note that is true of every record
@@ -347,10 +351,12 @@ short names.
    into the browser test of any new table.
 7. **Figures are tiles, not a sentence.** Counts on an Overview are `StatStrip`-style tiles aligned with the cards'
    grid, never loose text between the cards.
-   Done on Tổ chức › Tổng quan with `StatStrip` and `StatTile` (`#components/stat-tile`): four tiles (icon in the
-   tone of what it counts, label, number, one `hint`), and the cards below sit in two equal columns
-   (`@min-[720px]:grid-cols-2`) so the strip's two-by-two, or its row of four from 56rem, lines up with them. A single
-   figure is one tile in a grid of the same two columns, not a tile stretched across the pane.
+   Done on Tổ chức › Tổng quan with `StatTile size='compact'` (`#components/stat-tile`): about 64px tall, a 24px icon
+   that steps aside below 11rem of tile width, a small label and the hint beside the number. Three tiles in one row
+   (`grid grid-cols-3`) across the cards' width. A zero that says nothing gets no tile of its own: archived units below
+   are a hint on "Đơn vị bên dưới" only when there are some. A unit with nothing below keeps one tile in the first
+   place. Use `compact` where figures support a page; the default size stays for a summary page that leads with them
+   (Home, through `StatStrip`).
 8. **The bulk-selection bar shows its common actions.** The two or three common actions are buttons, the rest go in ⋯,
    with one count and a clear button. A selected row has one continuous background, checkbox cell included, and the
    count is not repeated in the footer. Fix this in the shared component (`DataTable`, `#components/list-detail`) so

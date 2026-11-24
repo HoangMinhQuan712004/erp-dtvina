@@ -21,6 +21,11 @@ export interface StatTileProps {
    */
   readonly pressed?: boolean;
   readonly onPressedChange?: (pressed: boolean) => void;
+  /**
+   * `compact`: about 64px tall for figures that support a page rather than lead it (a record's Overview): a 24px icon
+   * that steps aside when the tile is narrower than 11rem, the label in small text and the hint beside the number.
+   */
+  readonly size?: 'default' | 'compact';
   readonly className?: string;
 }
 
@@ -40,6 +45,7 @@ export function StatTile({
   hint,
   pressed = false,
   onPressedChange,
+  size = 'default',
   className,
 }: StatTileProps): ReactElement {
   const { i18n } = useTranslation();
@@ -47,29 +53,62 @@ export function StatTile({
     typeof value === 'number'
       ? new Intl.NumberFormat(i18n.language).format(value)
       : value;
-  const body = (
-    <>
-      <IconTile icon={icon} tone={tone} size={32} />
-      <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-        <span className='flex items-center gap-1 text-sm text-muted-foreground'>
-          <span className='min-w-0 text-pretty break-words'>{label}</span>
-          {pressed ? (
-            <CheckIcon className='size-3.5 shrink-0 text-primary' aria-hidden />
+  const body =
+    size === 'compact' ? (
+      <>
+        <IconTile
+          icon={icon}
+          tone={tone}
+          size={24}
+          className='hidden @min-[11rem]/stat:flex'
+        />
+        <span className='flex min-w-0 flex-1 flex-col'>
+          <span className='flex items-center gap-1 text-xs leading-4 text-muted-foreground'>
+            <span className='min-w-0 text-pretty break-words'>{label}</span>
+            {pressed ? (
+              <CheckIcon className='size-3 shrink-0 text-primary' aria-hidden />
+            ) : null}
+          </span>
+          <span className='flex flex-wrap items-baseline gap-x-1.5'>
+            <span className='font-heading text-xl leading-7 font-semibold tracking-tight text-foreground tabular-nums'>
+              {figure}
+            </span>
+            {hint ? (
+              <span className='text-xs text-pretty break-words text-muted-foreground'>
+                {hint}
+              </span>
+            ) : null}
+          </span>
+        </span>
+      </>
+    ) : (
+      <>
+        <IconTile icon={icon} tone={tone} size={32} />
+        <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+          <span className='flex items-center gap-1 text-sm text-muted-foreground'>
+            <span className='min-w-0 text-pretty break-words'>{label}</span>
+            {pressed ? (
+              <CheckIcon
+                className='size-3.5 shrink-0 text-primary'
+                aria-hidden
+              />
+            ) : null}
+          </span>
+          <span className='font-heading text-xl leading-7 sm:text-2xl sm:leading-8 font-semibold tracking-tight text-foreground tabular-nums'>
+            {figure}
+          </span>
+          {hint ? (
+            <span className='text-xs text-pretty break-words text-muted-foreground'>
+              {hint}
+            </span>
           ) : null}
         </span>
-        <span className='font-heading text-xl leading-7 sm:text-2xl sm:leading-8 font-semibold tracking-tight text-foreground tabular-nums'>
-          {figure}
-        </span>
-        {hint ? (
-          <span className='text-xs text-pretty break-words text-muted-foreground'>
-            {hint}
-          </span>
-        ) : null}
-      </span>
-    </>
-  );
+      </>
+    );
   const frame =
-    'flex min-w-0 items-start gap-2 rounded-xl border border-border bg-card p-3 text-left sm:flex-1 sm:gap-3';
+    size === 'compact'
+      ? '@container/stat flex min-w-0 items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 text-left'
+      : 'flex min-w-0 items-start gap-2 rounded-xl border border-border bg-card p-3 text-left sm:flex-1 sm:gap-3';
   if (!onPressedChange)
     return (
       <div data-slot='stat-tile' className={cn(frame, className)}>
