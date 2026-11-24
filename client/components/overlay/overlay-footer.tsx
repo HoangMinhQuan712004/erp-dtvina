@@ -223,7 +223,7 @@ export function OverlayFooter({
             // `transition-none`: enabling the button is instant, not a 150ms fade that a quick glance reads as locked.
             'min-w-22 transition-none',
             primary.destructive &&
-              'bg-destructive text-primary-foreground hover:bg-destructive/90 focus-visible:border-destructive focus-visible:ring-destructive/40',
+              'bg-destructive-solid text-destructive-solid-foreground hover:bg-destructive-solid/90 focus-visible:border-destructive focus-visible:ring-destructive/40',
             hideCancel && 'max-sm:col-span-full',
           )}
         />

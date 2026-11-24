@@ -831,7 +831,9 @@ it('edits a unit without head or deputy fields and still explains a refused head
     if (call.method === 'PATCH') return failure('HEAD_IS_DEPUTY');
     return { data: [] };
   });
-  const dialog = await screen.findByRole('dialog', { name: /Edit unit\s*Unit p2$/u });
+  const dialog = await screen.findByRole('dialog', {
+    name: /Edit unit\s*Unit p2$/u,
+  });
   const name = within(dialog).getByLabelText('Name');
   expect(within(dialog).getByLabelText('Code')).toHaveAttribute('readonly');
   expect(within(dialog).queryByLabelText('Head')).not.toBeInTheDocument();

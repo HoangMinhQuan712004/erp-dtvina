@@ -587,6 +587,15 @@ errorCount, note, cleanText, onCancel, cancelLabel, hideCancel, extra })`. The s
 tone, ... })` lists the consequences, preselects the first (safer) option and asks for the typed word only for an option
   with `confirmText`; it is an `alertdialog`. `MoveDialog({ subjects, preview, target, footer, ... })` names the people
   moved, then the target field, then the from → to chips with their sentence on a row below.
+- `ConfirmDialog({ title, eyebrow, lead, description, children, confirmLabel, tone: 'danger' | 'neutral', informational,
+  extra, ... })` is the one-step question and replaces `AlertDialog` and the old `ConfirmAction` body (`ConfirmAction`
+  in `settings/shared.tsx` is now a thin wrapper over it). `informational` is a message or a picker with one "Đóng"
+  button (the Excel type picker, the invitation link, the dispatch list). Never build a dialog from the raw `Dialog` or
+  `AlertDialog` primitives in a page: use `FormDialog`, `ConfirmDialog`, `DangerDialog`, `MoveDialog` or `RouteDialog`.
+- The danger button is solid red from the `--destructive-solid` / `--destructive-solid-foreground` tokens (white text in
+  both modes; `--destructive` itself is the light red used for text and borders and reads as a disabled button under a
+  light label in dark mode). `DangerDialog` shows its options as visible radios; the radio always shows the option the
+  primary button names (a choice that disappears falls back to the first, safe one).
 - A route dialog (`RouteDialog` in `client/components/route-overlay.tsx`) takes the same frame when it is given `header`,
   `size` or `status` (an `OverlayFooter` props object). To avoid a frame jump while its page loads, list the route name in
   `client/components/overlay/identity-routes.ts` (`identityDialogSizeOf`). The close guard stays the navigation guard of
@@ -594,8 +603,9 @@ tone, ... })` lists the consequences, preselects the first (safer) option and as
 - A dirty form computes `changed` from the saved values, never from "has the user typed"; Hoàn tác resets the draft.
 - Tests: `tests/client/overlay-dialogs.test.tsx` (footer states, Hoàn tác, Ctrl ↵, Esc, danger, move) and
   `tests/playwright/identity-dialogs.test.ts` (the alignment table above at 1440/1024/768/390; run it with `APP_URL`,
-  `E2E_EMAIL`, `E2E_PASSWORD`, optionally `SHOTS_DIR` and `SCHEME=dark`). Not yet converted: the DataTable's own bulk
-  confirmations (enable, disable, revoke) and `ConfirmAction` in the profile and sessions tab.
+  `E2E_EMAIL`, `E2E_PASSWORD`, optionally `SHOTS_DIR` and `SCHEME=dark`). Dialogs that need data the dev database does
+  not have (a failed notification delivery, a work step, a delegation, a record with an owner) are covered by the
+  vitest page tests only, not by the browser alignment test.
 
 ## Three colour layers and the identity components (2026-11-21)
 

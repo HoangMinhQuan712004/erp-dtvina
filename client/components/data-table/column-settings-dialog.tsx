@@ -248,8 +248,8 @@ export function ColumnSettingsDialog({
           errorCount={invalid ? 1 : 0}
           extra={
             <Button
-              variant='ghost'
-              size='sm'
+              variant='link'
+              className='h-auto w-fit justify-start p-0 pointer-coarse:min-h-11'
               onClick={() => {
                 onReset();
                 onOpenChange(false);

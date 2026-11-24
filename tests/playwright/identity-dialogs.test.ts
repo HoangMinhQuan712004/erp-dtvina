@@ -238,6 +238,19 @@ const rows = async (page: Page) => {
 
 const scenarios: Scenario[] = [
   {
+    name: 'column-settings',
+    open: async (page) => {
+      await rows(page);
+      const columns = page.getByRole('button', { name: 'Cấu hình cột' });
+      // Under a table's width the list is cards, and cards have no columns to set.
+      test.skip(
+        !(await columns.isVisible({ timeout: 5000 }).catch(() => false)),
+        'the list is cards at this width',
+      );
+      await columns.click();
+    },
+  },
+  {
     name: 'edit',
     open: async (page, { id }) => {
       await page.goto(`${applicationUrl}/settings/users/${id}/edit`);

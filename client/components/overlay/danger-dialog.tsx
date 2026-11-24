@@ -85,6 +85,8 @@ export function DangerDialog({
   const id = useId();
   const [chosen, setChosen] = useState(options[0]?.value);
   const [typed, setTyped] = useState('');
+  // The options can change after the dialog opens (the checks arrive): a choice that is gone falls back to the first,
+  // the safe one, and the radio shows the same option the primary button names.
   const option = options.find((item) => item.value === chosen) ?? options[0];
   const mustType = option?.confirmText;
   const typedOk =
@@ -138,7 +140,7 @@ export function DangerDialog({
       {children}
       {options.length > 1 ? (
         <RadioGroup
-          value={chosen}
+          value={option?.value}
           disabled={busy}
           onValueChange={(next) => {
             setChosen(String(next));
@@ -154,9 +156,7 @@ export function DangerDialog({
                 'flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm font-normal has-data-checked:border-primary has-data-checked:bg-accent has-focus-visible:ring-3 has-focus-visible:ring-ring/40',
               )}
             >
-              <span className='sr-only'>
-                <RadioGroupItem value={item.value} />
-              </span>
+              <RadioGroupItem value={item.value} className='mt-0.5' />
               <span className='flex min-w-0 flex-col gap-0.5'>
                 <span className='font-medium'>{item.label}</span>
                 {item.description ? (

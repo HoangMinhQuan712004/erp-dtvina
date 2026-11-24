@@ -58,6 +58,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-hover: var(--hover);
   --color-destructive: var(--destructive);
+  --color-destructive-solid: var(--destructive-solid);
+  --color-destructive-solid-foreground: var(--destructive-solid-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

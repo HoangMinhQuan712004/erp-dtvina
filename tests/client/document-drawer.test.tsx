@@ -343,7 +343,9 @@ describe("a document's record drawer", () => {
       name: /discard/i,
     });
     expect(location()).toBe('/orders/r1');
-    await user.click(within(question).getByRole('button', { name: 'Keep editing' }));
+    await user.click(
+      within(question).getByRole('button', { name: 'Keep editing' }),
+    );
     expect(within(drawer).getByLabelText('Delivery note')).toHaveValue(
       'Call first',
     );
