@@ -159,6 +159,7 @@ const orgChart = {
     moreChildren_other: 'Còn {{count}} đơn vị, xem ở tab Đơn vị con.',
     recent: 'Thay đổi gần đây',
     trail: 'Xem nhật ký',
+    move: ', từ {{from}} sang {{to}}',
     noRecent: 'Chưa có thay đổi nào.',
   },
   issues: {

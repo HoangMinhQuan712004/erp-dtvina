@@ -48,6 +48,11 @@ export interface OverviewChange {
   readonly objectType: string;
   readonly objectId: string | null;
   readonly objectLabel: string | null;
+  /** Where a move of members (`org.memberTransfer`) or its Hoàn tác went from and to; null for other changes. */
+  readonly move?: {
+    readonly from: { readonly id: string; readonly title: string };
+    readonly to: { readonly id: string; readonly title: string };
+  } | null;
 }
 
 export interface UnitOverviewData {

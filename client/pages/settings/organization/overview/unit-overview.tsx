@@ -9,7 +9,7 @@ import {
   UserRoundIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { useMemo, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
@@ -34,6 +34,7 @@ import {
   type OverviewGo,
   type OverviewIssueKey,
   type OverviewPerson,
+  type OverviewChange,
   type UnitOverviewData,
 } from './model.js';
 
@@ -124,7 +125,7 @@ export function UnitOverview({
         </div>
         <div className='flex min-w-0 flex-col gap-3'>
           <Lead data={data} onGo={onGo} onPerson={onPerson} />
-          <Recent data={data} />
+          <Recent data={data} onSelect={onSelect} />
         </div>
       </div>
     </div>
@@ -509,7 +510,13 @@ function Children({
   );
 }
 
-function Recent({ data }: { readonly data: UnitOverviewData }): ReactElement {
+function Recent({
+  data,
+  onSelect,
+}: {
+  readonly data: UnitOverviewData;
+  readonly onSelect: (unitId: string) => void;
+}): ReactElement {
   const { t } = useTranslation();
   const labels = useAuditLabels();
   const canReadTrail = useCan({
@@ -551,6 +558,9 @@ function Recent({ data }: { readonly data: UnitOverviewData }): ReactElement {
                   </b>{' '}
                   {labels.action(change.action)}
                   {change.objectLabel ? `: ${change.objectLabel}` : ''}
+                  {change.move ? (
+                    <MoveWords move={change.move} onSelect={onSelect} />
+                  ) : null}
                 </span>
               </li>
             );
@@ -562,6 +572,52 @@ function Recent({ data }: { readonly data: UnitOverviewData }): ReactElement {
         </p>
       )}
     </Block>
+  );
+}
+
+/** Marks a unit's place in a translated sentence; control characters never occur in a unit's name. */
+const SLOT = (key: string) => `\u0001${key}\u0001`;
+
+/**
+ * ", từ A sang B" after a move of members or its Hoàn tác, each unit a button that selects it. The sentence is
+ * translated whole (word order differs between languages) and the two names are put back in as buttons.
+ */
+function MoveWords({
+  move,
+  onSelect,
+}: {
+  readonly move: NonNullable<OverviewChange['move']>;
+  readonly onSelect: (unitId: string) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const text = t('orgChart.overview.move', {
+    from: SLOT('from'),
+    to: SLOT('to'),
+  });
+  const unit = (ref: { readonly id: string; readonly title: string }) => (
+    <button
+      type='button'
+      data-slot='record-link'
+      className='font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+      onClick={() => onSelect(ref.id)}
+    >
+      {ref.title}
+    </button>
+  );
+  return (
+    <>
+      {text
+        .split('\u0001')
+        .map((part, index) =>
+          index % 2 === 0 ? (
+            part
+          ) : (
+            <Fragment key={part}>
+              {unit(part === 'from' ? move.from : move.to)}
+            </Fragment>
+          ),
+        )}
+    </>
   );
 }
 

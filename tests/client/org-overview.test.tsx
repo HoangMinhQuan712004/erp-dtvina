@@ -294,6 +294,44 @@ describe('UnitOverview', () => {
     );
   });
 
+  it('says where a move of members and its undo went, each unit selectable', async () => {
+    const user = userEvent.setup();
+    const row = (id: string, action: string, from: string, to: string) => ({
+      id,
+      occurredAt: '2026-11-20T08:15:00.000Z',
+      actorId: 'admin',
+      actorName: 'Admin',
+      action,
+      objectType: 'user',
+      objectId: 'u9',
+      objectLabel: 'Lan',
+      move: {
+        from: { id: from, title: from === 'sales' ? 'Sales' : 'North' },
+        to: { id: to, title: to === 'sales' ? 'Sales' : 'North' },
+      },
+    });
+    const { onSelect } = await render(
+      overview({
+        recent: [
+          row('m1', 'org.memberTransferUndo', 'n', 'sales'),
+          row('m2', 'org.memberTransfer', 'sales', 'n'),
+        ],
+      }),
+    );
+    const recent = screen.getByRole('region', { name: 'Recent changes' });
+    const [undo, moved] = within(recent).getAllByRole('listitem');
+    expect(undo).toHaveTextContent(
+      'Admin Undo moving members to another unit: Lan, from North to Sales',
+    );
+    expect(moved).toHaveTextContent(
+      'Admin Move members to another unit: Lan, from Sales to North',
+    );
+    await user.click(within(moved!).getByRole('button', { name: 'North' }));
+    expect(onSelect).toHaveBeenCalledWith('n');
+    await user.click(within(undo!).getByRole('button', { name: 'Sales' }));
+    expect(onSelect).toHaveBeenLastCalledWith('sales');
+  });
+
   it('leaves the trail link out for a viewer who may not read it', async () => {
     await render(overview());
     const recent = screen.getByRole('region', { name: 'Recent changes' });

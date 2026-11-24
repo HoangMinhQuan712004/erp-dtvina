@@ -105,21 +105,49 @@ export function fixtureOverview(unitId: string): UnitOverviewData {
       })),
     },
     recent: [
-      ['org.unitUpdate', 'Sửa thông tin'],
-      ['org.memberAdd', 'Thêm người'],
-      ['org.headSet', 'Đặt trưởng'],
-    ].map(([action, label], index) => ({
-      id: `${unitId}-r${index}`,
-      occurredAt: new Date(
-        Date.UTC(2026, 10, 23 - index, 2 + index),
-      ).toISOString(),
-      actorId: 'u-admin',
-      actorName: 'Tạ Thị Hoa',
-      action: action as string,
-      objectType: 'unit',
-      objectId: unitId,
-      objectLabel: `${unit?.title ?? unitId} (${label})`,
-    })),
+      // A move of one member out to the first sub-unit, and its Hoàn tác (the newest two).
+      ...(children[0]
+        ? (['org.memberTransferUndo', 'org.memberTransfer'] as const).map(
+            (action, index) => {
+              const here = { id: unitId, title: unit?.title ?? unitId };
+              const there = { id: children[0]!.id, title: children[0]!.title };
+              return {
+                id: `${unitId}-t${index}`,
+                occurredAt: new Date(
+                  Date.UTC(2026, 10, 24, 3 - index),
+                ).toISOString(),
+                actorId: 'u-admin',
+                actorName: 'Tạ Thị Hoa',
+                action,
+                objectType: 'user',
+                objectId: 'u-moved',
+                objectLabel: 'Nguyễn Văn Chuyển',
+                move:
+                  action === 'org.memberTransfer'
+                    ? { from: here, to: there }
+                    : { from: there, to: here },
+              };
+            },
+          )
+        : []),
+      ...[
+        ['org.unitUpdate', 'Sửa thông tin'],
+        ['org.memberAdd', 'Thêm người'],
+        ['org.unitMove', 'Chuyển cấp trên'],
+      ].map(([action, label], index) => ({
+        id: `${unitId}-r${index}`,
+        occurredAt: new Date(
+          Date.UTC(2026, 10, 23 - index, 2 + index),
+        ).toISOString(),
+        actorId: 'u-admin',
+        actorName: 'Tạ Thị Hoa',
+        action: action as string,
+        objectType: 'unit',
+        objectId: unitId,
+        objectLabel: `${unit?.title ?? unitId} (${label})`,
+        move: null,
+      })),
+    ],
   };
 }
 

@@ -54,6 +54,9 @@ tabs) imports them only through `chart/index.ts` and `overview/index.ts`.
 - `tone` is an optional prop; without it the bars use `unitToneOf(unitId)`. The page shell should pass
   `unitTone(tree, unit.id)` so the bars match the unit's block colour.
 - The trail link (`/settings/audit/events?module=organization`) shows only with `settings:audit.events` read.
+- A recent move of members or its Hoàn tác (`org.memberTransfer`, `org.memberTransferUndo`) adds ", từ A sang B" from
+  `recent[].move`, each unit a button that selects it (`MoveWords`). The sentence is one key with `{{from}}` and
+  `{{to}}`, translated whole, and the names are put back in as buttons, since word order differs between languages.
 
 ## Intake tab (`unit-intake.tsx`)
 

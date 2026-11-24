@@ -159,6 +159,7 @@ const orgChart = {
     moreChildren_other: '{{count}} more units, see the Sub-units tab.',
     recent: 'Recent changes',
     trail: 'Open the audit trail',
+    move: ', from {{from}} to {{to}}',
     noRecent: 'No changes yet.',
   },
   issues: {

@@ -158,6 +158,7 @@ const orgChart = {
     moreChildren_other: '还有 {{count}} 个单位，请在“下级单位”标签中查看。',
     recent: '最近变更',
     trail: '查看审计日志',
+    move: '，从 {{from}} 到 {{to}}',
     noRecent: '暂无变更。',
   },
   issues: {
