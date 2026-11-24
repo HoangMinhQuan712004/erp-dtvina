@@ -375,7 +375,8 @@ export function TrailList({
       </ul>
       {/* A plain table, not `Table`: its overflow wrapper would become the scroll box the header sticks to. */}
       <table className='hidden w-full caption-bottom text-sm md:table'>
-        <TableHeader className='sticky top-0 z-10 bg-background'>
+        {/* Stuck at the very top of the tab's scroll box: `TabBody` pads by 20px from md, which the rows would show through. */}
+        <TableHeader className='sticky -top-5 z-10 bg-background'>
           <TableRow>
             <TableHead className='w-36'>
               {t('permissionAdmin.trail.time')}
@@ -395,19 +396,19 @@ export function TrailList({
             return (
               <Fragment key={item.kind === 'row' ? row.id : item.id}>
                 <TableRow>
-                  <TableCell className='align-top whitespace-nowrap text-muted-foreground tabular-nums'>
+                  <TableCell className='whitespace-nowrap text-muted-foreground tabular-nums'>
                     {format.format(new Date(row.occurredAt))}
                   </TableCell>
                   {showRole ? (
-                    <TableCell className='align-top whitespace-normal'>
+                    <TableCell className='whitespace-normal'>
                       {roleOf(row)}
                     </TableCell>
                   ) : null}
-                  <TableCell className='align-top'>{actorOf(row)}</TableCell>
-                  <TableCell className='align-top whitespace-nowrap'>
+                  <TableCell>{actorOf(row)}</TableCell>
+                  <TableCell className='whitespace-nowrap'>
                     {kindChip(row.action)}
                   </TableCell>
-                  <TableCell className='align-top whitespace-normal'>
+                  <TableCell className='whitespace-normal'>
                     {item.kind === 'row' ? describe(row) : groupButton(item)}
                   </TableCell>
                 </TableRow>

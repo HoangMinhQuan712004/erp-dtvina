@@ -567,14 +567,18 @@ function GroupGrants({
   const everyoneLocked = everyone ? !everyone.editable : false;
 
   // One ⓘ beside the title explains the whole row; the three groups are set apart by thin rules (components.md
-  // rule 1, owner's review of 2026-11-24: two ⓘ and even gaps made the row read as one run of words).
+  // rule 1, owner's review of 2026-11-24: two ⓘ and even gaps made the row read as one run of words). The rules show
+  // only while the row is wide enough to hold every group on one line; a wrapped row would end a line on a rule.
   const rule = (
-    <span aria-hidden='true' className='hidden h-5 w-px bg-border sm:block' />
+    <span
+      aria-hidden='true'
+      className='hidden h-5 w-px bg-border @min-[52rem]:block'
+    />
   );
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className='flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-lg border px-3 py-2'
+      className='@container flex flex-wrap items-center gap-x-5 gap-y-2.5 rounded-lg border px-3 py-2'
     >
       <div className='flex items-center gap-1'>
         <h3 id={`${id}-title`} className='text-sm font-medium'>
