@@ -208,7 +208,7 @@ export function useDrawerSize({
 
 /**
  * The drawer's left edge: drag it, double-click it for the default width, or focus it and use the arrow keys, Home,
- * End and Enter. A thin `primary` line shows while it is pointed at, focused or dragged; nothing else is drawn on it.
+ * End and Enter. A thin `primary` line shows while it is pointed at or dragged; keyboard focus rings the whole panel.
  */
 export function DrawerResizeHandle({
   size,
@@ -275,7 +275,8 @@ export function DrawerResizeHandle({
         // never covers the scrollbar or a button (drawer.md, "Co giãn" item 2).
         'absolute inset-y-0 left-0 z-10 w-3 -translate-x-1/2 cursor-col-resize touch-none outline-none pointer-coarse:w-11',
         'before:pointer-events-none before:absolute before:inset-y-0 before:left-1/2 before:w-0.5 before:-translate-x-1/2 before:bg-primary before:opacity-0 before:transition-opacity',
-        'hover:before:opacity-100 focus-visible:before:opacity-100 data-dragging:before:opacity-100',
+        // Focus from the keyboard rings the whole panel instead (route-overlay.tsx), so the line is a pointer's only.
+        'hover:before:opacity-100 data-dragging:before:opacity-100',
       )}
       onPointerDown={(event) => {
         if (event.button !== 0) return;

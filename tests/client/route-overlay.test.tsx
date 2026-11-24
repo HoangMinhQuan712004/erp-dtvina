@@ -225,6 +225,21 @@ describe('route overlay presentation', () => {
       ),
     ).toContainElement(within(drawer).getByRole('button', { name: 'Cancel' }));
   });
+
+  it('focuses the drawer panel on open, and Tab reaches the resize handle that rings the panel', async () => {
+    const user = userEvent.setup();
+    setup(undefined, undefined, true);
+    const drawer = await screen.findByRole('dialog', { name: 'Details' });
+    // The handle's line showed down the whole edge when it took focus on open (owner review 2026-11-24).
+    await waitFor(() => expect(drawer).toHaveFocus());
+    const handle = within(drawer).getByRole('separator');
+    expect(handle.className).not.toContain('focus-visible:');
+    expect(drawer.className).toContain(
+      'has-[[data-slot=drawer-resize-handle]:focus-visible]:after:block',
+    );
+    await user.tab();
+    expect(handle).toHaveFocus();
+  });
 });
 
 describe('route overlay interactions', () => {

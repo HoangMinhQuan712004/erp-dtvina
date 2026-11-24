@@ -413,10 +413,15 @@ function RouteOverlayFrame({
               // Under a finger the panel itself takes focus: no ring on the close button and no on-screen keyboard
               // jumping over a bottom sheet the person has not read yet (responsive review 2026-11-21). A keyboard or
               // a mouse keeps the default, the first field.
+              // Application change (owner review 2026-11-24): a drawer always focuses its own panel. Its first tabbable
+              // element is the resize handle on its left edge, and focusing it on open drew the handle's line down the
+              // whole edge whenever the drawer opened from an address. The panel draws nothing on a focus that came from
+              // code or a pointer; Tab then reaches the handle, and only that draws a ring (see `drawer-resize.tsx`).
               initialFocus={(openType) =>
-                openType !== 'keyboard' &&
-                typeof window.matchMedia === 'function' &&
-                window.matchMedia('(pointer: coarse)').matches
+                drawer ||
+                (openType !== 'keyboard' &&
+                  typeof window.matchMedia === 'function' &&
+                  window.matchMedia('(pointer: coarse)').matches)
                   ? (popupRef.current ?? true)
                   : true
               }
@@ -452,6 +457,11 @@ function RouteOverlayFrame({
                   'transition-none duration-200 ease-out motion-reduce:data-open:animate-none',
                 // The resize handle sits half outside the left edge; a drawer has no rounded corners to clip.
                 drawer && 'overflow-visible',
+                // Application change (owner review 2026-11-24): when Tab puts focus on the resize handle, the `--ring`
+                // goes round the whole panel, drawn inside its edges by a layer above the content, because a drawer
+                // pinned to the right edge would show an outer ring only on its left side.
+                drawer &&
+                  'after:pointer-events-none after:absolute after:inset-0 after:z-20 after:ring-2 after:ring-ring after:ring-inset after:hidden has-[[data-slot=drawer-resize-handle]:focus-visible]:after:block',
                 className,
               )}
               style={size.style}
