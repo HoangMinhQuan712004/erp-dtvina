@@ -287,6 +287,9 @@ unit, a role, a user, a document, a catalog record, and anything added later.
 - The change log lives in one tab of its own, named "Nhật ký" (key `log`; never "Lịch sử", "Hoạt động" or
   "Activity"). It holds the full history, filtered by time range, kind of change and actor, paged by cursor, with one
   bulk operation drawn as one row (`TrailList` and `groupTrail`, see rule 2 of the review below).
+- The tab drops what the screen already names: a role's Nhật ký does not repeat the role, a person's does not repeat
+  the person, a unit's does not repeat the unit. Its filter bar folds to one "Lọc" button with a count when the toolbar
+  is narrow (rule 2 below: `HistoryToolbar`, bottom sheet on a phone, popover elsewhere).
 - No other tab carries the log. An Overview may show at most three of the latest changes, with a link that opens the
   Nhật ký tab. It never shows a growing list, and never a link to the global audit page in place of the tab.
 - The tab follows the audit permission the record already has. A person who cannot read the record's audit does not
@@ -296,9 +299,17 @@ unit, a role, a user, a document, a catalog record, and anything added later.
   endpoint (`GET /api/org/units/:unitId/log`) returns only the `org.*` rows of the unit and, on request, of the units
   below it, never another branch's or another module's, and needs no new permission key. Opening a line's "Chi tiết
   thao tác" drawer still needs the audit trail's grant; without it the lines are text.
-- A line of the tab opens the shared "Chi tiết thao tác" drawer (`client/pages/settings/audit/event-detail.tsx`)
-  declared as a child route of the record's own page (overlay.md, "The same drawer over another page"), never a link
-  to the audit page. A viewer without the audit grant gets no link; a line about many people still opens in place.
+- A line of the tab opens the shared "Chi tiết thao tác" drawer (`client/pages/settings/audit/event-detail.tsx`, the
+  owner's choice of the drawer, 2026-11-24) declared as a child route `log/:eventId` of the record's own page with
+  the audit's grant (`settings:audit.events` read), so it opens over that page with its address kept (overlay.md,
+  "The same drawer over another page"; `settingsPermissionAuditEvent` under Vai trò, the unit's under Tổ chức), never
+  a link to the audit page. The change words are the link (`RecordLink`) and the rest of the line opens it too. A
+  grouped line (one bulk change, `groupTrail`) opens and closes with its arrow and each name under it opens its own
+  row; a single row about many people opens in place like any line. A viewer without the audit's read right gets plain
+  lines, never a link that answers 403. Where the tab already sits in a drawer (the user profile) a second drawer may
+  not stack on it (overlay.md, stacking), so the details replace the list inside the same tab, with "Quay lại Nhật
+  ký" back to the same filters and scroll, by an address key (`logEvent`) that a reload keeps and closing the profile
+  drops (`AuditEventView`, `UserLog`). `TrailList` takes the target as `eventTo`; every later module does the same.
 - A new tab for an existing route needs its page-permission title (`client/pages/settings/page-permission-titles.ts`)
   when the tab is addressable.
 - Existing screens moved onto this rule on 2026-11-24: Vai trò and the user profile renamed their "Lịch sử" tab, Tổ
@@ -342,6 +353,22 @@ names.
    `sticky top-0` on a plain `<table>` (the `Table` primitive's `overflow-x-auto` wrapper would capture the sticky),
    and a full-width "Tải thêm" loads the next page when it scrolls into view (`IntersectionObserver`). Another
    history copies the pure grouping function and these three choices.
+   One object's own view names no part that is that object (round of 2026-11-24, after "… cho Bùi Thanh Sơn" showed in
+   Bùi Thanh Sơn's own profile): in the `role` scope the role is dropped ("Thêm Lan", not "Thêm Lan vào Thành viên"),
+   in the `user` scope a direct assignment or removal reads "Gán vai trò Thành viên" without "cho <person>" (`describe`
+   in `trail.tsx`); a unit's Nhật ký drops the unit the same way. A line that names another object (a group the person
+   belongs to) keeps it.
+   The log's filters never push its first row down. On a phone the time, four Loại buttons and Người làm took about
+   200px above the first row. `HistoryToolbar` (`client/pages/settings/permissions/log-tab.tsx`, shared by Vai trò ›
+   Nhật ký, Nhật ký chung and the profile's Nhật ký) keeps every filter on one line only while its own width allows it:
+   `TabToolbar` is a container (`@container/log`), the inline filters show from `@min-[50rem]/log` (`@min-[66rem]/log`
+   with Vai trò). Narrower, the time range stays and the rest fold into one outline "Lọc" button that counts the
+   filters on (a filled count chip, the button tinted, `aria-label` "Lọc, 2 bộ lọc đang bật"). On a phone
+   (`PHONE_QUERY`) it opens a bottom `Sheet` (`max-h-[85dvh]`, safe-area padding), elsewhere a `Popover`. The folded
+   filters stand labelled one under another, with "Xoá bộ lọc" and "Xong" at the foot. The panel mounts only while
+   open, so the inline and folded controls never both exist for a screen reader or a test. A container query, not a
+   viewport one, folds a narrow drawer or pane on a wide screen too. Another log toolbar (a unit's Nhật ký) reuses
+   `HistoryToolbar` or copies this split.
 3. **Activity lines are short.** Lead with the object and the change ("Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án"); the actor
    and the time go on a muted second line, the time relative or with its date, never a bare hh:mm:ss. Clamp a line to
    two rows, and never let a card overflow its column.

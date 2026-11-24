@@ -7,13 +7,16 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { useNavigate, type To } from 'react-router';
 import { cn } from 'cn';
 
 import { EmptyLine } from '#components/list-detail';
 import { PendingButton } from '#components/pending-button';
+import { RecordLink } from '#components/record-link';
 import { ToneChip } from '#components/tone-chip';
 import {
   TableBody,
@@ -38,6 +41,7 @@ import type { HistoryKind } from './data.js';
 import {
   groupTrail,
   memberChangeOf,
+  TRAIL_RETURN,
   type LogRow,
   type TrailItem,
 } from './trail-groups.js';
@@ -80,11 +84,14 @@ export function PermissionHistory({
   query,
   emptyMessage,
   showRole = false,
+  eventTo,
 }: {
   readonly query: TrailQuery;
   readonly emptyMessage?: ReactNode;
   /** The Vai trò column of the shared history (mục 5, "Lịch sử chung"). */
   readonly showRole?: boolean;
+  /** Where a line opens its "Chi tiết thao tác"; absent for a reader who may not read the audit. */
+  readonly eventTo?: (eventId: string) => To;
 }): ReactElement {
   const { t } = useTranslation();
   const catalog = useCatalog();
@@ -105,6 +112,7 @@ export function PermissionHistory({
       adminLabel={adminLabel}
       emptyMessage={emptyMessage}
       showRole={showRole}
+      eventTo={eventTo}
     />
   );
 }
@@ -117,7 +125,9 @@ type TrailScope = 'role' | 'user' | 'all';
  * (Lịch sử quyền) and the whole log. A bulk change of recipients reads as one line that opens to the names
  * (`groupTrail`, components.md rule 2); inside one role's history a line drops the role it would repeat ("Thêm: Kiều
  * Thị Phương"). The header sticks inside the tab's scroll, and the next page loads when the wide "Tải thêm" at the
- * foot scrolls into view, or when it is pressed.
+ * foot scrolls into view, or when it is pressed. With `eventTo` a line opens the audit's "Chi tiết thao tác" for its
+ * row: the whole line is the target, its change words the link; a grouped line only opens and closes with its arrow,
+ * and each name under it opens that one row (components.md, "A record's change log is its own Nhật ký tab").
  */
 export function TrailList({
   query,
@@ -125,6 +135,7 @@ export function TrailList({
   adminLabel,
   emptyMessage,
   showRole = false,
+  eventTo,
 }: {
   readonly query: TrailQuery;
   readonly typeTitle?: (type: string) => string;
@@ -132,9 +143,11 @@ export function TrailList({
   readonly adminLabel?: AdminLabel;
   readonly emptyMessage?: ReactNode;
   readonly showRole?: boolean;
+  readonly eventTo?: (eventId: string) => To;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
+  const navigate = useNavigate();
   const queryKey = queryOf({ ...query, pageSize: 30 });
   const [raw, setRaw] = useState<{
     key: string;
@@ -252,6 +265,32 @@ export function TrailList({
       else next.add(id);
       return next;
     });
+  /** A line's change words, a link to its details when the reader may open them. */
+  const changeOf = (row: LogRow) =>
+    eventTo ? (
+      <RecordLink
+        to={eventTo(row.id)}
+        state={TRAIL_RETURN}
+        className='inline-block font-normal'
+      >
+        {describe(row)}
+      </RecordLink>
+    ) : (
+      describe(row)
+    );
+  /** The rest of a single line opens it too; a click on its link or a button inside does its own thing. */
+  const lineProps = (item: TrailItem) =>
+    eventTo && item.kind === 'row'
+      ? {
+          className: 'cursor-pointer',
+          onClick: (event: MouseEvent<HTMLElement>) => {
+            const target = event.target as HTMLElement;
+            if (target.closest('a,button') || window.getSelection()?.toString())
+              return;
+            void navigate(eventTo(item.row.id), { state: TRAIL_RETURN });
+          },
+        }
+      : {};
   const reasonOf = (reason: string | undefined) =>
     reason
       ? t(`permissionAdmin.trail.reasons.${reason}`, { defaultValue: '' })
@@ -322,7 +361,17 @@ export function TrailList({
     >
       {item.rows.map((row) => (
         <li key={row.id} className='truncate' title={row.objectLabel ?? ''}>
-          {row.objectLabel ?? row.objectId ?? '—'}
+          {eventTo ? (
+            <RecordLink
+              to={eventTo(row.id)}
+              state={TRAIL_RETURN}
+              className='font-normal'
+            >
+              {row.objectLabel ?? row.objectId ?? '—'}
+            </RecordLink>
+          ) : (
+            (row.objectLabel ?? row.objectId ?? '—')
+          )}
         </li>
       ))}
     </ul>
@@ -346,17 +395,22 @@ export function TrailList({
         {items.map((item) => {
           const row = item.kind === 'row' ? item.row : item.rows[0];
           const role = showRole ? roleOf(row) : '';
+          const line = lineProps(item);
           return (
             <li
               key={item.kind === 'row' ? row.id : item.id}
-              className='flex flex-col gap-1 px-3 py-2.5 text-sm'
+              onClick={line.onClick}
+              className={cn(
+                'flex flex-col gap-1 px-3 py-2.5 text-sm',
+                line.className,
+              )}
             >
               <span className='flex flex-wrap items-center gap-2'>
                 {kindChip(row.action)}
                 {role ? <span className='font-medium'>{role}</span> : null}
               </span>
               {item.kind === 'row' ? (
-                <span>{describe(row)}</span>
+                <span>{changeOf(row)}</span>
               ) : (
                 <>
                   <span>{groupButton(item)}</span>
@@ -395,7 +449,7 @@ export function TrailList({
             const columns = showRole ? 5 : 4;
             return (
               <Fragment key={item.kind === 'row' ? row.id : item.id}>
-                <TableRow>
+                <TableRow {...lineProps(item)}>
                   <TableCell className='whitespace-nowrap text-muted-foreground tabular-nums'>
                     {format.format(new Date(row.occurredAt))}
                   </TableCell>
@@ -409,7 +463,7 @@ export function TrailList({
                     {kindChip(row.action)}
                   </TableCell>
                   <TableCell className='whitespace-normal'>
-                    {item.kind === 'row' ? describe(row) : groupButton(item)}
+                    {item.kind === 'row' ? changeOf(row) : groupButton(item)}
                   </TableCell>
                 </TableRow>
                 {item.kind === 'group' && open.has(item.id) ? (
@@ -617,6 +671,9 @@ function useDescribe(
               {reasonNote(details.reason)}
             </span>
           );
+        // A person's own Nhật ký does not name the person again ("Gán vai trò Thành viên", not "… cho Bùi Thanh Sơn").
+        if (scope === 'user' && subject?.type === 'user')
+          return verbLine(row, role, details.reason);
         return verbLine(
           row,
           t('permissionAdmin.trail.assignTo', { role, subject: who }),

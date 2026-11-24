@@ -50,7 +50,7 @@ import { useSelfId, useUnitTone } from './hooks.js';
 import { refusalKey, USER_LIST_KEYS, type ErpUser } from './model.js';
 import { PositionChip, UnitChip, UserStateBadge } from './parts.js';
 import { ResetPasswordDialog } from './password.js';
-import { UserLog } from './log-tab.js';
+import { LOG_EVENT_PARAM, UserLog } from './log-tab.js';
 import { listKeysOf, useProfileSiblings } from './profile-siblings.js';
 import { SessionsTab } from './sessions-tab.js';
 import { UnitsTab } from './units-tab.js';
@@ -61,7 +61,7 @@ const TABS = ['account', 'access', 'units', 'sessions', 'log'] as const;
 type Tab = (typeof TABS)[number];
 
 /** The profile's own address keys: closing the drawer drops them and keeps the page's. */
-const PROFILE_KEYS = ['userTab', ...HISTORY_PARAMS] as const;
+const PROFILE_KEYS = ['userTab', ...HISTORY_PARAMS, LOG_EVENT_PARAM] as const;
 
 /**
  * One profile per person (access-redesign.md, "Hồ sơ") in the right-hand drawer over the page it was opened from
@@ -202,6 +202,8 @@ function Profile({
     setParams(
       (old) => {
         const copy = new URLSearchParams(old);
+        // Another tab closes the details a Nhật ký line opened.
+        copy.delete(LOG_EVENT_PARAM);
         if (next === defaultTab) copy.delete('userTab');
         else copy.set('userTab', next);
         return copy;
@@ -382,7 +384,7 @@ function Profile({
         {canAudit ? <SignIns userId={user.id} /> : null}
       </TabBody>
     );
-  else content = <UserLog userId={user.id} />;
+  else content = <UserLog userId={user.id} canAudit={canAudit} />;
 
   const unitCount = enriched?.unitCount ?? 1;
   const refusal = refusalKey(error);

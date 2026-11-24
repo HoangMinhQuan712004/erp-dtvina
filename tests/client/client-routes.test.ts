@@ -210,6 +210,7 @@ describe('app client routes', () => {
       '/settings/permissions',
       '/settings/permissions/roles/new',
       '/settings/permissions/users/:userId',
+      '/settings/permissions/log/:eventId',
       '/settings/organization',
       '/settings/organization/units/new',
       '/settings/organization/units/edit/:unitId',
@@ -393,6 +394,11 @@ const USERS_AND_ROLES = [
     authorizedAs: 'settings:authorization.permission-sets',
   },
   { name: 'settingsPermissionUser', authorizedAs: 'user:*' },
+  // A Nhật ký line's "Chi tiết thao tác" over Vai trò needs the audit's grant.
+  {
+    name: 'settingsPermissionAuditEvent',
+    authorizedAs: 'settings:audit.events',
+  },
 ];
 
 /** This application's own contribution, registered the way the client runtime registers it. */

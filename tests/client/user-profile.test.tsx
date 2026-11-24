@@ -122,11 +122,64 @@ async function render(route: string, { unrestricted = true } = {}) {
         if (path === 'erp/permissions/catalog')
           return { data: { types: [], highRiskActions: [] } };
         if (path === 'erp/permissions/log')
-          return { data: [], meta: { nextCursor: null } };
+          return {
+            data:
+              query?.userId === 'p99'
+                ? [
+                    {
+                      id: 'e1',
+                      occurredAt: '2026-11-24T08:00:00.000Z',
+                      actorId: 'admin',
+                      actorName: 'Super Admin',
+                      action: 'permission.assign',
+                      objectType: 'role',
+                      objectId: 'sales',
+                      objectLabel: 'Person p99',
+                      changes: {
+                        details: {
+                          role: 'sales',
+                          roleTitle: 'Sales',
+                          subject: { type: 'user', id: 'p99' },
+                        },
+                      },
+                    },
+                  ]
+                : [],
+            meta: { nextCursor: null },
+          };
         if (path === 'authorization/permissionSets/options')
           return { data: { sections: [] } };
         const profile = /^users\/(p\d+)$/u.exec(path);
         if (profile) return { data: person(profile[1]) };
+        if (path === 'audit/events/e1')
+          return {
+            data: {
+              id: 'e1',
+              occurredAt: '2026-11-24T08:00:00.000Z',
+              category: 'admin',
+              actorType: 'user',
+              actorId: 'admin',
+              actorName: 'Super Admin',
+              onBehalfOfId: null,
+              onBehalfOfName: null,
+              action: 'permission.assign',
+              objectType: 'user',
+              objectId: 'p99',
+              objectLabel: 'Person p99',
+              changes: null,
+              result: 'success',
+              reason: null,
+              source: 'ui',
+              ip: null,
+              userAgent: null,
+              deviceType: null,
+              os: null,
+              browser: null,
+              sessionId: null,
+              requestId: null,
+              importId: null,
+            },
+          };
         return { data: [] };
       }),
     },
@@ -353,6 +406,17 @@ it('opens Nhật ký for an old "history" link and filters the person\'s trail b
       ),
     ).toBe(true),
   );
+  // The person's own log does not name the person again.
+  expect(
+    (
+      await within(profile).findAllByText(
+        (_, element) => element?.textContent === 'Assigned role Sales',
+      )
+    ).length,
+  ).toBeGreaterThan(0);
+  expect(
+    within(profile).queryByText(/for Person p99/u),
+  ).not.toBeInTheDocument();
   // The toolbar of a role's Nhật ký: time, Loại and who made the change.
   expect(
     within(profile).getAllByLabelText('Date range').length,
@@ -378,6 +442,46 @@ it('opens Nhật ký for an old "history" link and filters the person\'s trail b
       ),
     ).toBe(true),
   );
+});
+
+it("opens a Nhật ký line's details inside the profile, with Back to the same list", async () => {
+  const user = userEvent.setup();
+  await render('/settings/users/p99?userTab=log&logKind=recipients');
+  const profile = await screen.findByRole(
+    'region',
+    { name: 'Person p99' },
+    LOAD,
+  );
+  // The line's change words are the link; the profile is a drawer, so the details open in it, not in a second drawer.
+  const line = (
+    await within(profile).findAllByRole('link', { name: 'Assigned role Sales' })
+  )[0];
+  await user.click(line);
+  await waitFor(() =>
+    expect(location()).toBe(
+      '/settings/users/p99?userTab=log&logKind=recipients&logEvent=e1',
+    ),
+  );
+  const details = await within(profile).findByRole('region', {
+    name: 'Action details',
+  });
+  expect(await within(details).findByText('Super Admin')).toBeInTheDocument();
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  await user.click(
+    within(profile).getByRole('button', { name: 'Back to Log' }),
+  );
+  await waitFor(() =>
+    expect(location()).toBe(
+      '/settings/users/p99?userTab=log&logKind=recipients',
+    ),
+  );
+  expect(
+    (
+      await within(profile).findAllByRole('link', {
+        name: 'Assigned role Sales',
+      })
+    ).length,
+  ).toBeGreaterThan(0);
 });
 
 it('hides Nhật ký from a viewer who cannot read the permission log', async () => {

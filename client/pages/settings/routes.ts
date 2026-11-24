@@ -113,6 +113,19 @@ const systemSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
         presentation: { kind: 'drawer', title: 'userAdmin.profile.title' },
         componentLoader: () => import('./user-admin/profile-over-roles.js'),
       },
+      {
+        // A line of a role's Nhật ký or of Nhật ký chung: the audit's "Chi tiết thao tác" drawer, over this page with
+        // its role and tab kept (components.md, "A record's change log is its own Nhật ký tab"). Reading it needs the
+        // audit's own grant, as under Hệ thống › Audit.
+        name: 'settingsPermissionAuditEvent',
+        path: 'log/:eventId',
+        authz: {
+          resource: { type: 'settings', id: 'audit.events' },
+          action: 'read',
+        },
+        presentation: { kind: 'drawer', title: 'audit.detail.title' },
+        componentLoader: () => import('./audit/event-detail.js'),
+      },
     ],
   },
 ]);

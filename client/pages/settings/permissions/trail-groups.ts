@@ -167,3 +167,9 @@ export function groupTrail(
   flush();
   return items;
 }
+
+/**
+ * The history state of an address a trail line opened: a view that shows the details in place (the profile's Nhật ký)
+ * steps back with the browser's history when it is there, so Back and the browser's back agree.
+ */
+export const TRAIL_RETURN = { trailReturn: true } as const;

@@ -914,6 +914,107 @@ it('opens Lịch sử chung from the foot of the list and filters it by kind', a
   expect(
     (await screen.findAllByText(words.history.kinds.roleUpdate)).length,
   ).toBeGreaterThan(1);
+  // A narrow toolbar folds Loại, Người làm and Vai trò behind one "Filter" button that counts the filters on.
+  const filter = screen.getByRole('button', {
+    name: words.trail.filterOn.replace('{{count}}', '1'),
+  });
+  await user.click(filter);
+  const panel = await screen.findByRole('dialog', {
+    name: words.trail.filters,
+  });
+  expect(
+    within(panel).getByRole('group', { name: words.history.kind }),
+  ).toBeInTheDocument();
+  expect(
+    within(panel).getByRole('combobox', { name: words.trail.filterActor }),
+  ).toBeInTheDocument();
+  expect(
+    within(panel).getByRole('combobox', { name: words.trail.filterRole }),
+  ).toBeInTheDocument();
+  await user.click(
+    within(panel).getByRole('button', { name: words.trail.clear }),
+  );
+  await waitFor(() => expect(filter).toHaveAccessibleName(words.trail.filter));
+  await user.click(
+    within(panel).getByRole('button', { name: words.trail.done }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: words.trail.filters }),
+    ).not.toBeInTheDocument(),
+  );
+});
+
+it("opens a log line's details over Vai trò only for a reader of the audit", async () => {
+  const user = userEvent.setup();
+  const row = {
+    id: 'e1',
+    occurredAt: '2026-11-24T08:00:00.000Z',
+    actorId: 'hoa',
+    actorName: 'Hoa',
+    action: 'permission.roleDelete',
+    objectType: 'role',
+    objectId: 'sales',
+    objectLabel: 'Sales',
+    changes: null,
+  };
+  const answer = (call: ApiCall) =>
+    call.path === 'erp/permissions/log'
+      ? { data: [row], meta: { nextCursor: null } }
+      : { data: [] };
+  const log = {
+    resource: { type: 'settings', id: 'erp.permissionLog' },
+    actions: ['read'],
+  };
+  await renderPage(answer, undefined, undefined, [
+    log,
+    { resource: { type: 'settings', id: 'audit.events' }, actions: ['read'] },
+  ]);
+  await user.click(await screen.findByRole('button', { name: words.page.log }));
+  // The change words open "Chi tiết thao tác" under this page, the address kept, so the drawer covers this view.
+  // jsdom renders the phone list and the table both; either holds the same link.
+  const [link] = await screen.findAllByRole('link', { name: /Sales/u });
+  expect(link.getAttribute('href')).toMatch(
+    /^\/settings\/permissions\/log\/e1\?.*tab=log/u,
+  );
+});
+
+it('keeps log lines plain for a reader without the audit', async () => {
+  const user = userEvent.setup();
+  await renderPage(
+    (call) =>
+      call.path === 'erp/permissions/log'
+        ? {
+            data: [
+              {
+                id: 'e1',
+                occurredAt: '2026-11-24T08:00:00.000Z',
+                actorId: 'hoa',
+                actorName: 'Hoa',
+                action: 'permission.roleDelete',
+                objectType: 'role',
+                objectId: 'sales',
+                objectLabel: 'Sales',
+                changes: null,
+              },
+            ],
+            meta: { nextCursor: null },
+          }
+        : { data: [] },
+    undefined,
+    undefined,
+    [
+      {
+        resource: { type: 'settings', id: 'erp.permissionLog' },
+        actions: ['read'],
+      },
+    ],
+  );
+  await user.click(await screen.findByRole('button', { name: words.page.log }));
+  expect((await screen.findAllByText(/Sales/u)).length).toBeGreaterThan(0);
+  expect(
+    screen.queryByRole('link', { name: /Sales/u }),
+  ).not.toBeInTheDocument();
 });
 
 it('lists units one per line in the group picker and finds them by name or path without accents', async () => {

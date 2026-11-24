@@ -393,22 +393,40 @@ function EventBody({ event }: { readonly event: AuditEvent }): ReactElement {
   );
 }
 
-/** One audit row in the drawer beside the list: "Chi tiết thao tác" (docs/design/audit.md, "Ngăn chi tiết"). */
-export default function AuditEventDetail(): ReactElement {
-  const { t } = useAuditLabels();
-  const { eventId = '' } = useParams();
+/**
+ * The body of "Chi tiết thao tác" for one audit row, loaded by id (`GET /api/audit/events/:id`, which needs
+ * `settings:audit.events` read). The drawer below shows it; a place that is already a drawer (the profile's Nhật ký)
+ * shows it inside itself, since a drawer never stacks on a drawer (components.md, "A record's change log is its own
+ * Nhật ký tab").
+ */
+export function AuditEventView({
+  eventId,
+}: {
+  readonly eventId: string;
+}): ReactElement {
   const request = useSettingsData<{ data: AuditEvent }>(
     `audit/events/${encodeURIComponent(eventId)}`,
   );
+  return request.error ? (
+    <SettingsError error={request.error} retry={request.reload} />
+  ) : request.data ? (
+    <EventBody event={request.data.data} />
+  ) : (
+    <Loading />
+  );
+}
+
+/**
+ * One audit row in the drawer beside the list: "Chi tiết thao tác" (docs/design/audit.md, "Ngăn chi tiết"). Every Nhật
+ * ký tab that lists audit rows declares this module under its own page (`auditEvent` here, `settingsPermissionAuditEvent`
+ * under Vai trò, `log/:eventId` under a unit), so the drawer opens over the page the reader is on.
+ */
+export default function AuditEventDetail(): ReactElement {
+  const { t } = useAuditLabels();
+  const { eventId = '' } = useParams();
   return (
     <RouteDrawer title={t('audit.detail.title')} className='sm:max-w-xl'>
-      {request.error ? (
-        <SettingsError error={request.error} retry={request.reload} />
-      ) : request.data ? (
-        <EventBody event={request.data.data} />
-      ) : (
-        <Loading />
-      )}
+      <AuditEventView eventId={eventId} />
     </RouteDrawer>
   );
 }
