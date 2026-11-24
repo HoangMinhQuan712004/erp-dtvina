@@ -1198,6 +1198,11 @@ const enUS = {
       added_other: 'Added {{count}} people to {{unit}}',
       seated_one: 'Made {{count}} person {{position}} of {{unit}}',
       seated_other: 'Made {{count}} people {{position}} of {{unit}}',
+      alreadySeated: 'Already {{position}}: {{names}}',
+      seatFailedReverted:
+        'The position could not be saved, so the people were not added either. Nothing changed.',
+      seatFailedKept:
+        '{{names}} were added as members, but the position could not be saved and they could not be taken back out. Check the Members tab.',
     },
     noUnit: {
       title: 'People in no unit',

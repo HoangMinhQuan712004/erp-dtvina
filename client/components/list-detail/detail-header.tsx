@@ -85,12 +85,13 @@ export function DetailHeader({
             {badge}
           </div>
           {description ? (
-            <p
+            // A div, not a p: a description may hold block content (a unit's path is a <nav>), which a p cannot contain.
+            <div
               className='truncate text-sm text-muted-foreground'
               title={typeof description === 'string' ? description : undefined}
             >
               {description}
-            </p>
+            </div>
           ) : null}
         </div>
         {actions || pager || menu ? (

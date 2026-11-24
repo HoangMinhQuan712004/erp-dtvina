@@ -204,3 +204,149 @@ it('makes someone head without making them a member, warns whose place they take
     }),
   );
 });
+
+it('names only the new dispatchers, says who already dispatches, and Undo takes back only those it named', async () => {
+  const user = userEvent.setup();
+  // Dũng is a named dispatcher already, Bảo dispatches as deputy; "gone" left the unit but is still dealt work.
+  let named = ['dung'];
+  const { calls } = await open((call) => {
+    if (call.path === 'org/members/resolve')
+      return {
+        data: {
+          matched: [person('cuong', 'Cường')],
+          alreadyMember: [person('bao', 'Bảo'), person('dung', 'Dũng')],
+          disabled: [],
+          duplicate: [],
+          unknown: [],
+        },
+      };
+    if (call.path === 'work/units/sales/intake' && call.method === 'PUT') {
+      named = (call.json as { dispatcherIds: string[] }).dispatcherIds;
+      return { data: {} };
+    }
+    if (call.path === 'work/units/sales/intake')
+      return {
+        data: {
+          unitId: 'sales',
+          mode: 'auto',
+          assignee: null,
+          autoMode: 'roundRobin',
+          dispatchers: [
+            { id: 'an', name: 'An', default: true },
+            { id: 'bao', name: 'Bảo', default: true },
+            ...named.map((id) => ({ id, name: id, default: false })),
+          ],
+          autoAssignees: [
+            { id: 'dung', name: 'Dũng' },
+            { id: 'gone', name: 'Gone' },
+          ],
+          members: ['an', 'bao', 'dung', 'cuong'].map((id) => ({
+            id,
+            name: id,
+            open: 0,
+          })),
+        },
+      };
+    if (call.path === 'org/units/sales/members')
+      return { data: { replacedPrimary: [] } };
+    return undefined;
+  });
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Add people to Sales',
+  });
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Paste a list' }),
+  );
+  await user.type(
+    within(dialog).getByLabelText('Usernames or email addresses, one per line'),
+    'cuong{Enter}bao{Enter}dung',
+  );
+  await within(dialog).findByText('Found 1 person');
+  await user.click(within(dialog).getByRole('button', { name: 'Dispatcher' }));
+  expect(
+    await within(dialog).findByText('Already Dispatcher: Bảo, Dũng'),
+  ).toBeInTheDocument();
+  await user.click(
+    within(dialog).getByRole('button', {
+      name: 'Save the position for 3 people',
+    }),
+  );
+  const puts = () =>
+    calls.filter(
+      (call) =>
+        call.path === 'work/units/sales/intake' && call.method === 'PUT',
+    );
+  await waitFor(() => expect(puts()).toHaveLength(1));
+  // Gone is no longer a member: sending them back would make the server refuse the whole write.
+  expect(puts()[0]?.json).toMatchObject({
+    dispatcherIds: ['dung', 'cuong'],
+    autoAssigneeIds: ['dung'],
+  });
+  expect(
+    await screen.findByText('Made 1 person Dispatcher of Sales'),
+  ).toBeInTheDocument();
+  expect(screen.getByText('Already Dispatcher: Bảo, Dũng')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(puts()).toHaveLength(2));
+  expect(puts()[1]?.json).toMatchObject({ dispatcherIds: ['dung'] });
+  await waitFor(() =>
+    expect(
+      calls.find((call) => call.path === 'org/units/sales/members/remove')
+        ?.json,
+    ).toEqual({ userIds: ['cuong'] }),
+  );
+});
+
+it('takes the people back out when their seat is refused, and says nothing changed', async () => {
+  const user = userEvent.setup();
+  const { calls } = await open((call) => {
+    if (call.path === 'org/people')
+      return {
+        data: [
+          {
+            id: 'cuong',
+            name: 'Cường',
+            username: 'cuong',
+            email: null,
+            disabled: false,
+            primaryUnit: { id: 'ops', title: 'Operations' },
+            units: [],
+            positions: [],
+          },
+        ],
+        meta: { limit: 12, offset: 0, hasMore: false },
+      };
+    if (call.path === 'org/units/sales/members' && call.method === 'POST')
+      return { data: { replacedPrimary: [] } };
+    if (call.path === 'org/units/sales' && call.method === 'PATCH')
+      return Response.json(
+        {
+          error: {
+            status: 'INVALID_ARGUMENT',
+            reason: 'ORG_STALE',
+            message: 'Changed meanwhile',
+          },
+        },
+        { status: 400 },
+      );
+    return undefined;
+  });
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Add people to Sales',
+  });
+  await user.type(within(dialog).getByLabelText('People to add'), 'cuong');
+  await user.click(
+    await within(dialog).findByRole('button', { name: /Cường/ }),
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Head' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Make head' }));
+  expect(
+    await within(dialog).findByText(
+      'The position could not be saved, so the people were not added either. Nothing changed.',
+    ),
+  ).toBeInTheDocument();
+  expect(
+    calls.find((call) => call.path === 'org/units/sales/members/remove')?.json,
+  ).toEqual({ userIds: ['cuong'] });
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+});

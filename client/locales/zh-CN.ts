@@ -1155,6 +1155,10 @@ const zhCN: AppResource = {
       added_other: '已将 {{count}} 人添加到 {{unit}}',
       seated_one: '已将 {{count}} 人设为 {{unit}} 的{{position}}',
       seated_other: '已将 {{count}} 人设为 {{unit}} 的{{position}}',
+      alreadySeated: '原本已是{{position}}：{{names}}',
+      seatFailedReverted: '职位未能保存，因此也撤回了添加成员。没有任何更改。',
+      seatFailedKept:
+        '已将 {{names}} 添加为成员，但职位未能保存，也未能撤回。请到“成员”页签查看。',
     },
     noUnit: {
       title: '无部门的人员',

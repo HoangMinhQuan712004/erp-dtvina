@@ -208,7 +208,11 @@ ids)` (tree.ts) turns the stored units into the effective units and everything e
   unpaged members list was removed (T-S, 2026-11-24).
 - "Thêm người" (`add-people-dialog.tsx`): pick people or paste a list (`POST /org/members/resolve`), a seat with "Cũng
   là thành viên" ticked by default, title, primary unit (naming whose primary moves), one Hoàn tác for everything.
-  `updateDispatchers` there is the one writer of named dispatchers (`PUT work/units/:id/intake`, keeping the mode).
+  `updateDispatchers` there is the one writer of named dispatchers (`PUT work/units/:id/intake`, keeping the mode);
+  it sends Chia tự động's people back only while still members (else 400 `INTAKE_INVALID`) and returns who it newly
+  named. Someone already in the chosen seat (head and deputies count as dispatchers) is said so, not counted, and left
+  alone by Hoàn tác, which removes only the people this save named or added. Adding and seating are two requests (no
+  server call does both): a refused seat removes the people just added again and says so in the box.
 - A person opens as `PersonSheet` (`user-units.tsx`; right pane from 1024px, bottom sheet below) from a search
   result, a name in Thành viên, the people in no unit or Tổng quan (which hands only an id; the page fills the name from
   the tree's heads and deputies when it can). Units with a primary radio, the membership editor's row menu, "Thêm vào

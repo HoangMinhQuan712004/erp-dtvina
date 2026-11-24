@@ -43,18 +43,25 @@ import {
 type ApiClient = ReturnType<typeof useApiClient>;
 type Seat = 'member' | OrgPosition;
 
-/** Writes a unit's named dispatchers, keeping its intake mode and its people as stored now. */
+/**
+ * Writes a unit's named dispatchers, keeping its intake mode and its people as stored now, and returns who was named
+ * that was not before. `next` gets the named dispatchers and the whole intake (its `dispatchers` include the head and
+ * deputies, marked `default`). Chia tự động's people are sent back only while still members: someone removed since
+ * would make the server refuse the whole write (400 `INTAKE_INVALID`).
+ */
 // eslint-disable-next-line react-refresh/only-export-components -- the members tab and this box write dispatchers alike
 export async function updateDispatchers(
   api: ApiClient,
   unitId: string,
-  next: (current: string[]) => string[],
-): Promise<void> {
+  next: (current: string[], intake: UnitIntake) => string[],
+): Promise<string[]> {
   const path = `work/units/${encodeURIComponent(unitId)}/intake`;
   const { data } = await api.request<{ data: UnitIntake }>({ path });
   const current = data.dispatchers
     .filter((person) => !person.default)
     .map((person) => person.id);
+  const members = new Set(data.members.map((person) => person.id));
+  const dispatcherIds = [...new Set(next(current, data))];
   await api.request({
     path,
     method: 'PUT',
@@ -62,13 +69,16 @@ export async function updateDispatchers(
       mode: data.mode,
       assigneeId: data.mode === 'direct' ? (data.assignee?.id ?? null) : null,
       autoMode: data.mode === 'auto' ? data.autoMode : null,
-      dispatcherIds: [...new Set(next(current))],
+      dispatcherIds,
       autoAssigneeIds:
         data.mode === 'auto'
-          ? data.autoAssignees.map((person) => person.id)
+          ? data.autoAssignees
+              .map((person) => person.id)
+              .filter((id) => members.has(id))
           : [],
     },
   });
+  return dispatcherIds.filter((id) => !current.includes(id));
 }
 
 interface Picked {
@@ -125,8 +135,12 @@ export function AddPeopleDialog({
       title: string | null;
     }[];
   }>();
+  // Who already dispatches here (head and deputies included), read when Điều phối is chosen.
+  const [dispatchersNow, setDispatchersNow] = useState<readonly string[]>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  // The people were added but their seat refused: taken back again ('reverted'), or left in ('kept').
+  const [partial, setPartial] = useState<'reverted' | 'kept'>();
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(query.trim()), 250);
@@ -167,6 +181,25 @@ export function AddPeopleDialog({
       controller.abort();
     };
   }, [api, mode, paste, unit.id]);
+
+  useEffect(() => {
+    if (seat !== 'dispatcher') return;
+    const controller = new AbortController();
+    void api
+      .request<{ data: UnitIntake }>({
+        path: `work/units/${encodeURIComponent(unit.id)}/intake`,
+        signal: controller.signal,
+      })
+      .then(
+        (answer) =>
+          setDispatchersNow(answer.data.dispatchers.map((person) => person.id)),
+        () => {
+          // Unknown: saving still names only who was not there, and Hoàn tác takes back only those.
+          if (!controller.signal.aborted) setDispatchersNow([]);
+        },
+      );
+    return () => controller.abort();
+  }, [api, seat, unit.id]);
 
   const joins = seat === 'member' || also;
   const answer = resolved?.text === paste ? resolved.answer : undefined;
@@ -230,16 +263,22 @@ export function AddPeopleDialog({
     head && unit.head && people[0] && people[0].id !== unit.head.id
       ? unit.head
       : null;
-  const nothing =
-    seat !== 'member' &&
-    people.every((person) => {
-      if (seat === 'head') return unit.head?.id === person.id;
-      if (seat === 'deputy')
-        return unit.deputies.some((deputy) => deputy.id === person.id);
-      return false;
-    });
+  // Someone already in the chosen seat is said so, not counted as seated, and left alone by Hoàn tác.
+  const seatedAlready = (person: Picked) => {
+    if (seat === 'head') return unit.head?.id === person.id;
+    if (seat === 'deputy')
+      return unit.deputies.some((deputy) => deputy.id === person.id);
+    if (seat === 'dispatcher')
+      return dispatchersNow?.includes(person.id) ?? false;
+    return false;
+  };
+  const already = seat === 'member' ? [] : people.filter(seatedAlready);
+  const seating =
+    seat === 'member' ? [] : people.filter((person) => !seatedAlready(person));
+  const nothing = seat !== 'member' && !seating.length;
   const ready =
     people.length > 0 &&
+    !(seat === 'dispatcher' && dispatchersNow === undefined) &&
     !tooMany &&
     !(seat === 'member' && !joining.length) &&
     !(nothing && !joining.length);
@@ -248,11 +287,14 @@ export function AddPeopleDialog({
 
   const submit = async () => {
     if (!ready) return;
-    const ids = people.map((person) => person.id);
+    const ids = seating.map((person) => person.id);
     const joinIds = joining.map((person) => person.id);
     const headBefore = unit.head?.id ?? null;
     const deputiesBefore = unit.deputies.map((person) => person.id);
     const lostPrimaries = losing;
+    const position = t(`org.positions.names.${seat}`);
+    // The dispatchers this save named; Hoàn tác removes these and nobody who held the seat before.
+    let named: string[] = [];
     const leaders = async (headId: string | null, deputyIds: string[]) => {
       await api.request({
         path: `org/units/${encodeURIComponent(unit.id)}`,
@@ -260,8 +302,43 @@ export function AddPeopleDialog({
         json: { headId, deputyIds },
       });
     };
+    const unjoin = async () => {
+      if (joinIds.length)
+        await api.request({
+          path: `org/units/${encodeURIComponent(unit.id)}/members/remove`,
+          method: 'POST',
+          json: { userIds: joinIds },
+        });
+      for (const row of lostPrimaries)
+        await api.request({
+          path: `org/units/${encodeURIComponent(row.unitId)}/members/${encodeURIComponent(row.userId)}/primary`,
+          method: 'PUT',
+        });
+    };
+    const seatThem = async () => {
+      if (seat === 'head' && ids[0])
+        await leaders(
+          ids[0],
+          deputiesBefore.filter((deputy) => deputy !== ids[0]),
+        );
+      if (seat === 'deputy' && ids.length)
+        await leaders(headBefore, [
+          ...new Set([
+            ...deputiesBefore,
+            ...ids.filter((person) => person !== headBefore),
+          ]),
+        ]);
+      if (seat === 'dispatcher' && ids.length)
+        named = await updateDispatchers(api, unit.id, (current, intake) => [
+          ...current,
+          ...ids.filter(
+            (person) => !intake.dispatchers.some((row) => row.id === person),
+          ),
+        ]);
+    };
     setBusy(true);
     setError(undefined);
+    setPartial(undefined);
     try {
       await change({
         apply: async () => {
@@ -275,56 +352,49 @@ export function AddPeopleDialog({
                 ...(title.trim() ? { title: title.trim() } : {}),
               },
             });
-          if (seat === 'head' && ids[0])
-            await leaders(
-              ids[0],
-              deputiesBefore.filter((deputy) => deputy !== ids[0]),
-            );
-          if (seat === 'deputy')
-            await leaders(headBefore, [
-              ...new Set([
-                ...deputiesBefore,
-                ...ids.filter((person) => person !== headBefore),
-              ]),
-            ]);
-          if (seat === 'dispatcher')
-            await updateDispatchers(api, unit.id, (current) => [
-              ...current,
-              ...ids,
-            ]);
+          try {
+            await seatThem();
+          } catch (failure) {
+            // The server has no one call for "add and seat": a refused seat takes the people back out, so a failed
+            // save leaves nothing behind that no toast could undo.
+            if (joinIds.length) {
+              let reverted = true;
+              try {
+                await unjoin();
+              } catch {
+                reverted = false;
+              }
+              setPartial(reverted ? 'reverted' : 'kept');
+              onDone();
+            }
+            throw failure;
+          }
         },
         undo: async () => {
           if (seat === 'head' || seat === 'deputy')
             await leaders(headBefore, deputiesBefore);
-          if (seat === 'dispatcher')
+          if (seat === 'dispatcher' && named.length)
             await updateDispatchers(api, unit.id, (current) =>
-              current.filter((person) => !ids.includes(person)),
+              current.filter((person) => !named.includes(person)),
             );
-          if (joinIds.length)
-            await api.request({
-              path: `org/units/${encodeURIComponent(unit.id)}/members/remove`,
-              method: 'POST',
-              json: { userIds: joinIds },
-            });
-          for (const row of lostPrimaries)
-            await api.request({
-              path: `org/units/${encodeURIComponent(row.unitId)}/members/${encodeURIComponent(row.userId)}/primary`,
-              method: 'PUT',
-            });
+          await unjoin();
         },
         title:
-          seat === 'head'
+          seat === 'head' && ids.length
             ? t('org.positions.headSet', {
-                name: names(people),
+                name: names(seating),
                 unit: unit.title,
               })
-            : seat === 'member'
+            : seat === 'member' || !ids.length
               ? t('org.add.added', { count: joinIds.length, unit: unit.title })
               : t('org.add.seated', {
                   count: ids.length,
-                  position: t(`org.positions.names.${seat}`),
+                  position,
                   unit: unit.title,
                 }),
+        description: already.length
+          ? t('org.add.alreadySeated', { position, names: names(already) })
+          : undefined,
         undone: t('org.membership.undone'),
         onDone,
         onUndoError: setError,
@@ -362,6 +432,15 @@ export function AddPeopleDialog({
           </DialogDescription>
         </DialogHeader>
         <div className='-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1'>
+          {partial ? (
+            <Alert variant='destructive' data-slot='seat-failed'>
+              <AlertDescription>
+                {partial === 'reverted'
+                  ? t('org.add.seatFailedReverted')
+                  : t('org.add.seatFailedKept', { names: names(joining) })}
+              </AlertDescription>
+            </Alert>
+          ) : null}
           {message ? (
             <Alert variant='destructive'>
               <AlertDescription>{t(message)}</AlertDescription>
@@ -605,6 +684,17 @@ export function AddPeopleDialog({
             {tooMany ? (
               <p className='text-sm text-(--status-warning)'>
                 {t('org.add.oneHead')}
+              </p>
+            ) : null}
+            {already.length && people.length ? (
+              <p
+                data-slot='already-seated'
+                className='text-sm text-muted-foreground'
+              >
+                {t('org.add.alreadySeated', {
+                  position: t(`org.positions.names.${seat}`),
+                  names: names(already),
+                })}
               </p>
             ) : null}
             {replacing ? (

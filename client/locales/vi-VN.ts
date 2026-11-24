@@ -1200,6 +1200,11 @@ const viVN: AppResource = {
       added_other: 'Đã thêm {{count}} người vào {{unit}}',
       seated_one: 'Đã đặt {{count}} người làm {{position}} {{unit}}',
       seated_other: 'Đã đặt {{count}} người làm {{position}} {{unit}}',
+      alreadySeated: 'Đã là {{position}} từ trước: {{names}}',
+      seatFailedReverted:
+        'Không lưu được vị trí nên cũng đã bỏ việc thêm thành viên. Chưa có gì thay đổi.',
+      seatFailedKept:
+        'Đã thêm {{names}} làm thành viên nhưng không lưu được vị trí, và không gỡ lại được. Xem lại ở tab Thành viên.',
     },
     noUnit: {
       title: 'Người chưa có đơn vị',

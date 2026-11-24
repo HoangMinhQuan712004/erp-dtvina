@@ -215,8 +215,10 @@ export function UnitMembers({
     };
   const before = leaders(unit.head?.id ?? null, deputyIds);
   /** The unit's intake with another list of dispatchers; everything else as stored now. */
-  const withDispatchers = (ids: (current: string[]) => string[]) => () =>
-    updateDispatchers(api, unit.id, ids);
+  const withDispatchers =
+    (ids: (current: string[]) => string[]) => async () => {
+      await updateDispatchers(api, unit.id, ids);
+    };
   const post = (unitId: string, suffix: string, json: unknown) =>
     api.request<{ data?: { moved?: string[] } }>({
       path: `org/units/${encodeURIComponent(unitId)}/members${suffix}`,
@@ -463,7 +465,9 @@ export function UnitMembers({
         <PersonAvatar id={row.id} name={row.name} size={24} decorative />
         <button
           type='button'
-          className='min-w-0 truncate text-left font-medium underline-offset-4 hover:underline'
+          // A record link's hit area: under a finger the whole cell or card opens the person, not a 20px line.
+          data-slot='record-link'
+          className='min-w-0 cursor-pointer truncate text-left font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
           // The address only for an editor: a reader's rows carry none (decision 4).
           title={row.email ?? undefined}
           onClick={() =>

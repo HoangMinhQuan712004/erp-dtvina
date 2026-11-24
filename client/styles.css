@@ -897,7 +897,8 @@ label:has(> .sr-only:focus-visible),
   /* A record's name (`RecordLink`) in a table cell or a list card is one 17px text line. Under a finger it becomes a
      stretched link: its invisible ::after covers the whole cell, or the whole card, and the other controls there
      (checkbox, "+N", the row's menu) stay above it. Table rows are 44px high. A card is expected to hold one record
-     link, its name (responsive review 2026-11-21; replaces per-page `pointer-coarse:after:` patches). */
+     link, its name (responsive review 2026-11-21; replaces per-page `pointer-coarse:after:` patches). A button that opens
+     a record in place (Tổ chức's member names open a drawer) carries the same slot and gets the same area. */
   /* Anywhere else, a record link keeps its text line and widens an invisible ::after to 44px high. */
   [data-slot='record-link'] {
     position: relative;
@@ -936,7 +937,7 @@ label:has(> .sr-only:focus-visible),
       [data-slot='data-table-card']
     )
     :is(
-      button,
+      button:not([data-slot='record-link']),
       a[href]:not([data-slot='record-link']),
       input,
       label,
