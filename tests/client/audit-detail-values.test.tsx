@@ -153,7 +153,8 @@ describe('action details in words', () => {
     );
     expect(valueOf(drawer, 'Head')).toMatch(/Hoa.*Sơn/u);
     expect(valueOf(drawer, 'Order')).toMatch(/1.*2/u);
-    expect(valueOf(drawer, 'Move')).toMatch(/Tổ bán lẻ.*Tổ dự án/u);
+    // The move is said once, by the field change.
+    expect(within(drawer).queryByText('Move', { selector: 'dt' })).toBeNull();
     expect(valueOf(drawer, 'Primary unit')).toBe('Yes');
     expect(valueOf(drawer, 'Unknown thing')).toBe('x');
     expect(valueOf(drawer, 'Added')).toBe('Hoa');

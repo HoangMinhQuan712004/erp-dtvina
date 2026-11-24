@@ -467,6 +467,12 @@ export function DetailsLines({
     if (key === 'unitId' && 'unitTitle' in details) continue;
     if (key === 'roleTitle' && 'role' in details) continue;
     if (key === 'toTitle' && 'fromTitle' in details) continue;
+    // A move the field changes already show ("Đơn vị: Tổ bán lẻ → Tổ dự án") is not said twice.
+    if (
+      (key === 'fromTitle' || key === 'toTitle') &&
+      event.changes?.fields?.unitId
+    )
+      continue;
     const line = (content: ReactNode, label = words.label(key)) =>
       lines.push(
         <DetailLine key={key} label={label}>
