@@ -623,6 +623,8 @@ export function DataTable<TData, TValue = unknown>({
     if (Object.keys(rowSelection).length) setRowSelection({});
   }
   const selectedRows = selectable ? table.getSelectedRowModel().rows : [];
+  // The docked bulk bar of cards reports its height; the table then ends with a spacer as tall.
+  const [cardBarHeight, setCardBarHeight] = useState(0);
   const actions = selectedRows.length
     ? (bulkActions?.(selectedRows) ?? [])
     : [];
@@ -1192,7 +1194,7 @@ export function DataTable<TData, TValue = unknown>({
             </ul>
           ) : null}
           {showRows && selectedRows.length ? (
-            <CardSelectionBar phone={phone}>
+            <CardSelectionBar phone={phone} onHeight={setCardBarHeight}>
               <SelectionBar
                 stacked={phone}
                 count={selectedRows.length}
@@ -1425,6 +1427,15 @@ export function DataTable<TData, TValue = unknown>({
             pageBounds={pageBounds}
           />
         </div>
+      ) : null}
+      {cards && showRows && selectedRows.length > 0 && cardBarHeight ? (
+        // The last thing of the list, after the pagination: as tall as the docked bulk bar (its safe-area padding
+        // included) and a gap, so the last card and the pagination scroll up clear of it.
+        <div
+          aria-hidden='true'
+          data-slot='data-table-card-selection-spacer'
+          style={{ height: cardBarHeight + 8 }}
+        />
       ) : null}
     </div>
   );
@@ -1844,26 +1855,27 @@ function HeaderCell<TData>({
 
 /**
  * The bulk bar on cards: docked at the bottom of the screen while cards are selected, full width on a phone, a floating
- * bar over the list's column on a tablet showing cards. A spacer as tall as the bar ends the list, so the last card
- * scrolls up out from under it (owner's review 2026-11-24: "trên điện thoại, thanh hàng loạt thành thanh đáy").
+ * bar over the list's column on a tablet showing cards. The table ends with a spacer as tall as the bar (after its
+ * pagination), so the last card and the pagination scroll up out from under it (owner's review 2026-11-24: "trên điện thoại, thanh hàng loạt thành thanh đáy").
  */
 function CardSelectionBar({
   phone,
+  onHeight,
   children,
 }: {
   readonly phone: boolean;
+  /** The bar's height with its safe-area padding; the table ends with a spacer as tall. */
+  readonly onHeight: (height: number) => void;
   readonly children: ReactNode;
 }): ReactElement {
-  const spacerRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(0);
   const [column, setColumn] = useState<{ left: number; width: number }>();
   useLayoutEffect(() => {
     const bar = barRef.current;
-    const list = spacerRef.current?.parentElement;
+    const list = bar?.parentElement;
     if (!bar || !list) return;
     const measure = () => {
-      setHeight(bar.offsetHeight);
+      onHeight(bar.offsetHeight);
       const box = list.getBoundingClientRect();
       setColumn((old) =>
         old?.left === box.left && old.width === box.width
@@ -1876,11 +1888,13 @@ function CardSelectionBar({
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
     observer.observe(list);
-    return () => observer.disconnect();
-  }, []);
+    return () => {
+      observer.disconnect();
+      onHeight(0);
+    };
+  }, [onHeight]);
   return (
     <>
-      <div ref={spacerRef} aria-hidden='true' style={{ height: height + 8 }} />
       <div
         ref={barRef}
         data-slot='data-table-card-selection-bar'

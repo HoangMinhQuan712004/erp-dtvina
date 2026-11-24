@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { act } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useLocation } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   DataTable,
   DataTableColumnHeader,
@@ -603,6 +603,25 @@ describe('DataTable card actions', () => {
 
   it('gives each card a checkbox with bulk actions and docks the bulk bar at the bottom of a phone', async () => {
     stubViewport(true);
+    // jsdom lays nothing out: the docked bar measures 120px, its safe-area padding included.
+    const offsetHeight = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'offsetHeight',
+    );
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.dataset.slot === 'data-table-card-selection-bar' ? 120 : 0;
+      },
+    });
+    onTestFinished(() => {
+      if (offsetHeight)
+        Object.defineProperty(
+          HTMLElement.prototype,
+          'offsetHeight',
+          offsetHeight,
+        );
+    });
     const user = userEvent.setup();
     const archive = vi.fn();
     await renderWithApp(
@@ -634,6 +653,18 @@ describe('DataTable card actions', () => {
     expect(within(bar as HTMLElement).getByText('2 selected')).toBeVisible();
     // The bar is the one place the count shows.
     expect(screen.queryByText(/of 12 row/u)).toBeNull();
+    // The list ends, after its pagination, with a spacer as tall as the bar and a gap, so the last card and the
+    // pagination scroll up clear of the bar.
+    const spacer = document.querySelector(
+      '[data-slot="data-table-card-selection-spacer"]',
+    ) as HTMLElement;
+    expect(spacer).toHaveStyle({ height: '128px' });
+    expect(spacer.nextElementSibling).toBeNull();
+    const footer = document.querySelector('[data-slot="data-table-footer"]');
+    expect(
+      footer!.compareDocumentPosition(spacer) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     const tools = within(bar as HTMLElement).getByRole('toolbar', {
       name: 'Actions',
     });
@@ -645,6 +676,9 @@ describe('DataTable card actions', () => {
     await user.click(within(tools).getByRole('button', { name: 'Archive' }));
     expect(archive.mock.calls[0]![0]).toHaveLength(2);
     await waitFor(() => expect(screen.queryByText('2 selected')).toBeNull());
+    expect(
+      document.querySelector('[data-slot="data-table-card-selection-spacer"]'),
+    ).toBeNull();
   });
 
   it('adds the row menu to a card that does not place it', async () => {

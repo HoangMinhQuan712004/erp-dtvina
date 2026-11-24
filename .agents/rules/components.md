@@ -234,8 +234,10 @@ circles only avatars and dots.
 - `DataTable` on a screen narrower than its columns marks its container `data-scroll-x="true"`, keeps its bar visible
   (`scroll-shown`) and shows two "earlier / more columns" buttons above the table. In card mode a selection shows a
   bar docked at the bottom of the screen (fixed, full width on a phone, a floating bar over the list's column on a
-  tablet showing cards; a spacer as tall ends the list). On a phone its actions are equal cells, icon above label.
-  The sortable-column arrow always shows under touch, and the search's `/` hint only for a mouse.
+  tablet showing cards). The table then ends, after its pagination, with a spacer as tall as the bar (its
+  safe-area padding included) plus 8px, so the last card and the pagination scroll up clear of it. On a phone its
+  actions are equal cells, icon above label. The sortable-column arrow always shows under touch, and the search's `/`
+  hint only for a mouse.
 - `DataTable` re-measures column widths when the table's own width changes, and when the measured columns are wider
   than the table it caps the widest columns without a saved width (never below 96px, `fitColumns`) so a desktop
   table wraps or truncates instead of scrolling; `ToneChipList` wraps. Only widths a person dragged, or more columns
