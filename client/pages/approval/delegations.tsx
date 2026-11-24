@@ -7,6 +7,8 @@ import { refusalOf } from '#components/approval/model';
 import { EmptyState } from '#components/empty-state';
 import {
   FormDialog,
+  FormField,
+  FormSection,
   OverlayFooter,
   OverlayHeader,
   TileLead,
@@ -16,7 +18,6 @@ import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import { Input } from '#components/ui/input';
-import { Label } from '#components/ui/label';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 import {
@@ -264,6 +265,8 @@ export function DelegationDialog({
   const api = useApiClient();
   const toaster = useToaster();
   const formId = useId();
+  const fromId = useId();
+  const toId = useId();
   const startId = useId();
   const endId = useId();
   const moveId = useId();
@@ -346,7 +349,7 @@ export function DelegationDialog({
     >
       <form
         id={formId}
-        className='grid gap-4'
+        className='flex flex-col gap-5'
         onSubmit={(event) =>
           void (async () => {
             event.preventDefault();
@@ -395,40 +398,49 @@ export function DelegationDialog({
           })()
         }
       >
-        {admin ? (
-          <div className='grid gap-2'>
-            <UserPicker
+        <FormSection title={t('approval.delegation.sectionWho')}>
+          {admin ? (
+            <FormField
+              id={fromId}
               label={t('approval.delegation.from')}
-              value={from}
-              onChange={(next) => setFrom(next.slice(-1))}
-              source='approvals/userOptions'
-              invalid={tried && problems.from}
-            />
-            {tried && problems.from ? (
-              <p className='text-sm text-destructive'>
-                {t('approval.decide.pickSomeone')}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-        <div className='grid gap-2'>
-          <UserPicker
-            label={t('approval.delegation.toPerson')}
-            value={to}
-            onChange={(next) => setTo(next.slice(-1))}
-            source='approvals/userOptions'
-            exclude={from.map((person) => person.id)}
-            invalid={tried && problems.to}
-          />
-          {tried && problems.to ? (
-            <p className='text-sm text-destructive'>
-              {t('approval.decide.pickSomeone')}
-            </p>
+              error={
+                tried && problems.from ? (
+                  <>{t('approval.decide.pickSomeone')}</>
+                ) : undefined
+              }
+            >
+              <UserPicker
+                id={fromId}
+                label={t('approval.delegation.from')}
+                value={from}
+                onChange={(next) => setFrom(next.slice(-1))}
+                source='approvals/userOptions'
+                invalid={tried && problems.from}
+              />
+            </FormField>
           ) : null}
-        </div>
-        <div className='grid gap-4 sm:grid-cols-2'>
-          <div className='grid gap-2'>
-            <Label htmlFor={startId}>{t('approval.delegation.startsAt')}</Label>
+          <FormField
+            id={toId}
+            label={t('approval.delegation.toPerson')}
+            error={
+              tried && problems.to ? (
+                <>{t('approval.decide.pickSomeone')}</>
+              ) : undefined
+            }
+          >
+            <UserPicker
+              id={toId}
+              label={t('approval.delegation.toPerson')}
+              value={to}
+              onChange={(next) => setTo(next.slice(-1))}
+              source='approvals/userOptions'
+              exclude={from.map((person) => person.id)}
+              invalid={tried && problems.to}
+            />
+          </FormField>
+        </FormSection>
+        <FormSection title={t('approval.delegation.sectionPeriod')} columns={2}>
+          <FormField id={startId} label={t('approval.delegation.startsAt')}>
             <Input
               id={startId}
               type='datetime-local'
@@ -436,9 +448,16 @@ export function DelegationDialog({
               onChange={(event) => setStartsAt(event.target.value)}
               className='pointer-coarse:min-h-11'
             />
-          </div>
-          <div className='grid gap-2'>
-            <Label htmlFor={endId}>{t('approval.delegation.endsAt')}</Label>
+          </FormField>
+          <FormField
+            id={endId}
+            label={t('approval.delegation.endsAt')}
+            error={
+              tried && problems.period ? (
+                <>{t('approval.delegation.periodInvalid')}</>
+              ) : undefined
+            }
+          >
             <Input
               id={endId}
               type='datetime-local'
@@ -447,70 +466,67 @@ export function DelegationDialog({
               aria-invalid={tried && problems.period}
               className='pointer-coarse:min-h-11'
             />
-          </div>
-          {tried && problems.period ? (
-            <p className='text-sm text-destructive sm:col-span-2'>
-              {t('approval.delegation.periodInvalid')}
+          </FormField>
+        </FormSection>
+        <FormSection title={t('approval.delegation.sectionScope')}>
+          {types?.length ? (
+            <fieldset className='grid gap-2'>
+              <legend className='mb-1 text-sm font-medium'>
+                {t('approval.delegation.types')}
+              </legend>
+              <p className='text-sm text-muted-foreground'>
+                {t('approval.delegation.typesHint')}
+              </p>
+              <div className='grid gap-1 sm:grid-cols-2'>
+                {types.map((type) => {
+                  const id = `${formId}-type-${type.key}`;
+                  return (
+                    <label
+                      key={type.key}
+                      htmlFor={id}
+                      className='flex min-h-11 items-center gap-2 text-sm'
+                    >
+                      <Checkbox
+                        id={id}
+                        checked={chosenTypes.includes(type.key)}
+                        onCheckedChange={(checked) =>
+                          setChosenTypes((old) =>
+                            checked
+                              ? [...old, type.key]
+                              : old.filter((key) => key !== type.key),
+                          )
+                        }
+                      />
+                      <span className='min-w-0 break-words'>{type.title}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : null}
+          <label
+            htmlFor={moveId}
+            className='flex min-h-11 items-start gap-2 text-sm'
+          >
+            <Checkbox
+              id={moveId}
+              checked={moveExisting}
+              onCheckedChange={(checked) => setMoveExisting(checked === true)}
+              className='mt-0.5'
+            />
+            <span className='grid gap-0.5'>
+              <span>{t('approval.delegation.moveExisting')}</span>
+              <span className='text-muted-foreground'>
+                {t('approval.delegation.moveExistingHint')}
+              </span>
+            </span>
+          </label>
+          {error ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {error}
             </p>
           ) : null}
-        </div>
-        {types?.length ? (
-          <fieldset className='grid gap-2'>
-            <legend className='mb-1 text-sm font-medium'>
-              {t('approval.delegation.types')}
-            </legend>
-            <p className='text-sm text-muted-foreground'>
-              {t('approval.delegation.typesHint')}
-            </p>
-            <div className='grid gap-1 sm:grid-cols-2'>
-              {types.map((type) => {
-                const id = `${formId}-type-${type.key}`;
-                return (
-                  <label
-                    key={type.key}
-                    htmlFor={id}
-                    className='flex min-h-11 items-center gap-2 text-sm'
-                  >
-                    <Checkbox
-                      id={id}
-                      checked={chosenTypes.includes(type.key)}
-                      onCheckedChange={(checked) =>
-                        setChosenTypes((old) =>
-                          checked
-                            ? [...old, type.key]
-                            : old.filter((key) => key !== type.key),
-                        )
-                      }
-                    />
-                    <span className='min-w-0 break-words'>{type.title}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-        ) : null}
-        <label
-          htmlFor={moveId}
-          className='flex min-h-11 items-start gap-2 text-sm'
-        >
-          <Checkbox
-            id={moveId}
-            checked={moveExisting}
-            onCheckedChange={(checked) => setMoveExisting(checked === true)}
-            className='mt-0.5'
-          />
-          <span className='grid gap-0.5'>
-            <span>{t('approval.delegation.moveExisting')}</span>
-            <span className='text-muted-foreground'>
-              {t('approval.delegation.moveExistingHint')}
-            </span>
-          </span>
-        </label>
-        {error ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {error}
-          </p>
-        ) : null}
+        </FormSection>
       </form>
     </FormDialog>
   );

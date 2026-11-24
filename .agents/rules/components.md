@@ -606,6 +606,12 @@ tone, ... })` lists the consequences, preselects the first (safer) option and as
   `E2E_EMAIL`, `E2E_PASSWORD`, optionally `SHOTS_DIR` and `SCHEME=dark`). Dialogs that need data the dev database does
   not have (a failed notification delivery, a work step, a delegation, a record with an owner) are covered by the
   vitest page tests only, not by the browser alignment test.
+- `DangerDialog`'s footer `note` (what cannot be undone) shows only while an option marked `destructive` is chosen; an
+  option can carry its own `note`. A safe option (disable) must not warn about permanent deletion (2026-11-25).
+- Browser check of the rest of the dialogs (2026-11-25, `storage/ui-workflow/dialogs-a/rest/`): opened and checked were the
+  invite dialog and its row actions, Đặt uỷ quyền hộ, Vai trò mới, Gán vai trò, the profile's Thu hồi phiên and the
+  notification type's Gửi thử cho tôi. The dev database has no document type, so the Excel picker, the numbering and
+  process dialogs, work steps, the approval decision, dispatch and attachments have no button to open them there.
 
 ## Three colour layers and the identity components (2026-11-21)
 
