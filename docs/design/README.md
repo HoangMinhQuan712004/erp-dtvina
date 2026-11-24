@@ -31,6 +31,7 @@ từ hay vai trò cụ thể nào.
 | [table.md](table.md)                                 | bảng danh sách, màu trạng thái                                                    |
 | [record-page.md](record-page.md)                     | khuôn trang chi tiết                                                              |
 | [drawer.md](drawer.md)                               | ngăn bên phải mở bản ghi, co giãn, phóng hết cỡ, áp cho các module (đã làm)       |
+| [dialogs.md](dialogs.md)                             | họ hộp thoại: kiểm kê, ba hướng, quy tắc chung, thẳng hàng (đề xuất 2026-11-24)   |
 | [sidebar.md](sidebar.md)                             | thanh điều hướng hai tầng (đã làm)                                                |
 | [notification-settings.md](notification-settings.md) | cài đặt thông báo: bật, tắt kênh, sửa nội dung, gửi thử, lịch sử gửi (đã làm)     |
 | [redis-plugins.md](redis-plugins.md)                 | bốn plugin Redis của app: jobs, queue, realtime, concurrency (đã làm, dev đã bật) |

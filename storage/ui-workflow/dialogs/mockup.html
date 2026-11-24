@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Họ hộp thoại</title>
+<!--
+  Mockup tĩnh cho docs/design/dialogs.md (2026-11-24). Tự chứa: không tải gì từ ngoài.
+  Màu, góc, cỡ chữ chép từ client/theme/themes/default.css (Spacious) và client/styles.css.
+  Dữ liệu là dữ liệu dev thật (storage/database.sqlite): người, đơn vị, vai trò, cách nhận việc.
+  Điều khiển bằng thanh trên cùng hoặc tham số: ?dir=A|B|C&s=edit|add|danger|transfer|intake&st=clean|dirty|error&theme=light|dark&w=1440|390
+-->
+<style>
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable', Inter, 'Segoe UI', sans-serif;
+  --radius: 0.8rem;
+  --radius-control: 0.5rem;
+  --radius-xl: calc(var(--radius) + 4px);
+  --background: #ffffff;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --primary: #0066cc;
+  --primary-foreground: #ffffff;
+  --secondary: #f5f5f7;
+  --secondary-foreground: #333333;
+  --muted: #f5f5f7;
+  --muted-foreground: #6e6e73;
+  --accent: #edf3fa;
+  --accent-foreground: #0066cc;
+  --hover: color-mix(in srgb, var(--muted) 70%, var(--card));
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: rgb(0 0 0 / 8%);
+  --input: #e0e0e0;
+  --ring: #0071e3;
+  --sidebar: #f5f5f7;
+  --status-success: rgb(21 112 70);
+  --status-success-background: rgb(236 249 241);
+  --status-warning: rgb(150 79 10);
+  --status-warning-background: rgb(255 246 229);
+  --tone-mix: 14%;
+  --tone-blue: #3b82f6; --tone-blue-foreground: #1e40af;
+  --tone-cyan: #06b6d4; --tone-cyan-foreground: #155e75;
+  --tone-teal: #14b8a6; --tone-teal-foreground: #115e59;
+  --tone-green: #22c55e; --tone-green-foreground: #166534;
+  --tone-amber: #f59e0b; --tone-amber-foreground: #92400e;
+  --tone-orange: #f97316; --tone-orange-foreground: #9a3412;
+  --tone-rose: #f43f5e; --tone-rose-foreground: #9f1239;
+  --tone-magenta: #d946ef; --tone-magenta-foreground: #86198f;
+  --tone-violet: #8b5cf6; --tone-violet-foreground: #5b21b6;
+  --tone-slate: #64748b; --tone-slate-foreground: #334155;
+
+  /* Token mới đề xuất (docs/design/dialogs.md, "Token"). */
+  --overlay-scrim: rgb(0 0 0 / 0.24);
+  --overlay-scrim-panel: rgb(0 0 0 / 0.14);
+  --overlay-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.06);
+  --overlay-radius: var(--radius-xl);
+  --overlay-pad: 24px;
+  --overlay-enter: 180ms;
+  --field-gap: 16px;
+  --section-gap: 20px;
+}
+:root[data-theme='dark'] {
+  --background: #161617;
+  --foreground: #f5f5f7;
+  --card: #1d1d1f;
+  --popover: #1d1d1f;
+  --primary: #2997ff;
+  --primary-foreground: #1d1d1f;
+  --secondary: #2a2a2c;
+  --secondary-foreground: #f5f5f7;
+  --muted: #2a2a2c;
+  --muted-foreground: #a1a1a6;
+  --accent: #1f2a38;
+  --accent-foreground: #6ab4ff;
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: #2997ff;
+  --sidebar: #1d1d1f;
+  --status-success: rgb(119 216 160);
+  --status-success-background: rgb(23 49 37);
+  --status-warning: rgb(242 190 103);
+  --status-warning-background: rgb(57 43 24);
+  --tone-mix: 22%;
+  --tone-blue-foreground: #93c5fd; --tone-cyan-foreground: #67e8f9; --tone-teal-foreground: #5eead4;
+  --tone-green-foreground: #86efac; --tone-amber-foreground: #fcd34d; --tone-orange-foreground: #fdba74;
+  --tone-rose-foreground: #fda4af; --tone-magenta-foreground: #f0abfc; --tone-violet-foreground: #c4b5fd;
+  --tone-slate-foreground: #cbd5e1;
+  --overlay-scrim: rgb(0 0 0 / 0.56);
+  --overlay-scrim-panel: rgb(0 0 0 / 0.44);
+  --overlay-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.7), 0 0 0 1px oklch(1 0 0 / 6%);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--font-sans); background: #e9e9ee; color: var(--foreground); -webkit-font-smoothing: antialiased; }
+:root[data-theme='dark'] body { background: #0b0b0c; }
+button { font: inherit; color: inherit; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- control bar (outside the stage) ---------- */
+.bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 16px; background: var(--card); border-bottom: 1px solid var(--border); font-size: 13px; color: var(--foreground); }
+.bar .grp { display: flex; gap: 2px; align-items: center; padding: 2px; border-radius: var(--radius-control); background: var(--muted); }
+.bar .grp span { padding: 0 6px; color: var(--muted-foreground); }
+.bar button { border: 0; background: transparent; padding: 5px 10px; border-radius: calc(var(--radius-control) - 3px); cursor: pointer; }
+.bar button[aria-pressed='true'] { background: var(--card); box-shadow: 0 0 0 1px var(--border); font-weight: 600; }
+.bar .note { color: var(--muted-foreground); }
+.wrap { padding: 24px 16px 48px; display: flex; justify-content: center; }
+
+/* ---------- stage: the device viewport ---------- */
+.stage { position: relative; overflow: hidden; background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.45; box-shadow: 0 0 0 1px var(--border); }
+.stage.d { width: 1440px; height: 900px; }
+.stage.p { width: 390px; height: 844px; }
+
+/* ---------- shared primitives ---------- */
+.tone-blue { --t: var(--tone-blue); --tf: var(--tone-blue-foreground); }
+.tone-cyan { --t: var(--tone-cyan); --tf: var(--tone-cyan-foreground); }
+.tone-teal { --t: var(--tone-teal); --tf: var(--tone-teal-foreground); }
+.tone-green { --t: var(--tone-green); --tf: var(--tone-green-foreground); }
+.tone-amber { --t: var(--tone-amber); --tf: var(--tone-amber-foreground); }
+.tone-orange { --t: var(--tone-orange); --tf: var(--tone-orange-foreground); }
+.tone-rose { --t: var(--tone-rose); --tf: var(--tone-rose-foreground); }
+.tone-magenta { --t: var(--tone-magenta); --tf: var(--tone-magenta-foreground); }
+.tone-violet { --t: var(--tone-violet); --tf: var(--tone-violet-foreground); }
+.tone-slate { --t: var(--tone-slate); --tf: var(--tone-slate-foreground); }
+.tile { display: inline-grid; place-items: center; flex: none; background: color-mix(in srgb, var(--t) var(--tone-mix), var(--card)); color: var(--tf); }
+.tile.s24 { width: 24px; height: 24px; border-radius: 6px; } .tile.s24 svg.i { width: 14px; height: 14px; }
+.tile.s32 { width: 32px; height: 32px; border-radius: 9px; }
+.tile.s40 { width: 40px; height: 40px; border-radius: 11px; } .tile.s40 svg.i { width: 20px; height: 20px; }
+.tile.s44 { width: 44px; height: 44px; border-radius: 12px; } .tile.s44 svg.i { width: 22px; height: 22px; }
+.tile.danger { background: color-mix(in srgb, var(--destructive) 12%, var(--card)); color: var(--destructive); }
+.av { display: inline-grid; place-items: center; flex: none; border-radius: 50%; background: color-mix(in srgb, var(--t) var(--tone-mix), var(--card)); color: var(--tf); font-weight: 600; letter-spacing: -0.01em; }
+.av.s24 { width: 24px; height: 24px; font-size: 11px; } .av.s28 { width: 28px; height: 28px; font-size: 11px; }
+.av.s32 { width: 32px; height: 32px; font-size: 12px; } .av.s44 { width: 44px; height: 44px; font-size: 15px; }
+.av.s56 { width: 56px; height: 56px; font-size: 19px; }
+.stack { display: inline-flex; } .stack .av { box-shadow: 0 0 0 2px var(--popover); } .stack .av + .av { margin-left: -6px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; background: color-mix(in srgb, var(--t) var(--tone-mix), var(--card)); color: var(--tf); }
+.chip.plain { background: var(--muted); color: var(--muted-foreground); }
+.chip.warn { background: var(--status-warning-background); color: var(--status-warning); }
+.badge { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.badge.ok { background: var(--status-success-background); color: var(--status-success); }
+.badge.off { background: var(--muted); color: var(--muted-foreground); }
+.muted { color: var(--muted-foreground); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: var(--radius-control); border: 1px solid transparent; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: default; }
+.btn.primary { background: var(--primary); color: var(--primary-foreground); }
+.btn.primary[disabled] { background: var(--muted); color: var(--muted-foreground); }
+.btn.danger { background: var(--destructive); color: #fff; }
+:root[data-theme='dark'] .btn.danger { color: #1d1d1f; }
+.btn.ghost { background: transparent; color: var(--foreground); }
+.btn.ghost:hover { background: var(--hover); }
+.btn.outline { border-color: var(--primary); color: var(--primary); background: transparent; }
+.btn.neutral { border-color: var(--input); background: var(--card); color: var(--foreground); }
+.btn.icon { width: 36px; padding: 0; color: var(--muted-foreground); }
+.btn.sm { height: 30px; padding: 0 10px; font-size: 13px; }
+.kbd { display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 5px; border-radius: 5px; font-size: 11px; font-weight: 500; background: color-mix(in srgb, currentColor 16%, transparent); }
+.link { color: var(--primary); font-weight: 500; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+
+/* fields */
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field > label { font-size: 13px; font-weight: 500; display: flex; gap: 6px; align-items: baseline; }
+.field .optl { font-weight: 400; font-size: 12px; color: var(--muted-foreground); }
+.input { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 11px; border: 1px solid var(--input); border-radius: var(--radius-control); background: var(--card); font-size: 14px; min-width: 0; }
+.input .v { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.input .ph { flex: 1; color: var(--muted-foreground); }
+.input.focus { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 22%, transparent); }
+.input.changed { border-color: color-mix(in srgb, var(--primary) 55%, var(--input)); }
+.input.err { border-color: var(--destructive); box-shadow: 0 0 0 3px color-mix(in srgb, var(--destructive) 16%, transparent); }
+.input.ro { background: var(--muted); color: var(--muted-foreground); }
+.help { font-size: 12.5px; color: var(--muted-foreground); line-height: 1.45; }
+.errmsg { font-size: 12.5px; color: var(--destructive); display: flex; gap: 6px; align-items: flex-start; line-height: 1.45; }
+.errmsg svg.i { width: 14px; height: 14px; margin-top: 2px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--field-gap); }
+.sec { display: flex; flex-direction: column; gap: 12px; }
+.sec + .sec { padding-top: var(--section-gap); border-top: 1px solid var(--border); }
+.sec-h { display: flex; flex-direction: column; gap: 2px; }
+.sec-h b { font-size: 13px; font-weight: 600; }
+.sec-h span { font-size: 12.5px; color: var(--muted-foreground); }
+.note { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.5; background: var(--muted); color: var(--foreground); }
+.note svg.i { margin-top: 2px; color: var(--muted-foreground); }
+.note.warn { background: var(--status-warning-background); color: var(--status-warning); }
+.note.warn svg.i { color: inherit; }
+.note.danger { background: color-mix(in srgb, var(--destructive) 9%, var(--card)); color: var(--foreground); border: 1px solid color-mix(in srgb, var(--destructive) 28%, transparent); }
+.note.danger svg.i { color: var(--destructive); }
+.seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--foreground) 5%, var(--muted)); }
+.seg span { height: 30px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: calc(var(--radius-control) - 3px); font-size: 13px; font-weight: 500; color: var(--muted-foreground); }
+.seg span.on { background: var(--card); color: var(--foreground); box-shadow: 0 0 0 1px var(--border); }
+
+/* option tiles (modes, choices) */
+.opts { display: grid; gap: 8px; }
+.opts.c2 { grid-template-columns: 1fr 1fr; }
+.opts.c4 { grid-template-columns: repeat(4, 1fr); }
+.opt { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--input); border-radius: 10px; background: var(--card); }
+.opt.on { border-color: var(--primary); background: var(--accent); box-shadow: 0 0 0 1px var(--primary); }
+.opt.on.dz { border-color: var(--destructive); background: color-mix(in srgb, var(--destructive) 7%, var(--card)); box-shadow: 0 0 0 1px var(--destructive); }
+.opt .t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.opt .t b { font-size: 13.5px; font-weight: 600; }
+.opt .t span { font-size: 12.5px; color: var(--muted-foreground); line-height: 1.4; }
+.opt .radio { margin-left: auto; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--input); flex: none; margin-top: 2px; }
+.opt.on .radio { border: 5px solid var(--primary); }
+.opt.on.dz .radio { border-color: var(--destructive); }
+
+/* list rows inside overlays */
+.rows { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.row { display: flex; gap: 10px; align-items: center; padding: 8px 12px; min-height: 48px; }
+.row + .row { border-top: 1px solid var(--border); }
+.row .nm { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.row .nm b { font-weight: 500; font-size: 13.5px; }
+.row .nm span { font-size: 12.5px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- the fake application behind ---------- */
+.app { position: absolute; inset: 0; display: grid; grid-template-columns: 248px 1fr; grid-template-rows: 100%; }
+.side { background: var(--sidebar); border-right: 1px solid var(--border); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; }
+.side .h { font-weight: 600; font-size: 15px; padding: 4px 10px 12px; }
+.side .g { font-size: 11.5px; color: var(--muted-foreground); padding: 12px 10px 4px; }
+.side a { display: flex; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 8px; color: var(--foreground); text-decoration: none; }
+.side a.on { background: var(--card); box-shadow: 0 0 0 1px var(--border); font-weight: 600; }
+.side a svg.i { color: var(--muted-foreground); }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.top { height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 24px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--muted-foreground); }
+.top b { color: var(--foreground); font-weight: 500; }
+.ph-head { display: flex; gap: 14px; align-items: center; padding: 22px 28px 16px; }
+.ph-head h1 { margin: 0; font-size: 26px; letter-spacing: -0.035em; font-weight: 600; }
+.ph-head p { margin: 2px 0 0; color: var(--muted-foreground); font-size: 14px; }
+.ph-head .act { margin-left: auto; display: flex; gap: 8px; }
+.tbar { display: flex; gap: 8px; padding: 0 28px 12px; }
+.tbl { margin: 0 28px; font-size: 13.5px; }
+.tbl .th, .tbl .tr { display: grid; grid-template-columns: 36px 2.2fr 1.6fr 1.3fr 1fr 1.1fr 40px; align-items: center; gap: 12px; padding: 0 12px; }
+.tbl .th { height: 38px; background: var(--muted); border-radius: 8px; color: var(--muted-foreground); font-size: 12.5px; font-weight: 500; }
+.tbl .tr { min-height: 56px; border-bottom: 1px solid var(--border); }
+.tbl .tr.sel { background: var(--accent); }
+.cb { width: 16px; height: 16px; border: 1.5px solid var(--input); border-radius: 4px; display: inline-grid; place-items: center; }
+.cb.on { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.cb.on svg.i { width: 12px; height: 12px; stroke-width: 3; }
+.pc { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.pc .nm { display: flex; flex-direction: column; min-width: 0; }
+.pc .nm b { font-weight: 500; }
+.pc .nm span { font-size: 12.5px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* org workspace */
+.ws { margin: 0 28px 24px; flex: 1; min-height: 0; display: grid; grid-template-columns: 272px 1fr; border: 1px solid var(--border); border-radius: var(--radius-xl); overflow: hidden; }
+.tree { border-right: 1px solid var(--border); padding: 10px 8px; display: flex; flex-direction: column; gap: 1px; font-size: 13.5px; }
+.tree div { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 8px; white-space: nowrap; }
+.tree div.on { background: var(--accent); color: var(--accent-foreground); font-weight: 600; }
+.unit { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; position: relative; }
+.unit-h { display: flex; gap: 12px; align-items: center; padding: 16px 20px 10px; }
+.unit-h h2 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
+.tabs { display: flex; gap: 20px; padding: 0 20px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+.tabs span { padding: 10px 0; color: var(--muted-foreground); }
+.tabs span.on { color: var(--foreground); font-weight: 600; box-shadow: inset 0 -2px 0 var(--primary); }
+.utbl .th, .utbl .tr { grid-template-columns: 36px 2fr 1.6fr 1fr 40px; }
+.bulk { margin: 10px 20px 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 1px var(--border), 0 6px 16px -8px rgb(0 0 0 / 0.2); font-size: 13px; }
+
+/* ---------- overlay layer ---------- */
+.scrim { position: absolute; inset: 0; background: var(--overlay-scrim); }
+.scrim.panel { background: var(--overlay-scrim-panel); }
+.scrim.now { background: rgb(0 0 0 / 0.1); backdrop-filter: blur(4px); }
+
+/* Direction A: the identity dialog */
+.dlg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 560px; max-height: calc(100% - 64px); display: flex; flex-direction: column; background: var(--popover); border-radius: var(--overlay-radius); box-shadow: var(--overlay-shadow); border: 1px solid var(--border); overflow: hidden; animation: rise var(--overlay-enter) ease-out; }
+.dlg.sm { width: 480px; } .dlg.md { width: 600px; } .dlg.lg { width: 720px; }
+@keyframes rise { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)) scale(0.985); } }
+.dh { display: flex; flex-direction: column; gap: 12px; padding: 20px var(--overlay-pad) 16px; border-bottom: 1px solid var(--border); position: relative; }
+.dh-top { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.dh .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; padding-right: 36px; }
+.dh .eyebrow { font-size: 12.5px; color: var(--muted-foreground); font-weight: 500; }
+.dh .title { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; }
+.dh .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dh .x { position: absolute; top: 14px; right: 14px; }
+.db { padding: 20px var(--overlay-pad); overflow: auto; display: flex; flex-direction: column; gap: var(--section-gap); flex: 1; min-height: 0; }
+.df { display: flex; align-items: center; gap: 10px; padding: 14px var(--overlay-pad); border-top: 1px solid var(--border); background: var(--popover); }
+.df .st { flex: 1; min-width: 0; font-size: 13px; color: var(--muted-foreground); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.df .st b { color: var(--foreground); font-weight: 500; }
+.dot-ch { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); flex: none; }
+.df .btn { min-width: 88px; }
+
+/* Direction B: the task panel */
+.pnl { position: absolute; top: 0; right: 0; bottom: 0; width: 600px; display: flex; flex-direction: column; background: var(--popover); border-left: 1px solid var(--border); box-shadow: -24px 0 48px -24px rgb(0 0 0 / 0.25); animation: slide 200ms ease-out; }
+@keyframes slide { from { transform: translateX(24px); opacity: 0.6; } }
+.pnh { padding: 14px 20px 18px; border-bottom: 1px solid var(--border); }
+.pnh .tl { display: flex; gap: 6px; align-items: center; margin-bottom: 14px; color: var(--muted-foreground); font-size: 13px; }
+.pnh .tl .sp { flex: 1; }
+.pnh .id { display: flex; gap: 16px; align-items: center; }
+.pnh .id .title { font-size: 21px; font-weight: 600; letter-spacing: -0.025em; }
+.pnh .id .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pb { flex: 1; overflow: auto; padding: 8px 20px 24px; }
+.hrow { display: grid; grid-template-columns: 188px 1fr; gap: 24px; padding: 16px 0; border-bottom: 1px solid var(--border); }
+.hrow:last-child { border-bottom: 0; }
+.hrow .lab { display: flex; flex-direction: column; gap: 3px; padding-top: 7px; }
+.hrow .lab b { font-size: 13.5px; font-weight: 600; }
+.hrow .lab span { font-size: 12.5px; color: var(--muted-foreground); line-height: 1.45; }
+.hrow .ctl { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pgrp { padding-top: 18px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); letter-spacing: 0.02em; }
+
+/* Direction C: in place */
+.drw { position: absolute; top: 0; right: 0; bottom: 0; width: 760px; display: flex; flex-direction: column; background: var(--popover); border-left: 1px solid var(--border); }
+.drw .bar2 { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; border-bottom: 1px solid var(--border); }
+.rh { display: flex; gap: 14px; align-items: center; padding: 18px 24px 12px; }
+.rh .title { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.kv { display: grid; grid-template-columns: 200px 1fr; gap: 14px 24px; align-items: center; padding: 20px 24px; }
+.kv .k { color: var(--muted-foreground); font-size: 13.5px; }
+.kv .k .ch { display: inline-block; margin-left: 6px; font-size: 11.5px; color: var(--primary); font-weight: 600; }
+.savebar { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 24px; border-top: 1px solid var(--border); background: var(--popover); }
+.savebar .st { flex: 1; font-size: 13px; color: var(--muted-foreground); display: flex; gap: 8px; align-items: center; }
+.alert { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 440px; background: var(--popover); border-radius: var(--overlay-radius); box-shadow: var(--overlay-shadow); border: 1px solid var(--border); padding: 22px 24px 18px; display: flex; flex-direction: column; gap: 14px; animation: rise var(--overlay-enter) ease-out; }
+.alert .ah { display: flex; gap: 14px; align-items: flex-start; }
+.alert .ah .title { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.35; }
+.alert .af { display: flex; gap: 8px; justify-content: flex-end; }
+.cmd { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); width: 600px; background: var(--popover); border-radius: var(--overlay-radius); box-shadow: var(--overlay-shadow); border: 1px solid var(--border); overflow: hidden; display: flex; flex-direction: column; animation: drop var(--overlay-enter) ease-out; }
+@keyframes drop { from { opacity: 0; transform: translate(-50%, -6px); } }
+.cmd .who { display: flex; gap: 8px; align-items: center; padding: 12px 16px 0; flex-wrap: wrap; font-size: 13px; color: var(--muted-foreground); }
+.cmd .q { display: flex; gap: 10px; align-items: center; height: 56px; padding: 0 16px; border-bottom: 1px solid var(--border); font-size: 16px; }
+.cmd .q svg.i { width: 18px; height: 18px; color: var(--muted-foreground); }
+.cmd .grp { padding: 8px 8px 4px; font-size: 12px; color: var(--muted-foreground); padding-left: 12px; }
+.cmd .it { display: flex; gap: 10px; align-items: center; height: 44px; padding: 0 12px; margin: 0 6px; border-radius: 8px; }
+.cmd .it.on { background: var(--accent); }
+.cmd .it .nm { display: flex; gap: 8px; align-items: baseline; min-width: 0; flex: 1; }
+.cmd .it .nm span { color: var(--muted-foreground); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmd .foot { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--muted-foreground); margin-top: 6px; }
+
+/* ---------- phone ---------- */
+.papp { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.ptop { height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 16px; }
+.pcards { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.pcard { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.p .btn { height: 44px; font-size: 15px; }
+.p .btn.icon { width: 44px; }
+.p .input { height: 44px; font-size: 16px; }
+.p .grid2 { grid-template-columns: 1fr; }
+.p .gen { display: none; }
+.pm { display: none; }
+.p .mv { display: none; }
+.p .pm { display: inline-flex; }
+.p .opts.c2, .p .opts.c4 { grid-template-columns: 1fr 1fr; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: calc(100% - 28px); display: flex; flex-direction: column; background: var(--popover); border-radius: 18px 18px 0 0; box-shadow: var(--overlay-shadow); animation: up 220ms ease-out; }
+@keyframes up { from { transform: translateY(32px); opacity: 0.6; } }
+.grab { width: 36px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 18%, transparent); margin: 8px auto 0; flex: none; }
+.sheet .dh { padding: 12px 16px 14px; gap: 12px; }
+.sheet .dh .x { top: 10px; right: 8px; }
+.sheet .db { padding: 16px; }
+.sheet .df { padding: 12px 16px calc(12px + 20px); flex-wrap: wrap; gap: 8px; }
+.sheet .df .st { flex-basis: 100%; }
+.sheet .df .btn { flex: 1; }
+.full { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--popover); animation: slide 200ms ease-out; }
+.full .ftop { height: 52px; display: flex; align-items: center; gap: 6px; padding: 0 4px; border-bottom: 1px solid var(--border); }
+.full .ftop b { flex: 1; font-size: 16px; font-weight: 600; text-align: center; }
+.full .pb { padding: 4px 16px 16px; }
+.full .df { padding: 12px 16px 32px; flex-wrap: wrap; gap: 8px; }
+.full .df .st { flex-basis: 100%; }
+.full .df .btn { flex: 1; }
+.p .hrow { grid-template-columns: 1fr; gap: 10px; padding: 14px 0; }
+.p .hrow .lab { padding-top: 0; }
+.p .kv { grid-template-columns: 1fr; gap: 6px; padding: 16px; }
+.p .kv .k { margin-top: 8px; }
+.p .savebar { padding: 12px 16px 32px; }
+.p .alert { width: auto; left: 0; right: 0; top: auto; bottom: 0; transform: none; border-radius: 18px 18px 0 0; padding-bottom: 32px; animation: up 220ms ease-out; }
+.p .alert .af .btn { flex: 1; }
+.p .cmd { width: auto; left: 0; right: 0; top: 0; bottom: 0; transform: none; border-radius: 0; border: 0; animation: none; }
+.p .tabs { overflow: hidden; gap: 16px; padding: 0 16px; }
+.p .rh { padding: 14px 16px 10px; }
+.p .pnh .id { align-items: flex-start; }
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="wrap"><div id="stage" class="stage d"></div></div>
+
+<script>
+// ---------- icons (lucide geometry) ----------
+const P = (d) => d.map((x) => (x.startsWith('<') ? x : `<path d="${x}"/>`)).join('');
+const ICONS = {
+  x: P(['M18 6 6 18', 'm6 6 12 12']),
+  userPen: P(['M11.5 15H7a4 4 0 0 0-4 4v2', 'M21.378 16.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z', '<circle cx="10" cy="7" r="4"/>']),
+  userPlus: P(['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', '<circle cx="9" cy="7" r="4"/>', 'M19 8v6', 'M22 11h-6']),
+  userX: P(['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', '<circle cx="9" cy="7" r="4"/>', 'm17 8 5 5', 'm22 8-5 5']),
+  userCheck: P(['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', '<circle cx="9" cy="7" r="4"/>', 'm16 11 2 2 4-4']),
+  users: P(['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', '<circle cx="9" cy="7" r="4"/>', 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75']),
+  trash: P(['M3 6h18', 'M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6', 'M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2', 'M10 11v6', 'M14 11v6']),
+  swap: P(['m16 3 4 4-4 4', 'M20 7H4', 'm8 21-4-4 4-4', 'M4 17h16']),
+  arrowRight: P(['M5 12h14', 'm12 5 7 7-7 7']),
+  arrowLeft: P(['m12 19-7-7 7-7', 'M19 12H5']),
+  inbox: P(['M22 12h-6l-2 3h-4l-2-3H2', 'M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z']),
+  refresh: P(['M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8', 'M21 3v5h-5', 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16', 'M8 16H3v5']),
+  split: P(['M16 3h5v5', 'M8 3H3v5', 'M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3', 'm15 9 6-6']),
+  search: P(['<circle cx="11" cy="11" r="8"/>', 'm21 21-4.3-4.3']),
+  chevDown: P(['m6 9 6 6 6-6']),
+  chevUpDown: P(['m7 15 5 5 5-5', 'm7 9 5-5 5 5']),
+  chevRight: P(['m9 18 6-6-6-6']),
+  alert: P(['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3', 'M12 9v4', 'M12 17h.01']),
+  info: P(['<circle cx="12" cy="12" r="10"/>', 'M12 16v-4', 'M12 8h.01']),
+  alertCircle: P(['<circle cx="12" cy="12" r="10"/>', 'M12 8v4', 'M12 16h.01']),
+  sparkles: P(['M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z']),
+  eye: P(['M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0', '<circle cx="12" cy="12" r="3"/>']),
+  grip: P(['<circle cx="9" cy="6" r="1"/>', '<circle cx="9" cy="12" r="1"/>', '<circle cx="9" cy="18" r="1"/>', '<circle cx="15" cy="6" r="1"/>', '<circle cx="15" cy="12" r="1"/>', '<circle cx="15" cy="18" r="1"/>']),
+  arrowUp: P(['m5 12 7-7 7 7', 'M12 19V5']),
+  arrowDown: P(['M12 5v14', 'm19 12-7 7-7-7']),
+  external: P(['M15 3h6v6', 'M10 14 21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6']),
+  undo: P(['M9 14 4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11']),
+  maximize: P(['M15 3h6v6', 'M9 21H3v-6', 'M21 3l-7 7', 'M3 21l7-7']),
+  building: P(['M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z', 'M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2', 'M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2', 'M10 6h4', 'M10 10h4', 'M10 14h4', 'M10 18h4']),
+  shield: P(['M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z']),
+  network: P(['<rect x="16" y="16" width="6" height="6" rx="1"/>', '<rect x="2" y="16" width="6" height="6" rx="1"/>', '<rect x="9" y="2" width="6" height="6" rx="1"/>', 'M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3', 'M12 12V8']),
+  more: P(['<circle cx="12" cy="5" r="1"/>', '<circle cx="12" cy="12" r="1"/>', '<circle cx="12" cy="19" r="1"/>']),
+  check: P(['M20 6 9 17l-5-5']),
+  plus: P(['M5 12h14', 'M12 5v14']),
+  home: P(['M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8', 'M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z']),
+  file: P(['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4']),
+  bell: P(['M10.268 21a2 2 0 0 0 3.464 0', 'M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326']),
+  menu: P(['M4 12h16', 'M4 6h16', 'M4 18h16']),
+  hash: P(['M4 9h16', 'M4 15h16', 'M10 3 8 21', 'M16 3l-2 18']),
+  lock: P(['<rect x="3" y="11" width="18" height="11" rx="2"/>', 'M7 11V7a5 5 0 0 1 10 0v4']),
+};
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+
+// ---------- real dev data ----------
+const initials = (name, size) => {
+  const w = name.trim().split(/\s+/);
+  const last = w[w.length - 1][0];
+  return size < 32 ? last : (w[0][0] + last).toUpperCase();
+};
+const PEOPLE = {
+  hoa: { name: 'Tạ Thị Hoa', user: 'ta.thi.hoa', email: 'ta.thi.hoa@anphat.example', unit: 'Phòng Công nghệ thông tin', unitTone: 'cyan', title: 'Chuyên viên quản trị ứng dụng', role: 'Quản trị phân quyền', roleTone: 'magenta', tone: 'cyan', last: 'Hôm nay', on: true },
+  minh: { name: 'Trịnh Công Minh', user: 'trinh.cong.minh', email: 'trinh.cong.minh@anphat.example', unit: 'Phòng Công nghệ thông tin', unitTone: 'cyan', title: 'Trưởng phòng công nghệ thông tin', tone: 'violet', last: 'Chưa đăng nhập', on: true },
+  huy: { name: 'Lưu Quang Huy', user: 'luu.quang.huy', email: 'luu.quang.huy@anphat.example', unit: 'Phòng Công nghệ thông tin', unitTone: 'cyan', title: 'Kỹ sư hệ thống', role: 'Quản trị phân quyền', roleTone: 'magenta', tone: 'orange', last: 'Chưa đăng nhập', on: true },
+  ha: { name: 'Phạm Thị Thu Hà', user: 'pham.thi.thu.ha', email: 'pham.thi.thu.ha@anphat.example', unit: 'Phòng Kế toán', unitTone: 'green', title: 'Kế toán trưởng', role: 'Kế toán trưởng', roleTone: 'green', tone: 'rose', last: 'Hôm qua', on: true },
+  bao: { name: 'Đặng Quốc Bảo', user: 'dang.quoc.bao', email: 'dang.quoc.bao@anphat.example', unit: 'Phòng Kinh doanh', unitTone: 'blue', title: 'Trưởng phòng kinh doanh', tone: 'amber', last: 'Hôm nay', on: true },
+  duc: { name: 'Phan Văn Đức', user: 'phan.van.duc', email: 'phan.van.duc@anphat.example', unit: 'Tổ bán lẻ', unitTone: 'blue', title: 'Tổ trưởng bán lẻ', tone: 'teal', last: 'Chưa đăng nhập', on: true },
+  thao: { name: 'Lý Thị Thảo', user: 'ly.thi.thao', email: 'ly.thi.thao@anphat.example', unit: 'Tổ bán lẻ', unitTone: 'blue', title: 'Tổ phó bán lẻ', tone: 'violet', last: 'Chưa đăng nhập', on: true },
+  truong: { name: 'Mai Xuân Trường', user: 'mai.xuan.truong', email: 'mai.xuan.truong@anphat.example', unit: 'Tổ bán lẻ', unitTone: 'blue', title: 'Nhân viên bán hàng', tone: 'green', last: 'Chưa đăng nhập', on: true },
+  yen: { name: 'Cao Thị Yến', user: 'cao.thi.yen', email: 'cao.thi.yen@anphat.example', unit: 'Tổ bán lẻ', unitTone: 'blue', title: 'Nhân viên bán hàng', tone: 'rose', last: 'Chưa đăng nhập', on: true },
+  khoa: { name: 'Đinh Văn Khoa', user: 'dinh.van.khoa', email: 'dinh.van.khoa@anphat.example', unit: 'Tổ bán lẻ', unitTone: 'blue', title: 'Nhân viên bán hàng', tone: 'slate', last: 'Chưa đăng nhập', on: false },
+};
+const av = (p, s) => `<span class="av s${s} tone-${p.tone}" aria-hidden="true">${initials(p.name, s)}</span>`;
+const chip = (t, tone, icon) => `<span class="chip ${tone ? 'tone-' + tone : 'plain'}">${icon ? ic(icon) : ''}${t}</span>`;
+const badge = (on) => (on ? '<span class="badge ok">Đang hoạt động</span>' : '<span class="badge off">Đã tắt</span>');
+const btn = (label, kind = 'neutral', extra = '') => `<button class="btn ${kind}" ${extra}>${label}</button>`;
+const kbd = (k) => `<span class="kbd">${k}</span>`;
+const x = () => `<button class="btn ghost icon x" aria-label="Đóng">${ic('x')}</button>`;
+const field = ({ label, value, ph, help, err, opt, focus, changed, ro, suffix, prefix, req }) => `
+  <div class="field">
+    <label><span>${label}</span>${opt ? '<span class="optl">không bắt buộc</span>' : ''}</label>
+    <div class="input ${focus ? 'focus' : ''} ${err ? 'err' : ''} ${changed && !err ? 'changed' : ''} ${ro ? 'ro' : ''}">${prefix || ''}${value ? `<span class="v">${value}</span>` : `<span class="ph">${ph || ''}</span>`}${suffix || ''}</div>
+    ${err ? `<div class="errmsg">${ic('alertCircle')}<span>${err}</span></div>` : help ? `<div class="help">${help}</div>` : ''}
+  </div>`;
+
+// ---------- state ----------
+const q = new URLSearchParams(location.search);
+const S = {
+  dir: q.get('dir') || 'A',
+  s: q.get('s') || 'edit',
+  st: q.get('st') || 'dirty',
+  theme: q.get('theme') || 'light',
+  w: Number(q.get('w') || 1440),
+  now: q.get('now') === '1',
+};
+const DIRS = { A: 'A. Hộp có danh tính', B: 'B. Ngăn tác vụ', C: 'C. Sửa tại chỗ' };
+const SCEN = { edit: 'Sửa người dùng', add: 'Thêm người dùng', danger: 'Xoá hoặc tắt', transfer: 'Chuyển 3 người', intake: 'Đổi cách nhận việc' };
+const STATES = { clean: 'Chưa đổi', dirty: 'Đã đổi', error: 'Có lỗi' };
+
+function renderBar() {
+  const g = (label, key, opts) => `<div class="grp"><span>${label}</span>${Object.entries(opts)
+    .map(([k, v]) => `<button aria-pressed="${String(S[key]) === String(k)}" data-k="${key}" data-v="${k}">${v}</button>`)
+    .join('')}</div>`;
+  document.getElementById('bar').innerHTML =
+    g('Hướng', 'dir', DIRS) + g('Tình huống', 's', SCEN) + g('Trạng thái', 'st', STATES) +
+    g('Giao diện', 'theme', { light: 'Sáng', dark: 'Tối' }) + g('Rộng', 'w', { 1440: '1440', 390: '390' }) +
+    g('Đối chiếu', 'now', { false: 'Đề xuất', true: 'Hiện nay' });
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-k]');
+  if (!b) return;
+  const k = b.dataset.k;
+  let v = b.dataset.v;
+  if (k === 'w') v = Number(v);
+  if (k === 'now') v = v === 'true';
+  S[k] = v;
+  const u = new URLSearchParams({ dir: S.dir, s: S.s, st: S.st, theme: S.theme, w: S.w });
+  if (S.now) u.set('now', '1');
+  history.replaceState(null, '', '?' + u);
+  render();
+});
+
+// ---------- backgrounds ----------
+function sidebar(active) {
+  const a = (icon, label, on) => `<a class="${on ? 'on' : ''}">${ic(icon)}${label}</a>`;
+  return `<aside class="side"><div class="h">Cài đặt hệ thống</div>
+    ${a('home', 'Tổng quan')}
+    <div class="g">Tài khoản và quyền</div>
+    ${a('users', 'Người dùng', active === 'users')}${a('shield', 'Vai trò')}${a('network', 'Tổ chức', active === 'org')}
+    <div class="g">Vận hành</div>
+    ${a('file', 'Nhật ký')}${a('hash', 'Đánh số chứng từ')}${a('refresh', 'Quy trình')}${a('bell', 'Thông báo')}${a('inbox', 'Nhập và xuất Excel')}
+  </aside>`;
+}
+function usersBg() {
+  const list = ['hoa', 'minh', 'huy', 'ha', 'bao', 'duc', 'truong', 'yen', 'khoa'];
+  return `<div class="app">${sidebar('users')}<div class="main">
+    <div class="top">Cài đặt hệ thống ${ic('chevRight')} <b>Người dùng</b></div>
+    <div class="ph-head"><span class="tile s40 tone-blue">${ic('users')}</span><div><h1>Người dùng</h1><p>Quản lý tài khoản, quyền truy cập và phiên đăng nhập.</p></div>
+      <div class="act">${btn('Lời mời', 'outline')}${btn('Xuất Excel', 'outline')}${btn(ic('plus') + 'Thêm người dùng', 'primary')}</div></div>
+    <div class="tbar"><div class="input" style="width:360px">${ic('search')}<span class="ph">Tìm tên, tên đăng nhập, email</span></div>${btn('Lọc', 'outline')}</div>
+    <div class="tbl"><div class="th"><span class="cb"></span><span>Người dùng</span><span>Đơn vị</span><span>Vai trò</span><span>Trạng thái</span><span>Đăng nhập gần nhất</span><span></span></div>
+    ${list.map((k) => { const p = PEOPLE[k]; return `<div class="tr"><span class="cb"></span><span class="pc">${av(p, 32)}<span class="nm"><b>${p.name}</b><span>${p.email}</span></span></span><span>${chip(p.unit, p.unitTone)}</span><span>${p.role ? chip(p.role, p.roleTone) : '<span class="muted">Chưa có</span>'}</span><span>${badge(p.on)}</span><span class="muted">${p.last}</span><span class="muted">${ic('more')}</span></div>`; }).join('')}
+    </div></div></div>`;
+}
+function orgBg(tab, editIntake) {
+  const t = (n, d, on, tone) => `<div class="${on ? 'on' : ''}" style="padding-left:${8 + d * 18}px">${tone ? `<span class="tile s24 tone-${tone}">${ic('building')}</span>` : `<span style="width:24px"></span>`}${n}</div>`;
+  const members = ['duc', 'thao', 'truong', 'yen', 'khoa'];
+  const sel = ['thao', 'truong', 'yen'];
+  const body = tab === 'members'
+    ? `<div class="bulk"><b>3 người đã chọn</b><span style="flex:1"></span>${btn(ic('swap') + 'Chuyển sang đơn vị khác…', 'ghost sm')}${btn('Đổi chức danh…', 'ghost sm')}${btn(ic('more'), 'ghost icon sm')}${btn(ic('x'), 'ghost icon sm')}</div>
+      <div class="tbl utbl" style="margin:10px 20px 0"><div class="th"><span class="cb"></span><span>Thành viên</span><span>Chức danh</span><span>Trạng thái</span><span></span></div>
+      ${members.map((k) => { const p = PEOPLE[k]; const on = sel.includes(k); return `<div class="tr ${on ? 'sel' : ''}"><span class="cb ${on ? 'on' : ''}">${on ? ic('check') : ''}</span><span class="pc">${av(p, 32)}<span class="nm"><b>${p.name}</b><span>${p.email}</span></span></span><span>${p.title}</span><span>${badge(p.on)}</span><span class="muted">${ic('more')}</span></div>`; }).join('')}</div>`
+    : editIntake ? intakeInline() : intakeRead();
+  return `<div class="app">${sidebar('org')}<div class="main">
+    <div class="top">Cài đặt hệ thống ${ic('chevRight')} <b>Tổ chức</b></div>
+    <div class="ph-head" style="padding-bottom:14px"><span class="tile s40 tone-teal">${ic('network')}</span><div><h1>Tổ chức</h1><p>Đơn vị, trưởng, phó, thành viên và cách nhận việc.</p></div><div class="act">${btn('Sơ đồ', 'outline')}${btn(ic('plus') + 'Thêm đơn vị', 'primary')}</div></div>
+    <div class="ws"><div class="tree">${t('Ban giám đốc', 0, 0, 'violet')}${t('Phòng Kế toán', 0, 0, 'green')}${t('Phòng Kinh doanh', 0, 0, 'blue')}${t('Tổ bán lẻ', 1, 1)}${t('Tổ dự án', 1, 0)}${t('Phòng Kho vận', 0, 0, 'amber')}${t('Kho Hà Nội', 1, 0)}${t('Kho Hồ Chí Minh', 1, 0)}${t('Phòng Hành chính Nhân sự', 0, 0, 'rose')}${t('Phòng Công nghệ thông tin', 0, 0, 'cyan')}${t('Chi nhánh Đà Nẵng', 0, 0, 'teal')}</div>
+      <div class="unit"><div class="unit-h"><span class="tile s32 tone-blue">${ic('building')}</span><div><h2>Tổ bán lẻ</h2><div class="muted" style="font-size:13px">Phòng Kinh doanh</div></div></div>
+      <div class="tabs"><span>Tổng quan</span><span class="${tab === 'members' ? 'on' : ''}">Thành viên</span><span>Đơn vị con</span><span class="${tab === 'intake' ? 'on' : ''}">Nhận việc</span><span>Nhật ký</span></div>
+      ${body}</div></div></div></div>`;
+}
+function intakeRead() {
+  return `<div style="padding:20px;display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;gap:12px;align-items:center"><span class="tile s40 tone-blue">${ic('refresh')}</span><div><b>Chia tự động</b><div class="muted" style="font-size:13px">Xoay vòng cho Mai Xuân Trường, Cao Thị Yến</div></div><span style="flex:1"></span>${btn('Đổi cách nhận', 'outline')}</div>
+  </div>`;
+}
+function phoneBg(kind) {
+  if (kind === 'org') {
+    return `<div class="papp"><div class="ptop">${btn(ic('arrowLeft'), 'ghost icon')}<span class="tile s24 tone-blue">${ic('building')}</span>Tổ bán lẻ</div>
+      <div class="tabs"><span>Tổng quan</span><span class="on">Thành viên</span><span>Nhận việc</span></div>
+      <div class="pcards">${['duc', 'thao', 'truong', 'yen'].map((k) => { const p = PEOPLE[k]; return `<div class="pcard">${av(p, 32)}<div class="pc"><span class="nm"><b>${p.name}</b><span>${p.title}</span></span></div></div>`; }).join('')}</div></div>`;
+  }
+  return `<div class="papp"><div class="ptop">${btn(ic('menu'), 'ghost icon')}<span class="tile s24 tone-blue">${ic('users')}</span>Người dùng<span style="flex:1"></span>${btn(ic('plus'), 'primary icon')}</div>
+    <div style="padding:12px 12px 0"><div class="input">${ic('search')}<span class="ph">Tìm người dùng</span></div></div>
+    <div class="pcards">${['hoa', 'minh', 'huy', 'ha', 'bao', 'duc'].map((k) => { const p = PEOPLE[k]; return `<div class="pcard">${av(p, 32)}<div class="pc" style="flex:1"><span class="nm"><b>${p.name}</b><span>${p.email}</span></span></div>${badge(p.on)}</div>`; }).join('')}</div></div>`;
+}
+
+// ---------- scenario content (shared by every direction) ----------
+const st = () => S.st;
+function editContent(layout) {
+  const p = PEOPLE.hoa;
+  const dirty = st() !== 'clean';
+  const emailVal = st() === 'clean' ? p.email : st() === 'error' ? 'luu.quang.huy@anphat.example' : 'hoa.ta@anphat.example';
+  const fName = field({ label: 'Tên', value: p.name, help: 'Hiện ở danh sách, hộp thư và nhật ký.' });
+  const fUser = field({ label: 'Tên đăng nhập', value: p.user });
+  const fMail = field({ label: 'Email', value: emailVal, focus: st() === 'dirty', changed: dirty, err: st() === 'error' ? 'Email này đã là của Lưu Quang Huy. <a class="link">Mở hồ sơ</a>' : '' });
+  const more = `<div class="note">${ic('info')}<span>Đơn vị, vai trò và mật khẩu đổi ở hồ sơ. <a class="link">Mở hồ sơ ${ic('external')}</a></span></div>`;
+  if (layout === 'h') {
+    return `<div class="pgrp">HỒ SƠ</div>
+      <div class="hrow"><div class="lab"><b>Tên</b><span>Hiện ở danh sách, hộp thư và nhật ký.</span></div><div class="ctl">${field({ label: '', value: p.name }).replace('<label><span></span></label>', '')}</div></div>
+      <div class="pgrp">ĐĂNG NHẬP</div>
+      <div class="hrow"><div class="lab"><b>Tên đăng nhập</b><span>3–30 chữ thường, số, dấu gạch dưới hoặc dấu chấm.</span></div><div class="ctl">${field({ label: '', value: p.user }).replace('<label><span></span></label>', '')}</div></div>
+      <div class="hrow"><div class="lab"><b>Email</b><span>Thư mời và thông báo gửi về địa chỉ này.</span></div><div class="ctl">${field({ label: '', value: emailVal, focus: st() === 'dirty', changed: dirty, err: st() === 'error' ? 'Email này đã là của Lưu Quang Huy. <a class="link">Mở hồ sơ</a>' : '' }).replace('<label><span></span></label>', '')}</div></div>
+      <div style="padding-top:16px">${more}</div>`;
+  }
+  return `<div class="sec">${fName}</div>
+    <div class="sec"><div class="sec-h"><b>Đăng nhập</b><span>Vào hệ thống bằng tên đăng nhập hoặc email. Tên đăng nhập gồm 3–30 chữ thường, số, dấu chấm hoặc gạch dưới.</span></div><div class="grid2">${fUser}${fMail}</div></div>
+    ${more}`;
+}
+function editStatus() {
+  if (st() === 'clean') return `<span>Chưa có thay đổi</span>`;
+  if (st() === 'error') return `<span style="color:var(--destructive);display:flex;gap:6px;align-items:center">${ic('alertCircle')}1 lỗi cần sửa</span>`;
+  return `<span class="dot-ch"></span><span><b>Đã sửa Email</b></span><a class="link">${ic('undo')}Hoàn tác</a>`;
+}
+function primary(label, desktop) {
+  const disabled = st() === 'clean' || st() === 'error';
+  return `<button class="btn primary" ${disabled ? 'disabled' : ''}>${label}${desktop && !disabled ? kbd('Ctrl ↵') : ''}</button>`;
+}
+
+function addContent(layout) {
+  const pw = `<div class="field"><label>Mật khẩu</label><div style="display:flex;gap:8px"><div class="input ${st() === 'error' ? 'err' : ''}" style="flex:1"><span class="v" style="letter-spacing:2px">••••••••••••</span>${ic('eye')}</div>${btn(ic('sparkles') + '<span class="gen">Tạo mật khẩu mạnh</span>', 'neutral', 'title="Tạo mật khẩu mạnh"')}</div>
+    ${st() === 'error' ? `<div class="errmsg">${ic('alertCircle')}<span>Cần ít nhất 8 ký tự, có chữ và số. Đang có 6 ký tự.</span></div>` : `<div style="display:flex;gap:8px;align-items:center"><span style="display:flex;gap:3px">${[1, 1, 1, 0].map((on) => `<span style="width:28px;height:4px;border-radius:2px;background:${on ? 'var(--status-success)' : 'var(--input)'}"></span>`).join('')}</span><span class="help">Khá mạnh</span></div>`}</div>`;
+  const unit = `<div class="field"><label>Đơn vị chính<span class="optl">không bắt buộc</span></label><div class="input">${'<span class="tile s24 tone-blue" style="width:20px;height:20px">' + ic('building') + '</span>'}<span class="v">Tổ dự án <span class="muted">Phòng Kinh doanh</span></span>${ic('chevUpDown')}</div></div>`;
+  const job = field({ label: 'Chức danh', value: 'Nhân viên dự án', opt: true });
+  const name = field({ label: 'Tên', value: st() === 'clean' ? '' : 'Nguyễn Minh Khôi', ph: 'Họ và tên', focus: st() === 'clean' });
+  const user = field({ label: 'Tên đăng nhập', value: st() === 'clean' ? '' : 'nguyen.minh.khoi', ph: 'tự gợi ý từ tên', opt: true });
+  const mail = field({ label: 'Email', value: st() === 'clean' ? '' : 'nguyen.minh.khoi@anphat.example', ph: 'ten@anphat.example', err: st() === 'error' ? '' : '' });
+  if (layout === 'h') {
+    const row = (b, s, c) => `<div class="hrow"><div class="lab"><b>${b}</b><span>${s}</span></div><div class="ctl">${c}</div></div>`;
+    return `<div class="pgrp">HỒ SƠ</div>${row('Tên', 'Họ và tên đầy đủ.', name.replace(/<label>.*?<\/label>/, ''))}
+      <div class="pgrp">ĐĂNG NHẬP</div>${row('Email', 'Thư mời và thông báo gửi về đây.', mail.replace(/<label>.*?<\/label>/, ''))}${row('Tên đăng nhập', 'Không bắt buộc. Để trống thì đăng nhập bằng email.', user.replace(/<label>.*?<\/label>/, '').replace(/<div class="help">.*?<\/div>/, ''))}${row('Mật khẩu', 'Đặt mật khẩu đầu tiên cho người này.', pw.replace(/<label>.*?<\/label>/, ''))}
+      <div class="pgrp">ĐƠN VỊ</div>${row('Đơn vị chính', 'Không bắt buộc. Thêm đơn vị khác ở hồ sơ.', unit.replace(/<label>.*?<\/label>/, ''))}${row('Chức danh', 'Không bắt buộc.', job.replace(/<label>.*?<\/label>/, ''))}`;
+  }
+  return `<div class="sec">${name}</div>
+    <div class="sec"><div class="sec-h"><b>Đăng nhập</b><span>Đăng nhập được ngay bằng mật khẩu bạn đặt. Để trống tên đăng nhập thì đăng nhập bằng email.</span></div><div class="grid2">${mail}${user}</div>${pw}</div>
+    <div class="sec"><div class="sec-h"><b>Đơn vị</b><span>Thêm đơn vị khác và vai trò ở hồ sơ, sau khi tạo.</span></div><div class="grid2">${unit}${job}</div></div>`;
+}
+function addStatus() {
+  if (st() === 'error') return `<span style="color:var(--destructive);display:flex;gap:6px;align-items:center">${ic('alertCircle')}Mật khẩu chưa đủ mạnh</span>`;
+  return `<span>Tạo xong, hồ sơ mở ở tab Quyền để gán vai trò.</span>`;
+}
+
+function dangerContent() {
+  const del = st() !== 'clean';
+  return `
+    <div class="opts">
+      <div class="opt ${!del ? 'on' : ''}"><span class="tile s32 tone-slate">${ic('lock')}</span><span class="t"><b>Tắt tài khoản</b><span>Không đăng nhập được nữa. Lịch sử, chứng từ và chỗ đứng trong tổ chức giữ nguyên. Bật lại lúc nào cũng được.</span></span><span class="radio"></span></div>
+      <div class="opt dz ${del ? 'on' : ''}"><span class="tile s32 danger">${ic('trash')}</span><span class="t"><b>Xoá vĩnh viễn</b><span>Làm được vì tài khoản này chưa đăng nhập lần nào. Không khôi phục được.</span></span><span class="radio"></span></div>
+    </div>
+    <div class="note warn">${ic('alert')}<span>Mai Xuân Trường đang trong danh sách nhận việc tự động của Tổ bán lẻ. Xem lại danh sách đó sau khi ${del ? 'xoá' : 'tắt'}.</span></div>
+    ${del ? field({ label: 'Gõ <b>mai.xuan.truong</b> để xác nhận xoá', value: st() === 'dirty' ? 'mai.xuan.truong' : 'mai.xuan', focus: true, err: st() === 'error' ? 'Chưa khớp tên đăng nhập.' : '' }) : ''}`;
+}
+function dangerPrimary() {
+  const del = st() !== 'clean';
+  return `<button class="btn danger" ${st() === 'error' ? 'disabled style="background:var(--muted);color:var(--muted-foreground)"' : ''}>${del ? 'Xoá vĩnh viễn' : 'Tắt tài khoản'}</button>`;
+}
+
+function transferContent(layout) {
+  const ppl = ['thao', 'truong', 'yen'].map((k) => PEOPLE[k]);
+  const list = `<div class="rows">${ppl.map((p) => `<div class="row">${av(p, 32)}<span class="nm"><b>${p.name}</b><span>${p.title}</span></span>${p.title.startsWith('Tổ phó') ? '<span class="chip warn">Vị trí phó không đi theo</span>' : ''}</div>`).join('')}</div>`;
+  const picked = st() !== 'clean';
+  const target = `<div class="field"><label>Đơn vị mới</label><div class="input ${picked ? '' : 'focus'}">${picked ? `<span class="tile s24 tone-blue" style="width:20px;height:20px">${ic('building')}</span><span class="v">Tổ dự án <span class="muted">Phòng Kinh doanh</span></span>` : '<span class="ph">Chọn đơn vị</span>'}${ic('chevUpDown')}</div></div>`;
+  const preview = picked ? `<div style="display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;background:var(--muted)"><div style="display:flex;align-items:center;gap:10px"><span class="chip tone-blue">${ic('building')}Tổ bán lẻ</span>${ic('arrowRight')}<span class="chip tone-blue">${ic('building')}Tổ dự án</span></div><span class="muted" style="font-size:12.5px">Đơn vị chính của cả 3 người đổi thành Tổ dự án, chức danh giữ nguyên.</span></div>` : '';
+  if (layout === 'h') return `<div class="hrow"><div class="lab"><b>Người được chuyển</b><span>Rời Tổ bán lẻ, giữ chức danh.</span></div><div class="ctl">${list}</div></div><div class="hrow"><div class="lab"><b>Đơn vị mới</b><span>Ai lấy Tổ bán lẻ làm đơn vị chính thì đơn vị mới thành đơn vị chính.</span></div><div class="ctl">${target.replace(/<label>.*?<\/label>/, '')}${preview}</div></div>`;
+  return `<div class="sec"><div class="sec-h"><b>Người được chuyển</b><span>Rời Tổ bán lẻ, giữ nguyên chức danh. Trưởng, phó và điều phối không đi theo.</span></div>${list}</div>
+    <div class="sec">${target}${preview}</div>`;
+}
+
+const MODES = [
+  ['dispatch', 'split', 'Điều phối', 'Người điều phối chia việc', 'amber'],
+  ['direct', 'userCheck', 'Giao thẳng', 'Mọi việc cho một người', 'violet'],
+  ['auto', 'refresh', 'Chia tự động', 'Chia lần lượt hoặc theo tải', 'blue'],
+  ['pool', 'users', 'Hàng chờ chung', 'Ai nhận trước thì làm', 'teal'],
+];
+function intakeContent(cols = 2) {
+  const least = st() !== 'clean';
+  const modes = `<div class="opts c${cols}">${MODES.map(([k, i, t, d, tone]) => `<div class="opt ${k === 'auto' ? 'on' : ''}"><span class="tile s32 tone-${tone}">${ic(i)}</span><span class="t"><b>${t}</b><span>${d}</span></span></div>`).join('')}</div>
+    <div class="help">Máy giao từng việc cho một thành viên, lần lượt từng người hoặc cho người đang ít việc nhất.</div>`;
+  const kind = `<div class="field"><label>Kiểu chia</label><div><span class="seg"><span class="${least ? '' : 'on'}">Xoay vòng</span><span class="${least ? 'on' : ''}">Ít việc nhất</span></span></div><div class="help">${least ? 'Cho người có ít việc chưa xong nhất, tính mọi loại; bằng nhau thì người đứng trước theo thứ tự bên dưới.' : 'Lần lượt từng người, theo thứ tự bên dưới.'}</div></div>`;
+  const ppl = ['truong', 'yen'].map((k) => PEOPLE[k]);
+  const rec = `<div class="field"><label>Người nhận</label><div class="rows">${ppl.map((p, i) => `<div class="row"><span class="muted">${ic('grip')}</span><span class="muted" style="width:16px;font-size:12.5px">${i + 1}</span>${av(p, 28)}<span class="nm"><b>${p.name}</b><span>${p.title}</span></span>${btn(ic('arrowUp'), 'ghost icon sm mv', i === 0 ? 'disabled style="opacity:.35"' : '')}${btn(ic('arrowDown'), 'ghost icon sm mv', i === ppl.length - 1 ? 'disabled style="opacity:.35"' : '')}${btn(ic('x'), 'ghost icon sm mv')}${btn(ic('more'), 'ghost icon sm pm', 'aria-label="Đưa lên, đưa xuống, bỏ"')}</div>`).join('')}<div class="row" style="color:var(--primary);font-weight:500">${ic('plus')}Thêm người nhận</div></div><div class="help">Đã chọn 2 người, theo thứ tự này.</div></div>`;
+  return `<div class="sec"><div class="sec-h"><b>Cách nhận việc</b><span>Việc gửi về Tổ bán lẻ được nhận theo cách bạn chọn.</span></div>${modes}</div>
+    <div class="sec">${kind}${rec}</div>
+    <div class="note">${ic('info')}<span>Đổi cách nhận chỉ áp cho việc đến sau khi lưu; việc đang trong hàng chờ giữ nguyên.</span></div>`;
+}
+function intakeStatus() {
+  return st() === 'clean' ? '<span>Chưa có thay đổi</span>' : '<span class="dot-ch"></span><span><b>Đã đổi Kiểu chia</b></span><a class="link">' + ic('undo') + 'Hoàn tác</a>';
+}
+function intakeInline() {
+  return `<div style="flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:20px;max-width:760px">${intakeContent(2)}</div>
+    <div class="savebar">${'<div class="st">' + intakeStatus() + '</div>'}${btn('Huỷ', 'ghost')}${primary('Lưu', true)}</div>`;
+}
+
+// ---------- per-direction composition ----------
+function header(scen) {
+  const p = PEOPLE.hoa;
+  switch (scen) {
+    case 'edit': return { lead: av(p, 44), eyebrow: 'Sửa người dùng', title: p.name, meta: badge(true) + chip(p.unit, p.unitTone, 'building') + chip(p.role, p.roleTone, 'shield') };
+    case 'add': return { lead: `<span class="tile s44 tone-blue">${ic('userPlus')}</span>`, eyebrow: 'Người dùng', title: 'Thêm người dùng', meta: st() === 'clean' ? '<span class="muted" style="font-size:13px">Điền tên và email, phần còn lại có thể để sau.</span>' : `${av({ name: 'Nguyễn Minh Khôi', tone: 'teal' }, 24)}<span style="font-size:13px">Nguyễn Minh Khôi</span>${chip('Tổ dự án', 'blue', 'building')}` };
+    case 'danger': return { lead: `<span class="tile s44 danger">${ic(st() === 'clean' ? 'userX' : 'trash')}</span>`, eyebrow: 'Tài khoản', title: 'Tắt hay xoá tài khoản của Mai Xuân Trường?', meta: chip('Tổ bán lẻ', 'blue', 'building') + chip('Chưa đăng nhập lần nào') };
+    case 'transfer': return { lead: `<span class="stack">${['thao', 'truong', 'yen'].map((k) => av(PEOPLE[k], 32)).join('')}</span>`, eyebrow: 'Thành viên', title: 'Chuyển 3 người sang đơn vị khác', meta: '<span class="muted" style="font-size:13px">Đang ở</span>' + chip('Tổ bán lẻ', 'blue', 'building') };
+    case 'intake': return { lead: `<span class="tile s44 tone-blue">${ic('inbox')}</span>`, eyebrow: 'Nhận việc', title: 'Đổi cách nhận việc', meta: chip('Tổ bán lẻ', 'blue', 'building') + '<span class="muted" style="font-size:13px">Phòng Kinh doanh</span>' };
+  }
+}
+function body(scen, layout) {
+  return { edit: editContent, add: addContent, danger: dangerContent, transfer: transferContent, intake: () => intakeContent(2) }[scen](layout);
+}
+function footer(scen, desktop) {
+  switch (scen) {
+    case 'edit': return { st: editStatus(), main: primary('Lưu', desktop) };
+    case 'add': return { st: addStatus(), main: primary('Tạo tài khoản', desktop) };
+    case 'danger': return { st: st() === 'clean' ? '<span>Bật lại được bất cứ lúc nào.</span>' : '<span style="color:var(--destructive)">Không hoàn tác được.</span>', main: dangerPrimary() };
+    case 'transfer': return { st: st() === 'clean' ? '<span>Chưa chọn đơn vị</span>' : '<span><b>3 người</b> sang Tổ dự án</span>', main: st() === 'clean' ? '<button class="btn primary" disabled>Chuyển</button>' : `<button class="btn primary">Chuyển 3 người${desktop ? kbd('Ctrl ↵') : ''}</button>` };
+    case 'intake': return { st: intakeStatus(), main: primary('Lưu', desktop) };
+  }
+}
+const SIZE = { edit: 'md', add: 'lg', danger: 'sm', transfer: 'md', intake: 'lg' };
+
+function dirA(desktop) {
+  const h = header(S.s);
+  const f = footer(S.s, desktop);
+  const head = `<div class="dh"><div class="dh-top">${h.lead}<div class="who"><span class="eyebrow">${h.eyebrow}</span><span class="title">${h.title}</span></div></div><div class="meta">${h.meta}</div>${x()}</div>`;
+  const foot = `<div class="df"><div class="st">${f.st}</div>${btn('Huỷ', 'ghost')}${f.main}</div>`;
+  const bodyHtml = `<div class="db">${body(S.s)}</div>`;
+  if (desktop) return `<div class="scrim"></div><div class="dlg ${SIZE[S.s]}" role="dialog">${head}${bodyHtml}${foot}</div>`;
+  return `<div class="scrim"></div><div class="sheet" role="dialog"><div class="grab"></div>${head}${bodyHtml}${foot}</div>`;
+}
+function dirB(desktop) {
+  if (S.s === 'danger') return dirA(desktop).replace('class="dlg sm"', 'class="dlg sm"');
+  const h = header(S.s);
+  const f = footer(S.s, desktop);
+  const big = h.lead.replace('av s44', 'av s56').replace('tile s44', 'tile s44');
+  const foot = `<div class="df"><div class="st">${f.st}</div>${btn('Huỷ', 'ghost')}${f.main}</div>`;
+  const content = S.s === 'intake' ? `<div style="padding-top:16px;display:flex;flex-direction:column;gap:20px">${intakeContent(2)}</div>` : body(S.s, 'h');
+  if (desktop) {
+    return `<div class="scrim panel"></div><div class="pnl" role="dialog"><div class="pnh"><div class="tl">${btn(ic('maximize'), 'ghost icon sm')}<span>${h.eyebrow}</span><span class="sp"></span>${btn(ic('x'), 'ghost icon sm')}</div><div class="id">${big}<div><div class="title">${h.title}</div><div class="meta">${h.meta}</div></div></div></div><div class="pb">${content}</div>${foot}</div>`;
+  }
+  return `<div class="full" role="dialog"><div class="ftop">${btn(ic('arrowLeft'), 'ghost icon')}<b>${h.eyebrow}</b><span style="width:44px"></span></div><div class="pnh" style="padding:16px"><div class="id">${big}<div><div class="title" style="font-size:19px">${h.title}</div><div class="meta">${h.meta}</div></div></div></div><div class="pb">${content}</div>${foot}</div>`;
+}
+function dirC(desktop) {
+  const p = PEOPLE.hoa;
+  if (S.s === 'edit') {
+    const dirty = st() !== 'clean';
+    const emailVal = st() === 'clean' ? p.email : st() === 'error' ? 'luu.quang.huy@anphat.example' : 'hoa.ta@anphat.example';
+    const kv = `<div class="kv">
+      <span class="k">Tên</span>${field({ label: '', value: p.name }).replace('<label><span></span></label>', '')}
+      <span class="k">Tên đăng nhập</span>${field({ label: '', value: p.user }).replace('<label><span></span></label>', '')}
+      <span class="k">Email${dirty && st() !== 'error' ? '<span class="ch">Đã sửa</span>' : ''}</span>${field({ label: '', value: emailVal, focus: st() === 'dirty', changed: dirty, err: st() === 'error' ? 'Email này đã là của Lưu Quang Huy. <a class="link">Mở hồ sơ</a>' : '' }).replace('<label><span></span></label>', '')}
+      <span class="k">Trạng thái</span><span>${badge(true)}</span>
+      <span class="k">Đăng nhập gần nhất</span><span>Hôm nay</span>
+      <span class="k">Tạo lúc</span><span>23/11/2026</span></div>`;
+    const sb = `<div class="savebar"><div class="st">${editStatus()}</div>${btn('Huỷ', 'ghost')}${primary('Lưu', desktop)}</div>`;
+    const tabs = `<div class="tabs"><span class="on">Tài khoản</span><span>Đơn vị</span><span>Quyền</span><span>Phiên đăng nhập</span><span>Nhật ký</span></div>`;
+    const head = `<div class="rh">${av(p, desktop ? 56 : 44)}<div><div class="title">${p.name}</div><div class="meta" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${badge(true)}${chip(p.unit, p.unitTone, 'building')}${chip(p.role, p.roleTone, 'shield')}</div></div></div>`;
+    if (desktop) return `<div class="scrim panel"></div><div class="drw"><div class="bar2">${btn(ic('maximize'), 'ghost icon sm')}${btn(ic('x'), 'ghost icon sm')}</div>${head}${tabs}${kv}${sb}</div>`;
+    return `<div class="full"><div class="ftop">${btn(ic('arrowLeft'), 'ghost icon')}<b>Hồ sơ</b><span style="width:44px"></span></div>${head}${tabs}<div style="overflow:auto;flex:1">${kv}</div>${sb}</div>`;
+  }
+  if (S.s === 'add') {
+    const f = footer('add', desktop);
+    const inner = `<div class="db" style="gap:14px">${field({ label: 'Tên', value: st() === 'clean' ? '' : 'Nguyễn Minh Khôi', ph: 'Họ và tên', focus: st() === 'clean' })}${field({ label: 'Email', value: st() === 'clean' ? '' : 'nguyen.minh.khoi@anphat.example', ph: 'ten@anphat.example' })}
+      <div class="field"><label>Mật khẩu</label><div style="display:flex;gap:8px"><div class="input ${st() === 'error' ? 'err' : ''}" style="flex:1"><span class="v" style="letter-spacing:2px">••••••••••••</span></div>${btn(ic('sparkles'), 'neutral icon', 'title="Tạo mật khẩu mạnh"')}</div>${st() === 'error' ? `<div class="errmsg">${ic('alertCircle')}<span>Cần ít nhất 8 ký tự, có chữ và số.</span></div>` : ''}</div>
+      <div class="field"><label>Đơn vị chính<span class="optl">không bắt buộc</span></label><div class="input"><span class="v">Tổ dự án <span class="muted">Phòng Kinh doanh</span></span>${ic('chevUpDown')}</div></div></div>`;
+    const foot = `<div class="df"><div class="st"><a class="link">${ic('external')}Mở form đầy đủ</a></div>${btn('Huỷ', 'ghost')}${f.main}</div>`;
+    const head = `<div class="dh"><div class="dh-top"><span class="tile s32 tone-blue">${ic('userPlus')}</span><div class="who"><span class="title" style="font-size:17px">Thêm người dùng</span></div></div>${x()}</div>`;
+    if (desktop) return `<div class="scrim"></div><div class="dlg sm" style="width:480px">${head}${inner}${foot}</div>`;
+    return `<div class="scrim"></div><div class="sheet"><div class="grab"></div>${head}${inner}${foot}</div>`;
+  }
+  if (S.s === 'danger') {
+    const del = st() !== 'clean';
+    const a = `<div class="alert" role="alertdialog"><div class="ah"><span class="tile s40 danger">${ic(del ? 'trash' : 'userX')}</span><div style="display:flex;flex-direction:column;gap:6px"><span class="title">${del ? 'Xoá vĩnh viễn Mai Xuân Trường?' : 'Tắt tài khoản của Mai Xuân Trường?'}</span><span class="muted" style="font-size:13.5px;line-height:1.55">${del ? 'Tài khoản chưa đăng nhập lần nào nên xoá được. Không khôi phục được.' : 'Người này không đăng nhập được nữa. Lịch sử và chứng từ giữ nguyên, bật lại được.'} Đang nhận việc tự động ở Tổ bán lẻ.</span>${del ? '' : '<a class="link" style="font-size:13px">Xoá vĩnh viễn thay vì tắt…</a>'}</div></div>
+      ${del ? field({ label: 'Gõ <b>mai.xuan.truong</b> để xác nhận', value: st() === 'dirty' ? 'mai.xuan.truong' : 'mai.xuan', focus: true, err: st() === 'error' ? 'Chưa khớp tên đăng nhập.' : '' }) : ''}
+      <div class="af">${btn('Huỷ', 'ghost')}${dangerPrimary()}</div></div>`;
+    return `<div class="scrim"></div>${a}`;
+  }
+  if (S.s === 'transfer') {
+    const units = [
+      ['Tổ dự án', 'Phòng Kinh doanh', 'blue', true],
+      ['Phòng Kinh doanh', '', 'blue'],
+      ['Phòng Kinh doanh Đà Nẵng', 'Chi nhánh Đà Nẵng', 'teal'],
+      ['Tổ bán lẻ Đà Nẵng', 'Chi nhánh Đà Nẵng, Phòng Kinh doanh Đà Nẵng', 'teal'],
+      ['Kho Hà Nội', 'Phòng Kho vận', 'amber'],
+      ['Kho Hồ Chí Minh', 'Phòng Kho vận', 'amber'],
+    ];
+    const ppl = ['thao', 'truong', 'yen'].map((k) => PEOPLE[k]);
+    const sel = st() !== 'clean';
+    const c = `<div class="cmd" role="dialog"><div class="who">Chuyển <span class="stack">${ppl.map((p) => av(p, 24)).join('')}</span><b style="color:var(--foreground)">Lý Thị Thảo, Mai Xuân Trường, Cao Thị Yến</b> khỏi ${chip('Tổ bán lẻ', 'blue')}</div>
+      <div class="q">${ic('search')}<span class="${sel ? '' : 'muted'}">${sel ? 'dự án' : 'Tìm đơn vị mới…'}</span><span style="flex:1"></span>${desktop ? kbd('Esc') : ''}</div>
+      <div class="grp">${sel ? 'Khớp "dự án"' : 'Đơn vị'}</div>
+      ${(sel ? units.slice(0, 1) : units).map(([n, path, tone, on]) => `<div class="it ${on ? 'on' : ''}"><span class="tile s24 tone-${tone}">${ic('building')}</span><span class="nm"><b style="font-weight:500">${n}</b><span>${path}</span></span>${on && desktop ? kbd('↵') : ''}</div>`).join('')}
+      ${sel ? `<div style="margin:10px 12px 0;padding:10px 12px;border-radius:10px;background:var(--muted);font-size:13px;display:flex;flex-direction:column;gap:4px"><span><b>Lý Thị Thảo</b> là tổ phó: vị trí phó không đi theo.</span><span class="muted">Đơn vị chính của cả 3 người đổi thành Tổ dự án, chức danh giữ nguyên.</span></div>` : ''}
+      <div class="foot">${desktop ? `<span>${kbd('↑')} ${kbd('↓')} chọn</span><span>${kbd('↵')} chuyển</span>` : ''}<span style="flex:1"></span>${btn('Huỷ', 'ghost sm')}${sel ? '<button class="btn primary sm">Chuyển 3 người vào Tổ dự án</button>' : '<button class="btn primary sm" disabled>Chuyển</button>'}</div></div>`;
+    return `<div class="scrim"></div>${c}`;
+  }
+  return '';
+}
+
+// ---------- the current dialog (for comparison) ----------
+function nowDialog(desktop) {
+  const p = PEOPLE.hoa;
+  const fieldNow = (l, v, f) => `<div style="display:flex;flex-direction:column;gap:8px"><label style="font-size:14px;font-weight:500">${l}</label><div class="input ${f ? 'focus' : ''}" style="height:40px"><span class="v">${v}</span></div></div>`;
+  const d = `<div class="${desktop ? 'dlg' : 'sheet'}" style="${desktop ? 'width:448px;border-radius:var(--radius-xl)' : ''};box-shadow:none"><div style="padding:24px 24px 0;display:flex;flex-direction:column;gap:6px"><span style="font-size:18px;font-weight:600">Sửa người dùng</span><span class="muted">${p.name}</span></div>
+    <div style="padding:20px 24px;display:flex;flex-direction:column;gap:16px">${fieldNow('Tên *', p.name, true)}${fieldNow('Tên đăng nhập', p.user)}${fieldNow('Email *', p.email)}</div>
+    <div style="display:flex;justify-content:flex-end;gap:12px;padding:16px 24px;border-top:1px solid var(--border);background:color-mix(in srgb, var(--muted) 30%, var(--popover))">${btn('Huỷ', 'outline')}<button class="btn primary" disabled style="min-width:160px">Lưu</button></div>${x().replace('class="btn ghost icon x"', 'class="btn ghost icon x" style="position:absolute;top:14px;right:14px"')}</div>`;
+  return `<div class="scrim now"></div>${d}`;
+}
+
+function render() {
+  document.documentElement.dataset.theme = S.theme;
+  renderBar();
+  const desktop = S.w > 600;
+  const stage = document.getElementById('stage');
+  stage.className = 'stage ' + (desktop ? 'd' : 'p');
+  const orgScene = (S.s === 'transfer' || S.s === 'intake');
+  let bg;
+  if (desktop) bg = orgScene ? orgBg(S.s === 'transfer' ? 'members' : 'intake', S.dir === 'C' && S.s === 'intake') : usersBg();
+  else bg = phoneBg(orgScene ? 'org' : 'users');
+  let ov = '';
+  if (S.now) ov = nowDialog(desktop);
+  else if (S.dir === 'A') ov = dirA(desktop);
+  else if (S.dir === 'B') ov = dirB(desktop);
+  else if (S.dir === 'C') {
+    if (S.s === 'intake') {
+      if (!desktop) ov = `<div class="full"><div class="ftop">${btn(ic('arrowLeft'), 'ghost icon')}<b>Tổ bán lẻ</b><span style="width:44px"></span></div><div class="tabs"><span>Tổng quan</span><span>Thành viên</span><span class="on">Nhận việc</span></div><div style="flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:18px">${intakeContent(2)}</div><div class="savebar"><div class="st">${intakeStatus()}</div>${btn('Huỷ', 'ghost')}${primary('Lưu', false)}</div></div>`;
+    } else ov = dirC(desktop);
+  }
+  stage.innerHTML = bg + ov;
+  stage.classList.toggle('p', !desktop);
+}
+render();
+</script>
+</body>
+</html>
