@@ -3,8 +3,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { Pencil, TriangleAlert } from 'lucide-react';
 import {
+  Activity,
   useCallback,
-  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -55,14 +55,14 @@ import {
   setGroup,
   setScope,
   setScopes,
-  visibleSections,
+  filteredSections,
   type ColumnKey,
   type Draft,
   type MatrixModule,
   type Preset,
 } from './modules.js';
 import { Overview } from './overview.js';
-import { Legend } from './parts.js';
+import { KeepWhileHidden, Legend } from './parts.js';
 import { MatrixSaveBar } from './save-bar.js';
 import type { PermissionLayout, RolePermissionsProps } from './types.js';
 import { useHistory, useUndoKeys } from './use-history.js';
@@ -162,11 +162,17 @@ export function RolePermissions({
   // Layout: Tổng quan the first time, then the last choice on this device; a phone shows Tổng quan only.
   const layout = usePermissionLayout();
   const shown: PermissionLayout = layout.shown;
+  // The layouts shown at least once on this tab (see the content below).
+  const [seen, setSeen] = useState<ReadonlySet<PermissionLayout>>(
+    () => new Set([shown]),
+  );
+  if (!seen.has(shown)) setSeen(new Set([...seen, shown]));
   useEffect(() => onLayoutChange(shown), [shown, onLayoutChange]);
 
   // Filters live in the address (q, granted, risk); typing updates the list at once and the address shortly after.
+  // At once, not through a deferred value: the grid only hides rows, which is cheaper than React's time slicing of a
+  // deferred render on a slow CPU (a search at CPU x4 took 1.1 s deferred, 0.4 s at once on the production build).
   const [query, setQuery] = useState(() => params.get('q') ?? '');
-  const deferredQuery = useDeferredValue(query);
   const queryParam = params.get('q') ?? '';
   useEffect(() => {
     if (query === queryParam) return;
@@ -182,12 +188,17 @@ export function RolePermissions({
   const granted = grantedParam !== '0';
   const risk = params.get('risk') === '1';
   const filter = useMemo(
-    () => ({ query: deferredQuery, granted, risk }),
-    [deferredQuery, granted, risk],
+    () => ({ query, granted, risk }),
+    [query, granted, risk],
+  );
+  // The grid gets every section (it hides what the filter drops); the rest only what the filter keeps.
+  const allSections = useMemo(
+    () => filteredSections(model, draft, filter),
+    [model, draft, filter],
   );
   const sections = useMemo(
-    () => visibleSections(model, draft, filter),
-    [model, draft, filter],
+    () => allSections.filter((section) => section.visible.length),
+    [allSections],
   );
   const draftCounts = useMemo(() => counts(model, draft), [model, draft]);
 
@@ -440,20 +451,28 @@ export function RolePermissions({
     [dialog, sections],
   );
 
-  const clearFilters = () => {
-    setQuery('');
-    safeGo({ q: undefined, granted: '0', risk: undefined }, true);
-  };
-  const noMatch = (
-    <EmptyLine
-      action={
-        <Button variant='outline' size='sm' onClick={clearFilters}>
-          {t('permissionMatrix.filter.clear')}
-        </Button>
-      }
-    >
-      {t('permissionMatrix.filter.noMatch')}
-    </EmptyLine>
+  // Kept between renders, so the memoized grid and overview are not rendered again by a page render alone (the address
+  // written after a search, a role list reload).
+  const noMatch = useMemo(
+    () => (
+      <EmptyLine
+        action={
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() => {
+              setQuery('');
+              safeGo({ q: undefined, granted: '0', risk: undefined }, true);
+            }}
+          >
+            {t('permissionMatrix.filter.clear')}
+          </Button>
+        }
+      >
+        {t('permissionMatrix.filter.noMatch')}
+      </EmptyLine>
+    ),
+    [safeGo, t],
   );
   const startEditing = () => {
     setEditing(true);
@@ -492,17 +511,16 @@ export function RolePermissions({
         </EmptyLine>
       </div>
     );
-  } else if (shown === 'grid') {
-    content = (
+  } else {
+    const grid = (
       <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
-        {noTypesLine ? <div className='px-3 md:px-5'>{noTypesLine}</div> : null}
         <div
           className='min-h-0 flex-1 overflow-auto overscroll-contain'
           data-matrix-scroll='grid'
         >
           <Grid
             columns={model.columns}
-            sections={sections}
+            sections={allSections}
             draft={draft}
             changed={changed}
             editing={editing}
@@ -515,15 +533,13 @@ export function RolePermissions({
         </div>
       </div>
     );
-  } else {
-    content = (
+    const overview = (
       <div
         className='min-h-0 min-w-0 flex-1 overflow-y-auto p-3 md:p-5'
         data-matrix-scroll='overview'
       >
         <div className='flex flex-col gap-3'>
           <Legend />
-          {noTypesLine}
           {sections.length ? (
             <Overview
               sections={sections}
@@ -540,6 +556,43 @@ export function RolePermissions({
             noMatch
           )}
         </div>
+      </div>
+    );
+    // Both layouts stay mounted where the switch exists, so switching shows a ready tree instead of building ~500
+    // cells. One never shown yet is built in the background (a hidden Activity: no layout, its rendering waits until
+    // the shown one is done). Once shown, the hidden one is put aside with `content-visibility: hidden` in the same
+    // box: the browser keeps its style and layout, and showing it again only paints (display: none, which Activity
+    // uses, made each switch recompute the style and layout of every cell). While hidden it skips every update
+    // (KeepWhileHidden) and catches up once when shown. A phone shows Tổng quan only and never builds the grid.
+    const pane = (name: PermissionLayout, body: ReactElement) => {
+      const hidden = shown !== name;
+      return (
+        <Activity mode={seen.has(name) ? 'visible' : 'hidden'}>
+          <div
+            className={cn(
+              'absolute inset-0 flex flex-col',
+              hidden && 'pointer-events-none [content-visibility:hidden]',
+            )}
+            inert={hidden}
+            aria-hidden={hidden || undefined}
+          >
+            <KeepWhileHidden hidden={hidden}>{body}</KeepWhileHidden>
+          </div>
+        </Activity>
+      );
+    };
+    // The line saying there are no types yet shows once, above whichever layout is shown.
+    content = (
+      <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
+        {noTypesLine ? <div className='px-3 md:px-5'>{noTypesLine}</div> : null}
+        {layout.canSwitch ? (
+          <div className='relative min-h-0 min-w-0 flex-1'>
+            {pane('grid', grid)}
+            {pane('overview', overview)}
+          </div>
+        ) : (
+          overview
+        )}
       </div>
     );
   }

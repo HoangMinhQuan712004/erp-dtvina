@@ -3,13 +3,19 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { ShieldCheck } from 'lucide-react';
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactElement,
 } from 'react';
-import { Outlet, useNavigate, useSearchParams } from 'react-router';
+import {
+  Outlet,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router';
 
 import {
   DataTableConditionFilter,
@@ -77,6 +83,61 @@ const LEGACY_PRESETS: Readonly<Record<string, readonly FilterCondition[]>> = {
 type View = 'roles' | 'byModule' | 'log';
 
 /**
+ * Sends a safe change only once the previous one has reached the page's location, merging the changes asked for
+ * meanwhile into one. The navigation guard of @nocobase/app-client remembers a single approved navigation: a second
+ * one sent before the first was accepted (the search written 300ms after typing, then a click on a module, while a
+ * draft is unsaved) reached the guard as unapproved and asked "Bỏ các thay đổi?" for a change that keeps the draft.
+ */
+class SafeNavigationQueue {
+  private queued?: {
+    patch: Record<string, string | undefined>;
+    replace: boolean;
+  };
+  private timer?: number;
+  private send?: (
+    patch: Record<string, string | undefined>,
+    replace: boolean,
+  ) => void;
+
+  /** How a change is sent; set after commit, since it reaches the router. */
+  connect(
+    send: (patch: Record<string, string | undefined>, replace: boolean) => void,
+  ): void {
+    this.send = send;
+  }
+
+  request(patch: Record<string, string | undefined>, replace: boolean): void {
+    this.queued = {
+      patch: { ...this.queued?.patch, ...patch },
+      replace: (this.queued?.replace ?? true) && replace,
+    };
+    if (this.timer === undefined) this.flush();
+  }
+
+  /** The location changed: the change sent has arrived (or another one did). */
+  arrived(): void {
+    window.clearTimeout(this.timer);
+    this.timer = undefined;
+    this.flush();
+  }
+
+  dispose(): void {
+    window.clearTimeout(this.timer);
+    this.timer = undefined;
+    this.queued = undefined;
+  }
+
+  private flush(): void {
+    const queued = this.queued;
+    if (!queued || !this.send) return;
+    this.queued = undefined;
+    // Should the change never arrive (a guard question already open), the next one is not held up for long.
+    this.timer = window.setTimeout(() => this.arrived(), 1000);
+    this.send(queued.patch, queued.replace);
+  }
+}
+
+/**
  * System settings → Vai trò (docs/design/roles-page-ui.md, mục 4 and 5): the first page on the shared list-and-detail
  * pattern. The role list on the left (one line per role, then "Theo module" and "Lịch sử chung"), the role on the
  * right with its sticky head and the tabs Quyền, Người nhận, Lịch sử; no page title, description or page tabs, since
@@ -137,14 +198,28 @@ export default function PermissionsPage(): ReactElement {
       ),
     [],
   );
+  // A safe change is sent only once the previous one has reached the page's location; changes asked for meanwhile
+  // are merged into one. The navigation guard of @nocobase/app-client remembers a single approved navigation: a second
+  // one sent before the first is accepted (the search written 300ms after typing, then a click on a module, while a
+  // draft is unsaved) reached the guard as unapproved and asked "Bỏ các thay đổi?" for a change that keeps the draft.
   const { allow } = leave;
-  const safeGo = useCallback<Go>(
-    (next, replace = true) => {
-      allow();
-      go(next, replace);
-    },
-    [allow, go],
+  const location = useLocation();
+  const [queue] = useState(() => new SafeNavigationQueue());
+  useLayoutEffect(
+    () =>
+      queue.connect((patch, replace) => {
+        allow();
+        go(patch, replace);
+      }),
+    [queue, allow, go],
   );
+  const safeGo = useCallback<Go>(
+    (next, replace = true) => queue.request(next, replace),
+    [queue],
+  );
+  // Declared after the leave guard's own effects, so its permission reset runs first.
+  useLayoutEffect(() => queue.arrived(), [queue, location.key]);
+  useEffect(() => () => queue.dispose(), [queue]);
   const controls: PageControls = useMemo(
     () => ({ params, go, safeGo, onDirty, registerDiscard }),
     [params, go, safeGo, onDirty, registerDiscard],

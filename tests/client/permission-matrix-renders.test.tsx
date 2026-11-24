@@ -129,17 +129,27 @@ it('writes the open module to the address without re-rendering the grid rows', a
       document.querySelectorAll('[data-matrix-scroll] tbody tr').length,
     ).toBeGreaterThan(rows),
   );
+  // Tổng quan is built hidden beside the grid, after it; let that finish before counting.
+  await waitFor(() =>
+    expect(
+      document.querySelectorAll('[data-matrix-scroll="overview"] li').length,
+    ).toBeGreaterThan(rows),
+  );
+  const settled = swatches.count;
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(swatches.count).toBe(settled);
 
-  // The open module: only its row (now selected) and the drawer's own swatch draw again.
+  // The open module: only its row (now selected) and the drawer's own swatch draw again, in the grid and in the hidden
+  // Tổng quan.
   swatches.count = 0;
   await user.click(screen.getByTitle('Open Payslip'));
   await screen.findByRole('complementary');
   expect(swatches.count).toBeGreaterThan(0);
-  expect(swatches.count).toBeLessThanOrEqual(4);
+  expect(swatches.count).toBeLessThanOrEqual(6);
 
   // Another module: again two rows (the one left, the one opened) and the drawer, not one render per row.
   swatches.count = 0;
   await user.click(screen.getByTitle('Open Quotation'));
   await waitFor(() => expect(swatches.count).toBeGreaterThan(0));
-  expect(swatches.count).toBeLessThanOrEqual(6);
+  expect(swatches.count).toBeLessThanOrEqual(8);
 });

@@ -13,7 +13,7 @@ import { BIG_CATALOG, bigMatrix } from '../fixtures/permission-catalog.js';
 // (touch) and 390px: the layout switch, the grid's touch cells, the page inside the viewport. Nothing is saved: editing
 // is entered and left with Thoát. The last test swaps the catalog and the role for the 50-module fake catalog in the
 // browser only (the server is not touched) and measures a tick, a search and a layout switch.
-// Run with APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… [SCREENSHOTS=dir]
+// Run with APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… [SCREENSHOTS=dir] [PERF_BUILD=production]
 //   pnpm exec playwright test tests/playwright/permission-matrix.test.ts
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
 const email = process.env.E2E_EMAIL;
@@ -284,14 +284,20 @@ test('stays smooth on 50 modules: tick, search and layout switch', async ({
           )!.set!;
           const times: number[] = [];
           for (const text of ['order', '', 'pay', '', 'item', '']) {
-            const before = document.querySelectorAll('tbody tr').length;
+            const before = document.querySelectorAll(
+              '[data-matrix-scroll="grid"] tbody tr:not([hidden])',
+            ).length;
             const start = performance.now();
             setter.call(input, text);
             input.dispatchEvent(new Event('input', { bubbles: true }));
-            // The rows follow the search through a deferred value: wait until they change.
+            // Wait until the rows shown change (the grid hides the rows the search drops instead of removing them).
             for (let frame = 0; frame < 120; frame += 1) {
               await wait();
-              if (document.querySelectorAll('tbody tr').length !== before)
+              if (
+                document.querySelectorAll(
+                  '[data-matrix-scroll="grid"] tbody tr:not([hidden])',
+                ).length !== before
+              )
                 break;
             }
             times.push(performance.now() - start);
@@ -310,7 +316,7 @@ test('stays smooth on 50 modules: tick, search and layout switch', async ({
             );
           const names = [
             ...document.querySelectorAll<HTMLButtonElement>(
-              '[data-matrix-scroll] tbody th button[title]',
+              '[data-matrix-scroll="grid"] tbody tr:not([hidden]) th button[title]',
             ),
           ];
           const times: number[] = [];
@@ -328,6 +334,9 @@ test('stays smooth on 50 modules: tick, search and layout switch', async ({
           return times;
         },
       );
+      // The search written to the address while modules open one after another, with a draft unsaved: none of
+      // these leaves the draft, so the page never asks to discard it (two changes in flight used to).
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
       await page.getByRole('button', { name: EXIT }).click();
       const switches: number[] = [];
       for (let round = 0; round < 3; round += 1)
@@ -370,11 +379,20 @@ test('stays smooth on 50 modules: tick, search and layout switch', async ({
       description: JSON.stringify(results),
     });
     console.log(`PERF ${JSON.stringify(results)}`);
-    // A tick paints within what a person does not notice (100ms, RAIL). Measured on the development build, which
-    // spends most of a render creating debug elements; x4 is recorded, not asserted, for that reason.
+    // A tick paints within what a person does not notice (100ms, RAIL) on the development build at full speed.
     expect(
       (results['cpu x1'] as { tick: { median: number } }).tick.median,
     ).toBeLessThan(100);
+    // On the production build (PERF_BUILD=production, see .agents/rules/permission-matrix.md) a 4x slower CPU still
+    // searches within a second and switches the layout within 0.6s.
+    if (process.env.PERF_BUILD === 'production') {
+      const slow = results['cpu x4'] as {
+        search: { median: number };
+        layoutSwitch: { median: number };
+      };
+      expect(slow.search.median).toBeLessThan(1000);
+      expect(slow.layoutSwitch.median).toBeLessThan(600);
+    }
   } finally {
     await context.close();
   }

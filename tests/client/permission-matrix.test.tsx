@@ -249,10 +249,10 @@ describe('the Quyền tab, viewing', () => {
     await user.clear(screen.getByRole('searchbox', { name: 'Search modules' }));
     await user.click(screen.getByRole('button', { name: /Risky/u }));
     // Only Sales order holds a risky action (Delete).
-    expect(
-      await screen.findByRole('button', { name: /Sales order/u }),
-    ).toBeVisible();
-    expect(screen.queryByRole('button', { name: /Quotation/u })).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Quotation/u })).toBeNull(),
+    );
+    expect(screen.getByRole('button', { name: /Sales order/u })).toBeVisible();
     expect(search()).toContain('risk=1');
   });
 

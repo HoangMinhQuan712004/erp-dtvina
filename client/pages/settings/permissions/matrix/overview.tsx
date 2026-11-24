@@ -5,13 +5,11 @@ import { memo, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
 import {
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 
 import { EMPTY_ACCESS, type TypeAccess } from '../model.js';
@@ -25,7 +23,7 @@ import {
   type Preset,
   type VisibleSection,
 } from './modules.js';
-import { LevelBar, LevelSwatch, ScopeMeter } from './parts.js';
+import { LazyMenu, LevelBar, LevelSwatch, ScopeMeter } from './parts.js';
 
 export interface OverviewProps {
   readonly sections: readonly VisibleSection[];
@@ -45,7 +43,7 @@ export interface OverviewProps {
 }
 
 /** Tổng quan (mục 6): one card per subsystem, one line per module with its level, ⚠N, +N and scope. */
-export function Overview({
+export const Overview = memo(function Overview({
   sections,
   draft,
   changed,
@@ -74,7 +72,7 @@ export function Overview({
       ))}
     </div>
   );
-}
+});
 
 function SectionCard({
   section,
@@ -190,21 +188,21 @@ export function SectionMenu({
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant='ghost'
-            size='icon-sm'
-            className='pointer-coarse:size-10'
-            aria-label={t('permissionMatrix.section.menu', {
-              section: section.title,
-            })}
-          >
-            <Ellipsis />
-          </Button>
-        }
-      />
+    <LazyMenu
+      trigger={(props) => (
+        <Button
+          {...props}
+          variant='ghost'
+          size='icon-sm'
+          className='pointer-coarse:size-10'
+          aria-label={t('permissionMatrix.section.menu', {
+            section: section.title,
+          })}
+        >
+          <Ellipsis />
+        </Button>
+      )}
+    >
       <DropdownMenuContent align='end' className='w-56'>
         <DropdownMenuGroup>
           <DropdownMenuLabel>
@@ -228,7 +226,7 @@ export function SectionMenu({
           </>
         ) : null}
       </DropdownMenuContent>
-    </DropdownMenu>
+    </LazyMenu>
   );
 }
 

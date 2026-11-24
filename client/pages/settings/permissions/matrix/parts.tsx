@@ -1,7 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { Check, Minus, TriangleAlert } from 'lucide-react';
-import { memo, type ReactElement, type ReactNode } from 'react';
+import { memo, useState, type ReactElement, type ReactNode } from 'react';
+
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 
 import type { DataScope } from '../model.js';
 import { LEVELS, type Level, type TriState } from './modules.js';
@@ -300,3 +305,49 @@ export function CheckMark({
     </span>
   );
 }
+
+/**
+ * A dropdown menu whose Base UI root mounts on first use. Until then the trigger is a plain button: each subsystem row
+ * and each column header of the grid holds one, and a search re-renders those, so ~20 menu roots would be built again
+ * on every search for nothing.
+ */
+export function LazyMenu({
+  trigger,
+  children,
+}: {
+  /** The button with its content; spread `props` on it (the menu's own once it is mounted). */
+  readonly trigger: (props: object) => ReactElement;
+  /** The DropdownMenuContent. */
+  readonly children: ReactNode;
+}): ReactElement {
+  const [active, setActive] = useState(false);
+  if (!active)
+    return trigger({
+      'aria-haspopup': 'menu',
+      'aria-expanded': false,
+      onClick: () => setActive(true),
+    });
+  return (
+    <DropdownMenu defaultOpen>
+      <DropdownMenuTrigger render={(props) => trigger(props)} />
+      {children}
+    </DropdownMenu>
+  );
+}
+
+/**
+ * Renders its children only while shown: while `hidden` it keeps what it last rendered and skips updates. The layout
+ * not shown (Lưới or Tổng quan, kept mounted inside a hidden Activity) then costs nothing on a search, a filter or a
+ * tick, and catches up once when it is shown again.
+ */
+export const KeepWhileHidden = memo(
+  function KeepWhileHidden({
+    children,
+  }: {
+    readonly hidden: boolean;
+    readonly children: ReactNode;
+  }): ReactNode {
+    return children;
+  },
+  (_previous, next) => next.hidden,
+);

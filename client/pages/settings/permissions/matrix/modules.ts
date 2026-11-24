@@ -512,19 +512,29 @@ export interface VisibleSection extends MatrixSection {
   readonly visible: readonly MatrixModule[];
 }
 
+/** Every section with the modules the filter keeps (none for a section it hides), in order. The grid keeps them all. */
+export function filteredSections(
+  model: MatrixModel,
+  draft: Draft,
+  filter: MatrixFilter,
+): VisibleSection[] {
+  return model.sections.map((section) => ({
+    ...section,
+    visible: section.modules.filter((module) =>
+      isVisible(module, draft[module.key] ?? EMPTY_ACCESS, filter),
+    ),
+  }));
+}
+
+/** The sections the filter keeps, each with the modules it keeps. */
 export function visibleSections(
   model: MatrixModel,
   draft: Draft,
   filter: MatrixFilter,
 ): VisibleSection[] {
-  return model.sections
-    .map((section) => ({
-      ...section,
-      visible: section.modules.filter((module) =>
-        isVisible(module, draft[module.key] ?? EMPTY_ACCESS, filter),
-      ),
-    }))
-    .filter((section) => section.visible.length);
+  return filteredSections(model, draft, filter).filter(
+    (section) => section.visible.length,
+  );
 }
 
 /** Applies `change` to each module and returns the new draft (the same object when nothing changed). */

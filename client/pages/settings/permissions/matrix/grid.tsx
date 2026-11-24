@@ -13,12 +13,10 @@ import {
 
 import { Button } from '#components/ui/button';
 import {
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import {
   Select,
@@ -47,7 +45,13 @@ import {
   type VisibleSection,
 } from './modules.js';
 import { SectionMenu } from './overview.js';
-import { ActionToggle, CheckMark, LevelSwatch, ScopeMeter } from './parts.js';
+import {
+  ActionToggle,
+  CheckMark,
+  LazyMenu,
+  LevelSwatch,
+  ScopeMeter,
+} from './parts.js';
 
 type Column = { readonly key: ColumnKey; readonly group: ColumnGroup };
 
@@ -105,7 +109,7 @@ const STICKY_NAME =
  * document and one for every catalog; columns are the shared actions, then own actions, scope and information groups.
  * The module column sticks left and the two header rows stick on top; the grid scrolls on its own.
  */
-export function Grid({
+export const Grid = memo(function Grid({
   columns,
   sections,
   draft,
@@ -163,20 +167,26 @@ export function Grid({
       const next = table.querySelector<HTMLElement>(
         `[data-cell="${r}:${c}"]:not([disabled])`,
       );
-      if (next) {
+      if (next && !next.closest('tr[hidden]')) {
         next.focus();
         return;
       }
       r += move[0];
       c += move[1];
       if (c > 40) return;
+      if (r > 400) return;
     }
   }, []);
 
+  // Every module of the catalog keeps its row; the filter, the search and a collapsed subsystem only hide rows
+  // (`hidden`), so a search or a filter shows and hides memoized rows instead of mounting them again. Row numbers
+  // (the cells' `data-cell`) follow the full list and stay put; the arrow keys skip hidden rows.
   let row = 0;
+  let shownRows = 0;
   const body: ReactElement[] = [];
   for (const section of sections) {
     const isCollapsed = collapsed.has(section.key);
+    const sectionShown = section.visible.length > 0;
     body.push(
       <GroupRow
         key={`s:${section.key}`}
@@ -197,25 +207,29 @@ export function Grid({
         editing={editing}
         row={row++}
         collapsed={isCollapsed}
+        hidden={!sectionShown}
         handlers={handlers}
       />,
     );
-    if (isCollapsed) continue;
-    const documents = section.visible.filter(
-      (module) => module.kind === 'document',
-    );
-    const catalogs = section.visible.filter(
-      (module) => module.kind === 'catalog',
-    );
-    const admin = section.visible.filter((module) => module.kind === 'admin');
-    const both = documents.length > 0 && catalogs.length > 0;
+    if (sectionShown) shownRows += 1;
+    const visible = new Set(section.visible);
+    const byKind = (kind: MatrixModule['kind']) => ({
+      all: section.modules.filter((module) => module.kind === kind),
+      shown: section.visible.filter((module) => module.kind === kind),
+    });
+    const documents = byKind('document');
+    const catalogs = byKind('catalog');
+    const admin = byKind('admin');
+    const both = documents.shown.length > 0 && catalogs.shown.length > 0;
+    const hasBoth = documents.all.length > 0 && catalogs.all.length > 0;
     for (const [kind, list] of [
       ['documents', documents],
       ['catalogs', catalogs],
       ['admin', admin],
     ] as const) {
-      if (!list.length) continue;
-      if (both && kind !== 'admin')
+      if (!list.all.length) continue;
+      if (hasBoth && kind !== 'admin') {
+        const subShown = both && !isCollapsed;
         body.push(
           <GroupRow
             key={`${kind}:${section.key}`}
@@ -226,19 +240,23 @@ export function Grid({
                 : 'permissionMatrix.grid.allCatalogs',
             )}
             sectionKey={section.key}
-            modules={list}
-            allModules={list}
+            modules={list.shown}
+            allModules={list.shown}
             draft={draft}
-            signature={groupSignature(draft, list, list, columns)}
+            signature={groupSignature(draft, list.shown, list.shown, columns)}
             columns={columns}
             firstOfGroup={firstOfGroup}
             editing={editing}
             row={row++}
             collapsed={false}
+            hidden={!subShown}
             handlers={handlers}
           />,
         );
-      for (const module of list)
+        if (subShown) shownRows += 1;
+      }
+      for (const module of list.all) {
+        const moduleShown = !isCollapsed && visible.has(module);
         body.push(
           <ModuleRow
             key={module.key}
@@ -250,9 +268,12 @@ export function Grid({
             columns={columns}
             firstOfGroup={firstOfGroup}
             row={row++}
+            hidden={!moduleShown}
             handlers={handlers}
           />,
         );
+        if (moduleShown) shownRows += 1;
+      }
     }
   }
 
@@ -344,9 +365,8 @@ export function Grid({
         </tr>
       </thead>
       <tbody>
-        {body.length ? (
-          body
-        ) : (
+        {body}
+        {shownRows ? null : (
           <tr>
             <td
               colSpan={columns.length + 4}
@@ -359,7 +379,7 @@ export function Grid({
       </tbody>
     </table>
   );
-}
+});
 
 const ColumnHeader = memo(
   ColumnHeaderView,
@@ -407,19 +427,19 @@ function ColumnHeaderView({
       </span>
     );
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <button
-            type='button'
-            title={t('permissionMatrix.grid.columnMenu', { action: full })}
-            aria-label={t('permissionMatrix.grid.columnMenu', { action: full })}
-            className='inline-flex h-7 max-w-10 items-center justify-center gap-0.5 rounded-md px-0.5 outline-none hover:bg-(--hover) hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-10'
-          />
-        }
-      >
-        {content}
-      </DropdownMenuTrigger>
+    <LazyMenu
+      trigger={(props) => (
+        <button
+          {...props}
+          type='button'
+          title={t('permissionMatrix.grid.columnMenu', { action: full })}
+          aria-label={t('permissionMatrix.grid.columnMenu', { action: full })}
+          className='inline-flex h-7 max-w-10 items-center justify-center gap-0.5 rounded-md px-0.5 outline-none hover:bg-(--hover) hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-10'
+        >
+          {content}
+        </button>
+      )}
+    >
       <DropdownMenuContent className='w-56'>
         <DropdownMenuGroup>
           <DropdownMenuLabel>
@@ -435,7 +455,7 @@ function ColumnHeaderView({
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
-    </DropdownMenu>
+    </LazyMenu>
   );
 }
 
@@ -496,6 +516,7 @@ const GroupRow = memo(
     prev.editing === next.editing &&
     prev.row === next.row &&
     prev.collapsed === next.collapsed &&
+    prev.hidden === next.hidden &&
     prev.handlers === next.handlers,
 );
 
@@ -511,6 +532,7 @@ function GroupRowView({
   editing,
   row,
   collapsed,
+  hidden,
   handlers,
 }: {
   readonly kind: 'section' | 'sub';
@@ -524,6 +546,7 @@ function GroupRowView({
   readonly editing: boolean;
   readonly row: number;
   readonly collapsed: boolean;
+  readonly hidden: boolean;
   readonly handlers: GridHandlers;
 }): ReactElement {
   const { t } = useTranslation();
@@ -545,7 +568,7 @@ function GroupRowView({
   const scope = scopeState(draft, scoped);
   const bg = section ? 'bg-muted/60' : 'bg-card';
   return (
-    <tr className={cn('h-10 pointer-coarse:h-11', bg)}>
+    <tr hidden={hidden} className={cn('h-10 pointer-coarse:h-11', bg)}>
       <th
         scope='row'
         className={cn(
@@ -760,7 +783,40 @@ export function ScopeSelect({
   );
 }
 
+/**
+ * One module's row. The row itself only carries whether it is shown and its background; the cells are a memoized
+ * component of their own, so the search or a filter hiding and showing rows renders the <tr> alone, not its cells.
+ */
 const ModuleRow = memo(function ModuleRow({
+  hidden,
+  ...props
+}: Parameters<typeof ModuleCells>[0] & {
+  readonly hidden: boolean;
+}): ReactElement {
+  return (
+    <tr
+      hidden={hidden}
+      className={cn('h-10 pointer-coarse:h-11', rowBackground(props))}
+    >
+      <ModuleCells {...props} />
+    </tr>
+  );
+});
+
+const rowBackground = ({
+  changed,
+  selected,
+}: {
+  readonly changed: boolean;
+  readonly selected: boolean;
+}) =>
+  changed
+    ? 'bg-(--status-warning-background)'
+    : selected
+      ? 'bg-accent'
+      : 'bg-card';
+
+const ModuleCells = memo(function ModuleCells({
   module,
   access,
   changed,
@@ -783,15 +839,11 @@ const ModuleRow = memo(function ModuleRow({
 }): ReactElement {
   const { t } = useTranslation();
   const level = levelOf(module, access);
-  const bg = changed
-    ? 'bg-(--status-warning-background)'
-    : selected
-      ? 'bg-accent'
-      : 'bg-card';
+  const bg = rowBackground({ changed, selected });
   const own = module.actions.filter((action) => !action.column);
   const hasView = access.actions.includes('view');
   return (
-    <tr className={cn('h-10 pointer-coarse:h-11', bg)}>
+    <>
       <th
         scope='row'
         className={cn(STICKY_NAME, bg, 'border-b text-left font-normal')}
@@ -968,6 +1020,6 @@ const ModuleRow = memo(function ModuleRow({
           </span>
         ) : null}
       </td>
-    </tr>
+    </>
   );
 });

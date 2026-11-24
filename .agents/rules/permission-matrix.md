@@ -23,7 +23,7 @@ revision. The matrix only shows and edits it.
 ## Address and device state
 
 - Quyền: `m` is the open module (`doc:<type>` or `admin:<type>:<id>`), `q` the search (written 300ms after typing; the
-  list follows at once through a deferred value), `granted=0` for Tất cả (the default is Đã cấp), `risk=1` for Rủi ro.
+  list follows at once), `granted=0` for Tất cả (the default is Đã cấp), `risk=1` for Rủi ro.
   `edit=1` opens edit mode once and is dropped from the address. The page's `clearSubParams()` clears them all when the
   role or view changes.
 - Lưới or Tổng quan is per device: `localStorage['erp2.roles.permissionLayout']` (use-layout.ts). It reads as Tổng quan
@@ -61,23 +61,56 @@ revision. The matrix only shows and edits it.
 
 ## Performance
 
-50 modules × 11 columns (422 cells), development build on the real site, from the click to the second frame after it
-(`tests/playwright/permission-matrix.test.ts`, the last test, 2026-11-24; runs differ by about 20% with the box's load):
+Measure on a production build, never only on the dev server (React's development build spends most of a render on
+debug elements). The build is the whole client, and the Playwright test swaps in the 50-module catalog in the browser:
 
-| CPU | tick median / max | search median / max | open a module median / max | layout switch median / max |
-| --- | ----------------- | ------------------- | -------------------------- | -------------------------- |
-| x1  | 77 / 205 ms       | 383 / 467 ms        | 101 / 145 ms               | 283 / 422 ms               |
-| x4  | 312 / 878 ms      | 3767 / 5550 ms      | 142 / 368 ms               | 1350 / 1689 ms             |
+1. `APP_BASE_PATH=/main pnpm exec vite build --config tests/fixtures/permission-matrix.vite.mts`, which builds into
+   `storage/ui-workflow/permission-matrix/dist`, not committed.
+2. Copy the `<script id="nocobase-runtime-config">` element of the page the running server serves (`/main/`) into that
+   `dist/index.html`, before `</head>`.
+3. Serve it, proxied to the server: `APP_BASE_PATH=/main PROXY_TARGET_URL=http://127.0.0.1:13100/main pnpm exec vite
+preview --config tests/fixtures/permission-matrix.vite.mts --port 5193 --strictPort --host 127.0.0.1`.
+4. Run `tests/playwright/permission-matrix.test.ts` with `APP_URL=http://127.0.0.1:5193/main PERF_BUILD=production`.
+   Its last test asserts, at CPU x4, a search median below 1 s and a layout switch median below 0.6 s.
+5. Stop the preview and the browser afterwards. Run builds and the test under `flock /tmp/erp2-heavy.lock`.
 
-Before the memo work, a tick took 230 ms at x1. A profile of a search puts most of its time in `jsxDEV` (debug
-element creation, development build only) for the rows it mounts. The test asserts the x1 tick median below 100 ms, and
-`tests/client/permission-matrix-renders.test.tsx` counts row renders when the address changes (38 with an unstable `go`,
-at most 4 now). Keep these rules, or every row renders again:
+50 modules × 11 columns (422 cells), production build, from the action to the second frame after it, medians
+(max in brackets), 2026-11-24. Runs differ by about 20% with the box's load:
 
+| CPU | build  | tick         | search         | open a module | layout switch |
+| --- | ------ | ------------ | -------------- | ------------- | ------------- |
+| x1  | before | 50 (99) ms   | 146 (232) ms   | 76 (83) ms    | 170 (245) ms  |
+| x1  | after  | 34 (69) ms   | 110 (137) ms   | 67 (84) ms    | 92–119 ms     |
+| x4  | before | 155 (358) ms | 1312 (2960) ms | 195 (221) ms  | 618 (962) ms  |
+| x4  | after  | 150–228 ms   | 375–428 ms     | 224–240 ms    | 339–405 ms    |
+
+On the development build at x1 a tick takes about 70 ms; the test asserts it below 100 ms there.
+`tests/client/permission-matrix-renders.test.tsx` counts row renders when the address changes (38 with an unstable
+`go`, a handful now). Keep these rules:
+
+- **Rows are hidden, never unmounted, by a filter.** The grid renders every module of the catalog. The search, Đã cấp,
+  Rủi ro and a collapsed subsystem set `hidden` on rows (`filteredSections` keeps every section with its `visible`
+  modules). `ModuleRow` is a thin `<tr>` around the memoized `ModuleCells`, so hiding or showing a row renders the
+  `<tr>` alone. Row numbers (`data-cell`) follow the full list; the arrow keys skip hidden rows.
+- **The search filters at once**, not through `useDeferredValue`. With rows only hidden, the synchronous render is
+  cheap, and React's time slicing of a deferred render on a slow CPU took 1.1 s at x4 against 0.4 s at once.
+- **Both layouts stay mounted** where the switch exists (`role-permissions.tsx`, `pane`). One never shown is built in
+  the background in a hidden `Activity`. Once shown, the hidden one gets `content-visibility: hidden` in the same
+  absolute box, plus `inert` and `aria-hidden`, so the browser keeps its style and layout. `display: none` made every
+  switch recompute both for ~5000 elements. While hidden it skips updates (`KeepWhileHidden`) and catches up once
+  when shown. A phone never builds the grid.
+- `Grid` and `Overview` are memoized and their props stable (`noMatch` is a memo too), so a page render alone (the
+  address written, the role list reloaded) does not reach them.
+- Menus in rows and headers (`SectionMenu`, the column menu) use `LazyMenu`: a plain button until first used. Never
+  mount a Base UI Menu, Select, Tooltip or Popover root per row or column.
+- Safe address changes go through `SafeNavigationQueue` (`permissions/index.tsx`): one at a time, merged while one is
+  in flight. The navigation guard of `@nocobase/app-client` remembers a single approved navigation, and a second one
+  sent before the first was accepted asked "Bỏ các thay đổi?" over an unsaved draft. The performance test asserts the
+  question never shows while it searches and opens modules.
 - The page's `go` (`permissions/index.tsx`) reads `setParams` through a ref and never changes: react-router makes a new
   `setSearchParams` on each search change, and `go` → `safeGo` → `open` → `handlers` would change with it each time
   `q`, `m` or a filter is written.
-- `ModuleRow` is memoized. Every prop it gets must be stable across a tick: `handlers` is one memo, `firstOfGroup` and
+- `ModuleRow` and `ModuleCells` are memoized. Every prop they get must be stable across a tick: `handlers` is one memo, `firstOfGroup` and
   `groups` are memoized in `Grid`, and its access is `draft[key]`, so only the changed module's row gets a new object.
 - `GroupRow` (subsystem, Mọi chứng từ, Mọi danh mục) and `ColumnHeader` compare a draft-derived `signature` and the
   module lists by item (`sameList`), not `draft`. Anything new that a group row shows from the draft goes into
