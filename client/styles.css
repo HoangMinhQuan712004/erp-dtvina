@@ -4,6 +4,10 @@
 @import 'shadcn/tailwind.css';
 /* Inter: DESIGN.md's open-source substitute for SF Pro off Apple platforms (Latin and Vietnamese subsets load on demand). */
 @import '@fontsource-variable/inter';
+/* JetBrains Mono: the mono face with every Vietnamese glyph. Liberation Mono, which Linux browsers pick from the system
+   stack, has no precomposed Vietnamese letters ("ế", "ở"), so they fell back one by one to another face and read as
+   broken (Chi tiết thao tác's raw JSON, 2026-11-24). Its subsets load on demand like Inter's. */
+@import '@fontsource-variable/jetbrains-mono';
 @import './theme/themes/default.css';
 @import './theme/themes/compact.css';
 @source "./components/ui";

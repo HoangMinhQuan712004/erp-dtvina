@@ -85,6 +85,37 @@ test('a change and its audit row commit or roll back together, and no route edit
     source: 'system',
     result: 'success',
   });
+  // The detail names what the row points to (components.md rule 13): a person and a role by name, never more.
+  const person = await connection.query
+    .selectFrom('user')
+    .select(['id', 'name'])
+    .executeTakeFirstOrThrow();
+  const role = (
+    await app.container.resolve(authorizationToken).permissionSets.list()
+  )[0];
+  const named = await audit.recordStandalone({
+    category: 'admin',
+    action: 'permission.assign',
+    objectType: 'user',
+    objectId: String(person.id),
+    changes: {
+      details: {
+        role: role.key,
+        subject: { type: 'user', id: String(person.id) },
+      },
+    },
+  });
+  const read = (await (await admin.fetch(`/audit/events/${named}`)).json()) as {
+    meta: { refs: Record<string, Record<string, unknown>> };
+  };
+  expect(read.meta.refs.people).toEqual({
+    [String(person.id)]: person.name,
+  });
+  expect(Object.keys(read.meta.refs.roles)).toEqual([role.key]);
+  expect(read.meta.refs.units).toEqual({});
+  expect(
+    (await (await admin.fetch(`/audit/events/${id}`)).json()).meta.refs,
+  ).toEqual({ people: {}, units: {}, roles: {}, types: {} });
 });
 
 test('sign-ins, password changes and refusals are recorded without secrets', async ({

@@ -494,6 +494,21 @@ bg-popover shadow-md`) inset by the toolbar's margin (`mx-3 md:mx-5 mb-3`), so i
     (rules 5 and 10): the tab renders its own `TabBody` and, only while a field differs from the saved account, the
     floating `SaveBar` at the foot of the drawer ("Chưa lưu", "Ctrl+S để lưu", Huỷ, Lưu; Ctrl+S or ⌘S saves).
 
+13. **People do not read JSON.** Rejected in Chi tiết thao tác: its "Chi tiết" printed the row's raw JSON
+    (`"role": "member"`, `"subject": {"type": "user", "id": "3989…"}`, `"reason": "userDeleted"`), its Vietnamese
+    broken in the mono face. Anything a person reads is labelled lines in their language, like Thời gian and Thao tác:
+    a role by its title, a person or unit by name, never an id; a reason as a sentence ("Tài khoản bị xoá"); a change
+    as "trước → sau" per labelled field. A key without a label shows its own name made readable, never hidden. Raw
+    data and ids only tracing needs (API route, job id, the row an undo reverted) sit only behind the folded
+    "Thông tin kỹ thuật".
+    Done in `client/pages/settings/audit/detail-values.tsx` (`DetailsLines`, `ChangeLines`, `RowLines`,
+    `SnapshotLines`) with `detail-keys.ts` (`labelOf`: `audit.detail.keys.<key>` or `prettyKey`;
+    `TECHNICAL_DETAIL_KEYS`). `GET /api/audit/events/:id` answers `meta.refs` (`server/audit/refs.ts`): the names of
+    the people, units, roles and document types the row's `changes` points to, so a head's id reads as their name. The
+    mono face is `JetBrains Mono Variable` (`@fontsource-variable/jetbrains-mono`, Vietnamese subset) at the front of
+    `--font-mono` in every theme: Liberation Mono, which Linux browsers pick from the system stack, has no
+    precomposed Vietnamese letters. Another detail of stored data copies these components, never a `<pre>`.
+
 Each fix of 2026-11-24 records the component or prop it added under the rule it implements, so the next page reuses
 it instead of solving it again.
 

@@ -12,14 +12,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '#components/ui/collapsible';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '#components/ui/table';
 
 import { useSettingsData, useUserPermission } from '../hooks.js';
 import { SettingsError } from '../shared.js';
@@ -31,14 +23,16 @@ import {
   ObjectName,
   ResultLabel,
 } from './parts.js';
-import { useActorHref, useAuditLabels, useUnitTone } from './labels.js';
+import { labelOf, TECHNICAL_DETAIL_KEYS } from './detail-keys.js';
 import {
-  displayValue,
-  hiddenGroup,
-  type AuditEvent,
-  type AuditModule,
-  type FieldChange,
-} from './model.js';
+  ChangeLines,
+  DetailsLines,
+  RowLines,
+  SnapshotLines,
+  type AuditRefs,
+} from './detail-values.js';
+import { useActorHref, useAuditLabels, useUnitTone } from './labels.js';
+import { type AuditEvent, type AuditModule } from './model.js';
 
 function Row({
   label,
@@ -54,55 +48,6 @@ function Row({
       <dt className='text-muted-foreground'>{label}</dt>
       <dd className='min-w-0 break-words'>{children}</dd>
     </div>
-  );
-}
-
-function Value({ value }: { readonly value: unknown }): ReactElement {
-  const { t } = useAuditLabels();
-  const group = hiddenGroup(value);
-  if (group)
-    return (
-      <span className='text-muted-foreground italic'>
-        {t('audit.detail.hidden', { group })}
-      </span>
-    );
-  const text = displayValue(value);
-  return text ? (
-    <span className='break-words'>{text}</span>
-  ) : (
-    <span className='text-muted-foreground'>{t('audit.detail.empty')}</span>
-  );
-}
-
-function ChangeTable({
-  fields,
-}: {
-  readonly fields: Readonly<Record<string, FieldChange>>;
-}): ReactElement {
-  const { t } = useAuditLabels();
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t('audit.detail.field')}</TableHead>
-          <TableHead>{t('audit.detail.before')}</TableHead>
-          <TableHead>{t('audit.detail.after')}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {Object.entries(fields).map(([name, change]) => (
-          <TableRow key={name}>
-            <TableCell className='font-medium'>{name}</TableCell>
-            <TableCell>
-              <Value value={change.from} />
-            </TableCell>
-            <TableCell>
-              <Value value={change.to} />
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
   );
 }
 
@@ -198,7 +143,13 @@ function ActorDetail({ event }: { readonly event: AuditEvent }): ReactElement {
   );
 }
 
-function EventBody({ event }: { readonly event: AuditEvent }): ReactElement {
+function EventBody({
+  event,
+  refs,
+}: {
+  readonly event: AuditEvent;
+  readonly refs: AuditRefs;
+}): ReactElement {
   const labels = useAuditLabels();
   const { t } = labels;
   const location = useLocation();
@@ -210,6 +161,14 @@ function EventBody({ event }: { readonly event: AuditEvent }): ReactElement {
   const listPath = /\/audit\/events\/[^/]+\/?$/u.test(location.pathname)
     ? location.pathname.replace(/\/[^/]+\/?$/u, '')
     : '/settings/audit/events';
+  // People do not read JSON (components.md): `details` as labelled lines, what only tracing needs under the fold.
+  const detailEntries = Object.entries(changes?.details ?? {});
+  const readableDetails = detailEntries.filter(
+    ([key]) => !TECHNICAL_DETAIL_KEYS.has(key),
+  );
+  const technicalDetails = detailEntries.filter(([key]) =>
+    TECHNICAL_DETAIL_KEYS.has(key),
+  );
   const session = new URLSearchParams({ sessionId: event.sessionId ?? '' });
   const object = new URLSearchParams({
     objectType: event.objectType ?? '',
@@ -275,46 +234,35 @@ function EventBody({ event }: { readonly event: AuditEvent }): ReactElement {
       ) : null}
       {changes?.fields && Object.keys(changes.fields).length ? (
         <Section title={t('audit.detail.changes')}>
-          <ChangeTable fields={changes.fields} />
+          <ChangeLines fields={changes.fields} event={event} refs={refs} />
         </Section>
       ) : null}
       {Object.entries(changes?.rows ?? {}).map(([relation, change]) => (
-        <Section key={relation} title={t('audit.detail.rows', { relation })}>
-          <p className='text-sm text-muted-foreground'>
-            {t('audit.detail.rowCounts', {
-              added: change.added.length,
-              removed: change.removed.length,
-              changed: change.changed.length,
-            })}
-          </p>
-          {change.changed.map((item) =>
-            item.fields ? (
-              <div key={item.id} className='flex flex-col gap-1'>
-                <span className='text-xs text-muted-foreground'>
-                  {t('audit.detail.rowId', { id: item.id })}
-                </span>
-                <ChangeTable fields={item.fields} />
-              </div>
-            ) : null,
-          )}
+        <Section key={relation} title={labelOf(labels.known, relation)}>
+          <RowLines
+            relation={relation}
+            change={change}
+            event={event}
+            refs={refs}
+          />
         </Section>
       ))}
       {changes?.snapshot ? (
         <Section title={t('audit.detail.snapshot')}>
-          <dl className='divide-y divide-border'>
-            {Object.entries(changes.snapshot).map(([name, value]) => (
-              <Row key={name} label={name}>
-                <Value value={value} />
-              </Row>
-            ))}
-          </dl>
+          <SnapshotLines
+            snapshot={changes.snapshot}
+            event={event}
+            refs={refs}
+          />
         </Section>
       ) : null}
-      {changes?.details ? (
+      {readableDetails.length ? (
         <Section title={t('audit.detail.details')}>
-          <pre className='overflow-x-auto rounded-md bg-muted p-3 text-xs'>
-            {JSON.stringify(changes.details, null, 2)}
-          </pre>
+          <DetailsLines
+            details={Object.fromEntries(readableDetails)}
+            event={event}
+            refs={refs}
+          />
         </Section>
       ) : null}
 
@@ -362,7 +310,24 @@ function EventBody({ event }: { readonly event: AuditEvent }): ReactElement {
               ) : null}
             </Row>
             <Row label={t('audit.detail.importId')}>{event.importId}</Row>
+            {technicalDetails.map(([key, value]) => (
+              <Row key={key} label={labelOf(labels.known, key)}>
+                <span className='font-mono text-xs break-all'>
+                  {typeof value === 'string' ? value : JSON.stringify(value)}
+                </span>
+              </Row>
+            ))}
           </dl>
+          {changes ? (
+            <div className='flex flex-col gap-1 pt-3'>
+              <span className='text-sm text-muted-foreground'>
+                {t('audit.detail.raw')}
+              </span>
+              <pre className='max-h-80 overflow-auto rounded-md bg-muted p-3 font-mono text-xs'>
+                {JSON.stringify(changes, null, 2).normalize('NFC')}
+              </pre>
+            </div>
+          ) : null}
           <p className='pt-2 text-xs text-muted-foreground'>
             {t('audit.traceNote')}
           </p>
@@ -404,13 +369,14 @@ export function AuditEventView({
 }: {
   readonly eventId: string;
 }): ReactElement {
-  const request = useSettingsData<{ data: AuditEvent }>(
-    `audit/events/${encodeURIComponent(eventId)}`,
-  );
+  const request = useSettingsData<{
+    data: AuditEvent;
+    meta?: { refs?: AuditRefs };
+  }>(`audit/events/${encodeURIComponent(eventId)}`);
   return request.error ? (
     <SettingsError error={request.error} retry={request.reload} />
   ) : request.data ? (
-    <EventBody event={request.data.data} />
+    <EventBody event={request.data.data} refs={request.data.meta?.refs ?? {}} />
   ) : (
     <Loading />
   );

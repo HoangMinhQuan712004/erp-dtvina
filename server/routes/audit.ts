@@ -39,6 +39,7 @@ import { excelServiceToken, type ExcelActor } from '../excel/service.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { descendantsOf } from '../organization/tree.js';
 import { AUDIT_SETTINGS } from '../providers/audit.js';
+import { auditRefs } from '../audit/refs.js';
 import { normalizeSearch, searchWords } from '../documents/search.js';
 import { userDirectoryToken } from '../users/directory.js';
 
@@ -522,6 +523,8 @@ export const auditRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags: ['Audit'],
         summary: 'Read one audit event',
+        description:
+          "`meta.refs` names the people, units, roles and document types the row's `changes` points to by id or key (`people`, `units`, `roles`, `types`: id → name), so the detail reads in names. Requires `settings:audit.events` read.",
         operationId: 'getAuditEvent',
         responses: {
           '200': dataResponse(eventSchema),
@@ -545,7 +548,21 @@ export const auditRoutes: AppApiRouteContribution<Application> =
             domain: 'audit',
             message: 'The audit event was not found.',
           });
-        return context.json({ data: event });
+        const refs = await auditRefs(event.changes, {
+          people: () => app.container.resolve(userDirectoryToken).people(),
+          units: async () =>
+            app.container.has(organizationServiceToken)
+              ? (
+                  await app.container
+                    .resolve(organizationServiceToken)
+                    .snapshot()
+                ).units
+              : new Map(),
+          roles: () => authz.permissionSets.list(),
+          types: () =>
+            app.container.has(documentRegistryToken) ? registry().list() : [],
+        });
+        return context.json({ data: event, meta: { refs } });
       },
     );
 
