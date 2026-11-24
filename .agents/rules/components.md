@@ -278,6 +278,24 @@ an error. A change passes only when all of these hold at all three sizes:
 beside the title from 640px, never ellipsized); `StatStrip` is a two-column grid below 56rem of its own width (a
 container query) and one row above.
 
+## A record's change log is its own "Nhật ký" tab (owner rule, 2026-11-24)
+
+This applies to every detail screen of one thing whose changes are audited, both now and in every future module: a
+unit, a role, a user, a document, a catalog record, and anything added later.
+
+- The change log lives in one tab of its own, named "Nhật ký" (key `log`; never "Lịch sử", "Hoạt động" or
+  "Activity"). It holds the full history, filtered by time range, kind of change and actor, paged by cursor, with one
+  bulk operation drawn as one row (`TrailList` and `groupTrail`, see rule 2 of the review below).
+- No other tab carries the log. An Overview may show at most three of the latest changes, with a link that opens the
+  Nhật ký tab. It never shows a growing list, and never a link to the global audit page in place of the tab.
+- The tab follows the audit permission the record already has. A person who cannot read the record's audit does not
+  see the tab; hide it, never show it empty.
+- A new tab for an existing route needs its page-permission title (`client/pages/settings/page-permission-titles.ts`)
+  when the tab is addressable.
+- Existing screens moved onto this rule on 2026-11-24: Vai trò and the user profile renamed their "Lịch sử" tab, Tổ
+  chức added the tab to a unit, and the record page moved Hoạt động out from under every tab into its own tab (see
+  [record-page.md](record-page.md)).
+
 ## Owner's review of 2026-11-24: what must not ship again
 
 The owner rejected eight screens of Vai trò and Tổ chức as ugly (screenshots and fixes in

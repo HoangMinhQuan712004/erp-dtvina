@@ -75,6 +75,8 @@ Declare every page in `client/routes.ts` with `defineAppRoutes()` and keep its c
 
 Every route listed as a page permission needs a localized display name: use its existing navigation/breadcrumb title, or add its application route name to `client/pages/settings/page-permission-titles.ts` for an overlay or other page with no title metadata. Do not add breadcrumbs/menus just to label an overlay. Run `tests/client/page-permission-titles.test.ts`; it requires non-empty English/Chinese labels and rejects missing or stale mappings. Never rename route/permission ids or change `authz` to fix display text.
 
+Every detail screen of an audited thing (unit, role, user, document, catalog record, anything a future module adds) shows its change log in its own "Nhật ký" tab, never inside another tab; an Overview shows at most three latest changes linking to that tab. See [the Nhật ký tab rule](.agents/rules/components.md#a-records-change-log-is-its-own-nhật-ký-tab-owner-rule-2026-11-24).
+
 ### Components and styling
 
 Import with the package-local `#components/...` and `#extensions/...` specifiers; never add a Vite alias or TypeScript `paths` mapping for them. Use shadcn/ui: check `client/components/ui/` first and add a missing primitive with `yes n | pnpm exec shadcn add <name>` rather than writing your own. Style only with the semantic Tailwind tokens, never hard-coded colors, and keep visual consistency application-wide: change the design tokens in `client/theme/themes/*.css` rather than restyling one page. This template's components, primitives and styling details are in [.agents/rules/components.md](.agents/rules/components.md).
