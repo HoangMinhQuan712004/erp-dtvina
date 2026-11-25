@@ -101,7 +101,12 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       title: 'catalogs.lines.items',
       fields: {
         item: link('item', { required: true }),
-        price: field('price', { type: 'decimal', required: true, min: 0 }),
+        price: field('price', {
+          type: 'decimal',
+          required: true,
+          min: 0,
+          digits: [18, 2],
+        }),
       },
       unique: ['item'],
     },
@@ -117,7 +122,11 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     contactName: field('contactName', { type: 'string' }),
     phone: field('phone', { type: 'string', maxLength: 32 }),
     email: field('email', { type: 'string' }),
-    creditLimit: field('creditLimit', { type: 'decimal', min: 0 }),
+    creditLimit: field('creditLimit', {
+      type: 'decimal',
+      min: 0,
+      digits: [18, 2],
+    }),
     creditDays: field('creditDays', { type: 'integer', min: 0 }),
   }),
 ].map(defineDocumentType);

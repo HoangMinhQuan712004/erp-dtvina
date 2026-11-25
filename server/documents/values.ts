@@ -116,11 +116,28 @@ export function coerce(
       if (typeof raw !== 'number' || !Number.isSafeInteger(raw))
         return fail('expected a whole number');
       return atLeast(raw);
-    case 'decimal':
-      if (typeof raw === 'number' && Number.isFinite(raw)) return atLeast(raw);
-      if (typeof raw === 'string' && /^-?\d+(\.\d+)?$/u.test(raw))
-        return atLeast(raw);
-      return fail('expected a number');
+    case 'decimal': {
+      let text: string;
+      if (typeof raw === 'number' && Number.isFinite(raw)) {
+        // Past 2^53 a JSON number has already lost digits; such a value must come as a string.
+        if (Math.abs(raw) > Number.MAX_SAFE_INTEGER)
+          return fail('too large to send as a number; send it as text');
+        text = String(raw);
+      } else if (typeof raw === 'string' && /^-?\d+(\.\d+)?$/u.test(raw))
+        text = raw;
+      else return fail('expected a number');
+      if (definition.digits) {
+        const [precision, scale] = definition.digits;
+        // A tiny or huge number prints as 1e-7 or 1e+21: neither fits the column's digits.
+        if (/e/iu.test(text)) return fail('outside the digits of the column');
+        const [whole = '', fraction = ''] = text.replace('-', '').split('.');
+        if (fraction.length > scale)
+          return fail(`at most ${scale} digits after the point`);
+        if (whole.replace(/^0+(?=\d)/u, '').length > precision - scale)
+          return fail(`at most ${precision - scale} digits before the point`);
+      }
+      return atLeast(raw);
+    }
     case 'catalog':
       // Whether the record exists and is in use is checked in the write's transaction (service.ts).
       if (typeof raw !== 'string') return fail('expected the id of a record');

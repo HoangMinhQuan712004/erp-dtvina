@@ -143,6 +143,11 @@ export interface DocumentFieldDefinition {
   /** Only for `integer` and `decimal` fields: the smallest value taken. */
   readonly min?: number;
   /**
+   * Only for `decimal` fields: the column's `[precision, scale]` as the migration declares it, e.g. `[18, 2]`. A value
+   * with more digits than the column holds is refused instead of being rounded or cut by the database.
+   */
+  readonly digits?: readonly [number, number];
+  /**
    * The search box finds records by it (table.md, "Tìm trong danh sách"): a string or text field outside every
    * information group, since whether a record is found would tell what a hidden group holds. The number and reference
    * (documents) or code (catalogs) are always searched.
@@ -396,6 +401,15 @@ export function defineDocumentType(
         !Number.isFinite(field.min))
     )
       fail(`${where}${name}: only a number field has a min`);
+    if (
+      field.digits !== undefined &&
+      (field.type !== 'decimal' ||
+        !Number.isInteger(field.digits[0]) ||
+        !Number.isInteger(field.digits[1]) ||
+        field.digits[1] < 0 ||
+        field.digits[1] >= field.digits[0])
+    )
+      fail(`${where}${name}: digits are [precision, scale] of a decimal field`);
   };
   for (const [name, field] of Object.entries(definition.fields)) {
     checkField('field ', name, field);

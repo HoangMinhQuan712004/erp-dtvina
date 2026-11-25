@@ -83,7 +83,7 @@ The real catalogs are in `server/catalogs/types.ts`.
   (400 `REF_NOT_FOUND` / `REF_INACTIVE`); one the record already holds, in the header or on any line, may stay turned
   off. The service locks the named rows in the write transaction; never write such a column around it.
 - `type: 'choice', options: [{ value, title }]` (title is a translation key), optional `default` applied on create.
-  `min` limits `integer` and `decimal`. A required field cannot be emptied on update.
+  `min` limits `integer` and `decimal`; `digits: [precision, scale]` on a `decimal` repeats its migration column and refuses a value the column would round or cut (a JSON number past 2^53 must come as text). A required field cannot be emptied on update.
 - Both filter with `eq`, `ne`, `in`, `notIn`, `empty`, `notEmpty`; never `contains`.
 - The migration indexes **every catalog column, filterable or not** (deletion looks it up), led by it on a line table,
   and declares for each header one `belongsTo('<field>Record', <collection>, { foreignKey: '<field>', targetKey: 'id',

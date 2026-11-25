@@ -430,6 +430,18 @@ test('a customer keeps its numbers at zero or more', async ({
     'INVALID_VALUE',
     'customerType',
   );
+  for (const creditLimit of [1.234, '12345678901234567', 2 ** 54, 1e-7])
+    refused(
+      await post(admin, 'customer', { ...values, creditLimit }),
+      'INVALID_VALUE',
+      'creditLimit',
+    );
+  expect(
+    await post(admin, 'customer', {
+      ...values,
+      creditLimit: '9999999999999999.99',
+    }),
+  ).toMatchObject({ status: 201 });
   // Left out, the type is a company.
   expect(await post(admin, 'customer', { name: 'y' })).toMatchObject({
     status: 201,
