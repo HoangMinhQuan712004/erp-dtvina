@@ -63,6 +63,8 @@ import { ColumnSettingsDialog } from './column-settings-dialog.js';
 import {
   clampWidth,
   columnsLeftOut,
+  fitColumns,
+  RESERVED_CELLS_WIDTH,
   DEFAULT_FIT_WIDTH,
   resolveColumns,
   selectionRange,
@@ -336,6 +338,8 @@ declare module '@tanstack/react-table' {
     readonly fitWidth?: number;
     /** The narrowest the column is squeezed to when the table must fit its place. */
     readonly minWidth?: number;
+    /** Long text wraps (the host clamps its lines) instead of being cut to one line when the column is squeezed. */
+    readonly wrap?: boolean;
   }
 }
 const metaOf = (
@@ -556,7 +560,12 @@ export function DataTable<TData, TValue = unknown>({
   const fitInfo = useMemo(() => {
     const info = new Map<
       string,
-      { autoHide?: number; fitWidth?: number; minWidth?: number }
+      {
+        autoHide?: number;
+        fitWidth?: number;
+        minWidth?: number;
+        wrap?: boolean;
+      }
     >();
     for (const column of withSelection.flatMap((item) =>
       'columns' in item && item.columns ? item.columns : [item],
@@ -567,6 +576,7 @@ export function DataTable<TData, TValue = unknown>({
           autoHide: column.meta.autoHide,
           fitWidth: column.meta.fitWidth,
           minWidth: column.meta.minWidth,
+          wrap: column.meta.wrap,
         });
     }
     return info;
@@ -1013,7 +1023,10 @@ export function DataTable<TData, TValue = unknown>({
             left: pinnedStyle(id)?.left,
             first: id === firstDataColumn || undefined,
             truncate:
-              (width !== undefined && declared.includes(id)) || undefined,
+              (width !== undefined &&
+                declared.includes(id) &&
+                !fitInfo.get(id)?.wrap) ||
+              undefined,
           },
         ];
       }),
@@ -1722,45 +1735,6 @@ function cycleSort<TData>(column: Column<TData, unknown>): void {
   if (current === false) column.toggleSorting(false);
   else if (current === 'asc') column.toggleSorting(true);
   else column.clearSorting();
-}
-
-/** The narrowest a column without a saved width is capped to when the table must fit its place. */
-const MIN_FLEX_WIDTH = 96;
-/** Room kept, when deciding which columns fit, for the checkbox, actions and gear cells. */
-const RESERVED_CELLS_WIDTH = 100;
-
-/**
- * Caps the widest `flexible` columns at one shared width so that every measured column fits `place`, never below
- * `MIN_FLEX_WIDTH`; returns only the columns it changed. A table that cannot fit even then keeps the floor and
- * scrolls sideways.
- */
-function fitColumns(
-  measured: Readonly<Record<string, number>>,
-  flexible: readonly string[],
-  place: number,
-  floors: Readonly<Record<string, number>> = {},
-): Record<string, number> {
-  const total = Object.values(measured).reduce((sum, width) => sum + width, 0);
-  if (place <= 0 || total <= place || flexible.length === 0) return {};
-  const fixed = total - flexible.reduce((sum, id) => sum + measured[id], 0);
-  const room = place - fixed;
-  // Lower the cap from the widest flexible column down until the flexible columns fit the room left.
-  const sorted = flexible.map((id) => measured[id]).sort((a, b) => b - a);
-  let cap = MIN_FLEX_WIDTH;
-  for (let i = 0; i < sorted.length; i += 1) {
-    const narrower = sorted.slice(i + 1).reduce((sum, width) => sum + width, 0);
-    const candidate = (room - narrower) / (i + 1);
-    if (candidate >= (sorted[i + 1] ?? 0)) {
-      cap = Math.max(MIN_FLEX_WIDTH, Math.floor(candidate));
-      break;
-    }
-  }
-  const fitted: Record<string, number> = {};
-  for (const id of flexible) {
-    const floor = Math.max(MIN_FLEX_WIDTH, floors[id] ?? 0, cap);
-    if (measured[id] > floor) fitted[id] = floor;
-  }
-  return fitted;
 }
 
 function widthStyle(width: number | undefined): CSSProperties | undefined {

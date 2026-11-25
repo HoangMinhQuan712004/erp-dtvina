@@ -14,14 +14,19 @@ export function CellStack({
   primary,
   secondary,
   className,
+  wrap,
 }: {
   readonly primary: ReactNode;
   readonly secondary?: ReactNode;
   readonly className?: string;
+  /** The first line may take two lines before it is cut. */
+  readonly wrap?: boolean;
 }): ReactElement {
   return (
     <span className={cn('flex min-w-0 flex-col', className)}>
-      <span className='truncate'>{primary}</span>
+      <span className={wrap ? 'line-clamp-2 break-words' : 'truncate'}>
+        {primary}
+      </span>
       {secondary ? (
         <span className='truncate text-xs text-muted-foreground'>
           {secondary}

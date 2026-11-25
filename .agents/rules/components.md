@@ -806,3 +806,19 @@ before a change to it is called done.
    (Tạm khoá giao dịch, Phải là số nguyên, Thêm tiếp) all use it. States to open: each of those switches on a touch
    screen (390 and 768 with touch): tap the text, tap beside the switch, tap just above and below it; measure the
    row (at least 44px).
+
+### Second round, same day: width estimates and the name column
+
+4. **Do not hide columns that fit.** The first rule dropped Đơn vị tính, Loại and Hạn mức at 1440 with the sidebar open
+   (a 1094px place) although they fit before. Cause: a flat 140px estimate per column and 100px reserved. `fitWidth`
+   is the column's real width by kind (list-page `fitOf`: code 96, status chip 112, amount 110, phone 120, catalog
+   chip 120, choice 100, owner 160, "Cập nhật" 130), and 80px is reserved for the checkbox, actions and gear. A
+   test (`tests/client/table-fit-and-touch-switch.test.tsx`) holds Mặt hàng and Khách hàng at 1094px with every
+   column but "Cập nhật". When a column changes, change its `fitWidth` too. States to open: 1440 sidebar open and
+   collapsed; only "Cập nhật" is missing, nothing else, no horizontal scroll.
+5. **The name column is squeezed last and may wrap.** At 768 (a 647px place) Khách hàng cut the name
+   ("Nguyễn Văn B...") and "Người phụ trách". `fitColumns` now fills up water-level style: a column with a higher
+   `minWidth` (the name, 150; the owner, 140) keeps it while the others shrink to theirs; `meta.wrap` lets the name
+   and the owner's name take two lines (`line-clamp-2`) instead of one cut line. States to open: Khách hàng at 768
+   with a long company name and a long contact name; both read in two lines, the headers are not cut, no
+   horizontal scroll.

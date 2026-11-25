@@ -10,6 +10,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { cn } from 'cn';
 import { Link, useSearchParams } from 'react-router';
 
 import {
@@ -63,6 +64,7 @@ import { catalogModule, type CatalogPlace } from './modules.js';
 
 /** The width rules of a column (`ColumnMeta`): what it needs, its floor, and its place in the order columns leave. */
 interface FitMeta {
+  readonly wrap?: boolean;
   readonly autoHide?: number;
   readonly fitWidth?: number;
   readonly minWidth?: number;
@@ -332,13 +334,33 @@ function CatalogList({
         const under = sub ? textOf(record[sub]) : '';
         return under ? (
           <span className='flex max-w-96 min-w-0' title={under}>
-            <CellStack primary={value} secondary={under} />
+            <CellStack
+              primary={value}
+              secondary={under}
+              wrap={name === 'name'}
+            />
           </span>
         ) : (
-          <span className='block max-w-96 truncate' title={value}>
+          <span
+            className={cn(
+              'block max-w-96',
+              name === 'name' ? 'line-clamp-2 break-words' : 'truncate',
+            )}
+            title={value}
+          >
             {value}
           </span>
         );
+      };
+      // What a column needs, by what it holds: an amount, a phone number, a choice, a catalog chip, other text.
+      const fitOf = (name: string): FitMeta => {
+        const field = byName.get(name);
+        if (config.money?.includes(name) || config.days?.includes(name))
+          return { fitWidth: 110, minWidth: 96 };
+        if (name === 'phone') return { fitWidth: 120, minWidth: 104 };
+        if (field?.type === 'catalog') return { fitWidth: 120, minWidth: 96 };
+        if (field?.type === 'choice') return { fitWidth: 100, minWidth: 96 };
+        return { fitWidth: 110, minWidth: 96 };
       };
       const column = (
         name: string,
@@ -372,7 +394,7 @@ function CatalogList({
           accessorFn: (record) => record.code,
           header: codeLabel,
           enableHiding: false,
-          meta: { label: codeLabel, fitWidth: 110, minWidth: 96 },
+          meta: { label: codeLabel, fitWidth: 96, minWidth: 96 },
           cell: ({ row }) => (
             <span className='flex items-center gap-2 whitespace-nowrap'>
               <RecordLink
@@ -392,20 +414,25 @@ function CatalogList({
           column(item.field, false, {
             // The type's own columns after the name: the kept one stays, the others leave last-first.
             ...(item.field === 'name'
-              ? { fitWidth: 200, minWidth: 120 }
-              : item.keep
-                ? { fitWidth: 130, minWidth: 96 }
-                : { autoHide: index, fitWidth: 140 }),
+              ? { fitWidth: 200, minWidth: 150, wrap: true }
+              : {
+                  ...(item.keep ? {} : { autoHide: index }),
+                  ...fitOf(item.field),
+                }),
           }),
         ),
         {
-          ...column('active', false, { fitWidth: 120, minWidth: 112 }),
+          ...column('active', false, { fitWidth: 112, minWidth: 112 }),
           meta: { label: t('catalogs.common.status') },
           header: t('catalogs.common.status'),
           cell: ({ row }) => <StateChip record={row.original} />,
         },
         {
-          ...column('ownerId', false, { fitWidth: 170, minWidth: 120 }),
+          ...column('ownerId', false, {
+            fitWidth: 160,
+            minWidth: 140,
+            wrap: true,
+          }),
           cell: ({ row }) => {
             const owner = textOf(row.original.ownerId);
             const name = owner ? users?.[owner] : undefined;
@@ -415,7 +442,7 @@ function CatalogList({
                 title={name}
               >
                 <PersonAvatar id={owner} name={name} size={24} decorative />
-                <span className='min-w-0 truncate'>{name}</span>
+                <span className='line-clamp-2 min-w-0 break-words'>{name}</span>
               </span>
             ) : null;
           },
@@ -445,7 +472,7 @@ function CatalogList({
           accessorFn: (record) => record.updatedAt,
           header: updatedLabel,
           // Leaves first when the table is narrow: it is the least needed of the shown columns.
-          meta: { label: updatedLabel, autoHide: 1000, fitWidth: 150 },
+          meta: { label: updatedLabel, autoHide: 1000, fitWidth: 130 },
           cell: ({ row }) => (
             <Updated
               record={row.original}

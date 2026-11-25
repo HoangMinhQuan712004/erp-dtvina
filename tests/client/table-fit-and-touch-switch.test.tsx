@@ -5,7 +5,10 @@ import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { columnsLeftOut } from '../../client/components/data-table/column-settings.js';
+import {
+  columnsLeftOut,
+  fitColumns,
+} from '../../client/components/data-table/column-settings.js';
 import { DataTable } from '../../client/components/data-table/index.js';
 import { clearTableSettingsCache } from '../../client/hooks/use-table-settings.js';
 import { TouchSwitch } from '../../client/components/touch-switch.js';
@@ -33,6 +36,78 @@ const columns = [
   { id: 'ownerId', width: 170 },
   { id: 'updatedAt', width: 150, autoHide: 1000 },
 ];
+
+// The widths `client/pages/catalogs/list-page.tsx` declares, by kind of column (second review, 2026-11-25: at 1094px
+// Mặt hàng lost Đơn vị tính and Loại, Khách hàng lost Hạn mức).
+const W = {
+  code: 96,
+  name: 200,
+  chip: 120,
+  choice: 100,
+  uom: 110,
+  money: 110,
+  phone: 120,
+  status: 112,
+  owner: 160,
+  updated: 130,
+};
+const itemColumns = [
+  { id: 'code', width: W.code },
+  { id: 'name', width: W.name },
+  { id: 'itemGroup', width: W.chip, autoHide: 1 },
+  { id: 'uom', width: W.uom, autoHide: 2 },
+  { id: 'itemType', width: W.choice, autoHide: 3 },
+  { id: 'standardPrice', width: W.money },
+  { id: 'active', width: W.status },
+  { id: 'ownerId', width: W.owner },
+  { id: 'updatedAt', width: W.updated, autoHide: 1000 },
+];
+const customerColumns = [
+  { id: 'code', width: W.code },
+  { id: 'name', width: W.name },
+  { id: 'customerGroup', width: W.chip, autoHide: 1 },
+  { id: 'phone', width: W.phone },
+  { id: 'creditLimit', width: W.money, autoHide: 3 },
+  { id: 'active', width: W.status },
+  { id: 'ownerId', width: W.owner },
+  { id: 'updatedAt', width: W.updated, autoHide: 1000 },
+];
+
+describe('catalog columns at 1094px (1440 with the sidebar open)', () => {
+  it('keeps every column of Mặt hàng and Khách hàng but "Cập nhật"', () => {
+    expect([...columnsLeftOut(itemColumns, 1094, 80)]).toEqual(['updatedAt']);
+    expect([...columnsLeftOut(customerColumns, 1094, 80)]).toEqual([
+      'updatedAt',
+    ]);
+  });
+});
+
+describe('fitColumns', () => {
+  it('squeezes the other columns before the name, and never below a floor', () => {
+    const measured = {
+      code: 96,
+      name: 300,
+      phone: 130,
+      active: 112,
+      ownerId: 190,
+    };
+    const fitted = fitColumns(measured, Object.keys(measured), 620, {
+      code: 96,
+      name: 150,
+      phone: 104,
+      active: 112,
+      ownerId: 140,
+    });
+    const widths = { ...measured, ...fitted };
+    expect(widths.name).toBeGreaterThanOrEqual(150);
+    expect(widths.phone).toBeGreaterThanOrEqual(104);
+    expect(widths.ownerId).toBeGreaterThanOrEqual(140);
+    expect(widths.active).toBeGreaterThanOrEqual(112);
+    expect(
+      Object.values(widths).reduce((a, b) => a + b, 0),
+    ).toBeLessThanOrEqual(620);
+  });
+});
 
 describe('columnsLeftOut', () => {
   it('keeps every column when the place is wide enough', () => {
