@@ -4,7 +4,7 @@ import {
   DOCUMENT_STATUSES,
   type DocumentStatus,
 } from '#components/document-status';
-import type { DocumentRecord } from '#components/document-list';
+import type { CatalogRefs, DocumentRecord } from '#components/document-list';
 import type { Tone } from '#components/tone';
 
 /**
@@ -140,6 +140,8 @@ export interface RecordPageBundle {
   readonly refs?: {
     readonly users?: Readonly<Record<string, string>>;
     readonly units?: Readonly<Record<string, string>>;
+    /** The catalog records the record and its lines name. */
+    readonly catalogs?: CatalogRefs;
   };
   readonly type: {
     readonly key: string;
@@ -231,10 +233,13 @@ export function isStatus(value: unknown): value is DocumentStatus {
   return DOCUMENT_STATUSES.includes(value as DocumentStatus);
 }
 
-/** Whether the person may change the record now: their permission and, for a document, its status. */
+/**
+ * Whether the person may change the record now: their permission and, for a document, its status; a catalog record
+ * taken out of use reads only (the server refuses its edit: `NOT_EDITABLE`).
+ */
 export function isEditable(bundle: RecordPageBundle): boolean {
   if (!bundle.permissions.update) return false;
-  if (bundle.type.kind === 'catalog') return true;
+  if (bundle.type.kind === 'catalog') return bundle.record.active !== false;
   const status = bundle.record.status;
   return isStatus(status) && EDITABLE_STATUSES.includes(status);
 }

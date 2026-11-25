@@ -1,0 +1,114 @@
+import {
+  defineAppRoutes,
+  type AppClientRouteContribution,
+  type AppClientRouteDefinition,
+} from '@nocobase/app-client/plugins';
+import { createElement, type ComponentType, type ReactElement } from 'react';
+
+import { withTone } from '#lib/module-tone';
+
+import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
+import {
+  CATALOG_MODULES,
+  type CatalogModule,
+  type CatalogPlace,
+} from './modules.js';
+
+type Loader = () => Promise<{ default: () => ReactElement }>;
+
+/**
+ * One loader per route: the shared page bound to its place (a catalog, a module) is made once, so a re-render never
+ * remounts it.
+ */
+function bound<P extends object>(
+  load: () => Promise<ComponentType<P>>,
+  props: P,
+): Loader {
+  let loaded: ReturnType<Loader> | undefined;
+  return () =>
+    (loaded ??= load().then((Page) => ({
+      default: function CatalogRoutePage() {
+        return createElement(Page as ComponentType<object>, props);
+      },
+    })));
+}
+
+/**
+ * A catalog under one module: the list page with its own page grant, and the add form and the record's drawer as its
+ * children, which inherit that grant.
+ */
+export function catalogRoutes(
+  place: CatalogPlace,
+  config: CatalogConfig,
+): AppClientRouteDefinition {
+  const title = `catalogs.${config.key}.title`;
+  return {
+    name: place.name,
+    path: place.path,
+    auth: 'required',
+    authz: { resource: { type: 'page', id: place.pageId }, action: 'access' },
+    navigation: { title, icon: config.icon },
+    breadcrumb: { title },
+    componentLoader: bound(
+      () => import('./list-page.js').then((page) => page.CatalogListPage),
+      { place },
+    ),
+    children: [
+      {
+        name: `${place.name}New`,
+        path: 'new',
+        presentation: {
+          kind: config.createAs,
+          title: `catalogs.${config.key}.newTitle`,
+        },
+        componentLoader: bound(
+          () => import('./create.js').then((page) => page.CatalogCreatePage),
+          { place },
+        ),
+      },
+      {
+        name: `${place.name}Record`,
+        path: ':id',
+        presentation: { kind: 'drawer', title },
+        componentLoader: bound(
+          () =>
+            import('./record-drawer.js').then((page) => page.CatalogRecordPage),
+          { place },
+        ),
+      },
+    ],
+  };
+}
+
+/** A module: its home page, and its catalogs grouped under headings that need no grant of their own. */
+function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
+  const title = `catalogs.modules.${module.key}.title`;
+  return {
+    name: module.key,
+    path: `/${module.key}`,
+    auth: 'required',
+    // The home shows only what the viewer's roles read, and a child page renders after this one passes (page.md).
+    authz: 'skip',
+    navigation: withTone({ title, icon: module.icon, tone: module.tone }),
+    breadcrumb: { title },
+    componentLoader: bound(
+      () => import('./home.js').then((page) => page.CatalogModulePage),
+      { module: module.key },
+    ),
+    children: module.groups.flatMap((group) => {
+      const children = group.places.flatMap((place) => {
+        const config = CATALOG_CONFIGS[place.key];
+        return config ? [catalogRoutes(place, config)] : [];
+      });
+      return children.length
+        ? [{ name: group.name, navigation: { title: group.title }, children }]
+        : [];
+    }),
+  };
+}
+
+const catalogModuleRoutes: AppClientRouteContribution = defineAppRoutes(
+  CATALOG_MODULES.map(moduleRoute),
+);
+
+export default catalogModuleRoutes;

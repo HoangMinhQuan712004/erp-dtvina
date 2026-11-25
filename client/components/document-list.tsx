@@ -19,7 +19,10 @@ import {
   toServerConditions,
   useChoiceLabel,
   type DataTableFilterField,
+  type DataTableProps,
+  type FilterCondition,
   type FilterOptionSource,
+  type ServerCondition,
 } from '#components/data-table';
 import { useRegisterListSearch } from '#components/command-palette';
 import { ExcelExportMenu } from '#components/excel/export-menu';
@@ -51,8 +54,17 @@ import {
 /** A field as `GET /api/documents/:type` describes it. */
 export interface DescribedField {
   readonly name: string;
+  /** A catalog link and a fixed choice are described by their own types, with `catalog` or `options`. */
   readonly type:
-    'string' | 'text' | 'integer' | 'decimal' | 'boolean' | 'date' | 'datetime';
+    | 'string'
+    | 'text'
+    | 'integer'
+    | 'decimal'
+    | 'boolean'
+    | 'date'
+    | 'datetime'
+    | 'catalog'
+    | 'choice';
   /** A translation key. */
   readonly title: string;
   readonly common: boolean;
@@ -60,6 +72,17 @@ export interface DescribedField {
   readonly searchable: boolean;
   readonly ref?: 'user' | 'unit';
   readonly group?: string;
+  readonly required?: boolean;
+  readonly maxLength?: number;
+  readonly min?: number;
+  /** The catalog a link field points to, such as `itemGroup`. */
+  readonly catalog?: string;
+  /** The choices of a choice field; `title` is a translation key. */
+  readonly options?: readonly {
+    readonly value: string;
+    readonly title: string;
+  }[];
+  readonly default?: string;
 }
 
 /** What `GET /api/documents/:type` answers: the type as a list page sees it, for the caller. */
@@ -74,6 +97,8 @@ export interface DocumentTypeDescription {
     readonly key: string;
     readonly title: string;
     readonly fields: readonly DescribedField[];
+    /** The line fields no two lines may share. */
+    readonly unique?: readonly string[];
   }[];
 }
 
@@ -92,7 +117,69 @@ interface RecordsPage {
   readonly refs?: {
     readonly users: Readonly<Record<string, string>>;
     readonly units: Readonly<Record<string, string>>;
+    readonly catalogs?: CatalogRefs;
   };
+}
+
+/** The records a page's catalog links point to, by catalog and then id. */
+export type CatalogRefs = Readonly<
+  Record<
+    string,
+    Readonly<
+      Record<
+        string,
+        {
+          readonly code: string;
+          readonly name: string;
+          readonly active: boolean;
+        }
+      >
+    >
+  >
+>;
+
+/** What a list's own view reads of the page, to build its columns and bodies. */
+export interface DocumentListContext {
+  readonly description: DocumentTypeDescription;
+  readonly refs: RecordsPage['refs'];
+  /** The list's query string, to keep on a link into a record. */
+  readonly search: string;
+  /** The text searched for and the applied conditions. */
+  readonly q: string;
+  readonly conditions: readonly FilterCondition[];
+  /** Clears the search and every condition. */
+  readonly clear: () => void;
+  readonly setConditions: (conditions: readonly FilterCondition[]) => void;
+}
+
+/**
+ * A kind of list that draws the generic one its own way (the catalogs, docs/design/catalogs.md): its heading, cells,
+ * filter fields, phone card and empty bodies. The query, URL state, paging, export and row opening stay here.
+ */
+export interface DocumentListView {
+  /** Where column settings are kept; by default `documents.<key>`. */
+  readonly tableId: string;
+  readonly header: ReactNode;
+  readonly searchPlaceholder: string;
+  readonly columns: (
+    context: DocumentListContext,
+  ) => ColumnDef<DocumentRecord>[];
+  readonly filterFields: (
+    description: DocumentTypeDescription,
+    fields: readonly DataTableFilterField[],
+  ) => DataTableFilterField[];
+  /** The conditions sent, from the applied ones, such as a default one the URL does not hold. */
+  readonly serverConditions: (
+    conditions: ServerCondition[],
+  ) => ServerCondition[];
+  /** Cards are memoised by what this returns: it must change only when what a card reads does. */
+  readonly renderCard: (
+    context: DocumentListContext,
+  ) => NonNullable<DataTableProps<DocumentRecord>['renderCard']>;
+  /** Hands the page's names to whatever else shows them, such as the filter's chosen values. */
+  readonly onRefs?: (refs: NonNullable<DocumentListContext['refs']>) => void;
+  readonly emptyState: (context: DocumentListContext) => ReactNode;
+  readonly noResultsState: (context: DocumentListContext) => ReactNode;
 }
 
 /** Where a list looks up the people and the units its filters offer. */
@@ -113,6 +200,7 @@ export interface DocumentListPageProps {
   readonly sources?: { user?: FilterOptionSource; unit?: FilterOptionSource };
   /** Page actions beside the title, such as "New". */
   readonly actions?: ReactNode;
+  readonly view?: DocumentListView;
 }
 
 const PAGE_SIZES = [20, 50, 100] as const;
@@ -147,6 +235,7 @@ export function DocumentListPage({
   recordHref,
   sources: givenSources,
   actions,
+  view,
 }: DocumentListPageProps): ReactElement {
   const { t, i18n } = useTranslation();
   const describe = useListData<{ data: DocumentTypeDescription }>(
@@ -174,6 +263,7 @@ export function DocumentListPage({
       })),
     [description, t],
   );
+  const viewFields = view?.filterFields;
   const filterFields = useMemo<DataTableFilterField[]>(() => {
     if (!description) return [];
     const toField = (
@@ -183,7 +273,11 @@ export function DocumentListPage({
     ): DataTableFilterField => ({
       name,
       label: t(field.title),
-      kind: field.type,
+      // A link or a choice filters as text unless the list's view gives it its choices.
+      kind:
+        field.type === 'catalog' || field.type === 'choice'
+          ? 'string'
+          : field.type,
       group,
       ...(name === 'status'
         ? {
@@ -203,7 +297,7 @@ export function DocumentListPage({
         ? { source: sources.unit, hierarchy: true }
         : {}),
     });
-    return [
+    const built = [
       ...description.fields
         .filter((field) => field.filterable)
         .map((field) => toField(field, field.name)),
@@ -215,7 +309,8 @@ export function DocumentListPage({
           ),
       ),
     ];
-  }, [description, sources, statusOptions, t]);
+    return viewFields ? viewFields(description, built) : built;
+  }, [description, sources, statusOptions, t, viewFields]);
 
   const filter = useTableFilterUrlState({
     fields: description ? filterFields : undefined,
@@ -258,7 +353,8 @@ export function DocumentListPage({
     defaultSorting: [],
   });
   const { pageIndex, pageSize } = urlTable.paginationState;
-  const server = toServerConditions(filter.conditions, filterFields);
+  const converted = toServerConditions(filter.conditions, filterFields);
+  const server = view ? view.serverConditions(converted) : converted;
   const listQuery = {
     filter: server.length ? JSON.stringify(server) : undefined,
     q: filter.q,
@@ -283,6 +379,8 @@ export function DocumentListPage({
   const records = useListData<{ data: RecordsPage }>(requestPath, {
     keepPreviousData: true,
     active: description !== undefined,
+    // A confirmed write anywhere to a record of this type reads the page again.
+    scopes: [`documents/${type}`],
   });
   const current = records.path === requestPath;
   const page = records.data?.data;
@@ -326,6 +424,7 @@ export function DocumentListPage({
   });
 
   const refs = page?.refs;
+  const onRefs = view?.onRefs;
   // The names the page came with: the cells show them, and a chosen person or unit keeps its name in the filter.
   useEffect(() => {
     if (!refs) return;
@@ -333,7 +432,8 @@ export function DocumentListPage({
       Object.entries(names).map(([value, label]) => ({ value, label }));
     rememberChoices(sources.user, entries(refs.users));
     rememberChoices(sources.unit, entries(refs.units));
-  }, [refs, sources]);
+    onRefs?.(refs);
+  }, [refs, sources, onRefs]);
 
   const lookups = useMemo(
     () => ({
@@ -374,7 +474,23 @@ export function DocumentListPage({
     [language],
   );
 
-  const columns = useMemo<ColumnDef<DocumentRecord>[]>(() => {
+  const { conditions, q, clear, setConditions } = filter;
+  const context = useMemo<DocumentListContext | undefined>(
+    () =>
+      description
+        ? {
+            description,
+            refs,
+            search: listSearch,
+            q,
+            conditions,
+            clear,
+            setConditions,
+          }
+        : undefined,
+    [description, refs, listSearch, q, conditions, clear, setConditions],
+  );
+  const genericColumns = useMemo<ColumnDef<DocumentRecord>[]>(() => {
     const show = (field: DescribedField, record: DocumentRecord): ReactNode => {
       const value = record[field.name];
       if (value === null || value === undefined || value === '') return null;
@@ -444,6 +560,29 @@ export function DocumentListPage({
         ),
     }));
   }, [shown, t, recordHref, userLabel, unitLabel, refs, formats, listSearch]);
+  const viewColumns = view?.columns;
+  const ownColumns = useMemo(
+    () => (viewColumns && context ? viewColumns(context) : undefined),
+    [viewColumns, context],
+  );
+  const columns = ownColumns ?? genericColumns;
+  // A card reads the page's names and the list's query, not its filters: those alone keep the cards.
+  const viewCard = view?.renderCard;
+  const ownCard = useMemo(
+    () =>
+      viewCard && description
+        ? viewCard({
+            description,
+            refs,
+            search: listSearch,
+            q: '',
+            conditions: [],
+            clear,
+            setConditions,
+          })
+        : undefined,
+    [viewCard, description, refs, listSearch, clear, setConditions],
+  );
 
   const listState = resolveListState(
     {
@@ -524,7 +663,13 @@ export function DocumentListPage({
 
   return (
     <PageContainer>
-      {description ? <PageHeader title={title} actions={actions} /> : null}
+      {description ? (
+        view ? (
+          view.header
+        ) : (
+          <PageHeader title={title} actions={actions} />
+        )
+      ) : null}
       {!description && !describe.error ? (
         <Loading label={t('listFeedback.loading')} className='min-h-24' />
       ) : null}
@@ -575,7 +720,7 @@ export function DocumentListPage({
                   }
                 : undefined
             }
-            tableId={`documents.${description.key}`}
+            tableId={view?.tableId ?? `documents.${description.key}`}
             columns={columns}
             data={current || rows.length ? rows : []}
             getRowId={(record) => record.id}
@@ -607,9 +752,12 @@ export function DocumentListPage({
                   value={filter.q}
                   onSearch={filter.setSearch}
                   label={t('documents.list.search', { title })}
-                  placeholder={t('documents.list.searchBy', {
-                    fields: searchable.join(', '),
-                  })}
+                  placeholder={
+                    view?.searchPlaceholder ??
+                    t('documents.list.searchBy', {
+                      fields: searchable.join(', '),
+                    })
+                  }
                 />
               ) : undefined
             }
@@ -623,6 +771,8 @@ export function DocumentListPage({
                   : 'documents.list.documentFields',
               ),
             }}
+            emptyState={context ? view?.emptyState(context) : undefined}
+            noResultsState={context ? view?.noResultsState(context) : undefined}
             noResults={noResults}
             noResultsAction={
               <Button variant='outline' onClick={filter.clear}>
@@ -682,43 +832,48 @@ export function DocumentListPage({
                   ]
                 : undefined
             }
-            renderCard={(row) => (
-              <div className='flex flex-col gap-1 rounded-lg border border-border bg-card p-3 text-sm'>
-                <span className='flex items-start justify-between gap-2'>
-                  <span className='font-medium'>
-                    {nameField && recordHref ? (
-                      <RecordLink to={recordHref(row.original)}>
-                        {asText(row.original[nameField.name])}
-                      </RecordLink>
-                    ) : nameField ? (
-                      asText(row.original[nameField.name])
+            renderCard={
+              ownCard ??
+              ((row) => (
+                <div className='flex flex-col gap-1 rounded-lg border border-border bg-card p-3 text-sm'>
+                  <span className='flex items-start justify-between gap-2'>
+                    <span className='font-medium'>
+                      {nameField && recordHref ? (
+                        <RecordLink to={recordHref(row.original)}>
+                          {asText(row.original[nameField.name])}
+                        </RecordLink>
+                      ) : nameField ? (
+                        asText(row.original[nameField.name])
+                      ) : null}
+                    </span>
+                    {statusField?.name === 'status' &&
+                    isStatus(row.original.status) ? (
+                      <StatusBadge status={row.original.status} size='sm'>
+                        {t(`docs.statuses.${row.original.status}`)}
+                      </StatusBadge>
                     ) : null}
                   </span>
-                  {statusField?.name === 'status' &&
-                  isStatus(row.original.status) ? (
-                    <StatusBadge status={row.original.status} size='sm'>
-                      {t(`docs.statuses.${row.original.status}`)}
-                    </StatusBadge>
+                  {rest
+                    .filter((field) => !field.common)
+                    .slice(0, 2)
+                    .map((field) =>
+                      row.original[field.name] === null ||
+                      row.original[field.name] === undefined ? null : (
+                        <span key={field.name} className='truncate'>
+                          {asText(row.original[field.name])}
+                        </span>
+                      ),
+                    )}
+                  {typeof row.original.createdAt === 'string' ? (
+                    <span className='text-xs text-muted-foreground tabular-nums'>
+                      {formats.dateTime.format(
+                        new Date(row.original.createdAt),
+                      )}
+                    </span>
                   ) : null}
-                </span>
-                {rest
-                  .filter((field) => !field.common)
-                  .slice(0, 2)
-                  .map((field) =>
-                    row.original[field.name] === null ||
-                    row.original[field.name] === undefined ? null : (
-                      <span key={field.name} className='truncate'>
-                        {asText(row.original[field.name])}
-                      </span>
-                    ),
-                  )}
-                {typeof row.original.createdAt === 'string' ? (
-                  <span className='text-xs text-muted-foreground tabular-nums'>
-                    {formats.dateTime.format(new Date(row.original.createdAt))}
-                  </span>
-                ) : null}
-              </div>
-            )}
+                </div>
+              ))
+            }
           />
         </div>
       ) : null}

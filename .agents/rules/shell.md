@@ -104,6 +104,16 @@ System settings has a second tier too, a deliberate departure from [settings-nav
 
 Application change of 2026-11-22 (owner: opening a module must show its menu at once). shadcn's `Sidebar` animates the gap and the panel's width over 200ms (`transition-[width]` on `sidebar-gap`, `transition-[left,right,width]` on `sidebar-container`) and slides group labels by their margin; measured on the site at 1440 the module sidebar grew from 57px to 282px across 12 frames. `AppSidebarProvider` switches these off from the outside with `**:data-[slot=sidebar-gap]:transition-none`, `**:data-[slot=sidebar-container]:transition-none` and `**:data-[sidebar=group-label]:transition-none`, so `components/ui/sidebar.tsx` stays as shadcn ships it. The tablet `ModuleDrawer` sheet opens and closes without its slide (`data-open:animate-none data-closed:animate-none`), and the phone sheet's module tier no longer slides in from the right. Hover colours and the chevrons' rotation keep their transitions. `storage/ui-workflow/shell/module-menu-probe.mjs` records the sidebar's width and the running animations frame by frame after a module click; `tests/client/client-shell.test.tsx` checks the classes.
 
+### Business modules (Sales, Stock)
+
+Application change of 2026-11-25 (`docs/design/catalogs.md`). Their routes are generated from
+`client/pages/catalogs/modules.ts` and added in `client/routes.ts` after the other application routes. Each module is a
+top-level route with its own home page and `authz: 'skip'`; its menu groups are navigation-only routes.
+`client/lib/navigation-transform.ts` (`BUSINESS_MODULES`) drops a module that has no child left after permission
+filtering, so the rail never shows it as a lone page, and marks the groups `section: true`: headings that are always
+open, not collapsible sub-menus. A group has no page but its path is the module's, so it matches the module's address:
+the module page tells its home apart with `useMatch`, not with an empty outlet.
+
 ## Tablet layout
 
 Application change of 2026-11-21, after the owner rejected the shell on an iPad: at 810px portrait the rail and the module sidebar took a third of the screen and the breadcrumb folded to "…". What holds now, in `components/app-sidebar.tsx`, `components/breadcrumbs.tsx` and the `@media (pointer: coarse)` block of `client/styles.css`:

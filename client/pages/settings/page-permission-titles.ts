@@ -1,3 +1,4 @@
+import { CATALOG_PLACES } from '../catalogs/modules.js';
 import type { PagePermissionTitles } from './page-permissions.js';
 
 /** Permission labels for application pages without navigation/breadcrumb titles (including overlays).
@@ -7,4 +8,13 @@ import type { PagePermissionTitles } from './page-permissions.js';
 export const pagePermissionTitles: PagePermissionTitles = {
   // A notification's drawer shares the delivery history's grant (`page:notification.logs`).
   notificationLog: 'notificationSettings.history.tab',
+  // A catalog's add form and record drawer share their list's grant.
+  ...Object.fromEntries(
+    CATALOG_PLACES.flatMap((place) =>
+      ['New', 'Record'].map((child) => [
+        `${place.name}${child}`,
+        `catalogs.${place.key}.title`,
+      ]),
+    ),
+  ),
 };

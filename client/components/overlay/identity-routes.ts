@@ -20,6 +20,15 @@ const IDENTITY_DIALOGS: Readonly<Record<string, OverlaySize>> = {
   settingsOrganizationUnitNew: 'md',
   settingsOrganizationUnitEdit: 'md',
   settingsOrganizationUnitDrawerEdit: 'md',
+  // The catalogs added in a dialog (docs/design/catalogs.md, "Thêm mới").
+  salesItemsNew: 'md',
+  stockItemsNew: 'md',
+  salesItemGroupsNew: 'md',
+  stockItemGroupsNew: 'md',
+  stockWarehousesNew: 'md',
+  stockUomsNew: 'md',
+  salesCustomerGroupsNew: 'md',
+  salesTerritoriesNew: 'md',
 };
 
 export function identityDialogSizeOf(

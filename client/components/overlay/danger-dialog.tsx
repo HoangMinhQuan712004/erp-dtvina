@@ -1,5 +1,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { useId, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  Fragment,
+  useId,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { cn } from 'cn';
 
 import { Input } from '#components/ui/input';
@@ -27,6 +33,10 @@ export interface DangerOption {
   readonly confirmText?: string;
   /** The footer's note while this option is chosen; replaces the dialog's `note`. */
   readonly note?: ReactNode;
+  /** Cannot be chosen, such as after the server refused it; the choice falls back to the first one that can. */
+  readonly disabled?: boolean;
+  /** Shown under the option, such as why the server refused it. */
+  readonly after?: ReactNode;
 }
 
 export interface DangerDialogProps {
@@ -92,7 +102,10 @@ export function DangerDialog({
   const [typed, setTyped] = useState('');
   // The options can change after the dialog opens (the checks arrive): a choice that is gone falls back to the first,
   // the safe one, and the radio shows the same option the primary button names.
-  const option = options.find((item) => item.value === chosen) ?? options[0];
+  const option =
+    options.find((item) => item.value === chosen && !item.disabled) ??
+    options.find((item) => !item.disabled) ??
+    options[0];
   const mustType = option?.confirmText;
   const typedOk =
     !mustType ||
@@ -163,22 +176,29 @@ export function DangerDialog({
           className='grid gap-2'
         >
           {options.map((item) => (
-            <Label
-              key={item.value}
-              className={cn(
-                'flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm font-normal has-data-checked:border-primary has-data-checked:bg-accent has-focus-visible:ring-3 has-focus-visible:ring-ring/40',
-              )}
-            >
-              <RadioGroupItem value={item.value} className='mt-0.5' />
-              <span className='flex min-w-0 flex-col gap-0.5'>
-                <span className='font-medium'>{item.label}</span>
-                {item.description ? (
-                  <span className='text-xs leading-[1.45] text-muted-foreground'>
-                    {item.description}
-                  </span>
-                ) : null}
-              </span>
-            </Label>
+            <Fragment key={item.value}>
+              <Label
+                className={cn(
+                  'flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm font-normal has-data-checked:border-primary has-data-checked:bg-accent has-focus-visible:ring-3 has-focus-visible:ring-ring/40',
+                  item.disabled && 'cursor-not-allowed opacity-60',
+                )}
+              >
+                <RadioGroupItem
+                  value={item.value}
+                  disabled={item.disabled}
+                  className='mt-0.5'
+                />
+                <span className='flex min-w-0 flex-col gap-0.5'>
+                  <span className='font-medium'>{item.label}</span>
+                  {item.description ? (
+                    <span className='text-xs leading-[1.45] text-muted-foreground'>
+                      {item.description}
+                    </span>
+                  ) : null}
+                </span>
+              </Label>
+              {item.after}
+            </Fragment>
           ))}
         </RadioGroup>
       ) : null}

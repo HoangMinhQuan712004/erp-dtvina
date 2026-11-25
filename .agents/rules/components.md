@@ -514,6 +514,21 @@ bg-popover shadow-md`) inset by the toolbar's margin (`mx-3 md:mx-5 mb-3`), so i
 Each fix of 2026-11-24 records the component or prop it added under the rule it implements, so the next page reuses
 it instead of solving it again.
 
+## Catalog screens (2026-11-25, `docs/design/catalogs.md`)
+
+- Every catalog uses the same pages in `client/pages/catalogs/`. Switch one on by adding its entry to
+  `CATALOG_CONFIGS` (`config.ts`, data only, imported at startup); routes, menu, document links, drawer widths and page
+  permission titles follow from it. A catalog's own components (a line table, a summary that reads more) go in
+  `CATALOG_PARTS` (`parts.ts`). Do not write a page per catalog.
+- `CatalogPicker` (`#components/catalog-picker`) picks one record of a catalog: server search through
+  `documents/<type>/options/<field>`, a bottom sheet below 640px, `ids=` to name a value the page does not know,
+  `unavailable` for choices another line already took.
+- `DocumentListPage` takes a `view` (`DocumentListView`) when a list needs its own header, columns, filters, phone
+  card or empty states; querying, URL state, paging and row opening stay in the page.
+- `DangerDialog` options may be `disabled` and carry content `after` them (the list of places a record is used in).
+  `EmptyState variant='filtered'` takes `actionLabel`. `StatTile`'s `value` is any node (a skeleton while counting).
+- A switch is named by a `Label htmlFor` its id; a `<label>` wrapped around `Switch` leaves it without a name.
+
 ## Form dialogs: direction A, the identity dialog (owner choice 2026-11-24)
 
 The owner found the form dialogs "too plain" and chose direction A of [docs/design/dialogs.md](../../docs/design/dialogs.md)
@@ -588,7 +603,7 @@ tone, ... })` lists the consequences, preselects the first (safer) option and as
   with `confirmText`; it is an `alertdialog`. `MoveDialog({ subjects, preview, target, footer, ... })` names the people
   moved, then the target field, then the from → to chips with their sentence on a row below.
 - `ConfirmDialog({ title, eyebrow, lead, description, children, confirmLabel, tone: 'danger' | 'neutral', informational,
-  extra, ... })` is the one-step question and replaces `AlertDialog` and the old `ConfirmAction` body (`ConfirmAction`
+extra, ... })` is the one-step question and replaces `AlertDialog` and the old `ConfirmAction` body (`ConfirmAction`
   in `settings/shared.tsx` is now a thin wrapper over it). `informational` is a message or a picker with one "Đóng"
   button (the Excel type picker, the invitation link, the dispatch list). Never build a dialog from the raw `Dialog` or
   `AlertDialog` primitives in a page: use `FormDialog`, `ConfirmDialog`, `DangerDialog`, `MoveDialog` or `RouteDialog`.

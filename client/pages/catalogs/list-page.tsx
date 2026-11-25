@@ -1,0 +1,605 @@
+import { useApiClient } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ColumnDef } from '@tanstack/react-table';
+import { Plus } from 'lucide-react';
+import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router';
+
+import {
+  rememberChoices,
+  type DataTableFilterField,
+  type FilterOptionSource,
+} from '#components/data-table';
+import { CellStack } from '#components/data-table/cells';
+import {
+  DocumentListPage,
+  type DocumentListContext,
+  type DocumentListView,
+  type DocumentRecord,
+} from '#components/document-list';
+import { EmptyState } from '#components/empty-state';
+import { PageHeader } from '#components/page-header';
+import { PersonAvatar } from '#components/person-avatar';
+import { RecordLink } from '#components/record-link';
+import { RowActions } from '#components/row-actions';
+import { StatusBadge } from '#components/status-badge';
+import { toneOf } from '#components/tone';
+import { ToneChip } from '#components/tone-chip';
+import { buildListPath, useListData } from '#hooks/use-list-data';
+import { usePageSearch } from '#hooks/use-page-search';
+import { relativeTime } from '#extensions/nocobase-inbox/model';
+
+import {
+  subjectOf,
+  useCatalogActions,
+  useCatalogPermissions,
+} from './actions.js';
+import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
+import { useCatalogNoun } from './noun.js';
+import { formatAmount, textOf } from './form-model.js';
+import { useCatalogLinks } from './links.js';
+import { ACTIVE, activeConditions } from './list-model.js';
+import { catalogModule, type CatalogPlace } from './modules.js';
+
+/** The records of the catalog a link field points to, looked up as the person types in the filter. */
+function useLinkSources(
+  config: CatalogConfig,
+): ReadonlyMap<string, FilterOptionSource> {
+  const api = useApiClient();
+  const columns = useMemo(() => [...(config.filters ?? [])], [config.filters]);
+  return useMemo(
+    () =>
+      new Map(
+        columns.map((field) => [
+          field,
+          {
+            search: async (text: string, signal: AbortSignal) => {
+              const { data } = await api.request<{
+                data: { id: string; code: string; name: string }[];
+              }>({
+                path: `documents/${config.key}/options/${field}`,
+                query: text ? { search: text } : {},
+                signal,
+              });
+              return data.map((item) => ({
+                value: item.id,
+                label: `${item.code} ${item.name}`,
+              }));
+            },
+          },
+        ]),
+      ),
+    [api, config.key, columns],
+  );
+}
+
+/** "Cập nhật": who changed the record last and how long ago; the full time on hover. */
+function Updated({
+  record,
+  name,
+}: {
+  readonly record: DocumentRecord;
+  readonly name: string | undefined;
+}): ReactElement | null {
+  const { i18n } = useTranslation();
+  const at = textOf(record.updatedAt);
+  if (!at) return null;
+  const person = textOf(record.updatedById);
+  const full = new Date(at).toLocaleString(i18n.language);
+  return (
+    <span
+      className='flex items-center gap-2 whitespace-nowrap'
+      title={name ? `${full}, ${name}` : full}
+    >
+      {person ? (
+        <PersonAvatar id={person} name={name} size={24} decorative />
+      ) : null}
+      <time dateTime={at} className='text-muted-foreground'>
+        {relativeTime(at, i18n.language)}
+      </time>
+    </span>
+  );
+}
+
+/** Whether the list is empty only because every record is out of use, and what to say then. */
+function EmptyList({
+  place,
+  config,
+  context,
+}: {
+  readonly place: CatalogPlace;
+  readonly config: CatalogConfig;
+  readonly context: DocumentListContext;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const noun = useCatalogNoun()(config.key);
+  const permissions = useCatalogPermissions(config.key);
+  const tone = catalogModule(place.module).tone;
+  const retired = useListData<{ data: { items: readonly unknown[] } }>(
+    buildListPath(`documents/${config.key}/records`, {
+      filter: JSON.stringify([{ field: ACTIVE, op: 'eq', value: false }]),
+      limit: 1,
+    }),
+    { scopes: [`documents/${config.key}`] },
+  );
+  // Nothing until the second question is answered, so the sentence never changes under the reader.
+  if (retired.loading && !retired.data) return null;
+  if (retired.data?.data.items.length)
+    return (
+      <EmptyState
+        variant='filtered'
+        icon={config.icon}
+        tone={tone}
+        title={t('catalogs.common.noneInUse', { noun })}
+        description={t('catalogs.common.noneInUseText', { noun })}
+        actionLabel={t('catalogs.common.showRetired', { noun })}
+        onClearFilters={() =>
+          context.setConditions([
+            { field: ACTIVE, op: 'in', value: ['true', 'false'] },
+          ])
+        }
+      />
+    );
+  return (
+    <EmptyState
+      icon={config.icon}
+      tone={tone}
+      title={t(`catalogs.${config.key}.emptyTitle`)}
+      description={
+        permissions.create
+          ? t(`catalogs.${config.key}.emptyText`)
+          : t('catalogs.common.noCreate', { noun })
+      }
+    />
+  );
+}
+
+function CatalogList({
+  place,
+  config,
+}: {
+  readonly place: CatalogPlace;
+  readonly config: CatalogConfig;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const links = useCatalogLinks(place.module);
+  const search = usePageSearch();
+  const permissions = useCatalogPermissions(config.key);
+  const actions = useCatalogActions(place);
+  const tone = catalogModule(place.module).tone;
+  const sources = useLinkSources(config);
+  const listPath = links.listPath(config.key) ?? '';
+  const recordHref = useCallback(
+    (record: DocumentRecord) => `${listPath}/${encodeURIComponent(record.id)}`,
+    [listPath],
+  );
+  const { setActive, duplicate, askDelete } = actions;
+  const { update, create, duplicate: copy, delete: remove } = permissions;
+
+  /** The row's menu, the same on the table and on a phone's card; only what the viewer may do. */
+  const rowMenu = useCallback(
+    (record: DocumentRecord, query: string) => {
+      const subject = subjectOf(record);
+      return (
+        <RowActions
+          label={t('catalogs.common.actionsFor', { code: subject.code })}
+          actions={[
+            {
+              key: 'open',
+              label: t('catalogs.common.open'),
+              render: (
+                <Link to={{ pathname: recordHref(record), search: query }} />
+              ),
+            },
+            create &&
+              copy && {
+                key: 'duplicate',
+                label: t('docs.actions.duplicate'),
+                onClick: () => void duplicate(subject),
+              },
+            update && {
+              key: 'active',
+              label: t(
+                subject.active
+                  ? 'catalogs.common.deactivate'
+                  : 'catalogs.common.reactivate',
+              ),
+              onClick: () => void setActive(subject, !subject.active),
+            },
+            remove && {
+              key: 'delete',
+              label: t('docs.actions.delete'),
+              destructive: true,
+              onClick: () => askDelete(subject),
+            },
+          ]}
+        />
+      );
+    },
+    [
+      t,
+      recordHref,
+      create,
+      copy,
+      update,
+      remove,
+      duplicate,
+      setActive,
+      askDelete,
+    ],
+  );
+
+  const columns = useCallback(
+    (context: DocumentListContext): ColumnDef<DocumentRecord>[] => {
+      const byName = new Map(
+        context.description.fields.map((field) => [field.name, field]),
+      );
+      const users = context.refs?.users;
+      const retired = (record: DocumentRecord) =>
+        record.active === false ? (
+          <StatusBadge tone='neutral' size='sm'>
+            {t('catalogs.common.inactive')}
+          </StatusBadge>
+        ) : null;
+      const cell = (name: string, record: DocumentRecord): ReactNode => {
+        const field = byName.get(name);
+        const value = textOf(record[name]);
+        if (!field || !value) return null;
+        if (field.type === 'catalog' && field.catalog) {
+          const target = context.refs?.catalogs?.[field.catalog]?.[value];
+          if (!target) return null;
+          const full = `${target.code} ${target.name}`;
+          return config.columns.find((column) => column.field === name)
+            ?.chip ? (
+            <span className='flex max-w-56' title={full}>
+              <ToneChip tone={toneOf(value)}>{target.name}</ToneChip>
+            </span>
+          ) : (
+            <span className='block max-w-56 truncate' title={full}>
+              {target.name}
+            </span>
+          );
+        }
+        if (field.type === 'choice') {
+          const option = field.options?.find((item) => item.value === value);
+          return option ? t(option.title) : value;
+        }
+        if (config.money?.includes(name) || config.days?.includes(name))
+          return (
+            <span className='tabular-nums'>
+              {formatAmount(value, i18n.language)}
+            </span>
+          );
+        const sub = config.columns.find((column) => column.field === name)?.sub;
+        const under = sub ? textOf(record[sub]) : '';
+        return under ? (
+          <span className='flex max-w-96 min-w-0' title={under}>
+            <CellStack primary={value} secondary={under} />
+          </span>
+        ) : (
+          <span className='block max-w-96 truncate' title={value}>
+            {value}
+          </span>
+        );
+      };
+      const column = (
+        name: string,
+        hidden: boolean,
+      ): ColumnDef<DocumentRecord> => {
+        const label = t(byName.get(name)?.title ?? `documents.columns.${name}`);
+        return {
+          id: name,
+          accessorFn: (record) => record[name],
+          header: label,
+          meta: {
+            label,
+            defaultHidden: hidden || undefined,
+            align:
+              config.money?.includes(name) || config.days?.includes(name)
+                ? 'end'
+                : undefined,
+          },
+          cell: ({ row }) => cell(name, row.original),
+        };
+      };
+      const codeLabel = t('documents.columns.code');
+      const updatedLabel = t('catalogs.common.updated');
+      const createdAt = column('createdAt', true);
+      const createdBy = column('createdById', true);
+      return [
+        {
+          id: 'code',
+          accessorFn: (record) => record.code,
+          header: codeLabel,
+          enableHiding: false,
+          meta: { label: codeLabel },
+          cell: ({ row }) => (
+            <span className='flex items-center gap-2 whitespace-nowrap'>
+              <RecordLink
+                to={{
+                  pathname: recordHref(row.original),
+                  search: context.search,
+                }}
+                className='tabular-nums'
+              >
+                {textOf(row.original.code)}
+              </RecordLink>
+              {retired(row.original)}
+            </span>
+          ),
+        },
+        ...config.columns.map((item) => column(item.field, false)),
+        ...(config.hidden ?? []).map((name) => column(name, true)),
+        {
+          ...createdAt,
+          cell: ({ row }) => {
+            const at = textOf(row.original.createdAt);
+            return at ? (
+              <time dateTime={at} className='whitespace-nowrap tabular-nums'>
+                {new Date(at).toLocaleDateString(i18n.language, {
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric',
+                })}
+              </time>
+            ) : null;
+          },
+        },
+        {
+          ...createdBy,
+          cell: ({ row }) => users?.[textOf(row.original.createdById)] ?? null,
+        },
+        {
+          id: 'updatedAt',
+          accessorFn: (record) => record.updatedAt,
+          header: updatedLabel,
+          meta: { label: updatedLabel },
+          cell: ({ row }) => (
+            <Updated
+              record={row.original}
+              name={users?.[textOf(row.original.updatedById)]}
+            />
+          ),
+        },
+        {
+          id: 'actions',
+          enableHiding: false,
+          enableSorting: false,
+          meta: { label: t('catalogs.common.actions') },
+          header: () => (
+            <span className='sr-only'>{t('catalogs.common.actions')}</span>
+          ),
+          cell: ({ row }) => rowMenu(row.original, context.search),
+        },
+      ];
+    },
+    [t, i18n.language, config, recordHref, rowMenu],
+  );
+
+  const renderCard = useCallback(
+    (
+      context: DocumentListContext,
+    ): ReturnType<DocumentListView['renderCard']> =>
+      function drawCard(row, card) {
+        const record = row.original;
+        const byName = new Map(
+          context.description.fields.map((field) => [field.name, field]),
+        );
+        const pieces = (config.card ?? []).flatMap((name) => {
+          const field = byName.get(name);
+          const value = textOf(record[name]);
+          if (!field || !value) return [];
+          if (field.type === 'catalog' && field.catalog) {
+            const target = context.refs?.catalogs?.[field.catalog]?.[value];
+            if (!target) return [];
+            return config.columns.find((item) => item.field === name)?.chip
+              ? [
+                  <ToneChip key={name} tone={toneOf(value)}>
+                    {target.name}
+                  </ToneChip>,
+                ]
+              : [
+                  <span key={name} className='max-w-full truncate'>
+                    {target.name}
+                  </span>,
+                ];
+          }
+          const option = field.options?.find((item) => item.value === value);
+          return [
+            <span key={name} className='max-w-full truncate'>
+              {option ? t(option.title) : value}
+            </span>,
+          ];
+        });
+        return (
+          <div
+            data-slot='catalog-card'
+            className='relative flex flex-col gap-1 rounded-lg border border-border bg-card py-2 pr-1 pl-3 text-sm'
+          >
+            <div className='flex min-h-11 items-center gap-2'>
+              {/* The link's overlay makes the whole card open the record; the menu stands above it. */}
+              <RecordLink
+                to={{ pathname: recordHref(record), search: context.search }}
+                className='tabular-nums after:absolute after:inset-0 after:rounded-lg'
+              >
+                {textOf(record.code)}
+              </RecordLink>
+              {record.active === false ? (
+                <StatusBadge tone='neutral' size='sm'>
+                  {t('catalogs.common.inactive')}
+                </StatusBadge>
+              ) : null}
+              <span className='relative z-10 ml-auto'>{card.actions}</span>
+            </div>
+            <span className='pr-2 break-words'>{textOf(record.name)}</span>
+            {pieces.length ? (
+              <span className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pr-2 text-muted-foreground'>
+                {pieces}
+              </span>
+            ) : null}
+          </div>
+        );
+      },
+    [t, config, recordHref],
+  );
+
+  const filterFields = useCallback<DocumentListView['filterFields']>(
+    (description, built) => {
+      const byName = new Map(built.map((field) => [field.name, field]));
+      const described = new Map([
+        ...description.fields.map((field) => [field.name, field] as const),
+        ...description.lines.flatMap((line) =>
+          line.fields.map(
+            (field) => [`${line.key}.${field.name}`, field] as const,
+          ),
+        ),
+      ]);
+      const status: DataTableFilterField = {
+        name: ACTIVE,
+        label: t('catalogs.common.status'),
+        kind: 'string',
+        operators: ['in'],
+        options: [
+          { value: 'true', label: t('catalogs.common.active') },
+          { value: 'false', label: t('catalogs.common.inactive') },
+        ],
+      };
+      const own = (config.filters ?? []).flatMap(
+        (name): DataTableFilterField[] => {
+          const field = byName.get(name);
+          const info = described.get(name);
+          if (!field || !info) return [];
+          if (info.type === 'catalog')
+            return [
+              {
+                ...field,
+                source: sources.get(name),
+                operators: ['in', 'notIn'],
+              },
+            ];
+          if (info.type === 'choice')
+            return [
+              {
+                ...field,
+                operators: ['in', 'notIn'],
+                options: (info.options ?? []).map((option) => ({
+                  value: option.value,
+                  label: t(option.title),
+                })),
+              },
+            ];
+          return [field];
+        },
+      );
+      const created = byName.get('createdAt');
+      return [status, ...own, ...(created ? [created] : [])];
+    },
+    [t, config, sources],
+  );
+
+  // The names a page came with keep a chosen record readable on its filter chip.
+  const onRefs = useCallback<NonNullable<DocumentListView['onRefs']>>(
+    (refs) => {
+      for (const [name, source] of sources) {
+        const target = name.includes('.') ? undefined : name;
+        const found = target ? refs.catalogs?.[target] : undefined;
+        if (found)
+          rememberChoices(
+            source,
+            Object.entries(found).map(([value, item]) => ({
+              value,
+              label: `${item.code} ${item.name}`,
+            })),
+          );
+      }
+    },
+    [sources],
+  );
+
+  const header = (
+    <PageHeader
+      title={t(`catalogs.${config.key}.title`)}
+      description={t(`catalogs.${config.key}.description`)}
+      icon={config.icon}
+      tone={tone}
+      primaryAction={
+        create
+          ? {
+              label: t(`catalogs.${config.key}.new`),
+              icon: Plus,
+              render: <Link to={{ pathname: `${listPath}/new`, search }} />,
+            }
+          : undefined
+      }
+    />
+  );
+
+  const view: DocumentListView = {
+    tableId: `catalogs.${config.key}`,
+    header,
+    searchPlaceholder: t('catalogs.common.searchPlaceholder'),
+    columns,
+    filterFields,
+    serverConditions: activeConditions,
+    renderCard,
+    onRefs,
+    emptyState: (context) => (
+      <EmptyList place={place} config={config} context={context} />
+    ),
+    noResultsState: (context) => (
+      <EmptyState
+        variant='filtered'
+        icon={config.icon}
+        tone={tone}
+        description={
+          context.q
+            ? context.conditions.length
+              ? t('catalogs.common.noMatchBoth', {
+                  q: context.q,
+                  count: context.conditions.length,
+                })
+              : t('dataTable.noMatch.search', { q: context.q })
+            : t('catalogs.common.noMatchFilters', {
+                count: context.conditions.length,
+              })
+        }
+        actionLabel={t('dataTable.clearSearchAndFilters')}
+        onClearFilters={context.clear}
+      />
+    ),
+  };
+
+  const names = useMemo(
+    () => [
+      'code',
+      ...config.columns.map((column) => column.field),
+      ...(config.hidden ?? []),
+      'createdAt',
+      'createdById',
+      'updatedAt',
+    ],
+    [config],
+  );
+
+  return (
+    <>
+      <DocumentListPage
+        key={config.key}
+        type={config.key}
+        columns={names}
+        recordHref={recordHref}
+        view={view}
+      />
+      {actions.dialog}
+    </>
+  );
+}
+
+/** The list page of one catalog under one module. */
+export function CatalogListPage({
+  place,
+}: {
+  readonly place: CatalogPlace;
+}): ReactElement {
+  return <CatalogList place={place} config={CATALOG_CONFIGS[place.key]!} />;
+}

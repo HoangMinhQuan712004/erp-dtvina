@@ -1,0 +1,458 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { cn } from 'cn';
+
+import { CatalogPicker } from '#components/catalog-picker';
+import type {
+  CatalogRefs,
+  DescribedField,
+  DocumentTypeDescription,
+} from '#components/document-list';
+import { SegmentedFilter } from '#components/list-detail/tab-parts';
+import { FormField, FormSection } from '#components/overlay';
+import { RecordLink } from '#components/record-link';
+import { StatusBadge } from '#components/status-badge';
+import { Input } from '#components/ui/input';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '#components/ui/input-group';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
+import { Textarea } from '#components/ui/textarea';
+import { usePageSearch } from '#hooks/use-page-search';
+
+import {
+  CATALOG_ICONS,
+  CATALOG_SUBSYSTEM,
+  type CatalogConfig,
+  type CatalogKey,
+} from './config.js';
+import {
+  formatAmount,
+  formFields,
+  parseAmount,
+  type CatalogDraft,
+} from './form-model.js';
+import { useCatalogLinks } from './links.js';
+import { catalogModule, type CatalogPlace } from './modules.js';
+import { capitalized, fieldId, useCatalogNoun } from './noun.js';
+import { CATALOG_PARTS } from './parts.js';
+
+interface ControlProps {
+  readonly id: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly invalid: boolean;
+  readonly describedBy?: string;
+  readonly autoFocus?: boolean;
+}
+
+/** An amount in VND: typed freely, grouped by the language's own separator once the person leaves it. */
+export function MoneyInput({
+  id,
+  value,
+  onChange,
+  invalid,
+  describedBy,
+  autoFocus,
+}: ControlProps): ReactElement {
+  const { t, i18n } = useTranslation();
+  // The text as typed while the field has focus.
+  const [typed, setTyped] = useState<string>();
+  return (
+    <InputGroup className='pointer-coarse:h-11'>
+      <InputGroupInput
+        id={id}
+        autoFocus={autoFocus}
+        inputMode='decimal'
+        autoComplete='off'
+        className='text-right tabular-nums'
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        value={typed ?? formatAmount(value, i18n.language)}
+        onFocus={() => setTyped(formatAmount(value, i18n.language))}
+        onBlur={() => setTyped(undefined)}
+        onChange={(event) => {
+          setTyped(event.target.value);
+          onChange(parseAmount(event.target.value, i18n.language));
+        }}
+      />
+      <InputGroupAddon align='inline-end' className='font-normal'>
+        {t('catalogs.common.currency')}
+      </InputGroupAddon>
+    </InputGroup>
+  );
+}
+
+/** A whole number of days. */
+export function DaysInput({
+  id,
+  value,
+  onChange,
+  invalid,
+  describedBy,
+  autoFocus,
+}: ControlProps): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <InputGroup className='pointer-coarse:h-11'>
+      <InputGroupInput
+        id={id}
+        autoFocus={autoFocus}
+        inputMode='numeric'
+        autoComplete='off'
+        className='text-right tabular-nums'
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <InputGroupAddon align='inline-end' className='font-normal'>
+        {t('catalogs.common.days')}
+      </InputGroupAddon>
+    </InputGroup>
+  );
+}
+
+/** A fixed choice: joined buttons for up to three values, a select beyond. */
+export function ChoiceField({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+  invalid,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly options: readonly {
+    readonly value: string;
+    readonly label: string;
+  }[];
+  readonly onChange: (value: string) => void;
+  readonly invalid?: boolean;
+}): ReactElement {
+  if (options.length <= 3)
+    return (
+      <div
+        id={id}
+        data-slot='choice-field'
+        data-invalid={invalid || undefined}
+        className='flex min-w-0 max-sm:[&_[data-slot=toggle-group-item]]:flex-1 max-sm:[&_[data-slot=toggle-group]]:w-full pointer-coarse:[&_[data-slot=toggle-group-item]]:min-h-11'
+      >
+        <SegmentedFilter
+          label={label}
+          value={value}
+          options={options}
+          onChange={onChange}
+        />
+      </div>
+    );
+  return (
+    <Select
+      value={value || null}
+      items={options}
+      onValueChange={(next) => onChange(String(next ?? ''))}
+    >
+      <SelectTrigger
+        id={id}
+        aria-label={label}
+        aria-invalid={invalid || undefined}
+        className='w-full pointer-coarse:min-h-11'
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+export interface CatalogFieldsProps {
+  readonly place: CatalogPlace;
+  readonly config: CatalogConfig;
+  readonly description: DocumentTypeDescription;
+  readonly draft: CatalogDraft;
+  /** Left out, the record reads only: labels over values. */
+  readonly onChange?: (draft: CatalogDraft) => void;
+  /** Translated problems by field path; a node may hold a link, as a taken code does. */
+  readonly problems?: Readonly<Record<string, ReactNode>>;
+  /** The names of the records the saved values point to. */
+  readonly refs?: CatalogRefs;
+  /** `create` offers an empty code; `edit` keeps the code as given. */
+  readonly mode: 'create' | 'edit';
+  /** Distinguishes the ids of two forms of one page. */
+  readonly idPrefix: string;
+  /** The field focused when the form appears. */
+  readonly autoFocus?: string;
+}
+
+/**
+ * A catalog record's fields in the configured groups (docs/design/catalogs.md, "Ngăn bản ghi"), shared by the record's
+ * "Thông tin" tab and the add form. Pairs share a row from 30rem of the form's own width.
+ */
+export function CatalogFields({
+  place,
+  config,
+  description,
+  draft,
+  onChange,
+  problems = {},
+  refs,
+  mode,
+  idPrefix,
+  autoFocus,
+}: CatalogFieldsProps): ReactElement {
+  const { t, i18n } = useTranslation();
+  const noun = useCatalogNoun();
+  const links = useCatalogLinks(place.module);
+  const search = usePageSearch();
+  const byName = new Map(
+    formFields(description).map((field) => [field.name, field]),
+  );
+  const Lines = CATALOG_PARTS[config.key]?.Lines;
+  const set = (name: string, value: string) =>
+    onChange?.({ ...draft, values: { ...draft.values, [name]: value } });
+
+  const read = (field: DescribedField): ReactNode => {
+    const value = draft.values[field.name] ?? '';
+    if (!value)
+      return (
+        <span className='text-muted-foreground'>
+          {t('catalogs.common.unset')}
+        </span>
+      );
+    if (field.type === 'catalog' && field.catalog) {
+      const known = refs?.[field.catalog]?.[value];
+      if (!known) return value;
+      const path = links.recordPath(field.catalog, value);
+      const text = `${known.code} ${known.name}`;
+      return (
+        <span className='inline-flex min-w-0 flex-wrap items-center gap-2'>
+          {path ? (
+            <RecordLink to={{ pathname: path, search }}>{text}</RecordLink>
+          ) : (
+            text
+          )}
+          {!known.active ? (
+            <StatusBadge tone='neutral' size='sm'>
+              {t('catalogs.common.inactive')}
+            </StatusBadge>
+          ) : null}
+        </span>
+      );
+    }
+    if (field.type === 'choice') {
+      const option = field.options?.find((item) => item.value === value);
+      return option ? t(option.title) : value;
+    }
+    if (config.money?.includes(field.name))
+      return (
+        <span className='tabular-nums'>
+          {formatAmount(value, i18n.language)} {t('catalogs.common.currency')}
+        </span>
+      );
+    if (config.days?.includes(field.name))
+      return t('catalogs.common.dayCount', { count: Number(value) });
+    return <span className='whitespace-pre-wrap'>{value}</span>;
+  };
+
+  const control = (name: string): ReactNode => {
+    const field = byName.get(name);
+    if (!field) return null;
+    const label = t(field.title);
+    const id = fieldId(idPrefix, name);
+    const value = draft.values[name] ?? '';
+    const error = problems[name];
+    const code = name === 'code';
+    if (!onChange)
+      return (
+        <dl key={name} data-field={name} className='flex min-w-0 flex-col'>
+          <dt className='text-[13px] leading-5 text-muted-foreground'>
+            {label}
+          </dt>
+          <dd className='min-w-0 text-sm leading-6 break-words'>
+            {read(field)}
+          </dd>
+        </dl>
+      );
+    const retired =
+      field.type === 'catalog' &&
+      field.catalog &&
+      value &&
+      refs?.[field.catalog]?.[value]?.active === false;
+    const hint = code
+      ? mode === 'create'
+        ? t('catalogs.common.codeHint', { noun: noun(config.key) })
+        : t('catalogs.common.codeLocked')
+      : retired && field.catalog
+        ? t('catalogs.picker.retired', {
+            noun: noun(field.catalog),
+            Noun: capitalized(noun(field.catalog)),
+          })
+        : undefined;
+    const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
+    const shared = {
+      id,
+      value,
+      invalid: Boolean(error),
+      describedBy,
+      autoFocus: autoFocus === name,
+      onChange: (next: string) => set(name, next),
+    };
+    let input: ReactNode;
+    if (field.type === 'catalog' && field.catalog) {
+      const target = field.catalog as CatalogKey;
+      input = (
+        <CatalogPicker
+          id={id}
+          label={label}
+          noun={noun(target)}
+          source={`documents/${config.key}/options/${name}`}
+          value={value || null}
+          selected={value ? refs?.[target]?.[value] : undefined}
+          onChange={(next) => set(name, next ?? '')}
+          icon={CATALOG_ICONS[target]}
+          tone={catalogModule(CATALOG_SUBSYSTEM[target]).tone}
+          clearable={!field.required}
+          invalid={Boolean(error)}
+          describedBy={describedBy}
+        />
+      );
+    } else if (field.type === 'choice')
+      input = (
+        <ChoiceField
+          id={id}
+          label={label}
+          value={value}
+          options={(field.options ?? []).map((option) => ({
+            value: option.value,
+            label: t(option.title),
+          }))}
+          invalid={Boolean(error)}
+          onChange={shared.onChange}
+        />
+      );
+    else if (config.money?.includes(name)) input = <MoneyInput {...shared} />;
+    else if (config.days?.includes(name)) input = <DaysInput {...shared} />;
+    else if (field.type === 'text')
+      input = (
+        <Textarea
+          id={id}
+          rows={3}
+          maxLength={field.maxLength}
+          autoFocus={shared.autoFocus}
+          aria-invalid={shared.invalid || undefined}
+          aria-describedby={describedBy}
+          value={value}
+          onChange={(event) => set(name, event.target.value)}
+        />
+      );
+    else
+      input = (
+        <Input
+          id={id}
+          type={name === 'email' ? 'email' : name === 'phone' ? 'tel' : 'text'}
+          autoComplete='off'
+          maxLength={field.maxLength}
+          autoFocus={shared.autoFocus}
+          readOnly={code && mode === 'edit'}
+          placeholder={
+            code && mode === 'create'
+              ? t('catalogs.common.codePlaceholder')
+              : undefined
+          }
+          aria-invalid={shared.invalid || undefined}
+          aria-describedby={describedBy}
+          className={cn(
+            'pointer-coarse:h-11',
+            code && 'tabular-nums',
+            code && mode === 'edit' && 'bg-muted/60 text-muted-foreground',
+          )}
+          value={value}
+          onChange={(event) => set(name, event.target.value)}
+        />
+      );
+    return (
+      <div key={name} data-field={name} className='min-w-0'>
+        <FormField
+          id={id}
+          label={label}
+          optional={code ? mode === 'create' : !field.required}
+          hint={hint}
+          error={error}
+        >
+          {input}
+        </FormField>
+      </div>
+    );
+  };
+
+  return (
+    <div
+      data-slot='catalog-fields'
+      className='@container/overlay flex min-w-0 flex-col gap-5 [&>section+section]:border-t [&>section+section]:pt-5'
+    >
+      {config.form.map((group) => (
+        <FormSection
+          key={group.rows.flat().join('.')}
+          title={group.title ? t(group.title) : undefined}
+        >
+          {group.rows.map((row) =>
+            typeof row === 'string' ? (
+              control(row)
+            ) : (
+              <div
+                key={row.join('.')}
+                className='grid items-start gap-4 @[30rem]/overlay:grid-cols-2'
+              >
+                {row.map(control)}
+              </div>
+            ),
+          )}
+        </FormSection>
+      ))}
+      {Lines
+        ? description.lines.map((line) => (
+            <Lines
+              key={line.key}
+              place={place}
+              line={line}
+              rows={draft.lines[line.key] ?? []}
+              onChange={
+                onChange
+                  ? (rows) =>
+                      onChange({
+                        ...draft,
+                        lines: { ...draft.lines, [line.key]: rows },
+                      })
+                  : undefined
+              }
+              problems={Object.fromEntries(
+                Object.entries(problems).flatMap(([path, node]) =>
+                  path.startsWith(`lines.${line.key}.`) &&
+                  typeof node === 'string'
+                    ? [[path, node]]
+                    : [],
+                ),
+              )}
+              refs={refs}
+            />
+          ))
+        : null}
+    </div>
+  );
+}

@@ -160,8 +160,8 @@ Hai phân hệ là route cấp cao nhất có trang riêng (trang chủ phân h�
   tầng 2 của Cài đặt hệ thống), vì mỗi nhóm chỉ hai tới ba mục; gập lại chỉ thêm một lần bấm mà không đỡ được chỗ.
 
 Mỗi danh mục: một route danh sách có `authz` trang riêng, và hai route con kế thừa quyền của nó: `new` (thêm mới) và
-`:id` (ngăn bản ghi). Route con không khai `authz`, nên không sinh thêm dòng quyền trang và không cần tên trong
-`page-permission-titles.ts`.
+`:id` (ngăn bản ghi). Route con không khai `authz`, nên không sinh thêm dòng quyền trang (tên của chúng trong
+`page-permission-titles.ts`: xem "Chốt khi build gói 1").
 
 | Danh mục        | Route danh sách (name, path)                    | id trang               | Icon          |
 | --------------- | ----------------------------------------------- | ---------------------- | ------------- |
@@ -515,6 +515,28 @@ Còn phải hỏi lại phiên server khi build (giao diện theo đúng hợp �
 1. Sắp cột liên kết danh mục theo mã của bản ghi đích (quy tắc "mọi cột dữ liệu sắp được").
 2. Lỗi theo dòng có đường dẫn `items.<chỉ số>.<ô>` để gắn vào đúng dòng.
 3. Dòng `items.item` của Bảng giá `filterable`, để đếm và lọc bảng giá có một mặt hàng.
+
+### Chốt khi build gói 1 (2026-11-25)
+
+Những chỗ thiết kế ở trên chưa nói tới, hoặc phải làm khác:
+
+- **Tên quyền trang.** Route con `new` và `:id` kế thừa quyền của trang danh sách nhưng vẫn cần dòng trong
+  `page-permission-titles.ts` (test bắt mọi route nằm dưới một quyền trang); file này sinh các dòng đó từ
+  `CATALOG_PLACES`, nên câu "không cần tên" ở mục "Route, icon và id trang" không còn đúng.
+- **Trang chủ phân hệ** nhận ra mình bằng địa chỉ (`useMatch('/<phân hệ>')`): nhóm menu không có trang nhưng cũng khớp
+  địa chỉ phân hệ, nên `Outlet` ở đó không bao giờ rỗng.
+- **Mã khi sửa:** ô chỉ đọc, có chữ "Mã không đổi được sau khi đã cấp."; giao diện không gửi `code` khi lưu.
+- **Con trỏ khi mở "Thêm":** vào ô Mã trên màn có chuột (cùng chỗ với sau "Thêm tiếp"); màn chạm không đặt vào ô nào để
+  bàn phím không che form.
+- **Hộp Thêm không dùng `<form>`** (bộ chặn đóng đếm `<form>` là chưa lưu kể cả sau khi đã lưu); Enter trong ô một dòng
+  gửi form. Ngăn Thêm có đầu riêng cùng bố cục với `OverlayHeader`.
+- **Xoá:** bản ghi đã ngừng dùng, hoặc người không được sửa, thì hộp chỉ còn "Xoá hẳn"; bị 409 thì lúc đó hộp không còn
+  gì để bấm ngoài Huỷ.
+- **Menu "…"**: "Ngừng dùng" mờ khi form đang có thay đổi chưa lưu.
+- **Nút "Dùng lại" ở đầu ngăn** khi ngăn hẹp (dưới `@xl/record`) chỉ còn icon, tên nút giữ cho trình đọc màn hình: chữ
+  của nút làm mã dài bị bẻ giữa từ ở 390.
+- **Ô số liệu Bảng giá** ở trang chủ Bán hàng không có dòng phụ.
+- **Giá trị mặc định** mà server không khai (Loại khách hàng "Công ty") khai ở `defaults` của `CatalogConfig`.
 
 ### Gói việc build
 

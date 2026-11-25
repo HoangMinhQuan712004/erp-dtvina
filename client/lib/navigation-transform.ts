@@ -21,9 +21,33 @@ export function organizeNavigation(
   routes: readonly AppClientRegisteredRoute[],
 ): RouteNavigationItem[] {
   return groupFoundationNavigation(
-    withSettingsGroup(items, routes),
+    withSettingsGroup(withCatalogModules(items), routes),
     SETTINGS_GROUP,
   );
+}
+
+/**
+ * The business modules with a home page of their own (docs/design/catalogs.md, "Menu phân hệ"). Their home asks for no
+ * grant, so permission filtering keeps it with nothing below; drop it then, or the rail would show a lone page. Their
+ * groups are headed sections of the module's menu, always open, rather than collapsible sub-menus.
+ */
+export const BUSINESS_MODULES: readonly string[] = ['sales', 'stock'];
+
+function withCatalogModules(
+  items: RouteNavigationItem[],
+): RouteNavigationItem[] {
+  return items.flatMap((item) => {
+    if (!BUSINESS_MODULES.includes(item.route.name)) return [item];
+    if (!item.children.length) return [];
+    return [
+      {
+        ...item,
+        children: item.children.map((child) =>
+          child.route.componentLoader ? child : { ...child, section: true },
+        ),
+      },
+    ];
+  });
 }
 
 /** Application-owned navigation customization, applied after permission filtering. */

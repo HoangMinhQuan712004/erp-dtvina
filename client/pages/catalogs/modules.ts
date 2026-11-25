@@ -1,0 +1,153 @@
+import { ShoppingCart, Warehouse, type LucideIcon } from 'lucide-react';
+
+import type { Tone } from '#components/tone';
+
+import {
+  CATALOG_CONFIGS,
+  CATALOG_SUBSYSTEM,
+  type CatalogKey,
+  type CatalogModuleKey,
+} from './config.js';
+
+/** One catalog as one module's menu opens it; the item and item group have two, over the same data. */
+export interface CatalogPlace {
+  readonly module: CatalogModuleKey;
+  readonly key: CatalogKey;
+  /** The list route's name; `<name>New` and `<name>Record` are its children. */
+  readonly name: string;
+  /** The path under the module's. */
+  readonly path: string;
+  /** The page grant; changing it needs a migration of the stored grants. */
+  readonly pageId: string;
+}
+
+export interface CatalogGroup {
+  /** The navigation group's route name. */
+  readonly name: string;
+  readonly title: string;
+  readonly places: readonly CatalogPlace[];
+}
+
+export interface CatalogModule {
+  readonly key: CatalogModuleKey;
+  readonly icon: LucideIcon;
+  readonly tone: Tone;
+  readonly groups: readonly CatalogGroup[];
+  /** The figures of the module's home, in order; each shows when its list can be opened. */
+  readonly stats: readonly CatalogStat[];
+}
+
+export interface CatalogStat {
+  readonly key: CatalogKey;
+  /** The second line: how many of the records in use also match this condition. */
+  readonly hint?: {
+    readonly label: string;
+    readonly field: string;
+    readonly op: 'eq' | 'gte';
+    /** `monthStart` is the first moment of the current month, in the viewer's time. */
+    readonly value: string;
+  };
+}
+
+const place = (
+  module: CatalogModuleKey,
+  key: CatalogKey,
+  plural: string,
+  path: string,
+): CatalogPlace => ({
+  module,
+  key,
+  name: `${module}${plural}`,
+  path: `/${path}`,
+  pageId: `${module}.${plural.charAt(0).toLowerCase()}${plural.slice(1)}`,
+});
+
+const SERVICES: CatalogStat['hint'] = {
+  label: 'catalogs.home.services',
+  field: 'itemType',
+  op: 'eq',
+  value: 'service',
+};
+
+/** The two modules and their menu column (docs/design/catalogs.md, "Menu phân hệ"). */
+export const CATALOG_MODULES: readonly CatalogModule[] = [
+  {
+    key: 'sales',
+    icon: ShoppingCart,
+    tone: 'orange',
+    groups: [
+      {
+        name: 'salesGoods',
+        title: 'catalogs.groups.salesGoods',
+        places: [
+          place('sales', 'item', 'Items', 'items'),
+          place('sales', 'itemGroup', 'ItemGroups', 'item-groups'),
+          place('sales', 'priceList', 'PriceLists', 'price-lists'),
+        ],
+      },
+      {
+        name: 'salesCustomersGroup',
+        title: 'catalogs.groups.salesCustomers',
+        places: [
+          place('sales', 'customer', 'Customers', 'customers'),
+          place('sales', 'customerGroup', 'CustomerGroups', 'customer-groups'),
+          place('sales', 'territory', 'Territories', 'territories'),
+        ],
+      },
+    ],
+    stats: [
+      { key: 'item', hint: SERVICES },
+      {
+        key: 'customer',
+        hint: {
+          label: 'catalogs.home.newThisMonth',
+          field: 'createdAt',
+          op: 'gte',
+          value: 'monthStart',
+        },
+      },
+      { key: 'priceList' },
+    ],
+  },
+  {
+    key: 'stock',
+    icon: Warehouse,
+    tone: 'teal',
+    groups: [
+      {
+        name: 'stockGoods',
+        title: 'catalogs.groups.stockGoods',
+        places: [
+          place('stock', 'item', 'Items', 'items'),
+          place('stock', 'itemGroup', 'ItemGroups', 'item-groups'),
+        ],
+      },
+      {
+        name: 'stockSetup',
+        title: 'catalogs.groups.stockSetup',
+        places: [
+          place('stock', 'warehouse', 'Warehouses', 'warehouses'),
+          place('stock', 'uom', 'Uoms', 'uoms'),
+        ],
+      },
+    ],
+    stats: [{ key: 'item', hint: SERVICES }, { key: 'warehouse' }],
+  },
+];
+
+export function catalogModule(key: CatalogModuleKey): CatalogModule {
+  return CATALOG_MODULES.find((module) => module.key === key)!;
+}
+
+/** The places of the catalogs switched on, in menu order. */
+export const CATALOG_PLACES: readonly CatalogPlace[] = CATALOG_MODULES.flatMap(
+  (module) => module.groups.flatMap((group) => group.places),
+).filter((item) => CATALOG_CONFIGS[item.key] !== undefined);
+
+/** A type's places, its own subsystem's first: the order a link tries them in. */
+export function placesOf(key: CatalogKey): readonly CatalogPlace[] {
+  const home = CATALOG_SUBSYSTEM[key];
+  return CATALOG_PLACES.filter((item) => item.key === key).sort(
+    (a, b) => Number(b.module === home) - Number(a.module === home),
+  );
+}

@@ -62,6 +62,7 @@ import {
 import { Skeleton } from '#components/ui/skeleton';
 import { Tabs, TabsContent } from '#components/ui/tabs';
 import { Textarea } from '#components/ui/textarea';
+import { announceDataChange, useDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import {
   isPendingSubmission,
@@ -77,6 +78,7 @@ import { usePageLeave } from '../../routing/route-leave-boundary.js';
 import { routeKey } from '../../routing/route-navigation.js';
 import {
   RecordPageContext,
+  type RecordBlock,
   type RecordPageContextValue,
   type RecordQuickAction,
   type RecordSummaryItem,
@@ -179,6 +181,20 @@ export interface RecordPageProps {
    * its own width, not the screen's.
    */
   readonly presentation?: 'page' | 'drawer';
+  /** The header's icon; a document's by default. */
+  readonly icon?: LucideIcon;
+  /** Labels beside the name, in the header and in "Tóm tắt". */
+  readonly badges?: (bundle: RecordPageBundle) => ReactNode;
+  /** The side column's blocks after "Tóm tắt"; all of them by default. */
+  readonly blocks?: readonly RecordBlock[];
+  /** `false` for a type without Bình luận: they are neither read nor shown. */
+  readonly comments?: boolean;
+  /** Buttons of the record's state that stay on a narrow page too, such as "Dùng lại". */
+  readonly stateActions?: (page: RecordPageContextValue) => ReactNode;
+  /** Xoá as the type asks it, in place of the page's own confirmation. */
+  readonly onDelete?: (bundle: RecordPageBundle) => void;
+  /** Data scopes whose announced changes read this record again (`announceDataChange`). */
+  readonly watch?: readonly string[];
 }
 
 /** The common columns' names (`documents.columns.*`); a type passes `fieldLabel` for its own fields. */
@@ -430,6 +446,8 @@ export function RecordPage(props: RecordPageProps): ReactElement {
   // together with the bundle rather than once it has arrived; same endpoints, same permissions.
   const comments = useFeedFirstPage<RecordComment>(
     `${recordPath(type, recordId)}/comments`,
+    undefined,
+    props.comments !== false,
   );
   const activity = useFeedFirstPage<RecordActivity>(
     `${recordPath(type, recordId)}/activity`,
@@ -460,7 +478,7 @@ export function RecordPage(props: RecordPageProps): ReactElement {
       {...props}
       data={data}
       reloadBundle={bundle.reload}
-      comments={comments}
+      feed={comments}
       activity={activity}
     />
   );
@@ -484,12 +502,19 @@ function LoadedRecordPage({
   onDiscard,
   data,
   reloadBundle,
-  comments,
+  feed,
   activity,
+  icon,
+  badges: badgesOf,
+  blocks,
+  comments = true,
+  stateActions,
+  onDelete,
+  watch,
 }: RecordPageProps & {
   readonly data: RecordPageBundle;
   readonly reloadBundle: () => void;
-  readonly comments: FeedFirstPage<RecordComment>;
+  readonly feed: FeedFirstPage<RecordComment>;
   readonly activity: FeedFirstPage<RecordActivity>;
 }): ReactElement {
   const { t } = useTranslation();
@@ -529,6 +554,7 @@ function LoadedRecordPage({
     reloadBundle();
     setRefreshKey((key) => key + 1);
   }, [reloadBundle]);
+  useDataChange(watch, reload);
 
   // The type's tabs, then "Nhật ký", which every record page has and no type declares (components.md, "A record's
   // change log is its own Nhật ký tab"): reading the activity needs only the right to view the record, so it is never
@@ -622,6 +648,8 @@ function LoadedRecordPage({
     bundle: data,
     title,
     summary: summaryOf?.(data) ?? [],
+    badges: badgesOf?.(data),
+    blocks,
     quickActions: quickActionsOf?.(data) ?? [],
     editable,
     errors,
@@ -731,6 +759,7 @@ function LoadedRecordPage({
           .then(({ data }) => data),
       );
       if (!copied) return;
+      announceDataChange({ scopes: [`documents/${type}`] });
       toaster.show({ type: 'success', title: t('recordPage.duplicated') });
       void navigate(recordHref(String(copied.id)));
     } catch (error) {
@@ -762,6 +791,7 @@ function LoadedRecordPage({
           .then(() => true),
       );
       if (!removed) return;
+      announceDataChange({ scopes: [`documents/${type}`] });
       toaster.show({ type: 'success', title: t('recordPage.deleted') });
       leave.allow();
       void navigate(list?.to ?? '/');
@@ -911,7 +941,9 @@ function LoadedRecordPage({
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant='destructive'
-              onClick={() => setConfirmDelete(true)}
+              onClick={() =>
+                onDelete ? onDelete(data) : setConfirmDelete(true)
+              }
             >
               <Trash2 />
               {t('docs.actions.delete')}
@@ -934,7 +966,7 @@ function LoadedRecordPage({
     >
       {drawerStart ? <div className='self-start'>{drawerStart}</div> : null}
       <IconTile
-        icon={FileText}
+        icon={icon ?? FileText}
         tone={tone}
         size={40}
         className='row-span-1 @max-xl/record:hidden'
@@ -962,6 +994,7 @@ function LoadedRecordPage({
             {title}
           </h1>
           <StatusPath status={status} process={process} />
+          {context.badges}
           {dirty && editable ? (
             <StatusBadge tone='warning' size='sm' data-slot='record-unsaved'>
               {t('recordPage.unsaved')}
@@ -1026,6 +1059,7 @@ function LoadedRecordPage({
             </Button>
           </span>
         ) : null}
+        {stateActions?.(context)}
         {menu}
         {primary}
         {drawerHead?.end}
@@ -1126,13 +1160,15 @@ function LoadedRecordPage({
                   )}
                 </TabsContent>
               ))}
-              <RecordComments
-                type={type}
-                recordId={recordId}
-                canComment={data.permissions.comment}
-                count={data.commentCount}
-                first={comments}
-              />
+              {comments ? (
+                <RecordComments
+                  type={type}
+                  recordId={recordId}
+                  canComment={data.permissions.comment}
+                  count={data.commentCount}
+                  first={feed}
+                />
+              ) : null}
             </div>
             {wide ? <RecordSideColumn /> : null}
           </div>

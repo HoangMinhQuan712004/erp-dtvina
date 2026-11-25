@@ -1,0 +1,121 @@
+import {
+  Contact,
+  MapPinHouse,
+  MapPinned,
+  Package,
+  Ruler,
+  Shapes,
+  Tags,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
+
+/**
+ * What each catalog's screens show (docs/design/catalogs.md, "Giao diện"). The list page, the record drawer, the add
+ * dialog, the picker, the module homes and the routes are built from these entries; a catalog is switched on by adding
+ * its entry to `CATALOG_CONFIGS`, nothing else. Data only: the routes import this file at startup, so a catalog's own
+ * components (a line editor, a summary that reads more) go in `parts.tsx`, which only the lazy pages import.
+ */
+export type CatalogKey =
+  | 'uom'
+  | 'itemGroup'
+  | 'warehouse'
+  | 'customerGroup'
+  | 'territory'
+  | 'item'
+  | 'priceList'
+  | 'customer';
+
+export type CatalogModuleKey = 'sales' | 'stock';
+
+/** A column after "Mã"; "Cập nhật" always follows the shown ones. */
+export interface CatalogColumn {
+  readonly field: string;
+  /** A muted second line under the value, from another field (the warehouse's address). */
+  readonly sub?: string;
+  /** A catalog link drawn as a chip in the named record's tone (groups). */
+  readonly chip?: boolean;
+}
+
+/** A group of the form; each row is one field, or two that share a row from 30rem of width. */
+export interface CatalogFormGroup {
+  /** A translation key; a group of one field has none. */
+  readonly title?: string;
+  readonly rows: readonly (string | readonly [string, string])[];
+}
+
+export interface CatalogConfig {
+  readonly key: CatalogKey;
+  readonly icon: LucideIcon;
+  readonly columns: readonly CatalogColumn[];
+  /** Hidden until shown in "Cấu hình cột"; "Ngày tạo" and "Người tạo" are always among them. */
+  readonly hidden?: readonly string[];
+  /** The filter fields beside "Trạng thái" and "Ngày tạo"; a line field is `<line>.<field>`. */
+  readonly filters?: readonly string[];
+  /** The small pieces of a phone card's third row: fields of the record. */
+  readonly card?: readonly string[];
+  /** `code` and the type's fields, in groups. */
+  readonly form: readonly CatalogFormGroup[];
+  /** Fields drawn as an amount in VND, and as a number of days. */
+  readonly money?: readonly string[];
+  readonly days?: readonly string[];
+  /** How "Thêm" opens (dialogs.md, "Khi nào dùng hộp, ngăn"). */
+  readonly createAs: 'dialog' | 'drawer';
+  /** What a new record starts with where the type declares no default of its own. */
+  readonly defaults?: Readonly<Record<string, string>>;
+  /** Kept in the form by "Thêm tiếp". */
+  readonly keepOnCreateMore?: readonly string[];
+  /** Simple catalogs have a narrow drawer and neither comments nor attachments. */
+  readonly drawer: 'simple' | 'record';
+}
+
+const simple = (
+  key: CatalogKey,
+  icon: LucideIcon,
+  extra: Partial<CatalogConfig> = {},
+): CatalogConfig => ({
+  key,
+  icon,
+  columns: [{ field: 'name' }],
+  form: [{ rows: [['code', 'name']] }],
+  createAs: 'dialog',
+  drawer: 'simple',
+  ...extra,
+});
+
+export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
+  uom: simple('uom', Ruler),
+  itemGroup: simple('itemGroup', Shapes),
+  warehouse: simple('warehouse', MapPinHouse, {
+    columns: [{ field: 'name', sub: 'address' }],
+    card: ['address'],
+    form: [{ rows: [['code', 'name'], 'address'] }],
+  }),
+  customerGroup: simple('customerGroup', UsersRound),
+  territory: simple('territory', MapPinned),
+};
+
+/** Each catalog's icon, also for those not switched on yet (a picker or a usage may name them). */
+export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
+  uom: Ruler,
+  itemGroup: Shapes,
+  warehouse: MapPinHouse,
+  customerGroup: UsersRound,
+  territory: MapPinned,
+  item: Package,
+  priceList: Tags,
+  customer: Contact,
+};
+
+/** The subsystem a catalog's data belongs to (server/catalogs/types.ts). */
+export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
+  {
+    uom: 'stock',
+    itemGroup: 'stock',
+    warehouse: 'stock',
+    item: 'stock',
+    customerGroup: 'sales',
+    territory: 'sales',
+    priceList: 'sales',
+    customer: 'sales',
+  };

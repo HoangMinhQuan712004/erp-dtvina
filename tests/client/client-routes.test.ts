@@ -9,6 +9,12 @@ import applicationRoutes, {
   createApplicationRoutes,
 } from '../../client/routes.ts';
 
+const catalogPages = (name: string, id: string) =>
+  [name, `${name}New`, `${name}Record`].map((route) => ({
+    name: route,
+    authorizedAs: id,
+  }));
+
 describe('app client routes', () => {
   it('registers System settings › Thông báo with three tabs, two drawers and the old template address', () => {
     // docs/design/notification-settings.md: the module no longer depends on a configured mailer.
@@ -88,6 +94,16 @@ describe('app client routes', () => {
       { name: 'search', authorizedAs: null },
       // Phase 11: the record address notices carry; it forwards to the type's record page.
       { name: 'recordForward', authorizedAs: null },
+      // The Sales and Stock modules and their catalogs (docs/design/catalogs.md). A module's home shows only what the
+      // viewer reads; each list has its own page grant, which its add form and record drawer inherit.
+      { name: 'sales', authorizedAs: null },
+      ...catalogPages('salesItemGroups', 'sales.itemGroups'),
+      ...catalogPages('salesCustomerGroups', 'sales.customerGroups'),
+      ...catalogPages('salesTerritories', 'sales.territories'),
+      { name: 'stock', authorizedAs: null },
+      ...catalogPages('stockItemGroups', 'stock.itemGroups'),
+      ...catalogPages('stockWarehouses', 'stock.warehouses'),
+      ...catalogPages('stockUoms', 'stock.uoms'),
       // Phase 12: the person's own Excel history, its task drawer and the import page; the server answers only the
       // caller's own tasks and checks the type's import action (.agents/rules/import-export.md).
       { name: 'excel', authorizedAs: null },
@@ -265,6 +281,16 @@ describe('app client routes', () => {
       { name: 'search', authorizedAs: null },
       // Phase 11: the record address notices carry; it forwards to the type's record page.
       { name: 'recordForward', authorizedAs: null },
+      // The Sales and Stock modules and their catalogs (docs/design/catalogs.md). A module's home shows only what the
+      // viewer reads; each list has its own page grant, which its add form and record drawer inherit.
+      { name: 'sales', authorizedAs: null },
+      ...catalogPages('salesItemGroups', 'sales.itemGroups'),
+      ...catalogPages('salesCustomerGroups', 'sales.customerGroups'),
+      ...catalogPages('salesTerritories', 'sales.territories'),
+      { name: 'stock', authorizedAs: null },
+      ...catalogPages('stockItemGroups', 'stock.itemGroups'),
+      ...catalogPages('stockWarehouses', 'stock.warehouses'),
+      ...catalogPages('stockUoms', 'stock.uoms'),
       // Phase 12: the person's own Excel history, its task drawer and the import page; the server answers only the
       // caller's own tasks and checks the type's import action (.agents/rules/import-export.md).
       { name: 'excel', authorizedAs: null },

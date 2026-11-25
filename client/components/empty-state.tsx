@@ -42,6 +42,8 @@ export interface EmptyStateFilteredProps extends EmptyStateBaseProps {
   readonly description: ReactNode;
   /** Clears every filter and search; the action reads "Clear filters". */
   readonly onClearFilters: () => void;
+  /** Names what the action does when "Clear filters" would not, such as "Show retired records too". */
+  readonly actionLabel?: ReactNode;
 }
 
 export type EmptyStateProps = EmptyStateEmptyProps | EmptyStateFilteredProps;
@@ -81,7 +83,7 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
             variant='outline'
             onClick={props.onClearFilters}
           >
-            {t('identity.clearFilters')}
+            {props.actionLabel ?? t('identity.clearFilters')}
           </Button>
         </EmptyContent>
       ) : props.action ? (

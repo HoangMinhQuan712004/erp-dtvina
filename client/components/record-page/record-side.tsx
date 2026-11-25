@@ -50,7 +50,11 @@ import {
   type PendingWork,
   type RelatedItem,
 } from './model.js';
-import { useRecordPage, type RecordQuickAction } from './context.js';
+import {
+  useRecordPage,
+  type RecordBlock,
+  type RecordQuickAction,
+} from './context.js';
 
 /** One block of the side column: a heading and its content, separated from the block above by a full line. */
 function Block({
@@ -85,7 +89,7 @@ function Block({
 /** "Tóm tắt": the name and number, the status, and the few numbers the type declares. */
 function SummaryBlock(): ReactElement {
   const { t } = useTranslation();
-  const { bundle, title, summary } = useRecordPage();
+  const { bundle, title, summary, badges } = useRecordPage();
   const status = bundle.record.status;
   return (
     <section
@@ -104,6 +108,7 @@ function SummaryBlock(): ReactElement {
               {t(`docs.statuses.${status}`)}
             </StatusBadge>
           ) : null}
+          {badges}
         </div>
       </div>
       {summary.length ? (
@@ -591,17 +596,24 @@ function StampsBlock(): ReactElement {
   );
 }
 
-/** The blocks after "Tóm tắt", in the order of record-page.md. */
+const BLOCKS: readonly (readonly [RecordBlock, () => ReactElement | null])[] = [
+  ['quickActions', QuickActionsBlock],
+  ['progress', ProgressBlock],
+  ['approval', ApprovalBlock],
+  ['related', RelatedBlock],
+  ['owner', OwnerBlock],
+  ['attachments', AttachmentsBlock],
+  ['stamps', StampsBlock],
+];
+
+/** The blocks after "Tóm tắt", in the order of record-page.md; a type may keep only some (`blocks`). */
 function OtherBlocks(): ReactElement {
+  const { blocks } = useRecordPage();
   return (
     <>
-      <QuickActionsBlock />
-      <ProgressBlock />
-      <ApprovalBlock />
-      <RelatedBlock />
-      <OwnerBlock />
-      <AttachmentsBlock />
-      <StampsBlock />
+      {BLOCKS.map(([name, Component]) =>
+        !blocks || blocks.includes(name) ? <Component key={name} /> : null,
+      )}
     </>
   );
 }

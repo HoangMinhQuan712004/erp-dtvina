@@ -1,3 +1,4 @@
+import catalogModuleRoutes from './pages/catalogs/routes.js';
 import auditRoutes from './pages/settings/audit/routes.js';
 import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js';
 import numberingRoutes from './pages/settings/numbering/routes.js';
@@ -118,6 +119,8 @@ export function createApplicationRoutes(
   // (docs/design/platform.md), so the template's /register page is not declared.
   return [
     appRoutes,
+    // Application change: the Sales and Stock modules and their catalogs (docs/design/catalogs.md).
+    catalogModuleRoutes,
     settingsShellRoutes,
     systemSettingsRoutes,
     // Application change: System settings → Audit (docs/design/audit.md).

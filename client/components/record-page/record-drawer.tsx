@@ -19,7 +19,13 @@ const recordDrawerKey = (type: string): string => `documents.${type}`;
  * before every way of closing, through the page's own question. No edge and no expand button on a phone, where the
  * drawer is already the whole screen.
  */
-export function DocumentRecordDrawer(props: RecordPageProps): ReactElement {
+export function DocumentRecordDrawer({
+  width = DRAWER_WIDTH.record,
+  ...props
+}: RecordPageProps & {
+  /** A narrower drawer for a record with little to show (`DRAWER_WIDTH.catalogSimple`). */
+  readonly width?: string;
+}): ReactElement {
   const { t } = useTranslation();
   return (
     <RouteDrawer
@@ -27,7 +33,7 @@ export function DocumentRecordDrawer(props: RecordPageProps): ReactElement {
       bare
       expandable
       resizeKey={recordDrawerKey(props.type)}
-      className={DRAWER_WIDTH.record}
+      className={width}
     >
       <RecordPage {...props} presentation='drawer' />
     </RouteDrawer>

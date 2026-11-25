@@ -1,0 +1,415 @@
+import { useApiClient } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { XIcon } from 'lucide-react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { cn } from 'cn';
+
+import { IconTile } from '#components/icon-tile';
+import { useMediaQuery } from '#components/list-detail/layout';
+import { StatusBadge } from '#components/status-badge';
+import type { Tone } from '#components/tone';
+import { Button } from '#components/ui/button';
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxTrigger,
+} from '#components/ui/combobox';
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from '#components/ui/sheet';
+import { Spinner } from '#components/ui/spinner';
+
+/** One choice, as `GET /api/documents/:type/options/:field` returns it. */
+export interface CatalogOption {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly active: boolean;
+}
+
+const SEARCH_DELAY_MS = 200;
+export const PICKER_PHONE_QUERY = '(max-width: 639px)';
+
+export interface CatalogPickerProps {
+  /** The field's accessible name, such as "Nhóm hàng". */
+  readonly label: string;
+  /** The target's name inside a sentence, such as "nhóm hàng". */
+  readonly noun: string;
+  /** The options endpoint of the field, such as `documents/item/options/itemGroup`. */
+  readonly source: string;
+  /** The chosen record's id, or null. */
+  readonly value: string | null;
+  /** The chosen record, when the page already knows it (`refs.catalogs`); else it is looked up by id. */
+  readonly selected?: Omit<CatalogOption, 'id'>;
+  readonly onChange: (id: string | null, option?: CatalogOption) => void;
+  /** The target's icon and its module's tone, for "nothing matches". */
+  readonly icon: React.ComponentType<{ readonly className?: string }>;
+  readonly tone: Tone;
+  /** An optional field has a × that clears it. */
+  readonly clearable?: boolean;
+  /** Choices that cannot be taken, with the reason shown, such as an item another line has. */
+  readonly unavailable?: (id: string) => ReactNode;
+  readonly disabled?: boolean;
+  readonly invalid?: boolean;
+  readonly id?: string;
+  readonly describedBy?: string;
+  /** No frame until hovered or focused: a cell of a line table. */
+  readonly bare?: boolean;
+  /** Opens as soon as it appears: a new line's item. */
+  readonly defaultOpen?: boolean;
+  readonly className?: string;
+}
+
+interface Found {
+  readonly query: string;
+  readonly attempt: number;
+  readonly items?: readonly CatalogOption[];
+}
+
+/**
+ * Picks one record of a catalog (docs/design/catalogs.md, "Ô chọn danh mục"): the closed field reads "code name"; the
+ * list searches on the server by code or name, ignoring accents, and offers only records in use. Typing on the closed
+ * field opens it with that text already searched. Below 640px the list is a sheet from the bottom, and a touch opening
+ * it focuses the sheet, so no keyboard covers it until the search box is tapped.
+ */
+export function CatalogPicker({
+  label,
+  noun,
+  source,
+  value,
+  selected,
+  onChange,
+  icon,
+  tone,
+  clearable = false,
+  unavailable,
+  disabled = false,
+  invalid = false,
+  id,
+  describedBy,
+  bare = false,
+  defaultOpen = false,
+  className,
+}: CatalogPickerProps): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const phone = useMediaQuery(PICKER_PHONE_QUERY);
+  const [open, setOpen] = useState(defaultOpen);
+  const [search, setSearch] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [found, setFound] = useState<Found>();
+  // The option taken or looked up, so the closed field reads before and after any search.
+  const [known, setKnown] = useState<CatalogOption>();
+  const sheetRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    // The first list comes at once; typing waits for a pause.
+    const timer = setTimeout(
+      () => {
+        void api
+          .request<{ data: CatalogOption[] }>({
+            path: source,
+            query: search.trim() ? { search: search.trim() } : {},
+            signal: controller.signal,
+          })
+          .then(
+            ({ data }) => setFound({ query: search, attempt, items: data }),
+            () => {
+              if (!controller.signal.aborted)
+                setFound({ query: search, attempt });
+            },
+          );
+      },
+      search ? SEARCH_DELAY_MS : 0,
+    );
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [api, open, search, attempt, source]);
+
+  const current =
+    value === null
+      ? undefined
+      : selected
+        ? { id: value, ...selected }
+        : known?.id === value
+          ? known
+          : undefined;
+  // A value the page cannot name, such as a field prefilled from the address: ask for it by id.
+  const missing = value !== null && !current;
+  useEffect(() => {
+    if (!missing || value === null) return;
+    const controller = new AbortController();
+    void api
+      .request<{ data: CatalogOption[] }>({
+        path: source,
+        query: { ids: value },
+        signal: controller.signal,
+      })
+      .then(
+        ({ data }) => setKnown(data.find((item) => item.id === value)),
+        () => undefined,
+      );
+    return () => controller.abort();
+  }, [api, missing, value, source]);
+
+  const loading = !found || found.query !== search || found.attempt !== attempt;
+  const failed = !loading && !found.items;
+  const items = loading || failed ? [] : (found.items ?? []);
+  const options = new Map(items.map((item) => [item.id, item]));
+
+  const change = (next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      setSearch('');
+      setFound(undefined);
+    }
+  };
+  const take = (next: string | null) => {
+    const option = next === null ? undefined : options.get(next);
+    if (option) setKnown(option);
+    onChange(next, option);
+  };
+
+  const text = current ? `${current.code} ${current.name}` : undefined;
+  const placeholder = t('catalogs.picker.placeholder', { noun });
+  const shown = current ? (
+    <span
+      className='flex min-w-0 flex-1 items-center gap-2 text-left'
+      title={text}
+    >
+      <span className='min-w-0 truncate'>
+        <span className='font-medium tabular-nums'>{current.code}</span>{' '}
+        {current.name}
+      </span>
+      {!current.active ? (
+        <StatusBadge tone='neutral' size='sm' className='shrink-0'>
+          {t('catalogs.common.inactive')}
+        </StatusBadge>
+      ) : null}
+    </span>
+  ) : (
+    <span className='min-w-0 flex-1 truncate text-left text-muted-foreground'>
+      {value === null ? placeholder : '…'}
+    </span>
+  );
+
+  const triggerProps = {
+    id,
+    'aria-label': label,
+    'aria-invalid': invalid || undefined,
+    'aria-describedby': describedBy,
+    'data-slot': 'catalog-picker',
+    disabled,
+    onKeyDown: (event: KeyboardEvent) => {
+      // A character typed on the closed field opens it with that character already searched.
+      if (
+        open ||
+        event.key.length !== 1 ||
+        event.key === ' ' ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey
+      )
+        return;
+      event.preventDefault();
+      setSearch(event.key);
+      setOpen(true);
+    },
+  } as const;
+  const triggerButton = (
+    <Button
+      type='button'
+      variant='outline'
+      className={cn(
+        'w-full min-w-0 flex-1 justify-between font-normal pointer-coarse:min-h-11',
+        bare &&
+          'border-transparent bg-transparent hover:border-input focus-visible:border-ring aria-invalid:border-destructive',
+      )}
+    />
+  );
+
+  const status = loading ? (
+    <p
+      role='status'
+      className='flex items-center justify-center gap-2 px-3 py-4 text-sm text-muted-foreground'
+    >
+      <Spinner />
+      {t('catalogs.picker.searching')}
+    </p>
+  ) : failed ? (
+    <div
+      role='alert'
+      className='flex flex-wrap items-center justify-center gap-1 px-3 py-3 text-sm text-muted-foreground'
+    >
+      {t('catalogs.picker.failed')}
+      <Button
+        type='button'
+        variant='link'
+        size='sm'
+        className='pointer-coarse:min-h-11'
+        onClick={() => setAttempt((count) => count + 1)}
+      >
+        {t('catalogs.common.retry')}
+      </Button>
+    </div>
+  ) : items.length === 0 ? (
+    <p
+      role='status'
+      className='flex items-center justify-center gap-2 px-3 py-4 text-sm text-muted-foreground'
+    >
+      <IconTile icon={icon} tone={tone} size={24} />
+      <span className='min-w-0 break-words'>
+        {search.trim()
+          ? t('catalogs.picker.noMatch', { noun, q: search.trim() })
+          : t('catalogs.picker.none', { noun })}
+      </span>
+    </p>
+  ) : null;
+
+  const list = (
+    <>
+      <ComboboxInput
+        aria-label={t('catalogs.picker.search')}
+        placeholder={t('catalogs.picker.search')}
+        showTrigger={false}
+        className='pointer-coarse:h-11'
+      />
+      {status}
+      <ComboboxList className={phone ? 'max-h-[60dvh]' : 'max-h-80'}>
+        {(item: string) => {
+          const option = options.get(item);
+          if (!option) return null;
+          const reason =
+            option.id === value ? undefined : unavailable?.(option.id);
+          const line = `${option.code} ${option.name}`;
+          return (
+            <ComboboxItem
+              key={item}
+              value={item}
+              disabled={Boolean(reason)}
+              title={line}
+              className={cn('pointer-coarse:min-h-11', phone && 'min-h-11')}
+            >
+              <span className='flex w-full min-w-0 flex-col'>
+                <span className='flex min-w-0 items-baseline gap-2'>
+                  <span className='shrink-0 text-muted-foreground tabular-nums'>
+                    {option.code}
+                  </span>
+                  <span className='min-w-0 truncate'>{option.name}</span>
+                </span>
+                {reason ? (
+                  <span className='truncate text-xs text-muted-foreground'>
+                    {reason}
+                  </span>
+                ) : null}
+              </span>
+            </ComboboxItem>
+          );
+        }}
+      </ComboboxList>
+    </>
+  );
+
+  const clear =
+    clearable && value !== null && !disabled ? (
+      <Button
+        type='button'
+        variant='ghost'
+        size='icon'
+        className='shrink-0 pointer-coarse:size-11'
+        aria-label={t('catalogs.picker.clear', { noun })}
+        title={t('catalogs.picker.clear', { noun })}
+        onClick={() => onChange(null)}
+      >
+        <XIcon />
+      </Button>
+    ) : null;
+
+  const rootProps = {
+    items: items.map((item) => item.id),
+    filter: null,
+    autoHighlight: true,
+    itemToStringLabel: (item: string) => {
+      const option = options.get(item) ?? current;
+      return option ? `${option.code} ${option.name}` : item;
+    },
+    value,
+    disabled,
+    inputValue: search,
+    onInputValueChange: (next: string, details: { reason: string }) => {
+      // The list's own bookkeeping (a choice, a closing) must not become a search.
+      if (details.reason === 'input-change' || details.reason === 'input-clear')
+        setSearch(next);
+    },
+    onValueChange: (next: string | null) => take(next),
+  } as const;
+
+  return (
+    <div className={cn('flex min-w-0 items-center gap-1', className)}>
+      {phone ? (
+        <Sheet open={open} onOpenChange={change}>
+          <SheetTrigger render={triggerButton} {...triggerProps}>
+            {shown}
+          </SheetTrigger>
+          <SheetContent
+            ref={sheetRef}
+            side='bottom'
+            showCloseButton={false}
+            className='max-h-[85dvh] gap-0 rounded-t-xl pb-[env(safe-area-inset-bottom)]'
+            // A touch focuses the sheet itself, so no keyboard jumps over a list not read yet.
+            initialFocus={(openType) =>
+              openType === 'keyboard' ? true : sheetRef.current
+            }
+          >
+            <span
+              aria-hidden
+              className='mx-auto mt-2 h-1 w-10 rounded-full bg-muted-foreground/30'
+            />
+            <SheetTitle className='px-4 pt-2 pb-1'>{label}</SheetTitle>
+            <Combobox
+              {...rootProps}
+              inline
+              open
+              onValueChange={(next: string | null) => {
+                take(next);
+                change(false);
+              }}
+            >
+              <div className='flex min-h-0 flex-col gap-1 px-2 pb-2'>
+                {list}
+              </div>
+            </Combobox>
+          </SheetContent>
+        </Sheet>
+      ) : (
+        <Combobox {...rootProps} open={open} onOpenChange={change}>
+          <ComboboxTrigger {...triggerProps} render={triggerButton}>
+            {shown}
+          </ComboboxTrigger>
+          {/* components.md, rule 1: at least 320px, never wider than the screen. */}
+          <ComboboxContent className='w-[min(22rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] min-w-[max(var(--anchor-width),min(20rem,calc(100vw-2rem)))]'>
+            {list}
+          </ComboboxContent>
+        </Combobox>
+      )}
+      {clear}
+    </div>
+  );
+}

@@ -227,7 +227,9 @@ describe('System settings navigation', () => {
     ]);
     expect(
       buildRouteNavigation(routes, new Set()).map(({ route }) => route.name),
-    ).toEqual(['home', 'settingsHome']);
+      // With nothing denied the business modules stand between them; the shell drops a module with no catalog the
+      // viewer may open (`organizeNavigation`).
+    ).toEqual(['home', 'sales', 'stock', 'settingsHome']);
   });
 });
 

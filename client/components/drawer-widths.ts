@@ -10,9 +10,35 @@ export const DRAWER_WIDTH = {
   processDefinition: 'sm:max-w-3xl xl:max-w-6xl',
   processRun: 'sm:max-w-3xl lg:max-w-5xl',
   record: 'sm:max-w-3xl xl:max-w-5xl',
+  // The catalogs that hold only a code, a name and an address (docs/design/catalogs.md).
+  catalogSimple: 'sm:max-w-2xl',
 } as const;
 
+/** The catalogs' record drawers, and the add drawers of those too long for a dialog, by route name. */
+const CATALOG_DRAWERS: Readonly<Record<string, string>> = Object.fromEntries([
+  ...[
+    'salesItemGroups',
+    'stockItemGroups',
+    'stockWarehouses',
+    'stockUoms',
+    'salesCustomerGroups',
+    'salesTerritories',
+  ].map((list): [string, string] => [
+    `${list}Record`,
+    DRAWER_WIDTH.catalogSimple,
+  ]),
+  ...[
+    'salesItemsRecord',
+    'stockItemsRecord',
+    'salesPriceListsRecord',
+    'salesCustomersRecord',
+    'salesPriceListsNew',
+    'salesCustomersNew',
+  ].map((route): [string, string] => [route, DRAWER_WIDTH.record]),
+]);
+
 const BY_ROUTE: Readonly<Record<string, string>> = {
+  ...CATALOG_DRAWERS,
   notificationType: DRAWER_WIDTH.notificationType,
   settingsUser: DRAWER_WIDTH.userProfile,
   settingsPermissionUser: DRAWER_WIDTH.userProfile,

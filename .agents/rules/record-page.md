@@ -12,6 +12,12 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
   keeping the list's query; Ctrl or Cmd + click and a middle click open it in a new tab. `RecordPage` lays itself out by
   its own width (`@container/record`), so the narrow drawer shows the phone header and the summary fold, and dragging it
   wide brings the side column back. See [components.md](components.md#route-drawer-resizing-full-size-record-drawers-2026-11-22).
+- A type may shape the page without replacing it (2026-11-25, for catalogs): `icon`, `badges` (beside the title and in
+  the summary), `blocks` (which side blocks show; all by default), `comments={false}` (no feed, no request),
+  `stateActions` (header buttons for the record's state), `onDelete` (replaces the page's delete confirmation), `watch`
+  (data scopes that re-read the record; empty it before leaving a record just deleted, else the closing drawer reads it
+  and gets 404). `DocumentRecordDrawer` also takes `width`. An inactive catalog record is never editable. A header
+  button with words must drop to its icon below `@xl/record`, or a long code breaks mid-word on a phone.
 - Every page that opens one document or catalog record renders `RecordPage` from
   `#components/record-page/record-page`. It is a component, not a route: the type's record route renders it with its
   own tabs. Never build a second record layout.

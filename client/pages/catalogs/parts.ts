@@ -1,0 +1,39 @@
+import type { ComponentType } from 'react';
+
+import type {
+  CatalogRefs,
+  DocumentTypeDescription,
+} from '#components/document-list';
+import type { RecordSummaryItem } from '#components/record-page/context';
+import type { RecordPageBundle } from '#components/record-page/model';
+
+import type { CatalogKey } from './config.js';
+import type { LineDraft } from './form-model.js';
+import type { CatalogPlace } from './modules.js';
+
+export interface CatalogLinesProps {
+  readonly place: CatalogPlace;
+  /** The line table as the type describes it. */
+  readonly line: DocumentTypeDescription['lines'][number];
+  readonly rows: readonly LineDraft[];
+  /** Left out, the lines are read only. */
+  readonly onChange?: (rows: readonly LineDraft[]) => void;
+  /** Translated problems by field path (`lines.<key>.<index on screen>.<field>`). */
+  readonly problems: Readonly<Record<string, string>>;
+  /** The names of the records the saved lines point to. */
+  readonly refs?: CatalogRefs;
+}
+
+/** What one catalog adds to the shared screens beyond its configuration (`config.ts`). */
+export interface CatalogParts {
+  /** A line table, drawn after the fields in the record's "Thông tin" tab and in the add form, with its heading. */
+  readonly Lines?: ComponentType<CatalogLinesProps>;
+  /** The figures of the record drawer's "Tóm tắt"; a hook, so it may read more. */
+  readonly useSummary?: (
+    bundle: RecordPageBundle | undefined,
+    place: CatalogPlace,
+  ) => readonly RecordSummaryItem[];
+}
+
+/** Only the lazy pages import this, so a catalog's components stay out of the startup bundle. */
+export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {};

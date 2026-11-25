@@ -18,12 +18,26 @@ export interface RecordQuickAction {
   readonly disabled?: boolean;
 }
 
+/** The side column's blocks after "Tóm tắt", in the order of record-page.md. */
+export type RecordBlock =
+  | 'quickActions'
+  | 'progress'
+  | 'approval'
+  | 'related'
+  | 'owner'
+  | 'attachments'
+  | 'stamps';
+
 /** What a record page tells everything inside it: the tab contents, the blocks and the type's own pieces. */
 export interface RecordPageContextValue {
   readonly bundle: RecordPageBundle;
   /** The record's name as the header and "Tóm tắt" show it. */
   readonly title: ReactNode;
   readonly summary: readonly RecordSummaryItem[];
+  /** The type's own labels beside the name, such as "Ngừng dùng". */
+  readonly badges: ReactNode;
+  /** The blocks this type's side column has; every block when undefined. */
+  readonly blocks: readonly RecordBlock[] | undefined;
   readonly quickActions: readonly RecordQuickAction[];
   /**
    * The person may change the record now: their permission and, for a document, a draft or a returned one. A

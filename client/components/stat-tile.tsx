@@ -11,8 +11,8 @@ export interface StatTileProps {
   readonly tone: Tone;
   /** What is counted, short: "Without a unit". */
   readonly label: ReactNode;
-  /** The figure; a number is formatted in the viewer's language. */
-  readonly value: number | string;
+  /** The figure; a number is formatted in the viewer's language. A node stands in while it loads or has failed. */
+  readonly value: ReactNode;
   /** One secondary line, such as "3 new this week". */
   readonly hint?: ReactNode;
   /**
