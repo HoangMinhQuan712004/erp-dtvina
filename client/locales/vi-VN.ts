@@ -713,6 +713,9 @@ const viVN: AppResource = {
       newTitle: 'Mặt hàng mới',
       emptyTitle: 'Chưa có mặt hàng nào',
       emptyText: 'Thêm mặt hàng để đưa vào bảng giá.',
+      imageSet: 'Ảnh đại diện là ảnh mới nhất trong Tệp đính kèm.',
+      imageNone:
+        'Chưa có ảnh. Thêm một ảnh ở khối Tệp đính kèm để làm ảnh đại diện.',
     },
     priceList: {
       title: 'Bảng giá',
@@ -730,8 +733,7 @@ const viVN: AppResource = {
       newTitle: 'Khách hàng mới',
       emptyTitle: 'Chưa có khách hàng nào',
       emptyText: 'Thêm khách hàng để dùng khi lập báo giá và đơn hàng sau này.',
-      searchPlaceholder:
-        'Tìm mã, tên, điện thoại, địa chỉ…',
+      searchPlaceholder: 'Tìm mã, tên, điện thoại, địa chỉ…',
     },
     common: {
       inactive: 'Ngừng dùng',
@@ -770,7 +772,7 @@ const viVN: AppResource = {
       dayCount_one: '{{count}} ngày',
       dayCount_other: '{{count}} ngày',
     },
-    state: { active: 'Đang dùng', inactive: 'Ngừng dùng' },
+    state: { active: 'Đang dùng', onHold: 'Tạm khoá', inactive: 'Ngừng dùng' },
     comments_one: '{{count}} bình luận',
     comments_other: '{{count}} bình luận',
     sort: {
@@ -824,6 +826,7 @@ const viVN: AppResource = {
       wholeDays: 'Nhập số ngày nguyên, từ 0.',
       number: 'Nhập một số.',
       negative: 'Không được âm.',
+      tooHigh: 'Không được lớn hơn {{max}}.',
       tooLong: 'Tối đa {{max}} ký tự.',
       email: 'Nhập địa chỉ email hợp lệ.',
       inactive: '{{Noun}} này vừa ngừng dùng. Chọn {{noun}} khác.',
@@ -897,6 +900,8 @@ const viVN: AppResource = {
       customer: 'Khách hàng',
       contact: 'Liên hệ',
       credit: 'Thuế và công nợ',
+      pricing: 'Giá và kho',
+      transactions: 'Giao dịch',
     },
     summary: {
       lineCount: 'Số dòng giá',
@@ -930,6 +935,14 @@ const viVN: AppResource = {
       email: 'Email',
       creditLimit: 'Hạn mức công nợ',
       creditDays: 'Số ngày được nợ',
+      wholeNumber: 'Phải là số nguyên',
+      standardPrice: 'Giá bán chuẩn',
+      maxDiscount: 'Chiết khấu tối đa (%)',
+      defaultWarehouse: 'Kho mặc định',
+      description: 'Mô tả',
+      defaultPriceList: 'Bảng giá mặc định',
+      onHold: 'Tạm khoá giao dịch',
+      holdReason: 'Lý do tạm khoá',
     },
     lines: {
       items: 'Giá mặt hàng',

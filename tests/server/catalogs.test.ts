@@ -268,6 +268,14 @@ test('a declaration is refused when a field or a unique list does not hold toget
     }),
   ).toThrow(/default/u);
   expect(() => declare({ type: 'string', min: 0 })).toThrow(/min/u);
+  expect(() => declare({ type: 'string', max: 1 })).toThrow(/max/u);
+  expect(() => declare({ type: 'decimal', min: 5, max: 1 })).toThrow(/max/u);
+  expect(() => declare({ type: 'decimal', min: 0, max: 100 })).not.toThrow();
+  expect(() => declare({ type: 'boolean', default: 'false' as never })).toThrow(
+    /true or false/u,
+  );
+  expect(() => declare({ type: 'boolean', default: false })).not.toThrow();
+  expect(() => declare({ type: 'string', default: false })).toThrow(/default/u);
   expect(() => declare({ type: 'string' }, ['b'])).toThrow(/unique/u);
   // The named catalog is registered first and labels its records with a name.
   const registry = new DocumentRegistry();
@@ -305,10 +313,11 @@ test('the eight catalogs are registered under Stock and Sales, described for a f
     ['uom', 'stock', 'teal'],
     ['itemGroup', 'stock', 'teal'],
     ['warehouse', 'stock', 'teal'],
-    ['customerGroup', 'sales', 'orange'],
     ['territory', 'sales', 'orange'],
     ['item', 'stock', 'teal'],
     ['priceList', 'sales', 'orange'],
+    // After the price list: its default price list names it.
+    ['customerGroup', 'sales', 'orange'],
     ['customer', 'sales', 'orange'],
   ]);
   const item = (await call(admin, '/documents/item')).body.data as unknown as {
@@ -452,6 +461,166 @@ test('a customer keeps its numbers at zero or more', async ({
     creditLimit: 0,
     creditDays: 0,
   });
+});
+
+test('the fields of the second round are stored, bounded and checked like the older ones', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { admin } = await world(app, testApp, database);
+  const { uom, itemGroup, mark } = await base(admin);
+
+  // A unit counts whole things only when it says so; left out, it does not.
+  const piece = await create(admin, 'uom', { name: `Cái ${mark}` });
+  expect((await read(admin, 'uom', piece)).body.data).toMatchObject({
+    wholeNumber: false,
+  });
+  await patch(admin, 'uom', piece, { values: { wholeNumber: true } });
+  expect((await read(admin, 'uom', piece)).body.data).toMatchObject({
+    wholeNumber: true,
+  });
+  refused(
+    await post(admin, 'uom', { name: 'x', wholeNumber: 'yes' }),
+    'INVALID_VALUE',
+    'wholeNumber',
+  );
+
+  // An item: a standard price, a discount of 0 to 100 percent with two decimals, a default warehouse, a description.
+  const warehouse = await create(admin, 'warehouse', { name: `Kho ${mark}` });
+  const values = { name: `Bút ${mark}`, uom, itemGroup };
+  const created = await post(admin, 'item', {
+    ...values,
+    standardPrice: '1500000.50',
+    maxDiscount: 12.5,
+    defaultWarehouse: warehouse,
+    description: 'Bút bi\nmực xanh',
+  });
+  expect(created).toMatchObject({ status: 201 });
+  const id = created.body.data!.id;
+  expect((await read(admin, 'item', id)).body.data).toMatchObject({
+    defaultWarehouse: warehouse,
+    description: 'Bút bi\nmực xanh',
+  });
+  for (const maxDiscount of [0, 100, '100'])
+    expect(
+      (await patch(admin, 'item', id, { values: { maxDiscount } })).status,
+    ).toBe(200);
+  // Past 100 or below 0 is refused at the field and nothing else; so is a value the column would round.
+  for (const maxDiscount of [100.01, 101, 150, -0.01, -1, '100.5', 12.345])
+    refused(
+      await post(admin, 'item', { ...values, maxDiscount }),
+      'INVALID_VALUE',
+      'maxDiscount',
+    );
+  refused(
+    await patch(admin, 'item', id, { values: { maxDiscount: 101 } }),
+    'INVALID_VALUE',
+    'maxDiscount',
+  );
+  refused(
+    await post(admin, 'item', { ...values, standardPrice: -1 }),
+    'INVALID_VALUE',
+    'standardPrice',
+  );
+  refused(
+    await post(admin, 'item', { ...values, standardPrice: 1.234 }),
+    'INVALID_VALUE',
+    'standardPrice',
+  );
+  // The default warehouse is a warehouse in use, like every link.
+  refused(
+    await post(admin, 'item', { ...values, defaultWarehouse: itemGroup }),
+    'REF_NOT_FOUND',
+    'defaultWarehouse',
+  );
+  await turn(admin, 'warehouse', warehouse, false);
+  refused(
+    await post(admin, 'item', { ...values, defaultWarehouse: warehouse }),
+    'REF_INACTIVE',
+    'defaultWarehouse',
+  );
+  // The one the item already holds may stay while something else changes.
+  expect(
+    (await patch(admin, 'item', id, { values: { description: 'mới' } })).status,
+  ).toBe(200);
+  expect((await remove(admin, 'warehouse', warehouse)).status).toBe(409);
+
+  // A customer and a customer group name a price list; a customer may be put on hold with a reason.
+  const priceList = await create(admin, 'priceList', { name: `BG ${mark}` });
+  const group = await create(admin, 'customerGroup', {
+    name: `Đại lý ${mark}`,
+    defaultPriceList: priceList,
+  });
+  expect((await read(admin, 'customerGroup', group)).body.data).toMatchObject({
+    defaultPriceList: priceList,
+  });
+  const customer = await post(admin, 'customer', {
+    name: `Khách ${mark}`,
+    defaultPriceList: priceList,
+    onHold: true,
+    holdReason: 'Nợ quá hạn',
+  });
+  expect(customer).toMatchObject({
+    status: 201,
+    body: { data: { onHold: true, holdReason: 'Nợ quá hạn' } },
+  });
+  expect(await post(admin, 'customer', { name: 'Không khoá' })).toMatchObject({
+    status: 201,
+    body: { data: { onHold: false } },
+  });
+  refused(
+    await post(admin, 'customer', { name: 'x', onHold: 'true' }),
+    'INVALID_VALUE',
+    'onHold',
+  );
+  refused(
+    await post(admin, 'customer', { name: 'x', holdReason: 'a'.repeat(256) }),
+    'INVALID_VALUE',
+    'holdReason',
+  );
+  refused(
+    await post(admin, 'customer', { name: 'x', defaultPriceList: uom }),
+    'REF_NOT_FOUND',
+    'defaultPriceList',
+  );
+  // A price list something names is not deleted; it says which fields name it.
+  const used = await remove(admin, 'priceList', priceList);
+  expect(used.status).toBe(409);
+  expect(used.body.error?.metadata).toMatchObject({
+    usages: expect.arrayContaining([
+      expect.objectContaining({
+        type: 'customerGroup',
+        field: 'defaultPriceList',
+      }),
+      expect.objectContaining({ type: 'customer', field: 'defaultPriceList' }),
+    ]),
+  });
+  await turn(admin, 'priceList', priceList, false);
+  refused(
+    await post(admin, 'customer', { name: 'y', defaultPriceList: priceList }),
+    'REF_INACTIVE',
+    'defaultPriceList',
+  );
+  refused(
+    await post(admin, 'customerGroup', {
+      name: 'z',
+      defaultPriceList: priceList,
+    }),
+    'REF_INACTIVE',
+    'defaultPriceList',
+  );
+  // The new fields reach a form through the type's description.
+  const described = (await call(admin, '/documents/item')).body
+    .data as unknown as { fields: Record<string, unknown>[] };
+  expect(
+    described.fields.find((field) => field.name === 'maxDiscount'),
+  ).toMatchObject({ type: 'decimal', min: 0, max: 100 });
+  const customerType = (await call(admin, '/documents/customer')).body
+    .data as unknown as { fields: Record<string, unknown>[] };
+  expect(
+    customerType.fields.find((field) => field.name === 'onHold'),
+  ).toMatchObject({ type: 'boolean', default: 'false' });
 });
 
 test('labels and picker options reach a person who may not view the named catalog', async ({
@@ -918,4 +1087,69 @@ test('an Excel file names catalog records by code', async ({
       { timeout: 30_000 },
     )
     .toMatchObject({ itemType: 'service' });
+});
+
+test('an Excel file sets the hold of a customer and names its default price list by code', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const { admin } = await world(app, testApp, database);
+  const mark = randomUUID().slice(0, 6);
+  await create(admin, 'priceList', { name: 'Sỉ' }, { code: `P-${mark}` });
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Data');
+  sheet.addRow(['code', 'name', 'defaultPriceList', 'onHold', 'holdReason']);
+  sheet.addRow([`C-${mark}`, 'Minh', `P-${mark}`, 'yes', 'Nợ']);
+  sheet.addRow([`D-${mark}`, 'Lan', `P-${mark}`]);
+  const form = new FormData();
+  form.append(
+    'file',
+    new Blob([new Uint8Array(await workbook.xlsx.writeBuffer())]),
+    'customers.xlsx',
+  );
+  form.append('locale', 'en-US');
+  const uploaded = await admin.fetch('/excel/types/customer/imports', {
+    method: 'POST',
+    headers: {
+      origin: 'http://localhost',
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
+    body: form,
+  });
+  const task = (
+    (await uploaded.json()) as {
+      data: { id: string; counts: Record<string, number> };
+    }
+  ).data;
+  expect(task.counts).toMatchObject({ created: 2, failed: 0 });
+  expect(
+    (await admin.fetch(`/excel/imports/${task.id}/confirm`, send({}))).status,
+  ).toBe(202);
+  const stored = (code: string) =>
+    connection.query
+      .selectFrom('customers')
+      .select(['onHold', 'holdReason', 'defaultPriceList'])
+      .where('code', '=', code)
+      .executeTakeFirst<{
+        onHold: unknown;
+        holdReason: string | null;
+        defaultPriceList: string | null;
+      }>();
+  await expect
+    .poll(async () => (await stored(`C-${mark}`))?.holdReason, {
+      timeout: 30_000,
+    })
+    .toBe('Nợ');
+  const held = await stored(`C-${mark}`);
+  expect([true, 1]).toContain(held?.onHold);
+  expect(held?.defaultPriceList).toEqual(expect.any(String));
+  // A row that says nothing about the hold is not on hold.
+  await expect
+    .poll(async () => (await stored(`D-${mark}`))?.defaultPriceList, {
+      timeout: 30_000,
+    })
+    .toEqual(expect.any(String));
+  expect([false, 0]).toContain((await stored(`D-${mark}`))?.onHold);
 });

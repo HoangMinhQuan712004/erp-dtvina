@@ -60,9 +60,15 @@ export interface CatalogConfig {
   readonly card?: readonly string[];
   /** `code` and the type's fields, in groups. */
   readonly form: readonly CatalogFormGroup[];
-  /** Fields drawn as an amount in VND, and as a number of days. */
+  /** Fields drawn as an amount in VND, as a number of days, and as a percentage. */
   readonly money?: readonly string[];
   readonly days?: readonly string[];
+  readonly percent?: readonly string[];
+  /**
+   * A field shown only while a yes/no field of the form is on: `{ holdReason: 'onHold' }`. Turning the switch off empties
+   * the field, so a reason never outlives the hold.
+   */
+  readonly showWhen?: Readonly<Record<string, string>>;
   /** How "Thêm" opens (dialogs.md, "Khi nào dùng hộp, ngăn"). */
   readonly createAs: 'dialog' | 'drawer';
   /** What a new record starts with where the type declares no default of its own. */
@@ -88,14 +94,18 @@ const simple = (
 });
 
 export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
-  uom: simple('uom', Ruler),
+  uom: simple('uom', Ruler, {
+    form: [{ rows: [['code', 'name'], 'wholeNumber'] }],
+  }),
   itemGroup: simple('itemGroup', Shapes),
   warehouse: simple('warehouse', MapPinHouse, {
     columns: [{ field: 'name', sub: 'address' }],
     card: ['address'],
     form: [{ rows: [['code', 'name'], 'address'] }],
   }),
-  customerGroup: simple('customerGroup', UsersRound),
+  customerGroup: simple('customerGroup', UsersRound, {
+    form: [{ rows: [['code', 'name'], 'defaultPriceList'] }],
+  }),
   territory: simple('territory', MapPinned),
   item: {
     key: 'item',
@@ -105,8 +115,9 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'itemGroup', chip: true },
       { field: 'uom' },
       { field: 'itemType' },
+      { field: 'standardPrice' },
     ],
-    hidden: ['note'],
+    hidden: ['maxDiscount', 'defaultWarehouse', 'description', 'note'],
     filters: ['itemGroup', 'uom', 'itemType'],
     card: ['itemGroup', 'uom', 'itemType'],
     form: [
@@ -115,8 +126,14 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         title: 'catalogs.formGroups.classification',
         rows: ['itemType', ['itemGroup', 'uom']],
       },
-      { rows: ['note'] },
+      {
+        title: 'catalogs.formGroups.pricing',
+        rows: [['standardPrice', 'maxDiscount'], 'defaultWarehouse'],
+      },
+      { rows: ['description', 'note'] },
     ],
+    money: ['standardPrice'],
+    percent: ['maxDiscount'],
     createAs: 'dialog',
     keepOnCreateMore: ['itemGroup', 'uom', 'itemType'],
     drawer: 'record',
@@ -148,6 +165,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       'email',
       'address',
       'creditDays',
+      'defaultPriceList',
     ],
     filters: ['customerType', 'customerGroup', 'territory'],
     quickFilters: ['customerGroup', 'territory'],
@@ -160,7 +178,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       },
       {
         title: 'catalogs.formGroups.classification',
-        rows: [['customerGroup', 'territory']],
+        rows: [['customerGroup', 'territory'], 'defaultPriceList'],
       },
       {
         title: 'catalogs.formGroups.contact',
@@ -170,9 +188,14 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         title: 'catalogs.formGroups.credit',
         rows: ['taxId', ['creditLimit', 'creditDays']],
       },
+      {
+        title: 'catalogs.formGroups.transactions',
+        rows: ['onHold', 'holdReason'],
+      },
     ],
     money: ['creditLimit'],
     days: ['creditDays'],
+    showWhen: { holdReason: 'onHold' },
     createAs: 'drawer',
     // The add drawer has no "Thêm tiếp"; these fill a new customer from a list filtered to one value.
     keepOnCreateMore: ['customerType', 'customerGroup', 'territory'],

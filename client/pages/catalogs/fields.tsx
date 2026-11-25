@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 
 import { CatalogPicker } from '#components/catalog-picker';
@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
+import { Switch } from '#components/ui/switch';
 import { Textarea } from '#components/ui/textarea';
 import { usePageSearch } from '#hooks/use-page-search';
 
@@ -68,6 +69,80 @@ export function DaysInput({
         {t('catalogs.common.days')}
       </InputGroupAddon>
     </InputGroup>
+  );
+}
+
+/**
+ * A percentage: typed with a comma or a point, kept as "12.5", shown in the language's own way once the person leaves it.
+ */
+export function PercentInput({
+  id,
+  value,
+  onChange,
+  invalid,
+  describedBy,
+  autoFocus,
+}: ControlProps): ReactElement {
+  const { i18n } = useTranslation();
+  const [typed, setTyped] = useState<string>();
+  const shown = formatAmount(value, i18n.language);
+  return (
+    <InputGroup className='pointer-coarse:h-11'>
+      <InputGroupInput
+        id={id}
+        autoFocus={autoFocus}
+        inputMode='decimal'
+        autoComplete='off'
+        className='text-right tabular-nums'
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        value={typed ?? shown}
+        onFocus={() => setTyped(shown)}
+        onBlur={() => setTyped(undefined)}
+        onChange={(event) => {
+          setTyped(event.target.value);
+          onChange(event.target.value.replace(/\s/gu, '').replace(',', '.'));
+        }}
+      />
+      <InputGroupAddon align='inline-end' className='font-normal'>
+        %
+      </InputGroupAddon>
+    </InputGroup>
+  );
+}
+
+/** A yes/no switch with its answer written beside it; the value is the text "true" or "false". */
+export function YesNoField({
+  id,
+  label,
+  value,
+  onChange,
+  describedBy,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly describedBy?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const on = value === 'true';
+  return (
+    <div
+      data-slot='yes-no-field'
+      className='flex min-h-9 items-center gap-2 pointer-coarse:min-h-11'
+    >
+      <Switch
+        id={id}
+        aria-label={label}
+        aria-describedby={describedBy}
+        checked={on}
+        onCheckedChange={(next) => onChange(next ? 'true' : 'false')}
+      />
+      <span className='text-sm'>
+        {t(on ? 'dataTable.filter.yes' : 'dataTable.filter.no')}
+      </span>
+    </div>
   );
 }
 
@@ -174,11 +249,25 @@ export function CatalogFields({
     formFields(description).map((field) => [field.name, field]),
   );
   const Lines = CATALOG_PARTS[config.key]?.Lines;
-  const set = (name: string, value: string) =>
-    onChange?.({ ...draft, values: { ...draft.values, [name]: value } });
+  // A field shown while a switch is on starts over when the switch is turned off (`showWhen`).
+  const shown = (name: string): boolean => {
+    const master = config.showWhen?.[name];
+    return !master || draft.values[master] === 'true';
+  };
+  const set = (name: string, value: string) => {
+    const next = { ...draft.values, [name]: value };
+    if (value !== 'true')
+      for (const [dependent, master] of Object.entries(config.showWhen ?? {}))
+        if (master === name) next[dependent] = '';
+    onChange?.({ ...draft, values: next });
+  };
 
   const read = (field: DescribedField): ReactNode => {
     const value = draft.values[field.name] ?? '';
+    if (field.type === 'boolean')
+      return t(
+        value === 'true' ? 'dataTable.filter.yes' : 'dataTable.filter.no',
+      );
     if (!value)
       return (
         <span className='text-muted-foreground'>
@@ -217,12 +306,18 @@ export function CatalogFields({
       );
     if (config.days?.includes(field.name))
       return t('catalogs.common.dayCount', { count: Number(value) });
+    if (config.percent?.includes(field.name))
+      return (
+        <span className='tabular-nums'>
+          {formatAmount(value, i18n.language)}%
+        </span>
+      );
     return <span className='whitespace-pre-wrap'>{value}</span>;
   };
 
   const control = (name: string): ReactNode => {
     const field = byName.get(name);
-    if (!field) return null;
+    if (!field || !shown(name)) return null;
     const label = t(field.title);
     const id = fieldId(idPrefix, name);
     const value = draft.values[name] ?? '';
@@ -282,7 +377,17 @@ export function CatalogFields({
           describedBy={describedBy}
         />
       );
-    } else if (field.type === 'choice')
+    } else if (field.type === 'boolean')
+      input = (
+        <YesNoField
+          id={id}
+          label={label}
+          value={value}
+          describedBy={describedBy}
+          onChange={shared.onChange}
+        />
+      );
+    else if (field.type === 'choice')
       input = (
         <ChoiceField
           id={id}
@@ -298,6 +403,8 @@ export function CatalogFields({
       );
     else if (config.money?.includes(name)) input = <MoneyInput {...shared} />;
     else if (config.days?.includes(name)) input = <DaysInput {...shared} />;
+    else if (config.percent?.includes(name))
+      input = <PercentInput {...shared} />;
     else if (field.type === 'text')
       input = (
         <Textarea
@@ -342,7 +449,11 @@ export function CatalogFields({
         <FormField
           id={id}
           label={label}
-          optional={code ? mode === 'create' : !field.required}
+          optional={
+            code
+              ? mode === 'create'
+              : !field.required && field.type !== 'boolean'
+          }
           hint={hint}
           error={error}
         >

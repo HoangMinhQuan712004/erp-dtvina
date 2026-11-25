@@ -10,6 +10,7 @@ import type { RecordPageBundle } from '#components/record-page/model';
 import type { CatalogKey } from './config.js';
 import { useCustomerSummary } from './customer-summary.js';
 import type { LineDraft } from './form-model.js';
+import { ItemImage } from './item-image.js';
 import { useItemSummary } from './item-summary.js';
 import type { CatalogPlace } from './modules.js';
 import { usePriceListSummary } from './price-list-summary.js';
@@ -32,6 +33,11 @@ export interface CatalogLinesProps {
 export interface CatalogParts {
   /** A line table, drawn after the fields in the record's "Thông tin" tab and in the add form, with its heading. */
   readonly Lines?: ComponentType<CatalogLinesProps>;
+  /** Drawn above the fields of an existing record's "Thông tin" tab (an item's picture). */
+  readonly Lead?: ComponentType<{
+    readonly recordId: string;
+    readonly name: string;
+  }>;
   /** The figures of the record drawer's "Tóm tắt"; a hook, so it may read more. */
   readonly useSummary?: (
     bundle: RecordPageBundle | undefined,
@@ -41,7 +47,7 @@ export interface CatalogParts {
 
 /** Only the lazy pages import this, so a catalog's components stay out of the startup bundle. */
 export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
-  item: { useSummary: useItemSummary },
+  item: { Lead: ItemImage, useSummary: useItemSummary },
   priceList: { Lines: PriceLinesEditor, useSummary: usePriceListSummary },
   customer: { useSummary: useCustomerSummary },
 };

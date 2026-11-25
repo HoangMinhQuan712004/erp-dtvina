@@ -76,6 +76,7 @@ export interface DescribedField {
   readonly required?: boolean;
   readonly maxLength?: number;
   readonly min?: number;
+  readonly max?: number;
   /** The catalog a link field points to, such as `itemGroup`. */
   readonly catalog?: string;
   /** The choices of a choice field; `title` is a translation key. */

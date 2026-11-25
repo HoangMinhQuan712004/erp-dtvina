@@ -81,17 +81,33 @@ const catalog = (
 
 /** In dependency order: a catalog comes after every catalog its fields name. */
 export const CATALOG_TYPES: readonly DocumentType[] = [
-  catalog('uom', 'uoms', 'stock', 'DVT'),
+  catalog('uom', 'uoms', 'stock', 'DVT', {
+    // A unit that counts whole things only (cái, hộp): a quantity in it must be a whole number once orders exist.
+    wholeNumber: field('wholeNumber', { type: 'boolean', default: false }),
+  }),
   catalog('itemGroup', 'itemGroups', 'stock', 'NH'),
   catalog('warehouse', 'warehouses', 'stock', 'KHO', {
     address: field('address', { type: 'text', maxLength: 1000 }),
   }),
-  catalog('customerGroup', 'customerGroups', 'sales', 'NKH'),
   catalog('territory', 'territories', 'sales', 'KV'),
   catalog('item', 'items', 'stock', 'MH', {
     itemGroup: link('itemGroup', { required: true }),
     uom: link('uom', { required: true }),
     itemType: choice('itemType', ['goods', 'service'], { default: 'goods' }),
+    standardPrice: field('standardPrice', {
+      type: 'decimal',
+      min: 0,
+      digits: [18, 2],
+    }),
+    // The most the item may be discounted, in percent of its price.
+    maxDiscount: field('maxDiscount', {
+      type: 'decimal',
+      min: 0,
+      max: 100,
+      digits: [5, 2],
+    }),
+    defaultWarehouse: link('warehouse'),
+    description: field('description', { type: 'text' }),
     note: field('note', { type: 'text' }),
   }),
   catalog('priceList', 'priceLists', 'sales', 'BG', {}, [
@@ -111,12 +127,21 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       unique: ['item'],
     },
   ]),
+  // After the price list, which its default price list names.
+  catalog('customerGroup', 'customerGroups', 'sales', 'NKH', {
+    defaultPriceList: link('priceList'),
+  }),
   catalog('customer', 'customers', 'sales', 'KH', {
     customerType: choice('customerType', ['company', 'individual'], {
       default: 'company',
     }),
     customerGroup: link('customerGroup'),
     territory: link('territory'),
+    // A customer with no price list takes its group's (docs/design/catalogs.md, "Đợt 2").
+    defaultPriceList: link('priceList'),
+    // A customer on hold takes no new transaction; the reason is for the people who lift it.
+    onHold: field('onHold', { type: 'boolean', default: false }),
+    holdReason: field('holdReason', { type: 'string', maxLength: 255 }),
     taxId: field('taxId', { type: 'string', maxLength: 32, searchable: true }),
     address: field('address', {
       type: 'text',

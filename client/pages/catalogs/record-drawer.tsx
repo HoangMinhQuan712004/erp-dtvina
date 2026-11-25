@@ -42,6 +42,7 @@ import {
   type CatalogDraft,
 } from './form-model.js';
 import { useCatalogLinks } from './links.js';
+import { STATE_TONES, stateOf } from './list-model.js';
 import type { CatalogPlace } from './modules.js';
 import { CATALOG_PARTS } from './parts.js';
 
@@ -124,8 +125,12 @@ function InfoTab({
       page.replaceErrors(still);
     }
   };
+  const Lead = CATALOG_PARTS[config.key]?.Lead;
   return (
-    <div ref={rootRef}>
+    <div ref={rootRef} className='flex flex-col gap-5'>
+      {Lead ? (
+        <Lead recordId={String(record.id)} name={textOf(record.name)} />
+      ) : null}
       <CatalogFields
         place={place}
         config={config}
@@ -221,12 +226,15 @@ function CatalogRecord({
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const summary = useSummary(bundle, place);
 
-  const inactiveBadge = (page: RecordPageBundle) =>
-    page.record.active === false ? (
-      <StatusBadge tone='neutral' size='sm'>
-        {t('catalogs.common.inactive')}
+  // "Ngừng dùng", or "Tạm khoá" for a customer on hold; a record in use and free of holds shows nothing.
+  const stateBadge = (page: RecordPageBundle) => {
+    const state = stateOf(page.record);
+    return state === 'active' ? null : (
+      <StatusBadge tone={STATE_TONES[state]} size='sm'>
+        {t(`catalogs.state.${state}`)}
       </StatusBadge>
-    ) : null;
+    );
+  };
 
   return (
     <>
@@ -248,7 +256,7 @@ function CatalogRecord({
         badges={(current) => (
           <>
             <BundleReport bundle={current} onBundle={setBundle} />
-            {inactiveBadge(current)}
+            {stateBadge(current)}
           </>
         )}
         // Every catalog shows who is responsible; only the larger ones also take files (docs/design/catalogs.md, "Đợt 2").

@@ -15,16 +15,16 @@ phân hệ giống bên erpnext đi, xong để nó vào trong đó"; bỏ ý m�
 nghiệp vụ dùng nó; một danh mục dùng ở hai phân hệ thì hiện ở cả hai, dữ liệu chỉ một nơi. Xếp ở mục
 [Menu phân hệ](#menu-phân-hệ). 8 danh mục:
 
-| Khoá (`key`)    | Tên             | Ô nhập riêng (ngoài mã, trạng thái đang dùng)                                                                                                                                    |
-| --------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `uom`           | Đơn vị tính     | tên                                                                                                                                                                              |
-| `itemGroup`     | Nhóm hàng       | tên                                                                                                                                                                              |
-| `warehouse`     | Kho             | tên, địa chỉ                                                                                                                                                                     |
-| `customerGroup` | Nhóm khách hàng | tên                                                                                                                                                                              |
-| `territory`     | Khu vực         | tên                                                                                                                                                                              |
-| `item`          | Mặt hàng        | tên, nhóm hàng (bắt buộc), đơn vị tính (bắt buộc), loại: hàng hoá / dịch vụ (bắt buộc, mặc định hàng hoá), ghi chú                                                               |
-| `priceList`     | Bảng giá        | tên; bên trong là các dòng giá: mặt hàng (bắt buộc), giá (bắt buộc, ≥ 0)                                                                                                         |
-| `customer`      | Khách hàng      | tên, loại: công ty / cá nhân (bắt buộc), nhóm khách hàng, khu vực, mã số thuế, địa chỉ, người liên hệ, điện thoại, email, hạn mức công nợ (≥ 0), số ngày được nợ (số nguyên ≥ 0) |
+| Khoá (`key`)    | Tên             | Ô nhập riêng (ngoài mã, trạng thái đang dùng)                                                                                                                                                                                                                                             |
+| --------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uom`           | Đơn vị tính     | tên, phải là số nguyên (có/không, mặc định không)                                                                                                                                                                                                                                         |
+| `itemGroup`     | Nhóm hàng       | tên                                                                                                                                                                                                                                                                                       |
+| `warehouse`     | Kho             | tên, địa chỉ                                                                                                                                                                                                                                                                              |
+| `customerGroup` | Nhóm khách hàng | tên, bảng giá mặc định (liên kết bảng giá)                                                                                                                                                                                                                                                |
+| `territory`     | Khu vực         | tên                                                                                                                                                                                                                                                                                       |
+| `item`          | Mặt hàng        | tên, nhóm hàng (bắt buộc), đơn vị tính (bắt buộc), loại: hàng hoá / dịch vụ (bắt buộc, mặc định hàng hoá), giá bán chuẩn (≥ 0, VND), chiết khấu tối đa (0 đến 100 %, hai số lẻ), kho mặc định (liên kết kho), mô tả, ghi chú; ảnh là ảnh mới nhất trong Tệp đính kèm                      |
+| `priceList`     | Bảng giá        | tên; bên trong là các dòng giá: mặt hàng (bắt buộc), giá (bắt buộc, ≥ 0)                                                                                                                                                                                                                  |
+| `customer`      | Khách hàng      | tên, loại: công ty / cá nhân (bắt buộc), nhóm khách hàng, khu vực, bảng giá mặc định (liên kết bảng giá), tạm khoá giao dịch (có/không, mặc định không) kèm lý do tạm khoá, mã số thuế, địa chỉ, người liên hệ, điện thoại, email, hạn mức công nợ (≥ 0), số ngày được nợ (số nguyên ≥ 0) |
 
 Đã cắt cho đơn giản (chủ dự án đồng ý):
 
@@ -52,7 +52,9 @@ nghiệp vụ dùng nó; một danh mục dùng ở hai phân hệ thì hiện �
    - Dùng được trên dòng con (mặt hàng trong dòng giá).
 2. **Trường lựa chọn** (`type: 'choice'`, `options: [{ value, title }]`, `title` là khoá dịch). Lưu `string`; giá trị
    ngoài danh sách là lỗi 400. Có thể có `default`.
-3. **Giới hạn số** (`min` trên `integer` và `decimal`). Vi phạm là lỗi 400 chỉ đúng ô.
+3. **Giới hạn số** (`min` và `max` trên `integer` và `decimal`). Vi phạm là lỗi 400 chỉ đúng ô. `max` thêm ở Đợt 2 cho
+   chiết khấu tối đa; khai `max` thấp hơn `min` hay trên ô không phải số bị từ chối lúc đăng ký. Ô `boolean` được có
+   `default` (true/false); mô tả của loại trả nó dạng chữ "true"/"false" vì form giữ mọi giá trị là chữ.
 4. **Danh mục được có dòng con.** Bỏ luật "a catalog has no lines" cho danh mục: dòng con của danh mục chỉ là dữ liệu đi
    kèm, không theo dõi số lượng, không có nguồn, không có quy trình. Thêm tuỳ chọn `unique: ['<field>']` trên một bảng
    dòng: hai dòng trùng giá trị đó trong cùng bản ghi là lỗi 400 chỉ đúng dòng (bảng giá: không trùng mặt hàng), kèm
@@ -648,6 +650,43 @@ Quyết định của chủ dự án, 2026-11-25. Đã code; **chưa kiểm trê
   một truy vấn nhóm cho cả trang, không N+1; chỉ danh sách danh mục xin.
 - **Cột mặc định của Khách hàng đổi:** "Loại" và "Khu vực" ẩn sẵn (bật lại ở Cấu hình cột) vì thêm Trạng thái và Người phụ
   trách làm bảng không còn vừa 1024px. Nhóm khách hàng vẫn là chip, Khu vực có ô lọc nhanh riêng.
+
+### Ô bổ sung (Đợt 2, chủ dự án chốt 2026-11-25)
+
+Migration `202611251200_catalog_extra_fields` thêm cột cho cả 4 bảng; bảng đã có bản ghi thì cột có/không mặc định
+không. Ô liên kết có index và quan hệ `<field>Record` như mọi cột trỏ danh mục. Không ô nào `searchable`, nên
+`searchText` không đổi.
+
+- **Khách hàng:** `defaultPriceList` (Bảng giá mặc định, không bắt buộc, nhóm form "Phân loại"); `onHold` (Tạm khoá giao
+  dịch) và `holdReason` (Lý do tạm khoá, tối đa 255 ký tự, nhóm form mới "Giao dịch"). Lý do chỉ hiện khi bật; tắt
+  thì xoá lý do trong form. Khoá chưa chặn gì vì chưa có đơn hàng: đơn hàng sau này đọc `onHold` khi lập.
+- **Nhóm khách hàng:** `defaultPriceList`. **Quy tắc cho đơn hàng sau này:** khách có bảng giá mặc định thì lấy bảng đó;
+  không có thì lấy của nhóm khách hàng; cả hai không có thì không có giá mặc định. Chưa có chỗ dùng nên chỉ ghi quy
+  tắc.
+- **Mặt hàng:** `standardPrice` (Giá bán chuẩn, decimal ≥ 0, `[18, 2]`, cột "Giá bán chuẩn" hiện mặc định);
+  `maxDiscount` (Chiết khấu tối đa, decimal 0 đến 100, `[5, 2]`, ô nhập có "%"); `defaultWarehouse` (Kho mặc định);
+  `description` (Mô tả, text dài). Ba ô cuối ẩn sẵn trong bảng. Nhóm form mới "Giá và kho".
+- **Đơn vị tính:** `wholeNumber` (Phải là số nguyên). Chưa chặn gì; số lượng nhập ở đơn hàng sau này theo ô này.
+- **Ảnh mặt hàng:** khung chưa có kiểu ô ảnh hay tệp. Thêm kiểu mới phải đụng registry, lưu trữ, kiểm tra loại tệp, Excel
+  và quyền; còn khối Tệp đính kèm (`recordAttachments`, đã có upload, quyền, kiểm tra loại tệp) dùng được ngay. Nên
+  ảnh là ảnh đầu tiên trong danh sách tệp của mặt hàng, tức ảnh thêm sau cùng, **vẽ ở đầu tab Thông tin** (80px, vuông
+  bo góc), kèm dòng nói cách đổi. Chỉ tính png, jpg, gif, webp, bmp (trình duyệt vẽ được); TIFF và HEIC vẫn lưu được
+  như tệp. Thêm hay xoá tệp ở khối đính kèm thì ảnh đổi theo (phạm vi `attachments/<loại>/<id>`, không đụng
+  `documents/…`). Hộp "Thêm mới" chưa có ảnh vì bản ghi chưa có id; thêm ảnh sau khi lưu. Danh sách chưa hiện ảnh nhỏ
+  (sẽ cần trả thêm ảnh đại diện trong danh sách; chưa làm).
+- **Thứ tự đăng ký đổi:** `customerGroup` đăng ký sau `priceList` (đích của ô liên kết phải đăng ký trước).
+- **Chip trạng thái:** thêm `onHold` vào `STATE_TONES` (tông `warning`, nhãn "Tạm khoá") và nhánh trong `stateOf`; bản ghi
+  vừa ngừng dùng vừa tạm khoá hiện "Ngừng dùng". Chip cũng hiện ở thẻ điện thoại và đầu ngăn bản ghi khi không còn "Đang
+  dùng".
+- **Excel:** xuất nhập theo quy ước chung: ô liên kết bằng mã, ô có/không theo bộ từ của Excel, để trống thì lấy
+  mặc định (không tạm khoá).
+
+### Cần kiểm trên trình duyệt (Đợt 2, ô bổ sung)
+
+Khách hàng: ô "Bảng giá mặc định" mở được, "Tạm khoá giao dịch" bật thì hiện "Lý do tạm khoá", tắt thì mất; lưu rồi
+danh sách hiện chip "Tạm khoá" màu cảnh báo; ngừng dùng khách đó thì chip là "Ngừng dùng". Mặt hàng: nhập chiết khấu 101
+ra lỗi dưới ô, "12,5" được; ảnh hiện sau khi thêm tệp ảnh ở Tệp đính kèm; bảng mặt hàng vừa 1024px sau khi thêm cột Giá bán
+chuẩn.
 
 ### Cần kiểm trên trình duyệt (chưa làm)
 

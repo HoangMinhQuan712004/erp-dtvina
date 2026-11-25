@@ -711,6 +711,9 @@ const enUS = {
       newTitle: 'New item',
       emptyTitle: 'No items yet',
       emptyText: 'Add an item to put it on a price list.',
+      imageSet: 'The picture is the newest image among the attached files.',
+      imageNone:
+        'No picture yet. Add an image in the Attachments block to use it as the picture.',
     },
     priceList: {
       title: 'Price lists',
@@ -728,8 +731,7 @@ const enUS = {
       newTitle: 'New customer',
       emptyTitle: 'No customers yet',
       emptyText: 'Add customers to use in quotations and orders later.',
-      searchPlaceholder:
-        'Search code, name, phone, address…',
+      searchPlaceholder: 'Search code, name, phone, address…',
     },
     common: {
       inactive: 'Retired',
@@ -769,7 +771,7 @@ const enUS = {
       dayCount_one: '{{count}} day',
       dayCount_other: '{{count}} days',
     },
-    state: { active: 'In use', inactive: 'Not in use' },
+    state: { active: 'In use', onHold: 'On hold', inactive: 'Not in use' },
     comments_one: '{{count}} comment',
     comments_other: '{{count}} comments',
     sort: {
@@ -825,6 +827,7 @@ const enUS = {
       wholeDays: 'Enter a whole number of days, 0 or more.',
       number: 'Enter a number.',
       negative: 'Cannot be negative.',
+      tooHigh: 'Cannot be more than {{max}}.',
       tooLong: 'At most {{max}} characters.',
       email: 'Enter a valid email address.',
       inactive: 'This {{noun}} was just retired. Choose another.',
@@ -897,6 +900,8 @@ const enUS = {
       customer: 'Customer',
       contact: 'Contact',
       credit: 'Tax and credit',
+      pricing: 'Price and warehouse',
+      transactions: 'Transactions',
     },
     summary: {
       lineCount: 'Price lines',
@@ -930,6 +935,14 @@ const enUS = {
       email: 'Email',
       creditLimit: 'Credit limit',
       creditDays: 'Credit days',
+      wholeNumber: 'Whole numbers only',
+      standardPrice: 'Standard selling price',
+      maxDiscount: 'Maximum discount (%)',
+      defaultWarehouse: 'Default warehouse',
+      description: 'Description',
+      defaultPriceList: 'Default price list',
+      onHold: 'Hold transactions',
+      holdReason: 'Reason for the hold',
     },
     lines: {
       items: 'Item prices',

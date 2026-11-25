@@ -138,10 +138,15 @@ export interface DocumentFieldDefinition {
   readonly catalog?: string;
   /** Only for `choice` fields, and required there. */
   readonly options?: readonly DocumentFieldOption[];
-  /** Only for `choice` fields: the value a new record or line takes when the field is left out. */
-  readonly default?: string;
+  /**
+   * Only for `choice` and `boolean` fields: the value a new record or line takes when the field is left out (a choice's
+   * value, or true/false).
+   */
+  readonly default?: string | boolean;
   /** Only for `integer` and `decimal` fields: the smallest value taken. */
   readonly min?: number;
+  /** Only for `integer` and `decimal` fields: the largest value taken. */
+  readonly max?: number;
   /**
    * Only for `decimal` fields: the column's `[precision, scale]` as the migration declares it, e.g. `[18, 2]`. A value
    * with more digits than the column holds is refused instead of being rounded or cut by the database.
@@ -391,8 +396,18 @@ export function defineDocumentType(
         fail(
           `${where}${name}: a choice field lists options with distinct values and a title`,
         );
-      if (field.default !== undefined && !values.includes(field.default))
+      if (
+        field.default !== undefined &&
+        (typeof field.default !== 'string' || !values.includes(field.default))
+      )
         fail(`${where}${name}: the default is not one of the options`);
+    } else if (field.type === 'boolean') {
+      if (field.options !== undefined)
+        fail(`${where}${name}: only a choice field has options`);
+      if (field.default !== undefined && typeof field.default !== 'boolean')
+        fail(
+          `${where}${name}: the default of a boolean field is true or false`,
+        );
     } else if (field.options !== undefined || field.default !== undefined)
       fail(`${where}${name}: only a choice field has options and a default`);
     if (
@@ -401,6 +416,13 @@ export function defineDocumentType(
         !Number.isFinite(field.min))
     )
       fail(`${where}${name}: only a number field has a min`);
+    if (
+      field.max !== undefined &&
+      (!['integer', 'decimal'].includes(field.type) ||
+        !Number.isFinite(field.max) ||
+        (field.min !== undefined && field.max < field.min))
+    )
+      fail(`${where}${name}: only a number field has a max, not below its min`);
     if (
       field.digits !== undefined &&
       (field.type !== 'decimal' ||

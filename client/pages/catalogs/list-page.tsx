@@ -30,7 +30,6 @@ import { PageHeader } from '#components/page-header';
 import { PersonAvatar } from '#components/person-avatar';
 import { RecordLink } from '#components/record-link';
 import { RowActions } from '#components/row-actions';
-import { StatusBadge } from '#components/status-badge';
 import { toneOf } from '#components/tone';
 import { ToneChip } from '#components/tone-chip';
 import { buildListPath, useListData } from '#hooks/use-list-data';
@@ -59,7 +58,7 @@ import {
   SortChoice,
   StateChip,
 } from './list-controls.js';
-import { ACTIVE, activeConditions } from './list-model.js';
+import { ACTIVE, activeConditions, stateOf } from './list-model.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 
 /** The records of the catalog a link field points to, looked up as the person types in the filter. */
@@ -498,10 +497,8 @@ function CatalogList({
               >
                 {textOf(record.code)}
               </RecordLink>
-              {record.active === false ? (
-                <StatusBadge tone='neutral' size='sm'>
-                  {t('catalogs.common.inactive')}
-                </StatusBadge>
+              {stateOf(record) !== 'active' ? (
+                <StateChip record={record} size='sm' />
               ) : null}
               <CommentCount count={context.commentCounts?.[record.id]} />
               <span className='relative z-10 ml-auto'>{card.actions}</span>

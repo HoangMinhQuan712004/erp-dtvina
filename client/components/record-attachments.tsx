@@ -38,6 +38,8 @@ import {
   type FileRecord,
 } from '#extensions/nocobase-file-component-ui/index';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
+import { announceDataChange } from '#hooks/use-data-changes';
+import { attachmentsScope } from '#components/record-attachments-scope';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from '#lib/utils';
 import { useSubmissions } from '#hooks/use-submissions';
@@ -273,7 +275,10 @@ export function RecordAttachments({
         setPending((current) => current.filter((item) => item.key !== key));
       }
     }
-    if (added) list.reload();
+    if (added) {
+      list.reload();
+      announceDataChange({ scopes: [attachmentsScope(type, recordId)] });
+    }
   }
 
   async function remove(file: RecordAttachment): Promise<void> {
@@ -285,6 +290,7 @@ export function RecordAttachments({
       });
       setRemoving(null);
       list.reload();
+      announceDataChange({ scopes: [attachmentsScope(type, recordId)] });
     } catch (error) {
       toaster.show({
         type: 'error',

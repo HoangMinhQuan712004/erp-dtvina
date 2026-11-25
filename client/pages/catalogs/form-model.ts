@@ -135,6 +135,8 @@ function problemOf(
       return { key: 'catalogs.errors.number' };
     if (field.min !== undefined && Number(text) < field.min)
       return { key: 'catalogs.errors.negative' };
+    if (field.max !== undefined && Number(text) > field.max)
+      return { key: 'catalogs.errors.tooHigh', values: { max: field.max } };
   }
   if (field.maxLength !== undefined && text.length > field.maxLength)
     return {
@@ -200,9 +202,11 @@ export function problemsOf(
 function written(
   field: DescribedField | undefined,
   value: string,
-): string | number | null {
+): string | number | boolean | null {
   const text = value.trim();
   if (!text) return null;
+  // A yes/no goes as true or false: the server refuses the text.
+  if (field?.type === 'boolean') return text === 'true';
   return field?.type === 'integer' && /^-?\d+$/u.test(text)
     ? Number(text)
     : text;
@@ -258,7 +262,7 @@ function valueAt(draft: CatalogDraft, path: string): string | undefined {
 function writtenInLine(
   field: DescribedField,
   value: string,
-): string | number | null {
+): string | number | boolean | null {
   const sent = written(field, value);
   return field.type === 'decimal' &&
     typeof sent === 'string' &&
@@ -270,7 +274,10 @@ function writtenInLine(
 function linesOf(
   description: DocumentTypeDescription,
   draft: CatalogDraft,
-): Record<string, { values: Record<string, string | number | null> }[]> {
+): Record<
+  string,
+  { values: Record<string, string | number | boolean | null> }[]
+> {
   return Object.fromEntries(
     description.lines.map((line) => [
       line.key,
@@ -308,11 +315,11 @@ export function createBody(
   description: DocumentTypeDescription,
   draft: CatalogDraft,
 ): {
-  values: Record<string, string | number>;
+  values: Record<string, string | number | boolean>;
   code?: string;
   lines?: ReturnType<typeof linesOf>;
 } {
-  const values: Record<string, string | number> = {};
+  const values: Record<string, string | number | boolean> = {};
   const fields = formFields(description);
   for (const [name, value] of Object.entries(draft.values)) {
     const sent = written(
@@ -339,11 +346,11 @@ export function changesOf(
   draft: CatalogDraft,
 ):
   | {
-      values?: Record<string, string | number | null>;
+      values?: Record<string, string | number | boolean | null>;
       lines?: ReturnType<typeof linesOf>;
     }
   | undefined {
-  const values: Record<string, string | number | null> = {};
+  const values: Record<string, string | number | boolean | null> = {};
   const fields = formFields(description);
   for (const [name, value] of Object.entries(draft.values))
     if (name !== 'code' && value.trim() !== (base.values[name] ?? '').trim())

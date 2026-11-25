@@ -23,19 +23,23 @@ export function activeConditions(
 }
 
 /**
- * What a record's "Trạng thái" says and in which colour (docs/design/catalogs.md, "Đợt 2"). A third state, such as a
- * customer whose transactions are locked, is one more entry here and one more branch in {@link stateOf}; it takes the
- * `warning` tone. These are the catalog's own states and take the semantic tones, not the bright palette of a
+ * What a record's "Trạng thái" says and in which colour (docs/design/catalogs.md, "Đợt 2"). The third state, a customer
+ * whose transactions are locked, takes the `warning` tone; a record that is both turned off and on hold shows "inactive". These are the catalog's own states and take the semantic tones, not the bright palette of a
  * document's statuses (table.md, item 4), which would need a new colour for each.
  */
 export const STATE_TONES = {
   active: 'success',
+  // A customer whose transactions are locked (`onHold`); a record turned off shows "inactive" instead.
+  onHold: 'warning',
   inactive: 'neutral',
 } as const;
 export type CatalogState = keyof typeof STATE_TONES;
 
-export function stateOf(record: { readonly active?: unknown }): CatalogState {
-  return record.active === false ? 'inactive' : 'active';
+export function stateOf(
+  record: Readonly<Record<string, unknown>>,
+): CatalogState {
+  if (record.active === false) return 'inactive';
+  return record.onHold === true ? 'onHold' : 'active';
 }
 
 /** The ways to order a catalog's list, in the order the choice lists them; the first is the server's own default. */

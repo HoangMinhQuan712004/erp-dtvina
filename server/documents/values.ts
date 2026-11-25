@@ -102,6 +102,8 @@ export function coerce(
   const atLeast = <T extends number | string>(value: T): T => {
     if (definition.min !== undefined && Number(value) < definition.min)
       return fail(`at least ${definition.min}`);
+    if (definition.max !== undefined && Number(value) > definition.max)
+      return fail(`at most ${definition.max}`);
     return value;
   };
   switch (definition.type) {

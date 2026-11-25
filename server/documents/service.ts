@@ -170,6 +170,7 @@ export interface DescribedField {
   readonly required?: boolean;
   readonly maxLength?: number;
   readonly min?: number;
+  readonly max?: number;
   /** The catalog a `catalog` field names. */
   readonly catalog?: string;
   readonly options?: readonly DocumentFieldOption[];
@@ -1499,9 +1500,13 @@ export class DocumentService {
         ...(field.required ? { required: true } : {}),
         ...(field.maxLength ? { maxLength: field.maxLength } : {}),
         ...(field.min !== undefined ? { min: field.min } : {}),
+        ...(field.max !== undefined ? { max: field.max } : {}),
         ...(field.catalog ? { catalog: field.catalog } : {}),
         ...(field.options ? { options: field.options } : {}),
-        ...(field.default !== undefined ? { default: field.default } : {}),
+        // A form holds every value as text, so a boolean's default is described as "true" or "false".
+        ...(field.default !== undefined
+          ? { default: String(field.default) }
+          : {}),
       }));
     return {
       key: type.key,
