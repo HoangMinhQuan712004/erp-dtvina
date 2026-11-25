@@ -248,7 +248,7 @@ function CatalogRecord({
         recordHref={(other) =>
           `${listPath}/${encodeURIComponent(other)}${search}`
         }
-        title={({ record }) => `${textOf(record.code)} ${textOf(record.name)}`}
+        title={({ record }) => textOf(record.name)}
         // The head is drawn on every tab, so the summary also reads when the drawer opens on "Nhật ký".
         badges={(current) => (
           <>

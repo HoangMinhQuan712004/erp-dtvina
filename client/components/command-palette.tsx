@@ -914,18 +914,10 @@ function DocumentRow({
       status={!solid && isDocumentStatus(status) ? status : undefined}
       onSelect={onSelect}
     >
-      {/* A phone puts the name under the number, where it has the row's width; wider screens keep one line. */}
-      <span className='flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2'>
-        {number ? (
-          <span className='shrink-0 font-medium tabular-nums'>
-            <SearchHighlight text={number} query={query} />
-          </span>
-        ) : null}
-        {label && label !== number ? (
-          <span className='min-w-0 truncate'>
-            <SearchHighlight text={label} query={query} />
-          </span>
-        ) : null}
+      {/* The name alone, never the number or code glued in front of it (owner, 2026-11-25); the number only names a
+          record that has no name. */}
+      <span className='min-w-0 flex-1 truncate'>
+        <SearchHighlight text={label || number || ''} query={query} />
       </span>
       <span className='ml-auto flex shrink-0 items-center gap-2'>
         <span className='hidden max-w-40 truncate text-xs text-muted-foreground sm:inline'>

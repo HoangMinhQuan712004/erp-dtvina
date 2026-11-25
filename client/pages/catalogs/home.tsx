@@ -357,7 +357,7 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
                 {recent.items.map(({ key, record, person }) => {
                   const path = links.recordPath(key, record.id);
                   const at = textOf(record.updatedAt);
-                  const line = `${textOf(record.code)} ${textOf(record.name)}`;
+                  const line = textOf(record.name);
                   const body = (
                     <>
                       <IconTile
@@ -367,10 +367,7 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
                       />
                       <span className='flex min-w-0 flex-1 flex-col'>
                         <span className='truncate' title={line}>
-                          <span className='font-medium tabular-nums'>
-                            {textOf(record.code)}
-                          </span>{' '}
-                          {textOf(record.name)}
+                          {line}
                         </span>
                         <span className='truncate text-xs text-muted-foreground'>
                           {person ? `${person}, ` : null}

@@ -367,7 +367,7 @@ describe("a catalog record's drawer", () => {
       { name: copy.uom.title },
       LOAD,
     );
-    await within(drawer).findByRole('heading', { name: 'DVT-001 Piece' }, LOAD);
+    await within(drawer).findByRole('heading', { name: 'Piece' }, LOAD);
     return { ...view, drawer };
   };
 
@@ -413,7 +413,7 @@ describe("a catalog record's drawer", () => {
       { name: copy.uom.title },
       LOAD,
     );
-    await within(drawer).findByRole('heading', { name: 'DVT-001 Piece' }, LOAD);
+    await within(drawer).findByRole('heading', { name: 'Piece' }, LOAD);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(location()).toBe('/stock/uoms'));
     expect(screen.getByTestId('search').textContent).toBe('?q=Pie');

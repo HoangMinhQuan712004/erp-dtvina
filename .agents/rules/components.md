@@ -522,7 +522,8 @@ it instead of solving it again.
   `CATALOG_PARTS` (`parts.ts`). Do not write a page per catalog.
 - **A linked record shows its name only, never its code glued in front** (owner, 2026-11-25: "đừng có ghép mã với tên
   vào mã như thế, khó chịu lắm"). This holds for the picker's value and its options, a field in the drawer, a list
-  cell, a filter chip, a price line, the "add several" list and a dialog title. The code stays searchable and has its
+  cell, a filter chip, a price line, the "add several" list, a dialog title, a record drawer's title, the module
+  home's recent list and the Ctrl+K palette rows (a number shows only for a record with no name). The code stays searchable and has its
   own column on the record's own list; it is not repeated beside a name anywhere else.
 - `CatalogPicker` (`#components/catalog-picker`) picks one record of a catalog: server search through
   `documents/<type>/options/<field>`, a bottom sheet below 640px, `ids=` to name a value the page does not know,

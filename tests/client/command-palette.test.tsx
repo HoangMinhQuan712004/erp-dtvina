@@ -469,7 +469,11 @@ describe('command palette', () => {
     const recentDocuments = screen.getByRole('group', {
       name: 'Recent documents',
     });
-    expect(within(recentDocuments).getByText('SO-1')).toBeInTheDocument();
+    expect(
+      within(recentDocuments).getByText('First order'),
+    ).toBeInTheDocument();
+    // The name alone, without the number in front (owner, 2026-11-25).
+    expect(within(recentDocuments).queryByText('SO-1')).toBeNull();
     expect(
       Object.keys(localStorage).filter((key) => key.includes('search:recent')),
     ).toEqual([expect.stringMatching(/:u1$/u)]);
