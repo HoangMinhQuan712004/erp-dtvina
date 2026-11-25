@@ -132,6 +132,15 @@ function CreateForm({
   function edit(next: CatalogDraft): void {
     dirtyRef.current = true;
     setTyped(next);
+    // A field just filled in or retyped drops its error; the next save checks it again.
+    setProblems((held) => {
+      const kept = Object.entries(held).filter(
+        ([name]) => next.values[name] === draft?.values[name],
+      );
+      return kept.length === Object.keys(held).length
+        ? held
+        : Object.fromEntries(kept);
+    });
   }
 
   function reset(next: Record<string, string>): void {

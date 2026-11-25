@@ -1,0 +1,59 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { Link } from 'react-router';
+
+import type { RecordSummaryItem } from '#components/record-page/context';
+import type { RecordPageBundle } from '#components/record-page/model';
+import { buildListPath, useListData } from '#hooks/use-list-data';
+
+import { useCatalogLinks } from './links.js';
+import type { CatalogPlace } from './modules.js';
+
+/**
+ * "Có trong bảng giá: N" of an item (docs/design/catalogs.md, "Ngăn bản ghi"). Nothing while it is being counted, and
+ * nothing for a viewer who may not read price lists. The number links to the price lists holding the item once the
+ * viewer has that list page.
+ */
+export function useItemSummary(
+  bundle: RecordPageBundle | undefined,
+  place: CatalogPlace,
+): readonly RecordSummaryItem[] {
+  const { t, i18n } = useTranslation();
+  const links = useCatalogLinks(place.module);
+  const id = bundle ? String(bundle.record.id) : '';
+  const filter = JSON.stringify([
+    { field: 'items.item', op: 'in', value: [id] },
+  ]);
+  const counted = useListData<{
+    data: { total?: number; totalCapped?: boolean };
+  }>(
+    buildListPath('documents/priceList/records', {
+      filter,
+      limit: 1,
+      count: 'true',
+    }),
+    { active: id !== '', scopes: ['documents/priceList'] },
+  );
+  const total = counted.data?.data.total;
+  if (!id || total === undefined) return [];
+  const text = `${total.toLocaleString(i18n.language)}${counted.data?.data.totalCapped ? '+' : ''}`;
+  const list = links.listPath('priceList');
+  return [
+    {
+      label: t('catalogs.summary.priceLists'),
+      value:
+        list && total > 0 ? (
+          <Link
+            to={{
+              pathname: list,
+              search: `?${new URLSearchParams({ filter })}`,
+            }}
+            className='underline underline-offset-4'
+          >
+            {text}
+          </Link>
+        ) : (
+          text
+        ),
+    },
+  ];
+}

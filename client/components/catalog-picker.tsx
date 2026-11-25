@@ -1,6 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { XIcon } from 'lucide-react';
+import { ChevronDownIcon, XIcon } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -19,6 +19,7 @@ import { Button } from '#components/ui/button';
 import {
   Combobox,
   ComboboxContent,
+  ComboboxEmpty,
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
@@ -246,10 +247,7 @@ export function CatalogPicker({
   );
 
   const status = loading ? (
-    <p
-      role='status'
-      className='flex items-center justify-center gap-2 px-3 py-4 text-sm text-muted-foreground'
-    >
+    <p className='flex items-center justify-center gap-2 px-3 py-4 text-sm text-muted-foreground'>
       <Spinner />
       {t('catalogs.picker.searching')}
     </p>
@@ -270,10 +268,7 @@ export function CatalogPicker({
       </Button>
     </div>
   ) : items.length === 0 ? (
-    <p
-      role='status'
-      className='flex items-center justify-center gap-2 px-3 py-4 text-sm text-muted-foreground'
-    >
+    <p className='flex items-center justify-center gap-2 px-3 py-4 text-sm text-muted-foreground'>
       <IconTile icon={icon} tone={tone} size={24} />
       <span className='min-w-0 break-words'>
         {search.trim()
@@ -291,7 +286,10 @@ export function CatalogPicker({
         showTrigger={false}
         className='pointer-coarse:h-11'
       />
-      {status}
+      {/* Base UI lets Esc close the dialog around the list when it has no choice and no `ComboboxEmpty`. */}
+      <ComboboxEmpty className='block p-0 group-data-empty/combobox-content:block'>
+        {status}
+      </ComboboxEmpty>
       <ComboboxList className={phone ? 'max-h-[60dvh]' : 'max-h-80'}>
         {(item: string) => {
           const option = options.get(item);
@@ -365,8 +363,18 @@ export function CatalogPicker({
     <div className={cn('flex min-w-0 items-center gap-1', className)}>
       {phone ? (
         <Sheet open={open} onOpenChange={change}>
-          <SheetTrigger render={triggerButton} {...triggerProps}>
+          {/* The combobox role keeps the field's neutral frame: the theme draws other labelled outline buttons blue. */}
+          <SheetTrigger
+            render={triggerButton}
+            {...triggerProps}
+            role='combobox'
+            aria-expanded={open}
+          >
             {shown}
+            <ChevronDownIcon
+              aria-hidden
+              className='size-4 text-muted-foreground'
+            />
           </SheetTrigger>
           <SheetContent
             ref={sheetRef}

@@ -821,6 +821,13 @@ const viVN: AppResource = {
       noAccess: 'Bạn chưa được mở danh mục nào của {{module}}',
       noAccessText: 'Quản trị cấp quyền ở Cài đặt hệ thống, Vai trò.',
     },
+    formGroups: {
+      item: 'Mặt hàng',
+      classification: 'Phân loại',
+    },
+    summary: {
+      priceLists: 'Có trong bảng giá',
+    },
     types: {
       uom: 'Đơn vị tính',
       itemGroup: 'Nhóm hàng',

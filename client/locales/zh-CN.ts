@@ -799,6 +799,13 @@ const zhCN: AppResource = {
       noAccess: '您还没有可打开的{{module}}基础资料',
       noAccessText: '管理员可在系统设置的角色中授权。',
     },
+    formGroups: {
+      item: '物料',
+      classification: '分类',
+    },
+    summary: {
+      priceLists: '所在价格表',
+    },
     types: {
       uom: '计量单位',
       itemGroup: '物料组',

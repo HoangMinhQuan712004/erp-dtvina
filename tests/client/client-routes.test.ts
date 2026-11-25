@@ -97,10 +97,12 @@ describe('app client routes', () => {
       // The Sales and Stock modules and their catalogs (docs/design/catalogs.md). A module's home shows only what the
       // viewer reads; each list has its own page grant, which its add form and record drawer inherit.
       { name: 'sales', authorizedAs: null },
+      ...catalogPages('salesItems', 'sales.items'),
       ...catalogPages('salesItemGroups', 'sales.itemGroups'),
       ...catalogPages('salesCustomerGroups', 'sales.customerGroups'),
       ...catalogPages('salesTerritories', 'sales.territories'),
       { name: 'stock', authorizedAs: null },
+      ...catalogPages('stockItems', 'stock.items'),
       ...catalogPages('stockItemGroups', 'stock.itemGroups'),
       ...catalogPages('stockWarehouses', 'stock.warehouses'),
       ...catalogPages('stockUoms', 'stock.uoms'),
@@ -284,10 +286,12 @@ describe('app client routes', () => {
       // The Sales and Stock modules and their catalogs (docs/design/catalogs.md). A module's home shows only what the
       // viewer reads; each list has its own page grant, which its add form and record drawer inherit.
       { name: 'sales', authorizedAs: null },
+      ...catalogPages('salesItems', 'sales.items'),
       ...catalogPages('salesItemGroups', 'sales.itemGroups'),
       ...catalogPages('salesCustomerGroups', 'sales.customerGroups'),
       ...catalogPages('salesTerritories', 'sales.territories'),
       { name: 'stock', authorizedAs: null },
+      ...catalogPages('stockItems', 'stock.items'),
       ...catalogPages('stockItemGroups', 'stock.itemGroups'),
       ...catalogPages('stockWarehouses', 'stock.warehouses'),
       ...catalogPages('stockUoms', 'stock.uoms'),

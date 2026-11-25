@@ -217,7 +217,13 @@ function CatalogRecord({
           `${listPath}/${encodeURIComponent(other)}${search}`
         }
         title={({ record }) => `${textOf(record.code)} ${textOf(record.name)}`}
-        badges={inactiveBadge}
+        // The head is drawn on every tab, so the summary also reads when the drawer opens on "Nhật ký".
+        badges={(current) => (
+          <>
+            <BundleReport bundle={current} onBundle={setBundle} />
+            {inactiveBadge(current)}
+          </>
+        )}
         blocks={
           config.drawer === 'simple' ? ['stamps'] : ['attachments', 'stamps']
         }
@@ -242,17 +248,14 @@ function CatalogRecord({
               'lines',
             ],
             content: (page) => (
-              <>
-                <BundleReport bundle={page.bundle} onBundle={setBundle} />
-                <InfoTab
-                  page={page}
-                  place={place}
-                  config={config}
-                  description={description}
-                  edits={edits}
-                  onEdit={setEdits}
-                />
-              </>
+              <InfoTab
+                page={page}
+                place={place}
+                config={config}
+                description={description}
+                edits={edits}
+                onEdit={setEdits}
+              />
             ),
           },
         ]}

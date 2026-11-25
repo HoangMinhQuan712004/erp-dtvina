@@ -538,6 +538,19 @@ Những chỗ thiết kế ở trên chưa nói tới, hoặc phải làm khác:
 - **Ô số liệu Bảng giá** ở trang chủ Bán hàng không có dòng phụ.
 - **Giá trị mặc định** mà server không khai (Loại khách hàng "Công ty") khai ở `defaults` của `CatalogConfig`.
 
+### Chốt khi build Mặt hàng (2026-11-25)
+
+Nửa Mặt hàng của gói 2; Khách hàng chưa làm.
+
+- **"Có trong bảng giá"** đã có, không cần bảng dòng giá (`item-summary.tsx`). Số thành link khi người xem mở được trang
+  Bảng giá, tức là từ khi gói 3 bật Bảng giá; gói đó phải khai `items.item` trong `filters` thì link mới lọc đúng. Đang
+  đếm, bị từ chối hay lỗi thì không có dòng này. Trang đọc nó từ đầu ngăn nên mở thẳng tab Nhật ký vẫn có.
+- **Điền sẵn khi Thêm** từ danh sách đang lọc đúng một giá trị áp cho cả Nhóm hàng, Đơn vị tính và Loại (ba ô mà "Thêm
+  tiếp" giữ), không chỉ Nhóm hàng.
+- **Hộp Thêm:** gõ lại hay chọn một ô thì lỗi của ô đó mất ngay.
+- **Ô chọn danh mục:** Esc khi danh sách rỗng chỉ đóng danh sách; trên điện thoại ô có mũi tên và khung trung tính như
+  trên máy bàn.
+
 ### Gói việc build
 
 Ba gói. Gói 1 làm trước; gói 2 và gói 3 chạy song song sau gói 1, không đụng file của nhau. Mỗi gói tự viết test của nó

@@ -523,6 +523,9 @@ it instead of solving it again.
 - `CatalogPicker` (`#components/catalog-picker`) picks one record of a catalog: server search through
   `documents/<type>/options/<field>`, a bottom sheet below 640px, `ids=` to name a value the page does not know,
   `unavailable` for choices another line already took.
+- A combobox that draws its own loading and "nothing matches" lines puts them inside `ComboboxEmpty`: without it Base
+  UI lets Esc on an empty list close the dialog around the field. A phone trigger drawn as an outline Button needs
+  `role='combobox'`, or the theme paints it as a blue action.
 - `DocumentListPage` takes a `view` (`DocumentListView`) when a list needs its own header, columns, filters, phone
   card or empty states; querying, URL state, paging and row opening stay in the page.
 - `DangerDialog` options may be `disabled` and carry content `after` them (the list of places a record is used in).

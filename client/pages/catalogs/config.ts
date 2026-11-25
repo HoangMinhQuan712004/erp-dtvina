@@ -93,6 +93,30 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   }),
   customerGroup: simple('customerGroup', UsersRound),
   territory: simple('territory', MapPinned),
+  item: {
+    key: 'item',
+    icon: Package,
+    columns: [
+      { field: 'name' },
+      { field: 'itemGroup', chip: true },
+      { field: 'uom' },
+      { field: 'itemType' },
+    ],
+    hidden: ['note'],
+    filters: ['itemGroup', 'uom', 'itemType'],
+    card: ['itemGroup', 'uom', 'itemType'],
+    form: [
+      { title: 'catalogs.formGroups.item', rows: [['code', 'name']] },
+      {
+        title: 'catalogs.formGroups.classification',
+        rows: ['itemType', ['itemGroup', 'uom']],
+      },
+      { rows: ['note'] },
+    ],
+    createAs: 'dialog',
+    keepOnCreateMore: ['itemGroup', 'uom', 'itemType'],
+    drawer: 'record',
+  },
 };
 
 /** Each catalog's icon, also for those not switched on yet (a picker or a usage may name them). */

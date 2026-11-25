@@ -1,5 +1,5 @@
 // The field that picks one record of a catalog (docs/design/catalogs.md, "Ô chọn danh mục"), against a faked options
-// endpoint. No screen of this release uses it yet: the item and the price list will.
+// endpoint. The item uses it; the price list and the customer will.
 import {
   answerApi,
   renderWithApp,
@@ -19,11 +19,12 @@ const copy = enUS.catalogs.picker;
 const box = { id: 'u1', code: 'DVT-001', name: 'Box', active: true };
 
 let failing = false;
+let empty = false;
 const api = vi.fn((call: ApiCall) => {
   if (call.path !== 'documents/item/options/uom')
     return new Response(null, { status: 404 });
   if (failing) return new Response(null, { status: 500 });
-  return { data: [box] };
+  return { data: empty ? [] : [box] };
 });
 
 function Field(): ReactElement {
@@ -45,9 +46,15 @@ function Field(): ReactElement {
   );
 }
 
-async function renderPicker() {
+async function renderPicker(onKey?: (key: string) => void) {
   const user = userEvent.setup();
-  await renderWithApp(<Field />, {
+  const view = (
+    // What a dialog around the field would hear.
+    <div onKeyDown={(event) => onKey?.(event.key)}>
+      <Field />
+    </div>
+  );
+  await renderWithApp(view, {
     namespace: packageMetadata.name,
     namespaces: { [packageMetadata.name]: enUS },
     fetch: answerApi(api),
@@ -59,6 +66,7 @@ const field = () => screen.getByRole('combobox', { name: 'Unit' });
 
 beforeEach(() => {
   failing = false;
+  empty = false;
   api.mockClear();
 });
 
@@ -82,6 +90,21 @@ describe('CatalogPicker', () => {
       }),
     );
     expect(screen.getByTestId('value').textContent).toBe('');
+  });
+
+  it('keeps Esc to itself when nothing matches, so a dialog around it stays', async () => {
+    const outside = vi.fn();
+    const user = await renderPicker(outside);
+    await user.click(field());
+    const search = await screen.findByRole('combobox', { name: copy.search });
+    empty = true;
+    await user.type(search, 'zz');
+    await screen.findByText(/zz/u);
+    await user.keyboard('{Escape}');
+    expect(outside).not.toHaveBeenCalledWith('Escape');
+    await waitFor(() =>
+      expect(screen.queryByRole('combobox', { name: copy.search })).toBeNull(),
+    );
   });
 
   it('says the list could not be loaded and asks again', async () => {

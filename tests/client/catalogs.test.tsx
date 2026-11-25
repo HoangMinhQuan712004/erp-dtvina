@@ -322,6 +322,8 @@ describe('"add" on a catalog', () => {
     expect(name).toHaveAttribute('aria-invalid', 'true');
     expect(sent('POST', 'documents/uom/records')).toHaveLength(0);
     await user.type(name, 'Box');
+    // A field being filled in drops its error at once.
+    expect(name).not.toHaveAttribute('aria-invalid');
     await user.click(add);
     await waitFor(() => expect(location()).toBe('/stock/uoms/u2'));
     const [call] = sent('POST', 'documents/uom/records');

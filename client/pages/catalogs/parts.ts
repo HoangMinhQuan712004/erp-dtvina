@@ -9,6 +9,7 @@ import type { RecordPageBundle } from '#components/record-page/model';
 
 import type { CatalogKey } from './config.js';
 import type { LineDraft } from './form-model.js';
+import { useItemSummary } from './item-summary.js';
 import type { CatalogPlace } from './modules.js';
 
 export interface CatalogLinesProps {
@@ -36,4 +37,6 @@ export interface CatalogParts {
 }
 
 /** Only the lazy pages import this, so a catalog's components stay out of the startup bundle. */
-export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {};
+export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
+  item: { useSummary: useItemSummary },
+};

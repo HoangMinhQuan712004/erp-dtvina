@@ -819,6 +819,13 @@ const enUS = {
       noAccess: 'You have no catalog of {{module}} to open',
       noAccessText: 'An administrator grants access in System settings, Roles.',
     },
+    formGroups: {
+      item: 'Item',
+      classification: 'Classification',
+    },
+    summary: {
+      priceLists: 'In price lists',
+    },
     types: {
       uom: 'Unit of measure',
       itemGroup: 'Item group',
