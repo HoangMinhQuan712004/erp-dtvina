@@ -1,6 +1,6 @@
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   columnsLeftOut,
   fitColumns,
+  isCompactPlace,
 } from '../../client/components/data-table/column-settings.js';
 import { DataTable } from '../../client/components/data-table/index.js';
 import { clearTableSettingsCache } from '../../client/hooks/use-table-settings.js';
@@ -37,48 +38,31 @@ const columns = [
   { id: 'updatedAt', width: 150, autoHide: 1000 },
 ];
 
-// The widths `client/pages/catalogs/list-page.tsx` declares, by kind of column (second review, 2026-11-25: at 1094px
-// Mặt hàng lost Đơn vị tính and Loại, Khách hàng lost Hạn mức).
-const W = {
-  code: 96,
-  name: 200,
-  chip: 120,
-  choice: 100,
-  uom: 110,
-  money: 110,
-  phone: 120,
-  status: 112,
-  owner: 160,
-  updated: 130,
-};
-const itemColumns = [
-  { id: 'code', width: W.code },
-  { id: 'name', width: W.name },
-  { id: 'itemGroup', width: W.chip, autoHide: 1 },
-  { id: 'uom', width: W.uom, autoHide: 2 },
-  { id: 'itemType', width: W.choice, autoHide: 3 },
-  { id: 'standardPrice', width: W.money },
-  { id: 'active', width: W.status },
-  { id: 'ownerId', width: W.owner },
-  { id: 'updatedAt', width: W.updated, autoHide: 1000 },
-];
-const customerColumns = [
-  { id: 'code', width: W.code },
-  { id: 'name', width: W.name },
-  { id: 'customerGroup', width: W.chip, autoHide: 1 },
-  { id: 'phone', width: W.phone },
-  { id: 'creditLimit', width: W.money, autoHide: 3 },
-  { id: 'active', width: W.status },
-  { id: 'ownerId', width: W.owner },
-  { id: 'updatedAt', width: W.updated, autoHide: 1000 },
-];
+// Column widths are measured in a browser (storage/ui-workflow/table-fit, components.md "Độ rộng cột phải đo"), never
+// copied here: a copy of the estimates is what let two commits pass while the real table still overflowed.
+describe('a kept column', () => {
+  it('leaves after the other optional columns but before none of the required ones', () => {
+    const cols = [
+      { id: 'code', width: 100 },
+      { id: 'name', width: 160 },
+      { id: 'group', width: 150, autoHide: 1 },
+      { id: 'phone', width: 110, autoHide: -1 },
+      { id: 'active', width: 100 },
+    ];
+    // Room for the required 360 and one optional column: the kept one stays, the group goes.
+    expect([...columnsLeftOut(cols, 480, 0)]).toEqual(['group']);
+    // Not even the kept column fits: it goes, the required ones never do.
+    expect([...columnsLeftOut(cols, 400, 0)].sort()).toEqual(
+      ['group', 'phone'].sort(),
+    );
+  });
+});
 
-describe('catalog columns at 1094px (1440 with the sidebar open)', () => {
-  it('keeps every column of Mặt hàng and Khách hàng but "Cập nhật"', () => {
-    expect([...columnsLeftOut(itemColumns, 1094, 80)]).toEqual(['updatedAt']);
-    expect([...columnsLeftOut(customerColumns, 1094, 80)]).toEqual([
-      'updatedAt',
-    ]);
+describe('isCompactPlace', () => {
+  it('is true only for a measured place under 720px', () => {
+    expect(isCompactPlace(0)).toBe(false);
+    expect(isCompactPlace(647)).toBe(true);
+    expect(isCompactPlace(1024)).toBe(false);
   });
 });
 
@@ -227,7 +211,10 @@ describe('DataTable with autoHide columns', () => {
     expect(
       await screen.findByRole('columnheader', { name: /Tên/ }),
     ).toBeTruthy();
-    expect(screen.queryByRole('columnheader', { name: /Nhóm/ })).toBeNull();
+    // A document without layout cannot be measured: every column is drawn once, then the declared widths decide.
+    await waitFor(() =>
+      expect(screen.queryByRole('columnheader', { name: /Nhóm/ })).toBeNull(),
+    );
     expect(screen.queryByRole('columnheader', { name: /Loại/ })).toBeNull();
   });
 

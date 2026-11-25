@@ -24,7 +24,11 @@ export function CellStack({
 }): ReactElement {
   return (
     <span className={cn('flex min-w-0 flex-col', className)}>
-      <span className={wrap ? 'line-clamp-2 break-words' : 'truncate'}>
+      <span
+        className={
+          wrap ? 'line-clamp-2 break-words whitespace-normal' : 'truncate'
+        }
+      >
         {primary}
       </span>
       {secondary ? (

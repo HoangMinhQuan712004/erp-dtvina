@@ -736,6 +736,7 @@ const viVN: AppResource = {
       searchPlaceholder: 'Tìm mã, tên, điện thoại, địa chỉ…',
     },
     common: {
+      ownerShort: 'Phụ trách',
       inactive: 'Ngừng dùng',
       active: 'Đang dùng',
       unset: 'Chưa đặt',

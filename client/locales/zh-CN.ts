@@ -716,6 +716,7 @@ const zhCN: AppResource = {
       searchPlaceholder: '搜索编码、名称、电话、地址…',
     },
     common: {
+      ownerShort: '负责人',
       inactive: '已停用',
       active: '使用中',
       unset: '未设置',

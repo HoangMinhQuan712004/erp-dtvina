@@ -822,3 +822,27 @@ before a change to it is called done.
    and the owner's name take two lines (`line-clamp-2`) instead of one cut line. States to open: Khách hàng at 768
    with a long company name and a long contact name; both read in two lines, the headers are not cut, no
    horizontal scroll.
+
+### Third round, same day: column widths are measured, not estimated
+
+6. **A column's width is measured in the browser, never estimated.** Rounds one and two guessed widths (`fitWidth`
+   by kind, a flat 80px reserved) and a browser check still found cut headers, a name that never wrapped and a table
+   15px wider than its place at 768. `DataTable` now measures: in the layout phase of the first render it draws every
+   column, sets the table to `width: max-content`, reads each header's width (its natural width, including the sort
+   mark) and each column's natural width, and keeps them (`naturals`, only raised). `columnsLeftOut` decides with
+   those numbers and the measured width of the checkbox and actions cells; only a document without layout (the
+   jsdom tests) falls back to the declared `fitWidth`. A column that cannot squeeze is never narrower than its natural
+   width; a `wrap` column is never narrower than `minWidth` or its heading. So a heading is never cut ("…") and a
+   table the person did not arrange never scrolls. Do not copy measured widths into a test or a config; a test
+   that asserts pixel widths from a browser belongs in the Playwright check, not in vitest.
+7. **A cell that clamps its lines must also set `whitespace-normal`.** Table cells are `whitespace-nowrap`, which the
+   `line-clamp-2` span inherited, so the name never wrapped. `CellStack wrap` and the name and owner spans now carry
+   `whitespace-normal`; use it on any text meant to wrap inside a cell.
+8. **The owner is an avatar in a compact place.** Under 720px (`isCompactPlace`, `COMPACT_PLACE`) a column with
+   `meta.compact` draws its short form: the owner column shows the avatar alone (name as its title and accessible
+   name) under the heading "Phụ trách" (`catalogs.common.ownerShort`, vi/en/zh). Cells and headings read the table's
+   width with `useTablePlace()`. The kept column (`keep`, `autoHide: -1`) is the last optional column to leave, but
+   it does leave: Điện thoại is dropped at 768 when Mã, Tên, Trạng thái and Phụ trách leave no room for it.
+   States to open (measured by script, not by eye): Mặt hàng and Khách hàng at 1440 with the sidebar open and
+   collapsed, 1024 and 768: scrollWidth equals clientWidth, no heading and no cell cut (`scrollWidth >
+clientWidth`), no cell overlapping the next, the name wraps to two lines when it is long.

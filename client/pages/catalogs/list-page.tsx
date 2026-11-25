@@ -18,6 +18,8 @@ import {
   rememberChoices,
   type DataTableFilterField,
   type FilterOptionSource,
+  isCompactPlace,
+  useTablePlace,
 } from '#components/data-table';
 import { CellStack } from '#components/data-table/cells';
 import {
@@ -68,6 +70,42 @@ interface FitMeta {
   readonly autoHide?: number;
   readonly fitWidth?: number;
   readonly minWidth?: number;
+}
+
+/** The owner of a record: avatar and name, or the avatar alone in a compact place, the name as tooltip and label. */
+function OwnerCell({
+  id,
+  name,
+}: {
+  readonly id: string;
+  readonly name?: string;
+}): ReactElement {
+  const compact = isCompactPlace(useTablePlace());
+  return compact ? (
+    <span className='flex' title={name}>
+      <PersonAvatar id={id} name={name} size={24} />
+    </span>
+  ) : (
+    <span className='flex max-w-56 min-w-0 items-center gap-2' title={name}>
+      <PersonAvatar id={id} name={name} size={24} decorative />
+      <span className='line-clamp-2 min-w-0 break-words whitespace-normal'>
+        {name}
+      </span>
+    </span>
+  );
+}
+
+/** The owner column's heading: short in a compact place, so it is never cut. */
+function OwnerHeader(): ReactElement {
+  const { t } = useTranslation();
+  const compact = isCompactPlace(useTablePlace());
+  return (
+    <>
+      {compact
+        ? t('catalogs.common.ownerShort')
+        : t('documents.columns.ownerId')}
+    </>
+  );
 }
 
 /** The records of the catalog a link field points to, looked up as the person types in the filter. */
@@ -344,7 +382,9 @@ function CatalogList({
           <span
             className={cn(
               'block max-w-96',
-              name === 'name' ? 'line-clamp-2 break-words' : 'truncate',
+              name === 'name'
+                ? 'line-clamp-2 break-words whitespace-normal'
+                : 'truncate',
             )}
             title={value}
           >
@@ -366,14 +406,23 @@ function CatalogList({
         name: string,
         hidden: boolean,
         fit: FitMeta = {},
+        own: Partial<
+          Pick<ColumnDef<DocumentRecord>, 'header' | 'cell'> & {
+            label: string;
+            compact: boolean;
+          }
+        > = {},
       ): ColumnDef<DocumentRecord> => {
-        const label = t(byName.get(name)?.title ?? `documents.columns.${name}`);
+        const label =
+          own.label ??
+          t(byName.get(name)?.title ?? `documents.columns.${name}`);
         return {
           id: name,
           accessorFn: (record) => record[name],
-          header: label,
+          header: own.header ?? label,
           meta: {
             label,
+            compact: own.compact,
             defaultHidden: hidden || undefined,
             ...fit,
             align:
@@ -381,7 +430,7 @@ function CatalogList({
                 ? 'end'
                 : undefined,
           },
-          cell: ({ row }) => cell(name, row.original),
+          cell: own.cell ?? (({ row }) => cell(name, row.original)),
         };
       };
       const codeLabel = t('documents.columns.code');
@@ -414,39 +463,38 @@ function CatalogList({
           column(item.field, false, {
             // The type's own columns after the name: the kept one stays, the others leave last-first.
             ...(item.field === 'name'
-              ? { fitWidth: 200, minWidth: 150, wrap: true }
+              ? { fitWidth: 180, minWidth: 160, wrap: true }
               : {
-                  ...(item.keep ? {} : { autoHide: index }),
+                  // The kept column leaves last of the optional ones: five columns that do not fit never overflow.
+                  autoHide: item.keep ? -1 : index,
                   ...fitOf(item.field),
                 }),
           }),
         ),
-        {
-          ...column('active', false, { fitWidth: 112, minWidth: 112 }),
-          meta: { label: t('catalogs.common.status') },
-          header: t('catalogs.common.status'),
-          cell: ({ row }) => <StateChip record={row.original} />,
-        },
-        {
-          ...column('ownerId', false, {
-            fitWidth: 160,
-            minWidth: 140,
-            wrap: true,
-          }),
-          cell: ({ row }) => {
-            const owner = textOf(row.original.ownerId);
-            const name = owner ? users?.[owner] : undefined;
-            return owner ? (
-              <span
-                className='flex max-w-56 min-w-0 items-center gap-2'
-                title={name}
-              >
-                <PersonAvatar id={owner} name={name} size={24} decorative />
-                <span className='line-clamp-2 min-w-0 break-words'>{name}</span>
-              </span>
-            ) : null;
+        column(
+          'active',
+          false,
+          { fitWidth: 112, minWidth: 112 },
+          {
+            label: t('catalogs.common.status'),
+            cell: ({ row }) => <StateChip record={row.original} />,
           },
-        },
+        ),
+        // A compact place (under 720px) shows the avatar alone under a short heading; the name is its tooltip.
+        column(
+          'ownerId',
+          false,
+          { fitWidth: 160, minWidth: 140, wrap: true },
+          {
+            compact: true,
+            header: OwnerHeader,
+            cell: ({ row }) => {
+              const owner = textOf(row.original.ownerId);
+              const name = owner ? users?.[owner] : undefined;
+              return owner ? <OwnerCell id={owner} name={name} /> : null;
+            },
+          },
+        ),
         ...(config.hidden ?? []).map((name) => column(name, true)),
         {
           ...createdAt,

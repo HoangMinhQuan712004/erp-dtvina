@@ -173,6 +173,12 @@ của bảng không đủ chỗ cho mọi cột, các cột có `autoHide` lớn
 cột trong "Cấu hình cột"; hộp đó liệt kê cột đã ẩn theo độ rộng ở trạng thái bỏ chọn, chọn lại thì quy tắc tắt cho
 bảng đó. Danh mục dùng `CatalogColumn.keep` cho cột riêng quan trọng nhất của loại.
 
+**Độ rộng cột phải đo (2026-11-25, vòng ba).** `fitWidth` chỉ còn là giá trị thay thế khi không đo được (môi trường
+không có layout). Bảng tự đo: vẽ đủ cột một lần, đặt bảng `max-content`, đọc độ rộng tự nhiên của từng cột và của
+tiêu đề (gồm nút sắp xếp), rồi mới quyết định cột nào rớt. Cột không co được không bao giờ hẹp hơn độ rộng tự nhiên,
+nên tiêu đề không bị "…" và bảng không tràn khi người dùng chưa tự chọn cột. Cột khai báo `meta.compact` vẽ dạng
+ngắn khi khung dưới 720px (người phụ trách chỉ còn avatar, tiêu đề "Phụ trách").
+
 **Lưu theo người dùng:** cấu hình của mỗi bảng (thứ tự, độ rộng, cột ẩn, cột dính) được lưu theo từng người và từng
 bảng, giống ERPNext. Đổi máy hay đổi trình duyệt vẫn giữ nguyên. Muốn vậy thì:
 

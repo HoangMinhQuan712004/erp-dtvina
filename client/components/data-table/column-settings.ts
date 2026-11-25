@@ -151,6 +151,16 @@ export function columnsLeftOut(
   return out;
 }
 
+/**
+ * A place narrower than this is "compact": a column that declares `meta.compact` draws its short form (the owner as
+ * an avatar alone, with a short heading). Measured, not guessed: at 768px a catalog table's place is 647px.
+ */
+export const COMPACT_PLACE = 720;
+
+export function isCompactPlace(place: number): boolean {
+  return place > 0 && place < COMPACT_PLACE;
+}
+
 /** The narrowest a column without a saved width is capped to when the table must fit its place. */
 export const MIN_FLEX_WIDTH = 96;
 /** Room kept, when deciding which columns fit, for the checkbox, actions and gear cells. */

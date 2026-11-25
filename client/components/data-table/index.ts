@@ -57,3 +57,5 @@ export {
 export { rememberChoices, useChoiceLabel } from './condition-hooks.js';
 export { usePeriodPresets } from './condition-summary.js';
 export { CellStack, PersonCell, TileCell } from './cells.js';
+export { isCompactPlace } from './column-settings.js';
+export { useTablePlace } from './table-place.js';

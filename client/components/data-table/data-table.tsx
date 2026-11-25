@@ -59,11 +59,13 @@ import {
 } from 'react';
 
 import { SortIndicator } from './column-header.js';
+import { TablePlaceContext } from './table-place.js';
 import { ColumnSettingsDialog } from './column-settings-dialog.js';
 import {
   clampWidth,
   columnsLeftOut,
   fitColumns,
+  isCompactPlace,
   RESERVED_CELLS_WIDTH,
   DEFAULT_FIT_WIDTH,
   resolveColumns,
@@ -340,8 +342,17 @@ declare module '@tanstack/react-table' {
     readonly minWidth?: number;
     /** Long text wraps (the host clamps its lines) instead of being cut to one line when the column is squeezed. */
     readonly wrap?: boolean;
+    /**
+     * The column draws a short form in a compact place (`isCompactPlace`): the cell and the heading read
+     * `useTablePlace()`. Its measured width is kept apart for the two forms.
+     */
+    readonly compact?: boolean;
   }
 }
+/** The cell padding (`px-2` on both sides) and the room of the resize handle, added to a heading's own width. */
+const HEADING_PADDING = 20;
+const HEADING_SLOT = '#heading';
+
 const metaOf = (
   column: Column<unknown, unknown>,
 ): ColumnMeta<unknown, unknown> => column.columnDef.meta ?? {};
@@ -565,6 +576,7 @@ export function DataTable<TData, TValue = unknown>({
         fitWidth?: number;
         minWidth?: number;
         wrap?: boolean;
+        compact?: boolean;
       }
     >();
     for (const column of withSelection.flatMap((item) =>
@@ -577,28 +589,88 @@ export function DataTable<TData, TValue = unknown>({
           fitWidth: column.meta.fitWidth,
           minWidth: column.meta.minWidth,
           wrap: column.meta.wrap,
+          compact: column.meta.compact,
         });
     }
     return info;
   }, [withSelection]);
   const place = placeWidth;
+  // Measured widths (docs/design/table.md, "Cột ưu tiên"; components.md, "độ rộng cột phải đo"): what each column needs,
+  // read from the DOM while every column is drawn (`measureNatural`). A column that has a compact form is kept under
+  // two keys. Kept for good, only raised, so a column that left and comes back keeps the width it was measured at.
+  const [naturals, setNaturals] = useState<Readonly<Record<string, number>>>(
+    {},
+  );
+  // The measurement found no layout (a test document): the declared `fitWidth`s stand in for it.
+  const [unmeasurable, setUnmeasurable] = useState(false);
+  const naturalKey = useCallback(
+    (id: string): string =>
+      fitInfo.get(id)?.compact && isCompactPlace(place) ? `${id}#compact` : id,
+    [fitInfo, place],
+  );
   const resolved = useMemo<ResolvedColumns>(() => {
     if (settings?.hidden !== undefined || place <= 0) return baseResolved;
+    let unknown = false;
     const candidates = baseResolved.order
       .filter((id) => !baseResolved.hidden.has(id))
-      .map((id) => ({
-        id,
-        autoHide: fitInfo.get(id)?.autoHide,
-        width:
-          baseResolved.widths[id] ??
-          fitInfo.get(id)?.fitWidth ??
-          DEFAULT_FIT_WIDTH,
-      }));
-    const left = columnsLeftOut(candidates, place, RESERVED_CELLS_WIDTH);
+      .map((id) => {
+        const info = fitInfo.get(id);
+        const declaredWidth = info?.fitWidth ?? DEFAULT_FIT_WIDTH;
+        const squeezes = info?.wrap && !(info.compact && isCompactPlace(place));
+        const slot = naturalKey(id);
+        // A squeezing column asks for its floor: the declared one, or its heading when that is wider.
+        const measuredWidth = squeezes
+          ? Math.max(
+              info.minWidth ?? declaredWidth,
+              naturals[`${slot}${HEADING_SLOT}`] ?? 0,
+            )
+          : naturals[slot];
+        const fitted =
+          info !== undefined &&
+          (info.fitWidth !== undefined || info.autoHide !== undefined);
+        if (
+          baseResolved.widths[id] === undefined &&
+          fitted &&
+          measuredWidth === undefined &&
+          !unmeasurable
+        )
+          unknown = true;
+        return {
+          id,
+          autoHide: info?.autoHide,
+          width:
+            baseResolved.widths[id] ??
+            (fitted ? (measuredWidth ?? declaredWidth) : DEFAULT_FIT_WIDTH),
+        };
+      });
+    // Not measured yet: every column is drawn once so each one can be measured; nothing is left out on a guess.
+    if (unknown) return baseResolved;
+    const reservedIds = [
+      ...(selectable ? [selectionColumnId] : []),
+      ...(hasActionsColumn && actionsColumnId ? [actionsColumnId] : []),
+    ];
+    const reserved =
+      reservedIds.length > 0 &&
+      reservedIds.every((id) => naturals[id] !== undefined)
+        ? reservedIds.reduce((sum, id) => sum + naturals[id], 0)
+        : RESERVED_CELLS_WIDTH;
+    const left = columnsLeftOut(candidates, place, reserved);
     return left.size
       ? { ...baseResolved, hidden: new Set([...baseResolved.hidden, ...left]) }
       : baseResolved;
-  }, [baseResolved, settings?.hidden, place, fitInfo]);
+  }, [
+    baseResolved,
+    settings?.hidden,
+    place,
+    fitInfo,
+    naturals,
+    unmeasurable,
+    naturalKey,
+    selectable,
+    selectionColumnId,
+    hasActionsColumn,
+    actionsColumnId,
+  ]);
   const persist = useCallback(
     (next: ResolvedColumns) => {
       // A hidden set left as the table showed it keeps the width rule at work: only a change saves it.
@@ -954,13 +1026,52 @@ export function DataTable<TData, TValue = unknown>({
   useLayoutEffect(() => {
     const head = headerRef.current;
     if (!head || !showRows || selecting || cards || fixedLayout) return;
-    const next: Record<string, number> = {};
-    for (const cell of head.querySelectorAll<HTMLElement>(
+    const cells = head.querySelectorAll<HTMLElement>(
       'tr:last-child > th[data-column]',
-    ))
-      next[cell.dataset.column!] = cell.offsetWidth;
+    );
+    const next: Record<string, number> = {};
+    for (const cell of cells) next[cell.dataset.column!] = cell.offsetWidth;
     // A table not laid out yet (hidden, or a test document) measures zero; it keeps the automatic layout.
-    if (!visibleIds.every((id) => (next[id] ?? 0) > 0)) return;
+    if (!visibleIds.every((id) => (next[id] ?? 0) > 0)) {
+      setUnmeasurable(true);
+      return;
+    }
+    // What each column needs is its width when the table is as wide as its content (`max-content`): in the table's
+    // own automatic layout a column is stretched to fill the place, or squeezed to its longest word.
+    const tableElement = head.closest('table');
+    const natural: Record<string, number> = {};
+    const heading: Record<string, number> = {};
+    if (tableElement) {
+      const before = tableElement.style.width;
+      tableElement.style.width = 'max-content';
+      for (const cell of cells) {
+        const id = cell.dataset.column!;
+        natural[id] = cell.offsetWidth;
+        // The heading alone (its text and sort mark, with the cell's padding): no column is squeezed below it.
+        const sort = cell.querySelector<HTMLElement>(
+          '[data-slot="data-table-sort"]',
+        );
+        if (sort) heading[id] = sort.offsetWidth + HEADING_PADDING;
+      }
+      tableElement.style.width = before;
+    }
+    setNaturals((old) => {
+      let changed = false;
+      const merged = { ...old };
+      for (const id of visibleIds) {
+        const key = naturalKey(id);
+        for (const [slot, width] of [
+          [key, natural[id]],
+          [`${key}${HEADING_SLOT}`, heading[id]],
+        ] as const) {
+          if (width > 0 && width > (merged[slot] ?? 0) + 1) {
+            merged[slot] = width;
+            changed = true;
+          }
+        }
+      }
+      return changed ? merged : old;
+    });
     const place = wrapperRef.current?.clientWidth ?? 0;
     const flexible = visibleIds.filter(
       (id) =>
@@ -969,22 +1080,30 @@ export function DataTable<TData, TValue = unknown>({
         id !== selectionColumnId &&
         id !== actionsColumnId,
     );
+    // A column that declares its width rules is measured by what it needs, not by the room the automatic layout gave
+    // it; one that cannot squeeze (no `wrap`) keeps that width as its floor, so its heading is never cut.
+    // The checkbox and actions cells are what they need, not what the automatic layout gave them.
+    for (const id of visibleIds)
+      if (!declared.includes(id) && natural[id] > 0) next[id] = natural[id];
+    const floors: Record<string, number> = {};
+    for (const id of flexible) {
+      const info = fitInfo.get(id);
+      const fitted =
+        info !== undefined &&
+        (info.fitWidth !== undefined || info.autoHide !== undefined);
+      const squeezes = info?.wrap && !(info.compact && isCompactPlace(place));
+      if (fitted && natural[id] > 0)
+        next[id] = squeezes
+          ? Math.max(natural[id], info.fitWidth ?? 0)
+          : natural[id];
+      if (squeezes || !fitted) {
+        const own = Math.max(info?.minWidth ?? 0, heading[id] ?? 0);
+        if (own > 0) floors[id] = own;
+      } else if (natural[id] > 0) floors[id] = natural[id];
+    }
     setMeasured({
       key: measureKey,
-      widths: {
-        ...next,
-        ...fitColumns(
-          next,
-          flexible,
-          place,
-          Object.fromEntries(
-            flexible.flatMap((id) => {
-              const floor = fitInfo.get(id)?.minWidth;
-              return floor === undefined ? [] : [[id, floor]];
-            }),
-          ),
-        ),
-      },
+      widths: { ...next, ...fitColumns(next, flexible, place, floors) },
     });
   }, [
     showRows,
@@ -998,6 +1117,8 @@ export function DataTable<TData, TValue = unknown>({
     selectionColumnId,
     actionsColumnId,
     fitInfo,
+    place,
+    naturalKey,
   ]);
   const widthOf = (id: string): number | undefined =>
     widths[id] ?? (fixedLayout ? measured?.widths[id] : undefined);
@@ -1287,208 +1408,216 @@ export function DataTable<TData, TValue = unknown>({
       ) : (
         // No frame around the table: the header bar and thin row rules carry it (docs/design/table.md, item 1).
         <div ref={wrapperRef} className='relative' data-slot='data-table'>
-          {!hasToolbar &&
-          !emptyBlock &&
-          (scrollable.back || scrollable.forward) ? (
-            <ScrollButtons
-              className='mb-1 justify-end'
-              back={scrollable.back}
-              forward={scrollable.forward}
-              onScroll={scrollColumns}
-            />
-          ) : null}
-          {/* A retry after a refresh failure is announced by its own toolbar button. */}
-          <RefreshIndicator
-            pending={Boolean(loading && showRows && state !== 'refresh-failed')}
-            identity={loadingIdentity}
-          />
-          {/* Only retained rows are busy; a loading body owns its own busy region and status. */}
-          {emptyBlock ? (
-            // No rows to show: the feedback alone, without the column heads, so a table wider than its place neither
-            // scrolls sideways nor shows heads cut at the edge (owner's screenshot, 2026-11-22). The table comes back
-            // with its columns scrolled to the start.
-            <div
-              data-slot='data-table-feedback'
-              className={cn(!filteredEmpty && 'border-t')}
-            >
-              <TableFeedback
-                emptyState={emptyState}
-                noResultsState={noResultsState}
-                state={state}
-                identity={loadingIdentity}
-                empty={emptyMessage}
-                emptyAction={emptyAction}
-                noResults={noResults}
-                noResultsAction={noResultsAction}
+          <TablePlaceContext.Provider value={place}>
+            {!hasToolbar &&
+            !emptyBlock &&
+            (scrollable.back || scrollable.forward) ? (
+              <ScrollButtons
+                className='mb-1 justify-end'
+                back={scrollable.back}
+                forward={scrollable.forward}
+                onScroll={scrollColumns}
               />
-            </div>
-          ) : (
-            <Table
-              aria-busy={loading && showRows}
-              className={fixedLayout ? 'table-fixed' : undefined}
-            >
-              {colgroup}
-              <TableHeader ref={headerRef}>
-                {selectedRows.length ? (
-                  <TableRow data-slot='data-table-selection-bar'>
-                    {table
-                      .getHeaderGroups()
-                      .at(-1)
-                      ?.headers.filter(
-                        (header) => header.column.id === selectionColumnId,
-                      )
-                      .map((header) => (
-                        <TableHead
-                          key={header.id}
-                          data-column={header.column.id}
-                          data-pinned={pinnedOf(header.column.id)}
-                          style={pinnedStyle(header.column.id)}
-                        >
-                          {flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
-                        </TableHead>
-                      ))}
-                    <TableHead colSpan={columnSpan - 1}>
-                      <SelectionBar
-                        count={selectedRows.length}
-                        actions={actions}
-                        rows={selectedRows}
-                        onDone={() => table.resetRowSelection()}
-                      />
-                    </TableHead>
-                  </TableRow>
-                ) : (
-                  table
-                    .getHeaderGroups()
-                    .map((headerGroup, groupIndex, all) => (
-                      <TableRow key={headerGroup.id}>
-                        {headerGroup.headers.map((header) => {
-                          const id = header.column.id;
-                          const leaf = groupIndex === all.length - 1;
-                          const configurable = leaf && declared.includes(id);
-                          return (
-                            <Fragment key={header.id}>
-                              {id === fillerBefore ? filler : null}
-                              <HeaderCell
-                                header={header}
-                                configurable={configurable}
-                                width={widthOf(id)}
-                                pinned={pinnedOf(id)}
-                                style={pinnedStyle(id)}
-                                align={
-                                  metaOf(
-                                    header.column as Column<unknown, unknown>,
-                                  ).align
-                                }
-                                drop={
-                                  drop?.to === id && drop.from !== id
-                                    ? drop.after
-                                      ? 'after'
-                                      : 'before'
-                                    : undefined
-                                }
-                                dragged={drop?.from === id}
-                                drag={columnDrag}
-                                onSort={() => cycleSort(header.column)}
-                                onResize={(width) =>
-                                  setDragWidth({ id, width })
-                                }
-                                onResizeEnd={(width) => {
-                                  setDragWidth(undefined);
-                                  persist({
-                                    ...resolved,
-                                    widths: { ...resolved.widths, [id]: width },
-                                  });
-                                }}
-                                settings={
-                                  leaf && id === actionsColumnId
-                                    ? settingsButton
-                                    : undefined
-                                }
-                              />
-                            </Fragment>
-                          );
-                        })}
-                        {!hasActionsColumn && groupIndex === all.length - 1
-                          ? filler
-                          : null}
-                        {!hasActionsColumn && groupIndex === all.length - 1 ? (
+            ) : null}
+            {/* A retry after a refresh failure is announced by its own toolbar button. */}
+            <RefreshIndicator
+              pending={Boolean(
+                loading && showRows && state !== 'refresh-failed',
+              )}
+              identity={loadingIdentity}
+            />
+            {/* Only retained rows are busy; a loading body owns its own busy region and status. */}
+            {emptyBlock ? (
+              // No rows to show: the feedback alone, without the column heads, so a table wider than its place neither
+              // scrolls sideways nor shows heads cut at the edge (owner's screenshot, 2026-11-22). The table comes back
+              // with its columns scrolled to the start.
+              <div
+                data-slot='data-table-feedback'
+                className={cn(!filteredEmpty && 'border-t')}
+              >
+                <TableFeedback
+                  emptyState={emptyState}
+                  noResultsState={noResultsState}
+                  state={state}
+                  identity={loadingIdentity}
+                  empty={emptyMessage}
+                  emptyAction={emptyAction}
+                  noResults={noResults}
+                  noResultsAction={noResultsAction}
+                />
+              </div>
+            ) : (
+              <Table
+                aria-busy={loading && showRows}
+                className={fixedLayout ? 'table-fixed' : undefined}
+              >
+                {colgroup}
+                <TableHeader ref={headerRef}>
+                  {selectedRows.length ? (
+                    <TableRow data-slot='data-table-selection-bar'>
+                      {table
+                        .getHeaderGroups()
+                        .at(-1)
+                        ?.headers.filter(
+                          (header) => header.column.id === selectionColumnId,
+                        )
+                        .map((header) => (
                           <TableHead
-                            data-column='settings'
-                            data-pinned='end'
-                            className='w-10'
+                            key={header.id}
+                            data-column={header.column.id}
+                            data-pinned={pinnedOf(header.column.id)}
+                            style={pinnedStyle(header.column.id)}
                           >
-                            {settingsButton}
+                            {flexRender(
+                              header.column.columnDef.header,
+                              header.getContext(),
+                            )}
                           </TableHead>
-                        ) : null}
-                      </TableRow>
-                    ))
-                )}
-              </TableHeader>
-              <TableBody ref={bodyRef}>
-                {showFeedback ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={columnSpan}
-                      className='p-0'
-                      style={
-                        reserving && reserved.body > 0
-                          ? { height: reserved.body }
-                          : undefined
-                      }
-                    >
-                      {/* Readiness may stay unresolved while the parent query is paused. */}
-                      {state !== 'loading' || loading !== false ? (
-                        <TableFeedback
-                          emptyState={emptyState}
-                          noResultsState={noResultsState}
-                          state={state}
-                          identity={loadingIdentity}
-                          empty={emptyMessage}
-                          emptyAction={emptyAction}
-                          noResults={noResults}
-                          noResultsAction={noResultsAction}
+                        ))}
+                      <TableHead colSpan={columnSpan - 1}>
+                        <SelectionBar
+                          count={selectedRows.length}
+                          actions={actions}
+                          rows={selectedRows}
+                          onDone={() => table.resetRowSelection()}
                         />
-                      ) : null}
-                    </TableCell>
-                  </TableRow>
-                ) : null}
-                {showRows
-                  ? rows.map((row) => (
-                      <DataTableRow
-                        key={row.id}
-                        row={row}
-                        original={row.original}
-                        index={row.index}
-                        columns={visibleColumns}
-                        selected={row.getIsSelected()}
-                        layout={rowLayout}
-                        onRowClick={rowClick}
-                      />
-                    ))
-                  : null}
-              </TableBody>
-            </Table>
-          )}
-          <ColumnSettingsDialog
-            open={settingsOpen}
-            onOpenChange={setSettingsOpen}
-            resolved={resolved}
-            measured={fixedLayout ? measured?.widths : undefined}
-            labelOf={labelOf}
-            canHide={(id) => table.getColumn(id)?.getCanHide() !== false}
-            onUpdate={(next) => {
-              // The dialog's choices replace any column the View menu hid for this session.
-              setColumnVisibility({});
-              persist(next);
-            }}
-            onReset={() => {
-              setColumnVisibility({});
-              save(null);
-            }}
-          />
+                      </TableHead>
+                    </TableRow>
+                  ) : (
+                    table
+                      .getHeaderGroups()
+                      .map((headerGroup, groupIndex, all) => (
+                        <TableRow key={headerGroup.id}>
+                          {headerGroup.headers.map((header) => {
+                            const id = header.column.id;
+                            const leaf = groupIndex === all.length - 1;
+                            const configurable = leaf && declared.includes(id);
+                            return (
+                              <Fragment key={header.id}>
+                                {id === fillerBefore ? filler : null}
+                                <HeaderCell
+                                  header={header}
+                                  configurable={configurable}
+                                  width={widthOf(id)}
+                                  pinned={pinnedOf(id)}
+                                  style={pinnedStyle(id)}
+                                  align={
+                                    metaOf(
+                                      header.column as Column<unknown, unknown>,
+                                    ).align
+                                  }
+                                  drop={
+                                    drop?.to === id && drop.from !== id
+                                      ? drop.after
+                                        ? 'after'
+                                        : 'before'
+                                      : undefined
+                                  }
+                                  dragged={drop?.from === id}
+                                  drag={columnDrag}
+                                  onSort={() => cycleSort(header.column)}
+                                  onResize={(width) =>
+                                    setDragWidth({ id, width })
+                                  }
+                                  onResizeEnd={(width) => {
+                                    setDragWidth(undefined);
+                                    persist({
+                                      ...resolved,
+                                      widths: {
+                                        ...resolved.widths,
+                                        [id]: width,
+                                      },
+                                    });
+                                  }}
+                                  settings={
+                                    leaf && id === actionsColumnId
+                                      ? settingsButton
+                                      : undefined
+                                  }
+                                />
+                              </Fragment>
+                            );
+                          })}
+                          {!hasActionsColumn && groupIndex === all.length - 1
+                            ? filler
+                            : null}
+                          {!hasActionsColumn &&
+                          groupIndex === all.length - 1 ? (
+                            <TableHead
+                              data-column='settings'
+                              data-pinned='end'
+                              className='w-10'
+                            >
+                              {settingsButton}
+                            </TableHead>
+                          ) : null}
+                        </TableRow>
+                      ))
+                  )}
+                </TableHeader>
+                <TableBody ref={bodyRef}>
+                  {showFeedback ? (
+                    <TableRow>
+                      <TableCell
+                        colSpan={columnSpan}
+                        className='p-0'
+                        style={
+                          reserving && reserved.body > 0
+                            ? { height: reserved.body }
+                            : undefined
+                        }
+                      >
+                        {/* Readiness may stay unresolved while the parent query is paused. */}
+                        {state !== 'loading' || loading !== false ? (
+                          <TableFeedback
+                            emptyState={emptyState}
+                            noResultsState={noResultsState}
+                            state={state}
+                            identity={loadingIdentity}
+                            empty={emptyMessage}
+                            emptyAction={emptyAction}
+                            noResults={noResults}
+                            noResultsAction={noResultsAction}
+                          />
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  ) : null}
+                  {showRows
+                    ? rows.map((row) => (
+                        <DataTableRow
+                          key={row.id}
+                          row={row}
+                          original={row.original}
+                          index={row.index}
+                          columns={visibleColumns}
+                          selected={row.getIsSelected()}
+                          layout={rowLayout}
+                          onRowClick={rowClick}
+                        />
+                      ))
+                    : null}
+                </TableBody>
+              </Table>
+            )}
+            <ColumnSettingsDialog
+              open={settingsOpen}
+              onOpenChange={setSettingsOpen}
+              resolved={resolved}
+              measured={fixedLayout ? measured?.widths : undefined}
+              labelOf={labelOf}
+              canHide={(id) => table.getColumn(id)?.getCanHide() !== false}
+              onUpdate={(next) => {
+                // The dialog's choices replace any column the View menu hid for this session.
+                setColumnVisibility({});
+                persist(next);
+              }}
+              onReset={() => {
+                setColumnVisibility({});
+                save(null);
+              }}
+            />
+          </TablePlaceContext.Provider>
         </div>
       )}
       {summary != null && showRows ? (

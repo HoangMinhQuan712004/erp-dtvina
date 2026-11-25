@@ -734,6 +734,7 @@ const enUS = {
       searchPlaceholder: 'Search code, name, phone, address…',
     },
     common: {
+      ownerShort: 'Owner',
       inactive: 'Retired',
       active: 'In use',
       unset: 'Not set',
