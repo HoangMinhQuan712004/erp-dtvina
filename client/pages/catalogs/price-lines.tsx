@@ -18,7 +18,7 @@ import {
 } from 'react';
 import { cn } from 'cn';
 
-import { CatalogPicker, type CatalogOption } from '#components/catalog-picker';
+import type { CatalogOption } from '#components/catalog-picker';
 import { IconTile } from '#components/icon-tile';
 import { FieldError } from '#components/overlay';
 import { RecordLink } from '#components/record-link';
@@ -39,6 +39,7 @@ import { usePageSearch } from '#hooks/use-page-search';
 import { matchesSearch } from '#lib/search-text';
 
 import { formatAmount, isBlankLine, type LineDraft } from './form-model.js';
+import { LinkPicker } from './link-picker.js';
 import { useCatalogLinks } from './links.js';
 import { catalogModule } from './modules.js';
 import { MoneyInput } from './money-input.js';
@@ -352,7 +353,8 @@ export function PriceLinesEditor({
                   data-part='item'
                   className='col-span-2 row-start-2 min-w-0 @[40rem]/lines:col-span-1 @[40rem]/lines:row-start-auto'
                 >
-                  <CatalogPicker
+                  <LinkPicker
+                    target='item'
                     id={`${id}-item`}
                     label={t('catalogs.priceLines.itemOf', { line: number })}
                     noun={noun}

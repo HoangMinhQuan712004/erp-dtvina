@@ -380,7 +380,20 @@ dùng cho mọi ô `type: 'catalog'` trong form, trong dòng giá và trong bộ
   chữ đó vào ô tìm, để người nhập nhanh không phải bấm chuột.
 - **Điện thoại (dưới 640px):** mở bằng `Sheet` từ đáy (`max-h-[85dvh]`, có thanh kéo), ô tìm trên cùng, dòng cao 44px.
   Mở bằng chạm thì focus vào tấm, không bật bàn phím, cho tới khi chạm vào ô tìm (quy tắc chạm của components.md).
-- Chưa làm: tạo bản ghi đích ngay từ ô chọn ("Tạo nhóm hàng" của ERPNext), vì phải mở hộp chồng lên hộp.
+- **Tạo ngay từ ô chọn** (chủ dự án, 2026-11-25, theo "Tạo nhóm hàng" của ERPNext). Ô liên kết danh mục trong form bản ghi,
+  form Thêm và dòng giá của Bảng giá dùng `LinkPicker` (`client/pages/catalogs/link-picker.tsx`, bọc `CatalogPicker`):
+  - Người có quyền `create` trên danh mục đích (`useDocumentCan`) thấy dòng cuối danh sách "Tạo nhóm hàng “abc”" (chưa
+    gõ: "Tạo nhóm hàng mới"), cao 44px khi chạm, chọn được bằng ↑↓ và Enter như mọi dòng. Không quyền thì không có dòng. Bộ
+    lọc của danh sách không có dòng này.
+  - Chữ đang gõ trùng tên một bản ghi đã có (không phân biệt hoa thường và dấu) thì không hiện dòng tạo, chỉ hiện bản ghi.
+  - Danh mục đích chỉ cần tên (Đơn vị tính, Nhóm hàng, Nhóm khách hàng, Khu vực, Kho, Bảng giá; quyết định lúc bấm theo
+    mô tả loại: không có trường bắt buộc nào ngoài tên và mã): tạo ngay bằng tên đã gõ, mã tự cấp, cùng khoá thao tác như
+    form Thêm, chọn luôn vào ô, toast "Đã tạo <tên>". Lỗi server hiện trong danh sách, chữ đang gõ còn nguyên.
+  - Danh mục đích có trường bắt buộc khác (Mặt hàng cần Nhóm hàng, Đơn vị tính, Loại; Khách hàng cần Loại): mở hộp Thêm
+    của danh mục đó (`quick-create.tsx`, `FormDialog` cỡ `md`, bottom sheet trên điện thoại) chồng lên form hiện tại, điền
+    sẵn tên, con trỏ vào trường bắt buộc còn trống đầu tiên. Lưu xong đóng hộp và chọn bản ghi mới vào ô; Huỷ (hay Esc,
+    hỏi "Bỏ thay đổi" nếu đã sửa) thì quay lại form bên dưới nguyên dữ liệu. Hộp này là hộp chồng lên hộp hoặc ngăn, ngoại
+    lệ so với overlay.md ("hộp chỉ mở thêm hộp xác nhận") theo lệnh của chủ dự án.
 
 ### Ô lựa chọn cố định, ô số
 

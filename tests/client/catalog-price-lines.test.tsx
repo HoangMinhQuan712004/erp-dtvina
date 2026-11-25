@@ -15,6 +15,7 @@ import { catalogModule } from '../../client/pages/catalogs/modules.js';
 import { PriceLinesEditor } from '../../client/pages/catalogs/price-lines.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
+import { authorizationServices } from './authorization-services.js';
 
 const copy = enUS.catalogs.priceLines;
 const text = (value: string, line: number) =>
@@ -110,6 +111,7 @@ async function render(
       namespace: packageMetadata.name,
       namespaces: { [packageMetadata.name]: enUS },
       fetch: answerApi(api),
+      services: authorizationServices,
     },
   );
   return user;

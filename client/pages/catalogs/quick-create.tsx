@@ -1,0 +1,244 @@
+import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { CircleAlert } from 'lucide-react';
+import {
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+
+import type { CatalogOption } from '#components/catalog-picker';
+import { useMediaQuery } from '#components/list-detail/layout';
+import type { DocumentTypeDescription } from '#components/document-list';
+import {
+  FormDialog,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
+import { Alert, AlertTitle } from '#components/ui/alert';
+import { announceDataChange } from '#hooks/use-data-changes';
+import {
+  isPendingSubmission,
+  PENDING_SUBMISSION_MESSAGE,
+  settleSubmission,
+} from '#hooks/use-submissions';
+
+import {
+  CATALOG_CONFIGS,
+  CATALOG_ICONS,
+  CATALOG_SUBSYSTEM,
+  type CatalogKey,
+} from './config.js';
+import { focusFirstInvalid, useFormProblems } from './errors.js';
+import { CatalogFields } from './fields.js';
+import {
+  createBody,
+  draftOf,
+  formFields,
+  problemsOf,
+  untouchedProblems,
+  type CatalogDraft,
+} from './form-model.js';
+import { catalogModule } from './modules.js';
+
+export interface QuickCreateDialogProps {
+  readonly target: CatalogKey;
+  /** What the person had typed in the picker. */
+  readonly name: string;
+  readonly description: DocumentTypeDescription;
+  readonly onClose: () => void;
+  /** The record is saved: the picker chooses it. */
+  readonly onCreated: (option: CatalogOption) => void;
+}
+
+/**
+ * The Add dialog of a catalog opened over the form that asked for it (docs/design/catalogs.md, "Tạo ngay từ ô chọn"):
+ * the form below keeps what was typed, Cancel returns to it untouched, and saving closes this dialog and hands the new
+ * record back. Same fields, same checks and same operation key as the Add page (`create.tsx`).
+ */
+export default function QuickCreateDialog({
+  target,
+  name,
+  description,
+  onClose,
+  onCreated,
+}: QuickCreateDialogProps): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const submission = useSubmission();
+  const problemsText = useFormProblems(description);
+  const rootRef = useRef<HTMLFieldSetElement>(null);
+  const config = CATALOG_CONFIGS[target]!;
+  const module = CATALOG_SUBSYSTEM[target];
+  const tone = catalogModule(module).tone;
+  const [initial] = useState(() =>
+    draftOf(description, undefined, { ...config.defaults, name }),
+  );
+  const [draft, setDraft] = useState<CatalogDraft>(initial);
+  const [problems, setProblems] = useState<Record<string, ReactNode>>({});
+  const [failure, setFailure] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  const touch = useMediaQuery('(pointer: coarse)');
+  // The name is filled in already, so the cursor goes to the first required field still empty.
+  const firstEmpty =
+    formFields(description).find(
+      (field) =>
+        field.name !== 'code' &&
+        field.required &&
+        !(initial.values[field.name] ?? '').trim(),
+    )?.name ?? 'name';
+
+  const changed = formFields(description)
+    .filter(
+      (field) =>
+        (draft.values[field.name] ?? '') !== (initial.values[field.name] ?? ''),
+    )
+    .map((field) => t(field.title));
+
+  async function submit(): Promise<void> {
+    if (busy) return;
+    setFailure(undefined);
+    const found = problemsText.local(
+      problemsOf(description, draft, (field) => t(field.title)),
+    );
+    setProblems(found);
+    if (Object.keys(found).length) {
+      focusFirstInvalid(rootRef.current);
+      return;
+    }
+    const path = `documents/${target}/records`;
+    const body = createBody(description, draft);
+    setBusy(true);
+    try {
+      const created = await submission.run({ path, body }, (key, signal) =>
+        api
+          .request<{ data: { id: string; code: string } }>({
+            path,
+            method: 'POST',
+            json: body,
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
+          .then(({ data }) => data),
+      );
+      setBusy(false);
+      if (!created) return;
+      announceDataChange({ scopes: [`documents/${target}`] });
+      const made = draft.values.name?.trim() ?? name;
+      toaster.show({
+        type: 'success',
+        title: t('catalogs.picker.created', { name: made }),
+      });
+      onCreated({
+        id: created.id,
+        code: created.code,
+        name: made,
+        active: true,
+      });
+    } catch (error) {
+      settleSubmission(submission, error);
+      const reason = (error as { reason?: string } | null)?.reason;
+      const fields: Record<string, ReactNode> =
+        reason === 'NUMBER_TAKEN'
+          ? { code: t('catalogs.errors.codeExists', { code: body.code ?? '' }) }
+          : problemsText.server(error, draft);
+      setProblems(fields);
+      if (!Object.keys(fields).length)
+        setFailure(
+          isPendingSubmission(error)
+            ? t(PENDING_SUBMISSION_MESSAGE)
+            : t(`docs.errors.${reason}`, {
+                defaultValue: t('catalogs.common.createFailed'),
+              }),
+        );
+      setBusy(false);
+      setTimeout(() => focusFirstInvalid(rootRef.current));
+    }
+  }
+
+  // This dialog sits inside the form below in React's tree, so its keys would reach that form's own Enter handler and
+  // save it: Enter is settled here and goes no further.
+  function onKeyDown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter') return;
+    event.stopPropagation();
+    if (
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.nativeEvent.isComposing ||
+      !(event.target instanceof HTMLInputElement) ||
+      event.target.getAttribute('role') === 'combobox'
+    )
+      return;
+    event.preventDefault();
+    void submit();
+  }
+
+  return (
+    <FormDialog
+      open
+      onClose={onClose}
+      size='md'
+      dirty={changed.length > 0}
+      busy={busy}
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={CATALOG_ICONS[target]} tone={tone} />}
+          eyebrow={t(`catalogs.${target}.new`)}
+          title={draft.values.name?.trim() || t(`catalogs.${target}.newTitle`)}
+        />
+      }
+      footer={
+        <OverlayFooter
+          primary={{
+            label: t(`catalogs.${target}.new`),
+            busy,
+            pendingLabel: t('catalogs.common.adding'),
+            onClick: () => void submit(),
+          }}
+          changed={changed}
+          onUndo={() => {
+            setDraft(initial);
+            setProblems({});
+            setFailure(undefined);
+          }}
+          errorCount={Object.keys(problems).length}
+        />
+      }
+    >
+      <fieldset
+        ref={rootRef}
+        disabled={busy}
+        onKeyDown={onKeyDown}
+        data-slot='quick-create'
+        className='flex min-w-0 flex-col gap-4'
+      >
+        {failure ? (
+          <Alert variant='destructive'>
+            <CircleAlert />
+            <AlertTitle>{failure}</AlertTitle>
+          </Alert>
+        ) : null}
+        <CatalogFields
+          place={{ module, key: target, name: target, path: '' }}
+          config={config}
+          description={description}
+          draft={draft}
+          onChange={(next) => {
+            setDraft(next);
+            setProblems((held) => untouchedProblems(held, draft, next));
+          }}
+          problems={problems}
+          mode='create'
+          idPrefix={`catalog-quick-${target}`}
+          autoFocus={touch ? undefined : firstEmpty}
+        />
+      </fieldset>
+    </FormDialog>
+  );
+}

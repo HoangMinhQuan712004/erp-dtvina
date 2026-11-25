@@ -388,3 +388,12 @@ export function prefillOf(
       result[condition.field] = String(condition.value[0]);
   return result;
 }
+
+/** Whether a new record needs more than a name: a required field besides the name and the code the server numbers. */
+export function needsMoreThanName(
+  description: DocumentTypeDescription,
+): boolean {
+  return formFields(description).some(
+    (field) => field.required && field.name !== 'name' && field.name !== 'code',
+  );
+}

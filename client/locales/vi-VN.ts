@@ -820,6 +820,11 @@ const viVN: AppResource = {
       clear: 'Bỏ chọn {{noun}}',
       retired:
         '{{Noun}} này đã ngừng dùng. Giữ được, nhưng chọn lại thì chỉ chọn được {{noun}} đang dùng.',
+      create: 'Tạo {{noun}} “{{q}}”',
+      createBlank: 'Tạo {{noun}} mới',
+      creating: 'Đang tạo {{noun}}…',
+      created: 'Đã tạo {{name}}',
+      createFailed: 'Không tạo được {{noun}}. Thử lại.',
     },
     errors: {
       required: 'Nhập {{field}}.',

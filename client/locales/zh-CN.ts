@@ -799,6 +799,11 @@ const zhCN: AppResource = {
       none: '还没有使用中的{{noun}}。',
       clear: '清除{{noun}}',
       retired: '此{{noun}}已停用。可以保留，但重新选择时只能选使用中的记录。',
+      create: '创建{{noun}}“{{q}}”',
+      createBlank: '新建{{noun}}',
+      creating: '正在创建{{noun}}…',
+      created: '已创建 {{name}}',
+      createFailed: '无法创建{{noun}}，请重试。',
     },
     errors: {
       required: '请输入{{field}}。',

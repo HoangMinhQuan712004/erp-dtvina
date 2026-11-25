@@ -2,7 +2,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 
-import { CatalogPicker } from '#components/catalog-picker';
 import type {
   CatalogRefs,
   DescribedField,
@@ -36,6 +35,7 @@ import {
   type CatalogKey,
 } from './config.js';
 import { formatAmount, formFields, type CatalogDraft } from './form-model.js';
+import { LinkPicker } from './link-picker.js';
 import { useCatalogLinks } from './links.js';
 import { MoneyInput, type ControlProps } from './money-input.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
@@ -355,7 +355,8 @@ export function CatalogFields({
     if (field.type === 'catalog' && field.catalog) {
       const target = field.catalog as CatalogKey;
       input = (
-        <CatalogPicker
+        <LinkPicker
+          target={target}
           id={id}
           label={label}
           noun={noun(target)}

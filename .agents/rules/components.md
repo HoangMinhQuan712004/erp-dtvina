@@ -589,6 +589,12 @@ record from then on (approval.md, assignment.md). A new picker for one record st
 - `CatalogPicker` (`#components/catalog-picker`) picks one record of a catalog: server search through
   `documents/<type>/options/<field>`, a bottom sheet below 640px, `ids=` to name a value the page does not know,
   `unavailable` for choices another line already took.
+- A catalog link field uses `LinkPicker` (`client/pages/catalogs/link-picker.tsx`), not `CatalogPicker` directly: where the
+  viewer may `create` that catalog (`useDocumentCan`) the list ends with a "Tạo <tên> “<chữ gõ>”" row (`creator` prop,
+  a real list item so arrows and Enter reach it). A name-only catalog is made at once; one with another required field
+  opens its Add dialog (`quick-create.tsx`, a `FormDialog`) over the form. Owner order 2026-11-25: this is a dialog over
+  a dialog or drawer, an exception to overlay.md's "a dialog opens only a confirmation". The dialog sits inside the
+  form below in React's tree, so it stops Enter from reaching that form's own handler. List filters never get the row.
 - A combobox that draws its own loading and "nothing matches" lines puts them inside `ComboboxEmpty`: without it Base
   UI lets Esc on an empty list close the dialog around the field. A phone trigger drawn as an outline Button needs
   `role='combobox'`, or the theme paints it as a blue action.

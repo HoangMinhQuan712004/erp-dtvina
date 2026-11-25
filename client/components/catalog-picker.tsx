@@ -1,6 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronDownIcon, XIcon } from 'lucide-react';
+import { ChevronDownIcon, PlusIcon, XIcon } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { cn } from 'cn';
+import { foldSearchText } from '#lib/search-text';
 
 import { IconTile } from '#components/icon-tile';
 import { useMediaQuery } from '#components/list-detail/layout';
@@ -42,9 +43,26 @@ export interface CatalogOption {
 }
 
 const SEARCH_DELAY_MS = 200;
+/** The id of the last row, "Tạo nhóm hàng “abc”": a row of the list so the arrows and Enter reach it. */
+const CREATE_ROW = '\u0000create';
 export const PICKER_PHONE_QUERY = '(max-width: 639px)';
 
+/**
+ * Making the record that is not in the list yet (docs/design/catalogs.md, "Tạo ngay từ ô chọn"). The picker shows the
+ * row only when the person may add that catalog.
+ */
+export interface CatalogCreator {
+  /**
+   * Makes the record called `name`. Resolves to it, and the picker takes it; resolves to nothing when something else
+   * (a dialog over the form) finishes the job and chooses the record itself. Rejects with an `Error` whose message is the
+   * sentence to show in the list, where the typed text stays.
+   */
+  readonly create: (name: string) => Promise<CatalogOption | undefined>;
+}
+
 export interface CatalogPickerProps {
+  /** Leaves out the creating row when absent. */
+  readonly creator?: CatalogCreator;
   /** The field's accessible name, such as "Nhóm hàng". */
   readonly label: string;
   /** The target's name inside a sentence, such as "nhóm hàng". */
@@ -105,6 +123,7 @@ export function CatalogPicker({
   describedBy,
   bare = false,
   defaultOpen = false,
+  creator,
   className,
   triggerClassName,
 }: CatalogPickerProps): ReactElement {
@@ -118,6 +137,10 @@ export function CatalogPicker({
   // The option taken or looked up, so the closed field reads before and after any search.
   const [known, setKnown] = useState<CatalogOption>();
   const sheetRef = useRef<HTMLDivElement>(null);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string>();
+  // The list closes by itself when a row is chosen; while a creation may still fail it must stay open.
+  const keepOpenRef = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -178,14 +201,54 @@ export function CatalogPicker({
   const items = loading || failed ? [] : (found.items ?? []);
   const options = new Map(items.map((item) => [item.id, item]));
 
+  const typedName = search.trim();
+  // A name already in the list is chosen, not created again: same letters without accents or case.
+  const sameName =
+    typedName !== '' &&
+    items.some(
+      (item) => foldSearchText(item.name.trim()) === foldSearchText(typedName),
+    );
+  const canCreate =
+    Boolean(creator) && !disabled && !loading && !failed && !sameName;
+
   const change = (next: boolean) => {
+    if (!next && keepOpenRef.current) return;
     setOpen(next);
     if (!next) {
       setSearch('');
       setFound(undefined);
+      setCreateError(undefined);
+    }
+  };
+  const make = async () => {
+    if (!creator || creating) return;
+    keepOpenRef.current = true;
+    setCreating(true);
+    setCreateError(undefined);
+    try {
+      const made = await creator.create(typedName);
+      keepOpenRef.current = false;
+      setCreating(false);
+      if (made) {
+        setKnown(made);
+        onChange(made.id, made);
+      }
+      change(false);
+    } catch (error) {
+      keepOpenRef.current = false;
+      setCreating(false);
+      setCreateError(
+        error instanceof Error && error.message
+          ? error.message
+          : t('catalogs.picker.createFailed', { noun }),
+      );
     }
   };
   const take = (next: string | null) => {
+    if (next === CREATE_ROW) {
+      void make();
+      return;
+    }
     const option = next === null ? undefined : options.get(next);
     if (option) setKnown(option);
     onChange(next, option);
@@ -291,8 +354,37 @@ export function CatalogPicker({
       <ComboboxEmpty className='block p-0 group-data-empty/combobox-content:block'>
         {status}
       </ComboboxEmpty>
+      {/* With the creating row the list is never empty, so the "nothing matches" line is drawn here instead. */}
+      {canCreate ? status : null}
+      {createError ? (
+        <p
+          role='alert'
+          className='px-3 py-2 text-sm break-words text-destructive'
+        >
+          {createError}
+        </p>
+      ) : null}
       <ComboboxList className={phone ? 'max-h-[60dvh]' : 'max-h-80'}>
         {(item: string) => {
+          if (item === CREATE_ROW)
+            return (
+              <ComboboxItem
+                key={item}
+                value={item}
+                disabled={creating}
+                data-create=''
+                className='min-h-9 pointer-coarse:min-h-11'
+              >
+                {creating ? <Spinner /> : <PlusIcon aria-hidden />}
+                <span className='min-w-0 break-words'>
+                  {creating
+                    ? t('catalogs.picker.creating', { noun })
+                    : typedName
+                      ? t('catalogs.picker.create', { noun, q: typedName })
+                      : t('catalogs.picker.createBlank', { noun })}
+                </span>
+              </ComboboxItem>
+            );
           const option = options.get(item);
           if (!option) return null;
           const reason =
@@ -339,7 +431,10 @@ export function CatalogPicker({
     ) : null;
 
   const rootProps = {
-    items: items.map((item) => item.id),
+    items: [
+      ...items.map((item) => item.id),
+      ...(canCreate ? [CREATE_ROW] : []),
+    ],
     filter: null,
     autoHighlight: true,
     itemToStringLabel: (item: string) => {
@@ -395,7 +490,8 @@ export function CatalogPicker({
               open
               onValueChange={(next: string | null) => {
                 take(next);
-                change(false);
+                // Creating ends the list itself, once the record exists.
+                if (next !== CREATE_ROW) change(false);
               }}
             >
               <div className='flex min-h-0 flex-col gap-1 px-2 pb-2'>

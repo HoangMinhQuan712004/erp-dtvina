@@ -821,6 +821,11 @@ const enUS = {
       clear: 'Clear {{noun}}',
       retired:
         'This {{noun}} is retired. It can stay, but a new choice must be one in use.',
+      create: 'Create {{noun}} “{{q}}”',
+      createBlank: 'Create a new {{noun}}',
+      creating: 'Creating {{noun}}…',
+      created: 'Created {{name}}',
+      createFailed: 'The {{noun}} could not be created. Try again.',
     },
     errors: {
       required: 'Enter the {{field}}.',

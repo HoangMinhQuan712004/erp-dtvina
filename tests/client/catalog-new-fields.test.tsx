@@ -30,6 +30,7 @@ import {
 import { catalogModule } from '../../client/pages/catalogs/modules.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
+import { authorizationServices } from './authorization-services.js';
 
 const copy = enUS.catalogs;
 // A label carries "Optional" after the name.
@@ -146,6 +147,7 @@ async function render(type: 'customer' | 'item', start: CatalogDraft) {
       namespace: packageMetadata.name,
       namespaces: { [packageMetadata.name]: enUS },
       fetch: answerApi(() => new Response(null, { status: 404 })),
+      services: authorizationServices,
     },
   );
   return user;
