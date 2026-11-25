@@ -775,6 +775,48 @@ test('the @ suggestions still find people who may view when more than a batch of
   expect(reply.body.data!.hiddenMatches).toBe(true);
 });
 
+test('the new-owner picker offers people who would see the record, and naming anyone else as owner is refused', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const w = await world(app, testApp, database);
+  await chain(w, connection);
+  const options = `/documents/A/records/${docs.a}/ownerOptions`;
+  expect((await testApp.request(`${options}?search=x`)).status).toBe(401);
+  expect((await api(w.as.binh, `${options}?search=x`)).status).toBe(404);
+  const found = await api<{ id: string; name: string }[]>(
+    w.as.lan,
+    `${options}?search=${encodeURIComponent('Người')}`,
+  );
+  expect(found.status).toBe(200);
+  const ids = (found.body.data ?? []).map((person) => person.id);
+  // Hùng and Mai hold a role that views A; Bình has no role, Tâm views only B.
+  expect(ids).toEqual(expect.arrayContaining([w.ids.hung, w.ids.mai]));
+  expect(ids).not.toContain(w.ids.binh);
+  expect(ids).not.toContain(w.ids.tam);
+  expect((found.body as { meta?: unknown }).meta).toEqual({
+    hiddenMatches: true,
+  });
+  // Straight to the route: refused the same way, and nothing changed.
+  for (const hidden of [w.ids.binh, w.ids.tam]) {
+    const refused = await api(
+      w.as.lan,
+      `/documents/A/records/${docs.a}/owner`,
+      { ownerId: hidden },
+      'PUT',
+    );
+    expect(refused.status).toBe(400);
+    expect(refused.body.error?.reason).toBe('OWNER_CANNOT_VIEW');
+  }
+  const page = await api<{ record: { ownerId: string } }>(
+    w.as.lan,
+    `/documents/A/records/${docs.a}/page`,
+  );
+  expect(page.body.data!.record.ownerId).toBe(w.ids.lan);
+});
+
 test('a mention tells only the people named who may view the record, without the text', async ({
   app,
   testApp,

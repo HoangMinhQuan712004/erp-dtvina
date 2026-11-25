@@ -42,6 +42,7 @@ export function UserPicker({
   unitId,
   clearLabel,
   invalid,
+  hiddenNote,
   id: givenId,
 }: {
   readonly label: string;
@@ -64,6 +65,11 @@ export function UserPicker({
   /** A single picker with a value shows a × with this name that clears it (F14: an icon, never a clipped word). */
   readonly clearLabel?: string;
   readonly invalid?: boolean;
+  /**
+   * A route that answers `meta.hiddenMatches` (people left out because they could not use the choice) shows this muted,
+   * unselectable line at the end of the list.
+   */
+  readonly hiddenNote?: string;
   readonly id?: string;
 }): ReactElement {
   const { t } = useTranslation();
@@ -75,6 +81,7 @@ export function UserPicker({
   const [result, setResult] = useState<{
     query: string;
     items: readonly UserOption[];
+    hidden: boolean;
   }>();
   const [failed, setFailed] = useState(false);
 
@@ -83,7 +90,10 @@ export function UserPicker({
     const controller = new AbortController();
     const timer = setTimeout(() => {
       void api
-        .request<{ data: UserOption[] }>({
+        .request<{
+          data: UserOption[];
+          meta?: { hiddenMatches?: boolean };
+        }>({
           path: source,
           query: {
             ...(search.trim() ? { search: search.trim() } : {}),
@@ -94,7 +104,11 @@ export function UserPicker({
         .then(
           (response) => {
             setFailed(false);
-            setResult({ query: search, items: response.data });
+            setResult({
+              query: search,
+              items: response.data,
+              hidden: response.meta?.hiddenMatches === true,
+            });
           },
           () => {
             if (!controller.signal.aborted) setFailed(true);
@@ -206,6 +220,11 @@ export function UserPicker({
             );
           }}
         </ComboboxList>
+        {hiddenNote && result?.hidden && !loading ? (
+          <p className='px-2 py-2 text-sm text-muted-foreground'>
+            {hiddenNote}
+          </p>
+        ) : null}
       </ComboboxContent>
     </Combobox>
   );

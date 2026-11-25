@@ -133,6 +133,11 @@ name; give new migrations an unused timestamp).
   and answers `{ people, hiddenMatches }`; `hiddenMatches` makes the client show a muted, unselectable line. `mayView`
   is the one check the notice also uses (below): never write a second rule. The caller must view the record (404).
   The author is offered like anyone else.
+- **New owner** (owner decision 2026-11-25): `GET …/ownerOptions?search=` (`ownerSuggestions`, answers `data` and
+  `meta.hiddenMatches`) offers people who `mayOwn` the record: they view it now, or a role of theirs views the type (the
+  Personal scope then follows the owner). `PUT …/owner` refuses the others with 400 `OWNER_CANNOT_VIEW`. It is a
+  necessary test only: a role limited to a unit may still not reach the record. The block uses `UserPicker` with
+  `hiddenNote`. See [components.md](components.md#a-person-picker-for-one-record-offers-only-people-who-can-use-the-choice-owner-decision-2026-11-25).
 - **Mentions** are told once (not on a replay), to each person named but the author who may view the record, judged
   (by `mayView`) before the comment's transaction with that person's own roles (`authz.for` with `subjects.resolveFor`) and
   automatic sources; a retry under the same key finds its receipt first and judges nobody. The notices are written to

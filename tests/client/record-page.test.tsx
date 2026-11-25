@@ -176,6 +176,11 @@ const api = vi.fn(({ method, path }: ApiCall) => {
         { id: 'u-2', name: 'Minh Le' },
       ],
     };
+  if (method === 'GET' && path === 'documents/orders/records/r1/ownerOptions')
+    return {
+      data: [{ id: 'u-2', name: 'Minh Le', email: 'minh@example.test' }],
+      meta: { hiddenMatches: true },
+    };
   if (method === 'GET' && path === 'documents/orders/records/r1/mentionOptions')
     return { data: mentionReply };
   if (
@@ -671,6 +676,28 @@ describe('RecordPage', () => {
       .map(([c]) => c)
       .find((c) => c.path === 'documents/orders/records/r1/mentionOptions');
     expect(call?.query).toEqual({ search: 'lvt' });
+  });
+
+  it('offers new owners from the record’s own list, with a muted line when some would not see it', async () => {
+    await renderPage();
+    await userEvent.click(screen.getByRole('button', { name: /Summary/ }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Change' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('combobox', { name: 'New owner' }),
+    );
+    await screen.findByRole('option', { name: /Minh Le/ });
+    expect(
+      await screen.findByText(
+        'Some people match but would not be able to view this record.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      api.mock.calls.some(
+        ([c]) => c.path === 'documents/orders/records/r1/ownerOptions',
+      ),
+    ).toBe(true);
   });
 
   it('shows no muted line when nobody was left out', async () => {

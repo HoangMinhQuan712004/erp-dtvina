@@ -983,6 +983,8 @@ const viVN: AppResource = {
         'Còn chứng từ phía dưới chưa huỷ. Huỷ chúng trước.',
       HAS_DESCENDANTS: 'Chứng từ đã có chứng từ phía dưới nên không xoá được.',
       OWNER_LOCKED: 'Chứng từ đã kết thúc nên không đổi người phụ trách.',
+      OWNER_CANNOT_VIEW:
+        'Người này sẽ không mở được bản ghi nên không thể làm người phụ trách.',
       SOURCE_NOT_ALLOWED:
         'Không lập được loại chứng từ này từ chứng từ nguồn đã chọn.',
       SOURCE_NOT_FOUND:
@@ -3689,6 +3691,8 @@ const viVN: AppResource = {
       description:
         'Người phụ trách mới thấy bản ghi trong phạm vi "Cá nhân" và chịu trách nhiệm về nó từ giờ.',
       picker: 'Người phụ trách mới',
+      pickerHidden:
+        'Một số người khớp tên nhưng sẽ không xem được bản ghi này.',
       save: 'Đổi người phụ trách',
       changed: '{{name}} đã là người phụ trách',
       failed: 'Không đổi được người phụ trách.',

@@ -514,6 +514,17 @@ bg-popover shadow-md`) inset by the toolbar's margin (`mx-3 md:mx-5 mb-3`), so i
 Each fix of 2026-11-24 records the component or prop it added under the rule it implements, so the next page reuses
 it instead of solving it again.
 
+## A person picker for one record offers only people who can use the choice (owner decision 2026-11-25)
+
+A box that picks a person to hand or tell something about ONE record must not offer people for whom that is empty or
+silent. Ask the record's own route (`GET …/records/:id/mentionOptions`, `…/ownerOptions`), never the type-wide
+`options/ownerId` or the directory: the server checks each match in batches (20 at a time, up to 200, stop at 8) with
+one rule per purpose in `RecordCommentService` (`mayView` for who is told, `mayOwn` for who may own), and the same rule
+refuses a direct call. When it left someone out it says so (`hiddenMatches`; `meta.hiddenMatches` for `UserPicker`) and
+the box ends with one muted, unselectable line, even when nobody else matches. Places that already hand the person
+access are left alone: approvers join `approverUsers` and assignees `viewerUsers`, so a person picked there sees the
+record from then on (approval.md, assignment.md). A new picker for one record states which of the two it is.
+
 ## Catalog screens (2026-11-25, `docs/design/catalogs.md`)
 
 - Every catalog uses the same pages in `client/pages/catalogs/`. Switch one on by adding its entry to

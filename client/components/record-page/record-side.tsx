@@ -519,7 +519,8 @@ function OwnerBlock(): ReactElement | null {
             value={picked}
             onChange={(people) => setPicked(people.slice(-1))}
             exclude={ownerId ? [ownerId] : []}
-            source={`documents/${encodeURIComponent(type)}/options/ownerId`}
+            source={`${recordPath(type, id)}/ownerOptions`}
+            hiddenNote={t('recordPage.owner.pickerHidden')}
           />
         </FormSection>
       </FormDialog>

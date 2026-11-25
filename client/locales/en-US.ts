@@ -984,6 +984,8 @@ const enUS = {
       HAS_DESCENDANTS:
         'The document has documents below it, so it cannot be deleted.',
       OWNER_LOCKED: 'The document is finished, so its owner stays.',
+      OWNER_CANNOT_VIEW:
+        'That person would not be able to open the record, so they cannot own it.',
       SOURCE_NOT_ALLOWED:
         'This document type cannot be created from the chosen source.',
       SOURCE_NOT_FOUND:
@@ -3702,6 +3704,8 @@ const enUS = {
       description:
         'The new owner sees the record under "Personal" and is in charge of it from now on.',
       picker: 'New owner',
+      pickerHidden:
+        'Some people match but would not be able to view this record.',
       save: 'Change owner',
       changed: '{{name}} is now the owner',
       failed: 'The owner could not be changed.',

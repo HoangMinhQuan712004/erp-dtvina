@@ -342,6 +342,11 @@ function answer(method: string, path: string): Response | null {
         ],
       },
     });
+  if (method === 'GET' && path === 'documents/orders/records/r1/ownerOptions')
+    return json({
+      data: Object.entries(users).map(([id, name]) => ({ id, name })),
+      meta: { hiddenMatches: false },
+    });
   if (method === 'GET' && path === 'documents/orders/records/r1/mentionOptions')
     return json({
       data: {

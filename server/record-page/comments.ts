@@ -71,6 +71,12 @@ export interface RecordComment {
   readonly mine: boolean;
 }
 
+/** What a person picker tied to one record answers: who may be chosen, and whether some matches were left out. */
+export interface PersonSuggestions {
+  readonly people: { id: string; name: string }[];
+  readonly hiddenMatches: boolean;
+}
+
 export interface RecordCommentPage {
   readonly items: readonly RecordComment[];
   readonly nextCursor: string | null;
@@ -379,18 +385,23 @@ export class RecordCommentService {
     type: string,
     recordId: string,
   ): Promise<boolean> {
+    const context = await this.contextOf(userId);
+    return this.deps
+      .documents()
+      .canView({ authz: context, userId }, type, recordId);
+  }
+
+  /** The person's own authorization context: their roles and automatic sources, as the request middleware adds them. */
+  private async contextOf(userId: string) {
     const authz = this.deps.authz();
     const principal = { type: 'user', id: userId } as const;
-    const context = authz.for({
+    return authz.for({
       principal,
       subjects: [
         { type: 'authenticated', id: '*' },
         ...(await authz.subjects.resolveFor(principal)),
       ],
     });
-    return this.deps
-      .documents()
-      .canView({ authz: context, userId }, type, recordId);
   }
 
   /**
@@ -404,11 +415,49 @@ export class RecordCommentService {
     type: string,
     recordId: string,
     search: string,
-  ): Promise<{
-    people: { id: string; name: string }[];
-    hiddenMatches: boolean;
-  }> {
+  ): Promise<PersonSuggestions> {
     await this.deps.documents().get(caller, type, recordId);
+    return this.scan(search, (id) => this.mayView(id, type, recordId));
+  }
+
+  /**
+   * Whether this person would see the record once they own it: they see it now, or one of their roles views the type
+   * (the personal scope then follows the owner). Someone with neither never would, so naming them owner hands the
+   * record to a person who cannot open it (owner decision 2026-11-25). A necessary test, not a sufficient one: a role
+   * limited to a unit may still not reach the record.
+   */
+  async mayOwn(
+    userId: string,
+    type: string,
+    recordId: string,
+  ): Promise<boolean> {
+    if (await this.mayView(userId, type, recordId)) return true;
+    const documents = this.deps.documents();
+    return (
+      (await documents.roleScope(
+        { authz: await this.contextOf(userId), userId },
+        documents.type(type),
+        'view',
+      )) !== false
+    );
+  }
+
+  /** The people the new-owner picker offers: {@link mentionSuggestions}'s scan with {@link mayOwn}. */
+  async ownerSuggestions(
+    caller: DocumentCaller,
+    type: string,
+    recordId: string,
+    search: string,
+  ): Promise<PersonSuggestions> {
+    await this.deps.documents().get(caller, type, recordId);
+    return this.scan(search, (id) => this.mayOwn(id, type, recordId));
+  }
+
+  /** Matches of the typed name, checked in batches until enough pass; `hiddenMatches` when some did not. */
+  private async scan(
+    search: string,
+    allowed: (userId: string) => Promise<boolean>,
+  ): Promise<PersonSuggestions> {
     const candidates = await this.deps
       .documents()
       .searchPeople(search.trim(), MENTION_SCAN);
@@ -421,9 +470,7 @@ export class RecordCommentService {
       at += MENTION_CANDIDATES
     ) {
       const batch = candidates.slice(at, at + MENTION_CANDIDATES);
-      const may = await Promise.all(
-        batch.map((person) => this.mayView(person.id, type, recordId)),
-      );
+      const may = await Promise.all(batch.map((person) => allowed(person.id)));
       batch.forEach((person, index) => {
         if (!may[index]) hiddenMatches = true;
         else if (people.length < MENTION_SUGGESTIONS) people.push(person);

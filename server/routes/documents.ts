@@ -24,6 +24,7 @@ import {
   operationReceipt,
   RECEIPT_NOTE,
 } from '../shared/operation-receipt.js';
+import { recordCommentServiceToken } from '../record-page/comments.js';
 import { DOCUMENT_FIELD_TYPES } from '../documents/registry.js';
 import { DOCUMENT_TONES } from '../documents/tone.js';
 import { NumberingError, numberingStatus } from '../numbering/service.js';
@@ -59,6 +60,7 @@ const STATUS: Record<
   HAS_EFFECTIVE_DESCENDANTS: 'FAILED_PRECONDITION',
   HAS_DESCENDANTS: 'FAILED_PRECONDITION',
   OWNER_LOCKED: 'FAILED_PRECONDITION',
+  OWNER_CANNOT_VIEW: 'INVALID_ARGUMENT',
   SOURCE_NOT_READY: 'FAILED_PRECONDITION',
   CHAIN_TOO_DEEP: 'FAILED_PRECONDITION',
   NUMBER_TAKEN: 'ALREADY_EXISTS',
@@ -708,7 +710,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary: 'Change the owner of a record',
         description:
-          "Until the document is finished. The chain's personal scopes follow the new owner.",
+          "Until the document is finished. The chain's personal scopes follow the new owner. 400 `OWNER_CANNOT_VIEW` when the person would not be able to open the record (no role views the type and no automatic source reaches it); `GET …/ownerOptions` lists who may be named.",
         operationId: 'changeDocumentOwner',
         responses: { '204': emptyResponse('Changed.'), ...errors },
       }),
@@ -717,9 +719,23 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { type, id } = context.req.valid('param');
         const { ownerId } = context.req.valid('json');
-        await translate(() =>
-          documents().changeOwner(callerOf(context), type, id, ownerId),
-        );
+        const caller = callerOf(context);
+        // Someone who could not open the record after owning it is refused (owner decision 2026-11-25), once the
+        // caller is known to view it: the check says nothing about a record they may not see.
+        await translate(async () => {
+          await documents().get(caller, type, id);
+          if (
+            !(await app.container
+              .resolve(recordCommentServiceToken)
+              .mayOwn(ownerId, type, id))
+          )
+            throw new DocumentError(
+              'OWNER_CANNOT_VIEW',
+              'That person would not be able to open the record.',
+              'ownerId',
+            );
+          await documents().changeOwner(caller, type, id, ownerId);
+        });
         return context.body(null, 204);
       },
     );
