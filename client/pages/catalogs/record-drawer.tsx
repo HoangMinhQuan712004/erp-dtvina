@@ -40,6 +40,7 @@ import {
   changesOf,
   draftOf,
   formFields,
+  movedProblems,
   problemsOf,
   textOf,
   type CatalogDraft,
@@ -75,6 +76,8 @@ function InfoTab({
   const rootRef = useRef<HTMLDivElement>(null);
   const errors = page.errors;
   const seenRef = useRef(errors);
+  // The errors an edit rewrote (moved with their lines) are not a save's: they must not move the person.
+  const rewrittenRef = useRef<typeof errors>(undefined);
   useEffect(() => {
     const before = seenRef.current;
     seenRef.current = errors;
@@ -83,7 +86,8 @@ function InfoTab({
     const dropped =
       fields.length < Object.keys(before).length &&
       fields.every((field) => before[field] === errors[field]);
-    if (fields.length && !dropped) focusFirstInvalid(rootRef.current);
+    if (fields.length && !dropped && errors !== rewrittenRef.current)
+      focusFirstInvalid(rootRef.current);
   }, [errors]);
   if (!description) return <Skeleton className='h-40 w-full' />;
   const record = page.bundle.record;
@@ -103,16 +107,26 @@ function InfoTab({
       base: kept?.base ?? stored,
       draft: next,
     });
-    // A field changed to something that passes the form's own check drops the error of the last save.
+    // A field changed to something that passes the form's own check drops the error of the last save; a line's error
+    // follows its line.
     const found = problemsOf(description, next, (field) => field.name);
-    const fixed = Object.keys(page.errors).filter(
-      (path) =>
-        !found[path] &&
-        (path.startsWith('lines.')
-          ? next.lines !== draft.lines
-          : next.values[path] !== draft.values[path]),
+    const moved = movedProblems(page.errors, draft, next);
+    const still = Object.fromEntries(
+      Object.entries(moved).filter(
+        ([path]) =>
+          found[path] ||
+          !(path.startsWith('lines.')
+            ? next.lines !== draft.lines
+            : next.values[path] !== draft.values[path]),
+      ),
     );
-    if (fixed.length) page.dropErrors(fixed);
+    if (
+      Object.keys(still).join() !== Object.keys(page.errors).join() ||
+      Object.keys(moved).length !== Object.keys(page.errors).length
+    ) {
+      rewrittenRef.current = still;
+      page.replaceErrors(still);
+    }
   };
   return (
     <div ref={rootRef} className='max-w-2xl'>

@@ -10,8 +10,8 @@ import type { CatalogPlace } from './modules.js';
 
 /**
  * "Có trong bảng giá: N" of an item (docs/design/catalogs.md, "Ngăn bản ghi"). Nothing while it is being counted, and
- * nothing for a viewer who may not read price lists. The number links to the price lists holding the item once the
- * viewer has that list page.
+ * nothing for a viewer who may not read price lists. The number links to the price lists holding the item when
+ * the viewer may open that list page.
  */
 export function useItemSummary(
   bundle: RecordPageBundle | undefined,
@@ -40,6 +40,7 @@ export function useItemSummary(
   return [
     {
       label: t('catalogs.summary.priceLists'),
+      text,
       value:
         list && total > 0 ? (
           <Link

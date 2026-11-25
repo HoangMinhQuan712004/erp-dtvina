@@ -1,0 +1,74 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { useState, type KeyboardEvent, type ReactElement } from 'react';
+import { cn } from 'cn';
+
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '#components/ui/input-group';
+
+import { formatAmount, parseAmount } from './form-model.js';
+
+export interface ControlProps {
+  readonly id: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly invalid: boolean;
+  readonly describedBy?: string;
+  readonly autoFocus?: boolean;
+}
+
+/** An amount in VND: typed freely, grouped by the language's own separator once the person leaves it. */
+export function MoneyInput({
+  id,
+  value,
+  onChange,
+  invalid,
+  describedBy,
+  autoFocus,
+  label,
+  placeholder,
+  onKeyDown,
+  suffixClassName,
+}: ControlProps & {
+  /** Names the box where no label is wired to it: a cell of a line table. */
+  readonly label?: string;
+  readonly placeholder?: string;
+  readonly onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
+  /** Hides "VND" where the column already says it. */
+  readonly suffixClassName?: string;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  // The text as typed while the field has focus.
+  const [typed, setTyped] = useState<string>();
+  return (
+    <InputGroup className='pointer-coarse:h-11'>
+      <InputGroupInput
+        id={id}
+        aria-label={label}
+        placeholder={placeholder}
+        autoFocus={autoFocus}
+        inputMode='decimal'
+        autoComplete='off'
+        className='text-right tabular-nums'
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        value={typed ?? formatAmount(value, i18n.language)}
+        onFocus={() => setTyped(formatAmount(value, i18n.language))}
+        onBlur={() => setTyped(undefined)}
+        onKeyDown={onKeyDown}
+        onChange={(event) => {
+          setTyped(event.target.value);
+          onChange(parseAmount(event.target.value, i18n.language));
+        }}
+      />
+      <InputGroupAddon
+        align='inline-end'
+        className={cn('font-normal', suffixClassName)}
+      >
+        {t('catalogs.common.currency')}
+      </InputGroupAddon>
+    </InputGroup>
+  );
+}

@@ -165,7 +165,9 @@ export function problemsOf(
     );
     if (problem) problems[field.name] = problem;
   }
-  for (const line of description.lines)
+  for (const line of description.lines) {
+    // Where each value of a field no two lines may share first stands.
+    const first = new Map<string, number>();
     (draft.lines[line.key] ?? []).forEach((row, index) => {
       if (isBlankLine(row)) return;
       for (const field of line.fields) {
@@ -174,10 +176,20 @@ export function problemsOf(
           row.values[field.name] ?? '',
           label(field),
         );
-        if (problem)
-          problems[`lines.${line.key}.${index}.${field.name}`] = problem;
+        const path = `lines.${line.key}.${index}.${field.name}`;
+        if (problem) problems[path] = problem;
+        const value = (row.values[field.name] ?? '').trim();
+        if (!value || !line.unique?.includes(field.name)) continue;
+        const seen = first.get(`${field.name}:${value}`);
+        if (seen === undefined) first.set(`${field.name}:${value}`, index);
+        else
+          problems[path] = {
+            key: 'catalogs.errors.duplicateLineAt',
+            values: { line: seen + 1 },
+          };
       }
     });
+  }
   return problems;
 }
 
@@ -196,6 +208,65 @@ function written(
     : text;
 }
 
+/**
+ * Problems after the form changed from `before` to `after`: a line's problem follows its line when lines are added or
+ * removed, and goes with a removed line.
+ */
+export function movedProblems<T>(
+  problems: Readonly<Record<string, T>>,
+  before: CatalogDraft,
+  after: CatalogDraft,
+): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(problems).flatMap(([path, problem]): [string, T][] => {
+      const match = /^lines\.([^.]+)\.(\d+)\.(.+)$/u.exec(path);
+      if (!match) return [[path, problem]];
+      const [, key, at, field] = match;
+      const row = before.lines[key]?.[Number(at)];
+      if (!row) return [[path, problem]];
+      const index = (after.lines[key] ?? []).findIndex(
+        (item) => item.key === row.key,
+      );
+      return index < 0 ? [] : [[`lines.${key}.${index}.${field}`, problem]];
+    }),
+  );
+}
+
+/** The problems of the fields left as they were: a field filled in or retyped drops its problem. */
+export function untouchedProblems<T>(
+  problems: Readonly<Record<string, T>>,
+  before: CatalogDraft,
+  after: CatalogDraft,
+): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(problems).flatMap(([path, problem]) =>
+      Object.entries(movedProblems({ [path]: problem }, before, after)).filter(
+        ([now]) => valueAt(after, now) === valueAt(before, path),
+      ),
+    ),
+  );
+}
+
+/** What the form holds at a field path (`name`, `lines.items.0.price`). */
+function valueAt(draft: CatalogDraft, path: string): string | undefined {
+  const match = /^lines\.([^.]+)\.(\d+)\.(.+)$/u.exec(path);
+  return match
+    ? draft.lines[match[1]]?.[Number(match[2])]?.values[match[3]]
+    : draft.values[path];
+}
+
+function writtenInLine(
+  field: DescribedField,
+  value: string,
+): string | number | null {
+  const sent = written(field, value);
+  return field.type === 'decimal' &&
+    typeof sent === 'string' &&
+    /^-?\d+(\.\d+)?$/u.test(sent)
+    ? Number(sent)
+    : sent;
+}
+
 function linesOf(
   description: DocumentTypeDescription,
   draft: CatalogDraft,
@@ -209,7 +280,8 @@ function linesOf(
           values: Object.fromEntries(
             line.fields.map((field) => [
               field.name,
-              written(field, row.values[field.name] ?? ''),
+              // A line's amount (a price) goes as a number, as a whole number does.
+              writtenInLine(field, row.values[field.name] ?? ''),
             ]),
           ),
         })),

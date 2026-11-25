@@ -42,8 +42,10 @@ import {
   createBody,
   draftOf,
   formFields,
+  isBlankLine,
   prefillOf,
   problemsOf,
+  untouchedProblems,
   type CatalogDraft,
 } from './form-model.js';
 import { useCatalogLinks } from './links.js';
@@ -124,23 +126,21 @@ function CreateForm({
           )
           .map((field) => t(field.title))
       : [];
-  const lineChanged =
-    typed !== undefined &&
-    Object.values(typed.lines).some((rows) => rows.length > 0);
-  const dirty = changed.length > 0 || lineChanged;
+  // A line table with something typed in it counts as one changed field, named by its heading.
+  const changedLines = (description?.lines ?? [])
+    .filter((line) =>
+      (typed?.lines[line.key] ?? []).some((row) => !isBlankLine(row)),
+    )
+    .map((line) => t(line.title));
+  const dirty = changed.length + changedLines.length > 0;
 
   function edit(next: CatalogDraft): void {
     dirtyRef.current = true;
     setTyped(next);
-    // A field just filled in or retyped drops its error; the next save checks it again.
-    setProblems((held) => {
-      const kept = Object.entries(held).filter(
-        ([name]) => next.values[name] === draft?.values[name],
-      );
-      return kept.length === Object.keys(held).length
-        ? held
-        : Object.fromEntries(kept);
-    });
+    // A field just filled in or retyped drops its error; the next save checks it again. A line's error follows it.
+    setProblems((held) =>
+      draft ? untouchedProblems(held, draft, next) : held,
+    );
   }
 
   function reset(next: Record<string, string>): void {
@@ -297,7 +297,7 @@ function CreateForm({
       disabled: !description,
       onClick: () => void submit(),
     },
-    changed,
+    changed: [...changed, ...changedLines],
     onUndo: () => reset(start),
     errorCount,
     extra: dialog ? (

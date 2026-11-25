@@ -526,6 +526,10 @@ it instead of solving it again.
 - A combobox that draws its own loading and "nothing matches" lines puts them inside `ComboboxEmpty`: without it Base
   UI lets Esc on an empty list close the dialog around the field. A phone trigger drawn as an outline Button needs
   `role='combobox'`, or the theme paints it as a blue action.
+- A line table of a form keys its field errors by line position (`lines.<key>.<index>.<field>`): move them with the
+  lines on every edit (`movedProblems`, `untouchedProblems` in `form-model.ts`; a record page sets them with
+  `replaceErrors`). `PriceLinesEditor` (`price-lines.tsx`) is the pattern: one DOM that is a table from 40rem of its own
+  width and blocks below. A `RecordSummaryItem` whose `value` is not plain text also gives `text`.
 - `DocumentListPage` takes a `view` (`DocumentListView`) when a list needs its own header, columns, filters, phone
   card or empty states; querying, URL state, paging and row opening stay in the page.
 - `DangerDialog` options may be `disabled` and carry content `after` them (the list of places a record is used in).

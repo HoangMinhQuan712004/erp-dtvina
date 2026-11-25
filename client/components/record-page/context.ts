@@ -7,6 +7,8 @@ import type { RecordPageBundle } from './model.js';
 export interface RecordSummaryItem {
   readonly label: string;
   readonly value: ReactNode;
+  /** The value as words, for the folded summary of a narrow page when `value` is not plain text (a link). */
+  readonly text?: string;
 }
 
 /** An icon of "Thao tác nhanh": the label is its tooltip and its accessible name. */
@@ -46,8 +48,11 @@ export interface RecordPageContextValue {
   readonly editable: boolean;
   /** The field errors of the last save, by field; the type's form shows each beside its field. */
   readonly errors: Readonly<Record<string, string>>;
-  /** Forgets the errors of fields the person has since made right, and with them their tabs' marks. */
-  readonly dropErrors: (fields: readonly string[]) => void;
+  /**
+   * Sets the errors anew: those of fields the person has since made right go, and with them their tabs' marks; those of
+   * moved lines follow them.
+   */
+  readonly replaceErrors: (errors: Readonly<Record<string, string>>) => void;
   /** Reads the record and its blocks again, such as after a step. */
   readonly reload: () => void;
   /** Changes after every reload, for blocks that read on their own (Tiến trình duyệt). */

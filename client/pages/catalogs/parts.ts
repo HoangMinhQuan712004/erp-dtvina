@@ -12,6 +12,8 @@ import { useCustomerSummary } from './customer-summary.js';
 import type { LineDraft } from './form-model.js';
 import { useItemSummary } from './item-summary.js';
 import type { CatalogPlace } from './modules.js';
+import { usePriceListSummary } from './price-list-summary.js';
+import { PriceLinesEditor } from './price-lines.js';
 
 export interface CatalogLinesProps {
   readonly place: CatalogPlace;
@@ -40,5 +42,6 @@ export interface CatalogParts {
 /** Only the lazy pages import this, so a catalog's components stay out of the startup bundle. */
 export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
   item: { useSummary: useItemSummary },
+  priceList: { Lines: PriceLinesEditor, useSummary: usePriceListSummary },
   customer: { useSummary: useCustomerSummary },
 };

@@ -563,6 +563,20 @@ Nửa Mặt hàng của gói 2.
   mất; chưa hợp lệ thì lỗi còn.
 - **Đóng ngăn** (mọi chứng từ và danh mục) bỏ `detailTab` khỏi địa chỉ; ‹ › giữa các bản ghi vẫn giữ tab đang mở.
 
+### Chốt khi build Bảng giá (2026-11-25)
+
+- **Đường dẫn lỗi dòng** trong form giữ nguyên của server (`lines.items.<i>.<ô>`, cùng quy ước với thân request). Xoá
+  hay thêm dòng thì lỗi đi theo dòng của nó (`movedProblems`); `RecordPage` đổi `dropErrors` thành `replaceErrors`.
+- **Trùng mặt hàng** được form tự chặn khi lưu, không chỉ báo trên dòng.
+- **Giá gửi lên là số.**
+- **"Thêm nhiều mặt hàng…"** đọc ô chọn của server, 20 mặt hàng một lần, có dòng "gõ để tìm thêm" khi đủ 20; mặt hàng
+  đã chọn giữ qua các lần tìm; thêm vào theo thứ tự mã. Dòng trống đang có trong bảng bị bỏ khi thêm.
+- **Tìm trong dòng giá** không giấu dòng đang điền dở hay đang có lỗi.
+- **Bảng hẹp** có chữ mờ "Giá" trong ô giá, vì ở đó không có hàng tiêu đề.
+- **Lọc theo Mặt hàng:** điều kiện đến từ địa chỉ (link của Mặt hàng) được hỏi tên theo `ids=` để chip đọc "mã tên".
+- **Tóm tắt gập** in được giá trị là link: `RecordSummaryItem` có thêm `text`.
+- **Server chưa chặn độ lớn của giá:** trên dữ liệu dev, giá 3 số lẻ hay 17 chữ số vẫn lưu, dù cột khai (18,2).
+
 ### Gói việc build
 
 Ba gói. Gói 1 làm trước; gói 2 và gói 3 chạy song song sau gói 1, không đụng file của nhau. Mỗi gói tự viết test của nó

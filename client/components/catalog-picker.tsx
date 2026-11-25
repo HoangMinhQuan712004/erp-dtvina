@@ -71,6 +71,8 @@ export interface CatalogPickerProps {
   readonly bare?: boolean;
   /** Opens as soon as it appears: a new line's item. */
   readonly defaultOpen?: boolean;
+  /** Extra classes of the closed field. */
+  readonly triggerClassName?: string;
   readonly className?: string;
 }
 
@@ -104,6 +106,7 @@ export function CatalogPicker({
   bare = false,
   defaultOpen = false,
   className,
+  triggerClassName,
 }: CatalogPickerProps): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -242,6 +245,7 @@ export function CatalogPicker({
         'w-full min-w-0 flex-1 justify-between font-normal pointer-coarse:min-h-11',
         bare &&
           'border-transparent bg-transparent hover:border-input focus-visible:border-ring aria-invalid:border-destructive',
+        triggerClassName,
       )}
     />
   );

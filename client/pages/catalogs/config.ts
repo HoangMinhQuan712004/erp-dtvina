@@ -117,6 +117,15 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     keepOnCreateMore: ['itemGroup', 'uom', 'itemType'],
     drawer: 'record',
   },
+  priceList: {
+    key: 'priceList',
+    icon: Tags,
+    columns: [{ field: 'name' }],
+    filters: ['items.item'],
+    form: [{ rows: [['code', 'name']] }],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
   customer: {
     key: 'customer',
     icon: Contact,

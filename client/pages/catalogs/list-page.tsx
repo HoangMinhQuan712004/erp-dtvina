@@ -2,10 +2,18 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
-import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { Link, useSearchParams } from 'react-router';
 
 import {
+  parseConditions,
   rememberChoices,
   type DataTableFilterField,
   type FilterOptionSource,
@@ -42,12 +50,14 @@ import { ACTIVE, activeConditions } from './list-model.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 
 /** The records of the catalog a link field points to, looked up as the person types in the filter. */
-function useLinkSources(
-  config: CatalogConfig,
-): ReadonlyMap<string, FilterOptionSource> {
+function useLinkSources(config: CatalogConfig): {
+  readonly sources: ReadonlyMap<string, FilterOptionSource>;
+  /** How many answers have named a condition's records. */
+  readonly named: number;
+} {
   const api = useApiClient();
   const columns = useMemo(() => [...(config.filters ?? [])], [config.filters]);
-  return useMemo(
+  const sources = useMemo(
     () =>
       new Map(
         columns.map((field) => [
@@ -71,6 +81,40 @@ function useLinkSources(
       ),
     [api, config.key, columns],
   );
+  // A condition on a line's link arriving in the address (an item's "In price lists") names records no page of this
+  // list brings: ask for them by id, so its chip reads their names.
+  const [params] = useSearchParams();
+  const filter = params.get('filter');
+  const [named, setNamed] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    for (const condition of parseConditions(filter)) {
+      const source = sources.get(condition.field);
+      const ids = Array.isArray(condition.value) ? condition.value : [];
+      if (!source || !condition.field.includes('.') || !ids.length) continue;
+      void api
+        .request<{ data: { id: string; code?: string; name: string }[] }>({
+          path: `documents/${config.key}/options/${condition.field}`,
+          query: { ids: ids.slice(0, 100).join(',') },
+          signal: controller.signal,
+        })
+        .then(
+          ({ data }) => {
+            rememberChoices(
+              source,
+              data.map((item) => ({
+                value: item.id,
+                label: `${item.code ?? ''} ${item.name}`.trim(),
+              })),
+            );
+            setNamed((count) => count + 1);
+          },
+          () => undefined,
+        );
+    }
+    return () => controller.abort();
+  }, [api, config.key, filter, sources]);
+  return useMemo(() => ({ sources, named }), [sources, named]);
 }
 
 /** "Cập nhật": who changed the record last and how long ago; the full time on hover. */
@@ -167,7 +211,8 @@ function CatalogList({
   const permissions = useCatalogPermissions(config.key);
   const actions = useCatalogActions(place);
   const tone = catalogModule(place.module).tone;
-  const sources = useLinkSources(config);
+  // A new object once names arrive, so the chips are drawn again.
+  const linked = useLinkSources(config);
   const listPath = links.listPath(config.key) ?? '';
   const recordHref = useCallback(
     (record: DocumentRecord) => `${listPath}/${encodeURIComponent(record.id)}`,
@@ -473,7 +518,7 @@ function CatalogList({
             return [
               {
                 ...field,
-                source: sources.get(name),
+                source: linked.sources.get(name),
                 operators: ['in', 'notIn'],
               },
             ];
@@ -494,13 +539,13 @@ function CatalogList({
       const created = byName.get('createdAt');
       return [status, ...own, ...(created ? [created] : [])];
     },
-    [t, config, sources],
+    [t, config, linked],
   );
 
   // The names a page came with keep a chosen record readable on its filter chip.
   const onRefs = useCallback<NonNullable<DocumentListView['onRefs']>>(
     (refs) => {
-      for (const [name, source] of sources) {
+      for (const [name, source] of linked.sources) {
         const target = name.includes('.') ? undefined : name;
         const found = target ? refs.catalogs?.[target] : undefined;
         if (found)
@@ -513,7 +558,7 @@ function CatalogList({
           );
       }
     },
-    [sources],
+    [linked],
   );
 
   const header = (

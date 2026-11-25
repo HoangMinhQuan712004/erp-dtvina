@@ -10,10 +10,12 @@ import {
   changesOf,
   createBody,
   draftOf,
+  movedProblems,
   onScreenPath,
   parseAmount,
   prefillOf,
   problemsOf,
+  untouchedProblems,
 } from '../../client/pages/catalogs/form-model.js';
 import { activeConditions } from '../../client/pages/catalogs/list-model.js';
 import { routeKey } from '../../client/routing/route-navigation.js';
@@ -129,7 +131,7 @@ describe("a catalog form's values", () => {
         lines: { items: [line('i1', '4000')] },
       }),
     ).toEqual({
-      lines: { items: [{ values: { item: 'i1', price: '4000' } }] },
+      lines: { items: [{ values: { item: 'i1', price: 4000 } }] },
     });
   });
 
@@ -262,5 +264,45 @@ describe('a type shown by two modules', () => {
     );
     expect(sales.listPath('item')).toBe('/sales/items');
     expect(sales.recordPath('item', 'a')).toBe('/sales/items/a');
+  });
+});
+
+describe('line problems', () => {
+  const draftWith = (...rows: ReturnType<typeof line>[]) => ({
+    values: { name: 'Retail' },
+    lines: { items: rows },
+  });
+
+  it('names the earlier line of a repeated item', () => {
+    const found = problemsOf(
+      {
+        ...description,
+        lines: [{ ...description.lines[0], unique: ['item'] }],
+      },
+      draftWith(line('i1', '1'), line('i2', '2'), line('i1', '3')),
+      (field) => field.name,
+    );
+    expect(found['lines.items.2.item']).toEqual({
+      key: 'catalogs.errors.duplicateLineAt',
+      values: { line: 1 },
+    });
+  });
+
+  it('follow their line, go with a removed one, and drop when it is retyped', () => {
+    const [a, b, c] = [line('i1', '1'), line('i2', ''), line('i3', '')];
+    const problems = { 'lines.items.1.price': 'b', 'lines.items.2.price': 'c' };
+    expect(
+      movedProblems(problems, draftWith(a, b, c), draftWith(b, c)),
+    ).toEqual({ 'lines.items.0.price': 'b', 'lines.items.1.price': 'c' });
+    expect(
+      movedProblems(problems, draftWith(a, b, c), draftWith(a, c)),
+    ).toEqual({ 'lines.items.1.price': 'c' });
+    expect(
+      untouchedProblems(
+        problems,
+        draftWith(a, b, c),
+        draftWith(b, { ...c, values: { item: 'i3', price: '9' } }),
+      ),
+    ).toEqual({ 'lines.items.0.price': 'b' });
   });
 });

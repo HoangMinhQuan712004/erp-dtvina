@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { cn } from 'cn';
 
 import { CatalogPicker } from '#components/catalog-picker';
@@ -34,62 +34,12 @@ import {
   type CatalogConfig,
   type CatalogKey,
 } from './config.js';
-import {
-  formatAmount,
-  formFields,
-  parseAmount,
-  type CatalogDraft,
-} from './form-model.js';
+import { formatAmount, formFields, type CatalogDraft } from './form-model.js';
 import { useCatalogLinks } from './links.js';
+import { MoneyInput, type ControlProps } from './money-input.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 import { capitalized, fieldId, useCatalogNoun } from './noun.js';
 import { CATALOG_PARTS } from './parts.js';
-
-interface ControlProps {
-  readonly id: string;
-  readonly value: string;
-  readonly onChange: (value: string) => void;
-  readonly invalid: boolean;
-  readonly describedBy?: string;
-  readonly autoFocus?: boolean;
-}
-
-/** An amount in VND: typed freely, grouped by the language's own separator once the person leaves it. */
-export function MoneyInput({
-  id,
-  value,
-  onChange,
-  invalid,
-  describedBy,
-  autoFocus,
-}: ControlProps): ReactElement {
-  const { t, i18n } = useTranslation();
-  // The text as typed while the field has focus.
-  const [typed, setTyped] = useState<string>();
-  return (
-    <InputGroup className='pointer-coarse:h-11'>
-      <InputGroupInput
-        id={id}
-        autoFocus={autoFocus}
-        inputMode='decimal'
-        autoComplete='off'
-        className='text-right tabular-nums'
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        value={typed ?? formatAmount(value, i18n.language)}
-        onFocus={() => setTyped(formatAmount(value, i18n.language))}
-        onBlur={() => setTyped(undefined)}
-        onChange={(event) => {
-          setTyped(event.target.value);
-          onChange(parseAmount(event.target.value, i18n.language));
-        }}
-      />
-      <InputGroupAddon align='inline-end' className='font-normal'>
-        {t('catalogs.common.currency')}
-      </InputGroupAddon>
-    </InputGroup>
-  );
-}
 
 /** A whole number of days. */
 export function DaysInput({

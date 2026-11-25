@@ -670,7 +670,7 @@ export function RecordSummaryFold({
                 .slice(0, 2)
                 .map(
                   (item) =>
-                    `${item.label}: ${typeof item.value === 'string' || typeof item.value === 'number' ? item.value : ''}`,
+                    `${item.label}: ${item.text ?? (typeof item.value === 'string' || typeof item.value === 'number' ? item.value : '')}`,
                 )
                 .join('; ')}
             </span>
