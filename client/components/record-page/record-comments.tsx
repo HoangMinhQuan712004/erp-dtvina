@@ -73,10 +73,13 @@ function Composer({
   type,
   recordId,
   onPosted,
+  side = false,
 }: {
   readonly type: string;
   readonly recordId: string;
   readonly onPosted: (comment: RecordComment) => void;
+  /** In the narrow side column the long hint is read out, not shown; Gửi keeps the row. */
+  readonly side?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -209,16 +212,23 @@ function Composer({
           />
           <InputGroupAddon
             align='block-end'
-            className='flex-wrap justify-between gap-2'
+            className={cn(
+              'flex-wrap gap-2',
+              side ? 'justify-end' : 'justify-between',
+            )}
           >
             <p
               id={`${id}-hint`}
-              className='text-xs font-normal text-muted-foreground'
+              className={cn(
+                'text-xs font-normal text-muted-foreground',
+                side && 'sr-only',
+              )}
             >
               {t('recordPage.comments.hint')}
             </p>
             <Button
               size='sm'
+              className='ms-auto'
               onClick={() => void post()}
               disabled={busy || !body.trim()}
             >
@@ -354,10 +364,13 @@ export function RecordComments({
   canComment,
   count,
   first,
+  side = false,
 }: {
   readonly type: string;
   readonly recordId: string;
   readonly canComment: boolean;
+  /** Drawn as a block of the side column (owner, 2026-11-25: comments sit on the right, beside the fields). */
+  readonly side?: boolean;
   /** The first page, read by `RecordPage` beside its bundle (`useFeedFirstPage`). */
   readonly first: FeedFirstPage<RecordComment>;
   /** The number the page bundle counted, for the heading before the list loads. */
@@ -410,9 +423,19 @@ export function RecordComments({
     <section
       aria-labelledby={headingId}
       data-slot='record-comments'
-      className='grid gap-4'
+      className={cn(
+        'grid min-w-0',
+        side ? 'gap-2 border-t px-4 py-3' : 'gap-4',
+      )}
     >
-      <h2 id={headingId} className='font-heading text-base font-semibold'>
+      <h2
+        id={headingId}
+        className={
+          side
+            ? 'flex min-h-7 items-center text-sm font-medium text-muted-foreground'
+            : 'font-heading text-base font-semibold'
+        }
+      >
         {t('recordPage.comments.title')}
         {total ? (
           <span className='ms-2 text-sm font-normal text-muted-foreground tabular-nums'>
@@ -422,6 +445,7 @@ export function RecordComments({
       </h2>
       {canComment ? (
         <Composer
+          side={side}
           type={type}
           recordId={recordId}
           onPosted={(comment) => {

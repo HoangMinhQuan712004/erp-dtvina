@@ -566,8 +566,11 @@ function OtherBlocks(): ReactElement {
 /** The 280px side column of a wide page: sticky under the header, scrolling on its own when taller than the screen. */
 export function RecordSideColumn({
   className,
+  children,
 }: {
   readonly className?: string;
+  /** Drawn after the blocks: the comments. */
+  readonly children?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -583,6 +586,7 @@ export function RecordSideColumn({
       <div className='border-t'>
         <OtherBlocks />
       </div>
+      {children}
     </aside>
   );
 }

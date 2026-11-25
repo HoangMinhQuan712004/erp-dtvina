@@ -528,7 +528,8 @@ it instead of solving it again.
 - **A record page has no "Người tạo, người sửa cuối" block**: who made and changed a record is the Nhật ký tab's
   job (owner, 2026-11-25). **A text box never shows the corner resize grip** and grows with its text (`styles.css`
   base layer); a comment composer is one framed `InputGroup` with the hint and Gửi inside its bottom edge, and a
-  disabled button inside must not grey the box. **An expanded drawer's form fills the width beside the side column**:
+  disabled button inside must not grey the box. **Comments are the side column's last block** on a wide record page (narrow: under the
+  fields), and never shown under the Nhật ký tab (owner, 2026-11-25). **An expanded drawer's form fills the width beside the side column**:
   no `max-w-*` on the form, or the expanded drawer shows an empty band.
 - `CatalogPicker` (`#components/catalog-picker`) picks one record of a catalog: server search through
   `documents/<type>/options/<field>`, a bottom sheet below 640px, `ids=` to name a value the page does not know,

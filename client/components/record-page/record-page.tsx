@@ -1161,7 +1161,8 @@ function LoadedRecordPage({
                   )}
                 </TabsContent>
               ))}
-              {comments ? (
+              {/* Narrow, the comments close the fields; never under Nhật ký (owner, 2026-11-25). */}
+              {comments && !wide && activeTab !== LOG_TAB ? (
                 <RecordComments
                   type={type}
                   recordId={recordId}
@@ -1171,7 +1172,21 @@ function LoadedRecordPage({
                 />
               ) : null}
             </div>
-            {wide ? <RecordSideColumn /> : null}
+            {wide ? (
+              <RecordSideColumn>
+                {/* Wide, they are the side column's last block, beside the fields. */}
+                {comments && activeTab !== LOG_TAB ? (
+                  <RecordComments
+                    side
+                    type={type}
+                    recordId={recordId}
+                    canComment={data.permissions.comment}
+                    count={data.commentCount}
+                    first={feed}
+                  />
+                ) : null}
+              </RecordSideColumn>
+            ) : null}
           </div>
         </Tabs>
       </div>
