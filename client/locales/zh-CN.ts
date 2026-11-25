@@ -3550,6 +3550,7 @@ const zhCN: AppResource = {
       empty: '还没有评论。',
       more: '查看更早的评论',
       mentionList: '可提及的人',
+      mentionHidden: '部分人员姓名匹配,但无权查看此记录。',
       delete: '删除评论',
       deleted: '已删除评论',
       deleteFailed: '无法删除评论。',

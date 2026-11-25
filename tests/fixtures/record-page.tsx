@@ -342,9 +342,12 @@ function answer(method: string, path: string): Response | null {
         ],
       },
     });
-  if (method === 'GET' && path === 'documents/orders/options/ownerId')
+  if (method === 'GET' && path === 'documents/orders/records/r1/mentionOptions')
     return json({
-      data: Object.entries(users).map(([id, name]) => ({ id, name })),
+      data: {
+        people: Object.entries(users).map(([id, name]) => ({ id, name })),
+        hiddenMatches: false,
+      },
     });
   if (method === 'GET' && path === 'approvals/documents/orders/r1/progress')
     return json({ data: progress });

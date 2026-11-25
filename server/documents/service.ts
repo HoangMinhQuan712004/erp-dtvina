@@ -1395,29 +1395,43 @@ export class DocumentService {
           parentId: unit.parentId,
         }));
     }
-    // A search ignores accents and case, as every other person picker does (UX review F6): "tran" finds "Trần".
+    if (!ids.length) return this.searchPeople(search, OPTIONS_PAGE);
+    const service = this.users();
+    if (!service) return [];
+    const page = await service.list({
+      userIds: ids,
+      pageSize: ids.length,
+      kind: 'all',
+    });
+    return page.items.map((user) => ({ id: user.id, name: user.name }));
+  }
+
+  /**
+   * Enabled people matching a typed name, `limit` at most, by name. A search ignores accents and case, as every other
+   * person picker does (UX review F6): "tran" finds "Trần". No view right is checked here: callers do.
+   */
+  async searchPeople(
+    search: string,
+    limit: number,
+  ): Promise<DocumentRefOption[]> {
     const directory = this.directory();
-    if (!ids.length && directory) {
+    if (directory) {
       const { items } = await directory.options({
         search,
         page: 1,
-        pageSize: OPTIONS_PAGE,
+        pageSize: limit,
       });
       return items.map((person) => ({ id: person.id, name: person.name }));
     }
     const service = this.users();
     if (!service) return [];
-    const page = await service.list(
-      ids.length
-        ? { userIds: ids, pageSize: ids.length, kind: 'all' }
-        : {
-            search: search || undefined,
-            status: 'enabled',
-            pageSize: OPTIONS_PAGE,
-            sort: 'name',
-            order: 'asc',
-          },
-    );
+    const page = await service.list({
+      search: search || undefined,
+      status: 'enabled',
+      pageSize: limit,
+      sort: 'name',
+      order: 'asc',
+    });
     return page.items.map((user) => ({ id: user.id, name: user.name }));
   }
 

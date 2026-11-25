@@ -113,6 +113,7 @@ Không làm "Thẻ" và "Chia sẻ": ai được xem bản ghi nào đã do phâ
 ### Dưới nội dung tab
 
 - **Bình luận:** trao đổi nội bộ về bản ghi, có nhắc tên (@người dùng).
+  Quyết định chủ dự án 2026-11-25: gợi ý @ chỉ gồm người xem được bản ghi đó (cùng một hàm kiểm với lúc gửi thông báo); nếu có người khớp tên nhưng bị loại thì cuối danh sách có dòng mờ báo điều đó.
 - **Hoạt động:** tạo, sửa trường nào từ giá trị gì sang giá trị gì, chuyển trạng thái, ai làm, lúc nào. Bước tự chuyển
   ghi người làm là "Hệ thống", kèm chứng từ đã làm nó chuyển. Việc kéo theo bị lỗi hẳn, các thao tác duyệt (duyệt, từ chối, thêm người, chuyển, cho ý
   kiến), và mỗi lần sinh, chia, nhận, trả lại, chia lại, xong, huỷ việc ([assignment.md](assignment.md#ghi-lại)) cũng

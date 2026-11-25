@@ -3717,6 +3717,7 @@ const enUS = {
       empty: 'No comments yet.',
       more: 'Show older comments',
       mentionList: 'People to mention',
+      mentionHidden: 'Some people match but cannot view this record.',
       delete: 'Delete comment',
       deleted: 'Comment deleted',
       deleteFailed: 'The comment could not be deleted.',

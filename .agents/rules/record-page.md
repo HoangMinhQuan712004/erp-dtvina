@@ -126,8 +126,14 @@ name; give new migrations an unused timestamp).
   comment, its audit row `record.comment` and the receipt in one transaction); only the author deletes, softly
   (`deletedAt`), audited `record.commentDelete`. The audit rows carry the comment's id, never its text. `mentions` is
   the `|id|id|` token list, so "comments that mention me" is a plain `LIKE`.
+- **Mention suggestions** (owner decision 2026-11-25): the @ box offers only people who may view that record.
+  `GET …/records/:id/mentionOptions?search=` (`RecordCommentService.mentionSuggestions`) takes the first 20 people
+  matching the typed name (`DocumentService.searchPeople`, accents ignored), keeps those `mayView` passes, at most 8,
+  and answers `{ people, hiddenMatches }`; `hiddenMatches` makes the client show a muted, unselectable line. `mayView`
+  is the one check the notice also uses (below): never write a second rule. The caller must view the record (404).
+  The author is offered like anyone else.
 - **Mentions** are told once (not on a replay), to each person named but the author who may view the record, judged
-  before the comment's transaction with that person's own roles (`authz.for` with `subjects.resolveFor`) and
+  (by `mayView`) before the comment's transaction with that person's own roles (`authz.for` with `subjects.resolveFor`) and
   automatic sources; a retry under the same key finds its receipt first and judges nobody. The notices are written to
   the notice outbox with the comment (source `comment`, scope
   `comment:<id>`) and sent by a job after the commit ([notifications.md](notifications.md), "The outbox"). Key

@@ -3704,6 +3704,7 @@ const viVN: AppResource = {
       empty: 'Chưa có bình luận nào.',
       more: 'Xem bình luận cũ hơn',
       mentionList: 'Người có thể nhắc tên',
+      mentionHidden: 'Một số người khớp tên nhưng không xem được bản ghi này.',
       delete: 'Xoá bình luận',
       deleted: 'Đã xoá bình luận',
       deleteFailed: 'Không xoá được bình luận.',

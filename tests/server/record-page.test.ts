@@ -691,6 +691,51 @@ test('comments: written by whoever may view, newest first by keyset, deleted by 
   });
 });
 
+test('the @ suggestions offer only people who may view this record, and say when some matches were left out', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const w = await world(app, testApp, database);
+  await chain(w, connection);
+  const path = (search: string) =>
+    `/documents/A/records/${docs.a}/mentionOptions?search=${encodeURIComponent(search)}`;
+  type Found = {
+    people: { id: string; name: string }[];
+    hiddenMatches: boolean;
+  };
+  // 401 without a session; 404 for someone who may not view the record.
+  expect((await testApp.request(path('Người'))).status).toBe(401);
+  expect((await api(w.as.binh, path('Người'))).status).toBe(404);
+  // Lan (owner of A), Hùng and Mai view A; Bình (no role) and Tâm (B only) do not. Khoa is left out of the
+  // assertions: other tests give him the work on A.
+  const all = await api<Found>(w.as.lan, path('Người'));
+  expect(all.status).toBe(200);
+  const names = all.body.data!.people.map((person) => person.id);
+  expect(names).toEqual(
+    expect.arrayContaining([w.ids.lan, w.ids.hung, w.ids.mai]),
+  );
+  for (const hidden of [w.ids.binh, w.ids.tam])
+    expect(names).not.toContain(hidden);
+  expect(all.body.data!.hiddenMatches).toBe(true);
+  // The one name searched is hidden: no people, and the flag still says so.
+  const tam = await api<Found>(w.as.lan, path('Người tam'));
+  expect(tam.body.data).toEqual({ people: [], hiddenMatches: true });
+  // A name that is visible leaves nothing out.
+  const mai = await api<Found>(w.as.lan, path('Người mai'));
+  expect(mai.body.data).toEqual({
+    people: [{ id: w.ids.mai, name: 'Người mai' }],
+    hiddenMatches: false,
+  });
+  // A search longer than 100 characters is refused.
+  const bad = await api(
+    w.as.lan,
+    `/documents/A/records/${docs.a}/mentionOptions?search=${'x'.repeat(101)}`,
+  );
+  expect(bad.status).toBe(400);
+});
+
 test('a mention tells only the people named who may view the record, without the text', async ({
   app,
   testApp,

@@ -105,6 +105,10 @@ function bundleOf(overrides: Partial<RecordPageBundle> = {}): RecordPageBundle {
 }
 
 let bundle: RecordPageBundle;
+let mentionReply: {
+  people: { id: string; name: string }[];
+  hiddenMatches: boolean;
+};
 const activity: RecordActivity[] = [
   {
     id: 'a1',
@@ -172,8 +176,8 @@ const api = vi.fn(({ method, path }: ApiCall) => {
         { id: 'u-2', name: 'Minh Le' },
       ],
     };
-  if (method === 'GET' && path === 'documents/orders/options/ownerId')
-    return { data: [{ id: 'u-1', name: 'Lan Tran' }] };
+  if (method === 'GET' && path === 'documents/orders/records/r1/mentionOptions')
+    return { data: mentionReply };
   if (
     method === 'GET' &&
     path.startsWith('documents/orders/records/r1/attachments')
@@ -317,6 +321,10 @@ async function renderPage(
 beforeEach(() => {
   api.mockClear();
   bundle = bundleOf();
+  mentionReply = {
+    people: [{ id: 'u-1', name: 'Lan Tran' }],
+    hiddenMatches: false,
+  };
   sessionStorage.clear();
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: false,
@@ -645,6 +653,36 @@ describe('RecordPage', () => {
       'href',
       '/orders/r2',
     );
+  });
+
+  it('offers only people the server says may view the record, with a muted line when some matches were left out', async () => {
+    mentionReply = { people: [], hiddenMatches: true };
+    await renderPage();
+    const box = await screen.findByRole('combobox', {
+      name: 'Write a comment',
+    });
+    await userEvent.type(box, 'Hi @lvt');
+    const note = await screen.findByText(
+      'Some people match but cannot view this record.',
+    );
+    expect(note).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryAllByRole('option', { selected: true })).toHaveLength(0);
+    const call = api.mock.calls
+      .map(([c]) => c)
+      .find((c) => c.path === 'documents/orders/records/r1/mentionOptions');
+    expect(call?.query).toEqual({ search: 'lvt' });
+  });
+
+  it('shows no muted line when nobody was left out', async () => {
+    await renderPage();
+    const box = await screen.findByRole('combobox', {
+      name: 'Write a comment',
+    });
+    await userEvent.type(box, 'Thanks @La');
+    await screen.findByRole('option', { name: /Lan Tran/ });
+    expect(
+      screen.queryByText('Some people match but cannot view this record.'),
+    ).toBeNull();
   });
 
   it('sends a comment with its mention and an operation key', async () => {

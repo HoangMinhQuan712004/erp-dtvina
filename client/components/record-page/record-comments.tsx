@@ -36,27 +36,39 @@ import { usePagedFeed, type FeedFirstPage } from './use-paged-feed.js';
 const MAX_LENGTH = 4000;
 const SEARCH_DELAY_MS = 250;
 
-/** People to mention: the type's own owner picker, open to anyone who may view the type. */
+/**
+ * People to mention on this record: only those who may view it (the server judges each one by the check that sends
+ * the notice). `hidden` is true when someone matched the typed name but cannot view the record.
+ */
 function useMentionOptions(
   type: string,
+  recordId: string,
   query: string | null,
-): readonly PersonRef[] {
+): { readonly people: readonly PersonRef[]; readonly hidden: boolean } {
   const api = useApiClient();
-  const [options, setOptions] = useState<readonly PersonRef[]>([]);
+  const [found, setFound] = useState<{
+    people: readonly PersonRef[];
+    hidden: boolean;
+  }>({ people: [], hidden: false });
   useEffect(() => {
     if (query === null) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       void api
-        .request<{ data: PersonRef[] }>({
-          path: `documents/${encodeURIComponent(type)}/options/ownerId`,
+        .request<{ data: { people: PersonRef[]; hiddenMatches: boolean } }>({
+          path: `${recordPath(type, recordId)}/mentionOptions`,
           query: query ? { search: query } : {},
           signal: controller.signal,
         })
         .then(
-          (response) => setOptions(response.data.slice(0, 8)),
+          (response) =>
+            setFound({
+              people: response.data.people.slice(0, 8),
+              hidden: response.data.hiddenMatches === true,
+            }),
           () => {
-            if (!controller.signal.aborted) setOptions([]);
+            if (!controller.signal.aborted)
+              setFound({ people: [], hidden: false });
           },
         );
     }, SEARCH_DELAY_MS);
@@ -64,8 +76,8 @@ function useMentionOptions(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [api, type, query]);
-  return query === null ? [] : options;
+  }, [api, type, recordId, query]);
+  return query === null ? { people: [], hidden: false } : found;
 }
 
 /** The box to write a comment, with "@" to name a person who then gets a notice. */
@@ -96,8 +108,12 @@ function Composer({
   // One operation key per comment: a retried send after a lost answer posts it once (submission.md).
   const submission = useSubmission();
   const busy = submission.submitting;
-  const options = useMentionOptions(type, mention?.query ?? null);
-  const open = mention !== null && options.length > 0;
+  const { people: options, hidden } = useMentionOptions(
+    type,
+    recordId,
+    mention?.query ?? null,
+  );
+  const open = mention !== null && (options.length > 0 || hidden);
 
   const track = (text: string, caret: number) => {
     const next = mentionQuery(text, caret);
@@ -151,7 +167,7 @@ function Composer({
     }
   }
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (open) {
+    if (open && options.length > 0) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         const step = event.key === 'ArrowDown' ? 1 : -1;
@@ -268,6 +284,16 @@ function Composer({
                 <span className='min-w-0 break-words'>{person.name}</span>
               </li>
             ))}
+            {hidden ? (
+              <li
+                role='option'
+                aria-selected={false}
+                aria-disabled
+                className='flex min-h-9 items-center px-2 text-sm text-muted-foreground'
+              >
+                {t('recordPage.comments.mentionHidden')}
+              </li>
+            ) : null}
           </ul>
         ) : null}
       </div>

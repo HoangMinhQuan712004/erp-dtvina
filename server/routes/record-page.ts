@@ -20,6 +20,8 @@ import {
   MAX_COMMENT_LENGTH,
   MAX_COMMENT_PAGE,
   MAX_MENTIONS,
+  MENTION_CANDIDATES,
+  MENTION_SUGGESTIONS,
   RecordCommentError,
   recordCommentServiceToken,
   type RecordCommentErrorReason,
@@ -251,6 +253,7 @@ export const recordPageRoutes: AppApiRouteContribution<Application> =
       `${BASE}/page`,
       `${BASE}/comments`,
       `${BASE}/comments/*`,
+      `${BASE}/mentionOptions`,
       `${BASE}/activity`,
       `${BASE}/activity/actors`,
     ])
@@ -339,6 +342,40 @@ export const recordPageRoutes: AppApiRouteContribution<Application> =
         );
         if (result.replayed) context.header('Idempotency-Replayed', 'true');
         return context.json({ data: result.comment }, 201);
+      },
+    );
+
+    router.get(
+      `${BASE}/mentionOptions`,
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'People the @ box may offer on a record',
+        description: `Enabled people matching \`search\` (accents and case ignored) who may view this very record, judged with their own roles by the same check that decides who a mention notice reaches: at most ${MENTION_SUGGESTIONS} out of the first ${MENTION_CANDIDATES} matches, by name. \`hiddenMatches\` is true when someone matched but was left out because they cannot view the record. Needs the right to view the record (404 outside it).`,
+        operationId: 'listRecordMentionOptions',
+        responses: {
+          '200': dataResponse(
+            z.object({ people: z.array(Person), hiddenMatches: z.boolean() }),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', RecordParams),
+      apiValidator(
+        'query',
+        z.object({ search: z.string().max(100).optional() }),
+      ),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const { search } = context.req.valid('query');
+        const found = await translate(() =>
+          comments().mentionSuggestions(
+            callerOf(context),
+            type,
+            id,
+            search ?? '',
+          ),
+        );
+        return context.json({ data: found });
       },
     );
 

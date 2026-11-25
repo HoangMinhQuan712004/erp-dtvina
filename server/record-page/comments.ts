@@ -37,6 +37,9 @@ export const COMMENTS_TABLE = 'recordComments';
 export const MAX_COMMENT_LENGTH = 4000;
 export const MAX_MENTIONS = 20;
 export const MAX_COMMENT_PAGE = 50;
+/** The @ box checks this many matches per keystroke and offers at most the second number of them. */
+export const MENTION_CANDIDATES = 20;
+export const MENTION_SUGGESTIONS = 8;
 
 export type RecordCommentErrorReason =
   | 'COMMENT_NOT_FOUND'
@@ -355,27 +358,67 @@ export class RecordCommentService {
     const targets = mentionIds.filter((id) => id !== caller.userId);
     if (!targets.length || !notifier.configured) return undefined;
     const documents = this.deps.documents();
-    const authz = this.deps.authz();
     const recipients: string[] = [];
-    for (const id of targets) {
-      const principal = { type: 'user', id } as const;
-      const context = authz.for({
-        principal,
-        subjects: [
-          { type: 'authenticated', id: '*' },
-          ...(await authz.subjects.resolveFor(principal)),
-        ],
-      });
-      if (
-        await documents.canView({ authz: context, userId: id }, type, recordId)
-      )
-        recipients.push(id);
-    }
+    for (const id of targets)
+      if (await this.mayView(id, type, recordId)) recipients.push(id);
     if (!recipients.length) return undefined;
     return {
       userIds: recipients,
       typeTitle: await notifier.typeTitle(documents.type(type).title, type),
     };
+  }
+
+  /**
+   * Whether this person may view the record, judged with their own roles and automatic sources and without a denied
+   * row. The one rule behind both who a mention notice reaches and who the @ suggestions offer.
+   */
+  private async mayView(
+    userId: string,
+    type: string,
+    recordId: string,
+  ): Promise<boolean> {
+    const authz = this.deps.authz();
+    const principal = { type: 'user', id: userId } as const;
+    const context = authz.for({
+      principal,
+      subjects: [
+        { type: 'authenticated', id: '*' },
+        ...(await authz.subjects.resolveFor(principal)),
+      ],
+    });
+    return this.deps
+      .documents()
+      .canView({ authz: context, userId }, type, recordId);
+  }
+
+  /**
+   * The people the @ box offers on this record: those matching what was typed who may view it (the same check as the
+   * notice), at most {@link MENTION_SUGGESTIONS} out of the first {@link MENTION_CANDIDATES} matches, so a keystroke
+   * stays cheap. `hiddenMatches` says someone matched but was left out because they cannot view the record. The caller
+   * must view the record (404 otherwise); the author is offered like anyone else.
+   */
+  async mentionSuggestions(
+    caller: DocumentCaller,
+    type: string,
+    recordId: string,
+    search: string,
+  ): Promise<{
+    people: { id: string; name: string }[];
+    hiddenMatches: boolean;
+  }> {
+    await this.deps.documents().get(caller, type, recordId);
+    const candidates = await this.deps
+      .documents()
+      .searchPeople(search.trim(), MENTION_CANDIDATES);
+    const people: { id: string; name: string }[] = [];
+    let hiddenMatches = false;
+    for (const candidate of candidates) {
+      if (people.length >= MENTION_SUGGESTIONS) break;
+      if (await this.mayView(candidate.id, type, recordId))
+        people.push(candidate);
+      else hiddenMatches = true;
+    }
+    return { people, hiddenMatches };
   }
 
   /** The mention notices of one new comment, one per person told. */
