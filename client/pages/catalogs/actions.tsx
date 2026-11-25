@@ -1,5 +1,4 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router';
@@ -13,6 +12,7 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 
+import { useDocumentCan } from '../../routing/document-view-access.js';
 import type { CatalogKey } from './config.js';
 import { DeleteDialog } from './delete-dialog.js';
 import { useCatalogLinks } from './links.js';
@@ -45,11 +45,13 @@ export function useCatalogPermissions(key: CatalogKey): {
   readonly delete: boolean;
   readonly duplicate: boolean;
 } {
-  const resource = { type: 'composite', id: `doc.${key}` } as const;
-  const create = useCan({ resource, action: 'create' });
-  const update = useCan({ resource, action: 'update' });
-  const remove = useCan({ resource, action: 'delete' });
-  const duplicate = useCan({ resource, action: 'duplicate' });
+  // Not `useCan`: its snapshot leaves out actions granted only with a condition (record scope "Cá nhân"), which hid
+  // Sửa, Xoá and Nhân bản from those people. `useDocumentCan` also asks the server's list; a record's own drawer
+  // follows its bundle's `permissions` instead.
+  const create = useDocumentCan(key, 'create');
+  const update = useDocumentCan(key, 'update');
+  const remove = useDocumentCan(key, 'delete');
+  const duplicate = useDocumentCan(key, 'duplicate');
   return {
     create: create.can,
     update: update.can,

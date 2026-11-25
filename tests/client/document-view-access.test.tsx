@@ -10,7 +10,10 @@ import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { describe, expect, it } from 'vitest';
 
 import { ClientRoute } from '../../client/routing/client-route.tsx';
-import { documentViewKey } from '../../client/routing/document-view-access.ts';
+import {
+  documentViewKey,
+  useDocumentCan,
+} from '../../client/routing/document-view-access.ts';
 import {
   routeKey,
   useRouteNavigation,
@@ -48,7 +51,11 @@ const other = page('Other', {
 });
 const routes = [items, customers, other];
 
-function setup(permissions: AuthorizationSnapshot, listed: string[]) {
+function setup(
+  permissions: AuthorizationSnapshot,
+  listed: string[],
+  actions: string[] = ['view'],
+) {
   const calls: string[] = [];
   return {
     calls,
@@ -63,7 +70,7 @@ function setup(permissions: AuthorizationSnapshot, listed: string[]) {
         if (path === 'authorization/permissions') return { data: permissions };
         if (path === 'documents')
           return {
-            data: listed.map((key) => ({ key, actions: ['view'] })),
+            data: listed.map((key) => ({ key, actions })),
           };
         return new Response(null, { status: 404 });
       }),
@@ -161,5 +168,60 @@ describe('document view access', () => {
     await renderWithApp(<ClientRoute route={other} />, granted.options);
     expect(await screen.findByText('Other page')).toBeInTheDocument();
     expect(granted.calls).not.toContain('documents');
+  });
+
+  describe('actions on a catalog', () => {
+    function Buttons() {
+      const edit = useDocumentCan('item', 'update');
+      const remove = useDocumentCan('item', 'delete');
+      return (
+        <div>
+          {edit.can ? <button>Sửa</button> : null}
+          {remove.can ? <button>Xoá</button> : null}
+        </div>
+      );
+    }
+
+    it('shows Sửa and Xoá to a person who holds them only with a condition', async () => {
+      const { options } = setup(
+        { unrestricted: false, permissions: [] },
+        ['item'],
+        ['view', 'update', 'delete'],
+      );
+      await renderWithApp(<Buttons />, options);
+      expect(await screen.findByText('Sửa')).toBeInTheDocument();
+      expect(screen.getByText('Xoá')).toBeInTheDocument();
+    });
+
+    it('hides an action the list does not name', async () => {
+      const { options, calls } = setup(
+        { unrestricted: false, permissions: [] },
+        ['item'],
+        ['view', 'update'],
+      );
+      await renderWithApp(<Buttons />, options);
+      expect(await screen.findByText('Sửa')).toBeInTheDocument();
+      expect(screen.queryByText('Xoá')).not.toBeInTheDocument();
+      expect(calls.filter((path) => path === 'documents')).toHaveLength(1);
+    });
+
+    it('hides everything from a person the list leaves out', async () => {
+      const { options, calls } = setup(
+        { unrestricted: false, permissions: [] },
+        [],
+      );
+      await renderWithApp(<Buttons />, options);
+      await waitFor(() => expect(calls).toContain('documents'));
+      expect(screen.queryByText('Sửa')).not.toBeInTheDocument();
+      expect(screen.queryByText('Xoá')).not.toBeInTheDocument();
+    });
+
+    it('asks nothing of the list for an administrator', async () => {
+      const admin = setup({ unrestricted: true, permissions: [] }, []);
+      await renderWithApp(<Buttons />, admin.options);
+      expect(await screen.findByText('Sửa')).toBeInTheDocument();
+      expect(screen.getByText('Xoá')).toBeInTheDocument();
+      expect(admin.calls).not.toContain('documents');
+    });
   });
 });

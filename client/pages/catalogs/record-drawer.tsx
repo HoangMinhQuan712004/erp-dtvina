@@ -28,11 +28,7 @@ import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
 
-import {
-  subjectOf,
-  useCatalogActions,
-  useCatalogPermissions,
-} from './actions.js';
+import { subjectOf, useCatalogActions } from './actions.js';
 import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
 import { focusFirstInvalid, invalidForm, useFormProblems } from './errors.js';
 import { CatalogFields } from './fields.js';
@@ -166,7 +162,6 @@ function CatalogRecord({
   const links = useCatalogLinks(place.module);
   const listPath = links.listPath(type) ?? `/${place.module}${place.path}`;
   const listTo = `${listPath}${withoutRecordTab(search)}`;
-  const permissions = useCatalogPermissions(type);
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const [edits, setEdits] = useState<Edits>();
@@ -290,7 +285,8 @@ function CatalogRecord({
           },
         ]}
         stateActions={({ bundle: current }) =>
-          current.record.active === false && permissions.update ? (
+          // The record's own answer: with record scope "Cá nhân" only the person's own records may be changed.
+          current.record.active === false && current.permissions.update ? (
             <Button
               variant='outline'
               className='pointer-coarse:min-h-11 pointer-coarse:min-w-11'

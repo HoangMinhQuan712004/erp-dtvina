@@ -121,10 +121,14 @@ permission snapshot, which leaves out an action granted only with a condition, s
 records (`erp.personal`) was refused a catalog page it may use. `client/routing/document-view-access.ts` answers a
 `composite` requirement whose `id` starts with `doc.` and whose action is `view` from `GET /api/documents` (the server's
 own decision, one request per permission revision shared by every route and the menu); `client.can` still settles
-administrators and unconditional grants first, and every other requirement uses it alone. `useRouteNavigation` (menu)
+administrators and unconditional grants first, and a requirement that is not a `doc.*` composite uses it alone. `useRouteNavigation` (menu)
 and `ClientRoute` (page) both go through it. A network error counts as no access. When upgrading the template, keep
-these two call sites. Other `useCan` users (for example `useCatalogPermissions` for create/update) still read the
-snapshot and hide an action granted only with a condition. Test: `tests/client/document-view-access.test.tsx`.
+these two call sites. Every other `doc.*` action (create, update, delete, duplicate...) goes through the same list with
+`useDocumentCan(key, action)` (same file), which `useCatalogPermissions` uses, so a conditional Sửa/Xoá/Nhân bản shows
+for the people who hold it; never ask `useCan` about a `doc.*` resource. That answer is for the type (lists, row menus,
+Thêm): the server still refuses a record outside the scope. A record's own drawer or page follows its bundle's
+`permissions` (the server's `canAct` on that record), so with the "Cá nhân" scope the buttons show on the person's own
+records only. Test: `tests/client/document-view-access.test.tsx`.
 
 ## Tablet layout
 

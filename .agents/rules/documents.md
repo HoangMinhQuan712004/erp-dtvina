@@ -99,6 +99,7 @@ constraints: false })`: the list sorts the column by the named record's code thr
 - A catalog's pages have no page grant: its list route is `authz: { composite doc.<key>, view }` and opens for anyone who
   may view the catalog, whatever the record scope (owner decision 2026-11-25). The browser learns that from
   `GET /api/documents` (`DocumentService.viewableTypes`), see `.agents/rules/shell.md`, "Document view access".
+  The same list answers every other `doc.*` action on the client: use `useDocumentCan(key, action)`, never `useCan`.
 
 ## Filters and line tables (phase 6g)
 

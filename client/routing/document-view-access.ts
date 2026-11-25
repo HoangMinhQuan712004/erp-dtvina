@@ -20,17 +20,23 @@ export function documentViewKey(
   check: AuthorizationRequirement | undefined,
 ): string | undefined {
   if (!check || check === 'unrestricted') return undefined;
-  const { resource, action } = check;
-  return resource.type === 'composite' &&
-    action === 'view' &&
-    resource.id.startsWith('doc.')
+  return check.action === 'view' ? documentKey(check) : undefined;
+}
+
+/** The type key of any `composite` `doc.<key>` requirement, whatever its action (Sửa, Xoá, Nhân bản…). */
+export function documentKey(
+  check: AuthorizationRequirement | undefined,
+): string | undefined {
+  if (!check || check === 'unrestricted') return undefined;
+  const { resource } = check;
+  return resource.type === 'composite' && resource.id.startsWith('doc.')
     ? resource.id.slice('doc.'.length)
     : undefined;
 }
 
 interface Listing {
   readonly revision: number;
-  readonly keys: Promise<ReadonlySet<string>>;
+  readonly keys: Promise<ReadonlyMap<string, ReadonlySet<string>>>;
 }
 // One request per session snapshot, shared by every route and the menu; a new revision (permissions or session
 // changed) asks again.
@@ -39,13 +45,20 @@ const listings = new WeakMap<AuthorizationClient, Listing>();
 function viewableTypes(
   api: ApiClient,
   client: AuthorizationClient,
-): Promise<ReadonlySet<string>> {
+): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
   const revision = client.revision();
   const known = listings.get(client);
   if (known && known.revision === revision) return known.keys;
   const keys = api
-    .request<{ data: { key: string }[] }>({ path: 'documents' })
-    .then(({ data }) => new Set(data.map((type) => type.key)));
+    .request<{ data: { key: string; actions?: string[] }[] }>({
+      path: 'documents',
+    })
+    .then(
+      ({ data }) =>
+        new Map(
+          data.map((type) => [type.key, new Set(type.actions ?? ['view'])]),
+        ),
+    );
   const listing = { revision, keys };
   listings.set(client, listing);
   // A failed request is not kept: the next check asks again.
@@ -63,12 +76,18 @@ export async function canAccess(
 ): Promise<boolean> {
   // The snapshot settles administrators and unconditional grants without a request.
   if (await client.can(check)) return true;
-  const key = documentViewKey(check);
-  if (key === undefined) return false;
-  return (await viewableTypes(api, client)).has(key);
+  const key = documentKey(check);
+  if (key === undefined || check === 'unrestricted') return false;
+  // `actions` are the ones the caller's roles give on the type, conditional grants included.
+  return (
+    (await viewableTypes(api, client)).get(key)?.has(check.action) ?? false
+  );
 }
 
-/** `useCan` for a route's requirement, with the document view rule above. */
+/**
+ * `useCan` for a requirement, with the document rule above: any action of a `doc.<key>` composite is also answered from
+ * the server's list. Answers at the level of the type; a record's own answer is its bundle's `permissions`.
+ */
 export function useRouteCan(check: AuthorizationRequirement | undefined): {
   readonly can: boolean;
   readonly isPending: boolean;
@@ -117,4 +136,16 @@ export function useRouteCan(check: AuthorizationRequirement | undefined): {
     can: active && fresh && result.can,
     isPending: active && !fresh,
   };
+}
+
+/** Whether the session may take `action` on records of document type or catalog `key` (some record, maybe not each). */
+export function useDocumentCan(
+  key: string,
+  action: string,
+): { readonly can: boolean; readonly isPending: boolean } {
+  const requirement = useMemo(
+    () => ({ resource: { type: 'composite', id: `doc.${key}` }, action }),
+    [key, action],
+  );
+  return useRouteCan(requirement);
 }
