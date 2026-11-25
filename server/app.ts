@@ -27,6 +27,7 @@ import { apiKeyGuardMiddleware } from './security/api-key-guard.js';
 import { publicAssetCacheMiddleware } from './spa/public-asset-cache.js';
 import { requestTelemetryMiddleware } from './telemetry/middleware.js';
 import { accountGuardMiddleware } from './users/account-guard.js';
+import { assignmentGuardMiddleware } from './permissions/assignment-guard.js';
 
 export function createApp(runtime: AppRuntimeContext): Application {
   const app = createAppFromRuntime(runtime);
@@ -59,6 +60,8 @@ export function createApp(runtime: AppRuntimeContext): Application {
   // the last system administrator stays, and only a system administrator changes one, also on the Users plugin's own
   // routes. The plugin's extension point (a role scope) would add an empty role field to its user form.
   app.addHttpMiddleware(accountGuardMiddleware);
+  // Application change (2026-11-25): a repeated role assignment through the plugin's route is a 409, not a 500.
+  app.addHttpMiddleware(assignmentGuardMiddleware);
   app.addHttpMiddleware(sessionHttpMiddleware);
   app.addHttpMiddleware(i18nHttpMiddleware);
   // Application change (perf-client.md S1): the build marks every file under `/assets/` immutable for a year, also the
