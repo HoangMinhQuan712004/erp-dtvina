@@ -32,16 +32,17 @@ const name = field('name', {
   filterable: true,
 });
 
-/** A field naming a record of another catalog; the list filters on it. */
+/** A field naming a record of another catalog; the list filters on it. Its label is `catalogs.fields.<key>`, the
+ * field's own key (`defaultPriceList`), which defaults to the catalog's key when the two are the same. */
 const link = (
   catalog: string,
-  options: { readonly required?: boolean } = {},
+  options: { readonly required?: boolean; readonly key?: string } = {},
 ): DocumentFieldDefinition =>
-  field(catalog, {
+  field(options.key ?? catalog, {
     type: 'catalog',
     catalog,
     filterable: true,
-    ...options,
+    ...(options.required === undefined ? {} : { required: options.required }),
   });
 
 const choice = (
@@ -106,7 +107,7 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       max: 100,
       digits: [5, 2],
     }),
-    defaultWarehouse: link('warehouse'),
+    defaultWarehouse: link('warehouse', { key: 'defaultWarehouse' }),
     description: field('description', { type: 'text' }),
     note: field('note', { type: 'text' }),
   }),
@@ -129,7 +130,7 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
   ]),
   // After the price list, which its default price list names.
   catalog('customerGroup', 'customerGroups', 'sales', 'NKH', {
-    defaultPriceList: link('priceList'),
+    defaultPriceList: link('priceList', { key: 'defaultPriceList' }),
   }),
   catalog('customer', 'customers', 'sales', 'KH', {
     customerType: choice('customerType', ['company', 'individual'], {
@@ -138,7 +139,7 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     customerGroup: link('customerGroup'),
     territory: link('territory'),
     // A customer with no price list takes its group's (docs/design/catalogs.md, "Đợt 2").
-    defaultPriceList: link('priceList'),
+    defaultPriceList: link('priceList', { key: 'defaultPriceList' }),
     // A customer on hold takes no new transaction; the reason is for the people who lift it.
     onHold: field('onHold', { type: 'boolean', default: false }),
     holdReason: field('holdReason', { type: 'string', maxLength: 255 }),
