@@ -10,34 +10,35 @@ từ hay vai trò cụ thể nào.
 
 ## Các tài liệu
 
-| Tài liệu                                             | Nói về                                                                            |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [platform.md](platform.md)                           | máy chủ, cơ sở dữ liệu, plugin gỡ ra, bảo mật, những phần có sẵn sẽ dùng          |
-| [architecture.md](architecture.md)                   | kiến trúc lúc chạy: thành phần, đường request, việc nền, cache, chỗ nghẽn         |
-| [performance-research.md](performance-research.md)   | ghi chú nghiên cứu hiệu năng có nguồn, đối chiếu với code (chưa phải quyết định)  |
-| [perf-program.md](perf-program.md)                   | đợt thiết kế hiệu năng: quy mô giả định, nghiệm thu, thứ tự làm, việc cần quyết   |
-| [organization.md](organization.md)                   | cây đơn vị, trưởng, phó, thành viên, cấp trên                                     |
-| [organization-ui.md](organization-ui.md)             | trang Tổ chức: cây, thành viên, tìm người, dữ liệu lớn (đề xuất 2026-11-24)       |
-| [permissions.md](permissions.md)                     | vai trò, thao tác chuẩn, quyền quản trị, giao diện Phân quyền, nhập và xuất Excel |
-| [access-redesign.md](access-redesign.md)             | làm lại Người dùng, Vai trò, Tổ chức; gán vai trò tại đơn vị (2026-11-23)         |
-| [roles-page-ui.md](roles-page-ui.md)                 | trang Vai trò, ma trận Lưới và Tổng quan, khuôn danh sách (chốt 2026-11-24)       |
-| [data-scope.md](data-scope.md)                       | phạm vi dữ liệu, chuỗi chứng từ, nhóm thông tin nhạy cảm, luật tự động            |
-| [process.md](process.md)                             | trạng thái, phần thực hiện, Huỷ, Đóng, Xoá, tiến độ, chuỗi chứng từ, tham số      |
-| [approval.md](approval.md)                           | luồng duyệt, cấp, nhóm, uỷ quyền, thao tác của người duyệt, Hộp thư               |
-| [assignment.md](assignment.md)                       | phân việc: việc lập tiếp, bốn cách nhận việc, hàng chờ                            |
-| [numbering.md](numbering.md)                         | đánh số chứng từ                                                                  |
-| [audit.md](audit.md)                                 | nhật ký hệ thống                                                                  |
-| [logging.md](logging.md)                             | log kỹ thuật: SDK Logfire, bộ thu cạnh app, SigNoz, cảnh báo                      |
-| [table.md](table.md)                                 | bảng danh sách, màu trạng thái                                                    |
-| [record-page.md](record-page.md)                     | khuôn trang chi tiết                                                              |
-| [drawer.md](drawer.md)                               | ngăn bên phải mở bản ghi, co giãn, phóng hết cỡ, áp cho các module (đã làm)       |
-| [dialogs.md](dialogs.md)                             | họ hộp thoại: kiểm kê, ba hướng, quy tắc chung, thẳng hàng (đề xuất 2026-11-24)   |
-| [sidebar.md](sidebar.md)                             | thanh điều hướng hai tầng (đã làm)                                                |
-| [notification-settings.md](notification-settings.md) | cài đặt thông báo: bật, tắt kênh, sửa nội dung, gửi thử, lịch sử gửi (đã làm)     |
-| [redis-plugins.md](redis-plugins.md)                 | bốn plugin Redis của app: jobs, queue, realtime, concurrency (đã làm, dev đã bật) |
-| [visual-language.md](visual-language.md)             | ba lớp màu, bảng màu nhận diện, thành phần dùng chung cho mọi module              |
-| [decisions-summary.md](decisions-summary.md)         | tóm tắt các quyết định khi build phần nền, để chủ dự án đọc lại một lần           |
-| [quotation.md](quotation.md)                         | đã bỏ, không dùng                                                                 |
+| Tài liệu                                             | Nói về                                                                                                   |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [platform.md](platform.md)                           | máy chủ, cơ sở dữ liệu, plugin gỡ ra, bảo mật, những phần có sẵn sẽ dùng                                 |
+| [architecture.md](architecture.md)                   | kiến trúc lúc chạy: thành phần, đường request, việc nền, cache, chỗ nghẽn                                |
+| [performance-research.md](performance-research.md)   | ghi chú nghiên cứu hiệu năng có nguồn, đối chiếu với code (chưa phải quyết định)                         |
+| [perf-program.md](perf-program.md)                   | đợt thiết kế hiệu năng: quy mô giả định, nghiệm thu, thứ tự làm, việc cần quyết                          |
+| [organization.md](organization.md)                   | cây đơn vị, trưởng, phó, thành viên, cấp trên                                                            |
+| [organization-ui.md](organization-ui.md)             | trang Tổ chức: cây, thành viên, tìm người, dữ liệu lớn (đề xuất 2026-11-24)                              |
+| [permissions.md](permissions.md)                     | vai trò, thao tác chuẩn, quyền quản trị, giao diện Phân quyền, nhập và xuất Excel                        |
+| [access-redesign.md](access-redesign.md)             | làm lại Người dùng, Vai trò, Tổ chức; gán vai trò tại đơn vị (2026-11-23)                                |
+| [roles-page-ui.md](roles-page-ui.md)                 | trang Vai trò, ma trận Lưới và Tổng quan, khuôn danh sách (chốt 2026-11-24)                              |
+| [data-scope.md](data-scope.md)                       | phạm vi dữ liệu, chuỗi chứng từ, nhóm thông tin nhạy cảm, luật tự động                                   |
+| [process.md](process.md)                             | trạng thái, phần thực hiện, Huỷ, Đóng, Xoá, tiến độ, chuỗi chứng từ, tham số                             |
+| [approval.md](approval.md)                           | luồng duyệt, cấp, nhóm, uỷ quyền, thao tác của người duyệt, Hộp thư                                      |
+| [assignment.md](assignment.md)                       | phân việc: việc lập tiếp, bốn cách nhận việc, hàng chờ                                                   |
+| [numbering.md](numbering.md)                         | đánh số chứng từ                                                                                         |
+| [audit.md](audit.md)                                 | nhật ký hệ thống                                                                                         |
+| [logging.md](logging.md)                             | log kỹ thuật: SDK Logfire, bộ thu cạnh app, SigNoz, cảnh báo                                             |
+| [table.md](table.md)                                 | bảng danh sách, màu trạng thái                                                                           |
+| [record-page.md](record-page.md)                     | khuôn trang chi tiết                                                                                     |
+| [drawer.md](drawer.md)                               | ngăn bên phải mở bản ghi, co giãn, phóng hết cỡ, áp cho các module (đã làm)                              |
+| [dialogs.md](dialogs.md)                             | họ hộp thoại: kiểm kê, ba hướng, quy tắc chung, thẳng hàng (đề xuất 2026-11-24)                          |
+| [catalogs.md](catalogs.md)                           | 8 danh mục đầu tiên (mặt hàng, khách hàng, bảng giá...) trong phân hệ Bán hàng và Kho (build 2026-11-25) |
+| [sidebar.md](sidebar.md)                             | thanh điều hướng hai tầng (đã làm)                                                                       |
+| [notification-settings.md](notification-settings.md) | cài đặt thông báo: bật, tắt kênh, sửa nội dung, gửi thử, lịch sử gửi (đã làm)                            |
+| [redis-plugins.md](redis-plugins.md)                 | bốn plugin Redis của app: jobs, queue, realtime, concurrency (đã làm, dev đã bật)                        |
+| [visual-language.md](visual-language.md)             | ba lớp màu, bảng màu nhận diện, thành phần dùng chung cho mọi module                                     |
+| [decisions-summary.md](decisions-summary.md)         | tóm tắt các quyết định khi build phần nền, để chủ dự án đọc lại một lần                                  |
+| [quotation.md](quotation.md)                         | đã bỏ, không dùng                                                                                        |
 
 ## Phần nào cần phần nào
 

@@ -1,6 +1,6 @@
 # Danh mục của phân hệ Bán hàng và Kho
 
-Trạng thái: **đang build** (chủ dự án nói "làm đi", 2026-11-25). Phạm vi và phần server dưới đây đã chốt với chủ dự án
+Trạng thái: **đã build** (2026-11-25, commit 7d0e539..c1953d5, chưa push). Phạm vi và phần server dưới đây đã chốt với chủ dự án
 trong buổi bàn ngày 2026-11-25. Mục [Giao diện](#giao-diện) do phiên thiết kế viết sau khi xem mẫu tham khảo.
 
 Đây là các danh mục thật đầu tiên của app. Trước đây khung chứng từ và danh mục ([data-scope.md](data-scope.md),
