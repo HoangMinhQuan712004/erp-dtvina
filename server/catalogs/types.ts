@@ -64,6 +64,7 @@ const catalog = (
   key: string,
   collection: string,
   subsystem: 'stock' | 'sales',
+  prefix: string,
   fields: DocumentTypeDefinition['fields'] = {},
   lines?: DocumentTypeDefinition['lines'],
 ): DocumentTypeDefinition => ({
@@ -72,26 +73,28 @@ const catalog = (
   kind: 'catalog',
   title: `catalogs.types.${key}`,
   subsystem,
+  // A short Vietnamese prefix: the framework default `<KEY>{#####}` gives codes like CUSTOMERGROUP00001.
+  numbering: { pattern: `${prefix}{#####}` },
   fields: { name, ...fields },
   ...(lines ? { lines } : {}),
 });
 
 /** In dependency order: a catalog comes after every catalog its fields name. */
 export const CATALOG_TYPES: readonly DocumentType[] = [
-  catalog('uom', 'uoms', 'stock'),
-  catalog('itemGroup', 'itemGroups', 'stock'),
-  catalog('warehouse', 'warehouses', 'stock', {
+  catalog('uom', 'uoms', 'stock', 'DVT'),
+  catalog('itemGroup', 'itemGroups', 'stock', 'NH'),
+  catalog('warehouse', 'warehouses', 'stock', 'KHO', {
     address: field('address', { type: 'text', maxLength: 1000 }),
   }),
-  catalog('customerGroup', 'customerGroups', 'sales'),
-  catalog('territory', 'territories', 'sales'),
-  catalog('item', 'items', 'stock', {
+  catalog('customerGroup', 'customerGroups', 'sales', 'NKH'),
+  catalog('territory', 'territories', 'sales', 'KV'),
+  catalog('item', 'items', 'stock', 'MH', {
     itemGroup: link('itemGroup', { required: true }),
     uom: link('uom', { required: true }),
     itemType: choice('itemType', ['goods', 'service'], { default: 'goods' }),
     note: field('note', { type: 'text' }),
   }),
-  catalog('priceList', 'priceLists', 'sales', {}, [
+  catalog('priceList', 'priceLists', 'sales', 'BG', {}, [
     {
       key: 'items',
       collection: 'priceListLines',
@@ -103,8 +106,10 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       unique: ['item'],
     },
   ]),
-  catalog('customer', 'customers', 'sales', {
-    customerType: choice('customerType', ['company', 'individual']),
+  catalog('customer', 'customers', 'sales', 'KH', {
+    customerType: choice('customerType', ['company', 'individual'], {
+      default: 'company',
+    }),
     customerGroup: link('customerGroup'),
     territory: link('territory'),
     taxId: field('taxId', { type: 'string', maxLength: 32 }),

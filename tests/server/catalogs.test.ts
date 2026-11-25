@@ -356,7 +356,7 @@ test('an item checks its choice, its required links and the state of what it nam
   expect(created).toMatchObject({
     status: 201,
     body: {
-      data: { itemType: 'goods', code: expect.stringMatching(/^ITEM/u) },
+      data: { itemType: 'goods', code: expect.stringMatching(/^MH/u) },
     },
   });
   const id = created.body.data!.id;
@@ -426,10 +426,15 @@ test('a customer keeps its numbers at zero or more', async ({
     'creditDays',
   );
   refused(
-    await post(admin, 'customer', { name: 'x' }),
+    await post(admin, 'customer', { name: 'x', customerType: 'other' }),
     'INVALID_VALUE',
     'customerType',
   );
+  // Left out, the type is a company.
+  expect(await post(admin, 'customer', { name: 'y' })).toMatchObject({
+    status: 201,
+    body: { data: { customerType: 'company' } },
+  });
   await create(admin, 'customer', {
     ...values,
     creditLimit: 0,
@@ -453,7 +458,7 @@ test('labels and picker options reach a person who may not view the named catalo
   });
   const one = await read(clerk, 'item', id);
   expect(one.body.meta?.refs.catalogs.uom?.[uom]).toEqual({
-    code: expect.stringMatching(/^UOM/u),
+    code: expect.stringMatching(/^DVT/u),
     name: `Cái ${mark}`,
     active: true,
   });
@@ -586,7 +591,7 @@ test('a catalog column sorts by the code of the record it names', async ({
     `A-${mark}`,
     `B-${mark}`,
     `C-${mark}`,
-    expect.stringMatching(/^UOM/u),
+    expect.stringMatching(/^DVT/u),
   ]);
   await create(admin, 'uom', { name: `0 ${mark}` }, { code: `0-B-${mark}` });
   expect((await picked(`B-${mark}`))[0]).toBe(`B-${mark}`);
