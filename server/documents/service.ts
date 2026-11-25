@@ -421,6 +421,29 @@ export class DocumentService {
     );
   }
 
+  /**
+   * Every registered type the person's roles let them view, with the actions of it they hold, whatever the record scope.
+   * The browser's permission snapshot leaves out an action granted only with a condition (view of own records), so
+   * this is how a page learns it may open (owner decision 2026-11-25, docs/design/catalogs.md).
+   */
+  async viewableTypes(
+    caller: DocumentCaller,
+  ): Promise<{ key: string; actions: string[] }[]> {
+    const found: { key: string; actions: string[] }[] = [];
+    for (const type of this.registry.list()) {
+      if ((await this.roleScope(caller, type, 'view')) === false) continue;
+      const actions = ['view'];
+      for (const action of type.actionNames)
+        if (
+          action !== 'view' &&
+          (await this.roleScope(caller, type, action)) !== false
+        )
+          actions.push(action);
+      found.push({ key: type.key, actions });
+    }
+    return found;
+  }
+
   /** "Ẩn", "Xem" or "Xem và sửa" for each group of the type, from every role the person holds. */
   async groupLevels(
     caller: DocumentCaller,

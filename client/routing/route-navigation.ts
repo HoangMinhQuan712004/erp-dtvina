@@ -4,6 +4,7 @@ import {
   useAuthorizationClient,
   type AuthorizationRequirement,
 } from '@nocobase/app-plugin-authorization/client';
+import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useMemo, useState } from 'react';
 import { matchPath, matchRoutes, type RouteObject } from 'react-router';
 
@@ -14,6 +15,8 @@ import {
   transformNavigation,
   type SettingsCategory,
 } from '#lib/navigation-transform';
+
+import { canAccess } from './document-view-access.js';
 
 export interface RouteNavigationItem {
   /** Begin a separate sidebar group before this entry. */
@@ -119,6 +122,7 @@ export function useRouteNavigation(
   routes: readonly AppClientRegisteredRoute[],
 ) {
   const client = useAuthorizationClient();
+  const api = useApiClient();
   // Recheck mounted menus after session or realtime permission invalidation.
   const revision = useAuthorizationRevision();
   const guards = useMemo(() => {
@@ -146,7 +150,7 @@ export function useRouteNavigation(
     void Promise.all(
       guards.map(async ({ id, check }) => {
         try {
-          return (await client.can(check)) ? undefined : id;
+          return (await canAccess(api, client, check)) ? undefined : id;
         } catch {
           return id;
         }
@@ -163,7 +167,7 @@ export function useRouteNavigation(
     return () => {
       active = false;
     };
-  }, [client, guards, revision]);
+  }, [api, client, guards, revision]);
   const loading = Boolean(
     guards.length &&
     (result?.client !== client ||

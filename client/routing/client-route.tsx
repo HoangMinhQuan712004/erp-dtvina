@@ -4,7 +4,6 @@ import type {
   AppClientRegisteredRoute,
   AppClientRouteComponentModule,
 } from '@nocobase/app-client/plugins';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { NamespaceScope } from '@nocobase/i18n/client';
 import {
   Activity,
@@ -30,6 +29,7 @@ import {
 import { Button } from '#components/ui/button';
 import { cn } from 'cn';
 
+import { useRouteCan } from './document-view-access.js';
 import { PageRouteScope } from './page-route-scope.js';
 
 export interface ClientRouteProps {
@@ -50,7 +50,7 @@ export function ClientRoute({ route }: ClientRouteProps): ReactElement {
   const { t } = useTranslation();
   const { authz, componentLoader, presentation } = route;
   const checkAccess = authz !== 'skip';
-  const { can: allowed, isPending: accessLoading } = useCan(
+  const { can: allowed, isPending: accessLoading } = useRouteCan(
     authz === 'skip' ? undefined : authz,
   );
   const [componentModule, setComponentModule] =

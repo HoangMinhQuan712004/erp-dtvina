@@ -9,10 +9,11 @@ import applicationRoutes, {
   createApplicationRoutes,
 } from '../../client/routes.ts';
 
-const catalogPages = (name: string, id: string) =>
+// A catalog page opens for whoever may view its records (owner decision 2026-11-25), not through a page grant.
+const catalogPages = (name: string, key: string) =>
   [name, `${name}New`, `${name}Record`].map((route) => ({
     name: route,
-    authorizedAs: id,
+    authorizedAs: `composite:doc.${key}`,
   }));
 
 describe('app client routes', () => {
@@ -95,19 +96,19 @@ describe('app client routes', () => {
       // Phase 11: the record address notices carry; it forwards to the type's record page.
       { name: 'recordForward', authorizedAs: null },
       // The Sales and Stock modules and their catalogs (docs/design/catalogs.md). A module's home shows only what the
-      // viewer reads; each list has its own page grant, which its add form and record drawer inherit.
+      // viewer reads; each list opens with view on its catalog, which its add form and record drawer inherit.
       { name: 'sales', authorizedAs: null },
-      ...catalogPages('salesItems', 'sales.items'),
-      ...catalogPages('salesItemGroups', 'sales.itemGroups'),
-      ...catalogPages('salesPriceLists', 'sales.priceLists'),
-      ...catalogPages('salesCustomers', 'sales.customers'),
-      ...catalogPages('salesCustomerGroups', 'sales.customerGroups'),
-      ...catalogPages('salesTerritories', 'sales.territories'),
+      ...catalogPages('salesItems', 'item'),
+      ...catalogPages('salesItemGroups', 'itemGroup'),
+      ...catalogPages('salesPriceLists', 'priceList'),
+      ...catalogPages('salesCustomers', 'customer'),
+      ...catalogPages('salesCustomerGroups', 'customerGroup'),
+      ...catalogPages('salesTerritories', 'territory'),
       { name: 'stock', authorizedAs: null },
-      ...catalogPages('stockItems', 'stock.items'),
-      ...catalogPages('stockItemGroups', 'stock.itemGroups'),
-      ...catalogPages('stockWarehouses', 'stock.warehouses'),
-      ...catalogPages('stockUoms', 'stock.uoms'),
+      ...catalogPages('stockItems', 'item'),
+      ...catalogPages('stockItemGroups', 'itemGroup'),
+      ...catalogPages('stockWarehouses', 'warehouse'),
+      ...catalogPages('stockUoms', 'uom'),
       // Phase 12: the person's own Excel history, its task drawer and the import page; the server answers only the
       // caller's own tasks and checks the type's import action (.agents/rules/import-export.md).
       { name: 'excel', authorizedAs: null },
@@ -286,19 +287,19 @@ describe('app client routes', () => {
       // Phase 11: the record address notices carry; it forwards to the type's record page.
       { name: 'recordForward', authorizedAs: null },
       // The Sales and Stock modules and their catalogs (docs/design/catalogs.md). A module's home shows only what the
-      // viewer reads; each list has its own page grant, which its add form and record drawer inherit.
+      // viewer reads; each list opens with view on its catalog, which its add form and record drawer inherit.
       { name: 'sales', authorizedAs: null },
-      ...catalogPages('salesItems', 'sales.items'),
-      ...catalogPages('salesItemGroups', 'sales.itemGroups'),
-      ...catalogPages('salesPriceLists', 'sales.priceLists'),
-      ...catalogPages('salesCustomers', 'sales.customers'),
-      ...catalogPages('salesCustomerGroups', 'sales.customerGroups'),
-      ...catalogPages('salesTerritories', 'sales.territories'),
+      ...catalogPages('salesItems', 'item'),
+      ...catalogPages('salesItemGroups', 'itemGroup'),
+      ...catalogPages('salesPriceLists', 'priceList'),
+      ...catalogPages('salesCustomers', 'customer'),
+      ...catalogPages('salesCustomerGroups', 'customerGroup'),
+      ...catalogPages('salesTerritories', 'territory'),
       { name: 'stock', authorizedAs: null },
-      ...catalogPages('stockItems', 'stock.items'),
-      ...catalogPages('stockItemGroups', 'stock.itemGroups'),
-      ...catalogPages('stockWarehouses', 'stock.warehouses'),
-      ...catalogPages('stockUoms', 'stock.uoms'),
+      ...catalogPages('stockItems', 'item'),
+      ...catalogPages('stockItemGroups', 'itemGroup'),
+      ...catalogPages('stockWarehouses', 'warehouse'),
+      ...catalogPages('stockUoms', 'uom'),
       // Phase 12: the person's own Excel history, its task drawer and the import page; the server answers only the
       // caller's own tasks and checks the type's import action (.agents/rules/import-export.md).
       { name: 'excel', authorizedAs: null },

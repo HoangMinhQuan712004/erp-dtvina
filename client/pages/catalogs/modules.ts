@@ -17,8 +17,6 @@ export interface CatalogPlace {
   readonly name: string;
   /** The path under the module's. */
   readonly path: string;
-  /** The page grant; changing it needs a migration of the stored grants. */
-  readonly pageId: string;
 }
 
 export interface CatalogGroup {
@@ -59,7 +57,6 @@ const place = (
   key,
   name: `${module}${plural}`,
   path: `/${path}`,
-  pageId: `${module}.${plural.charAt(0).toLowerCase()}${plural.slice(1)}`,
 });
 
 const SERVICES: CatalogStat['hint'] = {

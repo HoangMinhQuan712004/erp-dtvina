@@ -34,8 +34,10 @@ function bound<P extends object>(
 }
 
 /**
- * A catalog under one module: the list page with its own page grant, and the add form and the record's drawer as its
- * children, which inherit that grant.
+ * A catalog under one module: the list page, and the add form and the record's drawer as its children, which inherit
+ * its check. The page opens for whoever may view the catalog's records: ticking Xem in a role's matrix is all it takes
+ * (owner decision 2026-11-25), so there is no separate page grant an administrator could forget. The server still
+ * checks every request on its own.
  */
 export function catalogRoutes(
   place: CatalogPlace,
@@ -46,7 +48,10 @@ export function catalogRoutes(
     name: place.name,
     path: place.path,
     auth: 'required',
-    authz: { resource: { type: 'page', id: place.pageId }, action: 'access' },
+    authz: {
+      resource: { type: 'composite', id: `doc.${config.key}` },
+      action: 'view',
+    },
     navigation: { title, icon: config.icon },
     breadcrumb: { title },
     componentLoader: bound(

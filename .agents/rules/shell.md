@@ -114,6 +114,18 @@ filtering, so the rail never shows it as a lone page, and marks the groups `sect
 open, not collapsible sub-menus. A group has no page but its path is the module's, so it matches the module's address:
 the module page tells its home apart with `useMatch`, not with an empty outlet.
 
+### Document view access
+
+Application change of 2026-11-25 (`docs/design/catalogs.md`, owner decision). `client.can()` reads the session's
+permission snapshot, which leaves out an action granted only with a condition, so a role that views only its own
+records (`erp.personal`) was refused a catalog page it may use. `client/routing/document-view-access.ts` answers a
+`composite` requirement whose `id` starts with `doc.` and whose action is `view` from `GET /api/documents` (the server's
+own decision, one request per permission revision shared by every route and the menu); `client.can` still settles
+administrators and unconditional grants first, and every other requirement uses it alone. `useRouteNavigation` (menu)
+and `ClientRoute` (page) both go through it. A network error counts as no access. When upgrading the template, keep
+these two call sites. Other `useCan` users (for example `useCatalogPermissions` for create/update) still read the
+snapshot and hide an action granted only with a condition. Test: `tests/client/document-view-access.test.tsx`.
+
 ## Tablet layout
 
 Application change of 2026-11-21, after the owner rejected the shell on an iPad: at 810px portrait the rail and the module sidebar took a third of the screen and the breadcrumb folded to "…". What holds now, in `components/app-sidebar.tsx`, `components/breadcrumbs.tsx` and the `@media (pointer: coarse)` block of `client/styles.css`:

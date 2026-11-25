@@ -371,6 +371,30 @@ export const documentRoutes: AppApiRouteContribution<Application> =
 
     router.use('/documents/*', auth.required(), authz.middleware());
 
+    // Hono's `/documents/*` also matches the bare `/documents`, so this path is covered by the line above.
+    router.get(
+      '/documents',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'The document types and catalogs the caller may view',
+        description:
+          "Every registered type the caller's roles let them view, whatever the record scope, with the actions of it they hold (`view` always). The client opens a catalog page from this list, because its permission snapshot leaves out actions granted only with a condition.",
+        operationId: 'listViewableDocumentTypes',
+        responses: {
+          '200': dataResponse(
+            z.array(
+              z.object({ key: z.string(), actions: z.array(z.string()) }),
+            ),
+          ),
+          ...errors,
+        },
+      }),
+      async (context) =>
+        context.json({
+          data: await documents().viewableTypes(callerOf(context)),
+        }),
+    );
+
     router.get(
       '/documents/:type',
       describeRoute({

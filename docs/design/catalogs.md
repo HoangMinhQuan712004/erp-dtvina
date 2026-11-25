@@ -137,7 +137,7 @@ Ba điều rút ra cho màn hình danh mục: (1) tìm là chính, nên ô chọ
 dòng mang được nhiều thông tin nếu dùng dòng phụ mờ và chip có màu thay vì thêm cột; (3) nhập giá nhiều dòng phải như
 bảng tính: chọn nhiều mặt hàng một lần, Enter sang dòng dưới.
 
-### Route, icon và id trang
+### Route, icon và quyền mở trang
 
 Hai phân hệ là route cấp cao nhất có trang riêng (trang chủ phân hệ) và có con, nên thanh phân hệ coi là phân hệ
 (`client/layouts/module-navigation.ts`). Thứ tự trên thanh: Cài đặt hệ thống, Bán hàng, Kho.
@@ -159,26 +159,33 @@ Hai phân hệ là route cấp cao nhất có trang riêng (trang chủ phân h�
   [sidebar.md](sidebar.md) (nhóm gập): ở đây chúng là tiêu đề nhỏ luôn mở (`section` trong `navigation-transform.ts`, như
   tầng 2 của Cài đặt hệ thống), vì mỗi nhóm chỉ hai tới ba mục; gập lại chỉ thêm một lần bấm mà không đỡ được chỗ.
 
-Mỗi danh mục: một route danh sách có `authz` trang riêng, và hai route con kế thừa quyền của nó: `new` (thêm mới) và
-`:id` (ngăn bản ghi). Route con không khai `authz`, nên không sinh thêm dòng quyền trang (tên của chúng trong
-`page-permission-titles.ts`: xem "Chốt khi build gói 1").
+Mỗi danh mục: một route danh sách, và hai route con kế thừa kiểm quyền của nó: `new` (thêm mới) và `:id` (ngăn bản
+ghi).
 
-| Danh mục        | Route danh sách (name, path)                    | id trang               | Icon          |
-| --------------- | ----------------------------------------------- | ---------------------- | ------------- |
-| Mặt hàng        | `salesItems`, `/sales/items`                    | `sales.items`          | `Package`     |
-| Nhóm hàng       | `salesItemGroups`, `/sales/item-groups`         | `sales.itemGroups`     | `Shapes`      |
-| Bảng giá        | `salesPriceLists`, `/sales/price-lists`         | `sales.priceLists`     | `Tags`        |
-| Khách hàng      | `salesCustomers`, `/sales/customers`            | `sales.customers`      | `Contact`     |
-| Nhóm khách hàng | `salesCustomerGroups`, `/sales/customer-groups` | `sales.customerGroups` | `UsersRound`  |
-| Khu vực         | `salesTerritories`, `/sales/territories`        | `sales.territories`    | `MapPinned`   |
-| Mặt hàng        | `stockItems`, `/stock/items`                    | `stock.items`          | `Package`     |
-| Nhóm hàng       | `stockItemGroups`, `/stock/item-groups`         | `stock.itemGroups`     | `Shapes`      |
-| Kho             | `stockWarehouses`, `/stock/warehouses`          | `stock.warehouses`     | `MapPinHouse` |
-| Đơn vị tính     | `stockUoms`, `/stock/uoms`                      | `stock.uoms`           | `Ruler`       |
+**Không còn id trang (chủ dự án chốt 2026-11-25).** Có quyền Xem một danh mục, bất kể phạm vi dữ liệu, thì vào được trang
+danh mục đó: route khai `authz: { resource: { type: 'composite', id: 'doc.<key>' }, action: 'view' }`, không có quyền
+trang `sales.items`... để người quản trị phải tích thêm (trang Vai trò vốn không có chỗ tích). Máy chủ vẫn kiểm từng
+yêu cầu như cũ. Vì ảnh chụp quyền ở trình duyệt (`GET /api/authorization/permissions`) không liệt kê hành động chỉ được
+phép có điều kiện (vai trò Thành viên xem "Cá nhân"), trình duyệt hỏi `GET /api/documents` (loại nào người gọi có Xem,
+kèm các hành động họ có) cho đúng loại yêu cầu này: `client/routing/document-view-access.ts`, dùng chung cho menu
+(`useRouteNavigation`) và chặn trang (`ClientRoute`). Yêu cầu khác vẫn đi `client.can`.
+
+| Danh mục        | Route danh sách (name, path)                    | Quyền mở trang           | Icon          |
+| --------------- | ----------------------------------------------- | ------------------------ | ------------- |
+| Mặt hàng        | `salesItems`, `/sales/items`                    | `doc.item` view          | `Package`     |
+| Nhóm hàng       | `salesItemGroups`, `/sales/item-groups`         | `doc.itemGroup` view     | `Shapes`      |
+| Bảng giá        | `salesPriceLists`, `/sales/price-lists`         | `doc.priceList` view     | `Tags`        |
+| Khách hàng      | `salesCustomers`, `/sales/customers`            | `doc.customer` view      | `Contact`     |
+| Nhóm khách hàng | `salesCustomerGroups`, `/sales/customer-groups` | `doc.customerGroup` view | `UsersRound`  |
+| Khu vực         | `salesTerritories`, `/sales/territories`        | `doc.territory` view     | `MapPinned`   |
+| Mặt hàng        | `stockItems`, `/stock/items`                    | `doc.item` view          | `Package`     |
+| Nhóm hàng       | `stockItemGroups`, `/stock/item-groups`         | `doc.itemGroup` view     | `Shapes`      |
+| Kho             | `stockWarehouses`, `/stock/warehouses`          | `doc.warehouse` view     | `MapPinHouse` |
+| Đơn vị tính     | `stockUoms`, `/stock/uoms`                      | `doc.uom` view           | `Ruler`       |
 
 - Route con đặt tên theo route danh sách: `<list>New` (path `new`, `presentation` dialog hoặc drawer theo mục "Thêm
   mới") và `<list>Record` (path `:id`, `presentation: { kind: 'drawer', title: '<khoá tên danh mục>' }`).
-- Một hàm dựng route dùng chung, `catalogRoutes({ module, key, name, path, pageId, icon })` trong
+- Một hàm dựng route dùng chung, `catalogRoutes({ module, key, name, path, icon })` trong
   `client/pages/catalogs/routes.ts`, sinh ba route trên cho mọi danh mục; mọi trang đều là một component theo khai báo loại
   (`client/pages/catalogs/`), kể cả Mặt hàng và Nhóm hàng ở hai phân hệ. Route biết nó thuộc phân hệ nào, nên ngăn mở từ
   Bán hàng giữ người dùng ở Bán hàng.
