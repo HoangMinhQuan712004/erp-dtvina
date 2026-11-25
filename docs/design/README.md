@@ -30,6 +30,7 @@ từ hay vai trò cụ thể nào.
 | [logging.md](logging.md)                             | log kỹ thuật: SDK Logfire, bộ thu cạnh app, SigNoz, cảnh báo                                             |
 | [table.md](table.md)                                 | bảng danh sách, màu trạng thái                                                                           |
 | [record-page.md](record-page.md)                     | khuôn trang chi tiết                                                                                     |
+| [record-side.md](record-side.md)                     | làm lại cột phụ của trang bản ghi: khối, tệp, bình luận, cuộn (đề xuất 2026-11-25)                       |
 | [drawer.md](drawer.md)                               | ngăn bên phải mở bản ghi, co giãn, phóng hết cỡ, áp cho các module (đã làm)                              |
 | [dialogs.md](dialogs.md)                             | họ hộp thoại: kiểm kê, ba hướng, quy tắc chung, thẳng hàng (đề xuất 2026-11-24)                          |
 | [catalogs.md](catalogs.md)                           | 8 danh mục đầu tiên (mặt hàng, khách hàng, bảng giá...) trong phân hệ Bán hàng và Kho (build 2026-11-25) |

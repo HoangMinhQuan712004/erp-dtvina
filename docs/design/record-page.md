@@ -89,6 +89,8 @@ mới.
 
 ### Cột phải (ghim, đứng yên khi form cuộn)
 
+Đề xuất làm lại cột này (2026-11-25, chờ duyệt): [record-side.md](record-side.md).
+
 Cột này chứa những thông tin hay xem và những thao tác hay dùng, để lúc nào cũng thấy mà không phải cuộn. Cột rộng 280px.
 Nếu nội dung dài hơn màn hình thì cột tự cuộn riêng.
 

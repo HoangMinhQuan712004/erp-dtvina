@@ -5,6 +5,9 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
 
 ## Client
 
+- The side column's redesign (owner review 2026-11-25, proposal awaiting approval) is
+  [docs/design/record-side.md](../../docs/design/record-side.md); its rules of what to avoid are in
+  [components.md](components.md#owners-review-of-2026-11-25-the-record-side-column).
 - A record opened from its list is a drawer over the list, not a page of its own (docs/design/drawer.md, "Chứng từ và
   danh mục", 2026-11-22): declare the list route with `DocumentListPage` and its `recordHref`, and as its child, at that
   address, a drawer route (`presentation: { kind: 'drawer' }`) whose component renders `DocumentRecordDrawer` from

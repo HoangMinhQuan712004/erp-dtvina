@@ -514,6 +514,47 @@ bg-popover shadow-md`) inset by the toolbar's margin (`mx-3 md:mx-5 mb-3`), so i
 Each fix of 2026-11-24 records the component or prop it added under the rule it implements, so the next page reuses
 it instead of solving it again.
 
+## Owner's review of 2026-11-25: the record side column
+
+The owner rejected the record page's side column ("cái bên phải thiết kế xấu quá, tạo cảm giác ui/ux rất khó chịu").
+Screenshots, references and the static mock are in `storage/ui-workflow/record-side-redesign/`; the redesign is
+[docs/design/record-side.md](../../docs/design/record-side.md) (proposal, awaiting the owner). Until it is built these
+rules describe what must be avoided; they apply to every side column, side panel and feed, not only `RecordPage`.
+
+1. **A block has exactly one heading.** A component placed inside a block never draws its own heading under the
+   block's (Tệp đính kèm showed twice: the block's muted title, then `RecordAttachments`' own bold title and "+").
+   The embedded component either owns the whole block, heading and action included, or draws no heading.
+2. **One heading style per column.** Every block of a column uses the same heading size, weight, colour and spacing,
+   drawn by one shared component; four styles in one column (muted 500, bold 600, base 600, summary title) is a
+   defect.
+3. **Every value carries its label in view.** A person, number or date in a side column sits on a "label, value" row;
+   a block whose heading scrolls away must not leave a bare value behind ("A Super Admin" alone at the top of the
+   column).
+4. **Do not repeat the sticky header.** A side column or summary never repeats the record's name, type or status
+   badges that the sticky header already shows.
+5. **An empty block in a narrow column is one muted line.** No icon tile, no title, no two-line description: the large
+   `EmptyState` is for a page or a list's whole body, never for a block under about 400px wide (an empty attachment
+   block took 288px).
+6. **A composer is one line until used.** A comment or reply box at rest is a single-line field with a short
+   placeholder; it grows, and shows its hint and send button, only when focused or holding text. A keyboard hint
+   (Ctrl+Enter) never shows under touch.
+7. **Per-item actions appear on demand.** A feed's or side list's per-item actions (delete a comment, a file's menu)
+   are behind one "⋯"/"⋮" that shows on hover or keyboard focus with a mouse, stays while its menu is open, and is
+   always shown under touch. Never a permanent column of trash icons.
+8. **A linked item is marked by a fading tint across its block.** The item a notice opens (`?comment=`) gets the
+   `--accent` tint over the block's full width, fading after a few seconds; never a coloured ring or rounded frame, and
+   never wider than its column (the ring was cut off at the column's edge).
+9. **Suggestion lists float above everything.** A mention or autocomplete list renders in a portal anchored to its
+   field, flips to the side with room (above under touch), and is never clipped by a scroll container or pushed below
+   the screen (only two of eight names showed under the comment box).
+10. **A sticky side column keeps its top in view.** When a column holds a growing feed, only the feed scrolls; the
+    column never scrolls as one long strip that hides the record's properties above it.
+
+States to open for any side column or feed, in addition to the list of 2026-11-24 above: a comment hovered and one
+focused by keyboard; the mention list opened while the box sits low in the column; a long feed scrolled to its end;
+`?comment=` of the last comment; an empty and a six-file attachment block; the read-only viewer; each at 1440 normal
+and expanded, 1024 and 768 with touch, and 390.
+
 ## A person picker for one record offers only people who can use the choice (owner decision 2026-11-25)
 
 A box that picks a person to hand or tell something about ONE record must not offer people for whom that is empty or
