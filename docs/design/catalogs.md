@@ -1,4 +1,4 @@
-# Phân hệ Danh mục
+# Danh mục của phân hệ Bán hàng và Kho
 
 Trạng thái: **đang build** (chủ dự án nói "làm đi", 2026-11-25). Phạm vi và phần server dưới đây đã chốt với chủ dự án
 trong buổi bàn ngày 2026-11-25. Mục [Giao diện](#giao-diện) do phiên thiết kế viết sau khi xem mẫu tham khảo.
@@ -10,7 +10,10 @@ ERPNext chỉ để đối chiếu xem có sót gì không, không phải khuôn
 
 ## Phạm vi
 
-Một phân hệ mới tên **Danh mục**, có icon riêng trên thanh phân hệ, gồm 8 danh mục:
+Hai phân hệ mới, mỗi cái một icon trên thanh phân hệ: **Bán hàng** và **Kho** (chủ dự án, 2026-11-25: "tạo các menu
+phân hệ giống bên erpnext đi, xong để nó vào trong đó"; bỏ ý một phân hệ Danh mục riêng). Danh mục nằm trong phân hệ
+nghiệp vụ dùng nó; một danh mục dùng ở hai phân hệ thì hiện ở cả hai, dữ liệu chỉ một nơi. Xếp ở mục
+[Menu phân hệ](#menu-phân-hệ). 8 danh mục:
 
 | Khoá (`key`)    | Tên             | Ô nhập riêng (ngoài mã, trạng thái đang dùng)                                                                                                                                    |
 | --------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -62,9 +65,11 @@ Mã (`code`): người dùng gõ được; để trống thì tự cấp theo m�
 
 ### Đăng ký
 
-- Một provider của phân hệ (`server/providers/catalogs*.ts` hoặc thư mục `server/catalogs/`), đăng ký 8 loại theo thứ
+- Một provider (`server/providers/catalogs*.ts` hoặc thư mục `server/catalogs/`), đăng ký 8 loại theo thứ
   tự phụ thuộc: `uom`, `itemGroup`, `warehouse`, `customerGroup`, `territory`, `item`, `priceList`, `customer`.
-- Subsystem `catalogs`, khai tone một lần (`registry.declareSubsystemTone`), cùng tone với icon phân hệ trên thanh.
+- Hai subsystem, mỗi cái khai tone một lần (`registry.declareSubsystemTone`), cùng tone với icon phân hệ trên thanh:
+  `stock` (Kho) giữ `uom`, `itemGroup`, `warehouse`, `item`; `sales` (Bán hàng) giữ `customerGroup`, `territory`,
+  `priceList`, `customer`.
 - Một migration tự chứa tạo 8 bảng và bảng dòng giá, đủ cột chung, index theo `.agents/rules/documents.md` (index
   `(createdAt, id)`, unique `code`, index cột lọc, trigram trên Postgres) và `down` đảo ngược.
 - Không seed quyền cho ai. Quản trị cấp quyền qua trang Vai trò như mọi loại khác.
@@ -76,9 +81,24 @@ form tạo, ô chọn danh mục, ô lựa chọn, bảng dòng giá, trạng th
 
 Đã chốt với chủ dự án:
 
-- Cột menu phân hệ: Trang chủ phân hệ; ba mục có icon là Mặt hàng, Khách hàng, Bảng giá; một nhóm gập ở cuối gồm Đơn vị
-  tính, Nhóm hàng, Kho, Nhóm khách hàng, Khu vực.
-- Trang chủ phân hệ có thẻ số mặt hàng, khách hàng, bảng giá đang dùng.
 - Mỗi danh mục: trang danh sách có tìm kiếm; nút Thêm mới; mở một dòng để xem, sửa, ngừng dùng. Bản ghi mở trong ngăn
   bên phải (drawer.md), có tab Nhật ký riêng.
 - Khuôn danh sách và form dùng chung cho cả 8 danh mục, dựng theo khai báo của loại.
+
+### Menu phân hệ
+
+Xếp theo cách ERPNext đặt danh mục vào phân hệ nghiệp vụ (đã đối chiếu menu Bán hàng, Kho, CRM của ERPNext ngày
+2026-11-25), giữ thứ tự cột menu của [sidebar.md](sidebar.md). Chưa có chứng từ nào nên chưa có mục chứng từ; Báo giá,
+Đơn bán hàng... thêm vào phân hệ Bán hàng sau. Không thêm mục rỗng cho phần chưa làm.
+
+| Phân hệ  | Cột menu                                                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Bán hàng | Trang chủ phân hệ; nhóm **Hàng hoá và giá**: Mặt hàng, Nhóm hàng, Bảng giá; nhóm **Khách hàng**: Khách hàng, Nhóm khách hàng, Khu vực |
+| Kho      | Trang chủ phân hệ; nhóm **Hàng hoá**: Mặt hàng, Nhóm hàng; nhóm **Thiết lập**: Kho, Đơn vị tính                                       |
+
+- Mặt hàng và Nhóm hàng hiện ở cả hai phân hệ: hai route (một dưới mỗi phân hệ), cùng một component, cùng dữ liệu và
+  cùng quyền dữ liệu `doc.item` / `doc.itemGroup`; mỗi route có `authz` trang riêng. Mở một bản ghi giữ người dùng ở
+  phân hệ đang đứng.
+- Trang chủ phân hệ Bán hàng: thẻ số mặt hàng, khách hàng, bảng giá đang dùng. Trang chủ phân hệ Kho: thẻ số mặt hàng,
+  kho đang dùng.
+- Người không có quyền với danh mục nào thì mục đó ẩn; nhóm rỗng ẩn; phân hệ rỗng biến khỏi thanh.
