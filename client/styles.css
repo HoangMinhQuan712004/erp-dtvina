@@ -287,6 +287,13 @@ body:has([data-slot='save-bar']) [data-slot='toast-viewport'] {
 
 /* Application-wide interaction and badge treatment, outside generated primitives. */
 @layer base {
+  /* A text box grows with what is typed (the primitive's field-sizing) and never shows the corner grip, which the
+     owner found ugly (2026-11-25); a utility on the element still wins over this layer. */
+  textarea[data-slot='textarea'],
+  textarea[data-slot='input-group-control'] {
+    resize: none;
+  }
+
   /* Whatever may be clicked shows the pointer, the plugins' pages included.
      Tailwind 4 leaves buttons with the arrow; a control disabled (natively,
      or as Base UI and ARIA mark it) keeps it, and a utility on an element

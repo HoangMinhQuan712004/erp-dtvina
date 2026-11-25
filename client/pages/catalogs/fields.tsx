@@ -302,7 +302,8 @@ export function CatalogFields({
       input = (
         <Textarea
           id={id}
-          rows={3}
+          rows={2}
+          className='min-h-14'
           maxLength={field.maxLength}
           autoFocus={shared.autoFocus}
           aria-invalid={shared.invalid || undefined}

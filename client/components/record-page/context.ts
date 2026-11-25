@@ -27,8 +27,7 @@ export type RecordBlock =
   | 'approval'
   | 'related'
   | 'owner'
-  | 'attachments'
-  | 'stamps';
+  | 'attachments';
 
 /** What a record page tells everything inside it: the tab contents, the blocks and the type's own pieces. */
 export interface RecordPageContextValue {

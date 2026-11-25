@@ -3669,7 +3669,6 @@ const enUS = {
       related: 'Related documents',
       owner: 'Owner',
       attachments: 'Attachments',
-      stamps: 'Created and last edited',
     },
     progress: {
       part: '{{title}} made',
@@ -3707,10 +3706,6 @@ const enUS = {
       save: 'Change owner',
       changed: '{{name}} is now the owner',
       failed: 'The owner could not be changed.',
-    },
-    stamps: {
-      created: 'Created by',
-      updated: 'Last edited by',
     },
     comments: {
       title: 'Comments',

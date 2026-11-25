@@ -129,7 +129,7 @@ function InfoTab({
     }
   };
   return (
-    <div ref={rootRef} className='max-w-2xl'>
+    <div ref={rootRef}>
       <CatalogFields
         place={place}
         config={config}
@@ -256,9 +256,7 @@ function CatalogRecord({
             {inactiveBadge(current)}
           </>
         )}
-        blocks={
-          config.drawer === 'simple' ? ['stamps'] : ['attachments', 'stamps']
-        }
+        blocks={config.drawer === 'simple' ? [] : ['attachments']}
         comments={config.drawer === 'record'}
         summary={() => summary}
         fieldLabel={(name) => {

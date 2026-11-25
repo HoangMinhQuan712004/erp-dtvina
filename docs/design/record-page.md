@@ -106,7 +106,7 @@ Nếu nội dung dài hơn màn hình thì cột tự cuộn riêng.
    [process.md](process.md#chuỗi-chứng-từ).
 6. **Người phụ trách:** thay cho "Chỉ định" của ERPNext. Có nút đổi người phụ trách, nếu người xem có thao tác "Đổi người phụ trách"; dùng được tới khi chứng từ kết thúc (Hoàn tất, Đã đóng, Đã huỷ).
 7. **Tệp đính kèm:** danh sách tệp và nút "+" để thêm.
-8. **Người tạo, người sửa cuối:** kèm thời gian tương đối; rê chuột vào thì hiện ngày giờ đầy đủ.
+8. ~~**Người tạo, người sửa cuối**~~ — bỏ (chủ dự án, 2026-11-25: "có tab nhật kí rồi mà"); ai tạo, ai sửa xem ở tab Nhật ký.
 
 Không làm "Thẻ" và "Chia sẻ": ai được xem bản ghi nào đã do phân quyền quyết định.
 

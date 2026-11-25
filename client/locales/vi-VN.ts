@@ -3659,7 +3659,6 @@ const viVN: AppResource = {
       related: 'Chứng từ liên quan',
       owner: 'Người phụ trách',
       attachments: 'Tệp đính kèm',
-      stamps: 'Người tạo, người sửa cuối',
     },
     progress: {
       part: 'Đã lập {{title}}',
@@ -3694,10 +3693,6 @@ const viVN: AppResource = {
       save: 'Đổi người phụ trách',
       changed: '{{name}} đã là người phụ trách',
       failed: 'Không đổi được người phụ trách.',
-    },
-    stamps: {
-      created: 'Người tạo',
-      updated: 'Người sửa cuối',
     },
     comments: {
       title: 'Bình luận',

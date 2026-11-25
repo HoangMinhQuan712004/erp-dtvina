@@ -16,7 +16,11 @@ import { PersonAvatar } from '#components/person-avatar';
 import { Button } from '#components/ui/button';
 import { ConfirmDialog } from '#components/overlay';
 import { Skeleton } from '#components/ui/skeleton';
-import { Textarea } from '#components/ui/textarea';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupTextarea,
+} from '#components/ui/input-group';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 
 import {
@@ -176,30 +180,53 @@ function Composer({
         {t('recordPage.comments.label')}
       </label>
       <div className='relative'>
-        <Textarea
-          ref={textRef}
-          id={`${id}-body`}
-          value={body}
-          maxLength={MAX_LENGTH}
-          rows={2}
-          placeholder={t('recordPage.comments.placeholder')}
-          role='combobox'
-          aria-autocomplete='list'
-          aria-expanded={open}
-          aria-controls={open ? listId : undefined}
-          aria-activedescendant={open ? `${listId}-${active}` : undefined}
-          aria-describedby={`${id}-hint`}
-          className='min-h-16 resize-y'
-          onChange={(event) => {
-            setBody(event.target.value);
-            track(
-              event.target.value,
-              event.target.selectionStart ?? event.target.value.length,
-            );
-          }}
-          onKeyDown={onKeyDown}
-          onBlur={() => setTimeout(() => setMention(null), 150)}
-        />
+        {/* One framed box: the text grows with what is typed, the hint and Gửi sit inside its bottom edge. */}
+        {/* The disabled Gửi inside must not grey the whole box (the group dims itself on any disabled child). */}
+        <InputGroup className='has-disabled:bg-transparent has-disabled:opacity-100 dark:has-disabled:bg-input/30'>
+          <InputGroupTextarea
+            ref={textRef}
+            id={`${id}-body`}
+            value={body}
+            maxLength={MAX_LENGTH}
+            rows={2}
+            placeholder={t('recordPage.comments.placeholder')}
+            role='combobox'
+            aria-autocomplete='list'
+            aria-expanded={open}
+            aria-controls={open ? listId : undefined}
+            aria-activedescendant={open ? `${listId}-${active}` : undefined}
+            aria-describedby={`${id}-hint`}
+            className='max-h-60 min-h-12'
+            onChange={(event) => {
+              setBody(event.target.value);
+              track(
+                event.target.value,
+                event.target.selectionStart ?? event.target.value.length,
+              );
+            }}
+            onKeyDown={onKeyDown}
+            onBlur={() => setTimeout(() => setMention(null), 150)}
+          />
+          <InputGroupAddon
+            align='block-end'
+            className='flex-wrap justify-between gap-2'
+          >
+            <p
+              id={`${id}-hint`}
+              className='text-xs font-normal text-muted-foreground'
+            >
+              {t('recordPage.comments.hint')}
+            </p>
+            <Button
+              size='sm'
+              onClick={() => void post()}
+              disabled={busy || !body.trim()}
+            >
+              <Send aria-hidden />
+              {t('recordPage.comments.send')}
+            </Button>
+          </InputGroupAddon>
+        </InputGroup>
         {open ? (
           <ul
             id={listId}
@@ -233,19 +260,6 @@ function Composer({
             ))}
           </ul>
         ) : null}
-      </div>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <p id={`${id}-hint`} className='text-xs text-muted-foreground'>
-          {t('recordPage.comments.hint')}
-        </p>
-        <Button
-          size='sm'
-          onClick={() => void post()}
-          disabled={busy || !body.trim()}
-        >
-          <Send aria-hidden />
-          {t('recordPage.comments.send')}
-        </Button>
       </div>
     </div>
   );

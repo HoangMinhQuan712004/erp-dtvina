@@ -3506,7 +3506,6 @@ const zhCN: AppResource = {
       related: '相关单据',
       owner: '负责人',
       attachments: '附件',
-      stamps: '创建人与最后修改人',
     },
     progress: {
       part: '已生成{{title}}',
@@ -3540,10 +3539,6 @@ const zhCN: AppResource = {
       save: '更换负责人',
       changed: '{{name}} 已成为负责人',
       failed: '无法更换负责人。',
-    },
-    stamps: {
-      created: '创建人',
-      updated: '最后修改人',
     },
     comments: {
       title: '评论',

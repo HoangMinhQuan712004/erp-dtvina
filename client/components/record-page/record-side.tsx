@@ -37,7 +37,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '#components/ui/tooltip';
-import { relativeTime } from '#extensions/nocobase-inbox/model';
 
 import { UserPicker } from '../../pages/settings/organization/user-picker.js';
 import type { OrgPerson } from '../../pages/settings/organization/model.js';
@@ -543,59 +542,6 @@ function AttachmentsBlock(): ReactElement {
   );
 }
 
-function Stamp({
-  label,
-  personId,
-  at,
-}: {
-  readonly label: string;
-  readonly personId: unknown;
-  readonly at: unknown;
-}): ReactElement | null {
-  const { t, i18n } = useTranslation();
-  const { bundle } = useRecordPage();
-  if (typeof at !== 'string') return null;
-  const name =
-    typeof personId === 'string'
-      ? (bundle.refs?.users?.[personId] ?? t('recordPage.someone'))
-      : t('recordPage.activity.system');
-  const full = new Date(at).toLocaleString(i18n.language);
-  return (
-    <div className='grid gap-0.5 text-sm'>
-      <dt className='text-xs text-muted-foreground'>{label}</dt>
-      <dd className='min-w-0 break-words'>
-        {name}{' '}
-        <time dateTime={at} title={full} className='text-muted-foreground'>
-          {relativeTime(at, i18n.language)}
-        </time>
-      </dd>
-    </div>
-  );
-}
-
-/** "Người tạo, người sửa cuối" with relative times; the full date and time on hover. */
-function StampsBlock(): ReactElement {
-  const { t } = useTranslation();
-  const { bundle } = useRecordPage();
-  const record = bundle.record;
-  return (
-    <Block title={t('recordPage.blocks.stamps')}>
-      <dl className='grid gap-2'>
-        <Stamp
-          label={t('recordPage.stamps.updated')}
-          personId={record.updatedById}
-          at={record.updatedAt}
-        />
-        <Stamp
-          label={t('recordPage.stamps.created')}
-          personId={record.createdById}
-          at={record.createdAt}
-        />
-      </dl>
-    </Block>
-  );
-}
-
 const BLOCKS: readonly (readonly [RecordBlock, () => ReactElement | null])[] = [
   ['quickActions', QuickActionsBlock],
   ['progress', ProgressBlock],
@@ -603,7 +549,6 @@ const BLOCKS: readonly (readonly [RecordBlock, () => ReactElement | null])[] = [
   ['related', RelatedBlock],
   ['owner', OwnerBlock],
   ['attachments', AttachmentsBlock],
-  ['stamps', StampsBlock],
 ];
 
 /** The blocks after "Tóm tắt", in the order of record-page.md; a type may keep only some (`blocks`). */

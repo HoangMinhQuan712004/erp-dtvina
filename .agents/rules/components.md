@@ -525,6 +525,11 @@ it instead of solving it again.
   cell, a filter chip, a price line, the "add several" list, a dialog title, a record drawer's title, the module
   home's recent list and the Ctrl+K palette rows (a number shows only for a record with no name). The code stays searchable and has its
   own column on the record's own list; it is not repeated beside a name anywhere else.
+- **A record page has no "Người tạo, người sửa cuối" block**: who made and changed a record is the Nhật ký tab's
+  job (owner, 2026-11-25). **A text box never shows the corner resize grip** and grows with its text (`styles.css`
+  base layer); a comment composer is one framed `InputGroup` with the hint and Gửi inside its bottom edge, and a
+  disabled button inside must not grey the box. **An expanded drawer's form fills the width beside the side column**:
+  no `max-w-*` on the form, or the expanded drawer shows an empty band.
 - `CatalogPicker` (`#components/catalog-picker`) picks one record of a catalog: server search through
   `documents/<type>/options/<field>`, a bottom sheet below 640px, `ids=` to name a value the page does not know,
   `unavailable` for choices another line already took.
