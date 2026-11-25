@@ -824,6 +824,9 @@ const viVN: AppResource = {
     formGroups: {
       item: 'Mặt hàng',
       classification: 'Phân loại',
+      customer: 'Khách hàng',
+      contact: 'Liên hệ',
+      credit: 'Thuế và công nợ',
     },
     summary: {
       priceLists: 'Có trong bảng giá',

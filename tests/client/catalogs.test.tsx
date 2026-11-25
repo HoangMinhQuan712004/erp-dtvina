@@ -143,6 +143,8 @@ const api = vi.fn((call: ApiCall) => {
     return { data: {} };
   if (method === 'DELETE' && path === 'documents/uom/records/u1')
     return deletion();
+  if (method === 'GET' && path === 'documents/uom/records/u1/activity/actors')
+    return { data: [] };
   if (method === 'GET' && path.startsWith('documents/uom/records/u1/'))
     return { data: { items: [], nextCursor: null } };
   return new Response(null, { status: 404 });
@@ -200,7 +202,12 @@ const routes: AppClientRegisteredRoute[] = [
 
 function LocationProbe() {
   const location = useLocation();
-  return <output data-testid='location'>{location.pathname}</output>;
+  return (
+    <>
+      <output data-testid='location'>{location.pathname}</output>
+      <output data-testid='search'>{location.search}</output>
+    </>
+  );
 }
 
 const location = () => screen.getByTestId('location').textContent;
@@ -380,6 +387,36 @@ describe("a catalog record's drawer", () => {
     expect(sent('PATCH', 'documents/uom/records/u1')[0]).toMatchObject({
       json: { values: { name: 'Piece set' } },
     });
+  });
+
+  it("drops a field's error of the last save once the field is right", async () => {
+    const { user, drawer } = await open();
+    const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
+    await user.clear(name);
+    await user.click(
+      within(drawer).getByRole('button', { name: enUS.recordPage.save }),
+    );
+    await waitFor(() => expect(name).toHaveAttribute('aria-invalid', 'true'));
+    // Blank still: the error stays.
+    await user.type(name, ' ');
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    await user.type(name, 'Set');
+    expect(name).not.toHaveAttribute('aria-invalid');
+    expect(drawer.querySelector('[data-slot="record-tab-error"]')).toBeNull();
+    expect(name).toHaveFocus();
+  });
+
+  it('closes without the open tab, so the next record opens on its fields', async () => {
+    const { user } = await renderAt('/stock/uoms/u1?detailTab=log&q=Pie');
+    const drawer = await screen.findByRole(
+      'dialog',
+      { name: copy.uom.title },
+      LOAD,
+    );
+    await within(drawer).findByRole('heading', { name: 'DVT-001 Piece' }, LOAD);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(location()).toBe('/stock/uoms'));
+    expect(screen.getByTestId('search').textContent).toBe('?q=Pie');
   });
 
   it('keeps the delete dialog open and lists where the record is used', async () => {

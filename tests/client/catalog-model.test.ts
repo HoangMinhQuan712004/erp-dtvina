@@ -133,6 +133,36 @@ describe("a catalog form's values", () => {
     });
   });
 
+  it('sends a whole number as a number, which the server asks for', () => {
+    const counted: DocumentTypeDescription = {
+      ...description,
+      lines: [],
+      fields: [
+        ...description.fields,
+        {
+          name: 'creditDays',
+          type: 'integer',
+          title: 'catalogs.fields.creditDays',
+          common: false,
+          filterable: false,
+          searchable: false,
+        },
+      ],
+    };
+    const base = draftOf(counted, { ...record, creditDays: 30 });
+    const typed = (creditDays: string) => ({
+      ...base,
+      values: { ...base.values, creditDays },
+    });
+    expect(createBody(counted, typed(' 15 ')).values.creditDays).toBe(15);
+    expect(changesOf(counted, base, typed('0'))).toEqual({
+      values: { creditDays: 0 },
+    });
+    expect(changesOf(counted, base, typed(''))).toEqual({
+      values: { creditDays: null },
+    });
+  });
+
   it('leaves an empty code to the server', () => {
     const draft = draftOf(description, undefined, { name: 'Retail' });
     expect(createBody(description, draft)).toEqual({

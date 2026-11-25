@@ -117,6 +117,45 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     keepOnCreateMore: ['itemGroup', 'uom', 'itemType'],
     drawer: 'record',
   },
+  customer: {
+    key: 'customer',
+    icon: Contact,
+    columns: [
+      { field: 'name', sub: 'contactName' },
+      { field: 'customerType' },
+      { field: 'customerGroup', chip: true },
+      { field: 'territory' },
+      { field: 'phone' },
+      { field: 'creditLimit' },
+    ],
+    hidden: ['taxId', 'email', 'address', 'creditDays'],
+    filters: ['customerType', 'customerGroup', 'territory'],
+    card: ['customerGroup', 'territory', 'phone'],
+    form: [
+      {
+        title: 'catalogs.formGroups.customer',
+        rows: [['code', 'name'], 'customerType'],
+      },
+      {
+        title: 'catalogs.formGroups.classification',
+        rows: [['customerGroup', 'territory']],
+      },
+      {
+        title: 'catalogs.formGroups.contact',
+        rows: [['contactName', 'phone'], 'email', 'address'],
+      },
+      {
+        title: 'catalogs.formGroups.credit',
+        rows: ['taxId', ['creditLimit', 'creditDays']],
+      },
+    ],
+    money: ['creditLimit'],
+    days: ['creditDays'],
+    createAs: 'drawer',
+    // The add drawer has no "Thêm tiếp"; these fill a new customer from a list filtered to one value.
+    keepOnCreateMore: ['customerType', 'customerGroup', 'territory'],
+    drawer: 'record',
+  },
 };
 
 /** Each catalog's icon, also for those not switched on yet (a picker or a usage may name them). */

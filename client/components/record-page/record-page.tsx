@@ -532,6 +532,13 @@ function LoadedRecordPage({
   const [refreshKey, setRefreshKey] = useState(0);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [saving, setSaving] = useState(false);
+  const dropErrors = useCallback((fields: readonly string[]) => {
+    setErrors((held) =>
+      Object.fromEntries(
+        Object.entries(held).filter(([name]) => !fields.includes(name)),
+      ),
+    );
+  }, []);
   const [step, setStep] = useState<{
     name: string;
     label: string;
@@ -653,6 +660,7 @@ function LoadedRecordPage({
     quickActions: quickActionsOf?.(data) ?? [],
     editable,
     errors,
+    dropErrors,
     reload,
     refreshKey,
     linkTo,

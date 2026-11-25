@@ -540,7 +540,7 @@ Những chỗ thiết kế ở trên chưa nói tới, hoặc phải làm khác:
 
 ### Chốt khi build Mặt hàng (2026-11-25)
 
-Nửa Mặt hàng của gói 2; Khách hàng chưa làm.
+Nửa Mặt hàng của gói 2.
 
 - **"Có trong bảng giá"** đã có, không cần bảng dòng giá (`item-summary.tsx`). Số thành link khi người xem mở được trang
   Bảng giá, tức là từ khi gói 3 bật Bảng giá; gói đó phải khai `items.item` trong `filters` thì link mới lọc đúng. Đang
@@ -550,6 +550,18 @@ Nửa Mặt hàng của gói 2; Khách hàng chưa làm.
 - **Hộp Thêm:** gõ lại hay chọn một ô thì lỗi của ô đó mất ngay.
 - **Ô chọn danh mục:** Esc khi danh sách rỗng chỉ đóng danh sách; trên điện thoại ô có mũi tên và khung trung tính như
   trên máy bàn.
+
+### Chốt khi build Khách hàng (2026-11-25)
+
+- **Loại "Công ty"** nay server khai `default`, nên `CatalogConfig` của Khách hàng không khai `defaults`.
+- **Điền sẵn khi Thêm** từ danh sách đang lọc đúng một giá trị áp cho Loại, Nhóm khách hàng, Khu vực.
+- **Ô số nguyên gửi lên là số** (`creditDays`): server từ chối chuỗi.
+- **Tóm tắt là chữ thuần** ("Chưa đặt" khi trống): dòng tóm tắt gập của ngăn hẹp chỉ in được chuỗi.
+- **768:** tám cột mặc định không vừa dù mỗi cột đã co tới 96px, nên bảng cuộn ngang với nút ‹ ›; câu "không cuộn
+  ngang" chỉ giữ được cho Mặt hàng.
+- **Lỗi trong ngăn bản ghi** (mọi danh mục): gõ lại tới khi ô qua được kiểm của form thì lỗi dưới ô và chấm đỏ ở tab
+  mất; chưa hợp lệ thì lỗi còn.
+- **Đóng ngăn** (mọi chứng từ và danh mục) bỏ `detailTab` khỏi địa chỉ; ‹ › giữa các bản ghi vẫn giữ tab đang mở.
 
 ### Gói việc build
 

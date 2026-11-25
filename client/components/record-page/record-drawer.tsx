@@ -1,9 +1,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
+import { useLocation } from 'react-router';
 
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { RouteDrawer } from '#components/route-drawer';
 
+import { withoutRecordTab } from './model.js';
 import { RecordPage, type RecordPageProps } from './record-page.js';
 
 /** A document or catalog type's drawers share one width and one full-size choice per person (drawer.md item 7). */
@@ -27,6 +29,14 @@ export function DocumentRecordDrawer({
   readonly width?: string;
 }): ReactElement {
   const { t } = useTranslation();
+  const { search } = useLocation();
+  // Every way of leaving goes back to the list's query without the record's open tab: ×, Esc, the backdrop, the
+  // breadcrumb and Xoá.
+  const [listPath = '', listQuery] = props.list?.to.split('?') ?? [];
+  const list = props.list && {
+    ...props.list,
+    to: `${listPath}${withoutRecordTab(listQuery ? `?${listQuery}` : '')}`,
+  };
   return (
     <RouteDrawer
       title={props.list?.label ?? t('recordPage.drawerTitle')}
@@ -34,8 +44,9 @@ export function DocumentRecordDrawer({
       expandable
       resizeKey={recordDrawerKey(props.type)}
       className={width}
+      closeTo={{ pathname: '..', search: withoutRecordTab(search), hash: '' }}
     >
-      <RecordPage {...props} presentation='drawer' />
+      <RecordPage {...props} list={list} presentation='drawer' />
     </RouteDrawer>
   );
 }

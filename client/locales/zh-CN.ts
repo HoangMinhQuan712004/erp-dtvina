@@ -802,6 +802,9 @@ const zhCN: AppResource = {
     formGroups: {
       item: '物料',
       classification: '分类',
+      customer: '客户',
+      contact: '联系方式',
+      credit: '税务和信用',
     },
     summary: {
       priceLists: '所在价格表',

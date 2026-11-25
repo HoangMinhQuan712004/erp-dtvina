@@ -284,7 +284,16 @@ export function tabsWithErrors(
     .map((tab) => tab.value);
 }
 
-/** The tab to show: the URL's when it is one of the visible tabs, else the first. */
+/** A query without the record's open tab: leaving a record must not open the next one on the same tab. */
+export function withoutRecordTab(search: string): string {
+  const params = new URLSearchParams(search);
+  if (!params.has('detailTab')) return search;
+  params.delete('detailTab');
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
+
+/** The tab to show:the URL's when it is one of the visible tabs, else the first. */
 export function resolveTab(
   requested: string | null,
   tabs: readonly { readonly value: string }[],

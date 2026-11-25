@@ -822,6 +822,9 @@ const enUS = {
     formGroups: {
       item: 'Item',
       classification: 'Classification',
+      customer: 'Customer',
+      contact: 'Contact',
+      credit: 'Tax and credit',
     },
     summary: {
       priceLists: 'In price lists',

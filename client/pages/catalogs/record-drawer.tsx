@@ -16,6 +16,7 @@ import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import {
   recordPath,
+  withoutRecordTab,
   type RecordPageBundle,
 } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
@@ -73,8 +74,16 @@ function InfoTab({
 }): ReactElement {
   const rootRef = useRef<HTMLDivElement>(null);
   const errors = page.errors;
+  const seenRef = useRef(errors);
   useEffect(() => {
-    if (Object.keys(errors).length) focusFirstInvalid(rootRef.current);
+    const before = seenRef.current;
+    seenRef.current = errors;
+    const fields = Object.keys(errors);
+    // An error dropped while the person types must not move them to the next one.
+    const dropped =
+      fields.length < Object.keys(before).length &&
+      fields.every((field) => before[field] === errors[field]);
+    if (fields.length && !dropped) focusFirstInvalid(rootRef.current);
   }, [errors]);
   if (!description) return <Skeleton className='h-40 w-full' />;
   const record = page.bundle.record;
@@ -87,23 +96,32 @@ function InfoTab({
       changesOf(description, edits.base, edits.draft) !== undefined)
       ? edits
       : undefined;
+  const draft = kept?.draft ?? stored;
+  const edit = (next: CatalogDraft) => {
+    onEdit({
+      stamp: kept?.stamp ?? stamp,
+      base: kept?.base ?? stored,
+      draft: next,
+    });
+    // A field changed to something that passes the form's own check drops the error of the last save.
+    const found = problemsOf(description, next, (field) => field.name);
+    const fixed = Object.keys(page.errors).filter(
+      (path) =>
+        !found[path] &&
+        (path.startsWith('lines.')
+          ? next.lines !== draft.lines
+          : next.values[path] !== draft.values[path]),
+    );
+    if (fixed.length) page.dropErrors(fixed);
+  };
   return (
     <div ref={rootRef} className='max-w-2xl'>
       <CatalogFields
         place={place}
         config={config}
         description={description}
-        draft={kept?.draft ?? stored}
-        onChange={
-          page.editable
-            ? (draft) =>
-                onEdit({
-                  stamp: kept?.stamp ?? stamp,
-                  base: kept?.base ?? stored,
-                  draft,
-                })
-            : undefined
-        }
+        draft={draft}
+        onChange={page.editable ? edit : undefined}
         problems={page.errors}
         refs={page.bundle.refs?.catalogs}
         mode='edit'
@@ -133,7 +151,7 @@ function CatalogRecord({
   const description = described.data?.data;
   const links = useCatalogLinks(place.module);
   const listPath = links.listPath(type) ?? `/${place.module}${place.path}`;
-  const listTo = `${listPath}${search}`;
+  const listTo = `${listPath}${withoutRecordTab(search)}`;
   const permissions = useCatalogPermissions(type);
   const problems = useFormProblems(description);
   const submission = useSubmission();

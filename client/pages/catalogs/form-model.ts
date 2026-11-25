@@ -181,12 +181,25 @@ export function problemsOf(
   return problems;
 }
 
-const written = (value: string): string | null => value.trim() || null;
+/**
+ * A typed value as the server takes it: a whole number as a number (it refuses the text), an amount and everything else
+ * as text, nothing as `null`.
+ */
+function written(
+  field: DescribedField | undefined,
+  value: string,
+): string | number | null {
+  const text = value.trim();
+  if (!text) return null;
+  return field?.type === 'integer' && /^-?\d+$/u.test(text)
+    ? Number(text)
+    : text;
+}
 
 function linesOf(
   description: DocumentTypeDescription,
   draft: CatalogDraft,
-): Record<string, { values: Record<string, string | null> }[]> {
+): Record<string, { values: Record<string, string | number | null> }[]> {
   return Object.fromEntries(
     description.lines.map((line) => [
       line.key,
@@ -196,7 +209,7 @@ function linesOf(
           values: Object.fromEntries(
             line.fields.map((field) => [
               field.name,
-              written(row.values[field.name] ?? ''),
+              written(field, row.values[field.name] ?? ''),
             ]),
           ),
         })),
@@ -223,13 +236,19 @@ export function createBody(
   description: DocumentTypeDescription,
   draft: CatalogDraft,
 ): {
-  values: Record<string, string>;
+  values: Record<string, string | number>;
   code?: string;
   lines?: ReturnType<typeof linesOf>;
 } {
-  const values: Record<string, string> = {};
-  for (const [name, value] of Object.entries(draft.values))
-    if (name !== 'code' && value.trim()) values[name] = value.trim();
+  const values: Record<string, string | number> = {};
+  const fields = formFields(description);
+  for (const [name, value] of Object.entries(draft.values)) {
+    const sent = written(
+      fields.find((field) => field.name === name),
+      value,
+    );
+    if (name !== 'code' && sent !== null) values[name] = sent;
+  }
   const code = draft.values.code?.trim();
   return {
     values,
@@ -248,14 +267,18 @@ export function changesOf(
   draft: CatalogDraft,
 ):
   | {
-      values?: Record<string, string | null>;
+      values?: Record<string, string | number | null>;
       lines?: ReturnType<typeof linesOf>;
     }
   | undefined {
-  const values: Record<string, string | null> = {};
+  const values: Record<string, string | number | null> = {};
+  const fields = formFields(description);
   for (const [name, value] of Object.entries(draft.values))
     if (name !== 'code' && value.trim() !== (base.values[name] ?? '').trim())
-      values[name] = written(value);
+      values[name] = written(
+        fields.find((field) => field.name === name),
+        value,
+      );
   const next = linesOf(description, draft);
   const before = linesOf(description, base);
   const changed = Object.fromEntries(

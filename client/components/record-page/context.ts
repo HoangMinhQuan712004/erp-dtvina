@@ -46,6 +46,8 @@ export interface RecordPageContextValue {
   readonly editable: boolean;
   /** The field errors of the last save, by field; the type's form shows each beside its field. */
   readonly errors: Readonly<Record<string, string>>;
+  /** Forgets the errors of fields the person has since made right, and with them their tabs' marks. */
+  readonly dropErrors: (fields: readonly string[]) => void;
   /** Reads the record and its blocks again, such as after a step. */
   readonly reload: () => void;
   /** Changes after every reload, for blocks that read on their own (Tiến trình duyệt). */
