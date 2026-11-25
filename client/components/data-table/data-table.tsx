@@ -62,6 +62,8 @@ import { SortIndicator } from './column-header.js';
 import { ColumnSettingsDialog } from './column-settings-dialog.js';
 import {
   clampWidth,
+  columnsLeftOut,
+  DEFAULT_FIT_WIDTH,
   resolveColumns,
   selectionRange,
   toSettings,
@@ -324,6 +326,16 @@ declare module '@tanstack/react-table' {
     readonly plain?: boolean;
     /** Hidden until a person shows it in "Column settings", such as a log's secondary columns. */
     readonly defaultHidden?: boolean;
+    /**
+     * Left out while the table's place is too narrow for every column, until a person chooses columns in "Column
+     * settings". Lower stays longer; no number means never left out. The shown columns are the ones with the lowest
+     * numbers that fit (table.md, "Cột ưu tiên").
+     */
+    readonly autoHide?: number;
+    /** The room the column needs, in px, when deciding what fits; 140 when not given. */
+    readonly fitWidth?: number;
+    /** The narrowest the column is squeezed to when the table must fit its place. */
+    readonly minWidth?: number;
   }
 }
 const metaOf = (
@@ -522,13 +534,76 @@ export function DataTable<TData, TValue = unknown>({
     [defaultHiddenKey],
   );
   const { settings, save } = useTableSettings(tableId);
-  const resolved = useMemo(
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [placeWidth, setPlaceWidth] = useState(0);
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper || typeof ResizeObserver === 'undefined') return;
+    const read = () => {
+      const next = Math.round(wrapper.clientWidth);
+      setPlaceWidth((old) => (Math.abs(old - next) > 1 ? next : old));
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(wrapper);
+    return () => observer.disconnect();
+  }, [cards]);
+  const baseResolved = useMemo(
     () => resolveColumns(declared, settings, defaultHidden),
     [declared, settings, defaultHidden],
   );
+  // Columns that declare `autoHide` leave while the place is too narrow, unless the person chose the columns.
+  const fitInfo = useMemo(() => {
+    const info = new Map<
+      string,
+      { autoHide?: number; fitWidth?: number; minWidth?: number }
+    >();
+    for (const column of withSelection.flatMap((item) =>
+      'columns' in item && item.columns ? item.columns : [item],
+    )) {
+      const id = columnId(column);
+      if (id !== undefined && column.meta)
+        info.set(id, {
+          autoHide: column.meta.autoHide,
+          fitWidth: column.meta.fitWidth,
+          minWidth: column.meta.minWidth,
+        });
+    }
+    return info;
+  }, [withSelection]);
+  const place = placeWidth;
+  const resolved = useMemo<ResolvedColumns>(() => {
+    if (settings?.hidden !== undefined || place <= 0) return baseResolved;
+    const candidates = baseResolved.order
+      .filter((id) => !baseResolved.hidden.has(id))
+      .map((id) => ({
+        id,
+        autoHide: fitInfo.get(id)?.autoHide,
+        width:
+          baseResolved.widths[id] ??
+          fitInfo.get(id)?.fitWidth ??
+          DEFAULT_FIT_WIDTH,
+      }));
+    const left = columnsLeftOut(candidates, place, RESERVED_CELLS_WIDTH);
+    return left.size
+      ? { ...baseResolved, hidden: new Set([...baseResolved.hidden, ...left]) }
+      : baseResolved;
+  }, [baseResolved, settings?.hidden, place, fitInfo]);
   const persist = useCallback(
-    (next: ResolvedColumns) => save(toSettings(declared, next, defaultHidden)),
-    [declared, save, defaultHidden],
+    (next: ResolvedColumns) => {
+      // A hidden set left as the table showed it keeps the width rule at work: only a change saves it.
+      const same =
+        next.hidden.size === resolved.hidden.size &&
+        [...next.hidden].every((id) => resolved.hidden.has(id));
+      save(
+        toSettings(
+          declared,
+          same ? { ...next, hidden: baseResolved.hidden } : next,
+          defaultHidden,
+        ),
+      );
+    },
+    [declared, save, defaultHidden, resolved.hidden, baseResolved.hidden],
   );
   // A width being dragged shows at once and is saved when the drag ends.
   const [dragWidth, setDragWidth] = useState<{ id: string; width: number }>();
@@ -860,20 +935,6 @@ export function DataTable<TData, TValue = unknown>({
   // wrap. Only widths a person set by dragging can make it scroll (responsive review 2026-11-21: the Users table
   // measured 1116px in a 1094px place at 1440).
   const visibleIds = table.getVisibleLeafColumns().map((column) => column.id);
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const [placeWidth, setPlaceWidth] = useState(0);
-  useEffect(() => {
-    const wrapper = wrapperRef.current;
-    if (!wrapper || typeof ResizeObserver === 'undefined') return;
-    const read = () => {
-      const next = Math.round(wrapper.clientWidth);
-      setPlaceWidth((old) => (Math.abs(old - next) > 1 ? next : old));
-    };
-    read();
-    const observer = new ResizeObserver(read);
-    observer.observe(wrapper);
-    return () => observer.disconnect();
-  }, [cards]);
   const measureKey = `${visibleIds.join('\u0000')}\u0001${placeWidth}`;
   const [measured, setMeasured] = useState<{
     key: string;
@@ -900,7 +961,20 @@ export function DataTable<TData, TValue = unknown>({
     );
     setMeasured({
       key: measureKey,
-      widths: { ...next, ...fitColumns(next, flexible, place) },
+      widths: {
+        ...next,
+        ...fitColumns(
+          next,
+          flexible,
+          place,
+          Object.fromEntries(
+            flexible.flatMap((id) => {
+              const floor = fitInfo.get(id)?.minWidth;
+              return floor === undefined ? [] : [[id, floor]];
+            }),
+          ),
+        ),
+      },
     });
   }, [
     showRows,
@@ -913,6 +987,7 @@ export function DataTable<TData, TValue = unknown>({
     declared,
     selectionColumnId,
     actionsColumnId,
+    fitInfo,
   ]);
   const widthOf = (id: string): number | undefined =>
     widths[id] ?? (fixedLayout ? measured?.widths[id] : undefined);
@@ -1651,6 +1726,8 @@ function cycleSort<TData>(column: Column<TData, unknown>): void {
 
 /** The narrowest a column without a saved width is capped to when the table must fit its place. */
 const MIN_FLEX_WIDTH = 96;
+/** Room kept, when deciding which columns fit, for the checkbox, actions and gear cells. */
+const RESERVED_CELLS_WIDTH = 100;
 
 /**
  * Caps the widest `flexible` columns at one shared width so that every measured column fits `place`, never below
@@ -1661,6 +1738,7 @@ function fitColumns(
   measured: Readonly<Record<string, number>>,
   flexible: readonly string[],
   place: number,
+  floors: Readonly<Record<string, number>> = {},
 ): Record<string, number> {
   const total = Object.values(measured).reduce((sum, width) => sum + width, 0);
   if (place <= 0 || total <= place || flexible.length === 0) return {};
@@ -1678,8 +1756,10 @@ function fitColumns(
     }
   }
   const fitted: Record<string, number> = {};
-  for (const id of flexible)
-    if (measured[id] > cap) fitted[id] = Math.max(MIN_FLEX_WIDTH, cap);
+  for (const id of flexible) {
+    const floor = Math.max(MIN_FLEX_WIDTH, floors[id] ?? 0, cap);
+    if (measured[id] > floor) fitted[id] = floor;
+  }
   return fitted;
 }
 

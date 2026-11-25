@@ -35,6 +35,12 @@ export interface CatalogColumn {
   readonly sub?: string;
   /** A catalog link drawn as a chip in the named record's tone (groups). */
   readonly chip?: boolean;
+  /**
+   * The type's own most important column: it stays at every width, with "Mã", "Tên", "Trạng thái" and "Người phụ
+   * trách". The other columns leave in reverse order of their place here while the table is too narrow (table.md,
+   * "Cột ưu tiên"), and come back in "Cấu hình cột".
+   */
+  readonly keep?: boolean;
 }
 
 /** A group of the form; each row is one field, or two that share a row from 30rem of width. */
@@ -115,7 +121,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'itemGroup', chip: true },
       { field: 'uom' },
       { field: 'itemType' },
-      { field: 'standardPrice' },
+      { field: 'standardPrice', keep: true },
     ],
     hidden: ['maxDiscount', 'defaultWarehouse', 'description', 'note'],
     filters: ['itemGroup', 'uom', 'itemType'],
@@ -153,7 +159,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     columns: [
       { field: 'name', sub: 'contactName' },
       { field: 'customerGroup', chip: true },
-      { field: 'phone' },
+      { field: 'phone', keep: true },
       { field: 'creditLimit' },
     ],
     // "Loại" and "Khu vực" start hidden since the list gained "Trạng thái" and "Người phụ trách": with them the table no

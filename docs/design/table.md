@@ -166,6 +166,13 @@ chạy… khi các trang đó được bật) và mọi bảng sau này tự có
    Hộp này thay cho nút "Hiển thị" (chọn cột) đang nằm trên thanh công cụ. ERPNext có nút xoá cột và "Thêm cột"; ở đây
    dùng ô hiện/ẩn, vì cột của app do code khai báo nên ẩn và xoá là một.
 
+**Cột ưu tiên (2026-11-25).** Cột khai báo `meta.autoHide` (số nhỏ giữ lâu hơn; không khai báo là không bao giờ bị
+ẩn theo độ rộng), `meta.fitWidth` (chỗ cột cần, mặc định 140px) và `meta.minWidth` (sàn khi bảng phải co). Khi khung
+của bảng không đủ chỗ cho mọi cột, các cột có `autoHide` lớn nhất bị ẩn trước; cột không vừa thì mọi cột sau nó cũng
+ẩn, nên cột quan trọng không bao giờ vắng mà cột kém quan trọng vẫn hiện. Quy tắc chỉ chạy khi người dùng chưa tự chọn
+cột trong "Cấu hình cột"; hộp đó liệt kê cột đã ẩn theo độ rộng ở trạng thái bỏ chọn, chọn lại thì quy tắc tắt cho
+bảng đó. Danh mục dùng `CatalogColumn.keep` cho cột riêng quan trọng nhất của loại.
+
 **Lưu theo người dùng:** cấu hình của mỗi bảng (thứ tự, độ rộng, cột ẩn, cột dính) được lưu theo từng người và từng
 bảng, giống ERPNext. Đổi máy hay đổi trình duyệt vẫn giữ nguyên. Muốn vậy thì:
 

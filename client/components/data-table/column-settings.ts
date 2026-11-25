@@ -101,3 +101,52 @@ export function selectionRange(
   if (start < 0) return [target];
   return pageRowIds.slice(Math.min(start, end), Math.max(start, end) + 1);
 }
+
+/** What a column without its own declaration is taken to need when deciding which columns fit. */
+export const DEFAULT_FIT_WIDTH = 140;
+
+export interface FitColumn {
+  readonly id: string;
+  /** Lower stays longer; a column without a number is never dropped by width. */
+  readonly autoHide?: number;
+  /** The room the column needs, in px. */
+  readonly width: number;
+}
+
+/**
+ * The columns to leave out so the rest fit `place` (docs/design/table.md, "Cột ưu tiên"). Columns without `autoHide`
+ * always stay; the others come back in order of their number (ties by position) while the room lasts, and one that
+ * does not fit is left out together with every later one, so the shown columns are always the most important ones.
+ * `reserved` is room kept for the selection, actions and gear cells.
+ */
+export function columnsLeftOut(
+  columns: readonly FitColumn[],
+  place: number,
+  reserved = 0,
+): ReadonlySet<string> {
+  if (place <= 0) return new Set();
+  let room =
+    place -
+    reserved -
+    columns
+      .filter((column) => column.autoHide === undefined)
+      .reduce((sum, column) => sum + column.width, 0);
+  const optional = columns
+    .map((column, index) => ({ column, index }))
+    .filter(({ column }) => column.autoHide !== undefined)
+    .sort(
+      (a, b) =>
+        (a.column.autoHide ?? 0) - (b.column.autoHide ?? 0) ||
+        a.index - b.index,
+    );
+  const out = new Set<string>();
+  let full = false;
+  for (const { column } of optional) {
+    if (!full && column.width <= room) room -= column.width;
+    else {
+      full = true;
+      out.add(column.id);
+    }
+  }
+  return out;
+}

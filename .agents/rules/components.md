@@ -776,3 +776,33 @@ Visual redo A2 (2026-11-21, `storage/ui-workflow/visual-redo-a2/design.md`) adde
 `table.setSorting(...)` and then `table.setPageIndex(0)` makes two address writes in one tick, and the second one is built
 from the old query, so the sort is lost (the catalogs' sort choice did exactly this; `tests/client/catalog-owner-list.test.tsx`
 catches it). Set the sort only.
+
+## Owner's review of 2026-11-25 (second session): catalog tables at 1024/768 and switches on touch
+
+Three defects seen when the catalogs were checked in the browser. Each is now a rule, and its states must be opened
+before a change to it is called done.
+
+1. **No column overlaps another, at any width.** A catalog table with many columns (Mặt hàng at 1024) cut headers to
+   "Giá bá…", "Trạng t…" and the "Đang dùng" chip was drawn under "Người phụ trách". Rule: a column that cannot fit is
+   left out, not squeezed. `DataTable` columns take `meta.autoHide` (a number: lower stays longer; none means never
+   left out), `meta.fitWidth` (room the column needs, default 140) and `meta.minWidth` (the floor it is squeezed to,
+   so a chip or a header is never cut). While the table's place is too narrow, `columnsLeftOut`
+   (`column-settings.ts`) drops the columns with the highest `autoHide` first and never a column without one; the
+   rule stops as soon as one does not fit, so a more important column is never missing while a less important one
+   shows. It applies only until the person chooses columns in "Cấu hình cột" (saved `hidden` replaces it); the dialog
+   shows the left-out columns unticked and ticking one turns the rule off for that table. Catalog lists
+   (`client/pages/catalogs/list-page.tsx`) keep Mã, Tên, Trạng thái, Người phụ trách and the type's `keep: true`
+   column (`CatalogColumn.keep`: Giá bán chuẩn, Điện thoại), the other columns of `config.columns` leave last-first
+   and "Cập nhật" leaves before all of them. Do not patch one page's widths; change `autoHide` in its config.
+   States to open: every catalog list at 1440, 1024, 768 (and 390 cards), with the sidebar open and collapsed; no
+   horizontal scroll at 1024 and 768; no cut header and no chip under another column; "Cấu hình cột" lists the
+   left-out columns unticked and ticking one shows it.
+2. **A table that fits its place does not scroll inside itself.** Customer at 768 scrolled 844px in 647px and pushed
+   "Người phụ trách" off screen. It follows from rule 1: the kept columns plus the reserved cells (checkbox, actions,
+   gear: 100px) are what must fit, and `fitColumns` squeezes the rest down to each column's `minWidth`.
+3. **A switch is touchable.** The shadcn `Switch` is 32 by 18px and is not edited. Use `#components/touch-switch`
+   (`TouchSwitch`): the row is a `<label>` for the switch, so a tap on the text or the space beside it toggles, the
+   switch's hit area grows to 44px high under `pointer-coarse`, and the row is at least 44px. Catalog form switches
+   (Tạm khoá giao dịch, Phải là số nguyên, Thêm tiếp) all use it. States to open: each of those switches on a touch
+   screen (390 and 768 with touch): tap the text, tap beside the switch, tap just above and below it; measure the
+   row (at least 44px).

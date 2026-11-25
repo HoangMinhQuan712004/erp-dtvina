@@ -24,9 +24,8 @@ import {
 import { RouteDialog } from '#components/route-dialog';
 import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
-import { Label } from '#components/ui/label';
 import { Skeleton } from '#components/ui/skeleton';
-import { Switch } from '#components/ui/switch';
+import { TouchSwitch } from '#components/touch-switch';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import {
@@ -301,25 +300,16 @@ function CreateForm({
     onUndo: () => reset(start),
     errorCount,
     extra: dialog ? (
-      <div
-        data-slot='catalog-create-more'
-        className='flex min-h-6 items-center gap-2 pointer-coarse:min-h-11'
-      >
-        <Switch
-          id='catalog-create-more'
-          checked={more}
-          onCheckedChange={(next) => {
-            setMore(next);
-            rememberMore(next);
-          }}
-        />
-        <Label
-          htmlFor='catalog-create-more'
-          className='cursor-pointer self-stretch font-normal'
-        >
-          {t('catalogs.common.createMore')}
-        </Label>
-      </div>
+      <TouchSwitch
+        id='catalog-create-more'
+        checked={more}
+        onCheckedChange={(next) => {
+          setMore(next);
+          rememberMore(next);
+        }}
+        label={t('catalogs.common.createMore')}
+        className='min-h-6 font-normal'
+      />
     ) : undefined,
   };
 

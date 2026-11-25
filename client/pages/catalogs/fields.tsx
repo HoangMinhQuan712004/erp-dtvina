@@ -25,7 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
-import { Switch } from '#components/ui/switch';
+import { TouchSwitch } from '#components/touch-switch';
 import { Textarea } from '#components/ui/textarea';
 import { usePageSearch } from '#hooks/use-page-search';
 
@@ -128,21 +128,14 @@ export function YesNoField({
   const { t } = useTranslation();
   const on = value === 'true';
   return (
-    <div
-      data-slot='yes-no-field'
-      className='flex min-h-9 items-center gap-2 pointer-coarse:min-h-11'
-    >
-      <Switch
-        id={id}
-        aria-label={label}
-        aria-describedby={describedBy}
-        checked={on}
-        onCheckedChange={(next) => onChange(next ? 'true' : 'false')}
-      />
-      <span className='text-sm'>
-        {t(on ? 'dataTable.filter.yes' : 'dataTable.filter.no')}
-      </span>
-    </div>
+    <TouchSwitch
+      id={id}
+      ariaLabel={label}
+      describedBy={describedBy}
+      checked={on}
+      onCheckedChange={(next) => onChange(next ? 'true' : 'false')}
+      label={t(on ? 'dataTable.filter.yes' : 'dataTable.filter.no')}
+    />
   );
 }
 

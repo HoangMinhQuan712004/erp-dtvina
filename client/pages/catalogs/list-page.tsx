@@ -61,6 +61,13 @@ import {
 import { ACTIVE, activeConditions, stateOf } from './list-model.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 
+/** The width rules of a column (`ColumnMeta`): what it needs, its floor, and its place in the order columns leave. */
+interface FitMeta {
+  readonly autoHide?: number;
+  readonly fitWidth?: number;
+  readonly minWidth?: number;
+}
+
 /** The records of the catalog a link field points to, looked up as the person types in the filter. */
 function useLinkSources(config: CatalogConfig): {
   readonly sources: ReadonlyMap<string, FilterOptionSource>;
@@ -336,6 +343,7 @@ function CatalogList({
       const column = (
         name: string,
         hidden: boolean,
+        fit: FitMeta = {},
       ): ColumnDef<DocumentRecord> => {
         const label = t(byName.get(name)?.title ?? `documents.columns.${name}`);
         return {
@@ -345,6 +353,7 @@ function CatalogList({
           meta: {
             label,
             defaultHidden: hidden || undefined,
+            ...fit,
             align:
               config.money?.includes(name) || config.days?.includes(name)
                 ? 'end'
@@ -363,7 +372,7 @@ function CatalogList({
           accessorFn: (record) => record.code,
           header: codeLabel,
           enableHiding: false,
-          meta: { label: codeLabel },
+          meta: { label: codeLabel, fitWidth: 110, minWidth: 96 },
           cell: ({ row }) => (
             <span className='flex items-center gap-2 whitespace-nowrap'>
               <RecordLink
@@ -379,15 +388,24 @@ function CatalogList({
             </span>
           ),
         },
-        ...config.columns.map((item) => column(item.field, false)),
+        ...config.columns.map((item, index) =>
+          column(item.field, false, {
+            // The type's own columns after the name: the kept one stays, the others leave last-first.
+            ...(item.field === 'name'
+              ? { fitWidth: 200, minWidth: 120 }
+              : item.keep
+                ? { fitWidth: 130, minWidth: 96 }
+                : { autoHide: index, fitWidth: 140 }),
+          }),
+        ),
         {
-          ...column('active', false),
+          ...column('active', false, { fitWidth: 120, minWidth: 112 }),
           meta: { label: t('catalogs.common.status') },
           header: t('catalogs.common.status'),
           cell: ({ row }) => <StateChip record={row.original} />,
         },
         {
-          ...column('ownerId', false),
+          ...column('ownerId', false, { fitWidth: 170, minWidth: 120 }),
           cell: ({ row }) => {
             const owner = textOf(row.original.ownerId);
             const name = owner ? users?.[owner] : undefined;
@@ -426,7 +444,8 @@ function CatalogList({
           id: 'updatedAt',
           accessorFn: (record) => record.updatedAt,
           header: updatedLabel,
-          meta: { label: updatedLabel },
+          // Leaves first when the table is narrow: it is the least needed of the shown columns.
+          meta: { label: updatedLabel, autoHide: 1000, fitWidth: 150 },
           cell: ({ row }) => (
             <Updated
               record={row.original}
