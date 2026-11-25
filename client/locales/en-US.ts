@@ -3485,7 +3485,6 @@ const enUS = {
       emailVerified: 'Email verified',
       yes: 'Yes',
       no: 'No',
-      updated: 'Last changed',
       disabledAt: 'Disabled on',
       id: 'Account ID',
       status: 'Account status',

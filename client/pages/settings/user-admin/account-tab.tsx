@@ -138,7 +138,7 @@ export function AccountTab({
   return (
     <>
       <TabBody>
-        <div className='grid gap-6 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]'>
+        <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]'>
           {canUpdate ? (
             <form
               id={`${id}-form`}
@@ -238,14 +238,6 @@ export function AccountTab({
               </div>
               <div className='flex flex-col gap-1'>
                 <dt className='text-xs text-muted-foreground'>
-                  {t('userAdmin.columns.created')}
-                </dt>
-                <dd className='tabular-nums'>
-                  {formatDate(user.createdAt, i18n.language, true)}
-                </dd>
-              </div>
-              <div className='flex flex-col gap-1'>
-                <dt className='text-xs text-muted-foreground'>
                   {t('userAdmin.columns.lastSignIn')}
                 </dt>
                 <dd>
@@ -254,14 +246,6 @@ export function AccountTab({
                   ) : (
                     <LastActive iso={lastSignInAt} />
                   )}
-                </dd>
-              </div>
-              <div className='flex flex-col gap-1'>
-                <dt className='text-xs text-muted-foreground'>
-                  {t('userAdmin.account.updated')}
-                </dt>
-                <dd className='tabular-nums'>
-                  {formatDate(user.updatedAt, i18n.language, true)}
                 </dd>
               </div>
               {user.disabledAt ? (

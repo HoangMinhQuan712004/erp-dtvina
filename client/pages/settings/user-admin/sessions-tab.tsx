@@ -81,7 +81,7 @@ export function SessionsTab({
   };
   const refusal = refusalKey(error);
   return (
-    <div className='flex max-w-3xl flex-col gap-4'>
+    <div className='flex flex-col gap-4'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <p className='text-sm text-muted-foreground'>
           {t('userAdmin.sessions.count', { count: sessions.length })}

@@ -157,7 +157,7 @@ export function ApprovalDecisionBar({
             placeholder={t('approval.decide.commentPlaceholder')}
             maxLength={2000}
             rows={2}
-            className='min-h-11 resize-y'
+            className='min-h-11'
             disabled={busy}
           />
         </>

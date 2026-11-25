@@ -510,6 +510,10 @@ it('shows a reader the account as values, with no inputs, and an editor the inpu
   expect(
     within(profile).queryByRole('button', { name: 'Save' }),
   ).not.toBeInTheDocument();
+  // Who made and changed the account is the Nhật ký tab's job: no created or last changed line (owner, 2026-11-25).
+  expect(within(profile).getByText('Email verified')).toBeInTheDocument();
+  expect(within(profile).queryByText('Created')).not.toBeInTheDocument();
+  expect(within(profile).queryByText('Last changed')).not.toBeInTheDocument();
 });
 
 it('shows the save bar only while the account differs, cancels it, and saves with Ctrl+S', async () => {

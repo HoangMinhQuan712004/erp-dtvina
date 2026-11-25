@@ -108,7 +108,7 @@ export function UnitsTab({
   const message = orgErrorKey(editor.error);
 
   return (
-    <div className='flex max-w-3xl flex-col gap-4'>
+    <div className='flex flex-col gap-4'>
       {lines.length ? (
         <ul
           aria-label={t('userAdmin.units.listLabel')}

@@ -530,7 +530,10 @@ it instead of solving it again.
   base layer); a comment composer is one framed `InputGroup` with the hint and Gửi inside its bottom edge, and a
   disabled button inside must not grey the box. **Comments are the side column's last block** on a wide record page (narrow: under the
   fields), and never shown under the Nhật ký tab (owner, 2026-11-25). **An expanded drawer's form fills the width beside the side column**:
-  no `max-w-*` on the form, or the expanded drawer shows an empty band.
+  no `max-w-*` on the form, or the expanded drawer shows an empty band. These four rules hold on every screen of the
+  application, not only the shared record page (owner, 2026-11-25): no "Ngày tạo", "Sửa lần cuối" fact on a detail
+  screen that has a Nhật ký tab (a list's column stays), and no tab, panel or form of an expandable drawer is capped
+  with `max-w-*`.
 - `CatalogPicker` (`#components/catalog-picker`) picks one record of a catalog: server search through
   `documents/<type>/options/<field>`, a bottom sheet below 640px, `ids=` to name a value the page does not know,
   `unavailable` for choices another line already took.

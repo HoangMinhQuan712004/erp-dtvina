@@ -3336,7 +3336,6 @@ const zhCN: AppResource = {
       emailVerified: '邮箱已验证',
       yes: '是',
       no: '否',
-      updated: '最后修改',
       disabledAt: '停用于',
       id: '账号 ID',
       status: '账号状态',

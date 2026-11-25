@@ -3468,7 +3468,6 @@ const viVN: AppResource = {
       emailVerified: 'Email đã xác minh',
       yes: 'Có',
       no: 'Chưa',
-      updated: 'Sửa lần cuối',
       disabledAt: 'Tắt từ',
       id: 'Mã tài khoản',
       status: 'Trạng thái tài khoản',
