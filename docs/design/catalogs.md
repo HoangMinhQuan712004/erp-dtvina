@@ -249,7 +249,7 @@ hình cột của loại đó. Không bọc trong thẻ; bảng đứng thẳng 
 - **Dòng:** 40px (44px khi chạm), cột đầu là Mã (`RecordLink`, đậm như tên bản ghi), bấm dòng mở ngăn `:id`, Ctrl/Cmd hoặc
   chuột giữa mở tab mới (`DocumentListPage` đã làm). Cột cuối là `RowActions` ⋮ (mục "Ngừng dùng, dùng lại, xoá").
 - **Chip có màu cho danh mục liên kết hay lọc theo:** Nhóm hàng (trên Mặt hàng) và Nhóm khách hàng (trên Khách hàng) là
-  `ToneChip` tông `toneOf(<id của nhóm>)`, chữ là tên nhóm, tooltip "mã tên". Các ô liên kết khác là chữ thường "tên" với
+  `ToneChip` tông `toneOf(<id của nhóm>)`, chữ là tên nhóm, tooltip là tên. Các ô liên kết khác là chữ thường "tên" với
   tooltip "mã tên". Đây là chỗ thêm màu cho danh sách mà không thêm cột (mẫu Dribbble), đúng lớp "Nhận diện" của
   visual-language.md.
 - **Cột "Cập nhật"** ở cuối mọi danh mục: avatar 24px (`PersonAvatar`, decorative) của người sửa cuối và thời gian tương
@@ -354,7 +354,7 @@ hơn hoặc có bảng con thì ngăn phải. `CatalogCreate` (`client/pages/cat
 `CatalogPicker` (`client/components/catalog-picker.tsx`), dựng trên primitive `combobox` của shadcn như `OrgUnitPicker`;
 dùng cho mọi ô `type: 'catalog'` trong form, trong dòng giá và trong bộ lọc.
 
-- **Ô đóng:** hiện "mã tên": mã `font-medium tabular-nums`, tên chữ thường, cắt "…" ở cuối với `title` đủ. Chưa chọn:
+- **Ô đóng:** chỉ hiện tên (chủ dự án, 2026-11-25: không ghép mã trước tên, kể cả trong danh sách chọn), cắt "…" ở cuối với `title` đủ. Chưa chọn:
   placeholder "Chọn nhóm hàng". Ô không bắt buộc có × để bỏ chọn; ô bắt buộc không có.
 - **Mở:** popover rộng ít nhất bằng ô và tối thiểu 320px (`w-[min(22rem,calc(100vw-2rem))]`, quy tắc 1 của components.md),
   ô tìm ở đầu "Gõ mã hoặc tên", focus vào đó. Chưa gõ: 20 bản ghi đang dùng đầu tiên theo mã. Gõ: tìm ở server sau 200ms
@@ -573,7 +573,7 @@ Nửa Mặt hàng của gói 2.
   đã chọn giữ qua các lần tìm; thêm vào theo thứ tự mã. Dòng trống đang có trong bảng bị bỏ khi thêm.
 - **Tìm trong dòng giá** không giấu dòng đang điền dở hay đang có lỗi.
 - **Bảng hẹp** có chữ mờ "Giá" trong ô giá, vì ở đó không có hàng tiêu đề.
-- **Lọc theo Mặt hàng:** điều kiện đến từ địa chỉ (link của Mặt hàng) được hỏi tên theo `ids=` để chip đọc "mã tên".
+- **Lọc theo Mặt hàng:** điều kiện đến từ địa chỉ (link của Mặt hàng) được hỏi tên theo `ids=` để chip đọc tên.
 - **Tóm tắt gập** in được giá trị là link: `RecordSummaryItem` có thêm `text`.
 - **Server chưa chặn độ lớn của giá:** trên dữ liệu dev, giá 3 số lẻ hay 17 chữ số vẫn lưu, dù cột khai (18,2).
 

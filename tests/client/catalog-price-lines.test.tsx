@@ -131,7 +131,7 @@ describe('PriceLinesEditor', () => {
     const user = await render([]);
     expect(screen.getByText(copy.emptyTitle)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: copy.add }));
-    await user.click(await screen.findByRole('option', { name: /MH00002/u }));
+    await user.click(await screen.findByRole('option', { name: /^Pen 2$/u }));
     expect(held.map((item) => item.values.item)).toEqual(['i2']);
   });
 
@@ -184,10 +184,10 @@ describe('PriceLinesEditor', () => {
     ]);
     await user.click(screen.getByRole('button', { name: copy.addMany }));
     expect(
-      await screen.findByRole('checkbox', { name: /MH00001/u }),
+      await screen.findByRole('checkbox', { name: /^Pen 1$/u }),
     ).toHaveAttribute('aria-disabled', 'true');
-    await user.click(screen.getByRole('checkbox', { name: /MH00003/u }));
-    await user.click(screen.getByRole('checkbox', { name: /MH00002/u }));
+    await user.click(screen.getByRole('checkbox', { name: /^Pen 3$/u }));
+    await user.click(screen.getByRole('checkbox', { name: /^Pen 2$/u }));
     await user.click(
       screen.getByRole('button', {
         name: new RegExp(copy.submit_other.replace('{{count}}', '2'), 'u'),
@@ -216,7 +216,8 @@ describe('PriceLinesEditor', () => {
 
   it('reads without inputs', async () => {
     await render([row('i1', '3500')], { readOnly: true });
-    expect(lines()[0]!.textContent).toContain('MH00001 Pen 1');
+    expect(lines()[0]!.textContent).toContain('Pen 1');
+    expect(lines()[0]!.textContent).not.toContain('MH00001');
     expect(lines()[0]!.textContent).toContain('3,500');
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();

@@ -296,7 +296,7 @@ export function PriceLinesEditor({
             );
             if (!onChange) {
               const path = item ? links.recordPath('item', item) : undefined;
-              const text = label ? `${label.code} ${label.name}` : item;
+              const text = label ? label.name : item;
               return (
                 <li
                   key={row.key}

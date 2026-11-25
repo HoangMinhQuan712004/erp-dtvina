@@ -189,7 +189,7 @@ export function CatalogFields({
       const known = refs?.[field.catalog]?.[value];
       if (!known) return value;
       const path = links.recordPath(field.catalog, value);
-      const text = `${known.code} ${known.name}`;
+      const text = known.name;
       return (
         <span className='inline-flex min-w-0 flex-wrap items-center gap-2'>
           {path ? (

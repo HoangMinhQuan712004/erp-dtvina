@@ -191,17 +191,14 @@ export function CatalogPicker({
     onChange(next, option);
   };
 
-  const text = current ? `${current.code} ${current.name}` : undefined;
+  const text = current?.name;
   const placeholder = t('catalogs.picker.placeholder', { noun });
   const shown = current ? (
     <span
       className='flex min-w-0 flex-1 items-center gap-2 text-left'
       title={text}
     >
-      <span className='min-w-0 truncate'>
-        <span className='font-medium tabular-nums'>{current.code}</span>{' '}
-        {current.name}
-      </span>
+      <span className='min-w-0 truncate'>{current.name}</span>
       {!current.active ? (
         <StatusBadge tone='neutral' size='sm' className='shrink-0'>
           {t('catalogs.common.inactive')}
@@ -300,7 +297,7 @@ export function CatalogPicker({
           if (!option) return null;
           const reason =
             option.id === value ? undefined : unavailable?.(option.id);
-          const line = `${option.code} ${option.name}`;
+          const line = option.name;
           return (
             <ComboboxItem
               key={item}
@@ -311,9 +308,6 @@ export function CatalogPicker({
             >
               <span className='flex w-full min-w-0 flex-col'>
                 <span className='flex min-w-0 items-baseline gap-2'>
-                  <span className='shrink-0 text-muted-foreground tabular-nums'>
-                    {option.code}
-                  </span>
                   <span className='min-w-0 truncate'>{option.name}</span>
                 </span>
                 {reason ? (
@@ -350,7 +344,7 @@ export function CatalogPicker({
     autoHighlight: true,
     itemToStringLabel: (item: string) => {
       const option = options.get(item) ?? current;
-      return option ? `${option.code} ${option.name}` : item;
+      return option ? option.name : item;
     },
     value,
     disabled,

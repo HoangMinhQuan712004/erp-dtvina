@@ -73,7 +73,7 @@ function useLinkSources(config: CatalogConfig): {
               });
               return data.map((item) => ({
                 value: item.id,
-                label: `${item.code} ${item.name}`,
+                label: item.name,
               }));
             },
           },
@@ -104,7 +104,7 @@ function useLinkSources(config: CatalogConfig): {
               source,
               data.map((item) => ({
                 value: item.id,
-                label: `${item.code ?? ''} ${item.name}`.trim(),
+                label: item.name,
               })),
             );
             setNamed((count) => count + 1);
@@ -293,7 +293,7 @@ function CatalogList({
         if (field.type === 'catalog' && field.catalog) {
           const target = context.refs?.catalogs?.[field.catalog]?.[value];
           if (!target) return null;
-          const full = `${target.code} ${target.name}`;
+          const full = target.name;
           return config.columns.find((column) => column.field === name)
             ?.chip ? (
             <span className='flex max-w-56' title={full}>
@@ -553,7 +553,7 @@ function CatalogList({
             source,
             Object.entries(found).map(([value, item]) => ({
               value,
-              label: `${item.code} ${item.name}`,
+              label: item.name,
             })),
           );
       }

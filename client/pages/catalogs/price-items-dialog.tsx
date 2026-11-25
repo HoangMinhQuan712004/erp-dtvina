@@ -177,7 +177,7 @@ export function PriceItemsDialog({
           <ul className='flex min-w-0 flex-col divide-y'>
             {items.map((option) => {
               const taken = held.has(option.id);
-              const text = `${option.code} ${option.name}`;
+              const text = option.name;
               return (
                 <li key={option.id}>
                   <label
@@ -200,9 +200,6 @@ export function PriceItemsDialog({
                         taken && 'text-muted-foreground',
                       )}
                     >
-                      <span className='shrink-0 text-muted-foreground tabular-nums'>
-                        {option.code}
-                      </span>
                       <span className='min-w-0 break-words'>{option.name}</span>
                     </span>
                     {taken ? (

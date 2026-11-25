@@ -164,7 +164,7 @@ export function DeleteDialog({
       size='sm'
       busy={busy}
       eyebrow={t('catalogs.delete.action', { noun })}
-      title={`${subject.code} ${subject.name}`}
+      title={subject.name}
       options={options}
       // With nothing safe to offer, a refused delete leaves nothing to press.
       disabled={Boolean(inUse) && !canDeactivate}

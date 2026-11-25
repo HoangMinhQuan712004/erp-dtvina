@@ -81,9 +81,11 @@ describe('CatalogPicker', () => {
     await waitFor(() =>
       expect(JSON.stringify(api.mock.calls)).toContain('"bo"'),
     );
-    await user.click(await screen.findByRole('option', { name: /DVT-001/u }));
+    await user.click(await screen.findByRole('option', { name: /^Box$/u }));
     expect(screen.getByTestId('value').textContent).toBe('u1');
-    expect(field().textContent).toContain('DVT-001 Box');
+    expect(field().textContent).toContain('Box');
+    // The code is never put in front of the name (owner, 2026-11-25).
+    expect(field().textContent).not.toContain('DVT-001');
     await user.click(
       screen.getByRole('button', {
         name: copy.clear.replace('{{noun}}', 'unit'),
@@ -118,8 +120,6 @@ describe('CatalogPicker', () => {
     await user.click(
       screen.getByRole('button', { name: enUS.catalogs.common.retry }),
     );
-    expect(
-      await screen.findByRole('option', { name: /DVT-001/u }),
-    ).toBeDefined();
+    expect(await screen.findByRole('option', { name: /^Box$/u })).toBeDefined();
   });
 });
