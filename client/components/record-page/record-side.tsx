@@ -38,6 +38,12 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
+import {
+  hoverReveal,
+  PropertyList,
+  PropertyRow,
+  SideSection,
+} from './side-section.js';
 import { UserPicker } from '../../pages/settings/organization/user-picker.js';
 import type { OrgPerson } from '../../pages/settings/organization/model.js';
 import {
@@ -54,77 +60,6 @@ import {
   type RecordBlock,
   type RecordQuickAction,
 } from './context.js';
-
-/** One block of the side column: a heading and its content, separated from the block above by a full line. */
-function Block({
-  title,
-  action,
-  children,
-  className,
-}: {
-  readonly title: string;
-  readonly action?: ReactNode;
-  readonly children: ReactNode;
-  readonly className?: string;
-}): ReactElement {
-  return (
-    <section
-      data-slot='record-block'
-      aria-label={title}
-      className={cn(
-        'grid gap-2 border-t px-4 py-3 first:border-t-0',
-        className,
-      )}
-    >
-      <div className='flex min-h-7 items-center justify-between gap-2'>
-        <h2 className='text-sm font-medium text-muted-foreground'>{title}</h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** "Tóm tắt": the name and number, the status, and the few numbers the type declares. */
-function SummaryBlock(): ReactElement {
-  const { t } = useTranslation();
-  const { bundle, title, summary, badges } = useRecordPage();
-  const status = bundle.record.status;
-  return (
-    <section
-      data-slot='record-block'
-      aria-label={t('recordPage.blocks.summary')}
-      className='grid gap-3 px-4 py-3'
-    >
-      <div className='grid gap-1'>
-        <p className='font-heading text-base font-semibold break-words'>
-          {title}
-        </p>
-        <div className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>
-          <span>{t(bundle.type.title)}</span>
-          {isStatus(status) ? (
-            <StatusBadge status={status} size='sm'>
-              {t(`docs.statuses.${status}`)}
-            </StatusBadge>
-          ) : null}
-          {badges}
-        </div>
-      </div>
-      {summary.length ? (
-        <dl className='grid gap-2'>
-          {summary.map((item) => (
-            <div key={item.label} className='grid gap-0.5'>
-              <dt className='text-xs text-muted-foreground'>{item.label}</dt>
-              <dd className='text-sm font-medium tabular-nums break-words'>
-                {item.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-    </section>
-  );
-}
 
 function QuickActionButton({
   action,
@@ -172,13 +107,13 @@ function QuickActionsBlock(): ReactElement {
     },
   };
   return (
-    <Block title={t('recordPage.blocks.quickActions')}>
+    <SideSection aria-label={t('recordPage.blocks.quickActions')}>
       <div className='flex flex-wrap gap-2'>
         {[copyLink, ...quickActions].map((action) => (
           <QuickActionButton key={action.key} action={action} />
         ))}
       </div>
-    </Block>
+    </SideSection>
   );
 }
 
@@ -222,7 +157,7 @@ function ProgressBlock(): ReactElement | null {
   const parts = bundle.process?.progress ?? [];
   if (!parts.length) return null;
   return (
-    <Block title={t('recordPage.blocks.progress')}>
+    <SideSection title={t('recordPage.blocks.progress')}>
       <div className='grid gap-3'>
         {parts.map((part) => (
           <ProgressBar
@@ -234,7 +169,7 @@ function ProgressBlock(): ReactElement | null {
           />
         ))}
       </div>
-    </Block>
+    </SideSection>
   );
 }
 
@@ -244,13 +179,13 @@ function ApprovalBlock(): ReactElement | null {
   const { bundle, refreshKey } = useRecordPage();
   if (!bundle.approval.hasRuns) return null;
   return (
-    <Block title={t('recordPage.blocks.approval')}>
+    <SideSection title={t('recordPage.blocks.approval')}>
       <ApprovalProgress
         type={bundle.type.key}
         recordId={String(bundle.record.id)}
         refreshKey={refreshKey}
       />
-    </Block>
+    </SideSection>
   );
 }
 
@@ -374,7 +309,7 @@ function RelatedBlock(): ReactElement | null {
   const keys = relatedKeys([...ancestors, ...descendants]);
   if (!ancestors.length && !descendants.length && !pending.length) return null;
   return (
-    <Block title={t('recordPage.blocks.related')}>
+    <SideSection title={t('recordPage.blocks.related')}>
       {ancestors.length ? (
         <ul className='grid gap-2' aria-label={t('recordPage.related.sources')}>
           {ancestors.map((item) => (
@@ -409,29 +344,50 @@ function RelatedBlock(): ReactElement | null {
           </ul>
         </div>
       ) : null}
-    </Block>
+    </SideSection>
   );
 }
 
-/** "Người phụ trách" with "Đổi" while the document has not finished and the viewer may change it. */
-function OwnerBlock(): ReactElement | null {
+/** Who is responsible, and whether the viewer may hand the record to someone else now. */
+function useOwnerState(): {
+  readonly ownerId: string | null;
+  readonly name: string | null;
+  readonly canChange: boolean;
+  readonly show: boolean;
+} {
   const { t } = useTranslation();
-  const api = useApiClient();
-  const toaster = useToaster();
-  const { bundle, reload } = useRecordPage();
-  const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState<OrgPerson[]>([]);
-  const [busy, setBusy] = useState(false);
+  const { bundle, blocks } = useRecordPage();
   const ownerId =
     typeof bundle.record.ownerId === 'string' ? bundle.record.ownerId : null;
   const status = bundle.record.status;
   const canChange =
     bundle.permissions.changeOwner &&
     !(isStatus(status) && FINISHED_STATUSES.includes(status));
-  if (!ownerId && !canChange) return null;
-  const name = ownerId
-    ? (bundle.refs?.users?.[ownerId] ?? t('recordPage.someone'))
-    : null;
+  const declared = !blocks || blocks.includes('owner');
+  return {
+    ownerId,
+    name: ownerId
+      ? (bundle.refs?.users?.[ownerId] ?? t('recordPage.someone'))
+      : null,
+    canChange,
+    show: declared && (ownerId !== null || canChange),
+  };
+}
+
+/**
+ * The "Người phụ trách" row of the properties: the person, and while the viewer may change it the whole value is a
+ * button opening "Đổi người phụ trách" (record-side.md, "Thuộc tính").
+ */
+function OwnerRow(): ReactElement | null {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const { bundle, reload } = useRecordPage();
+  const { ownerId, name, canChange, show } = useOwnerState();
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<OrgPerson[]>([]);
+  const [busy, setBusy] = useState(false);
+  if (!show) return null;
   const type = bundle.type.key;
   const id = String(bundle.record.id);
   async function save(): Promise<void> {
@@ -456,39 +412,47 @@ function OwnerBlock(): ReactElement | null {
       setBusy(false);
     }
   }
+  const person = ownerId ? (
+    <>
+      <PersonAvatar
+        id={ownerId}
+        name={name ?? undefined}
+        size={24}
+        decorative
+      />
+      <span className='min-w-0 break-words'>{name}</span>
+    </>
+  ) : (
+    <span className='text-muted-foreground'>{t('recordPage.owner.none')}</span>
+  );
   return (
-    <Block
-      title={t('recordPage.blocks.owner')}
-      action={
-        canChange ? (
-          <Button
-            variant='ghost'
-            size='sm'
-            onClick={() => {
-              setPicked([]);
-              setOpen(true);
-            }}
-          >
-            <UserRoundPen aria-hidden />
-            {t('recordPage.owner.change')}
-          </Button>
-        ) : null
-      }
-    >
-      {ownerId ? (
-        <div className='flex min-w-0 items-center gap-2 text-sm'>
-          <PersonAvatar
-            id={ownerId}
-            name={name ?? undefined}
-            size={24}
-            decorative
+    <PropertyRow label={t('recordPage.blocks.owner')}>
+      {canChange ? (
+        <button
+          type='button'
+          data-slot='record-owner-change'
+          aria-label={
+            name
+              ? t('recordPage.owner.changeNamed', { name })
+              : t('recordPage.owner.title')
+          }
+          className='group/item -mx-2 flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-(--radius-control) px-2 text-left outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+          onClick={() => {
+            setPicked([]);
+            setOpen(true);
+          }}
+        >
+          {person}
+          <UserRoundPen
+            aria-hidden
+            className={cn(
+              'ms-auto size-3.5 shrink-0 text-muted-foreground',
+              hoverReveal,
+            )}
           />
-          <span className='min-w-0 break-words'>{name}</span>
-        </div>
+        </button>
       ) : (
-        <p className='text-sm text-muted-foreground'>
-          {t('recordPage.owner.none')}
-        </p>
+        <span className='flex min-w-0 items-center gap-2'>{person}</span>
       )}
       <FormDialog
         open={open}
@@ -507,7 +471,7 @@ function OwnerBlock(): ReactElement | null {
             primary={{
               label: t('recordPage.owner.save'),
               busy,
-              disabled: !picked.length,
+              disabled: !picked.length || picked[0]?.id === ownerId,
               onClick: () => void save(),
             }}
           />
@@ -518,28 +482,52 @@ function OwnerBlock(): ReactElement | null {
             label={t('recordPage.owner.picker')}
             value={picked}
             onChange={(people) => setPicked(people.slice(-1))}
-            exclude={ownerId ? [ownerId] : []}
             source={`${recordPath(type, id)}/ownerOptions`}
             hiddenNote={t('recordPage.owner.pickerHidden')}
           />
         </FormSection>
       </FormDialog>
-    </Block>
+    </PropertyRow>
   );
 }
 
-/** "Tệp đính kèm": the shared attachment component; adding and removing follow the edit rule. */
-function AttachmentsBlock(): ReactElement {
+/**
+ * "Thuộc tính": the numbers the type declares and the owner, as "label  value" rows with no heading. The record's name,
+ * type and status are not repeated: the sticky header shows them (components.md, rule 4).
+ */
+function PropertiesSection(): ReactElement | null {
   const { t } = useTranslation();
+  const { summary } = useRecordPage();
+  const owner = useOwnerState();
+  if (!summary.length && !owner.show) return null;
+  return (
+    <SideSection aria-label={t('recordPage.blocks.properties')}>
+      <PropertyList>
+        {summary.map((item) => (
+          <PropertyRow key={item.label} label={item.label}>
+            {item.value}
+          </PropertyRow>
+        ))}
+        <OwnerRow />
+      </PropertyList>
+    </SideSection>
+  );
+}
+
+/** "Tệp đính kèm": the shared attachment component owns the whole block; adding and removing follow the edit rule. */
+export function AttachmentsBlock({
+  placement = 'side',
+}: {
+  readonly placement?: 'side' | 'main';
+}): ReactElement {
   const { bundle, editable } = useRecordPage();
   return (
-    <Block title={t('recordPage.blocks.attachments')}>
-      <RecordAttachments
-        type={bundle.type.key}
-        recordId={String(bundle.record.id)}
-        canEdit={editable}
-      />
-    </Block>
+    <RecordAttachments
+      placement={placement}
+      type={bundle.type.key}
+      recordId={String(bundle.record.id)}
+      canEdit={editable}
+    />
   );
 }
 
@@ -548,23 +536,33 @@ const BLOCKS: readonly (readonly [RecordBlock, () => ReactElement | null])[] = [
   ['progress', ProgressBlock],
   ['approval', ApprovalBlock],
   ['related', RelatedBlock],
-  ['owner', OwnerBlock],
-  ['attachments', AttachmentsBlock],
 ];
 
-/** The blocks after "Tóm tắt", in the order of record-page.md; a type may keep only some (`blocks`). */
-function OtherBlocks(): ReactElement {
+/** The blocks after "Thuộc tính", in the order of record-page.md; a type may keep only some (`blocks`). */
+function OtherBlocks({
+  withAttachments,
+}: {
+  readonly withAttachments: boolean;
+}): ReactElement {
   const { blocks } = useRecordPage();
   return (
     <>
       {BLOCKS.map(([name, Component]) =>
         !blocks || blocks.includes(name) ? <Component key={name} /> : null,
       )}
+      {withAttachments && (!blocks || blocks.includes('attachments')) ? (
+        <AttachmentsBlock />
+      ) : null}
     </>
   );
 }
 
-/** The 280px side column of a wide page: sticky under the header, scrolling on its own when taller than the screen. */
+/**
+ * The side column of a wide page (320px, 288px under 60rem of page width: record-page.tsx sets the width): sticky under
+ * the header. With comments it is exactly as tall as the screen below the header; everything above the comments stays
+ * put (at most 55% of the height, scrolling only past that) and only the comment list scrolls (components.md, rule 10).
+ * Without comments, or on a low screen, the column scrolls as one.
+ */
 export function RecordSideColumn({
   className,
   children,
@@ -579,13 +577,23 @@ export function RecordSideColumn({
       data-slot='record-side'
       aria-label={t('recordPage.side')}
       className={cn(
-        'sticky top-(--record-sticky-height,0px) max-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px))] self-start overflow-y-auto overscroll-contain border-l',
+        'sticky top-(--record-sticky-height,0px) flex flex-col self-start overscroll-contain border-l',
+        children
+          ? 'h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px))] [@media(max-height:35rem)]:overflow-y-auto'
+          : 'max-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px))] overflow-y-auto',
         className,
       )}
     >
-      <SummaryBlock />
-      <div className='border-t'>
-        <OtherBlocks />
+      <div
+        data-slot='record-side-top'
+        className={cn(
+          'shrink-0',
+          children &&
+            'max-h-[55%] overflow-y-auto overscroll-contain [@media(max-height:35rem)]:max-h-none [@media(max-height:35rem)]:overflow-visible',
+        )}
+      >
+        <PropertiesSection />
+        <OtherBlocks withAttachments />
       </div>
       {children}
     </aside>
@@ -594,7 +602,8 @@ export function RecordSideColumn({
 
 /**
  * Below 48rem of page width the side column folds into one block under the header (record-page.md, "Màn hình hẹp"):
- * closed, it shows the summary's numbers; opened, every block in the column's order.
+ * closed, it shows the first numbers and the owner; opened, the properties, quick actions, progress, approval and
+ * related documents. The files and comments are blocks of the main column, not of the fold.
  */
 export function RecordSummaryFold({
   className,
@@ -603,7 +612,20 @@ export function RecordSummaryFold({
 }): ReactElement {
   const { t } = useTranslation();
   const { summary } = useRecordPage();
+  const owner = useOwnerState();
   const [open, setOpen] = useState(false);
+  const parts = [
+    ...summary
+      .slice(0, 2)
+      .map(
+        (item) =>
+          `${item.label}: ${item.text ?? (typeof item.value === 'string' || typeof item.value === 'number' ? item.value : '')}`,
+      ),
+    // The owner is always named, even when the type declares no numbers (a simple catalog's drawer).
+    ...(owner.show && owner.name
+      ? [`${t('recordPage.blocks.owner')}: ${owner.name}`]
+      : []),
+  ];
   return (
     <Collapsible
       open={open}
@@ -614,15 +636,9 @@ export function RecordSummaryFold({
       <CollapsibleTrigger className='flex w-full min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&[data-panel-open]>svg]:rotate-180'>
         <span className='min-w-0 flex-1'>
           {t('recordPage.blocks.summary')}
-          {!open && summary.length ? (
+          {!open && parts.length ? (
             <span className='mt-0.5 block text-xs font-normal text-muted-foreground'>
-              {summary
-                .slice(0, 2)
-                .map(
-                  (item) =>
-                    `${item.label}: ${item.text ?? (typeof item.value === 'string' || typeof item.value === 'number' ? item.value : '')}`,
-                )
-                .join('; ')}
+              {parts.join('; ')}
             </span>
           ) : null}
         </span>
@@ -632,10 +648,8 @@ export function RecordSummaryFold({
         />
       </CollapsibleTrigger>
       <CollapsibleContent className='border-t'>
-        <SummaryBlock />
-        <div className='border-t'>
-          <OtherBlocks />
-        </div>
+        <PropertiesSection />
+        <OtherBlocks withAttachments={false} />
       </CollapsibleContent>
     </Collapsible>
   );

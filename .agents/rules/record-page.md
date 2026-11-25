@@ -5,9 +5,13 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
 
 ## Client
 
-- The side column's redesign (owner review 2026-11-25, proposal awaiting approval) is
-  [docs/design/record-side.md](../../docs/design/record-side.md); its rules of what to avoid are in
-  [components.md](components.md#owners-review-of-2026-11-25-the-record-side-column).
+- The side column was rebuilt on 2026-11-25 to [docs/design/record-side.md](../../docs/design/record-side.md); its
+  rules are in [components.md](components.md#owners-review-of-2026-11-25-the-record-side-column). Every block is a
+  `SideSection` (`record-page/side-section.tsx`: one heading style, `placement='side' | 'main'`, `SideSectionAction`,
+  `PropertyList`/`PropertyRow`, `hoverReveal`); never draw a block's own heading under it. `RecordAttachments` and
+  `RecordComments` take `placement` and own their whole block. The first block, "Thuộc tính", is the type's `summary`
+  rows plus the owner row (`OwnerRow`, the whole value is the "Đổi" button); it shows no name, type or status, and the
+  owner is shown for every type that declares `owner` in `blocks`, a simple catalog included.
 - A record opened from its list is a drawer over the list, not a page of its own (docs/design/drawer.md, "Chứng từ và
   danh mục", 2026-11-22): declare the list route with `DocumentListPage` and its `recordHref`, and as its child, at that
   address, a drawer route (`presentation: { kind: 'drawer' }`) whose component renders `DocumentRecordDrawer` from
@@ -51,9 +55,13 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
 - Data: one `GET /api/documents/:type/records/:id/page` for the record and the side column's light blocks; comments
   and activity read on their own, twenty at a time (`usePagedFeed`). Do not add per-block requests for what the bundle
   can carry; extend the bundle on the server instead.
-- Layout follows the page's own width, not the viewport: from 768px of page width the 280px side column stands beside
-  the content (sticky under the header block, scrolling on its own); below that it folds into "Tóm tắt" under the
-  header. `usePageFrame` measures the sticky block and the shell's scroller into `--record-sticky-height` and
+- Layout follows the page's own width, not the viewport: from 768px of page width the side column stands beside
+  the content, 288px wide up to 60rem of page and 320px from there (sticky under the header block); below that it
+  folds into "Tóm tắt" under the header, and Tệp đính kèm and Bình luận become blocks of the main column
+  (`placement='main'`), files first, neither under Nhật ký. With comments the column is exactly the height of the
+  screen below the header: the top part (`record-side-top`, at most 55%) stays put and only `record-comments-list`
+  scrolls; without comments, or on a screen under 35rem high, the column scrolls as one. The comment box is one line
+  until focused or holding text; the mention list is a portal (`MentionPopup`) anchored to the box. `usePageFrame` measures the sticky block and the shell's scroller into `--record-sticky-height` and
   `--record-viewport-height`.
 - An approver's pending task (`approval.taskId` in the bundle) replaces the main button with the approval session's
   `ApprovalDecisionBar` (`variant='compact'` in the header; the `sticky` block at the bottom on a phone). Otherwise a

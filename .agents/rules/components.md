@@ -518,8 +518,8 @@ it instead of solving it again.
 
 The owner rejected the record page's side column ("cái bên phải thiết kế xấu quá, tạo cảm giác ui/ux rất khó chịu").
 Screenshots, references and the static mock are in `storage/ui-workflow/record-side-redesign/`; the redesign is
-[docs/design/record-side.md](../../docs/design/record-side.md) (proposal, awaiting the owner). Until it is built these
-rules describe what must be avoided; they apply to every side column, side panel and feed, not only `RecordPage`.
+[docs/design/record-side.md](../../docs/design/record-side.md) (built the same day). These rules apply to every side
+column, side panel and feed, not only `RecordPage`; a new side block uses `SideSection` rather than its own markup.
 
 1. **A block has exactly one heading.** A component placed inside a block never draws its own heading under the
    block's (Tệp đính kèm showed twice: the block's muted title, then `RecordAttachments`' own bold title and "+").

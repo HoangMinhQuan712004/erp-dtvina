@@ -514,8 +514,37 @@ export class RecordCommentService {
     recordId: string,
     search: string,
   ): Promise<PersonSuggestions> {
-    await this.deps.documents().get(caller, type, recordId);
-    return this.scan(search, (id) => this.mayOwn(id, type, recordId));
+    const record = await this.deps.documents().get(caller, type, recordId);
+    const found = await this.scan(search, (id) =>
+      this.mayOwn(id, type, recordId),
+    );
+    // Before anything is typed the directory's first names are arbitrary: lead with the two people the box is most
+    // likely for, the current owner and the viewer, when each may own it (a name typed afterwards is a plain search).
+    if (search.trim()) return found;
+    const likely = [
+      ...new Set(
+        [
+          typeof record.ownerId === 'string' ? record.ownerId : null,
+          caller.userId,
+        ].filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    const enabled = await this.people(likely);
+    const names = await this.names(likely);
+    const lead: { id: string; name: string }[] = [];
+    for (const id of likely) {
+      const name = names.get(id);
+      if (enabled.has(id) && name && (await this.mayOwn(id, type, recordId)))
+        lead.push({ id, name });
+    }
+    const first = new Set(lead.map((person) => person.id));
+    return {
+      people: [
+        ...lead,
+        ...found.people.filter((person) => !first.has(person.id)),
+      ].slice(0, MENTION_SUGGESTIONS),
+      hiddenMatches: found.hiddenMatches,
+    };
   }
 
   /** Matches of the typed name, checked in batches until enough pass; `hiddenMatches` when some did not. */

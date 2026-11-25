@@ -89,12 +89,11 @@ mới.
 
 ### Cột phải (ghim, đứng yên khi form cuộn)
 
-Đề xuất làm lại cột này (2026-11-25, chờ duyệt): [record-side.md](record-side.md).
+Cột này đã được dựng lại ngày 2026-11-25 theo [record-side.md](record-side.md); phần dưới đây là nội dung, bố cục chi tiết nằm ở đó.
 
-Cột này chứa những thông tin hay xem và những thao tác hay dùng, để lúc nào cũng thấy mà không phải cuộn. Cột rộng 280px.
-Nếu nội dung dài hơn màn hình thì cột tự cuộn riêng.
+Cột này chứa những thông tin hay xem và những thao tác hay dùng, để lúc nào cũng thấy mà không phải cuộn. Cột rộng 320px (288px khi trang rộng 768 tới dưới 960px). Khi có bình luận, phần trên đứng yên và chỉ danh sách bình luận cuộn; không có bình luận thì cột tự cuộn riêng nếu dài hơn màn hình.
 
-1. **Tóm tắt:** tên và mã bản ghi, nhãn trạng thái. Sau đó là vài con số hay xem, do mỗi loại bản ghi tự khai báo. Ví dụ
+1. **Thuộc tính** (trước đây là "Tóm tắt"; chủ dự án bỏ tên, loại, nhãn trạng thái khỏi cột vì header dính đã hiện, 2026-11-25): vài con số hay xem, do mỗi loại bản ghi tự khai báo, theo dòng "nhãn giá trị", kèm dòng Người phụ trách (mục 6). Ví dụ
    một chứng từ: một trường số tiền, một trường ngày hạn. Một danh mục: vài con số cộng dồn từ các chứng từ liên quan tới nó. ERPNext không có phần này. Mình thêm vì
    chính những con số này người dùng hay phải cuộn đi tìm.
 2. **Thao tác nhanh:** hàng icon có tooltip (Sao chép liên kết…; In và Tải PDF khi có), tuỳ loại bản ghi. Chỉ hiện thao tác
@@ -131,8 +130,8 @@ Không làm "Thẻ" và "Chia sẻ": ai được xem bản ghi nào đã do phâ
 
 ### Màn hình hẹp
 
-- Khi khung chứa hẹp (ngăn hẹp, hoặc màn hình dưới `md`; tính theo bề rộng của ngăn, không theo màn hình), cột phải chuyển thành khối tóm tắt gập được, nằm ngay dưới header. Thao tác nhanh, Tiến độ, Tiến trình
-  duyệt, Chứng từ liên quan và người phụ trách nằm trong khối đó, theo đúng thứ tự của cột phải.
+- Khi khung chứa hẹp (ngăn hẹp, hoặc màn hình dưới `md`; tính theo bề rộng của ngăn, không theo màn hình), cột phải chuyển thành khối tóm tắt gập được, nằm ngay dưới header. Thuộc tính (có người phụ trách), Thao tác nhanh, Tiến độ, Tiến trình
+  duyệt và Chứng từ liên quan nằm trong khối đó, theo đúng thứ tự của cột phải; dòng khi đóng luôn nêu người phụ trách. Tệp đính kèm và Bình luận ra khỏi khối gập, đứng ở cuối cột chính (tệp trước, bình luận sau; không hiện dưới tab Nhật ký).
 - Hàng tab cuộn ngang được, vẫn dính dưới header.
 
 ## Cần làm thêm ở server để có khuôn này

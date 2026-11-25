@@ -15,7 +15,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState, type ReactElement } from 'react';
+import { useState, type ComponentProps, type ReactElement } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -242,9 +242,13 @@ function Probe(): ReactElement {
 function OrdersPage({
   save,
   notesTab = false,
+  blocks,
+  comments,
 }: {
   readonly save?: () => Promise<void>;
   readonly notesTab?: boolean;
+  readonly blocks?: ComponentProps<typeof RecordPage>['blocks'];
+  readonly comments?: boolean;
 }): ReactElement {
   const [note, setNote] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -261,6 +265,8 @@ function OrdersPage({
       }}
       onDiscard={() => setDirty(false)}
       summary={() => [{ label: 'Amount', value: '12,500' }]}
+      blocks={blocks}
+      comments={comments}
       tabs={[
         {
           value: 'details',
@@ -299,6 +305,10 @@ async function renderPage(
   route = '/orders/r1',
   save?: () => Promise<void>,
   notesTab = false,
+  pageProps: Pick<
+    ComponentProps<typeof OrdersPage>,
+    'blocks' | 'comments'
+  > = {},
 ) {
   const view = await renderWithApp(
     <RouteLeaveBoundary hidden={false}>
@@ -307,7 +317,9 @@ async function renderPage(
       <Routes>
         <Route
           path='/orders/:id'
-          element={<OrdersPage save={save} notesTab={notesTab} />}
+          element={
+            <OrdersPage save={save} notesTab={notesTab} {...pageProps} />
+          }
         />
         <Route path='/elsewhere' element={<p>Another page</p>} />
       </Routes>
@@ -682,7 +694,7 @@ describe('RecordPage', () => {
     await renderPage();
     await userEvent.click(screen.getByRole('button', { name: /Summary/ }));
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Change' }),
+      await screen.findByRole('button', { name: /Change owner/ }),
     );
     await userEvent.click(
       await screen.findByRole('combobox', { name: 'New owner' }),
@@ -764,6 +776,246 @@ describe('RecordPage', () => {
       'href',
       '/orders',
     );
+  });
+});
+
+/** A page 1000px wide: the side column shows beside the fields. jsdom has no layout, so the observer is the test's. */
+function widePage(width = 1000): void {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly callback: () => void) {}
+      observe(): void {
+        this.callback();
+      }
+      unobserve(): void {}
+      disconnect(): void {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+}
+
+describe('RecordPage side column (record-side.md)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is one column: properties without the head repeated, files, then comments that alone scroll', async () => {
+    widePage();
+    await renderPage();
+    const side = await screen.findByRole('complementary', {
+      name: 'Record details',
+    });
+    const top = side.querySelector('[data-slot="record-side-top"]')!;
+    // Label and value on one row; no name, type or status badge (the sticky header shows those).
+    expect(within(top as HTMLElement).getByText('Amount')).toBeInTheDocument();
+    expect(within(top as HTMLElement).getByText('12,500')).toBeInTheDocument();
+    expect(within(top as HTMLElement).queryByText('SO-001')).toBeNull();
+    expect(within(top as HTMLElement).queryByText('Draft')).toBeNull();
+    expect(
+      within(top as HTMLElement).getByRole('button', {
+        name: 'Change owner, currently Lan Tran',
+      }),
+    ).toBeInTheDocument();
+    // The files sit in the top part, with one heading; the comments are outside it and scroll in their own list.
+    expect(
+      top.querySelector('[data-slot="record-attachments"]'),
+    ).not.toBeNull();
+    const comments = side.querySelector('[data-slot="record-comments"]')!;
+    expect(top.contains(comments)).toBe(false);
+    const list = comments.querySelector('[data-slot="record-comments-list"]')!;
+    expect(list).toHaveClass('overflow-y-auto');
+    expect(
+      await within(list as HTMLElement).findByText('Please check'),
+    ).toBeInTheDocument();
+    expect(side).not.toHaveClass('overflow-y-auto');
+  });
+
+  it('is 320px wide from 60rem of page, 288px below', async () => {
+    widePage();
+    await renderPage();
+    const grid = (
+      await screen.findByRole('complementary', { name: 'Record details' })
+    ).parentElement!;
+    expect(grid.className).toContain('grid-cols-[minmax(0,1fr)_18rem]');
+    expect(grid.className).toContain(
+      '@min-[60rem]/record:grid-cols-[minmax(0,1fr)_20rem]',
+    );
+  });
+
+  it('opens the owner change from the owner row', async () => {
+    widePage();
+    await renderPage();
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Change owner, currently Lan Tran',
+      }),
+    );
+    expect(
+      await screen.findByRole('combobox', { name: 'New owner' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change owner' })).toBeDisabled();
+  });
+
+  it('shows a reader the owner without the change button', async () => {
+    widePage();
+    bundle = bundleOf({
+      permissions: { ...bundleOf().permissions, changeOwner: false },
+    });
+    await renderPage();
+    const side = await screen.findByRole('complementary', {
+      name: 'Record details',
+    });
+    expect(within(side).getByText('Lan Tran')).toBeInTheDocument();
+    expect(
+      within(side).queryByRole('button', { name: /Change owner/ }),
+    ).toBeNull();
+  });
+
+  it('keeps the owner in view for a type that declares only the owner block (a simple catalog)', async () => {
+    widePage();
+    await renderPage('/orders/r1', undefined, false, {
+      blocks: ['owner'],
+      comments: false,
+    });
+    const side = await screen.findByRole('complementary', {
+      name: 'Record details',
+    });
+    expect(
+      within(side).getByRole('button', {
+        name: /Change owner, currently Lan Tran/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(side).queryByRole('button', { name: 'Copy link' }),
+    ).toBeNull();
+    expect(side.querySelector('[data-slot="record-comments"]')).toBeNull();
+    // Without comments the column scrolls as one, as before.
+    expect(side).toHaveClass('overflow-y-auto');
+  });
+
+  it('names the owner on the closed fold of a narrow page, and puts the files above the comments', async () => {
+    await renderPage('/orders/r1', undefined, false, { blocks: ['owner'] });
+    const fold = screen.getByRole('button', { name: /Summary/ });
+    expect(fold).toHaveTextContent('Owner: Lan Tran');
+    expect(fold).toHaveTextContent('Amount: 12,500');
+    await userEvent.click(fold);
+    expect(
+      screen.getByRole('button', { name: /Change owner, currently Lan Tran/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('puts Attachments above Comments in the main column of a narrow page, and neither under Log', async () => {
+    await renderPage();
+    const files = await screen.findByRole('heading', { name: 'Attachments' });
+    const comments = screen.getByRole('heading', { name: /^Comments/ });
+    expect(
+      files.compareDocumentPosition(comments) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(files.closest('[data-slot="record-attachments"]')).toHaveAttribute(
+      'data-placement',
+      'main',
+    );
+    await userEvent.click(screen.getByRole('tab', { name: 'Log' }));
+    expect(screen.queryByRole('heading', { name: 'Attachments' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /^Comments/ })).toBeNull();
+  });
+
+  it('keeps the comment box to one line until it is used, then opens it with the hint and Send', async () => {
+    await renderPage();
+    const box = await screen.findByRole('combobox', {
+      name: 'Write a comment',
+    });
+    expect(box).toHaveAttribute('rows', '1');
+    expect(box).toHaveAttribute('placeholder', 'Write a comment…');
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(screen.queryByText('Type @ to mention')).toBeNull();
+    await userEvent.click(box);
+    expect(box).toHaveAttribute('rows', '3');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    expect(screen.getByText('Type @ to mention')).toBeInTheDocument();
+    // The long sentence is for screen readers.
+    expect(box).toHaveAccessibleDescription(/Ctrl\+Enter to send/);
+    // Empty: leaving folds it back; with text it stays open.
+    await userEvent.tab();
+    expect(box).toHaveAttribute('rows', '1');
+    await userEvent.type(box, 'draft');
+    await userEvent.tab();
+    expect(box).toHaveAttribute('rows', '3');
+  });
+
+  it('folds an empty open box back with Escape', async () => {
+    await renderPage();
+    const box = await screen.findByRole('combobox', {
+      name: 'Write a comment',
+    });
+    await userEvent.click(box);
+    await userEvent.keyboard('{Escape}');
+    expect(box).not.toHaveFocus();
+    expect(box).toHaveAttribute('rows', '1');
+  });
+
+  it('gives your own comment a "⋯" that shows on demand, and nobody else’s', async () => {
+    await renderPage();
+    await screen.findByText('Please check');
+    const other = document.getElementById('comment-c1')!;
+    expect(
+      within(other).queryByRole('button', { name: 'Comment actions' }),
+    ).toBeNull();
+    const box = await screen.findByRole('combobox', {
+      name: 'Write a comment',
+    });
+    await userEvent.type(box, 'Thanks');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    const mine = (await screen.findByText('Thanks')).closest('li')!;
+    expect(mine).toHaveClass('group/item');
+    const more = within(mine).getByRole('button', { name: 'Comment actions' });
+    // Hidden at rest, shown by hover, focus, an open menu and touch; never a permanent trash button.
+    const wrapper = more.closest('[data-slot="row-actions"]')!.parentElement!;
+    expect(wrapper.className).toContain('opacity-0');
+    expect(wrapper.className).toContain('group-hover/item:opacity-100');
+    expect(wrapper.className).toContain('group-focus-within/item:opacity-100');
+    expect(wrapper.className).toContain('pointer-coarse:opacity-100');
+    expect(
+      within(mine).queryByRole('button', { name: 'Delete comment' }),
+    ).toBeNull();
+    await userEvent.click(more);
+    expect(
+      await screen.findByRole('menuitem', { name: 'Delete comment' }),
+    ).toBeInTheDocument();
+  });
+
+  it('tints a linked comment across its block and fades it, without a ring or a frame', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      Element.prototype.scrollIntoView = vi.fn();
+      await renderPage('/orders/r1?comment=c1');
+      const item = (await screen.findByText(/Please check/)).closest('li')!;
+      expect(item).toHaveClass('bg-accent', '-mx-4', 'px-4');
+      expect(item.className).not.toMatch(/ring-|rounded/);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2500);
+      });
+      expect(item).toHaveAttribute('data-faded', 'true');
+      expect(item).toHaveClass('bg-transparent');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('floats the mention list in a portal above the page, as wide as an anchor, with no clipping parent', async () => {
+    await renderPage();
+    const box = await screen.findByRole('combobox', {
+      name: 'Write a comment',
+    });
+    await userEvent.type(box, 'Hi @La');
+    const option = await screen.findByRole('option', { name: /Lan Tran/ });
+    const list = option.closest('[data-slot="record-mention-list"]')!;
+    expect(list.getAttribute('role')).toBe('listbox');
+    // Outside the comments block: in a portal on the body, so no scroll container can cut it.
+    expect(
+      document.querySelector('[data-slot="record-comments"]')!.contains(list),
+    ).toBe(false);
+    expect(box).toHaveAttribute('aria-controls', list.id);
   });
 });
 

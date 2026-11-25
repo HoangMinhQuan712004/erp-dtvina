@@ -799,6 +799,18 @@ test('the new-owner picker offers people who would see the record, and naming an
   expect((found.body as { meta?: unknown }).meta).toEqual({
     hiddenMatches: true,
   });
+  // Before anything is typed the current owner and the viewer lead the list, ahead of the directory's first names.
+  const first = await api<{ id: string; name: string }[]>(w.as.hung, options);
+  expect(first.status).toBe(200);
+  expect(
+    (first.body.data ?? []).slice(0, 2).map((person) => person.id),
+  ).toEqual([w.ids.lan, w.ids.hung]);
+  expect(new Set((first.body.data ?? []).map((person) => person.id)).size).toBe(
+    (first.body.data ?? []).length,
+  );
+  expect((first.body.data ?? []).map((person) => person.id)).not.toContain(
+    w.ids.binh,
+  );
   // Straight to the route: refused the same way, and nothing changed.
   for (const hidden of [w.ids.binh, w.ids.tam]) {
     const refused = await api(

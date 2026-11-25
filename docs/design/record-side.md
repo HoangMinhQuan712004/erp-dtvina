@@ -1,7 +1,27 @@
 # Làm lại cột phụ của trang bản ghi — 2026-11-25
 
-Trạng thái: **đề xuất, chờ chủ dự án duyệt**. Chưa sửa code. Khi chủ dự án nói "làm đi", phiên code làm đúng mục
-"Việc cho phiên code" bên dưới, không phải quyết thêm.
+Trạng thái: **đã dựng (2026-11-25), chờ kiểm trên trình duyệt**. Chủ dự án đã duyệt cả ba quyết định (bỏ tên/loại/nhãn
+trạng thái khỏi cột; chỉ danh sách bình luận cuộn; cột 320px, 288px khi trang 768–960px) và hai giả định (tệp ra khỏi khối
+gập ở màn hẹp, đứng trên bình luận; ô viết bình luận nằm trên danh sách, mới nhất ở trên).
+
+Lệch so với bản thiết kế bên dưới, và vì sao:
+
+- Avatar người phụ trách ở dòng Thuộc tính là 24px, không phải 20px: `PersonAvatar` chỉ có các cỡ 24/32/40/48.
+- Dòng tóm tắt của khối gập khi đóng luôn nêu người phụ trách (hai mục đầu của `summary` rồi "Người phụ trách: …"), không
+  chỉ "nếu còn chỗ": danh mục đơn giản (Đơn vị tính) không khai báo con số nào, và chủ dự án thấy người phụ trách bị giấu
+  trong khối gập thu gọn.
+- Khối Thuộc tính tự quyết định hiện hay không theo `blocks` (`owner`) nên danh mục đơn giản (`blocks=['owner']`) vẫn có
+  hàng Người phụ trách ở cột phụ; `owner` không còn nằm trong danh sách `BLOCKS` của các khối phụ.
+- `SideSection` nhận thêm `sectionProps` (để khối Tệp gắn được các sự kiện kéo thả) và `SideSectionAction` nhận `title`
+  (tooltip dài hơn nhãn, ví dụ giới hạn dung lượng).
+- `RecordComments` mặc định `placement='main'`; cột phụ truyền `'side'` tường minh.
+- Nút "Đổi" trong hộp đổi người phụ trách bị tắt khi chọn đúng người đang phụ trách; ô chọn không còn loại người đang phụ
+  trách ra (server đưa họ lên đầu gợi ý khi chưa gõ).
+- Hộp "Đổi người phụ trách" (`ownerOptions`): khi chưa gõ gì, server đặt người đang phụ trách rồi chính người xem (mỗi
+  người chỉ khi đủ điều kiện làm chủ) lên đầu danh sách, sau đó mới tới các tên đầu thư mục; gõ rồi thì là tìm kiếm thường.
+- Cột phụ là `flex`; phần trên (`record-side-top`) bọc mọi khối trừ bình luận; màn thấp (`max-height: 35rem`) cả cột cuộn.
+
+Chưa kiểm trên trình duyệt (phiên khác kiểm): mọi kích thước và trạng thái ở mục "States to open" của components.md.
 
 Chủ dự án chê (2026-11-25): "cái bên phải thiết kế xấu quá, tạo cảm giác ui/ux rất khó chịu, tôi cần làm lại ui/ux".
 "Bên phải" là cột phụ của trang bản ghi dùng chung ([record-page.md](record-page.md), mục "Cột phải"), hiện trong ngăn

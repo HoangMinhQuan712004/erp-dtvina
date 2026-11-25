@@ -98,7 +98,11 @@ import {
 } from './model.js';
 import { RecordLogTab } from './record-activity.js';
 import { RecordComments } from './record-comments.js';
-import { RecordSideColumn, RecordSummaryFold } from './record-side.js';
+import {
+  AttachmentsBlock,
+  RecordSideColumn,
+  RecordSummaryFold,
+} from './record-side.js';
 import { StatusPath } from './status-path.js';
 import { useFeedFirstPage, type FeedFirstPage } from './use-paged-feed.js';
 
@@ -428,7 +432,7 @@ function ErrorPage({
 
 /**
  * The shared page of one record (docs/design/record-page.md): a sticky header with the status and the actions, the
- * type's tabs (the open one in `detailTab` of the URL) and the Nhật ký tab after them, the 280px side column, and Bình
+ * type's tabs (the open one in `detailTab` of the URL) and the Nhật ký tab after them, the 320px side column, and Bình
  * luận under every tab. Below 48rem of page width the side column folds into one block under the header. The same page views and edits:
  * a draft or a returned document is editable when the person may update it; anything else reads only. One request
  * (`GET …/page`) returns the record with the side column's light blocks; the first pages of comments and activity are
@@ -1114,7 +1118,12 @@ function LoadedRecordPage({
             </div>
           </div>
           <div
-            className={cn('grid', wide && 'grid-cols-[minmax(0,1fr)_280px]')}
+            className={cn(
+              'grid',
+              // 288px while the page is 48-60rem wide, 320px from 60rem (record-side.md).
+              wide &&
+                'grid-cols-[minmax(0,1fr)_18rem] @min-[60rem]/record:grid-cols-[minmax(0,1fr)_20rem]',
+            )}
           >
             <div className='grid min-w-0 content-start gap-6 p-4 @xl/record:p-6'>
               {!wide ? <RecordSummaryFold /> : null}
@@ -1161,9 +1170,15 @@ function LoadedRecordPage({
                   )}
                 </TabsContent>
               ))}
-              {/* Narrow, the comments close the fields; never under Nhật ký (owner, 2026-11-25). */}
+              {/* Narrow, the files and the comments close the fields; never under Nhật ký (owner, 2026-11-25). */}
+              {!wide &&
+              activeTab !== LOG_TAB &&
+              (!blocks || blocks.includes('attachments')) ? (
+                <AttachmentsBlock placement='main' />
+              ) : null}
               {comments && !wide && activeTab !== LOG_TAB ? (
                 <RecordComments
+                  placement='main'
                   type={type}
                   recordId={recordId}
                   canComment={data.permissions.comment}
@@ -1177,7 +1192,7 @@ function LoadedRecordPage({
                 {/* Wide, they are the side column's last block, beside the fields. */}
                 {comments && activeTab !== LOG_TAB ? (
                   <RecordComments
-                    side
+                    placement='side'
                     type={type}
                     recordId={recordId}
                     canComment={data.permissions.comment}

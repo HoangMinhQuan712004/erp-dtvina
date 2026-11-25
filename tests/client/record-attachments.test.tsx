@@ -125,14 +125,58 @@ describe('RecordAttachments', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows the empty state for each kind of viewer', async () => {
+  it('shows one muted line when empty, worded for each kind of viewer, and no large empty state', async () => {
     items = [];
     const { unmount } = await render(false);
-    expect(await screen.findByText(copy.emptyTitle)).toBeInTheDocument();
-    expect(screen.getByText(copy.emptyReadOnly)).toBeInTheDocument();
+    expect(await screen.findByText(copy.emptyLineReadOnly)).toBeInTheDocument();
     unmount();
+    const view = await render(true);
+    const line = await screen.findByText(copy.emptyLineEditable);
+    expect(line.tagName).toBe('P');
+    expect(line).toHaveClass('text-muted-foreground');
+    // No icon tile or second title: the block is the heading, the line and the "+" only.
+    const block = view.container.querySelector(
+      '[data-slot="record-attachments"]',
+    )!;
+    expect(within(block as HTMLElement).queryAllByRole('heading')).toHaveLength(
+      1,
+    );
+    expect(block.querySelector('[data-slot="empty-state"]')).toBeNull();
+  });
+
+  it('draws one heading with the count and the add button in the same row', async () => {
+    items = [file(), file({ id: '0b6f6d56-1111-4c3c-9a3e-000000000009' })];
     await render(true);
-    expect(await screen.findByText(copy.emptyEditable)).toBeInTheDocument();
+    await screen.findByText('2');
+    expect(
+      screen.getAllByRole('heading', { name: /Attachments/ }),
+    ).toHaveLength(1);
+    const heading = screen.getByRole('heading', { name: /Attachments/ });
+    expect(heading.parentElement).toContainElement(
+      screen.getByRole('button', { name: copy.add }),
+    );
+  });
+
+  it('shows five files and a button for the rest', async () => {
+    items = Array.from({ length: 6 }, (_, index) =>
+      file({
+        id: `0b6f6d56-1111-4c3c-9a3e-00000000010${index}`,
+        filename: `File ${index}.pdf`,
+      }),
+    );
+    await render(false);
+    const list = await screen.findByRole('list', { name: copy.title });
+    expect(within(list).getAllByText(/^File \d\.pdf$/)).toHaveLength(5);
+    expect(within(list).queryByText('File 5.pdf')).toBeNull();
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: copy.showMore.replace('{{count}}', '1'),
+      }),
+    );
+    expect(within(list).getByText('File 5.pdf')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /more file/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('uploads each chosen file and reloads the list', async () => {
@@ -277,6 +321,6 @@ describe('RecordAttachments', () => {
         path: `${PATH}/0b6f6d56-1111-4c3c-9a3e-000000000001`,
       }),
     );
-    expect(await screen.findByText(copy.emptyEditable)).toBeInTheDocument();
+    expect(await screen.findByText(copy.emptyLineEditable)).toBeInTheDocument();
   });
 });

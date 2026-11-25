@@ -12,12 +12,10 @@ import {
   FileText,
   FileVideo,
   Loader2Icon,
-  PaperclipIcon,
   PlusIcon,
   RotateCcw,
 } from 'lucide-react';
 import {
-  useId,
   useRef,
   useState,
   type ComponentType,
@@ -25,8 +23,12 @@ import {
   type ReactElement,
 } from 'react';
 
-import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
+import {
+  hoverReveal,
+  SideSection,
+  SideSectionAction,
+} from '#components/record-page/side-section';
 import { RowActions } from '#components/row-actions';
 import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
@@ -67,7 +69,15 @@ export interface RecordAttachmentsProps {
    */
   readonly canEdit: boolean;
   readonly className?: string;
+  /**
+   * `'side'` (default) is a block of the record's side column; `'main'` is the same block in the narrow page's main
+   * column, with the page's own margins and a larger heading (record-side.md).
+   */
+  readonly placement?: 'side' | 'main';
 }
+
+/** Files shown before "Xem thêm N tệp". */
+const MAX_VISIBLE = 5;
 
 /** The disk the server stores record files on (server/documents/attachments.ts). */
 const DISK = 'local';
@@ -165,13 +175,14 @@ const ACCEPTED_EXTENSIONS =
  * "Tệp đính kèm" of a record page (record-page.md, block 7): the record's files newest first, each with a tile by
  * kind (a thumbnail for an image), its size, who added it and when; a click previews it through the UI Library's
  * `FilePreviewDialog`, the "⋮" menu downloads or removes it. "+" (and dropping files on the block) adds files one
- * request each while the viewer may edit. Loads the list itself; fits a 280px side column and a phone.
+ * request each while the viewer may edit. Loads the list itself; fits the 320px side column and a phone.
  */
 export function RecordAttachments({
   type,
   recordId,
   canEdit,
   className,
+  placement = 'side',
 }: RecordAttachmentsProps): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -185,7 +196,7 @@ export function RecordAttachments({
   );
   const items = list.data?.data.items ?? [];
   const inputRef = useRef<HTMLInputElement>(null);
-  const headingId = useId();
+  const [expanded, setExpanded] = useState(false);
   const [pending, setPending] = useState<readonly Pending[]>([]);
   const [dragging, setDragging] = useState(false);
   const [previewing, setPreviewing] = useState<number | null>(null);
@@ -196,6 +207,12 @@ export function RecordAttachments({
   const uploads = useSubmissions({ timeoutMs: UPLOAD_TIMEOUT });
   const files = items.map(toFileRecord);
   const uploading = pending.length > 0;
+  const [coarse] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches,
+  );
   const maxBytes = limit.maxFileSizeMb * 1024 * 1024;
 
   const refusal = (error: unknown, name: string, fallback: string): string => {
@@ -364,17 +381,13 @@ export function RecordAttachments({
     );
   } else if (!items.length && !uploading) {
     body = (
-      <EmptyState
-        icon={PaperclipIcon}
-        tone='slate'
-        className='px-2 py-6'
-        title={t('recordAttachments.emptyTitle')}
-        description={
-          canEdit
-            ? t('recordAttachments.emptyEditable')
-            : t('recordAttachments.emptyReadOnly')
-        }
-      />
+      <p className='text-sm text-muted-foreground'>
+        {canEdit
+          ? coarse
+            ? t('recordAttachments.emptyLineTouch')
+            : t('recordAttachments.emptyLineEditable')
+          : t('recordAttachments.emptyLineReadOnly')}
+      </p>
     );
   } else {
     body = (
@@ -396,7 +409,7 @@ export function RecordAttachments({
             </span>
           </li>
         ))}
-        {items.map((file, index) => {
+        {(expanded ? items : items.slice(0, MAX_VISIBLE)).map((file, index) => {
           const kind = kindOf(file);
           const full = new Intl.DateTimeFormat(locale, {
             dateStyle: 'medium',
@@ -405,7 +418,7 @@ export function RecordAttachments({
           return (
             <li
               key={file.id}
-              className='flex min-w-0 items-center gap-2 rounded-md py-1.5'
+              className='group/item flex min-h-11 min-w-0 items-center gap-2 rounded-md py-1'
             >
               <button
                 type='button'
@@ -444,78 +457,79 @@ export function RecordAttachments({
                   </span>
                 </span>
               </button>
-              <RowActions
-                label={t('recordAttachments.actions', { name: file.filename })}
-                actions={[
-                  {
-                    key: 'preview',
-                    label: t('recordAttachments.preview'),
-                    onClick: () => setPreviewing(index),
-                  },
-                  {
-                    key: 'download',
-                    label: t('recordAttachments.download'),
-                    render: (
-                      <a href={file.contentUrl} download={file.filename} />
-                    ),
-                  },
-                  canEdit && {
-                    key: 'remove',
-                    label: t('recordAttachments.remove'),
-                    destructive: true,
-                    disabled: busyId === file.id,
-                    onClick: () => setRemoving(file),
-                  },
-                ]}
-              />
+              <div className={hoverReveal}>
+                <RowActions
+                  label={t('recordAttachments.actions', {
+                    name: file.filename,
+                  })}
+                  actions={[
+                    {
+                      key: 'preview',
+                      label: t('recordAttachments.preview'),
+                      onClick: () => setPreviewing(index),
+                    },
+                    {
+                      key: 'download',
+                      label: t('recordAttachments.download'),
+                      render: (
+                        <a href={file.contentUrl} download={file.filename} />
+                      ),
+                    },
+                    canEdit && {
+                      key: 'remove',
+                      label: t('recordAttachments.remove'),
+                      destructive: true,
+                      disabled: busyId === file.id,
+                      onClick: () => setRemoving(file),
+                    },
+                  ]}
+                />
+              </div>
             </li>
           );
         })}
+        {!expanded && items.length > MAX_VISIBLE ? (
+          <li>
+            <Button
+              variant='ghost'
+              size='sm'
+              className='w-full'
+              onClick={() => setExpanded(true)}
+            >
+              {t('recordAttachments.showMore', {
+                count: items.length - MAX_VISIBLE,
+              })}
+            </Button>
+          </li>
+        ) : null}
       </ul>
     );
   }
 
   return (
-    <section
-      aria-labelledby={headingId}
-      data-slot='record-attachments'
+    <SideSection
+      dataSlot='record-attachments'
+      placement={placement}
+      title={t('recordAttachments.title')}
+      count={items.length}
       className={cn(
-        'flex min-w-0 flex-col gap-2 rounded-lg',
-        dragging && 'bg-primary/5 ring-2 ring-primary',
+        dragging && 'bg-accent ring-2 ring-primary ring-inset',
         className,
       )}
-      {...dropHandlers}
-    >
-      <div className='flex min-w-0 items-center justify-between gap-2'>
-        <h2
-          id={headingId}
-          className='flex min-w-0 items-center gap-2 text-sm font-semibold'
-        >
-          {t('recordAttachments.title')}
-          {items.length ? (
-            <span className='text-xs font-normal text-muted-foreground tabular-nums'>
-              {items.length}
-            </span>
-          ) : null}
-        </h2>
-        {canEdit ? (
+      sectionProps={dropHandlers}
+      action={
+        canEdit ? (
           <>
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              aria-label={t('recordAttachments.add')}
+            <SideSectionAction
+              icon={uploading ? Loader2Icon : PlusIcon}
+              busy={uploading}
+              label={t('recordAttachments.add')}
               title={t('recordAttachments.limit', {
                 size: limit.maxFileSizeMb,
               })}
               disabled={uploading}
               onClick={() => inputRef.current?.click()}
-            >
-              {uploading ? (
-                <Loader2Icon className='animate-spin' aria-hidden />
-              ) : (
-                <PlusIcon aria-hidden />
-              )}
-            </Button>
+            />
             <input
               ref={inputRef}
               type='file'
@@ -530,8 +544,9 @@ export function RecordAttachments({
               }}
             />
           </>
-        ) : null}
-      </div>
+        ) : null
+      }
+    >
       {body}
       <FilePreviewDialog
         files={files}
@@ -556,6 +571,6 @@ export function RecordAttachments({
           if (removing) void remove(removing);
         }}
       />
-    </section>
+    </SideSection>
   );
 }
