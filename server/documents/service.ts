@@ -195,6 +195,19 @@ export interface DocumentTypeDescription {
   }[];
 }
 
+/** The most records one "Đổi người phụ trách" call takes. */
+export const MAX_BULK_OWNER = 500;
+
+/** What {@link DocumentService.changeOwners} did: counts, and each record it refused with the reason. */
+export interface OwnerChanges {
+  readonly changed: number;
+  readonly unchanged: number;
+  readonly rejected: readonly {
+    readonly id: string;
+    readonly reason: string;
+  }[];
+}
+
 export interface DocumentPage {
   readonly items: DocumentRecord[];
   /** Whether a record follows this page (the page read one record more than it returns). */
@@ -2691,45 +2704,110 @@ export class DocumentService {
     const type = this.type(typeKey);
     const scopes = await this.scopesFor(caller, type, 'changeOwner');
     await this.guarded(() =>
-      this.database.connection().transaction(async (tx) => {
-        const before = await this.forAction(
-          tx,
-          scopes,
-          type,
-          id,
-          'changeOwner',
-        );
-        if (
-          type.kind === 'document' &&
-          isStatus(before.status, FINISHED_STATUSES)
-        )
-          throw new DocumentError(
-            'OWNER_LOCKED',
-            'A finished document keeps its owner.',
-          );
-        if (before.ownerId === ownerId) return;
+      this.database
+        .connection()
+        .transaction((tx) =>
+          this.applyOwner(tx, scopes, type, id, ownerId, caller),
+        ),
+    );
+  }
+
+  /**
+   * One record's new owner inside the caller's transaction: the record must be in the caller's `changeOwner` scope, a
+   * finished document keeps its owner, and the trail gets its `record.changeOwner` row. False when the record already
+   * had that owner (nothing written).
+   */
+  private async applyOwner(
+    tx: DatabaseConnection,
+    scopes: { action: Scope | false; view: Scope | false },
+    type: DocumentType,
+    id: string,
+    ownerId: string,
+    caller: DocumentCaller,
+    /** The new owner was already found to be an active person (a bulk call checks once). */
+    ownerChecked = false,
+  ): Promise<boolean> {
+    const before = await this.forAction(tx, scopes, type, id, 'changeOwner');
+    if (type.kind === 'document' && isStatus(before.status, FINISHED_STATUSES))
+      throw new DocumentError(
+        'OWNER_LOCKED',
+        'A finished document keeps its owner.',
+      );
+    if (before.ownerId === ownerId) return false;
+    if (!ownerChecked) await this.assertUser(tx, ownerId);
+    await tx.query
+      .updateTable(type.collection)
+      .set({ ownerId, updatedById: caller.userId, updatedAt: new Date() })
+      .where('id', '=', id)
+      .execute();
+    if (type.kind === 'document') {
+      const key = docKey(type.key, id);
+      await this.chain.touch(tx, key, { ownerId });
+      await this.chain.recompute(tx, await this.chain.chainOf(tx, key));
+    }
+    const label = type.kind === 'document' ? before.number : before.code;
+    await this.audit()?.record(tx, {
+      category: 'data',
+      action: 'record.changeOwner',
+      objectType: type.key,
+      objectId: id,
+      objectLabel: typeof label === 'string' ? label : undefined,
+      changes: {
+        fields: { ownerId: { from: before.ownerId ?? null, to: ownerId } },
+      },
+    });
+    return true;
+  }
+
+  /**
+   * "Đổi người phụ trách" of many records at once (at most {@link MAX_BULK_OWNER}). Each record is judged on its own,
+   * with the caller's `changeOwner` scope on that record, in a savepoint of one transaction: a record the caller may
+   * not change, cannot see, or that is finished is listed in `rejected` with the reason and the others are changed. A
+   * record that already has the owner counts as `unchanged`. Every change writes the record's own trail row. The
+   * whole call runs once under the caller's operation key.
+   */
+  async changeOwners(
+    caller: DocumentCaller,
+    typeKey: string,
+    ids: readonly string[],
+    ownerId: string,
+    receipt?: OperationReceipt,
+  ): Promise<OwnerChanges> {
+    const type = this.type(typeKey);
+    const unique = [...new Set(ids)];
+    const call = receiptCall(receipt, {
+      operation: `documents.changeOwners:${type.key}:${ownerId}`,
+      input: { ids: [...unique].sort() },
+      authorize: this.stillMay(caller, type, 'changeOwner'),
+    });
+    const replayed = await replayReceipt<OwnerChanges>(
+      this.database.connection(),
+      call,
+    );
+    if (replayed) return replayed.data;
+    const scopes = await this.scopesFor(caller, type, 'changeOwner');
+    return this.guarded(() =>
+      transactionUnder(this.database.connection(), call, async (tx) => {
+        // The new owner is judged once: a person who is not there fails the call, not each record.
         await this.assertUser(tx, ownerId);
-        await tx.query
-          .updateTable(type.collection)
-          .set({ ownerId, updatedById: caller.userId, updatedAt: new Date() })
-          .where('id', '=', id)
-          .execute();
-        if (type.kind === 'document') {
-          const key = docKey(type.key, id);
-          await this.chain.touch(tx, key, { ownerId });
-          await this.chain.recompute(tx, await this.chain.chainOf(tx, key));
+        const result = {
+          changed: 0,
+          unchanged: 0,
+          rejected: [] as OwnerChanges['rejected'][number][],
+        };
+        for (const id of unique) {
+          try {
+            const did = await tx.transaction((inner) =>
+              this.applyOwner(inner, scopes, type, id, ownerId, caller, true),
+            );
+            if (did) result.changed += 1;
+            else result.unchanged += 1;
+          } catch (caught) {
+            if (!(caught instanceof DocumentError)) throw caught;
+            result.rejected.push({ id, reason: caught.reason });
+          }
         }
-        await this.audit()?.record(tx, {
-          category: 'data',
-          action: 'record.changeOwner',
-          objectType: type.key,
-          objectId: id,
-          objectLabel:
-            typeof before.number === 'string' ? before.number : undefined,
-          changes: {
-            fields: { ownerId: { from: before.ownerId ?? null, to: ownerId } },
-          },
-        });
+        return result;
       }),
     );
   }

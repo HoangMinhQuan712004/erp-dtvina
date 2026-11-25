@@ -4,6 +4,7 @@ import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { describe, expect, it } from 'vitest';
 
 import type { DocumentTypeDescription } from '../../client/components/document-list.js';
+import { activityLines } from '../../client/components/record-page/model.js';
 import { resolveDocumentLinks } from '../../client/lib/document-links.js';
 import { CATALOG_CONFIGS } from '../../client/pages/catalogs/config.js';
 import {
@@ -17,7 +18,13 @@ import {
   problemsOf,
   untouchedProblems,
 } from '../../client/pages/catalogs/form-model.js';
-import { activeConditions } from '../../client/pages/catalogs/list-model.js';
+import {
+  activeConditions,
+  presetOf,
+  quickChoice,
+  stateOf,
+  withQuickChoice,
+} from '../../client/pages/catalogs/list-model.js';
 import { routeKey } from '../../client/routing/route-navigation.js';
 
 const description: DocumentTypeDescription = {
@@ -304,5 +311,81 @@ describe('line problems', () => {
         draftWith(b, { ...c, values: { item: 'i3', price: '9' } }),
       ),
     ).toEqual({ 'lines.items.0.price': 'b' });
+  });
+});
+
+describe('the list controls of a catalog', () => {
+  it('reads a record in use unless it says otherwise, so a third state is one more branch', () => {
+    expect(stateOf({ active: true })).toBe('active');
+    expect(stateOf({})).toBe('active');
+    expect(stateOf({ active: false })).toBe('inactive');
+  });
+
+  it("maps the sort to a preset: none is the server's newest first, another column matches none", () => {
+    expect(presetOf([])).toBe('created');
+    expect(presetOf([{ id: 'updatedAt', desc: true }])).toBe('updated');
+    expect(presetOf([{ id: 'name', desc: false }])).toBe('name');
+    expect(presetOf([{ id: 'name', desc: true }])).toBe('');
+    expect(presetOf([{ id: 'phone', desc: false }])).toBe('');
+  });
+
+  it('keeps a quick filter and the Filter popover on the same condition', () => {
+    const none = [
+      { field: 'customerType', op: 'in' as const, value: ['company'] },
+    ];
+    expect(quickChoice(none, 'territory')).toEqual({ kind: 'none' });
+    const one = withQuickChoice(none, 'territory', 't1');
+    expect(one).toEqual([
+      ...none,
+      { field: 'territory', op: 'in', value: ['t1'] },
+    ]);
+    expect(quickChoice(one, 'territory')).toEqual({ kind: 'one', id: 't1' });
+    // Choosing another record replaces the condition; clearing removes it and leaves the others alone.
+    expect(
+      quickChoice(withQuickChoice(one, 'territory', 't2'), 'territory'),
+    ).toEqual({ kind: 'one', id: 't2' });
+    expect(withQuickChoice(one, 'territory', null)).toEqual(none);
+    // A condition the popover made that the box cannot show as one record.
+    expect(
+      quickChoice(
+        [{ field: 'territory', op: 'in', value: ['a', 'b'] }],
+        'territory',
+      ),
+    ).toEqual({ kind: 'other', count: 2 });
+    expect(
+      quickChoice(
+        [{ field: 'territory', op: 'notIn', value: ['a'] }],
+        'territory',
+      ),
+    ).toEqual({ kind: 'other', count: 1 });
+  });
+
+  it('gives the customer its two quick filters and no other catalog any', () => {
+    expect(CATALOG_CONFIGS.customer?.quickFilters).toEqual([
+      'customerGroup',
+      'territory',
+    ]);
+    expect(CATALOG_CONFIGS.item?.quickFilters).toBeUndefined();
+  });
+});
+
+describe('the Nhật ký line of a change of owner', () => {
+  it('names both people from the row, not only the one the record has now', () => {
+    const lines = activityLines(
+      {
+        id: 'a1',
+        occurredAt: '2026-11-25T10:00:00.000Z',
+        action: 'record.changeOwner',
+        actor: { type: 'user', id: 'x', name: 'Admin' },
+        changes: { fields: { ownerId: { from: 'p-old', to: 'p-new' } } },
+        people: { 'p-old': 'Sale cũ', 'p-new': 'Sale mới' },
+      },
+      (key, values) => `${key} ${JSON.stringify(values ?? {})}`,
+      (field) => field,
+      { users: {}, units: {} },
+    );
+    expect(lines[0]?.text).toContain('Sale cũ');
+    expect(lines[0]?.text).toContain('Sale mới');
+    expect(lines[0]?.text).not.toContain('p-old');
   });
 });

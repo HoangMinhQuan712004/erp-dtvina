@@ -135,6 +135,9 @@ constraints: false })`: the list sorts the column by the named record's code thr
 - On PostgreSQL the migration adds `CREATE INDEX ix_<table>_search_text ON <physical table> USING gin (search_text
 gin_trgm_ops)`; `tests/server/documents-indexes.test.ts` checks it when it runs on PostgreSQL.
 
+- A list may ask `comments=true` for `commentCounts` (id to number of comments, ids with none absent): one grouped read of
+  `recordComments` for the page, never one per row.
+
 ## Global search (phase 6l)
 
 - `GET /api/search` (`server/documents/global-search.ts`) runs `DocumentService.list` with `q` on every registered type

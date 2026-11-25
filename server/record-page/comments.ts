@@ -21,6 +21,7 @@ import type {
   DocumentRecord,
   DocumentService,
 } from '../documents/service.js';
+import { DocumentError } from '../documents/values.js';
 import {
   recordPath,
   type MentionNotice,
@@ -158,6 +159,30 @@ export class RecordCommentService {
       .where('deletedAt', 'is', null)
       .executeTakeFirst<{ count: number | string }>();
     return Number(row?.count ?? 0);
+  }
+
+  /**
+   * The comments not deleted of each record, for the rows of a list: one grouped read for the whole page. Records with
+   * none are absent. At most 200 ids (a list page).
+   */
+  async counts(
+    type: string,
+    recordIds: readonly string[],
+  ): Promise<Record<string, number>> {
+    const ids = [...new Set(recordIds)].slice(0, 200);
+    if (!ids.length) return {};
+    const rows = await this.deps.database
+      .connection()
+      .query.selectFrom(COMMENTS_TABLE)
+      .select((eb) => ['recordId', eb.fn.countAll().as('count')])
+      .where('type', '=', type)
+      .where('recordId', 'in', ids)
+      .where('deletedAt', 'is', null)
+      .groupBy('recordId')
+      .execute<{ recordId: string; count: number | string }>();
+    return Object.fromEntries(
+      rows.map((row) => [String(row.recordId), Number(row.count)]),
+    );
   }
 
   /** Newest first, `limit` at a time; pass `nextCursor` back as `cursor`. 404 outside the view scope. */
@@ -440,6 +465,46 @@ export class RecordCommentService {
         'view',
       )) !== false
     );
+  }
+
+  /**
+   * Whether one of this person's roles views the type: the test for naming them owner of many records at once, where
+   * judging each record would cost a read per record. Stricter than {@link mayOwn}, which also lets in someone who
+   * sees one record through approval or assignment.
+   */
+  async mayOwnType(userId: string, type: string): Promise<boolean> {
+    const documents = this.deps.documents();
+    return (
+      (await documents.roleScope(
+        { authz: await this.contextOf(userId), userId },
+        documents.type(type),
+        'view',
+      )) !== false
+    );
+  }
+
+  /**
+   * The people the bulk new-owner picker offers: matches of `search` for whom {@link mayOwnType} holds. The caller must
+   * hold `changeOwner` on the type (403 otherwise).
+   */
+  async ownerSuggestionsForType(
+    caller: DocumentCaller,
+    type: string,
+    search: string,
+  ): Promise<PersonSuggestions> {
+    const documents = this.deps.documents();
+    if (
+      (await documents.roleScope(
+        caller,
+        documents.type(type),
+        'changeOwner',
+      )) === false
+    )
+      throw new DocumentError(
+        'ACTION_DENIED',
+        `You may not change the owner in ${type}.`,
+      );
+    return this.scan(search, (id) => this.mayOwnType(id, type));
   }
 
   /** The people the new-owner picker offers: {@link mentionSuggestions}'s scan with {@link mayOwn}. */

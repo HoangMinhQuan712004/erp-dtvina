@@ -1,6 +1,6 @@
 import { resolveListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef, Table as TableInstance } from '@tanstack/react-table';
 import {
   useEffect,
   useMemo,
@@ -18,6 +18,7 @@ import {
   rememberChoices,
   toServerConditions,
   useChoiceLabel,
+  type DataTableBulkAction,
   type DataTableFilterField,
   type DataTableProps,
   type FilterCondition,
@@ -119,6 +120,8 @@ interface RecordsPage {
     readonly units: Readonly<Record<string, string>>;
     readonly catalogs?: CatalogRefs;
   };
+  /** Comments of each row's record, by id; only when the view asked (`commentCounts`). Records with none are absent. */
+  readonly commentCounts?: Readonly<Record<string, number>>;
 }
 
 /** The records a page's catalog links point to, by catalog and then id. */
@@ -142,6 +145,8 @@ export type CatalogRefs = Readonly<
 export interface DocumentListContext {
   readonly description: DocumentTypeDescription;
   readonly refs: RecordsPage['refs'];
+  /** How many comments each listed record has, by id; undefined until the page is read or when not asked for. */
+  readonly commentCounts: RecordsPage['commentCounts'];
   /** The list's query string, to keep on a link into a record. */
   readonly search: string;
   /** The text searched for and the applied conditions. */
@@ -178,6 +183,15 @@ export interface DocumentListView {
   ) => NonNullable<DataTableProps<DocumentRecord>['renderCard']>;
   /** Hands the page's names to whatever else shows them, such as the filter's chosen values. */
   readonly onRefs?: (refs: NonNullable<DocumentListContext['refs']>) => void;
+  /** Ask the server for the rows' comment counts (`comments=true`): one grouped read for the page. */
+  readonly commentCounts?: boolean;
+  /** Controls after the filter button, such as quick filters and a sort choice. */
+  readonly toolbar?: (
+    table: TableInstance<DocumentRecord>,
+    context: DocumentListContext,
+  ) => ReactNode;
+  /** Actions on the picked rows, before the export's; the viewer's allowed ones only. */
+  readonly bulkActions?: readonly DataTableBulkAction<DocumentRecord>[];
   readonly emptyState: (context: DocumentListContext) => ReactNode;
   readonly noResultsState: (context: DocumentListContext) => ReactNode;
 }
@@ -361,6 +375,7 @@ export function DocumentListPage({
     sort: urlTable.sortingState
       .map((sort) => `${sort.desc ? '-' : ''}${sort.id}`)
       .join(','),
+    comments: view?.commentCounts ? 'true' : undefined,
   };
   const listBase = `documents/${encodeURIComponent(type)}/records`;
   const offset = pageIndex * pageSize;
@@ -481,6 +496,7 @@ export function DocumentListPage({
         ? {
             description,
             refs,
+            commentCounts: page?.commentCounts,
             search: listSearch,
             q,
             conditions,
@@ -488,7 +504,16 @@ export function DocumentListPage({
             setConditions,
           }
         : undefined,
-    [description, refs, listSearch, q, conditions, clear, setConditions],
+    [
+      description,
+      refs,
+      page?.commentCounts,
+      listSearch,
+      q,
+      conditions,
+      clear,
+      setConditions,
+    ],
   );
   const genericColumns = useMemo<ColumnDef<DocumentRecord>[]>(() => {
     const show = (field: DescribedField, record: DocumentRecord): ReactNode => {
@@ -574,6 +599,7 @@ export function DocumentListPage({
         ? viewCard({
             description,
             refs,
+            commentCounts: page?.commentCounts,
             search: listSearch,
             q: '',
             conditions: [],
@@ -581,7 +607,15 @@ export function DocumentListPage({
             setConditions,
           })
         : undefined,
-    [viewCard, description, refs, listSearch, clear, setConditions],
+    [
+      viewCard,
+      description,
+      refs,
+      page?.commentCounts,
+      listSearch,
+      clear,
+      setConditions,
+    ],
   );
 
   const listState = resolveListState(
@@ -784,51 +818,65 @@ export function DocumentListPage({
               return field ? t(field.title) : column.id;
             }}
             toolbar={
-              excelType?.export
+              view?.toolbar || excelType?.export
                 ? (instance) => (
-                    <ExcelExportMenu
-                      type={type}
-                      typeTitle={title}
-                      query={exportQuery(
-                        instance
-                          .getVisibleLeafColumns()
-                          .map((column) => column.id)
-                          .filter((id) => id in titles),
-                      )}
-                      pageRows={current ? rows.length : 0}
-                      totalRows={shownCount?.total}
-                      canImport={excelType.import}
-                      start={excel.start}
-                    />
+                    <>
+                      {view?.toolbar && context
+                        ? view.toolbar(instance, context)
+                        : null}
+                      {excelType?.export ? (
+                        <ExcelExportMenu
+                          type={type}
+                          typeTitle={title}
+                          query={exportQuery(
+                            instance
+                              .getVisibleLeafColumns()
+                              .map((column) => column.id)
+                              .filter((id) => id in titles),
+                          )}
+                          pageRows={current ? rows.length : 0}
+                          totalRows={shownCount?.total}
+                          canImport={excelType.import}
+                          start={excel.start}
+                        />
+                      ) : null}
+                    </>
                   )
                 : undefined
             }
             bulkActions={
-              excelType?.export
+              view?.bulkActions?.length || excelType?.export
                 ? () => [
-                    {
-                      key: 'excel',
-                      label: t('excel.export.selected'),
-                      icon: FileSpreadsheetIcon,
-                      onSelect: (picked) =>
-                        excel.start(
-                          `excel/types/${encodeURIComponent(type)}/exports`,
+                    ...(view?.bulkActions ?? []),
+                    ...(excelType?.export
+                      ? [
                           {
-                            mode: 'rows',
-                            ids: picked.map((row) => row.original.id),
-                            columns: shown.map((field) => ({
-                              field: field.name,
-                              title: titles[field.name] ?? field.name,
-                            })),
-                            typeTitle: title,
-                            locale: i18n.language,
+                            key: 'excel',
+                            label: t('excel.export.selected'),
+                            icon: FileSpreadsheetIcon,
+                            onSelect: (
+                              picked: readonly { original: DocumentRecord }[],
+                            ) =>
+                              excel.start(
+                                `excel/types/${encodeURIComponent(type)}/exports`,
+                                {
+                                  mode: 'rows',
+                                  ids: picked.map((row) => row.original.id),
+                                  columns: shown.map((field) => ({
+                                    field: field.name,
+                                    title: titles[field.name] ?? field.name,
+                                  })),
+                                  typeTitle: title,
+                                  locale: i18n.language,
+                                },
+                                t('excel.export.selectedLabel', {
+                                  title,
+                                  count: picked.length,
+                                }),
+                              ),
                           },
-                          t('excel.export.selectedLabel', {
-                            title,
-                            count: picked.length,
-                          }),
-                        ),
-                    },
+                        ]
+                      : []),
                   ]
                 : undefined
             }

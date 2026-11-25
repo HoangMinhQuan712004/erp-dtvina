@@ -251,7 +251,10 @@ function CatalogRecord({
             {inactiveBadge(current)}
           </>
         )}
-        blocks={config.drawer === 'simple' ? [] : ['attachments']}
+        // Every catalog shows who is responsible; only the larger ones also take files (docs/design/catalogs.md, "Đợt 2").
+        blocks={
+          config.drawer === 'simple' ? ['owner'] : ['owner', 'attachments']
+        }
         comments={config.drawer === 'record'}
         summary={() => summary}
         fieldLabel={(name) => {

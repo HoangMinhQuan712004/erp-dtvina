@@ -728,3 +728,10 @@ Visual redo A2 (2026-11-21, `storage/ui-workflow/visual-redo-a2/design.md`) adde
   `useUnitTone()` reads `org/units` only with `settings:org.units` read.
 - `AuthPage` (`client/pages/auth/shared.tsx`) shows a mark above the heading through the new `mark` slot of
   `AuthSplitLayout`: the application's initial on primary by default, or `icon`/`tone` for a task page.
+
+## A list control that sets the sort must not also set the page (2026-11-25)
+
+`useTableUrlState.onSortingChange` already drops `page` from the address. A toolbar control that calls
+`table.setSorting(...)` and then `table.setPageIndex(0)` makes two address writes in one tick, and the second one is built
+from the old query, so the sort is lost (the catalogs' sort choice did exactly this; `tests/client/catalog-owner-list.test.tsx`
+catches it). Set the sort only.

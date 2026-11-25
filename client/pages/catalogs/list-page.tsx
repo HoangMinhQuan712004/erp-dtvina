@@ -1,7 +1,7 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Plus } from 'lucide-react';
+import { Plus, UserRoundPen } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -37,15 +37,28 @@ import { buildListPath, useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 
+import { useDocumentCan } from '../../routing/document-view-access.js';
+
 import {
   subjectOf,
   useCatalogActions,
   useCatalogPermissions,
 } from './actions.js';
-import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
+import {
+  CATALOG_CONFIGS,
+  type CatalogConfig,
+  type CatalogKey,
+} from './config.js';
 import { useCatalogNoun } from './noun.js';
 import { formatAmount, textOf } from './form-model.js';
 import { useCatalogLinks } from './links.js';
+import {
+  CommentCount,
+  OwnerChangeDialog,
+  QuickFilter,
+  SortChoice,
+  StateChip,
+} from './list-controls.js';
 import { ACTIVE, activeConditions } from './list-model.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 
@@ -117,7 +130,7 @@ function useLinkSources(config: CatalogConfig): {
   return useMemo(() => ({ sources, named }), [sources, named]);
 }
 
-/** "Cập nhật": who changed the record last and how long ago; the full time on hover. */
+/** "Cập nhật": how long ago the record changed; the full time and who changed it on hover (no avatar: the owner column has it). */
 function Updated({
   record,
   name,
@@ -128,16 +141,12 @@ function Updated({
   const { i18n } = useTranslation();
   const at = textOf(record.updatedAt);
   if (!at) return null;
-  const person = textOf(record.updatedById);
   const full = new Date(at).toLocaleString(i18n.language);
   return (
     <span
       className='flex items-center gap-2 whitespace-nowrap'
       title={name ? `${full}, ${name}` : full}
     >
-      {person ? (
-        <PersonAvatar id={person} name={name} size={24} decorative />
-      ) : null}
       <time dateTime={at} className='text-muted-foreground'>
         {relativeTime(at, i18n.language)}
       </time>
@@ -218,8 +227,11 @@ function CatalogList({
     (record: DocumentRecord) => `${listPath}/${encodeURIComponent(record.id)}`,
     [listPath],
   );
+  const [ownerRows, setOwnerRows] =
+    useState<readonly { id: string; code: string }[]>();
   const { setActive, duplicate, askDelete } = actions;
   const { update, create, duplicate: copy, delete: remove } = permissions;
+  const changeOwner = useDocumentCan(config.key, 'changeOwner').can;
 
   /** The row's menu, the same on the table and on a phone's card; only what the viewer may do. */
   const rowMenu = useCallback(
@@ -280,12 +292,7 @@ function CatalogList({
         context.description.fields.map((field) => [field.name, field]),
       );
       const users = context.refs?.users;
-      const retired = (record: DocumentRecord) =>
-        record.active === false ? (
-          <StatusBadge tone='neutral' size='sm'>
-            {t('catalogs.common.inactive')}
-          </StatusBadge>
-        ) : null;
+      const counts = context.commentCounts;
       const cell = (name: string, record: DocumentRecord): ReactNode => {
         const field = byName.get(name);
         const value = textOf(record[name]);
@@ -369,11 +376,33 @@ function CatalogList({
               >
                 {textOf(row.original.code)}
               </RecordLink>
-              {retired(row.original)}
+              <CommentCount count={counts?.[row.original.id]} />
             </span>
           ),
         },
         ...config.columns.map((item) => column(item.field, false)),
+        {
+          ...column('active', false),
+          meta: { label: t('catalogs.common.status') },
+          header: t('catalogs.common.status'),
+          cell: ({ row }) => <StateChip record={row.original} />,
+        },
+        {
+          ...column('ownerId', false),
+          cell: ({ row }) => {
+            const owner = textOf(row.original.ownerId);
+            const name = owner ? users?.[owner] : undefined;
+            return owner ? (
+              <span
+                className='flex max-w-56 min-w-0 items-center gap-2'
+                title={name}
+              >
+                <PersonAvatar id={owner} name={name} size={24} decorative />
+                <span className='min-w-0 truncate'>{name}</span>
+              </span>
+            ) : null;
+          },
+        },
         ...(config.hidden ?? []).map((name) => column(name, true)),
         {
           ...createdAt,
@@ -474,6 +503,7 @@ function CatalogList({
                   {t('catalogs.common.inactive')}
                 </StatusBadge>
               ) : null}
+              <CommentCount count={context.commentCounts?.[record.id]} />
               <span className='relative z-10 ml-auto'>{card.actions}</span>
             </div>
             <span className='pr-2 break-words'>{textOf(record.name)}</span>
@@ -537,7 +567,13 @@ function CatalogList({
         },
       );
       const created = byName.get('createdAt');
-      return [status, ...own, ...(created ? [created] : [])];
+      const owner = byName.get('ownerId');
+      return [
+        status,
+        ...(owner ? [owner] : []),
+        ...own,
+        ...(created ? [created] : []),
+      ];
     },
     [t, config, linked],
   );
@@ -582,7 +618,45 @@ function CatalogList({
   const view: DocumentListView = {
     tableId: `catalogs.${config.key}`,
     header,
-    searchPlaceholder: t('catalogs.common.searchPlaceholder'),
+    searchPlaceholder: t(
+      config.searchHint ?? 'catalogs.common.searchPlaceholder',
+    ),
+    commentCounts: true,
+    toolbar: (table, context) => (
+      <>
+        {(config.quickFilters ?? []).map((field) => {
+          const target = context.description.fields.find(
+            (item) => item.name === field,
+          )?.catalog;
+          return target ? (
+            <QuickFilter
+              key={field}
+              type={config.key}
+              field={field}
+              target={target as CatalogKey}
+              context={context}
+            />
+          ) : null;
+        })}
+        <SortChoice table={table} />
+      </>
+    ),
+    bulkActions: changeOwner
+      ? [
+          {
+            key: 'owner',
+            label: t('catalogs.owner.bulk'),
+            icon: UserRoundPen,
+            onSelect: (picked) =>
+              setOwnerRows(
+                picked.map((row) => ({
+                  id: row.original.id,
+                  code: textOf(row.original.code),
+                })),
+              ),
+          },
+        ]
+      : undefined,
     columns,
     filterFields,
     serverConditions: activeConditions,
@@ -619,6 +693,8 @@ function CatalogList({
       'code',
       ...config.columns.map((column) => column.field),
       ...(config.hidden ?? []),
+      'active',
+      'ownerId',
       'createdAt',
       'createdById',
       'updatedAt',
@@ -636,6 +712,11 @@ function CatalogList({
         view={view}
       />
       {actions.dialog}
+      <OwnerChangeDialog
+        type={config.key}
+        rows={ownerRows}
+        onClose={() => setOwnerRows(undefined)}
+      />
     </>
   );
 }

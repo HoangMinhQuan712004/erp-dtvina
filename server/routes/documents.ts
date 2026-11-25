@@ -31,6 +31,7 @@ import { NumberingError, numberingStatus } from '../numbering/service.js';
 import {
   DocumentError,
   documentServiceToken,
+  MAX_BULK_OWNER,
   type DocumentCaller,
   type DocumentErrorReason,
 } from '../documents/service.js';
@@ -221,6 +222,8 @@ const ListQuery = z
     offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
     /** Count the matches up to 1 000; by default only on the first page (`offset` 0). */
     count: z.enum(['true', 'false']).optional(),
+    /** Add `commentCounts`: the comments of each row's record, one grouped read for the page. */
+    comments: z.enum(['true', 'false']).optional(),
   })
   .strict();
 const values = z.record(z.string().max(64), z.unknown());
@@ -294,6 +297,12 @@ const CancelInput = z
   .strict();
 const ActiveInput = z.object({ active: z.boolean() }).strict();
 const OwnerInput = z.object({ ownerId: z.string().min(1).max(64) }).strict();
+const OwnersInput = z
+  .object({
+    ids: z.array(recordId).min(1).max(MAX_BULK_OWNER),
+    ownerId: z.string().min(1).max(64),
+  })
+  .strict();
 
 const DocumentRecordSchema = z.record(z.string(), z.unknown());
 const DescribedFieldSchema = z.object({
@@ -495,6 +504,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
               total: z.number().optional(),
               totalCapped: z.boolean().optional(),
               refs: RefsSchema,
+              commentCounts: z.record(z.string(), z.number()).optional(),
             }),
           ),
           ...errors,
@@ -520,7 +530,17 @@ export const documentRoutes: AppApiRouteContribution<Application> =
               : (query.offset ?? 0) === 0,
           }),
         );
-        return context.json({ data: page });
+        // Opt-in: the rows' comment counts in one grouped read, never one per row.
+        const commentCounts =
+          query.comments === 'true'
+            ? await app.container.resolve(recordCommentServiceToken).counts(
+                type,
+                page.items.map((row) => String(row.id)),
+              )
+            : undefined;
+        return context.json({
+          data: commentCounts ? { ...page, commentCounts } : page,
+        });
       },
     );
 
@@ -737,6 +757,64 @@ export const documentRoutes: AppApiRouteContribution<Application> =
           await documents().changeOwner(caller, type, id, ownerId);
         });
         return context.body(null, 204);
+      },
+    );
+
+    router.put(
+      '/documents/:type/owner',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Change the owner of many records at once',
+        description: `At most ${MAX_BULK_OWNER} ids. Each record is judged on its own with the caller's \`changeOwner\` scope on it: \`data.changed\` is how many now have the new owner, \`data.unchanged\` how many already had it, \`data.rejected\` the records refused (\`id\`, \`reason\`: \`ACTION_DENIED\`, \`DOC_NOT_FOUND\`, \`OWNER_LOCKED\`…). Each change writes that record's own trail row. 400 \`OWNER_CANNOT_VIEW\` for everything when no role of the new owner views the type (\`GET /documents/:type/ownerOptions\` lists who may be named); 400 \`OWNER_NOT_FOUND\` for a person who is not active.${RECEIPT_NOTE}`,
+        operationId: 'changeDocumentOwners',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              changed: z.number(),
+              unchanged: z.number(),
+              rejected: z.array(
+                z.object({ id: z.string(), reason: z.string() }),
+              ),
+            }),
+          ),
+          ...conflict,
+          ...errors,
+        },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('json', OwnersInput),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const { ids, ownerId } = context.req.valid('json');
+        const { caller, receipt } = keyed(context);
+        const result = await translate(async () => {
+          // The caller must hold the action on the type at all; the person named must be able to open what they get.
+          const description = documents().type(type);
+          if (
+            (await documents().roleScope(
+              caller,
+              description,
+              'changeOwner',
+            )) === false
+          )
+            throw new DocumentError(
+              'ACTION_DENIED',
+              `You may not change the owner in ${type}.`,
+            );
+          if (
+            !(await app.container
+              .resolve(recordCommentServiceToken)
+              .mayOwnType(ownerId, type))
+          )
+            throw new DocumentError(
+              'OWNER_CANNOT_VIEW',
+              'That person would not be able to open the records.',
+              'ownerId',
+            );
+          return documents().changeOwners(caller, type, ids, ownerId, receipt);
+        });
+        markReplayed(context, receipt);
+        return context.json({ data: result });
       },
     );
 

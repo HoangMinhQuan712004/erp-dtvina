@@ -52,6 +52,10 @@ export interface CatalogConfig {
   readonly hidden?: readonly string[];
   /** The filter fields beside "Trạng thái" and "Ngày tạo"; a line field is `<line>.<field>`. */
   readonly filters?: readonly string[];
+  /** A translation key for the search box's placeholder where it names more than code and name. */
+  readonly searchHint?: string;
+  /** Catalog-link fields with their own box on the toolbar, beside the Filter button; the box and its chip agree. */
+  readonly quickFilters?: readonly string[];
   /** The small pieces of a phone card's third row: fields of the record. */
   readonly card?: readonly string[];
   /** `code` and the type's fields, in groups. */
@@ -131,14 +135,23 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     icon: Contact,
     columns: [
       { field: 'name', sub: 'contactName' },
-      { field: 'customerType' },
       { field: 'customerGroup', chip: true },
-      { field: 'territory' },
       { field: 'phone' },
       { field: 'creditLimit' },
     ],
-    hidden: ['taxId', 'email', 'address', 'creditDays'],
+    // "Loại" and "Khu vực" start hidden since the list gained "Trạng thái" and "Người phụ trách": with them the table no
+    // longer fits 1024px. Both stay filters, the territory has its own box, and the phone card still shows them.
+    hidden: [
+      'customerType',
+      'territory',
+      'taxId',
+      'email',
+      'address',
+      'creditDays',
+    ],
     filters: ['customerType', 'customerGroup', 'territory'],
+    quickFilters: ['customerGroup', 'territory'],
+    searchHint: 'catalogs.customer.searchPlaceholder',
     card: ['customerGroup', 'territory', 'phone'],
     form: [
       {

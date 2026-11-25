@@ -138,6 +138,12 @@ name; give new migrations an unused timestamp).
   Personal scope then follows the owner). `PUT …/owner` refuses the others with 400 `OWNER_CANNOT_VIEW`. It is a
   necessary test only: a role limited to a unit may still not reach the record. The block uses `UserPicker` with
   `hiddenNote`. See [components.md](components.md#a-person-picker-for-one-record-offers-only-people-who-can-use-the-choice-owner-decision-2026-11-25).
+- **Bulk owner change** (owner decision 2026-11-25, catalogs.md "Đợt 2"): `PUT /api/documents/:type/owner`
+  `{ ids, ownerId }` (at most 500, operation key) judges each record with the caller's own `changeOwner` scope in a
+  savepoint (`DocumentService.changeOwners`) and answers `{ changed, unchanged, rejected: [{ id, reason }] }`; each
+  change writes that record's `record.changeOwner` row. The new owner is judged once at type level (`mayOwnType`: a
+  role of theirs views the type), 400 `OWNER_CANNOT_VIEW` for the whole call otherwise. `GET /api/documents/:type/ownerOptions`
+  offers those people. The Nhật ký names both people of a change of owner through the row's `people`.
 - **Mentions** are told once (not on a replay), to each person named but the author who may view the record, judged
   (by `mayView`) before the comment's transaction with that person's own roles (`authz.for` with `subjects.resolveFor`) and
   automatic sources; a retry under the same key finds its receipt first and judges nobody. The notices are written to

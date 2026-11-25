@@ -604,3 +604,52 @@ dữ liệu dev dài nhất.
 3. **Bảng giá.** Cấu hình cột và lọc theo Mặt hàng, `PriceLinesEditor` (bảng, khối hẹp, báo trùng, Enter như bảng tính,
    tìm trong dòng, rỗng), hộp "Thêm nhiều mặt hàng…", ngăn thêm Bảng giá, tóm tắt "Số dòng giá"; test trình duyệt cho
    bảng dòng ở 1440 và 390 (thêm, trùng, xoá, lưu, lỗi theo dòng).
+
+## Đợt 2 — người phụ trách và danh sách khách hàng
+
+Quyết định của chủ dự án, 2026-11-25. Đã code; **chưa kiểm trên trình duyệt qua đủ 4 cỡ màn hình** (xem cuối mục).
+
+### Người phụ trách (mọi danh mục)
+
+- **Danh sách:** cột "Người phụ trách" (avatar 24px và tên) hiện mặc định, sau cột Trạng thái; lọc được theo người
+  (có "Của tôi" = `@me`) trong nút Lọc. Cột "Cập nhật" chỉ còn thời gian tương đối (tooltip: giờ đầy đủ và tên người
+  sửa), bỏ avatar để cột avatar duy nhất là của người phụ trách. "Người tạo" vẫn là cột ẩn sẵn.
+- **Ngăn bản ghi:** khối "Người phụ trách" của trang bản ghi dùng chung hiện ở cả danh mục "simple"; nút "Đổi" theo
+  quyền `changeOwner` của bundle. Hộp chọn người dùng `UserPicker` với quy tắc `mayOwn` (record-page.md).
+- **Chuyển hàng loạt:** thanh "Đã chọn N mục" có nút "Đổi người phụ trách" (chỉ khi người xem có `changeOwner` trên loại).
+  Hộp chọn người dùng `GET /api/documents/:type/ownerOptions` (mức loại: người có vai trò xem loại đó, kèm dòng mờ
+  khi có người bị loại); nút xác nhận "Chuyển N …". Gọi `PUT /api/documents/:type/owner` `{ ids, ownerId }`, tối đa 500
+  id, kèm `Idempotency-Key`. Server xét từng bản ghi bằng quyền `changeOwner` của người gọi trên bản ghi đó, trong một
+  savepoint; bản ghi bị từ chối (`ACTION_DENIED`, `DOC_NOT_FOUND`, `OWNER_LOCKED`) nằm trong `rejected`, phần còn lại
+  vẫn đổi; mỗi bản ghi được đổi có dòng audit `record.changeOwner` riêng. Người nhận không có vai trò xem loại: 400
+  `OWNER_CANNOT_VIEW` cho cả lệnh. Hộp báo "Đã chuyển 12 khách hàng cho Nguyễn A"; có bản ghi bị từ chối thì chuyển sang
+  màn kết quả liệt kê tối đa 5 mã kèm lý do.
+- **Giới hạn đã biết:** ô chọn của bảng chỉ chọn trong trang đang xem (tối đa 100 dòng/trang), nên "chọn tất cả" chuyển
+  được tối đa một trang mỗi lần. Chưa có "chọn mọi bản ghi khớp bộ lọc".
+- **Nhật ký:** dòng "đổi người phụ trách từ A sang B" tên cả hai người: server gắn `people` (id → tên) vào dòng
+  `record.changeOwner` của `GET …/activity`, một lần đọc cho cả trang. Trước đó chỉ người đang là chủ có tên, người cũ
+  hiện id.
+
+### Danh sách Khách hàng
+
+- Cột **Trạng thái** (chip) cho mọi danh mục: "Đang dùng" tông `success`, "Ngừng dùng" tông `neutral`
+  (`STATE_TONES` trong `list-model.ts`). Đây là trạng thái của riêng danh mục nên dùng tông ngữ nghĩa chứ không dùng bảng
+  màu trạng thái chứng từ (table.md mục 4); trạng thái thứ ba (tạm khoá giao dịch) thêm một mục vào `STATE_TONES` và một
+  nhánh trong `stateOf`, tông `warning`. Chip thay nhãn "Ngừng dùng" cạnh mã trên bảng; thẻ điện thoại vẫn giữ nhãn.
+- **Ô lọc nhanh** Nhóm khách hàng và Khu vực trên thanh công cụ (`quickFilters` trong `config.ts`). Cùng một điều kiện
+  với nút Lọc và địa chỉ: chọn ở ô thì hiện chip, và ngược lại; điều kiện nhiều giá trị hay "không là" tạo từ nút Lọc hiện
+  trên ô là "Nhóm khách hàng: 2" kèm ×.
+- **Tìm** theo điện thoại, địa chỉ, người liên hệ, email, mã số thuế (khai `searchable`). Migration
+  `202611251100_backfill_customer_search_text` tính lại `searchText` của khách đã có (migration tạo bảng không sửa vì dev
+  DB đã chạy nó). Placeholder: "Tìm mã, tên, điện thoại, địa chỉ…".
+- **Sắp xếp:** ô chọn "Mới tạo / Mới sửa / Tên A–Z / Mã" ở thanh công cụ của mọi danh mục, ghi đúng sort mà bấm tiêu đề cột
+  ghi (địa chỉ giữ một sort). Mới tạo là không sort (mặc định của server).
+- **Số bình luận** cạnh mã (icon và số, chỉ khi > 0): `GET …/records?comments=true` trả thêm `commentCounts` (id → số),
+  một truy vấn nhóm cho cả trang, không N+1; chỉ danh sách danh mục xin.
+- **Cột mặc định của Khách hàng đổi:** "Loại" và "Khu vực" ẩn sẵn (bật lại ở Cấu hình cột) vì thêm Trạng thái và Người phụ
+  trách làm bảng không còn vừa 1024px. Nhóm khách hàng vẫn là chip, Khu vực có ô lọc nhanh riêng.
+
+### Cần kiểm trên trình duyệt (chưa làm)
+
+1440, 1024, 768, 390 chạm: bảng khách hàng vừa chiều ngang hay phải cuộn (số bình luận có bị cắt ở cột Mã không); thanh
+công cụ xuống dòng gọn; vùng chạm ô lọc nhanh và ô sắp ≥ 44px; hộp "Đổi người phụ trách" trên điện thoại.

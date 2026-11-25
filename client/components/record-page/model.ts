@@ -201,6 +201,8 @@ export interface RecordActivity {
   /** The other document a linked row is about, when it is not this record. */
   readonly object?: ActivityDocument | null;
   readonly reason?: string | null;
+  /** The people a change of owner names, by id (the record's bundle names only its current owner). */
+  readonly people?: Readonly<Record<string, string>>;
 }
 
 export interface Paged<T> {
@@ -378,6 +380,12 @@ export function activityLines(
   refs?: RecordPageBundle['refs'],
 ): ActivityLine[] {
   const fields = Object.entries(activity.changes?.fields ?? {});
+  if (activity.people)
+    refs = {
+      units: {},
+      ...refs,
+      users: { ...refs?.users, ...activity.people },
+    };
   const known = ACTIVITY_SENTENCES.has(activity.action)
     ? t(`recordPage.activity.actions.${activity.action}`)
     : '';

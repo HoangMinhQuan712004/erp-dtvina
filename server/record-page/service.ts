@@ -138,6 +138,8 @@ export interface Activity {
     readonly rows?: Readonly<Record<string, unknown>>;
     readonly details?: Readonly<Record<string, unknown>>;
   } | null;
+  /** The people a change of owner names, by id; the record's own bundle names only its current owner. */
+  readonly people?: Readonly<Record<string, string>>;
   /** "Hệ thống chuyển … do chứng từ B-001": the document whose step caused this automatic one. */
   readonly cause?: ActivityDocument;
   /** Set on a row about another document that names this one (its cause); absent on the record's own rows. */
@@ -455,7 +457,42 @@ export class RecordPageService {
             }),
       });
     }
-    return { items, nextCursor: page.nextCursor };
+    return {
+      items: await this.namedOwners(typeKey, items),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  /** Each change-of-owner row with the names of its two people: one read for the whole page. */
+  private async namedOwners(
+    typeKey: string,
+    items: readonly Activity[],
+  ): Promise<Activity[]> {
+    const ids = new Set<string>();
+    const owners = (item: Activity): string[] => {
+      const change = item.changes?.fields?.ownerId;
+      if (
+        item.action !== 'record.changeOwner' ||
+        !change ||
+        change === 'hidden'
+      )
+        return [];
+      return [change.from, change.to].filter(
+        (value): value is string => typeof value === 'string' && value !== '',
+      );
+    };
+    for (const item of items) for (const id of owners(item)) ids.add(id);
+    if (!ids.size) return [...items];
+    const { users } = await this.deps.documents().refsFor(
+      typeKey,
+      [...ids].map((ownerId) => ({ id: ownerId, ownerId })),
+    );
+    return items.map((item) => {
+      const people = Object.fromEntries(
+        owners(item).flatMap((id) => (users[id] ? [[id, users[id]]] : [])),
+      );
+      return Object.keys(people).length ? { ...item, people } : item;
+    });
   }
 
   /**
