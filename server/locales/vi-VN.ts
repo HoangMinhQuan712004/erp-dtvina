@@ -102,6 +102,8 @@ const viVN: AppServerResource = {
       unitId: 'Mã đơn vị',
     },
     guide: {
+      catalog: 'Mã của một bản ghi trong danh mục',
+      choice: 'Một trong: {{values}}',
       code: 'Khoá: mã đã có thì cập nhật, mã mới thì thêm, để trống thì hệ thống cấp mã',
       reference:
         'Khoá, bắt buộc: các dòng cùng số tham chiếu gộp thành một chứng từ',

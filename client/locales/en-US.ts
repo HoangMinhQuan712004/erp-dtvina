@@ -643,6 +643,51 @@ const enUS = {
       },
     },
   },
+  // The Sales and Stock catalogs (server/catalogs/types.ts).
+  catalogs: {
+    types: {
+      uom: 'Unit of measure',
+      itemGroup: 'Item group',
+      warehouse: 'Warehouse',
+      customerGroup: 'Customer group',
+      territory: 'Territory',
+      item: 'Item',
+      priceList: 'Price list',
+      customer: 'Customer',
+    },
+    fields: {
+      name: 'Name',
+      address: 'Address',
+      itemGroup: 'Item group',
+      uom: 'Unit of measure',
+      itemType: 'Item type',
+      note: 'Note',
+      item: 'Item',
+      price: 'Price',
+      customerType: 'Customer type',
+      customerGroup: 'Customer group',
+      territory: 'Territory',
+      taxId: 'Tax ID',
+      contactName: 'Contact person',
+      phone: 'Phone',
+      email: 'Email',
+      creditLimit: 'Credit limit',
+      creditDays: 'Credit days',
+    },
+    lines: {
+      items: 'Item prices',
+    },
+    options: {
+      itemType: {
+        goods: 'Goods',
+        service: 'Service',
+      },
+      customerType: {
+        company: 'Company',
+        individual: 'Individual',
+      },
+    },
+  },
   docs: {
     scopes: {
       all: 'All',
@@ -666,6 +711,8 @@ const enUS = {
     },
     // One key per subsystem a document type names (DocumentTypeDefinition.subsystem); each subsystem adds its own.
     subsystems: {
+      stock: 'Stock',
+      sales: 'Sales',
       general: 'General',
     },
     statuses: {
@@ -685,6 +732,11 @@ const enUS = {
       edit: 'View and edit',
     },
     errors: {
+      REF_NOT_FOUND: 'The chosen record no longer exists.',
+      REF_INACTIVE: 'The chosen record is no longer in use.',
+      DUPLICATE_LINE: 'This value is already on a line above.',
+      RECORD_IN_USE:
+        'This record is in use, so it cannot be deleted. Stop using it instead.',
       // Phase 8: the process (server/process).
       INVALID_STEP: 'This step is not possible in the current status.',
       NOTHING_BELOW:

@@ -37,6 +37,7 @@ export function displayColumns(
       field: field.name,
       kind: field.name === 'status' ? 'status' : field.type,
       ...(field.ref ? { ref: field.ref } : {}),
+      ...(field.catalog ? { catalog: field.catalog } : {}),
       title: item.title?.trim() || field.name,
     });
   }
@@ -52,6 +53,7 @@ export function displayColumns(
           field: field.name,
           kind: field.type,
           ...(field.ref ? { ref: field.ref } : {}),
+          ...(field.catalog ? { catalog: field.catalog } : {}),
           title: field.name,
         });
   return columns;
@@ -117,8 +119,14 @@ export function editColumns(
       field: name,
       kind: definition.type,
       ...(definition.ref ? { ref: definition.ref } : {}),
+      ...(definition.catalog ? { catalog: definition.catalog } : {}),
+      ...(definition.options
+        ? { options: definition.options.map((option) => option.value) }
+        : {}),
       title: titleOf(titles, name, name),
-      ...(definition.required ? { required: true } : {}),
+      ...(definition.required && definition.default === undefined
+        ? { required: true }
+        : {}),
       ...(definition.maxLength ? { maxLength: definition.maxLength } : {}),
     });
   }
@@ -132,8 +140,14 @@ export function editColumns(
         line: line.key,
         kind: definition.type,
         ...(definition.ref ? { ref: definition.ref } : {}),
+        ...(definition.catalog ? { catalog: definition.catalog } : {}),
+        ...(definition.options
+          ? { options: definition.options.map((option) => option.value) }
+          : {}),
         title: titleOf(titles, key, key),
-        ...(definition.required ? { required: true } : {}),
+        ...(definition.required && definition.default === undefined
+          ? { required: true }
+          : {}),
         ...(definition.maxLength ? { maxLength: definition.maxLength } : {}),
       });
     }

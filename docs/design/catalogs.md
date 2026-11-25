@@ -74,6 +74,18 @@ Mã (`code`): người dùng gõ được; để trống thì tự cấp theo m�
   `(createdAt, id)`, unique `code`, index cột lọc, trigram trên Postgres) và `down` đảo ngược.
 - Không seed quyền cho ai. Quản trị cấp quyền qua trang Vai trò như mọi loại khác.
 
+### Chốt khi build phần server
+
+- Xoá danh mục là **xoá hẳn** (chặn bằng 409 khi đang được dùng); trước đó `DELETE` chỉ tắt bản ghi. Ngừng dùng và dùng
+  lại là `PUT /api/documents/:type/records/:id/active` `{ active }`, quyền Sửa.
+- Bảng dòng của Bảng giá có khoá `items`. Lỗi theo dòng có đường dẫn `lines.items.<chỉ số>.<ô>`, cùng quy ước với dòng
+  chứng từ (và với thân request `lines.items`).
+- Sắp cột liên kết (`sort=uom`) là sắp theo mã của bản ghi đích; ô để trống vẫn có trong danh sách. Ô chọn trả bản ghi
+  đang dùng theo mã, khớp đúng mã đứng đầu.
+- Ô bắt buộc của dòng được kiểm khi client gửi dòng, và ô bắt buộc không bỏ trống được khi sửa: áp cho mọi loại.
+- Excel ghi và đọc ô liên kết bằng mã, ô lựa chọn bằng giá trị (`goods`, `company`); dòng giá không vào Excel. Bản xem
+  trước khi nhập còn hiện id của bản ghi được liên kết; Nhật ký hiện id, và thay đổi dòng chỉ ghi là `details.lines`.
+
 ## Giao diện
 
 Phiên thiết kế viết ngày 2026-11-25, sau khi xem mẫu tham khảo. Đây là thay đổi theo luồng "quick change" của

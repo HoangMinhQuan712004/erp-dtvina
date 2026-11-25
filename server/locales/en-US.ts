@@ -109,6 +109,8 @@ const enUS = {
       unitId: 'Unit code',
     },
     guide: {
+      catalog: 'The code of a record in the catalog',
+      choice: 'One of: {{values}}',
       code: 'Key: an existing code updates that record, a new code adds one, empty issues a code',
       reference: 'Required key: rows with the same reference form one document',
       required: 'Required',

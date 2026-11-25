@@ -2,6 +2,7 @@ import type { Application } from '@nocobase/app-server/application';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { Knex } from 'knex';
 
+import { CATALOG_TYPES } from '../../server/catalogs/types.js';
 import {
   progressColumnOf,
   type FollowUpContext,
@@ -13,6 +14,7 @@ import {
   documentRegistryToken,
   type DocumentType,
   type DocumentTypeDefinition,
+  catalogRelation,
 } from '../../server/documents/registry.js';
 
 /**
@@ -39,9 +41,13 @@ export async function createDocumentTable(
         ).nullable();
       c.primary('id', { name: `pk_${line.collection}` });
       c.index(['documentId'], { name: `ix_${line.collection}_document` });
+      for (const name of line.unique ?? [])
+        c.unique(['documentId', name], {
+          name: `uq_${line.collection}_${name}`,
+        });
       // Every filterable line field, led by itself, as `.agents/rules/documents.md` asks of a real migration.
       for (const [name, field] of Object.entries(line.fields))
-        if (field.filterable)
+        if (field.filterable || field.type === 'catalog')
           c.index([name, 'documentId'], {
             name: `ix_${line.collection}_${name}`,
           });
@@ -79,7 +85,9 @@ export async function createDocumentTable(
     c.text('searchText').nullable();
     for (const [name, field] of Object.entries(definition.fields)) {
       const column =
-        field.type === 'string'
+        field.type === 'string' ||
+        field.type === 'catalog' ||
+        field.type === 'choice'
           ? c.string(name, { length: field.maxLength ?? 255 })
           : field.type === 'text'
             ? c.text(name)
@@ -96,6 +104,14 @@ export async function createDocumentTable(
     }
     c.datetime('createdAt').notNull();
     c.datetime('updatedAt').notNull();
+    // The relation a catalog column sorts through; the target is named by the caller's `collectionOf`.
+    for (const [name, field] of Object.entries(definition.fields))
+      if (field.type === 'catalog')
+        c.belongsTo(catalogRelation(name), collectionOf(field.catalog!), {
+          foreignKey: name,
+          targetKey: 'id',
+          constraints: false,
+        });
     for (const line of definition.lines ?? [])
       c.hasMany(line.key, line.collection, {
         foreignKey: 'documentId',
@@ -111,7 +127,13 @@ export async function createDocumentTable(
     if (definition.kind === 'catalog')
       c.unique(['code'], { name: `uq_${definition.collection}_code` });
     // Every filterable column (build-plan.md, phase 6g); the test of documents-indexes checks the same rule.
-    for (const name of filterableColumns(definition))
+    // A column naming a catalog record is indexed filterable or not: deleting that record looks it up.
+    for (const name of new Set([
+      ...filterableColumns(definition),
+      ...Object.entries(definition.fields)
+        .filter(([, field]) => field.type === 'catalog')
+        .map(([name]) => name),
+    ]))
       if (
         name !== 'createdAt' &&
         !(definition.kind === 'catalog' && name === 'code')
@@ -120,6 +142,15 @@ export async function createDocumentTable(
   });
   await createTrigramIndexes(database, definition);
 }
+
+/** The collection of a catalog a fixture type's field names: a real catalog or another fake one. */
+const collectionOf = (key: string): string => {
+  const found = [...CATALOG_TYPES, ...FAKE_TYPES].find(
+    (type) => type.key === key,
+  );
+  if (!found) throw new Error(`No collection is known for catalog ${key}.`);
+  return found.collection;
+};
 
 const snake = (name: string) =>
   name.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`);

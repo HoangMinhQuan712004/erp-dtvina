@@ -13,6 +13,7 @@ import {
 import {
   coerce,
   DocumentError,
+  isBlank,
   type DocumentLineInput,
   type DocumentLinesInput,
 } from '../documents/values.js';
@@ -157,6 +158,9 @@ export class DocumentProcess {
             );
           values[name] = coerce(field, `lines.${key}.${index}.${name}`, raw);
         }
+        for (const [name, field] of Object.entries(line.fields))
+          if (field.default !== undefined && !(name in values))
+            values[name] = field.default;
         const id = randomUUID();
         const source = row.source;
         if (source) {
@@ -217,6 +221,46 @@ export class DocumentProcess {
       });
     }
     return { lines: prepared, links };
+  }
+
+  /**
+   * What lines a client sent must hold before they are written: every required field, and no value repeated in a field
+   * the line table declares unique. Not asked of a draft's proposed lines, which nobody has filled in yet.
+   */
+  assertLines(type: DocumentType, prepared: PreparedLines): void {
+    for (const [key, rows] of Object.entries(prepared.lines)) {
+      const line = type.lines.find((item) => item.key === key)!;
+      for (const [name, field] of Object.entries(line.fields)) {
+        const seen = new Set<string>();
+        const unique = line.unique?.includes(name);
+        rows.forEach((row, index) => {
+          const value = row.values[name];
+          const path = `lines.${key}.${index}.${name}`;
+          if (isBlank(value)) {
+            if (field.required)
+              throw new DocumentError(
+                'INVALID_VALUE',
+                `${path} is required.`,
+                path,
+              );
+            return;
+          }
+          if (!unique) return;
+          // "1.50" and 1.5 are one number.
+          const compared =
+            field.type === 'integer' || field.type === 'decimal'
+              ? String(Number(value))
+              : JSON.stringify(value);
+          if (seen.has(compared))
+            throw new DocumentError(
+              'DUPLICATE_LINE',
+              `Line ${index + 1} of ${key} repeats the ${name} of a line above.`,
+              path,
+            );
+          seen.add(compared);
+        });
+      }
+    }
   }
 
   /**

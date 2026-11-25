@@ -645,6 +645,51 @@ const viVN: AppResource = {
       },
     },
   },
+  // The Sales and Stock catalogs (server/catalogs/types.ts).
+  catalogs: {
+    types: {
+      uom: 'Đơn vị tính',
+      itemGroup: 'Nhóm hàng',
+      warehouse: 'Kho',
+      customerGroup: 'Nhóm khách hàng',
+      territory: 'Khu vực',
+      item: 'Mặt hàng',
+      priceList: 'Bảng giá',
+      customer: 'Khách hàng',
+    },
+    fields: {
+      name: 'Tên',
+      address: 'Địa chỉ',
+      itemGroup: 'Nhóm hàng',
+      uom: 'Đơn vị tính',
+      itemType: 'Loại',
+      note: 'Ghi chú',
+      item: 'Mặt hàng',
+      price: 'Giá',
+      customerType: 'Loại',
+      customerGroup: 'Nhóm khách hàng',
+      territory: 'Khu vực',
+      taxId: 'Mã số thuế',
+      contactName: 'Người liên hệ',
+      phone: 'Điện thoại',
+      email: 'Email',
+      creditLimit: 'Hạn mức công nợ',
+      creditDays: 'Số ngày được nợ',
+    },
+    lines: {
+      items: 'Giá mặt hàng',
+    },
+    options: {
+      itemType: {
+        goods: 'Hàng hoá',
+        service: 'Dịch vụ',
+      },
+      customerType: {
+        company: 'Công ty',
+        individual: 'Cá nhân',
+      },
+    },
+  },
   docs: {
     scopes: {
       all: 'Tất cả',
@@ -668,6 +713,8 @@ const viVN: AppResource = {
     },
     // One key per subsystem a document type names (DocumentTypeDefinition.subsystem); each subsystem adds its own.
     subsystems: {
+      stock: 'Kho',
+      sales: 'Bán hàng',
       general: 'Chung',
     },
     statuses: {
@@ -687,6 +734,11 @@ const viVN: AppResource = {
       edit: 'Xem và sửa',
     },
     errors: {
+      REF_NOT_FOUND: 'Bản ghi đã chọn không còn nữa.',
+      REF_INACTIVE: 'Bản ghi đã chọn đã ngừng dùng.',
+      DUPLICATE_LINE: 'Giá trị này đã có ở một dòng phía trên.',
+      RECORD_IN_USE:
+        'Bản ghi đang được dùng nên không xoá được. Hãy ngừng dùng thay vì xoá.',
       // Phase 8: the process (server/process).
       INVALID_STEP: 'Trạng thái hiện tại không cho bước này.',
       NOTHING_BELOW:

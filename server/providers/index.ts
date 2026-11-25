@@ -1,6 +1,7 @@
 import ApprovalProvider from './approval.js';
 import AssignmentProvider from './assignment.js';
 import AuditProvider from './audit.js';
+import CatalogsProvider from './catalogs.js';
 import DocumentsProvider from './documents.js';
 import ExcelProvider from './excel.js';
 import NotificationManagementProvider from './notification-management.js';
@@ -22,6 +23,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   TableSettingsProvider,
   OrganizationProvider,
   DocumentsProvider,
+  CatalogsProvider,
   RecordAttachmentsProvider,
   ProcessProvider,
   ApprovalProvider,

@@ -40,7 +40,7 @@ Mọi loại chứng từ có cùng một bộ thao tác:
 | Xuất Excel          | xem mục 5                                                               |
 | Nhập Excel          | cần thêm quyền Tạo; nếu bản ghi đã có thì cần thêm quyền Sửa. Xem mục 6 |
 
-- Danh mục dùng các thao tác Xem, Tạo, Sửa, Xoá (Xoá là tắt), Nhân bản, Đổi người phụ trách, Xuất Excel, Nhập Excel. Danh mục không
+- Danh mục dùng các thao tác Xem, Tạo, Sửa, Xoá (xoá hẳn, bị chặn khi đang được dùng; Ngừng dùng cần quyền Sửa, xem [catalogs.md](catalogs.md)), Nhân bản, Đổi người phụ trách, Xuất Excel, Nhập Excel. Danh mục không
   có trạng thái nên Đổi người phụ trách dùng được lúc nào cũng được. In thêm
   sau khi có phần in.
 - **Luật Huỷ:** Huỷ dùng được ở Nháp, Đang duyệt, Bị trả lại, Đã duyệt và Tạm dừng, bắt ghi lý do, với điều kiện chứng từ chưa có chứng từ phía dưới nào còn hiệu lực. Đang thực hiện thì luôn có chứng từ phía dưới nên không huỷ được; muốn huỷ thì huỷ các chứng từ phía dưới trước, chứng từ tự về Đã duyệt rồi mới huỷ. Xem [process.md](process.md#huỷ-đóng-xoá).

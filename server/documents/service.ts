@@ -11,12 +11,14 @@ import type {
   FilterAst,
   FilterBuilder,
   FilterNode,
+  SortBuilder,
 } from '@nocobase/repository-input';
 import { buildFilter } from '@nocobase/repository-input';
 import {
   createServiceToken,
   type ServiceToken,
 } from '@nocobase/service-provider';
+import type { Knex } from 'knex';
 
 import { diffFields, type AuditService } from '../audit/service.js';
 import type { OrganizationService } from '../organization/service.js';
@@ -28,7 +30,7 @@ import {
 import type { NumberingService } from '../numbering/service.js';
 import type { ProcessEngine } from '../process/engine.js';
 import type { UserDirectory } from '../users/directory.js';
-import { DocumentProcess } from '../process/documents.js';
+import { DocumentProcess, type PreparedLines } from '../process/documents.js';
 import { memoizePerRequest } from '../telemetry/request-store.js';
 import { readColumnsOf } from './access.js';
 import {
@@ -48,6 +50,8 @@ import { normalizeSearch, searchTextOf, searchWords } from './search.js';
 import { ChainError, type DocumentChain, type RegistryEntry } from './chain.js';
 import {
   CANCELLABLE_STATUSES,
+  catalogFieldsOf,
+  catalogRelation,
   docKey,
   EDITABLE_STATUSES,
   FINISHED_STATUSES,
@@ -62,6 +66,7 @@ import {
   toTokens,
   token,
   type DocumentFieldDefinition,
+  type DocumentFieldOption,
   type DocumentFieldRef,
   type DocumentLineDefinition,
   type DocumentRegistry,
@@ -72,6 +77,7 @@ import type { DocumentTone } from './tone.js';
 import {
   coerce,
   DocumentError,
+  isBlank,
   type DocumentErrorReason,
   type DocumentLineInput,
   type DocumentLinesInput,
@@ -160,6 +166,14 @@ export interface DescribedField {
   readonly ref?: 'user' | 'unit';
   /** The information group, when the field belongs to one. */
   readonly group?: string;
+  /** What a form needs; business fields only. */
+  readonly required?: boolean;
+  readonly maxLength?: number;
+  readonly min?: number;
+  /** The catalog a `catalog` field names. */
+  readonly catalog?: string;
+  readonly options?: readonly DocumentFieldOption[];
+  readonly default?: string;
 }
 
 /** What a list page needs to know about a type, limited to what the caller may see. */
@@ -176,6 +190,8 @@ export interface DocumentTypeDescription {
     readonly key: string;
     readonly title: string;
     readonly fields: readonly DescribedField[];
+    /** Fields no two lines of a record may repeat. */
+    readonly unique?: readonly string[];
   }[];
 }
 
@@ -189,7 +205,10 @@ export interface DocumentPage {
    */
   readonly total?: number;
   readonly totalCapped?: boolean;
-  /** Names of the people and units the page's id fields hold, so a list shows names without a directory permission. */
+  /**
+   * Names of the people, units and catalog records the page's id fields hold, so a list shows them without a directory
+   * permission or view on the catalog.
+   */
   readonly refs: DocumentRefs;
 }
 
@@ -197,6 +216,17 @@ export interface DocumentPage {
 export interface DocumentRefs {
   readonly users: Readonly<Record<string, string>>;
   readonly units: Readonly<Record<string, string>>;
+  /** By catalog key, then record id. */
+  readonly catalogs: Readonly<
+    Record<string, Readonly<Record<string, CatalogLabel>>>
+  >;
+}
+
+/** How a record of a catalog is shown where another record names it. */
+export interface CatalogLabel {
+  readonly code: string | null;
+  readonly name: string | null;
+  readonly active: boolean;
 }
 
 /** One choice of a person or unit field's picker (build-plan.md, phase 6i). */
@@ -205,7 +235,15 @@ export interface DocumentRefOption {
   readonly name: string;
   /** Units: the parent, so the picker can show the path. */
   readonly parentId?: string | null;
+  /** Catalog records: their code, and whether they are in use. */
+  readonly code?: string | null;
+  readonly active?: boolean;
 }
+
+const textOrNull = (value: unknown) =>
+  typeof value === 'string' ? value : null;
+/** A boolean column as any dialect returns it. */
+const isOn = (value: unknown) => value !== false && value !== 0;
 
 /**
  * A list counts at most this many matches. An exact count over a scope of many units reads every matching row (200 ms
@@ -625,10 +663,12 @@ export class DocumentService {
               : f.string(field);
       return item.op === 'empty' ? node.empty() : node.notEmpty();
     }
+    // An id or an option is chosen from a list: no "contains".
+    const chosen = kind === 'catalog' || kind === 'choice';
     if (item.op === 'in' || item.op === 'notIn') {
       const list = value as readonly string[];
       if (
-        (kind !== 'string' && kind !== 'text') ||
+        (kind !== 'string' && kind !== 'text' && !chosen) ||
         !list.length ||
         list.some((entry) => typeof entry !== 'string')
       )
@@ -693,7 +733,7 @@ export class DocumentService {
       case 'ne':
         return string.ne(value as string | null);
       case 'contains':
-        if (typeof value !== 'string') fail();
+        if (typeof value !== 'string' || chosen) fail();
         return string.includes(value as string, { mode: 'insensitive' });
       default:
         return fail();
@@ -884,7 +924,7 @@ export class DocumentService {
     const targets = conditions.map((item) =>
       this.filterTarget(type, item.field, visibleSet),
     );
-    const relations = this.lineRelations(targets);
+    const lineRelations = this.lineRelations(targets);
     const sort = (query.sort?.length ? query.sort : ['-createdAt']).map(
       (item) => {
         const descending = item.startsWith('-');
@@ -893,12 +933,38 @@ export class DocumentService {
         return { field, descending };
       },
     );
+    // A catalog column sorts by the code of the record it names, read through the field's relation.
+    const byCode = new Set(
+      sort
+        .map((item) => item.field)
+        .filter((field) => type.fields[field]?.type === 'catalog'),
+    );
+    const relations = {
+      ...lineRelations,
+      ...Object.fromEntries(
+        [...byCode].map((field) => [
+          catalogRelation(field),
+          { scope: true as const, fields: ['id', 'code'] },
+        ]),
+      ),
+    };
     /**
      * The last key, `id`, runs the way the first one does (perf-database.md 1c): newest first reads the
      * `(created_at, id)` index backwards, which gives `id` descending, so the database needs no extra sort. The order
      * among records with an equal first key is not one anybody relies on; it only has to be total.
      */
     const idDescending = sort[0]?.descending === true;
+    const order = (s: SortBuilder) => [
+      ...sort.map((item) => {
+        const key = s.field(
+          byCode.has(item.field)
+            ? `${catalogRelation(item.field)}.code`
+            : item.field,
+        );
+        return item.descending ? key.desc() : key.asc();
+      }),
+      idDescending ? s.field('id').desc() : s.field('id').asc(),
+    ];
     const context: FilterContext = {
       userId: caller.userId,
       snapshot: await this.organization().snapshot(),
@@ -923,7 +989,7 @@ export class DocumentService {
         items: [],
         hasMore: false,
         ...(query.count ? { total: 0, totalCapped: false } : {}),
-        refs: { users: {}, units: {} },
+        refs: { users: {}, units: {}, catalogs: {} },
       };
     const filtered =
       conditions.length > 0 || words.length > 0 || query.ids !== undefined;
@@ -974,14 +1040,7 @@ export class DocumentService {
         )
         .findMany({
           ...(filtered ? { filter: where() } : {}),
-          sort: (s) => [
-            ...sort.map((item) =>
-              item.descending
-                ? s.field(item.field).desc()
-                : s.field(item.field).asc(),
-            ),
-            idDescending ? s.field('id').desc() : s.field('id').asc(),
-          ],
+          sort: order,
         })) as DocumentRecord[];
       const items: DocumentRecord[] = ids.map((row) => ({ id: row.id }));
       return {
@@ -989,7 +1048,7 @@ export class DocumentService {
         hasMore: false,
         total: items.length,
         totalCapped: false,
-        refs: { users: {}, units: {} },
+        refs: { users: {}, units: {}, catalogs: {} },
       };
     }
     const find = async (
@@ -999,14 +1058,7 @@ export class DocumentService {
     ) =>
       (await repository.findMany({
         ...(filter ? { filter } : {}),
-        sort: (s) => [
-          ...sort.map((item) =>
-            item.descending
-              ? s.field(item.field).desc()
-              : s.field(item.field).asc(),
-          ),
-          idDescending ? s.field('id').desc() : s.field('id').asc(),
-        ],
+        sort: order,
         limit: take,
         offset: skip,
       })) as DocumentRecord[];
@@ -1137,7 +1189,121 @@ export class DocumentService {
       });
       for (const user of page.items) users[user.id] = user.name;
     }
-    return { users, units };
+    return {
+      users,
+      units,
+      catalogs: await this.catalogLabels(
+        connection ?? this.database.connection(),
+        type,
+        records,
+      ),
+    };
+  }
+
+  /**
+   * Code and name of every catalog record the returned records and their lines name: one read per catalog. No
+   * permission on that catalog is asked, since a label is reference data; only ids already on a record the caller reads
+   * are looked up.
+   */
+  private async catalogLabels(
+    connection: DatabaseConnection,
+    type: DocumentType,
+    records: readonly DocumentRecord[],
+  ): Promise<DocumentRefs['catalogs']> {
+    const wanted = new Map<string, Set<string>>();
+    const collect = (
+      fields: Readonly<Record<string, DocumentFieldDefinition>>,
+      row: Readonly<Record<string, unknown>>,
+    ) => {
+      for (const [name, field] of Object.entries(fields)) {
+        const value = row[name];
+        if (!field.catalog || typeof value !== 'string' || !value) continue;
+        const ids = wanted.get(field.catalog) ?? new Set<string>();
+        wanted.set(field.catalog, ids.add(value));
+      }
+    };
+    for (const record of records) {
+      collect(type.fields, record);
+      const lines = record.lines as
+        Record<string, Record<string, unknown>[]> | undefined;
+      for (const line of type.lines)
+        for (const row of lines?.[line.key] ?? []) collect(line.fields, row);
+    }
+    const result: Record<string, Record<string, CatalogLabel>> = {};
+    for (const [key, set] of wanted) {
+      const target = this.registry.get(key);
+      if (!target) continue;
+      const ids = [...set];
+      const labels: Record<string, CatalogLabel> = {};
+      for (let at = 0; at < ids.length; at += 500)
+        for (const row of await connection.query
+          .selectFrom(target.collection)
+          .select(['id', 'code', 'name', 'active'])
+          .where('id', 'in', ids.slice(at, at + 500))
+          .execute<Record<string, unknown>>())
+          labels[String(row.id)] = {
+            code: textOrNull(row.code),
+            name: textOrNull(row.name),
+            active: isOn(row.active),
+          };
+      result[key] = labels;
+    }
+    return result;
+  }
+
+  /**
+   * The choices of a catalog field: records in use by code, searched like the catalog's own list with an exact code
+   * first, or the chosen `ids` whatever their state.
+   */
+  private async catalogOptions(
+    target: DocumentType,
+    search: string,
+    ids: readonly string[],
+  ): Promise<DocumentRefOption[]> {
+    const words = searchWords(search);
+    const repository = this.database
+      .connection()
+      .repository(target.collection)
+      .withPolicy(
+        this.policy(true, ['id', 'code', 'name', 'active', 'searchText']),
+      );
+    const find = async (
+      text: readonly string[],
+      limit: number,
+    ): Promise<DocumentRecord[]> =>
+      await repository.findMany({
+        filter: buildFilter((f) =>
+          f.and(
+            ids.length
+              ? [f.or(ids.map((id) => f.string('id').eq(id)))]
+              : [
+                  f.boolean('active').isTrue(),
+                  ...text.map((part) => f.string('searchText').includes(part)),
+                ],
+          ),
+        ),
+        sort: (s) => [s.field('code').asc(), s.field('id').asc()],
+        limit,
+      });
+    let rows = await find(words, ids.length || OPTIONS_PAGE);
+    const typed = normalizeSearch(search);
+    if (typed && !ids.length) {
+      // A record whose code is exactly the typed text comes first, even past the first page: `searchText` of a
+      // catalog starts with `|code|`.
+      const isCode = (row: DocumentRecord) =>
+        normalizeSearch(textOrNull(row.code) ?? '') === typed;
+      const exact = (await find([`|${typed}|`], OPTIONS_PAGE)).filter(isCode);
+      rows = [
+        ...exact,
+        ...rows.filter((row) => !exact.some((match) => match.id === row.id)),
+      ].slice(0, OPTIONS_PAGE);
+    }
+    return rows.map((row) => ({
+      id: String(row.id),
+      name: textOrNull(row.name) ?? textOrNull(row.code) ?? String(row.id),
+      code: textOrNull(row.code),
+      active: isOn(row.active),
+    }));
   }
 
   /** {@link refsOf} for one record the caller has already read (the record page). */
@@ -1153,9 +1319,9 @@ export class DocumentService {
   }
 
   /**
-   * The choices of a person or unit field for its filter and its editor, to anyone whose role views the type: enabled
-   * people by name (name only, no address), or active units by title without accents. `ids` names chosen values that
-   * a link carries. A field outside the caller's groups is refused like a filter on it.
+   * The choices of a person, unit or catalog field for its filter and its editor, to anyone whose role views the type:
+   * enabled people by name (name only, no address), active units by title without accents, or catalog records in use
+   * (`<line>.<field>` for a line field). `ids` names chosen values that a link carries. A field outside the caller's groups is refused like a filter on it.
    */
   async refOptions(
     caller: DocumentCaller,
@@ -1168,18 +1334,24 @@ export class DocumentService {
     if ((await this.roleScope(caller, type, 'view')) === false)
       throw new DocumentError('ACTION_DENIED', `You may not view ${type.key}.`);
     const ref = this.refFields(type).find(([name]) => name === field)?.[1];
-    if (!ref)
+    const catalog = catalogFieldsOf(type).find(([name]) => name === field)?.[1]
+      .catalog;
+    if (!ref && !catalog)
       throw new DocumentError(
         'FIELD_NOT_ALLOWED',
-        `${field} does not hold a person or a unit.`,
+        `${field} does not hold a person, a unit or a catalog record.`,
         field,
       );
-    const visible = new Set(
-      this.visibleFields(type, await this.groupLevels(caller, type)),
-    );
-    this.assertReadable(type, field, visible);
+    // A line field belongs to no information group.
+    if (!field.includes('.'))
+      this.assertReadable(
+        type,
+        field,
+        new Set(this.visibleFields(type, await this.groupLevels(caller, type))),
+      );
     const ids = [...new Set(input.ids ?? [])].slice(0, MAX_IN_VALUES);
     const search = input.search?.trim() ?? '';
+    if (catalog) return this.catalogOptions(this.type(catalog), search, ids);
     if (ref === 'unit') {
       const snapshot = await this.organization().snapshot();
       const words = searchWords(search);
@@ -1274,6 +1446,12 @@ export class DocumentService {
         searchable: field.searchable === true,
         ...(field.ref ? { ref: field.ref } : {}),
         ...(groupOf?.get(name) ? { group: groupOf.get(name) } : {}),
+        ...(field.required ? { required: true } : {}),
+        ...(field.maxLength ? { maxLength: field.maxLength } : {}),
+        ...(field.min !== undefined ? { min: field.min } : {}),
+        ...(field.catalog ? { catalog: field.catalog } : {}),
+        ...(field.options ? { options: field.options } : {}),
+        ...(field.default !== undefined ? { default: field.default } : {}),
       }));
     return {
       key: type.key,
@@ -1292,6 +1470,7 @@ export class DocumentService {
         key: line.key,
         title: line.title,
         fields: business(line.fields),
+        ...(line.unique?.length ? { unique: line.unique } : {}),
       })),
     };
   }
@@ -1460,7 +1639,7 @@ export class DocumentService {
       [found!],
     );
     // The lines come with one record, never with a list (phase 8): one read per line table.
-    if (type.kind === 'document' && type.lines.length)
+    if (type.lines.length)
       record.lines =
         (await this.process.readLines(connection, type, [id])).get(id) ?? {};
     return this.stripInternal(record);
@@ -1563,18 +1742,181 @@ export class DocumentService {
     }
     if (creating)
       for (const [name, definition] of Object.entries(type.fields))
-        if (
-          definition.required &&
-          (result[name] === undefined ||
-            result[name] === null ||
-            result[name] === '')
-        )
-          throw new DocumentError(
-            'INVALID_VALUE',
-            `${name} is required.`,
-            name,
-          );
+        if (definition.default !== undefined && !(name in result))
+          result[name] = definition.default;
+    // A required field is there on a new record, and no edit empties it.
+    for (const [name, definition] of Object.entries(type.fields))
+      if (
+        definition.required &&
+        (creating || name in result) &&
+        isBlank(result[name])
+      )
+        throw new DocumentError('INVALID_VALUE', `${name} is required.`, name);
     return result;
+  }
+
+  /**
+   * Every record the written values and lines name must exist and be in use, except a value the record already held
+   * (`held`), which stays while other things change. The named rows are locked until the transaction ends
+   * (`FOR SHARE`), so none is deleted between this check and the commit: deleting locks the row before it counts who
+   * names it. Catalogs are locked in the order of their keys and their rows in the order of their ids.
+   */
+  private async assertCatalogRefs(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    values: Readonly<Record<string, unknown>>,
+    lines: PreparedLines | undefined,
+    held?: {
+      readonly values: Readonly<Record<string, unknown>>;
+      readonly lines?: Readonly<Record<string, Record<string, unknown>[]>>;
+    },
+  ): Promise<void> {
+    const wanted = new Map<
+      string,
+      Map<string, { path: string; held: boolean }>
+    >();
+    const want = (
+      catalog: string,
+      id: unknown,
+      path: string,
+      kept: boolean,
+    ) => {
+      if (typeof id !== 'string' || !id) return;
+      const ids =
+        wanted.get(catalog) ??
+        new Map<string, { path: string; held: boolean }>();
+      const known = ids.get(id);
+      // One new use of an id is enough to ask that it is in use.
+      if (!known || (known.held && !kept)) ids.set(id, { path, held: kept });
+      wanted.set(catalog, ids);
+    };
+    for (const [name, value] of Object.entries(values)) {
+      const catalog = type.fields[name]?.catalog;
+      if (catalog) want(catalog, value, name, held?.values[name] === value);
+    }
+    for (const line of type.lines)
+      for (const [name, field] of Object.entries(line.fields)) {
+        if (!field.catalog) continue;
+        const before = new Set(
+          (held?.lines?.[line.key] ?? []).map((row) => row[name]),
+        );
+        (lines?.lines[line.key] ?? []).forEach((row, index) =>
+          want(
+            field.catalog!,
+            row.values[name],
+            `lines.${line.key}.${index}.${name}`,
+            before.has(row.values[name]),
+          ),
+        );
+      }
+    for (const key of [...wanted.keys()].sort()) {
+      const uses = wanted.get(key)!;
+      const found = await this.lockRecords(
+        tx,
+        this.type(key),
+        [...uses.keys()].sort(),
+        'share',
+      );
+      for (const [id, use] of uses) {
+        const active = found.get(id);
+        if (active === undefined)
+          throw new DocumentError(
+            'REF_NOT_FOUND',
+            `${use.path}: there is no ${key} ${id}.`,
+            use.path,
+          );
+        if (!active && !use.held)
+          throw new DocumentError(
+            'REF_INACTIVE',
+            `${use.path}: this ${key} is turned off.`,
+            use.path,
+          );
+      }
+    }
+  }
+
+  /**
+   * Whether each catalog record of `ids` that exists is in use, its row locked on PostgreSQL and MySQL; SQLite runs one
+   * writer at a time.
+   */
+  private async lockRecords(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    ids: readonly string[],
+    mode: 'share' | 'update',
+  ): Promise<Map<string, boolean>> {
+    const found = new Map<string, boolean>();
+    const knex = tx.dialect === 'sqlite' ? undefined : await tx.client<Knex>();
+    const physical = knex
+      ? await tx.collections.getPhysical(type.collection)
+      : undefined;
+    if (knex && !physical)
+      throw new Error(`The table of ${type.collection} is unavailable.`);
+    for (let at = 0; at < ids.length; at += 500) {
+      const chunk = ids.slice(at, at + 500);
+      let rows: Record<string, unknown>[];
+      if (knex) {
+        const query = knex(physical!.tableName)
+          .select('id', 'active')
+          .whereIn('id', chunk)
+          .orderBy('id');
+        void (mode === 'share' ? query.forShare() : query.forUpdate());
+        rows = (await query) as Record<string, unknown>[];
+      } else
+        rows = await tx.query
+          .selectFrom(type.collection)
+          .select(['id', 'active'])
+          .where('id', 'in', chunk)
+          .execute<Record<string, unknown>>();
+      for (const row of rows) found.set(String(row.id), isOn(row.active));
+    }
+    return found;
+  }
+
+  /** Refuses to delete a catalog record any record or line names, saying how many places do. */
+  private async assertNotInUse(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    id: string,
+  ): Promise<void> {
+    const usages: {
+      type: string;
+      title: string;
+      line: string | null;
+      field: string;
+      count: number;
+    }[] = [];
+    let count = 0;
+    for (const reference of this.registry.referencesTo(type.key)) {
+      // Read through the column's index, and only as far as the answer shows.
+      const found = (
+        await tx.query
+          .selectFrom(reference.collection)
+          .select(['id'])
+          .where(reference.field, '=', id)
+          .limit(TOTAL_CAP + 1)
+          .execute()
+      ).length;
+      if (!found) continue;
+      count += found;
+      usages.push({
+        type: reference.type.key,
+        title: reference.type.title,
+        line: reference.line?.key ?? null,
+        field: reference.field,
+        count: Math.min(found, TOTAL_CAP),
+      });
+    }
+    if (!count) return;
+    const shown = Math.min(count, TOTAL_CAP);
+    const capped = count > TOTAL_CAP;
+    throw new DocumentError(
+      'RECORD_IN_USE',
+      `This record is used in ${shown}${capped ? '+' : ''} place(s). Turn it off instead of deleting it.`,
+      undefined,
+      undefined,
+      { count: shown, capped, usages },
+    );
   }
 
   /** Every written field of a group needs "Xem và sửa" on that group. */
@@ -1625,12 +1967,6 @@ export class DocumentService {
       throw new DocumentError(
         'SOURCE_NOT_ALLOWED',
         'A catalog has no sources.',
-      );
-    if (type.kind === 'catalog' && input.lines)
-      throw new DocumentError(
-        'FIELD_NOT_ALLOWED',
-        'A catalog has no lines.',
-        'lines',
       );
     const levels = await this.groupLevels(caller, type);
     this.assertGroupsWritable(type, levels, Object.keys(input.values));
@@ -1769,11 +2105,14 @@ export class DocumentService {
           );
         }
         const prepared =
-          type.kind === 'document'
+          type.kind === 'document' || lineInput
             ? await this.process.prepareLines(tx, type, sources, lineInput, {
                 creating: true,
               })
             : undefined;
+        if (prepared && lineInput) this.process.assertLines(type, prepared);
+        // Before the number is issued, so catalog rows are always locked ahead of the counter.
+        await this.assertCatalogRefs(tx, type, values, prepared);
         if (
           only &&
           prepared?.links.some(
@@ -1878,6 +2217,12 @@ export class DocumentService {
           };
           record.searchText = searchTextOf(type, record);
           await tx.query.insertInto(type.collection).values(record).execute();
+          if (prepared) {
+            await this.process.writeLines(tx, type, id, prepared, {
+              creating: true,
+            });
+            record.lines = linesOf(type, prepared);
+          }
         }
         await this.audit()?.record(tx, {
           category: 'data',
@@ -1975,12 +2320,6 @@ export class DocumentService {
     );
     if (prior) return prior.data;
     const values = this.validate(type, input, false);
-    if (lines && type.kind === 'catalog')
-      throw new DocumentError(
-        'FIELD_NOT_ALLOWED',
-        'A catalog has no lines.',
-        'lines',
-      );
     if (!Object.keys(values).length && !lines)
       throw new DocumentError('INVALID_VALUE', 'Nothing to change.');
     const levels = await this.groupLevels(caller, type);
@@ -2003,26 +2342,42 @@ export class DocumentService {
             'NOT_EDITABLE',
             'A turned-off record cannot be edited.',
           );
-        let written: Record<string, Record<string, unknown>[]> | undefined;
+        const key = docKey(type.key, id);
+        let prepared: PreparedLines | undefined;
         if (lines) {
           // What its sources still have room for, with this document's own lines left out, under their lock.
-          const key = docKey(type.key, id);
-          const sources = await this.process.sourcesOf(tx, type, id);
+          const sources =
+            type.kind === 'document'
+              ? await this.process.sourcesOf(tx, type, id)
+              : [];
           await this.process.lockSources(
             tx,
             sources.map((source) => docKey(source.type, source.id)),
           );
-          const prepared = await this.process.prepareLines(
-            tx,
-            type,
-            sources,
-            lines,
-            { creating: false, exclude: key },
-          );
-          await this.process.writeLines(tx, type, id, prepared);
-          await this.chain.relinkLines(tx, key, prepared.links);
-          written = linesOf(type, prepared);
+          prepared = await this.process.prepareLines(tx, type, sources, lines, {
+            creating: false,
+            exclude: key,
+          });
+          this.process.assertLines(type, prepared);
         }
+        // What the record already named stays usable, turned off or not.
+        await this.assertCatalogRefs(tx, type, values, prepared, {
+          values: before,
+          ...(prepared &&
+          catalogFieldsOf(type).some(([name]) => name.includes('.'))
+            ? {
+                lines: (await this.process.readLines(tx, type, [id])).get(id),
+              }
+            : {}),
+        });
+        const writeLines = async () => {
+          if (!prepared) return undefined;
+          await this.process.writeLines(tx, type, id, prepared);
+          if (type.kind === 'document')
+            await this.chain.relinkLines(tx, key, prepared.links);
+          return linesOf(type, prepared);
+        };
+        let written = type.kind === 'document' ? await writeLines() : undefined;
         const now = new Date();
         let statement = tx.query
           .updateTable(type.collection)
@@ -2036,12 +2391,15 @@ export class DocumentService {
         // The state checked above must still hold when the row is written.
         if (type.kind === 'document')
           statement = statement.where('status', '=', String(before.status));
+        else statement = statement.where('active', '=', true);
         const result = await statement.execute();
         if (!updated(result))
           throw new DocumentError(
             'CONFLICT',
             'The record changed meanwhile; reload it.',
           );
+        // A catalog's lines after its own row, whose lock puts two edits of one record in turn.
+        if (type.kind === 'catalog') written = await writeLines();
         await this.audit()?.record(tx, {
           category: 'data',
           action: 'record.update',
@@ -2071,7 +2429,10 @@ export class DocumentService {
     );
   }
 
-  /** Documents: delete a draft or returned one, leaving every chain. Catalogs: "Xoá là tắt". */
+  /**
+   * Documents: delete a draft or returned one, leaving every chain. Catalogs: delete a record nothing names
+   * (`RECORD_IN_USE` otherwise); turning one off is `setActive`.
+   */
   async remove(
     caller: DocumentCaller,
     typeKey: string,
@@ -2089,16 +2450,26 @@ export class DocumentService {
     await this.guarded(() =>
       transactionUnder(this.database.connection(), call, async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, 'delete');
+        let lines: Record<string, Record<string, unknown>[]> | undefined;
         if (type.kind === 'catalog') {
-          await tx.query
-            .updateTable(type.collection)
-            .set({
-              active: false,
-              updatedById: caller.userId,
-              updatedAt: new Date(),
-            })
+          // Locked before the count: a write naming it has committed, or waits and then finds it gone.
+          await this.lockRecords(tx, type, [id], 'update');
+          await this.assertNotInUse(tx, type, id);
+          if (type.lines.length) {
+            lines = (await this.process.readLines(tx, type, [id])).get(id);
+            await this.process.deleteLines(tx, type, id);
+          }
+          const result = await tx.query
+            .deleteFrom(type.collection)
             .where('id', '=', id)
             .execute();
+          if (!deleted(result))
+            throw new DocumentError(
+              'CONFLICT',
+              'The record changed meanwhile; reload it.',
+            );
+          for (const hook of this.removedHooks)
+            await hook(tx, { type: type.key, id });
         } else {
           if (!isStatus(before.status, EDITABLE_STATUSES))
             throw new DocumentError(
@@ -2140,7 +2511,52 @@ export class DocumentService {
           objectId: id,
           objectLabel:
             typeof before.number === 'string' ? before.number : undefined,
-          changes: { snapshot: this.stripInternal(before) },
+          changes: {
+            snapshot: {
+              ...this.stripInternal(before),
+              ...(lines ? { lines } : {}),
+            },
+          },
+        });
+      }),
+    );
+  }
+
+  /**
+   * "Ngừng dùng" and "Dùng lại" of a catalog record, for whoever may update it. A turned-off record keeps what names it
+   * and cannot be named anew. Setting the state it already has changes nothing.
+   */
+  async setActive(
+    caller: DocumentCaller,
+    typeKey: string,
+    id: string,
+    active: boolean,
+  ): Promise<void> {
+    const type = this.type(typeKey);
+    if (type.kind !== 'catalog')
+      throw new DocumentError(
+        'FIELD_NOT_ALLOWED',
+        'Only a catalog record is turned off; a document is cancelled.',
+        'active',
+      );
+    const scopes = await this.scopesFor(caller, type, 'update');
+    await this.guarded(() =>
+      this.database.connection().transaction(async (tx) => {
+        const before = await this.forAction(tx, scopes, type, id, 'update');
+        if (isOn(before.active) === active) return;
+        await tx.query
+          .updateTable(type.collection)
+          .set({ active, updatedById: caller.userId, updatedAt: new Date() })
+          .where('id', '=', id)
+          .execute();
+        await this.audit()?.record(tx, {
+          category: 'data',
+          action: 'record.update',
+          objectType: type.key,
+          objectId: id,
+          objectLabel:
+            typeof before.code === 'string' ? before.code : undefined,
+          changes: { fields: { active: { from: !active, to: active } } },
         });
       }),
     );
@@ -2722,7 +3138,7 @@ export class DocumentService {
         values[name] = copiedValue(field, value);
     }
     const lines: Record<string, DocumentLineInput[]> = {};
-    if (type.kind === 'document' && type.lines.length) {
+    if (type.lines.length) {
       const own = (await this.process.readLines(connection, type, [id])).get(
         id,
       );

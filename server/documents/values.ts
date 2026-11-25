@@ -38,6 +38,12 @@ export type DocumentErrorReason =
   | 'APPROVERS_NOT_FOUND'
   | 'APPROVAL_DECIDED'
   | 'NOT_SUBMITTER'
+  // Catalogs (docs/design/catalogs.md): a catalog field naming a record that is not there or is turned off, two lines
+  // repeating a value that must be unique, and deleting a record something still names.
+  | 'REF_NOT_FOUND'
+  | 'REF_INACTIVE'
+  | 'DUPLICATE_LINE'
+  | 'RECORD_IN_USE'
   // Work assignment (phase 10): the source has work of this type and the person is not its assignee or dispatcher.
   | 'WORK_NOT_ASSIGNED';
 
@@ -55,6 +61,8 @@ export class DocumentError extends Error {
     message: string,
     readonly field?: string,
     readonly denied?: DeniedAccess,
+    /** Further facts the API answers with, such as where a record in use is named. */
+    readonly metadata?: Readonly<Record<string, unknown>>,
   ) {
     super(message);
     this.name = 'DocumentError';
@@ -76,6 +84,10 @@ export type DocumentLinesInput = Readonly<
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
+/** Nothing in a field. */
+export const isBlank = (value: unknown): boolean =>
+  value === undefined || value === null || value === '';
+
 /** A value as the column of `definition` takes it, or `INVALID_VALUE` naming the field. */
 export function coerce(
   definition: DocumentFieldDefinition,
@@ -86,6 +98,11 @@ export function coerce(
     throw new DocumentError('INVALID_VALUE', `${name}: ${message}`, name);
   };
   if (raw === null || raw === undefined) return null;
+  const atLeast = <T extends number | string>(value: T): T => {
+    if (definition.min !== undefined && Number(value) < definition.min)
+      return fail(`at least ${definition.min}`);
+    return value;
+  };
   switch (definition.type) {
     case 'string':
     case 'text': {
@@ -98,11 +115,25 @@ export function coerce(
     case 'integer':
       if (typeof raw !== 'number' || !Number.isSafeInteger(raw))
         return fail('expected a whole number');
-      return raw;
+      return atLeast(raw);
     case 'decimal':
-      if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
-      if (typeof raw === 'string' && /^-?\d+(\.\d+)?$/u.test(raw)) return raw;
+      if (typeof raw === 'number' && Number.isFinite(raw)) return atLeast(raw);
+      if (typeof raw === 'string' && /^-?\d+(\.\d+)?$/u.test(raw))
+        return atLeast(raw);
       return fail('expected a number');
+    case 'catalog':
+      // Whether the record exists and is in use is checked in the write's transaction (service.ts).
+      if (typeof raw !== 'string') return fail('expected the id of a record');
+      if (raw.length > 64) return fail('at most 64 characters');
+      return raw || null;
+    case 'choice':
+      if (raw === '') return null;
+      if (
+        typeof raw !== 'string' ||
+        !definition.options?.some((option) => option.value === raw)
+      )
+        return fail('not one of the options');
+      return raw;
     case 'boolean':
       if (typeof raw !== 'boolean') return fail('expected true or false');
       return raw;

@@ -102,6 +102,8 @@ const zhCN: AppServerResource = {
       unitId: '部门编码',
     },
     guide: {
+      catalog: '目录中记录的编码',
+      choice: '可选值：{{values}}',
       code: '主键：已有编码则更新，新编码则新增，留空由系统分配编码',
       reference: '主键，必填：参考号相同的行合并为一张单据',
       required: '必填',

@@ -223,10 +223,10 @@ export class RecordPageService {
       update:
         (!isDocument || isStatus(status, EDITABLE_STATUSES)) &&
         (await can('update')),
+      // A turned-off catalog record may still be deleted; one in use is refused by the delete itself.
       delete:
-        (isDocument
-          ? isStatus(status, EDITABLE_STATUSES)
-          : record.active !== false) && (await can('delete')),
+        (!isDocument || isStatus(status, EDITABLE_STATUSES)) &&
+        (await can('delete')),
       duplicate:
         (await documents.roleScope(caller, type, 'create')) !== false &&
         (await can('duplicate')),

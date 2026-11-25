@@ -514,7 +514,7 @@ test('scenario 8: a hidden group cannot be filtered or sorted on', async ({
   expect(shown.ids).toEqual([docs.a001]);
 });
 
-test('a catalog has "all" and "personal", hides its group, and turns off instead of deleting', async ({
+test('a catalog has "all" and "personal", hides its group, and deletes what nothing names', async ({
   app,
   testApp,
   database,
@@ -544,10 +544,7 @@ test('a catalog has "all" and "personal", hides its group, and turns off instead
       )
     ).status,
   ).toBe(204);
-  expect((await read(as.lan!, 'X', x1)).body.data).toMatchObject({
-    active: false,
-    phone: '0900',
-  });
+  expect((await read(as.lan!, 'X', x1)).status).toBe(404);
 });
 
 test('a list costs the same number of queries for 10 and for 1 000 documents', async ({

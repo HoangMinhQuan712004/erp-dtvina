@@ -74,6 +74,29 @@ Its migration (self-contained, like every migration) spells out the common colum
   (`SELECT extnamespace::regnamespace FROM pg_extension WHERE extname = 'pg_trgm'`): it need not be on the
   connection's search path, as in an isolated test schema (see `202611211500_audit_v2.ts`).
 
+## Catalog links, choices, deletion (docs/design/catalogs.md)
+
+The real catalogs are in `server/catalogs/types.ts`.
+
+- `type: 'catalog', catalog: '<key>'` holds the id (`string(64)`) of a record of a catalog **registered before** this
+  type, which must have a string `name` field outside information groups. A value being set must name a record in use
+  (400 `REF_NOT_FOUND` / `REF_INACTIVE`); one the record already holds, in the header or on any line, may stay turned
+  off. The service locks the named rows in the write transaction; never write such a column around it.
+- `type: 'choice', options: [{ value, title }]` (title is a translation key), optional `default` applied on create.
+  `min` limits `integer` and `decimal`. A required field cannot be emptied on update.
+- Both filter with `eq`, `ne`, `in`, `notIn`, `empty`, `notEmpty`; never `contains`.
+- The migration indexes **every catalog column, filterable or not** (deletion looks it up), led by it on a line table,
+  and declares for each header one `belongsTo('<field>Record', <collection>, { foreignKey: '<field>', targetKey: 'id',
+constraints: false })`: the list sorts the column by the named record's code through it.
+- Reads return `refs.catalogs[<catalog>][<id>] = { code, name, active }`, without asking for view on that catalog.
+  `GET /api/documents/:type/options/<field>` (or `<line>.<field>`) lists records in use for a picker, by code, an exact code first.
+- A catalog may have lines: data of the record only (no quantities, sources or process). `unique: ['<field>']` on a
+  line table refuses a repeated value (400 `DUPLICATE_LINE`) and needs a unique index on `(documentId, <field>)`. A line
+  error names `lines.<key>.<index>.<field>`.
+- `DELETE` removes a catalog record and its lines; 409 `RECORD_IN_USE` with `metadata { count, capped, usages }` while
+  any registered type names it. Turning it off or on is `PUT .../records/:id/active` (permission `update`); a
+  turned-off record cannot be edited.
+
 ## Filters and line tables (phase 6g)
 
 - A list filters only on the common columns (`DOCUMENT_FILTERABLE`: status, number, createdAt, ownerId, unitId;
@@ -145,11 +168,12 @@ receipt inside the service's own transaction: the same key answers the first res
 `Idempotency-Replayed: true`, a changed request under it is 409 `OPERATION_CONFLICT`. The receipt helper and its rules are in `server/shared/operation-receipt.ts` and [architecture.md](architecture.md), section 5.
 
 - `POST /documents/:type/records` (`create`), `PATCH .../records/:id` (`update`), `DELETE .../records/:id`
-  (`remove`; turning a catalog record off would write its audit row again), `POST .../:id/cancel`,
+  (`remove`), `POST .../:id/cancel`,
   `POST .../:id/transitions/:name` and `POST .../:id/duplicate`. A replay checks the caller's current role scope
   again (`stillMay`). A step without its own `requestId` uses the key as the request id, and the cancel step and
   Nhân bản hand their call down to `cancel` and `create`, so the inner write is the same receipt.
-- Left out, naturally idempotent: `PUT .../:id/owner` (setting the same owner changes nothing) and `POST .../draft`
+- Left out, naturally idempotent: `PUT .../:id/owner` and `PUT .../:id/active` (setting the same value changes
+  nothing) and `POST .../draft`
   (a read).
 - Client: the record page (`client/components/record-page/record-page.tsx`, one controller each for steps, Nhân bản
   and Xoá) and Gửi duyệt/Thu hồi (`client/components/approval/submit-actions.tsx`) send the key from

@@ -92,8 +92,26 @@ export const HIGH_RISK_ACTIONS: readonly string[] = [
 /** The longest chain the framework follows (build-plan.md, phase 6). */
 export const MAX_CHAIN_DEPTH = 12;
 
-export type DocumentFieldType =
-  'string' | 'text' | 'integer' | 'decimal' | 'boolean' | 'date' | 'datetime';
+export const DOCUMENT_FIELD_TYPES = [
+  'string',
+  'text',
+  'integer',
+  'decimal',
+  'boolean',
+  'date',
+  'datetime',
+  // The id of a record of another catalog (docs/design/catalogs.md).
+  'catalog',
+  // One of a fixed list of values.
+  'choice',
+] as const;
+export type DocumentFieldType = (typeof DOCUMENT_FIELD_TYPES)[number];
+
+/** One value of a `choice` field; `title` is a translation key of the application namespace. */
+export interface DocumentFieldOption {
+  readonly value: string;
+  readonly title: string;
+}
 
 /** What a string field holds when it holds an id: a person (filters accept `@me`) or a unit (filters may include sub-units). */
 export type DocumentFieldRef = 'user' | 'unit';
@@ -114,6 +132,17 @@ export interface DocumentFieldDefinition {
   /** Only for `string` fields. */
   readonly ref?: DocumentFieldRef;
   /**
+   * Only for `catalog` fields, and required there: the key of the catalog the id belongs to. That catalog is registered
+   * before this type (the graph of types stays acyclic) and has a `name` string field outside every group.
+   */
+  readonly catalog?: string;
+  /** Only for `choice` fields, and required there. */
+  readonly options?: readonly DocumentFieldOption[];
+  /** Only for `choice` fields: the value a new record or line takes when the field is left out. */
+  readonly default?: string;
+  /** Only for `integer` and `decimal` fields: the smallest value taken. */
+  readonly min?: number;
+  /**
    * The search box finds records by it (table.md, "Tìm trong danh sách"): a string or text field outside every
    * information group, since whether a record is found would tell what a hidden group holds. The number and reference
    * (documents) or code (catalogs) are always searched.
@@ -122,9 +151,10 @@ export interface DocumentFieldDefinition {
 }
 
 /**
- * A table of lines below each document ("dòng hàng"). The document collection's migration declares a `hasMany`
- * relation named `key` to `collection`; filters on its fields read `<key>.<field>` and match documents with at least one
- * matching line.
+ * A table of lines below each document ("dòng hàng") or catalog record. The collection's migration declares a `hasMany`
+ * relation named `key` to `collection` (foreign key `documentId`); filters on its fields read `<key>.<field>` and match
+ * records with at least one matching line. A catalog's lines are only data that goes with the record: no source, no
+ * tracked quantity.
  */
 export interface DocumentLineDefinition {
   /** The relation name on the document collection; stable, it is part of saved filters. */
@@ -132,6 +162,11 @@ export interface DocumentLineDefinition {
   readonly collection: string;
   readonly title: string;
   readonly fields: Readonly<Record<string, DocumentFieldDefinition>>;
+  /**
+   * Line fields no two lines of one record may repeat, each on its own. The migration adds a unique index on
+   * `(documentId, <field>)` for each.
+   */
+  readonly unique?: readonly string[];
 }
 
 export interface DocumentFieldGroup {
@@ -166,7 +201,7 @@ export interface DocumentTypeDefinition {
   /** Business fields the client may write. The common columns are the framework's own. */
   readonly fields: Readonly<Record<string, DocumentFieldDefinition>>;
   readonly fieldGroups?: readonly DocumentFieldGroup[];
-  /** Line tables; documents only. */
+  /** Line tables. */
   readonly lines?: readonly DocumentLineDefinition[];
   readonly actions?: readonly DocumentCustomAction[];
   /** The Ctrl+K search and the search page look in this type (sidebar.md, "Tìm kiếm chung"); on unless `false`. */
@@ -216,7 +251,7 @@ export const DOCUMENT_COLUMNS = [
   'createdAt',
   'updatedAt',
 ] as const;
-/** The columns of a catalog table: no unit, no chain, "Xoá là tắt" (permissions.md). */
+/** The columns of a catalog table: no unit and no chain; `active` is turned off instead of deleting a used record. */
 export const CATALOG_COLUMNS = [
   'id',
   'code',
@@ -334,14 +369,39 @@ export function defineDocumentType(
       fail(
         `${where}${name}: only a string or text field without a ref is searchable`,
       );
+    if (field.type === 'catalog') {
+      if (!field.catalog)
+        fail(`${where}${name}: a catalog field names its catalog`);
+    } else if (field.catalog !== undefined)
+      fail(`${where}${name}: only a catalog field names a catalog`);
+    if (field.type === 'choice') {
+      const options = field.options ?? [];
+      const values = options.map((option) => option.value);
+      if (
+        !values.length ||
+        values.some((value) => !NAME.test(value)) ||
+        new Set(values).size !== values.length ||
+        options.some((option) => !option.title)
+      )
+        fail(
+          `${where}${name}: a choice field lists options with distinct values and a title`,
+        );
+      if (field.default !== undefined && !values.includes(field.default))
+        fail(`${where}${name}: the default is not one of the options`);
+    } else if (field.options !== undefined || field.default !== undefined)
+      fail(`${where}${name}: only a choice field has options and a default`);
+    if (
+      field.min !== undefined &&
+      (!['integer', 'decimal'].includes(field.type) ||
+        !Number.isFinite(field.min))
+    )
+      fail(`${where}${name}: only a number field has a min`);
   };
   for (const [name, field] of Object.entries(definition.fields)) {
     checkField('field ', name, field);
     if (reserved.has(name)) fail(`field ${name} is a framework column`);
   }
   const lines = definition.lines ?? [];
-  if (definition.kind === 'catalog' && lines.length)
-    fail('a catalog has no lines');
   for (const line of lines) {
     if (!KEY.test(line.key)) fail(`line ${line.key} must match ${KEY.source}`);
     if (line.key in definition.fields || reserved.has(line.key))
@@ -353,6 +413,9 @@ export function defineDocumentType(
     if (!Object.keys(line.fields).length) fail(`line ${line.key} has no field`);
     for (const [name, field] of Object.entries(line.fields))
       checkField(`line ${line.key} field `, name, field);
+    for (const name of line.unique ?? [])
+      if (!(name in line.fields))
+        fail(`line ${line.key}: unique names unknown field ${name}`);
   }
   if (new Set(lines.map((line) => line.key)).size !== lines.length)
     fail('line keys repeat');
@@ -498,6 +561,37 @@ function checkSourceCopy(
     fail(`${source.key} line field ${lines.quantity.from} is not a quantity`);
 }
 
+/** The catalog fields of a type, `<field>` or `<line>.<field>`, with their definitions. */
+export function catalogFieldsOf(
+  type: Pick<DocumentType, 'fields' | 'lines'>,
+): [string, DocumentFieldDefinition][] {
+  return [
+    ...Object.entries(type.fields),
+    ...type.lines.flatMap((line) =>
+      Object.entries(line.fields).map(
+        ([name, field]): [string, DocumentFieldDefinition] => [
+          `${line.key}.${name}`,
+          field,
+        ],
+      ),
+    ),
+  ].filter(([, field]) => field.type === 'catalog');
+}
+
+/**
+ * The `belongsTo` relation a type's migration declares on its collection for a catalog field, without a foreign key
+ * constraint: the list sorts the column by the named record's code through it.
+ */
+export const catalogRelation = (field: string): string => `${field}Record`;
+
+/** A column that refers to records of a catalog. */
+export interface CatalogReference {
+  readonly type: DocumentType;
+  readonly line?: DocumentLineDefinition;
+  readonly field: string;
+  readonly collection: string;
+}
+
 export type DocumentTypeListener = (type: DocumentType) => void;
 
 /**
@@ -558,6 +652,20 @@ export class DocumentRegistry {
         throw new DocumentTypeError(
           `Collection ${collection} already belongs to ${(this.byCollection.get(collection) ?? this.lineCollections.get(collection))?.key}`,
         );
+    for (const [where, field] of catalogFieldsOf(type)) {
+      const label = `Document type ${type.key}: field ${where}`;
+      const target = this.types.get(field.catalog!);
+      if (!target)
+        throw new DocumentTypeError(
+          `${label}: catalog ${field.catalog} is not registered; register it first, which also rules out a cycle`,
+        );
+      if (target.kind !== 'catalog')
+        throw new DocumentTypeError(`${label}: ${target.key} is not a catalog`);
+      if (target.fields.name?.type !== 'string' || target.groupOf.has('name'))
+        throw new DocumentTypeError(
+          `${label}: catalog ${target.key} needs a string field "name" outside every group, which labels its records`,
+        );
+    }
     let depth = 0;
     for (const source of type.sources) {
       const found = this.types.get(source);
@@ -603,6 +711,21 @@ export class DocumentRegistry {
 
   get(key: string): DocumentType | undefined {
     return this.types.get(key);
+  }
+
+  /** Every column, of a record or of a line, that holds the id of a record of the catalog `key`. */
+  referencesTo(key: string): readonly CatalogReference[] {
+    const found: CatalogReference[] = [];
+    for (const type of this.types.values()) {
+      for (const [field, definition] of Object.entries(type.fields))
+        if (definition.catalog === key)
+          found.push({ type, field, collection: type.collection });
+      for (const line of type.lines)
+        for (const [field, definition] of Object.entries(line.fields))
+          if (definition.catalog === key)
+            found.push({ type, line, field, collection: line.collection });
+    }
+    return found;
   }
 
   forCollection(collection: string): DocumentType | undefined {

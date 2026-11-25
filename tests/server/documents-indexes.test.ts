@@ -7,6 +7,7 @@ import { createStandaloneServer } from '../../server/standalone.js';
 import {
   documentRegistryToken,
   type DocumentType,
+  catalogRelation,
 } from '../../server/documents/registry.js';
 import { filterableColumns, registerFakeTypes } from './documents-fixture.js';
 
@@ -74,9 +75,16 @@ async function missingIndexes(
     )
   )
     missing.push(`${type.collection}: (created_at, id)`);
+  // Deleting a catalog record looks up every column naming it, filterable or not.
+  const catalogColumns = (fields: DocumentType['fields']) =>
+    Object.entries(fields)
+      .filter(([, field]) => field.type === 'catalog')
+      .map(([name]) => name);
   await check(
     type.collection,
-    filterableColumns(type).map((name) => ({
+    [
+      ...new Set([...filterableColumns(type), ...catalogColumns(type.fields)]),
+    ].map((name) => ({
       name,
       // Free text gets "contains"; ids, codes and statuses are chosen from lists.
       text:
@@ -100,6 +108,12 @@ async function missingIndexes(
     if (!trigram) missing.push(`${type.collection}.searchText (trigram)`);
   }
   const definition = await connection.collections.get(type.collection);
+  // The list sorts a catalog column by the named record's code through this relation.
+  for (const name of catalogColumns(type.fields))
+    if (
+      !definition?.fields?.some((field) => field.name === catalogRelation(name))
+    )
+      missing.push(`${type.collection}.${name}: no belongsTo relation`);
   for (const line of type.lines) {
     const relation = definition?.fields?.find(
       (field) => field.name === line.key,
@@ -113,12 +127,24 @@ async function missingIndexes(
     await check(line.collection, [
       { name: foreignKey, text: false },
       ...Object.entries(line.fields)
-        .filter(([, field]) => field.filterable)
+        .filter(([, field]) => field.filterable || field.type === 'catalog')
         .map(([name, field]) => ({
           name,
           text: isText(field) && !field.ref,
         })),
     ]);
+    // A field kept unique within a record has the unique index on `(foreign key, field)`.
+    const physical = await connection.collections.getPhysical(line.collection);
+    for (const name of line.unique ?? [])
+      if (
+        !physical?.indexes.some(
+          (index) =>
+            index.unique &&
+            index.keys.map((key) => key.columnName).join() ===
+              `${snake(foreignKey)},${snake(name)}`,
+        )
+      )
+        missing.push(`${line.collection}.${name} (unique)`);
   }
   return missing;
 }

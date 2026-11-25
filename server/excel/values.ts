@@ -15,6 +15,10 @@ export interface ExcelColumn {
   readonly line?: string;
   readonly kind: ExcelValueKind;
   readonly ref?: 'user' | 'unit';
+  /** A catalog field: the catalog it names. A file writes the record's name, an editable one its code. */
+  readonly catalog?: string;
+  /** A choice field: the values a cell takes. */
+  readonly options?: readonly string[];
   readonly title: string;
   readonly required?: boolean;
   /** The import's key: the code of a catalog, the reference number of a document. */
@@ -68,9 +72,12 @@ export function toCell(
   value: unknown,
   words: ExcelWords,
   names: (ref: 'user' | 'unit', id: string) => string,
+  catalogName: (catalog: string, id: string) => string = (_, id) => id,
 ): string | number | boolean | Date | null {
   if (value === null || value === undefined || value === '') return null;
   if (column.ref && typeof value === 'string') return names(column.ref, value);
+  if (column.catalog && typeof value === 'string')
+    return catalogName(column.catalog, value);
   switch (column.kind) {
     case 'status':
       return words.status(textOf(value));

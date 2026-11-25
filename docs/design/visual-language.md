@@ -109,7 +109,9 @@ Phân hệ và module hiện có:
 | Thông báo trình duyệt         | rose                                   | đợt A1; cùng họ thông báo với Hộp thư       |
 | Cài đặt hệ thống              | slate                                  | đợt A1; khung chứa, không cần nổi           |
 | Tính năng và tiện ích mở rộng | magenta                                | đợt A1; trang của plugin foundation         |
-| Phân hệ nghiệp vụ             | chọn khi tạo phân hệ, ghi vào bảng này |                                             |
+| Bán hàng                      | orange                                 | danh mục, [catalogs.md](catalogs.md)        |
+| Kho                           | teal                                   | cạnh Bán hàng (orange)                      |
+| Phân hệ nghiệp vụ khác        | chọn khi tạo phân hệ, ghi vào bảng này |                                             |
 
 Trong module Thông báo (2026-11-22, `client/pages/settings/notifications/model.ts`): ba kênh có tông cố định để cột
 ma trận, thẻ kênh, bản xem trước và lịch sử cùng một màu: Hộp thư rose (khớp trang Hộp thư), Thông báo đẩy violet,
@@ -119,8 +121,8 @@ Excel), Tài khoản blue (khớp Người dùng).
 
 Loại chứng từ và danh mục (đợt A1, bổ sung): server tính tông bằng `DocumentRegistry.toneOf` và trả trong mô tả loại
 (`GET /api/documents/:type`) và kết quả `GET /api/search` (nhóm và chứng từ khớp đúng); Ctrl+K, trang Tìm kiếm và
-"Gần đây" ở Trang chủ dùng tông đó qua `documentTypeTone(type, tone)`, chỉ băm khi không có. Chưa có phân hệ nghiệp vụ
-nào đăng ký nên chưa có tông phân hệ nào được khai báo.
+"Gần đây" ở Trang chủ dùng tông đó qua `documentTypeTone(type, tone)`, chỉ băm khi không có. Server đã khai tông cho
+hai phân hệ `sales` và `stock` (`server/catalogs/types.ts`); mục trên rail của chúng do phần giao diện thêm.
 
 Khai báo ở đâu (đợt A1): route của ứng dụng bọc `navigation` bằng `withTone({ ..., tone })` từ `#lib/module-tone`, nên
 thiếu `tone` là lỗi kiểu. Route của plugin (không sửa được) có tông trong `PLUGIN_MODULE_TONES` theo id route; trang không

@@ -1130,23 +1130,30 @@ export class ExcelService {
         : t('excel.guide.optional');
     const form = column.ref
       ? t(column.ref === 'unit' ? 'excel.guide.unit' : 'excel.guide.user')
-      : column.kind === 'boolean'
-        ? t('excel.guide.boolean', { yes: words.yes, no: words.no })
-        : column.kind === 'date'
-          ? t('excel.guide.date')
-          : column.kind === 'datetime'
-            ? t('excel.guide.datetime')
-            : column.kind === 'integer'
-              ? t('excel.guide.integer')
-              : column.kind === 'decimal'
-                ? t('excel.guide.decimal')
-                : column.maxLength
-                  ? t('excel.guide.text', { max: String(column.maxLength) })
-                  : t('excel.guide.textFree');
+      : column.catalog
+        ? t('excel.guide.catalog')
+        : column.options
+          ? t('excel.guide.choice', { values: column.options.join(', ') })
+          : column.kind === 'boolean'
+            ? t('excel.guide.boolean', { yes: words.yes, no: words.no })
+            : column.kind === 'date'
+              ? t('excel.guide.date')
+              : column.kind === 'datetime'
+                ? t('excel.guide.datetime')
+                : column.kind === 'integer'
+                  ? t('excel.guide.integer')
+                  : column.kind === 'decimal'
+                    ? t('excel.guide.decimal')
+                    : column.maxLength
+                      ? t('excel.guide.text', { max: String(column.maxLength) })
+                      : t('excel.guide.textFree');
     return `${need}. ${form}`;
   }
 
-  /** "Có / Không" lists on the yes-or-no columns of an editable sheet (permissions.md, "Trường có giá trị cố định"). */
+  /**
+   * Lists on the columns with fixed values of an editable sheet: "Có / Không", or a choice field's values
+   * (permissions.md, "Trường có giá trị cố định").
+   */
   private addLists(
     sheet: ExcelJS.Worksheet,
     columns: readonly ExcelColumn[],
@@ -1162,12 +1169,14 @@ export class ExcelService {
     ).dataValidations;
     if (!validations) return;
     columns.forEach((column, index) => {
-      if (column.kind !== 'boolean') return;
+      const list =
+        column.kind === 'boolean' ? [words.yes, words.no] : column.options;
+      if (!list) return;
       const letter = columnLetter(index + 1);
       validations.add(`${letter}${firstRow}:${letter}${firstRow + 100_000}`, {
         type: 'list',
         allowBlank: true,
-        formulae: [`"${words.yes},${words.no}"`],
+        formulae: [`"${list.join(',')}"`],
       });
     });
   }
@@ -1219,6 +1228,15 @@ export class ExcelService {
           (ref === 'user' ? refs.users[value] : refs.units[value]) ?? value
         );
       };
+    /** A catalog record as a cell: its code where the file is edited and imported again, else its name. */
+    const catalogNames =
+      (refs: DocumentRefs) => (catalog: string, value: string) => {
+        const label = refs.catalogs[catalog]?.[value];
+        return (
+          (request.forEdit ? label?.code : (label?.name ?? label?.code)) ??
+          value
+        );
+      };
     const lineKey = request.forEdit
       ? columns.find((column) => column.line)?.line
       : undefined;
@@ -1258,15 +1276,28 @@ export class ExcelService {
             )
           : undefined;
       const name = names(refs);
+      const catalogName = catalogNames(refs);
+      // The page's refs name what the records hold, not what their lines do.
+      const lineName =
+        lines && columns.some((column) => column.line && column.catalog)
+          ? catalogNames(
+              await documents.refsFor(
+                typeKey,
+                items.map((item) => ({
+                  lines: lines.get(String(item.id)) ?? {},
+                })),
+              ),
+            )
+          : catalogName;
       for (const item of items) {
         const own = lines?.get(String(item.id))?.[lineKey!] ?? [];
         if (request.forEdit && lineKey && own.length)
           own.forEach((line, index) => {
             const values = columns.map((column) =>
               column.line
-                ? toCell(column, line[column.field], words, name)
+                ? toCell(column, line[column.field], words, name, lineName)
                 : index === 0 || column.isKey
-                  ? toCell(column, item[column.field], words, name)
+                  ? toCell(column, item[column.field], words, name, catalogName)
                   : null,
             );
             addRow(values);
@@ -1276,7 +1307,7 @@ export class ExcelService {
             columns.map((column) =>
               column.line
                 ? null
-                : toCell(column, item[column.field], words, name),
+                : toCell(column, item[column.field], words, name, catalogName),
             ),
           );
         written += 1;
@@ -1867,6 +1898,7 @@ export class ExcelService {
         .filter((unitId) => snapshot.effective.has(unitId)),
     );
     const people = await this.resolvePeople(columns, dataRows);
+    const records = await this.resolveCatalogCodes(columns, dataRows);
     const writableSet = new Set(writable);
     const seenCodes = new Set<string>();
 
@@ -1908,6 +1940,18 @@ export class ExcelService {
           value = unit;
         } else if (column.ref === 'user') {
           const id = people.get(String(value).toLowerCase());
+          if (!id) {
+            errors.push({
+              row: item.row,
+              column: column.key,
+              code: 'REF_NOT_FOUND',
+              value: String(value),
+            });
+            return undefined;
+          }
+          value = id;
+        } else if (column.catalog) {
+          const id = records.get(column.catalog)?.get(textOf(value));
           if (!id) {
             errors.push({
               row: item.row,
@@ -2010,6 +2054,7 @@ export class ExcelService {
         for (const [name, definition] of Object.entries(type.fields))
           if (
             definition.required &&
+            definition.default === undefined &&
             writableSet.has(name) &&
             header[name] === undefined &&
             !columns.some((column) => column.field === name && !column.line)
@@ -2025,7 +2070,7 @@ export class ExcelService {
           });
         if (lineKey && fileLines)
           for (const [name, definition] of Object.entries(type.lines[0].fields))
-            if (definition.required)
+            if (definition.required && definition.default === undefined)
               fileLines.forEach((line, at) => {
                 if (line[name] === undefined)
                   errors.push({
@@ -2255,6 +2300,38 @@ export class ExcelService {
           user.email.toLowerCase() === name,
       );
       if (match && !match.disabledAt) result.set(name, match.id);
+    }
+    return result;
+  }
+
+  /** The ids of the catalog records a file names by code, by catalog; a code nobody has is absent. */
+  private async resolveCatalogCodes(
+    columns: readonly ExcelColumn[],
+    dataRows: readonly { row: number; cells: unknown[] }[],
+  ): Promise<Map<string, Map<string, string>>> {
+    const wanted = new Map<string, Set<string>>();
+    columns.forEach((column, position) => {
+      if (!column.catalog) return;
+      const codes = wanted.get(column.catalog) ?? new Set<string>();
+      wanted.set(column.catalog, codes);
+      for (const item of dataRows) {
+        const text = keyText(item.cells[position]);
+        if (text) codes.add(text);
+      }
+    });
+    const result = new Map<string, Map<string, string>>();
+    for (const [catalog, set] of wanted) {
+      const target = this.deps.documents().type(catalog);
+      const codes = [...set];
+      const ids = new Map<string, string>();
+      for (let at = 0; at < codes.length; at += 500)
+        for (const row of await this.connection.query
+          .selectFrom(target.collection)
+          .select(['id', 'code'])
+          .where('code', 'in', codes.slice(at, at + 500))
+          .execute<{ id: string; code: string }>())
+          ids.set(row.code, row.id);
+      result.set(catalog, ids);
     }
     return result;
   }

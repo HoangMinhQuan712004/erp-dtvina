@@ -57,11 +57,15 @@ describe('defineDocumentType', () => {
       ).searchFields,
     ).toEqual(['name', 'note']);
     expect(defineDocumentType(base('B')).lines).toEqual([]);
+    // A catalog may have lines (docs/design/catalogs.md).
+    expect(
+      defineDocumentType(base('K', { kind: 'catalog', lines: [line] })).lines,
+    ).toHaveLength(1);
     const refused: Partial<DocumentTypeDefinition>[] = [
       // A ref only on a string field.
       { fields: { amount: { type: 'integer', title: 'a', ref: 'user' } } },
-      // A catalog has no lines.
-      { kind: 'catalog', lines: [line] },
+      // A catalog has no sources.
+      { kind: 'catalog', sources: ['A'] },
       // A line named like a field or a common column.
       { lines: [{ ...line, key: 'title' }] },
       { lines: [{ ...line, key: 'status' }] },

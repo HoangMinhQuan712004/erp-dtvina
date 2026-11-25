@@ -630,6 +630,51 @@ const zhCN: AppResource = {
       },
     },
   },
+  // The Sales and Stock catalogs (server/catalogs/types.ts).
+  catalogs: {
+    types: {
+      uom: '计量单位',
+      itemGroup: '物料组',
+      warehouse: '仓库',
+      customerGroup: '客户组',
+      territory: '区域',
+      item: '物料',
+      priceList: '价格表',
+      customer: '客户',
+    },
+    fields: {
+      name: '名称',
+      address: '地址',
+      itemGroup: '物料组',
+      uom: '计量单位',
+      itemType: '类型',
+      note: '备注',
+      item: '物料',
+      price: '价格',
+      customerType: '类型',
+      customerGroup: '客户组',
+      territory: '区域',
+      taxId: '税号',
+      contactName: '联系人',
+      phone: '电话',
+      email: '电子邮箱',
+      creditLimit: '信用额度',
+      creditDays: '账期天数',
+    },
+    lines: {
+      items: '价格明细',
+    },
+    options: {
+      itemType: {
+        goods: '货物',
+        service: '服务',
+      },
+      customerType: {
+        company: '公司',
+        individual: '个人',
+      },
+    },
+  },
   docs: {
     scopes: {
       all: '全部',
@@ -653,6 +698,8 @@ const zhCN: AppResource = {
     },
     // One key per subsystem a document type names (DocumentTypeDefinition.subsystem); each subsystem adds its own.
     subsystems: {
+      stock: '库存',
+      sales: '销售',
       general: '通用',
     },
     statuses: {
@@ -672,6 +719,10 @@ const zhCN: AppResource = {
       edit: '查看和编辑',
     },
     errors: {
+      REF_NOT_FOUND: '所选记录已不存在。',
+      REF_INACTIVE: '所选记录已停用。',
+      DUPLICATE_LINE: '该值已出现在上面的行中。',
+      RECORD_IN_USE: '该记录正在被使用，无法删除。请改为停用。',
       // Phase 8: the process (server/process).
       INVALID_STEP: '当前状态下不能进行此步骤。',
       NOTHING_BELOW: '此单据尚未有下游单据，请作废而不是关闭。',

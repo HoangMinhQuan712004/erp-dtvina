@@ -24,6 +24,7 @@ import {
   operationReceipt,
   RECEIPT_NOTE,
 } from '../shared/operation-receipt.js';
+import { DOCUMENT_FIELD_TYPES } from '../documents/registry.js';
 import { DOCUMENT_TONES } from '../documents/tone.js';
 import { NumberingError, numberingStatus } from '../numbering/service.js';
 import {
@@ -72,6 +73,15 @@ const STATUS: Record<
   APPROVAL_DECIDED: 'FAILED_PRECONDITION',
   NOT_SUBMITTER: 'PERMISSION_DENIED',
   WORK_NOT_ASSIGNED: 'PERMISSION_DENIED',
+  REF_NOT_FOUND: 'INVALID_ARGUMENT',
+  REF_INACTIVE: 'INVALID_ARGUMENT',
+  DUPLICATE_LINE: 'INVALID_ARGUMENT',
+  // Answered with 409 (`HTTP_STATUS`).
+  RECORD_IN_USE: 'FAILED_PRECONDITION',
+};
+/** Reasons whose HTTP status is not the one of their category. */
+const HTTP_STATUS: Partial<Record<DocumentErrorReason, 409>> = {
+  RECORD_IN_USE: 409,
 };
 
 /** The service's refusals as API errors whose `reason` the client translates; anything else propagates. */
@@ -110,6 +120,10 @@ export async function translate<T>(work: () => Promise<T>): Promise<T> {
               ],
             }
           : {}),
+        ...(error.metadata ? { metadata: error.metadata } : {}),
+        ...(HTTP_STATUS[error.reason]
+          ? { httpStatus: HTTP_STATUS[error.reason] }
+          : {}),
       });
     throw caught;
   }
@@ -135,7 +149,10 @@ const TypeParams = z.object({ type: typeKey }).strict();
 const OptionParams = z
   .object({
     type: typeKey,
-    field: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/u),
+    /** A field, or `<line>.<field>` for a line table. */
+    field: z
+      .string()
+      .regex(/^[A-Za-z][A-Za-z0-9_]{0,63}(\.[A-Za-z][A-Za-z0-9_]{0,63})?$/u),
   })
   .strict();
 const OptionQuery = z
@@ -147,6 +164,18 @@ const OptionQuery = z
 const RefsSchema = z.object({
   users: z.record(z.string(), z.string()),
   units: z.record(z.string(), z.string()),
+  /** By catalog key, then record id: the records the catalog fields name. */
+  catalogs: z.record(
+    z.string(),
+    z.record(
+      z.string(),
+      z.object({
+        code: z.string().nullable(),
+        name: z.string().nullable(),
+        active: z.boolean(),
+      }),
+    ),
+  ),
 });
 const RecordParams = z.object({ type: typeKey, id: recordId }).strict();
 const scalar = z.union([
@@ -261,26 +290,29 @@ const StepInput = z
 const CancelInput = z
   .object({ reason: z.string().trim().min(1).max(500) })
   .strict();
+const ActiveInput = z.object({ active: z.boolean() }).strict();
 const OwnerInput = z.object({ ownerId: z.string().min(1).max(64) }).strict();
 
 const DocumentRecordSchema = z.record(z.string(), z.unknown());
 const DescribedFieldSchema = z.object({
   name: z.string(),
-  type: z.enum([
-    'string',
-    'text',
-    'integer',
-    'decimal',
-    'boolean',
-    'date',
-    'datetime',
-  ]),
+  type: z.enum(DOCUMENT_FIELD_TYPES),
   title: z.string(),
   common: z.boolean(),
   filterable: z.boolean(),
   searchable: z.boolean(),
   ref: z.enum(['user', 'unit']).optional(),
   group: z.string().optional(),
+  required: z.boolean().optional(),
+  maxLength: z.number().optional(),
+  min: z.number().optional(),
+  /** On a `catalog` field: the key of the catalog it names. */
+  catalog: z.string().optional(),
+  /** On a `choice` field: its values and their title keys. */
+  options: z
+    .array(z.object({ value: z.string(), title: z.string() }))
+    .optional(),
+  default: z.string().optional(),
 });
 const errors = {
   '400': apiErrorResponse(400),
@@ -345,7 +377,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary: 'Describe a document type for its list',
         description:
-          'The common columns and the business fields the caller can read (fields of hidden information groups are left out), with which of them filter (`filterable`) and search (`searchable`), what an id field holds (`ref`: user or unit, so `@me` and sub-units apply), and the line tables. Titles are translation keys. 403 without view on the type.',
+          'The common columns and the business fields the caller can read (fields of hidden information groups are left out), with which of them filter (`filterable`) and search (`searchable`), what an id field holds (`ref`: user or unit, so `@me` and sub-units apply; `type: catalog` with the `catalog` key), what a form needs (`required`, `maxLength`, `min`, the `options` and `default` of a `choice` field), and the line tables with the fields they keep `unique`. Titles are translation keys. 403 without view on the type.',
         operationId: 'describeDocumentType',
         responses: {
           '200': dataResponse(
@@ -362,6 +394,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
                   key: z.string(),
                   title: z.string(),
                   fields: z.array(DescribedFieldSchema),
+                  unique: z.array(z.string()).optional(),
                 }),
               ),
             }),
@@ -383,9 +416,9 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       '/documents/:type/options/:field',
       describeRoute({
         tags: ['Documents'],
-        summary: 'Choices of a person or unit field',
+        summary: 'Choices of a person, unit or catalog field',
         description:
-          "For the field's filter and editor, to anyone whose role may view the type, without the Users or Organisation permission: enabled people by name (id and name only), or active units by title, twenty at a time; `ids` (comma-separated, at most 100) names values a link carries, disabled people and inactive units included. 400 `FIELD_NOT_ALLOWED` when the field holds neither; a field of a hidden information group is refused like a filter on it.",
+          "For the field's filter and editor, to anyone whose role may view the type, without the Users or Organisation permission or view on the named catalog: enabled people by name (id and name only), active units by title, or catalog records in use by name (with `code` and `active`, searched by code and the catalog's searchable fields), twenty at a time; `ids` (comma-separated, at most 100) names values a link carries, disabled people, inactive units and turned-off records included. `<line>.<field>` names a catalog field of a line table. 400 `FIELD_NOT_ALLOWED` when the field holds none of them; a field of a hidden information group is refused like a filter on it.",
         operationId: 'listDocumentRefOptions',
         responses: {
           '200': dataResponse(
@@ -394,6 +427,8 @@ export const documentRoutes: AppApiRouteContribution<Application> =
                 id: z.string(),
                 name: z.string(),
                 parentId: z.string().nullable().optional(),
+                code: z.string().nullable().optional(),
+                active: z.boolean().optional(),
               }),
             ),
           ),
@@ -424,7 +459,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary: 'List the records of a document type the caller may view',
         description:
-          "Records within the view scope of the caller's roles, or reached through approval, assignment or coordination. Fields of hidden information groups are absent and cannot be filtered or sorted on. `filter` is a JSON array of conditions joined with AND: `{ field, op, value }`, `op` one of eq, ne, contains, gt, gte, lt, lte, empty, notEmpty, in, notIn (a list of at most 100). Only fields the type declares filterable (and the common status, number, createdAt, ownerId, unitId; code and active on catalogs) are accepted, otherwise 400 `FIELD_NOT_FILTERABLE`. `<line>.<field>` matches records with at least one such line. `@me` on a person field is the caller; `descendants: true` on a unit field includes the units below. `q` searches the number and reference (code on catalogs) and the fields the type declares searchable, without accents or case; every word must appear. Without `sort`, a search lists the exact number first, then records with a searched field starting with `q`, then the rest. `refs` names the people and units the page's id fields hold. `hasMore` says whether a record follows the page. `total` (up to 1 000, `totalCapped` past it) is counted only when `count=true`, or on the first page when `count` is left out; a list keeps it while it turns pages.",
+          "Records within the view scope of the caller's roles, or reached through approval, assignment or coordination. Fields of hidden information groups are absent and cannot be filtered or sorted on. `filter` is a JSON array of conditions joined with AND: `{ field, op, value }`, `op` one of eq, ne, contains, gt, gte, lt, lte, empty, notEmpty, in, notIn (a list of at most 100). Only fields the type declares filterable (and the common status, number, createdAt, ownerId, unitId; code and active on catalogs) are accepted, otherwise 400 `FIELD_NOT_FILTERABLE`. `<line>.<field>` matches records with at least one such line. `@me` on a person field is the caller; `descendants: true` on a unit field includes the units below. `q` searches the number and reference (code on catalogs) and the fields the type declares searchable, without accents or case; every word must appear. Without `sort`, a search lists the exact number first, then records with a searched field starting with `q`, then the rest. `refs` names the people, units and catalog records the page's id fields hold (a catalog record by code and name, also without view on that catalog). `hasMore` says whether a record follows the page. `total` (up to 1 000, `totalCapped` past it) is counted only when `count=true`, or on the first page when `count` is left out; a list keeps it while it turns pages.",
         operationId: 'listDocuments',
         responses: {
           '200': dataResponse(
@@ -469,12 +504,12 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary: 'Read one record',
         description:
-          "404 when the record does not exist or lies outside the caller's scope. `meta.refs` names the people and units its id fields hold.",
+          "404 when the record does not exist or lies outside the caller's scope. `meta.refs` names the people, units and catalog records its id fields and its lines hold.",
         operationId: 'getDocument',
         responses: {
           '200': {
             description:
-              'The record, and the names of the people and units it refers to.',
+              'The record, and the names of the people, units and catalog records it refers to.',
             content: {
               'application/json': {
                 schema: resolver(
@@ -575,9 +610,8 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       '/documents/:type/records/:id',
       describeRoute({
         tags: ['Documents'],
-        summary:
-          'Delete a draft or returned document, or turn off a catalog record',
-        description: RECEIPT_NOTE.trim(),
+        summary: 'Delete a draft or returned document, or a catalog record',
+        description: `A catalog record that any record or line still names is refused with 409 \`RECORD_IN_USE\`; \`error.metadata\` holds \`count\` (up to 1 000, \`capped\` past it) and \`usages\` (\`type\`, \`title\`, \`line\`, \`field\`, \`count\`). Turn it off instead (\`PUT .../active\`).${RECEIPT_NOTE}`,
         operationId: 'deleteDocument',
         responses: {
           '204': emptyResponse('Deleted.'),
@@ -618,6 +652,28 @@ export const documentRoutes: AppApiRouteContribution<Application> =
           documents().cancel(caller, type, id, reason, receipt),
         );
         markReplayed(context, receipt);
+        return context.body(null, 204);
+      },
+    );
+
+    router.put(
+      '/documents/:type/records/:id/active',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Turn a catalog record off, or back on',
+        description:
+          'Catalogs only, with update on the record. A turned-off record keeps what already names it, cannot be edited and cannot be named anew. Setting the state it already has changes nothing.',
+        operationId: 'setCatalogRecordActive',
+        responses: { '204': emptyResponse('Set.'), ...errors },
+      }),
+      apiValidator('param', RecordParams),
+      apiValidator('json', ActiveInput),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const { active } = context.req.valid('json');
+        await translate(() =>
+          documents().setActive(callerOf(context), type, id, active),
+        );
         return context.body(null, 204);
       },
     );
