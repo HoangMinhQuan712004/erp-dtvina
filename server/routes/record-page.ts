@@ -21,6 +21,7 @@ import {
   MAX_COMMENT_PAGE,
   MAX_MENTIONS,
   MENTION_CANDIDATES,
+  MENTION_SCAN,
   MENTION_SUGGESTIONS,
   RecordCommentError,
   recordCommentServiceToken,
@@ -350,7 +351,7 @@ export const recordPageRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags: ['Documents'],
         summary: 'People the @ box may offer on a record',
-        description: `Enabled people matching \`search\` (accents and case ignored) who may view this very record, judged with their own roles by the same check that decides who a mention notice reaches: at most ${MENTION_SUGGESTIONS} out of the first ${MENTION_CANDIDATES} matches, by name. \`hiddenMatches\` is true when someone matched but was left out because they cannot view the record. Needs the right to view the record (404 outside it).`,
+        description: `Enabled people matching \`search\` (accents and case ignored) who may view this very record, judged with their own roles by the same check that decides who a mention notice reaches: at most ${MENTION_SUGGESTIONS}, found by checking the matches in batches of ${MENTION_CANDIDATES} (at most ${MENTION_SCAN} matches), by name. \`hiddenMatches\` is true when someone matched but was left out because they cannot view the record. Needs the right to view the record (404 outside it).`,
         operationId: 'listRecordMentionOptions',
         responses: {
           '200': dataResponse(

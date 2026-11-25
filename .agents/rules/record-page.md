@@ -127,8 +127,9 @@ name; give new migrations an unused timestamp).
   (`deletedAt`), audited `record.commentDelete`. The audit rows carry the comment's id, never its text. `mentions` is
   the `|id|id|` token list, so "comments that mention me" is a plain `LIKE`.
 - **Mention suggestions** (owner decision 2026-11-25): the @ box offers only people who may view that record.
-  `GET …/records/:id/mentionOptions?search=` (`RecordCommentService.mentionSuggestions`) takes the first 20 people
-  matching the typed name (`DocumentService.searchPeople`, accents ignored), keeps those `mayView` passes, at most 8,
+  `GET …/records/:id/mentionOptions?search=` (`RecordCommentService.mentionSuggestions`) takes up to 200 people
+  matching the typed name (`DocumentService.searchPeople`, accents ignored), checks them with `mayView` 20 at a time
+  until 8 may view,
   and answers `{ people, hiddenMatches }`; `hiddenMatches` makes the client show a muted, unselectable line. `mayView`
   is the one check the notice also uses (below): never write a second rule. The caller must view the record (404).
   The author is offered like anyone else.

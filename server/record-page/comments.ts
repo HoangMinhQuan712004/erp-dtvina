@@ -40,6 +40,8 @@ export const MAX_COMMENT_PAGE = 50;
 /** The @ box checks this many matches per keystroke and offers at most the second number of them. */
 export const MENTION_CANDIDATES = 20;
 export const MENTION_SUGGESTIONS = 8;
+/** At most this many matches are scanned, MENTION_CANDIDATES at a time, until enough people who may view are found. */
+export const MENTION_SCAN = 200;
 
 export type RecordCommentErrorReason =
   | 'COMMENT_NOT_FOUND'
@@ -393,8 +395,8 @@ export class RecordCommentService {
 
   /**
    * The people the @ box offers on this record: those matching what was typed who may view it (the same check as the
-   * notice), at most {@link MENTION_SUGGESTIONS} out of the first {@link MENTION_CANDIDATES} matches, so a keystroke
-   * stays cheap. `hiddenMatches` says someone matched but was left out because they cannot view the record. The caller
+   * notice), at most {@link MENTION_SUGGESTIONS}, scanning the matches in batches of {@link MENTION_CANDIDATES} up to
+   * {@link MENTION_SCAN} and stopping when enough are found. `hiddenMatches` says someone matched but was left out because they cannot view the record. The caller
    * must view the record (404 otherwise); the author is offered like anyone else.
    */
   async mentionSuggestions(
@@ -409,14 +411,23 @@ export class RecordCommentService {
     await this.deps.documents().get(caller, type, recordId);
     const candidates = await this.deps
       .documents()
-      .searchPeople(search.trim(), MENTION_CANDIDATES);
+      .searchPeople(search.trim(), MENTION_SCAN);
     const people: { id: string; name: string }[] = [];
     let hiddenMatches = false;
-    for (const candidate of candidates) {
-      if (people.length >= MENTION_SUGGESTIONS) break;
-      if (await this.mayView(candidate.id, type, recordId))
-        people.push(candidate);
-      else hiddenMatches = true;
+    // In batches, so a first page of people who cannot view does not hide those who can; stop once enough are found.
+    for (
+      let at = 0;
+      at < candidates.length && people.length < MENTION_SUGGESTIONS;
+      at += MENTION_CANDIDATES
+    ) {
+      const batch = candidates.slice(at, at + MENTION_CANDIDATES);
+      const may = await Promise.all(
+        batch.map((person) => this.mayView(person.id, type, recordId)),
+      );
+      batch.forEach((person, index) => {
+        if (!may[index]) hiddenMatches = true;
+        else if (people.length < MENTION_SUGGESTIONS) people.push(person);
+      });
     }
     return { people, hiddenMatches };
   }

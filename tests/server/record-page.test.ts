@@ -736,6 +736,45 @@ test('the @ suggestions offer only people who may view this record, and say when
   expect(bad.status).toBe(400);
 });
 
+test('the @ suggestions still find people who may view when more than a batch of earlier matches may not', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const w = await world(app, testApp, database);
+  await chain(w, connection);
+  // 25 people with no role, whose names sort before everyone the world made.
+  for (let index = 0; index < 25; index += 1) {
+    const username = `zz${index}${randomUUID().replaceAll('-', '').slice(0, 6)}`;
+    const response = await w.admin.fetch(
+      '/users',
+      send({
+        name: `Aaa Người ${String(index).padStart(2, '0')}`,
+        username,
+        email: `${username}@example.test`,
+        password: PASSWORD,
+      }),
+    );
+    expect(response.status).toBe(201);
+  }
+  const reply = await api<{
+    people: { id: string; name: string }[];
+    hiddenMatches: boolean;
+  }>(
+    w.as.lan,
+    `/documents/A/records/${docs.a}/mentionOptions?search=${encodeURIComponent('Người')}`,
+  );
+  expect(reply.status).toBe(200);
+  const ids = reply.body.data!.people.map((person) => person.id);
+  expect(ids).toEqual(expect.arrayContaining([w.ids.lan, w.ids.mai]));
+  expect(reply.body.data!.people.length).toBeLessThanOrEqual(8);
+  expect(
+    reply.body.data!.people.some((person) => person.name.startsWith('Aaa')),
+  ).toBe(false);
+  expect(reply.body.data!.hiddenMatches).toBe(true);
+});
+
 test('a mention tells only the people named who may view the record, without the text', async ({
   app,
   testApp,
