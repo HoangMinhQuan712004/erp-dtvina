@@ -178,4 +178,10 @@ The dev site is served through Caddy at `https://erpc.superbai.io/main`. Vite's 
 `APP_VITE_HMR_CLIENT_PORT` (443 in `.env.local`) for `server.hmr.clientPort`, and the Caddy site routes those WebSockets
 to `127.0.0.1:5173` with `Host: 127.0.0.1:5173` (Vite rejects other hosts). Without it, a tab opened before a dev
 restart keeps old module URLs and every page shows "could not load" until the person reloads; with it the tab reloads
-itself. Changing `.env` or `.env.local` restarts the whole dev stack, Vite included; batch such edits.
+itself.
+The same site is also opened at the local address `http://127.0.0.1:13100/main` (browser checks), where 443 is the
+proxy's TLS port and the app server does not pass WebSockets on to Vite; there the fixed port logged a failed
+`ws://127.0.0.1:443/main/?token=…` on every page load. The `erp2:hmr-port-by-protocol` plugin in `vite.config.ts`
+rewrites the port line of Vite's browser client (`const hmrPort = __HMR_PORT__;`) to use `APP_VITE_HMR_CLIENT_PORT` for
+an `https:` page and Vite's own port otherwise. After a Vite upgrade, check `/main/@vite/client` still shows the
+rewritten line; if not, update the matched text. That console error is not the app's realtime channel (`/main/ws`). Changing `.env` or `.env.local` restarts the whole dev stack, Vite included; batch such edits.

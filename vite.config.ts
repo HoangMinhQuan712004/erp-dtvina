@@ -1,6 +1,7 @@
 import { createAppViteConfig } from '@nocobase/dev-config/vite/app';
 import { loadAppVitePlugins } from '@nocobase/dev-config/vite/plugins';
 import path from 'path';
+import type { Plugin } from 'vite';
 import {
   createDevClientConfigPlugin,
   createDevProxy,
@@ -10,6 +11,27 @@ const numberFromEnv = (value: string | undefined): number | undefined => {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 };
+
+// Application change (2026-11-26): `server.hmr.clientPort` is one fixed port, but this dev site is opened two ways —
+// through the HTTPS proxy (reload channel must use 443) and at the local address http://127.0.0.1:<APP_SERVER_PORT>
+// (browser checks, where 443 is the proxy's TLS port and every page load logged a failed `ws://127.0.0.1:443`
+// WebSocket). The app server does not pass WebSockets on to Vite, so a local tab must reach Vite's own port. This
+// rewrites the port line of Vite's browser client to choose by the page's protocol. User plugins transform the
+// client before Vite fills in `__HMR_PORT__`; if a Vite upgrade renames that line, nothing matches and the fixed
+// clientPort applies again. See .agents/rules/shell.md.
+const hmrPortByProtocol = (proxyPort: number, vitePort: number): Plugin => ({
+  name: 'erp2:hmr-port-by-protocol',
+  apply: 'serve',
+  transform(code, id) {
+    if (!id.endsWith('/vite/dist/client/client.mjs')) return null;
+    const line = 'const hmrPort = __HMR_PORT__;';
+    if (!code.includes(line)) return null;
+    return code.replace(
+      line,
+      `const hmrPort = new URL(import.meta.url).protocol === "https:" ? ${proxyPort} : ${vitePort};`,
+    );
+  },
+});
 
 // https://vite.dev/config/
 export default createAppViteConfig(async (environment) => {
@@ -26,6 +48,7 @@ export default createAppViteConfig(async (environment) => {
       : undefined;
   const viteHmrHost = env.APP_VITE_HMR_HOST;
   const viteDevPort = numberFromEnv(env.APP_VITE_DEV_PORT) ?? 5173;
+  const hmrClientPort = numberFromEnv(env.APP_VITE_HMR_CLIENT_PORT);
 
   return {
     root: __dirname,
@@ -33,6 +56,9 @@ export default createAppViteConfig(async (environment) => {
     plugins: [
       ...(await loadAppVitePlugins({ appRoot: __dirname, environment })),
       ...(devClientConfig ? [devClientConfig] : []),
+      ...(command === 'serve' && hmrClientPort !== undefined
+        ? [hmrPortByProtocol(hmrClientPort, viteDevPort)]
+        : []),
     ],
     server: {
       proxy:
@@ -61,8 +87,7 @@ export default createAppViteConfig(async (environment) => {
               // Application change (2026-11-22): behind the HTTPS proxy the browser cannot reach Vite's own port, so
               // APP_VITE_HMR_CLIENT_PORT (443 on this machine) sends the reload channel through the proxy, which
               // routes `vite-hmr` WebSockets to Vite. Unset, it stays Vite's port. See .agents/rules/shell.md.
-              clientPort:
-                numberFromEnv(env.APP_VITE_HMR_CLIENT_PORT) ?? viteDevPort,
+              clientPort: hmrClientPort ?? viteDevPort,
             },
           }
         : {}),
