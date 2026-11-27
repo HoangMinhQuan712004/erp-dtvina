@@ -88,6 +88,28 @@ export interface CatalogConfig {
    * the line editor. The API and the data are untouched. Remove the flag when that group ships.
    */
   readonly pending?: 'U2';
+  /**
+   * A tree catalog (docs/design/accounting-ui.md, section 1): its list also shows as a tree with rows that open and close.
+   * `parent` is the field naming the parent. `number` is the field the tree shows first and orders by (an account number).
+   * `rootChips` adds the chips of the five root types over the tree. `view` is the form the list opens in until the viewer
+   * chooses one.
+   */
+  readonly tree?: {
+    readonly parent: string;
+    readonly number?: string;
+    readonly rootChips?: boolean;
+    readonly view: 'tree' | 'table';
+  };
+  /** The server numbers the record with a code nobody needs to read (TK00323): no "Mã" column, no code field. */
+  readonly hideCode?: boolean;
+  /** No "Người phụ trách" column. */
+  readonly noOwner?: boolean;
+  /** The table's order until the viewer picks one: a field name, `-` before it for descending. */
+  readonly defaultSort?: string;
+  /** Choice fields of "No" and "Yes" drawn as a switch like "Là nhóm". */
+  readonly switches?: readonly string[];
+  /** Choice fields drawn as a search box over the choices, grouped (see `ACCOUNT_TYPE_GROUPS`). */
+  readonly searchChoices?: readonly string[];
   /** A translation key for the search box's placeholder where it names more than code and name. */
   readonly searchHint?: string;
   /** Catalog-link fields with their own box on the toolbar, beside the Filter button; the box and its chip agree. */
@@ -134,6 +156,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [{ rows: [['code', 'name'], 'wholeNumber'] }],
   }),
   itemGroup: simple('itemGroup', Shapes, {
+    tree: { parent: 'parentItemGroup', view: 'tree' },
     columns: [{ field: 'name' }, { field: 'parentItemGroup', chip: true }],
     card: ['parentItemGroup'],
     form: [{ rows: [['code', 'name'], 'parentItemGroup', 'isGroup'] }],
@@ -144,6 +167,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [{ rows: [['code', 'name'], 'address'] }],
   }),
   customerGroup: simple('customerGroup', UsersRound, {
+    tree: { parent: 'parentCustomerGroup', view: 'tree' },
     columns: [{ field: 'name' }, { field: 'parentCustomerGroup', chip: true }],
     card: ['parentCustomerGroup'],
     form: [
@@ -158,6 +182,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     ],
   }),
   territory: simple('territory', MapPinned, {
+    tree: { parent: 'parentTerritory', view: 'tree' },
     columns: [{ field: 'name' }, { field: 'parentTerritory', chip: true }],
     card: ['parentTerritory'],
     form: [{ rows: [['code', 'name'], 'parentTerritory', 'isGroup'] }],
@@ -254,6 +279,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     drawer: 'record',
   },
   supplierGroup: simple('supplierGroup', UsersRound, {
+    tree: { parent: 'parentSupplierGroup', view: 'tree' },
     columns: [{ field: 'name' }, { field: 'parentSupplierGroup', chip: true }],
     card: ['parentSupplierGroup'],
     form: [
@@ -352,6 +378,16 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   account: {
     key: 'account',
     icon: BookOpenText,
+    tree: {
+      parent: 'parentAccount',
+      number: 'accountNumber',
+      rootChips: true,
+      view: 'tree',
+    },
+    // The number is the account's name for people; the auto code (TK00323) stays inside for the frame.
+    hideCode: true,
+    noOwner: true,
+    defaultSort: 'accountNumber',
     columns: [
       { field: 'accountNumber', keep: true },
       { field: 'name' },
@@ -365,7 +401,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     // `rootType` and `reportType` follow the parent (account.py); only the chart loader sets a root's, so no form field.
     form: [
       {
-        rows: [['code', 'name'], ['accountNumber', 'parentAccount'], 'isGroup'],
+        rows: [['accountNumber', 'name'], 'parentAccount', 'isGroup'],
       },
       {
         title: 'catalogs.formGroups.accountClass',
@@ -373,29 +409,40 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       },
       {
         title: 'catalogs.formGroups.accountControl',
-        rows: [['balanceMustBe', 'freezeAccount']],
+        rows: ['balanceMustBe', 'freezeAccount'],
       },
     ],
+    switches: ['freezeAccount'],
+    searchChoices: ['accountType'],
     percent: ['taxRate'],
-    createAs: 'drawer',
+    createAs: 'dialog',
     keepOnCreateMore: ['parentAccount'],
     drawer: 'record',
   },
   costCenter: {
     key: 'costCenter',
     icon: Landmark,
+    tree: {
+      parent: 'parentCostCenter',
+      number: 'costCenterNumber',
+      view: 'tree',
+    },
+    hideCode: true,
+    noOwner: true,
+    defaultSort: 'costCenterNumber',
     columns: [
       { field: 'costCenterNumber', keep: true },
       { field: 'name' },
       { field: 'parentCostCenter', chip: true },
     ],
     filters: ['isGroup'],
+    searchHint: 'catalogs.tree.searchNumbered',
     card: ['costCenterNumber', 'parentCostCenter'],
     form: [
       {
         rows: [
-          ['code', 'name'],
-          ['costCenterNumber', 'parentCostCenter'],
+          ['costCenterNumber', 'name'],
+          'parentCostCenter',
           'isGroup',
         ],
       },

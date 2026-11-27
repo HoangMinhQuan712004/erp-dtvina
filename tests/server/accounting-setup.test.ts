@@ -611,6 +611,64 @@ test('account rules: parent, root and report type, numbers, default accounts, le
   ).toBe(200);
 });
 
+test('the tree lists an account\'s children by number then name, with the number and the listed fields', async ({
+  app,
+  testApp,
+}) => {
+  const { admin } = await world(app, testApp);
+  expect((await loadMini(admin)).status).toBe(200);
+  const fixed = await byNumber(app, '12');
+  for (const [name, accountNumber] of [
+    ['Zeta', '1299'],
+    ['Alpha', '1281'],
+    ['No number', ''],
+    ['Beta', '1282'],
+  ] as const)
+    expect(
+      (
+        await create(admin, 'account', {
+          name,
+          accountNumber: accountNumber || undefined,
+          parentAccount: fixed.id,
+          accountType: 'fixedAsset',
+        })
+      ).status,
+    ).toBe(201);
+  const page = await call(
+    admin,
+    `/documents/account/tree/children?parent=${fixed.id}`,
+  );
+  expect(page.status).toBe(200);
+  const items = (
+    page.body.data as unknown as {
+      items: {
+        name: string;
+        number: string | null;
+        values: Record<string, string>;
+      }[];
+    }
+  ).items;
+  const mine = items.filter((item) =>
+    ['Zeta', 'Alpha', 'No number', 'Beta'].includes(item.name),
+  );
+  // 1281 Alpha, 1282 Beta, 1299 Zeta, then the one with no number; anything the chart put there keeps its own place.
+  expect(mine.map((item) => item.name)).toEqual([
+    'Alpha',
+    'Beta',
+    'Zeta',
+    'No number',
+  ]);
+  expect(mine[0]).toMatchObject({ number: '1281' });
+  expect(mine[0]?.values.accountType).toBeTruthy();
+  expect(mine[3]?.number).toBeNull();
+  const numbers = items.map((item) => item.number);
+  const withNumber = numbers.filter((value) => value !== null);
+  expect(withNumber).toEqual([...withNumber].sort());
+  expect(numbers.slice(withNumber.length)).toEqual(
+    numbers.slice(withNumber.length).map(() => null),
+  );
+});
+
 test('merging an account moves its children and the company defaults, and keeps the tree exact', async ({
   app,
   testApp,

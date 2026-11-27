@@ -91,12 +91,32 @@ export function CommentCount({
  */
 export function SortChoice({
   table,
+  number,
 }: {
   readonly table: TableInstance<DocumentRecord>;
+  /**
+   * A catalog that lists by its own number (an account number) puts "Số hiệu" first and starts in it: the list's default
+   * order is that field, so "Mới tạo" becomes an explicit sort and "Mã" (a code nobody reads) leaves.
+   */
+  readonly number?: string;
 }): ReactElement {
   const { t } = useTranslation();
-  const value = presetOf(table.getState().sorting);
-  const items = SORT_PRESETS.map((preset) => ({
+  const sorting = table.getState().sorting;
+  const presets = number
+    ? [
+        { key: 'number', id: number, desc: false },
+        ...SORT_PRESETS.filter((preset) => preset.key !== 'code'),
+      ]
+    : SORT_PRESETS;
+  const value = number
+    ? (presets.find(
+        (preset) =>
+          sorting.length === 1 &&
+          sorting[0]?.id === preset.id &&
+          sorting[0].desc === preset.desc,
+      )?.key ?? '')
+    : presetOf(sorting);
+  const items = presets.map((preset) => ({
     value: preset.key,
     label: t(`catalogs.sort.${preset.key}`),
   }));
@@ -105,11 +125,12 @@ export function SortChoice({
       value={value || null}
       items={items}
       onValueChange={(next) => {
-        const preset = SORT_PRESETS.find((item) => item.key === next);
+        const preset = presets.find((item) => item.key === next);
         if (!preset) return;
-        // The server's own order is newest first: "Mới tạo" is no sort at all, so the address stays clean.
+        // The server's own order is newest first: "Mới tạo" is no sort at all, so the address stays clean. A list that
+        // starts in its number names every order, "Mới tạo" included.
         table.setSorting(
-          preset.key === SORT_PRESETS[0].key
+          !number && preset.key === SORT_PRESETS[0].key
             ? []
             : [{ id: preset.id, desc: preset.desc }],
         );

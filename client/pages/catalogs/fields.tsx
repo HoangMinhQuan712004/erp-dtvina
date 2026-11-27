@@ -26,7 +26,9 @@ import {
 } from '#components/ui/select';
 import { TouchSwitch } from '#components/touch-switch';
 import { Textarea } from '#components/ui/textarea';
+import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
+import { recordPath } from '#components/record-page/model';
 
 import {
   CATALOG_ICONS,
@@ -35,6 +37,8 @@ import {
   type CatalogKey,
 } from './config.js';
 import { formatAmount, formFields, type CatalogDraft } from './form-model.js';
+import { ACCOUNT_TYPE_HEADINGS, ACCOUNT_TYPE_ROOTS } from './account-types.js';
+import { ChoiceCombobox, type ChoiceGroup } from './choice-combobox.js';
 import { LinkPicker } from './link-picker.js';
 import { useCatalogLinks } from './links.js';
 import { MoneyInput, type ControlProps } from './money-input.js';
@@ -218,6 +222,8 @@ export interface CatalogFieldsProps {
   readonly autoFocus?: string;
   /** The record being edited: a tree catalog's parent picker leaves it and what lies below it out. */
   readonly recordId?: string;
+  /** Catalog-link fields shown as fixed text, such as the parent of a child added from a row's menu. */
+  readonly locked?: readonly string[];
 }
 
 /**
@@ -236,8 +242,12 @@ export function CatalogFields({
   idPrefix,
   autoFocus,
   recordId,
+  locked,
 }: CatalogFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
+  const accountLine = useAccountLine(
+    config.key === 'account' ? draft.values.parentAccount : undefined,
+  );
   const noun = useCatalogNoun();
   const links = useCatalogLinks(place.module);
   const search = usePageSearch();
@@ -344,7 +354,9 @@ export function CatalogFields({
             noun: noun(field.catalog),
             Noun: capitalized(noun(field.catalog)),
           })
-        : undefined;
+        : name === 'parentAccount'
+          ? accountLine
+          : undefined;
     const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
     const shared = {
       id,
@@ -355,7 +367,17 @@ export function CatalogFields({
       onChange: (next: string) => set(name, next),
     };
     let input: ReactNode;
-    if (field.type === 'catalog' && field.catalog) {
+    if (field.type === 'catalog' && field.catalog && locked?.includes(name)) {
+      input = (
+        <LockedRecord
+          id={id}
+          label={label}
+          source={`documents/${config.key}/options/${name}`}
+          value={value}
+          describedBy={describedBy}
+        />
+      );
+    } else if (field.type === 'catalog' && field.catalog) {
       const target = field.catalog as CatalogKey;
       input = (
         <LinkPicker
@@ -388,6 +410,40 @@ export function CatalogFields({
           label={label}
           value={value}
           describedBy={describedBy}
+          onChange={shared.onChange}
+        />
+      );
+    else if (field.type === 'choice' && config.switches?.includes(name))
+      input = (
+        <TouchSwitch
+          id={id}
+          ariaLabel={label}
+          describedBy={describedBy}
+          checked={value === 'yes'}
+          onCheckedChange={(next) => set(name, next ? 'yes' : 'no')}
+          label={t(
+            value === 'yes' ? 'dataTable.filter.yes' : 'dataTable.filter.no',
+          )}
+        />
+      );
+    else if (field.type === 'choice' && config.searchChoices?.includes(name))
+      input = (
+        <ChoiceCombobox
+          id={id}
+          label={label}
+          value={value}
+          groups={accountTypeGroups(field.options ?? [], t)}
+          placeholder={t('catalogs.tree.choosePlaceholder')}
+          searchLabel={t('catalogs.tree.chooseSearch')}
+          clearLabel={t('catalogs.tree.chooseClear', { field: label })}
+          empty={(query) =>
+            query
+              ? t('catalogs.tree.chooseNone', { q: query })
+              : t('catalogs.tree.chooseEmpty')
+          }
+          invalid={Boolean(error)}
+          describedBy={describedBy}
+          clearable={!field.required}
           onChange={shared.onChange}
         />
       );
@@ -519,6 +575,91 @@ export function CatalogFields({
             />
           ))
         : null}
+    </div>
+  );
+}
+
+/** The uses of an account under the headings of the five root types, then the rest; an empty heading is left out. */
+function accountTypeGroups(
+  options: readonly { readonly value: string; readonly title: string }[],
+  t: (key: string) => string,
+): ChoiceGroup[] {
+  return ACCOUNT_TYPE_HEADINGS.flatMap((heading) => {
+    const items = options
+      .filter((option) => (ACCOUNT_TYPE_ROOTS[option.value] ?? 'other') === heading)
+      .map((option) => ({ value: option.value, label: t(option.title) }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'vi'));
+    return items.length
+      ? [
+          {
+            value: heading,
+            label: t(
+              heading === 'other'
+                ? 'catalogs.tree.otherUses'
+                : `catalogs.options.rootType.${heading}`,
+            ),
+            items,
+          },
+        ]
+      : [];
+  });
+}
+
+/** A new account's root and report type follow its parent: "Thuộc gốc Tài sản, lên Bảng cân đối kế toán". */
+function useAccountLine(parent: string | undefined): string | undefined {
+  const { t } = useTranslation();
+  const path = recordPath('account', parent ?? '');
+  const read = useListData<{ data: Record<string, unknown> }>(path, {
+    active: Boolean(parent),
+  });
+  if (!parent || read.path !== path) return undefined;
+  const record = read.data?.data;
+  const root = typeof record?.rootType === 'string' ? record.rootType : '';
+  const report = typeof record?.reportType === 'string' ? record.reportType : '';
+  return root && report
+    ? t('catalogs.tree.accountLine', {
+        root: t(`catalogs.options.rootType.${root}`),
+        report: t(`catalogs.options.reportType.${report}`),
+      })
+    : undefined;
+}
+
+/** A record the form may not change, named: the parent of a child added from a row's menu. */
+function LockedRecord({
+  id,
+  label,
+  source,
+  value,
+  describedBy,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly source: string;
+  readonly value: string;
+  readonly describedBy?: string;
+}): ReactElement {
+  const path = `${source}?ids=${encodeURIComponent(value)}`;
+  const read = useListData<{
+    data: { id: string; name: string; number?: string | null }[];
+  }>(path, { active: Boolean(value) });
+  const found = read.path === path ? read.data?.data[0] : undefined;
+  const text = found
+    ? found.number
+      ? `${found.number} ${found.name}`
+      : found.name
+    : '…';
+  return (
+    <div
+      id={id}
+      role='textbox'
+      aria-readonly
+      aria-label={label}
+      aria-describedby={describedBy}
+      data-slot='locked-record'
+      title={text}
+      className='flex min-h-9 items-center rounded-lg border border-input bg-muted/60 px-2.5 text-sm text-muted-foreground pointer-coarse:min-h-11'
+    >
+      <span className='min-w-0 truncate'>{text}</span>
     </div>
   );
 }

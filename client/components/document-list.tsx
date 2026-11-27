@@ -184,6 +184,8 @@ export interface DocumentListView {
   ) => NonNullable<DataTableProps<DocumentRecord>['renderCard']>;
   /** Hands the page's names to whatever else shows them, such as the filter's chosen values. */
   readonly onRefs?: (refs: NonNullable<DocumentListContext['refs']>) => void;
+  /** The order a list starts in until the person picks one; without it the server's own (newest first, best match). */
+  readonly defaultSorting?: { id: string; desc: boolean }[];
   /** Ask the server for the rows' comment counts (`comments=true`): one grouped read for the page. */
   readonly commentCounts?: boolean;
   /** Controls after the filter button, such as quick filters and a sort choice. */
@@ -365,7 +367,7 @@ export function DocumentListPage({
     pageSizeOptions: PAGE_SIZES,
     sortColumns,
     // No sort until the person picks one: the server then lists newest first, or ranks a search's best matches first.
-    defaultSorting: [],
+    defaultSorting: view?.defaultSorting ?? [],
   });
   const { pageIndex, pageSize } = urlTable.paginationState;
   const converted = toServerConditions(filter.conditions, filterFields);
@@ -428,7 +430,7 @@ export function DocumentListPage({
     defaultPageSize: 20,
     pageSizeOptions: PAGE_SIZES,
     sortColumns,
-    defaultSorting: [],
+    defaultSorting: view?.defaultSorting ?? [],
     active: description !== undefined,
     revision: records.revision,
     // A page past the end, such as after the filter narrowed the list, moves back to the last one. A capped count

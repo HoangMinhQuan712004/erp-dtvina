@@ -88,7 +88,11 @@ function CreateForm({
   const navigate = useNavigate();
   const [params] = useSearchParams();
   // The list's query goes back with the person; read once, as it stood when the form opened.
-  const [search] = useState(() => (params.size ? `?${params}` : ''));
+  const [search] = useState(() => {
+    const kept = new URLSearchParams(params);
+    kept.delete('under');
+    return kept.size ? `?${kept}` : '';
+  });
   const links = useCatalogLinks(place.module);
   const listPath =
     links.listPath(config.key) ?? `/${place.module}${place.path}`;
@@ -97,9 +101,12 @@ function CreateForm({
   const rootRef = useRef<HTMLFieldSetElement>(null);
   const dialog = config.createAs === 'dialog';
   const tone = catalogModule(place.module).tone;
+  // "Thêm con" on a tree's row names the parent in the address: it fills the parent field and the field stays fixed.
+  const under = config.tree ? params.get('under') : null;
   const [defaults] = useState<Record<string, string>>(() => ({
     ...config.defaults,
     ...prefillOf(config, params.get('filter')),
+    ...(under && config.tree ? { [config.tree.parent]: under } : {}),
   }));
   // Nothing typed yet is `undefined`: the form is then whatever the type's description starts it at.
   const [typed, setTyped] = useState<CatalogDraft>();
@@ -337,6 +344,7 @@ function CreateForm({
           onChange={edit}
           problems={problems}
           mode='create'
+          locked={under && config.tree ? [config.tree.parent] : undefined}
           idPrefix={`catalog-new-${place.key}`}
           // The form arrives after the overlay opened, which then left the focus on its ×. A touch screen stays
           // there: focusing a field would raise the keyboard over the form.

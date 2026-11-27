@@ -29,6 +29,7 @@ import {
   type DocumentRecord,
 } from '#components/document-list';
 import { EmptyState } from '#components/empty-state';
+import { SegmentedFilter } from '#components/list-detail/tab-parts';
 import { PageHeader } from '#components/page-header';
 import { PersonAvatar } from '#components/person-avatar';
 import { RecordLink } from '#components/record-link';
@@ -63,6 +64,7 @@ import {
 } from './list-controls.js';
 import { ACTIVE, activeConditions, stateOf } from './list-model.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
+import { CatalogTreeView } from './tree/catalog-tree.js';
 
 /** The width rules of a column (`ColumnMeta`): what it needs, its floor, and its place in the order columns leave. */
 interface FitMeta {
@@ -256,9 +258,12 @@ function EmptyList({
 function CatalogList({
   place,
   config,
+  switcher,
 }: {
   readonly place: CatalogPlace;
   readonly config: CatalogConfig;
+  /** The "Cây | Bảng" switch of a tree catalog. */
+  readonly switcher?: ReactNode;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const links = useCatalogLinks(place.module);
@@ -285,7 +290,9 @@ function CatalogList({
       const subject = subjectOf(record);
       return (
         <RowActions
-          label={t('catalogs.common.actionsFor', { code: subject.code })}
+          label={t('catalogs.common.actionsFor', {
+            code: config.hideCode ? subject.name : subject.code,
+          })}
           actions={[
             {
               key: 'open',
@@ -329,6 +336,7 @@ function CatalogList({
       duplicate,
       setActive,
       askDelete,
+      config.hideCode,
     ],
   );
 
@@ -438,6 +446,10 @@ function CatalogList({
       const createdAt = column('createdAt', true);
       const createdBy = column('createdById', true);
       return [
+        // An account or a cost centre is told apart by its number: the auto code stays in the data, not on the screen.
+        ...(config.hideCode
+          ? []
+          : [
         {
           id: 'code',
           accessorFn: (record) => record.code,
@@ -458,7 +470,8 @@ function CatalogList({
               <CommentCount count={counts?.[row.original.id]} />
             </span>
           ),
-        },
+        } satisfies ColumnDef<DocumentRecord>,
+        ]),
         ...config.columns.map((item, index) =>
           column(item.field, false, {
             // The type's own columns after the name: the kept one stays, the others leave last-first.
@@ -481,20 +494,24 @@ function CatalogList({
           },
         ),
         // A compact place (under 720px) shows the avatar alone under a short heading; the name is its tooltip.
-        column(
-          'ownerId',
-          false,
-          { fitWidth: 160, minWidth: 140, wrap: true },
-          {
-            compact: true,
-            header: OwnerHeader,
-            cell: ({ row }) => {
-              const owner = textOf(row.original.ownerId);
-              const name = owner ? users?.[owner] : undefined;
-              return owner ? <OwnerCell id={owner} name={name} /> : null;
-            },
-          },
-        ),
+        ...(config.noOwner
+          ? []
+          : [
+              column(
+                'ownerId',
+                false,
+                { fitWidth: 160, minWidth: 140, wrap: true },
+                {
+                  compact: true,
+                  header: OwnerHeader,
+                  cell: ({ row }) => {
+                    const owner = textOf(row.original.ownerId);
+                    const name = owner ? users?.[owner] : undefined;
+                    return owner ? <OwnerCell id={owner} name={name} /> : null;
+                  },
+                },
+              ),
+            ]),
         ...(config.hidden ?? []).map((name) => column(name, true)),
         {
           ...createdAt,
@@ -589,7 +606,11 @@ function CatalogList({
                 to={{ pathname: recordHref(record), search: context.search }}
                 className='tabular-nums after:absolute after:inset-0 after:rounded-lg'
               >
-                {textOf(record.code)}
+                {textOf(
+                  config.hideCode && config.tree?.number
+                    ? record[config.tree.number]
+                    : record.code,
+                )}
               </RecordLink>
               {stateOf(record) !== 'active' ? (
                 <StateChip record={record} size='sm' />
@@ -658,7 +679,7 @@ function CatalogList({
         },
       );
       const created = byName.get('createdAt');
-      const owner = byName.get('ownerId');
+      const owner = config.noOwner ? undefined : byName.get('ownerId');
       return [
         status,
         ...(owner ? [owner] : []),
@@ -713,6 +734,9 @@ function CatalogList({
       config.searchHint ?? 'catalogs.common.searchPlaceholder',
     ),
     commentCounts: true,
+    defaultSorting: config.defaultSort
+      ? [{ id: config.defaultSort, desc: false }]
+      : undefined,
     toolbar: (table, context) => (
       <>
         {(config.quickFilters ?? []).map((field) => {
@@ -729,10 +753,11 @@ function CatalogList({
             />
           ) : null;
         })}
-        <SortChoice table={table} />
+        <SortChoice table={table} number={config.defaultSort} />
+        {switcher}
       </>
     ),
-    bulkActions: changeOwner
+    bulkActions: changeOwner && !config.noOwner
       ? [
           {
             key: 'owner',
@@ -812,11 +837,63 @@ function CatalogList({
   );
 }
 
-/** The list page of one catalog under one module. */
+/** The viewer's last choice of "Cây" or "Bảng" for a catalog, kept in the browser; a browser that keeps nothing forgets it. */
+const viewKey = (key: string): string => `catalogs.treeView.${key}`;
+
+function rememberedView(config: CatalogConfig): 'tree' | 'table' {
+  try {
+    const kept = window.localStorage.getItem(viewKey(config.key));
+    if (kept === 'tree' || kept === 'table') return kept;
+  } catch {
+    // Nothing kept: the catalog's own start.
+  }
+  return config.tree?.view ?? 'table';
+}
+
+/** "Cây | Bảng": two views of one list. */
+function ViewSwitch({
+  value,
+  onChange,
+}: {
+  readonly value: 'tree' | 'table';
+  readonly onChange: (value: 'tree' | 'table') => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <SegmentedFilter
+      label={t('catalogs.tree.viewLabel')}
+      value={value}
+      options={[
+        { value: 'tree', label: t('catalogs.tree.viewTree') },
+        { value: 'table', label: t('catalogs.tree.viewTable') },
+      ]}
+      onChange={onChange}
+    />
+  );
+}
+
+/** The list page of one catalog under one module; a tree catalog opens as a tree or a table by the viewer's choice. */
 export function CatalogListPage({
   place,
 }: {
   readonly place: CatalogPlace;
 }): ReactElement {
-  return <CatalogList place={place} config={CATALOG_CONFIGS[place.key]!} />;
+  const config = CATALOG_CONFIGS[place.key]!;
+  const [view, setView] = useState(() => rememberedView(config));
+  if (!config.tree) return <CatalogList place={place} config={config} />;
+  const choose = (next: 'tree' | 'table'): void => {
+    setView(next);
+    try {
+      window.localStorage.setItem(viewKey(config.key), next);
+    } catch {
+      // The choice holds for this visit only.
+    }
+  };
+  const switcher = <ViewSwitch value={view} onChange={choose} />;
+  const tree = { ...config, tree: config.tree };
+  return view === 'tree' ? (
+    <CatalogTreeView place={place} config={tree} switcher={switcher} />
+  ) : (
+    <CatalogList place={place} config={config} switcher={switcher} />
+  );
 }

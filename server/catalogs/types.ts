@@ -85,6 +85,8 @@ export const treeOf = (
   options: {
     readonly blockGroupWhenUsed?: boolean;
     readonly multiRoot?: boolean;
+    readonly numberField?: string;
+    readonly listFields?: readonly string[];
   } = {},
 ): Pick<DocumentTypeDefinition, 'tree'> & {
   readonly fields: DocumentTypeDefinition['fields'];

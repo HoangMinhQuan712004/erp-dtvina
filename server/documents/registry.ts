@@ -212,6 +212,13 @@ export interface DocumentTreeDefinition {
    * make a root is the type's own rule (`DocumentRules`), which accounts and cost centres limit to the chart importer.
    */
   readonly multiRoot?: boolean;
+  /**
+   * The field a tree screen shows first and orders children by (the account number): children list by it, then by name,
+   * a record without it last. Left out, children list by name.
+   */
+  readonly numberField?: string;
+  /** Other fields the tree listing carries for its columns, as text (a choice's value, a decimal). */
+  readonly listFields?: readonly string[];
 }
 
 /**

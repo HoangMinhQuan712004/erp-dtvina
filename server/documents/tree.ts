@@ -51,6 +51,10 @@ export interface TreeListing {
   readonly parentId: string | null;
   /** Whether a node lies below it: a group with no child needs no expansion. */
   readonly hasChildren: boolean;
+  /** The type's number (an account number), when the tree declares one. */
+  readonly number: string | null;
+  /** The type's `listFields` as text; a field with no value is absent. */
+  readonly values: Record<string, string>;
 }
 
 const snake = (name: string): string =>
@@ -359,9 +363,32 @@ export async function branchIds(
 
 const LISTING_COLUMNS = ['id', 'code', 'name', 'active', 'lft', 'rgt'] as const;
 
+/** The columns a listing reads: the fixed ones, the tree's number, its listed fields, the parent and the group flag. */
+function listingColumns(sql: TreeSql): string[] {
+  const { numberField, listFields = [] } = sql.definition;
+  return [
+    ...LISTING_COLUMNS,
+    ...(numberField ? [snake(numberField)] : []),
+    ...listFields.map(snake),
+    sql.parent,
+    sql.group,
+  ];
+}
+
 function listing(sql: TreeSql, row: Record<string, unknown>): TreeListing {
   const node = nodeOf(sql, row);
+  const { numberField, listFields = [] } = sql.definition;
+  const values: Record<string, string> = {};
+  for (const name of listFields) {
+    const value = row[snake(name)];
+    if (typeof value === 'string' && value !== '') values[name] = value;
+    else if (typeof value === 'number') values[name] = String(value);
+  }
+  const number = numberField ? row[snake(numberField)] : undefined;
   return {
+    number:
+      typeof number === 'string' && number !== '' ? number : null,
+    values,
     id: node.id,
     code: typeof row.code === 'string' ? row.code : null,
     name: typeof row.name === 'string' ? row.name : '',
@@ -380,10 +407,14 @@ export async function childrenOf(
 ): Promise<{ items: TreeListing[]; hasMore: boolean }> {
   const query = sql
     .knex(sql.table)
-    .select(...LISTING_COLUMNS, sql.parent, sql.group)
-    .orderBy('lft')
-    .orderBy('id')
+    .select(...listingColumns(sql))
     .limit(limit + 1);
+  // Children list by the type's number, then by name; a record with no number comes last (`?? IS NULL` sorts false first).
+  const numbered = sql.definition.numberField
+    ? snake(sql.definition.numberField)
+    : undefined;
+  if (numbered) query.orderByRaw('?? IS NULL', [numbered]).orderBy(numbered);
+  query.orderBy('name').orderBy('id');
   if (parentId) query.where(sql.parent, parentId);
   else query.whereNull(sql.parent);
   const rows = (await query) as Record<string, unknown>[];
@@ -400,7 +431,7 @@ export async function ancestorsOf(
 ): Promise<TreeListing[]> {
   const rows = (await sql
     .knex(sql.table)
-    .select(...LISTING_COLUMNS, sql.parent, sql.group)
+    .select(...listingColumns(sql))
     .where('lft', '<', node.lft)
     .where('rgt', '>', node.rgt)
     .orderBy('lft')) as Record<string, unknown>[];

@@ -60,7 +60,11 @@ const account = catalog(
     balanceMustBe: optionalChoice('balanceMustBe', BALANCE_NAMES.map(camelKey)),
   },
   undefined,
-  treeOf('account', { multiRoot: true }),
+  treeOf('account', {
+    multiRoot: true,
+    numberField: 'accountNumber',
+    listFields: ['accountType', 'freezeAccount', 'taxRate', 'rootType'],
+  }),
 );
 
 /** cost_center.json. */
@@ -78,7 +82,10 @@ const costCenter = catalog(
     }),
   },
   undefined,
-  treeOf('costCenter', { multiRoot: true }),
+  treeOf('costCenter', {
+    multiRoot: true,
+    numberField: 'costCenterNumber',
+  }),
 );
 
 /**

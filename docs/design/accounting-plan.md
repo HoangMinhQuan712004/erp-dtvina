@@ -100,3 +100,4 @@ Trạng thái: **đang làm** (chủ dự án nói "lên kế hoạch kĩ rồi 
   `pending: 'U2'`, không có route, menu, thẻ ở trang chủ; U2 gỡ cờ khi có trình sửa dòng. Bảng bị cắt chữ tiêu đề vì đo cột
   lúc trình duyệt còn vẽ bằng font dự phòng (Trạng thái đo 98 px, cần 101 px) rồi giữ nguyên khi font Inter về: bảng nay đo lại
   khi font tải xong (`useFontEpoch`). Luật mới ở `.agents/rules/components.md` mục "Owner's review of 2026-11-27".
+- 2026-11-27 U1: Cây view for six tree catalogs (accounts and cost centres default to Cây), number column, server `number` and `values` on the tree API, Công dụng combobox; toolbar follows table.md; tests `tests/client/catalog-tree-model.test.ts`, `tests/server/accounting-setup.test.ts`.

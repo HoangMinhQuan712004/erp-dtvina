@@ -137,7 +137,7 @@ nestedset.py lines it ports.
   set in one query, up to 2 000 records (`INVALID_VALUE` past it).
 - **Reading the tree**: `GET /documents/:type/tree/children?parent=<id>` (roots without `parent`, `limit` up to 500,
   `hasMore`) loads it level by level; `GET /documents/:type/records/:id/ancestors` gives the chain root first. Both need
-  view on the catalog, whatever the record scope, like a picker. The tree screen is not built yet.
+  view on the catalog, whatever the record scope, like a picker. The "Cây" screen (`client/pages/catalogs/tree/`, accounting-ui.md section 1) is built for the six tree catalogs (`tree` in `config.ts`): `model.ts` holds the pure state (nodes, branches, open set, `flatten`, `levelOf`), `use-tree.ts` loads branches lazily and drives Mở hết / search reveal, `catalog-tree.tsx` is the treegrid, toolbar (same `DataTableSearch` and outline buttons as every table) and the phone one-level view, `tree-actions.tsx` and `move-dialog.tsx` the row menu. A new tree catalog needs only `tree: {...}` in its config; the choice is remembered per viewer in localStorage.
 - Tests: `tests/server/catalog-trees.test.ts` (checks the nested set is exact after every step) and
   `tests/database/catalog-trees-migration.test.ts`.
 

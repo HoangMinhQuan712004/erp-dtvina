@@ -200,6 +200,8 @@ const TreeNodeSchema = z.object({
   isGroup: z.boolean(),
   parentId: z.string().nullable(),
   hasChildren: z.boolean(),
+  number: z.string().nullable(),
+  values: z.record(z.string(), z.string()),
 });
 const RefsSchema = z.object({
   users: z.record(z.string(), z.string()),
@@ -533,7 +535,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary: 'Children of a node of a tree catalog',
         description:
-          'The roots of a tree catalog (`parent` left out) or the children of one node, in tree order, up to `limit` (default 200, at most 500) with `hasMore`; each node says whether it has children, so a tree loads level by level. Read by anyone whose role may view the catalog (403 `ACTION_DENIED` otherwise), whatever the record scope, as a picker is. 404 `DOC_TYPE_NOT_FOUND` for a type that is no tree, 404 `DOC_NOT_FOUND` for a `parent` that does not exist.',
+          'The roots of a tree catalog (`parent` left out) or the children of one node, in tree order, up to `limit` (default 200, at most 500) with `hasMore`, ordered by the number of the type (accounts, cost centres) then by name, a node with no number last; each node says whether it has children, so a tree loads level by level, and carries its `number` and the fields the type lists (`values`: account type, freeze, tax rate). Read by anyone whose role may view the catalog (403 `ACTION_DENIED` otherwise), whatever the record scope, as a picker is. 404 `DOC_TYPE_NOT_FOUND` for a type that is no tree, 404 `DOC_NOT_FOUND` for a `parent` that does not exist.',
         operationId: 'listTreeChildren',
         responses: {
           '200': dataResponse(
