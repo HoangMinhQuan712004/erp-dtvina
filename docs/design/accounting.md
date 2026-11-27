@@ -309,10 +309,13 @@ kỳ.
 3. Có doanh thu từng dòng. Dòng phân bổ nhiều kỳ thì Có doanh thu chưa thực hiện.
 4. Chênh lệch làm tròn.
 5. Chiết khấu, chỉ khi bật hạch toán chiết khấu riêng.
-6. Xoá nợ.
-7. Làm tròn tổng.
+6. Làm tròn tổng.
 
-**Số còn nợ** lấy từ sổ công nợ. **Trạng thái** theo thứ tự của ERPNext: Quá hạn, Trả một phần, Chưa trả, Đã có hoá đơn
+Hoá đơn bán không có bút toán xoá nợ: ở ERPNext nó chỉ chạy cho hoá đơn bán lẻ tại quầy
+(`sales_invoice/services/gl_composer.py:575-577`), hoá đơn thường bị xoá tài khoản xoá nợ (`services/pos.py:370`).
+Xoá nợ khoản phải thu làm bằng phiếu kế toán loại xoá nợ.
+
+**Số còn nợ** là cột lưu trên hoá đơn, tính lại từ sổ công nợ mỗi lần có bút toán đụng tới (`accounts/utils.py:2210`). **Trạng thái** theo thứ tự của ERPNext: Quá hạn, Trả một phần, Chưa trả, Đã có hoá đơn
 giảm trừ, Trả hàng, Đã trả. Quá hạn tính theo các đợt đã đến hạn của lịch thanh toán. Lịch chạy mỗi ngày chuyển hoá đơn
 sang Quá hạn.
 

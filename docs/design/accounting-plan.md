@@ -46,3 +46,9 @@ Trạng thái: **đang làm** (chủ dự án nói "lên kế hoạch kĩ rồi 
   giai đoạn 3; `delete_linked_ledger_entries`, `make_payment_via_journal_entry` không làm; hành vi phía trình duyệt (lọc
   ô chọn, tự điền) ghi vào U0 và lời giao từng việc. Giao B1 (gồm cây cho nhóm hàng, nhóm khách hàng, khu vực, như
   ERPNext).
+- 2026-11-27: S2 xong ([hoa-don.md](accounting-fields/hoa-don.md)), đối chiếu bằng máy: 10 doctype đủ 100% trường. Chốt
+  theo ERPNext: hoá đơn bán không có xoá nợ (ERPNext chỉ cho POS), bốn trường chuyển Không làm, thiết kế mục 4.1 sửa theo;
+  xoá nợ phải thu làm bằng phiếu kế toán. Giữ giai đoạn 1 cho hoá đơn điều chỉnh tăng (`is_debit_note`), mức cộng thêm
+  (`margin_*`), khoá dòng gốc khi trả hàng, hệ số quy đổi mặc định 1. Số còn nợ là cột lưu trên hoá đơn, tính lại từ sổ
+  công nợ (`accounts/utils.py:2210`). Bảng giá theo ERPNext có cờ mua và bán (`price_list.json`): B3 thêm vào danh mục
+  bảng giá. Dự án để giai đoạn 2 cùng chiều kế toán; địa chỉ, liên hệ chụp chuỗi như S1.
