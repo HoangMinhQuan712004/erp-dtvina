@@ -39,3 +39,10 @@ Trạng thái: **đang làm** (chủ dự án nói "lên kế hoạch kĩ rồi 
 ## Nhật ký
 
 - 2026-11-27: viết kế hoạch; giao S1, S2, S3.
+- 2026-11-27: S1 xong ([khai-bao.md](accounting-fields/khai-bao.md)). Đối chiếu bằng máy với tệp JSON của ERPNext: 36
+  doctype đủ 100% trường; Company và Item chỉ lấy phần kế toán. Chốt các chỗ S1 ghi "chưa chắc": địa chỉ, liên hệ và
+  điều kiện địa chỉ của Tax Rule để giai đoạn 2; `so_required`, `dn_required`, `over_billing_allowance` áp khi có đơn bán,
+  phiếu giao; `company` là giá trị cố định ẩn (một công ty); các cột `base_*` của dòng thuế lưu từ giai đoạn 1, hiện ở
+  giai đoạn 3; `delete_linked_ledger_entries`, `make_payment_via_journal_entry` không làm; hành vi phía trình duyệt (lọc
+  ô chọn, tự điền) ghi vào U0 và lời giao từng việc. Giao B1 (gồm cây cho nhóm hàng, nhóm khách hàng, khu vực, như
+  ERPNext).
