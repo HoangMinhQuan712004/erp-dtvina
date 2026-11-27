@@ -3159,7 +3159,7 @@ export class DocumentService {
           // The lifecycle's step: the status, its log, the registry, the audit row and the sources above.
           await this.process.fire(tx, type, before, 'cancel', {
             userId: caller.userId,
-            input: { reason: reason.slice(0, 500) },
+            input: { reason: reason.slice(0, 500), ...posting },
           });
           return;
         }
@@ -3190,6 +3190,9 @@ export class DocumentService {
           changes: {
             fields: { status: { from: before.status, to: 'cancelled' } },
           },
+    // What the ledger reads outside a transaction (it reverses the document's entries when the step ends at Đã huỷ).
+    const posting =
+      (await this.engine()?.preparePosting(type, caller.userId)) ?? {};
         });
       }),
     );
@@ -3442,6 +3445,11 @@ export class DocumentService {
       .where('id', '=', id)
       .executeTakeFirst<{ status: string; lifecycleVersion: number | null }>();
     return {
+    // What the ledger reads outside a transaction (it posts when the step ends at Đã duyệt).
+    const posting =
+      transition === 'submit'
+        ? await engine.preparePosting(type, caller.userId)
+        : {};
       status: String(row?.status),
       lifecycleVersion: Number(row?.lifecycleVersion ?? 0),
     };
@@ -3455,6 +3463,7 @@ export class DocumentService {
     action: string,
   ): Promise<boolean> {
     const scope = await this.roleScope(caller, type, action);
+            ...posting,
     if (scope === false) return false;
     if (scope === true) return true;
     return !!(await this.database

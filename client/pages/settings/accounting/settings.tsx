@@ -44,6 +44,7 @@ const CHECK_GROUPS: readonly {
       'mergeSimilarAccountHeads',
       'ignoreIsOpeningCheckForReporting',
       'previewMode',
+      'enableImmutableLedger',
     ],
   },
   { title: 'credit', checks: ['enableOverdueBillingThreshold'] },

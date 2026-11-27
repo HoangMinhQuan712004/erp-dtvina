@@ -1601,6 +1601,41 @@ const enUS = {
         'The account is of the wrong type: customers use a receivable account, suppliers a payable one.',
       ACCOUNTING_PARTY_ACCOUNT_CURRENCY:
         'The account must be in the company currency.',
+      ACCOUNTING_GL_POSTING_DATE: 'The document has no posting date.',
+      ACCOUNTING_GL_NO_FISCAL_YEAR: 'No fiscal year contains the posting date.',
+      ACCOUNTING_GL_ACCOUNT_NOT_FOUND:
+        'The account of the entry no longer exists.',
+      ACCOUNTING_GL_ACCOUNT_DISABLED:
+        'The account is disabled; no entries can be made against it.',
+      ACCOUNTING_GL_ACCOUNT_GROUP:
+        'A group account cannot take entries; choose a ledger account.',
+      ACCOUNTING_GL_ACCOUNT_FROZEN:
+        'The account is frozen; only the allowed role can post to it.',
+      ACCOUNTING_GL_BALANCE_MUST_BE:
+        'The balance of this account must always stay on its required side (debit or credit).',
+      ACCOUNTING_GL_COST_CENTER_REQUIRED:
+        'A profit and loss account needs a cost center.',
+      ACCOUNTING_GL_COST_CENTER_NOT_FOUND: 'The cost center no longer exists.',
+      ACCOUNTING_GL_COST_CENTER_GROUP:
+        'A group cost center cannot take entries.',
+      ACCOUNTING_GL_CURRENCY:
+        "An entry on this account can only be made in the account's currency.",
+      ACCOUNTING_GL_OPENING_PL:
+        'An opening entry cannot use a profit and loss account.',
+      ACCOUNTING_GL_PARTY_REQUIRED:
+        'A receivable or payable account needs a customer or supplier.',
+      ACCOUNTING_GL_PARTY_ACCOUNT_TYPE:
+        'Only a receivable or payable account takes a party.',
+      ACCOUNTING_GL_PARTY_NOT_FOUND: 'The party of the entry no longer exists.',
+      ACCOUNTING_GL_PARTY_DISABLED: 'This party is disabled.',
+      ACCOUNTING_GL_PARTY_FROZEN: 'This party is frozen.',
+      ACCOUNTING_GL_ROUND_OFF_ACCOUNT:
+        "The company's round-off account or round-off cost center is not set.",
+      ACCOUNTING_GL_SINGLE_ENTRY:
+        'The document makes one entry; at least two are needed.',
+      ACCOUNTING_GL_UNBALANCED: 'Total debit and total credit are not equal.',
+      ACCOUNTING_GL_ZERO_AMOUNT:
+        'Every entry needs a debit or a credit amount.',
       ACCOUNTING_CREDIT_LIMIT_DUPLICATE:
         'A credit limit is already set for the company.',
       ACCOUNTING_PRICE_LIST_NO_SIDE:
@@ -2460,6 +2495,7 @@ const enUS = {
         roundRowWiseTax: "Rounds each row's tax before adding.",
         ignoreIsOpeningCheckForReporting: 'Reports include opening entries.',
         confirmBeforeResettingPostingDate:
+        enableImmutableLedger: 'Enable immutable ledger',
           'Asks before a document resets its posting date.',
         addTaxesFromTaxesAndChargesTemplate:
           'Cannot be on together with the item tax template.',
@@ -2488,6 +2524,8 @@ const enUS = {
       accountCount_other: '{{count}} accounts',
       load: 'Load chart',
       confirm: 'Replace every account',
+        enableImmutableLedger:
+          'Cancelling a document keeps its entries and adds reversing entries dated today.',
       fromFile: 'From a file',
       fileHint:
         'CSV or Excel, 8 columns: Account Name, Parent Account, Account Number, Parent Account Number, Is Group, Account Type, Root Type, Account Currency.',

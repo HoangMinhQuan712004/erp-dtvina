@@ -3,6 +3,7 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
+import type { DocumentAccountingDefinition } from '../accounting/posting-types.js';
 import { checkPattern, type NumberingReset } from '../numbering/pattern.js';
 import { hashedTone, isDocumentTone, type DocumentTone } from './tone.js';
 import {
@@ -306,6 +307,12 @@ export const DOCUMENT_COLUMNS = [
   'numberingSeriesId',
   'referenceNo',
   'unitId',
+  /**
+   * What the document posts to the general ledger when it is approved and reverses when it is cancelled (accounting.md 3.3 to
+   * 3.6, `.agents/rules/accounting.md`). Documents only. The table then has the column `postingStatus` (`string(16)`, nullable),
+   * which the posting path keeps; it is not a field.
+   */
+  readonly accounting?: DocumentAccountingDefinition;
   'ownerId',
   'createdById',
   'updatedById',
@@ -611,6 +618,17 @@ export function defineDocumentType(
       fail(`process.from names ${source}, which is not a source`);
   // A type with an execution part gets Tạm dừng, Tiếp tục and Đóng as actions of its own, unless it declares them.
   const actions = [
+  if (definition.accounting) {
+    if (definition.kind !== 'document')
+      fail('a catalog posts nothing to the ledger');
+    const date = definition.fields[definition.accounting.postingDate];
+    if (date?.type !== 'date')
+      fail(
+        `accounting.postingDate ${definition.accounting.postingDate} is not a date field`,
+      );
+    if ('postingStatus' in definition.fields)
+      fail("postingStatus is the posting path's column, not a field");
+  }
     ...custom,
     ...(process.hasExecution
       ? EXECUTION_ACTIONS.filter(

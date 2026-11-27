@@ -110,6 +110,7 @@ const SettingsInput = z
     addTaxesFromTaxesAndChargesTemplate: z.boolean(),
     enableDiscountsAndMargin: z.boolean(),
     previewMode: z.boolean(),
+    enableImmutableLedger: z.boolean(),
     generalLedgerRemarksLength: z.number().int().min(0).max(10_000),
     receivablePayableRemarksLength: z.number().int().min(0).max(10_000),
     defaultAgeingRange: z.string().min(1).max(100),

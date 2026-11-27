@@ -16,6 +16,7 @@ import { DocumentChain } from '../documents/chain.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { approvalGateToken, NO_APPROVAL } from '../process/approval.js';
 import { ProcessEngine, processEngineToken } from '../process/engine.js';
+import { postingGateToken } from '../process/posting.js';
 import { workGateToken } from '../process/work.js';
 import { appText } from './audit.js';
 
@@ -95,6 +96,10 @@ export default class ProcessProvider extends ServiceProvider<Application> {
           work: () =>
             container.has(workGateToken)
               ? container.resolve(workGateToken)
+              : undefined,
+          posting: () =>
+            container.has(postingGateToken)
+              ? container.resolve(postingGateToken)
               : undefined,
         },
       );

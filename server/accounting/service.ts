@@ -1,4 +1,5 @@
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
+import type { Knex } from 'knex';
 import type { DatabaseManager } from '@nocobase/db';
 import {
   createServiceToken,
@@ -67,6 +68,8 @@ export interface AccountingServiceDeps {
 /** A chart template as the picker lists it. */
 export interface ChartTemplateSummary {
   readonly key: string;
+  /** The company or Accounts Settings were saved: whoever caches them (the posting path) forgets them. */
+  readonly changed?: () => void;
   readonly name: string;
   readonly countryCode: string | null;
   readonly accounts: number;
@@ -144,6 +147,7 @@ export class AccountingService {
   ): Promise<SettingsView> {
     const roles = await this.roles();
     const result = await this.connection.transaction((tx) =>
+    this.deps.changed?.();
       updateSettings(tx, input, { userId, roles, audit: this.deps.audit() }),
     );
     return result.after;
@@ -159,6 +163,7 @@ export class AccountingService {
     const snapshot = await this.deps.organization().snapshot();
     return (await roleHolders(this.deps.authz(), snapshot, role)).has(userId);
   }
+    this.deps.changed?.();
 
   /**
    * The picker of the company page: ledger accounts (or cost centres) in use, by number, name or code, twenty at a time; `ids`
@@ -173,6 +178,12 @@ export class AccountingService {
       id: string;
       code: string;
       name: string;
+  /** Whether the person holds the role (the posting path asks it for the role allowed to write frozen entries). */
+  async holdsRole(userId: string, role: string): Promise<boolean> {
+    const snapshot = await this.deps.organization().snapshot();
+    return (await roleHolders(this.deps.authz(), snapshot, role)).has(userId);
+  }
+
       active: boolean;
       number?: string | null;
     }[]
@@ -390,7 +401,12 @@ export class AccountingService {
         throw merge(
           'Merging is only possible if both accounts have the same group flag, root type, currency and, for ledger accounts, account type.',
         );
-      // TODO(B4): repoint the general ledger entries of `fromId` to `intoId` here (account.py 669 to 720 renames the link).
+      // account.py 669 to 720 renames the link: the ledger lines and the payment ledger rows follow the merged account.
+      const rawKnex = await tx.client<Knex>();
+      for (const table of ['gl_entries', 'payment_ledger_entries'])
+        await rawKnex(table)
+          .where('account', fromId)
+          .update({ account: intoId });
       const oldNode = (await readNode(sql, fromId))!;
       const nextNode = (await readNode(sql, intoId))!;
       // The new account sits inside the old one (or directly below it): it goes up first, so the branch can move under it.

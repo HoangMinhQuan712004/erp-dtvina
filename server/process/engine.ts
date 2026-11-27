@@ -41,6 +41,7 @@ import {
 } from './lifecycle.js';
 import { ProcessEffectRuns } from './effect-runs.js';
 import { ProcessParameters } from './parameters.js';
+import type { PostingGate } from './posting.js';
 import type { WorkGate } from './work.js';
 import {
   belowOf,
@@ -109,6 +110,7 @@ export class ProcessEngine {
   readonly effectRuns: ProcessEffectRuns;
   private readonly hooks: ProcessHooks;
   private readonly work: () => WorkGate | undefined;
+  private readonly posting: () => PostingGate | undefined;
 
   constructor(
     private readonly database: DatabaseManager,
@@ -124,9 +126,12 @@ export class ProcessEngine {
       readonly logger?: LifecycleLogger;
       /** Work assignment (phase 10), when registered. */
       readonly work?: () => WorkGate | undefined;
+      /** The ledger (accounting.md 3.4), when registered. */
+      readonly posting?: () => PostingGate | undefined;
     } = {},
   ) {
     this.work = options.work ?? (() => undefined);
+    this.posting = options.posting ?? (() => undefined);
     this.runtime = new LifecycleRuntime({
       store: createRepositoryLifecycleStore(database),
       ...(options.dispatcher ? { dispatcher: options.dispatcher } : {}),
@@ -269,6 +274,18 @@ export class ProcessEngine {
   /** Work assignment, when registered (`server/process/work.ts`). */
   workGate(): WorkGate | undefined {
     return this.work();
+  }
+
+  /**
+   * What the ledger needs for a step a person fires (Gửi duyệt, Huỷ), read before the step's transaction and handed to it as
+   * the input `$posting`; empty when the type posts nothing or no ledger is registered (`server/process/posting.ts`).
+   */
+  async preparePosting(
+    type: DocumentType,
+    userId: string,
+  ): Promise<JsonObject> {
+    const plan = await this.posting()?.prepare({ type: type.key, userId });
+    return (plan ?? {}) as JsonObject;
   }
 
   /** Documents below that are not cancelled, of any type. One grouped statement. */
@@ -668,6 +685,18 @@ export class ProcessEngine {
       from: context.from,
       to: context.to,
       record: context.record,
+    });
+    // The ledger: Đã duyệt posts the document, Đã huỷ reverses it; a refusal rolls this step back.
+    await this.posting()?.afterStep(tx, {
+      type: type.key,
+      id,
+      transition,
+      from: context.from,
+      to: context.to,
+      actorId: context.actor.id,
+      system: context.actor.system === true,
+      record: context.record,
+      input: context.input,
     });
     const self: ProcessCause = { type: type.key, id, number };
     if (

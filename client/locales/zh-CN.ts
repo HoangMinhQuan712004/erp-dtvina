@@ -1534,6 +1534,28 @@ const zhCN: AppResource = {
         '该价目表是客户、分组或供应商的默认价目表，须保留这一侧。',
       ACCOUNTING_PAYMENT_TERM_NAME_TAKEN: '已有同名的付款条款。',
       ACCOUNTING_PAYMENT_TERM_DISCOUNT_VALIDITY:
+      ACCOUNTING_GL_POSTING_DATE: '单据没有记账日期。',
+      ACCOUNTING_GL_NO_FISCAL_YEAR: '没有包含记账日期的会计年度。',
+      ACCOUNTING_GL_ACCOUNT_NOT_FOUND: '分录的科目已不存在。',
+      ACCOUNTING_GL_ACCOUNT_DISABLED: '科目已停用，不能记账。',
+      ACCOUNTING_GL_ACCOUNT_GROUP: '汇总科目不能记账，请选择明细科目。',
+      ACCOUNTING_GL_ACCOUNT_FROZEN: '科目已冻结，仅允许的角色可记账。',
+      ACCOUNTING_GL_BALANCE_MUST_BE:
+        '该科目余额必须始终保持在规定方向（借方或贷方）。',
+      ACCOUNTING_GL_COST_CENTER_REQUIRED: '损益科目必须有成本中心。',
+      ACCOUNTING_GL_COST_CENTER_NOT_FOUND: '成本中心已不存在。',
+      ACCOUNTING_GL_COST_CENTER_GROUP: '汇总成本中心不能记账。',
+      ACCOUNTING_GL_CURRENCY: '该科目的分录只能使用科目币种。',
+      ACCOUNTING_GL_OPENING_PL: '期初分录不能使用损益科目。',
+      ACCOUNTING_GL_PARTY_REQUIRED: '应收/应付科目需要客户或供应商。',
+      ACCOUNTING_GL_PARTY_ACCOUNT_TYPE: '只有应收或应付科目才能带往来单位。',
+      ACCOUNTING_GL_PARTY_NOT_FOUND: '分录的往来单位已不存在。',
+      ACCOUNTING_GL_PARTY_DISABLED: '该往来单位已停用。',
+      ACCOUNTING_GL_PARTY_FROZEN: '该往来单位已冻结。',
+      ACCOUNTING_GL_ROUND_OFF_ACCOUNT: '公司未设置尾差科目或尾差成本中心。',
+      ACCOUNTING_GL_SINGLE_ENTRY: '单据只生成一条分录，至少需要两条。',
+      ACCOUNTING_GL_UNBALANCED: '借方合计与贷方合计不相等。',
+      ACCOUNTING_GL_ZERO_AMOUNT: '每条分录都需要借方或贷方金额。',
         '有折扣时须填写折扣有效的天数或月数。',
       ACCOUNTING_TEMPLATE_NAME_TAKEN: '已有同名的付款条款模板。',
       ACCOUNTING_TEMPLATE_NO_TERMS: '模板至少需要一条条款。',
@@ -2321,6 +2343,7 @@ const zhCN: AppResource = {
         previewMode: '过账前预览将生成的分录。',
         creditController: '拥有此角色的人可超过信用额度。',
         roleAllowedToBypassOverdueBilling:
+        enableImmutableLedger: '启用不可变总账',
           '拥有此角色的人在客户逾期时仍可开票。',
         generalLedgerRemarksLength: '总账中显示的备注字符数；0 为不限。',
         receivablePayableRemarksLength:
@@ -2342,6 +2365,8 @@ const zhCN: AppResource = {
       fromFile: '从文件',
       fileHint:
         'CSV 或 Excel，8列：Account Name、Parent Account、Account Number、Parent Account Number、Is Group、Account Type、Root Type、Account Currency。',
+        enableImmutableLedger:
+          '作废单据时保留原分录，并按作废当日追加冲销分录。',
       chooseFile: '选择文件…',
       loaded: '科目表已加载',
       result: '已创建 {{accounts}} 个科目和 {{costCenters}} 个成本中心。',

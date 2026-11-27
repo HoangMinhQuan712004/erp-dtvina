@@ -1,0 +1,297 @@
+import { randomUUID } from 'node:crypto';
+
+import type { DatabaseConnection } from '@nocobase/db';
+import type { Knex } from 'knex';
+
+import { numberOf } from './posting-math.js';
+import { DIMENSION_COLUMNS } from './posting-types.js';
+
+/**
+ * The statements of the ledger. They go through the transaction's knex with the physical names, as numbering and the process
+ * do (`.agents/rules/numbering.md`): a query-builder statement on a collection first reads its metadata inside the
+ * transaction. A migration that renames `gl_entries` or `payment_ledger_entries` or one of their columns must change the names
+ * here. Every function is a fixed number of statements, whatever the number of lines it is given.
+ */
+export const GL_TABLE = 'gl_entries';
+export const PLE_TABLE = 'payment_ledger_entries';
+
+const snake = (name: string): string =>
+  name.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`);
+
+/** A row of `gl_entries` as the database holds it (snake case). */
+export type GlRow = Record<string, unknown>;
+/** A row of `payment_ledger_entries`. */
+export type PleRow = Record<string, unknown>;
+
+/** IN lists and inserts stay below every dialect's bind limit (SQLite 32 766, PostgreSQL 65 535). */
+const BINDS = 30_000;
+const IN_BATCH = 500;
+
+const insertAll = async (
+  knex: Knex,
+  table: string,
+  rows: readonly Record<string, unknown>[],
+): Promise<void> => {
+  if (!rows.length) return;
+  const columns = Object.keys(rows[0]).length;
+  const chunk = Math.max(1, Math.floor(BINDS / columns));
+  for (let at = 0; at < rows.length; at += chunk)
+    await knex(table).insert(rows.slice(at, at + chunk));
+};
+
+export const insertGl = async (
+  tx: DatabaseConnection,
+  rows: readonly GlRow[],
+): Promise<void> => insertAll(await tx.client<Knex>(), GL_TABLE, rows);
+
+export const insertPle = async (
+  tx: DatabaseConnection,
+  rows: readonly PleRow[],
+): Promise<void> => insertAll(await tx.client<Knex>(), PLE_TABLE, rows);
+
+export const newId = (): string => randomUUID();
+
+/** The columns of a `gl_entries` row, in the order the table lists them. */
+export function glRow(values: {
+  readonly line: {
+    readonly account: string;
+    readonly debit: number;
+    readonly credit: number;
+    readonly accountCurrency: string;
+    readonly debitInAccountCurrency: number;
+    readonly creditInAccountCurrency: number;
+    readonly transactionCurrency: string;
+    readonly transactionExchangeRate: number;
+    readonly debitInTransactionCurrency: number;
+    readonly creditInTransactionCurrency: number;
+    readonly partyType: string | null;
+    readonly party: string | null;
+    readonly costCenter: string | null;
+    readonly project: string | null;
+    readonly dimensions: readonly (string | null)[];
+    readonly against: string | null;
+    readonly againstVoucherType: string | null;
+    readonly againstVoucher: string | null;
+    readonly voucherDetailNo: string | null;
+    readonly remarks: string | null;
+    readonly isOpening: boolean;
+    readonly isAdvance: boolean;
+    readonly dueDate: string | null;
+    readonly financeBook: string | null;
+  };
+  readonly postingDate: string;
+  readonly fiscalYear: string | null;
+  readonly voucherType: string;
+  readonly voucherNo: string;
+  readonly voucherNumber: string | null;
+  readonly voucherSubtype: string | null;
+  readonly isCancelled: boolean;
+  readonly sort: number;
+  readonly createdAt: Date;
+}): GlRow {
+  const { line } = values;
+  const row: GlRow = {
+    id: newId(),
+    posting_date: values.postingDate,
+    transaction_date: null,
+    account: line.account,
+    party_type: line.partyType,
+    party: line.party,
+    cost_center: line.costCenter,
+    debit: line.debit,
+    credit: line.credit,
+    account_currency: line.accountCurrency,
+    debit_in_account_currency: line.debitInAccountCurrency,
+    credit_in_account_currency: line.creditInAccountCurrency,
+    against: line.against,
+    against_voucher_type: line.againstVoucherType,
+    against_voucher: line.againstVoucher,
+    voucher_type: values.voucherType,
+    voucher_no: values.voucherNo,
+    voucher_number: values.voucherNumber,
+    voucher_detail_no: line.voucherDetailNo,
+    project: line.project,
+    remarks: line.remarks,
+    is_opening: line.isOpening,
+    is_advance: line.isAdvance,
+    fiscal_year: values.fiscalYear,
+    finance_book: line.financeBook,
+    due_date: line.dueDate,
+    is_cancelled: values.isCancelled,
+    transaction_currency: line.transactionCurrency,
+    transaction_exchange_rate: line.transactionExchangeRate,
+    debit_in_transaction_currency: line.debitInTransactionCurrency,
+    credit_in_transaction_currency: line.creditInTransactionCurrency,
+    voucher_subtype: values.voucherSubtype,
+    debit_in_reporting_currency: null,
+    credit_in_reporting_currency: null,
+    reporting_currency_exchange_rate: null,
+    sort: values.sort,
+    created_at: values.createdAt,
+  };
+  DIMENSION_COLUMNS.forEach((column, index) => {
+    row[column] = line.dimensions[index] ?? null;
+  });
+  return row;
+}
+
+/** The live (not cancelled) entries of a voucher, in the order they were written, locked on PostgreSQL. */
+export async function liveGlOf(
+  tx: DatabaseConnection,
+  voucherType: string,
+  voucherNo: string,
+  lock = false,
+): Promise<GlRow[]> {
+  const knex = await tx.client<Knex>();
+  const query = knex(GL_TABLE)
+    .select('*')
+    .where({ voucher_type: voucherType, voucher_no: voucherNo })
+    .where('is_cancelled', false)
+    .orderBy('sort')
+    .orderBy('id');
+  if (lock && tx.dialect !== 'sqlite') void query.forUpdate();
+  return (await query) as GlRow[];
+}
+
+/** The payment ledger rows of a voucher that are still linked. */
+export async function livePleOf(
+  tx: DatabaseConnection,
+  voucherType: string,
+  voucherNo: string,
+): Promise<PleRow[]> {
+  const knex = await tx.client<Knex>();
+  return (await knex(PLE_TABLE)
+    .select('*')
+    .where({ voucher_type: voucherType, voucher_no: voucherNo })
+    .where('delinked', false)
+    .orderBy('id')) as PleRow[];
+}
+
+/** `set_as_cancel` (general_ledger.py:768): every live entry of the voucher is marked cancelled, in one statement. */
+export async function markGlCancelled(
+  tx: DatabaseConnection,
+  voucherType: string,
+  voucherNo: string,
+): Promise<void> {
+  const knex = await tx.client<Knex>();
+  await knex(GL_TABLE)
+    .where({ voucher_type: voucherType, voucher_no: voucherNo })
+    .where('is_cancelled', false)
+    .update({ is_cancelled: true });
+}
+
+/** `delink_original_entry` (utils.py:2315): the voucher's rows leave the outstanding sums. */
+export async function delinkPleOf(
+  tx: DatabaseConnection,
+  voucherType: string,
+  voucherNo: string,
+): Promise<void> {
+  const knex = await tx.client<Knex>();
+  await knex(PLE_TABLE)
+    .where({ voucher_type: voucherType, voucher_no: voucherNo })
+    .where('delinked', false)
+    .update({ delinked: true });
+}
+
+/** Debit minus credit of the live entries of each account, one grouped statement. */
+export async function balancesOf(
+  tx: DatabaseConnection,
+  accounts: readonly string[],
+): Promise<Map<string, number>> {
+  const result = new Map<string, number>();
+  const unique = [...new Set(accounts)];
+  if (!unique.length) return result;
+  const knex = await tx.client<Knex>();
+  for (let at = 0; at < unique.length; at += IN_BATCH) {
+    const rows: Record<string, unknown>[] = await knex(GL_TABLE)
+      .select('account')
+      .sum({ debit: 'debit', credit: 'credit' })
+      .whereIn('account', unique.slice(at, at + IN_BATCH))
+      .where('is_cancelled', false)
+      .groupBy('account');
+    for (const row of rows)
+      result.set(
+        String(row.account),
+        numberOf(row.debit) - numberOf(row.credit),
+      );
+  }
+  return result;
+}
+
+/** One voucher whose outstanding amount is read back. */
+export interface OutstandingKey {
+  readonly type: string;
+  readonly id: string;
+}
+
+/**
+ * `QueryPaymentLedger.get_voucher_outstandings` (utils.py:2362): the sum of `amount_in_account_currency` of the rows that
+ * point at each voucher and are still linked, grouped by voucher and account. One grouped statement per voucher type.
+ */
+export async function outstandingSums(
+  tx: DatabaseConnection,
+  vouchers: readonly OutstandingKey[],
+): Promise<Map<string, Map<string, number>>> {
+  const result = new Map<string, Map<string, number>>();
+  const byType = new Map<string, string[]>();
+  for (const voucher of vouchers)
+    byType.set(voucher.type, [...(byType.get(voucher.type) ?? []), voucher.id]);
+  const knex = await tx.client<Knex>();
+  for (const [type, ids] of [...byType].sort(([a], [b]) => a.localeCompare(b)))
+    for (let at = 0; at < ids.length; at += IN_BATCH) {
+      const rows: Record<string, unknown>[] = await knex(PLE_TABLE)
+        .select('against_voucher_no', 'account')
+        .sum({ amount: 'amount_in_account_currency' })
+        .where('against_voucher_type', type)
+        .whereIn('against_voucher_no', ids.slice(at, at + IN_BATCH))
+        .where('delinked', false)
+        .groupBy('against_voucher_no', 'account');
+      for (const row of rows) {
+        const key = `${type}:${String(row.against_voucher_no)}`;
+        const accounts = result.get(key) ?? new Map<string, number>();
+        accounts.set(String(row.account), numberOf(row.amount));
+        result.set(key, accounts);
+      }
+    }
+  return result;
+}
+
+/**
+ * Writes the outstanding amounts: one `UPDATE … CASE` per voucher type, whatever the number of vouchers. `table` and `column`
+ * are the physical names of the type's collection and of its outstanding column.
+ */
+export async function writeOutstanding(
+  tx: DatabaseConnection,
+  table: string,
+  column: string,
+  amounts: ReadonlyMap<string, number>,
+): Promise<void> {
+  if (!amounts.size) return;
+  const knex = await tx.client<Knex>();
+  const entries = [...amounts].sort(([a], [b]) => a.localeCompare(b));
+  for (let at = 0; at < entries.length; at += IN_BATCH) {
+    const part = entries.slice(at, at + IN_BATCH);
+    const cases = part.map(() => 'WHEN ? THEN ?').join(' ');
+    const bindings = part.flatMap(([id, amount]) => [id, amount]);
+    await knex(table)
+      .whereIn(
+        'id',
+        part.map(([id]) => id),
+      )
+      .update({
+        [snake(column)]: knex.raw(`CASE id ${cases} END`, bindings),
+      });
+  }
+}
+
+/** Whether the ledger has an entry that matches the filter. */
+export async function anyGl(
+  tx: DatabaseConnection,
+  filter: (query: Knex.QueryBuilder) => Knex.QueryBuilder,
+): Promise<boolean> {
+  const knex = await tx.client<Knex>();
+  const row: unknown = await filter(knex(GL_TABLE).select('id')).first();
+  return Boolean(row);
+}
+
+export const physicalColumn = snake;

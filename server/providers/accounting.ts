@@ -14,6 +14,9 @@ import {
   AccountingLedger,
   accountingLedgerToken,
 } from '../accounting/ledger.js';
+import { GL_LEDGER } from '../accounting/ledger-probe.js';
+import { PostingService, postingServiceToken } from '../accounting/posting.js';
+import { postingGateToken } from '../process/posting.js';
 import {
   accountRules,
   costCenterRules,
@@ -81,7 +84,22 @@ export default class AccountingProvider extends ServiceProvider<Application> {
           authz: () => container.resolve(authorizationToken),
           organization: () => container.resolve(organizationServiceToken),
           ledger: container.resolve(accountingLedgerToken),
+          changed: () => container.resolve(postingServiceToken).forget(),
         }),
+    );
+    // The ledger's posting path (B4), also the gate the process engine calls after every step.
+    container.singleton(
+      postingServiceToken,
+      () =>
+        new PostingService({
+          database: container.resolve(databaseManagerToken),
+          registry: container.resolve(documentRegistryToken),
+          holdsRole: (userId, role) =>
+            container.resolve(accountingServiceToken).holdsRole(userId, role),
+        }),
+    );
+    container.singleton(postingGateToken, () =>
+      container.resolve(postingServiceToken),
     );
   }
 
@@ -94,6 +112,8 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     for (const type of ACCOUNTING_TYPES) this.releases.push(registry.add(type));
     const documents = container.resolve(documentServiceToken);
     const ledger = container.resolve(accountingLedgerToken);
+    // The rules of accounts and cost centres read the real general ledger from here on.
+    this.releases.push(ledger.use(GL_LEDGER));
     const service = container.resolve(accountingServiceToken);
     const deps = {
       ledger: () => ledger.current,

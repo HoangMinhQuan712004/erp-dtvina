@@ -1,0 +1,1528 @@
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { JsonObject } from '@nocobase/lifecycle';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
+import type { Knex } from 'knex';
+
+import {
+  docKey,
+  type DocumentRegistry,
+  type DocumentType,
+} from '../documents/registry.js';
+import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
+import { POSTING_INPUT, type PostingGate } from '../process/posting.js';
+import { lockEntries } from '../process/progress.js';
+import { readCompany } from './company.js';
+import { AccountingError, type AccountingErrorReason } from './errors.js';
+import {
+  anyGl,
+  balancesOf,
+  delinkPleOf,
+  glRow,
+  GL_TABLE,
+  insertGl,
+  insertPle,
+  liveGlOf,
+  livePleOf,
+  markGlCancelled,
+  newId,
+  outstandingSums,
+  PLE_TABLE,
+  writeOutstanding,
+  type GlRow,
+  type OutstandingKey,
+  type PleRow,
+} from './ledger-sql.js';
+import {
+  balanceAllowance,
+  numberOf,
+  precisionOf,
+  roundTo,
+} from './posting-math.js';
+import {
+  DIMENSION_COLUMNS,
+  NO_GUARDS,
+  type DocumentAccountingDefinition,
+  type GuardContext,
+  type LedgerLine,
+  type PartyType,
+  type PostingCompany,
+  type PostingGuards,
+  type PostingIssue,
+  type PostingLine,
+  type PostingPlan,
+  type PostingSettings,
+} from './posting-types.js';
+import { asString, dateText, flag, text } from './records.js';
+import { readSettings } from './settings.js';
+
+/**
+ * The path every posting takes to the ledger: `make_gl_entries` and `make_reverse_gl_entries` of ERPNext
+ * (accounts/general_ledger.py), `create_payment_ledger_entry` and `update_voucher_outstanding` (accounts/utils.py), in the
+ * order of docs/design/accounting.md 3.5 and 3.6, inside the transaction of the step that approves or cancels the voucher.
+ *
+ * Every check runs before the first line is written (the voucher's own lines are pure data until step 10), so a refusal needs no
+ * undoing. The same code answers the preview of a draft: `collect` gathers the refusals instead of throwing the first.
+ */
+
+const CACHE_MS = 30_000;
+const RECEIVABLE = 'receivable';
+const PAYABLE = 'payable';
+const PARTY_TABLES: Readonly<Record<PartyType, string>> = {
+  customer: 'customers',
+  supplier: 'suppliers',
+};
+
+const snake = (name: string): string =>
+  name.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`);
+
+/** An account as the path reads it. */
+interface AccountInfo {
+  readonly id: string;
+  readonly number: string | null;
+  readonly name: string;
+  readonly isGroup: boolean;
+  readonly active: boolean;
+  readonly reportType: string | null;
+  readonly accountType: string | null;
+  readonly accountCurrency: string | null;
+  readonly freezeAccount: string | null;
+  readonly balanceMustBe: string | null;
+}
+
+interface Named {
+  readonly id: string;
+  readonly name: string;
+  readonly isGroup: boolean;
+  readonly active: boolean;
+  readonly isFrozen: boolean;
+}
+
+/** A line the preview shows: the ledger line with the account named. */
+export interface PreviewLine extends LedgerLine {
+  readonly accountNumber: string | null;
+  readonly accountName: string | null;
+}
+
+export interface PostingPreview {
+  readonly lines: readonly PreviewLine[];
+  readonly issues: readonly PostingIssue[];
+  readonly totalDebit: number;
+  readonly totalCredit: number;
+  readonly postingDate: string | null;
+}
+
+export interface PostingRequest {
+  readonly type: string;
+  readonly id: string;
+  readonly actorId: string | null;
+  readonly plan?: PostingPlan | undefined;
+}
+
+export interface PostingOutcome {
+  readonly status: 'posted' | 'pending' | 'empty' | 'reversed' | 'unposted';
+  readonly entries: number;
+  readonly paymentLedger: number;
+}
+
+export interface PostingDeps {
+  readonly database: DatabaseManager;
+  readonly registry: DocumentRegistry;
+  /** Whether the person holds the role: the people who may write to frozen accounts. */
+  readonly holdsRole: (userId: string, role: string) => Promise<boolean>;
+}
+
+/** Splits `'2026-11-28'`-like date text; a `Date` goes through the company's calendar day. */
+const dayOf = (value: unknown): string | null => dateText(value);
+
+export class PostingService implements PostingGate {
+  private guards: PostingGuards = NO_GUARDS;
+  private cached:
+    | { at: number; company: PostingCompany; settings: PostingSettings }
+    | undefined;
+  private readonly tables = new Map<string, string>();
+  /** The clock of "today" for a reversal in an immutable ledger; the tests set it. */
+  now: () => Date = () => new Date();
+
+  constructor(private readonly deps: PostingDeps) {}
+
+  /** Installs the checks of B8 and the later phases; returns the way back. */
+  useGuards(guards: PostingGuards): () => void {
+    const previous = this.guards;
+    this.guards = guards;
+    return () => {
+      if (this.guards === guards) this.guards = previous;
+    };
+  }
+
+  /** The company and settings were saved: read them again (the cache of 30 s, as numbering forgets its patterns). */
+  forget(): void {
+    this.cached = undefined;
+  }
+
+  private get connection(): DatabaseConnection {
+    return this.deps.database.connection();
+  }
+
+  private accountingOf(type: DocumentType): DocumentAccountingDefinition {
+    if (!type.accounting)
+      throw new Error(`The document type ${type.key} declares no accounting.`);
+    return type.accounting;
+  }
+
+  /** The declarations the path reads: the company and Accounts Settings, kept 30 s. */
+  async declarations(
+    connection: DatabaseConnection,
+  ): Promise<{ company: PostingCompany; settings: PostingSettings }> {
+    const cached = this.cached;
+    if (cached && Date.now() - cached.at < CACHE_MS) return cached;
+    const [company, settings] = [
+      await readCompany(connection),
+      await readSettings(connection),
+    ];
+    const next = {
+      at: Date.now(),
+      company: {
+        defaultCurrency: company.defaultCurrency,
+        roundOffAccount: company.roundOffAccount,
+        roundOffForOpening: company.roundOffForOpening,
+        roundOffCostCenter: company.roundOffCostCenter,
+        costCenter: company.costCenter,
+        defaultExpenseAccount: company.defaultExpenseAccount,
+        roleAllowedForFrozenEntries: company.roleAllowedForFrozenEntries,
+        accountsFrozenTillDate: company.accountsFrozenTillDate,
+      },
+      settings: {
+        mergeSimilarAccountHeads: settings.mergeSimilarAccountHeads,
+        enableImmutableLedger: settings.enableImmutableLedger,
+        previewMode: settings.previewMode,
+        generalLedgerRemarksLength: settings.generalLedgerRemarksLength,
+        receivablePayableRemarksLength: settings.receivablePayableRemarksLength,
+      },
+    };
+    this.cached = next;
+    return next;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The gate
+
+  async prepare(input: {
+    readonly type: string;
+    readonly userId: string;
+  }): Promise<Record<string, unknown> | undefined> {
+    const type = this.deps.registry.get(input.type);
+    if (!type?.accounting) return undefined;
+    const { company, settings } = await this.declarations(this.connection);
+    const role = company.roleAllowedForFrozenEntries;
+    const plan: PostingPlan = {
+      company,
+      settings,
+      bypassFrozen: role
+        ? await this.deps.holdsRole(input.userId, role)
+        : false,
+    };
+    return { [POSTING_INPUT]: plan as unknown as JsonObject };
+  }
+
+  async afterStep(
+    tx: DatabaseConnection,
+    step: Parameters<PostingGate['afterStep']>[1],
+  ): Promise<void> {
+    const type = this.deps.registry.get(step.type);
+    if (!type?.accounting) return;
+    const plan = planOf(step.input[POSTING_INPUT]);
+    const request: PostingRequest = {
+      type: step.type,
+      id: step.id,
+      actorId: step.system ? null : step.actorId,
+      plan,
+    };
+    // Gửi duyệt that approves at once, or the approval engine's Duyệt: the document is Đã duyệt (docs/design/accounting.md
+    // 3.4). The automatic `revert` of an execution part also ends at Đã duyệt, and posts nothing.
+    if (
+      step.to === 'approved' &&
+      (step.transition === 'submit' || step.transition === 'approve')
+    )
+      await this.post(tx, request);
+    else if (step.to === 'cancelled' && step.transition === 'cancel')
+      await this.reverse(tx, request);
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Posting
+
+  /** Posts a voucher that is Đã duyệt: the ten steps of docs/design/accounting.md 3.5. */
+  async post(
+    tx: DatabaseConnection,
+    request: PostingRequest,
+    options: { readonly force?: boolean } = {},
+  ): Promise<PostingOutcome> {
+    const type = this.deps.registry.get(request.type);
+    if (!type) throw new Error(`Unknown document type ${request.type}.`);
+    const def = this.accountingOf(type);
+    const record = await this.readRecord(tx, type, request.id);
+    const status = text(record.postingStatus);
+    // Posted once: a repeated call (a retried job, a second step) writes nothing.
+    if (status === 'posted' || status === 'reversed')
+      return { status: 'unposted', entries: 0, paymentLedger: 0 };
+    const lineRows = await this.readLines(tx, type, request.id);
+    if (!options.force && def.deferred?.(record, countsOf(lineRows)) === true) {
+      await this.setStatus(tx, type, request.id, 'pending');
+      return { status: 'pending', entries: 0, paymentLedger: 0 };
+    }
+    const prepared = await this.prepareEntries(tx, {
+      type,
+      def,
+      record,
+      lineRows,
+      voucherId: request.id,
+      actorId: request.actorId,
+      plan: request.plan,
+      collect: false,
+    });
+    if (!prepared.lines.length) {
+      await this.setStatus(tx, type, request.id, 'posted');
+      return { status: 'empty', entries: 0, paymentLedger: 0 };
+    }
+    // Step 10: the lock on the vouchers this one pays, in key order, before the first row is written.
+    const touched = outstandingKeys(this.deps.registry, prepared.ple);
+    await lockEntries(
+      tx,
+      touched.map((key) => docKey(key.type, key.id)),
+    );
+    const createdAt = this.now();
+    await insertPle(
+      tx,
+      prepared.ple.map((row) => ({ ...row, created_at: createdAt })),
+    );
+    await insertGl(
+      tx,
+      prepared.lines.map((line, index) =>
+        glRow({
+          line,
+          postingDate: prepared.postingDate,
+          fiscalYear: prepared.fiscalYear,
+          voucherType: type.key,
+          voucherNo: request.id,
+          voucherNumber: text(record.number),
+          voucherSubtype: prepared.subtype,
+          isCancelled: false,
+          sort: index,
+          createdAt,
+        }),
+      ),
+    );
+    await this.recomputeOutstanding(tx, touched);
+    await this.setStatus(tx, type, request.id, 'posted');
+    return {
+      status: 'posted',
+      entries: prepared.lines.length,
+      paymentLedger: prepared.ple.length,
+    };
+  }
+
+  /** The background job of a deferred voucher: posts it now, as one transaction (accounting.md 3.4). */
+  async postPending(
+    tx: DatabaseConnection,
+    request: PostingRequest,
+  ): Promise<PostingOutcome> {
+    const type = this.deps.registry.get(request.type);
+    if (!type?.accounting)
+      throw new Error(`The document type ${request.type} posts nothing.`);
+    const record = await this.readRecord(tx, type, request.id);
+    if (
+      text(record.postingStatus) !== 'pending' ||
+      record.status !== 'approved'
+    )
+      return { status: 'unposted', entries: 0, paymentLedger: 0 };
+    return this.post(tx, request, { force: true });
+  }
+
+  /** The preview of a draft (or any voucher): the lines the path would write and the reasons it would refuse. Writes nothing. */
+  async preview(
+    connection: DatabaseConnection,
+    request: PostingRequest,
+  ): Promise<PostingPreview> {
+    const type = this.deps.registry.get(request.type);
+    if (!type?.accounting)
+      throw new Error(`The document type ${request.type} posts nothing.`);
+    const record = await this.readRecord(connection, type, request.id);
+    const prepared = await this.prepareEntries(connection, {
+      type,
+      def: type.accounting,
+      record,
+      lineRows: await this.readLines(connection, type, request.id),
+      voucherId: request.id,
+      actorId: request.actorId,
+      plan: request.plan,
+      collect: true,
+    });
+    return {
+      lines: prepared.lines.map((line) => {
+        const account = prepared.accounts.get(line.account);
+        return {
+          ...line,
+          accountNumber: account?.number ?? null,
+          accountName: account?.name ?? null,
+        };
+      }),
+      issues: prepared.issues,
+      totalDebit: roundTo(
+        prepared.lines.reduce((sum, line) => sum + line.debit, 0),
+        precisionOf(prepared.currency),
+      ),
+      totalCredit: roundTo(
+        prepared.lines.reduce((sum, line) => sum + line.credit, 0),
+        precisionOf(prepared.currency),
+      ),
+      postingDate: prepared.postingDate || null,
+    };
+  }
+
+  /** `make_reverse_gl_entries` (general_ledger.py:647): docs/design/accounting.md 3.6. */
+  async reverse(
+    tx: DatabaseConnection,
+    request: PostingRequest,
+  ): Promise<PostingOutcome> {
+    const type = this.deps.registry.get(request.type);
+    if (!type) throw new Error(`Unknown document type ${request.type}.`);
+    const def = this.accountingOf(type);
+    const record = await this.readRecord(tx, type, request.id);
+    const status = text(record.postingStatus);
+    if (status === 'pending') {
+      // Never posted: nothing to reverse.
+      await this.setStatus(tx, type, request.id, 'reversed');
+      return { status: 'reversed', entries: 0, paymentLedger: 0 };
+    }
+    if (status !== 'posted')
+      return { status: 'unposted', entries: 0, paymentLedger: 0 };
+    const { company, settings } = request.plan ?? (await this.declarations(tx));
+    const bypassFrozen = request.plan?.bypassFrozen ?? false;
+    const immutable = settings.enableImmutableLedger;
+    // 1. The live lines, locked.
+    const old = await liveGlOf(tx, type.key, request.id, true);
+    const oldPle = await livePleOf(tx, type.key, request.id);
+    const today = this.today();
+    const context: GuardContext = {
+      connection: tx,
+      type: type.key,
+      voucherId: request.id,
+      record,
+      cancelling: true,
+      actorId: request.actorId,
+      bypassFrozen,
+      company,
+      settings,
+    };
+    const issues: PostingIssue[] = [];
+    const run = collector(issues, false);
+    // 3. The period, the freezing date and the closing voucher, on the date of the entries (the day of the cancellation in an
+    // immutable ledger, which writes the reversal on that day).
+    const originalDate = old[0] ? (dayOf(old[0].posting_date) ?? today) : today;
+    const when = immutable ? today : originalDate;
+    const opening = old.some((row) => flag(row.is_opening));
+    await run(() =>
+      this.guards.validateAccountingPeriod(context, originalDate),
+    );
+    await run(() => this.guards.validateFrozenDate(context, when));
+    await run(() => this.guards.validatePeriodClosing(context, when, opening));
+    const precision = precisionOf(company.defaultCurrency);
+    const fiscalYear = immutable ? await this.fiscalYearOf(tx, when) : null;
+    if (immutable && !fiscalYear)
+      throw new AccountingError(
+        'ACCOUNTING_GL_NO_FISCAL_YEAR',
+        `No fiscal year contains ${when}.`,
+      );
+    // The balance an account must keep (`validate_balance_type`): what is left once the voucher's entries are gone.
+    const accounts = await this.readAccounts(
+      tx,
+      old.map((row) => String(row.account)),
+    );
+    const delta = new Map<string, number>();
+    for (const row of old)
+      delta.set(
+        String(row.account),
+        (delta.get(String(row.account)) ?? 0) -
+          (numberOf(row.debit) - numberOf(row.credit)),
+      );
+    await this.checkBalanceTypes(tx, accounts, delta, precision, false, issues);
+    const failure = issues[0];
+    if (failure)
+      throw new AccountingError(
+        failure.reason as never,
+        failure.message,
+        undefined,
+        failure.metadata,
+      );
+    const createdAt = this.now();
+    const number = text(record.number) ?? request.id;
+    if (!immutable) await markGlCancelled(tx, type.key, request.id);
+    const reversal = old
+      .map((row) => reversed(row))
+      .filter(
+        (row) =>
+          roundTo(numberOf(row.debit), precision) !== 0 ||
+          roundTo(numberOf(row.credit), precision) !== 0 ||
+          numberOf(row.debit_in_account_currency) !== 0 ||
+          numberOf(row.credit_in_account_currency) !== 0,
+      )
+      .map((row, index) => ({
+        ...row,
+        id: newId(),
+        remarks: `On cancellation of ${number}`,
+        is_cancelled: !immutable,
+        posting_date: when,
+        fiscal_year: immutable ? fiscalYear : row.fiscal_year,
+        sort: index,
+        created_at: createdAt,
+      }));
+    // Step 2 of the reversal, before the ledger rows: the payment ledger, so the outstanding sums see both together.
+    const touched = outstandingKeys(this.deps.registry, oldPle);
+    await lockEntries(
+      tx,
+      touched.map((key) => docKey(key.type, key.id)),
+    );
+    if (!immutable) await delinkPleOf(tx, type.key, request.id);
+    await insertPle(
+      tx,
+      oldPle.map((row) => ({
+        ...row,
+        id: newId(),
+        posting_date: when,
+        amount: -numberOf(row.amount),
+        amount_in_account_currency: -numberOf(row.amount_in_account_currency),
+        delinked: !immutable,
+        created_at: createdAt,
+      })),
+    );
+    await insertGl(tx, reversal);
+    await this.recomputeOutstanding(tx, touched);
+    await this.setStatus(tx, type, request.id, 'reversed');
+    void def;
+    return {
+      status: 'reversed',
+      entries: reversal.length,
+      paymentLedger: oldPle.length,
+    };
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The ten steps
+
+  private async prepareEntries(
+    connection: DatabaseConnection,
+    input: {
+      readonly type: DocumentType;
+      readonly def: DocumentAccountingDefinition;
+      readonly record: Readonly<Record<string, unknown>>;
+      readonly lineRows: Readonly<Record<string, Record<string, unknown>[]>>;
+      readonly voucherId: string;
+      readonly actorId: string | null;
+      readonly plan: PostingPlan | undefined;
+      readonly collect: boolean;
+    },
+  ): Promise<{
+    lines: LedgerLine[];
+    ple: PleRow[];
+    issues: PostingIssue[];
+    postingDate: string;
+    fiscalYear: string | null;
+    subtype: string | null;
+    accounts: Map<string, AccountInfo>;
+    currency: string;
+  }> {
+    const { type, def, record, voucherId } = input;
+    const issues: PostingIssue[] = [];
+    const run = collector(issues, input.collect);
+    const { company, settings } =
+      input.plan ?? (await this.declarations(connection));
+    const precision = precisionOf(company.defaultCurrency);
+    const empty = (postingDate: string) => ({
+      lines: [] as LedgerLine[],
+      ple: [] as PleRow[],
+      issues,
+      postingDate,
+      fiscalYear: null,
+      subtype: null,
+      accounts: new Map<string, AccountInfo>(),
+      currency: company.defaultCurrency,
+    });
+    const postingDate = dayOf(record[def.postingDate]);
+    if (!postingDate) {
+      await run(() => {
+        throw new AccountingError(
+          'ACCOUNTING_GL_POSTING_DATE',
+          `The posting date (${def.postingDate}) is not set.`,
+          def.postingDate,
+        );
+      });
+      return empty('');
+    }
+    const context: GuardContext = {
+      connection,
+      type: type.key,
+      voucherId,
+      record,
+      cancelling: false,
+      actorId: input.actorId,
+      bypassFrozen: input.plan?.bypassFrozen ?? false,
+      company,
+      settings,
+    };
+    const built = await def.build({
+      connection,
+      type: type.key,
+      record,
+      lines: input.lineRows,
+      company,
+      settings,
+    });
+    const defaults = {
+      party: def.party?.(record) ?? null,
+      dueDate: def.dueDate ? dayOf(record[def.dueDate]) : null,
+      isOpening: def.isOpening ? flag(record[def.isOpening]) : false,
+      remarks: def.remarks ? text(record[def.remarks]) : null,
+    };
+    const subtype =
+      typeof def.subtype === 'function'
+        ? (def.subtype(record) ?? null)
+        : def.subtype
+          ? text(record[def.subtype])
+          : null;
+    let lines = built.map((line, index) =>
+      normalize(line, index + 1, company, settings, defaults, precision),
+    );
+    // 1. Budget (phase 3). 2. Offsetting entries of the dimensions (phase 2). 3. The closed period.
+    await run(() => this.guards.validateBudget(context, lines));
+    lines = await this.guards.addDimensionOffsetEntries(context, lines);
+    await run(() => this.guards.validateAccountingPeriod(context, postingDate));
+    // 4. Disabled accounts (`validate_disabled_accounts`).
+    const accounts = await this.readAccounts(
+      connection,
+      lines.map((line) => line.account),
+    );
+    await run(() => {
+      for (const line of lines) {
+        const account = accounts.get(line.account);
+        if (account && !account.active)
+          throw new AccountingError(
+            'ACCOUNTING_GL_ACCOUNT_DISABLED',
+            `Account ${label(account)} is disabled; there are no accounting entries against disabled accounts.`,
+            undefined,
+            { account: line.account, line: line.sourceLine },
+          );
+      }
+    });
+    // 5. Split by the cost centre allocation (phase 2), merge when asked and allowed, negative amounts to the other side.
+    lines = await this.guards.distributeByCostCenterAllocation(context, lines);
+    const exempt = def.skipBalanceCheck?.(record) === true;
+    if (def.mergeWhenEnabled === true && settings.mergeSimilarAccountHeads)
+      lines = mergeSimilar(lines, precision, exempt);
+    lines = lines.map(toggleNegative);
+    // The path refuses a voucher that makes exactly one line (`Incorrect number of General Ledger Entries`).
+    if (lines.length === 1)
+      await run(() => {
+        throw new AccountingError(
+          'ACCOUNTING_GL_SINGLE_ENTRY',
+          'The voucher makes one ledger entry; there must be at least two.',
+        );
+      });
+    // 6. The payment ledger, from the receivable and payable lines.
+    const ple = this.paymentLedgerRows(lines, accounts, {
+      type: type.key,
+      id: voucherId,
+      postingDate,
+      remarksLength: settings.receivablePayableRemarksLength,
+    });
+    // 7. Round off and check the balance.
+    const hasOpening = lines.some((line) => line.isOpening);
+    const roundOffAccounts = await this.roundOff(
+      connection,
+      lines,
+      {
+        precision,
+        allowance: balanceAllowance(def.balanceAllowance ?? 'half', precision),
+        exempt,
+        company,
+        record,
+        hasOpening,
+        accounts,
+      },
+      run,
+    );
+    for (const [id, account] of roundOffAccounts) accounts.set(id, account);
+    // 8. The freezing date, the closing voucher.
+    await run(() => this.guards.validateFrozenDate(context, postingDate));
+    await run(() =>
+      this.guards.validatePeriodClosing(context, postingDate, hasOpening),
+    );
+    // 9. Every line.
+    const fiscalYear = await this.fiscalYearOf(connection, postingDate);
+    if (!fiscalYear)
+      await run(() => {
+        throw new AccountingError(
+          'ACCOUNTING_GL_NO_FISCAL_YEAR',
+          `No fiscal year contains ${postingDate}.`,
+          def.postingDate,
+        );
+      });
+    await this.checkLines(
+      connection,
+      { lines, accounts, company, exempt, bypassFrozen: context.bypassFrozen },
+      run,
+    );
+    await run(() => this.guards.validateRequiredDimensions(context, lines));
+    const delta = new Map<string, number>();
+    for (const line of lines)
+      delta.set(
+        line.account,
+        (delta.get(line.account) ?? 0) + line.debit - line.credit,
+      );
+    await this.checkBalanceTypes(
+      connection,
+      accounts,
+      delta,
+      precision,
+      true,
+      issues,
+      input.collect,
+    );
+    // `against` of every line, after the last one was added.
+    setAgainst(lines, precision);
+    if (issues.length && !input.collect) {
+      const first = issues[0];
+      throw new AccountingError(
+        first.reason as never,
+        first.message,
+        undefined,
+        first.metadata,
+      );
+    }
+    return {
+      lines,
+      ple,
+      issues,
+      postingDate,
+      fiscalYear,
+      subtype,
+      accounts,
+      currency: company.defaultCurrency,
+    };
+  }
+
+  /** `get_payment_ledger_entries` (utils.py:2059): one row for each line on a receivable or payable account. */
+  private paymentLedgerRows(
+    lines: readonly LedgerLine[],
+    accounts: ReadonlyMap<string, AccountInfo>,
+    voucher: {
+      readonly type: string;
+      readonly id: string;
+      readonly postingDate: string;
+      readonly remarksLength: number;
+    },
+  ): PleRow[] {
+    const rows: PleRow[] = [];
+    for (const line of lines) {
+      const kind = accounts.get(line.account)?.accountType;
+      if (kind !== RECEIVABLE && kind !== PAYABLE) continue;
+      const sign = kind === RECEIVABLE ? 1 : -1;
+      const remarks =
+        voucher.remarksLength > 0 && line.remarks
+          ? line.remarks.slice(0, voucher.remarksLength)
+          : line.remarks;
+      const row: PleRow = {
+        id: newId(),
+        posting_date: voucher.postingDate,
+        account_type: kind,
+        account: line.account,
+        party_type: line.partyType,
+        party: line.party,
+        voucher_type: voucher.type,
+        voucher_no: voucher.id,
+        against_voucher_type: line.againstVoucherType ?? voucher.type,
+        against_voucher_no: line.againstVoucher ?? voucher.id,
+        amount: roundTo(sign * (line.debit - line.credit), 9),
+        account_currency: line.accountCurrency,
+        amount_in_account_currency: roundTo(
+          sign * (line.debitInAccountCurrency - line.creditInAccountCurrency),
+          9,
+        ),
+        delinked: false,
+        cost_center: line.costCenter,
+        project: line.project,
+        due_date: line.dueDate,
+        finance_book: line.financeBook,
+        remarks,
+        voucher_detail_no: line.voucherDetailNo,
+      };
+      DIMENSION_COLUMNS.forEach((column, index) => {
+        row[column] = line.dimensions[index] ?? null;
+      });
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  /**
+   * `process_debit_credit_difference` and `make_round_off_gle` (general_ledger.py:429 and :510): a difference up to the
+   * allowance is written to the company's round-off account; a larger one refuses the voucher. Returns the round-off account
+   * it added, for the checks that follow.
+   */
+  private async roundOff(
+    connection: DatabaseConnection,
+    lines: LedgerLine[],
+    input: {
+      readonly precision: number;
+      readonly allowance: number;
+      readonly exempt: boolean;
+      readonly company: PostingCompany;
+      readonly record: Readonly<Record<string, unknown>>;
+      readonly hasOpening: boolean;
+      readonly accounts: ReadonlyMap<string, AccountInfo>;
+    },
+    run: Collector,
+  ): Promise<Map<string, AccountInfo>> {
+    const added = new Map<string, AccountInfo>();
+    if (!lines.length) return added;
+    const { precision, allowance, exempt } = input;
+    const unit = 1 / 10 ** precision;
+    const difference = () => {
+      for (const line of lines) {
+        line.debit = roundTo(line.debit, precision);
+        line.credit = roundTo(line.credit, precision);
+      }
+      return roundTo(
+        lines.reduce((sum, line) => sum + line.debit - line.credit, 0),
+        precision,
+      );
+    };
+    const refuse = (diff: number) => {
+      throw new AccountingError(
+        'ACCOUNTING_GL_UNBALANCED',
+        `Debit and Credit are not equal. The difference is ${diff}.`,
+        undefined,
+        { difference: diff },
+      );
+    };
+    let diff = difference();
+    if (Math.abs(diff) > allowance) {
+      if (!exempt) await run(() => refuse(diff));
+    } else if (Math.abs(diff) >= unit) {
+      await run(async () => {
+        const made = await this.makeRoundOff(connection, lines, diff, input);
+        if (made) added.set(made.id, made);
+      });
+    }
+    diff = difference();
+    if (Math.abs(diff) > allowance && !exempt) await run(() => refuse(diff));
+    return added;
+  }
+
+  private async makeRoundOff(
+    connection: DatabaseConnection,
+    lines: LedgerLine[],
+    difference: number,
+    input: {
+      readonly precision: number;
+      readonly company: PostingCompany;
+      readonly record: Readonly<Record<string, unknown>>;
+      readonly hasOpening: boolean;
+    },
+  ): Promise<AccountInfo | undefined> {
+    const { company, precision } = input;
+    const unit = 1 / 10 ** precision;
+    const account = input.hasOpening
+      ? company.roundOffForOpening
+      : (company.roundOffAccount ?? company.defaultExpenseAccount);
+    if (!account)
+      throw new AccountingError(
+        'ACCOUNTING_GL_ROUND_OFF_ACCOUNT',
+        input.hasOpening
+          ? "Set 'Round Off for Opening' in the company."
+          : "Set 'Round Off Account' in the company.",
+      );
+    // Give first preference to the voucher's own cost centre (`get_round_off_account_and_cost_center`).
+    const own = text(input.record.costCenter);
+    const costCenter = own ?? company.roundOffCostCenter;
+    if (!costCenter)
+      throw new AccountingError(
+        'ACCOUNTING_GL_ROUND_OFF_ACCOUNT',
+        "Set 'Round Off Cost Center' in the company.",
+      );
+    let rest = difference;
+    let existing: LedgerLine | undefined;
+    for (const line of lines)
+      if (line.account === account) {
+        existing = line;
+        rest -= line.debit - line.credit;
+      }
+    rest = roundTo(rest, precision);
+    if (existing && Math.abs(rest) < unit) {
+      lines.splice(lines.indexOf(existing), 1);
+      return undefined;
+    }
+    const base = lines[0];
+    const amount = Math.abs(rest);
+    const row: LedgerLine =
+      existing ??
+      normalize(
+        { account, remarks: base.remarks },
+        0,
+        company,
+        { generalLedgerRemarksLength: 0 } as PostingSettings,
+        { party: null, dueDate: null, isOpening: false, remarks: null },
+        precision,
+      );
+    Object.assign(row, {
+      account,
+      debit: rest < 0 ? amount : 0,
+      credit: rest > 0 ? amount : 0,
+      debitInAccountCurrency: rest < 0 ? amount : 0,
+      creditInAccountCurrency: rest > 0 ? amount : 0,
+      debitInTransactionCurrency: rest < 0 ? amount : 0,
+      creditInTransactionCurrency: rest > 0 ? amount : 0,
+      costCenter,
+      partyType: null,
+      party: null,
+      isOpening: input.hasOpening,
+      againstVoucherType: null,
+      againstVoucher: null,
+      roundOff: true,
+    });
+    if (!existing) lines.push(row);
+    const read = await this.readAccounts(connection, [account]);
+    return read.get(account);
+  }
+
+  /** `GLEntry.validate` and `on_update` for every line (gl_entry.py:84 and :98), the ones with data to check. */
+  private async checkLines(
+    connection: DatabaseConnection,
+    input: {
+      readonly lines: readonly LedgerLine[];
+      readonly accounts: ReadonlyMap<string, AccountInfo>;
+      readonly company: PostingCompany;
+      readonly exempt: boolean;
+      readonly bypassFrozen: boolean;
+    },
+    run: Collector,
+  ): Promise<void> {
+    const { lines, accounts, company } = input;
+    const costCenters = await this.readNamed(
+      connection,
+      'cost_centers',
+      lines.flatMap((line) => (line.costCenter ? [line.costCenter] : [])),
+    );
+    const parties = new Map<PartyType, Map<string, Named>>();
+    for (const type of ['customer', 'supplier'] as const)
+      parties.set(
+        type,
+        await this.readNamed(
+          connection,
+          PARTY_TABLES[type],
+          lines.flatMap((line) =>
+            line.partyType === type && line.party ? [line.party] : [],
+          ),
+          true,
+        ),
+      );
+    for (const line of lines) {
+      const at = line.sourceLine;
+      const account = accounts.get(line.account);
+      const refuse = (
+        reason: AccountingErrorReason,
+        message: string,
+        metadata?: Record<string, unknown>,
+      ) =>
+        run(() => {
+          throw new AccountingError(reason, message, undefined, {
+            ...metadata,
+            account: line.account,
+            line: at,
+          });
+        }, at);
+      if (!account) {
+        await refuse(
+          'ACCOUNTING_GL_ACCOUNT_NOT_FOUND',
+          `Account ${line.account} does not exist.`,
+        );
+        continue;
+      }
+      const who = label(account);
+      // check_mandatory: an amount; a party on a receivable or payable account.
+      if (
+        !input.exempt &&
+        roundTo(line.debit, 9) === 0 &&
+        roundTo(line.credit, 9) === 0
+      )
+        await refuse(
+          'ACCOUNTING_GL_ZERO_AMOUNT',
+          `Either a debit or a credit amount is required for ${who}.`,
+        );
+      const partyAccount =
+        account.accountType === RECEIVABLE || account.accountType === PAYABLE;
+      if (partyAccount && !(line.partyType && line.party))
+        await refuse(
+          'ACCOUNTING_GL_PARTY_REQUIRED',
+          `A ${account.accountType === RECEIVABLE ? 'customer' : 'supplier'} is required against the account ${who}.`,
+        );
+      // pl_must_have_cost_center and validate_cost_center.
+      if (account.reportType === 'profitAndLoss' && !line.costCenter)
+        await refuse(
+          'ACCOUNTING_GL_COST_CENTER_REQUIRED',
+          `A cost center is required for the profit and loss account ${who}.`,
+        );
+      if (line.costCenter) {
+        const center = costCenters.get(line.costCenter);
+        if (!center)
+          await refuse(
+            'ACCOUNTING_GL_COST_CENTER_NOT_FOUND',
+            `Cost center ${line.costCenter} does not exist.`,
+          );
+        else if (center.isGroup)
+          await refuse(
+            'ACCOUNTING_GL_COST_CENTER_GROUP',
+            `Cost center ${center.name} is a group; group cost centers cannot be used in transactions.`,
+          );
+      }
+      // check_pl_account: no profit and loss account in an opening entry.
+      if (line.isOpening && account.reportType === 'profitAndLoss')
+        await refuse(
+          'ACCOUNTING_GL_OPENING_PL',
+          `The profit and loss account ${who} is not allowed in an opening entry.`,
+        );
+      // validate_party: the party is there, on, not frozen; only receivable and payable accounts take one.
+      if (line.partyType && line.party) {
+        if (!partyAccount)
+          await refuse(
+            'ACCOUNTING_GL_PARTY_ACCOUNT_TYPE',
+            `A party can only be set on a receivable or payable account; ${who} is neither.`,
+          );
+        const party = parties.get(line.partyType)?.get(line.party);
+        if (!party)
+          await refuse(
+            'ACCOUNTING_GL_PARTY_NOT_FOUND',
+            `${line.partyType} ${line.party} does not exist.`,
+          );
+        else if (!party.active)
+          await refuse(
+            'ACCOUNTING_GL_PARTY_DISABLED',
+            `${line.partyType} ${party.name} is disabled.`,
+          );
+        else if (party.isFrozen && !input.bypassFrozen)
+          await refuse(
+            'ACCOUNTING_GL_PARTY_FROZEN',
+            `${line.partyType} ${party.name} is frozen.`,
+          );
+      }
+      // validate_currency: the line is in the account's currency (the company's when the account names none).
+      const expected = account.accountCurrency ?? company.defaultCurrency;
+      if (line.accountCurrency !== expected)
+        await refuse(
+          'ACCOUNTING_GL_CURRENCY',
+          `An accounting entry for ${who} can only be made in ${expected}.`,
+          { currency: expected },
+        );
+      // validate_account_details and validate_frozen_account.
+      if (account.isGroup)
+        await refuse(
+          'ACCOUNTING_GL_ACCOUNT_GROUP',
+          `Account ${who} is a group account; group accounts cannot be used in transactions.`,
+        );
+      if (account.freezeAccount === 'yes' && !input.bypassFrozen)
+        await refuse(
+          'ACCOUNTING_GL_ACCOUNT_FROZEN',
+          `Account ${who} is frozen.`,
+        );
+    }
+  }
+
+  /** `validate_balance_type` (gl_entry.py:334): an account that must stay on one side keeps its balance there. */
+  private async checkBalanceTypes(
+    connection: DatabaseConnection,
+    accounts: ReadonlyMap<string, AccountInfo>,
+    delta: ReadonlyMap<string, number>,
+    precision: number,
+    posting: boolean,
+    issues: PostingIssue[],
+    collect = false,
+  ): Promise<void> {
+    const watched = [...delta.keys()].filter(
+      (id) => accounts.get(id)?.balanceMustBe,
+    );
+    if (!watched.length) return;
+    const balances = await balancesOf(connection, watched);
+    for (const id of watched.sort()) {
+      const account = accounts.get(id)!;
+      const after = roundTo(
+        (balances.get(id) ?? 0) + (delta.get(id) ?? 0),
+        precision,
+      );
+      const wrong =
+        (account.balanceMustBe === 'debit' && after < 0) ||
+        (account.balanceMustBe === 'credit' && after > 0);
+      if (!wrong) continue;
+      const issue: PostingIssue = {
+        reason: 'ACCOUNTING_GL_BALANCE_MUST_BE',
+        message: `The balance of ${label(account)} must always be ${account.balanceMustBe}.`,
+        metadata: { account: id },
+      };
+      issues.push(issue);
+      if (!posting || !collect) break;
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Reads and writes around the path
+
+  private async readRecord(
+    connection: DatabaseConnection,
+    type: DocumentType,
+    id: string,
+  ): Promise<Record<string, unknown>> {
+    const row = await connection.query
+      .selectFrom(type.collection)
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst<Record<string, unknown>>();
+    if (!row) throw new Error(`${type.key} ${id} does not exist.`);
+    return row;
+  }
+
+  private async readLines(
+    connection: DatabaseConnection,
+    type: DocumentType,
+    id: string,
+  ): Promise<Record<string, Record<string, unknown>[]>> {
+    const lines: Record<string, Record<string, unknown>[]> = {};
+    for (const line of type.lines)
+      lines[line.key] = await connection.query
+        .selectFrom(line.collection)
+        .selectAll()
+        .where('documentId', '=', id)
+        .orderBy('sort')
+        .orderBy('id')
+        .execute<Record<string, unknown>>();
+    return lines;
+  }
+
+  private async setStatus(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    id: string,
+    status: 'pending' | 'posted' | 'reversed',
+  ): Promise<void> {
+    await tx.query
+      .updateTable(type.collection)
+      .set({ postingStatus: status })
+      .where('id', '=', id)
+      .execute();
+  }
+
+  private async readAccounts(
+    connection: DatabaseConnection,
+    ids: readonly string[],
+  ): Promise<Map<string, AccountInfo>> {
+    const found = new Map<string, AccountInfo>();
+    const unique = [...new Set(ids)];
+    if (!unique.length) return found;
+    const knex = await connection.client<Knex>();
+    const rows = (await knex('accounts')
+      .select(
+        'id',
+        'account_number',
+        'name',
+        'is_group',
+        'active',
+        'report_type',
+        'account_type',
+        'account_currency',
+        'freeze_account',
+        'balance_must_be',
+      )
+      .whereIn('id', unique)) as Record<string, unknown>[];
+    for (const row of rows)
+      found.set(String(row.id), {
+        id: String(row.id),
+        number: text(row.account_number),
+        name: asString(row.name),
+        isGroup: flag(row.is_group),
+        active: flag(row.active),
+        reportType: text(row.report_type),
+        accountType: text(row.account_type),
+        accountCurrency: text(row.account_currency),
+        freezeAccount: text(row.freeze_account),
+        balanceMustBe: text(row.balance_must_be),
+      });
+    return found;
+  }
+
+  private async readNamed(
+    connection: DatabaseConnection,
+    table: string,
+    ids: readonly string[],
+    party = false,
+  ): Promise<Map<string, Named>> {
+    const found = new Map<string, Named>();
+    const unique = [...new Set(ids)];
+    if (!unique.length) return found;
+    const knex = await connection.client<Knex>();
+    const rows = (await knex(table)
+      .select('id', 'name', 'active', ...(party ? ['is_frozen'] : ['is_group']))
+      .whereIn('id', unique)) as Record<string, unknown>[];
+    for (const row of rows)
+      found.set(String(row.id), {
+        id: String(row.id),
+        name: asString(row.name),
+        active: flag(row.active),
+        isGroup: !party && flag(row.is_group),
+        isFrozen: party && flag(row.is_frozen),
+      });
+    return found;
+  }
+
+  /** The fiscal year that holds a day: the id, or `null` when none does. */
+  private async fiscalYearOf(
+    connection: DatabaseConnection,
+    day: string,
+  ): Promise<string | null> {
+    const knex = await connection.client<Knex>();
+    const row = (await knex('fiscal_years')
+      .select('id')
+      .where('year_start_date', '<=', day)
+      .where('year_end_date', '>=', day)
+      .orderBy('year_start_date', 'desc')
+      .first()) as { id?: string } | undefined;
+    return row?.id ?? null;
+  }
+
+  /** `update_voucher_outstanding` (utils.py:2210): the outstanding amount of each voucher the entries touched, read back. */
+  private async recomputeOutstanding(
+    tx: DatabaseConnection,
+    keys: readonly OutstandingKey[],
+  ): Promise<void> {
+    if (!keys.length) return;
+    const sums = await outstandingSums(tx, keys);
+    const byType = new Map<string, string[]>();
+    for (const key of keys)
+      byType.set(key.type, [...(byType.get(key.type) ?? []), key.id]);
+    for (const [typeKey, ids] of byType) {
+      const type = this.deps.registry.get(typeKey);
+      const def = type?.accounting;
+      if (!type || !def?.outstandingColumn) continue;
+      const records = def.partyAccount
+        ? new Map(
+            (
+              await tx.query
+                .selectFrom(type.collection)
+                .selectAll()
+                .where('id', 'in', ids)
+                .execute<Record<string, unknown>>()
+            ).map((row) => [String(row.id), row]),
+          )
+        : undefined;
+      const company = await this.declarations(tx);
+      const precision = precisionOf(company.company.defaultCurrency);
+      const amounts = new Map<string, number>();
+      for (const id of ids) {
+        const accounts = sums.get(`${typeKey}:${id}`);
+        const account = def.partyAccount?.(records?.get(id) ?? {});
+        const total = accounts
+          ? account
+            ? (accounts.get(account) ?? 0)
+            : [...accounts.values()].reduce((sum, value) => sum + value, 0)
+          : 0;
+        amounts.set(id, roundTo(total, precision));
+      }
+      await writeOutstanding(
+        tx,
+        await this.tableOf(tx, type.collection),
+        def.outstandingColumn,
+        amounts,
+      );
+    }
+  }
+
+  private async tableOf(
+    connection: DatabaseConnection,
+    collection: string,
+  ): Promise<string> {
+    const known = this.tables.get(collection);
+    if (known) return known;
+    const physical = (await connection.collections.getPhysical(collection))
+      ?.tableName;
+    const name = physical ?? snake(collection);
+    this.tables.set(collection, name);
+    return name;
+  }
+
+  /** Today in the company's time zone, `YYYY-MM-DD`. */
+  private today(): string {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: NUMBERING_TIME_ZONE,
+    }).format(this.now());
+  }
+
+  /** Whether the ledger has entries that match; used by the probe of the account rules. */
+  hasEntries(
+    connection: DatabaseConnection,
+    filter: Parameters<typeof anyGl>[1],
+  ): Promise<boolean> {
+    return anyGl(connection, filter);
+  }
+}
+
+// -----------------------------------------------------------------------------------------------------------------
+// Pure helpers
+
+type Collector = (fn: () => unknown, line?: number) => Promise<void>;
+
+/**
+ * Runs one check. A refusal (`AccountingError`) is thrown when posting and recorded when previewing, so the preview shows
+ * every reason a voucher would be refused for, not the first.
+ */
+function collector(issues: PostingIssue[], collect: boolean): Collector {
+  return async (fn, line) => {
+    try {
+      await fn();
+    } catch (error) {
+      if (!(error instanceof AccountingError) || !collect) throw error;
+      issues.push({
+        reason: error.reason,
+        message: error.message,
+        ...(line !== undefined ? { line } : {}),
+        ...(error.metadata ? { metadata: error.metadata } : {}),
+      });
+    }
+  };
+}
+
+const label = (account: { number: string | null; name: string }): string =>
+  account.number ? `${account.number} ${account.name}` : account.name;
+
+const countsOf = (
+  rows: Readonly<Record<string, readonly unknown[]>>,
+): Record<string, number> =>
+  Object.fromEntries(
+    Object.entries(rows).map(([key, list]) => [key, list.length]),
+  );
+
+/** A plan that came through a step's input, or nothing when it is missing or not the shape. */
+function planOf(value: unknown): PostingPlan | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const plan = value as Partial<PostingPlan>;
+  return plan.company && plan.settings && typeof plan.bypassFrozen === 'boolean'
+    ? (plan as PostingPlan)
+    : undefined;
+}
+
+/** The vouchers (of the types that carry an outstanding amount) the payment ledger rows point at, in key order. */
+function outstandingKeys(
+  registry: DocumentRegistry,
+  rows: readonly PleRow[],
+): OutstandingKey[] {
+  const seen = new Map<string, OutstandingKey>();
+  for (const row of rows) {
+    const type = text(row.against_voucher_type) ?? '';
+    const id = text(row.against_voucher_no) ?? '';
+    if (!registry.get(type)?.accounting?.outstandingColumn) continue;
+    seen.set(docKey(type, id), { type, id });
+  }
+  return [...seen.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([, key]) => key);
+}
+
+/** A builder's line as the path carries it (`get_gl_dict`): amounts rounded, the pairs filled, the voucher's defaults applied. */
+function normalize(
+  line: PostingLine,
+  sourceLine: number,
+  company: PostingCompany,
+  settings: PostingSettings,
+  defaults: {
+    readonly party: { readonly type: PartyType; readonly id: string } | null;
+    readonly dueDate: string | null;
+    readonly isOpening: boolean;
+    readonly remarks: string | null;
+  },
+  precision: number,
+): LedgerLine {
+  const debit = roundTo(line.debit ?? 0, precision);
+  const credit = roundTo(line.credit ?? 0, precision);
+  const remarks = line.remarks ?? defaults.remarks;
+  const length = settings.generalLedgerRemarksLength;
+  return {
+    account: line.account,
+    debit,
+    credit,
+    accountCurrency: company.defaultCurrency,
+    debitInAccountCurrency: roundTo(
+      line.debitInAccountCurrency ?? debit,
+      precision,
+    ),
+    creditInAccountCurrency: roundTo(
+      line.creditInAccountCurrency ?? credit,
+      precision,
+    ),
+    transactionCurrency: company.defaultCurrency,
+    transactionExchangeRate: 1,
+    debitInTransactionCurrency: roundTo(
+      line.debitInTransactionCurrency ?? debit,
+      precision,
+    ),
+    creditInTransactionCurrency: roundTo(
+      line.creditInTransactionCurrency ?? credit,
+      precision,
+    ),
+    partyType: line.partyType ?? null,
+    party: line.party ?? null,
+    costCenter: line.costCenter ?? null,
+    project: line.project ?? null,
+    dimensions: DIMENSION_COLUMNS.map(
+      (_, index) => line.dimensions?.[index] ?? null,
+    ),
+    against: null,
+    againstVoucherType: line.againstVoucherType ?? null,
+    againstVoucher: line.againstVoucher ?? null,
+    voucherDetailNo: line.voucherDetailNo ?? null,
+    remarks:
+      remarks && length > 0 ? remarks.slice(0, length) : (remarks ?? null),
+    isOpening: line.isOpening ?? defaults.isOpening,
+    isAdvance: line.isAdvance ?? false,
+    dueDate: line.dueDate ?? defaults.dueDate,
+    financeBook: line.financeBook ?? null,
+    advanceVoucherType: line.advanceVoucherType ?? null,
+    advanceVoucherNo: line.advanceVoucherNo ?? null,
+    postNetValue: line.postNetValue ?? false,
+    skipMerge: line.skipMerge ?? false,
+    ...(sourceLine ? { sourceLine } : {}),
+  };
+}
+
+/** `merge_similar_entries` (general_ledger.py:257): lines with the same key are added; a line left at zero is dropped. */
+function mergeSimilar(
+  lines: readonly LedgerLine[],
+  precision: number,
+  keepZero: boolean,
+): LedgerLine[] {
+  const merged: LedgerLine[] = [];
+  const keys = new Map<string, LedgerLine>();
+  const keyOf = (line: LedgerLine) =>
+    JSON.stringify([
+      line.account,
+      line.costCenter,
+      line.party,
+      line.partyType,
+      line.voucherDetailNo,
+      line.againstVoucher,
+      line.againstVoucherType,
+      line.project,
+      line.financeBook,
+      line.advanceVoucherType,
+      line.advanceVoucherNo,
+      ...line.dimensions,
+    ]);
+  for (const line of lines) {
+    if (line.skipMerge) {
+      merged.push(line);
+      continue;
+    }
+    const key = keyOf(line);
+    const same = keys.get(key);
+    if (same) {
+      same.debit += line.debit;
+      same.credit += line.credit;
+      same.debitInAccountCurrency += line.debitInAccountCurrency;
+      same.creditInAccountCurrency += line.creditInAccountCurrency;
+      same.debitInTransactionCurrency += line.debitInTransactionCurrency;
+      same.creditInTransactionCurrency += line.creditInTransactionCurrency;
+    } else {
+      keys.set(key, line);
+      merged.push(line);
+    }
+  }
+  return merged.filter(
+    (line) =>
+      keepZero ||
+      roundTo(line.debit, precision) !== 0 ||
+      roundTo(line.credit, precision) !== 0,
+  );
+}
+
+/** `toggle_debit_credit_if_negative` (general_ledger.py:347), for the three pairs of amounts. */
+function toggleNegative(line: LedgerLine): LedgerLine {
+  const pairs = [
+    ['debit', 'credit'],
+    ['debitInAccountCurrency', 'creditInAccountCurrency'],
+    ['debitInTransactionCurrency', 'creditInTransactionCurrency'],
+  ] as const;
+  for (const [debitKey, creditKey] of pairs) {
+    let debit = line[debitKey];
+    let credit = line[creditKey];
+    if (debit < 0 && credit < 0 && debit === credit) {
+      debit = -debit;
+      credit = -credit;
+    }
+    if (debit < 0) {
+      credit -= debit;
+      debit = 0;
+    }
+    if (credit < 0) {
+      debit -= credit;
+      credit = 0;
+    }
+    if (line.postNetValue && debit && credit) {
+      if (debit > credit) {
+        debit -= credit;
+        credit = 0;
+      } else {
+        credit -= debit;
+        debit = 0;
+      }
+    }
+    line[debitKey] = debit;
+    line[creditKey] = credit;
+  }
+  return line;
+}
+
+/** `update_against_account` (gl_entry.py:443): each side names the parties or accounts of the other. */
+function setAgainst(lines: LedgerLine[], precision: number): void {
+  const debited: string[] = [];
+  const credited: string[] = [];
+  const name = (line: LedgerLine) => line.party ?? line.account;
+  for (const line of lines) {
+    if (roundTo(line.debit, precision) > 0) debited.push(name(line));
+    if (roundTo(line.credit, precision) > 0) credited.push(name(line));
+  }
+  for (const line of lines) {
+    let against: string | null = null;
+    if (roundTo(line.debit, precision) > 0)
+      against = [...new Set(credited)].join(', ');
+    if (roundTo(line.credit, precision) > 0)
+      against = [...new Set(debited)].join(', ');
+    line.against = against;
+  }
+}
+
+/** A stored entry turned round: Nợ and Có swapped in the three pairs (`make_reverse_gl_entries`, general_ledger.py:647). */
+function reversed(row: GlRow): GlRow {
+  const copy: GlRow = { ...row };
+  for (const [debit, credit] of [
+    ['debit', 'credit'],
+    ['debit_in_account_currency', 'credit_in_account_currency'],
+    ['debit_in_transaction_currency', 'credit_in_transaction_currency'],
+    ['debit_in_reporting_currency', 'credit_in_reporting_currency'],
+  ] as const) {
+    copy[debit] = row[credit];
+    copy[credit] = row[debit];
+  }
+  return copy;
+}
+
+export const postingServiceToken: ServiceToken<PostingService> =
+  createServiceToken<PostingService>('erp2.postingService');
+
+export { GL_TABLE, PLE_TABLE };

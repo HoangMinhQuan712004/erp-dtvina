@@ -26,6 +26,8 @@ export const SETTINGS_CHECKS = [
   ['addTaxesFromTaxesAndChargesTemplate', false],
   ['enableDiscountsAndMargin', false],
   ['previewMode', false],
+  // Not in the stage-1 field list: the ledger's cancel path reads it (accounts_settings.json `enable_immutable_ledger`).
+  ['enableImmutableLedger', false],
 ] as const;
 
 export type SettingsCheck = (typeof SETTINGS_CHECKS)[number][0];

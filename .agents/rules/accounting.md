@@ -27,12 +27,59 @@ Lý do từ chối là `ACCOUNTING_*` (`server/accounting/errors.ts`); tuyến `
 `accountingStatus`, và lời của chúng nằm ở `docs.errors.*` trong ba tệp locale. Thêm một lý do thì thêm cả ba chỗ: bảng
 `ACCOUNTING_ERRORS`, ba locale, và test.
 
-## Sổ cái chưa có (B4)
+## Sổ cái và đường ghi sổ (B4)
 
-Mọi câu "tài khoản này đã có bút toán chưa" đi qua `LedgerProbe` (`server/accounting/ledger.ts`). Đến B4 nó trả "chưa có, số
-dư 0" (`NO_LEDGER`, đánh dấu `TODO(B4)`), nên các luật chờ sổ cái đều cho qua. B4 thay bằng đọc thật qua
-`accountingLedgerToken`.use(probe); test bật các nhánh đó bằng probe riêng (xem `accounting-setup.test.ts`). Chưa làm ở
-B4: chuyển bút toán sổ cái khi gộp tài khoản (`TODO(B4)` trong `service.ts`).
+Hai bảng `glEntries` và `paymentLedgerEntries` (migration `202611281000_accounting_ledger`, cột theo so-va-thanh-toan.md 2.1,
+2.2; không có `company`, `to_rename`; thêm `voucherNumber`, `sort`, `createdAt`; chiều kế toán là `dimension1..5`). Mọi câu
+"tài khoản này đã có bút toán chưa" đi qua `LedgerProbe` (`ledger.ts`); `GL_LEDGER` (`ledger-probe.ts`) là bản đọc thật, đăng
+ký ở `providers/accounting.ts`. Bảng sổ ghi bằng knex với tên vật lý (`ledger-sql.ts`), mỗi hàm là số câu lệnh cố định
+dù bao nhiêu dòng; đổi tên bảng hay cột thì sửa ở đó.
+
+**Khai báo `accounting` trên loại chứng từ** (`DocumentTypeDefinition.accounting`, kiểu ở `posting-types.ts`): `postingDate`
+(trường `date`), `build` (đọc chứng từ đã lưu, trả các dòng Nợ/Có theo thứ tự controller của ERPNext), tuỳ chọn `party`,
+`partyAccount`, `subtype`, `dueDate`, `isOpening`, `remarks`, `mergeWhenEnabled` (chỉ phiếu kế toán, chứng từ thanh toán;
+hoá đơn không gộp), `balanceAllowance` (`fiveUnits` cho JE/PE, mặc định `half`), `skipBalanceCheck`, `outstandingColumn`
+(cột số còn nợ do đường ghi sổ ghi lại), `deferred` (ghi nền). Bảng của loại có thêm cột `postingStatus` (`string(16)`, null);
+nó không phải trường. Loại không khai `accounting` thì không ghi sổ.
+
+**Cổng ghi sổ** (`server/process/posting.ts`, token `postingGateToken`, bản thật là `PostingService`): `afterTransition` của bộ
+máy gọi sau cổng duyệt và cổng việc, trong giao dịch của bước. Đã duyệt (Gửi duyệt duyệt ngay, hoặc `approve` của luồng duyệt)
+thì ghi sổ; Huỷ thì ghi bút toán đảo. `revert` tự động của phần thực hiện không ghi gì. Cái cần đọc bằng kết nối gốc (công ty,
+thiết lập, người có vai trò được ghi vào tài khoản đóng băng) đọc TRƯỚC giao dịch (`prepare`, cache 30 s, `forget()` khi lưu
+công ty/thiết lập) và đi vào bước qua input `$posting`; bước hệ thống (luồng duyệt) không có nó nên đọc qua `tx`.
+Cờ `postingStatus`: `pending` (đang chờ việc nền, `deferred` trả true) → `posted` → `reversed`; ghi lại hoặc huỷ hai lần
+không viết thêm dòng nào. Việc nền gọi `PostingService.postPending`. Chưa loại thật nào dùng `accounting` (B5 trở đi).
+
+**Thứ tự kiểm** (`prepareEntries`, đúng accounting.md 3.5): 1 ngân sách (guard) → 2 chiều bù (guard) → 3 kỳ kế toán (guard) →
+4 tài khoản bị tắt → 5 chia theo phân bổ trung tâm chi phí (guard), gộp (nếu loại cho và thiết lập bật), số âm đổi bên, một dòng
+duy nhất bị từ chối → 6 sổ công nợ → 7 làm tròn rồi kiểm cân (làm tròn tối đa 5 đơn vị với JE/PE, 0,5 với loại khác) → 8 ngày
+đóng băng (guard), phiếu kết chuyển (guard) → 9 từng dòng: năm tài chính, tài khoản nhóm/đóng băng, trung tâm chi phí bắt
+buộc với tài khoản lãi lỗ, không dùng tài khoản lãi lỗ trong bút toán đầu kỳ, đối tượng chỉ ở tài khoản phải thu/phải trả
+và không bị tắt/đóng băng, tiền tệ, chiều bắt buộc (guard), số dư tài khoản phải ở một bên (`balanceMustBe`) → 10 khoá
+chứng từ được trả theo thứ tự khoá, ghi sổ công nợ, ghi sổ cái, tính lại số còn nợ. Một lần ghi hỏng thì giao dịch của bước
+lui, không cần hoàn tác. Xem trước (`preview`) chạy đúng đường này nhưng gom mọi lý do thay vì dừng ở cái đầu.
+
+**Chỗ cắm của B8 và các giai đoạn sau**: `PostingService.useGuards(guards)` (kiểu `PostingGuards`, mặc định `NO_GUARDS` không
+từ chối gì): `validateBudget` (giai đoạn 3), `addDimensionOffsetEntries` và `distributeByCostCenterAllocation`,
+`validateRequiredDimensions` (giai đoạn 2), `validateAccountingPeriod`, `validateFrozenDate`, `validatePeriodClosing` (B8).
+Ném `AccountingError` để từ chối. Khi huỷ chỉ ba guard kỳ/đóng băng/kết chuyển được gọi (ngày của bút toán đảo là ngày huỷ nếu
+sổ bất biến). Thêm lý do thì thêm cả `ACCOUNTING_ERRORS` và ba locale.
+
+**Huỷ** (3.6): sổ thường thì bút toán cũ đánh dấu `isCancelled` và có thêm dòng đảo cũng `isCancelled`, dòng sổ công nợ cũ
+`delinked`; **Sổ bất biến** (`accountSettings.enableImmutableLedger`, thiết lập Kế toán › Thiết lập) thì bút toán cũ giữ nguyên,
+dòng đảo ghi sống theo ngày huỷ và năm tài chính của ngày đó. Số dư mọi nơi bỏ qua dòng `isCancelled`.
+
+**Số còn nợ**: dòng sổ công nợ ký theo loại tài khoản (phải thu +, phải trả −), `againstVoucher*` trỏ chứng từ được trả
+(mặc định chính chứng từ). Sau mỗi lần ghi hoặc huỷ, số còn nợ của các chứng từ bị chạm tính lại bằng một câu `GROUP BY`
+và một câu `UPDATE … CASE` mỗi loại (như `update_voucher_outstanding`). Chứng từ bị chạm bị khoá (`lockEntries`, thứ tự khoá
+theo khoá) trước khi ghi, nên hai khoản trả cùng một hoá đơn cộng đúng. SQLite chạy một kết nối nên test song song chỉ kiểm
+kết quả; khoá `FOR UPDATE` thật chỉ chạy trên PostgreSQL.
+
+**API** (`server/routes/ledger.ts`, cùng mẫu `auth.required()` + kiểm quyền riêng): `GET /api/accounting/ledger/balances?tree=
+account|costCenter&from&to` (cần xem danh mục Tài khoản / Trung tâm chi phí; nhóm = tổng các nút con theo `lft/rgt`, hai câu
+lệnh) và `GET /api/accounting/ledger/preview/:type/:id` (cần xem loại và đọc được chứng từ; không ghi gì).
+
+Gộp tài khoản chuyển luôn dòng sổ cái và sổ công nợ sang tài khoản đích (`mergeAccounts`).
 
 ## Sơ đồ tài khoản
 
@@ -123,6 +170,8 @@ ghi `accounting.accountMerge` trên loại `account`. Thêm hành động thì t
 `client/pages/settings/audit/model.ts` và khoá `audit.actions.accounting.*` ở ba locale.
 
 ## Test
+
+B4: `tests/server/accounting-ledger.test.ts` (loại thử GJ/INV đăng ký trong test: ghi, huỷ, sổ bất biến, làm tròn, từng kiểm bước 9, gộp, số âm, guard theo thứ tự, sổ công nợ và số còn nợ, hai khoản trả cùng lúc, số câu lệnh không tăng theo số dòng, cổng qua API, ghi nền, số dư, 401/403/200 của hai API), `tests/database/accounting-ledger-migration.test.ts`.
 
 `tests/server/accounting-units.test.ts` (đọc tệp sơ đồ, ngày năm tài chính, khoảng tuổi nợ),
 `tests/server/accounting-setup.test.ts` (tuyến 401/403/200, nạp mẫu, CSV, Excel, luật từng loại, gộp, năm tài chính),

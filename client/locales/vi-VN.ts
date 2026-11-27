@@ -1592,6 +1592,43 @@ const viVN: AppResource = {
         'Tài khoản không đúng loại: khách dùng tài khoản phải thu, nhà cung cấp dùng tài khoản phải trả.',
       ACCOUNTING_PARTY_ACCOUNT_CURRENCY:
         'Tài khoản phải cùng tiền tệ với công ty.',
+      ACCOUNTING_GL_POSTING_DATE: 'Chứng từ chưa có ngày ghi sổ.',
+      ACCOUNTING_GL_NO_FISCAL_YEAR:
+        'Không có năm tài chính nào chứa ngày ghi sổ.',
+      ACCOUNTING_GL_ACCOUNT_NOT_FOUND:
+        'Tài khoản của bút toán không còn tồn tại.',
+      ACCOUNTING_GL_ACCOUNT_DISABLED:
+        'Tài khoản đã bị tắt nên không ghi được bút toán vào đó.',
+      ACCOUNTING_GL_ACCOUNT_GROUP:
+        'Tài khoản nhóm không dùng để ghi bút toán; hãy chọn tài khoản chi tiết.',
+      ACCOUNTING_GL_ACCOUNT_FROZEN:
+        'Tài khoản đang bị đóng băng; chỉ vai trò được phép mới ghi vào được.',
+      ACCOUNTING_GL_BALANCE_MUST_BE:
+        'Số dư của tài khoản này phải luôn nằm ở bên được quy định (Nợ hoặc Có).',
+      ACCOUNTING_GL_COST_CENTER_REQUIRED:
+        'Tài khoản lãi lỗ phải có trung tâm chi phí.',
+      ACCOUNTING_GL_COST_CENTER_NOT_FOUND:
+        'Trung tâm chi phí không còn tồn tại.',
+      ACCOUNTING_GL_COST_CENTER_GROUP:
+        'Trung tâm chi phí nhóm không dùng để ghi bút toán.',
+      ACCOUNTING_GL_CURRENCY:
+        'Bút toán của tài khoản này chỉ ghi được bằng đúng loại tiền của tài khoản.',
+      ACCOUNTING_GL_OPENING_PL:
+        'Bút toán số dư đầu kỳ không được dùng tài khoản lãi lỗ.',
+      ACCOUNTING_GL_PARTY_REQUIRED:
+        'Tài khoản phải thu/phải trả cần có khách hàng hoặc nhà cung cấp.',
+      ACCOUNTING_GL_PARTY_ACCOUNT_TYPE:
+        'Chỉ tài khoản phải thu hoặc phải trả mới gắn được đối tượng.',
+      ACCOUNTING_GL_PARTY_NOT_FOUND:
+        'Đối tượng của bút toán không còn tồn tại.',
+      ACCOUNTING_GL_PARTY_DISABLED: 'Đối tượng này đã bị tắt.',
+      ACCOUNTING_GL_PARTY_FROZEN: 'Đối tượng này đang bị đóng băng.',
+      ACCOUNTING_GL_ROUND_OFF_ACCOUNT:
+        'Công ty chưa khai tài khoản làm tròn hoặc trung tâm chi phí làm tròn.',
+      ACCOUNTING_GL_SINGLE_ENTRY:
+        'Chứng từ chỉ tạo ra một bút toán; cần ít nhất hai.',
+      ACCOUNTING_GL_UNBALANCED: 'Tổng Nợ và tổng Có không bằng nhau.',
+      ACCOUNTING_GL_ZERO_AMOUNT: 'Mỗi bút toán phải có số tiền Nợ hoặc Có.',
       ACCOUNTING_CREDIT_LIMIT_DUPLICATE: 'Hạn mức công nợ của công ty đã có.',
       ACCOUNTING_PRICE_LIST_NO_SIDE: 'Bảng giá phải dùng cho mua hoặc cho bán.',
       ACCOUNTING_PRICE_LIST_SIDE:
@@ -2444,6 +2481,7 @@ const viVN: AppResource = {
         confirmBeforeResettingPostingDate:
           'Hỏi trước khi chứng từ tự đổi ngày ghi sổ.',
         addTaxesFromTaxesAndChargesTemplate:
+        enableImmutableLedger: 'Sổ cái bất biến (immutable ledger)',
           'Không bật cùng lúc với mẫu thuế mặt hàng.',
         enableDiscountsAndMargin:
           'Cho nhập chiết khấu và biên lợi nhuận trên từng dòng.',
@@ -2471,6 +2509,8 @@ const viVN: AppResource = {
       accountCount_other: '{{count}} tài khoản',
       load: 'Nạp sơ đồ',
       confirm: 'Thay toàn bộ tài khoản',
+        enableImmutableLedger:
+          'Huỷ chứng từ thì giữ nguyên bút toán cũ và thêm bút toán đảo ghi theo ngày huỷ.',
       fromFile: 'Từ tệp',
       fileHint:
         'CSV hoặc Excel, 8 cột: Account Name, Parent Account, Account Number, Parent Account Number, Is Group, Account Type, Root Type, Account Currency.',
