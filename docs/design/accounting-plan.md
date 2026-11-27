@@ -85,3 +85,11 @@ Trạng thái: **đang làm** (chủ dự án nói "lên kế hoạch kĩ rồi 
   kết. Bộ nạp sơ đồ tạo mẫu thuế GTGT từ `vn_tt99_2025.taxes.json`. Khung thêm ô `late`, `pickWhere` dạng danh sách và
   `pickWhereAny`. Mọi danh mục B3a, B3b có cấu hình màn hình và chỗ trong menu, form chỉ có ô đầu. Chưa làm: trình sửa
   dòng (bước U), tuyến mở `resolveItemDefaults`, tính ô của dòng thuế (B6).
+- 2026-11-27: rà B3a (7c995fd), B3b (024be29). Đối chiếu bằng máy trường giai đoạn 1 của khai-bao.md với server: đủ;
+  các tên còn lệch đều đã có sẵn dưới tên erp2 (`*_name` là `name`, `parent_*` là `parent` của khung cây, `stock_uom` là
+  `uom`, `standard_rate` là `standardPrice`). Bảy ô `vf_*` của Item Default là ô ảo chỉ đọc hiện giá trị thừa hưởng: làm ở
+  U3 bằng một route đọc `resolveItemDefaults` (B3b chưa có route). U0 xong (76aca4b, docs/design/accounting-ui.md); điều
+  phối chốt bốn chỗ để chọn theo ERPNext. Chủ dự án bác giao diện phân hệ Kế toán (menu gập mở khác Kho, thiếu Tài khoản,
+  Trung tâm chi phí, Năm tài chính, trang mẫu thuế không nhập được dòng, tiêu đề cột bị cắt) và đồng ý đổi thứ tự: F1 sửa
+  các lỗi đó và ẩn danh mục chưa nhập được dòng, rồi U2 (trình sửa dòng) trước B4; U1, U3, U4 song song với B4; mọi bước
+  có giao diện kiểm trên trình duyệt ở 1440, 1024, 768, 390 trước khi báo xong.
