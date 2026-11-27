@@ -1636,6 +1636,64 @@ const enUS = {
       ACCOUNTING_GL_UNBALANCED: 'Total debit and total credit are not equal.',
       ACCOUNTING_GL_ZERO_AMOUNT:
         'Every entry needs a debit or a credit amount.',
+      ACCOUNTING_JE_NO_ACCOUNTS:
+        'A journal entry needs at least one line.',
+      ACCOUNTING_JE_PARTY_TYPE_MISMATCH:
+        'The party type does not match the account type (a customer goes with a receivable account, a supplier with a payable one).',
+      ACCOUNTING_JE_SUPPLIER_BLOCKED:
+        'The supplier is blocked for payments, so this entry cannot be made.',
+      ACCOUNTING_JE_ADVANCE_ORDER:
+        'A payment against a sales or purchase order must be marked as an advance.',
+      ACCOUNTING_JE_ADVANCE_CUSTOMER_DEBIT:
+        'An advance from a customer must be a credit.',
+      ACCOUNTING_JE_ADVANCE_SUPPLIER_CREDIT:
+        'An advance to a supplier must be a debit.',
+      ACCOUNTING_JE_MULTI_CURRENCY:
+        'Accounts in another currency cannot be used at this stage.',
+      ACCOUNTING_JE_BOTH_SIDES:
+        'A line cannot be both a debit and a credit.',
+      ACCOUNTING_JE_UNBALANCED:
+        'Total debit and total credit of the entry must be equal.',
+      ACCOUNTING_JE_CHEQUE_REQUIRED:
+        'A bank entry needs the number and date of the bank document.',
+      ACCOUNTING_JE_CHEQUE_NO_REQUIRED:
+        'The bank document has a date, so it needs a number.',
+      ACCOUNTING_JE_CHEQUE_DATE_REQUIRED:
+        'The bank document has a number, so it needs a date.',
+      ACCOUNTING_JE_REFERENCE_UNAVAILABLE:
+        'This kind of referenced document is not in the system yet.',
+      ACCOUNTING_JE_REFERENCE_INVALID:
+        'The referenced document does not exist.',
+      ACCOUNTING_JE_REFERENCE_SELF:
+        'A line cannot refer to this same entry.',
+      ACCOUNTING_JE_REFERENCE_DIRECTION:
+        'An asset account can refer to a voucher only when credited, a liability account only when debited.',
+      ACCOUNTING_JE_REFERENCE_ACCOUNT_MISSING:
+        'The referenced entry does not have this account, or it is already matched against another voucher.',
+      ACCOUNTING_JE_REFERENCE_NO_UNMATCHED:
+        'The referenced entry has no unmatched line on the right side.',
+      ACCOUNTING_JE_REFERENCE_NOT_APPROVED:
+        'The referenced document is not approved.',
+      ACCOUNTING_JE_REFERENCE_PARTY_ACCOUNT:
+        'The party or account does not match the referenced document.',
+      ACCOUNTING_JE_REFERENCE_OUTSTANDING:
+        'The amount is more than the outstanding amount of the referenced document.',
+      ACCOUNTING_JE_REFERENCE_BLOCKED:
+        'The referenced invoice is on hold.',
+      ACCOUNTING_JE_ORDER_DIRECTION:
+        'A sales order can be referred to on the credit side only, a purchase order on the debit side only.',
+      ACCOUNTING_JE_ORDER_STATE:
+        'The referenced order is fully billed or closed.',
+      ACCOUNTING_JE_ORDER_ADVANCE_TOTAL:
+        'The advances exceed the order total.',
+      ACCOUNTING_JE_REVERSAL_SOURCE_NOT_APPROVED:
+        'Only an approved entry can be reversed.',
+      ACCOUNTING_JE_REVERSAL_OF_REVERSAL:
+        'This entry is already a reversal; cancel it instead of reversing it.',
+      ACCOUNTING_JE_REVERSAL_EXISTS:
+        'This entry already has a reversal.',
+      ACCOUNTING_JE_REVERSAL_SOURCE_NOT_FOUND:
+        'The entry to reverse was not found.',
       ACCOUNTING_CHART_HAS_ENTRIES:
         'The company has transactions, so the chart cannot be replaced.',
       ACCOUNTING_CHART_FILE:
@@ -2406,6 +2464,100 @@ const enUS = {
       account: 'account',
       costCenter: 'cost center',
       paymentTermsTemplate: 'payment terms template',
+    },
+    journalEntry: {
+      title: 'Journal entry',
+      lines: { accounts: 'Entries' },
+      followUps: { postPending: 'Post a large entry' },
+      fields: {
+        title: 'Title',
+        voucherType: 'Entry type',
+        postingDate: 'Posting date',
+        chequeNo: 'Bank document number',
+        chequeDate: 'Bank document date',
+        userRemark: 'User remark',
+        totalDebit: 'Total debit',
+        totalCredit: 'Total credit',
+        difference: 'Difference (debit − credit)',
+        multiCurrency: 'Multi-currency',
+        totalAmountCurrency: 'Total amount currency',
+        totalAmount: 'Total amount',
+        totalAmountInWords: 'Total amount in words',
+        remark: 'Remark',
+        customRemark: 'Custom remark',
+        billNo: 'Bill number',
+        billDate: 'Bill date',
+        dueDate: 'Due date',
+        writeOffBasedOn: 'Write off based on',
+        writeOffAmount: 'Write-off amount',
+        payToRecdFrom: 'Pay to / Received from',
+        modeOfPayment: 'Mode of payment',
+        isOpening: 'Is opening entry',
+        reversalOf: 'Reversal of',
+        isSystemGenerated: 'System generated',
+        account: 'Account',
+        accountType: 'Account type',
+        costCenter: 'Cost centre',
+        partyType: 'Party type',
+        party: 'Party',
+        accountCurrency: 'Account currency',
+        exchangeRate: 'Exchange rate',
+        debitInAccountCurrency: 'Debit',
+        debit: 'Debit in company currency',
+        creditInAccountCurrency: 'Credit',
+        credit: 'Credit in company currency',
+        referenceType: 'Reference type',
+        referenceName: 'Reference',
+        referenceDueDate: 'Reference due date',
+        isAdvance: 'Is advance',
+        againstAccount: 'Against account',
+        bankAccount: 'Bank account',
+        referenceDetailNo: 'Reference line no.',
+        advanceVoucherType: 'Advance order type',
+        advanceVoucherNo: 'Advance order',
+      },
+      options: {
+        voucherType: {
+          journalEntry: 'Journal entry',
+          interCompanyJournalEntry: 'Inter-company journal entry',
+          bankEntry: 'Bank entry',
+          cashEntry: 'Cash entry',
+          creditCardEntry: 'Credit card entry',
+          debitNote: 'Debit note',
+          creditNote: 'Credit note',
+          contraEntry: 'Contra entry',
+          exciseEntry: 'Excise entry',
+          writeOffEntry: 'Write-off entry',
+          openingEntry: 'Opening entry',
+          depreciationEntry: 'Depreciation entry',
+          assetDisposal: 'Asset disposal',
+          periodicAccountingEntry: 'Periodic accounting entry',
+          exchangeRateRevaluation: 'Exchange rate revaluation',
+          exchangeGainOrLoss: 'Exchange gain or loss',
+          deferredRevenue: 'Deferred revenue',
+          deferredExpense: 'Deferred expense',
+        },
+        writeOffBasedOn: {
+          receivable: 'Receivable',
+          payable: 'Payable',
+        },
+        partyType: {
+          customer: 'Customer',
+          supplier: 'Supplier',
+        },
+        referenceType: {
+          salesInvoice: 'Sales invoice',
+          purchaseInvoice: 'Purchase invoice',
+          journalEntry: 'Journal entry',
+          salesOrder: 'Sales order',
+          purchaseOrder: 'Purchase order',
+          paymentEntry: 'Payment entry',
+        },
+        isAdvance: {
+          no: 'No',
+          yes: 'Yes',
+        },
+      },
     },
     permissions: {
       section: 'Accounting',

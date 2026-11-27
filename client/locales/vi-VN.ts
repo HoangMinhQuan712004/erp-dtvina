@@ -1629,6 +1629,64 @@ const viVN: AppResource = {
         'Chứng từ chỉ tạo ra một bút toán; cần ít nhất hai.',
       ACCOUNTING_GL_UNBALANCED: 'Tổng Nợ và tổng Có không bằng nhau.',
       ACCOUNTING_GL_ZERO_AMOUNT: 'Mỗi bút toán phải có số tiền Nợ hoặc Có.',
+      ACCOUNTING_JE_NO_ACCOUNTS:
+        'Phiếu cần ít nhất một dòng bút toán.',
+      ACCOUNTING_JE_PARTY_TYPE_MISMATCH:
+        'Loại đối tượng không khớp loại tài khoản (khách hàng đi với phải thu, nhà cung cấp đi với phải trả).',
+      ACCOUNTING_JE_SUPPLIER_BLOCKED:
+        'Nhà cung cấp đang bị chặn thanh toán nên không lập được phiếu này.',
+      ACCOUNTING_JE_ADVANCE_ORDER:
+        'Khoản trả theo đơn bán hoặc đơn mua phải đánh dấu là trả trước.',
+      ACCOUNTING_JE_ADVANCE_CUSTOMER_DEBIT:
+        'Khoản trả trước của khách hàng phải ghi Có.',
+      ACCOUNTING_JE_ADVANCE_SUPPLIER_CREDIT:
+        'Khoản trả trước cho nhà cung cấp phải ghi Nợ.',
+      ACCOUNTING_JE_MULTI_CURRENCY:
+        'Tài khoản ngoại tệ chưa dùng được ở giai đoạn này.',
+      ACCOUNTING_JE_BOTH_SIDES:
+        'Một dòng không được vừa Nợ vừa Có.',
+      ACCOUNTING_JE_UNBALANCED:
+        'Tổng Nợ và tổng Có của phiếu phải bằng nhau.',
+      ACCOUNTING_JE_CHEQUE_REQUIRED:
+        'Phiếu ngân hàng bắt buộc có số và ngày chứng từ ngân hàng.',
+      ACCOUNTING_JE_CHEQUE_NO_REQUIRED:
+        'Đã nhập ngày chứng từ ngân hàng thì phải có số chứng từ.',
+      ACCOUNTING_JE_CHEQUE_DATE_REQUIRED:
+        'Đã nhập số chứng từ ngân hàng thì phải có ngày chứng từ.',
+      ACCOUNTING_JE_REFERENCE_UNAVAILABLE:
+        'Loại chứng từ tham chiếu này chưa có trong hệ thống.',
+      ACCOUNTING_JE_REFERENCE_INVALID:
+        'Chứng từ tham chiếu không tồn tại.',
+      ACCOUNTING_JE_REFERENCE_SELF:
+        'Dòng không được tham chiếu chính phiếu này.',
+      ACCOUNTING_JE_REFERENCE_DIRECTION:
+        'Tài khoản tài sản chỉ tham chiếu được khi ghi Có, tài khoản nợ phải trả chỉ khi ghi Nợ.',
+      ACCOUNTING_JE_REFERENCE_ACCOUNT_MISSING:
+        'Phiếu được tham chiếu không có tài khoản này, hoặc đã được cấn trừ vào chứng từ khác.',
+      ACCOUNTING_JE_REFERENCE_NO_UNMATCHED:
+        'Phiếu được tham chiếu không còn dòng chưa cấn trừ đúng chiều.',
+      ACCOUNTING_JE_REFERENCE_NOT_APPROVED:
+        'Chứng từ tham chiếu chưa được duyệt.',
+      ACCOUNTING_JE_REFERENCE_PARTY_ACCOUNT:
+        'Đối tượng hoặc tài khoản không khớp với chứng từ tham chiếu.',
+      ACCOUNTING_JE_REFERENCE_OUTSTANDING:
+        'Số tiền vượt quá số còn nợ của chứng từ tham chiếu.',
+      ACCOUNTING_JE_REFERENCE_BLOCKED:
+        'Hoá đơn tham chiếu đang bị giữ lại.',
+      ACCOUNTING_JE_ORDER_DIRECTION:
+        'Đơn bán chỉ tham chiếu được bên Có, đơn mua chỉ bên Nợ.',
+      ACCOUNTING_JE_ORDER_STATE:
+        'Đơn hàng được tham chiếu đã xuất hoá đơn đủ hoặc đã đóng.',
+      ACCOUNTING_JE_ORDER_ADVANCE_TOTAL:
+        'Tổng trả trước vượt tổng giá trị đơn hàng.',
+      ACCOUNTING_JE_REVERSAL_SOURCE_NOT_APPROVED:
+        'Chỉ đảo được phiếu đã duyệt.',
+      ACCOUNTING_JE_REVERSAL_OF_REVERSAL:
+        'Phiếu này đã là phiếu đảo; hãy huỷ nó thay vì đảo tiếp.',
+      ACCOUNTING_JE_REVERSAL_EXISTS:
+        'Phiếu này đã có một phiếu đảo.',
+      ACCOUNTING_JE_REVERSAL_SOURCE_NOT_FOUND:
+        'Không tìm thấy phiếu cần đảo.',
       ACCOUNTING_CHART_HAS_ENTRIES:
         'Công ty đã có giao dịch nên không thay được sơ đồ tài khoản.',
       ACCOUNTING_CHART_FILE:
@@ -2391,6 +2449,100 @@ const viVN: AppResource = {
       account: 'tài khoản',
       costCenter: 'trung tâm chi phí',
       paymentTermsTemplate: 'mẫu điều khoản thanh toán',
+    },
+    journalEntry: {
+      title: 'Phiếu kế toán',
+      lines: { accounts: 'Dòng bút toán' },
+      followUps: { postPending: 'Ghi sổ phiếu lớn' },
+      fields: {
+        title: 'Tiêu đề',
+        voucherType: 'Loại phiếu',
+        postingDate: 'Ngày hạch toán',
+        chequeNo: 'Số chứng từ ngân hàng',
+        chequeDate: 'Ngày chứng từ ngân hàng',
+        userRemark: 'Ghi chú của người dùng',
+        totalDebit: 'Tổng Nợ',
+        totalCredit: 'Tổng Có',
+        difference: 'Chênh lệch (Nợ − Có)',
+        multiCurrency: 'Đa tiền tệ',
+        totalAmountCurrency: 'Tiền tệ của tổng số tiền',
+        totalAmount: 'Tổng số tiền',
+        totalAmountInWords: 'Tổng số tiền bằng chữ',
+        remark: 'Diễn giải',
+        customRemark: 'Diễn giải tự nhập',
+        billNo: 'Số hoá đơn',
+        billDate: 'Ngày hoá đơn',
+        dueDate: 'Hạn thanh toán',
+        writeOffBasedOn: 'Xoá nợ theo',
+        writeOffAmount: 'Số tiền xoá nợ',
+        payToRecdFrom: 'Trả cho / Nhận từ',
+        modeOfPayment: 'Hình thức thanh toán',
+        isOpening: 'Là bút toán đầu kỳ',
+        reversalOf: 'Đảo của phiếu',
+        isSystemGenerated: 'Do máy sinh',
+        account: 'Tài khoản',
+        accountType: 'Loại tài khoản',
+        costCenter: 'Bộ phận',
+        partyType: 'Loại đối tượng',
+        party: 'Đối tượng',
+        accountCurrency: 'Tiền tệ tài khoản',
+        exchangeRate: 'Tỷ giá',
+        debitInAccountCurrency: 'Nợ',
+        debit: 'Nợ theo tiền công ty',
+        creditInAccountCurrency: 'Có',
+        credit: 'Có theo tiền công ty',
+        referenceType: 'Loại chứng từ tham chiếu',
+        referenceName: 'Chứng từ tham chiếu',
+        referenceDueDate: 'Hạn của chứng từ tham chiếu',
+        isAdvance: 'Là khoản trả trước',
+        againstAccount: 'Tài khoản đối ứng',
+        bankAccount: 'Tài khoản ngân hàng',
+        referenceDetailNo: 'Mã dòng tham chiếu',
+        advanceVoucherType: 'Loại đơn hàng nhận trả trước',
+        advanceVoucherNo: 'Đơn hàng nhận trả trước',
+      },
+      options: {
+        voucherType: {
+          journalEntry: 'Phiếu kế toán',
+          interCompanyJournalEntry: 'Phiếu kế toán liên công ty',
+          bankEntry: 'Phiếu ngân hàng',
+          cashEntry: 'Phiếu tiền mặt',
+          creditCardEntry: 'Phiếu thẻ tín dụng',
+          debitNote: 'Phiếu báo Nợ',
+          creditNote: 'Phiếu báo Có',
+          contraEntry: 'Phiếu chuyển quỹ',
+          exciseEntry: 'Phiếu thuế tiêu thụ đặc biệt',
+          writeOffEntry: 'Phiếu xoá nợ',
+          openingEntry: 'Phiếu đầu kỳ',
+          depreciationEntry: 'Phiếu khấu hao',
+          assetDisposal: 'Phiếu thanh lý tài sản',
+          periodicAccountingEntry: 'Phiếu kế toán định kỳ',
+          exchangeRateRevaluation: 'Đánh giá lại tỷ giá',
+          exchangeGainOrLoss: 'Chênh lệch tỷ giá',
+          deferredRevenue: 'Phân bổ doanh thu',
+          deferredExpense: 'Phân bổ chi phí',
+        },
+        writeOffBasedOn: {
+          receivable: 'Phải thu',
+          payable: 'Phải trả',
+        },
+        partyType: {
+          customer: 'Khách hàng',
+          supplier: 'Nhà cung cấp',
+        },
+        referenceType: {
+          salesInvoice: 'Hoá đơn bán',
+          purchaseInvoice: 'Hoá đơn mua',
+          journalEntry: 'Phiếu kế toán',
+          salesOrder: 'Đơn bán',
+          purchaseOrder: 'Đơn mua',
+          paymentEntry: 'Chứng từ thanh toán',
+        },
+        isAdvance: {
+          no: 'Không',
+          yes: 'Có',
+        },
+      },
     },
     permissions: {
       section: 'Kế toán',

@@ -332,6 +332,9 @@ export class PostingService implements PostingGate {
     const type = this.deps.registry.get(request.type);
     if (!type?.accounting)
       throw new Error(`The document type ${request.type} posts nothing.`);
+    // Two processes may run the job of one voucher (a retry, a second worker): the voucher's registry row is locked, so the
+    // second reads "posted" after the first commits and writes nothing.
+    await lockEntries(tx, [docKey(type.key, request.id)]);
     const record = await this.readRecord(tx, type, request.id);
     if (
       text(record.postingStatus) !== 'pending' ||

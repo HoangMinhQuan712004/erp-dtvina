@@ -26,6 +26,7 @@ import {
   COMPANY_TAX_ID,
   CUSTOMERS,
   ITEMS,
+  JOURNAL_ENTRIES,
   SUPPLIERS,
 } from '../../cli/commands/dev/lib/accounting-sample-data.js';
 import {
@@ -166,6 +167,15 @@ class Inspect extends AppCommand {
         priceListLines: (await all('priceListLines')).length,
         companyTaxId: (await all('companies'))[0]?.taxId,
         templateRows: (await all('paymentTermsTemplateDetails')).length,
+        journals: (await all('journalEntries')).map((j) => ({
+          remark: j.userRemark,
+          status: j.status,
+          postingStatus: j.postingStatus,
+          isOpening: j.isOpening === true || j.isOpening === 1,
+        })),
+        journalLedgerRows: (await all('glEntries')).filter(
+          (g) => g.voucherType === 'journalEntry',
+        ).length,
       };
     });
   }
@@ -392,6 +402,7 @@ describe('app dev seed-accounting', () => {
       expect(report.supplierGroup!.created).toBe(7);
       expect(report.territory!.created).toBe(15);
       expect(report.itemGroup!.created).toBe(19);
+      expect(report.journalEntry!.created).toBe(JOURNAL_ENTRIES.length);
 
       // What the rules did: nested-set columns, leaf links, one-row tables, valid numbers.
       const inspected = (await other(Inspect)).json() as unknown as {
@@ -442,6 +453,20 @@ describe('app dev seed-accounting', () => {
       expect(seen.itemTaxRows).toBe(ITEMS.filter((i) => i.tax).length);
       expect(seen.priceListLines).toBeGreaterThan(ITEMS.length * 2);
       expect(seen.companyTaxId).toBe(COMPANY_TAX_ID);
+      // The journal entries are approved and posted: two opening entries and one expense, one ledger line for each entry line.
+      expect(seen.journals).toHaveLength(JOURNAL_ENTRIES.length);
+      for (const journal of seen.journals) {
+        expect(journal.status).toBe('approved');
+        expect(journal.postingStatus).toBe('posted');
+      }
+      expect(
+        seen.journals.filter((journal: Row) => journal.isOpening),
+      ).toHaveLength(
+        JOURNAL_ENTRIES.filter((e) => e.voucherType === 'openingEntry').length,
+      );
+      expect(seen.journalLedgerRows).toBe(
+        JOURNAL_ENTRIES.reduce((sum, e) => sum + e.lines.length, 0),
+      );
 
       // The second run finds everything by name and writes nothing.
       const second = await run('--confirm-dev');

@@ -6,6 +6,7 @@ import { accountingHintRoutes } from './accounting-hints.js';
 import { approvalRoutes } from './approval.js';
 import { assignmentRoutes } from './assignment.js';
 import { auditRoutes } from './audit.js';
+import { journalEntryRoutes } from './journal-entry.js';
 import { ledgerRoutes } from './ledger.js';
 import { clientErrorRoutes } from './client-errors.js';
 import { codeRoutes } from './codes.js';
@@ -49,6 +50,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   accountingRoutes,
   accountingHintRoutes,
   ledgerRoutes,
+  journalEntryRoutes,
 ];
 
 export default routes;

@@ -1,0 +1,875 @@
+import type { DatabaseConnection } from '@nocobase/db';
+
+import { AccountingError, type AccountingErrorReason } from './errors.js';
+import { JOURNAL_LINES } from './journal-types.js';
+import type {
+  JournalReferences,
+  ReferencedInvoice,
+  ReferencedOrder,
+} from './journal-references.js';
+import { moneyInWords } from './money-words.js';
+import { numberOf, precisionOf, roundTo } from './posting-math.js';
+import { dateText, flag, text } from './records.js';
+
+/**
+ * The checks and derived fields of a journal entry (journal_entry.py `validate`, :142, and `journal_entry/services/
+ * reference_validator.py`), written once and run twice: when the entry is saved (so the person sees the refusal at the form) and
+ * again when it is posted (`build` of the type: a reference may have been paid since, a party blocked, an account changed). The
+ * second run is the one that counts; the first only spares a round trip.
+ *
+ * Every refusal is an `AccountingError` with a reason of its own (`ACCOUNTING_JE_*`), which the client translates.
+ */
+
+type Row = Record<string, unknown>;
+
+export interface JournalContext {
+  readonly tx: DatabaseConnection;
+  readonly currency: string;
+  readonly references: JournalReferences;
+  /** `YYYY-MM-DD` of today, for a hold that ends on a date. */
+  readonly today: string;
+  /** The saved entry's id; absent while it is being created. */
+  readonly id: string | null;
+}
+
+export interface JournalHeader {
+  readonly voucherType: string;
+  readonly postingDate: string | null;
+  readonly chequeNo: string | null;
+  readonly chequeDate: string | null;
+  readonly isOpening: boolean;
+  readonly multiCurrency: boolean;
+  readonly customRemark: boolean;
+  readonly remark: string | null;
+  readonly billNo: string | null;
+  readonly billDate: string | null;
+  readonly payToRecdFrom: string | null;
+}
+
+export type JournalMode = 'save' | 'post';
+
+/** What the check derives for the header (written back as values) and the cautions that refuse nothing. */
+export interface JournalOutcome {
+  readonly values: Record<string, unknown>;
+  readonly warnings: readonly JournalWarning[];
+}
+
+/** `msgprint(alert=True)` and `msgprint` of ERPNext: said, not refused. */
+export interface JournalWarning {
+  readonly reason: 'ADVANCE_NOT_MARKED' | 'ADVANCE_ACCOUNT';
+  /** The 1-based line it is about. */
+  readonly line?: number;
+  readonly account?: string;
+  readonly accounts?: readonly string[];
+}
+
+/** The header columns of a stored or incoming record, read as the rules need them. */
+export function journalHeaderOf(record: Row): JournalHeader {
+  return {
+    voucherType: text(record.voucherType) ?? 'journalEntry',
+    postingDate: dateText(record.postingDate),
+    chequeNo: text(record.chequeNo),
+    chequeDate: dateText(record.chequeDate),
+    isOpening: flag(record.isOpening),
+    multiCurrency: flag(record.multiCurrency),
+    customRemark: flag(record.customRemark),
+    remark: text(record.remark),
+    billNo: text(record.billNo),
+    billDate: dateText(record.billDate),
+    payToRecdFrom: text(record.payToRecdFrom),
+  };
+}
+
+const RECEIVABLE = 'receivable';
+const PAYABLE = 'payable';
+/** The type an account type of a party belongs to: a customer owes on a receivable account, a supplier on a payable one. */
+const PARTY_ACCOUNT: Readonly<Record<string, string>> = {
+  customer: RECEIVABLE,
+  supplier: PAYABLE,
+};
+/** `reference_type`s the reference validator reads the party and account of (`REFERENCE_PARTY_ACCOUNT_FIELDS`). */
+const PARTY_REFERENCES = new Set([
+  'salesInvoice',
+  'purchaseInvoice',
+  'salesOrder',
+  'purchaseOrder',
+]);
+const ORDERS = new Set(['salesOrder', 'purchaseOrder']);
+const INVOICES = new Set(['salesInvoice', 'purchaseInvoice']);
+const REFERENCE_TYPES_OF_OPEN_ROWS = new Set([
+  '',
+  'salesOrder',
+  'purchaseOrder',
+]);
+
+const fail = (
+  reason: AccountingErrorReason,
+  message: string,
+  index: number | null,
+  field: string,
+  metadata?: Record<string, unknown>,
+): never => {
+  throw new AccountingError(
+    reason,
+    index === null ? message : `Row ${index + 1}: ${message}`,
+    index === null ? field : `lines.${JOURNAL_LINES}.${index}.${field}`,
+    index === null ? metadata : { line: index + 1, ...metadata },
+  );
+};
+
+const isExchangeGainLoss = (header: JournalHeader): boolean =>
+  header.voucherType === 'exchangeGainOrLoss' && header.multiCurrency;
+
+interface AccountFacts {
+  readonly id: string;
+  readonly number: string | null;
+  readonly name: string;
+  readonly accountType: string | null;
+  readonly rootType: string | null;
+  readonly accountCurrency: string | null;
+}
+
+async function readAccounts(
+  tx: DatabaseConnection,
+  ids: readonly string[],
+): Promise<Map<string, AccountFacts>> {
+  const found = new Map<string, AccountFacts>();
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (!unique.length) return found;
+  const rows = await tx.query
+    .selectFrom('accounts')
+    .select([
+      'id',
+      'accountNumber',
+      'name',
+      'accountType',
+      'rootType',
+      'accountCurrency',
+    ])
+    .where('id', 'in', unique)
+    .execute<Row>();
+  for (const row of rows)
+    found.set(String(row.id), {
+      id: String(row.id),
+      number: text(row.accountNumber),
+      name: text(row.name) ?? '',
+      accountType: text(row.accountType),
+      rootType: text(row.rootType),
+      accountCurrency: text(row.accountCurrency),
+    });
+  return found;
+}
+
+interface PartyFacts {
+  readonly name: string;
+  readonly onHold: boolean;
+  readonly holdType: string | null;
+  readonly releaseDate: string | null;
+}
+
+async function readParties(
+  tx: DatabaseConnection,
+  type: 'customer' | 'supplier',
+  ids: readonly string[],
+): Promise<Map<string, PartyFacts>> {
+  const found = new Map<string, PartyFacts>();
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (!unique.length) return found;
+  const rows =
+    type === 'supplier'
+      ? await tx.query
+          .selectFrom('suppliers')
+          .select(['id', 'name', 'onHold', 'holdType', 'releaseDate'])
+          .where('id', 'in', unique)
+          .execute<Row>()
+      : await tx.query
+          .selectFrom('customers')
+          .select(['id', 'name'])
+          .where('id', 'in', unique)
+          .execute<Row>();
+  for (const row of rows)
+    found.set(String(row.id), {
+      name: text(row.name) ?? '',
+      onHold: flag(row.onHold),
+      holdType: text(row.holdType),
+      releaseDate: dateText(row.releaseDate),
+    });
+  return found;
+}
+
+/** The label of an account in a sentence: "112 Tiền gửi". */
+const labelOf = (account: AccountFacts | undefined, id: string): string =>
+  account ? [account.number, account.name].filter(Boolean).join(' ') : id;
+
+/**
+ * `validate` of the journal entry. Rewrites the derived columns of `rows` in place (the lines are the ones being saved, or the
+ * stored ones read for a re-check) and answers the derived header values.
+ */
+export async function checkJournal(
+  context: JournalContext,
+  header: JournalHeader,
+  rows: Row[],
+  mode: JournalMode,
+): Promise<JournalOutcome> {
+  const { tx, currency } = context;
+  const precision = precisionOf(currency);
+  const exempt = isExchangeGainLoss(header);
+  // `validate_empty_accounts_table` (:1038).
+  if (!rows.length)
+    fail(
+      'ACCOUNTING_JE_NO_ACCOUNTS',
+      'Accounts table cannot be blank.',
+      null,
+      `lines.${JOURNAL_LINES}`,
+    );
+  const accounts = await readAccounts(
+    tx,
+    rows.map((row) => text(row.account) ?? ''),
+  );
+  const customers = await readParties(
+    tx,
+    'customer',
+    rows
+      .filter((row) => row.partyType === 'customer')
+      .map((row) => text(row.party) ?? ''),
+  );
+  const suppliers = await readParties(
+    tx,
+    'supplier',
+    rows
+      .filter((row) => row.partyType === 'supplier')
+      .map((row) => text(row.party) ?? ''),
+  );
+  const partyOf = (row: Row): PartyFacts | undefined =>
+    row.partyType === 'customer'
+      ? customers.get(text(row.party) ?? '')
+      : row.partyType === 'supplier'
+        ? suppliers.get(text(row.party) ?? '')
+        : undefined;
+
+  // `validate_party` (:502): a receivable or payable account needs a party of the matching kind.
+  rows.forEach((row, index) => {
+    const account = accounts.get(text(row.account) ?? '');
+    const kind = account?.accountType;
+    const partyType = text(row.partyType);
+    const party = text(row.party);
+    if (kind === RECEIVABLE || kind === PAYABLE) {
+      if (!partyType || !party)
+        fail(
+          'ACCOUNTING_GL_PARTY_REQUIRED',
+          `Party Type and Party is required for the receivable / payable account ${labelOf(account, String(row.account))}.`,
+          index,
+          'party',
+        );
+      else if (PARTY_ACCOUNT[partyType] !== kind)
+        fail(
+          'ACCOUNTING_JE_PARTY_TYPE_MISMATCH',
+          `Account ${labelOf(account, String(row.account))} and the party type ${partyType} have different account types.`,
+          index,
+          'partyType',
+        );
+    } else if (partyType || party) {
+      fail(
+        'ACCOUNTING_GL_PARTY_ACCOUNT_TYPE',
+        'Only a receivable or payable account takes a party.',
+        index,
+        'party',
+      );
+    }
+  });
+
+  // `ensure_supplier_is_not_blocked` (accounts_controller.py:164 to 195): paying out of cash or a bank to a supplier on hold.
+  const paysOut = rows.some((row) => {
+    const kind = accounts.get(text(row.account) ?? '')?.accountType;
+    return (
+      (kind === 'bank' || kind === 'cash') &&
+      numberOf(row.creditInAccountCurrency) -
+        numberOf(row.debitInAccountCurrency) >
+        0
+    );
+  });
+  if (paysOut)
+    rows.forEach((row, index) => {
+      if (
+        row.partyType !== 'supplier' ||
+        numberOf(row.debitInAccountCurrency) -
+          numberOf(row.creditInAccountCurrency) <=
+          0
+      )
+        return;
+      const supplier = suppliers.get(text(row.party) ?? '');
+      if (
+        supplier?.onHold &&
+        (supplier.holdType === 'all' || supplier.holdType === 'payments') &&
+        (!supplier.releaseDate || context.today < supplier.releaseDate)
+      )
+        fail(
+          'ACCOUNTING_JE_SUPPLIER_BLOCKED',
+          `${supplier.name} is blocked so this transaction cannot proceed.`,
+          index,
+          'party',
+        );
+    });
+
+  // `validate_entries_for_advance` (:559): the refusals; the reminder is `journalWarnings`.
+  rows.forEach((row, index) => {
+    const referenceType = text(row.referenceType);
+    const advance = text(row.isAdvance) ?? 'no';
+    const debit = numberOf(row.debitInAccountCurrency);
+    const credit = numberOf(row.creditInAccountCurrency);
+    if (
+      referenceType !== 'salesInvoice' &&
+      referenceType !== 'purchaseInvoice' &&
+      referenceType !== 'journalEntry'
+    ) {
+      const advanceSide =
+        (row.partyType === 'customer' && credit > 0) ||
+        (row.partyType === 'supplier' && debit > 0);
+      // ERPNext only says it (`msgprint`) while the line is marked No; the design asks for a refusal: a payment against an
+      // order is an advance, and `Là khoản trả trước` must say so.
+      if (advanceSide && ORDERS.has(referenceType ?? '') && advance !== 'yes')
+        fail(
+          'ACCOUNTING_JE_ADVANCE_ORDER',
+          'Payment against a sales or purchase order should always be marked as advance.',
+          index,
+          'isAdvance',
+        );
+      if (advance === 'yes') {
+        if (row.partyType === 'customer' && debit > 0)
+          fail(
+            'ACCOUNTING_JE_ADVANCE_CUSTOMER_DEBIT',
+            'An advance against a customer must be a credit.',
+            index,
+            'isAdvance',
+          );
+        else if (row.partyType === 'supplier' && credit > 0)
+          fail(
+            'ACCOUNTING_JE_ADVANCE_SUPPLIER_CREDIT',
+            'An advance against a supplier must be a debit.',
+            index,
+            'isAdvance',
+          );
+      }
+    }
+  });
+
+  // `validate_multi_currency` (:714), `set_exchange_rate` (:749), `set_amounts_in_company_currency` (:736).
+  rows.forEach((row, index) => {
+    const account = accounts.get(text(row.account) ?? '');
+    row.accountType = account?.accountType ?? null;
+    const accountCurrency = account?.accountCurrency || currency;
+    row.accountCurrency = accountCurrency;
+    if (accountCurrency !== currency)
+      fail(
+        'ACCOUNTING_JE_MULTI_CURRENCY',
+        `Account ${labelOf(account, String(row.account))} is in ${accountCurrency}; only ${currency} is booked until multi-currency arrives.`,
+        index,
+        'account',
+      );
+    row.exchangeRate = 1;
+    if (!exempt) {
+      const debitIn = roundTo(numberOf(row.debitInAccountCurrency), precision);
+      const creditIn = roundTo(
+        numberOf(row.creditInAccountCurrency),
+        precision,
+      );
+      row.debitInAccountCurrency = debitIn;
+      row.creditInAccountCurrency = creditIn;
+      row.debit = roundTo(debitIn * 1, precision);
+      row.credit = roundTo(creditIn * 1, precision);
+    }
+  });
+
+  // `validate_debit_credit_amount` (:684) and `set_total_debit_credit` (:699).
+  if (!exempt)
+    rows.forEach((row, index) => {
+      if (!numberOf(row.debit) && !numberOf(row.credit))
+        fail(
+          'ACCOUNTING_GL_ZERO_AMOUNT',
+          'Both Debit and Credit values cannot be zero.',
+          index,
+          'debitInAccountCurrency',
+        );
+    });
+  let totalDebit = 0;
+  let totalCredit = 0;
+  rows.forEach((row, index) => {
+    if (numberOf(row.debit) && numberOf(row.credit))
+      fail(
+        'ACCOUNTING_JE_BOTH_SIDES',
+        'You cannot credit and debit the same account at the same time.',
+        index,
+        'creditInAccountCurrency',
+      );
+    totalDebit = roundTo(totalDebit + numberOf(row.debit), precision);
+    totalCredit = roundTo(totalCredit + numberOf(row.credit), precision);
+  });
+  const difference = roundTo(totalDebit - totalCredit, precision);
+
+  await checkReferences(context, header, rows, accounts, exempt);
+
+  // `set_against_account` (:661), only while the entry is a draft, which is every save.
+  const nameOf = (row: Row): string => {
+    const party = partyOf(row);
+    if (party?.name) return party.name;
+    const account = accounts.get(text(row.account) ?? '');
+    return account ? account.name : (text(row.account) ?? '');
+  };
+  const debited: string[] = [];
+  const credited: string[] = [];
+  for (const row of rows) {
+    if (numberOf(row.debit) > 0) debited.push(nameOf(row));
+    if (numberOf(row.credit) > 0) credited.push(nameOf(row));
+  }
+  for (const row of rows) {
+    if (numberOf(row.debit) > 0)
+      row.againstAccount = [...new Set(credited)].join(', ');
+    if (numberOf(row.credit) > 0)
+      row.againstAccount = [...new Set(debited)].join(', ');
+  }
+
+  const remark = await remarkOf(context, header, rows);
+  const printed = printFields(rows, accounts, customers, suppliers, currency);
+
+  const values: Record<string, unknown> = {
+    isOpening: header.voucherType === 'openingEntry' ? true : header.isOpening,
+    totalDebit,
+    totalCredit,
+    difference,
+    totalAmountCurrency: printed.payTo ? currency : null,
+    totalAmount: printed.amount,
+    totalAmountInWords: printed.payTo
+      ? moneyInWords(printed.amount, currency)
+      : null,
+    payToRecdFrom: printed.payTo ?? header.payToRecdFrom,
+    title:
+      printed.payTo ??
+      header.payToRecdFrom ??
+      labelOf(
+        accounts.get(text(rows[0]?.account) ?? ''),
+        text(rows[0]?.account) ?? '',
+      ),
+    // `create_remarks`: not rewritten when the person writes their own.
+    ...(header.customRemark ? {} : { remark }),
+  };
+  if (!header.customRemark && !remark) values.remark = null;
+
+  if (mode === 'post') {
+    // `before_submit` (:236, :690) and `validate_cheque_info` (:548).
+    if (!exempt && difference !== 0)
+      throw new AccountingError(
+        'ACCOUNTING_JE_UNBALANCED',
+        `Total Debit must be equal to Total Credit. The difference is ${difference}.`,
+        'difference',
+        { difference },
+      );
+    assertChequeInfo(header);
+  } else if (header.chequeNo && !header.chequeDate && !header.customRemark) {
+    // `_get_cheque_remark` (:818): the remark cannot be made without the date.
+    throw new AccountingError(
+      'ACCOUNTING_JE_CHEQUE_DATE_REQUIRED',
+      'Please enter the date of the bank document.',
+      'chequeDate',
+    );
+  }
+  return { values, warnings: journalWarnings(rows, []) };
+}
+
+/** `validate_cheque_info` (:548): a bank entry needs the number and the date; a date needs its number. */
+export function assertChequeInfo(header: {
+  readonly voucherType: string;
+  readonly chequeNo: string | null;
+  readonly chequeDate: string | null;
+}): void {
+  if (
+    header.voucherType === 'bankEntry' &&
+    (!header.chequeNo || !header.chequeDate)
+  )
+    throw new AccountingError(
+      'ACCOUNTING_JE_CHEQUE_REQUIRED',
+      'The number and date of the bank document are required for a bank entry.',
+      header.chequeNo ? 'chequeDate' : 'chequeNo',
+    );
+  if (header.chequeDate && !header.chequeNo)
+    throw new AccountingError(
+      'ACCOUNTING_JE_CHEQUE_NO_REQUIRED',
+      'The number of the bank document is mandatory if you enter its date.',
+      'chequeNo',
+    );
+}
+
+/**
+ * The cautions of `validate_entries_for_advance` (:559) and `validate_advance_accounts` (:198): a customer credited or a supplier
+ * debited with no invoice or entry named and `Là khoản trả trước` left at No; and the use of the company's default advance
+ * accounts, whose entries cannot be reconciled. Nothing is refused: ERPNext only says them.
+ */
+export function journalWarnings(
+  rows: readonly Row[],
+  advanceAccounts: readonly string[],
+): JournalWarning[] {
+  const warnings: JournalWarning[] = [];
+  rows.forEach((row, index) => {
+    const referenceType = text(row.referenceType);
+    if (
+      referenceType === 'salesInvoice' ||
+      referenceType === 'purchaseInvoice' ||
+      referenceType === 'journalEntry'
+    )
+      return;
+    const advanceSide =
+      (row.partyType === 'customer' && numberOf(row.credit) > 0) ||
+      (row.partyType === 'supplier' && numberOf(row.debit) > 0);
+    if (advanceSide && (text(row.isAdvance) ?? 'no') === 'no')
+      warnings.push({
+        reason: 'ADVANCE_NOT_MARKED',
+        line: index + 1,
+        account: text(row.account) ?? '',
+      });
+  });
+  const used = [
+    ...new Set(
+      rows
+        .map((row) => text(row.account) ?? '')
+        .filter((account) => advanceAccounts.includes(account)),
+    ),
+  ];
+  if (used.length) warnings.push({ reason: 'ADVANCE_ACCOUNT', accounts: used });
+  return warnings;
+}
+
+/** `JournalEntryReferenceValidator.validate` and `validate_against_jv` (:590 to 660). */
+async function checkReferences(
+  context: JournalContext,
+  header: JournalHeader,
+  rows: Row[],
+  accounts: ReadonlyMap<string, AccountFacts>,
+  exempt: boolean,
+): Promise<void> {
+  const { tx } = context;
+  const totals = new Map<string, number>();
+  const kinds = new Map<string, string>();
+  const accountOfReference = new Map<string, string>();
+  for (const [index, row] of rows.entries()) {
+    // `_normalize_reference_fields`.
+    if (!text(row.referenceType)) row.referenceName = null;
+    if (!text(row.referenceName)) row.referenceType = null;
+    const type = text(row.referenceType);
+    const name = text(row.referenceName);
+    if (!type || !name) continue;
+    if (type === 'journalEntry') {
+      await checkAgainstEntry(context, header, row, index, accounts);
+      continue;
+    }
+    if (!PARTY_REFERENCES.has(type)) continue;
+    if (
+      (type === 'salesOrder' && numberOf(row.debit) > 0) ||
+      (type === 'purchaseOrder' && numberOf(row.credit) > 0)
+    )
+      fail(
+        'ACCOUNTING_JE_ORDER_DIRECTION',
+        type === 'salesOrder'
+          ? 'A debit entry cannot be linked with a sales order.'
+          : 'A credit entry cannot be linked with a purchase order.',
+        index,
+        'referenceType',
+      );
+    if (
+      header.voucherType !== 'deferredRevenue' &&
+      header.voucherType !== 'deferredExpense'
+    )
+      totals.set(
+        name,
+        (totals.get(name) ?? 0) +
+          numberOf(
+            type === 'salesOrder' || type === 'salesInvoice'
+              ? row.creditInAccountCurrency
+              : row.debitInAccountCurrency,
+          ),
+      );
+    kinds.set(name, type);
+    accountOfReference.set(name, text(row.account) ?? '');
+    const resolver = context.references.get(type);
+    if (!resolver)
+      fail(
+        'ACCOUNTING_JE_REFERENCE_UNAVAILABLE',
+        `${type} cannot be referred to yet: its documents are not registered.`,
+        index,
+        'referenceType',
+      );
+    const voucher = await resolver!.read(tx, name);
+    if (!voucher)
+      fail(
+        'ACCOUNTING_JE_REFERENCE_INVALID',
+        `Invalid reference ${name}.`,
+        index,
+        'referenceName',
+      );
+    const known = voucher!;
+    if (known.kind === 'invoice' && INVOICES.has(type)) {
+      if (
+        !exempt &&
+        ((known.party ?? '') !== (text(row.party) ?? '') ||
+          known.partyAccount !== text(row.account))
+      )
+        fail(
+          'ACCOUNTING_JE_REFERENCE_PARTY_ACCOUNT',
+          `Party / Account does not match with the ${type} ${known.number ?? name}.`,
+          index,
+          'party',
+        );
+    } else if (known.kind === 'order' && ORDERS.has(type)) {
+      if ((known.party ?? '') !== (text(row.party) ?? ''))
+        fail(
+          'ACCOUNTING_JE_REFERENCE_PARTY_ACCOUNT',
+          `The party ${text(row.party) ?? ''} does not match the ${type} ${known.number ?? name}.`,
+          index,
+          'party',
+        );
+    } else {
+      fail(
+        'ACCOUNTING_JE_REFERENCE_INVALID',
+        `Invalid reference ${name}.`,
+        index,
+        'referenceName',
+      );
+    }
+  }
+  // `_validate_orders` and `_validate_invoices`: the totals of the references, read once for each.
+  for (const [name, total] of totals) {
+    const type = kinds.get(name)!;
+    const voucher = (await context.references.get(type)!.read(tx, name))!;
+    if (voucher.kind === 'order')
+      checkOrder(context, voucher, type, name, total);
+    else if (
+      header.voucherType !== 'debitNote' &&
+      header.voucherType !== 'creditNote'
+    )
+      checkInvoice(context, voucher, type, name, total);
+  }
+}
+
+function checkOrder(
+  context: JournalContext,
+  order: ReferencedOrder,
+  type: string,
+  name: string,
+  total: number,
+): void {
+  const label = order.number ?? name;
+  if (!order.approved)
+    fail(
+      'ACCOUNTING_JE_REFERENCE_NOT_APPROVED',
+      `${type} ${label} is not approved.`,
+      null,
+      'referenceName',
+    );
+  if (order.fullyBilled)
+    fail(
+      'ACCOUNTING_JE_ORDER_STATE',
+      `${type} ${label} is fully billed.`,
+      null,
+      'referenceName',
+    );
+  if (order.closed)
+    fail(
+      'ACCOUNTING_JE_ORDER_STATE',
+      `${type} ${label} is closed.`,
+      null,
+      'referenceName',
+    );
+  if (order.total < order.advancePaid + total)
+    fail(
+      'ACCOUNTING_JE_ORDER_ADVANCE_TOTAL',
+      `The advance paid against ${type} ${label} cannot be greater than its grand total ${order.total}.`,
+      null,
+      'referenceName',
+    );
+  void context;
+}
+
+function checkInvoice(
+  context: JournalContext,
+  invoice: ReferencedInvoice,
+  type: string,
+  name: string,
+  total: number,
+): void {
+  const label = invoice.number ?? name;
+  if (!invoice.approved)
+    fail(
+      'ACCOUNTING_JE_REFERENCE_NOT_APPROVED',
+      `${type} ${label} is not approved.`,
+      null,
+      'referenceName',
+    );
+  const precision = precisionOf(context.currency);
+  if (
+    total &&
+    roundTo(invoice.outstanding, precision) < roundTo(total, precision)
+  )
+    fail(
+      'ACCOUNTING_JE_REFERENCE_OUTSTANDING',
+      `Payment against ${type} ${label} cannot be greater than its outstanding amount ${invoice.outstanding}.`,
+      null,
+      'referenceName',
+    );
+  if (
+    type === 'purchaseInvoice' &&
+    invoice.blockedUntil &&
+    context.today < invoice.blockedUntil
+  )
+    fail(
+      'ACCOUNTING_JE_REFERENCE_BLOCKED',
+      `${type} ${label} is blocked and on hold until ${invoice.blockedUntil}.`,
+      null,
+      'referenceName',
+    );
+}
+
+/** `_validate_jv_reference` (:604 to 660): a line that pays off a line of another journal entry. */
+async function checkAgainstEntry(
+  context: JournalContext,
+  header: JournalHeader,
+  row: Row,
+  index: number,
+  accounts: ReadonlyMap<string, AccountFacts>,
+): Promise<void> {
+  const system = false;
+  const name = String(row.referenceName);
+  // The direction: an asset account only when credited, a liability only when debited.
+  const rootType = accounts.get(text(row.account) ?? '')?.rootType;
+  if (!system && rootType === 'asset' && numberOf(row.debit) > 0)
+    fail(
+      'ACCOUNTING_JE_REFERENCE_DIRECTION',
+      'For this account you can select a reference document only if it gets credited.',
+      index,
+      'referenceType',
+    );
+  if (!system && rootType === 'liability' && numberOf(row.credit) > 0)
+    fail(
+      'ACCOUNTING_JE_REFERENCE_DIRECTION',
+      'For this account you can select a reference document only if it gets debited.',
+      index,
+      'referenceType',
+    );
+  if (context.id && name === context.id)
+    fail(
+      'ACCOUNTING_JE_REFERENCE_SELF',
+      "You cannot enter the current voucher in 'Against Journal Entry'.",
+      index,
+      'referenceName',
+    );
+  // The approved lines of that entry on the same account that are not themselves linked to an invoice or an entry.
+  const against = await context.tx.query
+    .selectFrom('journalEntryAccounts')
+    .innerJoin(
+      'journalEntries',
+      'journalEntries.id',
+      'journalEntryAccounts.documentId',
+    )
+    .select([
+      'journalEntryAccounts.debit',
+      'journalEntryAccounts.credit',
+      'journalEntryAccounts.referenceType',
+    ])
+    .where('journalEntries.id', '=', name)
+    .where('journalEntries.status', '=', 'approved')
+    .where('journalEntryAccounts.account', '=', text(row.account) ?? '')
+    .execute<Row>();
+  const open = against.filter((entry) =>
+    REFERENCE_TYPES_OF_OPEN_ROWS.has(text(entry.referenceType) ?? ''),
+  );
+  if (!open.length) {
+    if (header.voucherType !== 'exchangeGainOrLoss')
+      fail(
+        'ACCOUNTING_JE_REFERENCE_ACCOUNT_MISSING',
+        'The referenced journal entry does not have this account, or it is already matched against another voucher.',
+        index,
+        'referenceName',
+      );
+    return;
+  }
+  const side = numberOf(row.credit) > 0 ? 'debit' : 'credit';
+  if (!open.some((entry) => numberOf(entry[side]) > 0))
+    fail(
+      'ACCOUNTING_JE_REFERENCE_NO_UNMATCHED',
+      `The referenced journal entry does not have any unmatched ${side} entry.`,
+      index,
+      'referenceName',
+    );
+}
+
+/** `create_remarks` (:787): the bank document, then a sentence for each line that names an invoice or order. */
+async function remarkOf(
+  context: JournalContext,
+  header: JournalHeader,
+  rows: readonly Row[],
+): Promise<string | null> {
+  const lines: string[] = [];
+  if (header.chequeNo && header.chequeDate)
+    lines.push(
+      `Chứng từ ngân hàng số ${header.chequeNo} ngày ${header.chequeDate}`,
+    );
+  for (const row of rows) {
+    const type = text(row.referenceType);
+    const name = text(row.referenceName);
+    if (!type || !name || !PARTY_REFERENCES.has(type)) continue;
+    const credit = numberOf(row.credit);
+    const debit = numberOf(row.debit);
+    const voucher = await context.references.get(type)?.read(context.tx, name);
+    const label = voucher?.number ?? name;
+    if (type === 'salesInvoice' && credit)
+      lines.push(`${credit} theo hoá đơn bán ${label}`);
+    else if (type === 'salesOrder' && credit)
+      lines.push(`${credit} theo đơn bán ${label}`);
+    else if (type === 'purchaseOrder' && debit)
+      lines.push(`${debit} theo đơn mua ${label}`);
+    else if (type === 'purchaseInvoice' && debit) {
+      const bill = header.billNo;
+      if (
+        bill &&
+        !['na', 'not applicable', 'none'].includes(bill.toLowerCase().trim())
+      )
+        lines.push(
+          `${debit} theo hoá đơn nhà cung cấp ${bill}${header.billDate ? ` ngày ${header.billDate}` : ''}`,
+        );
+    }
+  }
+  return lines.length ? lines.join('\n') : null;
+}
+
+/**
+ * `set_print_format_fields` (:843): the customer or supplier of the entry and the amount on its bank or cash side (else on the
+ * party's side), which the list and the print show.
+ */
+function printFields(
+  rows: readonly Row[],
+  accounts: ReadonlyMap<string, AccountFacts>,
+  customers: ReadonlyMap<string, PartyFacts>,
+  suppliers: ReadonlyMap<string, PartyFacts>,
+  currency: string,
+): { amount: number; payTo: string | null } {
+  let bank = 0;
+  let partyAmount = 0;
+  let party: { type: string; id: string } | null = null;
+  for (const row of rows) {
+    const amount =
+      numberOf(row.debitInAccountCurrency) ||
+      numberOf(row.creditInAccountCurrency);
+    const type = text(row.partyType);
+    const id = text(row.party);
+    const kind = accounts.get(text(row.account) ?? '')?.accountType;
+    if ((type === 'customer' || type === 'supplier') && id) {
+      party ??= { type, id };
+      if (party.id === id) partyAmount += amount;
+    } else if (kind === 'bank' || kind === 'cash') {
+      bank += amount;
+    }
+  }
+  if (!party) return { amount: 0, payTo: null };
+  const named = (party.type === 'customer' ? customers : suppliers).get(
+    party.id,
+  );
+  void currency;
+  return { amount: bank || partyAmount, payTo: named?.name ?? party.id };
+}

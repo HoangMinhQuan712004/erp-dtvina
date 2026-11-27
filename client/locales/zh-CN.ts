@@ -1556,6 +1556,64 @@ const zhCN: AppResource = {
       ACCOUNTING_GL_SINGLE_ENTRY: '单据只生成一条分录，至少需要两条。',
       ACCOUNTING_GL_UNBALANCED: '借方合计与贷方合计不相等。',
       ACCOUNTING_GL_ZERO_AMOUNT: '每条分录都需要借方或贷方金额。',
+      ACCOUNTING_JE_NO_ACCOUNTS:
+        '记账凭证至少需要一行分录。',
+      ACCOUNTING_JE_PARTY_TYPE_MISMATCH:
+        '往来类型与科目类型不符（客户对应应收，供应商对应应付）。',
+      ACCOUNTING_JE_SUPPLIER_BLOCKED:
+        '该供应商已被禁止付款，无法制单。',
+      ACCOUNTING_JE_ADVANCE_ORDER:
+        '针对销售或采购订单的付款必须标记为预付。',
+      ACCOUNTING_JE_ADVANCE_CUSTOMER_DEBIT:
+        '客户预付款必须记贷方。',
+      ACCOUNTING_JE_ADVANCE_SUPPLIER_CREDIT:
+        '预付供应商的款项必须记借方。',
+      ACCOUNTING_JE_MULTI_CURRENCY:
+        '此阶段暂不能使用外币科目。',
+      ACCOUNTING_JE_BOTH_SIDES:
+        '一行不能同时有借方和贷方。',
+      ACCOUNTING_JE_UNBALANCED:
+        '凭证的借方合计与贷方合计必须相等。',
+      ACCOUNTING_JE_CHEQUE_REQUIRED:
+        '银行凭证必须填写银行单据号和日期。',
+      ACCOUNTING_JE_CHEQUE_NO_REQUIRED:
+        '填了银行单据日期就必须有单据号。',
+      ACCOUNTING_JE_CHEQUE_DATE_REQUIRED:
+        '填了银行单据号就必须有单据日期。',
+      ACCOUNTING_JE_REFERENCE_UNAVAILABLE:
+        '系统中还没有这种引用单据。',
+      ACCOUNTING_JE_REFERENCE_INVALID:
+        '引用的单据不存在。',
+      ACCOUNTING_JE_REFERENCE_SELF:
+        '一行不能引用本凭证自身。',
+      ACCOUNTING_JE_REFERENCE_DIRECTION:
+        '资产类科目只有记贷方时才能引用单据，负债类科目只有记借方时才能引用。',
+      ACCOUNTING_JE_REFERENCE_ACCOUNT_MISSING:
+        '被引用的凭证没有此科目，或已核销到其他单据。',
+      ACCOUNTING_JE_REFERENCE_NO_UNMATCHED:
+        '被引用的凭证没有方向正确的未核销行。',
+      ACCOUNTING_JE_REFERENCE_NOT_APPROVED:
+        '引用的单据尚未审批。',
+      ACCOUNTING_JE_REFERENCE_PARTY_ACCOUNT:
+        '往来单位或科目与引用单据不一致。',
+      ACCOUNTING_JE_REFERENCE_OUTSTANDING:
+        '金额超过引用单据的未结金额。',
+      ACCOUNTING_JE_REFERENCE_BLOCKED:
+        '引用的发票已被暂扣。',
+      ACCOUNTING_JE_ORDER_DIRECTION:
+        '销售订单只能引用贷方，采购订单只能引用借方。',
+      ACCOUNTING_JE_ORDER_STATE:
+        '引用的订单已全部开票或已关闭。',
+      ACCOUNTING_JE_ORDER_ADVANCE_TOTAL:
+        '预付款合计超过订单总额。',
+      ACCOUNTING_JE_REVERSAL_SOURCE_NOT_APPROVED:
+        '只有已批准的凭证才能冲销。',
+      ACCOUNTING_JE_REVERSAL_OF_REVERSAL:
+        '此凭证本身已是冲销凭证，请直接取消而不是再冲销。',
+      ACCOUNTING_JE_REVERSAL_EXISTS:
+        '此凭证已有一张冲销凭证。',
+      ACCOUNTING_JE_REVERSAL_SOURCE_NOT_FOUND:
+        '找不到要冲销的凭证。',
       ACCOUNTING_CHART_HAS_ENTRIES: '公司已有交易，不能替换科目表。',
       ACCOUNTING_CHART_FILE:
         '文件不符合模板：请使用含8个标准列的 .csv 或 .xlsx。',
@@ -2261,6 +2319,100 @@ const zhCN: AppResource = {
       account: '科目',
       costCenter: '成本中心',
       paymentTermsTemplate: '付款条款模板',
+    },
+    journalEntry: {
+      title: '记账凭证',
+      lines: { accounts: '分录行' },
+      followUps: { postPending: '过账大额凭证' },
+      fields: {
+        title: '标题',
+        voucherType: '凭证类型',
+        postingDate: '记账日期',
+        chequeNo: '银行单据号',
+        chequeDate: '银行单据日期',
+        userRemark: '用户备注',
+        totalDebit: '借方合计',
+        totalCredit: '贷方合计',
+        difference: '差额（借 − 贷）',
+        multiCurrency: '多币种',
+        totalAmountCurrency: '合计金额币种',
+        totalAmount: '合计金额',
+        totalAmountInWords: '合计金额大写',
+        remark: '摘要',
+        customRemark: '手工摘要',
+        billNo: '发票号',
+        billDate: '发票日期',
+        dueDate: '到期日',
+        writeOffBasedOn: '核销依据',
+        writeOffAmount: '核销金额',
+        payToRecdFrom: '付给 / 收自',
+        modeOfPayment: '付款方式',
+        isOpening: '期初分录',
+        reversalOf: '冲销自',
+        isSystemGenerated: '系统生成',
+        account: '科目',
+        accountType: '科目类型',
+        costCenter: '成本中心',
+        partyType: '往来类型',
+        party: '往来单位',
+        accountCurrency: '科目币种',
+        exchangeRate: '汇率',
+        debitInAccountCurrency: '借方',
+        debit: '借方（本位币）',
+        creditInAccountCurrency: '贷方',
+        credit: '贷方（本位币）',
+        referenceType: '引用单据类型',
+        referenceName: '引用单据',
+        referenceDueDate: '引用单据到期日',
+        isAdvance: '预付款',
+        againstAccount: '对方科目',
+        bankAccount: '银行账户',
+        referenceDetailNo: '引用行号',
+        advanceVoucherType: '预付订单类型',
+        advanceVoucherNo: '预付订单',
+      },
+      options: {
+        voucherType: {
+          journalEntry: '记账凭证',
+          interCompanyJournalEntry: '关联公司记账凭证',
+          bankEntry: '银行凭证',
+          cashEntry: '现金凭证',
+          creditCardEntry: '信用卡凭证',
+          debitNote: '借项通知',
+          creditNote: '贷项通知',
+          contraEntry: '对转凭证',
+          exciseEntry: '消费税凭证',
+          writeOffEntry: '核销凭证',
+          openingEntry: '期初凭证',
+          depreciationEntry: '折旧凭证',
+          assetDisposal: '资产处置',
+          periodicAccountingEntry: '定期会计凭证',
+          exchangeRateRevaluation: '汇率重估',
+          exchangeGainOrLoss: '汇兑损益',
+          deferredRevenue: '递延收入',
+          deferredExpense: '递延费用',
+        },
+        writeOffBasedOn: {
+          receivable: '应收',
+          payable: '应付',
+        },
+        partyType: {
+          customer: '客户',
+          supplier: '供应商',
+        },
+        referenceType: {
+          salesInvoice: '销售发票',
+          purchaseInvoice: '采购发票',
+          journalEntry: '记账凭证',
+          salesOrder: '销售订单',
+          purchaseOrder: '采购订单',
+          paymentEntry: '付款凭证',
+        },
+        isAdvance: {
+          no: '否',
+          yes: '是',
+        },
+      },
     },
     permissions: {
       section: '会计',

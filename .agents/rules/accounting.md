@@ -81,6 +81,22 @@ lệnh) và `GET /api/accounting/ledger/preview/:type/:id` (cần xem loại và
 
 Gộp tài khoản chuyển luôn dòng sổ cái và sổ công nợ sang tài khoản đích (`mergeAccounts`).
 
+## Phiếu kế toán (B5)
+
+Loại `journalEntry` (`server/accounting/journal-entry.ts`, tạo bằng `createJournalEntryType(references)` vì `build` cần `JournalReferences` trong container; đăng ký sau `ACCOUNTING_TYPES` ở `server/providers/accounting.ts`). Bảng `journalEntries` + `journalEntryAccounts` (migration `202611281100_accounting_journal_entry`, tự đủ, có `down`; thêm cột thì thêm migration mới). Số `PKT-{YYYY}-{#####}` đếm lại mỗi năm theo `postingDate`. Quy trình: Gửi duyệt là duyệt luôn (`submit` rồi `approved`), luật `submit` chặn khi lệch Nợ/Có hoặc thiếu số/ngày chứng từ ngân hàng (lý do hiện trên nút), phần `accounting` ghi sổ qua `PostingService`. Không có menu, route, thẻ trang chủ: khung chứng từ chỉ sinh API `/api/documents/journalEntry/...`; thẻ danh mục chỉ do `CATALOG_CONFIGS`. Quyền theo khung chứng từ (không cấp cho ai); không đụng khởi tạo quyền nên không cần chạy `authorization-assignment-safety`.
+
+Ba chỗ kiểm, một bộ luật (`journal-rules.ts`, `checkJournal`, port `validate` của ERPNext): khi lưu (hook `lines`, tính các ô dẫn xuất `title`, tổng, `difference`, `remark`, `againstAccount`, `accountType`, tiền…); khi ghi sổ (`buildJournalLines` chạy lại ở chế độ `post`: bắt buộc cân và có số/ngày chứng từ ngân hàng); và luật `submit` ở trên. Lý do lỗi là `ACCOUNTING_JE_*` (và `ACCOUNTING_GL_PARTY_*` dùng chung với sổ cái): thêm lý do mới phải thêm vào `ACCOUNTING_ERRORS` (`errors.ts`) và `docs.errors.*` ở ba locale. Lỗi của luật `submit` hiện ra qua mã `RULE_REJECTED` với câu thông báo, không có `ACCOUNTING_JE_*` trong thân trả về.
+
+18 loại phiếu đều chọn được. Có hành vi riêng: `openingEntry` (ép `isOpening`, cấm tài khoản lãi lỗ, đi qua tài khoản tạm đầu kỳ loại Temporary, vd. 33882), `bankEntry` (bắt buộc `chequeNo` + `chequeDate`), `debitNote`/`creditNote` (bỏ kiểm số còn nợ của hoá đơn được tham chiếu), `writeOffEntry` (có `writeOffBasedOn`/`writeOffAmount`, nút điền dòng từ hoá đơn chờ B6), `exchangeGainOrLoss` (bỏ kiểm cân/0 khi nhiều tiền tệ; ngủ tới giai đoạn 3). Còn lại chỉ là nhãn: nội bộ liên công ty, tiền mặt, thẻ tín dụng, đối ứng, tiêu thụ đặc biệt, khấu hao, thanh lý TS, bút toán định kỳ, đánh giá lại tỷ giá, doanh thu/chi phí trả trước.
+
+Tham chiếu dòng (`referenceType`/`referenceName`): loại JE kiểm ngay (không phải chính nó, tài khoản có trong phiếu kia, đúng chiều Nợ/Có, còn dòng chưa khớp, phiếu đã duyệt, đối tượng đúng); `salesInvoice`/`purchaseInvoice`/`salesOrder`/`purchaseOrder`/`paymentEntry` đi qua `JournalReferences.register(type, resolver)` (`journal-references.ts`, token `journalReferencesToken`). **Đây là chỗ cắm của B6**: loại chưa đăng ký thì `ACCOUNTING_JE_REFERENCE_UNAVAILABLE`. Resolver trả `ReferencedInvoice` (đối tượng, tài khoản công nợ, còn nợ, đã duyệt) hoặc `ReferencedOrder`; `register` trả hàm gỡ. Dòng tham chiếu đơn hàng phải `isAdvance=yes` và được ghi như tạm ứng gắn chính phiếu (`againstVoucher` = phiếu, `advanceVoucherType/No` = đơn). Cảnh báo không chặn (tạm ứng chưa đánh dấu, dùng tài khoản tạm ứng mặc định) ở `GET /api/accounting/journalEntries/:id/warnings`.
+
+Đảo bút toán: `POST /api/accounting/journalEntries/:id/reverse` (cần `create` trên loại và xem được phiếu gốc, có Idempotency-Key) tạo phiếu nháp mới đảo Nợ/Có, `reversalOf` trỏ về gốc. Mỗi phiếu chỉ một phiếu đảo còn sống (đã huỷ thì đảo lại được), phiếu đảo không đảo tiếp, gốc phải đã duyệt; kiểm trong `beforeCreate` dưới khoá hàng sổ đăng ký của gốc. `reversalOf` và `isSystemGenerated` không phải của client (create ép, update bỏ).
+
+Phiếu hơn 100 dòng (`JOURNAL_INLINE_LINE_LIMIT`) để `postingStatus='pending'`; follow-up `postPending` (chạy sau commit, có thử lại) ghi sổ trong một giao dịch riêng. `PostingService.postPending` khoá hàng sổ đăng ký trước khi ghi nên hai tiến trình cùng ghi một phiếu chỉ ghi một lần.
+
+Độ lệch so với ERPNext: một công ty và một tiền tệ nên không có `company`, nhiều tiền tệ bị từ chối (`ACCOUNTING_JE_MULTI_CURRENCY`); in/PDF, nút điền dòng từ hoá đơn và tỷ giá chờ các bước sau; `totalAmountInWords` chỉ cho VND (`money-words.ts`).
+
 ## Sơ đồ tài khoản
 
 - Mẫu nằm ở `server/accounting/charts/<khoá>.json` (+ `<khoá>.defaults.json`), do **phiên khác** viết; mã đọc mọi `*.json`
@@ -162,6 +178,8 @@ tiến trình chạy cùng lúc chỉ tạo một năm. Ngày là chuỗi `YYYY-
 
 `pnpm nocobase app dev seed-accounting --confirm-dev` (thêm `--dry-run` để đếm trước, `--user <username>` để chọn người ghi; mặc định là tài khoản cũ nhất, không tạo tài khoản) nạp cây trung tâm chi phí, năm tài chính, ngân hàng, hình thức và điều khoản thanh toán, các cây nhóm khách, khu vực, nhóm nhà cung cấp, nhóm hàng, khoảng 40 khách, 20 nhà cung cấp, 44 mặt hàng và 3 bảng giá. Lệnh ghi qua `DocumentService` (đủ luật, số hiệu, `lft`/`rgt`, nhật ký), tìm theo tên nên chạy lại không tạo trùng, chỉ thêm cái còn thiếu, từ chối khi `NODE_ENV=production` hoặc thiếu `--confirm-dev`. Dữ liệu ở `cli/commands/dev/lib/accounting-sample-data.ts`, logic ở `accounting-sample.ts`; test `tests/cli/seed-accounting.test.ts`. Nó không đổi nút đang có (nên cây mẫu dùng khu vực "Bắc Bộ/Trung Bộ/Nam Bộ", không dùng "Miền Bắc/Nam" đã là lá), chỉ điền mã số thuế công ty khi trống, nạp sơ đồ TT99 khi sổ chưa có tài khoản nào, và thêm hai tài khoản ngân hàng 1121, 1122 vì sơ đồ chỉ có một tài khoản lá loại Ngân hàng (112) mà mỗi tài khoản ngân hàng của công ty cần tài khoản sổ cái riêng.
 
+Từ B5 lệnh còn tạo 3 phiếu kế toán mẫu, tìm theo `userRemark` (nên chạy lại không trùng) và duyệt luôn qua `DocumentService.transition`: hai phiếu số dư đầu kỳ (tiền mặt 111, Vietcombank 1121) đối ứng tài khoản tạm đầu kỳ 33882, và một phiếu chi tiền thuê kho. Phiếu đã có thì để nguyên dù đang ở trạng thái nào.
+
 ## Nhật ký (audit)
 
 Công ty, thiết lập và nạp sơ đồ ghi hành động `accounting.companyUpdate`, `accounting.settingsUpdate`, `accounting.chartLoad`
@@ -170,6 +188,8 @@ ghi `accounting.accountMerge` trên loại `account`. Thêm hành động thì t
 `client/pages/settings/audit/model.ts` và khoá `audit.actions.accounting.*` ở ba locale.
 
 ## Test
+
+B5: `tests/server/accounting-journal-entry.test.ts` (lập → duyệt → ghi sổ → huỷ, từng kiểm, phiếu ngân hàng và số dư đầu kỳ, JE→JE và sổ công nợ, chỗ cắm resolver, phiếu đảo, hơn 100 dòng ghi nền, 401/403/200), `tests/database/accounting-journal-entry-migration.test.ts`; chạy bộ này và bộ sổ cái trên PostgreSQL bằng lệnh ở cuối mục.
 
 B4: `tests/server/accounting-ledger.test.ts` (loại thử GJ/INV đăng ký trong test: ghi, huỷ, sổ bất biến, làm tròn, từng kiểm bước 9, gộp, số âm, guard theo thứ tự, sổ công nợ và số còn nợ, hai khoản trả cùng lúc, số câu lệnh không tăng theo số dòng, cổng qua API, ghi nền, số dư, 401/403/200 của hai API), `tests/database/accounting-ledger-migration.test.ts`.
 

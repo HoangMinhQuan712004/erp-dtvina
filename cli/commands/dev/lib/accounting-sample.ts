@@ -31,6 +31,7 @@ import {
   ITEM_GROUP_TREE,
   ITEM_TAX_TEMPLATE_NAMES,
   ITEMS,
+  JOURNAL_ENTRIES,
   MODES_OF_PAYMENT,
   PAYMENT_TERMS,
   PAYMENT_TERMS_TEMPLATES,
@@ -267,6 +268,26 @@ class Seeder {
     });
     map.set(key, record as Row);
     return String(record.id);
+  }
+
+  /**
+   * A journal entry found by its remark, or made and approved (which posts it) when missing. An entry that exists is left alone
+   * whatever its state, so a person's later cancel or edit stays.
+   */
+  async ensureJournal(
+    remark: string,
+    values: Row,
+    lines: readonly { values: Row }[],
+  ): Promise<void> {
+    const before = this.count('journalEntry').created;
+    const id = await this.ensure(
+      'journalEntry',
+      remark,
+      { ...values, userRemark: remark },
+      { lines: { accounts: lines }, by: 'userRemark' },
+    );
+    if (this.dryRun || this.count('journalEntry').created === before) return;
+    await this.documents.transition(this.caller, 'journalEntry', id, 'submit');
   }
 
   /** Makes a branch under a node that exists; a group has children, a leaf none. Returns the ids of the leaves by name. */
@@ -850,4 +871,27 @@ async function work(
       { lines },
     );
   }
+
+  // Journal entries: the opening balances of cash and bank through the temporary opening account, and one approved expense.
+  const centerOf = { selling: sellingCenter, buying: buyingCenter };
+  for (const entry of JOURNAL_ENTRIES)
+    await seeder.ensureJournal(
+      entry.remark,
+      {
+        voucherType: entry.voucherType,
+        postingDate: entry.postingDate,
+        ...(entry.chequeNo ? { chequeNo: entry.chequeNo } : {}),
+        ...(entry.chequeDate ? { chequeDate: entry.chequeDate } : {}),
+      },
+      entry.lines.map((line) => ({
+        values: {
+          account: ledgerId(line.account),
+          debitInAccountCurrency: line.debit ?? 0,
+          creditInAccountCurrency: line.credit ?? 0,
+          ...(line.cost && centerOf[line.cost]
+            ? { costCenter: centerOf[line.cost] }
+            : {}),
+        },
+      })),
+    );
 }

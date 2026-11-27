@@ -15,6 +15,14 @@ import {
   accountingLedgerToken,
 } from '../accounting/ledger.js';
 import { GL_LEDGER } from '../accounting/ledger-probe.js';
+import {
+  createJournalEntryRules,
+  createJournalEntryType,
+} from '../accounting/journal-entry.js';
+import {
+  JournalReferences,
+  journalReferencesToken,
+} from '../accounting/journal-references.js';
 import { PostingService, postingServiceToken } from '../accounting/posting.js';
 import { postingGateToken } from '../process/posting.js';
 import {
@@ -98,6 +106,8 @@ export default class AccountingProvider extends ServiceProvider<Application> {
             container.resolve(accountingServiceToken).holdsRole(userId, role),
         }),
     );
+    // Where B6 and later steps plug in the vouchers a journal entry line may refer to (journal_entry/services/reference_validator.py).
+    container.singleton(journalReferencesToken, () => new JournalReferences());
     container.singleton(postingGateToken, () =>
       container.resolve(postingServiceToken),
     );
@@ -110,6 +120,9 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       registry.declareSubsystemTone(ACCOUNTING_SUBSYSTEM, ACCOUNTING_TONE),
     );
     for (const type of ACCOUNTING_TYPES) this.releases.push(registry.add(type));
+    // The journal entry names catalogs registered above (accounts, cost centres, modes of payment, bank accounts).
+    const references = () => container.resolve(journalReferencesToken);
+    this.releases.push(registry.add(createJournalEntryType(references)));
     const documents = container.resolve(documentServiceToken);
     const ledger = container.resolve(accountingLedgerToken);
     // The rules of accounts and cost centres read the real general ledger from here on.
@@ -123,6 +136,13 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       documents.useRules('account', accountRules(deps)),
       documents.useRules('costCenter', costCenterRules(deps)),
       documents.useRules('fiscalYear', fiscalYearRules()),
+      documents.useRules(
+        'journalEntry',
+        createJournalEntryRules({
+          database: container.resolve(databaseManagerToken),
+          references,
+        }),
+      ),
       documents.useRules('bank', bankRules()),
       documents.useRules('modeOfPayment', modeOfPaymentRules()),
       documents.useRules('bankAccount', bankAccountRules()),

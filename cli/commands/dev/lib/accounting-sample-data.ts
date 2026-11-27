@@ -898,3 +898,54 @@ export const SAMPLE_COST_CENTERS = {
   selling: 'Phòng Kinh doanh miền Bắc',
   buying: 'Kho trung tâm Hà Nội',
 } as const;
+
+/**
+ * Phiếu kế toán mẫu (journal entry). Khoá nhận biết là `userRemark` (mỗi phiếu một câu ghi chú riêng), nên chạy lại không tạo
+ * trùng. Hai phiếu đầu là bút toán số dư đầu kỳ qua tài khoản tạm đầu kỳ (33882, loại Temporary); phiếu cuối là một khoản chi
+ * phí đã duyệt và ghi sổ. `debit`/`credit` là số VND nguyên; `account` là số hiệu tài khoản (hoặc `cost` cho trung tâm chi phí).
+ */
+export interface JournalSeed {
+  readonly remark: string;
+  readonly voucherType: 'openingEntry' | 'bankEntry' | 'journalEntry';
+  readonly postingDate: string;
+  readonly chequeNo?: string;
+  readonly chequeDate?: string;
+  readonly lines: readonly {
+    readonly account: string;
+    readonly debit?: number;
+    readonly credit?: number;
+    readonly cost?: 'selling' | 'buying';
+  }[];
+}
+
+export const OPENING_TEMPORARY_ACCOUNT = '33882';
+
+export const JOURNAL_ENTRIES: readonly JournalSeed[] = [
+  {
+    remark: 'Số dư đầu kỳ tiền mặt',
+    voucherType: 'openingEntry',
+    postingDate: '2026-01-01',
+    lines: [
+      { account: '111', debit: 150_000_000 },
+      { account: OPENING_TEMPORARY_ACCOUNT, credit: 150_000_000 },
+    ],
+  },
+  {
+    remark: 'Số dư đầu kỳ tiền gửi Vietcombank',
+    voucherType: 'openingEntry',
+    postingDate: '2026-01-01',
+    lines: [
+      { account: '1121', debit: 800_000_000 },
+      { account: OPENING_TEMPORARY_ACCOUNT, credit: 800_000_000 },
+    ],
+  },
+  {
+    remark: 'Chi tiền mặt thuê kho tháng 1',
+    voucherType: 'journalEntry',
+    postingDate: '2026-01-15',
+    lines: [
+      { account: '6417', debit: 12_500_000, cost: 'buying' },
+      { account: '111', credit: 12_500_000 },
+    ],
+  },
+];
