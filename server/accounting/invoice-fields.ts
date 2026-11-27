@@ -1,0 +1,433 @@
+import type {
+  DocumentFieldDefinition,
+  DocumentFieldOption,
+} from '../documents/registry.js';
+import {
+  ADD_DEDUCT,
+  CHARGE_TYPES,
+  DISCOUNT_TYPES,
+  DUE_DATE_BASES,
+  TAX_CATEGORIES,
+} from './types.js';
+import {
+  ADVANCE_REFERENCE_TYPES,
+  APPLY_DISCOUNT_ON,
+  MARGIN_TYPES,
+  PURCHASE_INVOICE_STATUSES,
+  SALES_INVOICE_STATUSES,
+} from './invoice-types.js';
+
+/**
+ * The fields of the two invoices: every stage-1 field of docs/design/accounting-fields/hoa-don.md, tables 1.1 to 1.10, and every
+ * "3 (lưu từ GĐ1)" `base_*` / currency column, each the camelCase of ERPNext's fieldname. Their tables are
+ * `database/main/migrations/202611281300_accounting_invoices.ts`; a change here needs a new migration.
+ *
+ * Differences from ERPNext, all in `.agents/rules/accounting.md` ("Hoá đơn"):
+ * - `company` is no column (erp2 has one company); `naming_series` is the numbering pattern; `status` of ERPNext is `paymentStatus`
+ *   because `status` is the approval step of every document; `is_opening` is a check, as on the journal entry.
+ * - Nothing is `required` here: the server fills what it can (accounts, rates, the schedule) and then the rules refuse with
+ *   the reason of the rule (`ACCOUNTING_SI_*`, `ACCOUNTING_PI_*`), not a bare "required".
+ * - Fields the server derives and replaces whatever is sent: the totals, `base_*`, `outstandingAmount`, `paymentStatus`,
+ *   `inWords`, `otherChargesCalculation`, the snapshots of the party (`customerName`, `taxId`, `addressDisplay`, ...), the
+ *   against-account lists and the rows' amounts.
+ * - A time is a text `HH:MM:SS`; money and rates are decimals of 21 digits, 9 after the point, as the journal entry's.
+ */
+
+const T = 'accounting.invoice';
+const MONEY: readonly [number, number] = [21, 9];
+
+const field = (
+  name: string,
+  definition: Omit<DocumentFieldDefinition, 'title'>,
+): DocumentFieldDefinition => ({ ...definition, title: `${T}.fields.${name}` });
+
+const str = (
+  name: string,
+  maxLength = 255,
+  options: {
+    readonly filterable?: boolean;
+    readonly searchable?: boolean;
+  } = {},
+) => field(name, { type: 'string', maxLength, ...options });
+const txt = (name: string) => field(name, { type: 'text' });
+const num = (name: string, options: { readonly filterable?: boolean } = {}) =>
+  field(name, { type: 'decimal', digits: MONEY, ...options });
+const pct = (name: string) => field(name, { type: 'decimal', digits: [9, 4] });
+const int = (name: string) => field(name, { type: 'integer' });
+const date = (name: string, options: { readonly filterable?: boolean } = {}) =>
+  field(name, { type: 'date', ...options });
+const flag = (
+  name: string,
+  options: { readonly filterable?: boolean; readonly default?: boolean } = {},
+) => field(name, { type: 'boolean', default: false, ...options });
+const cat = (name: string, catalog: string) =>
+  field(name, { type: 'catalog', catalog, filterable: true });
+const choice = (
+  name: string,
+  values: readonly string[],
+  options: { readonly default?: string; readonly titles?: string } = {},
+) =>
+  field(name, {
+    type: 'choice',
+    options: values.map((value): DocumentFieldOption => ({
+      value,
+      title: `${options.titles ?? `${T}.options.${name}`}.${value}`,
+    })),
+    filterable: true,
+    ...(options.default ? { default: options.default } : {}),
+  });
+
+export const SALES_HEADER_FIELDS: Readonly<
+  Record<string, DocumentFieldDefinition>
+> = {
+  customer: cat('customer', 'customer'),
+  customerName: txt('customerName'),
+  taxId: str('taxId', 64),
+  isReturn: flag('isReturn', { filterable: true }),
+  costCenter: cat('costCenter', 'costCenter'),
+  postingDate: date('postingDate', { filterable: true }),
+  postingTime: str('postingTime', 8),
+  setPostingTime: flag('setPostingTime'),
+  dueDate: date('dueDate', { filterable: true }),
+  returnAgainst: str('returnAgainst', 64),
+  poNo: str('poNo', 140, { searchable: true }),
+  poDate: date('poDate'),
+  addressDisplay: txt('addressDisplay'),
+  contactDisplay: txt('contactDisplay'),
+  contactMobile: txt('contactMobile'),
+  contactEmail: str('contactEmail', 255),
+  territory: cat('territory', 'territory'),
+  companyAddressDisplay: txt('companyAddressDisplay'),
+  currency: str('currency', 8),
+  conversionRate: num('conversionRate'),
+  sellingPriceList: cat('sellingPriceList', 'priceList'),
+  priceListCurrency: str('priceListCurrency', 8),
+  plcConversionRate: num('plcConversionRate'),
+  totalQty: num('totalQty'),
+  baseTotal: num('baseTotal'),
+  baseNetTotal: num('baseNetTotal'),
+  total: num('total'),
+  netTotal: num('netTotal'),
+  taxesAndCharges: cat('taxesAndCharges', 'salesTaxesAndChargesTemplate'),
+  otherChargesCalculation: txt('otherChargesCalculation'),
+  baseTotalTaxesAndCharges: num('baseTotalTaxesAndCharges'),
+  totalTaxesAndCharges: num('totalTaxesAndCharges'),
+  applyDiscountOn: choice('applyDiscountOn', APPLY_DISCOUNT_ON, {
+    default: 'grandTotal',
+  }),
+  baseDiscountAmount: num('baseDiscountAmount'),
+  additionalDiscountPercentage: num('additionalDiscountPercentage'),
+  discountAmount: num('discountAmount'),
+  baseGrandTotal: num('baseGrandTotal'),
+  baseRoundingAdjustment: num('baseRoundingAdjustment'),
+  baseRoundedTotal: num('baseRoundedTotal'),
+  baseInWords: txt('baseInWords'),
+  grandTotal: num('grandTotal'),
+  roundingAdjustment: num('roundingAdjustment'),
+  roundedTotal: num('roundedTotal'),
+  inWords: txt('inWords'),
+  totalAdvance: num('totalAdvance'),
+  outstandingAmount: num('outstandingAmount', { filterable: true }),
+  allocateAdvancesAutomatically: flag('allocateAdvancesAutomatically'),
+  paymentTermsTemplate: cat('paymentTermsTemplate', 'paymentTermsTemplate'),
+  customerGroup: cat('customerGroup', 'customerGroup'),
+  paymentStatus: choice('paymentStatus', SALES_INVOICE_STATUSES, {
+    default: 'draft',
+  }),
+  debitTo: cat('debitTo', 'account'),
+  partyAccountCurrency: str('partyAccountCurrency', 8),
+  isOpening: flag('isOpening', { filterable: true }),
+  remarks: txt('remarks'),
+  againstIncomeAccount: txt('againstIncomeAccount'),
+  companyTaxId: str('companyTaxId', 64),
+  isDebitNote: flag('isDebitNote', { filterable: true }),
+  disableRoundedTotal: flag('disableRoundedTotal'),
+  additionalDiscountAccount: cat('additionalDiscountAccount', 'account'),
+  ignoreDefaultPaymentTermsTemplate: flag('ignoreDefaultPaymentTermsTemplate'),
+  isCashOrNonTradeDiscount: flag('isCashOrNonTradeDiscount'),
+  onlyIncludeAllocatedPayments: flag('onlyIncludeAllocatedPayments'),
+  useCompanyRoundoffCostCenter: flag('useCompanyRoundoffCostCenter'),
+  updateOutstandingForSelf: flag('updateOutstandingForSelf', { default: true }),
+};
+
+export const SALES_ITEM_FIELDS: Readonly<
+  Record<string, DocumentFieldDefinition>
+> = {
+  itemCode: cat('itemCode', 'item'),
+  itemName: str('itemName', 255),
+  description: txt('description'),
+  qty: num('qty'),
+  stockUom: cat('stockUom', 'uom'),
+  uom: cat('uom', 'uom'),
+  conversionFactor: num('conversionFactor'),
+  stockQty: num('stockQty'),
+  priceListRate: num('priceListRate'),
+  basePriceListRate: num('basePriceListRate'),
+  marginType: choice('marginType', MARGIN_TYPES),
+  marginRateOrAmount: num('marginRateOrAmount'),
+  rateWithMargin: num('rateWithMargin'),
+  discountPercentage: pct('discountPercentage'),
+  discountAmount: num('discountAmount'),
+  baseRateWithMargin: num('baseRateWithMargin'),
+  rate: num('rate'),
+  amount: num('amount'),
+  baseRate: num('baseRate'),
+  baseAmount: num('baseAmount'),
+  netRate: num('netRate'),
+  netAmount: num('netAmount'),
+  baseNetRate: num('baseNetRate'),
+  baseNetAmount: num('baseNetAmount'),
+  incomeAccount: cat('incomeAccount', 'account'),
+  itemTaxTemplate: cat('itemTaxTemplate', 'itemTaxTemplate'),
+  costCenter: cat('costCenter', 'costCenter'),
+  itemGroup: cat('itemGroup', 'itemGroup'),
+  itemTaxRate: txt('itemTaxRate'),
+  salesInvoiceItem: str('salesInvoiceItem', 64),
+  stockUomRate: num('stockUomRate'),
+  discountAccount: cat('discountAccount', 'account'),
+  distributedDiscountAmount: num('distributedDiscountAmount'),
+};
+
+export const SALES_TAX_FIELDS: Readonly<
+  Record<string, DocumentFieldDefinition>
+> = {
+  chargeType: choice('chargeType', CHARGE_TYPES, {
+    titles: 'catalogs.options.chargeType',
+  }),
+  rowId: int('rowId'),
+  accountHead: cat('accountHead', 'account'),
+  costCenter: cat('costCenter', 'costCenter'),
+  description: txt('description'),
+  includedInPrintRate: flag('includedInPrintRate'),
+  rate: num('rate'),
+  taxAmount: num('taxAmount'),
+  total: num('total'),
+  taxAmountAfterDiscountAmount: num('taxAmountAfterDiscountAmount'),
+  baseTaxAmount: num('baseTaxAmount'),
+  baseTotal: num('baseTotal'),
+  baseTaxAmountAfterDiscountAmount: num('baseTaxAmountAfterDiscountAmount'),
+  dontRecomputeTax: flag('dontRecomputeTax'),
+  accountCurrency: str('accountCurrency', 8),
+  netAmount: num('netAmount'),
+  baseNetAmount: num('baseNetAmount'),
+  setByItemTaxTemplate: flag('setByItemTaxTemplate'),
+};
+
+export const SALES_ADVANCE_FIELDS: Readonly<
+  Record<string, DocumentFieldDefinition>
+> = {
+  referenceType: choice('referenceType', ADVANCE_REFERENCE_TYPES),
+  referenceName: str('referenceName', 64),
+  remarks: txt('remarks'),
+  referenceRow: str('referenceRow', 64),
+  advanceAmount: num('advanceAmount'),
+  allocatedAmount: num('allocatedAmount'),
+};
+
+export const PAYMENT_SCHEDULE_FIELDS: Readonly<
+  Record<string, DocumentFieldDefinition>
+> = {
+  paymentTerm: cat('paymentTerm', 'paymentTerm'),
+  description: txt('description'),
+  dueDate: date('dueDate', { filterable: true }),
+  invoicePortion: pct('invoicePortion'),
+  paymentAmount: num('paymentAmount'),
+  modeOfPayment: cat('modeOfPayment', 'modeOfPayment'),
+  paidAmount: num('paidAmount'),
+  discountedAmount: num('discountedAmount'),
+  outstanding: num('outstanding'),
+  discountDate: date('discountDate'),
+  discountType: choice('discountType', DISCOUNT_TYPES, {
+    default: 'percentage',
+    titles: 'catalogs.options.discountType',
+  }),
+  discount: num('discount'),
+  basePaymentAmount: num('basePaymentAmount'),
+  baseOutstanding: num('baseOutstanding'),
+  basePaidAmount: num('basePaidAmount'),
+  dueDateBasedOn: choice('dueDateBasedOn', DUE_DATE_BASES, {
+    titles: 'catalogs.options.dueDateBasedOn',
+  }),
+  creditDays: int('creditDays'),
+  creditMonths: int('creditMonths'),
+  discountValidityBasedOn: choice('discountValidityBasedOn', DUE_DATE_BASES, {
+    titles: 'catalogs.options.discountValidityBasedOn',
+  }),
+  discountValidity: int('discountValidity'),
+};
+
+export const ITEM_WISE_TAX_FIELDS: Readonly<
+  Record<string, DocumentFieldDefinition>
+> = {
+  itemRow: str('itemRow', 64),
+  taxRow: str('taxRow', 64),
+  rate: num('rate'),
+  amount: num('amount'),
+  taxableAmount: num('taxableAmount'),
+};
+
+export const PURCHASE_HEADER_FIELDS: Readonly<
+  Record<string, DocumentFieldDefinition>
+> = {
+  supplier: cat('supplier', 'supplier'),
+  supplierName: str('supplierName', 255, { searchable: true }),
+  taxId: str('taxId', 64),
+  dueDate: date('dueDate', { filterable: true }),
+  isPaid: flag('isPaid', { filterable: true }),
+  isReturn: flag('isReturn', { filterable: true }),
+  costCenter: cat('costCenter', 'costCenter'),
+  postingDate: date('postingDate', { filterable: true }),
+  postingTime: str('postingTime', 8),
+  setPostingTime: flag('setPostingTime'),
+  onHold: flag('onHold', { filterable: true }),
+  releaseDate: date('releaseDate'),
+  holdComment: txt('holdComment'),
+  billNo: str('billNo', 140, { searchable: true }),
+  billDate: date('billDate'),
+  returnAgainst: str('returnAgainst', 64),
+  addressDisplay: txt('addressDisplay'),
+  contactDisplay: txt('contactDisplay'),
+  contactMobile: txt('contactMobile'),
+  contactEmail: txt('contactEmail'),
+  currency: str('currency', 8),
+  conversionRate: num('conversionRate'),
+  buyingPriceList: cat('buyingPriceList', 'priceList'),
+  priceListCurrency: str('priceListCurrency', 8),
+  plcConversionRate: num('plcConversionRate'),
+  totalQty: num('totalQty'),
+  baseTotal: num('baseTotal'),
+  baseNetTotal: num('baseNetTotal'),
+  total: num('total'),
+  netTotal: num('netTotal'),
+  taxesAndCharges: cat('taxesAndCharges', 'purchaseTaxesAndChargesTemplate'),
+  otherChargesCalculation: txt('otherChargesCalculation'),
+  baseTaxesAndChargesAdded: num('baseTaxesAndChargesAdded'),
+  baseTaxesAndChargesDeducted: num('baseTaxesAndChargesDeducted'),
+  baseTotalTaxesAndCharges: num('baseTotalTaxesAndCharges'),
+  taxesAndChargesAdded: num('taxesAndChargesAdded'),
+  taxesAndChargesDeducted: num('taxesAndChargesDeducted'),
+  totalTaxesAndCharges: num('totalTaxesAndCharges'),
+  applyDiscountOn: choice('applyDiscountOn', APPLY_DISCOUNT_ON, {
+    default: 'grandTotal',
+  }),
+  baseDiscountAmount: num('baseDiscountAmount'),
+  additionalDiscountPercentage: num('additionalDiscountPercentage'),
+  discountAmount: num('discountAmount'),
+  baseGrandTotal: num('baseGrandTotal'),
+  baseRoundingAdjustment: num('baseRoundingAdjustment'),
+  baseRoundedTotal: num('baseRoundedTotal'),
+  baseInWords: str('baseInWords', 255),
+  grandTotal: num('grandTotal'),
+  roundingAdjustment: num('roundingAdjustment'),
+  roundedTotal: num('roundedTotal'),
+  inWords: str('inWords', 255),
+  totalAdvance: num('totalAdvance'),
+  outstandingAmount: num('outstandingAmount', { filterable: true }),
+  disableRoundedTotal: flag('disableRoundedTotal'),
+  modeOfPayment: cat('modeOfPayment', 'modeOfPayment'),
+  cashBankAccount: cat('cashBankAccount', 'account'),
+  clearanceDate: date('clearanceDate'),
+  paidAmount: num('paidAmount'),
+  basePaidAmount: num('basePaidAmount'),
+  writeOffAmount: num('writeOffAmount'),
+  baseWriteOffAmount: num('baseWriteOffAmount'),
+  writeOffAccount: cat('writeOffAccount', 'account'),
+  writeOffCostCenter: cat('writeOffCostCenter', 'costCenter'),
+  allocateAdvancesAutomatically: flag('allocateAdvancesAutomatically'),
+  paymentTermsTemplate: cat('paymentTermsTemplate', 'paymentTermsTemplate'),
+  creditTo: cat('creditTo', 'account'),
+  partyAccountCurrency: str('partyAccountCurrency', 8),
+  isOpening: flag('isOpening', { filterable: true }),
+  againstExpenseAccount: txt('againstExpenseAccount'),
+  paymentStatus: choice('paymentStatus', PURCHASE_INVOICE_STATUSES, {
+    default: 'draft',
+  }),
+  remarks: txt('remarks'),
+  billingAddressDisplay: txt('billingAddressDisplay'),
+  ignoreDefaultPaymentTermsTemplate: flag('ignoreDefaultPaymentTermsTemplate'),
+  onlyIncludeAllocatedPayments: flag('onlyIncludeAllocatedPayments'),
+  useCompanyRoundoffCostCenter: flag('useCompanyRoundoffCostCenter'),
+  supplierGroup: cat('supplierGroup', 'supplierGroup'),
+  updateOutstandingForSelf: flag('updateOutstandingForSelf', { default: true }),
+};
+
+export const PURCHASE_ITEM_FIELDS: Readonly<
+  Record<string, DocumentFieldDefinition>
+> = {
+  itemCode: cat('itemCode', 'item'),
+  itemName: str('itemName', 255),
+  description: txt('description'),
+  qty: num('qty'),
+  stockUom: cat('stockUom', 'uom'),
+  uom: cat('uom', 'uom'),
+  conversionFactor: num('conversionFactor'),
+  stockQty: num('stockQty'),
+  priceListRate: num('priceListRate'),
+  discountPercentage: pct('discountPercentage'),
+  discountAmount: num('discountAmount'),
+  basePriceListRate: num('basePriceListRate'),
+  rate: num('rate'),
+  amount: num('amount'),
+  baseRate: num('baseRate'),
+  baseAmount: num('baseAmount'),
+  netRate: num('netRate'),
+  netAmount: num('netAmount'),
+  baseNetRate: num('baseNetRate'),
+  baseNetAmount: num('baseNetAmount'),
+  expenseAccount: cat('expenseAccount', 'account'),
+  itemTaxTemplate: cat('itemTaxTemplate', 'itemTaxTemplate'),
+  costCenter: cat('costCenter', 'costCenter'),
+  itemGroup: cat('itemGroup', 'itemGroup'),
+  itemTaxRate: txt('itemTaxRate'),
+  purchaseInvoiceItem: str('purchaseInvoiceItem', 64),
+  stockUomRate: num('stockUomRate'),
+  marginType: choice('marginType', MARGIN_TYPES),
+  marginRateOrAmount: num('marginRateOrAmount'),
+  rateWithMargin: num('rateWithMargin'),
+  baseRateWithMargin: num('baseRateWithMargin'),
+  distributedDiscountAmount: num('distributedDiscountAmount'),
+};
+
+export const PURCHASE_TAX_FIELDS: Readonly<
+  Record<string, DocumentFieldDefinition>
+> = {
+  category: choice('category', TAX_CATEGORIES, {
+    default: 'total',
+    titles: 'catalogs.options.chargeCategory',
+  }),
+  addDeductTax: choice('addDeductTax', ADD_DEDUCT, {
+    default: 'add',
+    titles: 'catalogs.options.addDeductTax',
+  }),
+  chargeType: choice('chargeType', CHARGE_TYPES, {
+    titles: 'catalogs.options.chargeType',
+  }),
+  rowId: int('rowId'),
+  includedInPrintRate: flag('includedInPrintRate'),
+  accountHead: cat('accountHead', 'account'),
+  costCenter: cat('costCenter', 'costCenter'),
+  description: txt('description'),
+  rate: num('rate'),
+  taxAmount: num('taxAmount'),
+  taxAmountAfterDiscountAmount: num('taxAmountAfterDiscountAmount'),
+  total: num('total'),
+  baseTaxAmount: num('baseTaxAmount'),
+  baseTotal: num('baseTotal'),
+  baseTaxAmountAfterDiscountAmount: num('baseTaxAmountAfterDiscountAmount'),
+  accountCurrency: str('accountCurrency', 8),
+  netAmount: num('netAmount'),
+  baseNetAmount: num('baseNetAmount'),
+  setByItemTaxTemplate: flag('setByItemTaxTemplate'),
+  dontRecomputeTax: flag('dontRecomputeTax'),
+};
+
+export const PURCHASE_ADVANCE_FIELDS: Readonly<
+  Record<string, DocumentFieldDefinition>
+> = {
+  referenceType: choice('referenceType', ADVANCE_REFERENCE_TYPES),
+  referenceName: str('referenceName', 64),
+  remarks: txt('remarks'),
+  referenceRow: str('referenceRow', 64),
+  advanceAmount: num('advanceAmount'),
+  allocatedAmount: num('allocatedAmount'),
+};

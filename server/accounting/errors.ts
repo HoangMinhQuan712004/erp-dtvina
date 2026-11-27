@@ -1,4 +1,5 @@
 import { DocumentError } from '../documents/values.js';
+import { INVOICE_ERRORS } from './invoice-errors.js';
 
 /**
  * The refusals of the accounting rules, each with a reason of its own (`ACCOUNTING_<NAME>`), which the client translates
@@ -42,6 +43,7 @@ export const ACCOUNTING_ERRORS = {
   ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH: 'INVALID_ARGUMENT',
   ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: 'INVALID_ARGUMENT',
   ACCOUNTING_SETTINGS_AGEING_RANGE: 'INVALID_ARGUMENT',
+  ACCOUNTING_SETTINGS_ROUNDING_METHOD: 'INVALID_ARGUMENT',
   // Customers, suppliers and their groups (customer.py, supplier.py, customer_group.py, supplier_group.py, accounts/party.py).
   ACCOUNTING_PARTY_GROUP_IS_GROUP: 'INVALID_ARGUMENT',
   ACCOUNTING_PARTY_NAME_IS_GROUP: 'INVALID_ARGUMENT',
@@ -157,6 +159,8 @@ export const ACCOUNTING_ERRORS = {
   ACCOUNTING_JE_REVERSAL_OF_REVERSAL: 'FAILED_PRECONDITION',
   ACCOUNTING_JE_REVERSAL_EXISTS: 'FAILED_PRECONDITION',
   ACCOUNTING_JE_REVERSAL_SOURCE_NOT_FOUND: 'INVALID_ARGUMENT',
+  // The sales and purchase invoice (hoa-don.md 2): `ACCOUNTING_SI_*` and `ACCOUNTING_PI_*`.
+  ...INVOICE_ERRORS,
 } as const;
 
 export type AccountingErrorReason = keyof typeof ACCOUNTING_ERRORS;

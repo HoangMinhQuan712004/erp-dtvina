@@ -46,6 +46,13 @@ import {
 } from './accounting-sample-data.js';
 
 /** The chart the sample data is written for; loaded only when the books hold no accounts at all. */
+import {
+  INVOICES,
+  PARTIAL_RECEIPT,
+  itemName,
+  partyName,
+  type InvoiceSeed,
+} from './accounting-sample-invoices.js';
 export const SAMPLE_CHART = 'vn_tt99_2025';
 
 export interface SeedCount {
@@ -292,6 +299,30 @@ class Seeder {
 
   /** Makes a branch under a node that exists; a group has children, a leaf none. Returns the ids of the leaves by name. */
   async tree(
+  /**
+   * An invoice found by its remarks, or made and approved (which posts it) when missing; a draft stays a draft. An invoice that
+   * exists is left alone whatever its state. Returns its id, or null in a dry run's placeholder case never (a placeholder id).
+   */
+  async ensureInvoice(
+    type: InvoiceSeed['kind'],
+    remark: string,
+    values: Row,
+    items: readonly { values: Row }[],
+    approve: boolean,
+  ): Promise<string> {
+    const before = this.count(type).created;
+    const id = await this.ensure(
+      type,
+      remark,
+      { ...values, remarks: remark },
+      { lines: { items }, by: 'remarks' },
+    );
+    if (this.dryRun || this.count(type).created === before || !approve)
+      return id;
+    await this.documents.transition(this.caller, type, id, 'submit');
+    return id;
+  }
+
     type: string,
     parentField: string,
     rootName: string,
@@ -895,3 +926,100 @@ async function work(
       })),
     );
 }
+
+  // Sales and purchase invoices (approved ones post), one return, and a journal entry that receives part of one invoice.
+  const customers = await seeder.records('customer');
+  const suppliers = await seeder.records('supplier');
+  const items = await seeder.records('item');
+  const salesVat = (await seeder.records('salesTaxesAndChargesTemplate')).get(
+    'Thuế GTGT 10%',
+  );
+  const purchaseVat = (
+    await seeder.records('purchaseTaxesAndChargesTemplate')
+  ).get('Thuế GTGT được khấu trừ 10%');
+  const made = new Map<string, string>();
+  const cash = ledgerId('111');
+  for (const invoice of INVOICES) {
+    const sales = invoice.kind === 'salesInvoice';
+    const party = (sales ? customers : suppliers).get(
+      partyName(invoice.kind, invoice.party),
+    );
+    if (!party) {
+      seeder.notes.push(
+        `Invoice "${invoice.remark}" skipped: the party is missing.`,
+      );
+      continue;
+    }
+    const vat = invoice.vat ? (sales ? salesVat : purchaseVat) : undefined;
+    const sign = invoice.returnOf ? -1 : 1;
+    const against = invoice.returnOf ? made.get(invoice.returnOf) : undefined;
+    const rows = invoice.items.map((row) => {
+      const item = items.get(itemName(row.item));
+      return {
+        values: {
+          itemCode: String(item?.id),
+          qty: sign * row.qty,
+          rate: row.rate ?? ITEMS[row.item].price,
+        },
+      };
+    });
+    made.set(
+      invoice.remark,
+      await seeder.ensureInvoice(
+        invoice.kind,
+        invoice.remark,
+        {
+          [sales ? 'customer' : 'supplier']: String(party.id),
+          postingDate: invoice.postingDate,
+          ...(invoice.billDate
+            ? {
+                billDate: invoice.billDate,
+                billNo: `MS-${invoice.remark.slice(-2)}-${invoice.postingDate.slice(5, 7)}`,
+              }
+            : {}),
+          ...(vat ? { taxesAndCharges: String(vat.id) } : {}),
+          ...(invoice.additionalDiscountPercentage
+            ? {
+                additionalDiscountPercentage:
+                  invoice.additionalDiscountPercentage,
+              }
+            : {}),
+          ...(invoice.returnOf
+            ? { isReturn: true, ...(against ? { returnAgainst: against } : {}) }
+            : {}),
+          ...(invoice.paidNow ? { isPaid: true, cashBankAccount: cash } : {}),
+        },
+        rows,
+        !invoice.draft,
+      ),
+    );
+  }
+  const receiptCustomer = (await seeder.records('customer')).get(
+    partyName('salesInvoice', PARTIAL_RECEIPT.party),
+  );
+  const receiptInvoice = made.get(PARTIAL_RECEIPT.invoice);
+  if (receiptCustomer && receiptInvoice)
+    await seeder.ensureJournal(
+      PARTIAL_RECEIPT.remark,
+      { voucherType: 'journalEntry', postingDate: PARTIAL_RECEIPT.postingDate },
+      [
+        {
+          values: {
+            account: cash,
+            debitInAccountCurrency: PARTIAL_RECEIPT.amount,
+            creditInAccountCurrency: 0,
+          },
+        },
+        {
+          values: {
+            account: ledgerId(SAMPLE_ACCOUNTS.receivable),
+            debitInAccountCurrency: 0,
+            creditInAccountCurrency: PARTIAL_RECEIPT.amount,
+            partyType: 'customer',
+            party: String(receiptCustomer.id),
+            referenceType: 'salesInvoice',
+            referenceName: receiptInvoice,
+          },
+        },
+      ],
+    );

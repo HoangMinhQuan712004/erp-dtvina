@@ -2674,7 +2674,7 @@ export class DocumentService {
             ]),
           );
         }
-        const prepared =
+        let prepared =
           type.kind === 'document' || lineInput
             ? await this.process.prepareLines(tx, type, sources, lineInput, {
                 creating: true,
@@ -2686,11 +2686,15 @@ export class DocumentService {
         const own = await this.ruleContext(tx, type, caller, ruleInput);
         await own?.rules.beforeCreate?.(own.context, values);
         // The rules see the lines before their required fields are checked (a row that fetches its fields from a record).
+        const made = new Map<string, readonly Record<string, unknown>[]>();
         await own?.rules.lines?.(own.context, {
           values,
           lines: editableLines(prepared),
+          replaceLines: (key, rows) => made.set(key, rows),
         });
-        if (prepared && lineInput) this.process.assertLines(type, prepared);
+        prepared = this.process.withReplacedLines(type, prepared, made);
+        if (prepared && (lineInput || made.size))
+          this.process.assertLines(type, prepared);
         // Before the number is issued, so catalog rows are always locked ahead of the counter.
         await this.assertCatalogRefs(tx, type, values, prepared);
         if (
@@ -2956,12 +2960,15 @@ export class DocumentService {
             exclude: key,
           });
         }
+        const made = new Map<string, readonly Record<string, unknown>[]>();
         await own?.rules.lines?.(own.context, {
           id,
           before,
           values,
           lines: editableLines(prepared),
+          replaceLines: (key, rows) => made.set(key, rows),
         });
+        prepared = this.process.withReplacedLines(type, prepared, made);
         if (prepared) this.process.assertLines(type, prepared);
         // What the record already named stays usable, turned off or not.
         await this.assertCatalogRefs(tx, type, values, prepared, {

@@ -25,6 +25,7 @@ import {
   accountingServiceToken,
   type AccountingService,
 } from '../accounting/service.js';
+import { ROUNDING_METHODS } from '../accounting/settings.js';
 import { ACCOUNTING_SETTINGS } from '../providers/accounting.js';
 import { receiveUpload } from '../shared/file-transfer.js';
 import {
@@ -114,6 +115,7 @@ const SettingsInput = z
     generalLedgerRemarksLength: z.number().int().min(0).max(10_000),
     receivablePayableRemarksLength: z.number().int().min(0).max(10_000),
     defaultAgeingRange: z.string().min(1).max(100),
+    roundingMethod: z.enum(ROUNDING_METHODS),
   })
   .partial()
   .strict();

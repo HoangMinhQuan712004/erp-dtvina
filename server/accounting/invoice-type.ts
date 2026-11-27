@@ -1,0 +1,151 @@
+import type {
+  DocumentType,
+  DocumentTypeDefinition,
+} from '../documents/registry.js';
+import { defineDocumentType } from '../documents/registry.js';
+import { buildInvoiceLines } from './invoice-build.js';
+import {
+  ITEM_WISE_TAX_FIELDS,
+  PAYMENT_SCHEDULE_FIELDS,
+  PURCHASE_ADVANCE_FIELDS,
+  PURCHASE_HEADER_FIELDS,
+  PURCHASE_ITEM_FIELDS,
+  PURCHASE_TAX_FIELDS,
+  SALES_ADVANCE_FIELDS,
+  SALES_HEADER_FIELDS,
+  SALES_ITEM_FIELDS,
+  SALES_TAX_FIELDS,
+} from './invoice-fields.js';
+import {
+  PURCHASE_INVOICE,
+  SALES_INVOICE,
+  type InvoiceSpec,
+} from './invoice-types.js';
+import { afterOutstandingOf, afterStepOf } from './invoices.js';
+import { ACCOUNTING_SUBSYSTEM } from './types.js';
+import { flag, text } from './records.js';
+
+/**
+ * The sales invoice (Hoá đơn bán) and the purchase invoice (Hoá đơn mua): `sales_invoice.json` and `purchase_invoice.json` with
+ * their child tables, every stage-1 field of docs/design/accounting-fields/hoa-don.md 1.1 to 1.10. Their tables are
+ * `database/main/migrations/202611281300_accounting_invoices.ts`. The fields are `invoice-fields.ts`, the checks and derived
+ * fields `invoice-rules.ts`, the entries they post `invoice-build.ts`, what follows a payment `invoices.ts`.
+ *
+ * A return (`isReturn`, `returnAgainst`) and a debit note (`isDebitNote`) are the same document with a flag, as in ERPNext; the
+ * ledger voucher subtype tells them apart. No approval flow is declared: the shared one ends at Đã duyệt, which posts.
+ */
+
+const LINE_TITLES = {
+  items: 'accounting.invoice.lines.items',
+  taxes: 'accounting.invoice.lines.taxes',
+  advances: 'accounting.invoice.lines.advances',
+  paymentSchedule: 'accounting.invoice.lines.paymentSchedule',
+  itemWiseTaxDetails: 'accounting.invoice.lines.itemWiseTaxDetails',
+} as const;
+
+function invoiceType(
+  spec: InvoiceSpec,
+  parts: {
+    readonly header: DocumentTypeDefinition['fields'];
+    readonly items: DocumentTypeDefinition['fields'];
+    readonly taxes: DocumentTypeDefinition['fields'];
+    readonly advances: DocumentTypeDefinition['fields'];
+  },
+): DocumentType {
+  const sales = spec.kind === 'sales';
+  const definition: DocumentTypeDefinition = {
+    key: spec.type,
+    collection: spec.collection,
+    kind: 'document',
+    title: `accounting.${spec.type}.title`,
+    subsystem: ACCOUNTING_SUBSYSTEM,
+    // HDB-2026-00001 and HDM-2026-00001, counted again each year by the posting date.
+    numbering: {
+      pattern: sales ? 'HDB-{YYYY}-{#####}' : 'HDM-{YYYY}-{#####}',
+      reset: 'year',
+      dateField: 'postingDate',
+    },
+    fields: parts.header,
+    lines: [
+      {
+        key: 'items',
+        collection: spec.lineTables.items,
+        title: LINE_TITLES.items,
+        fields: parts.items,
+      },
+      {
+        key: 'taxes',
+        collection: spec.lineTables.taxes,
+        title: LINE_TITLES.taxes,
+        fields: parts.taxes,
+      },
+      {
+        key: 'advances',
+        collection: spec.lineTables.advances,
+        title: LINE_TITLES.advances,
+        fields: parts.advances,
+      },
+      {
+        key: 'paymentSchedule',
+        collection: spec.lineTables.paymentSchedule,
+        title: LINE_TITLES.paymentSchedule,
+        fields: PAYMENT_SCHEDULE_FIELDS,
+      },
+      {
+        key: 'itemWiseTaxDetails',
+        collection: spec.lineTables.itemWiseTaxDetails,
+        title: LINE_TITLES.itemWiseTaxDetails,
+        fields: ITEM_WISE_TAX_FIELDS,
+      },
+    ],
+    accounting: {
+      postingDate: 'postingDate',
+      party: (record) => {
+        const id = text(record[spec.party]);
+        return id ? { type: spec.party, id } : null;
+      },
+      partyAccount: (record) => text(record[spec.accountField]),
+      // The voucher subtype of ERPNext's ledger: Credit Note for a sales return, Debit Note for a purchase return.
+      subtype: (record) =>
+        flag(record.isReturn)
+          ? sales
+            ? 'creditNote'
+            : 'debitNote'
+          : flag(record.isDebitNote)
+            ? 'debitNote'
+            : spec.type,
+      dueDate: 'dueDate',
+      isOpening: 'isOpening',
+      remarks: 'remarks',
+      // Invoices never merge their lines (sales_invoice.py:1154), and a difference of half a unit is the round-off's.
+      balanceAllowance: 'half',
+      outstandingColumn: 'outstandingAmount',
+      build: (context) =>
+        buildInvoiceLines(spec, invoiceTypes()[spec.type], context),
+      afterOutstanding: afterOutstandingOf(spec),
+      afterStep: afterStepOf(spec),
+    },
+  };
+  return defineDocumentType(definition);
+}
+
+let made: Record<InvoiceSpec['type'], DocumentType> | undefined;
+
+/** Both invoice types, made once: the builders read the declaration they belong to. */
+export function invoiceTypes(): Record<InvoiceSpec['type'], DocumentType> {
+  made ??= {
+    salesInvoice: invoiceType(SALES_INVOICE, {
+      header: SALES_HEADER_FIELDS,
+      items: SALES_ITEM_FIELDS,
+      taxes: SALES_TAX_FIELDS,
+      advances: SALES_ADVANCE_FIELDS,
+    }),
+    purchaseInvoice: invoiceType(PURCHASE_INVOICE, {
+      header: PURCHASE_HEADER_FIELDS,
+      items: PURCHASE_ITEM_FIELDS,
+      taxes: PURCHASE_TAX_FIELDS,
+      advances: PURCHASE_ADVANCE_FIELDS,
+    }),
+  };
+  return made;
+}

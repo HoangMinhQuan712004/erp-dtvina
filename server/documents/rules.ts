@@ -39,6 +39,16 @@ export interface DocumentRules {
       readonly before?: DocumentRecord;
       readonly values: Record<string, unknown>;
       readonly lines: Record<string, Record<string, unknown>[]> | undefined;
+      /**
+       * Gives a line table the rows the rule has made (the schedule an invoice's rules build, the tax rows they copy from a
+       * template): all rows of `key` are replaced by `rows`, which are typed and checked like rows a client sent. Changing the
+       * `lines` above in place edits the rows the write already has; this adds, removes and works when the write sent no lines
+       * at all (an edit of the header alone that changes what the lines hold).
+       */
+      readonly replaceLines: (
+        key: string,
+        rows: readonly Record<string, unknown>[],
+      ) => void;
     },
   ) => Promise<void>;
   /** A new record, its values checked by the framework; may change them (derived fields) before the insert. */

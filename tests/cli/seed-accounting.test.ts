@@ -30,6 +30,7 @@ import {
   SUPPLIERS,
 } from '../../cli/commands/dev/lib/accounting-sample-data.js';
 import {
+import { INVOICES } from '../../cli/commands/dev/lib/accounting-sample-invoices.js';
   sampleTaxId,
   taxIdChecksumOk,
 } from '../../cli/commands/dev/lib/accounting-sample.js';
@@ -175,6 +176,24 @@ class Inspect extends AppCommand {
         })),
         journalLedgerRows: (await all('glEntries')).filter(
           (g) => g.voucherType === 'journalEntry',
+        salesInvoices: (await all('salesInvoices')).map((i) => ({
+          remarks: i.remarks,
+          status: i.status,
+          paymentStatus: i.paymentStatus,
+          isReturn: i.isReturn === true || i.isReturn === 1,
+          outstanding: Number(i.outstandingAmount),
+        })),
+        purchaseInvoices: (await all('purchaseInvoices')).map((i) => ({
+          remarks: i.remarks,
+          status: i.status,
+          paymentStatus: i.paymentStatus,
+          outstanding: Number(i.outstandingAmount),
+        })),
+        invoiceLedgerRows: (await all('glEntries')).filter(
+          (g) =>
+            g.voucherType === 'salesInvoice' ||
+            g.voucherType === 'purchaseInvoice',
+        ).length,
         ).length,
       };
     });
@@ -402,7 +421,14 @@ describe('app dev seed-accounting', () => {
       expect(report.supplierGroup!.created).toBe(7);
       expect(report.territory!.created).toBe(15);
       expect(report.itemGroup!.created).toBe(19);
-      expect(report.journalEntry!.created).toBe(JOURNAL_ENTRIES.length);
+      // The sample entries and the partial receipt of one invoice.
+      expect(report.journalEntry!.created).toBe(JOURNAL_ENTRIES.length + 1);
+      expect(report.salesInvoice!.created).toBe(
+        INVOICES.filter((i) => i.kind === 'salesInvoice').length,
+      );
+      expect(report.purchaseInvoice!.created).toBe(
+        INVOICES.filter((i) => i.kind === 'purchaseInvoice').length,
+      );
 
       // What the rules did: nested-set columns, leaf links, one-row tables, valid numbers.
       const inspected = (await other(Inspect)).json() as unknown as {
@@ -454,7 +480,7 @@ describe('app dev seed-accounting', () => {
       expect(seen.priceListLines).toBeGreaterThan(ITEMS.length * 2);
       expect(seen.companyTaxId).toBe(COMPANY_TAX_ID);
       // The journal entries are approved and posted: two opening entries and one expense, one ledger line for each entry line.
-      expect(seen.journals).toHaveLength(JOURNAL_ENTRIES.length);
+      expect(seen.journals).toHaveLength(JOURNAL_ENTRIES.length + 1);
       for (const journal of seen.journals) {
         expect(journal.status).toBe('approved');
         expect(journal.postingStatus).toBe('posted');
@@ -465,12 +491,33 @@ describe('app dev seed-accounting', () => {
         JOURNAL_ENTRIES.filter((e) => e.voucherType === 'openingEntry').length,
       );
       expect(seen.journalLedgerRows).toBe(
-        JOURNAL_ENTRIES.reduce((sum, e) => sum + e.lines.length, 0),
+        JOURNAL_ENTRIES.reduce((sum, e) => sum + e.lines.length, 0) + 2,
+      );
+      // The invoices: approved ones are posted, drafts are not, the return is one of the sales invoices, and the receipt
+      // left one invoice partly paid.
+      const sales = seen.salesInvoices as Row[];
+      const purchases = seen.purchaseInvoices as Row[];
+      expect(sales).toHaveLength(
+        INVOICES.filter((i) => i.kind === 'salesInvoice').length,
+      );
+      expect(purchases).toHaveLength(
+        INVOICES.filter((i) => i.kind === 'purchaseInvoice').length,
+      );
+      expect(sales.filter((i) => i.isReturn)).toHaveLength(1);
+      expect(sales.filter((i) => i.status === 'draft')).toHaveLength(
+        INVOICES.filter((i) => i.kind === 'salesInvoice' && i.draft).length,
+      );
+      expect(new Set(sales.map((i) => i.paymentStatus))).toEqual(
+        new Set(['draft', 'unpaid', 'overdue', 'partlyPaid', 'return']),
+      );
+      expect(new Set(purchases.map((i) => i.paymentStatus))).toEqual(
+        new Set(['draft', 'unpaid', 'overdue', 'paid']),
       );
 
       // The second run finds everything by name and writes nothing.
       const second = await run('--confirm-dev');
       expect(second.error).toBeUndefined();
+      expect(seen.invoiceLedgerRows).toBeGreaterThan(20);
       const secondJson = second.json() as unknown as {
         status: string;
         result: Result;

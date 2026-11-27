@@ -1731,6 +1731,199 @@ const viVN: AppResource = {
         'Tài khoản ngoại tệ chưa dùng được ở giai đoạn này.',
       ACCOUNTING_JE_BOTH_SIDES:
         'Một dòng không được vừa Nợ vừa Có.',
+      ACCOUNTING_SETTINGS_ROUNDING_METHOD:
+        'Cách làm tròn phải là bankers hoặc commercial.',
+      ACCOUNTING_SI_PARTY_REQUIRED: 'Hãy chọn khách hàng.',
+      ACCOUNTING_SI_PARTY_DISABLED: 'Khách hàng này đã bị tắt.',
+      ACCOUNTING_SI_PARTY_BLOCKED:
+        'Khách hàng này đang bị chặn lập hoá đơn bán.',
+      ACCOUNTING_SI_NO_FISCAL_YEAR:
+        'Ngày ghi sổ không thuộc năm tài chính nào.',
+      ACCOUNTING_SI_DEBIT_NOTE_AND_RETURN:
+        'Một hoá đơn bán không thể vừa là trả hàng vừa là điều chỉnh tăng giá.',
+      ACCOUNTING_SI_DUE_DATE_BEFORE_POSTING:
+        'Hạn thanh toán không được trước ngày ghi sổ.',
+      ACCOUNTING_SI_NEGATIVE_TOTAL:
+        'Tổng của hoá đơn bán không được âm; hãy lập thành hoá đơn trả hàng.',
+      ACCOUNTING_SI_ACCOUNT_REQUIRED: 'Hãy chọn tài khoản phải thu.',
+      ACCOUNTING_SI_ACCOUNT_INVALID:
+        'Tài khoản này không phải tài khoản phải thu của khách hàng, tính bằng tiền tệ công ty.',
+      ACCOUNTING_SI_ACCOUNT_SAME_AS_ITEM:
+        'Tài khoản phải thu không được trùng tài khoản của dòng mặt hàng.',
+      ACCOUNTING_SI_COST_CENTER_REQUIRED: 'Hãy chọn bộ phận.',
+      ACCOUNTING_SI_TAX_TEMPLATE_DISABLED: 'Mẫu này đang không được dùng.',
+      ACCOUNTING_SI_TAX_ACCOUNT_INVALID:
+        'Không dùng được tài khoản của dòng thuế này.',
+      ACCOUNTING_SI_ITEMS_REQUIRED: 'Hãy thêm ít nhất một mặt hàng.',
+      ACCOUNTING_SI_ITEM_REQUIRED: 'Hãy chọn mặt hàng.',
+      ACCOUNTING_SI_ITEM_ACCOUNT_REQUIRED:
+        'Mặt hàng này chưa có tài khoản doanh thu hoặc chi phí.',
+      ACCOUNTING_SI_ITEM_ACCOUNT_INVALID:
+        'Không dùng được tài khoản này cho dòng mặt hàng.',
+      ACCOUNTING_SI_QTY_ZERO: 'Số lượng không được bằng 0.',
+      ACCOUNTING_SI_QTY_NOT_WHOLE: 'Đơn vị tính này chỉ cho số lượng nguyên.',
+      ACCOUNTING_SI_PAYMENT_SCHEDULE_TOTAL:
+        'Lịch thanh toán phải cộng đúng bằng số phải thanh toán.',
+      ACCOUNTING_SI_PAYMENT_SCHEDULE_DUPLICATE_DUE_DATE:
+        'Hai dòng lịch thanh toán trùng ngày đến hạn.',
+      ACCOUNTING_SI_PAYMENT_SCHEDULE_DISCOUNT_DATE:
+        'Hạn hưởng chiết khấu không được sau ngày đến hạn.',
+      ACCOUNTING_SI_PAYMENT_SCHEDULE_DUE_BEFORE_DATE:
+        'Ngày đến hạn không được trước ngày ghi sổ.',
+      ACCOUNTING_SI_PAYMENT_TERMS_PORTION_TOTAL:
+        'Tỷ lệ các điều khoản thanh toán phải cộng đúng 100.',
+      ACCOUNTING_SI_ADVANCE_REFERENCE_REQUIRED:
+        'Hãy nêu phiếu thanh toán hoặc bút toán của khoản ứng này.',
+      ACCOUNTING_SI_ADVANCE_EXCEEDS_TOTAL:
+        'Tổng tiền ứng không được vượt tổng của hoá đơn bán.',
+      ACCOUNTING_SI_RETURN_AGAINST_NOT_FOUND:
+        'Không có hoá đơn mà hoá đơn trả hàng này nêu.',
+      ACCOUNTING_SI_RETURN_AGAINST_NOT_APPROVED:
+        'Hoá đơn gốc của hoá đơn trả hàng chưa được duyệt.',
+      ACCOUNTING_SI_RETURN_AGAINST_IS_RETURN:
+        'Hoá đơn trả hàng không thể trả cho một hoá đơn trả hàng khác.',
+      ACCOUNTING_SI_RETURN_PARTY_MISMATCH:
+        'Hoá đơn trả hàng phải cùng khách hàng với hoá đơn gốc.',
+      ACCOUNTING_SI_RETURN_DATE_BEFORE_ORIGINAL:
+        'Hoá đơn trả hàng không được lập trước ngày hoá đơn gốc.',
+      ACCOUNTING_SI_RETURN_ACCOUNT_MISMATCH:
+        'Hoá đơn trả hàng phải dùng đúng tài khoản phải thu của hoá đơn gốc.',
+      ACCOUNTING_SI_RETURN_QTY_POSITIVE:
+        'Số lượng của dòng trả hàng phải là số âm.',
+      ACCOUNTING_SI_RETURN_ITEM_NOT_FOUND:
+        'Mặt hàng này không có trên hoá đơn gốc.',
+      ACCOUNTING_SI_RETURN_QTY_EXCEEDED:
+        'Số lượng trả không được vượt số lượng trên hoá đơn gốc.',
+      ACCOUNTING_SI_RETURN_RATE_EXCEEDED:
+        'Đơn giá trả không được cao hơn đơn giá hoá đơn gốc.',
+      ACCOUNTING_SI_TAX_ROW_REFERENCE_FIRST_ROW:
+        'Dòng thuế đầu tiên không thể tính trên dòng trước.',
+      ACCOUNTING_SI_TAX_ROW_REFERENCE_FORWARD:
+        'Dòng thuế chỉ được tính trên dòng nằm trên nó.',
+      ACCOUNTING_SI_TAX_ROW_REFERENCE_MISSING:
+        'Hãy nêu dòng mà khoản thuế này tính trên.',
+      ACCOUNTING_SI_TAX_ROW_REFERENCE_NOT_ALLOWED:
+        'Cách tính này không tham chiếu dòng khác.',
+      ACCOUNTING_SI_INCLUSIVE_TAX_ACTUAL:
+        'Thuế đã gồm trong giá không được tính theo số tiền thực tế.',
+      ACCOUNTING_SI_INCLUSIVE_TAX_PREVIOUS_ROW:
+        'Thuế đã gồm trong giá không được tính trên tổng dòng trước.',
+      ACCOUNTING_SI_INCLUSIVE_TAX_VALUATION:
+        'Thuế đã gồm trong giá không được là phí tính vào giá trị hàng.',
+      ACCOUNTING_SI_DISCOUNT_EXCEEDS_TOTAL:
+        'Chiết khấu thêm không được lớn hơn tổng.',
+      ACCOUNTING_SI_CONVERSION_RATE_REQUIRED: 'Hãy nhập tỷ giá.',
+      ACCOUNTING_SI_ITEM_WISE_TAX_MISMATCH:
+        'Thuế theo mặt hàng không khớp dòng thuế.',
+      ACCOUNTING_SI_CALCULATION:
+        'Không tính được các số tiền của hoá đơn bán này.',
+      ACCOUNTING_SI_ROUND_OFF_ACCOUNT_REQUIRED:
+        'Hãy đặt tài khoản làm tròn trong Cài đặt kế toán.',
+      ACCOUNTING_SI_ROUND_OFF_OPENING_REQUIRED:
+        'Hãy đặt tài khoản làm tròn cho bút toán đầu kỳ trong Cài đặt kế toán.',
+      ACCOUNTING_SI_DISCOUNT_ABOVE_MAX:
+        'Chiết khấu vượt mức cao nhất mặt hàng này cho phép.',
+      ACCOUNTING_PI_PARTY_REQUIRED: 'Hãy chọn nhà cung cấp.',
+      ACCOUNTING_PI_PARTY_DISABLED: 'Nhà cung cấp này đã bị tắt.',
+      ACCOUNTING_PI_PARTY_BLOCKED:
+        'Nhà cung cấp này đang bị chặn lập hoá đơn mua.',
+      ACCOUNTING_PI_NO_FISCAL_YEAR:
+        'Ngày ghi sổ không thuộc năm tài chính nào.',
+      ACCOUNTING_PI_DEBIT_NOTE_AND_RETURN:
+        'Một hoá đơn mua không thể vừa là trả hàng vừa là điều chỉnh tăng giá.',
+      ACCOUNTING_PI_DUE_DATE_BEFORE_POSTING:
+        'Hạn thanh toán không được trước ngày ghi sổ.',
+      ACCOUNTING_PI_NEGATIVE_TOTAL:
+        'Tổng của hoá đơn mua không được âm; hãy lập thành hoá đơn trả hàng.',
+      ACCOUNTING_PI_ACCOUNT_REQUIRED: 'Hãy chọn tài khoản phải trả.',
+      ACCOUNTING_PI_ACCOUNT_INVALID:
+        'Tài khoản này không phải tài khoản phải trả của nhà cung cấp, tính bằng tiền tệ công ty.',
+      ACCOUNTING_PI_ACCOUNT_SAME_AS_ITEM:
+        'Tài khoản phải trả không được trùng tài khoản của dòng mặt hàng.',
+      ACCOUNTING_PI_COST_CENTER_REQUIRED: 'Hãy chọn bộ phận.',
+      ACCOUNTING_PI_TAX_TEMPLATE_DISABLED: 'Mẫu này đang không được dùng.',
+      ACCOUNTING_PI_TAX_ACCOUNT_INVALID:
+        'Không dùng được tài khoản của dòng thuế này.',
+      ACCOUNTING_PI_ITEMS_REQUIRED: 'Hãy thêm ít nhất một mặt hàng.',
+      ACCOUNTING_PI_ITEM_REQUIRED: 'Hãy chọn mặt hàng.',
+      ACCOUNTING_PI_ITEM_ACCOUNT_REQUIRED:
+        'Mặt hàng này chưa có tài khoản doanh thu hoặc chi phí.',
+      ACCOUNTING_PI_ITEM_ACCOUNT_INVALID:
+        'Không dùng được tài khoản này cho dòng mặt hàng.',
+      ACCOUNTING_PI_QTY_ZERO: 'Số lượng không được bằng 0.',
+      ACCOUNTING_PI_QTY_NOT_WHOLE: 'Đơn vị tính này chỉ cho số lượng nguyên.',
+      ACCOUNTING_PI_PAYMENT_SCHEDULE_TOTAL:
+        'Lịch thanh toán phải cộng đúng bằng số phải thanh toán.',
+      ACCOUNTING_PI_PAYMENT_SCHEDULE_DUPLICATE_DUE_DATE:
+        'Hai dòng lịch thanh toán trùng ngày đến hạn.',
+      ACCOUNTING_PI_PAYMENT_SCHEDULE_DISCOUNT_DATE:
+        'Hạn hưởng chiết khấu không được sau ngày đến hạn.',
+      ACCOUNTING_PI_PAYMENT_SCHEDULE_DUE_BEFORE_DATE:
+        'Ngày đến hạn không được trước ngày ghi sổ.',
+      ACCOUNTING_PI_PAYMENT_TERMS_PORTION_TOTAL:
+        'Tỷ lệ các điều khoản thanh toán phải cộng đúng 100.',
+      ACCOUNTING_PI_ADVANCE_REFERENCE_REQUIRED:
+        'Hãy nêu phiếu thanh toán hoặc bút toán của khoản ứng này.',
+      ACCOUNTING_PI_ADVANCE_EXCEEDS_TOTAL:
+        'Tổng tiền ứng không được vượt tổng của hoá đơn mua.',
+      ACCOUNTING_PI_RETURN_AGAINST_NOT_FOUND:
+        'Không có hoá đơn mà hoá đơn trả hàng này nêu.',
+      ACCOUNTING_PI_RETURN_AGAINST_NOT_APPROVED:
+        'Hoá đơn gốc của hoá đơn trả hàng chưa được duyệt.',
+      ACCOUNTING_PI_RETURN_AGAINST_IS_RETURN:
+        'Hoá đơn trả hàng không thể trả cho một hoá đơn trả hàng khác.',
+      ACCOUNTING_PI_RETURN_PARTY_MISMATCH:
+        'Hoá đơn trả hàng phải cùng nhà cung cấp với hoá đơn gốc.',
+      ACCOUNTING_PI_RETURN_DATE_BEFORE_ORIGINAL:
+        'Hoá đơn trả hàng không được lập trước ngày hoá đơn gốc.',
+      ACCOUNTING_PI_RETURN_ACCOUNT_MISMATCH:
+        'Hoá đơn trả hàng phải dùng đúng tài khoản phải trả của hoá đơn gốc.',
+      ACCOUNTING_PI_RETURN_QTY_POSITIVE:
+        'Số lượng của dòng trả hàng phải là số âm.',
+      ACCOUNTING_PI_RETURN_ITEM_NOT_FOUND:
+        'Mặt hàng này không có trên hoá đơn gốc.',
+      ACCOUNTING_PI_RETURN_QTY_EXCEEDED:
+        'Số lượng trả không được vượt số lượng trên hoá đơn gốc.',
+      ACCOUNTING_PI_RETURN_RATE_EXCEEDED:
+        'Đơn giá trả không được cao hơn đơn giá hoá đơn gốc.',
+      ACCOUNTING_PI_TAX_ROW_REFERENCE_FIRST_ROW:
+        'Dòng thuế đầu tiên không thể tính trên dòng trước.',
+      ACCOUNTING_PI_TAX_ROW_REFERENCE_FORWARD:
+        'Dòng thuế chỉ được tính trên dòng nằm trên nó.',
+      ACCOUNTING_PI_TAX_ROW_REFERENCE_MISSING:
+        'Hãy nêu dòng mà khoản thuế này tính trên.',
+      ACCOUNTING_PI_TAX_ROW_REFERENCE_NOT_ALLOWED:
+        'Cách tính này không tham chiếu dòng khác.',
+      ACCOUNTING_PI_INCLUSIVE_TAX_ACTUAL:
+        'Thuế đã gồm trong giá không được tính theo số tiền thực tế.',
+      ACCOUNTING_PI_INCLUSIVE_TAX_PREVIOUS_ROW:
+        'Thuế đã gồm trong giá không được tính trên tổng dòng trước.',
+      ACCOUNTING_PI_INCLUSIVE_TAX_VALUATION:
+        'Thuế đã gồm trong giá không được là phí tính vào giá trị hàng.',
+      ACCOUNTING_PI_DISCOUNT_EXCEEDS_TOTAL:
+        'Chiết khấu thêm không được lớn hơn tổng.',
+      ACCOUNTING_PI_CONVERSION_RATE_REQUIRED: 'Hãy nhập tỷ giá.',
+      ACCOUNTING_PI_ITEM_WISE_TAX_MISMATCH:
+        'Thuế theo mặt hàng không khớp dòng thuế.',
+      ACCOUNTING_PI_CALCULATION:
+        'Không tính được các số tiền của hoá đơn mua này.',
+      ACCOUNTING_PI_ROUND_OFF_ACCOUNT_REQUIRED:
+        'Hãy đặt tài khoản làm tròn trong Cài đặt kế toán.',
+      ACCOUNTING_PI_ROUND_OFF_OPENING_REQUIRED:
+        'Hãy đặt tài khoản làm tròn cho bút toán đầu kỳ trong Cài đặt kế toán.',
+      ACCOUNTING_PI_BILL_NO_DUPLICATE:
+        'Nhà cung cấp này đã có hoá đơn mua với số hoá đơn này.',
+      ACCOUNTING_PI_PAID_ACCOUNT_REQUIRED:
+        'Hãy chọn tài khoản tiền mặt hoặc ngân hàng dùng để trả ngay.',
+      ACCOUNTING_PI_PAID_AMOUNT_EXCEEDS:
+        'Số tiền trả ngay không được vượt tổng hoá đơn.',
+      ACCOUNTING_PI_WRITE_OFF_ACCOUNT_REQUIRED: 'Hãy chọn tài khoản xoá nợ.',
+      ACCOUNTING_PI_HOLD_RELEASE_DATE: 'Ngày hết giữ phải sau hôm nay.',
+      ACCOUNTING_PI_HOLD_RETURN: 'Hoá đơn trả hàng không thể bị giữ lại.',
+      ACCOUNTING_PI_HOLD_NOT_APPROVED:
+        'Hoá đơn chỉ giữ lại được sau khi đã duyệt.',
+      ACCOUNTING_PI_HOLD_NO_OUTSTANDING:
+        'Hoá đơn này không còn nợ nên không có gì để giữ.',
       ACCOUNTING_JE_UNBALANCED:
         'Tổng Nợ và tổng Có của phiếu phải bằng nhau.',
       ACCOUNTING_JE_CHEQUE_REQUIRED:
@@ -2544,6 +2737,204 @@ const viVN: AppResource = {
       costCenter: 'trung tâm chi phí',
       paymentTermsTemplate: 'mẫu điều khoản thanh toán',
     },
+    invoice: {
+      lines: {
+        items: 'Mặt hàng',
+        taxes: 'Thuế và phí',
+        advances: 'Tiền ứng trước',
+        paymentSchedule: 'Lịch thanh toán',
+        itemWiseTaxDetails: 'Thuế theo mặt hàng',
+      },
+      fields: {
+        accountCurrency: 'Tiền tệ tài khoản',
+        accountHead: 'Tài khoản',
+        addDeductTax: 'Cộng hay trừ',
+        additionalDiscountAccount: 'Tài khoản chiết khấu thêm',
+        additionalDiscountPercentage: 'Chiết khấu thêm %',
+        addressDisplay: 'Địa chỉ',
+        advanceAmount: 'Số tiền ứng',
+        againstExpenseAccount: 'Tài khoản chi phí đối ứng',
+        againstIncomeAccount: 'Tài khoản doanh thu đối ứng',
+        allocateAdvancesAutomatically: 'Tự cấn tiền ứng trước',
+        allocatedAmount: 'Số tiền đã cấn',
+        amount: 'Thành tiền',
+        applyDiscountOn: 'Chiết khấu tính trên',
+        baseAmount: 'Thành tiền (quy đổi tiền tệ công ty)',
+        baseDiscountAmount: 'Tiền chiết khấu (quy đổi tiền tệ công ty)',
+        baseGrandTotal: 'Tổng thanh toán (quy đổi tiền tệ công ty)',
+        baseInWords: 'Bằng chữ (quy đổi tiền tệ công ty)',
+        baseNetAmount: 'Thành tiền thuần (quy đổi tiền tệ công ty)',
+        baseNetRate: 'Đơn giá thuần (quy đổi tiền tệ công ty)',
+        baseNetTotal: 'Tổng thuần (quy đổi tiền tệ công ty)',
+        baseOutstanding: 'Còn nợ (quy đổi tiền tệ công ty)',
+        basePaidAmount: 'Đã trả (quy đổi tiền tệ công ty)',
+        basePaymentAmount: 'Số tiền phải trả (quy đổi tiền tệ công ty)',
+        basePriceListRate: 'Đơn giá bảng giá (quy đổi tiền tệ công ty)',
+        baseRate: 'Đơn giá (quy đổi tiền tệ công ty)',
+        baseRateWithMargin: 'Đơn giá cộng biên lợi nhuận (quy đổi tiền tệ công ty)',
+        baseRoundedTotal: 'Tổng đã làm tròn (quy đổi tiền tệ công ty)',
+        baseRoundingAdjustment: 'Chênh lệch làm tròn (quy đổi tiền tệ công ty)',
+        baseTaxAmount: 'Tiền thuế (quy đổi tiền tệ công ty)',
+        baseTaxAmountAfterDiscountAmount: 'Tiền thuế sau chiết khấu (quy đổi tiền tệ công ty)',
+        baseTaxesAndChargesAdded: 'Thuế và phí cộng thêm (quy đổi tiền tệ công ty)',
+        baseTaxesAndChargesDeducted: 'Thuế và phí trừ đi (quy đổi tiền tệ công ty)',
+        baseTotal: 'Tổng (quy đổi tiền tệ công ty)',
+        baseTotalTaxesAndCharges: 'Tổng thuế và phí (quy đổi tiền tệ công ty)',
+        baseWriteOffAmount: 'Số tiền xoá nợ (quy đổi tiền tệ công ty)',
+        billDate: 'Ngày hoá đơn nhà cung cấp',
+        billNo: 'Số hoá đơn nhà cung cấp',
+        billingAddressDisplay: 'Địa chỉ xuất hoá đơn',
+        buyingPriceList: 'Bảng giá',
+        cashBankAccount: 'Tài khoản tiền mặt hoặc ngân hàng',
+        category: 'Loại thuế',
+        chargeType: 'Cách tính',
+        clearanceDate: 'Ngày thanh khoản',
+        companyAddressDisplay: 'Địa chỉ công ty',
+        companyTaxId: 'Mã số thuế công ty',
+        contactDisplay: 'Người liên hệ',
+        contactEmail: 'Email liên hệ',
+        contactMobile: 'Điện thoại liên hệ',
+        conversionFactor: 'Hệ số quy đổi',
+        conversionRate: 'Tỷ giá',
+        costCenter: 'Bộ phận',
+        creditDays: 'Số ngày nợ',
+        creditMonths: 'Số tháng nợ',
+        creditTo: 'Tài khoản phải trả',
+        currency: 'Tiền tệ',
+        customer: 'Khách hàng',
+        customerGroup: 'Nhóm khách hàng',
+        customerName: 'Tên khách hàng',
+        debitTo: 'Tài khoản phải thu',
+        description: 'Mô tả',
+        disableRoundedTotal: 'Không làm tròn tổng',
+        discount: 'Chiết khấu',
+        discountAccount: 'Tài khoản chiết khấu',
+        discountAmount: 'Tiền chiết khấu',
+        discountDate: 'Hạn hưởng chiết khấu',
+        discountPercentage: 'Chiết khấu %',
+        discountType: 'Loại chiết khấu',
+        discountValidity: 'Thời hạn chiết khấu',
+        discountValidityBasedOn: 'Thời hạn chiết khấu tính từ',
+        discountedAmount: 'Số tiền đã chiết khấu',
+        distributedDiscountAmount: 'Chiết khấu đã phân bổ',
+        dontRecomputeTax: 'Không tính lại thuế',
+        dueDate: 'Hạn thanh toán',
+        dueDateBasedOn: 'Hạn tính từ',
+        expenseAccount: 'Tài khoản chi phí',
+        grandTotal: 'Tổng thanh toán',
+        holdComment: 'Lý do giữ lại',
+        ignoreDefaultPaymentTermsTemplate: 'Bỏ qua mẫu điều khoản mặc định',
+        inWords: 'Bằng chữ',
+        includedInPrintRate: 'Đã gồm trong đơn giá',
+        incomeAccount: 'Tài khoản doanh thu',
+        invoicePortion: 'Phần của hoá đơn %',
+        isCashOrNonTradeDiscount: 'Chiết khấu tiền mặt hoặc ngoài thương mại',
+        isDebitNote: 'Điều chỉnh tăng giá',
+        isOpening: 'Số dư đầu kỳ',
+        isPaid: 'Trả ngay',
+        isReturn: 'Trả hàng',
+        itemCode: 'Mặt hàng',
+        itemGroup: 'Nhóm mặt hàng',
+        itemName: 'Tên mặt hàng',
+        itemRow: 'Dòng hàng',
+        itemTaxRate: 'Thuế suất mặt hàng',
+        itemTaxTemplate: 'Mẫu thuế mặt hàng',
+        marginRateOrAmount: 'Biên lợi nhuận',
+        marginType: 'Loại biên lợi nhuận',
+        modeOfPayment: 'Hình thức thanh toán',
+        netAmount: 'Thành tiền thuần',
+        netRate: 'Đơn giá thuần',
+        netTotal: 'Tổng thuần',
+        onHold: 'Giữ lại chưa trả',
+        onlyIncludeAllocatedPayments: 'Chỉ gồm khoản đã cấn',
+        otherChargesCalculation: 'Cách tính thuế và phí',
+        outstanding: 'Còn nợ',
+        outstandingAmount: 'Số còn nợ',
+        paidAmount: 'Đã trả',
+        partyAccountCurrency: 'Tiền tệ tài khoản công nợ',
+        paymentAmount: 'Số tiền phải trả',
+        paymentStatus: 'Tình trạng thanh toán',
+        paymentTerm: 'Điều khoản thanh toán',
+        paymentTermsTemplate: 'Mẫu điều khoản thanh toán',
+        plcConversionRate: 'Tỷ giá bảng giá',
+        poDate: 'Ngày đơn đặt hàng khách',
+        poNo: 'Số đơn đặt hàng khách',
+        postingDate: 'Ngày ghi sổ',
+        postingTime: 'Giờ ghi sổ',
+        priceListCurrency: 'Tiền tệ bảng giá',
+        priceListRate: 'Đơn giá bảng giá',
+        purchaseInvoiceItem: 'Dòng hoá đơn gốc',
+        qty: 'Số lượng',
+        rate: 'Đơn giá',
+        rateWithMargin: 'Đơn giá cộng biên lợi nhuận',
+        referenceName: 'Chứng từ tham chiếu',
+        referenceRow: 'Dòng tham chiếu',
+        referenceType: 'Loại chứng từ tham chiếu',
+        releaseDate: 'Ngày hết giữ',
+        remarks: 'Ghi chú',
+        returnAgainst: 'Trả hàng cho hoá đơn',
+        roundedTotal: 'Tổng đã làm tròn',
+        roundingAdjustment: 'Chênh lệch làm tròn',
+        rowId: 'Tính trên dòng',
+        salesInvoiceItem: 'Dòng hoá đơn gốc',
+        sellingPriceList: 'Bảng giá',
+        setByItemTaxTemplate: 'Do mẫu thuế mặt hàng đặt',
+        setPostingTime: 'Sửa ngày giờ ghi sổ',
+        stockQty: 'Số lượng theo đơn vị kho',
+        stockUom: 'Đơn vị kho',
+        stockUomRate: 'Đơn giá theo đơn vị kho',
+        supplier: 'Nhà cung cấp',
+        supplierGroup: 'Nhóm nhà cung cấp',
+        supplierName: 'Tên nhà cung cấp',
+        taxAmount: 'Tiền thuế',
+        taxAmountAfterDiscountAmount: 'Tiền thuế sau chiết khấu',
+        taxId: 'Mã số thuế',
+        taxRow: 'Dòng thuế',
+        taxableAmount: 'Tiền chịu thuế',
+        taxesAndCharges: 'Mẫu thuế và phí',
+        taxesAndChargesAdded: 'Thuế và phí cộng thêm',
+        taxesAndChargesDeducted: 'Thuế và phí trừ đi',
+        territory: 'Khu vực',
+        total: 'Tổng',
+        totalAdvance: 'Tổng tiền ứng trước',
+        totalQty: 'Tổng số lượng',
+        totalTaxesAndCharges: 'Tổng thuế và phí',
+        uom: 'Đơn vị tính',
+        updateOutstandingForSelf: 'Trừ công nợ ngay trên hoá đơn trả hàng',
+        useCompanyRoundoffCostCenter: 'Dùng bộ phận làm tròn của công ty',
+        writeOffAccount: 'Tài khoản xoá nợ',
+        writeOffAmount: 'Số tiền xoá nợ',
+        writeOffCostCenter: 'Bộ phận xoá nợ',
+      },
+      options: {
+        applyDiscountOn: {
+          grandTotal: 'Tổng cộng',
+          netTotal: 'Tổng trước thuế',
+        },
+        marginType: {
+          percentage: 'Phần trăm',
+          amount: 'Số tiền',
+        },
+        referenceType: {
+          paymentEntry: 'Phiếu thu chi',
+          journalEntry: 'Bút toán',
+        },
+        paymentStatus: {
+          draft: 'Nháp',
+          cancelled: 'Đã huỷ',
+          overdue: 'Quá hạn',
+          partlyPaid: 'Thanh toán một phần',
+          unpaid: 'Chưa thanh toán',
+          creditNoteIssued: 'Đã trả hàng',
+          debitNoteIssued: 'Đã có hoá đơn trả hàng',
+          return: 'Trả hàng',
+          paid: 'Đã thanh toán',
+          submitted: 'Đã gửi duyệt',
+        },
+      },
+    },
+    salesInvoice: { title: 'Hoá đơn bán' },
+    purchaseInvoice: { title: 'Hoá đơn mua' },
     journalEntry: {
       title: 'Phiếu kế toán',
       lines: { accounts: 'Dòng bút toán' },

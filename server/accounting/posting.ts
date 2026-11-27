@@ -245,10 +245,16 @@ export class PostingService implements PostingGate {
     if (
       step.to === 'approved' &&
       (step.transition === 'submit' || step.transition === 'approve')
-    )
+    ) {
       await this.post(tx, request);
-    else if (step.to === 'cancelled' && step.transition === 'cancel')
+      await type.accounting.afterStep?.(tx, {
+        id: step.id,
+        cancelling: false,
+      });
+    } else if (step.to === 'cancelled' && step.transition === 'cancel') {
       await this.reverse(tx, request);
+      await type.accounting.afterStep?.(tx, { id: step.id, cancelling: true });
+    }
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -1245,6 +1251,7 @@ export class PostingService implements PostingGate {
         def.outstandingColumn,
         amounts,
       );
+      await def.afterOutstanding?.(tx, ids);
     }
   }
 

@@ -160,6 +160,25 @@ export interface DocumentAccountingDefinition {
     record: Readonly<Record<string, unknown>>,
     lineCounts: Readonly<Record<string, number>>,
   ) => boolean;
+  /**
+   * Called after the outstanding amount of vouchers of this type was rewritten from the payment ledger (a posting or a
+   * cancellation of this voucher or of another that pays it), inside the same transaction, with their ids. An invoice reads its
+   * new amount to refresh its status and its payment schedule (accounts/utils.py `update_voucher_outstanding` calls `set_status`
+   * and `update_payment_schedule`).
+   */
+  readonly afterOutstanding?: (
+    tx: DatabaseConnection,
+    ids: readonly string[],
+  ) => Promise<void>;
+  /**
+   * Called by the gate when the voucher itself was approved and posted (`cancelling` false) or cancelled (true), after its
+   * entries were written, also for a voucher that never posted anything. A return invoice recomputes the status of the
+   * invoice it returns (sales_invoice.py 531 to 533).
+   */
+  readonly afterStep?: (
+    tx: DatabaseConnection,
+    step: { readonly id: string; readonly cancelling: boolean },
+  ) => Promise<void>;
 }
 
 /** A line as the path carries it: every column the ledger keeps. */

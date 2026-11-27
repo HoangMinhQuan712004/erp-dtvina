@@ -671,6 +671,8 @@ test('references to invoices and orders go through the resolver B6 registers', a
       ...extra,
     },
   ];
+  // B6b registers the real invoice resolvers; take them out to see a type nobody registered refused.
+  references.register('salesInvoice', { read: () => Promise.resolve(null) })();
   expect(reasonOf(await make(w, line('SI-1')))).toBe(
     'ACCOUNTING_JE_REFERENCE_UNAVAILABLE',
   );

@@ -1739,6 +1739,197 @@ const enUS = {
         'Accounts in another currency cannot be used at this stage.',
       ACCOUNTING_JE_BOTH_SIDES:
         'A line cannot be both a debit and a credit.',
+      ACCOUNTING_SETTINGS_ROUNDING_METHOD:
+        'The rounding method must be bankers or commercial.',
+      ACCOUNTING_SI_PARTY_REQUIRED: 'Choose the customer.',
+      ACCOUNTING_SI_PARTY_DISABLED: 'This customer is disabled.',
+      ACCOUNTING_SI_PARTY_BLOCKED:
+        'This customer is blocked from sales invoices.',
+      ACCOUNTING_SI_NO_FISCAL_YEAR: 'The posting date is in no fiscal year.',
+      ACCOUNTING_SI_DEBIT_NOTE_AND_RETURN:
+        'A sales invoice cannot be both a return and a debit note.',
+      ACCOUNTING_SI_DUE_DATE_BEFORE_POSTING:
+        'The due date cannot be before the posting date.',
+      ACCOUNTING_SI_NEGATIVE_TOTAL:
+        'The total of a sales invoice cannot be negative; make it a return.',
+      ACCOUNTING_SI_ACCOUNT_REQUIRED: 'Choose the receivable account.',
+      ACCOUNTING_SI_ACCOUNT_INVALID:
+        'This account is not a receivable account of the customer, in the company currency.',
+      ACCOUNTING_SI_ACCOUNT_SAME_AS_ITEM:
+        'The receivable account cannot also be the account of an item.',
+      ACCOUNTING_SI_COST_CENTER_REQUIRED: 'Choose a cost centre.',
+      ACCOUNTING_SI_TAX_TEMPLATE_DISABLED: 'This template is not in use.',
+      ACCOUNTING_SI_TAX_ACCOUNT_INVALID:
+        'The account of this tax row cannot be used.',
+      ACCOUNTING_SI_ITEMS_REQUIRED: 'Add at least one item.',
+      ACCOUNTING_SI_ITEM_REQUIRED: 'Choose the item.',
+      ACCOUNTING_SI_ITEM_ACCOUNT_REQUIRED:
+        'This item has no income or expense account.',
+      ACCOUNTING_SI_ITEM_ACCOUNT_INVALID:
+        'This account cannot be used for an item line.',
+      ACCOUNTING_SI_QTY_ZERO: 'The quantity cannot be zero.',
+      ACCOUNTING_SI_QTY_NOT_WHOLE: 'This unit allows whole quantities only.',
+      ACCOUNTING_SI_PAYMENT_SCHEDULE_TOTAL:
+        'The payment schedule must add up to the amount to pay.',
+      ACCOUNTING_SI_PAYMENT_SCHEDULE_DUPLICATE_DUE_DATE:
+        'Two payment rows have the same due date.',
+      ACCOUNTING_SI_PAYMENT_SCHEDULE_DISCOUNT_DATE:
+        'The discount date cannot be after the due date.',
+      ACCOUNTING_SI_PAYMENT_SCHEDULE_DUE_BEFORE_DATE:
+        'The due date cannot be before the posting date.',
+      ACCOUNTING_SI_PAYMENT_TERMS_PORTION_TOTAL:
+        'The invoice portions of the payment terms must add up to 100.',
+      ACCOUNTING_SI_ADVANCE_REFERENCE_REQUIRED:
+        'Name the payment or journal entry of this advance.',
+      ACCOUNTING_SI_ADVANCE_EXCEEDS_TOTAL:
+        'The advances cannot exceed the total of the sales invoice.',
+      ACCOUNTING_SI_RETURN_AGAINST_NOT_FOUND:
+        'The invoice this return names does not exist.',
+      ACCOUNTING_SI_RETURN_AGAINST_NOT_APPROVED:
+        'The invoice this return names is not approved.',
+      ACCOUNTING_SI_RETURN_AGAINST_IS_RETURN:
+        'A return cannot name another return.',
+      ACCOUNTING_SI_RETURN_PARTY_MISMATCH:
+        'A return must be for the same customer as the original.',
+      ACCOUNTING_SI_RETURN_DATE_BEFORE_ORIGINAL:
+        'A return cannot be dated before the original.',
+      ACCOUNTING_SI_RETURN_ACCOUNT_MISMATCH:
+        'A return must use the receivable account of the original.',
+      ACCOUNTING_SI_RETURN_QTY_POSITIVE:
+        'The quantity of a return line must be negative.',
+      ACCOUNTING_SI_RETURN_ITEM_NOT_FOUND:
+        'This item is not on the original invoice.',
+      ACCOUNTING_SI_RETURN_QTY_EXCEEDED:
+        'A return cannot take back more than the original quantity.',
+      ACCOUNTING_SI_RETURN_RATE_EXCEEDED:
+        'A return cannot be priced above the original rate.',
+      ACCOUNTING_SI_TAX_ROW_REFERENCE_FIRST_ROW:
+        'The first tax row cannot be calculated on a previous row.',
+      ACCOUNTING_SI_TAX_ROW_REFERENCE_FORWARD:
+        'A tax row can only refer to a row above it.',
+      ACCOUNTING_SI_TAX_ROW_REFERENCE_MISSING:
+        'Name the row this tax is calculated on.',
+      ACCOUNTING_SI_TAX_ROW_REFERENCE_NOT_ALLOWED:
+        'This charge type does not refer to another row.',
+      ACCOUNTING_SI_INCLUSIVE_TAX_ACTUAL:
+        'A tax included in the price cannot be an actual amount.',
+      ACCOUNTING_SI_INCLUSIVE_TAX_PREVIOUS_ROW:
+        'A tax included in the price cannot be calculated on a previous row total.',
+      ACCOUNTING_SI_INCLUSIVE_TAX_VALUATION:
+        'A tax included in the price cannot be a valuation charge.',
+      ACCOUNTING_SI_DISCOUNT_EXCEEDS_TOTAL:
+        'The additional discount cannot be more than the total.',
+      ACCOUNTING_SI_CONVERSION_RATE_REQUIRED: 'Enter the exchange rate.',
+      ACCOUNTING_SI_ITEM_WISE_TAX_MISMATCH:
+        'The tax by item does not match the tax row.',
+      ACCOUNTING_SI_CALCULATION:
+        'The amounts of this sales invoice could not be calculated.',
+      ACCOUNTING_SI_ROUND_OFF_ACCOUNT_REQUIRED:
+        'Set the round-off account in Accounts Settings.',
+      ACCOUNTING_SI_ROUND_OFF_OPENING_REQUIRED:
+        'Set the round-off account for opening entries in Accounts Settings.',
+      ACCOUNTING_SI_DISCOUNT_ABOVE_MAX:
+        'The discount is above the highest this item allows.',
+      ACCOUNTING_PI_PARTY_REQUIRED: 'Choose the supplier.',
+      ACCOUNTING_PI_PARTY_DISABLED: 'This supplier is disabled.',
+      ACCOUNTING_PI_PARTY_BLOCKED:
+        'This supplier is blocked from purchase invoices.',
+      ACCOUNTING_PI_NO_FISCAL_YEAR: 'The posting date is in no fiscal year.',
+      ACCOUNTING_PI_DEBIT_NOTE_AND_RETURN:
+        'A purchase invoice cannot be both a return and a debit note.',
+      ACCOUNTING_PI_DUE_DATE_BEFORE_POSTING:
+        'The due date cannot be before the posting date.',
+      ACCOUNTING_PI_NEGATIVE_TOTAL:
+        'The total of a purchase invoice cannot be negative; make it a return.',
+      ACCOUNTING_PI_ACCOUNT_REQUIRED: 'Choose the payable account.',
+      ACCOUNTING_PI_ACCOUNT_INVALID:
+        'This account is not a payable account of the supplier, in the company currency.',
+      ACCOUNTING_PI_ACCOUNT_SAME_AS_ITEM:
+        'The payable account cannot also be the account of an item.',
+      ACCOUNTING_PI_COST_CENTER_REQUIRED: 'Choose a cost centre.',
+      ACCOUNTING_PI_TAX_TEMPLATE_DISABLED: 'This template is not in use.',
+      ACCOUNTING_PI_TAX_ACCOUNT_INVALID:
+        'The account of this tax row cannot be used.',
+      ACCOUNTING_PI_ITEMS_REQUIRED: 'Add at least one item.',
+      ACCOUNTING_PI_ITEM_REQUIRED: 'Choose the item.',
+      ACCOUNTING_PI_ITEM_ACCOUNT_REQUIRED:
+        'This item has no income or expense account.',
+      ACCOUNTING_PI_ITEM_ACCOUNT_INVALID:
+        'This account cannot be used for an item line.',
+      ACCOUNTING_PI_QTY_ZERO: 'The quantity cannot be zero.',
+      ACCOUNTING_PI_QTY_NOT_WHOLE: 'This unit allows whole quantities only.',
+      ACCOUNTING_PI_PAYMENT_SCHEDULE_TOTAL:
+        'The payment schedule must add up to the amount to pay.',
+      ACCOUNTING_PI_PAYMENT_SCHEDULE_DUPLICATE_DUE_DATE:
+        'Two payment rows have the same due date.',
+      ACCOUNTING_PI_PAYMENT_SCHEDULE_DISCOUNT_DATE:
+        'The discount date cannot be after the due date.',
+      ACCOUNTING_PI_PAYMENT_SCHEDULE_DUE_BEFORE_DATE:
+        'The due date cannot be before the posting date.',
+      ACCOUNTING_PI_PAYMENT_TERMS_PORTION_TOTAL:
+        'The invoice portions of the payment terms must add up to 100.',
+      ACCOUNTING_PI_ADVANCE_REFERENCE_REQUIRED:
+        'Name the payment or journal entry of this advance.',
+      ACCOUNTING_PI_ADVANCE_EXCEEDS_TOTAL:
+        'The advances cannot exceed the total of the purchase invoice.',
+      ACCOUNTING_PI_RETURN_AGAINST_NOT_FOUND:
+        'The invoice this return names does not exist.',
+      ACCOUNTING_PI_RETURN_AGAINST_NOT_APPROVED:
+        'The invoice this return names is not approved.',
+      ACCOUNTING_PI_RETURN_AGAINST_IS_RETURN:
+        'A return cannot name another return.',
+      ACCOUNTING_PI_RETURN_PARTY_MISMATCH:
+        'A return must be for the same supplier as the original.',
+      ACCOUNTING_PI_RETURN_DATE_BEFORE_ORIGINAL:
+        'A return cannot be dated before the original.',
+      ACCOUNTING_PI_RETURN_ACCOUNT_MISMATCH:
+        'A return must use the payable account of the original.',
+      ACCOUNTING_PI_RETURN_QTY_POSITIVE:
+        'The quantity of a return line must be negative.',
+      ACCOUNTING_PI_RETURN_ITEM_NOT_FOUND:
+        'This item is not on the original invoice.',
+      ACCOUNTING_PI_RETURN_QTY_EXCEEDED:
+        'A return cannot take back more than the original quantity.',
+      ACCOUNTING_PI_RETURN_RATE_EXCEEDED:
+        'A return cannot be priced above the original rate.',
+      ACCOUNTING_PI_TAX_ROW_REFERENCE_FIRST_ROW:
+        'The first tax row cannot be calculated on a previous row.',
+      ACCOUNTING_PI_TAX_ROW_REFERENCE_FORWARD:
+        'A tax row can only refer to a row above it.',
+      ACCOUNTING_PI_TAX_ROW_REFERENCE_MISSING:
+        'Name the row this tax is calculated on.',
+      ACCOUNTING_PI_TAX_ROW_REFERENCE_NOT_ALLOWED:
+        'This charge type does not refer to another row.',
+      ACCOUNTING_PI_INCLUSIVE_TAX_ACTUAL:
+        'A tax included in the price cannot be an actual amount.',
+      ACCOUNTING_PI_INCLUSIVE_TAX_PREVIOUS_ROW:
+        'A tax included in the price cannot be calculated on a previous row total.',
+      ACCOUNTING_PI_INCLUSIVE_TAX_VALUATION:
+        'A tax included in the price cannot be a valuation charge.',
+      ACCOUNTING_PI_DISCOUNT_EXCEEDS_TOTAL:
+        'The additional discount cannot be more than the total.',
+      ACCOUNTING_PI_CONVERSION_RATE_REQUIRED: 'Enter the exchange rate.',
+      ACCOUNTING_PI_ITEM_WISE_TAX_MISMATCH:
+        'The tax by item does not match the tax row.',
+      ACCOUNTING_PI_CALCULATION:
+        'The amounts of this purchase invoice could not be calculated.',
+      ACCOUNTING_PI_ROUND_OFF_ACCOUNT_REQUIRED:
+        'Set the round-off account in Accounts Settings.',
+      ACCOUNTING_PI_ROUND_OFF_OPENING_REQUIRED:
+        'Set the round-off account for opening entries in Accounts Settings.',
+      ACCOUNTING_PI_BILL_NO_DUPLICATE:
+        'This supplier already has a purchase invoice with this bill number.',
+      ACCOUNTING_PI_PAID_ACCOUNT_REQUIRED:
+        'Choose the cash or bank account the invoice is paid from.',
+      ACCOUNTING_PI_PAID_AMOUNT_EXCEEDS:
+        'The amount paid cannot exceed the total of the invoice.',
+      ACCOUNTING_PI_WRITE_OFF_ACCOUNT_REQUIRED: 'Choose the write-off account.',
+      ACCOUNTING_PI_HOLD_RELEASE_DATE: 'The release date must be after today.',
+      ACCOUNTING_PI_HOLD_RETURN: 'A return cannot be put on hold.',
+      ACCOUNTING_PI_HOLD_NOT_APPROVED:
+        'An invoice can be put on hold once it is approved.',
+      ACCOUNTING_PI_HOLD_NO_OUTSTANDING:
+        'Nothing is owed on this invoice, so there is nothing to hold.',
       ACCOUNTING_JE_UNBALANCED:
         'Total debit and total credit of the entry must be equal.',
       ACCOUNTING_JE_CHEQUE_REQUIRED:
@@ -2560,6 +2751,204 @@ const enUS = {
       costCenter: 'cost center',
       paymentTermsTemplate: 'payment terms template',
     },
+    invoice: {
+      lines: {
+        items: 'Items',
+        taxes: 'Taxes and charges',
+        advances: 'Advances',
+        paymentSchedule: 'Payment schedule',
+        itemWiseTaxDetails: 'Tax by item',
+      },
+      fields: {
+        accountCurrency: 'Account currency',
+        accountHead: 'Account',
+        addDeductTax: 'Add or deduct',
+        additionalDiscountAccount: 'Additional discount account',
+        additionalDiscountPercentage: 'Additional discount %',
+        addressDisplay: 'Address',
+        advanceAmount: 'Advance amount',
+        againstExpenseAccount: 'Against expense account',
+        againstIncomeAccount: 'Against income account',
+        allocateAdvancesAutomatically: 'Allocate advances automatically',
+        allocatedAmount: 'Allocated amount',
+        amount: 'Amount',
+        applyDiscountOn: 'Apply discount on',
+        baseAmount: 'Amount (company currency)',
+        baseDiscountAmount: 'Discount amount (company currency)',
+        baseGrandTotal: 'Grand total (company currency)',
+        baseInWords: 'In words (company currency)',
+        baseNetAmount: 'Net amount (company currency)',
+        baseNetRate: 'Net rate (company currency)',
+        baseNetTotal: 'Net total (company currency)',
+        baseOutstanding: 'Outstanding (company currency)',
+        basePaidAmount: 'Paid amount (company currency)',
+        basePaymentAmount: 'Payment amount (company currency)',
+        basePriceListRate: 'Price list rate (company currency)',
+        baseRate: 'Rate (company currency)',
+        baseRateWithMargin: 'Rate with margin (company currency)',
+        baseRoundedTotal: 'Rounded total (company currency)',
+        baseRoundingAdjustment: 'Rounding adjustment (company currency)',
+        baseTaxAmount: 'Tax amount (company currency)',
+        baseTaxAmountAfterDiscountAmount: 'Tax amount after discount (company currency)',
+        baseTaxesAndChargesAdded: 'Taxes and charges added (company currency)',
+        baseTaxesAndChargesDeducted: 'Taxes and charges deducted (company currency)',
+        baseTotal: 'Total (company currency)',
+        baseTotalTaxesAndCharges: 'Total taxes and charges (company currency)',
+        baseWriteOffAmount: 'Write-off amount (company currency)',
+        billDate: 'Supplier invoice date',
+        billNo: 'Supplier invoice number',
+        billingAddressDisplay: 'Billing address',
+        buyingPriceList: 'Price list',
+        cashBankAccount: 'Cash or bank account',
+        category: 'Tax category',
+        chargeType: 'Charge type',
+        clearanceDate: 'Clearance date',
+        companyAddressDisplay: 'Company address',
+        companyTaxId: 'Company tax ID',
+        contactDisplay: 'Contact',
+        contactEmail: 'Contact email',
+        contactMobile: 'Contact phone',
+        conversionFactor: 'Conversion factor',
+        conversionRate: 'Exchange rate',
+        costCenter: 'Cost centre',
+        creditDays: 'Credit days',
+        creditMonths: 'Credit months',
+        creditTo: 'Payable account',
+        currency: 'Currency',
+        customer: 'Customer',
+        customerGroup: 'Customer group',
+        customerName: 'Customer name',
+        debitTo: 'Receivable account',
+        description: 'Description',
+        disableRoundedTotal: 'Disable rounded total',
+        discount: 'Discount',
+        discountAccount: 'Discount account',
+        discountAmount: 'Discount amount',
+        discountDate: 'Discount date',
+        discountPercentage: 'Discount %',
+        discountType: 'Discount type',
+        discountValidity: 'Discount validity',
+        discountValidityBasedOn: 'Discount validity based on',
+        discountedAmount: 'Discounted amount',
+        distributedDiscountAmount: 'Distributed discount amount',
+        dontRecomputeTax: 'Do not recompute tax',
+        dueDate: 'Due date',
+        dueDateBasedOn: 'Due date based on',
+        expenseAccount: 'Expense account',
+        grandTotal: 'Grand total',
+        holdComment: 'Reason for hold',
+        ignoreDefaultPaymentTermsTemplate: 'Ignore default payment terms template',
+        inWords: 'In words',
+        includedInPrintRate: 'Included in rate',
+        incomeAccount: 'Income account',
+        invoicePortion: 'Invoice portion %',
+        isCashOrNonTradeDiscount: 'Cash or non-trade discount',
+        isDebitNote: 'Debit note',
+        isOpening: 'Opening entry',
+        isPaid: 'Paid now',
+        isReturn: 'Return',
+        itemCode: 'Item',
+        itemGroup: 'Item group',
+        itemName: 'Item name',
+        itemRow: 'Item row',
+        itemTaxRate: 'Item tax rate',
+        itemTaxTemplate: 'Item tax template',
+        marginRateOrAmount: 'Margin rate or amount',
+        marginType: 'Margin type',
+        modeOfPayment: 'Mode of payment',
+        netAmount: 'Net amount',
+        netRate: 'Net rate',
+        netTotal: 'Net total',
+        onHold: 'On hold',
+        onlyIncludeAllocatedPayments: 'Only include allocated payments',
+        otherChargesCalculation: 'Other charges calculation',
+        outstanding: 'Outstanding',
+        outstandingAmount: 'Outstanding amount',
+        paidAmount: 'Paid amount',
+        partyAccountCurrency: 'Party account currency',
+        paymentAmount: 'Payment amount',
+        paymentStatus: 'Payment status',
+        paymentTerm: 'Payment term',
+        paymentTermsTemplate: 'Payment terms template',
+        plcConversionRate: 'Price list exchange rate',
+        poDate: 'Customer PO date',
+        poNo: 'Customer PO number',
+        postingDate: 'Posting date',
+        postingTime: 'Posting time',
+        priceListCurrency: 'Price list currency',
+        priceListRate: 'Price list rate',
+        purchaseInvoiceItem: 'Original invoice row',
+        qty: 'Quantity',
+        rate: 'Rate',
+        rateWithMargin: 'Rate with margin',
+        referenceName: 'Reference',
+        referenceRow: 'Reference row',
+        referenceType: 'Reference type',
+        releaseDate: 'Release date',
+        remarks: 'Remarks',
+        returnAgainst: 'Return against',
+        roundedTotal: 'Rounded total',
+        roundingAdjustment: 'Rounding adjustment',
+        rowId: 'Refer to row',
+        salesInvoiceItem: 'Original invoice row',
+        sellingPriceList: 'Price list',
+        setByItemTaxTemplate: 'Set by item tax template',
+        setPostingTime: 'Edit posting date and time',
+        stockQty: 'Quantity in stock unit',
+        stockUom: 'Stock unit',
+        stockUomRate: 'Rate in stock unit',
+        supplier: 'Supplier',
+        supplierGroup: 'Supplier group',
+        supplierName: 'Supplier name',
+        taxAmount: 'Tax amount',
+        taxAmountAfterDiscountAmount: 'Tax amount after discount',
+        taxId: 'Tax ID',
+        taxRow: 'Tax row',
+        taxableAmount: 'Taxable amount',
+        taxesAndCharges: 'Taxes and charges template',
+        taxesAndChargesAdded: 'Taxes and charges added',
+        taxesAndChargesDeducted: 'Taxes and charges deducted',
+        territory: 'Territory',
+        total: 'Total',
+        totalAdvance: 'Total advance',
+        totalQty: 'Total quantity',
+        totalTaxesAndCharges: 'Total taxes and charges',
+        uom: 'Unit',
+        updateOutstandingForSelf: 'Update outstanding for itself',
+        useCompanyRoundoffCostCenter: 'Use company round-off cost centre',
+        writeOffAccount: 'Write-off account',
+        writeOffAmount: 'Write-off amount',
+        writeOffCostCenter: 'Write-off cost centre',
+      },
+      options: {
+        applyDiscountOn: {
+          grandTotal: 'Grand total',
+          netTotal: 'Net total',
+        },
+        marginType: {
+          percentage: 'Percentage',
+          amount: 'Amount',
+        },
+        referenceType: {
+          paymentEntry: 'Payment',
+          journalEntry: 'Journal entry',
+        },
+        paymentStatus: {
+          draft: 'Draft',
+          cancelled: 'Cancelled',
+          overdue: 'Overdue',
+          partlyPaid: 'Partly paid',
+          unpaid: 'Unpaid',
+          creditNoteIssued: 'Credit note issued',
+          debitNoteIssued: 'Debit note issued',
+          return: 'Return',
+          paid: 'Paid',
+          submitted: 'Submitted',
+        },
+      },
+    },
+    salesInvoice: { title: 'Sales invoice' },
+    purchaseInvoice: { title: 'Purchase invoice' },
     journalEntry: {
       title: 'Journal entry',
       lines: { accounts: 'Entries' },

@@ -213,7 +213,7 @@ chạy lint, format, typecheck (cả test), test, build.
 - **Làm tròn** như Frappe `flt(x, precision)`: sau từng bước. `options.precision` = `{ currency, float }` (mặc định VND:
   `{0, 3}`); `options.roundingMethod`: `bankers` (mặc định, cài đặt của máy ERPNext tham chiếu), `bankersLegacy` (mặc định của
   ERPNext), `commercial` (làm tròn nửa ra xa số 0). **Chưa có quyết định của chủ nghiệp vụ** dùng cái nào cho VND; số kế toán
-  Việt Nam thường làm tròn nửa lên, nhưng phải chọn trước khi B6b ghi số thật (`pending`). Precision hiện **một** cho mọi
+  Việt Nam thường làm tròn nửa lên; B6b đã đặt thành thiết lập (`roundingMethod`, mặc định `bankers`), xem mục B6b. Precision hiện **một** cho mọi
   trường tiền, kể cả cột `base_*`; ERPNext cho cột `base_*` precision của tiền công ty, giai đoạn 3 (ngoại tệ) phải tách.
 - **Cờ kiểm:** cấu hình dòng thuế sai (hàng tham chiếu, thuế gồm trong giá không hợp lệ) và thiếu tỷ giá ngoại tệ luôn ném
   `AccountingCalcError` (có `code`, `row`). Chiết khấu thêm vượt tổng và tạm ứng vượt số phải trả chỉ ném khi
@@ -238,9 +238,74 @@ chạy lint, format, typecheck (cả test), test, build.
   mẫu thuế mặt hàng và mẫu điều khoản phục vụ từ bộ nhớ). Thêm ca mới = thêm vào script rồi sinh lại, đừng sửa tay JSON. Hai
   test nhỏ `tests/client/accounting-calc.test.ts` và `tests/server/accounting-calc.test.ts` chứng minh import chạy ở hai phía.
 
+## Hoá đơn bán và hoá đơn mua (B6b)
+
+Hai loại chứng từ `salesInvoice` (số `HDB-{YYYY}-{#####}`) và `purchaseInvoice` (`HDM-…`), đếm lại mỗi năm theo `postingDate`.
+Trả hàng (`isReturn`, `returnAgainst`) và điều chỉnh tăng giá (`isDebitNote`, chỉ có ở hoá đơn bán) là **cùng chứng từ có cờ**, như
+ERPNext; loại phiếu trên sổ cái (`subtype`) là `creditNote` / `debitNote` / chính loại. Mỗi loại có năm bảng dòng: `items`, `taxes`,
+`advances`, `paymentSchedule`, `itemWiseTaxDetails`; trường là mọi trường giai đoạn 1 của `docs/design/accounting-fields/hoa-don.md`
+(bảng 1.1 đến 1.10) cộng các cột `base_*`/tiền tệ "3 lưu từ GĐ1". Mã: `server/accounting/invoice-types.ts` (thông số hai loại),
+`invoice-fields.ts` (trường, sinh từ bảng ERPNext), `invoice-errors.ts` (lý do), `invoice-store.ts` (đọc dữ liệu liên quan),
+`invoice-rules.ts` (kiểm khi lưu, theo thứ tự hoa-don.md 2.1), `invoice-build.ts` (luật gắn vào khung chứng từ và dòng sổ cái),
+`invoice-status.ts` (trạng thái thanh toán, thuần), `invoices.ts` (đọc lại sau thanh toán, quét quá hạn, giữ hoá đơn mua,
+resolver cho phiếu kế toán), `invoice-type.ts` (khai báo loại), `server/providers/invoices.ts` (đăng ký, việc nền hằng ngày).
+Bảng do `202611281300_accounting_invoices` tạo (mười hai bảng, `down` xoá đúng mười hai).
+
+**Lưu (`lines` hook).** `checkInvoice` làm theo thứ tự hoa-don.md 2.1: cờ và đối tượng (bị tắt/bị chặn), năm tài chính, tài khoản
+phải thu / phải trả (mặc định từ khách, nhóm khách, công ty), từng dòng hàng (tài khoản doanh thu / chi phí, bộ phận, mẫu thuế mặt
+hàng, chiết khấu tối đa, đơn vị nguyên), dòng thuế chép từ mẫu, kiểm trả hàng, **`calculateInvoice`**, lịch thanh toán
+(**`buildPaymentSchedule`** từ mẫu điều khoản của khách/nhà cung cấp/công ty), hoá đơn mua (số hoá đơn nhà cung cấp không trùng,
+giữ lại). Các số do server tính **thay** giá trị gửi lên (tổng, `base_*`, `outstandingAmount`, `paymentStatus`, `inWords`, ảnh chụp
+tên/mã số thuế/địa chỉ đối tượng, số tiền của dòng). Lỗi mang `ACCOUNTING_SI_*` / `ACCOUNTING_PI_*` (hơn 60 lý do chung, mỗi
+loại thêm vài lý do riêng) và `metadata.location` = `{field, line, row}`; lỗi tính của gói đổi sang lý do cùng tên
+(`calcReason`). Mỗi lý do mới phải có khoá `accounting.errors.<lý do>` ở ba locale (`tests/client/app-locale-coverage.test.ts`).
+Không trường nào `required` ở khung: server điền được gì thì điền rồi mới từ chối bằng lý do của luật, không phải "bắt buộc" trơn.
+
+**Duyệt = ghi sổ, huỷ = đảo.** Qua `PostingService` (B4). `buildInvoiceLines` sắp dòng sổ cái theo hoa-don.md 3.1/3.2: dòng đối
+tượng (phải thu / phải trả), thuế, dòng hàng, chênh lệch làm tròn, hoá đơn mua trả ngay (trả tiền), xoá nợ; chạy lại `checkInvoice`
+ở chế độ ghi sổ nên số ghi đúng số đã duyệt. `outstandingAmount` nằm trên hoá đơn và **tính lại từ sổ công nợ** mỗi khi phiếu
+kế toán/phiếu thu chi/hoá đơn trả hàng đụng tới (`afterOutstanding`); sau mỗi bước duyệt/huỷ `afterStep` đọc lại trạng thái và
+hoá đơn gốc của phiếu trả hàng (có thể thành "Đã trả hàng"). Trả hàng: số lượng dòng phải âm; hoá đơn gốc (`returnAgainst`) có thể để trống, còn đã nêu thì phải đã duyệt, cùng đối tượng
+và tài khoản, không trả hàng của một hoá đơn trả hàng, không vượt số lượng/đơn giá gốc; `updateOutstandingForSelf` đúng/sai
+quyết định nó giữ số còn nợ âm của riêng nó hay trừ vào số còn nợ của hoá đơn gốc, và tự đổi thành đúng khi giá trị trả vượt
+số còn nợ của hoá đơn gốc (`accounts_controller.py:199-245`).
+
+**Trạng thái thanh toán (`paymentStatus`, hoa-don.md 2.5).** Cột `status` của chứng từ là bước duyệt, nên `status` của ERPNext
+thành `paymentStatus` (`draft`, `cancelled`, `overdue`, `partlyPaid`, `unpaid`, `creditNoteIssued`/`debitNoteIssued`, `return`,
+`paid`, `submitted`). Quá hạn ưu tiên hơn "thanh toán một phần" như `status.py`. Lịch thanh toán `outstanding`/`paidAmount` theo
+tiền đã trả, **trả dòng đến hạn sớm nhất trước** (`settleSchedule`). Việc nền hằng ngày (`InvoicesProvider`, một lần cho mọi
+tiến trình, hiện trên màn "Việc nền") đưa hoá đơn quá hạn thành `overdue`.
+
+**Hoá đơn mua:** trả ngay (`isPaid`, `cashBankAccount`) thêm dòng ghi nợ phải trả/ghi có tiền và không có lịch còn nợ; giữ lại
+(`onHold`, `releaseDate`) **không sửa qua chứng từ** (đã duyệt thì không sửa) mà qua `setPurchaseHold` (hàm service, B8 hoặc màn
+hình sau gắn vào). Resolver cho phiếu kế toán: `registerInvoiceReferences`; hoá đơn mua đang giữ chặn phiếu đến `releaseDate` (hoặc
+mãi nếu không có ngày).
+
+**Điểm cắm cho bước sau.** `useInvoicePostingHooks` ở `invoice-build.ts`: B7 cấn tạm ứng vào bảng `advances` (bảng và cột đã có,
+chưa có logic cấn), B8 kiểm hạn mức tín dụng trước khi duyệt. Chưa làm: đơn hàng, phiếu giao, kho, POS, các trường "Không làm".
+
+**Lệch ERPNext (có chủ ý, theo quyết định của điều phối).**
+1. **Dòng cuối của lịch thanh toán nhận phần lệch làm tròn** (`absorbRoundingInLastRow: true`): VND không có số lẻ, chia 50/50 một
+   tổng lẻ ra 226110 và 226111; ERPNext để lệch rồi từ chối hoá đơn. Ghi chi tiết ở mục B6a.
+2. **Cách làm tròn** là một thiết lập (`accountSettings.roundingMethod`, `bankers` mặc định, hoặc `commercial`; migration
+   `202611281200`, trường API `roundingMethod`, chưa có UI). Gói tính tiền đọc nó. **Đường ghi sổ (`roundTo` của B4) vẫn làm tròn
+   nửa ra xa số 0** nhưng số tiền hoá đơn đã được gói làm tròn trước nên bước đó không đổi giá trị.
+3. `status` thành `paymentStatus`; `is_opening` là ô tick (không phải "Yes"/"No"); không có cột `company` (một công ty).
+4. Không có `enable_discount_accounting`: hai cột `discountAccount` / `additionalDiscountAccount` có nhưng **chưa ghi sổ**; chiết
+   khấu thêm giảm thẳng doanh thu như ERPNext khi cờ tắt.
+5. Hoá đơn trả hàng kiểm hoá đơn gốc ngay lúc lưu (đã duyệt, cùng đối tượng, ngày không trước ngày gốc, số lượng và đơn giá không
+   vượt gốc, tính cả các lần trả trước); ERPNext chỉ kiểm một phần ở lúc lưu và phần còn lại ở sổ cái.
+6. Thuế theo mặt hàng tra theo **tài khoản thuế** như ERPNext: hai dòng thuế cùng tài khoản thì thuế suất của dòng sau đè dòng
+   trước. Muốn hai thuế khác nhau phải dùng hai tài khoản.
+7. Mọi bảng dòng không nhận trường lạ (`replaceLines` từ chối ngoài khai báo); thời gian ghi sổ là chuỗi `HH:MM:SS`.
+8. `conversion_factor` mặc định 1 (không có bảng quy đổi đơn vị theo mặt hàng ở giai đoạn 1). `server/accounting/payment-terms.ts`
+   (B3a) giữ bản tính ngày riêng, cùng hành vi với gói (đã có test); chưa gộp.
+
 ## Dữ liệu mẫu cho dev
 
 `pnpm nocobase app dev seed-accounting --confirm-dev` (thêm `--dry-run` để đếm trước, `--user <username>` để chọn người ghi; mặc định là tài khoản cũ nhất, không tạo tài khoản) nạp cây trung tâm chi phí, năm tài chính, ngân hàng, hình thức và điều khoản thanh toán, các cây nhóm khách, khu vực, nhóm nhà cung cấp, nhóm hàng, khoảng 40 khách, 20 nhà cung cấp, 44 mặt hàng và 3 bảng giá. Lệnh ghi qua `DocumentService` (đủ luật, số hiệu, `lft`/`rgt`, nhật ký), tìm theo tên nên chạy lại không tạo trùng, chỉ thêm cái còn thiếu, từ chối khi `NODE_ENV=production` hoặc thiếu `--confirm-dev`. Dữ liệu ở `cli/commands/dev/lib/accounting-sample-data.ts`, logic ở `accounting-sample.ts`; test `tests/cli/seed-accounting.test.ts`. Nó không đổi nút đang có (nên cây mẫu dùng khu vực "Bắc Bộ/Trung Bộ/Nam Bộ", không dùng "Miền Bắc/Nam" đã là lá), chỉ điền mã số thuế công ty khi trống, nạp sơ đồ TT99 khi sổ chưa có tài khoản nào, và thêm hai tài khoản ngân hàng 1121, 1122 vì sơ đồ chỉ có một tài khoản lá loại Ngân hàng (112) mà mỗi tài khoản ngân hàng của công ty cần tài khoản sổ cái riêng.
+
+Từ B6b lệnh còn tạo 6 hoá đơn bán, 1 hoá đơn trả hàng, 4 hoá đơn mua (đã thu một phần, chưa thu, quá hạn, trả ngay, nháp) và một phiếu kế toán thu một phần của một hoá đơn bán, tìm theo `remarks` / `userRemark` nên chạy lại không trùng; hoá đơn duyệt qua `DocumentService.transition` (ghi sổ), nháp để nguyên. Dữ liệu ở `accounting-sample-invoices.ts`.
 
 Từ B5 lệnh còn tạo 3 phiếu kế toán mẫu, tìm theo `userRemark` (nên chạy lại không trùng) và duyệt luôn qua `DocumentService.transition`: hai phiếu số dư đầu kỳ (tiền mặt 111, Vietcombank 1121) đối ứng tài khoản tạm đầu kỳ 33882, và một phiếu chi tiền thuê kho. Phiếu đã có thì để nguyên dù đang ở trạng thái nào.
 

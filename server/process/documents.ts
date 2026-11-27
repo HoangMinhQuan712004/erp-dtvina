@@ -229,6 +229,52 @@ export class DocumentProcess {
   }
 
   /**
+   * The lines of a write after a type's rules gave a line table its rows (`DocumentRules.lines`, `replaceLines`): each key in
+   * `replaced` takes those rows, typed by the line's fields exactly as a client's rows are, in the order given. The links to
+   * source lines are the write's own and stay as they were.
+   */
+  withReplacedLines(
+    type: DocumentType,
+    prepared: PreparedLines | undefined,
+    replaced: ReadonlyMap<string, readonly Record<string, unknown>[]>,
+  ): PreparedLines | undefined {
+    if (!replaced.size) return prepared;
+    const lines: Record<string, readonly PreparedLine[]> = {
+      ...(prepared?.lines ?? {}),
+    };
+    for (const [key, rows] of replaced) {
+      const line = type.lines.find((item) => item.key === key);
+      if (!line)
+        throw new DocumentError(
+          'FIELD_NOT_ALLOWED',
+          `Unknown line table ${key}.`,
+          `lines.${key}`,
+        );
+      lines[key] = rows.map((row, index) => {
+        const values: Record<string, unknown> = {};
+        for (const [name, raw] of Object.entries(row)) {
+          const field = line.fields[name];
+          if (!field)
+            throw new DocumentError(
+              'FIELD_NOT_ALLOWED',
+              `Unknown field ${name} of ${key}.`,
+              `lines.${key}.${index}.${name}`,
+            );
+          values[name] = coerce(field, `lines.${key}.${index}.${name}`, raw);
+        }
+        for (const [name, field] of Object.entries(line.fields))
+          if (
+            field.default !== undefined &&
+            (!(name in values) || values[name] === null)
+          )
+            values[name] = field.default;
+        return { id: randomUUID(), sort: index, values };
+      });
+    }
+    return { lines, links: prepared?.links ?? [] };
+  }
+
+  /**
    * What lines a client sent must hold before they are written: every required field, and no value repeated in a field
    * the line table declares unique. Not asked of a draft's proposed lines, which nobody has filled in yet.
    */

@@ -1,0 +1,414 @@
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+
+import type {
+  DocumentFieldDefinition,
+  DocumentType,
+} from '../documents/registry.js';
+import type { DocumentRules } from '../documents/rules.js';
+import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
+import { readCompany } from './company.js';
+import { AccountingError, type AccountingErrorReason } from './errors.js';
+import { checkInvoice, type InvoiceContext } from './invoice-rules.js';
+import { storedLines, type InvoiceLines, type Row } from './invoice-store.js';
+import {
+  INVOICE_LINE_KEYS,
+  type InvoiceLineKey,
+  type InvoiceSpec,
+} from './invoice-types.js';
+import { numberOf, roundTo, precisionOf } from './posting-math.js';
+import type { PostingBuildContext, PostingLine } from './posting-types.js';
+import { dateText, flag, text } from './records.js';
+import { readSettings } from './settings.js';
+
+/** `YYYY-MM-DD` of today in the company's calendar. */
+export const todayOf = (now: Date = new Date()): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: NUMBERING_TIME_ZONE }).format(
+    now,
+  );
+
+/**
+ * A value as the framework's typed rows carry it: dates as `YYYY-MM-DD`, booleans as booleans, numbers as numbers. A stored row
+ * comes back from the database as the dialect hands it (a `Date`, `1`, a numeric string), and the rules hand rows back to the
+ * framework, which types them again and refuses what it does not know.
+ */
+function typedRow(
+  fields: Readonly<Record<string, DocumentFieldDefinition>>,
+  row: Row,
+): Row {
+  const out: Row = {};
+  for (const [name, definition] of Object.entries(fields)) {
+    const value = row[name];
+    if (value === undefined) continue;
+    if (value === null) out[name] = null;
+    else if (definition.type === 'date') out[name] = dateText(value);
+    else if (definition.type === 'boolean') out[name] = flag(value);
+    else if (definition.type === 'decimal' || definition.type === 'integer')
+      out[name] = numberOf(value);
+    else out[name] = value;
+  }
+  return out;
+}
+
+/** The invoice the posting path hands the builder, its line tables typed. */
+function typedLines(type: DocumentType, lines: InvoiceLines): InvoiceLines {
+  const out = {} as InvoiceLines;
+  for (const key of INVOICE_LINE_KEYS) {
+    const definition = type.lines.find((line) => line.key === key);
+    out[key] = (lines[key] ?? []).map((row) =>
+      definition ? typedRow(definition.fields, row) : row,
+    );
+  }
+  return out;
+}
+
+const headerOf = (type: DocumentType, record: Row): Row => ({
+  ...record,
+  ...typedRow(type.fields, record),
+});
+
+/**
+ * The rules of an invoice type for `DocumentService.useRules`: the check and the derived fields on every save. `prepare` reads
+ * the company and the settings before the transaction (SQLite does not read through the root connection inside it).
+ */
+export function invoiceRules(
+  spec: InvoiceSpec,
+  deps: { readonly database: DatabaseManager },
+): DocumentRules {
+  return {
+    prepare: async () => {
+      const connection = deps.database.connection();
+      return {
+        company: await readCompany(connection),
+        settings: await readSettings(connection),
+      };
+    },
+    // The columns only the server fills never come from the client.
+    beforeCreate: (_context, values) => {
+      delete values.paymentStatus;
+      delete values.outstandingAmount;
+      delete values.postingStatus;
+      return Promise.resolve();
+    },
+    beforeUpdate: (_context, { values }) => {
+      delete values.paymentStatus;
+      delete values.outstandingAmount;
+      delete values.postingStatus;
+      return Promise.resolve();
+    },
+    lines: async (context, change) => {
+      const prepared = context.prepared as Pick<
+        InvoiceContext,
+        'company' | 'settings'
+      >;
+      const stored = change.id
+        ? typedLines(
+            context.type,
+            await storedLines(context.tx, spec, change.id),
+          )
+        : emptyLines();
+      const sent = change.lines;
+      const lines = {} as InvoiceLines;
+      for (const key of INVOICE_LINE_KEYS)
+        lines[key] = sent?.[key] ?? stored[key];
+      const header = {
+        ...typedRow(context.type.fields, change.before ?? {}),
+        ...change.values,
+      };
+      const before: Row | undefined = change.before;
+      const lifecycle = text(before?.status) ?? 'draft';
+      const taxesTemplate = change.values.taxesAndCharges;
+      const outcome = await checkInvoice(
+        {
+          tx: context.tx,
+          spec,
+          company: prepared.company,
+          settings: prepared.settings,
+          today: todayOf(),
+          id: change.id ?? null,
+          lifecycle,
+          mode: 'save',
+        },
+        {
+          header,
+          lines,
+          keepSchedule: sent?.paymentSchedule !== undefined,
+          refreshTaxes:
+            sent?.taxes === undefined &&
+            change.before !== undefined &&
+            taxesTemplate !== undefined &&
+            taxesTemplate !== change.before?.taxesAndCharges,
+        },
+      );
+      for (const [name, value] of Object.entries(outcome.values))
+        if (context.type.fields[name]) change.values[name] = value;
+      for (const key of INVOICE_LINE_KEYS) {
+        const definition = context.type.lines.find((line) => line.key === key);
+        if (!definition) continue;
+        change.replaceLines(
+          key,
+          outcome.lines[key].map((row) => keepDeclared(definition.fields, row)),
+        );
+      }
+    },
+  };
+}
+
+const emptyLines = (): InvoiceLines =>
+  Object.fromEntries(
+    INVOICE_LINE_KEYS.map((key) => [key, []]),
+  ) as unknown as InvoiceLines;
+
+/** Only the fields the line table declares, with a value. */
+function keepDeclared(
+  fields: Readonly<Record<string, DocumentFieldDefinition>>,
+  row: Row,
+): Row {
+  const out: Row = {};
+  for (const [name, value] of Object.entries(row))
+    if (fields[name] && value !== undefined) out[name] = value;
+  return out;
+}
+
+/** What posting needs besides the saved invoice; read once per voucher. */
+async function postingContext(
+  context: PostingBuildContext,
+  spec: InvoiceSpec,
+  type: DocumentType,
+): Promise<{
+  readonly header: Row;
+  readonly lines: InvoiceLines;
+  readonly company: Awaited<ReturnType<typeof readCompany>>;
+}> {
+  const company = await readCompany(context.connection);
+  const settings = await readSettings(context.connection);
+  const header = headerOf(type, context.record);
+  const lines = typedLines(type, context.lines as unknown as InvoiceLines);
+  // The invoice is checked again at the moment of approval (ERPNext runs `validate` on submit): what was saved must still hold.
+  await checkInvoice(
+    {
+      tx: context.connection,
+      spec,
+      company,
+      settings,
+      today: todayOf(),
+      id: text(context.record.id),
+      lifecycle: 'approved',
+      mode: 'post',
+    },
+    { header, lines, keepSchedule: true, refreshTaxes: false },
+  );
+  return { header, lines, company };
+}
+
+/** Hooks the later steps plug into (the credit limit is B8's, the allocation of advances B7's). */
+export interface InvoicePostingHooks {
+  /** Before the entries are built: refuse by throwing an `AccountingError` (the credit limit of a sales invoice, accounting.md 2.7). */
+  beforePost?(
+    context: PostingBuildContext,
+    invoice: Row,
+    spec: InvoiceSpec,
+  ): Promise<void> | void;
+}
+
+const hooks = new Set<InvoicePostingHooks>();
+
+/** Registers a hook of the posting of invoices; the returned function removes it. */
+export function useInvoicePostingHooks(hook: InvoicePostingHooks): () => void {
+  hooks.add(hook);
+  return () => {
+    hooks.delete(hook);
+  };
+}
+
+/**
+ * `SalesInvoiceGLComposer.compose` (sales_invoice/services/gl_composer.py:22) and `PurchaseInvoiceGLComposer.compose`
+ * (purchase_invoice/services/gl_composer.py:19), in the order hoa-don.md 3.1 and 3.2 give. A negative amount (a return) is the
+ * path's to put on the other side. Zero amounts are not written.
+ */
+export async function buildInvoiceLines(
+  spec: InvoiceSpec,
+  type: DocumentType,
+  context: PostingBuildContext,
+): Promise<PostingLine[]> {
+  const { header, lines, company } = await postingContext(context, spec, type);
+  for (const hook of hooks) await hook.beforePost?.(context, header, spec);
+  const sales = spec.kind === 'sales';
+  const out: PostingLine[] = [];
+  const voucherId = String(header.id);
+  const partyId = text(header[spec.party]);
+  const partyAccount = text(header[spec.accountField]) as string;
+  const centre = text(header.costCenter);
+  const remarks = text(header.remarks);
+  const isReturn = flag(header.isReturn);
+  const against = text(header.returnAgainst);
+  const own = !isReturn || !against || flag(header.updateOutstandingForSelf);
+  const precision = precisionOf(company.defaultCurrency);
+  const money = (value: unknown): number => roundTo(numberOf(value), precision);
+  // The debit side of a sales invoice is the credit side of a purchase invoice.
+  const owed = (amount: number) =>
+    sales ? { debit: amount } : { credit: amount };
+  const earned = (amount: number) =>
+    sales ? { credit: amount } : { debit: amount };
+  const settle = {
+    partyType: spec.party,
+    party: partyId,
+    againstVoucherType: own ? spec.type : spec.type,
+    againstVoucher: own ? voucherId : against,
+  } as const;
+
+  // 1. The receivable or payable: the rounded total when it was rounded, else the grand total.
+  const rounding = money(header.baseRoundingAdjustment);
+  const total = rounding
+    ? money(header.baseRoundedTotal)
+    : money(header.baseGrandTotal);
+  if (total)
+    out.push({
+      account: partyAccount,
+      ...owed(total),
+      ...settle,
+      costCenter: centre,
+      remarks,
+    });
+
+  // 2 (sales) / 4 (purchase). The tax rows.
+  const taxLines: PostingLine[] = [];
+  for (const row of lines.taxes) {
+    const amount = money(row.baseTaxAmountAfterDiscountAmount);
+    if (!amount) continue;
+    if (!sales && text(row.category) === 'valuation') continue;
+    const deduct = !sales && text(row.addDeductTax) === 'deduct';
+    taxLines.push({
+      account: String(row.accountHead),
+      ...(deduct ? { credit: amount } : earned(amount)),
+      costCenter: text(row.costCenter) ?? centre,
+      remarks,
+    });
+  }
+  // 4 (sales) / 2 (purchase). One line for each item row with an amount.
+  const itemLines: PostingLine[] = [];
+  for (const row of lines.items) {
+    const amount = money(row.baseNetAmount);
+    if (!amount) continue;
+    itemLines.push({
+      account: String(row[spec.itemAccountField]),
+      ...earned(amount),
+      costCenter: text(row.costCenter) ?? centre,
+      voucherDetailNo: text(row.id),
+      remarks,
+    });
+  }
+  // The order of the two composers: sales taxes then income, purchase expense then taxes.
+  if (sales) out.push(...taxLines, ...itemLines);
+  else out.push(...itemLines);
+
+  // 6 (sales) / 3 (purchase). Precision lost when the net total is multiplied by the exchange rate: nothing in one currency.
+  const loss = money(
+    numberOf(header.baseNetTotal) -
+      numberOf(header.netTotal) * (numberOf(header.conversionRate) || 1),
+  );
+  if (loss) {
+    const account = roundOffAccount(spec, company, flag(header.isOpening));
+    out.push({
+      account,
+      ...(sales ? { debit: loss } : { credit: loss }),
+      costCenter: roundOffCenter(company, header),
+      remarks,
+    });
+  }
+  if (!sales) out.push(...taxLines);
+
+  // 7 (purchase). Paying at once: Nợ phải trả / Có tiền.
+  if (
+    !sales &&
+    flag(header.isPaid) &&
+    text(header.cashBankAccount) &&
+    money(header.basePaidAmount)
+  ) {
+    const paid = money(header.basePaidAmount);
+    out.push(
+      {
+        account: partyAccount,
+        debit: paid,
+        partyType: spec.party,
+        party: partyId,
+        againstVoucherType: spec.type,
+        againstVoucher: voucherId,
+        costCenter: centre,
+        remarks,
+      },
+      {
+        account: String(header.cashBankAccount),
+        credit: paid,
+        costCenter: centre,
+        remarks,
+      },
+    );
+  }
+  // 8 (purchase). Writing off: Nợ phải trả / Có tài khoản xoá nợ.
+  if (
+    !sales &&
+    text(header.writeOffAccount) &&
+    money(header.baseWriteOffAmount)
+  ) {
+    const written = money(header.baseWriteOffAmount);
+    out.push(
+      {
+        account: partyAccount,
+        debit: written,
+        partyType: spec.party,
+        party: partyId,
+        againstVoucherType: spec.type,
+        againstVoucher: voucherId,
+        costCenter: centre,
+        remarks,
+      },
+      {
+        account: String(header.writeOffAccount),
+        credit: written,
+        costCenter: text(header.writeOffCostCenter) ?? centre,
+        remarks,
+      },
+    );
+  }
+
+  // 13 (sales) / 9 (purchase). What rounding the total added or took.
+  if (rounding) {
+    out.push({
+      account: roundOffAccount(spec, company, flag(header.isOpening)),
+      ...(sales ? { credit: rounding } : { debit: rounding }),
+      costCenter: roundOffCenter(company, header),
+      remarks,
+    });
+  }
+  return out;
+}
+
+function roundOffAccount(
+  spec: InvoiceSpec,
+  company: Awaited<ReturnType<typeof readCompany>>,
+  opening: boolean,
+): string {
+  const account = opening
+    ? company.roundOffForOpening
+    : company.roundOffAccount;
+  if (!account)
+    throw new AccountingError(
+      `ACCOUNTING_${spec.prefix}_${opening ? 'ROUND_OFF_OPENING_REQUIRED' : 'ROUND_OFF_ACCOUNT_REQUIRED'}` as AccountingErrorReason,
+      opening
+        ? 'The company needs a round-off account for opening entries.'
+        : 'The company needs a round-off account.',
+    );
+  return account;
+}
+
+function roundOffCenter(
+  company: Awaited<ReturnType<typeof readCompany>>,
+  header: Row,
+): string | null {
+  return flag(header.useCompanyRoundoffCostCenter)
+    ? (company.roundOffCostCenter ?? text(header.costCenter))
+    : text(header.costCenter);
+}
+
+export type { InvoiceLineKey };
+export type { DatabaseConnection };

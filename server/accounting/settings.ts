@@ -32,12 +32,21 @@ export const SETTINGS_CHECKS = [
 
 export type SettingsCheck = (typeof SETTINGS_CHECKS)[number][0];
 
+/**
+ * System Settings `rounding_method` of ERPNext, kept here because erp2 has no System Settings page (B6b): Banker's Rounding (the
+ * half goes to the even digit, ERPNext's default) or Commercial (the half goes up, away from zero). Only these two: ERPNext's
+ * third ("Banker's Rounding (legacy)") is its own default only for sites made before the setting existed.
+ */
+export const ROUNDING_METHODS = ['bankers', 'commercial'] as const;
+export type RoundingChoice = (typeof ROUNDING_METHODS)[number];
+
 export interface SettingsView extends Record<SettingsCheck, boolean> {
   creditController: string | null;
   roleAllowedToBypassOverdueBilling: string | null;
   generalLedgerRemarksLength: number;
   receivablePayableRemarksLength: number;
   defaultAgeingRange: string;
+  roundingMethod: RoundingChoice;
 }
 
 export type SettingsInput = Partial<SettingsView>;
@@ -49,6 +58,7 @@ export const SETTINGS_FIELDS: readonly string[] = [
   'generalLedgerRemarksLength',
   'receivablePayableRemarksLength',
   'defaultAgeingRange',
+  'roundingMethod',
 ];
 
 export function settingsView(row: Record<string, unknown>): SettingsView {
@@ -62,6 +72,7 @@ export function settingsView(row: Record<string, unknown>): SettingsView {
       row.receivablePayableRemarksLength ?? 0,
     ),
     defaultAgeingRange: asString(row.defaultAgeingRange, '30, 60, 90, 120'),
+    roundingMethod: row.roundingMethod === 'commercial' ? 'commercial' : 'bankers',
   };
   for (const [name] of SETTINGS_CHECKS) view[name] = flag(row[name]);
   return view as unknown as SettingsView;
@@ -145,6 +156,12 @@ export async function updateSettings(
       'defaultAgeingRange',
     );
   after.defaultAgeingRange = range.join(', ');
+  if (!(ROUNDING_METHODS as readonly string[]).includes(after.roundingMethod))
+    throw new AccountingError(
+      'ACCOUNTING_SETTINGS_ROUNDING_METHOD',
+      "The rounding method is Banker's Rounding or Commercial.",
+      'roundingMethod',
+    );
   const changed = diffFields(
     before as unknown as Record<string, unknown>,
     after as unknown as Record<string, unknown>,

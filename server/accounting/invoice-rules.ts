@@ -1,0 +1,1272 @@
+import type { DatabaseConnection } from '@nocobase/db';
+import {
+  AccountingCalcError,
+  buildPaymentSchedule,
+  calculateInvoice,
+  validatePaymentScheduleAmount,
+  validatePaymentScheduleDates,
+  validatePaymentTermsTemplate,
+  type CalculatedScheduleRow,
+  type InvoiceAdvanceInput,
+  type InvoiceCalculation,
+  type InvoiceInput,
+  type InvoiceItemInput,
+  type InvoiceTaxInput,
+  type ItemTaxTemplateRow,
+  type PaymentTermInput,
+} from '@erp2/accounting-calc';
+
+import type { CompanyView } from './company.js';
+import { AccountingError, type AccountingErrorReason } from './errors.js';
+import { calcReason } from './invoice-errors.js';
+import {
+  approvedReturns,
+  defaultItemTaxTemplate,
+  readItemTaxTemplate,
+  readParty,
+  readPartyAccount,
+  readPartyGroup,
+  readTaxTemplate,
+  readTermsTemplate,
+  storedInvoice,
+  type InvoiceLines,
+  type PartyRow,
+  type Row,
+} from './invoice-store.js';
+import { INVOICE_LINE_KEYS, type InvoiceSpec } from './invoice-types.js';
+import { resolveItemDefaults } from './items.js';
+import { moneyInWords } from './money-words.js';
+import { numberOf, precisionOf, roundTo } from './posting-math.js';
+import {
+  dateText,
+  flag,
+  readAccount,
+  text,
+  type AccountRow,
+} from './records.js';
+import type { SettingsView } from './settings.js';
+
+/**
+ * The checks and the derived fields of a sales or a purchase invoice as it is saved (docs/design/accounting-fields/hoa-don.md,
+ * 2.1): the order of ERPNext's `validate`, written once for both invoices and read through an `InvoiceSpec`. The money is
+ * `calculateInvoice` and the schedule `buildPaymentSchedule` of `@erp2/accounting-calc`; this file reads the catalogs they need,
+ * fills what the person left empty, checks what is left against the rules, and hands back the header values and every line table
+ * as they are to be stored.
+ */
+
+export interface InvoiceContext {
+  readonly tx: DatabaseConnection;
+  readonly spec: InvoiceSpec;
+  readonly company: CompanyView;
+  readonly settings: SettingsView;
+  /** `YYYY-MM-DD` in the company's calendar. */
+  readonly today: string;
+  /** The invoice being saved; null for a new one. */
+  readonly id: string | null;
+  /** The approval step the invoice is in (`draft` for a new one). */
+  readonly lifecycle: string;
+  /** `save`: the person's write; `post`: the check again at the moment of approval, which must not refuse what was saved. */
+  readonly mode: 'save' | 'post';
+}
+
+export interface InvoiceCheckInput {
+  /** The header as it will be: stored values with what the write sent on top. */
+  readonly header: Row;
+  /** The lines the write sent, else those stored; a table with no rows is `[]`. */
+  readonly lines: InvoiceLines;
+  /** The write sent a payment schedule: keep its rows; false: build it again from the terms. */
+  readonly keepSchedule: boolean;
+  /** The write sent no tax rows and changed the template: copy the template again. */
+  readonly refreshTaxes: boolean;
+}
+
+export interface InvoiceCheckOutcome {
+  /** The header columns the server derives, to merge into the write's values. */
+  readonly values: Row;
+  /** Every line table, as it is to be stored. */
+  readonly lines: InvoiceLines;
+  readonly calculation: InvoiceCalculation;
+}
+
+/** One refusal of the invoice rules: `ACCOUNTING_SI_<name>` for a sales invoice, `ACCOUNTING_PI_<name>` for a purchase invoice. */
+function refuse(
+  ctx: InvoiceContext,
+  name: string,
+  message: string,
+  field?: string,
+  metadata?: Readonly<Record<string, unknown>>,
+): never {
+  throw new AccountingError(
+    `ACCOUNTING_${ctx.spec.prefix}_${name}` as AccountingErrorReason,
+    message,
+    field,
+    metadata,
+  );
+}
+
+const cell = (line: string, index: number, field: string): string =>
+  `lines.${line}.${index}.${field}`;
+
+/** The refusal an `AccountingCalcError` of the package becomes, naming the cell it is about. */
+function fromCalc(ctx: InvoiceContext, error: AccountingCalcError): never {
+  const row = error.row === null ? null : error.row - 1;
+  let field: string | undefined;
+  switch (error.code) {
+    case 'TAX_ROW_REFERENCE_FIRST_ROW':
+    case 'TAX_ROW_REFERENCE_FORWARD':
+    case 'TAX_ROW_REFERENCE_MISSING':
+    case 'TAX_ROW_REFERENCE_NOT_ALLOWED':
+      field = row === null ? 'taxes' : cell('taxes', row, 'rowId');
+      break;
+    case 'INCLUSIVE_TAX_ACTUAL':
+    case 'INCLUSIVE_TAX_PREVIOUS_ROW':
+    case 'INCLUSIVE_TAX_VALUATION':
+      field =
+        row === null ? 'taxes' : cell('taxes', row, 'includedInPrintRate');
+      break;
+    case 'DISCOUNT_EXCEEDS_TOTAL':
+      field = 'discountAmount';
+      break;
+    case 'ADVANCE_EXCEEDS_TOTAL':
+      field = 'advances';
+      break;
+    case 'CONVERSION_RATE_REQUIRED':
+      field = 'conversionRate';
+      break;
+    case 'PAYMENT_SCHEDULE_DUPLICATE_DUE_DATE':
+      field =
+        row === null
+          ? 'paymentSchedule'
+          : cell('paymentSchedule', row, 'dueDate');
+      break;
+    case 'PAYMENT_SCHEDULE_DISCOUNT_DATE':
+      field =
+        row === null
+          ? 'paymentSchedule'
+          : cell('paymentSchedule', row, 'discountDate');
+      break;
+    case 'PAYMENT_TERMS_PORTION_TOTAL':
+      field = 'paymentTermsTemplate';
+      break;
+    default:
+      field = undefined;
+  }
+  throw new AccountingError(
+    calcReason(ctx.spec.prefix, error.code),
+    error.message,
+    field,
+  );
+}
+
+/** Reads a catalog row once per check. */
+class Memo {
+  private readonly accounts = new Map<string, AccountRow | undefined>();
+  private readonly items = new Map<string, Row | undefined>();
+  private readonly uoms = new Map<string, boolean>();
+  constructor(private readonly tx: DatabaseConnection) {}
+
+  async account(id: string): Promise<AccountRow | undefined> {
+    if (!this.accounts.has(id))
+      this.accounts.set(id, await readAccount(this.tx, id));
+    return this.accounts.get(id);
+  }
+
+  async item(id: string): Promise<Row | undefined> {
+    if (!this.items.has(id))
+      this.items.set(
+        id,
+        await this.tx.query
+          .selectFrom('items')
+          .selectAll()
+          .where('id', '=', id)
+          .executeTakeFirst<Row>(),
+      );
+    return this.items.get(id);
+  }
+
+  async wholeNumberUom(id: string): Promise<boolean> {
+    if (!this.uoms.has(id)) {
+      const row = await this.tx.query
+        .selectFrom('uoms')
+        .select(['wholeNumber'])
+        .where('id', '=', id)
+        .executeTakeFirst<Row>();
+      this.uoms.set(id, flag(row?.wholeNumber));
+    }
+    return this.uoms.get(id) ?? false;
+  }
+}
+
+const hasValue = (value: unknown): boolean =>
+  value !== null && value !== undefined && value !== '';
+
+/** The fields a person can type on an item row, kept as typed. Everything else on the row is derived. */
+const optionalNumber = (value: unknown): number | undefined =>
+  hasValue(value) ? numberOf(value) : undefined;
+
+/**
+ * The whole check: fills, validates and computes. Throws an `AccountingError` for the first rule that fails, in the order of
+ * hoa-don.md 2.1.
+ */
+export async function checkInvoice(
+  ctx: InvoiceContext,
+  input: InvoiceCheckInput,
+): Promise<InvoiceCheckOutcome> {
+  const { spec, tx, company, settings } = ctx;
+  const memo = new Memo(tx);
+  const header = { ...input.header };
+  const values: Row = {};
+  const set = (name: string, value: unknown): void => {
+    header[name] = value;
+    values[name] = value;
+  };
+  const currency = company.defaultCurrency;
+  const precision = precisionOf(currency);
+
+  // ---- The flags ------------------------------------------------------------------------------------------------------
+  const isReturn = flag(header.isReturn);
+  const isDebitNote = spec.kind === 'sales' && flag(header.isDebitNote);
+  if (isReturn && isDebitNote)
+    refuse(
+      ctx,
+      'DEBIT_NOTE_AND_RETURN',
+      'An invoice cannot be both a return and a debit note.',
+      'isDebitNote',
+    );
+  const isOpening = flag(header.isOpening);
+  const isPaid = spec.kind === 'purchase' && flag(header.isPaid);
+  const postingDate = dateText(header.postingDate) ?? ctx.today;
+  set('postingDate', postingDate);
+  if (!text(header.postingTime))
+    set('postingTime', new Date().toISOString().slice(11, 19));
+
+  // ---- 2.1 step 3, 10: the party ---------------------------------------------------------------------------------------
+  const partyId = text(header[spec.party]);
+  if (!partyId)
+    refuse(ctx, 'PARTY_REQUIRED', 'The party is required.', spec.party);
+  const party = await readParty(tx, spec, partyId);
+  if (!party)
+    refuse(ctx, 'PARTY_REQUIRED', 'The party does not exist.', spec.party);
+  checkPartyUsable(ctx, party, isReturn);
+  const group = party.groupId
+    ? await readPartyGroup(tx, spec, party.groupId)
+    : undefined;
+
+  // The party's own words on the invoice (what the form shows read-only).
+  set(spec.kind === 'sales' ? 'customerName' : 'supplierName', party.name);
+  set('taxId', party.taxId);
+  set(spec.kind === 'sales' ? 'customerGroup' : 'supplierGroup', party.groupId);
+  if (spec.kind === 'sales') {
+    set('addressDisplay', party.address);
+    set('contactDisplay', party.contactName);
+    set('contactMobile', party.phone);
+    set('contactEmail', party.email);
+    set('territory', party.territory);
+    set('companyTaxId', company.taxId);
+  } else {
+    set('companyTaxId', company.taxId);
+  }
+  set('currency', currency);
+  set('conversionRate', 1);
+  set('priceListCurrency', currency);
+  set('plcConversionRate', 1);
+  const priceListField = spec.priceListField;
+  if (!text(header[priceListField]))
+    set(
+      priceListField,
+      party.defaultPriceList ?? group?.defaultPriceList ?? null,
+    );
+
+  // ---- 2.1 step 4: the fiscal year ---------------------------------------------------------------------------------------
+  const fiscalYear = await tx.query
+    .selectFrom('fiscalYears')
+    .select(['id'])
+    .where('yearStartDate', '<=', postingDate)
+    .where('yearEndDate', '>=', postingDate)
+    .executeTakeFirst<Row>();
+  if (!fiscalYear)
+    refuse(
+      ctx,
+      'NO_FISCAL_YEAR',
+      `No fiscal year contains ${postingDate}.`,
+      'postingDate',
+    );
+
+  // ---- 2.1 step 3, 13: the receivable or payable account ----------------------------------------------------------------
+  let partyAccountId = text(header[spec.accountField]);
+  if (!partyAccountId) {
+    partyAccountId =
+      (await readPartyAccount(tx, spec, party.id)) ??
+      group?.account ??
+      (spec.kind === 'sales'
+        ? company.defaultReceivableAccount
+        : company.defaultPayableAccount) ??
+      null;
+    set(spec.accountField, partyAccountId);
+  }
+  if (!partyAccountId)
+    refuse(
+      ctx,
+      'ACCOUNT_REQUIRED',
+      'The receivable or payable account is required.',
+      spec.accountField,
+    );
+  const partyAccount = await memo.account(partyAccountId);
+  if (
+    !partyAccount ||
+    partyAccount.isGroup ||
+    !partyAccount.active ||
+    partyAccount.accountType !== spec.accountType ||
+    partyAccount.reportType !== 'balanceSheet'
+  )
+    refuse(
+      ctx,
+      'ACCOUNT_INVALID',
+      `The account must be a balance sheet ledger account of type ${spec.accountType}.`,
+      spec.accountField,
+    );
+  if (
+    !isOpening &&
+    partyAccount.accountCurrency &&
+    partyAccount.accountCurrency !== currency
+  )
+    refuse(
+      ctx,
+      'ACCOUNT_INVALID',
+      `The account is in ${partyAccount.accountCurrency}; the invoice is in ${currency}.`,
+      spec.accountField,
+    );
+  set('partyAccountCurrency', partyAccount.accountCurrency ?? currency);
+
+  // ---- 2.1 step 3: the cost centre ---------------------------------------------------------------------------------------
+  if (!text(header.costCenter)) set('costCenter', company.costCenter);
+
+  // ---- 2.1 step 2: the items ----------------------------------------------------------------------------------------------
+  const sentItems = input.lines.items;
+  if (!sentItems.length)
+    refuse(ctx, 'ITEMS_REQUIRED', 'The invoice has no items.', 'items');
+  const itemTemplates: Record<string, readonly ItemTaxTemplateRow[]> = {};
+  const loadItemTemplate = async (id: string, index: number): Promise<void> => {
+    if (itemTemplates[id]) return;
+    const template = await readItemTaxTemplate(tx, id);
+    if (!template || !template.active)
+      refuse(
+        ctx,
+        'TAX_TEMPLATE_DISABLED',
+        `The item tax template ${id} is not in use.`,
+        cell('items', index, 'itemTaxTemplate'),
+      );
+    itemTemplates[id] = template.rows;
+  };
+  const items: Row[] = [];
+  const itemAccounts = new Set<string>();
+  const accountNames = new Set<string>();
+  for (const [index, sent] of sentItems.entries()) {
+    const row: Row = { ...sent };
+    const itemId = text(row.itemCode);
+    const item = itemId ? await memo.item(itemId) : undefined;
+    if (itemId && !item)
+      refuse(
+        ctx,
+        'ITEM_REQUIRED',
+        `The item ${itemId} does not exist.`,
+        cell('items', index, 'itemCode'),
+      );
+    if (!itemId && !text(row.itemName))
+      refuse(
+        ctx,
+        'ITEM_REQUIRED',
+        'Name an item or give the row a name.',
+        cell('items', index, 'itemCode'),
+      );
+    if (item) {
+      if (!text(row.itemName)) row.itemName = text(item.name);
+      row.itemGroup = text(item.itemGroup);
+      if (!text(row.uom)) row.uom = text(item.uom);
+      if (!text(row.stockUom)) row.stockUom = text(item.uom);
+      if (!text(row.description)) row.description = text(item.description);
+    }
+    if (!hasValue(row.conversionFactor) || !numberOf(row.conversionFactor))
+      row.conversionFactor = 1;
+    if (!text(row.stockUom)) row.stockUom = text(row.uom);
+    const qty = numberOf(row.qty);
+    if (!qty && !isReturn && !isDebitNote)
+      refuse(
+        ctx,
+        'QTY_ZERO',
+        `Row ${index + 1}: the quantity cannot be zero.`,
+        cell('items', index, 'qty'),
+      );
+    const uom = text(row.uom);
+    if (uom && !Number.isInteger(qty) && (await memo.wholeNumberUom(uom)))
+      refuse(
+        ctx,
+        'QTY_NOT_WHOLE',
+        `Row ${index + 1}: the quantity must be a whole number in ${uom}.`,
+        cell('items', index, 'qty'),
+      );
+    // The account of the row: income (sales) or expense (purchase), the item's, its group's, the company's.
+    let accountId = text(row[spec.itemAccountField]);
+    if (!accountId && itemId) {
+      const defaults = await resolveItemDefaults(tx, { item: itemId });
+      accountId = defaults[spec.itemAccountField]?.value ?? null;
+    }
+    if (!accountId)
+      accountId =
+        (spec.kind === 'sales'
+          ? company.defaultIncomeAccount
+          : company.defaultExpenseAccount) ?? null;
+    if (!accountId)
+      refuse(
+        ctx,
+        'ITEM_ACCOUNT_REQUIRED',
+        `Row ${index + 1}: the ${spec.kind === 'sales' ? 'income' : 'expense'} account is required.`,
+        cell('items', index, spec.itemAccountField),
+      );
+    const account = await memo.account(accountId);
+    if (!account || account.isGroup || !account.active)
+      refuse(
+        ctx,
+        'ITEM_ACCOUNT_INVALID',
+        `Row ${index + 1}: the account must be a ledger account in use.`,
+        cell('items', index, spec.itemAccountField),
+      );
+    if (accountId === partyAccountId)
+      refuse(
+        ctx,
+        'ACCOUNT_SAME_AS_ITEM',
+        `Row ${index + 1}: the receivable or payable account cannot be the account of an item.`,
+        cell('items', index, spec.itemAccountField),
+      );
+    row[spec.itemAccountField] = accountId;
+    itemAccounts.add(accountId);
+    accountNames.add(account.name);
+    // The cost centre of the row: its own, the invoice's, the item's, the company's.
+    if (!text(row.costCenter)) {
+      let centre = text(header.costCenter);
+      if (!centre && itemId) {
+        const defaults = await resolveItemDefaults(tx, { item: itemId });
+        centre =
+          defaults[
+            spec.kind === 'sales' ? 'sellingCostCenter' : 'buyingCostCenter'
+          ]?.value ?? null;
+      }
+      row.costCenter = centre ?? company.costCenter;
+    }
+    if (!text(row.costCenter))
+      refuse(
+        ctx,
+        'COST_CENTER_REQUIRED',
+        `Row ${index + 1}: the cost centre is required.`,
+        cell('items', index, 'costCenter'),
+      );
+    // The item tax template: the row's own, else the item's when Accounts Settings say so.
+    let template = text(row.itemTaxTemplate);
+    if (!template && settings.addTaxesFromItemTaxTemplate && item)
+      template = await defaultItemTaxTemplate(
+        tx,
+        { id: String(item.id), itemGroup: text(item.itemGroup) },
+        postingDate,
+      );
+    row.itemTaxTemplate = template;
+    if (template) await loadItemTemplate(template, index);
+    // The most the item may be discounted (selling_controller.py:364).
+    if (spec.kind === 'sales' && !isReturn && !isDebitNote && item) {
+      const max = numberOf(item.maxDiscount);
+      const discount = numberOf(row.discountPercentage);
+      if (max > 0 && discount > max)
+        refuse(
+          ctx,
+          'DISCOUNT_ABOVE_MAX',
+          `Row ${index + 1}: the discount is above the ${max} % the item allows.`,
+          cell('items', index, 'discountPercentage'),
+        );
+    }
+    items.push(row);
+  }
+
+  // ---- 2.1 step 6: the tax rows ---------------------------------------------------------------------------------------
+  let taxes = input.refreshTaxes
+    ? []
+    : input.lines.taxes.map((row) => ({ ...row }));
+  const templateId = text(header.taxesAndCharges);
+  if (!taxes.length && templateId) {
+    const template = await readTaxTemplate(tx, spec, templateId);
+    if (!template || !template.active)
+      refuse(
+        ctx,
+        'TAX_TEMPLATE_DISABLED',
+        'The taxes and charges template is not in use.',
+        'taxesAndCharges',
+      );
+    taxes = template.rows.map((row) => ({
+      chargeType: row.chargeType,
+      rowId: row.rowId ?? null,
+      accountHead: row.accountHead,
+      costCenter: row.costCenter,
+      description: row.description,
+      includedInPrintRate: flag(row.includedInPrintRate),
+      rate: row.rate ?? null,
+      taxAmount: row.taxAmount ?? null,
+      ...(spec.kind === 'purchase'
+        ? {
+            category: row.category ?? 'total',
+            addDeductTax: row.addDeductTax ?? 'add',
+          }
+        : {}),
+    }));
+  }
+  for (const [index, row] of taxes.entries()) {
+    const head = text(row.accountHead);
+    const account = head ? await memo.account(head) : undefined;
+    if (!account || account.isGroup || !account.active)
+      refuse(
+        ctx,
+        'TAX_ACCOUNT_INVALID',
+        `Tax row ${index + 1}: the account must be a ledger account in use.`,
+        cell('taxes', index, 'accountHead'),
+      );
+    if (!text(row.costCenter)) row.costCenter = text(header.costCenter);
+    row.accountCurrency = currency;
+    if (!text(row.description)) row.description = account.name;
+  }
+
+  // ---- The returned invoice (2.1 step 5, 8, 11) ----------------------------------------------------------------------------
+  const original = isReturn
+    ? await checkReturn(ctx, header, items, partyAccountId, memo)
+    : null;
+
+  // ---- 2.1 step 7: the money ----------------------------------------------------------------------------------------------
+  const advances = isReturn
+    ? []
+    : input.lines.advances
+        .filter((row) => numberOf(row.allocatedAmount) !== 0)
+        .map((row) => ({ ...row }));
+  for (const [index, row] of advances.entries())
+    if (!text(row.referenceType) || !text(row.referenceName))
+      refuse(
+        ctx,
+        'ADVANCE_REFERENCE_REQUIRED',
+        `Advance row ${index + 1}: name the payment or journal entry it comes from.`,
+        cell('advances', index, 'referenceName'),
+      );
+
+  const previousReturnDiscount =
+    isReturn && original
+      ? (await approvedReturns(tx, spec, String(original.id), ctx.id)).reduce(
+          (sum, row) => sum + numberOf(row.discountAmount),
+          0,
+        )
+      : 0;
+  const itemInputs: InvoiceItemInput[] = items.map((row, index) => ({
+    key: String(index + 1),
+    qty: numberOf(row.qty),
+    conversionFactor: numberOf(row.conversionFactor) || 1,
+    priceListRate: optionalNumber(row.priceListRate),
+    marginType:
+      (text(row.marginType) as 'percentage' | 'amount' | null) ?? null,
+    marginRateOrAmount: optionalNumber(row.marginRateOrAmount),
+    discountPercentage: optionalNumber(row.discountPercentage),
+    discountAmount: optionalNumber(row.discountAmount),
+    rate: optionalNumber(row.rate),
+    itemTaxTemplate: text(row.itemTaxTemplate),
+  }));
+  const taxInputs: InvoiceTaxInput[] = taxes.map((row) => ({
+    chargeType: (text(row.chargeType) ??
+      'onNetTotal') as InvoiceTaxInput['chargeType'],
+    rowId: hasValue(row.rowId) ? Number(row.rowId) : null,
+    accountHead: String(row.accountHead),
+    description: text(row.description) ?? undefined,
+    includedInPrintRate: flag(row.includedInPrintRate),
+    rate: hasValue(row.rate) ? numberOf(row.rate) : null,
+    taxAmount: numberOf(row.taxAmount),
+    category: (text(row.category) as InvoiceTaxInput['category']) ?? undefined,
+    addDeductTax:
+      (text(row.addDeductTax) as InvoiceTaxInput['addDeductTax']) ?? undefined,
+    setByItemTaxTemplate: flag(row.setByItemTaxTemplate),
+  }));
+  const advanceInputs: InvoiceAdvanceInput[] = advances.map((row) => ({
+    allocatedAmount: numberOf(row.allocatedAmount),
+  }));
+  const updateForSelf = flag(header.updateOutstandingForSelf ?? true);
+  const calculate = (extra: Partial<InvoiceInput>): InvoiceCalculation => {
+    try {
+      return calculateInvoice(
+        {
+          kind: spec.kind,
+          items: itemInputs,
+          taxes: taxInputs,
+          itemTaxTemplates: itemTemplates,
+          currency,
+          companyCurrency: currency,
+          conversionRate: 1,
+          isReturn,
+          isDebitNote,
+          returnAgainst: original ? String(original.id) : null,
+          updateOutstandingForSelf: updateForSelf,
+          applyDiscountOn:
+            (text(header.applyDiscountOn) as InvoiceInput['applyDiscountOn']) ??
+            'grandTotal',
+          additionalDiscountPercentage: numberOf(
+            header.additionalDiscountPercentage,
+          ),
+          discountAmount: numberOf(header.discountAmount),
+          previousReturnDiscountAmount: previousReturnDiscount,
+          isCashOrNonTradeDiscount: flag(header.isCashOrNonTradeDiscount),
+          disableRoundedTotal: flag(header.disableRoundedTotal),
+          advances: advanceInputs,
+          partyAccountCurrency: text(header.partyAccountCurrency) ?? currency,
+          ...extra,
+        },
+        {
+          precision: { currency: precision, float: 3 },
+          roundingMethod: settings.roundingMethod,
+          roundRowWiseTax: settings.roundRowWiseTax,
+          validate: true,
+        },
+      );
+    } catch (error) {
+      if (error instanceof AccountingCalcError) fromCalc(ctx, error);
+      throw error;
+    }
+  };
+
+  // The purchase invoice: write-off and paying at once (pi:422, :597).
+  let writeOff = spec.kind === 'purchase' ? numberOf(header.writeOffAmount) : 0;
+  let calc = calculate({ writeOffAmount: writeOff, paidAmount: 0 });
+  let paid = 0;
+  if (spec.kind === 'purchase') {
+    if (writeOff && !text(header.writeOffAccount))
+      set('writeOffAccount', company.writeOffAccount);
+    if (writeOff && !text(header.writeOffAccount))
+      refuse(
+        ctx,
+        'WRITE_OFF_ACCOUNT_REQUIRED',
+        'The write-off account is required.',
+        'writeOffAccount',
+      );
+    if (writeOff && !text(header.writeOffCostCenter))
+      set('writeOffCostCenter', text(header.costCenter));
+    if (isPaid) {
+      let cash = text(header.cashBankAccount);
+      if (!cash)
+        cash = company.defaultCashAccount ?? company.defaultBankAccount ?? null;
+      if (!cash)
+        refuse(
+          ctx,
+          'PAID_ACCOUNT_REQUIRED',
+          'Paying at once needs the cash or bank account.',
+          'cashBankAccount',
+        );
+      set('cashBankAccount', cash);
+      const account = await memo.account(cash);
+      if (
+        !account ||
+        account.isGroup ||
+        !account.active ||
+        !['cash', 'bank'].includes(account.accountType ?? '')
+      )
+        refuse(
+          ctx,
+          'PAID_ACCOUNT_REQUIRED',
+          'The account must be a cash or bank ledger account.',
+          'cashBankAccount',
+        );
+      const payable =
+        (calc.roundedTotal || calc.grandTotal) - calc.totalAdvance - writeOff;
+      paid =
+        hasValue(header.paidAmount) && numberOf(header.paidAmount)
+          ? numberOf(header.paidAmount)
+          : roundTo(Math.max(0, payable), precision);
+      if (
+        paid + writeOff >
+        roundTo(calc.roundedTotal || calc.grandTotal, precision) + 1e-9
+      )
+        refuse(
+          ctx,
+          'PAID_AMOUNT_EXCEEDS',
+          'The paid amount and the write-off cannot exceed the invoice total.',
+          'paidAmount',
+        );
+      calc = calculate({ writeOffAmount: writeOff, paidAmount: paid });
+    } else {
+      set('cashBankAccount', null);
+      set('modeOfPayment', header.modeOfPayment ?? null);
+    }
+    set('paidAmount', paid);
+    set('basePaidAmount', paid);
+    set('writeOffAmount', writeOff);
+    set('baseWriteOffAmount', writeOff);
+    writeOff = numberOf(header.writeOffAmount);
+  }
+  if (!isReturn && calc.baseGrandTotal < 0)
+    refuse(
+      ctx,
+      'NEGATIVE_TOTAL',
+      'The grand total of an invoice that is not a return cannot be negative.',
+      'grandTotal',
+    );
+
+  // ---- Return: the outstanding of the original (acc:199-245) -----------------------------------------------------------------
+  if (isReturn && original && !isPaid) {
+    const owed = numberOf(original.outstandingAmount);
+    const value = Math.abs(calc.roundedTotal || calc.grandTotal);
+    if (!updateForSelf && value > owed) {
+      set('updateOutstandingForSelf', true);
+      calc = calculate({
+        updateOutstandingForSelf: true,
+        writeOffAmount: writeOff,
+        paidAmount: paid,
+      });
+    }
+  }
+
+  // ---- 2.1 step 9 and 2.3: the payment schedule -------------------------------------------------------------------------------
+  const noSchedule = isReturn || isOpening || isPaid;
+  if (noSchedule) {
+    set('paymentTermsTemplate', null);
+  } else if (!text(header.paymentTermsTemplate) && !input.keepSchedule) {
+    set(
+      'paymentTermsTemplate',
+      party.paymentTerms ?? group?.paymentTerms ?? company.paymentTerms ?? null,
+    );
+  }
+  let schedule: CalculatedScheduleRow[];
+  const billDate = spec.kind === 'purchase' ? dateText(header.billDate) : null;
+  const dateBasis = billDate ?? postingDate;
+  let terms: PaymentTermInput[] = [];
+  const termsId = text(header.paymentTermsTemplate);
+  if (!noSchedule && termsId && !input.keepSchedule) {
+    const template = await readTermsTemplate(tx, termsId);
+    if (!template || !template.active)
+      refuse(
+        ctx,
+        'TAX_TEMPLATE_DISABLED',
+        'The payment terms template is not in use.',
+        'paymentTermsTemplate',
+      );
+    terms = template.rows.map((row): PaymentTermInput => ({
+      paymentTerm: text(row.paymentTerm),
+      description: text(row.description),
+      invoicePortion: numberOf(row.invoicePortion),
+      discountType: text(row.discountType) as PaymentTermInput['discountType'],
+      discount: numberOf(row.discount),
+      modeOfPayment: text(row.modeOfPayment),
+      dueDateBasedOn: text(
+        row.dueDateBasedOn,
+      ) as PaymentTermInput['dueDateBasedOn'],
+      creditDays: numberOf(row.creditDays),
+      creditMonths: numberOf(row.creditMonths),
+      discountValidityBasedOn: text(
+        row.discountValidityBasedOn,
+      ) as PaymentTermInput['discountValidityBasedOn'],
+      discountValidity: numberOf(row.discountValidity),
+    }));
+    try {
+      validatePaymentTermsTemplate(terms, settings.roundingMethod);
+    } catch (error) {
+      if (error instanceof AccountingCalcError) fromCalc(ctx, error);
+      throw error;
+    }
+  }
+  const typedRows = input.keepSchedule ? input.lines.paymentSchedule : [];
+  try {
+    const built = buildPaymentSchedule(
+      {
+        kind: spec.kind,
+        totals: {
+          grandTotal: calc.grandTotal,
+          baseGrandTotal: calc.baseGrandTotal,
+          roundedTotal: calc.roundedTotal,
+          baseRoundedTotal: calc.baseRoundedTotal,
+          totalAdvance: calc.totalAdvance,
+          conversionRate: calc.conversionRate,
+          currency: calc.currency,
+          writeOffAmount: writeOff,
+          baseWriteOffAmount: writeOff,
+        },
+        postingDate,
+        billDate,
+        dueDate: dateText(header.dueDate),
+        terms,
+        rows: typedRows.map((row) => ({
+          paymentTerm: text(row.paymentTerm),
+          description: text(row.description),
+          invoicePortion: hasValue(row.invoicePortion)
+            ? numberOf(row.invoicePortion)
+            : null,
+          paymentAmount: numberOf(row.paymentAmount),
+          modeOfPayment: text(row.modeOfPayment),
+          dueDate: dateText(row.dueDate),
+          discountDate: dateText(row.discountDate),
+          discountType: text(
+            row.discountType,
+          ) as PaymentTermInput['discountType'],
+          discount: numberOf(row.discount),
+          dueDateBasedOn: text(
+            row.dueDateBasedOn,
+          ) as PaymentTermInput['dueDateBasedOn'],
+          creditDays: numberOf(row.creditDays),
+          creditMonths: numberOf(row.creditMonths),
+          discountValidityBasedOn: text(
+            row.discountValidityBasedOn,
+          ) as PaymentTermInput['discountValidityBasedOn'],
+          discountValidity: numberOf(row.discountValidity),
+          paidAmount: numberOf(row.paidAmount),
+          discountedAmount: numberOf(row.discountedAmount),
+        })),
+        isReturn,
+        isOpening,
+        isPaid,
+        companyCurrency: currency,
+        partyAccountCurrency: text(header.partyAccountCurrency) ?? currency,
+        keepSettled: ctx.lifecycle === 'approved',
+        absorbRoundingInLastRow: true,
+      },
+      {
+        precision: { currency: precision, float: 3 },
+        roundingMethod: settings.roundingMethod,
+      },
+    );
+    schedule = [...built.rows];
+    if (schedule.length && !flag(header.ignoreDefaultPaymentTermsTemplate)) {
+      validatePaymentScheduleDates(schedule);
+      validatePaymentScheduleAmount(
+        schedule,
+        built.amountToPay,
+        built.baseAmountToPay,
+        {
+          precision: { currency: precision, float: 3 },
+          roundingMethod: settings.roundingMethod,
+        },
+      );
+    }
+    set('dueDate', built.dueDate ?? dateText(header.dueDate) ?? dateBasis);
+  } catch (error) {
+    if (error instanceof AccountingCalcError) fromCalc(ctx, error);
+    throw error;
+  }
+  const due = dateText(header.dueDate);
+  if (!noSchedule && due && due < dateBasis)
+    refuse(
+      ctx,
+      'DUE_DATE_BEFORE_POSTING',
+      'The due date cannot be before the date of the invoice.',
+      'dueDate',
+    );
+  for (const [index, row] of schedule.entries())
+    if (row.dueDate && row.dueDate < dateBasis)
+      refuse(
+        ctx,
+        'PAYMENT_SCHEDULE_DUE_BEFORE_DATE',
+        `Schedule row ${index + 1}: the due date cannot be before the date of the invoice.`,
+        cell('paymentSchedule', index, 'dueDate'),
+      );
+
+  // ---- The purchase side: hold and the supplier's own number ---------------------------------------------------------------
+  if (spec.kind === 'purchase')
+    await checkPurchase(
+      ctx,
+      header,
+      set,
+      isReturn,
+      party,
+      fiscalYear.id as string,
+    );
+
+  // ---- Write everything derived back -------------------------------------------------------------------------------------------
+  Object.assign(
+    values,
+    totalsOf(spec, calc, {
+      isDebitNote,
+      currency,
+      againstAccounts: [...accountNames].join(', '),
+      advances: calc.totalAdvance,
+    }),
+  );
+  header.outstandingAmount = calc.outstandingAmount;
+  set('paymentStatus', 'draft');
+  const outItems = items.map((row, index) =>
+    itemRowOf(row, calc.items[index], spec, currency),
+  );
+  const outTaxes = taxes.map((row, index) => taxRowOf(row, calc.taxes[index]));
+  const outDetails = calc.itemWiseTaxDetails.map((detail) => ({
+    itemRow: String(detail.itemRow),
+    taxRow: String(detail.taxRow),
+    rate: detail.rate,
+    amount: detail.amount,
+    taxableAmount: detail.taxableAmount,
+  }));
+  return {
+    values,
+    lines: {
+      items: outItems,
+      taxes: outTaxes,
+      advances,
+      paymentSchedule: schedule.map(scheduleRowOf),
+      itemWiseTaxDetails: outDetails,
+    },
+    calculation: calc,
+  };
+}
+
+/** The party must be in use, and not blocked (accounts/party.py:918; selling_controller.py:586 for a customer). */
+function checkPartyUsable(
+  ctx: InvoiceContext,
+  party: PartyRow,
+  isReturn: boolean,
+): void {
+  if (!party.active)
+    refuse(
+      ctx,
+      'PARTY_DISABLED',
+      `${party.name} is not in use.`,
+      ctx.spec.party,
+    );
+  if (ctx.mode === 'post') return;
+  if (party.isFrozen)
+    refuse(ctx, 'PARTY_BLOCKED', `${party.name} is frozen.`, ctx.spec.party);
+  if (isReturn) return;
+  const held =
+    party.onHold &&
+    (ctx.spec.kind === 'sales' ||
+      party.holdType === 'all' ||
+      party.holdType === 'invoices') &&
+    (!party.releaseDate || ctx.today < party.releaseDate);
+  if (held)
+    refuse(ctx, 'PARTY_BLOCKED', `${party.name} is on hold.`, ctx.spec.party);
+}
+
+/** `validate_return` (sales_and_purchase_return.py:23) and the account of the original (accounts_controller.py:617). */
+async function checkReturn(
+  ctx: InvoiceContext,
+  header: Row,
+  items: Row[],
+  partyAccountId: string,
+  memo: Memo,
+): Promise<Row | null> {
+  const { spec, tx } = ctx;
+  for (const [index, row] of items.entries())
+    if (numberOf(row.qty) > 0)
+      refuse(
+        ctx,
+        'RETURN_QTY_POSITIVE',
+        `Row ${index + 1}: the quantity of a return must be negative.`,
+        cell('items', index, 'qty'),
+      );
+  const againstId = text(header.returnAgainst);
+  if (!againstId) return null;
+  const original = await storedInvoice(tx, spec, againstId);
+  if (!original)
+    refuse(
+      ctx,
+      'RETURN_AGAINST_NOT_FOUND',
+      'The invoice to return does not exist.',
+      'returnAgainst',
+    );
+  if (original.status !== 'approved')
+    refuse(
+      ctx,
+      'RETURN_AGAINST_NOT_APPROVED',
+      'Only an approved invoice can be returned.',
+      'returnAgainst',
+    );
+  if (flag(original.isReturn))
+    refuse(
+      ctx,
+      'RETURN_AGAINST_IS_RETURN',
+      'A return cannot be made against another return.',
+      'returnAgainst',
+    );
+  if (text(original[spec.party]) !== text(header[spec.party]))
+    refuse(
+      ctx,
+      'RETURN_PARTY_MISMATCH',
+      'The return must be for the same party as the invoice it returns.',
+      spec.party,
+    );
+  const day = dateText(header.postingDate) ?? ctx.today;
+  if (
+    dateText(original.postingDate) &&
+    day < (dateText(original.postingDate) as string)
+  )
+    refuse(
+      ctx,
+      'RETURN_DATE_BEFORE_ORIGINAL',
+      'The return cannot be dated before the invoice it returns.',
+      'postingDate',
+    );
+  if (text(original[spec.accountField]) !== partyAccountId)
+    refuse(
+      ctx,
+      'RETURN_ACCOUNT_MISMATCH',
+      'The return must use the same receivable or payable account as the invoice it returns.',
+      spec.accountField,
+    );
+  // `validate_returned_items`: each row names a row of the original, and the quantity returned in all stays within what was sold.
+  const originalRows = await tx.query
+    .selectFrom(spec.lineTables.items)
+    .selectAll()
+    .where('documentId', '=', againstId)
+    .orderBy('sort')
+    .execute<Row>();
+  const returned = new Map<string, number>();
+  for (const earlier of await approvedReturns(tx, spec, againstId, ctx.id)) {
+    const rows = await tx.query
+      .selectFrom(spec.lineTables.items)
+      .select(['itemCode', spec.sourceItemField, 'qty'])
+      .where('documentId', '=', String(earlier.id))
+      .execute<Row>();
+    for (const row of rows) {
+      const key = text(row[spec.sourceItemField]);
+      if (key) returned.set(key, (returned.get(key) ?? 0) + numberOf(row.qty));
+    }
+  }
+  const now = new Map<string, number>();
+  for (const [index, row] of items.entries()) {
+    const code = text(row.itemCode);
+    let source = text(row[spec.sourceItemField]);
+    const match = originalRows.find((candidate) =>
+      source
+        ? String(candidate.id) === source
+        : text(candidate.itemCode) === code,
+    );
+    if (!match || (code && text(match.itemCode) !== code))
+      refuse(
+        ctx,
+        'RETURN_ITEM_NOT_FOUND',
+        `Row ${index + 1}: the item is not on the invoice it returns.`,
+        cell('items', index, 'itemCode'),
+      );
+    source = String(match.id);
+    row[spec.sourceItemField] = source;
+    const total = (now.get(source) ?? 0) + numberOf(row.qty);
+    now.set(source, total);
+    const sold = numberOf(match.qty);
+    if (-(total + (returned.get(source) ?? 0)) > sold + 1e-9)
+      refuse(
+        ctx,
+        'RETURN_QTY_EXCEEDED',
+        `Row ${index + 1}: cannot return more than ${sold} of ${code ?? 'the item'}.`,
+        cell('items', index, 'qty'),
+      );
+    if (hasValue(row.rate) && numberOf(row.rate) > numberOf(match.rate) + 1e-9)
+      refuse(
+        ctx,
+        'RETURN_RATE_EXCEEDED',
+        `Row ${index + 1}: the rate cannot be higher than ${numberOf(match.rate)} of the invoice it returns.`,
+        cell('items', index, 'rate'),
+      );
+  }
+  void memo;
+  return original;
+}
+
+/** The purchase invoice's own checks: the supplier's number once per year, and a hold (pi:395, :418, :911). */
+async function checkPurchase(
+  ctx: InvoiceContext,
+  header: Row,
+  set: (name: string, value: unknown) => void,
+  isReturn: boolean,
+  party: PartyRow,
+  fiscalYearId: string,
+): Promise<void> {
+  const { tx, spec, settings } = ctx;
+  const billNo = text(header.billNo);
+  if (
+    ctx.mode === 'save' &&
+    settings.checkSupplierInvoiceUniqueness &&
+    billNo &&
+    !isReturn
+  ) {
+    const year = await tx.query
+      .selectFrom('fiscalYears')
+      .select(['yearStartDate', 'yearEndDate'])
+      .where('id', '=', fiscalYearId)
+      .executeTakeFirst<Row>();
+    let query = tx.query
+      .selectFrom(spec.collection)
+      .select(['id'])
+      .where('supplier', '=', party.id)
+      .where('billNo', '=', billNo)
+      .where('status', '!=', 'cancelled')
+      .where('isReturn', '=', false);
+    if (ctx.id) query = query.where('id', '!=', ctx.id);
+    if (year) {
+      query = query
+        .where('postingDate', '>=', dateText(year.yearStartDate) as string)
+        .where('postingDate', '<=', dateText(year.yearEndDate) as string);
+    }
+    if (await query.executeTakeFirst<Row>())
+      refuse(
+        ctx,
+        'BILL_NO_DUPLICATE',
+        `The supplier's invoice ${billNo} was already entered this year.`,
+        'billNo',
+      );
+  }
+  if (ctx.mode === 'post') return;
+  if (!flag(header.onHold)) {
+    set('releaseDate', null);
+    set('holdComment', null);
+    return;
+  }
+  if (isReturn)
+    refuse(ctx, 'HOLD_RETURN', 'A return cannot be put on hold.', 'onHold');
+  if (ctx.lifecycle !== 'approved')
+    refuse(
+      ctx,
+      'HOLD_NOT_APPROVED',
+      'An invoice can be put on hold once it is approved.',
+      'onHold',
+    );
+  const release = dateText(header.releaseDate);
+  if (release && release <= ctx.today)
+    refuse(
+      ctx,
+      'HOLD_RELEASE_DATE',
+      'The release date must be after today.',
+      'releaseDate',
+    );
+}
+
+/** The header columns `calculateInvoice` produced, under the names the table has them. */
+function totalsOf(
+  spec: InvoiceSpec,
+  calc: InvoiceCalculation,
+  extra: {
+    readonly isDebitNote: boolean;
+    readonly currency: string;
+    readonly againstAccounts: string;
+    readonly advances: number;
+  },
+): Row {
+  const printed = calc.roundedTotal || calc.grandTotal;
+  const basePrinted = calc.baseRoundedTotal || calc.baseGrandTotal;
+  const out: Row = {
+    totalQty: calc.totalQty,
+    total: calc.total,
+    baseTotal: calc.baseTotal,
+    netTotal: calc.netTotal,
+    baseNetTotal: calc.baseNetTotal,
+    totalTaxesAndCharges: calc.totalTaxesAndCharges,
+    baseTotalTaxesAndCharges: calc.baseTotalTaxesAndCharges,
+    applyDiscountOn: calc.applyDiscountOn,
+    additionalDiscountPercentage: calc.additionalDiscountPercentage,
+    discountAmount: calc.discountAmount,
+    baseDiscountAmount: calc.baseDiscountAmount,
+    grandTotal: calc.grandTotal,
+    baseGrandTotal: calc.baseGrandTotal,
+    roundingAdjustment: calc.roundingAdjustment,
+    baseRoundingAdjustment: calc.baseRoundingAdjustment,
+    roundedTotal: calc.roundedTotal,
+    baseRoundedTotal: calc.baseRoundedTotal,
+    totalAdvance: calc.totalAdvance,
+    outstandingAmount: calc.outstandingAmount,
+    inWords: moneyInWords(Math.abs(printed), extra.currency),
+    baseInWords: moneyInWords(Math.abs(basePrinted), extra.currency),
+    otherChargesCalculation: otherChargesText(calc),
+    [spec.kind === 'sales' ? 'againstIncomeAccount' : 'againstExpenseAccount']:
+      extra.againstAccounts,
+  };
+  if (spec.kind === 'purchase') {
+    out.taxesAndChargesAdded = calc.taxesAndChargesAdded;
+    out.baseTaxesAndChargesAdded = calc.baseTaxesAndChargesAdded;
+    out.taxesAndChargesDeducted = calc.taxesAndChargesDeducted;
+    out.baseTaxesAndChargesDeducted = calc.baseTaxesAndChargesDeducted;
+  }
+  return out;
+}
+
+/** `other_charges_calculation`: the tax of each item row, for display (taxes_and_totals.py `set_other_charges_calculation`). */
+function otherChargesText(calc: InvoiceCalculation): string {
+  if (!calc.itemWiseTaxDetails.length) return '';
+  const lines = calc.itemWiseTaxDetails.map(
+    (detail) =>
+      `${detail.itemRow}/${detail.taxRow}: ${detail.taxableAmount} x ${detail.rate} = ${detail.amount}`,
+  );
+  return lines.join('\n');
+}
+
+function itemRowOf(
+  row: Row,
+  calc: InvoiceCalculation['items'][number],
+  spec: InvoiceSpec,
+  currency: string,
+): Row {
+  void currency;
+  void spec;
+  return {
+    ...row,
+    qty: calc.qty,
+    stockQty: calc.stockQty,
+    conversionFactor: calc.conversionFactor,
+    priceListRate: calc.priceListRate,
+    basePriceListRate: calc.basePriceListRate,
+    marginType: calc.marginType,
+    marginRateOrAmount: calc.marginRateOrAmount,
+    rateWithMargin: calc.rateWithMargin,
+    baseRateWithMargin: calc.baseRateWithMargin,
+    discountPercentage: calc.discountPercentage,
+    discountAmount: calc.discountAmount,
+    rate: calc.rate,
+    amount: calc.amount,
+    baseRate: calc.baseRate,
+    baseAmount: calc.baseAmount,
+    netRate: calc.netRate,
+    netAmount: calc.netAmount,
+    baseNetRate: calc.baseNetRate,
+    baseNetAmount: calc.baseNetAmount,
+    distributedDiscountAmount: calc.distributedDiscountAmount,
+    stockUomRate: calc.conversionFactor
+      ? calc.rate / calc.conversionFactor
+      : calc.rate,
+    itemTaxTemplate: calc.itemTaxTemplate,
+    itemTaxRate: JSON.stringify(calc.itemTaxRate),
+  };
+}
+
+function taxRowOf(row: Row, calc: InvoiceCalculation['taxes'][number]): Row {
+  return {
+    ...row,
+    description: calc.description || row.description,
+    rate: calc.rate,
+    taxAmount: calc.taxAmount,
+    baseTaxAmount: calc.baseTaxAmount,
+    taxAmountAfterDiscountAmount: calc.taxAmountAfterDiscountAmount,
+    baseTaxAmountAfterDiscountAmount: calc.baseTaxAmountAfterDiscountAmount,
+    total: calc.total,
+    baseTotal: calc.baseTotal,
+    netAmount: calc.netAmount,
+    baseNetAmount: calc.baseNetAmount,
+    ...(calc.category ? { category: calc.category } : {}),
+    ...(calc.addDeductTax ? { addDeductTax: calc.addDeductTax } : {}),
+  };
+}
+
+function scheduleRowOf(row: CalculatedScheduleRow): Row {
+  return {
+    paymentTerm: row.paymentTerm ?? null,
+    description: row.description ?? null,
+    dueDate: row.dueDate,
+    invoicePortion: row.invoicePortion ?? null,
+    paymentAmount: row.paymentAmount,
+    modeOfPayment: row.modeOfPayment ?? null,
+    paidAmount: row.paidAmount ?? 0,
+    discountedAmount: row.discountedAmount ?? 0,
+    outstanding: row.outstanding,
+    discountDate: row.discountDate,
+    discountType: row.discountType ?? null,
+    discount: row.discount ?? null,
+    basePaymentAmount: row.basePaymentAmount,
+    baseOutstanding: row.baseOutstanding,
+    basePaidAmount: row.basePaidAmount ?? 0,
+    dueDateBasedOn: row.dueDateBasedOn ?? null,
+    creditDays: row.creditDays ?? null,
+    creditMonths: row.creditMonths ?? null,
+    discountValidityBasedOn: row.discountValidityBasedOn ?? null,
+    discountValidity: row.discountValidity ?? null,
+  };
+}
+
+export { INVOICE_LINE_KEYS };

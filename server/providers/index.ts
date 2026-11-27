@@ -10,6 +10,7 @@ import NotificationSettingsProvider from './notification-settings.js';
 import OrganizationProvider from './organization.js';
 import PermissionsProvider from './permissions.js';
 import ProcessProvider from './process.js';
+import InvoicesProvider from './invoices.js';
 import PurchasingProvider from './purchasing.js';
 import RecordAttachmentsProvider from './record-attachments.js';
 import RecordPageProvider from './record-page.js';
@@ -30,6 +31,8 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   AccountingProvider,
   CatalogsProvider,
   PurchasingProvider,
+  // The invoices name customers, items and suppliers, so they come after the catalogs and purchasing.
+  InvoicesProvider,
   RecordAttachmentsProvider,
   ProcessProvider,
   ApprovalProvider,
