@@ -29,6 +29,17 @@ interface ProcessView {
   readonly transitions: readonly ProcessTransition[];
 }
 
+/**
+ * What a type does around the submit step: ask first ("Ghi sổ …?" for an accounting document), and show a refusal where it
+ * belongs (the cell a rule named) instead of in a toast.
+ */
+export interface SubmitGate {
+  /** Called instead of sending the step; `go` sends it, and resolves once the step is done or has failed. */
+  readonly before?: (go: () => Promise<void>) => void;
+  /** Gets the refusal first; true when it showed it, so no toast is made. */
+  readonly onError?: (error: unknown) => boolean;
+}
+
 function reasonOf(error: unknown): string | undefined {
   return (error as { reason?: string } | null)?.reason ?? undefined;
 }
@@ -43,12 +54,14 @@ export function ApprovalSubmitActions({
   recordId,
   onChanged,
   className,
+  gate,
 }: {
   readonly type: string;
   readonly recordId: string;
   /** After a step: read the document again. */
   readonly onChanged?: () => void;
   readonly className?: string;
+  readonly gate?: SubmitGate;
 }): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -63,8 +76,13 @@ export function ApprovalSubmitActions({
   const submissions = useSubmissions();
   const view = process.data?.data;
   if (!view) return null;
+  // A type with a gate (an accounting document) keeps the button while a rule blocks the step: pressing it brings the
+  // server's refusal to the cell it names, which is how the person learns what to fix (ERPNext does the same on Submit).
   const submit = view.transitions.find(
-    (item) => item.name === 'submit' && item.allowed,
+    (item) =>
+      item.name === 'submit' &&
+      (item.allowed ||
+        (gate !== undefined && item.permitted && item.blockers.length > 0)),
   );
   const withdraw = view.transitions.find(
     (item) => item.name === 'withdraw' && item.allowed,
@@ -106,6 +124,10 @@ export function ApprovalSubmitActions({
       process.reload();
       onChanged?.();
     } catch (error) {
+      if (gate?.onError?.(error)) {
+        process.reload();
+        return;
+      }
       const reason = reasonOf(error);
       toaster.show({
         type: 'error',
@@ -141,7 +163,12 @@ export function ApprovalSubmitActions({
         <Button
           className='pointer-coarse:min-h-11'
           disabled={busy !== null}
-          onClick={() => void fire('submit')}
+          onClick={() =>
+            // A blocked step is sent as it is: asking "Ghi sổ?" would only be followed by the refusal.
+            gate?.before && submit.allowed
+              ? gate.before(() => fire('submit'))
+              : void fire('submit')
+          }
         >
           <Send aria-hidden />
           {t(

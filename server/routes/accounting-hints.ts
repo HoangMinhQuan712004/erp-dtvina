@@ -60,7 +60,10 @@ const errors = {
 const LinkedParams = z
   .object({
     type: z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,63}$/u),
-    field: z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,63}$/u),
+    // `<line>.<field>` names a dynamic link of a line table (the party of a journal entry line).
+    field: z
+      .string()
+      .regex(/^[A-Za-z][A-Za-z0-9]{0,63}(\.[A-Za-z][A-Za-z0-9]{0,63})?$/u),
   })
   .strict();
 const LinkedQuery = z
@@ -132,7 +135,7 @@ export const accountingHintRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary: 'Choices of a dynamic link field',
         description:
-          'The records of the catalog `target` for a field that holds the id of a record of the catalog another field names (`party` of a bank account, by `partyType`): active ones by name, twenty at a time; `ids` (comma-separated, at most 100) names the values a form carries, in use or not. To anyone whose role may view the type, as the options of a catalog field are. 400 `FIELD_NOT_ALLOWED` when the field is no dynamic link, 400 `INVALID_VALUE` when `target` is not one it may name, 403 `ACTION_DENIED` without view on the type.',
+          'The records of the catalog `target` for a field that holds the id of a record of the catalog another field names (`party` of a bank account, by `partyType`; `<line>.<field>` for a line table, `accounts.party` of a journal entry): active ones by name, twenty at a time; `ids` (comma-separated, at most 100) names the values a form carries, in use or not. To anyone whose role may view the type, as the options of a catalog field are. 400 `FIELD_NOT_ALLOWED` when the field is no dynamic link, 400 `INVALID_VALUE` when `target` is not one it may name, 403 `ACTION_DENIED` without view on the type.',
         operationId: 'listDocumentLinkedOptions',
         responses: {
           '200': dataResponse(

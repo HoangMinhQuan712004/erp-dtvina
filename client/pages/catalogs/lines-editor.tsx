@@ -64,6 +64,7 @@ import {
   YesNoField,
   type Unit,
 } from './inputs.js';
+import { DynamicLinkPicker, DynamicLinkText } from './dynamic-link.js';
 import { LinkPicker } from './link-picker.js';
 import { useCatalogLinks } from './links.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
@@ -94,6 +95,8 @@ export interface LineCell {
   readonly drop?: number;
   /** A main cell: a settled line shows it in its collapsed card (with the summary). */
   readonly main?: boolean;
+  /** An amount whose column heading already says the currency ("Nợ (VND)"): no "VND" beside the box or the value. */
+  readonly noSuffix?: boolean;
 }
 
 export interface AddManyProps {
@@ -107,8 +110,13 @@ export interface LinesSpec {
   readonly cells: readonly LineCell[];
   /** The table is drawn from this width of its own (px); narrower, each line is a card. */
   readonly tableFrom: number;
-  /** What a new line starts with. */
-  readonly newLine?: Values;
+  /**
+   * What a new line starts with; a function reads the lines and the record's own values, so a journal entry's new line
+   * starts with the amount that balances the others.
+   */
+  readonly newLine?:
+    | Values
+    | ((rows: readonly LineDraft[], parent: Values | undefined) => Values);
   /** At most one line, drawn as ordinary fields of a group (the account of a mode of payment). */
   readonly single?: boolean;
   /** The translation keys of the words around the table; `catalogs.linesEditor` unless named. */
@@ -125,6 +133,8 @@ export interface LinesSpec {
    * added now, or with a problem, is open.
    */
   readonly collapse?: boolean;
+  /** A cell of the wide table that the line's other values hide is a dash (a journal entry's party cells), not a gap. */
+  readonly dashWhenHidden?: boolean;
   /** A × on every line of the wide table beside the menu. */
   readonly quickRemove?: boolean;
   /** The search box over the lines appears from this many; it looks at the label of this catalog field. */
@@ -166,9 +176,10 @@ export interface LinesSpec {
 
 export interface LinesEditorProps {
   readonly spec: LinesSpec;
-  readonly place: CatalogPlace;
-  /** The catalog the lines belong to. */
-  readonly catalog: CatalogKey;
+  /** Only the module counts: its tone and where a record's link goes. */
+  readonly place: Pick<CatalogPlace, 'module'>;
+  /** The type the lines belong to: a catalog, or a document type such as `journalEntry`. */
+  readonly catalog: string;
   /** The line table as the type describes it. */
   readonly line: DocumentTypeDescription['lines'][number];
   readonly rows: readonly LineDraft[];
@@ -369,6 +380,30 @@ export function LinesEditor({
       );
     });
 
+  const detailFields = detailCells.flatMap((cell) => cell.fields).join(',');
+  // A problem in a cell that lives in the line's details opens them, so the cell and its words are on screen.
+  useEffect(() => {
+    const hidden = new Set(detailFields.split(','));
+    const open = new Set<string>();
+    for (const path of Object.keys(problems)) {
+      const match = new RegExp(
+        `^lines\\.${line.key}\\.(\\d+)\\.(.+)$`,
+        'u',
+      ).exec(path);
+      const key = match ? rowsRef.current[Number(match[1])]?.key : undefined;
+      if (key && match && hidden.has(match[2])) open.add(key);
+    }
+    // Opening the card follows a prop (the server's refusal): that is what this effect synchronises.
+    /* eslint-disable react-hooks/set-state-in-effect, @eslint-react/set-state-in-effect */
+    if (open.size)
+      setDetails((held) =>
+        [...open].every((key) => held.has(key))
+          ? held
+          : new Set([...held, ...open]),
+      );
+    /* eslint-enable react-hooks/set-state-in-effect, @eslint-react/set-state-in-effect */
+  }, [problems, detailFields, line.key]);
+
   const element = useCallback((key: string | undefined, part: string) => {
     const scope = key
       ? rootRef.current?.querySelector(`[data-line-key="${key}"]`)
@@ -430,8 +465,12 @@ export function LinesEditor({
       .catch(() => undefined);
   };
 
+  const startOf = (current: readonly LineDraft[]): Values =>
+    typeof spec.newLine === 'function'
+      ? spec.newLine(current, parent)
+      : (spec.newLine ?? {});
   const addLine = (at = rowsRef.current.length) => {
-    const next = newLine(spec.newLine);
+    const next = newLine(startOf(rowsRef.current));
     setQuery('');
     const first = spec.cells[0]?.fields[0];
     if (fields.get(first ?? '')?.type === 'catalog') setOpening(next.key);
@@ -486,7 +525,7 @@ export function LinesEditor({
       ),
     }));
     const added = options.map((option) =>
-      newLine({ ...spec.newLine, [many.field]: option.id }),
+      newLine({ ...startOf(rowsRef.current), [many.field]: option.id }),
     );
     // Lines nothing was typed in would stand between the old lines and the new ones.
     change([...rowsRef.current.filter((row) => !isBlankLine(row)), ...added]);
@@ -539,10 +578,24 @@ export function LinesEditor({
           {inheritedText(field.name) ?? '–'}
         </span>
       );
+    if (field.dynamicLink)
+      return (
+        <DynamicLinkText
+          type={catalog}
+          field={`${line.key}.${field.name}`}
+          target={values[field.dynamicLink.typeField] ?? ''}
+          value={value}
+        />
+      );
     if (field.type === 'catalog' && field.catalog) {
       const known = labelOf(field.catalog, value);
       const path = links.recordPath(field.catalog, value);
-      const text = known ? known.name : value;
+      // An account or cost centre is called by its number first ("131 Phải thu của khách hàng").
+      const text = known
+        ? known.number
+          ? `${known.number} ${known.name}`
+          : known.name
+        : value;
       return (
         <span className='inline-flex min-w-0 flex-wrap items-center gap-2'>
           {path ? (
@@ -581,7 +634,9 @@ export function LinesEditor({
           {unit === 'percent'
             ? '%'
             : unit === 'money'
-              ? ` ${t('catalogs.common.currency')}`
+              ? cell?.noSuffix
+                ? ''
+                : ` ${t('catalogs.common.currency')}`
               : unit === 'days'
                 ? ` ${t('catalogs.common.days')}`
                 : unit === 'months'
@@ -620,6 +675,26 @@ export function LinesEditor({
       spec.enterField === name
         ? (event: KeyboardEvent<HTMLInputElement>) => onEnter(index, event)
         : undefined;
+    if (field.dynamicLink)
+      return (
+        <DynamicLinkPicker
+          id={id}
+          label={label}
+          type={catalog}
+          field={`${line.key}.${name}`}
+          target={values[field.dynamicLink.typeField] ?? ''}
+          value={value}
+          invalid={invalid}
+          describedBy={describedBy}
+          onChange={(next) => setValue(row.key, name, next)}
+          bare={inTable}
+          triggerClassName={
+            inTable
+              ? 'border-transparent bg-transparent hover:border-input focus-visible:border-ring aria-invalid:border-destructive'
+              : undefined
+          }
+        />
+      );
     if (field.type === 'catalog' && field.catalog) {
       const target = field.catalog as CatalogKey;
       const first = firstLine.get(`${name}:${value}`);
@@ -708,6 +783,7 @@ export function LinesEditor({
         readOnly: locked,
         onChange: (next: string) => setValue(row.key, name, next),
         onKeyDown,
+        ...(cell.noSuffix ? { suffixClassName: 'hidden' } : {}),
       };
       if (unit) return <UnitInput {...shared} unit={unit} />;
       return (
@@ -1133,7 +1209,16 @@ export function LinesEditor({
                               'flex min-h-8 items-center px-2.5 text-sm',
                           )}
                         >
-                          {cellBody(row, index, cell, true)}
+                          {name || !spec.dashWhenHidden ? (
+                            cellBody(row, index, cell, true)
+                          ) : (
+                            <span
+                              data-slot='lines-dash'
+                              className='block px-2.5 text-muted-foreground'
+                            >
+                              –
+                            </span>
+                          )}
                         </div>
                       );
                     })}

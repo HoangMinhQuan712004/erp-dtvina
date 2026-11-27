@@ -18,6 +18,10 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { balancesByNode } from '../accounting/balances.js';
+import {
+  ledgerEntriesOf,
+  nameLedgerLines,
+} from '../accounting/ledger-entries.js';
 import { postingServiceToken } from '../accounting/posting.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
@@ -61,6 +65,12 @@ const PreviewSchema = z.object({
   totalDebit: z.number(),
   totalCredit: z.number(),
   postingDate: z.string().nullable(),
+});
+const EntriesSchema = z.object({
+  postingStatus: z.string().nullable(),
+  lines: z.array(z.record(z.string(), z.unknown())),
+  totalDebit: z.number(),
+  totalCredit: z.number(),
 });
 const errors = {
   '400': apiErrorResponse(400),
@@ -136,7 +146,7 @@ export const ledgerRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The entries a document would post',
         description:
-          'Runs the posting path on the saved document without writing: the lines it would make (with the account number and name) and every reason it would be refused (`issues`, each with a `reason` the client translates and the 1-based `line` of the builder when it is about one). 404 for a type that posts nothing. Needs the person to be able to read the document.',
+          'Runs the posting path on the saved document without writing: the lines it would make (with the account number and name, and the party and the cost centre named) and every reason it would be refused (`issues`, each with a `reason` the client translates and the 1-based `line` of the builder when it is about one). 404 for a type that posts nothing. Needs the person to be able to read the document.',
         operationId: 'previewLedgerEntries',
         responses: { '200': dataResponse(PreviewSchema), ...errors },
       }),
@@ -169,14 +179,72 @@ export const ledgerRoutes: AppApiRouteContribution<Application> =
         await translate(() =>
           app.container.resolve(documentServiceToken).get(caller, type, id),
         );
-        const data = await translate(() =>
-          app.container
-            .resolve(postingServiceToken)
-            .preview(app.container.resolve(databaseManagerToken).connection(), {
-              type,
-              id,
-              actorId: caller.userId,
-            }),
+        const connection = app.container
+          .resolve(databaseManagerToken)
+          .connection();
+        const preview = await translate(() =>
+          app.container.resolve(postingServiceToken).preview(connection, {
+            type,
+            id,
+            actorId: caller.userId,
+          }),
+        );
+        // The lines carry ids; the tab shows the party and the cost centre by name.
+        const named = await nameLedgerLines(connection, preview.lines);
+        const data = {
+          ...preview,
+          lines: preview.lines.map((line, index) => ({
+            ...line,
+            ...named[index],
+          })),
+        };
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/accounting/ledger/entries/:type/:id',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The entries a document posted',
+        description:
+          'The ledger lines the document wrote, in the order they were written (those of a cancelled document and the reversal its cancel added too, `isCancelled` and `reversal`), each with the account number and name, the party and the cost centre named, and the document\'s `postingStatus` (`pending` waits for the background job, `posted`, `reversed`; null for a draft). 404 for a type that posts nothing. Needs the person to be able to read the document.',
+        operationId: 'getLedgerEntries',
+        responses: { '200': dataResponse(EntriesSchema), ...errors },
+      }),
+      apiValidator('param', PreviewParams),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const caller = callerOf(context);
+        const registered = app.container
+          .resolve(documentRegistryToken)
+          .get(type);
+        if (!registered?.accounting)
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'TYPE_POSTS_NOTHING',
+            domain: 'accounting',
+            message: `The document type ${type} posts nothing to the ledger.`,
+          });
+        const decision = await authzOf(context).authorize({
+          resource: { type: 'composite', id: registered.compositeId },
+          action: 'view',
+        });
+        if (decision.effect === 'deny')
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: 'accounting',
+            message: `You may not view ${type}.`,
+          });
+        await translate(() =>
+          app.container.resolve(documentServiceToken).get(caller, type, id),
+        );
+        const data = await ledgerEntriesOf(
+          app.container.resolve(databaseManagerToken).connection(),
+          { type, collection: registered.collection, id },
         );
         return context.json({ data });
       },

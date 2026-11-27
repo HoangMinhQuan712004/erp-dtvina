@@ -941,3 +941,92 @@ test('the routes need a signed-in person with the right to the entry', async ({
   );
   expect(preview.status).toBe(200);
 });
+
+test('the screen reads the posted entries with their names, the reversal link and the party choices of a line', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const w = await world(app, testApp);
+  const id = await approved(w, [
+    { account: w.acc['111'], debit: 4_321 },
+    { account: w.acc['31'], credit: 4_321, costCenter: w.costCenter },
+  ]);
+  const entries = await call(
+    w.admin,
+    `/accounting/ledger/entries/journalEntry/${id}`,
+  );
+  expect(entries.status).toBe(200);
+  const data = entries.body.data as unknown as {
+    postingStatus: string;
+    totalDebit: number;
+    totalCredit: number;
+    lines: {
+      accountNumber: string | null;
+      accountName: string | null;
+      costCenterName: string | null;
+      debit: number;
+      credit: number;
+    }[];
+  };
+  expect(data.postingStatus).toBe('posted');
+  expect([data.totalDebit, data.totalCredit]).toEqual([4_321, 4_321]);
+  expect(data.lines.map((line) => line.accountNumber)).toEqual(['111', '31']);
+  expect(data.lines.every((line) => line.accountName)).toBe(true);
+  expect(data.lines[1].costCenterName).toBeTruthy();
+  // The same two reads need a session and the right to the entry.
+  expect(
+    (await request(`/accounting/ledger/entries/journalEntry/${id}`)).status,
+  ).toBe(401);
+  expect(
+    (await call(w.stranger, `/accounting/ledger/entries/journalEntry/${id}`))
+      .status,
+  ).toBe(403);
+  expect(
+    (await request(`/accounting/journalEntries/${id}/reversal`)).status,
+  ).toBe(401);
+  expect(
+    (await call(w.stranger, `/accounting/journalEntries/${id}/reversal`))
+      .status,
+  ).toBe(403);
+
+  // "Liên quan": the entry and its reversal point at each other; a cancelled reversal does not count.
+  const none = await call(w.admin, `/accounting/journalEntries/${id}/reversal`);
+  expect(none.body.data).toEqual({ reversalOf: null, reversedBy: null });
+  const made = await call(
+    w.admin,
+    `/accounting/journalEntries/${id}/reverse`,
+    send({ postingDate: '2026-06-20' }),
+  );
+  const reversal = made.body.data!.id;
+  const forward = await call(
+    w.admin,
+    `/accounting/journalEntries/${id}/reversal`,
+  );
+  expect(forward.body.data).toMatchObject({
+    reversedBy: { id: reversal, status: 'draft' },
+    reversalOf: null,
+  });
+  const back = await call(
+    w.admin,
+    `/accounting/journalEntries/${reversal}/reversal`,
+  );
+  expect(back.body.data).toMatchObject({ reversalOf: { id } });
+  expect((await step(w, reversal, 'cancel', { reason: 'x' })).status).toBe(200);
+  expect(
+    (await call(w.admin, `/accounting/journalEntries/${id}/reversal`)).body
+      .data,
+  ).toEqual({ reversalOf: null, reversedBy: null });
+
+  // The party of a line is a record of the type chosen beside it: the picker's options are that type's records.
+  const parties = await call(
+    w.admin,
+    '/documents/journalEntry/options/accounts.party/linked?target=customer',
+  );
+  expect(parties.status).toBe(200);
+  expect(
+    (parties.body.data as unknown as { id: string }[]).some(
+      (option) => option.id === w.customer,
+    ),
+  ).toBe(true);
+});

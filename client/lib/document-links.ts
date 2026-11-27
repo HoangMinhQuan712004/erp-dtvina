@@ -29,18 +29,26 @@ export interface DocumentTypeRoutes {
   readonly record?: string | readonly string[];
 }
 
-export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = (
-  Object.keys(CATALOG_CONFIGS) as CatalogKey[]
-).map((key) => {
-  const names = placesOf(key).map((place) => place.name);
-  return {
-    type: key,
-    title: `catalogs.${key}.new`,
-    list: names,
-    create: names.map((name) => `${name}New`),
-    record: names.map((name) => `${name}Record`),
-  };
-});
+export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
+  ...(Object.keys(CATALOG_CONFIGS) as CatalogKey[]).map((key) => {
+    const names = placesOf(key).map((place) => place.name);
+    return {
+      type: key,
+      title: `catalogs.${key}.new`,
+      list: names,
+      create: names.map((name) => `${name}New`),
+      record: names.map((name) => `${name}Record`),
+    };
+  }),
+  // The accounting documents (docs/design/accounting-ui.md 4): a type adds its entry here.
+  {
+    type: 'journalEntry',
+    title: 'accountingDocument.journal.new',
+    list: 'accountingJournalEntries',
+    create: 'accountingJournalEntriesNew',
+    record: 'accountingJournalEntriesRecord',
+  },
+];
 
 export interface DocumentLinks {
   /** The type's list, with `q` filled in when given. */

@@ -99,6 +99,14 @@ Phiếu hơn 100 dòng (`JOURNAL_INLINE_LINE_LIMIT`) để `postingStatus='pendi
 
 Lỗi của luật mang mã lý do và ô bị lỗi (`.agents/rules/documents.md`, "A rule's refusal names its reason and its cell"): khi lưu là `AccountingError(reason, message, field)` với `field` dạng `lines.accounts.<chỉ số từ 0>.<trường>` (`fail` trong `journal-rules.ts`); khi duyệt, `submitRule` trả `{ code, message, field }` (`ACCOUNTING_JE_UNBALANCED` chỉ `difference`, `ACCOUNTING_JE_CHEQUE_REQUIRED` chỉ `chequeNo` hoặc `chequeDate`). API trả `error.reason`, `fieldViolations[0].field` và `error.metadata.location` = `{ field, line?, row? }` (`row` từ 1). Mọi loại dùng `useRules` hưởng chung, vd. Item Tax `lines.taxes.0.maximumNetRate` → `{ field: 'maximumNetRate', line: 'taxes', row: 1 }`. Luật mới: trường chuỗi khai `filterable` thì PostgreSQL bắt có chỉ mục trigram (`documents-indexes`); mã tiền tệ không đáng, nên `accountCurrency` không `filterable`. Một migration đã áp lên dev thì không sửa nữa dù chưa commit: chỉ mục thêm sau nằm ở migration mới (`202611281110_accounting_journal_entry_indexes`).
 
+## Màn phiếu kế toán đọc gì từ server (U5)
+
+- `GET /api/accounting/ledger/entries/:type/:id`: bút toán đã ghi của một chứng từ (`server/accounting/ledger-entries.ts`): `postingStatus`, các dòng đã gắn tên tài khoản, đối tượng, trung tâm chi phí, dòng đảo của phiếu đã huỷ, tổng. Cần quyền xem chứng từ. Route preview gắn tên theo cùng hàm.
+- `GET /api/accounting/journalEntries/:id/reversal`: phiếu này đảo phiếu nào và phiếu nào đảo phiếu này (phiếu đảo đã huỷ không tính), cho dải "Liên quan".
+- Ô đối tượng của dòng là liên kết động: `GET /api/documents/:type/options/<line>.<field>/linked?target=…` (`dynamicLinkOptions` nhận `<line>.<field>`).
+- Lỗi luật của phiếu có `metadata.location = {field, line?, row?}` (`row` tính từ 1); `ACCOUNTING_JE_UNBALANCED` chỉ có `difference`, `ACCOUNTING_JE_CHEQUE_REQUIRED` chỉ có `chequeNo` hoặc `chequeDate`. Preview của phiếu lệch trả chính lỗi đó (400), không trả danh sách bút toán.
+- `item.py` chỉ kiểm khoảng giá thuần của dòng thuế ở **mặt hàng**; nhóm hàng không bị kiểm (như ERPNext), nên client cũng chỉ kiểm ở mặt hàng.
+
 ## Sơ đồ tài khoản
 
 - Mẫu nằm ở `server/accounting/charts/<khoá>.json` (+ `<khoá>.defaults.json`), do **phiên khác** viết; mã đọc mọi `*.json`

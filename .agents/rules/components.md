@@ -1010,3 +1010,17 @@ widths: hint visible, type a value, save, clear, save a bad value; add a tax row
 - A switch row keeps its Có/Không label at least 44px wide so it never touches the row edge on 390 and 768.
 - Anything that cannot be undone (reopening a closed period, loading a chart over an existing one) is confirmed in an `AlertDialog` that names the numbers it will change; its default action is the cancel.
 - A list of codes from the server (missing root types, missing account uses) is shown through the same labels as the pickers, never as the raw key.
+
+## Accounting documents (U5, 2026-11-28, `docs/design/accounting-ui.md` sections 4 and 7.1)
+
+- A document of the accounting module reuses the catalog form instead of writing its own: its fields are a `CatalogConfig`-shaped constant (`client/pages/accounting/journal/config.ts`, never added to `CATALOG_CONFIGS`, so no catalog route, home card or picker follows), drawn by `CatalogFields` once per group over one draft, with `LinesEditor` between them. The rules that show, require or lock a field are data (`depends`, `mandatory`, `readOnlyWhen`, `lineRules`), not `if`s in the screen.
+- The frame is `client/components/accounting-document/`: `LedgerTab` ("Bút toán": the preview while a draft, the posted entries after, a reversal dimmed, the wait for a large document's background posting), `PostingConfirmDialog` ("Ghi sổ <số>?" with the server's cautions, which never block), `PostingStatusBadge`. A new accounting document type uses these, not copies.
+- A draft whose posting the server refuses (unbalanced, a party missing) answers the preview with the rule's error, not entries: the tab shows its reason and line as "Chưa ghi sổ được vì", never "Không tải được".
+- `ApprovalSubmitActions` with a `gate` keeps the "Xác nhận" button while a rule blocks the step; pressing it sends the step as it is and the refusal lands at the cell its `metadata.location` names (`fieldErrorsOf` rebuilds the path `lines.<line>.<row-1>.<field>`), and the page moves to the tab that holds it. Without a gate a blocked step shows no button, as before. The question "Ghi sổ?" is asked only when the step is allowed.
+- Total debit, total credit and the difference are always on screen under the lines; the server's refusal of the balance (`difference`) shows under them in red.
+- A saved line holds both amounts, the unused side as 0; the form shows that side empty (`withoutZeroSides`, applied to the stored draft and the edited one so a line is never "changed" by it). A read-only line table shows a dash, not 0.
+- A row of fields that every rule hides leaves no gap (`CatalogFields`), so a hidden pair such as the write-off fields does not leave a blank band.
+- The generic document list shows a choice by its option title, never its key, and gives the number, status, amount and date columns room to show whole (`fit` in `document-list.tsx`); the generic card does the same.
+- A request that changes data sends the operation key the submission provider makes (`timestamp.uuid`); a bare UUID is refused with `INVALID_OPERATION_KEY`. A button that creates something (Đảo bút toán) goes through `useSubmission`, like Lưu.
+- The module's documents sit first in its menu under "Chứng từ", above the catalogs, and first on its home page.
+

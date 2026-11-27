@@ -42,6 +42,7 @@ import {
 import { yesNoOf } from './choice-rules.js';
 import { ACCOUNT_TYPE_HEADINGS, ACCOUNT_TYPE_ROOTS } from './account-types.js';
 import { ChoiceCombobox, type ChoiceGroup } from './choice-combobox.js';
+import { DynamicLinkPicker, DynamicLinkText } from './dynamic-link.js';
 import { LinkPicker } from './link-picker.js';
 import { useCatalogLinks } from './links.js';
 import { MoneyInput } from './money-input.js';
@@ -307,6 +308,7 @@ export function CatalogFields({
           label={label}
           value={value}
           describedBy={describedBy}
+          disabled={lockedByRule}
           onChange={shared.onChange}
         />
       );
@@ -490,18 +492,19 @@ export function CatalogFields({
           key={group.rows.flat().join('.')}
           title={groupTitle(group)}
         >
-          {group.rows.map((row) =>
-            typeof row === 'string' ? (
-              control(row)
-            ) : (
+          {group.rows.map((row) => {
+            if (typeof row === 'string') return control(row);
+            const cells = row.map(control);
+            // A row whose fields are all hidden by their rules leaves no gap.
+            return cells.every((cell) => cell === null) ? null : (
               <div
                 key={row.join('.')}
                 className='grid items-start gap-4 @[30rem]/overlay:grid-cols-2'
               >
-                {row.map(control)}
+                {cells}
               </div>
-            ),
-          )}
+            );
+          })}
         </FormSection>
       ))}
       {Lines
@@ -624,86 +627,5 @@ function LockedRecord({
     >
       <span className='min-w-0 truncate'>{text}</span>
     </div>
-  );
-}
-
-/**
- * The party of a bank account: a record of the catalog the type beside it names (a dynamic link). The choices come from
- * `GET /documents/:type/options/:field/linked?target=`; before a type is chosen there is nothing to pick.
- */
-function DynamicLinkPicker({
-  id,
-  label,
-  type,
-  field,
-  target,
-  value,
-  invalid,
-  describedBy,
-  onChange,
-}: {
-  readonly id: string;
-  readonly label: string;
-  readonly type: CatalogKey;
-  readonly field: string;
-  readonly target: string;
-  readonly value: string;
-  readonly invalid: boolean;
-  readonly describedBy?: string;
-  readonly onChange: (value: string) => void;
-}): ReactElement {
-  const noun = useCatalogNoun();
-  const catalog = target as CatalogKey;
-  return (
-    <LinkPicker
-      // A new type is a new list: the picker forgets the record it knew.
-      key={target}
-      target={catalog}
-      id={id}
-      label={label}
-      noun={target ? noun(catalog) : label.toLocaleLowerCase()}
-      source={`documents/${type}/options/${field}/linked`}
-      query={{ target }}
-      noCreate
-      disabled={!target}
-      value={value || null}
-      onChange={(next) => onChange(next ?? '')}
-      icon={CATALOG_ICONS[catalog] ?? CATALOG_ICONS.customer}
-      tone={
-        catalogModule(CATALOG_SUBSYSTEM[catalog] ?? CATALOG_SUBSYSTEM.customer)
-          .tone
-      }
-      clearable
-      invalid={invalid}
-      describedBy={describedBy}
-    />
-  );
-}
-
-/** The party of a saved bank account, by name: a link to the customer or the supplier when the viewer may open one. */
-function DynamicLinkText({
-  type,
-  field,
-  target,
-  value,
-}: {
-  readonly type: CatalogKey;
-  readonly field: string;
-  readonly target: string;
-  readonly value: string;
-}): ReactElement {
-  const links = useCatalogLinks('accounting');
-  const search = usePageSearch();
-  const path = `documents/${type}/options/${field}/linked?target=${encodeURIComponent(target)}&ids=${encodeURIComponent(value)}`;
-  const read = useListData<{ data: { id: string; name: string }[] }>(path, {
-    active: Boolean(target && value),
-  });
-  const found = read.path === path ? read.data?.data[0] : undefined;
-  const to = links.recordPath(target, value);
-  const text = found?.name ?? '…';
-  return to ? (
-    <RecordLink to={{ pathname: to, search }}>{text}</RecordLink>
-  ) : (
-    <span>{text}</span>
   );
 }

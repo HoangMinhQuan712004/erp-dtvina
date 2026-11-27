@@ -107,6 +107,19 @@ export function lineChecks(
     });
   }
 
+  // item.py 495 to 504: the largest net price of a tax row is not below the smallest. An empty end counts as 0, as it does
+  // on the server, so "from 5, to nothing" is refused too.
+  if (catalog === 'item' && table === 'taxes')
+    rows.forEach((row, index) => {
+      if (isBlankLine(row)) return;
+      const least = Number(row.values.minimumNetRate || 0);
+      const most = Number(row.values.maximumNetRate || 0);
+      if (Number.isFinite(least) && Number.isFinite(most) && most < least)
+        problems[`lines.${table}.${index}.maximumNetRate`] = {
+          key: 'catalogs.errors.netRateRange',
+        };
+    });
+
   if (catalog === 'itemTaxTemplate' && table === 'taxes') {
     noRows();
     const seen = new Map<string, number>();

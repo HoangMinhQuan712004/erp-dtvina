@@ -661,6 +661,90 @@ const viVN: AppResource = {
     },
   },
   // The Sales and Stock catalogs (server/catalogs/types.ts).
+  accountingDocument: {
+    ledger: {
+      tab: 'Bút toán',
+      account: 'Tài khoản',
+      party: 'Đối tượng',
+      costCenter: 'Trung tâm chi phí',
+      debit: 'Nợ',
+      credit: 'Có',
+      remark: 'Ghi chú',
+      total: 'Tổng cộng',
+      level: 'Cân',
+      issuesTitle: 'Chưa ghi sổ được vì',
+      issueLine: 'Dòng {{line}}: ',
+      failed: 'Không tải được bút toán',
+      previewHint:
+        'Đây là bút toán sẽ được ghi vào sổ khi phiếu được xác nhận. Chưa có gì được ghi.',
+      previewDirty:
+        'Bạn đang sửa phiếu: lưu phiếu rồi bút toán xem trước mới cập nhật.',
+      previewEmpty: 'Phiếu chưa có dòng nào để ghi sổ.',
+      pending: 'Đang ghi sổ',
+      pendingText:
+        'Phiếu có nhiều dòng nên được ghi sổ ở nền. Bút toán sẽ hiện ở đây ngay khi xong.',
+      none: 'Phiếu này không có bút toán nào trong sổ.',
+      reversedHint:
+        'Phiếu đã huỷ: các dòng mờ là bút toán đảo được ghi khi huỷ.',
+    },
+    confirm: {
+      eyebrow: 'Ghi sổ',
+      title: 'Ghi sổ {{number}}?',
+      description:
+        'Xác nhận là ghi phiếu vào sổ cái. Phiếu đã ghi sổ không sửa được; muốn đổi thì huỷ rồi nhân bản.',
+      irreversible: 'Không sửa được sau khi ghi sổ',
+      action: 'Ghi sổ',
+      warnings: 'Lưu ý, không chặn việc ghi sổ',
+    },
+    posting: {
+      pending: 'Đang ghi sổ',
+      posted: 'Đã ghi sổ',
+      reversed: 'Đã đảo sổ',
+    },
+    lines: {
+      debit: 'Nợ (VND)',
+      credit: 'Có (VND)',
+      totalDebit: 'Tổng Nợ',
+      totalCredit: 'Tổng Có',
+      difference: 'Chênh lệch',
+      billSection: 'Thông tin hoá đơn',
+    },
+    warnings: {
+      ADVANCE_NOT_MARKED:
+        'Dòng {{line}}: {{account}} đối chiếu một đơn hàng nhưng chưa đánh dấu “Là khoản trả trước”.',
+      ADVANCE_ACCOUNT:
+        'Phiếu dùng tài khoản trả trước ({{accounts}}); hãy kiểm các dòng đó có phải khoản trả trước không.',
+    },
+    reverse: {
+      menu: 'Đảo bút toán',
+      eyebrow: 'Đảo bút toán',
+      title: 'Đảo {{number}}?',
+      description:
+        'Tạo một phiếu nháp mới đổi chỗ Nợ và Có của từng dòng. Phiếu gốc giữ nguyên; phiếu đảo cần xác nhận mới vào sổ.',
+      postingDate: 'Ngày hạch toán của phiếu đảo',
+      action: 'Tạo phiếu đảo',
+      done: 'Đã tạo phiếu đảo ở dạng nháp',
+      failed: 'Không tạo được phiếu đảo',
+    },
+    journal: {
+      title: 'Phiếu kế toán',
+      description:
+        'Bút toán Nợ Có nhập tay: phiếu ngân hàng, tiền mặt, đầu kỳ, xoá nợ và các loại khác.',
+      new: 'Tạo phiếu kế toán',
+      newTitle: 'Phiếu kế toán mới',
+      save: 'Lưu phiếu',
+      createFailed: 'Không lưu được phiếu kế toán',
+      created: 'Đã tạo phiếu {{number}}',
+      infoTab: 'Chi tiết',
+      totalAmount: 'Tổng số tiền',
+      reversalOf: 'Đảo của phiếu',
+      reversedBy: 'Đã được đảo bởi phiếu',
+      reversalBadge: 'Phiếu đảo',
+      cancelNote:
+        'Huỷ phiếu đã ghi sổ sẽ ghi bút toán đảo vào sổ cái; phiếu không còn dùng được.',
+      saveFirstFailed: 'Không lưu được các thay đổi nên chưa xác nhận.',
+    },
+  },
   catalogs: {
     modules: {
       sales: {
@@ -691,6 +775,7 @@ const viVN: AppResource = {
       purchasingSuppliers: 'Nhà cung cấp',
       accountingBanking: 'Ngân hàng và thanh toán',
       accountingTaxes: 'Thuế',
+      accountingDocuments: 'Chứng từ',
     },
     uom: {
       title: 'Đơn vị tính',
@@ -1060,6 +1145,7 @@ const viVN: AppResource = {
       duplicateTerm: 'Điều khoản này trùng với dòng {{line}}.',
       taxFirstRow: 'Dòng đầu không được tính trên dòng trước.',
       taxRowLater: 'Dòng tham chiếu phải đứng trước dòng này.',
+      netRateRange: 'Giá thuần “đến” không được nhỏ hơn giá thuần “từ”.',
       taxIncludedActual: 'Khoản kiểu Thực tế không thể gồm sẵn trong đơn giá.',
       taxIncludedPrevious:
         'Muốn gồm thuế này trong đơn giá thì thuế ở dòng {{rows}} cũng phải gồm trong đơn giá.',
@@ -2490,7 +2576,7 @@ const viVN: AppResource = {
         isSystemGenerated: 'Do máy sinh',
         account: 'Tài khoản',
         accountType: 'Loại tài khoản',
-        costCenter: 'Bộ phận',
+        costCenter: 'Trung tâm chi phí',
         partyType: 'Loại đối tượng',
         party: 'Đối tượng',
         accountCurrency: 'Tiền tệ tài khoản',

@@ -45,6 +45,15 @@ const errors = {
   '403': apiErrorResponse(403),
   '404': apiErrorResponse(404),
 };
+const LinkSchema = z
+  .object({ id: z.string(), number: z.string().nullable(), status: z.string() })
+  .nullable();
+const ReversalSchema = z.object({
+  /** The entry this one reverses. */
+  reversalOf: LinkSchema,
+  /** The live entry that reverses this one. */
+  reversedBy: LinkSchema,
+});
 const WarningsSchema = z.object({
   warnings: z.array(
     z.object({
@@ -66,6 +75,7 @@ const authzOf = (context: Context) =>
  * - `POST /api/accounting/journalEntries/:id/reverse`: "Đảo bút toán" (`make_reverse_journal_entry`): a new draft with Nợ and Có
  *   swapped and `reversalOf` set; needs `create` on the type and view of the entry.
  * - `GET /api/accounting/journalEntries/:id/warnings`: what ERPNext only says (`msgprint`), refusing nothing.
+ * - `GET /api/accounting/journalEntries/:id/reversal`: the entry that reverses this one and the one this reverses, for "Liên quan".
  */
 export const journalEntryRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
@@ -195,6 +205,61 @@ export const journalEntryRoutes: AppApiRouteContribution<Application> =
         ].filter((account): account is string => !!account);
         return context.json({
           data: { warnings: journalWarnings(rows, advance) },
+        });
+      },
+    );
+
+    router.get(
+      '/accounting/journalEntries/:id/reversal',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The reversal of a journal entry, and the entry it reverses',
+        description:
+          'For the "Liên quan" of a journal entry: `reversalOf`, the entry this one reverses, and `reversedBy`, the entry that reverses this one (a cancelled reversal does not count), each with its number and status, or null. An entry the caller may not open is left out, as the chain of the record page does. Needs view of this entry.',
+        operationId: 'getJournalEntryReversal',
+        responses: { '200': dataResponse(ReversalSchema), ...errors },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { id } = context.req.valid('param');
+        await may(context, 'view');
+        const { caller, header } = await read(context, id);
+        const documents = app.container.resolve(documentServiceToken);
+        const connection = database().connection();
+        const pick = async (
+          row: Record<string, unknown> | undefined,
+        ): Promise<z.infer<typeof LinkSchema>> => {
+          if (!row) return null;
+          const key = String(row.id);
+          return (await documents.canView(caller, JOURNAL_TYPE, key))
+            ? {
+                id: key,
+                number: typeof row.number === 'string' ? row.number : null,
+                status: String(row.status),
+              }
+            : null;
+        };
+        const original =
+          typeof header.reversalOf === 'string' && header.reversalOf
+            ? await connection.query
+                .selectFrom(JOURNAL_COLLECTION)
+                .select(['id', 'number', 'status'])
+                .where('id', '=', header.reversalOf)
+                .executeTakeFirst<Record<string, unknown>>()
+            : undefined;
+        const reversing = await connection.query
+          .selectFrom(JOURNAL_COLLECTION)
+          .select(['id', 'number', 'status'])
+          .where('reversalOf', '=', id)
+          .where('status', '!=', 'cancelled')
+          .executeTakeFirst<Record<string, unknown>>();
+        return context.json({
+          data: {
+            reversalOf: await pick(original),
+            reversedBy: await pick(reversing),
+          },
         });
       },
     );

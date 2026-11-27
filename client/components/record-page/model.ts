@@ -246,6 +246,23 @@ export function isEditable(bundle: RecordPageBundle): boolean {
   return isStatus(status) && EDITABLE_STATUSES.includes(status);
 }
 
+/** Where a rule's refusal belongs: a field of the record, or a field of a line (`row` counts from 1). */
+export interface ErrorLocation {
+  readonly field?: string;
+  readonly line?: string;
+  readonly row?: number;
+}
+
+/** The form's path of a location: `field`, or `lines.<line>.<row - 1>.<field>`. */
+export function pathOfLocation(
+  location: ErrorLocation | undefined,
+): string | undefined {
+  if (!location?.field) return undefined;
+  return location.line && location.row !== undefined
+    ? `lines.${location.line}.${location.row - 1}.${location.field}`
+    : location.field;
+}
+
 /**
  * A failed save's field violations by field (`ApiError.fieldViolations`, documents.ts `translate`). A record page
  * marks the tabs holding these fields and moves to the first; the type's form shows each message beside its field.
@@ -256,13 +273,20 @@ export function fieldErrorsOf(
   if (!(error instanceof ApiClientError)) return {};
   const payload = (error.payload ?? {}) as {
     error?: {
+      message?: string;
       fieldViolations?: readonly { field?: string; description?: string }[];
+      metadata?: { location?: ErrorLocation };
     };
   };
   const result: Record<string, string> = {};
   for (const violation of payload.error?.fieldViolations ?? [])
     if (violation.field && !(violation.field in result))
       result[violation.field] = violation.description ?? '';
+  // A rule's refusal names its cell (`metadata.location`, documents.md "A rule's refusal names its reason and its cell"):
+  // when no violation carried it, the cell is rebuilt from the location, so a refusal never lands on the page alone.
+  const path = pathOfLocation(payload.error?.metadata?.location);
+  if (path && !(path in result))
+    result[path] = payload.error?.message ?? '';
   return result;
 }
 

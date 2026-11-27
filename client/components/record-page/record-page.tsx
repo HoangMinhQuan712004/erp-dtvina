@@ -45,7 +45,10 @@ import { cn } from 'cn';
 
 import { ApprovalDecisionBar } from '#components/approval/decision-bar';
 import { taskPath, type TaskDetail } from '#components/approval/model';
-import { ApprovalSubmitActions } from '#components/approval/submit-actions';
+import {
+  ApprovalSubmitActions,
+  type SubmitGate,
+} from '#components/approval/submit-actions';
 import { documentTypeTone } from '#components/command-palette-model';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { IconTile } from '#components/icon-tile';
@@ -199,6 +202,10 @@ export interface RecordPageProps {
   readonly onDelete?: (bundle: RecordPageBundle) => void;
   /** Data scopes whose announced changes read this record again (`announceDataChange`). */
   readonly watch?: readonly string[];
+  /** What the type does around the submit step: ask first, show a refusal at its cell (accounting documents). */
+  readonly submitGate?: SubmitGate;
+  /** What Huỷ will do to this record, said in the confirmation (a posted document's entries are reversed). */
+  readonly cancelNote?: (bundle: RecordPageBundle) => ReactNode;
 }
 
 /** The common columns' names (`documents.columns.*`); a type passes `fieldLabel` for its own fields. */
@@ -306,6 +313,7 @@ function usePageFrame(): {
 function ReasonDialog({
   step,
   busy,
+  note,
   onCancel,
   onConfirm,
 }: {
@@ -315,6 +323,8 @@ function ReasonDialog({
     readonly required: boolean;
   } | null;
   readonly busy: boolean;
+  /** What this step will do to the record, said above the reason. */
+  readonly note?: ReactNode;
   readonly onCancel: () => void;
   readonly onConfirm: (reason: string) => void;
 }): ReactElement {
@@ -352,6 +362,7 @@ function ReasonDialog({
       }
     >
       <FormSection description={t('recordPage.reason.description')}>
+        {note}
         <FormField
           id='record-step-reason'
           label={t(
@@ -515,6 +526,8 @@ function LoadedRecordPage({
   stateActions,
   onDelete,
   watch,
+  submitGate,
+  cancelNote,
 }: RecordPageProps & {
   readonly data: RecordPageBundle;
   readonly reloadBundle: () => void;
@@ -857,6 +870,7 @@ function LoadedRecordPage({
         recordId={recordId}
         onChanged={reload}
         key={refreshKey}
+        gate={submitGate}
       />
     );
 
@@ -1210,6 +1224,7 @@ function LoadedRecordPage({
         key={step?.name ?? 'none'}
         step={step}
         busy={stepBusy}
+        note={step?.name === 'cancel' ? cancelNote?.(data) : undefined}
         onCancel={() => setStep(null)}
         onConfirm={(reason) => step && void runStep(step.name, reason)}
       />

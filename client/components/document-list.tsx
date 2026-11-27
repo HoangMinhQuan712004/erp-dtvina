@@ -565,12 +565,36 @@ export function DocumentListPage({
                 : asText(value)}
             </span>
           );
+        case 'choice': {
+          // The option's own title, not its stored key ("Phiếu đầu kỳ", not "openingEntry").
+          const option = field.options?.find((item) => item.value === value);
+          return (
+            <span className='block max-w-72 truncate'>
+              {option ? t(option.title) : asText(value)}
+            </span>
+          );
+        }
         default:
           return (
             <span className='block max-w-72 truncate'>{asText(value)}</span>
           );
       }
     };
+    /** What a column needs to show its longest value whole: a number or a date is never cut with an ellipsis. */
+    const fit = (
+      field: DescribedField,
+    ): { fitWidth: number; minWidth: number } =>
+      field.name === 'number'
+        ? { fitWidth: 150, minWidth: 140 }
+        : field.name === 'status'
+          ? { fitWidth: 130, minWidth: 120 }
+          : field.type === 'decimal' || field.type === 'integer'
+            ? { fitWidth: 140, minWidth: 124 }
+            : field.type === 'date'
+              ? { fitWidth: 120, minWidth: 108 }
+              : field.type === 'choice'
+                ? { fitWidth: 170, minWidth: 130 }
+                : { fitWidth: 150, minWidth: 110 };
     return shown.map((field, index) => ({
       id: field.name,
       accessorFn: (record) => record[field.name],
@@ -582,6 +606,7 @@ export function DocumentListPage({
           field.type === 'integer' || field.type === 'decimal'
             ? 'end'
             : undefined,
+        ...fit(field),
       },
       cell: ({ row }) =>
         index === 0 && recordHref ? (
@@ -601,6 +626,23 @@ export function DocumentListPage({
     [viewColumns, context],
   );
   const columns = ownColumns ?? genericColumns;
+  /** A field of a generic card in the words of the table: a choice by its title, a date and a number in the language's way. */
+  const cardText = (field: DescribedField, value: unknown): string => {
+    if (field.type === 'choice') {
+      const option = field.options?.find((item) => item.value === value);
+      if (option) return t(option.title);
+    }
+    if (field.type === 'date' && /^\d{4}-\d{2}-\d{2}/u.test(asText(value))) {
+      const [y, m, d] = asText(value).slice(0, 10).split('-').map(Number);
+      return formats.date.format(new Date(y, m - 1, d));
+    }
+    if (
+      (field.type === 'decimal' || field.type === 'integer') &&
+      Number.isFinite(Number(value))
+    )
+      return formats.number.format(Number(value));
+    return asText(value);
+  };
   // A card reads the page's names and the list's query, not its filters: those alone keep the cards.
   const viewCard = view?.renderCard;
   const ownCard = useMemo(
@@ -918,7 +960,7 @@ export function DocumentListPage({
                       row.original[field.name] === null ||
                       row.original[field.name] === undefined ? null : (
                         <span key={field.name} className='truncate'>
-                          {asText(row.original[field.name])}
+                          {cardText(field, row.original[field.name])}
                         </span>
                       ),
                     )}

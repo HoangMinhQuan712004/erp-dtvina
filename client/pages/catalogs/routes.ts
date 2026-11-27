@@ -7,6 +7,8 @@ import { createElement, type ComponentType, type ReactElement } from 'react';
 
 import { withTone } from '#lib/module-tone';
 
+import { JOURNAL_ROUTE } from '../accounting/journal/routes.js';
+
 import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
 import {
   CATALOG_MODULES,
@@ -100,16 +102,30 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
       () => import('./home.js').then((page) => page.CatalogModulePage),
       { module: module.key },
     ),
-    children: module.groups.flatMap((group) => {
-      const children = group.places.flatMap((place) => {
-        const config = CATALOG_CONFIGS[place.key];
-        // A `pending` catalog has no page yet (see `CatalogConfig.pending`).
-        return config && !config.pending ? [catalogRoutes(place, config)] : [];
-      });
-      return children.length
-        ? [{ name: group.name, navigation: { title: group.title }, children }]
-        : [];
-    }),
+    children: [
+      // The accounting documents of the module (docs/design/accounting-ui.md 4): a heading of their own above the catalogs.
+      ...(module.key === 'accounting'
+        ? [
+            {
+              name: 'accountingDocuments',
+              navigation: { title: 'catalogs.groups.accountingDocuments' },
+              children: [JOURNAL_ROUTE],
+            },
+          ]
+        : []),
+      ...module.groups.flatMap((group) => {
+        const children = group.places.flatMap((place) => {
+          const config = CATALOG_CONFIGS[place.key];
+          // A `pending` catalog has no page yet (see `CatalogConfig.pending`).
+          return config && !config.pending
+            ? [catalogRoutes(place, config)]
+            : [];
+        });
+        return children.length
+          ? [{ name: group.name, navigation: { title: group.title }, children }]
+          : [];
+      }),
+    ],
   };
 }
 

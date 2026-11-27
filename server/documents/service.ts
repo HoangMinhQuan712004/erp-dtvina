@@ -1745,18 +1745,25 @@ export class DocumentService {
   ): Promise<DocumentRefOption[]> {
     await this.assertCanView(caller, typeKey);
     const type = this.type(typeKey);
-    const link = type.fields[field]?.dynamicLink;
+    // `<line>.<field>` names a dynamic link of a line table (the party of a journal entry line); a line field belongs to no
+    // information group, as in `refOptions`.
+    const [lineKey, lineField] = field.split('.');
+    const link = lineField
+      ? type.lines.find((line) => line.key === lineKey)?.fields[lineField]
+          ?.dynamicLink
+      : type.fields[field]?.dynamicLink;
     if (!link)
       throw new DocumentError(
         'FIELD_NOT_ALLOWED',
         `${field} is not a dynamic link.`,
         field,
       );
-    this.assertReadable(
-      type,
-      field,
-      new Set(this.visibleFields(type, await this.groupLevels(caller, type))),
-    );
+    if (!lineField)
+      this.assertReadable(
+        type,
+        field,
+        new Set(this.visibleFields(type, await this.groupLevels(caller, type))),
+      );
     if (!link.targets.includes(target))
       throw new DocumentError(
         'INVALID_VALUE',

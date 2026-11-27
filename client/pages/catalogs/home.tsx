@@ -1,6 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRight } from 'lucide-react';
+import { BookOpenText, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Link, useMatch, useOutlet } from 'react-router';
 import { cn } from 'cn';
@@ -242,6 +242,11 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
       group.rows.map((row) => [row.place.key, row.path] as const),
     ),
   );
+  // The module's documents (docs/design/accounting-ui.md 4): shown first, to whoever may open them.
+  const journal =
+    module.key === 'accounting' && links.opens('accountingJournalEntries')
+      ? links.listPath('journalEntry')
+      : undefined;
   const recent = useRecentChanges([...open.keys()]);
   const title = t(`catalogs.modules.${module.key}.title`);
   const header = (
@@ -252,7 +257,7 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
       tone={module.tone}
     />
   );
-  if (!groups.length)
+  if (!groups.length && !journal)
     return (
       <PageContainer>
         {header}
@@ -287,6 +292,37 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
             data-slot='catalog-home-catalogs'
             className='flex min-w-0 flex-col gap-4'
           >
+            {journal ? (
+              <div className='flex min-w-0 flex-col gap-1'>
+                <Heading>{t('catalogs.groups.accountingDocuments')}</Heading>
+                <ul className='flex flex-col'>
+                  <li>
+                    <Link to={journal} className={ROW}>
+                      <IconTile
+                        icon={BookOpenText}
+                        tone={module.tone}
+                        size={24}
+                      />
+                      <span className='flex min-w-0 flex-1 flex-col'>
+                        <span className='truncate font-medium'>
+                          {t('accountingDocument.journal.title')}
+                        </span>
+                        <span
+                          className='truncate text-xs text-muted-foreground'
+                          title={t('accountingDocument.journal.description')}
+                        >
+                          {t('accountingDocument.journal.description')}
+                        </span>
+                      </span>
+                      <ChevronRight
+                        aria-hidden
+                        className='size-4 shrink-0 text-muted-foreground'
+                      />
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+            ) : null}
             {groups.map(({ group, rows }) => (
               <div key={group.name} className='flex min-w-0 flex-col gap-1'>
                 <Heading>{t(group.title)}</Heading>

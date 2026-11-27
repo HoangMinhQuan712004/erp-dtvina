@@ -646,6 +646,84 @@ const zhCN: AppResource = {
     },
   },
   // The Sales and Stock catalogs (server/catalogs/types.ts).
+  accountingDocument: {
+    ledger: {
+      tab: '分录',
+      account: '科目',
+      party: '往来方',
+      costCenter: '成本中心',
+      debit: '借方',
+      credit: '贷方',
+      remark: '备注',
+      total: '合计',
+      level: '平衡',
+      issuesTitle: '无法过账，原因：',
+      issueLine: '第 {{line}} 行：',
+      failed: '无法加载分录',
+      previewHint: '这是单据确认后将写入账簿的分录，目前尚未过账。',
+      previewDirty: '您正在编辑：保存单据后预览才会更新。',
+      previewEmpty: '单据还没有可过账的行。',
+      pending: '过账中',
+      pendingText: '单据行数较多，在后台过账。完成后分录会立即显示在这里。',
+      none: '该单据在账簿中没有分录。',
+      reversedHint: '单据已作废：灰色的行是作废时写入的冲销分录。',
+    },
+    confirm: {
+      eyebrow: '过账',
+      title: '过账 {{number}}？',
+      description:
+        '确认后单据写入总账。已过账的单据不能修改；要更改请作废后复制。',
+      irreversible: '过账后不能修改',
+      action: '过账',
+      warnings: '提示，不影响过账',
+    },
+    posting: {
+      pending: '过账中',
+      posted: '已过账',
+      reversed: '已冲销',
+    },
+    lines: {
+      debit: '借方 (VND)',
+      credit: '贷方 (VND)',
+      totalDebit: '借方合计',
+      totalCredit: '贷方合计',
+      difference: '差额',
+      billSection: '发票信息',
+    },
+    warnings: {
+      ADVANCE_NOT_MARKED:
+        '第 {{line}} 行：{{account}} 对应订单，但未勾选“预付款”。',
+      ADVANCE_ACCOUNT:
+        '凭证使用了预付款科目（{{accounts}}），请确认这些行确为预付款。',
+    },
+    reverse: {
+      menu: '冲销分录',
+      eyebrow: '冲销分录',
+      title: '冲销 {{number}}？',
+      description:
+        '生成一张新的草稿，各行借贷互换。原凭证不变；冲销凭证确认后才过账。',
+      postingDate: '冲销凭证的记账日期',
+      action: '生成冲销凭证',
+      done: '已生成草稿冲销凭证',
+      failed: '无法生成冲销凭证',
+    },
+    journal: {
+      title: '会计凭证',
+      description: '手工借贷分录：银行、现金、期初、核销及其他类型。',
+      new: '新建会计凭证',
+      newTitle: '新建会计凭证',
+      save: '保存凭证',
+      createFailed: '无法保存会计凭证',
+      created: '已创建凭证 {{number}}',
+      infoTab: '详情',
+      totalAmount: '总金额',
+      reversalOf: '冲销的凭证',
+      reversedBy: '冲销它的凭证',
+      reversalBadge: '冲销凭证',
+      cancelNote: '作废已过账的凭证会把冲销分录写入总账；该凭证不能再使用。',
+      saveFirstFailed: '更改无法保存，因此未确认。',
+    },
+  },
   catalogs: {
     modules: {
       sales: {
@@ -676,6 +754,7 @@ const zhCN: AppResource = {
       purchasingSuppliers: '供应商',
       accountingBanking: '银行与付款',
       accountingTaxes: '税',
+      accountingDocuments: '单据',
     },
     uom: {
       title: '计量单位',
@@ -1025,6 +1104,7 @@ const zhCN: AppResource = {
       duplicateTerm: '该条款与第 {{line}} 行重复。',
       taxFirstRow: '第一行不能按上一行计算。',
       taxRowLater: '引用行必须在本行之前。',
+      netRateRange: '净单价“至”不能小于净单价“从”。',
       taxIncludedActual: '“实际”类型的费用不能含在单价中。',
       taxIncludedPrevious:
         '要把此税含在单价中，第 {{rows}} 行的税也必须含在单价中。',

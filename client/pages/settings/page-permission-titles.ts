@@ -8,6 +8,9 @@ import type { PagePermissionTitles } from './page-permissions.js';
 export const pagePermissionTitles: PagePermissionTitles = {
   // A notification's drawer shares the delivery history's grant (`page:notification.logs`).
   notificationLog: 'notificationSettings.history.tab',
+  // A journal entry's add form and drawer share their list's grant.
+  accountingJournalEntriesNew: 'accountingDocument.journal.title',
+  accountingJournalEntriesRecord: 'accountingDocument.journal.title',
   // A catalog's add form and record drawer share their list's grant.
   ...Object.fromEntries(
     CATALOG_PLACES.flatMap((place) =>

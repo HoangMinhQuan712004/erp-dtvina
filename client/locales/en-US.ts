@@ -659,6 +659,91 @@ const enUS = {
     },
   },
   // The Sales and Stock catalogs (server/catalogs/types.ts).
+  accountingDocument: {
+    ledger: {
+      tab: 'Entries',
+      account: 'Account',
+      party: 'Party',
+      costCenter: 'Cost center',
+      debit: 'Debit',
+      credit: 'Credit',
+      remark: 'Remark',
+      total: 'Total',
+      level: 'Balanced',
+      issuesTitle: 'It cannot be posted because',
+      issueLine: 'Line {{line}}: ',
+      failed: 'Could not load the entries',
+      previewHint:
+        'These are the entries the ledger will receive when the document is confirmed. Nothing is posted yet.',
+      previewDirty:
+        'You are editing: save the document and the preview will follow.',
+      previewEmpty: 'The document has no lines to post yet.',
+      pending: 'Posting',
+      pendingText:
+        'The document has many lines, so it is posted in the background. The entries appear here as soon as it is done.',
+      none: 'This document has no entries in the ledger.',
+      reversedHint:
+        'The document is cancelled: the dimmed lines are the reversal written when it was cancelled.',
+    },
+    confirm: {
+      eyebrow: 'Post',
+      title: 'Post {{number}}?',
+      description:
+        'Confirming writes the document to the general ledger. A posted document cannot be edited; to change it, cancel it and copy it.',
+      irreversible: 'It cannot be edited once posted',
+      action: 'Post',
+      warnings: 'Cautions, they do not block posting',
+    },
+    posting: {
+      pending: 'Posting',
+      posted: 'Posted',
+      reversed: 'Reversed',
+    },
+    lines: {
+      debit: 'Debit (VND)',
+      credit: 'Credit (VND)',
+      totalDebit: 'Total debit',
+      totalCredit: 'Total credit',
+      difference: 'Difference',
+      billSection: 'Bill details',
+    },
+    warnings: {
+      ADVANCE_NOT_MARKED:
+        'Line {{line}}: {{account}} refers to an order but is not marked “Is advance”.',
+      ADVANCE_ACCOUNT:
+        'The entry uses an advance account ({{accounts}}); check those lines are advances.',
+    },
+    reverse: {
+      menu: 'Reverse entry',
+      eyebrow: 'Reverse entry',
+      title: 'Reverse {{number}}?',
+      description:
+        'Makes a new draft with debit and credit swapped on every line. The original stays as it is; the reversal posts only when confirmed.',
+      postingDate: 'Posting date of the reversal',
+      action: 'Make reversal',
+      done: 'The reversal was made as a draft',
+      failed: 'Could not make the reversal',
+    },
+    journal: {
+      title: 'Journal entries',
+      description:
+        'Hand-made debit and credit entries: bank, cash, opening, write-off and other kinds.',
+      new: 'New journal entry',
+      newTitle: 'New journal entry',
+      save: 'Save entry',
+      createFailed: 'Could not save the journal entry',
+      created: 'Entry {{number}} created',
+      infoTab: 'Details',
+      totalAmount: 'Total amount',
+      reversalOf: 'Reverses entry',
+      reversedBy: 'Reversed by entry',
+      reversalBadge: 'Reversal',
+      cancelNote:
+        'Cancelling a posted entry writes its reversal into the ledger; the entry can no longer be used.',
+      saveFirstFailed:
+        'The changes could not be saved, so nothing was confirmed.',
+    },
+  },
   catalogs: {
     modules: {
       sales: {
@@ -689,6 +774,7 @@ const enUS = {
       purchasingSuppliers: 'Suppliers',
       accountingBanking: 'Banks and payments',
       accountingTaxes: 'Taxes',
+      accountingDocuments: 'Documents',
     },
     uom: {
       title: 'Units of measure',
@@ -1067,6 +1153,7 @@ const enUS = {
       duplicateTerm: 'This term repeats the one on line {{line}}.',
       taxFirstRow: 'The first line cannot be calculated on the previous row.',
       taxRowLater: 'The reference row must come before this line.',
+      netRateRange: 'The net price “to” cannot be below the net price “from”.',
       taxIncludedActual:
         'A charge of type Actual cannot be included in the item rate.',
       taxIncludedPrevious:
@@ -2505,7 +2592,7 @@ const enUS = {
         isSystemGenerated: 'System generated',
         account: 'Account',
         accountType: 'Account type',
-        costCenter: 'Cost centre',
+        costCenter: 'Cost center',
         partyType: 'Party type',
         party: 'Party',
         accountCurrency: 'Account currency',
