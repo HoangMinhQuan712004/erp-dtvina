@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { MigrationSource } from '@nocobase/db';
 import { describeMigration } from '@nocobase/app-testing/server';
+import type { Knex } from 'knex';
 import { expect } from 'vitest';
 
 const sources: readonly MigrationSource[] = [
@@ -12,6 +13,18 @@ const sources: readonly MigrationSource[] = [
     ),
   },
 ];
+
+/** The two partial indexes of the live ledger rows: created on PostgreSQL only (SQLite and MySQL have no `INCLUDE`/partial form here). */
+async function partialIndexes(connection: {
+  client<T>(): Promise<T>;
+}): Promise<{ name: string; definition: string }[]> {
+  const knex = await connection.client<Knex>();
+  const result = await knex.raw(
+    `SELECT indexname AS name, indexdef AS definition FROM pg_indexes
+     WHERE schemaname = current_schema() AND tablename = 'gl_entries' AND indexname LIKE 'gle_active_%' ORDER BY indexname`,
+  );
+  return result.rows;
+}
 
 const GL_COLUMNS = [
   'postingDate',
@@ -139,8 +152,22 @@ describeMigration('202611281000_accounting_ledger', {
     expect(Number(read.debit)).toBe(1234.5);
     expect(read.isCancelled === false || read.isCancelled === 0).toBe(true);
     expect(Number(read.transactionExchangeRate)).toBe(1);
+    if (connection.dialect === 'postgres') {
+      const found = await partialIndexes(connection);
+      expect(found.map((index) => index.name)).toEqual([
+        'gle_active_cover',
+        'gle_active_detail',
+      ]);
+      for (const index of found)
+        expect(index.definition).toMatch(
+          /WHERE \(?\(?"?is_cancelled"?\)? = false\)?/,
+        );
+      expect(found[0].definition).toMatch(/INCLUDE \(debit, credit\)/);
+    }
   },
-  down: async ({ expectCollection }) => {
+  down: async ({ connection, expectCollection }) => {
+    if (connection.dialect === 'postgres')
+      expect(await partialIndexes(connection)).toEqual([]);
     await expectCollection('glEntries').not.toExist();
     await expectCollection('paymentLedgerEntries').not.toExist();
     await expectCollection('accountSettings').not.toHaveField(

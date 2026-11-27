@@ -271,7 +271,9 @@ export async function writeOutstanding(
   const entries = [...amounts].sort(([a], [b]) => a.localeCompare(b));
   for (let at = 0; at < entries.length; at += IN_BATCH) {
     const part = entries.slice(at, at + IN_BATCH);
-    const cases = part.map(() => 'WHEN ? THEN ?').join(' ');
+    // PostgreSQL types a bound parameter in a CASE result as text, which it will not assign to a numeric column.
+    const value = tx.dialect === 'postgres' ? 'CAST(? AS NUMERIC)' : '?';
+    const cases = part.map(() => `WHEN ? THEN ${value}`).join(' ');
     const bindings = part.flatMap(([id, amount]) => [id, amount]);
     await knex(table)
       .whereIn(

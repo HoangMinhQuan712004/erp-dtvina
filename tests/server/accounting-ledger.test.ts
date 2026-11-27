@@ -9,6 +9,7 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
+import type { Knex } from 'knex';
 import { expect } from 'vitest';
 
 import { accountingLedgerToken } from '../../server/accounting/ledger.js';
@@ -1216,3 +1217,196 @@ test('the account rules read the real ledger: an account with entries is in use,
   expect(await probe.costCenterHasEntries(connection, w.costCenter)).toBe(true);
   expect(await probe.balanceOf(connection, w.acc['111'])).not.toBe(0);
 });
+
+/**
+ * PostgreSQL only: SQLite runs one writer at a time, so `FOR UPDATE` does nothing there (accounting.md 3.5 step 10). Each
+ * transaction is a real one on a connection of its own.
+ */
+const onPostgres = process.env.NOCOBASE_TEST_DB_DIALECT === 'postgres';
+const pause = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** The registry row the lock is taken on: vouchers written straight into their tables have none. */
+async function register(app: Application, type: string, id: string) {
+  await connectionOf(app)
+    .query.insertInto('docRegistry')
+    .values({
+      key: `${type}:${id}`,
+      type,
+      recordId: id,
+      status: 'approved',
+      createdAt: new Date(),
+    })
+    .execute();
+}
+
+async function outstandingOf(app: Application, id: string): Promise<number> {
+  const row = await connectionOf(app)
+    .query.selectFrom('testInv')
+    .select(['outstanding'])
+    .where('id', '=', id)
+    .executeTakeFirstOrThrow<{ outstanding: unknown }>();
+  return amount(row.outstanding);
+}
+
+const invoiceEntries = (w: World, value: number): Entry[] => [
+  {
+    account: w.acc['113'],
+    debit: value,
+    party: w.customer,
+    partyType: 'customer',
+  },
+  { account: w.acc['31'], credit: value, costCenter: w.costCenter },
+];
+
+/* eslint-disable vitest/no-standalone-expect -- `test.skipIf` is not a name the rule knows as a test block. */
+test.skipIf(!onPostgres)(
+  'on PostgreSQL the second payment of an invoice waits for the lock of the first, and the outstanding amount is right',
+  async ({ app, testApp }) => {
+    const w = await world(app, testApp);
+    const invoice = await voucher(
+      app,
+      'INV',
+      { customer: w.customer, debitTo: w.acc['113'], outstanding: 0 },
+      invoiceEntries(w, 1000),
+    );
+    await register(app, 'INV', invoice);
+    await post(app, 'INV', invoice);
+    const pay = (value: number) =>
+      voucher(app, 'GJ', {}, [
+        { account: w.acc['111'], debit: value },
+        {
+          account: w.acc['113'],
+          credit: value,
+          party: w.customer,
+          partyType: 'customer',
+          againstType: 'INV',
+          againstNo: invoice,
+        },
+      ]);
+    const [a, b] = [await pay(300), await pay(200)];
+    const posting = app.container.resolve(postingServiceToken);
+    const started = performance.now();
+    const events: string[] = [];
+    const mark = (event: string) =>
+      events.push(`${Math.round(performance.now() - started)}ms ${event}`);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let holding!: () => void;
+    const held = new Promise<void>((resolve) => (holding = resolve));
+    const first = connectionOf(app).transaction(async (tx) => {
+      await posting.post(tx, { type: 'GJ', id: a, actorId: null });
+      mark('A has posted and holds the lock');
+      holding();
+      await gate;
+      mark('A commits');
+    });
+    await held;
+    let secondDone = false;
+    const second = connectionOf(app)
+      .transaction(async (tx) => {
+        mark('B starts');
+        await posting.post(tx, { type: 'GJ', id: b, actorId: null });
+        mark('B has posted');
+      })
+      .then(() => {
+        secondDone = true;
+      });
+    await pause(1500);
+    // While A has not committed, B is stuck, and the server says it waits on a lock.
+    expect(secondDone).toBe(false);
+    const knex = await connectionOf(app).client<Knex>();
+    const waiting = await knex.raw(
+      `SELECT count(*)::int AS n FROM pg_stat_activity
+       WHERE wait_event_type = 'Lock' AND query ILIKE '%doc_registry%' AND datname = current_database()`,
+    );
+    expect(waiting.rows[0].n).toBeGreaterThanOrEqual(1);
+    release();
+    await Promise.all([first, second]);
+    const order = events.map((event) => event.replace(/^\d+ms /, ''));
+    expect(order.indexOf('A commits')).toBeLessThan(
+      order.indexOf('B has posted'),
+    );
+    const waited =
+      Number(events.find((e) => e.endsWith('B has posted'))!.split('ms')[0]) -
+      Number(events.find((e) => e.endsWith('B starts'))!.split('ms')[0]);
+    expect(waited).toBeGreaterThanOrEqual(1400);
+    console.info(`B waited ${waited} ms on A's lock:\n${events.join('\n')}`);
+    // Both payments counted, in either order of commit.
+    expect(await outstandingOf(app, invoice)).toBe(500);
+  },
+);
+
+test.skipIf(!onPostgres)(
+  'on PostgreSQL payments that point at two invoices in opposite order lock in key order and never deadlock',
+  async ({ app, testApp }) => {
+    const w = await world(app, testApp);
+    const made: string[] = [];
+    for (let index = 0; index < 2; index += 1) {
+      const id = await voucher(
+        app,
+        'INV',
+        { customer: w.customer, debitTo: w.acc['113'], outstanding: 0 },
+        invoiceEntries(w, 1000),
+      );
+      await register(app, 'INV', id);
+      await post(app, 'INV', id);
+      made.push(id);
+    }
+    const [low, high] = [...made].sort();
+    const against = (id: string, value: number): Entry => ({
+      account: w.acc['113'],
+      credit: value,
+      party: w.customer,
+      partyType: 'customer',
+      againstType: 'INV',
+      againstNo: id,
+    });
+    // One payment names the higher key first, the other the lower: locked in line order they would wait on each other.
+    const payment = (first: string, second: string, value: number) =>
+      voucher(app, 'GJ', {}, [
+        { account: w.acc['111'], debit: value * 2 },
+        against(first, value),
+        against(second, value),
+      ]);
+    const knex = await connectionOf(app).client<Knex>();
+    const locked: string[][] = [];
+    const listener = (query: { sql: string; bindings: unknown[] }) => {
+      if (/doc_registry.*for update/is.test(query.sql))
+        locked.push(query.bindings.map(String));
+    };
+    (knex as unknown as { on(e: string, l: unknown): void }).on(
+      'query',
+      listener,
+    );
+    const rounds = 5;
+    try {
+      for (let round = 0; round < rounds; round += 1) {
+        const [x, y] = [
+          await payment(high, low, 30),
+          await payment(low, high, 10),
+        ];
+        const results = await Promise.allSettled([
+          post(app, 'GJ', x),
+          post(app, 'GJ', y),
+        ]);
+        expect(results.map((r) => r.status)).toEqual([
+          'fulfilled',
+          'fulfilled',
+        ]);
+      }
+    } finally {
+      (knex as unknown as { off(e: string, l: unknown): void }).off(
+        'query',
+        listener,
+      );
+    }
+    // Every lock statement named the keys in ascending order.
+    expect(locked.length).toBeGreaterThanOrEqual(rounds * 2);
+    for (const keys of locked) expect([...keys]).toEqual([...keys].sort());
+    const paid = rounds * (30 + 10);
+    expect(await outstandingOf(app, low)).toBe(1000 - paid);
+    expect(await outstandingOf(app, high)).toBe(1000 - paid);
+  },
+);
+/* eslint-enable vitest/no-standalone-expect */
