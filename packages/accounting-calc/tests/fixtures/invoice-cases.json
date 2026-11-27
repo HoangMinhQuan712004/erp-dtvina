@@ -1,0 +1,7657 @@
+[
+ {
+  "name": "multi-rate-exclusive",
+  "description": "Five lines at 0, 5, 8, 10 percent from item tax templates and the row's own 10 percent; prices without tax.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 125000,
+     "itemTaxTemplate": "T0"
+    },
+    {
+     "qty": 7,
+     "rate": 48500,
+     "itemTaxTemplate": "T5"
+    },
+    {
+     "qty": 2.5,
+     "rate": 199999,
+     "itemTaxTemplate": "T8"
+    },
+    {
+     "qty": 11,
+     "rate": 33333,
+     "itemTaxTemplate": "T10"
+    },
+    {
+     "qty": 4,
+     "rate": 77777
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 27.5,
+    "total": 1892269.0,
+    "baseTotal": 1892269.0,
+    "netTotal": 1892269.0,
+    "baseNetTotal": 1892269.0,
+    "totalTaxesAndCharges": 124752.0,
+    "baseTotalTaxesAndCharges": 124752.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 2017021.0,
+    "baseGrandTotal": 2017021.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 2017021.0,
+    "baseRoundedTotal": 2017021.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 2017021.0
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 125000.0,
+     "amount": 375000.0,
+     "netRate": 125000.0,
+     "netAmount": 375000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 125000.0,
+     "baseAmount": 375000.0,
+     "baseNetRate": 125000.0,
+     "baseNetAmount": 375000.0,
+     "itemTaxRate": {
+      "33311": 0
+     }
+    },
+    {
+     "qty": 7.0,
+     "stockQty": 7.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 48500.0,
+     "amount": 339500.0,
+     "netRate": 48500.0,
+     "netAmount": 339500.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 48500.0,
+     "baseAmount": 339500.0,
+     "baseNetRate": 48500.0,
+     "baseNetAmount": 339500.0,
+     "itemTaxRate": {
+      "33311": 5
+     }
+    },
+    {
+     "qty": 2.5,
+     "stockQty": 2.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 199999.0,
+     "amount": 499998.0,
+     "netRate": 199999.0,
+     "netAmount": 499998.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 199999.0,
+     "baseAmount": 499998.0,
+     "baseNetRate": 199999.0,
+     "baseNetAmount": 499998.0,
+     "itemTaxRate": {
+      "33311": 8
+     }
+    },
+    {
+     "qty": 11.0,
+     "stockQty": 11.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 33333.0,
+     "amount": 366663.0,
+     "netRate": 33333.0,
+     "netAmount": 366663.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 33333.0,
+     "baseAmount": 366663.0,
+     "baseNetRate": 33333.0,
+     "baseNetAmount": 366663.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 4.0,
+     "stockQty": 4.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 77777.0,
+     "amount": 311108.0,
+     "netRate": 77777.0,
+     "netAmount": 311108.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 77777.0,
+     "baseAmount": 311108.0,
+     "baseNetRate": 77777.0,
+     "baseNetAmount": 311108.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 124752.0,
+     "baseTaxAmount": 124752.0,
+     "taxAmountAfterDiscountAmount": 124752.0,
+     "baseTaxAmountAfterDiscountAmount": 124752.0,
+     "total": 2017021.0,
+     "baseTotal": 2017021.0,
+     "netAmount": 1892269.0,
+     "baseNetAmount": 1892269.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 0.0,
+     "amount": 0.0,
+     "taxableAmount": 375000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 5.0,
+     "amount": 16975.0,
+     "taxableAmount": 339500.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 40000.0,
+     "taxableAmount": 499998.0
+    },
+    {
+     "itemRow": 4,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 36666.0,
+     "taxableAmount": 366663.0
+    },
+    {
+     "itemRow": 5,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 31111.0,
+     "taxableAmount": 311108.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "inclusive-multi-rate",
+  "description": "The same lines with tax included in the price.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 125000,
+     "itemTaxTemplate": "T0"
+    },
+    {
+     "qty": 7,
+     "rate": 48500,
+     "itemTaxTemplate": "T5"
+    },
+    {
+     "qty": 2.5,
+     "rate": 199999,
+     "itemTaxTemplate": "T8"
+    },
+    {
+     "qty": 11,
+     "rate": 33333,
+     "itemTaxTemplate": "T10"
+    },
+    {
+     "qty": 4,
+     "rate": 77777
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10,
+     "includedInPrintRate": true
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 27.5,
+    "total": 1892269.0,
+    "baseTotal": 1892269.0,
+    "netTotal": 1777449.0,
+    "baseNetTotal": 1777449.0,
+    "totalTaxesAndCharges": 114819.0,
+    "baseTotalTaxesAndCharges": 114819.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 1892269.0,
+    "baseGrandTotal": 1892269.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 1892269.0,
+    "baseRoundedTotal": 1892269.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 1892269.0
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 125000.0,
+     "amount": 375000.0,
+     "netRate": 125000.0,
+     "netAmount": 375000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 125000.0,
+     "baseAmount": 375000.0,
+     "baseNetRate": 125000.0,
+     "baseNetAmount": 375000.0,
+     "itemTaxRate": {
+      "33311": 0
+     }
+    },
+    {
+     "qty": 7.0,
+     "stockQty": 7.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 48500.0,
+     "amount": 339500.0,
+     "netRate": 46190.0,
+     "netAmount": 323333.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 48500.0,
+     "baseAmount": 339500.0,
+     "baseNetRate": 46190.0,
+     "baseNetAmount": 323333.0,
+     "itemTaxRate": {
+      "33311": 5
+     }
+    },
+    {
+     "qty": 2.5,
+     "stockQty": 2.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 199999.0,
+     "amount": 499998.0,
+     "netRate": 185184.0,
+     "netAmount": 462961.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 199999.0,
+     "baseAmount": 499998.0,
+     "baseNetRate": 185184.0,
+     "baseNetAmount": 462961.0,
+     "itemTaxRate": {
+      "33311": 8
+     }
+    },
+    {
+     "qty": 11.0,
+     "stockQty": 11.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 33333.0,
+     "amount": 366663.0,
+     "netRate": 30303.0,
+     "netAmount": 333330.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 33333.0,
+     "baseAmount": 366663.0,
+     "baseNetRate": 30303.0,
+     "baseNetAmount": 333330.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 4.0,
+     "stockQty": 4.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 77777.0,
+     "amount": 311108.0,
+     "netRate": 70706.0,
+     "netAmount": 282825.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 77777.0,
+     "baseAmount": 311108.0,
+     "baseNetRate": 70706.0,
+     "baseNetAmount": 282825.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 114819.0,
+     "baseTaxAmount": 114819.0,
+     "taxAmountAfterDiscountAmount": 114819.0,
+     "baseTaxAmountAfterDiscountAmount": 114819.0,
+     "total": 1892268.0,
+     "baseTotal": 1892268.0,
+     "netAmount": 1777449.0,
+     "baseNetAmount": 1777449.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 0.0,
+     "amount": 0.0,
+     "taxableAmount": 375000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 5.0,
+     "amount": 16167.0,
+     "taxableAmount": 323333.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 37037.0,
+     "taxableAmount": 462961.0
+    },
+    {
+     "itemRow": 4,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 33333.0,
+     "taxableAmount": 333330.0
+    },
+    {
+     "itemRow": 5,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 28282.0,
+     "taxableAmount": 282825.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "inclusive-additional-discount",
+  "description": "Tax included in the price, with an additional discount of 5 percent on the grand total.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 125000,
+     "itemTaxTemplate": "T0"
+    },
+    {
+     "qty": 7,
+     "rate": 48500,
+     "itemTaxTemplate": "T5"
+    },
+    {
+     "qty": 2.5,
+     "rate": 199999,
+     "itemTaxTemplate": "T8"
+    },
+    {
+     "qty": 11,
+     "rate": 33333,
+     "itemTaxTemplate": "T10"
+    },
+    {
+     "qty": 4,
+     "rate": 77777
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10,
+     "includedInPrintRate": true
+    }
+   ],
+   "applyDiscountOn": "grandTotal",
+   "additionalDiscountPercentage": 5,
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 27.5,
+    "total": 1892269.0,
+    "baseTotal": 1892269.0,
+    "netTotal": 1688578.0,
+    "baseNetTotal": 1688578.0,
+    "totalTaxesAndCharges": 109078.0,
+    "baseTotalTaxesAndCharges": 109078.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": 5,
+    "discountAmount": 94613.0,
+    "baseDiscountAmount": 94613.0,
+    "grandTotal": 1797656.0,
+    "baseGrandTotal": 1797656.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 1797656.0,
+    "baseRoundedTotal": 1797656.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 1797656.0
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 125000.0,
+     "amount": 375000.0,
+     "netRate": 118750.0,
+     "netAmount": 356250.0,
+     "distributedDiscountAmount": 18750.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 125000.0,
+     "baseAmount": 375000.0,
+     "baseNetRate": 118750.0,
+     "baseNetAmount": 356250.0,
+     "itemTaxRate": {
+      "33311": 0
+     }
+    },
+    {
+     "qty": 7.0,
+     "stockQty": 7.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 48500.0,
+     "amount": 339500.0,
+     "netRate": 43881.0,
+     "netAmount": 307167.0,
+     "distributedDiscountAmount": 16166.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 48500.0,
+     "baseAmount": 339500.0,
+     "baseNetRate": 43881.0,
+     "baseNetAmount": 307167.0,
+     "itemTaxRate": {
+      "33311": 5
+     }
+    },
+    {
+     "qty": 2.5,
+     "stockQty": 2.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 199999.0,
+     "amount": 499998.0,
+     "netRate": 175925.0,
+     "netAmount": 439813.0,
+     "distributedDiscountAmount": 23148.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 199999.0,
+     "baseAmount": 499998.0,
+     "baseNetRate": 175925.0,
+     "baseNetAmount": 439813.0,
+     "itemTaxRate": {
+      "33311": 8
+     }
+    },
+    {
+     "qty": 11.0,
+     "stockQty": 11.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 33333.0,
+     "amount": 366663.0,
+     "netRate": 28788.0,
+     "netAmount": 316664.0,
+     "distributedDiscountAmount": 16666.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 33333.0,
+     "baseAmount": 366663.0,
+     "baseNetRate": 28788.0,
+     "baseNetAmount": 316664.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 4.0,
+     "stockQty": 4.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 77777.0,
+     "amount": 311108.0,
+     "netRate": 67171.0,
+     "netAmount": 268684.0,
+     "distributedDiscountAmount": 14141.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 77777.0,
+     "baseAmount": 311108.0,
+     "baseNetRate": 67171.0,
+     "baseNetAmount": 268684.0,
+     "itemTaxRate": {
+      "33311": 10.0
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 114819.0,
+     "baseTaxAmount": 114819.0,
+     "taxAmountAfterDiscountAmount": 109078.0,
+     "baseTaxAmountAfterDiscountAmount": 109078.0,
+     "total": 1797656.0,
+     "baseTotal": 1797656.0,
+     "netAmount": 0.0,
+     "baseNetAmount": 0.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 0.0,
+     "amount": 0.0,
+     "taxableAmount": 356250.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 5.0,
+     "amount": 15358.0,
+     "taxableAmount": 307167.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 35185.0,
+     "taxableAmount": 439813.0
+    },
+    {
+     "itemRow": 4,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 31667.0,
+     "taxableAmount": 316664.0
+    },
+    {
+     "itemRow": 5,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 26868.0,
+     "taxableAmount": 268684.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "previous-row-amount",
+  "description": "A surcharge of 5 percent on the amount of the VAT row.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 5,
+     "rate": 90000,
+     "itemTaxTemplate": "T10"
+    },
+    {
+     "qty": 2,
+     "rate": 310000,
+     "itemTaxTemplate": "T5"
+    },
+    {
+     "qty": 9,
+     "rate": 12345
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    },
+    {
+     "chargeType": "onPreviousRowAmount",
+     "rowId": 1,
+     "accountHead": "SURCH",
+     "rate": 5
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 16.0,
+    "total": 1181105.0,
+    "baseTotal": 1181105.0,
+    "netTotal": 1181105.0,
+    "baseNetTotal": 1181105.0,
+    "totalTaxesAndCharges": 91466.0,
+    "baseTotalTaxesAndCharges": 91466.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 1272571.0,
+    "baseGrandTotal": 1272571.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 1272571.0,
+    "baseRoundedTotal": 1272571.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 1272571.0
+   },
+   "items": [
+    {
+     "qty": 5.0,
+     "stockQty": 5.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 90000.0,
+     "amount": 450000.0,
+     "netRate": 90000.0,
+     "netAmount": 450000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 90000.0,
+     "baseAmount": 450000.0,
+     "baseNetRate": 90000.0,
+     "baseNetAmount": 450000.0,
+     "itemTaxRate": {
+      "33311": 10,
+      "SURCH": 5
+     }
+    },
+    {
+     "qty": 2.0,
+     "stockQty": 2.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 310000.0,
+     "amount": 620000.0,
+     "netRate": 310000.0,
+     "netAmount": 620000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 310000.0,
+     "baseAmount": 620000.0,
+     "baseNetRate": 310000.0,
+     "baseNetAmount": 620000.0,
+     "itemTaxRate": {
+      "33311": 5,
+      "SURCH": 5
+     }
+    },
+    {
+     "qty": 9.0,
+     "stockQty": 9.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 12345.0,
+     "amount": 111105.0,
+     "netRate": 12345.0,
+     "netAmount": 111105.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 12345.0,
+     "baseAmount": 111105.0,
+     "baseNetRate": 12345.0,
+     "baseNetAmount": 111105.0,
+     "itemTaxRate": {
+      "33311": 10,
+      "SURCH": 5
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 87110.0,
+     "baseTaxAmount": 87110.0,
+     "taxAmountAfterDiscountAmount": 87110.0,
+     "baseTaxAmountAfterDiscountAmount": 87110.0,
+     "total": 1268215.0,
+     "baseTotal": 1268215.0,
+     "netAmount": 1181105.0,
+     "baseNetAmount": 1181105.0,
+     "rate": 10.0
+    },
+    {
+     "taxAmount": 4356.0,
+     "baseTaxAmount": 4356.0,
+     "taxAmountAfterDiscountAmount": 4356.0,
+     "baseTaxAmountAfterDiscountAmount": 4356.0,
+     "total": 1272571.0,
+     "baseTotal": 1272571.0,
+     "netAmount": 87110.0,
+     "baseNetAmount": 87110.0,
+     "rate": 5.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 45000.0,
+     "taxableAmount": 450000.0
+    },
+    {
+     "itemRow": 1,
+     "taxRow": 2,
+     "rate": 5.0,
+     "amount": 2250.0,
+     "taxableAmount": 45000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 5.0,
+     "amount": 31000.0,
+     "taxableAmount": 620000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 2,
+     "rate": 5.0,
+     "amount": 1550.0,
+     "taxableAmount": 31000.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 11110.0,
+     "taxableAmount": 111105.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 2,
+     "rate": 5.0,
+     "amount": 556.0,
+     "taxableAmount": 11110.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "previous-row-total",
+  "description": "Three rows: VAT 8 percent, an environment fee of 2 percent on row 1's running total, 5 percent on the net.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 6,
+     "rate": 150000
+    },
+    {
+     "qty": 3,
+     "rate": 99999
+    },
+    {
+     "qty": 1,
+     "rate": 1234567
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 8
+    },
+    {
+     "chargeType": "onPreviousRowTotal",
+     "rowId": 1,
+     "accountHead": "ENV",
+     "rate": 2
+    },
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "OTHER",
+     "rate": 5
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 10.0,
+    "total": 2434564.0,
+    "baseTotal": 2434564.0,
+    "netTotal": 2434564.0,
+    "baseNetTotal": 2434564.0,
+    "totalTaxesAndCharges": 369080.0,
+    "baseTotalTaxesAndCharges": 369080.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 2803644.0,
+    "baseGrandTotal": 2803644.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 2803644.0,
+    "baseRoundedTotal": 2803644.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 2803644.0
+   },
+   "items": [
+    {
+     "qty": 6.0,
+     "stockQty": 6.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 150000.0,
+     "amount": 900000.0,
+     "netRate": 150000.0,
+     "netAmount": 900000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 150000.0,
+     "baseAmount": 900000.0,
+     "baseNetRate": 150000.0,
+     "baseNetAmount": 900000.0,
+     "itemTaxRate": {
+      "33311": 8,
+      "ENV": 2,
+      "OTHER": 5
+     }
+    },
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 99999.0,
+     "amount": 299997.0,
+     "netRate": 99999.0,
+     "netAmount": 299997.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 99999.0,
+     "baseAmount": 299997.0,
+     "baseNetRate": 99999.0,
+     "baseNetAmount": 299997.0,
+     "itemTaxRate": {
+      "33311": 8,
+      "ENV": 2,
+      "OTHER": 5
+     }
+    },
+    {
+     "qty": 1.0,
+     "stockQty": 1.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 1234567.0,
+     "amount": 1234567.0,
+     "netRate": 1234567.0,
+     "netAmount": 1234567.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 1234567.0,
+     "baseAmount": 1234567.0,
+     "baseNetRate": 1234567.0,
+     "baseNetAmount": 1234567.0,
+     "itemTaxRate": {
+      "33311": 8,
+      "ENV": 2,
+      "OTHER": 5
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 194765.0,
+     "baseTaxAmount": 194765.0,
+     "taxAmountAfterDiscountAmount": 194765.0,
+     "baseTaxAmountAfterDiscountAmount": 194765.0,
+     "total": 2629329.0,
+     "baseTotal": 2629329.0,
+     "netAmount": 2434564.0,
+     "baseNetAmount": 2434564.0,
+     "rate": 8.0
+    },
+    {
+     "taxAmount": 52587.0,
+     "baseTaxAmount": 52587.0,
+     "taxAmountAfterDiscountAmount": 52587.0,
+     "baseTaxAmountAfterDiscountAmount": 52587.0,
+     "total": 2681916.0,
+     "baseTotal": 2681916.0,
+     "netAmount": 2629329.0,
+     "baseNetAmount": 2629329.0,
+     "rate": 2.0
+    },
+    {
+     "taxAmount": 121728.0,
+     "baseTaxAmount": 121728.0,
+     "taxAmountAfterDiscountAmount": 121728.0,
+     "baseTaxAmountAfterDiscountAmount": 121728.0,
+     "total": 2803644.0,
+     "baseTotal": 2803644.0,
+     "netAmount": 2434564.0,
+     "baseNetAmount": 2434564.0,
+     "rate": 5.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 72000.0,
+     "taxableAmount": 900000.0
+    },
+    {
+     "itemRow": 1,
+     "taxRow": 2,
+     "rate": 2.0,
+     "amount": 19440.0,
+     "taxableAmount": 972000.0
+    },
+    {
+     "itemRow": 1,
+     "taxRow": 3,
+     "rate": 5.0,
+     "amount": 45000.0,
+     "taxableAmount": 900000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 24000.0,
+     "taxableAmount": 299997.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 2,
+     "rate": 2.0,
+     "amount": 6480.0,
+     "taxableAmount": 323997.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 3,
+     "rate": 5.0,
+     "amount": 15000.0,
+     "taxableAmount": 299997.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 98765.0,
+     "taxableAmount": 1234567.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 2,
+     "rate": 2.0,
+     "amount": 26667.0,
+     "taxableAmount": 1333332.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 3,
+     "rate": 5.0,
+     "amount": 61728.0,
+     "taxableAmount": 1234567.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "actual-charge",
+  "description": "A fixed freight of 100,001 split over three unequal lines, then 10 percent VAT on the net.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 111111
+    },
+    {
+     "qty": 2,
+     "rate": 70001
+    },
+    {
+     "qty": 7,
+     "rate": 5555
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "actual",
+     "accountHead": "SHIP",
+     "taxAmount": 100001
+    },
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 12.0,
+    "total": 512220.0,
+    "baseTotal": 512220.0,
+    "netTotal": 512220.0,
+    "baseNetTotal": 512220.0,
+    "totalTaxesAndCharges": 151223.0,
+    "baseTotalTaxesAndCharges": 151223.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 663443.0,
+    "baseGrandTotal": 663443.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 663443.0,
+    "baseRoundedTotal": 663443.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 663443.0
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 111111.0,
+     "amount": 333333.0,
+     "netRate": 111111.0,
+     "netAmount": 333333.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 111111.0,
+     "baseAmount": 333333.0,
+     "baseNetRate": 111111.0,
+     "baseNetAmount": 333333.0,
+     "itemTaxRate": {
+      "SHIP": null,
+      "33311": 10
+     }
+    },
+    {
+     "qty": 2.0,
+     "stockQty": 2.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 70001.0,
+     "amount": 140002.0,
+     "netRate": 70001.0,
+     "netAmount": 140002.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 70001.0,
+     "baseAmount": 140002.0,
+     "baseNetRate": 70001.0,
+     "baseNetAmount": 140002.0,
+     "itemTaxRate": {
+      "SHIP": null,
+      "33311": 10
+     }
+    },
+    {
+     "qty": 7.0,
+     "stockQty": 7.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 5555.0,
+     "amount": 38885.0,
+     "netRate": 5555.0,
+     "netAmount": 38885.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 5555.0,
+     "baseAmount": 38885.0,
+     "baseNetRate": 5555.0,
+     "baseNetAmount": 38885.0,
+     "itemTaxRate": {
+      "SHIP": null,
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 100001.0,
+     "baseTaxAmount": 100001.0,
+     "taxAmountAfterDiscountAmount": 100001.0,
+     "baseTaxAmountAfterDiscountAmount": 100001.0,
+     "total": 612221.0,
+     "baseTotal": 612221.0,
+     "netAmount": 0.0,
+     "baseNetAmount": 0.0,
+     "rate": 0.0
+    },
+    {
+     "taxAmount": 51222.0,
+     "baseTaxAmount": 51222.0,
+     "taxAmountAfterDiscountAmount": 51222.0,
+     "baseTaxAmountAfterDiscountAmount": 51222.0,
+     "total": 663443.0,
+     "baseTotal": 663443.0,
+     "netAmount": 512220.0,
+     "baseNetAmount": 512220.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 0.0,
+     "amount": 65077.0,
+     "taxableAmount": 333333.0
+    },
+    {
+     "itemRow": 1,
+     "taxRow": 2,
+     "rate": 10.0,
+     "amount": 33333.0,
+     "taxableAmount": 333333.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 0.0,
+     "amount": 27332.0,
+     "taxableAmount": 140002.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 2,
+     "rate": 10.0,
+     "amount": 14001.0,
+     "taxableAmount": 140002.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 0.0,
+     "amount": 7592.0,
+     "taxableAmount": 38885.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 2,
+     "rate": 10.0,
+     "amount": 3888.0,
+     "taxableAmount": 38885.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "actual-not-applicable",
+  "description": "A fixed freight that does not apply to the middle line (item tax template marks it N/A).",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 111111
+    },
+    {
+     "qty": 2,
+     "rate": 70001,
+     "itemTaxTemplate": "NOSHIP"
+    },
+    {
+     "qty": 7,
+     "rate": 5555
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "actual",
+     "accountHead": "SHIP",
+     "taxAmount": 50000
+    },
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 12.0,
+    "total": 512220.0,
+    "baseTotal": 512220.0,
+    "netTotal": 512220.0,
+    "baseNetTotal": 512220.0,
+    "totalTaxesAndCharges": 101222.0,
+    "baseTotalTaxesAndCharges": 101222.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 613442.0,
+    "baseGrandTotal": 613442.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 613442.0,
+    "baseRoundedTotal": 613442.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 613442.0
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 111111.0,
+     "amount": 333333.0,
+     "netRate": 111111.0,
+     "netAmount": 333333.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 111111.0,
+     "baseAmount": 333333.0,
+     "baseNetRate": 111111.0,
+     "baseNetAmount": 333333.0,
+     "itemTaxRate": {
+      "SHIP": null,
+      "33311": 10
+     }
+    },
+    {
+     "qty": 2.0,
+     "stockQty": 2.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 70001.0,
+     "amount": 140002.0,
+     "netRate": 70001.0,
+     "netAmount": 140002.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 70001.0,
+     "baseAmount": 140002.0,
+     "baseNetRate": 70001.0,
+     "baseNetAmount": 140002.0,
+     "itemTaxRate": {
+      "SHIP": "N/A",
+      "33311": 10
+     }
+    },
+    {
+     "qty": 7.0,
+     "stockQty": 7.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 5555.0,
+     "amount": 38885.0,
+     "netRate": 5555.0,
+     "netAmount": 38885.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 5555.0,
+     "baseAmount": 38885.0,
+     "baseNetRate": 5555.0,
+     "baseNetAmount": 38885.0,
+     "itemTaxRate": {
+      "SHIP": null,
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 50000.0,
+     "baseTaxAmount": 50000.0,
+     "taxAmountAfterDiscountAmount": 50000.0,
+     "baseTaxAmountAfterDiscountAmount": 50000.0,
+     "total": 562220.0,
+     "baseTotal": 562220.0,
+     "netAmount": 0.0,
+     "baseNetAmount": 0.0,
+     "rate": 0.0
+    },
+    {
+     "taxAmount": 51222.0,
+     "baseTaxAmount": 51222.0,
+     "taxAmountAfterDiscountAmount": 51222.0,
+     "baseTaxAmountAfterDiscountAmount": 51222.0,
+     "total": 613442.0,
+     "baseTotal": 613442.0,
+     "netAmount": 512220.0,
+     "baseNetAmount": 512220.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 0.0,
+     "amount": 44777.0,
+     "taxableAmount": 333333.0
+    },
+    {
+     "itemRow": 1,
+     "taxRow": 2,
+     "rate": 10.0,
+     "amount": 33333.0,
+     "taxableAmount": 333333.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 2,
+     "rate": 10.0,
+     "amount": 14001.0,
+     "taxableAmount": 140002.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 0.0,
+     "amount": 5223.0,
+     "taxableAmount": 38885.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 2,
+     "rate": 10.0,
+     "amount": 3888.0,
+     "taxableAmount": 38885.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "exempt-line",
+  "description": "A line the VAT row does not apply to (template N/A) next to taxed lines.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 2,
+     "rate": 500000,
+     "itemTaxTemplate": "EXEMPT"
+    },
+    {
+     "qty": 3,
+     "rate": 120000,
+     "itemTaxTemplate": "T8"
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 5.0,
+    "total": 1360000.0,
+    "baseTotal": 1360000.0,
+    "netTotal": 1360000.0,
+    "baseNetTotal": 1360000.0,
+    "totalTaxesAndCharges": 28800.0,
+    "baseTotalTaxesAndCharges": 28800.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 1388800.0,
+    "baseGrandTotal": 1388800.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 1388800.0,
+    "baseRoundedTotal": 1388800.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 1388800.0
+   },
+   "items": [
+    {
+     "qty": 2.0,
+     "stockQty": 2.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 500000.0,
+     "amount": 1000000.0,
+     "netRate": 500000.0,
+     "netAmount": 1000000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 500000.0,
+     "baseAmount": 1000000.0,
+     "baseNetRate": 500000.0,
+     "baseNetAmount": 1000000.0,
+     "itemTaxRate": {
+      "33311": "N/A"
+     }
+    },
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 120000.0,
+     "amount": 360000.0,
+     "netRate": 120000.0,
+     "netAmount": 360000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 120000.0,
+     "baseAmount": 360000.0,
+     "baseNetRate": 120000.0,
+     "baseNetAmount": 360000.0,
+     "itemTaxRate": {
+      "33311": 8
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 28800.0,
+     "baseTaxAmount": 28800.0,
+     "taxAmountAfterDiscountAmount": 28800.0,
+     "baseTaxAmountAfterDiscountAmount": 28800.0,
+     "total": 1388800.0,
+     "baseTotal": 1388800.0,
+     "netAmount": 360000.0,
+     "baseNetAmount": 360000.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 28800.0,
+     "taxableAmount": 360000.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "on-item-quantity",
+  "description": "An excise of 1,500 per unit, then VAT 10 percent on the running total.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 24,
+     "rate": 15000
+    },
+    {
+     "qty": 12.5,
+     "rate": 23999
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onItemQuantity",
+     "accountHead": "EXCISE",
+     "rate": 1500
+    },
+    {
+     "chargeType": "onPreviousRowTotal",
+     "rowId": 1,
+     "accountHead": "VAT2",
+     "rate": 10
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 36.5,
+    "total": 659988.0,
+    "baseTotal": 659988.0,
+    "netTotal": 659988.0,
+    "baseNetTotal": 659988.0,
+    "totalTaxesAndCharges": 126224.0,
+    "baseTotalTaxesAndCharges": 126224.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 786212.0,
+    "baseGrandTotal": 786212.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 786212.0,
+    "baseRoundedTotal": 786212.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 786212.0
+   },
+   "items": [
+    {
+     "qty": 24.0,
+     "stockQty": 24.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 15000.0,
+     "amount": 360000.0,
+     "netRate": 15000.0,
+     "netAmount": 360000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 15000.0,
+     "baseAmount": 360000.0,
+     "baseNetRate": 15000.0,
+     "baseNetAmount": 360000.0,
+     "itemTaxRate": {
+      "EXCISE": 1500,
+      "VAT2": 10
+     }
+    },
+    {
+     "qty": 12.5,
+     "stockQty": 12.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 23999.0,
+     "amount": 299988.0,
+     "netRate": 23999.0,
+     "netAmount": 299988.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 23999.0,
+     "baseAmount": 299988.0,
+     "baseNetRate": 23999.0,
+     "baseNetAmount": 299988.0,
+     "itemTaxRate": {
+      "EXCISE": 1500,
+      "VAT2": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 54750.0,
+     "baseTaxAmount": 54750.0,
+     "taxAmountAfterDiscountAmount": 54750.0,
+     "baseTaxAmountAfterDiscountAmount": 54750.0,
+     "total": 714738.0,
+     "baseTotal": 714738.0,
+     "netAmount": 0.0,
+     "baseNetAmount": 0.0,
+     "rate": 1500.0
+    },
+    {
+     "taxAmount": 71474.0,
+     "baseTaxAmount": 71474.0,
+     "taxAmountAfterDiscountAmount": 71474.0,
+     "baseTaxAmountAfterDiscountAmount": 71474.0,
+     "total": 786212.0,
+     "baseTotal": 786212.0,
+     "netAmount": 714738.0,
+     "baseNetAmount": 714738.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 1500.0,
+     "amount": 36000.0,
+     "taxableAmount": 0.0
+    },
+    {
+     "itemRow": 1,
+     "taxRow": 2,
+     "rate": 10.0,
+     "amount": 39600.0,
+     "taxableAmount": 396000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 1500.0,
+     "amount": 18750.0,
+     "taxableAmount": 0.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 2,
+     "rate": 10.0,
+     "amount": 31874.0,
+     "taxableAmount": 318738.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "line-discount-percent",
+  "description": "Price list rate with a line discount in percent on each line.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 10,
+     "priceListRate": 200000,
+     "discountPercentage": 10
+    },
+    {
+     "qty": 3,
+     "priceListRate": 99999,
+     "discountPercentage": 7.5
+    },
+    {
+     "qty": 4,
+     "priceListRate": 15000
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 17.0,
+    "total": 2137497.0,
+    "baseTotal": 2137497.0,
+    "netTotal": 2137497.0,
+    "baseNetTotal": 2137497.0,
+    "totalTaxesAndCharges": 213750.0,
+    "baseTotalTaxesAndCharges": 213750.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 2351247.0,
+    "baseGrandTotal": 2351247.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 2351247.0,
+    "baseRoundedTotal": 2351247.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 2351247.0
+   },
+   "items": [
+    {
+     "qty": 10.0,
+     "stockQty": 10.0,
+     "conversionFactor": 1,
+     "priceListRate": 200000.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 200000.0,
+     "discountPercentage": 10.0,
+     "discountAmount": 20000.0,
+     "rate": 180000.0,
+     "amount": 1800000.0,
+     "netRate": 180000.0,
+     "netAmount": 1800000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 200000.0,
+     "baseRateWithMargin": 200000.0,
+     "baseRate": 180000.0,
+     "baseAmount": 1800000.0,
+     "baseNetRate": 180000.0,
+     "baseNetAmount": 1800000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 99999.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 99999.0,
+     "discountPercentage": 7.5,
+     "discountAmount": 7500.0,
+     "rate": 92499.0,
+     "amount": 277497.0,
+     "netRate": 92499.0,
+     "netAmount": 277497.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 99999.0,
+     "baseRateWithMargin": 99999.0,
+     "baseRate": 92499.0,
+     "baseAmount": 277497.0,
+     "baseNetRate": 92499.0,
+     "baseNetAmount": 277497.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 4.0,
+     "stockQty": 4.0,
+     "conversionFactor": 1,
+     "priceListRate": 15000.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 15000.0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 15000.0,
+     "amount": 60000.0,
+     "netRate": 15000.0,
+     "netAmount": 60000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 15000.0,
+     "baseRateWithMargin": 15000.0,
+     "baseRate": 15000.0,
+     "baseAmount": 60000.0,
+     "baseNetRate": 15000.0,
+     "baseNetAmount": 60000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 213750.0,
+     "baseTaxAmount": 213750.0,
+     "taxAmountAfterDiscountAmount": 213750.0,
+     "baseTaxAmountAfterDiscountAmount": 213750.0,
+     "total": 2351247.0,
+     "baseTotal": 2351247.0,
+     "netAmount": 2137497.0,
+     "baseNetAmount": 2137497.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 180000.0,
+     "taxableAmount": 1800000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 27750.0,
+     "taxableAmount": 277497.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 6000.0,
+     "taxableAmount": 60000.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "line-discount-amount",
+  "description": "Price list rate with a line discount as an amount.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 5,
+     "priceListRate": 200000,
+     "discountAmount": 15000
+    },
+    {
+     "qty": 2,
+     "priceListRate": 88888,
+     "discountAmount": 1
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 8
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 7.0,
+    "total": 1102774.0,
+    "baseTotal": 1102774.0,
+    "netTotal": 1102774.0,
+    "baseNetTotal": 1102774.0,
+    "totalTaxesAndCharges": 88222.0,
+    "baseTotalTaxesAndCharges": 88222.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 1190996.0,
+    "baseGrandTotal": 1190996.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 1190996.0,
+    "baseRoundedTotal": 1190996.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 1190996.0
+   },
+   "items": [
+    {
+     "qty": 5.0,
+     "stockQty": 5.0,
+     "conversionFactor": 1,
+     "priceListRate": 200000.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 200000.0,
+     "discountPercentage": 0.0,
+     "discountAmount": 15000.0,
+     "rate": 185000.0,
+     "amount": 925000.0,
+     "netRate": 185000.0,
+     "netAmount": 925000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 200000.0,
+     "baseRateWithMargin": 200000.0,
+     "baseRate": 185000.0,
+     "baseAmount": 925000.0,
+     "baseNetRate": 185000.0,
+     "baseNetAmount": 925000.0,
+     "itemTaxRate": {
+      "33311": 8
+     }
+    },
+    {
+     "qty": 2.0,
+     "stockQty": 2.0,
+     "conversionFactor": 1,
+     "priceListRate": 88888.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 88888.0,
+     "discountPercentage": 0.0,
+     "discountAmount": 1.0,
+     "rate": 88887.0,
+     "amount": 177774.0,
+     "netRate": 88887.0,
+     "netAmount": 177774.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 88888.0,
+     "baseRateWithMargin": 88888.0,
+     "baseRate": 88887.0,
+     "baseAmount": 177774.0,
+     "baseNetRate": 88887.0,
+     "baseNetAmount": 177774.0,
+     "itemTaxRate": {
+      "33311": 8
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 88222.0,
+     "baseTaxAmount": 88222.0,
+     "taxAmountAfterDiscountAmount": 88222.0,
+     "baseTaxAmountAfterDiscountAmount": 88222.0,
+     "total": 1190996.0,
+     "baseTotal": 1190996.0,
+     "netAmount": 1102774.0,
+     "baseNetAmount": 1102774.0,
+     "rate": 8.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 74000.0,
+     "taxableAmount": 925000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 14222.0,
+     "taxableAmount": 177774.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "margin",
+  "description": "Margin in percent and as an amount, with a line discount on top.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 4,
+     "priceListRate": 100000,
+     "marginType": "percentage",
+     "marginRateOrAmount": 12.5,
+     "discountPercentage": 5
+    },
+    {
+     "qty": 2,
+     "priceListRate": 100000,
+     "marginType": "amount",
+     "marginRateOrAmount": 8000
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 6.0,
+    "total": 643500.0,
+    "baseTotal": 643500.0,
+    "netTotal": 643500.0,
+    "baseNetTotal": 643500.0,
+    "totalTaxesAndCharges": 64350.0,
+    "baseTotalTaxesAndCharges": 64350.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 707850.0,
+    "baseGrandTotal": 707850.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 707850.0,
+    "baseRoundedTotal": 707850.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 707850.0
+   },
+   "items": [
+    {
+     "qty": 4.0,
+     "stockQty": 4.0,
+     "conversionFactor": 1,
+     "priceListRate": 100000.0,
+     "marginType": "percentage",
+     "marginRateOrAmount": 12.5,
+     "rateWithMargin": 112500.0,
+     "discountPercentage": 5.0,
+     "discountAmount": 5625.0,
+     "rate": 106875.0,
+     "amount": 427500.0,
+     "netRate": 106875.0,
+     "netAmount": 427500.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 100000.0,
+     "baseRateWithMargin": 112500.0,
+     "baseRate": 106875.0,
+     "baseAmount": 427500.0,
+     "baseNetRate": 106875.0,
+     "baseNetAmount": 427500.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 2.0,
+     "stockQty": 2.0,
+     "conversionFactor": 1,
+     "priceListRate": 100000.0,
+     "marginType": "amount",
+     "marginRateOrAmount": 8000.0,
+     "rateWithMargin": 108000.0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 108000.0,
+     "amount": 216000.0,
+     "netRate": 108000.0,
+     "netAmount": 216000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 100000.0,
+     "baseRateWithMargin": 108000.0,
+     "baseRate": 108000.0,
+     "baseAmount": 216000.0,
+     "baseNetRate": 108000.0,
+     "baseNetAmount": 216000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 64350.0,
+     "baseTaxAmount": 64350.0,
+     "taxAmountAfterDiscountAmount": 64350.0,
+     "baseTaxAmountAfterDiscountAmount": 64350.0,
+     "total": 707850.0,
+     "baseTotal": 707850.0,
+     "netAmount": 643500.0,
+     "baseNetAmount": 643500.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 42750.0,
+     "taxableAmount": 427500.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 21600.0,
+     "taxableAmount": 216000.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "typed-rate-against-price-list",
+  "description": "A typed rate above the price list (becomes a margin), below it (becomes a discount) and equal to the calculated one.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 2,
+     "rate": 250000,
+     "priceListRate": 200000
+    },
+    {
+     "qty": 2,
+     "rate": 150000,
+     "priceListRate": 200000
+    },
+    {
+     "qty": 2,
+     "rate": 180000,
+     "priceListRate": 200000,
+     "discountPercentage": 10
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 6.0,
+    "total": 1160000.0,
+    "baseTotal": 1160000.0,
+    "netTotal": 1160000.0,
+    "baseNetTotal": 1160000.0,
+    "totalTaxesAndCharges": 116000.0,
+    "baseTotalTaxesAndCharges": 116000.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 1276000.0,
+    "baseGrandTotal": 1276000.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 1276000.0,
+    "baseRoundedTotal": 1276000.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 1276000.0
+   },
+   "items": [
+    {
+     "qty": 2.0,
+     "stockQty": 2.0,
+     "conversionFactor": 1,
+     "priceListRate": 200000.0,
+     "marginType": "amount",
+     "marginRateOrAmount": 50000.0,
+     "rateWithMargin": 250000.0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 250000.0,
+     "amount": 500000.0,
+     "netRate": 250000.0,
+     "netAmount": 500000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 200000.0,
+     "baseRateWithMargin": 250000.0,
+     "baseRate": 250000.0,
+     "baseAmount": 500000.0,
+     "baseNetRate": 250000.0,
+     "baseNetAmount": 500000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 2.0,
+     "stockQty": 2.0,
+     "conversionFactor": 1,
+     "priceListRate": 200000.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 200000.0,
+     "discountPercentage": 0,
+     "discountAmount": 50000.0,
+     "rate": 150000.0,
+     "amount": 300000.0,
+     "netRate": 150000.0,
+     "netAmount": 300000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 200000.0,
+     "baseRateWithMargin": 200000.0,
+     "baseRate": 150000.0,
+     "baseAmount": 300000.0,
+     "baseNetRate": 150000.0,
+     "baseNetAmount": 300000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 2.0,
+     "stockQty": 2.0,
+     "conversionFactor": 1,
+     "priceListRate": 200000.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 200000.0,
+     "discountPercentage": 10.0,
+     "discountAmount": 20000.0,
+     "rate": 180000.0,
+     "amount": 360000.0,
+     "netRate": 180000.0,
+     "netAmount": 360000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 200000.0,
+     "baseRateWithMargin": 200000.0,
+     "baseRate": 180000.0,
+     "baseAmount": 360000.0,
+     "baseNetRate": 180000.0,
+     "baseNetAmount": 360000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 116000.0,
+     "baseTaxAmount": 116000.0,
+     "taxAmountAfterDiscountAmount": 116000.0,
+     "baseTaxAmountAfterDiscountAmount": 116000.0,
+     "total": 1276000.0,
+     "baseTotal": 1276000.0,
+     "netAmount": 1160000.0,
+     "baseNetAmount": 1160000.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 50000.0,
+     "taxableAmount": 500000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 30000.0,
+     "taxableAmount": 300000.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 36000.0,
+     "taxableAmount": 360000.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "additional-discount-grand-total-percent",
+  "description": "5 percent additional discount on the grand total with mixed tax rates.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 125000,
+     "itemTaxTemplate": "T0"
+    },
+    {
+     "qty": 7,
+     "rate": 48500,
+     "itemTaxTemplate": "T5"
+    },
+    {
+     "qty": 2.5,
+     "rate": 199999,
+     "itemTaxTemplate": "T8"
+    },
+    {
+     "qty": 11,
+     "rate": 33333,
+     "itemTaxTemplate": "T10"
+    },
+    {
+     "qty": 4,
+     "rate": 77777
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "applyDiscountOn": "grandTotal",
+   "additionalDiscountPercentage": 5,
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 27.5,
+    "total": 1892269.0,
+    "baseTotal": 1892269.0,
+    "netTotal": 1797656.0,
+    "baseNetTotal": 1797656.0,
+    "totalTaxesAndCharges": 118514.0,
+    "baseTotalTaxesAndCharges": 118514.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": 5,
+    "discountAmount": 100851.0,
+    "baseDiscountAmount": 100851.0,
+    "grandTotal": 1916170.0,
+    "baseGrandTotal": 1916170.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 1916170.0,
+    "baseRoundedTotal": 1916170.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 1916170.0
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 125000.0,
+     "amount": 375000.0,
+     "netRate": 118750.0,
+     "netAmount": 356250.0,
+     "distributedDiscountAmount": 18750.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 125000.0,
+     "baseAmount": 375000.0,
+     "baseNetRate": 118750.0,
+     "baseNetAmount": 356250.0,
+     "itemTaxRate": {
+      "33311": 0
+     }
+    },
+    {
+     "qty": 7.0,
+     "stockQty": 7.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 48500.0,
+     "amount": 339500.0,
+     "netRate": 46075.0,
+     "netAmount": 322525.0,
+     "distributedDiscountAmount": 16975.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 48500.0,
+     "baseAmount": 339500.0,
+     "baseNetRate": 46075.0,
+     "baseNetAmount": 322525.0,
+     "itemTaxRate": {
+      "33311": 5
+     }
+    },
+    {
+     "qty": 2.5,
+     "stockQty": 2.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 199999.0,
+     "amount": 499998.0,
+     "netRate": 189999.0,
+     "netAmount": 474998.0,
+     "distributedDiscountAmount": 25000.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 199999.0,
+     "baseAmount": 499998.0,
+     "baseNetRate": 189999.0,
+     "baseNetAmount": 474998.0,
+     "itemTaxRate": {
+      "33311": 8
+     }
+    },
+    {
+     "qty": 11.0,
+     "stockQty": 11.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 33333.0,
+     "amount": 366663.0,
+     "netRate": 31666.0,
+     "netAmount": 348330.0,
+     "distributedDiscountAmount": 18333.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 33333.0,
+     "baseAmount": 366663.0,
+     "baseNetRate": 31666.0,
+     "baseNetAmount": 348330.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 4.0,
+     "stockQty": 4.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 77777.0,
+     "amount": 311108.0,
+     "netRate": 73888.0,
+     "netAmount": 295553.0,
+     "distributedDiscountAmount": 15555.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 77777.0,
+     "baseAmount": 311108.0,
+     "baseNetRate": 73888.0,
+     "baseNetAmount": 295553.0,
+     "itemTaxRate": {
+      "33311": 10.0
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 124752.0,
+     "baseTaxAmount": 124752.0,
+     "taxAmountAfterDiscountAmount": 118514.0,
+     "baseTaxAmountAfterDiscountAmount": 118514.0,
+     "total": 1916170.0,
+     "baseTotal": 1916170.0,
+     "netAmount": 0.0,
+     "baseNetAmount": 0.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 0.0,
+     "amount": 0.0,
+     "taxableAmount": 356250.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 5.0,
+     "amount": 16126.0,
+     "taxableAmount": 322525.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 38000.0,
+     "taxableAmount": 474998.0
+    },
+    {
+     "itemRow": 4,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 34833.0,
+     "taxableAmount": 348330.0
+    },
+    {
+     "itemRow": 5,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 29555.0,
+     "taxableAmount": 295553.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "additional-discount-grand-total-amount",
+  "description": "An additional discount of 250,000 on the grand total, with a fixed charge and VAT.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 111111
+    },
+    {
+     "qty": 2,
+     "rate": 70001,
+     "itemTaxTemplate": "T5"
+    },
+    {
+     "qty": 7,
+     "rate": 5555,
+     "itemTaxTemplate": "T8"
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "actual",
+     "accountHead": "SHIP",
+     "taxAmount": 30000
+    },
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "applyDiscountOn": "grandTotal",
+   "discountAmount": 250000,
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 12.0,
+    "total": 512220.0,
+    "baseTotal": 512220.0,
+    "netTotal": 281766.0,
+    "baseNetTotal": 281766.0,
+    "totalTaxesAndCharges": 53898.0,
+    "baseTotalTaxesAndCharges": 53898.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": 250000,
+    "baseDiscountAmount": 250000.0,
+    "grandTotal": 335664.0,
+    "baseGrandTotal": 335664.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 335664.0,
+    "baseRoundedTotal": 335664.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 335664.0
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 111111.0,
+     "amount": 333333.0,
+     "netRate": 61121.0,
+     "netAmount": 183362.0,
+     "distributedDiscountAmount": 149971.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 111111.0,
+     "baseAmount": 333333.0,
+     "baseNetRate": 61121.0,
+     "baseNetAmount": 183362.0,
+     "itemTaxRate": {
+      "SHIP": 0.0,
+      "33311": 10.0
+     }
+    },
+    {
+     "qty": 2.0,
+     "stockQty": 2.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 70001.0,
+     "amount": 140002.0,
+     "netRate": 38507.0,
+     "netAmount": 77014.0,
+     "distributedDiscountAmount": 62988.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 70001.0,
+     "baseAmount": 140002.0,
+     "baseNetRate": 38507.0,
+     "baseNetAmount": 77014.0,
+     "itemTaxRate": {
+      "SHIP": 0.0,
+      "33311": 5
+     }
+    },
+    {
+     "qty": 7.0,
+     "stockQty": 7.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 5555.0,
+     "amount": 38885.0,
+     "netRate": 3056.0,
+     "netAmount": 21390.0,
+     "distributedDiscountAmount": 17495.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 5555.0,
+     "baseAmount": 38885.0,
+     "baseNetRate": 3056.0,
+     "baseNetAmount": 21390.0,
+     "itemTaxRate": {
+      "SHIP": 0.0,
+      "33311": 8
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 30000.0,
+     "baseTaxAmount": 30000.0,
+     "taxAmountAfterDiscountAmount": 30000.0,
+     "baseTaxAmountAfterDiscountAmount": 30000.0,
+     "total": 311766.0,
+     "baseTotal": 311766.0,
+     "netAmount": 0.0,
+     "baseNetAmount": 0.0,
+     "rate": 0.0
+    },
+    {
+     "taxAmount": 43444.0,
+     "baseTaxAmount": 43444.0,
+     "taxAmountAfterDiscountAmount": 23898.0,
+     "baseTaxAmountAfterDiscountAmount": 23898.0,
+     "total": 335664.0,
+     "baseTotal": 335664.0,
+     "netAmount": 0.0,
+     "baseNetAmount": 0.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 0.0,
+     "amount": 19523.0,
+     "taxableAmount": 183362.0
+    },
+    {
+     "itemRow": 1,
+     "taxRow": 2,
+     "rate": 10.0,
+     "amount": 18336.0,
+     "taxableAmount": 183362.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 0.0,
+     "amount": 8200.0,
+     "taxableAmount": 77014.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 2,
+     "rate": 5.0,
+     "amount": 3851.0,
+     "taxableAmount": 77014.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 0.0,
+     "amount": 2277.0,
+     "taxableAmount": 21390.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 2,
+     "rate": 8.0,
+     "amount": 1711.0,
+     "taxableAmount": 21390.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "additional-discount-net-total",
+  "description": "An additional discount of 120,000 on the net total.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 125000,
+     "itemTaxTemplate": "T0"
+    },
+    {
+     "qty": 7,
+     "rate": 48500,
+     "itemTaxTemplate": "T5"
+    },
+    {
+     "qty": 2.5,
+     "rate": 199999,
+     "itemTaxTemplate": "T8"
+    },
+    {
+     "qty": 11,
+     "rate": 33333,
+     "itemTaxTemplate": "T10"
+    },
+    {
+     "qty": 4,
+     "rate": 77777
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "applyDiscountOn": "netTotal",
+   "discountAmount": 120000,
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 27.5,
+    "total": 1892269.0,
+    "baseTotal": 1892269.0,
+    "netTotal": 1772269.0,
+    "baseNetTotal": 1772269.0,
+    "totalTaxesAndCharges": 116841.0,
+    "baseTotalTaxesAndCharges": 116841.0,
+    "applyDiscountOn": "netTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": 120000,
+    "baseDiscountAmount": 120000.0,
+    "grandTotal": 1889110.0,
+    "baseGrandTotal": 1889110.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 1889110.0,
+    "baseRoundedTotal": 1889110.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 1889110.0
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 125000.0,
+     "amount": 375000.0,
+     "netRate": 117073.0,
+     "netAmount": 351219.0,
+     "distributedDiscountAmount": 23781.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 125000.0,
+     "baseAmount": 375000.0,
+     "baseNetRate": 117073.0,
+     "baseNetAmount": 351219.0,
+     "itemTaxRate": {
+      "33311": 0
+     }
+    },
+    {
+     "qty": 7.0,
+     "stockQty": 7.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 48500.0,
+     "amount": 339500.0,
+     "netRate": 45424.0,
+     "netAmount": 317970.0,
+     "distributedDiscountAmount": 21530.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 48500.0,
+     "baseAmount": 339500.0,
+     "baseNetRate": 45424.0,
+     "baseNetAmount": 317970.0,
+     "itemTaxRate": {
+      "33311": 5
+     }
+    },
+    {
+     "qty": 2.5,
+     "stockQty": 2.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 199999.0,
+     "amount": 499998.0,
+     "netRate": 187316.0,
+     "netAmount": 468290.0,
+     "distributedDiscountAmount": 31708.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 199999.0,
+     "baseAmount": 499998.0,
+     "baseNetRate": 187316.0,
+     "baseNetAmount": 468290.0,
+     "itemTaxRate": {
+      "33311": 8
+     }
+    },
+    {
+     "qty": 11.0,
+     "stockQty": 11.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 33333.0,
+     "amount": 366663.0,
+     "netRate": 31219.0,
+     "netAmount": 343411.0,
+     "distributedDiscountAmount": 23252.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 33333.0,
+     "baseAmount": 366663.0,
+     "baseNetRate": 31219.0,
+     "baseNetAmount": 343411.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 4.0,
+     "stockQty": 4.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 77777.0,
+     "amount": 311108.0,
+     "netRate": 72845.0,
+     "netAmount": 291379.0,
+     "distributedDiscountAmount": 19729.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 77777.0,
+     "baseAmount": 311108.0,
+     "baseNetRate": 72845.0,
+     "baseNetAmount": 291379.0,
+     "itemTaxRate": {
+      "33311": 10.0
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 116841.0,
+     "baseTaxAmount": 116841.0,
+     "taxAmountAfterDiscountAmount": 116841.0,
+     "baseTaxAmountAfterDiscountAmount": 116841.0,
+     "total": 1889110.0,
+     "baseTotal": 1889110.0,
+     "netAmount": 1772269.0,
+     "baseNetAmount": 1772269.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 0.0,
+     "amount": 0.0,
+     "taxableAmount": 351219.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 5.0,
+     "amount": 15898.0,
+     "taxableAmount": 317970.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 37464.0,
+     "taxableAmount": 468290.0
+    },
+    {
+     "itemRow": 4,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 34341.0,
+     "taxableAmount": 343411.0
+    },
+    {
+     "itemRow": 5,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 29138.0,
+     "taxableAmount": 291379.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "additional-discount-net-total-percent",
+  "description": "7.5 percent additional discount on the net total of prices that include tax.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 125000,
+     "itemTaxTemplate": "T0"
+    },
+    {
+     "qty": 7,
+     "rate": 48500,
+     "itemTaxTemplate": "T5"
+    },
+    {
+     "qty": 2.5,
+     "rate": 199999,
+     "itemTaxTemplate": "T8"
+    },
+    {
+     "qty": 11,
+     "rate": 33333,
+     "itemTaxTemplate": "T10"
+    },
+    {
+     "qty": 4,
+     "rate": 77777
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10,
+     "includedInPrintRate": true
+    }
+   ],
+   "applyDiscountOn": "netTotal",
+   "additionalDiscountPercentage": 7.5,
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 27.5,
+    "total": 1892269.0,
+    "baseTotal": 1892269.0,
+    "netTotal": 1644140.0,
+    "baseNetTotal": 1644140.0,
+    "totalTaxesAndCharges": 106208.0,
+    "baseTotalTaxesAndCharges": 106208.0,
+    "applyDiscountOn": "netTotal",
+    "additionalDiscountPercentage": 7.5,
+    "discountAmount": 133309.0,
+    "baseDiscountAmount": 133309.0,
+    "grandTotal": 1750348.0,
+    "baseGrandTotal": 1750348.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 1750348.0,
+    "baseRoundedTotal": 1750348.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 1750348.0
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 125000.0,
+     "amount": 375000.0,
+     "netRate": 115625.0,
+     "netAmount": 346875.0,
+     "distributedDiscountAmount": 28125.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 125000.0,
+     "baseAmount": 375000.0,
+     "baseNetRate": 115625.0,
+     "baseNetAmount": 346875.0,
+     "itemTaxRate": {
+      "33311": 0
+     }
+    },
+    {
+     "qty": 7.0,
+     "stockQty": 7.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 48500.0,
+     "amount": 339500.0,
+     "netRate": 42726.0,
+     "netAmount": 299083.0,
+     "distributedDiscountAmount": 24250.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 48500.0,
+     "baseAmount": 339500.0,
+     "baseNetRate": 42726.0,
+     "baseNetAmount": 299083.0,
+     "itemTaxRate": {
+      "33311": 5
+     }
+    },
+    {
+     "qty": 2.5,
+     "stockQty": 2.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 199999.0,
+     "amount": 499998.0,
+     "netRate": 171296.0,
+     "netAmount": 428239.0,
+     "distributedDiscountAmount": 34722.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 199999.0,
+     "baseAmount": 499998.0,
+     "baseNetRate": 171296.0,
+     "baseNetAmount": 428239.0,
+     "itemTaxRate": {
+      "33311": 8
+     }
+    },
+    {
+     "qty": 11.0,
+     "stockQty": 11.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 33333.0,
+     "amount": 366663.0,
+     "netRate": 28030.0,
+     "netAmount": 308330.0,
+     "distributedDiscountAmount": 25000.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 33333.0,
+     "baseAmount": 366663.0,
+     "baseNetRate": 28030.0,
+     "baseNetAmount": 308330.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 4.0,
+     "stockQty": 4.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 77777.0,
+     "amount": 311108.0,
+     "netRate": 65403.0,
+     "netAmount": 261613.0,
+     "distributedDiscountAmount": 21212.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 77777.0,
+     "baseAmount": 311108.0,
+     "baseNetRate": 65403.0,
+     "baseNetAmount": 261613.0,
+     "itemTaxRate": {
+      "33311": 10.0
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 106208.0,
+     "baseTaxAmount": 106208.0,
+     "taxAmountAfterDiscountAmount": 106208.0,
+     "baseTaxAmountAfterDiscountAmount": 106208.0,
+     "total": 1750348.0,
+     "baseTotal": 1750348.0,
+     "netAmount": 1644140.0,
+     "baseNetAmount": 1644140.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 0.0,
+     "amount": 0.0,
+     "taxableAmount": 346875.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 5.0,
+     "amount": 14954.0,
+     "taxableAmount": 299083.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 34259.0,
+     "taxableAmount": 428239.0
+    },
+    {
+     "itemRow": 4,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 30833.0,
+     "taxableAmount": 308330.0
+    },
+    {
+     "itemRow": 5,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 26162.0,
+     "taxableAmount": 261613.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "cash-discount-not-spread",
+  "description": "A cash (non trade) discount on the grand total: taken off the total, not spread over the lines.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 111111
+    },
+    {
+     "qty": 2,
+     "rate": 70001
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "applyDiscountOn": "grandTotal",
+   "discountAmount": 100000,
+   "isCashOrNonTradeDiscount": true,
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 5.0,
+    "total": 473335.0,
+    "baseTotal": 473335.0,
+    "netTotal": 473335.0,
+    "baseNetTotal": 473335.0,
+    "totalTaxesAndCharges": 47334.0,
+    "baseTotalTaxesAndCharges": 47334.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": 100000,
+    "baseDiscountAmount": 100000.0,
+    "grandTotal": 420669.0,
+    "baseGrandTotal": 420669.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 420669.0,
+    "baseRoundedTotal": 420669.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 420669.0
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 111111.0,
+     "amount": 333333.0,
+     "netRate": 111111.0,
+     "netAmount": 333333.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 111111.0,
+     "baseAmount": 333333.0,
+     "baseNetRate": 111111.0,
+     "baseNetAmount": 333333.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 2.0,
+     "stockQty": 2.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 70001.0,
+     "amount": 140002.0,
+     "netRate": 70001.0,
+     "netAmount": 140002.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 70001.0,
+     "baseAmount": 140002.0,
+     "baseNetRate": 70001.0,
+     "baseNetAmount": 140002.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 47334.0,
+     "baseTaxAmount": 47334.0,
+     "taxAmountAfterDiscountAmount": 47334.0,
+     "baseTaxAmountAfterDiscountAmount": 47334.0,
+     "total": 520669.0,
+     "baseTotal": 520669.0,
+     "netAmount": 473335.0,
+     "baseNetAmount": 473335.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 33333.0,
+     "taxableAmount": 333333.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 14001.0,
+     "taxableAmount": 140002.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "rounded-total-precision-2",
+  "description": "Money with two decimals: the rounded total is a whole number and the rounding adjustment the difference.",
+  "options": {
+   "precision": {
+    "currency": 2,
+    "float": 3
+   }
+  },
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 19.99
+    },
+    {
+     "qty": 7,
+     "rate": 4.35
+    },
+    {
+     "qty": 1.5,
+     "rate": 12.34
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 8.25
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 11.5,
+    "total": 108.93,
+    "baseTotal": 108.93,
+    "netTotal": 108.93,
+    "baseNetTotal": 108.93,
+    "totalTaxesAndCharges": 8.99,
+    "baseTotalTaxesAndCharges": 8.99,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 117.92,
+    "baseGrandTotal": 117.92,
+    "roundingAdjustment": 0.08,
+    "baseRoundingAdjustment": 0.08,
+    "roundedTotal": 118.0,
+    "baseRoundedTotal": 118.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 118.0
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 19.99,
+     "amount": 59.97,
+     "netRate": 19.99,
+     "netAmount": 59.97,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 19.99,
+     "baseAmount": 59.97,
+     "baseNetRate": 19.99,
+     "baseNetAmount": 59.97,
+     "itemTaxRate": {
+      "33311": 8.25
+     }
+    },
+    {
+     "qty": 7.0,
+     "stockQty": 7.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 4.35,
+     "amount": 30.45,
+     "netRate": 4.35,
+     "netAmount": 30.45,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 4.35,
+     "baseAmount": 30.45,
+     "baseNetRate": 4.35,
+     "baseNetAmount": 30.45,
+     "itemTaxRate": {
+      "33311": 8.25
+     }
+    },
+    {
+     "qty": 1.5,
+     "stockQty": 1.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 12.34,
+     "amount": 18.51,
+     "netRate": 12.34,
+     "netAmount": 18.51,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 12.34,
+     "baseAmount": 18.51,
+     "baseNetRate": 12.34,
+     "baseNetAmount": 18.51,
+     "itemTaxRate": {
+      "33311": 8.25
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 8.99,
+     "baseTaxAmount": 8.99,
+     "taxAmountAfterDiscountAmount": 8.99,
+     "baseTaxAmountAfterDiscountAmount": 8.99,
+     "total": 117.92,
+     "baseTotal": 117.92,
+     "netAmount": 108.93,
+     "baseNetAmount": 108.93,
+     "rate": 8.25
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 8.25,
+     "amount": 4.95,
+     "taxableAmount": 59.97
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 8.25,
+     "amount": 2.51,
+     "taxableAmount": 30.45
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 8.25,
+     "amount": 1.53,
+     "taxableAmount": 18.51
+    }
+   ]
+  }
+ },
+ {
+  "name": "rounded-total-smallest-fraction",
+  "description": "Rounded total in steps of 0.05 (smallest currency fraction).",
+  "options": {
+   "precision": {
+    "currency": 2,
+    "float": 3
+   },
+   "smallestCurrencyFraction": 0.05
+  },
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 19.99
+    },
+    {
+     "qty": 7,
+     "rate": 4.37
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 8
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 10.0,
+    "total": 90.56,
+    "baseTotal": 90.56,
+    "netTotal": 90.56,
+    "baseNetTotal": 90.56,
+    "totalTaxesAndCharges": 7.24,
+    "baseTotalTaxesAndCharges": 7.24,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 97.8,
+    "baseGrandTotal": 97.8,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 97.8,
+    "baseRoundedTotal": 97.8,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 97.8
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 19.99,
+     "amount": 59.97,
+     "netRate": 19.99,
+     "netAmount": 59.97,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 19.99,
+     "baseAmount": 59.97,
+     "baseNetRate": 19.99,
+     "baseNetAmount": 59.97,
+     "itemTaxRate": {
+      "33311": 8
+     }
+    },
+    {
+     "qty": 7.0,
+     "stockQty": 7.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 4.37,
+     "amount": 30.59,
+     "netRate": 4.37,
+     "netAmount": 30.59,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 4.37,
+     "baseAmount": 30.59,
+     "baseNetRate": 4.37,
+     "baseNetAmount": 30.59,
+     "itemTaxRate": {
+      "33311": 8
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 7.24,
+     "baseTaxAmount": 7.24,
+     "taxAmountAfterDiscountAmount": 7.24,
+     "baseTaxAmountAfterDiscountAmount": 7.24,
+     "total": 97.8,
+     "baseTotal": 97.8,
+     "netAmount": 90.56,
+     "baseNetAmount": 90.56,
+     "rate": 8.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 4.8,
+     "taxableAmount": 59.97
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 2.44,
+     "taxableAmount": 30.59
+    }
+   ]
+  }
+ },
+ {
+  "name": "disable-rounded-total",
+  "description": "Rounded total switched off: rounded total and rounding adjustment are 0.",
+  "options": {
+   "precision": {
+    "currency": 2,
+    "float": 3
+   }
+  },
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 19.99
+    },
+    {
+     "qty": 7,
+     "rate": 4.35
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 8.25
+    }
+   ],
+   "disableRoundedTotal": true,
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 10.0,
+    "total": 90.42,
+    "baseTotal": 90.42,
+    "netTotal": 90.42,
+    "baseNetTotal": 90.42,
+    "totalTaxesAndCharges": 7.46,
+    "baseTotalTaxesAndCharges": 7.46,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 97.88,
+    "baseGrandTotal": 97.88,
+    "roundingAdjustment": 0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 0,
+    "baseRoundedTotal": 0.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 97.88
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 19.99,
+     "amount": 59.97,
+     "netRate": 19.99,
+     "netAmount": 59.97,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 19.99,
+     "baseAmount": 59.97,
+     "baseNetRate": 19.99,
+     "baseNetAmount": 59.97,
+     "itemTaxRate": {
+      "33311": 8.25
+     }
+    },
+    {
+     "qty": 7.0,
+     "stockQty": 7.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 4.35,
+     "amount": 30.45,
+     "netRate": 4.35,
+     "netAmount": 30.45,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 4.35,
+     "baseAmount": 30.45,
+     "baseNetRate": 4.35,
+     "baseNetAmount": 30.45,
+     "itemTaxRate": {
+      "33311": 8.25
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 7.46,
+     "baseTaxAmount": 7.46,
+     "taxAmountAfterDiscountAmount": 7.46,
+     "baseTaxAmountAfterDiscountAmount": 7.46,
+     "total": 97.88,
+     "baseTotal": 97.88,
+     "netAmount": 90.42,
+     "baseNetAmount": 90.42,
+     "rate": 8.25
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 8.25,
+     "amount": 4.95,
+     "taxableAmount": 59.97
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 8.25,
+     "amount": 2.51,
+     "taxableAmount": 30.45
+    }
+   ]
+  }
+ },
+ {
+  "name": "round-row-wise-tax",
+  "description": "Accounts Settings round_row_wise_tax on: each tax amount is rounded per item.",
+  "options": {
+   "roundRowWiseTax": true
+  },
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 33333
+    },
+    {
+     "qty": 3,
+     "rate": 33333
+    },
+    {
+     "qty": 3,
+     "rate": 33333
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 8,
+     "includedInPrintRate": true
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 9.0,
+    "total": 299997.0,
+    "baseTotal": 299997.0,
+    "netTotal": 277776.0,
+    "baseNetTotal": 277776.0,
+    "totalTaxesAndCharges": 22221.0,
+    "baseTotalTaxesAndCharges": 22221.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 299997.0,
+    "baseGrandTotal": 299997.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 299997.0,
+    "baseRoundedTotal": 299997.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 299997.0
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 33333.0,
+     "amount": 99999.0,
+     "netRate": 30864.0,
+     "netAmount": 92592.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 33333.0,
+     "baseAmount": 99999.0,
+     "baseNetRate": 30864.0,
+     "baseNetAmount": 92592.0,
+     "itemTaxRate": {
+      "33311": 8
+     }
+    },
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 33333.0,
+     "amount": 99999.0,
+     "netRate": 30864.0,
+     "netAmount": 92592.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 33333.0,
+     "baseAmount": 99999.0,
+     "baseNetRate": 30864.0,
+     "baseNetAmount": 92592.0,
+     "itemTaxRate": {
+      "33311": 8
+     }
+    },
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 33333.0,
+     "amount": 99999.0,
+     "netRate": 30864.0,
+     "netAmount": 92592.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 33333.0,
+     "baseAmount": 99999.0,
+     "baseNetRate": 30864.0,
+     "baseNetAmount": 92592.0,
+     "itemTaxRate": {
+      "33311": 8
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 22221.0,
+     "baseTaxAmount": 22221.0,
+     "taxAmountAfterDiscountAmount": 22221.0,
+     "baseTaxAmountAfterDiscountAmount": 22221.0,
+     "total": 299997.0,
+     "baseTotal": 299997.0,
+     "netAmount": 277776.0,
+     "baseNetAmount": 277776.0,
+     "rate": 8.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 7407.0,
+     "taxableAmount": 92592.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 7408.0,
+     "taxableAmount": 92592.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 8.0,
+     "amount": 7406.0,
+     "taxableAmount": 92592.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "sales-return",
+  "description": "A return against another invoice: negative quantities, a discount and taxes; it keeps its own outstanding.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": -2,
+     "rate": 125000,
+     "itemTaxTemplate": "T10"
+    },
+    {
+     "qty": -3,
+     "rate": 48500,
+     "itemTaxTemplate": "T5"
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "isReturn": true,
+   "returnAgainst": "ORIGINAL-INVOICE",
+   "updateOutstandingForSelf": true,
+   "additionalDiscountPercentage": 2,
+   "applyDiscountOn": "netTotal",
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": -5.0,
+    "total": -395500.0,
+    "baseTotal": -395500.0,
+    "netTotal": -387590.0,
+    "baseNetTotal": -387590.0,
+    "totalTaxesAndCharges": -31630.0,
+    "baseTotalTaxesAndCharges": -31630.0,
+    "applyDiscountOn": "netTotal",
+    "additionalDiscountPercentage": 2,
+    "discountAmount": -7910.0,
+    "baseDiscountAmount": -7910.0,
+    "grandTotal": -419220.0,
+    "baseGrandTotal": -419220.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": -419220.0,
+    "baseRoundedTotal": -419220.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": -419220.0
+   },
+   "items": [
+    {
+     "qty": -2.0,
+     "stockQty": -2.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 125000.0,
+     "amount": -250000.0,
+     "netRate": 122500.0,
+     "netAmount": -245000.0,
+     "distributedDiscountAmount": -5000.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 125000.0,
+     "baseAmount": -250000.0,
+     "baseNetRate": 122500.0,
+     "baseNetAmount": -245000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": -3.0,
+     "stockQty": -3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 48500.0,
+     "amount": -145500.0,
+     "netRate": 47530.0,
+     "netAmount": -142590.0,
+     "distributedDiscountAmount": -2910.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 48500.0,
+     "baseAmount": -145500.0,
+     "baseNetRate": 47530.0,
+     "baseNetAmount": -142590.0,
+     "itemTaxRate": {
+      "33311": 5
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": -31630.0,
+     "baseTaxAmount": -31630.0,
+     "taxAmountAfterDiscountAmount": -31630.0,
+     "baseTaxAmountAfterDiscountAmount": -31630.0,
+     "total": -419220.0,
+     "baseTotal": -419220.0,
+     "netAmount": -387590.0,
+     "baseNetAmount": -387590.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": -24500.0,
+     "taxableAmount": -245000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 5.0,
+     "amount": -7130.0,
+     "taxableAmount": -142590.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "sales-return-reduces-original",
+  "description": "A return that does not keep its own outstanding (it reduces the invoice it returns): outstanding 0.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": -1,
+     "rate": 200000
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "isReturn": true,
+   "returnAgainst": "ORIGINAL-INVOICE",
+   "updateOutstandingForSelf": false,
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": -1.0,
+    "total": -200000.0,
+    "baseTotal": -200000.0,
+    "netTotal": -200000.0,
+    "baseNetTotal": -200000.0,
+    "totalTaxesAndCharges": -20000.0,
+    "baseTotalTaxesAndCharges": -20000.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": -220000.0,
+    "baseGrandTotal": -220000.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": -220000.0,
+    "baseRoundedTotal": -220000.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 0
+   },
+   "items": [
+    {
+     "qty": -1.0,
+     "stockQty": -1.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 200000.0,
+     "amount": -200000.0,
+     "netRate": 200000.0,
+     "netAmount": -200000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 200000.0,
+     "baseAmount": -200000.0,
+     "baseNetRate": 200000.0,
+     "baseNetAmount": -200000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": -20000.0,
+     "baseTaxAmount": -20000.0,
+     "taxAmountAfterDiscountAmount": -20000.0,
+     "baseTaxAmountAfterDiscountAmount": -20000.0,
+     "total": -220000.0,
+     "baseTotal": -220000.0,
+     "netAmount": -200000.0,
+     "baseNetAmount": -200000.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": -20000.0,
+     "taxableAmount": -200000.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "return-zero-quantity",
+  "description": "A return line with quantity 0: amount is minus the rate.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 0,
+     "rate": 75000
+    },
+    {
+     "qty": -2,
+     "rate": 10000
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "isReturn": true,
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": -2.0,
+    "total": -95000.0,
+    "baseTotal": -95000.0,
+    "netTotal": -95000.0,
+    "baseNetTotal": -95000.0,
+    "totalTaxesAndCharges": -9500.0,
+    "baseTotalTaxesAndCharges": -9500.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": -104500.0,
+    "baseGrandTotal": -104500.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": -104500.0,
+    "baseRoundedTotal": -104500.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": -104500.0
+   },
+   "items": [
+    {
+     "qty": 0.0,
+     "stockQty": 0.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 75000.0,
+     "amount": -75000.0,
+     "netRate": 75000.0,
+     "netAmount": -75000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 75000.0,
+     "baseAmount": -75000.0,
+     "baseNetRate": 75000.0,
+     "baseNetAmount": -75000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": -2.0,
+     "stockQty": -2.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 10000.0,
+     "amount": -20000.0,
+     "netRate": 10000.0,
+     "netAmount": -20000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 10000.0,
+     "baseAmount": -20000.0,
+     "baseNetRate": 10000.0,
+     "baseNetAmount": -20000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": -9500.0,
+     "baseTaxAmount": -9500.0,
+     "taxAmountAfterDiscountAmount": -9500.0,
+     "baseTaxAmountAfterDiscountAmount": -9500.0,
+     "total": -104500.0,
+     "baseTotal": -104500.0,
+     "netAmount": -95000.0,
+     "baseNetAmount": -95000.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": -7500.0,
+     "taxableAmount": -75000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": -2000.0,
+     "taxableAmount": -20000.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "debit-note-zero-quantity",
+  "description": "A debit note line with quantity 0: amount is the rate.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 0,
+     "rate": 75000
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "isDebitNote": true,
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 0.0,
+    "total": 75000.0,
+    "baseTotal": 75000.0,
+    "netTotal": 75000.0,
+    "baseNetTotal": 75000.0,
+    "totalTaxesAndCharges": 7500.0,
+    "baseTotalTaxesAndCharges": 7500.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 82500.0,
+    "baseGrandTotal": 82500.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 82500.0,
+    "baseRoundedTotal": 82500.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 82500.0
+   },
+   "items": [
+    {
+     "qty": 0.0,
+     "stockQty": 0.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 75000.0,
+     "amount": 75000.0,
+     "netRate": 75000.0,
+     "netAmount": 75000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 75000.0,
+     "baseAmount": 75000.0,
+     "baseNetRate": 75000.0,
+     "baseNetAmount": 75000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 7500.0,
+     "baseTaxAmount": 7500.0,
+     "taxAmountAfterDiscountAmount": 7500.0,
+     "baseTaxAmountAfterDiscountAmount": 7500.0,
+     "total": 82500.0,
+     "baseTotal": 82500.0,
+     "netAmount": 75000.0,
+     "baseNetAmount": 75000.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 7500.0,
+     "taxableAmount": 75000.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "purchase-valuation-and-deduction",
+  "description": "Purchase: VAT added, a valuation-only freight, and a 2 percent deduction.",
+  "options": {},
+  "input": {
+   "kind": "purchase",
+   "items": [
+    {
+     "qty": 10,
+     "rate": 87000
+    },
+    {
+     "qty": 4,
+     "rate": 250000
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10,
+     "category": "total",
+     "addDeductTax": "add"
+    },
+    {
+     "chargeType": "actual",
+     "accountHead": "FREIGHT",
+     "taxAmount": 90000,
+     "category": "valuation",
+     "addDeductTax": "add"
+    },
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "WHT",
+     "rate": 2,
+     "category": "total",
+     "addDeductTax": "deduct"
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 14.0,
+    "total": 1870000.0,
+    "baseTotal": 1870000.0,
+    "netTotal": 1870000.0,
+    "baseNetTotal": 1870000.0,
+    "totalTaxesAndCharges": 149600.0,
+    "baseTotalTaxesAndCharges": 149600.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 2019600.0,
+    "baseGrandTotal": 2019600.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 2019600.0,
+    "baseRoundedTotal": 2019600.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 2019600.0,
+    "taxesAndChargesAdded": 187000.0,
+    "baseTaxesAndChargesAdded": 187000.0,
+    "taxesAndChargesDeducted": 37400.0,
+    "baseTaxesAndChargesDeducted": 37400.0
+   },
+   "items": [
+    {
+     "qty": 10.0,
+     "stockQty": 10.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 87000.0,
+     "amount": 870000.0,
+     "netRate": 87000.0,
+     "netAmount": 870000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 87000.0,
+     "baseAmount": 870000.0,
+     "baseNetRate": 87000.0,
+     "baseNetAmount": 870000.0,
+     "itemTaxRate": {
+      "33311": 10,
+      "FREIGHT": null,
+      "WHT": 2
+     }
+    },
+    {
+     "qty": 4.0,
+     "stockQty": 4.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 250000.0,
+     "amount": 1000000.0,
+     "netRate": 250000.0,
+     "netAmount": 1000000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 250000.0,
+     "baseAmount": 1000000.0,
+     "baseNetRate": 250000.0,
+     "baseNetAmount": 1000000.0,
+     "itemTaxRate": {
+      "33311": 10,
+      "FREIGHT": null,
+      "WHT": 2
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 187000.0,
+     "baseTaxAmount": 187000.0,
+     "taxAmountAfterDiscountAmount": 187000.0,
+     "baseTaxAmountAfterDiscountAmount": 187000.0,
+     "total": 2057000.0,
+     "baseTotal": 2057000.0,
+     "netAmount": 1870000.0,
+     "baseNetAmount": 1870000.0,
+     "rate": 10.0
+    },
+    {
+     "taxAmount": 90000.0,
+     "baseTaxAmount": 90000.0,
+     "taxAmountAfterDiscountAmount": 90000.0,
+     "baseTaxAmountAfterDiscountAmount": 90000.0,
+     "total": 2057000.0,
+     "baseTotal": 2057000.0,
+     "netAmount": 0.0,
+     "baseNetAmount": 0.0,
+     "rate": 0.0
+    },
+    {
+     "taxAmount": 37400.0,
+     "baseTaxAmount": 37400.0,
+     "taxAmountAfterDiscountAmount": 37400.0,
+     "baseTaxAmountAfterDiscountAmount": 37400.0,
+     "total": 2019600.0,
+     "baseTotal": 2019600.0,
+     "netAmount": 1870000.0,
+     "baseNetAmount": 1870000.0,
+     "rate": 2.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 87000.0,
+     "taxableAmount": 870000.0
+    },
+    {
+     "itemRow": 1,
+     "taxRow": 2,
+     "rate": 0.0,
+     "amount": 41872.0,
+     "taxableAmount": 870000.0
+    },
+    {
+     "itemRow": 1,
+     "taxRow": 3,
+     "rate": 2.0,
+     "amount": -17400.0,
+     "taxableAmount": -870000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 100000.0,
+     "taxableAmount": 1000000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 2,
+     "rate": 0.0,
+     "amount": 48128.0,
+     "taxableAmount": 1000000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 3,
+     "rate": 2.0,
+     "amount": -20000.0,
+     "taxableAmount": -1000000.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "purchase-inclusive",
+  "description": "Purchase with tax included in the price and an additional discount.",
+  "options": {},
+  "input": {
+   "kind": "purchase",
+   "items": [
+    {
+     "qty": 5,
+     "rate": 110000
+    },
+    {
+     "qty": 3,
+     "rate": 55000
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10,
+     "includedInPrintRate": true,
+     "category": "total",
+     "addDeductTax": "add"
+    }
+   ],
+   "applyDiscountOn": "grandTotal",
+   "discountAmount": 25000,
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 8.0,
+    "total": 715000.0,
+    "baseTotal": 715000.0,
+    "netTotal": 627273.0,
+    "baseNetTotal": 627273.0,
+    "totalTaxesAndCharges": 62727.0,
+    "baseTotalTaxesAndCharges": 62727.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": 25000,
+    "baseDiscountAmount": 25000.0,
+    "grandTotal": 690000.0,
+    "baseGrandTotal": 690000.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 690000.0,
+    "baseRoundedTotal": 690000.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 690000.0,
+    "taxesAndChargesAdded": 62727.0,
+    "baseTaxesAndChargesAdded": 62727.0,
+    "taxesAndChargesDeducted": 0.0,
+    "baseTaxesAndChargesDeducted": 0.0
+   },
+   "items": [
+    {
+     "qty": 5.0,
+     "stockQty": 5.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 110000.0,
+     "amount": 550000.0,
+     "netRate": 96503.0,
+     "netAmount": 482517.0,
+     "distributedDiscountAmount": 17483.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 110000.0,
+     "baseAmount": 550000.0,
+     "baseNetRate": 96503.0,
+     "baseNetAmount": 482517.0,
+     "itemTaxRate": {
+      "33311": 10.0
+     }
+    },
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 55000.0,
+     "amount": 165000.0,
+     "netRate": 48252.0,
+     "netAmount": 144756.0,
+     "distributedDiscountAmount": 5244.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 55000.0,
+     "baseAmount": 165000.0,
+     "baseNetRate": 48252.0,
+     "baseNetAmount": 144756.0,
+     "itemTaxRate": {
+      "33311": 10.0
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 65000.0,
+     "baseTaxAmount": 65000.0,
+     "taxAmountAfterDiscountAmount": 62727.0,
+     "baseTaxAmountAfterDiscountAmount": 62727.0,
+     "total": 690000.0,
+     "baseTotal": 690000.0,
+     "netAmount": 0.0,
+     "baseNetAmount": 0.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 48252.0,
+     "taxableAmount": 482517.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 14475.0,
+     "taxableAmount": 144756.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "foreign-currency",
+  "description": "US dollars at 24,850.5: the base columns are the invoice's amounts at the rate.",
+  "options": {
+   "precision": {
+    "currency": 2,
+    "float": 3
+   }
+  },
+  "input": {
+   "kind": "sales",
+   "currency": "USD",
+   "conversionRate": 24850.5,
+   "items": [
+    {
+     "qty": 3,
+     "rate": 19.99
+    },
+    {
+     "qty": 12,
+     "rate": 4.35
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "partyAccountCurrency": "USD",
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 15.0,
+    "total": 112.17,
+    "baseTotal": 2787480.58,
+    "netTotal": 112.17,
+    "baseNetTotal": 2787480.58,
+    "totalTaxesAndCharges": 11.22,
+    "baseTotalTaxesAndCharges": 278822.61,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 123.39,
+    "baseGrandTotal": 3066303.2,
+    "roundingAdjustment": -0.39,
+    "baseRoundingAdjustment": -9691.7,
+    "roundedTotal": 123.0,
+    "baseRoundedTotal": 3056611.5,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 123.0
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 19.99,
+     "amount": 59.97,
+     "netRate": 19.99,
+     "netAmount": 59.97,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 496761.5,
+     "baseAmount": 1490284.48,
+     "baseNetRate": 496761.5,
+     "baseNetAmount": 1490284.48,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 12.0,
+     "stockQty": 12.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 4.35,
+     "amount": 52.2,
+     "netRate": 4.35,
+     "netAmount": 52.2,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 108099.68,
+     "baseAmount": 1297196.1,
+     "baseNetRate": 108099.68,
+     "baseNetAmount": 1297196.1,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 11.22,
+     "baseTaxAmount": 278822.61,
+     "taxAmountAfterDiscountAmount": 11.22,
+     "baseTaxAmountAfterDiscountAmount": 278822.61,
+     "total": 123.39,
+     "baseTotal": 3066303.2,
+     "netAmount": 112.17,
+     "baseNetAmount": 2787480.58,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 149103.0,
+     "taxableAmount": 1490284.48
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 129719.61,
+     "taxableAmount": 1297196.1
+    }
+   ]
+  }
+ },
+ {
+  "name": "ties-bankers",
+  "description": "Amounts ending in exactly .5, rounded as Banker's Rounding.",
+  "options": {
+   "roundingMethod": "bankers"
+  },
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 0.5,
+     "rate": 25
+    },
+    {
+     "qty": 1.5,
+     "rate": 25
+    },
+    {
+     "qty": 2.5,
+     "rate": 25
+    },
+    {
+     "qty": 0.5,
+     "rate": 35
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 5.0,
+    "total": 130.0,
+    "baseTotal": 130.0,
+    "netTotal": 130.0,
+    "baseNetTotal": 130.0,
+    "totalTaxesAndCharges": 13.0,
+    "baseTotalTaxesAndCharges": 13.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 143.0,
+    "baseGrandTotal": 143.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 143.0,
+    "baseRoundedTotal": 143.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 143.0
+   },
+   "items": [
+    {
+     "qty": 0.5,
+     "stockQty": 0.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 25.0,
+     "amount": 12.0,
+     "netRate": 25.0,
+     "netAmount": 12.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 25.0,
+     "baseAmount": 12.0,
+     "baseNetRate": 25.0,
+     "baseNetAmount": 12.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 1.5,
+     "stockQty": 1.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 25.0,
+     "amount": 38.0,
+     "netRate": 25.0,
+     "netAmount": 38.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 25.0,
+     "baseAmount": 38.0,
+     "baseNetRate": 25.0,
+     "baseNetAmount": 38.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 2.5,
+     "stockQty": 2.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 25.0,
+     "amount": 62.0,
+     "netRate": 25.0,
+     "netAmount": 62.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 25.0,
+     "baseAmount": 62.0,
+     "baseNetRate": 25.0,
+     "baseNetAmount": 62.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 0.5,
+     "stockQty": 0.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 35.0,
+     "amount": 18.0,
+     "netRate": 35.0,
+     "netAmount": 18.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 35.0,
+     "baseAmount": 18.0,
+     "baseNetRate": 35.0,
+     "baseNetAmount": 18.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 13.0,
+     "baseTaxAmount": 13.0,
+     "taxAmountAfterDiscountAmount": 13.0,
+     "baseTaxAmountAfterDiscountAmount": 13.0,
+     "total": 143.0,
+     "baseTotal": 143.0,
+     "netAmount": 130.0,
+     "baseNetAmount": 130.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 1.0,
+     "taxableAmount": 12.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 4.0,
+     "taxableAmount": 38.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 6.0,
+     "taxableAmount": 62.0
+    },
+    {
+     "itemRow": 4,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 2.0,
+     "taxableAmount": 18.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "ties-bankers-legacy",
+  "description": "The same amounts under Banker's Rounding (legacy), ERPNext's own default.",
+  "options": {
+   "roundingMethod": "bankersLegacy"
+  },
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 0.5,
+     "rate": 25
+    },
+    {
+     "qty": 1.5,
+     "rate": 25
+    },
+    {
+     "qty": 2.5,
+     "rate": 25
+    },
+    {
+     "qty": 0.5,
+     "rate": 35
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 5.0,
+    "total": 130,
+    "baseTotal": 130,
+    "netTotal": 130,
+    "baseNetTotal": 130,
+    "totalTaxesAndCharges": 13,
+    "baseTotalTaxesAndCharges": 13,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 143,
+    "baseGrandTotal": 143,
+    "roundingAdjustment": 0,
+    "baseRoundingAdjustment": 0,
+    "roundedTotal": 143,
+    "baseRoundedTotal": 143,
+    "totalAdvance": 0,
+    "outstandingAmount": 143
+   },
+   "items": [
+    {
+     "qty": 0.5,
+     "stockQty": 0.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 25,
+     "amount": 12,
+     "netRate": 25,
+     "netAmount": 12,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0,
+     "baseRateWithMargin": 0,
+     "baseRate": 25,
+     "baseAmount": 12,
+     "baseNetRate": 25,
+     "baseNetAmount": 12,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 1.5,
+     "stockQty": 1.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 25,
+     "amount": 38,
+     "netRate": 25,
+     "netAmount": 38,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0,
+     "baseRateWithMargin": 0,
+     "baseRate": 25,
+     "baseAmount": 38,
+     "baseNetRate": 25,
+     "baseNetAmount": 38,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 2.5,
+     "stockQty": 2.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 25,
+     "amount": 62,
+     "netRate": 25,
+     "netAmount": 62,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0,
+     "baseRateWithMargin": 0,
+     "baseRate": 25,
+     "baseAmount": 62,
+     "baseNetRate": 25,
+     "baseNetAmount": 62,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 0.5,
+     "stockQty": 0.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 35,
+     "amount": 18,
+     "netRate": 35,
+     "netAmount": 18,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0,
+     "baseRateWithMargin": 0,
+     "baseRate": 35,
+     "baseAmount": 18,
+     "baseNetRate": 35,
+     "baseNetAmount": 18,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 13,
+     "baseTaxAmount": 13,
+     "taxAmountAfterDiscountAmount": 13,
+     "baseTaxAmountAfterDiscountAmount": 13,
+     "total": 143,
+     "baseTotal": 143,
+     "netAmount": 130,
+     "baseNetAmount": 130,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 1,
+     "taxableAmount": 12
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 4,
+     "taxableAmount": 38
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 6,
+     "taxableAmount": 62
+    },
+    {
+     "itemRow": 4,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 2.0,
+     "taxableAmount": 18
+    }
+   ]
+  }
+ },
+ {
+  "name": "ties-commercial",
+  "description": "The same amounts under Commercial Rounding (half away from zero).",
+  "options": {
+   "roundingMethod": "commercial"
+  },
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 0.5,
+     "rate": 25
+    },
+    {
+     "qty": 1.5,
+     "rate": 25
+    },
+    {
+     "qty": 2.5,
+     "rate": 25
+    },
+    {
+     "qty": 0.5,
+     "rate": 35
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 5.0,
+    "total": 132.0,
+    "baseTotal": 132.0,
+    "netTotal": 132.0,
+    "baseNetTotal": 132.0,
+    "totalTaxesAndCharges": 13.0,
+    "baseTotalTaxesAndCharges": 13.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 145.0,
+    "baseGrandTotal": 145.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 145.0,
+    "baseRoundedTotal": 145.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 145.0
+   },
+   "items": [
+    {
+     "qty": 0.5,
+     "stockQty": 0.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 25.0,
+     "amount": 13.0,
+     "netRate": 25.0,
+     "netAmount": 13.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 25.0,
+     "baseAmount": 13.0,
+     "baseNetRate": 25.0,
+     "baseNetAmount": 13.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 1.5,
+     "stockQty": 1.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 25.0,
+     "amount": 38.0,
+     "netRate": 25.0,
+     "netAmount": 38.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 25.0,
+     "baseAmount": 38.0,
+     "baseNetRate": 25.0,
+     "baseNetAmount": 38.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 2.5,
+     "stockQty": 2.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 25.0,
+     "amount": 63.0,
+     "netRate": 25.0,
+     "netAmount": 63.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 25.0,
+     "baseAmount": 63.0,
+     "baseNetRate": 25.0,
+     "baseNetAmount": 63.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 0.5,
+     "stockQty": 0.5,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 35.0,
+     "amount": 18.0,
+     "netRate": 35.0,
+     "netAmount": 18.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 35.0,
+     "baseAmount": 18.0,
+     "baseNetRate": 35.0,
+     "baseNetAmount": 18.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 13.0,
+     "baseTaxAmount": 13.0,
+     "taxAmountAfterDiscountAmount": 13.0,
+     "baseTaxAmountAfterDiscountAmount": 13.0,
+     "total": 145.0,
+     "baseTotal": 145.0,
+     "netAmount": 132.0,
+     "baseNetAmount": 132.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 1.0,
+     "taxableAmount": 13.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 4.0,
+     "taxableAmount": 38.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 6.0,
+     "taxableAmount": 63.0
+    },
+    {
+     "itemRow": 4,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 2.0,
+     "taxableAmount": 18.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "stock-quantity",
+  "description": "Quantity in a bigger unit: stock quantity is quantity times the conversion factor.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 2.5,
+     "rate": 120000,
+     "conversionFactor": 12
+    },
+    {
+     "qty": 3,
+     "rate": 9000,
+     "conversionFactor": 0.5
+    },
+    {
+     "qty": 1,
+     "rate": 5000
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 6.5,
+    "total": 332000.0,
+    "baseTotal": 332000.0,
+    "netTotal": 332000.0,
+    "baseNetTotal": 332000.0,
+    "totalTaxesAndCharges": 33200.0,
+    "baseTotalTaxesAndCharges": 33200.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 365200.0,
+    "baseGrandTotal": 365200.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 365200.0,
+    "baseRoundedTotal": 365200.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 365200.0
+   },
+   "items": [
+    {
+     "qty": 2.5,
+     "stockQty": 30.0,
+     "conversionFactor": 12,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 120000.0,
+     "amount": 300000.0,
+     "netRate": 120000.0,
+     "netAmount": 300000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 120000.0,
+     "baseAmount": 300000.0,
+     "baseNetRate": 120000.0,
+     "baseNetAmount": 300000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 3.0,
+     "stockQty": 1.5,
+     "conversionFactor": 0.5,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 9000.0,
+     "amount": 27000.0,
+     "netRate": 9000.0,
+     "netAmount": 27000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 9000.0,
+     "baseAmount": 27000.0,
+     "baseNetRate": 9000.0,
+     "baseNetAmount": 27000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    },
+    {
+     "qty": 1.0,
+     "stockQty": 1.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 5000.0,
+     "amount": 5000.0,
+     "netRate": 5000.0,
+     "netAmount": 5000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 5000.0,
+     "baseAmount": 5000.0,
+     "baseNetRate": 5000.0,
+     "baseNetAmount": 5000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 33200.0,
+     "baseTaxAmount": 33200.0,
+     "taxAmountAfterDiscountAmount": 33200.0,
+     "baseTaxAmountAfterDiscountAmount": 33200.0,
+     "total": 365200.0,
+     "baseTotal": 365200.0,
+     "netAmount": 332000.0,
+     "baseNetAmount": 332000.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 30000.0,
+     "taxableAmount": 300000.0
+    },
+    {
+     "itemRow": 2,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 2700.0,
+     "taxableAmount": 27000.0
+    },
+    {
+     "itemRow": 3,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 500.0,
+     "taxableAmount": 5000.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "advance-and-outstanding",
+  "description": "An advance of 500,000 taken off what is owed.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 4,
+     "rate": 300000
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10
+    }
+   ],
+   "advances": [
+    {
+     "allocatedAmount": 500000
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 4.0,
+    "total": 1200000.0,
+    "baseTotal": 1200000.0,
+    "netTotal": 1200000.0,
+    "baseNetTotal": 1200000.0,
+    "totalTaxesAndCharges": 120000.0,
+    "baseTotalTaxesAndCharges": 120000.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 1320000.0,
+    "baseGrandTotal": 1320000.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 1320000.0,
+    "baseRoundedTotal": 1320000.0,
+    "totalAdvance": 500000.0,
+    "outstandingAmount": 820000.0
+   },
+   "items": [
+    {
+     "qty": 4.0,
+     "stockQty": 4.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 300000.0,
+     "amount": 1200000.0,
+     "netRate": 300000.0,
+     "netAmount": 1200000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 300000.0,
+     "baseAmount": 1200000.0,
+     "baseNetRate": 300000.0,
+     "baseNetAmount": 1200000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 120000.0,
+     "baseTaxAmount": 120000.0,
+     "taxAmountAfterDiscountAmount": 120000.0,
+     "baseTaxAmountAfterDiscountAmount": 120000.0,
+     "total": 1320000.0,
+     "baseTotal": 1320000.0,
+     "netAmount": 1200000.0,
+     "baseNetAmount": 1200000.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 120000.0,
+     "taxableAmount": 1200000.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "purchase-write-off-and-paid",
+  "description": "Purchase with a write-off and a part paid at once.",
+  "options": {},
+  "input": {
+   "kind": "purchase",
+   "items": [
+    {
+     "qty": 10,
+     "rate": 87000
+    }
+   ],
+   "taxes": [
+    {
+     "chargeType": "onNetTotal",
+     "accountHead": "33311",
+     "description": "VAT",
+     "rate": 10,
+     "category": "total",
+     "addDeductTax": "add"
+    }
+   ],
+   "writeOffAmount": 1000,
+   "paidAmount": 300000,
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 10.0,
+    "total": 870000.0,
+    "baseTotal": 870000.0,
+    "netTotal": 870000.0,
+    "baseNetTotal": 870000.0,
+    "totalTaxesAndCharges": 87000.0,
+    "baseTotalTaxesAndCharges": 87000.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 957000.0,
+    "baseGrandTotal": 957000.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 957000.0,
+    "baseRoundedTotal": 957000.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 656000.0,
+    "taxesAndChargesAdded": 87000.0,
+    "baseTaxesAndChargesAdded": 87000.0,
+    "taxesAndChargesDeducted": 0.0,
+    "baseTaxesAndChargesDeducted": 0.0
+   },
+   "items": [
+    {
+     "qty": 10.0,
+     "stockQty": 10.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 87000.0,
+     "amount": 870000.0,
+     "netRate": 87000.0,
+     "netAmount": 870000.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 87000.0,
+     "baseAmount": 870000.0,
+     "baseNetRate": 87000.0,
+     "baseNetAmount": 870000.0,
+     "itemTaxRate": {
+      "33311": 10
+     }
+    }
+   ],
+   "taxes": [
+    {
+     "taxAmount": 87000.0,
+     "baseTaxAmount": 87000.0,
+     "taxAmountAfterDiscountAmount": 87000.0,
+     "baseTaxAmountAfterDiscountAmount": 87000.0,
+     "total": 957000.0,
+     "baseTotal": 957000.0,
+     "netAmount": 870000.0,
+     "baseNetAmount": 870000.0,
+     "rate": 10.0
+    }
+   ],
+   "itemWiseTaxDetails": [
+    {
+     "itemRow": 1,
+     "taxRow": 1,
+     "rate": 10.0,
+     "amount": 87000.0,
+     "taxableAmount": 870000.0
+    }
+   ]
+  }
+ },
+ {
+  "name": "no-taxes",
+  "description": "No tax rows: the grand total is the net total.",
+  "options": {},
+  "input": {
+   "kind": "sales",
+   "items": [
+    {
+     "qty": 3,
+     "rate": 111111
+    },
+    {
+     "qty": 2,
+     "rate": 70001
+    }
+   ],
+   "itemTaxTemplates": {
+    "T0": [
+     {
+      "taxType": "33311",
+      "taxRate": 0
+     }
+    ],
+    "T5": [
+     {
+      "taxType": "33311",
+      "taxRate": 5
+     }
+    ],
+    "T8": [
+     {
+      "taxType": "33311",
+      "taxRate": 8
+     }
+    ],
+    "T10": [
+     {
+      "taxType": "33311",
+      "taxRate": 10
+     }
+    ],
+    "NOSHIP": [
+     {
+      "taxType": "SHIP",
+      "notApplicable": true
+     }
+    ],
+    "EXEMPT": [
+     {
+      "taxType": "33311",
+      "notApplicable": true
+     }
+    ]
+   }
+  },
+  "expected": {
+   "totals": {
+    "totalQty": 5.0,
+    "total": 473335.0,
+    "baseTotal": 473335.0,
+    "netTotal": 473335.0,
+    "baseNetTotal": 473335.0,
+    "totalTaxesAndCharges": 0.0,
+    "baseTotalTaxesAndCharges": 0.0,
+    "applyDiscountOn": "grandTotal",
+    "additionalDiscountPercentage": null,
+    "discountAmount": null,
+    "baseDiscountAmount": 0,
+    "grandTotal": 473335.0,
+    "baseGrandTotal": 473335.0,
+    "roundingAdjustment": 0.0,
+    "baseRoundingAdjustment": 0.0,
+    "roundedTotal": 473335.0,
+    "baseRoundedTotal": 473335.0,
+    "totalAdvance": 0.0,
+    "outstandingAmount": 473335.0
+   },
+   "items": [
+    {
+     "qty": 3.0,
+     "stockQty": 3.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 111111.0,
+     "amount": 333333.0,
+     "netRate": 111111.0,
+     "netAmount": 333333.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 111111.0,
+     "baseAmount": 333333.0,
+     "baseNetRate": 111111.0,
+     "baseNetAmount": 333333.0,
+     "itemTaxRate": {}
+    },
+    {
+     "qty": 2.0,
+     "stockQty": 2.0,
+     "conversionFactor": 1,
+     "priceListRate": 0.0,
+     "marginType": null,
+     "marginRateOrAmount": 0.0,
+     "rateWithMargin": 0,
+     "discountPercentage": 0.0,
+     "discountAmount": 0.0,
+     "rate": 70001.0,
+     "amount": 140002.0,
+     "netRate": 70001.0,
+     "netAmount": 140002.0,
+     "distributedDiscountAmount": 0.0,
+     "itemTaxAmount": 0.0,
+     "basePriceListRate": 0.0,
+     "baseRateWithMargin": 0.0,
+     "baseRate": 70001.0,
+     "baseAmount": 140002.0,
+     "baseNetRate": 70001.0,
+     "baseNetAmount": 140002.0,
+     "itemTaxRate": {}
+    }
+   ],
+   "taxes": [],
+   "itemWiseTaxDetails": []
+  }
+ }
+]

@@ -1,0 +1,763 @@
+[
+ {
+  "name": "split-50-50",
+  "description": "Half at once, half after 30 days.",
+  "kind": "sales",
+  "invoice": "multi-rate-exclusive",
+  "postingDate": "2026-03-10",
+  "billDate": null,
+  "dueDate": null,
+  "isPaid": false,
+  "isReturn": false,
+  "terms": [
+   {
+    "paymentTerm": "T-0",
+    "invoicePortion": 50,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 0
+   },
+   {
+    "paymentTerm": "T-30",
+    "invoicePortion": 50,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 30
+   }
+  ],
+  "totals": {
+   "grandTotal": 2017021.0,
+   "baseGrandTotal": 2017021.0,
+   "roundedTotal": 2017021.0,
+   "baseRoundedTotal": 2017021.0,
+   "totalAdvance": 0.0,
+   "conversionRate": 1.0,
+   "currency": "VND",
+   "writeOffAmount": 0.0,
+   "baseWriteOffAmount": 0.0
+  },
+  "expected": {
+   "rows": [
+    {
+     "paymentTerm": "T-0",
+     "dueDate": "2026-03-10",
+     "invoicePortion": 50.0,
+     "paymentAmount": 1008510.0,
+     "basePaymentAmount": 1008510.0,
+     "outstanding": 1008510.0,
+     "baseOutstanding": 1008510.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    },
+    {
+     "paymentTerm": "T-30",
+     "dueDate": "2026-04-09",
+     "invoicePortion": 50.0,
+     "paymentAmount": 1008510.0,
+     "basePaymentAmount": 1008510.0,
+     "outstanding": 1008510.0,
+     "baseOutstanding": 1008510.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    }
+   ],
+   "dueDate": "2026-04-09",
+   "erpnextRefusesTheTotal": "Total Payment Amount in Payment Schedule must be equal to Grand / Rounded Total"
+  }
+ },
+ {
+  "name": "monthly-from-month-end",
+  "description": "Three instalments at the end of the 1st, 2nd and 3rd month after the invoice month (30/30/40), invoice on 31 January.",
+  "kind": "sales",
+  "invoice": "multi-rate-exclusive",
+  "postingDate": "2026-01-31",
+  "billDate": null,
+  "dueDate": null,
+  "isPaid": false,
+  "isReturn": false,
+  "terms": [
+   {
+    "paymentTerm": "M1",
+    "invoicePortion": 30,
+    "dueDateBasedOn": "monthsAfterEndOfInvoiceMonth",
+    "creditMonths": 1
+   },
+   {
+    "paymentTerm": "M2",
+    "invoicePortion": 30,
+    "dueDateBasedOn": "monthsAfterEndOfInvoiceMonth",
+    "creditMonths": 2
+   },
+   {
+    "paymentTerm": "M3",
+    "invoicePortion": 40,
+    "dueDateBasedOn": "monthsAfterEndOfInvoiceMonth",
+    "creditMonths": 3
+   }
+  ],
+  "totals": {
+   "grandTotal": 2017021.0,
+   "baseGrandTotal": 2017021.0,
+   "roundedTotal": 2017021.0,
+   "baseRoundedTotal": 2017021.0,
+   "totalAdvance": 0.0,
+   "conversionRate": 1.0,
+   "currency": "VND",
+   "writeOffAmount": 0.0,
+   "baseWriteOffAmount": 0.0
+  },
+  "expected": {
+   "rows": [
+    {
+     "paymentTerm": "M1",
+     "dueDate": "2026-02-28",
+     "invoicePortion": 30.0,
+     "paymentAmount": 605106.0,
+     "basePaymentAmount": 605106.0,
+     "outstanding": 605106.0,
+     "baseOutstanding": 605106.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    },
+    {
+     "paymentTerm": "M2",
+     "dueDate": "2026-03-31",
+     "invoicePortion": 30.0,
+     "paymentAmount": 605106.0,
+     "basePaymentAmount": 605106.0,
+     "outstanding": 605106.0,
+     "baseOutstanding": 605106.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    },
+    {
+     "paymentTerm": "M3",
+     "dueDate": "2026-04-30",
+     "invoicePortion": 40.0,
+     "paymentAmount": 806808.0,
+     "basePaymentAmount": 806808.0,
+     "outstanding": 806808.0,
+     "baseOutstanding": 806808.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    }
+   ],
+   "dueDate": "2026-04-30",
+   "erpnextRefusesTheTotal": "Total Payment Amount in Payment Schedule must be equal to Grand / Rounded Total"
+  }
+ },
+ {
+  "name": "deposit-and-end-of-month",
+  "description": "30 percent now, 70 percent 15 days after the end of the month; the 70 percent has a 2 percent early discount valid 10 days.",
+  "kind": "sales",
+  "invoice": "additional-discount-net-total",
+  "postingDate": "2026-02-20",
+  "billDate": null,
+  "dueDate": null,
+  "isPaid": false,
+  "isReturn": false,
+  "terms": [
+   {
+    "paymentTerm": "DEP",
+    "invoicePortion": 30,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 0
+   },
+   {
+    "paymentTerm": "NET",
+    "invoicePortion": 70,
+    "dueDateBasedOn": "daysAfterEndOfInvoiceMonth",
+    "creditDays": 15,
+    "discountType": "percentage",
+    "discount": 2,
+    "discountValidityBasedOn": "daysAfterInvoiceDate",
+    "discountValidity": 10
+   }
+  ],
+  "totals": {
+   "grandTotal": 1889110.0,
+   "baseGrandTotal": 1889110.0,
+   "roundedTotal": 1889110.0,
+   "baseRoundedTotal": 1889110.0,
+   "totalAdvance": 0.0,
+   "conversionRate": 1.0,
+   "currency": "VND",
+   "writeOffAmount": 0.0,
+   "baseWriteOffAmount": 0.0
+  },
+  "expected": {
+   "rows": [
+    {
+     "paymentTerm": "DEP",
+     "dueDate": "2026-02-20",
+     "invoicePortion": 30.0,
+     "paymentAmount": 566733.0,
+     "basePaymentAmount": 566733.0,
+     "outstanding": 566733.0,
+     "baseOutstanding": 566733.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    },
+    {
+     "paymentTerm": "NET",
+     "dueDate": "2026-03-15",
+     "invoicePortion": 70.0,
+     "paymentAmount": 1322377.0,
+     "basePaymentAmount": 1322377.0,
+     "outstanding": 1322377.0,
+     "baseOutstanding": 1322377.0,
+     "discountDate": "2026-03-02",
+     "discountType": "percentage",
+     "discount": 2.0
+    }
+   ],
+   "dueDate": "2026-03-15",
+   "erpnextRefusesTheTotal": null
+  }
+ },
+ {
+  "name": "amount-discount-end-of-month-validity",
+  "description": "An early discount of a fixed amount that holds until the end of the following month.",
+  "kind": "sales",
+  "invoice": "multi-rate-exclusive",
+  "postingDate": "2026-05-15",
+  "billDate": null,
+  "dueDate": null,
+  "isPaid": false,
+  "isReturn": false,
+  "terms": [
+   {
+    "paymentTerm": "X",
+    "invoicePortion": 100,
+    "dueDateBasedOn": "monthsAfterEndOfInvoiceMonth",
+    "creditMonths": 2,
+    "discountType": "amount",
+    "discount": 50000,
+    "discountValidityBasedOn": "monthsAfterEndOfInvoiceMonth",
+    "discountValidity": 1
+   }
+  ],
+  "totals": {
+   "grandTotal": 2017021.0,
+   "baseGrandTotal": 2017021.0,
+   "roundedTotal": 2017021.0,
+   "baseRoundedTotal": 2017021.0,
+   "totalAdvance": 0.0,
+   "conversionRate": 1.0,
+   "currency": "VND",
+   "writeOffAmount": 0.0,
+   "baseWriteOffAmount": 0.0
+  },
+  "expected": {
+   "rows": [
+    {
+     "paymentTerm": "X",
+     "dueDate": "2026-07-31",
+     "invoicePortion": 100.0,
+     "paymentAmount": 2017021.0,
+     "basePaymentAmount": 2017021.0,
+     "outstanding": 2017021.0,
+     "baseOutstanding": 2017021.0,
+     "discountDate": "2026-06-30",
+     "discountType": "amount",
+     "discount": 50000.0
+    }
+   ],
+   "dueDate": "2026-07-31",
+   "erpnextRefusesTheTotal": null
+  }
+ },
+ {
+  "name": "odd-total-three-thirds",
+  "description": "33.33 / 33.33 / 33.34 percent of a total that does not divide: ERPNext's rows are one off the total.",
+  "kind": "sales",
+  "invoice": "line-discount-percent",
+  "postingDate": "2026-03-01",
+  "billDate": null,
+  "dueDate": null,
+  "isPaid": false,
+  "isReturn": false,
+  "terms": [
+   {
+    "paymentTerm": "A",
+    "invoicePortion": 33.33,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 10
+   },
+   {
+    "paymentTerm": "B",
+    "invoicePortion": 33.33,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 20
+   },
+   {
+    "paymentTerm": "C",
+    "invoicePortion": 33.34,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 30
+   }
+  ],
+  "totals": {
+   "grandTotal": 2351247.0,
+   "baseGrandTotal": 2351247.0,
+   "roundedTotal": 2351247.0,
+   "baseRoundedTotal": 2351247.0,
+   "totalAdvance": 0.0,
+   "conversionRate": 1.0,
+   "currency": "VND",
+   "writeOffAmount": 0.0,
+   "baseWriteOffAmount": 0.0
+  },
+  "expected": {
+   "rows": [
+    {
+     "paymentTerm": "A",
+     "dueDate": "2026-03-11",
+     "invoicePortion": 33.33,
+     "paymentAmount": 783671.0,
+     "basePaymentAmount": 783671.0,
+     "outstanding": 783671.0,
+     "baseOutstanding": 783671.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    },
+    {
+     "paymentTerm": "B",
+     "dueDate": "2026-03-21",
+     "invoicePortion": 33.33,
+     "paymentAmount": 783671.0,
+     "basePaymentAmount": 783671.0,
+     "outstanding": 783671.0,
+     "baseOutstanding": 783671.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    },
+    {
+     "paymentTerm": "C",
+     "dueDate": "2026-03-31",
+     "invoicePortion": 33.34,
+     "paymentAmount": 783906.0,
+     "basePaymentAmount": 783906.0,
+     "outstanding": 783906.0,
+     "baseOutstanding": 783906.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    }
+   ],
+   "dueDate": "2026-03-31",
+   "erpnextRefusesTheTotal": "Total Payment Amount in Payment Schedule must be equal to Grand / Rounded Total"
+  }
+ },
+ {
+  "name": "odd-total-split-50-50",
+  "description": "50/50 of an odd total in whole-number money.",
+  "kind": "sales",
+  "invoice": "no-taxes",
+  "postingDate": "2026-03-01",
+  "billDate": null,
+  "dueDate": null,
+  "isPaid": false,
+  "isReturn": false,
+  "terms": [
+   {
+    "paymentTerm": "T-0",
+    "invoicePortion": 50,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 0
+   },
+   {
+    "paymentTerm": "T-30",
+    "invoicePortion": 50,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 30
+   }
+  ],
+  "totals": {
+   "grandTotal": 1000001.0,
+   "baseGrandTotal": 1000001.0,
+   "roundedTotal": 1000001.0,
+   "baseRoundedTotal": 1000001.0,
+   "totalAdvance": 0.0,
+   "conversionRate": 1.0,
+   "currency": "VND",
+   "writeOffAmount": 0.0,
+   "baseWriteOffAmount": 0.0
+  },
+  "expected": {
+   "rows": [
+    {
+     "paymentTerm": "T-0",
+     "dueDate": "2026-03-01",
+     "invoicePortion": 50.0,
+     "paymentAmount": 500000.0,
+     "basePaymentAmount": 500000.0,
+     "outstanding": 500000.0,
+     "baseOutstanding": 500000.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    },
+    {
+     "paymentTerm": "T-30",
+     "dueDate": "2026-03-31",
+     "invoicePortion": 50.0,
+     "paymentAmount": 500000.0,
+     "basePaymentAmount": 500000.0,
+     "outstanding": 500000.0,
+     "baseOutstanding": 500000.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    }
+   ],
+   "dueDate": "2026-03-31",
+   "erpnextRefusesTheTotal": "Total Payment Amount in Payment Schedule must be equal to Grand / Rounded Total"
+  }
+ },
+ {
+  "name": "no-template",
+  "description": "No terms: one row for the whole amount due on the invoice's own due date.",
+  "kind": "sales",
+  "invoice": "multi-rate-exclusive",
+  "postingDate": "2026-03-10",
+  "billDate": null,
+  "dueDate": "2026-04-09",
+  "isPaid": false,
+  "isReturn": false,
+  "terms": [],
+  "totals": {
+   "grandTotal": 2017021.0,
+   "baseGrandTotal": 2017021.0,
+   "roundedTotal": 2017021.0,
+   "baseRoundedTotal": 2017021.0,
+   "totalAdvance": 0.0,
+   "conversionRate": 1.0,
+   "currency": "VND",
+   "writeOffAmount": 0.0,
+   "baseWriteOffAmount": 0.0
+  },
+  "expected": {
+   "rows": [
+    {
+     "paymentTerm": null,
+     "dueDate": "2026-04-09",
+     "invoicePortion": 100,
+     "paymentAmount": 2017021.0,
+     "basePaymentAmount": 2017021.0,
+     "outstanding": 2017021.0,
+     "baseOutstanding": 2017021.0,
+     "discountDate": null,
+     "discountType": null,
+     "discount": null
+    }
+   ],
+   "dueDate": "2026-04-09",
+   "erpnextRefusesTheTotal": null
+  }
+ },
+ {
+  "name": "no-template-no-due-date",
+  "description": "No terms and no due date: one row due on the invoice date.",
+  "kind": "sales",
+  "invoice": "multi-rate-exclusive",
+  "postingDate": "2026-03-10",
+  "billDate": null,
+  "dueDate": null,
+  "isPaid": false,
+  "isReturn": false,
+  "terms": [],
+  "totals": {
+   "grandTotal": 2017021.0,
+   "baseGrandTotal": 2017021.0,
+   "roundedTotal": 2017021.0,
+   "baseRoundedTotal": 2017021.0,
+   "totalAdvance": 0.0,
+   "conversionRate": 1.0,
+   "currency": "VND",
+   "writeOffAmount": 0.0,
+   "baseWriteOffAmount": 0.0
+  },
+  "expected": {
+   "rows": [
+    {
+     "paymentTerm": null,
+     "dueDate": "2026-03-10",
+     "invoicePortion": 100,
+     "paymentAmount": 2017021.0,
+     "basePaymentAmount": 2017021.0,
+     "outstanding": 2017021.0,
+     "baseOutstanding": 2017021.0,
+     "discountDate": null,
+     "discountType": null,
+     "discount": null
+    }
+   ],
+   "dueDate": "2026-03-10",
+   "erpnextRefusesTheTotal": null
+  }
+ },
+ {
+  "name": "advance-reduces-amount",
+  "description": "An advance is taken off before the split.",
+  "kind": "sales",
+  "invoice": "advance-and-outstanding",
+  "postingDate": "2026-03-10",
+  "billDate": null,
+  "dueDate": null,
+  "isPaid": false,
+  "isReturn": false,
+  "terms": [
+   {
+    "paymentTerm": "T-0",
+    "invoicePortion": 50,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 0
+   },
+   {
+    "paymentTerm": "T-30",
+    "invoicePortion": 50,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 30
+   }
+  ],
+  "totals": {
+   "grandTotal": 1320000.0,
+   "baseGrandTotal": 1320000.0,
+   "roundedTotal": 1320000.0,
+   "baseRoundedTotal": 1320000.0,
+   "totalAdvance": 500000.0,
+   "conversionRate": 1.0,
+   "currency": "VND",
+   "writeOffAmount": 0.0,
+   "baseWriteOffAmount": 0.0
+  },
+  "expected": {
+   "rows": [
+    {
+     "paymentTerm": "T-0",
+     "dueDate": "2026-03-10",
+     "invoicePortion": 50.0,
+     "paymentAmount": 410000.0,
+     "basePaymentAmount": 410000.0,
+     "outstanding": 410000.0,
+     "baseOutstanding": 410000.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    },
+    {
+     "paymentTerm": "T-30",
+     "dueDate": "2026-04-09",
+     "invoicePortion": 50.0,
+     "paymentAmount": 410000.0,
+     "basePaymentAmount": 410000.0,
+     "outstanding": 410000.0,
+     "baseOutstanding": 410000.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    }
+   ],
+   "dueDate": "2026-04-09",
+   "erpnextRefusesTheTotal": null
+  }
+ },
+ {
+  "name": "purchase-bill-date-and-write-off",
+  "description": "Purchase: the terms count from the supplier's bill date; a write-off is taken off the amount.",
+  "kind": "purchase",
+  "invoice": "purchase-write-off-and-paid",
+  "postingDate": "2026-03-10",
+  "billDate": "2026-03-02",
+  "dueDate": null,
+  "isPaid": false,
+  "isReturn": false,
+  "terms": [
+   {
+    "paymentTerm": "N30",
+    "invoicePortion": 100,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 30
+   }
+  ],
+  "totals": {
+   "grandTotal": 957000.0,
+   "baseGrandTotal": 957000.0,
+   "roundedTotal": 957000.0,
+   "baseRoundedTotal": 957000.0,
+   "totalAdvance": 0.0,
+   "conversionRate": 1.0,
+   "currency": "VND",
+   "writeOffAmount": 1000.0,
+   "baseWriteOffAmount": 1000.0
+  },
+  "expected": {
+   "rows": [
+    {
+     "paymentTerm": "N30",
+     "dueDate": "2026-04-01",
+     "invoicePortion": 100.0,
+     "paymentAmount": 956000.0,
+     "basePaymentAmount": 956000.0,
+     "outstanding": 956000.0,
+     "baseOutstanding": 956000.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    }
+   ],
+   "dueDate": "2026-04-01",
+   "erpnextRefusesTheTotal": null
+  }
+ },
+ {
+  "name": "purchase-paid-at-once",
+  "description": "A purchase invoice paid at once forgets its terms and still gets one row.",
+  "kind": "purchase",
+  "invoice": "purchase-write-off-and-paid",
+  "postingDate": "2026-03-10",
+  "billDate": null,
+  "dueDate": null,
+  "isPaid": true,
+  "isReturn": false,
+  "terms": [
+   {
+    "paymentTerm": "T-0",
+    "invoicePortion": 50,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 0
+   },
+   {
+    "paymentTerm": "T-30",
+    "invoicePortion": 50,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 30
+   }
+  ],
+  "totals": {
+   "grandTotal": 957000.0,
+   "baseGrandTotal": 957000.0,
+   "roundedTotal": 957000.0,
+   "baseRoundedTotal": 957000.0,
+   "totalAdvance": 0.0,
+   "conversionRate": 1.0,
+   "currency": "VND",
+   "writeOffAmount": 1000.0,
+   "baseWriteOffAmount": 1000.0
+  },
+  "expected": {
+   "rows": [
+    {
+     "paymentTerm": null,
+     "dueDate": "2026-03-10",
+     "invoicePortion": 100,
+     "paymentAmount": 956000.0,
+     "basePaymentAmount": 956000.0,
+     "outstanding": 956000.0,
+     "baseOutstanding": 956000.0,
+     "discountDate": null,
+     "discountType": null,
+     "discount": null
+    }
+   ],
+   "dueDate": "2026-03-10",
+   "erpnextRefusesTheTotal": null
+  }
+ },
+ {
+  "name": "return-has-no-schedule",
+  "description": "A return has no payment schedule.",
+  "kind": "sales",
+  "invoice": "sales-return",
+  "postingDate": "2026-03-10",
+  "billDate": null,
+  "dueDate": null,
+  "isPaid": false,
+  "isReturn": true,
+  "terms": [
+   {
+    "paymentTerm": "T-0",
+    "invoicePortion": 50,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 0
+   },
+   {
+    "paymentTerm": "T-30",
+    "invoicePortion": 50,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": 30
+   }
+  ],
+  "totals": {
+   "grandTotal": -419220.0,
+   "baseGrandTotal": -419220.0,
+   "roundedTotal": -419220.0,
+   "baseRoundedTotal": -419220.0,
+   "totalAdvance": 0.0,
+   "conversionRate": 1.0,
+   "currency": "VND",
+   "writeOffAmount": 0.0,
+   "baseWriteOffAmount": 0.0
+  },
+  "expected": {
+   "rows": [],
+   "dueDate": null,
+   "erpnextRefusesTheTotal": null
+  }
+ },
+ {
+  "name": "term-before-invoice-date",
+  "description": "A term whose due date falls before the invoice (negative credit days) is moved to the invoice date.",
+  "kind": "sales",
+  "invoice": "no-taxes",
+  "postingDate": "2026-03-10",
+  "billDate": null,
+  "dueDate": null,
+  "isPaid": false,
+  "isReturn": false,
+  "terms": [
+   {
+    "paymentTerm": "P",
+    "invoicePortion": 100,
+    "dueDateBasedOn": "daysAfterInvoiceDate",
+    "creditDays": -5
+   }
+  ],
+  "totals": {
+   "grandTotal": 473335.0,
+   "baseGrandTotal": 473335.0,
+   "roundedTotal": 473335.0,
+   "baseRoundedTotal": 473335.0,
+   "totalAdvance": 0.0,
+   "conversionRate": 1.0,
+   "currency": "VND",
+   "writeOffAmount": 0.0,
+   "baseWriteOffAmount": 0.0
+  },
+  "expected": {
+   "rows": [
+    {
+     "paymentTerm": "P",
+     "dueDate": "2026-03-10",
+     "invoicePortion": 100.0,
+     "paymentAmount": 473335.0,
+     "basePaymentAmount": 473335.0,
+     "outstanding": 473335.0,
+     "baseOutstanding": 473335.0,
+     "discountDate": null,
+     "discountType": "percentage",
+     "discount": 0.0
+    }
+   ],
+   "dueDate": "2026-03-10",
+   "erpnextRefusesTheTotal": null
+  }
+ }
+]

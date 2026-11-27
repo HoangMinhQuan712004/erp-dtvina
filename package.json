@@ -148,6 +148,7 @@
     ]
   },
   "dependencies": {
+    "@erp2/accounting-calc": "workspace:*",
     "@erp2/app-plugin-concurrency-redis": "workspace:*",
     "@erp2/app-plugin-jobs-redis": "workspace:*",
     "@erp2/app-plugin-queue-redis": "workspace:*",

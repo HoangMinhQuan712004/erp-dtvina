@@ -178,6 +178,58 @@ tiến trình chạy cùng lúc chỉ tạo một năm. Ngày là chuỗi `YYYY-
   (mẫu điều khoản, mẫu thuế, hình thức thanh toán, dòng mặc định, thuế mặt hàng), cũng chưa có ô `partyType`/`party` của
   tài khoản ngân hàng: mẫu cần dòng bắt buộc chỉ tạo được qua API cho tới bước U.
 
+## Tính tiền và thuế hoá đơn (B6a)
+
+Gói nội bộ `@erp2/accounting-calc` (`packages/accounting-calc`, TypeScript thuần, không DB, không React) là **nơi duy nhất**
+tính tiền, thuế, tổng và lịch thanh toán của hoá đơn. Client (số liệu trực tiếp lúc gõ) và server (số được lưu) cùng gọi nó,
+nên không có hai bản tính. Mã trong gói là bản port của `controllers/taxes_and_totals.py` và
+`accounts/services/payment_schedule.py`; mỗi hàm ghi dòng ERPNext nó theo. Khai báo là `workspace:*` ở `dependencies` của gốc
+(server dùng); import `from '@erp2/accounting-calc'`. Dev chạy thẳng từ `src/`, build/typecheck dùng `dist` (chạy
+`pnpm --filter @erp2/accounting-calc build` trước khi `tsc` gốc kiểm một file có import gói). `pnpm --filter @erp2/accounting-calc check`
+chạy lint, format, typecheck (cả test), test, build.
+
+- **Tính hoá đơn:** `calculateInvoice(input, options)` → `InvoiceCalculation` (mọi số ERPNext tính: từng dòng hàng
+  `rate/amount/netRate/netAmount/stockQty/base*`, từng dòng thuế `taxAmount/total/netAmount/base*`, `itemWiseTaxDetails`, các
+  tổng `netTotal/grandTotal/roundedTotal/roundingAdjustment/totalTaxesAndCharges/…`, `totalAdvance`, `outstandingAmount`).
+  Hàm thuần: không đổi đầu vào, cùng đầu vào cho cùng kết quả. Đầu vào `InvoiceInput`: `kind` (`sales`/`purchase`), `items`,
+  `taxes`, `itemTaxTemplates` (mẫu thuế theo mặt hàng đã nạp sẵn, khoá theo id mẫu; **người gọi** chỉ giữ dòng thuộc tài
+  khoản của công ty), tỷ giá, cờ trả hàng / điều chỉnh tăng giá, chiết khấu thêm, tạm ứng, xoá nợ. Tên trường là camelCase của
+  tên ERPNext; liệt kê (`onNetTotal`, `grandTotal`, `percentage`…) cùng khoá với danh mục (`CHARGE_TYPES`…).
+- **Thứ tự tính** (đúng `_calculate`, `tt:87-99`): tỷ giá → giá trị dòng (bảng giá, margin, chiết khấu dòng, `rate`, `amount`,
+  `base_*`) → bản đồ thuế suất theo mặt hàng → đặt lại dòng thuế (kiểm cấu hình) → giải ngược thuế đã gồm trong giá →
+  `netTotal` → thuế từng dòng hàng × từng dòng thuế (năm kiểu: `actual`, `onNetTotal`, `onPreviousRowAmount`,
+  `onPreviousRowTotal`, `onItemQuantity`) và `itemWiseTaxDetails` → chỉnh lệch thuế gồm trong giá → `grandTotal`,
+  `roundedTotal`, `roundingAdjustment` → **chiết khấu thêm** (đổi % ra tiền, chia theo tỷ lệ `netAmount`, rồi **chạy lại từ
+  bản đồ thuế**; ngoại lệ chiết khấu tiền mặt/phi thương mại trên Tổng thanh toán chỉ trừ vào `grandTotal`) → tạm ứng và
+  `outstandingAmount`. Thứ tự này giữ nguyên: đổi là lệch ERPNext.
+- **Làm tròn** như Frappe `flt(x, precision)`: sau từng bước. `options.precision` = `{ currency, float }` (mặc định VND:
+  `{0, 3}`); `options.roundingMethod`: `bankers` (mặc định, cài đặt của máy ERPNext tham chiếu), `bankersLegacy` (mặc định của
+  ERPNext), `commercial` (làm tròn nửa ra xa số 0). **Chưa có quyết định của chủ nghiệp vụ** dùng cái nào cho VND; số kế toán
+  Việt Nam thường làm tròn nửa lên, nhưng phải chọn trước khi B6b ghi số thật (`pending`). Precision hiện **một** cho mọi
+  trường tiền, kể cả cột `base_*`; ERPNext cho cột `base_*` precision của tiền công ty, giai đoạn 3 (ngoại tệ) phải tách.
+- **Cờ kiểm:** cấu hình dòng thuế sai (hàng tham chiếu, thuế gồm trong giá không hợp lệ) và thiếu tỷ giá ngoại tệ luôn ném
+  `AccountingCalcError` (có `code`, `row`). Chiết khấu thêm vượt tổng và tạm ứng vượt số phải trả chỉ ném khi
+  `options.validate` (server khi lưu; client khi xem trước thì để tắt). Server phải nạp `previousReturnDiscountAmount` (tổng
+  chiết khấu các hoá đơn trả hàng đã duyệt của cùng hoá đơn gốc) vì gói không đọc DB.
+- **Lịch thanh toán:** `buildPaymentSchedule(input, options)` → `{ rows, dueDate, amountToPay, baseAmountToPay }`. Nhận số từ
+  `calculateInvoice`, ngày hoá đơn / ngày hoá đơn nhà cung cấp, các điều khoản của mẫu đã nạp (`terms`) hoặc dòng đã có
+  (`rows`). Trả hàng, đầu kỳ và hoá đơn bán POS không có lịch; hoá đơn mua trả ngay quên mẫu và có một dòng. Hạn theo
+  `dueDateBasedOn` (`daysAfterInvoiceDate`, `daysAfterEndOfInvoiceMonth`, `monthsAfterEndOfInvoiceMonth`) và không sớm hơn ngày
+  hoá đơn; số tiền dòng = tỷ lệ × (tổng làm tròn − xoá nợ − tạm ứng). Kiểm: `validatePaymentTermsTemplate` (tỷ lệ tròn 100),
+  `validatePaymentScheduleDates`, `validatePaymentScheduleAmount` (lệch quá 0,1 thì lỗi). **Lệch ERPNext có chủ ý:** ERPNext
+  không dồn phần lệch làm tròn vào dòng cuối, nên tiền không lẻ (VND) mà chia 50/50 một tổng lẻ (hoặc 30/30/40…) thì tổng các
+  dòng thiếu 1 và chính ERPNext từ chối hoá đơn ("Total Payment Amount … must be equal"). `absorbRoundingInLastRow` (mặc định
+  `true`) đưa phần lệch vào dòng cuối; đặt `false` để có đúng dòng của ERPNext. Ngày: `addDays`, `addMonths`, `lastDayOfMonth`
+  trên chuỗi `YYYY-MM-DD` (UTC); `server/accounting/payment-terms.ts` (B3a) có bản trùng hành vi, B6b nên chuyển sang gói.
+- **Không port** (erp2 không có): luật giá, giảm giá mang từ chứng từ khác, quy tắc vận chuyển, POS/tiền thối/điểm thưởng, trọng
+  lượng, tài khoản làm tròn theo vùng, `dont_recompute_tax`, kiểm hiệu lực mẫu thuế mặt hàng (người gọi chỉ nạp mẫu còn hiệu
+  lực), hoá đơn gộp, lấy điều khoản từ đơn hàng, hoa hồng. Chỗ cần thì ghi trong chú thích đầu `totals.ts`.
+- **Test:** `packages/accounting-calc/tests/`. `fixtures/invoice-cases.json` (36 ca), `schedule-cases.json` (13 ca),
+  `rounding-cases.json` (1116 giá trị) do **chính ERPNext tính**, sinh bằng `generate_erpnext_fixtures.py` /
+  `generate_rounding_fixtures.py` (cách chạy ở đầu mỗi tệp: dựng `frappe.get_doc` trong bộ nhớ, không `insert`, không lưu gì;
+  mẫu thuế mặt hàng và mẫu điều khoản phục vụ từ bộ nhớ). Thêm ca mới = thêm vào script rồi sinh lại, đừng sửa tay JSON. Hai
+  test nhỏ `tests/client/accounting-calc.test.ts` và `tests/server/accounting-calc.test.ts` chứng minh import chạy ở hai phía.
+
 ## Dữ liệu mẫu cho dev
 
 `pnpm nocobase app dev seed-accounting --confirm-dev` (thêm `--dry-run` để đếm trước, `--user <username>` để chọn người ghi; mặc định là tài khoản cũ nhất, không tạo tài khoản) nạp cây trung tâm chi phí, năm tài chính, ngân hàng, hình thức và điều khoản thanh toán, các cây nhóm khách, khu vực, nhóm nhà cung cấp, nhóm hàng, khoảng 40 khách, 20 nhà cung cấp, 44 mặt hàng và 3 bảng giá. Lệnh ghi qua `DocumentService` (đủ luật, số hiệu, `lft`/`rgt`, nhật ký), tìm theo tên nên chạy lại không tạo trùng, chỉ thêm cái còn thiếu, từ chối khi `NODE_ENV=production` hoặc thiếu `--confirm-dev`. Dữ liệu ở `cli/commands/dev/lib/accounting-sample-data.ts`, logic ở `accounting-sample.ts`; test `tests/cli/seed-accounting.test.ts`. Nó không đổi nút đang có (nên cây mẫu dùng khu vực "Bắc Bộ/Trung Bộ/Nam Bộ", không dùng "Miền Bắc/Nam" đã là lá), chỉ điền mã số thuế công ty khi trống, nạp sơ đồ TT99 khi sổ chưa có tài khoản nào, và thêm hai tài khoản ngân hàng 1121, 1122 vì sơ đồ chỉ có một tài khoản lá loại Ngân hàng (112) mà mỗi tài khoản ngân hàng của công ty cần tài khoản sổ cái riêng.
