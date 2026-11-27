@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cài đặt kế toán</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Token: chép từ client/theme/themes/compact.css (preset mặc định "compact"), nền sáng và nền tối.
+   Mockup tĩnh của docs/design/accounting-ui.md, mục "Làm lại (2026-11-28)". Không phải mã của app. */
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif;
+  --font-heading: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', sans-serif;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --background: #ffffff;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --primary: #0066cc;
+  --primary-foreground: #ffffff;
+  --secondary: #f5f5f7;
+  --secondary-foreground: #333333;
+  --muted: #f5f5f7;
+  --muted-foreground: #6e6e73;
+  --accent: #edf3fa;
+  --accent-foreground: #0066cc;
+  --hover: color-mix(in srgb, var(--muted) 70%, var(--card));
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: rgb(0 0 0 / 8%);
+  --input: #e0e0e0;
+  --ring: #0071e3;
+  --sidebar: #f5f5f7;
+  --sidebar-accent: color-mix(in srgb, var(--foreground) 6%, var(--sidebar));
+  --sidebar-primary: var(--card);
+  --status-success: rgb(21 112 70);
+  --status-success-background: rgb(236 249 241);
+  --status-mix: 18%;
+  --status-draft: #0ea5e9; --status-draft-foreground: #075985;
+  --status-review: #eab308; --status-review-foreground: #854d0e;
+  --status-approved: #6366f1; --status-approved-foreground: #3730a3;
+  --status-paused: #ec4899; --status-paused-foreground: #9d174d;
+  --status-completed: #22c55e; --status-completed-foreground: #166534;
+  --status-cancelled: #ef4444; --status-cancelled-foreground: #991b1b;
+  --tone-mix: 14%;
+  --tone-blue: #3b82f6; --tone-blue-foreground: #1e40af;
+  --tone-cyan: #06b6d4; --tone-cyan-foreground: #155e75;
+  --tone-teal: #14b8a6; --tone-teal-foreground: #115e59;
+  --tone-green: #22c55e; --tone-green-foreground: #166534;
+  --tone-lime: #84cc16; --tone-lime-foreground: #3f6212;
+  --tone-amber: #f59e0b; --tone-amber-foreground: #92400e;
+  --tone-orange: #f97316; --tone-orange-foreground: #9a3412;
+  --tone-rose: #f43f5e; --tone-rose-foreground: #9f1239;
+  --tone-magenta: #d946ef; --tone-magenta-foreground: #86198f;
+  --tone-violet: #8b5cf6; --tone-violet-foreground: #5b21b6;
+  --tone-slate: #64748b; --tone-slate-foreground: #334155;
+  --overlay-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.06);
+  --overlay-scrim-panel: rgb(0 0 0 / 0.14);
+  /* Đề xuất mới (mục "Màu" của bản làm lại): năm loại gốc tài khoản, ánh xạ vào lớp nhận diện --tone-*. */
+  --root-asset: var(--tone-blue); --root-asset-fg: var(--tone-blue-foreground);
+  --root-liability: var(--tone-orange); --root-liability-fg: var(--tone-orange-foreground);
+  --root-equity: var(--tone-violet); --root-equity-fg: var(--tone-violet-foreground);
+  --root-income: var(--tone-green); --root-income-fg: var(--tone-green-foreground);
+  --root-expense: var(--tone-rose); --root-expense-fg: var(--tone-rose-foreground);
+  color-scheme: light;
+}
+:root.dark {
+  --background: #161617;
+  --foreground: #f5f5f7;
+  --card: #1d1d1f;
+  --popover: #1d1d1f;
+  --primary: #2997ff;
+  --primary-foreground: #1d1d1f;
+  --secondary: #2a2a2c;
+  --secondary-foreground: #f5f5f7;
+  --muted: #2a2a2c;
+  --muted-foreground: #a1a1a6;
+  --accent: #1f2a38;
+  --accent-foreground: #6ab4ff;
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: #2997ff;
+  --sidebar: #1d1d1f;
+  --sidebar-primary: #2a2a2c;
+  --status-success: rgb(119 216 160);
+  --status-success-background: rgb(23 49 37);
+  --status-mix: 24%;
+  --status-draft-foreground: #7dd3fc;
+  --status-review-foreground: #fde047;
+  --status-approved-foreground: #a5b4fc;
+  --status-paused-foreground: #f9a8d4;
+  --status-completed-foreground: #86efac;
+  --status-cancelled-foreground: #fca5a5;
+  --tone-mix: 22%;
+  --tone-blue-foreground: #93c5fd;
+  --tone-cyan-foreground: #67e8f9;
+  --tone-teal-foreground: #5eead4;
+  --tone-green-foreground: #86efac;
+  --tone-lime-foreground: #bef264;
+  --tone-amber-foreground: #fcd34d;
+  --tone-orange-foreground: #fdba74;
+  --tone-rose-foreground: #fda4af;
+  --tone-magenta-foreground: #f0abfc;
+  --tone-violet-foreground: #c4b5fd;
+  --tone-slate-foreground: #cbd5e1;
+  --overlay-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.7), 0 0 0 1px oklch(1 0 0 / 6%);
+  --overlay-scrim-panel: rgb(0 0 0 / 0.44);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.43;
+  color: var(--foreground);
+  background: var(--background);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { font-family: var(--font-heading); font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+button { font: inherit; color: inherit; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted-foreground); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ---------- Khung app (rút gọn từ shell thật: thanh icon 56px, thanh phân hệ 224px, thanh trên 48px) ---------- */
+.app { display: grid; grid-template-columns: 56px 224px minmax(0, 1fr); min-height: 100vh; }
+.rail { background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; }
+.rail .logo { width: 32px; height: 32px; border-radius: 9px; background: var(--primary); color: var(--primary-foreground); display: grid; place-items: center; font-weight: 700; margin-bottom: 8px; }
+.rail .ri { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: var(--muted-foreground); }
+.rail .ri.on { background: color-mix(in srgb, var(--tone-green) var(--tone-mix), var(--card)); color: var(--tone-green-foreground); }
+.side { background: var(--sidebar); border-right: 1px solid var(--border); padding: 12px 8px; font-size: 14px; }
+.side .mod { font-weight: 600; padding: 4px 8px 10px; }
+.side .grp { font-size: 12px; color: var(--muted-foreground); padding: 12px 8px 4px; }
+.side a { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; color: var(--foreground); text-decoration: none; }
+.side a.on { background: var(--sidebar-primary); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+.side svg { width: 16px; height: 16px; color: var(--muted-foreground); flex: none; }
+.top { height: 48px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 14px; }
+.top .crumb { color: var(--muted-foreground); }
+.top .crumb b { color: var(--foreground); font-weight: 500; }
+.top .sp { flex: 1; }
+.avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--muted); display: grid; place-items: center; font-size: 11px; font-weight: 600; color: var(--muted-foreground); flex: none; }
+.main { min-width: 0; display: flex; flex-direction: column; }
+.page { padding: 24px 32px 96px; min-width: 0; }
+
+/* ---------- Icon ---------- */
+.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- Nút: chữ nhật bo 8px, không viên thuốc ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: var(--radius-control); border: 1px solid transparent; background: none; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; text-decoration: none; }
+.btn.primary { background: var(--primary); color: var(--primary-foreground); }
+.btn.outline { border-color: var(--primary); color: var(--primary); }
+.btn.quiet { border-color: var(--input); color: var(--foreground); background: var(--card); }
+.btn.ghost { color: var(--foreground); }
+.btn.ghost:hover, .btn.quiet:hover { background: var(--hover); }
+.btn.icon { width: 32px; padding: 0; }
+.btn.sm { height: 28px; padding: 0 10px; font-size: 13px; }
+@media (pointer: coarse) { .btn, .btn.sm { min-height: 44px; } .btn.icon { width: 44px; } }
+
+/* ---------- Ô nhập và ô chọn ---------- */
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.label { font-size: 13px; font-weight: 500; color: var(--secondary-foreground); }
+.hint { font-size: 12.5px; color: var(--muted-foreground); }
+.input { min-height: 34px; border: 1px solid var(--input); border-radius: var(--radius-control); background: var(--card); padding: 6px 10px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.input.ro { background: var(--muted); color: var(--muted-foreground); border-color: transparent; }
+.input .ph { color: var(--muted-foreground); }
+.input .chev { margin-left: auto; color: var(--muted-foreground); }
+@media (pointer: coarse) { .input { min-height: 44px; } }
+
+/* Ô liên kết (LinkField): số hiệu ở cột riêng, tên xuống dòng thẳng hàng dưới chính nó, nút xoá trong ô. */
+.link { min-height: 34px; border: 1px solid var(--input); border-radius: var(--radius-control); background: var(--card); display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: start; column-gap: 8px; padding: 6px 6px 6px 10px; min-width: 0; }
+.link .no { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 4.2ch; line-height: 20px; }
+.link .nm { line-height: 20px; overflow-wrap: anywhere; }
+.link .x, .link .cv { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: var(--muted-foreground); }
+.link .x:hover { background: var(--hover); color: var(--foreground); }
+.link.empty .nm { color: var(--muted-foreground); }
+.link.inherit .no, .link.inherit .nm { color: var(--muted-foreground); font-weight: 400; }
+.link .tag { grid-column: 2 / 3; font-size: 12px; color: var(--muted-foreground); line-height: 18px; }
+@media (pointer: coarse) { .link { min-height: 44px; padding-top: 11px; padding-bottom: 11px; } .link .x, .link .cv { width: 28px; height: 28px; margin-top: -4px; } }
+
+/* Số hiệu theo loại gốc (lớp nhận diện) */
+.r-asset { color: var(--root-asset-fg); }
+.r-liability { color: var(--root-liability-fg); }
+.r-equity { color: var(--root-equity-fg); }
+.r-income { color: var(--root-income-fg); }
+.r-expense { color: var(--root-expense-fg); }
+
+/* ---------- Công tắc ---------- */
+.sw { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; }
+.sw .t { width: 34px; height: 20px; border-radius: 10px; background: var(--input); position: relative; flex: none; }
+.sw .t::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); }
+.sw.on .t { background: var(--primary); }
+.sw.on .t::after { left: 16px; }
+.sw .v { min-width: 44px; font-size: 13px; color: var(--muted-foreground); }
+
+/* ---------- Nhãn trạng thái (viên tròn chỉ dành cho trạng thái) và chip nhận diện ---------- */
+.st { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.st.draft { background: color-mix(in srgb, var(--status-draft) var(--status-mix), var(--card)); color: var(--status-draft-foreground); }
+.st.approved { background: color-mix(in srgb, var(--status-approved) var(--status-mix), var(--card)); color: var(--status-approved-foreground); }
+.st.cancelled { background: color-mix(in srgb, var(--status-cancelled) var(--status-mix), var(--card)); color: var(--status-cancelled-foreground); }
+.st.review { background: color-mix(in srgb, var(--status-review) var(--status-mix), var(--card)); color: var(--status-review-foreground); }
+.st.paused { background: color-mix(in srgb, var(--status-paused) var(--status-mix), var(--card)); color: var(--status-paused-foreground); }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; background: var(--muted); color: var(--secondary-foreground); }
+.chip.t-blue { background: color-mix(in srgb, var(--tone-blue) var(--tone-mix), var(--card)); color: var(--tone-blue-foreground); }
+.chip.t-orange { background: color-mix(in srgb, var(--tone-orange) var(--tone-mix), var(--card)); color: var(--tone-orange-foreground); }
+.chip.t-violet { background: color-mix(in srgb, var(--tone-violet) var(--tone-mix), var(--card)); color: var(--tone-violet-foreground); }
+.chip.t-green { background: color-mix(in srgb, var(--tone-green) var(--tone-mix), var(--card)); color: var(--tone-green-foreground); }
+.chip.t-rose { background: color-mix(in srgb, var(--tone-rose) var(--tone-mix), var(--card)); color: var(--tone-rose-foreground); }
+.chip.t-amber { background: color-mix(in srgb, var(--tone-amber) var(--tone-mix), var(--card)); color: var(--tone-amber-foreground); }
+.chip.t-cyan { background: color-mix(in srgb, var(--tone-cyan) var(--tone-mix), var(--card)); color: var(--tone-cyan-foreground); }
+.chip.t-slate { background: color-mix(in srgb, var(--tone-slate) var(--tone-mix), var(--card)); color: var(--tone-slate-foreground); }
+.tile { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+.tile.lg { width: 40px; height: 40px; border-radius: 11px; }
+.tile.t-blue { background: color-mix(in srgb, var(--tone-blue) var(--tone-mix), var(--card)); color: var(--tone-blue-foreground); }
+.tile.t-green { background: color-mix(in srgb, var(--tone-green) var(--tone-mix), var(--card)); color: var(--tone-green-foreground); }
+.tile.t-violet { background: color-mix(in srgb, var(--tone-violet) var(--tone-mix), var(--card)); color: var(--tone-violet-foreground); }
+.tile.t-amber { background: color-mix(in srgb, var(--tone-amber) var(--tone-mix), var(--card)); color: var(--tone-amber-foreground); }
+.tile.t-cyan { background: color-mix(in srgb, var(--tone-cyan) var(--tone-mix), var(--card)); color: var(--tone-cyan-foreground); }
+.tile.t-rose { background: color-mix(in srgb, var(--tone-rose) var(--tone-mix), var(--card)); color: var(--tone-rose-foreground); }
+.tile.t-orange { background: color-mix(in srgb, var(--tone-orange) var(--tone-mix), var(--card)); color: var(--tone-orange-foreground); }
+.tile.t-slate { background: color-mix(in srgb, var(--tone-slate) var(--tone-mix), var(--card)); color: var(--tone-slate-foreground); }
+
+/* ---------- Thẻ: viền đủ bốn cạnh, không viền một bên ---------- */
+.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card); }
+:root.dark .card { border-color: oklch(1 0 0 / 9%); }
+
+/* ---------- Bảng: thanh tiêu đề một khối nền --muted, dòng 40px kẻ mảnh ---------- */
+.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.tbl th { background: var(--muted); color: var(--muted-foreground); font-weight: 500; font-size: 13px; text-align: left; height: 34px; padding: 0 10px; white-space: nowrap; }
+.tbl th:first-child { border-radius: 8px 0 0 8px; }
+.tbl th:last-child { border-radius: 0 8px 8px 0; }
+.tbl td { height: 40px; padding: 6px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.tbl .r { text-align: right; }
+.tbl tbody tr:hover td { background: var(--hover); }
+
+/* ---------- Thanh chuyển nền và bề rộng của mockup (không thuộc thiết kế) ---------- */
+.mock-bar { position: fixed; right: 12px; bottom: 12px; z-index: 50; display: flex; flex-wrap: wrap; max-width: min(36rem, calc(100vw - 24px)); gap: 6px; padding: 6px; border-radius: 10px; background: var(--popover); box-shadow: var(--overlay-shadow); font-size: 12px; }
+.mock-bar button { border: 1px solid var(--input); background: var(--card); border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+@media print { .mock-bar { display: none; } }
+.shot .mock-bar { display: none; }
+
+/* ---------- Điện thoại ---------- */
+@media (max-width: 767px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .rail, .side { display: none; }
+  .top { padding: 0 12px; }
+  .page { padding: 16px 16px 96px; }
+}
+
+
+/* ================= Trang cài đặt: khung "form" (đề xuất SettingsModulePage width="form") ================= */
+.settings { max-width: 1120px; margin: 0 auto; container-type: inline-size; container-name: settings; }
+.s-head { display: flex; align-items: flex-start; gap: 14px; }
+.s-head h1 { font-size: 24px; line-height: 32px; letter-spacing: -0.035em; }
+.s-head p { margin: 2px 0 0; color: var(--muted-foreground); }
+.s-head .sp { flex: 1; }
+.s-head .tx { min-width: 0; }
+@media (pointer: coarse) { .kbd { display: none; } }
+.tabs { display: flex; gap: 4px; margin-top: 20px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.tabs button { position: relative; border: 0; background: none; height: 40px; padding: 0 10px; font-size: 14px; font-weight: 500; color: var(--muted-foreground); white-space: nowrap; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.tabs button[aria-selected=true] { color: var(--foreground); }
+.tabs button[aria-selected=true]::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--foreground); }
+.tabs .cnt { font-size: 12px; font-weight: 500; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.panel { display: none; padding-top: 24px; }
+.panel.on { display: block; }
+
+/* Hai ngăn: mục lục nhóm (trái, dính) và các nhóm (phải). Chỉ khi khung đủ rộng. */
+.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+@container settings (min-width: 960px) { .split { grid-template-columns: 208px minmax(0, 1fr); gap: 32px; } .toc { display: flex !important; } }
+.toc { display: none; flex-direction: column; gap: 2px; position: sticky; top: 16px; align-self: start; }
+.toc a { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; color: var(--foreground); text-decoration: none; font-size: 14px; }
+.toc a.on { background: var(--muted); font-weight: 600; }
+.toc a .tile { width: 24px; height: 24px; border-radius: 7px; }
+.toc a .tile .i { width: 14px; height: 14px; }
+.toc a .n { font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; font-weight: 500; }
+.toc a .n.warn { color: var(--tone-amber-foreground); }
+.toc a .n.mod { color: var(--accent-foreground); }
+.toc a .n.err { color: var(--destructive); }
+.toc .foot { margin-top: 12px; padding: 10px 8px 0; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--muted-foreground); }
+
+/* Nhóm: thẻ viền đủ bốn cạnh; đầu thẻ có ô màu nhận diện, tên và một câu; thân là các dòng. */
+.group { scroll-margin-top: 16px; }
+.group + .group { margin-top: 20px; }
+.g-head { display: flex; gap: 12px; align-items: flex-start; padding: 16px 20px 14px; }
+.g-head h2 { font-size: 15px; line-height: 22px; letter-spacing: -0.01em; }
+.g-head p { margin: 1px 0 0; font-size: 13px; color: var(--muted-foreground); }
+.g-head .sp { flex: 1; }
+
+/* Dòng: nhãn và giải thích bên trái, ô bên phải ở một cột rộng cố định để mọi số hiệu đứng thẳng một cột. */
+.row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 20px; border-top: 1px solid var(--border); }
+@container settings (min-width: 640px) { .row { grid-template-columns: minmax(12rem, 1fr) minmax(0, 26rem); gap: 6px 28px; align-items: start; } .row.sw-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } }
+.row .l { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; min-width: 0; }
+.row.sw-row .l { padding-top: 0; }
+.row .l .t { font-weight: 500; }
+.row .l .h { font-size: 12.5px; color: var(--muted-foreground); }
+.row .c { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.row .c .note { font-size: 12.5px; color: var(--muted-foreground); }
+.row .c .note.warn { color: var(--tone-amber-foreground); display: flex; gap: 6px; align-items: flex-start; }
+.row .c .note.err { color: var(--destructive); }
+.link.bad { border-color: var(--destructive); box-shadow: 0 0 0 1px var(--destructive); }
+.savebar u { color: var(--destructive); text-underline-offset: 2px; cursor: pointer; }
+.row.changed { background: color-mix(in srgb, var(--accent) 70%, var(--card)); }
+.row.changed .l .t::after { content: 'Đã sửa'; margin-left: 8px; font-size: 11.5px; font-weight: 600; color: var(--accent-foreground); }
+.row .was { font-size: 12.5px; color: var(--muted-foreground); }
+.row .was s { text-decoration-color: color-mix(in srgb, var(--muted-foreground) 60%, transparent); }
+.reveal { border-top: 1px solid var(--border); background: color-mix(in srgb, var(--muted) 45%, var(--card)); }
+.reveal .row { border-top: 0; }
+.reveal .row + .row { border-top: 1px solid var(--border); }
+.reveal .cap { padding: 10px 20px 0; font-size: 12px; color: var(--muted-foreground); }
+.g-foot { border-top: 1px solid var(--border); padding: 10px 20px; font-size: 12.5px; color: var(--muted-foreground); display: flex; gap: 8px; align-items: center; }
+
+.money { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.money .u { color: var(--muted-foreground); font-size: 13px; }
+.radio { display: flex; flex-direction: column; gap: 2px; }
+.radio label { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.radio label:hover { background: var(--hover); }
+.radio .dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--input); margin-top: 1px; display: grid; place-items: center; background: var(--card); }
+.radio .on .dot { border-color: var(--primary); }
+.radio .on .dot::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+.radio small { display: block; font-size: 12.5px; color: var(--muted-foreground); }
+@media (pointer: coarse) { .radio label { min-height: 44px; align-items: center; } }
+.ageing { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ageing .input { width: 58px; min-height: 34px; justify-content: center; font-variant-numeric: tabular-nums; padding: 6px 4px; }
+.ageing .arr { color: var(--muted-foreground); }
+.bands { display: flex; flex-wrap: wrap; gap: 4px; }
+.bands span { font-size: 12px; padding: 2px 7px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+
+/* Thanh lưu: nổi dưới đáy, rộng đúng cột nội dung, không che dòng cuối (đệm dưới của trang). */
+.savebar { position: sticky; bottom: 16px; margin-top: 20px; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 12px; background: var(--popover); border: 1px solid var(--border); box-shadow: var(--overlay-shadow); }
+.savebar[hidden] { display: none; }
+.savebar .what { display: flex; flex-direction: column; min-width: 0; }
+.savebar .what b { font-weight: 600; font-size: 14px; }
+.savebar .what span { font-size: 12.5px; color: var(--muted-foreground); }
+.savebar .sp { flex: 1; }
+.kbd { font-size: 11px; border: 1px solid var(--input); border-radius: 4px; padding: 0 4px; margin-left: 4px; color: inherit; opacity: 0.8; }
+
+/* ================= Tab Sơ đồ tài khoản ================= */
+.now { display: grid; grid-template-columns: minmax(0, 1fr); }
+@container settings (min-width: 760px) { .now { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.now .cell { padding: 14px 20px; border-top: 1px solid var(--border); }
+@container settings (min-width: 760px) { .now .cell + .cell { border-left: 1px solid var(--border); } }
+.now .k { font-size: 12.5px; color: var(--muted-foreground); }
+.now .v { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.now .v.sm { font-size: 14px; font-weight: 500; letter-spacing: 0; line-height: 28px; }
+.steps { counter-reset: s; }
+.step { padding: 16px 20px; border-top: 1px solid var(--border); display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; }
+.step .no { width: 24px; height: 24px; border-radius: 50%; background: var(--muted); font-size: 12px; font-weight: 600; display: grid; place-items: center; color: var(--secondary-foreground); }
+.step.done .no { background: color-mix(in srgb, var(--tone-green) var(--tone-mix), var(--card)); color: var(--tone-green-foreground); }
+.step h3 { font-size: 14px; line-height: 24px; letter-spacing: 0; }
+.step .sub { color: var(--muted-foreground); font-size: 13px; }
+.sources { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+@container settings (min-width: 760px) { .sources { grid-template-columns: 1fr 1fr; } }
+.src { border: 1px solid var(--input); border-radius: 10px; padding: 12px 14px; display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; background: var(--card); }
+.src.on { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+.src .radio-dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--input); display: grid; place-items: center; margin-top: 1px; }
+.src.on .radio-dot { border-color: var(--primary); }
+.src.on .radio-dot::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+.src b { font-weight: 600; }
+.src .body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.drop { border: 1.5px dashed var(--input); border-radius: 8px; padding: 10px 12px; color: var(--muted-foreground); font-size: 13px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sumline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.probs { margin-top: 12px; border: 1px solid color-mix(in srgb, var(--destructive) 35%, var(--border)); border-radius: 10px; overflow: hidden; }
+.probs .ph { padding: 8px 12px; font-size: 13px; font-weight: 600; color: var(--destructive); background: color-mix(in srgb, var(--destructive) 8%, var(--card)); }
+.prob { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--border); align-items: start; }
+.prob .ln { font-size: 12.5px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; padding-top: 1px; }
+@container settings (max-width: 639px) { .prob { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+.ptree { margin-top: 12px; border: 1px solid var(--border); border-radius: 10px; max-height: 360px; overflow: auto; }
+.ptree .tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 36px; padding: 4px 12px; border-top: 1px solid var(--border); }
+.ptree .tr:first-child { border-top: 0; }
+.ptree .nm { display: grid; grid-template-columns: 16px 4.5ch minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.ptree .nm .no { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ptree .grp .t { font-weight: 600; }
+.ptree .bad { background: color-mix(in srgb, var(--destructive) 8%, var(--card)); }
+.loadbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-end; padding: 14px 20px; border-top: 1px solid var(--border); }
+.loadbar .why { margin-right: auto; font-size: 13px; color: var(--muted-foreground); min-width: 0; }
+.lockbox { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 16px 20px; border-top: 1px solid var(--border); }
+.lockbox .tile { background: var(--status-warning-background, color-mix(in srgb, var(--tone-amber) 14%, var(--card))); color: var(--tone-amber-foreground); }
+
+/* ================= Tab Khoá sổ ================= */
+.hero { padding: 18px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.hero .big { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.hero .big .num { color: var(--tone-violet-foreground); }
+.months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
+.months .m { height: 40px; border-radius: 7px; display: grid; place-items: center; font-size: 12px; font-weight: 600; border: 1px solid var(--border); color: var(--muted-foreground); position: relative; font-variant-numeric: tabular-nums; }
+.months .m.lk { background: color-mix(in srgb, var(--tone-violet) var(--tone-mix), var(--card)); color: var(--tone-violet-foreground); border-color: transparent; }
+.months .m.cur { border: 1.5px solid var(--primary); color: var(--foreground); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted-foreground); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.log { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 12px 20px; border-top: 1px solid var(--border); }
+.log .w { font-size: 12.5px; color: var(--muted-foreground); }
+.log .chg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.log .chg .from { text-decoration: line-through; color: var(--muted-foreground); }
+
+/* ================= Danh sách thả xuống của ô tài khoản ================= */
+.pop { position: absolute; z-index: 20; width: 26rem; max-width: calc(100vw - 32px); background: var(--popover); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--overlay-shadow); padding: 6px; }
+.pop .search { margin: 0 0 6px; }
+.pop .opt { display: grid; grid-template-columns: 5ch minmax(0, 1fr) 16px; gap: 10px; padding: 7px 8px; border-radius: 6px; align-items: baseline; }
+.pop .opt .no { font-weight: 600; font-variant-numeric: tabular-nums; }
+.pop .opt .p { grid-column: 2; font-size: 12px; color: var(--muted-foreground); }
+.pop .opt.hl { background: var(--accent); }
+.pop .opt.sel .ck { color: var(--primary); }
+.pop .gh { font-size: 12px; color: var(--muted-foreground); padding: 8px 8px 4px; }
+.pop .foot { border-top: 1px solid var(--border); margin-top: 6px; padding: 8px 8px 2px; font-size: 12.5px; color: var(--muted-foreground); }
+.anchor { position: relative; }
+
+/* ================= Tìm cài đặt (đầu trang, phím /) ================= */
+.s-search { position: relative; width: 300px; flex: none; }
+.s-search .input { cursor: text; }
+.s-search .ph { color: var(--muted-foreground); flex: 1; }
+.s-search .q { flex: 1; }
+.s-search .kbd { margin-left: auto; }
+.sres { position: absolute; z-index: 30; top: calc(100% + 4px); right: 0; width: 32rem; max-width: calc(100vw - 32px); background: var(--popover); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--overlay-shadow); padding: 6px; }
+.sres .gh { font-size: 12px; color: var(--muted-foreground); padding: 8px 8px 4px; display: flex; gap: 6px; align-items: center; }
+.sres .it { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; padding: 8px; border-radius: 6px; align-items: start; }
+.sres .it.hl { background: var(--accent); }
+.sres .it .tile { width: 24px; height: 24px; border-radius: 7px; }
+.sres .it .tile .i { width: 14px; height: 14px; }
+.sres .it .lb { font-weight: 500; }
+.sres .it .path { font-size: 12px; color: var(--muted-foreground); }
+.sres .it .val { font-size: 12.5px; color: var(--muted-foreground); text-align: right; max-width: 13rem; }
+.sres .it .val .no { font-weight: 600; font-variant-numeric: tabular-nums; }
+.sres mark { background: color-mix(in srgb, var(--tone-amber) 30%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.sres .foot { border-top: 1px solid var(--border); margin-top: 6px; padding: 8px 8px 2px; font-size: 12.5px; color: var(--muted-foreground); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.row.found { box-shadow: inset 0 0 0 2px var(--primary); background: color-mix(in srgb, var(--primary) 6%, var(--card)); }
+.found-cap { font-size: 12px; color: var(--primary); font-weight: 500; }
+
+/* ================= Giải thích cho người không làm kế toán ================= */
+.why-btn { align-self: flex-start; margin-top: 4px; border: 0; background: none; padding: 2px 0; font-size: 12.5px; font-weight: 500; color: var(--primary); cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
+.why-btn .i { width: 14px; height: 14px; }
+@media (pointer: coarse) { .why-btn { min-height: 44px; } }
+.explain { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 4px; padding: 12px 14px; border-radius: 10px; background: color-mix(in srgb, var(--muted) 60%, var(--card)); font-size: 13px; }
+@container settings (min-width: 640px) { .explain { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+.explain b { display: block; font-size: 12px; font-weight: 600; color: var(--muted-foreground); margin-bottom: 2px; }
+
+/* ================= Đã lưu: thông báo có Hoàn tác ================= */
+.toast { position: fixed; right: 24px; bottom: 24px; z-index: 40; width: 26rem; max-width: calc(100vw - 16px); display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 12px 12px 12px 14px; border-radius: 12px; background: var(--popover); border: 1px solid var(--border); box-shadow: var(--overlay-shadow); }
+.toast .tile { width: 28px; height: 28px; border-radius: 8px; }
+.toast b { font-weight: 600; }
+.toast .sub { font-size: 12.5px; color: var(--muted-foreground); margin-top: 2px; }
+.toast .acts { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+
+/* ================= Khoá sổ: xem trước khi đổi ngày ================= */
+.months .m.will { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tone-violet) var(--tone-mix), var(--card)) 0 6px, var(--card) 6px 10px); border: 1.5px dashed var(--tone-violet-foreground); color: var(--tone-violet-foreground); }
+.months .m.reopen { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tone-amber) var(--tone-mix), var(--card)) 0 6px, var(--card) 6px 10px); border: 1.5px dashed var(--tone-amber-foreground); color: var(--tone-amber-foreground); }
+
+/* ================= Hộp xác nhận ================= */
+.scrim { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / 0.45); display: grid; place-items: center; padding: 16px; }
+.dlg { width: min(28rem, calc(100vw - 32px)); background: var(--popover); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--overlay-shadow); padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.dlg h3 { font-size: 17px; line-height: 24px; letter-spacing: -0.01em; }
+.dlg p { margin: 0; color: var(--muted-foreground); font-size: 13.5px; }
+.dlg .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+.dlg .btn.danger { background: var(--destructive); color: #fff; }
+.dlg .btn.focus { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--ring, var(--primary)); }
+
+/* ================= Điện thoại ================= */
+.phone-top { display: none; }
+@media (max-width: 767px) {
+  .top { display: none; }
+  .phone-top { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 8px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--background); z-index: 6; }
+  .phone-top .ttl { font-weight: 600; flex: 1; text-align: center; margin-right: 44px; }
+  .s-head h1 { font-size: 20px; line-height: 28px; }
+  .s-head .tile.lg { width: 36px; height: 36px; }
+  .s-head .hide-phone { display: none; }
+  .tabs { margin: 16px -16px 0; padding: 0 12px; }
+  .g-head { padding: 14px 16px 12px; }
+  .row, .step, .lockbox, .log, .now .cell, .loadbar { padding-left: 16px; padding-right: 16px; }
+  .savebar { position: fixed; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); flex-wrap: wrap; padding: 10px 12px; }
+  .savebar .sp { display: none; }
+  .savebar .acts { display: flex; gap: 8px; width: 100%; }
+  .savebar .acts .btn { flex: 1; }
+  .savebar .what span .k { display: none; }
+  .months { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .loadbar { justify-content: stretch; }
+  .loadbar .btn { width: 100%; }
+  .s-head { flex-wrap: wrap; }
+  .s-head .tx { flex: 1 1 0; }
+  .s-head .sp { display: none; }
+  .tabs .cnt { display: none; }
+  .s-search { width: 100%; order: 5; }
+  .s-search.open { position: fixed; inset: 52px 0 0 0; z-index: 30; background: var(--popover); padding: 12px 12px 0; display: flex; flex-direction: column; gap: 8px; }
+  .s-search.open .sres { position: static; width: auto; max-width: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; overflow: auto; flex: 1; }
+  .sres .it { grid-template-columns: 24px minmax(0, 1fr); }
+  .sres .it .val { grid-column: 2; text-align: left; max-width: none; }
+  .sres .it { min-height: 44px; }
+  .toast { left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); width: auto; }
+  .dlg .acts .btn { flex: 1; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/><path d="m15 11 2 2 4-4"/></symbol>
+  <symbol id="ic-building" viewBox="0 0 24 24"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4M10 10h4M10 14h4M10 18h4"/></symbol>
+  <symbol id="ic-swap" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></symbol>
+  <symbol id="ic-trend" viewBox="0 0 24 24"><path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/></symbol>
+  <symbol id="ic-cash" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></symbol>
+  <symbol id="ic-approx" viewBox="0 0 24 24"><path d="M5 9c2-2 4-2 7 0s5 2 7 0"/><path d="M5 15c2-2 4-2 7 0s5 2 7 0"/></symbol>
+  <symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="ic-receipt" viewBox="0 0 24 24"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2V2l-3 2-3-2-3 2-3-2-3 2Z"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+  <symbol id="ic-percent" viewBox="0 0 24 24"><path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></symbol>
+  <symbol id="ic-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="ic-ledger" viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6.5a2.5 2.5 0 0 0 0 5H20"/><path d="M9 7h7M9 11h7"/></symbol>
+  <symbol id="ic-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="ic-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="ic-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+  <symbol id="ic-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="ic-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="ic-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="ic-upload" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></symbol>
+  <symbol id="ic-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+  <symbol id="ic-sheet" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h8M12 13v8"/></symbol>
+  <symbol id="ic-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="ic-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="ic-ext" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="ic-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="ic-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+  <symbol id="ic-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+</svg>
+
+<div class="app">
+  <nav class="rail" aria-label="Phân hệ">
+    <div class="logo">N</div>
+    <span class="ri"><svg class="i"><use href="#ic-search"/></svg></span>
+    <span class="ri on"><svg class="i"><use href="#ic-gear"/></svg></span>
+    <span class="ri"><svg class="i"><use href="#ic-receipt"/></svg></span>
+    <span class="ri"><svg class="i"><use href="#ic-ledger"/></svg></span>
+  </nav>
+  <aside class="side">
+    <div class="mod">Cài đặt hệ thống</div>
+    <a><svg class="i"><use href="#ic-building"/></svg>Tổng quan</a>
+    <div class="grp">Tài khoản và quyền</div>
+    <a><svg class="i"><use href="#ic-users"/></svg>Người dùng</a>
+    <a><svg class="i"><use href="#ic-shield"/></svg>Vai trò</a>
+    <div class="grp">Cấu hình nghiệp vụ</div>
+    <a class="on"><svg class="i"><use href="#ic-book"/></svg>Kế toán</a>
+    <div class="grp">Hệ thống</div>
+    <a><svg class="i"><use href="#ic-clock"/></svg>Nhật ký</a>
+    <a><svg class="i"><use href="#ic-receipt"/></svg>Đánh số chứng từ</a>
+  </aside>
+  <div class="main">
+    <div class="top"><span class="crumb">Cài đặt hệ thống</span><svg class="i muted"><use href="#ic-right"/></svg><span class="crumb"><b>Kế toán</b></span><span class="sp"></span><span class="avatar">SA</span></div>
+    <div class="phone-top"><button class="btn ghost icon" aria-label="Mở menu"><svg class="i"><use href="#ic-menu"/></svg></button><span class="ttl">Cài đặt hệ thống</span></div>
+    <div class="page">
+      <div class="settings">
+        <header class="s-head">
+          <span class="tile lg t-green"><svg class="i" style="width:20px;height:20px"><use href="#ic-book"/></svg></span>
+          <div class="tx">
+            <h1>Kế toán</h1>
+            <p>Công ty, cách hạch toán, hệ thống tài khoản và khoá sổ.</p>
+          </div>
+          <span class="sp"></span>
+          <div class="s-search" id="s-search"></div>
+          <a class="btn quiet hide-phone" href="#"><svg class="i"><use href="#ic-ext"/></svg>Hệ thống tài khoản</a>
+        </header>
+        <div class="tabs" role="tablist">
+          <button role="tab" data-tab="company">Công ty</button>
+          <button role="tab" data-tab="settings">Thiết lập</button>
+          <button role="tab" data-tab="chart">Sơ đồ tài khoản</button>
+          <button role="tab" data-tab="closing">Khoá sổ <span class="cnt">đến 31/10</span></button>
+        </div>
+
+        <!-- ===================== Tab Công ty ===================== -->
+        <section class="panel" id="p-company">
+          <div class="split">
+            <nav class="toc" aria-label="Nhóm của tab Công ty" id="toc-company"></nav>
+            <div id="g-company"></div>
+          </div>
+        </section>
+
+        <!-- ===================== Tab Thiết lập ===================== -->
+        <section class="panel" id="p-settings">
+          <div class="split">
+            <nav class="toc" aria-label="Nhóm của tab Thiết lập" id="toc-settings"></nav>
+            <div id="g-settings"></div>
+          </div>
+        </section>
+
+        <!-- ===================== Tab Sơ đồ tài khoản ===================== -->
+        <section class="panel" id="p-chart">
+          <div class="card group">
+            <div class="g-head"><span class="tile t-green"><svg class="i"><use href="#ic-ledger"/></svg></span><div><h2>Hệ thống tài khoản đang dùng</h2><p>Sửa từng tài khoản ở Hệ thống tài khoản; tab này chỉ để nạp cả hệ thống.</p></div><span class="sp"></span><a class="btn quiet sm hide-phone" href="#">Mở hệ thống tài khoản</a></div>
+            <div class="now">
+              <div class="cell"><div class="k">Tài khoản</div><div class="v">196</div></div>
+              <div class="cell"><div class="k">Trung tâm chi phí</div><div class="v">12</div></div>
+              <div class="cell"><div class="k">Dựng từ sơ đồ</div><div class="v sm">Việt Nam, Thông tư 99/2025</div></div>
+              <div class="cell"><div class="k">Bút toán đã ghi</div><div class="v sm" id="entries"></div></div>
+            </div>
+          </div>
+          <div id="chart-body"></div>
+        </section>
+
+        <!-- ===================== Tab Khoá sổ ===================== -->
+        <section class="panel" id="p-closing">
+          <div class="card group">
+            <div class="hero">
+              <div style="display:flex;gap:12px;align-items:flex-start">
+                <span class="tile t-violet"><svg class="i"><use href="#ic-lock"/></svg></span>
+                <div>
+                  <div class="big">Sổ đã khoá đến hết ngày <span class="num">31/10/2026</span></div>
+                  <div class="muted" style="margin-top:2px">Chứng từ có ngày hạch toán từ 31/10/2026 trở về trước không ghi sổ, không huỷ được. Riêng vai trò Kế toán trưởng vẫn ghi và sửa được.</div>
+                </div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span class="label">Năm tài chính 2026</span><span class="hint">01/01/2026 đến 31/12/2026</span></div>
+                <div class="months" id="months"></div>
+                <div class="legend" id="legend" style="margin-top:8px"><span><i style="background:color-mix(in srgb, var(--tone-violet) var(--tone-mix), var(--card))"></i>Đã khoá</span><span><i style="border:1.5px solid var(--primary)"></i>Tháng hiện tại</span><span><i style="border:1px solid var(--border)"></i>Còn mở</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="card group" id="closing-form"></div>
+          <div class="card group">
+            <div class="g-head"><span class="tile t-slate"><svg class="i"><use href="#ic-clock"/></svg></span><div><h2>Thay đổi gần đây</h2><p>Ba lần đổi gần nhất của ngày khoá sổ và vai trò.</p></div><span class="sp"></span><a class="btn ghost sm" href="#" style="color:var(--primary)">Xem Nhật ký</a></div>
+            <div class="log"><span class="avatar">SA</span><div><div><b>Super Admin</b> đổi ngày khoá sổ</div><div class="chg"><span class="from num">15/11/2026</span><svg class="i muted"><use href="#ic-right"/></svg><span class="num">31/10/2026</span></div><div class="w">28/11/2026 lúc 03:52</div></div></div>
+            <div class="log"><span class="avatar">SA</span><div><div><b>Super Admin</b> đổi vai trò được ghi vào kỳ đã khoá</div><div class="chg"><span class="from">Chưa đặt</span><svg class="i muted"><use href="#ic-right"/></svg><span>Kế toán trưởng</span></div><div class="w">28/11/2026 lúc 03:51</div></div></div>
+            <div class="log"><span class="avatar">SA</span><div><div><b>Super Admin</b> đặt ngày khoá sổ</div><div class="chg"><span class="from">Chưa đặt</span><svg class="i muted"><use href="#ic-right"/></svg><span class="num">15/11/2026</span></div><div class="w">28/11/2026 lúc 03:47</div></div></div>
+          </div>
+        </section>
+
+        <div class="savebar" id="savebar" hidden>
+          <div class="what"><b id="sb-title">Đã sửa 3 ô</b><span id="sb-sub">Doanh thu và chi phí, Trả trước và đối trừ</span></div>
+          <span class="sp"></span>
+          <div class="acts"><button class="btn quiet">Bỏ thay đổi</button><button class="btn primary">Lưu<span class="kbd">Ctrl S</span></button></div>
+        </div>
+        <div id="overlay"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mock-bar" aria-hidden="true">
+  <button data-mock="theme">Nền tối / sáng</button>
+  <button data-mock="dirty">Đang sửa</button>
+  <button data-mock="picker">Mở ô tài khoản</button>
+  <button data-mock="locked">Sơ đồ: đã có bút toán</button>
+  <button data-mock="search">Tìm cài đặt</button>
+  <button data-mock="found">Tới dòng tìm thấy</button>
+  <button data-mock="explain">Giải thích</button>
+  <button data-mock="saved">Đã lưu</button>
+  <button data-mock="lockmore">Khoá thêm</button>
+  <button data-mock="reopen">Mở lại kỳ</button>
+</div>
+
+<script>
+const q = new URLSearchParams(location.search);
+if (q.get('theme') === 'dark') document.documentElement.classList.add('dark');
+if (q.get('shot')) document.documentElement.classList.add('shot');
+const FLAGS = ['dirty', 'picker', 'locked', 'search', 'found', 'explain', 'saved', 'lockmore', 'reopen'];
+const state = { tab: q.get('tab') || 'company' };
+FLAGS.forEach((f) => { state[f] = q.has(f); });
+const ic = (id, cls = '') => `<svg class="i ${cls}"><use href="#ic-${id}"/></svg>`;
+const ROOT = { asset: 'r-asset', liability: 'r-liability', equity: 'r-equity', income: 'r-income', expense: 'r-expense' };
+
+/* Ô liên kết: số hiệu (màu theo loại gốc) ở cột riêng, tên xuống dòng dưới chính nó, × trong ô, mũi tên. */
+function link(v, opts = {}) {
+  if (!v) return `<div class="link empty" role="combobox" aria-expanded="false"><span class="no"></span><span class="nm">${opts.placeholder || 'Chọn tài khoản…'}</span><span></span><span class="cv">${ic('down')}</span></div>`;
+  const no = v.no ? `<span class="no ${ROOT[v.root] || ''}">${v.no}</span>` : '<span class="no" style="min-width:0"></span>';
+  const x = opts.required ? '<span></span>' : `<span class="x" role="button" aria-label="Bỏ chọn ${opts.noun || 'tài khoản'}">${ic('x')}</span>`;
+  return `<div class="link${opts.anchor ? ' anchor' : ''}${opts.error ? ' bad' : ''}" role="combobox" aria-expanded="${opts.open ? 'true' : 'false'}">${no}<span class="nm">${v.name}</span>${x}<span class="cv">${ic('down')}</span>${opts.pop || ''}</div>`;
+}
+const A = (no, name, root) => ({ no, name, root });
+
+/* Mỗi dòng có thể có "Giải thích": ba ô Dùng để làm gì / Đổi thì sao / Ví dụ, viết cho người không làm kế toán. */
+function row(r) {
+  const dirty = r.dirtyFlag !== undefined ? r.dirtyFlag : state.dirty;
+  const found = r.found && state.found;
+  const cls = ['row', r.sw ? 'sw-row' : '', r.changed && dirty ? 'changed' : '', found ? 'found' : ''].join(' ');
+  const was = r.changed && dirty && r.was ? `<div class="was">Trước khi sửa: <s>${r.was}</s></div>` : '';
+  const open = r.ex && r.ex.use && state.explain;
+  const btn = r.ex ? `<button class="why-btn" aria-expanded="${open ? 'true' : 'false'}">${open ? 'Ẩn giải thích' : 'Giải thích'}${ic(open ? 'up' : 'down')}</button>` : '';
+  const ex = open ? `<div class="explain"><div><b>Dùng để làm gì</b>${r.ex.use}</div><div><b>Đổi thì sao</b>${r.ex.change}</div><div><b>Ví dụ</b>${r.ex.example}</div></div>` : '';
+  const cap = found ? '<span class="found-cap">Kết quả tìm “làm tròn”</span>' : '';
+  return `<div class="${cls}"><div class="l">${cap}<span class="t">${r.label}</span>${r.hint ? `<span class="h">${r.hint}</span>` : ''}${btn}</div><div class="c">${r.control}${r.note || ''}${was}</div>${ex}</div>`;
+}
+const EX = true;
+function sw(on, label) { return `<span class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${label || ''}"><span class="t"></span><span class="v">${on ? 'Có' : 'Không'}</span></span>`; }
+function input(v, cls = '') { return `<div class="input ${cls}">${v}</div>`; }
+function select(v) { return `<div class="input"><span>${v}</span><span class="chev">${ic('down')}</span></div>`; }
+function group(g) {
+  g.rows.forEach((r) => { if (r.ex === undefined) r.ex = EX; });
+  return `<section class="card group" id="${g.id}"><div class="g-head"><span class="tile t-${g.tone}">${ic(g.icon)}</span><div><h2>${g.title}</h2><p>${g.desc}</p></div></div>${g.rows.map(row).join('')}${g.after || ''}${g.foot ? `<div class="g-foot">${g.foot}</div>` : ''}</section>`;
+}
+function toc(groups, id, foot, on = 0) {
+  document.getElementById(id).innerHTML = groups.map((g, i) => `<a href="#${g.id}" class="${i === on ? 'on' : ''}"><span class="tile t-${g.tone}">${ic(g.icon)}</span><span>${g.short || g.title}</span><span class="n ${g.nClass || ''}">${g.n || ''}</span></a>`).join('') + (foot ? `<div class="foot">${foot}</div>` : '');
+}
+
+/* ---------------- Tab Công ty: 26 ô (24 ô giai đoạn 1 của Company, trừ 4 ô ở tab khác, cộng tên và mã số thuế) ---------------- */
+function companyGroups() {
+  const pickerPop = state.picker ? `<div class="pop" style="top:calc(100% + 4px);right:0">
+    <div class="input search">${ic('search', 'muted')}<span class="ph">Gõ số hiệu hoặc tên</span></div>
+    <div class="gh">Doanh thu, chỉ tài khoản chi tiết</div>
+    <div class="opt sel"><span class="no r-income">511</span><span>Doanh thu bán hàng và cung cấp dịch vụ</span><span class="ck">${ic('check')}</span></div>
+    <div class="opt hl"><span class="no r-income">5111</span><span>Doanh thu bán hàng hoá</span><span></span><span class="p">thuộc 511 Doanh thu bán hàng và cung cấp dịch vụ</span></div>
+    <div class="opt"><span class="no r-income">5113</span><span>Doanh thu cung cấp dịch vụ</span><span></span><span class="p">thuộc 511 Doanh thu bán hàng và cung cấp dịch vụ</span></div>
+    <div class="opt"><span class="no r-income">515</span><span>Doanh thu hoạt động tài chính</span><span></span></div>
+    <div class="opt"><span class="no r-income">711</span><span>Thu nhập khác</span><span></span></div>
+    <div class="foot">5 tài khoản khớp. Tài khoản nhóm không chọn được.</div>
+  </div>` : '';
+  const sep = state.dirty;
+  return [
+    { id: 'c-general', title: 'Thông tin chung', short: 'Thông tin chung', tone: 'blue', icon: 'building', n: '4/4', desc: 'Tên và mã số thuế in trên chứng từ; tiền tệ và trung tâm chi phí mặc định.', rows: [
+      { ex: false, label: 'Tên công ty', control: input('Công ty TNHH Thương mại Sao Việt') },
+      { ex: false, label: 'Mã số thuế', control: input('<span class="num">0312345673</span>') },
+      { ex: false, label: 'Tiền tệ hạch toán', hint: 'Giai đoạn 1 chỉ dùng một tiền tệ.', control: `<div class="input ro"><span class="chip t-slate num">VND</span><span>Đồng Việt Nam</span><span class="chev">${ic('lock')}</span></div>` },
+      { label: 'Trung tâm chi phí mặc định', hint: 'Dùng khi chứng từ không chọn trung tâm chi phí.', control: link({ name: 'Chính' }, { noun: 'trung tâm chi phí' }) },
+    ]},
+    { id: 'c-credit', title: 'Công nợ', tone: 'orange', icon: 'swap', n: sep ? 'lỗi 1' : '4/4', nClass: sep ? 'err' : '', desc: 'Tài khoản và hạn mức dùng khi khách hàng, nhà cung cấp không có cài đặt riêng.', rows: [
+      { label: 'Tài khoản phải thu khách hàng', hint: 'Tài khoản chi tiết loại Phải thu, gốc Tài sản.', control: link(A('131', 'Phải thu của khách hàng', 'asset')), ex: {
+        use: 'Ghi số tiền khách còn nợ sau mỗi hoá đơn bán. Báo cáo công nợ phải thu đọc từ tài khoản này.',
+        change: 'Chỉ hoá đơn lập sau khi lưu dùng tài khoản mới. Hoá đơn đã ghi sổ và số dư cũ vẫn ở tài khoản cũ. Khách hoặc nhóm khách có tài khoản riêng thì không bị ảnh hưởng.',
+        example: 'Bán hàng 11.000.000 cho Công ty An Phát, chưa thu tiền: Nợ 131, Có 511 và 3331.' } },
+      { label: 'Tài khoản phải trả người bán', hint: 'Tài khoản chi tiết loại Phải trả, gốc Nợ phải trả.', control: link(A('331', 'Phải trả cho người bán', 'liability')), ex: EX },
+      { label: 'Hạn mức công nợ mặc định', hint: 'Dùng khi khách chưa có hạn mức riêng. Để trống là không giới hạn.', control: `<div class="input money"><span class="num">500.000.000</span><span class="u">VND</span></div>` },
+      { label: 'Mẫu điều khoản thanh toán', hint: 'Lịch trả tiền mặc định của hoá đơn.', control: link({ name: 'Trả 50% khi đặt, 50% sau 30 ngày' }, { noun: 'mẫu điều khoản', error: sep }), note: sep ? '<div class="note err">Mẫu này vừa bị tắt ở danh mục Mẫu điều khoản thanh toán, nên chưa lưu được. Chọn mẫu khác hoặc bỏ chọn.</div>' : '' },
+    ]},
+    { id: 'c-income', title: 'Doanh thu và chi phí', tone: 'green', icon: 'trend', n: sep ? 'đã sửa 1' : '5/5', nClass: sep ? 'mod' : '', desc: 'Tài khoản mặc định khi mặt hàng, nhóm hàng không đặt tài khoản riêng.', rows: [
+      { label: 'Tài khoản doanh thu', hint: 'Gốc Doanh thu.', changed: true, was: '511 Doanh thu bán hàng và cung cấp dịch vụ', control: `<div class="anchor">${state.dirty ? link(A('5111', 'Doanh thu bán hàng hoá', 'income')) : link(A('511', 'Doanh thu bán hàng và cung cấp dịch vụ', 'income'), { open: state.picker })}${pickerPop}</div>` },
+      { label: 'Tài khoản giá vốn hàng bán', hint: 'Gốc Chi phí.', control: link(A('6321', 'Giá vốn hàng bán (chi tiết)', 'expense')) },
+      { label: 'Tài khoản chiết khấu thanh toán', hint: 'Khoản giảm khi khách trả sớm.', control: link(A('635', 'Chi phí tài chính', 'expense')) },
+      { label: 'Tài khoản xoá nợ', hint: 'Gốc Chi phí. Ghi phần nợ không đòi được.', control: link(A('811', 'Chi phí khác', 'expense')) },
+      { label: 'Tài khoản phí ngân hàng', hint: 'Gốc Chi phí.', control: link(A('6427', 'Chi phí dịch vụ mua ngoài', 'expense')) },
+    ]},
+    { id: 'c-money', title: 'Tiền', tone: 'cyan', icon: 'cash', n: '2/2', desc: 'Tài khoản điền sẵn ở chứng từ thanh toán và phiếu thu, chi.', rows: [
+      { label: 'Tài khoản tiền mặt', hint: 'Loại Tiền mặt.', control: link(A('111', 'Tiền mặt', 'asset')) },
+      { label: 'Tài khoản tiền gửi ngân hàng', hint: 'Loại Ngân hàng.', control: link(A('1121', 'Tiền gửi ngân hàng Vietcombank', 'asset')) },
+    ]},
+    { id: 'c-round', title: 'Làm tròn', tone: 'slate', icon: 'approx', n: 'thiếu 1', nClass: 'warn', desc: 'Nơi ghi phần lẻ khi tổng Nợ và tổng Có lệch vài đồng vì làm tròn.', rows: [
+      { label: 'Tài khoản làm tròn', hint: 'Gốc Doanh thu hoặc Chi phí.', control: link(A('811', 'Chi phí khác', 'expense')) },
+      { label: 'Trung tâm chi phí cho dòng làm tròn', control: link({ name: 'Chính' }, { noun: 'trung tâm chi phí' }) },
+      { label: 'Tài khoản làm tròn cho bút toán đầu kỳ', hint: 'Loại Làm tròn đầu kỳ, gốc Nợ phải trả.', control: link(null), note: `<div class="note warn">${ic('alert')}<span>Hệ thống chưa có tài khoản loại Làm tròn đầu kỳ, nên ô này chưa chọn được. <a href="#" style="color:var(--primary)">Mở Hệ thống tài khoản</a> và đặt loại ấy cho một tài khoản Nợ phải trả.</span></div>` },
+    ]},
+    { id: 'c-advance', title: 'Trả trước và đối trừ', short: 'Trả trước, đối trừ', tone: 'violet', icon: 'clock', n: sep ? 'đã sửa 2' : '', nClass: sep ? 'mod' : '', desc: 'Cách ghi tiền khách trả trước, tiền trả trước cho người bán và ngày ghép tiền vào hoá đơn.', rows: [
+      { label: 'Ghi tiền trả trước vào tài khoản riêng', hint: 'Bật thì tiền trả trước không trừ thẳng vào phải thu, phải trả mà nằm ở tài khoản riêng tới khi đối trừ.', sw: true, changed: true, control: sw(sep, 'Ghi tiền trả trước vào tài khoản riêng') },
+    ], after: (sep ? `<div class="reveal"><div class="cap">Hiện vì đang bật ô trên</div>${[
+      { label: 'Tài khoản người mua trả tiền trước', hint: 'Loại Phải thu, gốc Nợ phải trả.', changed: true, was: 'Chưa đặt', control: link(A('3388', 'Phải trả, phải nộp khác: khách trả trước', 'liability')) },
+      { label: 'Tài khoản trả trước cho người bán', hint: 'Loại Phải trả, gốc Tài sản.', control: link(null) },
+      { label: 'Đối trừ theo ngày trả trước', hint: 'Bút toán đối trừ lấy ngày của khoản trả trước thay cho ngày đối trừ.', sw: true, control: sw(false, 'Đối trừ theo ngày trả trước') },
+    ].map(row).join('')}</div>` : '') + row({ label: 'Ngày hiệu lực của đối trừ', hint: 'Ngày ghi bút toán khi ghép tiền vào hoá đơn.', control: select('Ngày cũ nhất của hoá đơn hoặc khoản trả trước') }) },
+  ];
+}
+
+/* ---------------- Tab Thiết lập: 19 ô của Accounts Settings giai đoạn 1 ---------------- */
+function settingsGroups() {
+  return [
+    { id: 's-invoice', title: 'Hoá đơn và thanh toán', short: 'Hoá đơn, thanh toán', tone: 'blue', icon: 'receipt', n: '5', desc: 'Kiểm tra khi lập, huỷ hoá đơn và khi ghi sổ.', rows: [
+      { sw: true, label: 'Kiểm trùng số hoá đơn của nhà cung cấp', hint: 'Từ chối hoá đơn mua trùng số của cùng một nhà cung cấp.', control: sw(false) },
+      { sw: true, label: 'Gỡ liên kết thanh toán khi huỷ hoá đơn', hint: 'Huỷ hoá đơn thì các khoản thanh toán gắn với nó được gỡ ra.', control: sw(true) },
+      { sw: true, label: 'Hỏi trước khi đặt lại ngày hạch toán', hint: 'Hỏi lại trước khi chứng từ tự đổi ngày hạch toán về hôm nay.', control: sw(true) },
+      { sw: true, label: 'Chiết khấu và biên lợi nhuận trên dòng hàng', hint: 'Cho nhập chiết khấu và biên lợi nhuận trên từng dòng.', control: sw(false) },
+      { sw: true, label: 'Kiểm bút toán ngay khi lưu nháp', hint: 'Lưu nháp là dựng thử bút toán và báo lỗi ngay, chưa ghi sổ.', control: sw(false) },
+    ]},
+    { id: 's-tax', title: 'Thuế', tone: 'rose', icon: 'percent', n: '4', desc: 'Thuế được thêm vào chứng từ thế nào và làm tròn ra sao.', rows: [
+      { label: 'Tự thêm thuế vào chứng từ', hint: 'Chọn một nguồn. Hai nguồn không bật cùng lúc được.', control: `<div class="radio" role="radiogroup">
+          <label class="on"><span class="dot"></span><span>Theo mẫu thuế của mặt hàng<small>Mỗi mặt hàng mang thuế suất riêng.</small></span></label>
+          <label><span class="dot"></span><span>Theo mẫu thuế bán, mua<small>Một mẫu thuế cho cả chứng từ.</small></span></label>
+          <label><span class="dot"></span><span>Không tự thêm<small>Người lập tự nhập dòng thuế.</small></span></label></div>` },
+      { sw: true, found: true, label: 'Làm tròn thuế theo từng dòng', hint: 'Làm tròn thuế của từng dòng rồi mới cộng lại.', control: sw(false) },
+      { sw: true, label: 'Tách lỗ chiết khấu trả sớm thành thu nhập và thuế', hint: 'Khoản giảm khi khách trả sớm được chia phần thuế ra riêng.', control: sw(false) },
+    ]},
+    { id: 's-credit', title: 'Hạn mức và nợ quá hạn', short: 'Hạn mức, quá hạn', tone: 'amber', icon: 'shield', n: '3', desc: 'Ai được vượt hạn mức công nợ và có chặn khách nợ quá hạn không.', rows: [
+      { label: 'Vai trò được vượt hạn mức công nợ', hint: 'Người có vai trò này lập được hoá đơn vượt hạn mức.', control: link({ name: 'Kế toán trưởng' }, { noun: 'vai trò' }) },
+      { sw: true, label: 'Chặn hoá đơn bán khi khách nợ quá hạn', hint: 'Khách còn nợ quá hạn vượt ngưỡng thì không lập được hoá đơn bán.', control: sw(true) },
+    ], after: `<div class="reveal"><div class="cap">Hiện vì đang bật ô trên</div>${row({ label: 'Vai trò được bỏ qua chặn nợ quá hạn', hint: 'Người có vai trò này vẫn lập được hoá đơn.', control: link({ name: 'Giám đốc' }, { noun: 'vai trò' }) })}</div>` },
+    { id: 's-ledger', title: 'Sổ và báo cáo', tone: 'violet', icon: 'ledger', n: '7', desc: 'Cách ghi sổ cái và cách báo cáo đọc sổ.', rows: [
+      { sw: true, label: 'Hiện số dư trong cây tài khoản', hint: 'Cây tài khoản có thêm cột số dư.', control: sw(true) },
+      { sw: true, label: 'Gộp các dòng cùng tài khoản khi ghi sổ', hint: 'Chỉ áp cho phiếu kế toán và chứng từ thanh toán.', control: sw(false) },
+      { sw: true, label: 'Sổ bất biến', hint: 'Huỷ chứng từ thì giữ bút toán cũ và thêm bút toán đảo theo ngày huỷ.', control: sw(false) },
+      { sw: true, label: 'Bỏ cờ "đầu kỳ" cũ khi lập báo cáo', hint: 'Báo cáo bỏ qua cờ "đầu kỳ" của các bút toán cũ.', control: sw(false) },
+      { label: 'Khoảng tuổi nợ mặc định', hint: 'Các mốc ngày tăng dần, dùng ở báo cáo tuổi nợ.', control: `<div class="ageing">${[30, 60, 90, 120].map((d) => `<div class="input">${d}</div>`).join('')}<button class="btn ghost sm">+ Mốc</button></div><div class="bands"><span class="chip t-green">0 đến 30</span><span class="chip t-lime" style="background:color-mix(in srgb,var(--tone-lime) var(--tone-mix),var(--card));color:var(--tone-lime-foreground)">31 đến 60</span><span class="chip t-amber">61 đến 90</span><span class="chip t-orange">91 đến 120</span><span class="chip t-rose">trên 120 ngày</span></div>` },
+      { label: 'Độ dài ghi chú trong sổ cái', hint: '0 là không giới hạn.', control: `<div class="input money" style="max-width:12rem"><span class="num">200</span><span class="u">ký tự</span></div>` },
+      { label: 'Độ dài ghi chú trong sổ công nợ', hint: '0 là không giới hạn.', control: `<div class="input money" style="max-width:12rem"><span class="num">0</span><span class="u">ký tự</span></div>` },
+    ]},
+  ];
+}
+
+/* ---------------- Tab Sơ đồ tài khoản ---------------- */
+function chart() {
+  document.getElementById('entries').innerHTML = state.locked ? '<span class="chip t-amber">Đã có</span>' : '<span class="chip t-green">Chưa có</span>';
+  if (state.locked) {
+    return `<div class="card group"><div class="g-head"><span class="tile t-amber">${ic('lock')}</span><div><h2>Nạp lại hệ thống tài khoản</h2><p>Không nạp lại được vì sổ đã có bút toán. Nạp lại sẽ xoá các tài khoản mà bút toán đang dùng.</p></div></div>
+      <div class="lockbox"><span></span><div style="display:flex;flex-direction:column;gap:10px"><div>Muốn đổi tài khoản thì sửa từng tài khoản: đổi tên, thêm tài khoản con, chuyển nhánh hoặc ngừng dùng ở Hệ thống tài khoản.</div><div><a class="btn outline" href="#">${ic('ext')}Mở hệ thống tài khoản</a></div></div></div></div>`;
+  }
+  const tree = [
+    ['g', 0, '1', 'Tài sản', 'asset', '45 tài khoản'], ['g', 1, '111', 'Tiền mặt', 'asset', 'Tiền mặt'], ['g', 1, '112', 'Tiền gửi không kỳ hạn', 'asset', ''],
+    ['l', 2, '1121', 'Tiền gửi ngân hàng Vietcombank', 'asset', 'Ngân hàng'], ['l', 2, '1122', 'Tiền gửi ngân hàng BIDV', 'asset', 'Ngân hàng'],
+    ['g', 0, '3', 'Nợ phải trả', 'liability', '38 tài khoản'], ['l', 1, '331', 'Phải trả cho người bán', 'liability', 'Phải trả'],
+    ['b', 2, '3388', 'Phải trả, phải nộp khác', 'liability', 'Dòng 52'],
+    ['g', 0, '5', 'Doanh thu', 'income', '9 tài khoản'], ['l', 1, '5111', 'Doanh thu bán hàng hoá', 'income', ''],
+  ];
+  return `<div class="card group"><div class="g-head"><span class="tile t-green">${ic('upload')}</span><div><h2>Nạp lại hệ thống tài khoản</h2><p>Xoá 196 tài khoản hiện có rồi dựng lại từ mẫu hoặc tệp. Chỉ làm được khi sổ chưa có bút toán.</p></div></div>
+    <div class="steps">
+      <div class="step done"><span class="no">1</span><div><h3>Chọn nguồn</h3><div class="sources">
+        <div class="src"><span class="radio-dot"></span><div class="body"><b>Mẫu có sẵn</b>${select('Việt Nam, Thông tư 99/2025 (196 tài khoản)')}</div></div>
+        <div class="src on"><span class="radio-dot"></span><div class="body"><b>Từ tệp CSV hoặc Excel</b><div class="drop">${ic('sheet')}<span style="color:var(--foreground)">he-thong-tk-2026.xlsx</span><span>190 dòng</span><button class="btn ghost sm" style="margin-left:auto">Chọn tệp khác</button></div><a href="#" class="hint" style="color:var(--primary)">Tải tệp mẫu (8 cột)</a></div></div>
+      </div></div></div>
+      <div class="step done"><span class="no">2</span><div><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><h3>Xem trước</h3><button class="btn quiet sm">Xem trước lại</button></div>
+        <div class="sumline" style="margin-top:8px"><span class="chip">190 tài khoản</span><span class="chip">5 gốc</span><span class="chip t-rose">2 lỗi</span><span class="chip t-green">Điền 14 tài khoản mặc định</span></div>
+        <div class="probs"><div class="ph">2 lỗi cần sửa trong tệp</div>
+          <div class="prob"><span class="ln">Dòng 52</span><div>“3388 Phải trả, phải nộp khác”: cột tài khoản cha ghi “338 Phải trả khác”, nhưng tệp không có tài khoản nào có số hiệu và tên đó.</div><a href="#" class="btn ghost sm" style="color:var(--primary)">Xem trong cây</a></div>
+          <div class="prob"><span class="ln">Dòng 117</span><div>“711 Thu nhập khác”: tài khoản gốc thiếu loại gốc.</div><a href="#" class="btn ghost sm" style="color:var(--primary)">Xem trong cây</a></div>
+        </div>
+        <div class="ptree" aria-label="Cây tài khoản sẽ tạo">${tree.map(([k, lv, no, nm, root, extra]) => `<div class="tr ${k === 'g' ? 'grp' : ''} ${k === 'b' ? 'bad' : ''}"><div class="nm" style="padding-left:${lv * 20}px"><span class="muted">${k === 'g' ? ic('down') : ''}</span><span class="no ${ROOT[root]}">${no}</span><span class="t">${nm}</span></div><span class="${k === 'b' ? '' : 'hint'}" style="${k === 'b' ? 'color:var(--destructive);font-size:12.5px' : ''}">${extra}</span></div>`).join('')}</div>
+      </div></div>
+      <div class="step"><span class="no">3</span><div><h3>Nạp</h3><div class="sub">Sẽ xoá 196 tài khoản, tạo 190 tài khoản, 2 trung tâm chi phí gốc và "Chính", rồi điền 14 tài khoản mặc định ở tab Công ty.</div></div></div>
+    </div>
+    <div class="loadbar"><span class="why">${ic('alert', '')} Sửa 2 lỗi trong tệp rồi chọn lại tệp để nạp.</span><button class="btn primary" disabled style="background:var(--muted);color:var(--muted-foreground);border-color:var(--border)">Nạp hệ thống tài khoản</button></div></div>`;
+}
+
+/* ---------------- Tab Khoá sổ ---------------- */
+function closing() {
+  const more = state.lockmore, back = state.reopen;
+  document.getElementById('months').innerHTML = Array.from({ length: 12 }, (_, i) => {
+    let c = i < 10 ? 'lk' : '';
+    if (more && i === 10) c = 'will';
+    if (back && i === 9) c = 'reopen';
+    return `<div class="m ${c} ${i === 10 ? 'cur' : ''}">T${i + 1}</div>`;
+  }).join('');
+  const sw = (bg) => `<i style="${bg}"></i>`;
+  document.getElementById('legend').innerHTML = `<span>${sw('background:color-mix(in srgb, var(--tone-violet) var(--tone-mix), var(--card))')}Đã khoá</span><span>${sw('border:1.5px solid var(--primary)')}Tháng hiện tại</span><span>${sw('border:1px solid var(--border)')}Còn mở</span>` +
+    (more ? `<span style="color:var(--tone-violet-foreground)">${sw('border:1.5px dashed var(--tone-violet-foreground)')}Sẽ khoá khi lưu</span>` : '') +
+    (back ? `<span style="color:var(--tone-amber-foreground)">${sw('border:1.5px dashed var(--tone-amber-foreground)')}Sẽ mở lại khi lưu</span>` : '');
+  const date = more ? '30/11/2026' : back ? '30/09/2026' : '31/10/2026';
+  document.getElementById('closing-form').innerHTML = `<div class="g-head"><span class="tile t-violet">${ic('cal')}</span><div><h2>Đổi ngày khoá sổ</h2><p>Lùi ngày về trước là mở lại kỳ đã khoá, sẽ được hỏi lại trước khi lưu.</p></div></div>` +
+    row({ label: 'Khoá sổ đến hết ngày', hint: 'Để trống là không khoá.', changed: true, dirtyFlag: more || back, was: '31/10/2026', control: `<div class="input">${ic('cal', 'muted')}<span class="num">${date}</span><span class="chev"><span class="x" style="display:grid">${ic('x')}</span></span></div><div class="quick">${more || back ? '<button class="btn quiet sm">Hết tháng trước</button>' : '<button class="btn quiet sm" disabled style="opacity:.55;cursor:default">Hết tháng trước<span class="muted" style="font-weight:400">đang chọn</span></button>'}<button class="btn quiet sm">Hết quý trước</button><button class="btn quiet sm">Hết năm 2025</button></div>` }) +
+    row({ label: 'Vai trò được ghi vào kỳ đã khoá', hint: 'Người có vai trò này vẫn ghi, sửa, huỷ được chứng từ trong kỳ đã khoá.', control: link({ name: 'Kế toán trưởng' }, { noun: 'vai trò' }) });
+}
+
+function render() {
+  document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === state.tab));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === 'p-' + state.tab));
+  const cg = companyGroups();
+  document.getElementById('g-company').innerHTML = cg.map(group).join('');
+  toc(cg, 'toc-company', '26 ô. Ngày khoá sổ ở tab Khoá sổ, mẫu sơ đồ ở tab Sơ đồ tài khoản.');
+  const sg = settingsGroups();
+  document.getElementById('g-settings').innerHTML = sg.map(group).join('');
+  toc(sg, 'toc-settings', '19 ô. Áp cho mọi chứng từ kế toán.', state.found ? 1 : 0);
+  document.getElementById('chart-body').innerHTML = chart();
+  closing();
+  renderSearch();
+  const sb = document.getElementById('savebar');
+  const closingDirty = state.tab === 'closing' && (state.lockmore || state.reopen);
+  sb.hidden = !((state.dirty && state.tab === 'company') || closingDirty);
+  if (closingDirty) {
+    document.getElementById('sb-title').textContent = state.lockmore ? 'Khoá thêm tháng 11/2026' : 'Mở lại tháng 10/2026';
+    document.getElementById('sb-sub').innerHTML = state.lockmore
+      ? 'Từ khi lưu, chứng từ ngày 01/11 đến 30/11/2026 không ghi, sửa, huỷ được, trừ vai trò Kế toán trưởng.'
+      : 'Chứng từ ngày 01/10 đến 31/10/2026 sẽ ghi, sửa, huỷ được trở lại. Sẽ hỏi lại trước khi lưu.';
+  } else {
+    document.getElementById('sb-title').textContent = 'Đã sửa 3 ô';
+    document.getElementById('sb-sub').innerHTML = 'Doanh thu và chi phí, Trả trước và đối trừ. <u>1 ô cần sửa trước khi lưu</u>';
+  }
+  const ov = document.getElementById('overlay');
+  ov.innerHTML = '';
+  if (state.saved) ov.innerHTML = `<div class="toast" role="status"><span class="tile t-green">${ic('check')}</span><div><b>Đã lưu 2 ô của tab Công ty</b><div class="sub">Hoá đơn lập từ giờ dùng 5111 Doanh thu bán hàng hoá. Chứng từ đã ghi sổ giữ nguyên.</div><div class="acts"><button class="btn quiet sm">Hoàn tác</button><button class="btn ghost sm" style="color:var(--primary)">Xem Nhật ký</button></div></div></div>`;
+  if (state.reopen && state.tab === 'closing') ov.innerHTML = `<div class="scrim"><div class="dlg" role="alertdialog" aria-labelledby="dlg-t"><h3 id="dlg-t">Mở lại tháng 10/2026?</h3><p>Ngày khoá sổ lùi từ 31/10/2026 về 30/09/2026. Người có quyền sửa chứng từ sẽ ghi, sửa, huỷ được chứng từ ngày 01/10 đến 31/10/2026.</p><p>Muốn khoá lại thì đặt lại ngày 31/10/2026. Lần đổi này được ghi vào Nhật ký.</p><div class="acts"><button class="btn quiet focus">Giữ khoá</button><button class="btn danger">Mở lại tháng 10</button></div></div></div>`;
+}
+
+/* Ô tìm cài đặt: tìm theo nhãn, giải thích, số hiệu và tên tài khoản đang đặt, ở cả bốn tab. */
+function renderSearch() {
+  const box = document.getElementById('s-search');
+  box.classList.toggle('open', state.search);
+  const field = state.search
+    ? `<div class="input" role="combobox" aria-expanded="true" style="border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)">${ic('search', 'muted')}<span class="q">làm tròn</span><span class="x" style="display:grid;color:var(--muted-foreground)">${ic('x')}</span></div>`
+    : `<div class="input" role="combobox" aria-expanded="false">${ic('search', 'muted')}<span class="ph">Tìm cài đặt</span><span class="kbd">/</span></div>`;
+  const m = (t) => t.replace('làm tròn', '<mark>làm tròn</mark>').replace('Làm tròn', '<mark>Làm tròn</mark>');
+  const item = (tone, icon, label, path, val, hl) => `<div class="it ${hl ? 'hl' : ''}"><span class="tile t-${tone}">${ic(icon)}</span><div><div class="lb">${m(label)}</div><div class="path">${path}</div></div><div class="val">${val}</div></div>`;
+  const res = state.search ? `<div class="sres" role="listbox">
+    <div class="gh">Tab Công ty</div>
+    ${item('slate', 'approx', 'Tài khoản làm tròn', 'Công ty, nhóm Làm tròn', '<span class="no r-expense">811</span> Chi phí khác', true)}
+    ${item('slate', 'approx', 'Trung tâm chi phí cho dòng làm tròn', 'Công ty, nhóm Làm tròn', 'Chính')}
+    ${item('slate', 'approx', 'Tài khoản làm tròn cho bút toán đầu kỳ', 'Công ty, nhóm Làm tròn', '<span style="color:var(--tone-amber-foreground)">Chưa đặt</span>')}
+    <div class="gh">Tab Thiết lập</div>
+    ${item('rose', 'percent', 'Làm tròn thuế theo từng dòng', 'Thiết lập, nhóm Thuế', 'Không')}
+    <div class="foot"><span>4 cài đặt khớp</span><span>Enter mở dòng đang chọn</span><span>↑ ↓ để chọn</span><span>Esc để đóng</span></div>
+  </div>` : '';
+  box.innerHTML = field + res;
+}
+document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => { state.tab = b.dataset.tab; render(); }));
+document.querySelector('.mock-bar').addEventListener('click', (e) => {
+  const k = e.target.dataset.mock; if (!k) return;
+  if (k === 'theme') document.documentElement.classList.toggle('dark'); else { state[k] = !state[k]; render(); }
+});
+render();
+if (state.found) document.querySelector('.row.found')?.scrollIntoView({ block: 'center' });
+</script>
+</body>
+</html>

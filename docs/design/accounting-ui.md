@@ -16,6 +16,696 @@ Giao diện dựa trên thành phần đã có, không vẽ lại: `DataTable`, 
 `FoldingFilterBar`, `StatStrip`. Luật dùng chúng nằm ở [.agents/rules/components.md](../../.agents/rules/components.md)
 và [record-page.md](record-page.md); tài liệu này không chép lại.
 
+## Làm lại (2026-11-28): trang Cài đặt hệ thống › Kế toán
+
+Chủ dự án xem trang Cài đặt kế toán và nói "mấy cái ui/ux chỗ kế toán này khá tệ, tôi cần làm lại không chắp vá"; sau
+đó giới hạn việc làm lại vào đúng trang này: **Cài đặt hệ thống › Kế toán, bốn tab Công ty, Thiết lập, Sơ đồ tài khoản,
+Khoá sổ**, cùng các component dùng chung mà trang dựa vào (ô chọn liên kết và ô tài khoản, thanh lưu, hàng tab, khung
+trang cài đặt). Chủ dự án cũng dặn: không chờ duyệt thiết kế; bố cục, cách tương tác, mật độ và màu chọn theo mẫu đẹp
+nhất trong các tham khảo đã mở, **không lấy giao diện ERPNext làm chuẩn**; ERPNext chỉ còn là nguồn trường dữ liệu và
+luật nghiệp vụ (đủ trường, đúng bắt buộc, đúng điều kiện hiện).
+
+Mục này **thay mục 3 "Cài đặt kế toán"** của U0 (bố cục, bốn tab, trạng thái) và **thay phần "Tài khoản trong ô chọn"**
+của "Quy ước chung" cho mọi ô chọn liên kết. Phần "Cần từ phía server" của mục 3 vẫn giữ. Các mục khác của U0 (cây tài
+khoản, trình sửa dòng, khung chứng từ, hoá đơn, thanh toán, báo cáo, trang chủ phân hệ) **không thuộc lần làm lại này**;
+đã có việc riêng. Ghi chú về chúng ở cuối mục, chỉ để phiên sau dùng.
+
+Mockup: [settings.html](mockups/accounting-redo/settings.html) (một tệp tự đủ, bốn tab, nút chuyển nền sáng/tối và các
+trạng thái ở góc phải dưới; tham số `?tab=company|settings|chart|closing`, `&theme=dark`, và các trạng thái `&dirty`
+(đang sửa), `&picker` (ô tài khoản đang mở), `&search` (đang tìm cài đặt), `&found` (tới dòng vừa tìm, dùng với
+`tab=settings`), `&explain` (một dòng đang mở Giải thích), `&saved` (vừa lưu, có Hoàn tác), `&locked` (sơ đồ đã có bút
+toán), `&lockmore` và `&reopen` (tab Khoá sổ khi khoá thêm và khi mở lại kỳ). Ảnh chụp mockup nằm ở
+`storage/ui-workflow/accounting-redo/mock/`, ảnh hiện trạng ở `audit/`, ảnh tham khảo ở `refs/` cùng thư mục (không được
+track, không vào commit).
+
+### Hiện trạng đã chụp
+
+Đã chụp bốn tab ở 1440, 1024, 768 và 390 (cảm ứng dưới 1440), nền sáng và nền tối, cùng các trạng thái: ô tài khoản đang
+mở, đang có thay đổi (thanh lưu hiện), sơ đồ đã có bút toán, và hai trang cài đặt khác để so (Tổng quan, Thông báo).
+Ảnh ở `storage/ui-workflow/accounting-redo/audit/`; ảnh các màn Kế toán khác chụp trước khi thu hẹp phạm vi nằm ở
+`audit/other/`, chỉ để tham khảo.
+
+### Nguyên nhân gốc
+
+Gom theo nguyên nhân, không theo màn. Mỗi nguyên nhân ghi nó nằm ở tầng chung hay riêng trang này.
+
+1. **Không có khung bố cục cho một trang cài đặt dạng form.** `FormFrame` (riêng trang) bó nội dung trong `max-w-3xl`
+   (48rem) dồn trái, `Section` chia đôi 48rem thành hai cột khoảng 23rem bằng `lg:grid-cols-2`. Kết quả: ở 1440 nửa phải
+   trống, ở 1850 trống hơn 1.000px; ô tài khoản chỉ còn 340px nên "511 Doanh thu bán hàng và cung cấp dịch vụ" phải xuống
+   dòng; ở 768 hai cột thành một cột nhưng ô có × và ô không có × rộng khác nhau. Mỗi tab tự đặt tiêu đề trang bằng tên
+   tab (`title={t('accounting.company.title')}`) nên đầu trang ghi "Công ty" ngay trên tab "Công ty". `SettingsModulePage`
+   (chung) không có chế độ nào cho trang form, nên mỗi module tự chế độ rộng của mình.
+2. **Ô liên kết được vẽ như một nút có chữ, không như một giá trị.** `CatalogPicker` (chung) đặt nút × **ngoài** ô, nên
+   cột ô không thẳng và nút trông như nút xoá cả dòng. Số hiệu và tên nằm trong `flex items-center`: tên dài xuống dòng
+   thì số hiệu trôi xuống giữa hai dòng, không còn thẳng với dòng đầu của tên. Số hiệu màu mờ như chú thích, trong khi kế
+   toán đọc số trước tên. Danh sách thả xuống cắt tên bằng `truncate` và để cột số rộng cố định `w-14`, tạo khoảng hở lớn
+   giữa "131" và tên.
+3. **Nhóm ô không có nhịp và không có ranh giới.** Mỗi nhóm chỉ là một tiêu đề 16px và một lưới ô; khoảng giữa hai ô
+   (16px) gần bằng khoảng giữa hai nhóm (32px), nhãn ô 14px đậm cùng cỡ với giá trị, gợi ý nằm dưới ô ở chỗ này và không có
+   ở chỗ khác. Công tắc lại nằm trong một khung viền riêng (`SwitchRow` có `border`), còn ô chọn thì không: một tab có hai
+   ngôn ngữ hình ảnh. Nhãn dùng `Label` của shadcn (`leading-none`), nên nhãn dài xuống hai dòng thì hai dòng dính
+   vào nhau (ảnh 390, nền tối, tab Thiết lập). Không nhóm nào nói nó dùng để làm gì.
+4. **Màu không mang nghĩa nào.** Cả trang chỉ có ô biểu tượng đầu trang màu xanh lá; nhóm, loại tài khoản, tình trạng
+   (đã có bút toán, kỳ đã khoá, ô chưa đặt) đều là chữ đen hoặc xám. Người xem không nhận ra nhóm nào khi cuộn, không thấy
+   tài khoản phải thu (gốc Tài sản) khác tài khoản phải trả (gốc Nợ phải trả). Đây là lời chê "một màu nhàm chán" cũ, ở
+   tầng trang chứ không ở token: token nhận diện `--tone-*` đã có mà trang không dùng.
+5. **Trang không nói tình trạng của chính nó.** Tab Sơ đồ khi đã có bút toán chỉ còn hai câu và một nút trên nền trống;
+   tab Khoá sổ chỉ là một ô ngày, không thấy kỳ nào đang khoá; ô "Tài khoản làm tròn cho bút toán đầu kỳ" trống mà không
+   nói vì sao (hệ thống chưa có tài khoản nào đúng loại, nên mở ra cũng không chọn được gì). Nhật ký thay đổi ghi giờ kiểu
+   "03:52 28 thg 11, 2026", khác định dạng ngày cả app.
+6. **Thanh lưu che nội dung và không nói đổi gì.** `SaveBar` dính đáy nhưng trang không chừa đệm dưới, nên ở 390 và 768
+   nó che dòng cuối (ảnh: che nửa câu gợi ý của công tắc trả trước). Nó chỉ ghi "Có thay đổi chưa lưu": không biết đổi
+   mấy ô, ở nhóm nào, giá trị cũ là gì.
+
+### Tham khảo đã mở
+
+Đã mở bằng trình duyệt và chụp lại (`storage/ui-workflow/accounting-redo/refs/`, tên ảnh trong ngoặc). Chỉ ghi trang đã
+thực sự mở; trang tài liệu được ghi là trang tài liệu, không coi là giao diện của sản phẩm.
+
+- **Linear Docs, Preferences** (`linear-prefs`, cùng ảnh chụp màn Preferences trong trang ấy, `linear-img-settings`): mỗi
+  nhóm là một khung bo góc, mỗi dòng có nhãn và một câu mô tả bên trái, điều khiển bên phải, công tắc cùng dòng. **Lấy**:
+  dòng nhãn trái ô phải, công tắc cùng dòng, câu mô tả dưới nhãn. **Không lấy**: tên nhóm đặt ngoài khung (ở đây đầu nhóm
+  nằm trong thẻ, có ô màu, để khi cuộn vẫn biết đang ở nhóm nào).
+- **shadcn/ui v3, Forms example** (`shadcn-forms-v3`, `shadcn-forms-notif`): tên trang và một câu, mục lục trái, nhóm chọn
+  một bằng nút tròn có câu giải thích cho từng lựa chọn. **Lấy**: mục lục nhóm bên trái, dòng "chọn một trong ba" có câu
+  giải thích (nguồn thuế). **Không lấy**: cột nội dung chỉ khoảng 42rem, quá hẹp cho tên tài khoản dài.
+- **Zoho Books Help, Accountant Preferences** (`zoho-accountant-prefs`, ảnh hộp thoại `zoho-img-default-accounts`) và
+  **Chart of Accounts** (`zoho-coa`): mỗi tài khoản mặc định có một câu nói nó dùng để làm gì ("Accounts Receivable: track
+  amounts customers owe your business"); trước thao tác không đảo ngược được, hộp thoại cho một bảng ví dụ trước và sau và
+  nói rõ không hoàn tác được. **Lấy**: "Giải thích" cho từng ô bằng lời thường; câu nói trước kết quả và câu "không hoàn tác
+  được" ở bước Nạp sơ đồ. Trang tài liệu có ô tìm phím `/` và mục lục "On this page" bên phải: củng cố ô tìm cài đặt và mục
+  lục nhóm.
+- **Chargebee Docs, Understanding Lock Dates in Xero** (`xero-lockdates-chargebee`): ngày khoá đi cùng vai trò được miễn.
+  **Lấy**: tab Khoá sổ mở đầu bằng một câu nói ngày khoá và vai trò được miễn. Giao diện của chính Xero không mở được (cần
+  đăng nhập), nên không lấy gì về hình.
+- **Stripe Docs, Customize invoices** (`stripe-invoice-settings`) và **GitHub Docs, Managing your theme settings**
+  (`github-settings-docs`): đây là trang tài liệu, không phải màn cài đặt. **Lấy**: phím `/` để tìm (cả hai), ô số thứ tự
+  của từng bước (GitHub), dùng cho ba bước nạp sơ đồ. Màn cài đặt của Stripe Dashboard và GitHub không mở (cần đăng nhập).
+- **Odoo 19 Docs, Accounting Get started** (`odoo-getstarted`): bảng việc cần làm theo thứ tự (sơ đồ tài khoản trước, rồi
+  thuế, điều khoản…). **Lấy**: thứ tự ấy xác nhận tab Sơ đồ phải nói nó điền sẵn các tài khoản mặc định ở tab Công ty.
+  Không lấy gì về bố cục.
+- **Dribbble, tìm "accounting settings" và "settings page"** (`dribbble-accounting-settings`, `dribbble-settings`): chỉ
+  thấy ảnh thu nhỏ. **Lấy** một nhận xét chung: các mẫu đẹp đều có ô biểu tượng màu cho từng nhóm và mục lục trái. Ảnh quá
+  nhỏ để lấy gì cụ thể hơn.
+
+Không mở được: `ui.shadcn.com/examples/forms` (404, đã thay bằng bản v3 ở trên); trang trợ giúp QuickBooks về Advanced
+settings (quá 30 giây không tải xong); Mobbin (chỉ hiện trang giới thiệu, cần đăng nhập).
+
+### Thiết kế
+
+#### Khung trang (chung: `SettingsModulePage` thêm `layout="form"`)
+
+- **Một khung căn giữa, rộng tối đa 70rem (1120px), chứa cả đầu trang, hàng tab và nội dung.** Ở 1440 khung gần đầy vùng
+  làm việc (vùng làm việc khoảng 1.100px); ở 1850 khung đứng giữa, hai bên còn khoảng 200px mỗi bên thay vì một khoảng
+  trống 1.000px bên phải. Đầu trang và tab thẳng mép với nội dung ở mọi bề rộng. Lý do chọn căn giữa chứ không kéo giãn:
+  dòng nhãn và ô kéo tới 1.500px thì mắt phải đi quá xa từ nhãn sang ô (trang Preferences của Linear và mẫu Settings của
+shadcn đều đặt cài đặt trong một khung giới hạn bề rộng).
+- **Đầu trang là tên module, không phải tên tab**: ô biểu tượng xanh lá 40px, "Kế toán", một câu "Công ty, cách hạch toán,
+  hệ thống tài khoản và khoá sổ." Bên phải một nút phụ có chữ "Hệ thống tài khoản" (mở danh mục tài khoản), ẩn ở điện
+  thoại. Bỏ `title`, `description` riêng của từng tab.
+- **Hàng tab** giữ bốn tab là bốn route như hiện nay. Tab được phép mang một chữ phụ nhỏ màu phụ sau tên khi chữ ấy là
+  tình trạng đáng biết: "Khoá sổ  đến 31/10". Không có số đếm hay chấm đỏ trên tab.
+- `layout="form"` là tuỳ chọn; module nào không truyền thì giữ như cũ, nên các trang cài đặt khác không đổi. Các trang
+  cài đặt dạng form khác (Nhập và xuất Excel › Cài đặt, Nhật ký › Lưu giữ, Thông báo › Kênh) **nên** chuyển sang sau;
+  không làm trong lần này.
+
+#### Bố cục trong một tab: mục lục nhóm và các nhóm
+
+- Khi khung rộng từ 960px (container query trên khung, không theo bề rộng màn hình): hai ngăn. Trái là **mục lục nhóm**
+  208px, dính khi cuộn; phải là các nhóm. Mỗi mục lục có ô màu của nhóm, tên ngắn, và một chữ phụ bên phải: "4/4" (số ô
+  đã đặt trên số ô), "thiếu 1" (màu hổ phách) khi có ô nên đặt mà chưa đặt, "đã sửa 2" (màu `--accent-foreground`) khi
+  nhóm có thay đổi chưa lưu. Bấm thì cuộn tới nhóm; nhóm đang xem được tô nền `--muted`. Dưới mục lục một câu nói tab
+  này có bao nhiêu ô và ô nào nằm ở tab khác.
+- Hẹp hơn 960px: một cột, không mục lục (các nhóm đã có đầu nhóm rõ).
+- **Nhóm là một thẻ** viền mảnh đủ bốn cạnh, bo 12px (không viền một bên). Đầu thẻ: ô màu 32px của nhóm, tên nhóm 15px
+  đậm, một câu 13px màu phụ nói nhóm dùng để làm gì. Giữa hai thẻ 20px.
+- **Dòng là đơn vị của nhịp.** Mỗi ô là một dòng kẻ mảnh ở trên: trái là nhãn (14px, đậm vừa) và một câu gợi ý (12,5px,
+  màu phụ) nói điều kiện hoặc tác dụng ("Tài khoản chi tiết loại Phải thu, gốc Tài sản."); phải là ô ở **một cột rộng cố
+  định 26rem**. Cột cố định làm mọi số hiệu tài khoản trên tab đứng thẳng một cột, đọc dọc như một bảng "mục đích, tài
+  khoản" mà không phải vẽ bảng. Khung từ 640px trở lên mới chia hai cột; hẹp hơn thì nhãn và gợi ý ở trên, ô ở dưới, rộng
+  hết thẻ.
+- **Công tắc dùng cùng dòng**, không khung riêng: nhãn và gợi ý bên trái, công tắc và chữ Có/Không ở mép phải dòng.
+- **Ô hiện theo ô khác** (ERPNext `depends_on`) nằm trong một dải nền `--muted` nhạt ngay dưới ô điều khiển nó, có chữ
+  nhỏ "Hiện vì đang bật ô trên". Tắt thì dải ẩn, giá trị giữ (như hiện nay).
+- Không có chữ "không bắt buộc" cạnh nhãn: trang cài đặt không có ô bắt buộc theo kiểu form; ô nào thiếu thì nói ở dòng
+  của nó (xem "Ô trống có lý do").
+
+Vì sao chọn dòng nhãn trái, ô phải trong thẻ nhóm (đã cân với lưới hai cột nhãn trên ô như hiện nay): với 17 ô tài khoản,
+việc người xem cần làm là dò "mục đích nào đang trỏ tài khoản nào". Dòng có nhãn trái và một cột ô thẳng cho phép dò dọc
+một lượt; lưới hai cột bắt mắt đi chữ Z và làm ô hẹp lại. Linear Preferences dùng đúng cách này (dòng nhãn và mô tả bên
+trái, điều khiển bên phải, nhóm trong khung bo góc).
+
+#### Ô chọn liên kết và ô tài khoản (chung: `CatalogPicker`)
+
+```text
+┌──────────────────────────────────────────────┐
+│ 511   Doanh thu bán hàng và cung cấp       × ⌄│   số hiệu đậm, màu theo loại gốc
+│       dịch vụ                                │   dòng hai thẳng dưới tên, không dưới số
+└──────────────────────────────────────────────┘
+┌──────────────────────────────────────────────┐
+│ Chính                                      × ⌄│   không có số hiệu: tên bắt đầu ở mép trái
+└──────────────────────────────────────────────┘
+┌──────────────────────────────────────────────┐
+│ Chọn tài khoản…                              ⌄│   trống
+└──────────────────────────────────────────────┘
+⚠ Hệ thống chưa có tài khoản loại Làm tròn đầu kỳ, nên ô này chưa chọn được. Mở Hệ thống tài khoản …
+```
+
+- Bố cục trong ô là lưới bốn cột: số hiệu (rộng theo nội dung, tối thiểu 4,2 ký tự số), tên (co giãn, xuống dòng khi
+  dài), ×, mũi tên. Căn **đầu dòng**, không căn giữa: số hiệu luôn thẳng với dòng đầu của tên. Tên không bao giờ bị cắt.
+- **Số hiệu đậm 600, chữ số đều, màu theo loại gốc** của tài khoản (lớp nhận diện `--tone-*`, không phải màu trạng thái):
+  Tài sản xanh dương, Nợ phải trả cam, Vốn chủ sở hữu tím, Doanh thu xanh lá, Chi phí hồng. Người xem thấy ngay "131" xanh
+  và "331" cam là đúng gốc. Ô của danh mục không có loại gốc (trung tâm chi phí có số) giữ màu chữ thường. Năm token mới
+  `--root-asset` … `--root-expense` là bí danh của `--tone-*`, khai ở cả hai preset, sáng và tối.
+- **× nằm trong ô**, trước mũi tên, 22px (28px dưới ngón tay, trong ô 44px), `aria-label` "Bỏ chọn {noun}". Chỉ có khi ô
+  có giá trị, không bắt buộc và sửa được. Ô có và không có giá trị rộng như nhau.
+- **Danh sách thả xuống**: mở dưới ô, rộng bằng ô (tối thiểu 20rem); có ô tìm "Gõ số hiệu hoặc tên"; dòng đầu là một câu
+  nói danh sách đang lọc gì ("Doanh thu, chỉ tài khoản chi tiết"); mỗi dòng là lưới số hiệu (5 ký tự, đậm, màu theo gốc),
+  tên **xuống dòng, không cắt**, dấu ✓ ở dòng đang chọn; khi tìm, dòng phụ nhỏ "thuộc 511 Doanh thu bán hàng và cung cấp
+  dịch vụ" nếu API trả tài khoản cha (giai đoạn này chưa trả thì bỏ dòng phụ). Chân danh sách: "5 tài khoản khớp. Tài khoản
+  nhóm không chọn được." Điện thoại giữ tấm từ đáy như hiện nay, cùng cách vẽ dòng.
+- **Ô trống có lý do**: khi bộ lọc của ô không có lựa chọn nào trong hệ thống, dưới ô là một câu màu hổ phách nói vì sao
+  và việc làm được, kèm liên kết ("Hệ thống chưa có tài khoản loại Làm tròn đầu kỳ … Mở Hệ thống tài khoản"). Khi có lựa
+  chọn mà chưa đặt thì không có câu nào; mục lục ghi "thiếu 1" chỉ cho các ô ghi sổ cần (làm tròn, trung tâm chi phí làm
+  tròn).
+- **Chỉ đọc** (người xem chỉ có `read`): cùng lưới số hiệu và tên, không khung ô, không × và mũi tên.
+- Chữ thừa hưởng của U3 ("Thừa hưởng từ nhóm X: 5111 …") dùng cùng lưới, số và tên màu phụ, không đậm; dòng hai là nguồn
+  thừa hưởng. Trang cài đặt không có thừa hưởng.
+
+Màn khác bị ảnh hưởng (chỉ nêu, không thiết kế lại): mọi form danh mục có ô liên kết (khách hàng, nhóm khách, nhà cung
+cấp, mặt hàng, nhóm hàng, bảng giá, tài khoản ngân hàng, mẫu thuế, mẫu điều khoản, tài khoản, trung tâm chi phí), ô liên
+kết trong bảng dòng (`LinesEditor` dùng `bare`), ô lọc theo liên kết của danh sách (`list-controls.tsx`), form phiếu kế
+toán. Ở các màn ấy thay đổi nhìn thấy là: × vào trong ô, số hiệu đậm có màu gốc, tên trong danh sách không còn bị cắt. Cột
+liên kết của bảng (U3 luật 6, "112 Tiền gửi ngân hàng") không dùng `CatalogPicker` nên không đổi.
+
+#### Dòng đã sửa và thanh lưu (chung: `SaveBar`; riêng: `FormFrame`)
+
+- Dòng có giá trị khác bản đã lưu được tô nền `--accent` nhạt, sau nhãn có chữ "Đã sửa" màu `--accent-foreground`, dưới ô
+  có "Trước khi sửa: ~~511 Doanh thu bán hàng và cung cấp dịch vụ~~". Mục lục nhóm ghi "đã sửa N".
+- Thanh lưu là `SaveBar` hiện có, đặt **trong khung 70rem** (thẳng mép với các thẻ), dính đáy cách 16px, có bóng nổi.
+  Chữ chính "Đã sửa 3 ô"; chữ phụ là tên các nhóm có thay đổi, cộng "1 ô cần sửa trước khi lưu" khi trình duyệt đã thấy
+  lỗi. Phải: "Bỏ thay đổi" (phụ) và "Lưu" (chính) có phím tắt Ctrl S ghi trong nút. Điện thoại: cố định đáy, hai nút chia
+  đôi một hàng.
+- **Trang chừa đệm dưới** bằng chiều cao thanh cộng 16px khi thanh hiện, để dòng cuối không bao giờ bị che.
+- **Lưu bị từ chối**: mọi lỗi server trả về (không chỉ lỗi đầu như hiện nay) gắn vào dòng của ô; trang cuộn tới dòng lỗi
+  đầu tiên và đặt con trỏ vào ô ấy; mục lục ghi "lỗi N" màu đỏ; chữ phụ của thanh lưu "1 ô cần sửa trước khi lưu" là một
+  nút chữ, bấm thì tới lỗi kế tiếp. Lỗi không thuộc ô nào hiện trong thanh lưu. Giá trị đang sửa giữ nguyên.
+- **Rời trang khi chưa lưu**: hộp hỏi có ba nút thay vì hai: "Lưu rồi đi" (chính), "Bỏ thay đổi", "Ở lại" (mặc định có
+  focus). Câu hỏi nói số ô và tên nhóm: "Còn 3 ô chưa lưu ở Doanh thu và chi phí, Trả trước và đối trừ". "Lưu rồi đi" lưu;
+  lưu bị từ chối thì ở lại trang, đóng hộp và hiện lỗi như trên. Đóng tab trình duyệt vẫn dùng hộp của trình duyệt như
+  hiện nay. Đổi giữa bốn tab cũng là rời trang (mỗi tab một form).
+
+`SaveBar` không đổi API; thay đổi nằm ở chỗ đặt (`FormFrame`) và chữ truyền vào. Màn khác dùng `SaveBar` (ma trận quyền,
+hồ sơ người dùng) không bị ảnh hưởng. Hộp rời trang dùng chung (`usePageLeave` trong `client/routing/route-leave-boundary.tsx`)
+nhận thêm một tuỳ chọn `save`; chỉ chỗ nào truyền nó mới có nút thứ ba, nên các màn khác không đổi.
+
+#### Sau khi lưu: báo ngay và Hoàn tác (riêng trang)
+
+- Lưu xong, thanh lưu biến mất và một thông báo nổi ở góc phải dưới (điện thoại: ngang đáy) trong 10 giây: "Đã lưu 2 ô của
+  tab Công ty", một câu nói hệ quả bằng lời thường ("Hoá đơn lập từ giờ dùng 5111 Doanh thu bán hàng hoá. Chứng từ đã ghi sổ
+  giữ nguyên."), nút "Hoàn tác" và liên kết chữ "Xem Nhật ký".
+- "Hoàn tác" gửi lại đúng các giá trị trước khi lưu, trong một lần lưu (cũng đi qua kiểm tra của server, cũng vào Nhật ký).
+  Xong thì thông báo "Đã hoàn tác 2 ô". Server từ chối (ví dụ tài khoản cũ đã ngừng dùng) thì nói lý do và giữ trang ở giá trị
+  mới. Hết 10 giây vẫn còn đường lui: dòng "Trước khi sửa" không còn, nhưng Nhật ký có giá trị cũ.
+- Thông báo dùng toaster của app, thêm nút; câu hệ quả lấy từ khoá `accounting.explain.<ô>.change` của ô đầu tiên đã đổi
+  (nhiều ô thì câu chung "Chứng từ lập từ giờ dùng giá trị mới; chứng từ đã ghi sổ giữ nguyên").
+
+#### Tìm cài đặt (riêng trang, cộng một nhóm trong bảng lệnh Ctrl K)
+
+- Đầu trang, bên phải tên module, một ô "Tìm cài đặt" rộng 300px có phím tắt `/` ghi trong ô (ẩn phím trên màn cảm ứng).
+  Điện thoại: ô nằm dưới tên module, rộng hết; chạm vào thì mở một tấm toàn màn hình có ô tìm ở trên, bàn phím bật lên.
+- Tìm trong cả **bốn tab cùng lúc**, theo: nhãn, câu gợi ý, câu Giải thích, tên nhóm, và **giá trị đang đặt** (gõ "131"
+  ra "Tài khoản phải thu khách hàng"; gõ "811" ra cả "Tài khoản xoá nợ" và "Tài khoản làm tròn"). Không phân biệt dấu ("lam
+  tron" khớp "làm tròn"). Mỗi ô có thêm vài từ khoá đồng nghĩa trong locale ("công nợ" cho phải thu, phải trả; "khoá kỳ" cho
+  Khoá sổ; "VAT" cho Thuế).
+- Kết quả gom theo tab ("Tab Công ty", "Tab Thiết lập"…), mỗi dòng: ô màu của nhóm, nhãn có phần khớp tô nền hổ phách nhạt,
+  dòng phụ "Công ty, nhóm Làm tròn", bên phải giá trị đang đặt (số hiệu màu theo gốc; "Chưa đặt" màu hổ phách). Chân: số
+  khớp và phím (Enter, ↑ ↓, Esc). Không khớp gì: "Không có cài đặt nào khớp “…”. Thử số hiệu tài khoản hoặc một từ khác." và
+  liên kết "Tìm trong toàn app (Ctrl K)".
+- Chọn một kết quả: chuyển tab nếu cần (đang có thay đổi chưa lưu thì hộp rời trang hỏi trước), cuộn dòng ấy vào giữa màn,
+  viền `--primary` 2px và chữ nhỏ "Kết quả tìm “làm tròn”" trên nhãn trong 4 giây, rồi **đặt con trỏ vào ô** của dòng (ô liên
+  kết: focus, chưa mở danh sách; Enter hoặc Alt ↓ để mở). Địa chỉ trang thêm `#<id-ô>` để gửi được đường dẫn cho người
+  khác; mở địa chỉ có `#` cũng cuộn và tô như vậy.
+- **Bảng lệnh Ctrl K của app** (`client/components/command-palette.tsx`) thêm nhóm "Cài đặt" dùng **cùng danh mục** các ô
+  (`client/pages/settings/accounting/search-index.ts`: id, nhãn, từ khoá, tab, nhóm); nhóm chỉ hiện với người đọc được cài
+  đặt kế toán và khi đã gõ từ 2 ký tự. Chọn thì tới đúng dòng như trên. Đây là chỗ chung duy nhất của tính năng này; các
+  module khác sau này đăng ký danh mục của mình theo cùng cách.
+
+#### Giải thích bằng lời thường (riêng trang)
+
+- Mỗi dòng (trừ Tên công ty, Mã số thuế, Tiền tệ) có nút chữ "Giải thích ⌄" dưới câu gợi ý. Bấm thì mở ngay dưới dòng một ô
+  nền `--muted` có ba phần, viết cho người không làm kế toán:
+  - **Dùng để làm gì**: một hai câu, không thuật ngữ. "Ghi số tiền khách còn nợ sau mỗi hoá đơn bán. Báo cáo công nợ phải thu
+    đọc từ tài khoản này."
+  - **Đổi thì sao**: đổi ảnh hưởng tới đâu, cái gì giữ nguyên. Với ô tài khoản mặc định luôn nói: chỉ chứng từ lập sau khi lưu
+    dùng giá trị mới; chứng từ đã ghi sổ và số dư cũ giữ ở chỗ cũ; khách, nhóm hàng… có cài đặt riêng thì không bị ảnh hưởng.
+  - **Ví dụ**: một nghiệp vụ có số tiền. "Bán hàng 11.000.000 cho Công ty An Phát, chưa thu tiền: Nợ 131, Có 511 và 3331."
+- Mở một dòng không đóng dòng khác; trạng thái mở không lưu. Ô tìm cài đặt tìm cả trong ba phần này.
+- Chữ nằm ở locale `accounting.explain.<ô>.{use,change,example}`, đủ ba ngôn ngữ. Nội dung theo luật nghiệp vụ trong
+  `docs/design/accounting-fields/khai-bao.md` (mô tả và điều kiện của từng trường); câu "Đổi thì sao" của các công tắc nói
+  rõ chứng từ nào bị ảnh hưởng (ví dụ "Sổ bất biến: bật rồi thì huỷ chứng từ không xoá bút toán cũ mà thêm bút toán đảo vào
+  ngày huỷ; tắt lại không đổi các bút toán đã ghi").
+
+#### Màu, chữ, khoảng cách (cả hai nền)
+
+- **Màu nhóm** (lớp nhận diện `--tone-*`, ô 32px ở đầu thẻ và 24px ở mục lục): Thông tin chung xanh dương, Công nợ cam,
+  Doanh thu và chi phí xanh lá, Tiền xanh lơ, Làm tròn xám đá, Trả trước và đối trừ tím; Hoá đơn và thanh toán xanh dương,
+  Thuế hồng, Hạn mức và nợ quá hạn hổ phách, Sổ và báo cáo tím; Sơ đồ xanh lá; Khoá sổ tím. Màu nhóm chỉ ở ô biểu tượng,
+  không tô nền thẻ, không tô chữ.
+- **Màu loại gốc** ở số hiệu tài khoản (như trên). **Màu tình trạng**: chip "Chưa có" xanh lá và "Đã có" hổ phách ở ô bút
+  toán; "2 lỗi" hồng; tháng đã khoá nền tím nhạt. Nút và liên kết vẫn chỉ `--primary`.
+- **Chữ**: tên module 24px/600 (điện thoại 20px); tên nhóm 15px/600; nhãn dòng 14px/500; gợi ý và mô tả 12,5–13px màu
+  `--muted-foreground`; số tiền và số hiệu `tabular-nums`. Không chữ nghiêng.
+- **Khoảng cách**: đệm dòng 14px trên dưới, 20px hai bên (điện thoại 16px); đầu thẻ 16px; giữa hai thẻ 20px; giữa nhãn và ô
+  28px. Ô cao 34px với chuột, 44px dưới ngón tay.
+- **Nền tối**: thẻ `--card` #1d1d1f trên nền #161617, viền trắng 9%; nền ô màu nhóm pha 22% (token `--tone-mix` tối đã có);
+  dải ô phụ thuộc `--muted` 45%; dòng đã sửa `--accent` #1f2a38. Đã chụp và xem lại cả bốn tab ở nền tối.
+
+#### Tab Công ty (26 ô)
+
+Sáu nhóm, đủ 24 ô giai đoạn 1 của Company trừ bốn ô nằm ở tab khác (`create_chart_of_accounts_based_on`,
+`chart_of_accounts` ở Sơ đồ tài khoản; `accounts_frozen_till_date`, `role_allowed_for_frozen_entries` ở Khoá sổ), cộng tên
+công ty và mã số thuế của erp2. Bộ lọc của từng ô tài khoản giữ như `FILTERS` trong `company.tsx` (theo `setup_queries`
+của ERPNext); câu gợi ý của dòng nói đúng bộ lọc ấy.
+
+| Nhóm (màu) | Ô |
+| --- | --- |
+| Thông tin chung (xanh dương) | Tên công ty; Mã số thuế; Tiền tệ hạch toán (chỉ đọc: chip "VND" và "Đồng Việt Nam", biểu tượng khoá, gợi ý "Giai đoạn 1 chỉ dùng một tiền tệ."); Trung tâm chi phí mặc định |
+| Công nợ (cam) | Tài khoản phải thu khách hàng; Tài khoản phải trả người bán; Hạn mức công nợ mặc định (ô tiền, đơn vị VND trong ô); Mẫu điều khoản thanh toán |
+| Doanh thu và chi phí (xanh lá) | Tài khoản doanh thu; giá vốn hàng bán; chiết khấu thanh toán; xoá nợ; phí ngân hàng |
+| Tiền (xanh lơ) | Tài khoản tiền mặt; tiền gửi ngân hàng |
+| Làm tròn (xám đá) | Tài khoản làm tròn; Trung tâm chi phí cho dòng làm tròn; Tài khoản làm tròn cho bút toán đầu kỳ |
+| Trả trước và đối trừ (tím) | Công tắc ghi tiền trả trước vào tài khoản riêng; khi bật, dải phụ: tài khoản người mua trả tiền trước, tài khoản trả trước cho người bán, công tắc đối trừ theo ngày trả trước; luôn hiện: ngày hiệu lực của đối trừ (ô chọn ba giá trị) |
+
+Nhãn bỏ chữ "mặc định" lặp lại ở mọi ô (đầu nhóm đã nói "dùng khi … không có cài đặt riêng"); `aria-label` và chữ trong
+nhật ký vẫn dùng tên đầy đủ có "mặc định".
+
+#### Tab Thiết lập (19 ô)
+
+Bốn nhóm, đủ 19 ô giai đoạn 1 của Accounts Settings (kể cả `enable_immutable_ledger` đã có):
+
+- **Hoá đơn và thanh toán** (xanh dương): năm công tắc như hiện nay. "Chế độ xem trước (kiểm khi lưu, chưa ghi)" đổi nhãn
+  thành "Kiểm bút toán ngay khi lưu nháp" vì nhãn cũ đọc như một chế độ xem.
+- **Thuế** (hồng): hai ô `add_taxes_from_item_tax_template` và `add_taxes_from_taxes_and_charges_template` vẽ thành **một
+  dòng chọn một trong ba** "Tự thêm thuế vào chứng từ": Theo mẫu thuế của mặt hàng / Theo mẫu thuế bán, mua / Không tự
+  thêm; mỗi lựa chọn có một câu giải thích. Lưu vẫn là hai cờ (lựa chọn một bật cờ một, tắt cờ hai; "Không tự thêm" tắt
+  cả hai). Lý do: hai công tắc tự tắt lẫn nhau làm người dùng bật cái này thì cái kia nhảy, mà không thấy luật; một nhóm
+  chọn nói thẳng là chỉ được một. Ba lựa chọn dài hơn 28 ký tự nên không dùng nút ghép (luật U2 mục 2), dùng nút tròn
+  chọn một dọc. Hai công tắc còn lại giữ.
+- **Hạn mức và nợ quá hạn** (hổ phách): vai trò được vượt hạn mức (ô chọn vai trò); công tắc chặn hoá đơn bán khi khách nợ
+  quá hạn; khi bật, dải phụ "Vai trò được bỏ qua chặn nợ quá hạn".
+- **Sổ và báo cáo** (tím): bốn công tắc; **khoảng tuổi nợ** vẽ thành các ô số nhỏ (30, 60, 90, 120) cộng nút "+ Mốc", dưới
+  là các chip xem trước khoảng "0 đến 30", "31 đến 60", … "trên 120 ngày" màu từ xanh lá tới hồng (bảng màu biểu đồ, theo
+  tuổi); lưu vẫn là chuỗi "30, 60, 90, 120"; mốc không tăng dần thì ô sai viền đỏ và câu lỗi dưới dòng. Hai ô độ dài ghi chú
+  là ô số hẹp có đơn vị "ký tự" trong ô, gợi ý "0 là không giới hạn".
+
+#### Tab Sơ đồ tài khoản
+
+- **Thẻ "Hệ thống tài khoản đang dùng"** luôn có: bốn ô số trên một hàng (điện thoại xếp dọc): Tài khoản 196; Trung tâm chi
+  phí 12; Dựng từ sơ đồ "Việt Nam, Thông tư 99/2025"; Bút toán đã ghi là chip "Chưa có" (xanh lá) hoặc "Đã có" (hổ phách).
+  Góc phải "Mở hệ thống tài khoản".
+- **Đã có bút toán**: thẻ thứ hai có ô khoá hổ phách, tên "Nạp lại hệ thống tài khoản", câu "Không nạp lại được vì sổ đã có
+  bút toán. Nạp lại sẽ xoá các tài khoản mà bút toán đang dùng." và việc làm được (sửa từng tài khoản) với nút viền "Mở hệ
+  thống tài khoản". Không còn trang trống.
+- **Chưa có bút toán**: thẻ "Nạp lại hệ thống tài khoản" là **ba bước đánh số** dọc: (1) Chọn nguồn: hai thẻ chọn cạnh
+  nhau (điện thoại xếp dọc), "Mẫu có sẵn" với ô chọn mẫu ghi cả số tài khoản, "Từ tệp CSV hoặc Excel" với vùng thả tệp, tên
+  tệp đã chọn, số dòng, "Chọn tệp khác" và "Tải tệp mẫu (8 cột)"; (2) Xem trước: **tự chạy ngay khi chọn mẫu hoặc chọn
+  tệp** (kể cả kéo thả tệp vào vùng thả), không cần bấm; nút "Xem trước lại" chỉ để chạy lại cùng nguồn; đang chạy thì bước 2
+  là dòng xương và chữ "Đang đọc 190 dòng…"; một hàng chip tóm tắt "190 tài khoản", "5 gốc", "2 lỗi" (hồng), "Điền 14 tài khoản mặc định" (xanh lá), danh sách
+  lỗi viền đỏ nhạt (Dòng, câu lỗi theo luật mục 3 của "UI fixes after U5", "Xem trong cây" cuộn cây tới dòng ấy), rồi cây
+  xem trước chỉ đọc cao tối đa 360px, số hiệu màu theo gốc, dòng lỗi nền đỏ nhạt; (3) Nạp: một câu nói sẽ xoá bao nhiêu,
+  tạo bao nhiêu, điền những gì. Chân thẻ: lý do khoá nút ("Sửa 2 lỗi trong tệp rồi chọn lại tệp để nạp.") bên trái, nút
+  chính "Nạp hệ thống tài khoản" bên phải; còn lỗi thì nút xám (nút tắt kiểu chung của app). Bấm nút thì hộp xác nhận như
+  hiện nay (mặc định là Huỷ), có thêm câu "Không hoàn tác được. Khi sổ chưa có bút toán, nạp lại lần nữa vẫn được."
+- **Chọn lại tệp sau khi sửa**: bản xem trước mới so với bản trước và nói ngay ở hàng chip: "Đã hết 2 lỗi" (xanh lá) hoặc
+  "Còn 1 lỗi, mới thêm 1" (hồng); lỗi còn lại vẫn có dòng và "Xem trong cây".
+- **Đang nạp**: nút thành "Đang nạp…", ba bước mờ đi không sửa được; rời trang lúc này hỏi lại. **Nạp xong**: thẻ ba bước
+  thu lại thành một dòng xanh lá "Đã nạp 190 tài khoản và 3 trung tâm chi phí. Đã điền 14 tài khoản mặc định ở tab Công ty."
+  với nút chữ "Xem tab Công ty"; thẻ tình trạng cập nhật số; ở tab Công ty các dòng vừa được điền có chữ "Vừa điền" thay cho
+  "Đã sửa" tới lần tải trang sau. **Nạp lỗi** (server từ chối): giữ nguyên ba bước, lỗi hiện ở chân thẻ bằng câu của server,
+  không xoá gì (server làm trong một transaction).
+
+#### Tab Khoá sổ
+
+- **Thẻ tình trạng** ở đầu: ô khoá tím, câu lớn "Sổ đã khoá đến hết ngày 31/10/2026" (ngày màu tím), câu phụ nói hệ quả và
+  vai trò được miễn. Dưới là **dải 12 tháng** của năm tài chính chứa hôm nay (đọc từ danh mục Năm tài chính): tháng đã khoá
+  nền tím nhạt, tháng hiện tại viền `--primary`, tháng còn mở viền mảnh; chú thích ba loại. Điện thoại: hai hàng sáu tháng.
+  Chưa khoá thì câu lớn là "Sổ chưa khoá" và dải không tô tháng nào. Năm tài chính không chia tháng tròn (năm ngắn) thì dải
+  chia theo tháng dương lịch trong khoảng của năm. Chưa có năm tài chính nào chứa hôm nay: không vẽ dải, thay bằng một câu
+  "Chưa có năm tài chính cho năm 2026" và liên kết tới danh mục Năm tài chính.
+- **Mỗi ô tháng là một nút** (chữ T1…T12, `aria-label` "Khoá đến hết tháng 9/2026"): bấm thì điền ngày cuối tháng ấy vào ô
+  ngày, như ba nút nhanh. Ô ngày, nút nhanh và ô tháng đều chỉ sửa bản nháp; chưa lưu thì dải **xem trước**: tháng sẽ khoá
+  thêm sọc tím viền đứt, tháng sẽ mở lại sọc hổ phách viền đứt, chú thích thêm "Sẽ khoá khi lưu" hoặc "Sẽ mở lại khi lưu".
+  Thanh lưu nói bằng lời thường: "Khoá thêm tháng 11/2026. Từ khi lưu, chứng từ ngày 01/11 đến 30/11/2026 không ghi, sửa,
+  huỷ được, trừ vai trò Kế toán trưởng." hoặc "Mở lại tháng 10/2026…". Câu lớn ở đầu thẻ vẫn nói tình trạng **đã lưu**.
+- **Mở lại** (ngày mới sớm hơn ngày đang khoá, hoặc xoá ngày): bấm Lưu thì hộp xác nhận "Mở lại tháng 10/2026?" nói khoảng
+  ngày được mở, ai sửa được, cách khoá lại; hai nút "Giữ khoá" (mặc định có focus) và "Mở lại tháng 10" (màu `--destructive`).
+  Khoá thêm không hỏi. Lưu xong có "Hoàn tác" như mọi tab (hoàn tác một lần mở lại là khoá lại, không hỏi).
+- **Thẻ "Đổi ngày khoá sổ"**: dòng "Khoá sổ đến hết ngày" (ô ngày có × trong ô, ba nút nhanh "Hết tháng trước", "Hết quý
+  trước", "Hết năm 2025" điền ngày), dòng "Vai trò được ghi vào kỳ đã khoá". Lùi ngày về trước ngày đang khoá thì hỏi xác
+  nhận như hiện nay.
+- **Thẻ "Thay đổi gần đây"**: ba dòng mới nhất từ nhật ký: ảnh đại diện, "Super Admin đổi ngày khoá sổ", giá trị cũ gạch
+  ngang → giá trị mới, giờ "28/11/2026 lúc 03:52" theo định dạng ngày của app. "Xem Nhật ký" ở đầu thẻ.
+
+#### Trạng thái chung của bốn tab
+
+- **Đang tải**: xương đúng bố cục: đầu thẻ và ba dòng mỗi thẻ, mục lục xương; không xoay giữa trang.
+- **Lỗi tải**: một dòng lỗi trong khung, nút "Thử lại" (như `SettingsError` hiện nay).
+- **Lỗi lưu**: lỗi gắn ở dòng của ô (chữ đỏ dưới ô, viền ô đỏ), trang cuộn tới dòng lỗi đầu tiên, mục lục nhóm ghi "lỗi 1"
+  màu đỏ; lỗi không thuộc ô nào hiện trong thanh lưu.
+- **Chỉ đọc** (`read` không có `update`): ô thành chữ (xem ô liên kết chỉ đọc), công tắc thành chữ Có/Không, không có thanh
+  lưu, các nút nạp và nút nhanh ẩn. Mục lục vẫn có.
+
+### Luồng thao tác
+
+Năm luồng chính, đếm từ lúc đã ở trang Cài đặt hệ thống › Kế toán (trừ khi ghi khác). "Bấm" là một lần bấm chuột hoặc chạm;
+gõ chữ không tính. "Hiện nay" là cách app đang chạy (đã chụp trong `audit/`).
+
+| Luồng | Hiện nay | Sau khi làm lại | Lỗi tránh được |
+| --- | --- | --- | --- |
+| 1. Đổi một tài khoản mặc định | 3 bấm, cộng cuộn tìm ô (390: khoảng 3 màn) | 3 bấm; hoặc 0 bấm bằng phím (`/`, gõ, Enter, Enter, gõ, Enter, Ctrl S) | chọn nhầm gốc, không biết đổi ảnh hưởng gì, lưu nhầm không lùi được |
+| 2. Tìm một cài đặt không biết ở tab nào | tới 4 bấm tab, cộng cuộn qua 45 dòng | 1 bấm (hoặc phím `/`) và 1 bấm kết quả; từ trang khác: Ctrl K, gõ, Enter | bỏ sót vì cài đặt nằm tab khác |
+| 3. Lưu gặp lỗi rồi rời trang | lưu, tự tìm ô lỗi (không cuộn tới), sửa, rời trang: hộp chỉ có Bỏ hoặc Tiếp tục sửa, muốn giữ thì Tiếp tục sửa, Lưu, rồi bấm tab lại | lưu, trang tới thẳng ô lỗi, sửa, bấm tab, "Lưu rồi đi"; bớt 2 bấm | mất thay đổi khi rời trang, không thấy lỗi nằm ở ô mình không sửa |
+| 4. Nạp sơ đồ từ tệp có lỗi rồi sửa | chọn nguồn, chọn tệp, Xem trước, sửa tệp, chọn tệp, Xem trước, Nạp, xác nhận: 8 bấm | chọn tệp (tự xem trước), sửa tệp, Chọn tệp khác (tự xem trước, nói "Đã hết 2 lỗi"), Nạp, xác nhận: 5 bấm | không biết lỗi nằm đâu trong cây, nạp bản cũ chưa xem lại |
+| 5. Khoá sổ hết tháng trước, rồi mở lại một tháng | khoá: mở lịch, lùi tháng, chọn ngày, Lưu: 4 bấm; mở lại: 5 bấm (thêm xác nhận) | khoá: bấm ô tháng (hoặc nút nhanh), Lưu: 2 bấm; mở lại: bấm ô tháng, Lưu, xác nhận: 3 bấm | khoá nhầm ngày, không thấy kỳ nào sẽ mở |
+
+#### Luồng 1: đặt hoặc đổi một tài khoản mặc định
+
+Ví dụ: đổi tài khoản doanh thu từ 511 sang 5111.
+
+1. Tab Công ty. Ở 1440, mục lục bên trái bấm "Doanh thu và chi phí" thì cuộn tới nhóm (không tính vào số bấm vì có thể cuộn
+   tay). Dòng "Tài khoản doanh thu" có câu gợi ý "Gốc Doanh thu."; chưa chắc ô này để làm gì thì bấm "Giải thích" (đọc, không
+   đổi gì).
+2. Bấm ô (1). Danh sách mở ngay dưới ô, con trỏ ở ô tìm, dòng đầu nói danh sách lọc gì ("Doanh thu, chỉ tài khoản chi
+   tiết"), dòng đang chọn có ✓. Gõ "5111": danh sách lọc theo từng phím (chờ 150ms rồi gọi server; đang gọi thì dòng xương
+   trong danh sách, không xoá kết quả cũ).
+3. Bấm "5111 Doanh thu bán hàng hoá" (2). Ô đóng, hiện "5111" xanh lá (gốc Doanh thu) và tên. Dòng tô nền `--accent`, sau
+   nhãn có "Đã sửa", dưới ô có "Trước khi sửa: ~~511 Doanh thu bán hàng và cung cấp dịch vụ~~"; mục lục ghi "đã sửa 1"; thanh
+   lưu hiện ở đáy "Đã sửa 1 ô, Doanh thu và chi phí".
+4. Bấm Lưu hoặc Ctrl S (3). Nút thành "Đang lưu…"; xong thì thanh lưu đi, dòng hết tô, thông báo "Đã lưu 1 ô của tab Công
+   ty. Hoá đơn lập từ giờ dùng 5111 Doanh thu bán hàng hoá. Chứng từ đã ghi sổ giữ nguyên." với "Hoàn tác".
+
+- **Lối lui**: trước khi lưu, × trong ô thì ô trống (không phải trả về giá trị cũ); muốn trả về giá trị cũ thì chọn lại nó
+  (dòng hết "Đã sửa" vì giá trị bằng bản đã lưu) hoặc "Bỏ thay đổi" cho cả tab. Sau khi lưu: "Hoàn tác" trong 10 giây; sau
+  đó Nhật ký có giá trị cũ.
+- **Trống**: chưa đặt thì ô ghi "Chọn tài khoản…". Hệ thống không có tài khoản nào hợp bộ lọc thì câu hổ phách "Hệ thống chưa
+  có tài khoản loại …" và liên kết mở Hệ thống tài khoản; danh sách mở ra thì ghi cùng câu ấy thay cho danh sách trống. Gõ
+  không khớp: "Không có tài khoản nào khớp “5119” trong Doanh thu, chỉ tài khoản chi tiết."
+- **Đang tải trang**: xương đúng bố cục, không xoay giữa trang. **Lỗi tải danh sách**: dòng "Không tải được danh sách. Thử
+  lại" trong danh sách, ô giữ giá trị. **Lỗi lưu**: xem luồng 3.
+- **Phím**: Tab tới ô; Enter, Space hoặc Alt ↓ mở danh sách; gõ để lọc; ↑ ↓ chọn; Enter nhận; Esc đóng không đổi; Delete khi
+  ô đang focus và có × thì bỏ chọn; Ctrl S (⌘S) lưu.
+- **Chạm ở 390**: ô cao 44px, × và mũi tên 28px trong ô cách nhau 4px; chạm ô thì danh sách mở thành tấm từ đáy, ô tìm ở trên
+  tấm, bàn phím bật; mỗi dòng cao tối thiểu 44px, tên dài xuống dòng. Thanh lưu cố định đáy, hai nút chia đôi hàng, trang có
+  đệm dưới để dòng cuối không bị che.
+- **Người không làm kế toán**: số hiệu màu theo loại gốc (131 xanh dương Tài sản, 331 cam Nợ phải trả…) cho biết chọn đúng
+  loại hay không mà không cần nhớ hệ thống tài khoản; "Giải thích" nói ô dùng để làm gì, đổi thì cái gì đổi, có ví dụ.
+- **So với hiện nay**: số bấm như cũ. Bớt được: cuộn tìm ô (mục lục, hoặc ô tìm); đoán ô này để làm gì; nhớ giá trị cũ để
+  lùi lại; số hiệu trôi giữa hai dòng khi tên dài; × ngoài ô bị tưởng là xoá dòng.
+
+#### Luồng 2: tìm một cài đặt khi không biết nó ở tab nào
+
+Ví dụ: "làm tròn" (có ở tab Công ty và tab Thiết lập).
+
+1. Bấm ô "Tìm cài đặt" ở đầu trang (1), hoặc gõ `/` ở bất cứ đâu trên trang khi con trỏ không nằm trong một ô nhập.
+2. Gõ "lam tron". Kết quả hiện theo từng phím, không gọi server (danh mục ô có sẵn ở trình duyệt; giá trị đang đặt lấy từ dữ
+   liệu các tab đã tải; tab chưa tải thì giá trị để trống, không chờ). Bốn kết quả gom theo tab, kết quả đầu tô sẵn.
+3. Bấm "Làm tròn thuế theo từng dòng" (2), hoặc ↓ rồi Enter. Trang chuyển sang tab Thiết lập, cuộn dòng ấy vào giữa, viền
+   xanh và chữ "Kết quả tìm “làm tròn”" trong 4 giây, con trỏ ở công tắc (Space để bật).
+
+- **Từ trang khác của app**: Ctrl K, gõ "làm tròn", nhóm "Cài đặt" có cùng bốn kết quả, Enter: mở trang Kế toán đúng tab, đúng
+  dòng.
+- **Không khớp**: "Không có cài đặt nào khớp “…”. Thử số hiệu tài khoản hoặc một từ khác." và "Tìm trong toàn app (Ctrl K)".
+- **Lối lui**: Esc đóng danh sách và giữ chữ đã gõ; Esc lần hai xoá chữ. Nút Back của trình duyệt về tab trước (đổi tab là đổi
+  route). Tab đang có thay đổi chưa lưu thì trước khi chuyển hộp rời trang hỏi (luồng 3).
+- **Chạm ở 390**: ô tìm rộng hết dưới tên module; chạm thì tấm toàn màn hình, ô tìm trên cùng, bàn phím bật, kết quả hai
+  dòng cao tối thiểu 44px (giá trị đang đặt xuống dòng dưới); chạm kết quả thì tấm đóng và trang cuộn tới dòng.
+- **So với hiện nay**: hiện không có tìm; phải mở lần lượt tới 4 tab và đọc 26 + 19 dòng cùng hai trang Sơ đồ, Khoá sổ. Giờ 2
+  bấm từ trang này, hoặc chỉ phím từ bất cứ đâu.
+
+#### Luồng 3: lưu, lưu bị lỗi, rời trang khi chưa lưu
+
+Ví dụ: đã đổi tài khoản doanh thu và bật "Ghi tiền trả trước vào tài khoản riêng". Trong lúc đang sửa, một người khác tắt mẫu
+điều khoản thanh toán mà công ty đang dùng. Server từ chối lưu khi một ô trỏ tới mẫu đã tắt, **kể cả ô mình không sửa**
+(`server/accounting/company.ts`, `ACCOUNTING_COMPANY_PAYMENT_TERMS_INVALID`). Sau đó định sang tab Khoá sổ.
+
+1. Bấm Lưu (1). Server từ chối: thanh lưu vẫn còn, chữ phụ có nút chữ đỏ "1 ô cần sửa trước khi lưu"; trang cuộn tới dòng
+   "Mẫu điều khoản thanh toán" ở nhóm Công nợ (dù nó không có chữ "Đã sửa"), viền ô đỏ, dưới ô "Mẫu này vừa bị tắt ở danh
+   mục Mẫu điều khoản thanh toán, nên chưa lưu được. Chọn mẫu khác hoặc bỏ chọn."; con trỏ ở ô; mục lục "lỗi 1" ở Công nợ.
+   Các giá trị đang sửa giữ nguyên.
+2. Bấm ô, chọn mẫu khác (2), hoặc bấm × trong ô (1). Lỗi của ô biến mất ngay khi giá trị đổi.
+3. Bấm tab "Khoá sổ" (1). Hộp hỏi "Còn 4 ô chưa lưu ở Công nợ, Doanh thu và chi phí, Trả trước và đối trừ" với "Lưu rồi đi",
+   "Bỏ thay đổi", "Ở lại". Bấm "Lưu rồi đi" (1): lưu, sang tab Khoá sổ, thông báo "Đã lưu 4 ô của tab Công ty" có "Hoàn tác"
+   (thông báo đi theo sang tab mới, Hoàn tác vẫn dùng được). Lưu bị từ chối thì hộp đóng, ở lại, lỗi hiện như bước 1.
+
+- **Lỗi trình duyệt thấy trước**: những gì trình duyệt tự biết (ví dụ mốc tuổi nợ không tăng dần) báo ngay ở dòng
+  khi rời ô, và nút Lưu vẫn bấm được: bấm thì cuộn tới lỗi như bước 1 thay vì gửi đi. Không có nút Lưu xám không lý do.
+- **Lối lui**: "Bỏ thay đổi" ở thanh lưu (không hỏi, vì giá trị đã lưu không đổi và Nhật ký vẫn còn); "Ở lại" trong hộp;
+  "Hoàn tác" sau khi lưu.
+- **Đang lưu**: nút Lưu "Đang lưu…" và khoá; các ô vẫn đọc được nhưng không sửa được tới khi có kết quả. Mạng hỏng: "Không
+  gửi được. Kiểm tra mạng rồi bấm Lưu lại." trong thanh lưu, không mất gì.
+- **Phím**: Ctrl S lưu ở mọi chỗ trong trang, kể cả khi con trỏ trong ô; Esc không đóng thanh lưu; trong hộp rời trang, Enter
+  là "Ở lại" (nút có focus).
+- **Chạm ở 390**: lỗi cuộn tới giữa màn, không nằm dưới thanh lưu (trang có đệm dưới); hộp rời trang ba nút xếp dọc, rộng hết.
+- **Người không làm kế toán**: câu lỗi nói chuyện gì đã xảy ra và việc làm được, gọi đúng tên danh mục, không dùng mã lỗi.
+- **So với hiện nay**: hiện lỗi chỉ gắn vào ô mà không cuộn tới, nên lỗi ở một ô không sửa nằm ngoài màn thì người dùng chỉ
+  thấy lưu không được; hộp rời trang chỉ có "Bỏ thay đổi" và "Tiếp tục sửa", nên muốn giữ thay đổi phải Ở lại, Lưu, rồi bấm
+  tab lần nữa. Bớt 2 bấm và bỏ được lần mất thay đổi vì bấm nhầm "Bỏ".
+
+#### Luồng 4: nạp sơ đồ tài khoản từ tệp có lỗi rồi sửa
+
+Chỉ làm được khi sổ chưa có bút toán. Ví dụ: tệp `he-thong-tk-2026.xlsx` 190 dòng, dòng 52 ghi tài khoản cha không có, dòng
+117 thiếu loại gốc.
+
+1. Tab Sơ đồ tài khoản. Thẻ trên cùng nói hệ thống đang có gì (196 tài khoản, 12 trung tâm chi phí, dựng từ mẫu nào, bút toán
+   "Chưa có"). Bước 1 chọn sẵn "Mẫu có sẵn".
+2. Bấm vùng thả của "Từ tệp CSV hoặc Excel" (1) và chọn tệp trong hộp của hệ điều hành (1), hoặc kéo thả tệp vào vùng (0 bấm).
+   Nguồn tự chuyển sang tệp. Bước 2 tự chạy: "Đang đọc 190 dòng…" rồi chip "190 tài khoản", "5 gốc", "2 lỗi", danh sách lỗi
+   có số dòng và câu theo đúng tên trong tệp, cây xem trước tô đỏ dòng lỗi. Chân thẻ: "Sửa 2 lỗi trong tệp rồi chọn lại tệp để
+   nạp."; nút Nạp xám.
+3. Bấm "Xem trong cây" ở lỗi dòng 52 (không bắt buộc): cây cuộn tới "3388", mở các nhánh cha, dòng đỏ nhấp một lần.
+4. Sửa tệp trong Excel. Bấm "Chọn tệp khác" (1) và chọn tệp đã sửa (1). Xem trước tự chạy lại; hàng chip nói "Đã hết 2 lỗi"
+   (xanh lá) và "Điền 14 tài khoản mặc định"; bước 3 nói sẽ xoá 196, tạo 190, điền 14. Nút Nạp sáng.
+5. Bấm "Nạp hệ thống tài khoản" (1). Hộp xác nhận nói lại con số và "Không hoàn tác được. Khi sổ chưa có bút toán, nạp lại lần
+   nữa vẫn được."; nút có focus là Huỷ. Bấm "Nạp" (1). "Đang nạp…"; xong: dòng xanh "Đã nạp 190 tài khoản và 3 trung tâm chi
+   phí. Đã điền 14 tài khoản mặc định ở tab Công ty." và "Xem tab Công ty".
+
+- **Lối lui**: trước khi nạp, mọi bước chỉ là xem trước, không ghi gì; chọn lại "Mẫu có sẵn" là bỏ tệp. Sau khi nạp: không hoàn
+  tác (nói trước ở hộp xác nhận), nhưng nạp lại được khi chưa có bút toán. Nạp hỏng giữa chừng thì không có gì thay đổi
+  (server nạp trong một transaction).
+- **Trống, lỗi**: tệp không đọc được (sai định dạng, thiếu cột) là một lỗi duy nhất ở bước 2: "Tệp thiếu cột Loại gốc. Tải tệp
+  mẫu (8 cột) để xem đúng cột." Lỗi xem trước do server (mạng): "Không đọc được tệp. Thử lại" với nút Thử lại.
+- **Phím**: vùng thả là một nút (Enter, Space mở hộp chọn tệp); danh sách lỗi đi bằng Tab; "Xem trong cây" chuyển focus vào
+  dòng của cây.
+- **Chạm ở 390**: hai thẻ nguồn xếp dọc; danh sách lỗi một cột (số dòng trên, câu dưới, nút "Xem trong cây" cao 44px); cây cao
+  tối đa 360px cuộn riêng; nút Nạp rộng hết. Không có kéo thả trên điện thoại; chạm vùng thả mở hộp chọn tệp.
+- **Người không làm kế toán**: đầu thẻ nói "Xoá 196 tài khoản hiện có rồi dựng lại… Chỉ làm được khi sổ chưa có bút toán";
+  câu lỗi gọi tài khoản bằng số hiệu và tên trong tệp, không bằng mã nội bộ.
+- **So với hiện nay**: bớt 3 bấm (không còn bấm Xem trước sau mỗi lần chọn nguồn, không phải bấm chọn kiểu nguồn trước khi
+  chọn tệp); biết ngay lần chọn lại đã hết lỗi chưa; tìm được dòng lỗi trong cây.
+- **Đã có bút toán**: không có ba bước; thẻ khoá nói vì sao và việc làm được (sửa từng tài khoản), nút "Mở hệ thống tài
+  khoản". Không có nút xám không giải thích.
+
+#### Luồng 5: khoá sổ rồi mở lại một kỳ
+
+Ví dụ: đang khoá đến 31/10/2026; hôm nay 28/11/2026.
+
+1. Tab Khoá sổ. Câu lớn "Sổ đã khoá đến hết ngày 31/10/2026", dải 12 tháng: T1 đến T10 tím, T11 viền xanh (tháng hiện tại).
+2. Khoá thêm tháng 11 vì đã chốt xong số tháng 11: bấm ô "T11" trên dải (1). (Ba nút nhanh dùng cho trường hợp thường gặp
+   là khoá hết tháng, quý, năm vừa qua; nút nào cho đúng ngày đang có trong ô thì mờ và có chữ phụ "đang chọn", như "Hết
+   tháng trước" ở ví dụ này.) Ô ngày thành 30/11/2026, dòng "Đã
+   sửa", T11 sọc tím viền đứt, chú thích "Sẽ khoá khi lưu"; thanh lưu "Khoá thêm tháng 11/2026. Từ khi lưu, chứng từ ngày 01/11
+   đến 30/11/2026 không ghi, sửa, huỷ được, trừ vai trò Kế toán trưởng."
+3. Bấm Lưu (1). Không hỏi (khoá thêm). Câu lớn đổi thành "đến hết ngày 30/11/2026", T11 tím, tab ghi "Khoá sổ đến 30/11";
+   thông báo có "Hoàn tác". Nhật ký trong thẻ "Thay đổi gần đây" có dòng mới ở đầu.
+4. Cần sửa một hoá đơn ngày 20/11: bấm ô "T10" (1) (khoá đến hết tháng 10). T11 sọc hổ phách viền đứt, "Sẽ mở lại khi lưu";
+   thanh lưu "Mở lại tháng 11/2026. Chứng từ ngày 01/11 đến 30/11/2026 sẽ ghi, sửa, huỷ được trở lại." Bấm Lưu (1). Hộp "Mở lại
+   tháng 11/2026?" nói khoảng ngày, ai sửa được, cách khoá lại; focus ở "Giữ khoá". Bấm "Mở lại tháng 11" (1). Mockup
+   `&reopen` vẽ cùng tình huống một tháng sớm hơn (từ 31/10 về 30/09).
+
+- **Lối lui**: trước khi lưu: bấm lại ô tháng cũ hoặc "Bỏ thay đổi"; trong hộp: "Giữ khoá" hoặc Esc. Sau khi lưu: "Hoàn tác"
+  trong 10 giây (khoá lại ngày cũ, không hỏi); sau đó đặt lại ngày cũ bằng ô tháng.
+- **Trống**: chưa khoá bao giờ: "Sổ chưa khoá", dải không tô, nút nhanh đều dùng được. Không có năm tài chính chứa hôm nay:
+  không có dải, có câu và liên kết tới danh mục Năm tài chính; ô ngày và nút nhanh vẫn dùng được.
+- **Lỗi**: server từ chối (ví dụ không có quyền) thì lỗi ở dòng ngày, dải trở về trạng thái đã lưu sau khi bấm "Bỏ thay đổi".
+- **Phím**: dải tháng là một nhóm nút; Tab vào nhóm, ← → đi giữa tháng, Enter chọn; ô ngày gõ được "30/11/2026"; Ctrl S lưu.
+- **Chạm ở 390**: dải hai hàng sáu tháng, mỗi ô cao 40px rộng khoảng 54px (đủ chạm); nút nhanh xuống hàng dưới ô ngày, cao
+  44px; hộp xác nhận hai nút chia đôi hàng.
+- **Người không làm kế toán**: câu lớn và thanh lưu nói bằng ngày và việc ("không ghi, sửa, huỷ được chứng từ ngày…"), không
+  dùng chữ "đóng băng" hay tên trường.
+- **So với hiện nay**: khoá bớt 2 bấm (không phải mở lịch và lùi tháng), mở lại bớt 2 bấm; thấy trước tháng nào sẽ khoá hay mở
+  thay vì tự suy từ một ngày; hộp mở lại nói khoảng ngày cụ thể.
+
+#### Phím tắt của trang
+
+| Phím | Ở đâu | Làm gì |
+| --- | --- | --- |
+| `/` | cả trang, khi không gõ trong ô | đặt con trỏ vào ô Tìm cài đặt |
+| Ctrl K (⌘K) | cả app | bảng lệnh, có nhóm Cài đặt |
+| Ctrl S (⌘S) | trang có thay đổi | lưu |
+| Enter, Space, Alt ↓ | ô liên kết | mở danh sách |
+| ↑ ↓, Enter, Esc | danh sách, kết quả tìm | chọn, nhận, đóng |
+| Delete | ô liên kết có × | bỏ chọn |
+| ← → | dải tháng | đi giữa tháng |
+
+Phím chỉ ghi trên giao diện ở máy có chuột (`<kbd>` ẩn khi `pointer: coarse`).
+
+### Ghi chú ngoài phạm vi (từ ảnh đã chụp trước khi thu hẹp, để phiên sau dùng)
+
+- Cây tài khoản: số hiệu ở cột riêng trống (đang có phiên vá), "Mở hết, Gập hết" icon không chữ; cột Trạng thái "Đang
+  dùng" ở mọi dòng là nhiễu: trạng thái bình thường không cần nhãn.
+- Ngăn bản ghi tài khoản: tiêu đề chỉ "Tiền mặt" không có "111"; chữ "không bắt buộc" cạnh nhiều nhãn; × ngoài ô (sẽ hết
+  khi `CatalogPicker` đổi).
+- Ngăn phiếu kế toán: nhiều dòng "Chưa đặt" cho ô trống; cột Nợ/Có của bảng dòng có số không thẳng với tiêu đề căn phải.
+- Trang chủ phân hệ: ba ô số đếm danh mục (196 tài khoản…) không giúp việc gì; mọi ô biểu tượng cùng màu xanh lá.
+
+### Kế hoạch build
+
+Chia bốn phiên build, mỗi phiên một ngữ cảnh mới (Sonnet, mức vừa). Phiên A và B chạy song song; C và D chạy sau khi A
+và B đã commit. Mỗi phiên: chỉ `git add` tệp của mình, commit tiếng Anh, không push; `tsc`, eslint, vitest và Playwright
+chạy lần lượt trong `flock /tmp/erp2-heavy.lock`, eslint chỉ trên tệp vừa sửa.
+
+**Kiểm trên trình duyệt (mọi phiên có giao diện)**: đăng nhập tài khoản kiểm (`/root/.config/erp2-e2e.env`, không in ra),
+mở `/main/settings/accounting/company`, `/settings`, `/chart`, `/closing` ở 1440, 1024, 768 (cảm ứng), 390 (cảm ứng),
+mỗi bề rộng cả nền sáng và nền tối (Playwright `colorScheme`), và một lần ở 1850. So từng ảnh với ảnh mockup cùng tab
+cùng bề rộng (`storage/ui-workflow/accounting-redo/mock/`). Trạng thái phải mở: ô tài khoản đang mở danh sách; một ô có
+tên dài ("511 Doanh thu bán hàng và cung cấp dịch vụ") ở 390; sửa hai ô rồi xem thanh lưu và dòng "Đã sửa" (rồi "Bỏ thay
+đổi", không lưu); bật công tắc trả trước để thấy dải phụ (rồi bỏ); tab Sơ đồ khi đã có bút toán; tab Khoá sổ. Không lưu dữ
+liệu thật; nếu buộc phải lưu để kiểm thì trả lại giá trị cũ ngay sau đó và ghi vào báo cáo.
+
+| Phiên | Việc | Tệp | Tầng |
+| --- | --- | --- | --- |
+| A | Ô liên kết mới | `client/components/catalog-picker.tsx`; `client/theme/themes/compact.css`, `default.css` (token `--root-*`); tuyến và dịch vụ trả lựa chọn liên kết (`server/routes/documents.ts`, chỗ dựng `{id, name, number, active}`) thêm `rootType` cho đích `account`; `tests/client/catalog-picker.test.tsx`; test server của tuyến options | chung |
+| B | Khung trang form, bộ dòng cài đặt, tìm cài đặt, lưu và rời trang | `client/pages/settings/settings-module-page.tsx` (`layout`, `tabHints`, chỗ đặt ô tìm `headerEnd`); thư mục mới `client/components/settings-form/` (`SettingsGroup`, `SettingRow` có `explain`, `SwitchSettingRow`, `ChoiceSettingRow`, `RevealRows`, `GroupIndex`, `ReadOnlyValue`, `SettingsSkeleton`, `SettingsSearch`, `useSettingTarget` đọc `#<id>` để cuộn, tô, focus); `client/routing/route-leave-boundary.tsx` (`usePageLeave` nhận `save` tuỳ chọn, nút "Lưu rồi đi"); `client/pages/settings/accounting/form-frame.tsx`, `use-form.ts` (ô đã sửa, giá trị cũ, mọi lỗi, đệm dưới, Hoàn tác); test mới `tests/client/settings-form.test.tsx`, `tests/client/settings-search.test.tsx` | chung, B4 riêng |
+| C | Tab Công ty và Thiết lập, danh mục tìm, Giải thích | `client/pages/settings/accounting/company.tsx`, `settings.tsx`, `form.tsx` (bỏ `Section`, `Field`, `SwitchRow` cũ khi không còn ai dùng), `words.ts`; mới `client/pages/settings/accounting/search-index.ts`; `client/components/command-palette.tsx` (nhóm "Cài đặt" từ danh mục đã đăng ký); ba tệp `client/locales/*.ts` (khoá `accounting.company.groups.*`, `accounting.company.hints.*`, `accounting.settings.taxSource.*`, `accounting.explain.*`, `accounting.search.*`); test mới `tests/client/accounting-settings-page.test.tsx` (từ `page-harness`) | riêng, một chỗ chung (bảng lệnh) |
+| D | Tab Sơ đồ và Khoá sổ | `chart.tsx`, `chart-preview-tree.tsx`, `closing.tsx`; `server/routes/accounting.ts` (`charts/status` trả thêm `costCenters`); locale; test server của `charts/status`, test client của hai tab | riêng, một chỗ server |
+
+**Phiên A, ô liên kết** (mục "Ô chọn liên kết và ô tài khoản"):
+
+1. Khung ô là một `div` có viền của ô (`border-input`, `rounded-(--radius-control)`, nền `--card`) chứa nút mở (chiếm hết,
+   `pr` chừa chỗ cho × và mũi tên) và nút × là **anh em** của nút mở, đặt tuyệt đối trong khung (không lồng nút trong nút).
+   Bỏ `{clear}` ngoài khung và `flex items-center gap-1` của gốc. Ô `bare` (trong bảng dòng) giữ không viền, × vẫn trong.
+2. `shown` thành lưới `grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2`; số hiệu `font-semibold tabular-nums
+   min-w-[4.2ch]`, màu `text-(--root-<gốc>)` khi lựa chọn có `rootType`, không thì màu chữ thường; tên `break-words`.
+3. Dòng danh sách: cùng lưới, cột số `min-w-[5ch]` (bỏ `w-14`), tên bỏ `truncate`; dòng đầu danh sách là câu bộ lọc nếu
+   ô truyền `filterNote`; chân danh sách đếm số khớp. Lựa chọn có `parentLabel` thì dòng phụ "thuộc …" (chỉ khi API có).
+4. Token: trong khối sáng của mỗi preset `--root-asset: var(--tone-blue)` … `--root-expense: var(--tone-rose)` và
+   `-fg` trỏ `--tone-*-foreground`; nền tối tự đúng vì `--tone-*-foreground` đã đổi ở khối tối. Thêm dòng ánh xạ vào bảng
+   "Application Theme Mapping" của `DESIGN.md`.
+5. Test: × nằm trong hộp của khung (bounding box), ô có và không có giá trị rộng bằng nhau, không còn lớp `truncate` ở tên,
+   số hiệu có lớp màu gốc khi có `rootType`, `aria-label` "Bỏ chọn …". Kiểm trình duyệt thêm một form danh mục có ô liên kết
+   (khách hàng) và một bảng dòng (mẫu thuế bán) ở 1440 và 390 để thấy thay đổi chung không làm vỡ chỗ khác.
+
+**Phiên B, khung và bộ dòng**:
+
+1. `SettingsModulePage` nhận `layout?: 'full' | 'form'` (mặc định `full`, không đổi gì). `form`: đầu trang, hàng tab và nội
+   dung nằm trong `mx-auto w-full max-w-[70rem] @container/settings`. Nhận `tabHints?: Readonly<Record<string, string>>`
+   theo tên route, vẽ sau tên tab bằng chữ 12px màu phụ.
+2. `client/components/settings-form/`: `SettingsGroup {id, tone, icon, title, description, children, footer?}` (thẻ viền đủ
+   bốn cạnh, `scroll-mt-4`); `SettingRow {label, hint?, control, changed?, previous?, error?, note?}` lưới
+   `@[640px]/settings:grid-cols-[minmax(12rem,1fr)_minmax(0,26rem)]`; `SwitchSettingRow` (công tắc ở mép phải, Có/Không
+   tối thiểu 44px); `ChoiceSettingRow` (nút tròn chọn một, dọc, mỗi lựa chọn một câu); `RevealRows {caption, open,
+   children}`; `GroupIndex {groups: {id, tone, icon, title, count?, tone?}[] , footer}` hiện từ `@[960px]/settings`, dính,
+   nhóm đang xem theo `IntersectionObserver`; `ReadOnlyValue` (chữ thay ô khi chỉ đọc); `SettingsSkeleton`.
+3. `FormFrame`: bỏ `max-w-3xl`; nhận `groups` để đếm ô đã sửa theo nhóm; `SaveBar` nằm trong khung, `title` "Đã sửa {n} ô",
+   `status` là tên nhóm và số lỗi; nút Lưu có `<kbd>` Ctrl S (⌘S trên Mac); khi thanh hiện, nội dung thêm `pb` bằng chiều cao
+   thanh cộng 16px (đo bằng `ResizeObserver`). `use-form.ts` trả `changed(name)` và `previous(name)`.
+4. Lỗi lưu: `use-form.ts` giữ **mọi** vi phạm server trả (`errorDetails(error).violations`), không chỉ cái đầu; `FormFrame`
+   cuộn tới dòng lỗi đầu (`scrollIntoView({block:'center'})`), focus ô, chữ phụ thanh lưu là nút "N ô cần sửa trước khi
+   lưu" đi tới lỗi kế tiếp. Rời trang: `usePageLeave(dirty, saving, discard, { save, summary })`; có `save` thì hộp có ba nút
+   ("Lưu rồi đi" chính, "Bỏ thay đổi", "Ở lại" có focus), câu hỏi dùng `summary`. Không truyền `save` thì hộp như cũ.
+5. Hoàn tác: sau khi lưu, `use-form.ts` giữ bản trước khi lưu; `FormFrame` gọi `useToaster().show` của
+   `@nocobase/app-client` (đã có `description`, `duration`, một `action`) với `duration: 10000`, `action` "Hoàn tác",
+   `description` là câu hệ quả cộng liên kết chữ "Xem Nhật ký". "Hoàn tác" gọi cùng API lưu với bản trước (một operation key
+   mới), xong thì toaster "Đã hoàn tác N ô"; bị từ chối thì toaster lỗi có câu của server. Không sửa gói toaster.
+6. `SettingsSearch {index, values, onPick}`: ô 300px, phím `/` (bỏ qua khi `document.activeElement` là ô nhập hoặc
+   `contenteditable`), `cmdk` như bảng lệnh, so khớp bỏ dấu (`normalize('NFD')` bỏ dấu, `đ`→`d`), tìm trong nhãn, từ khoá,
+   gợi ý, giải thích, tên nhóm và chữ của giá trị đang đặt; gom theo tab; tô phần khớp bằng `SearchHighlight` có sẵn. Dưới
+   768px: tấm toàn màn hình (Sheet của shadcn, `side="bottom"`, cao 100%). `onPick` đổi route sang tab với `#<id>`;
+   `useSettingTarget` trên mỗi tab đọc hash sau khi dữ liệu tải xong, cuộn, thêm lớp tô 4 giây, focus control của dòng.
+7. Test `tests/client/settings-form.test.tsx`: `layout='form'` có lớp giới hạn bề rộng; `full` không; dòng đã sửa có chữ
+   "Đã sửa" và giá trị cũ; mục lục đếm đúng; thanh lưu hiện khi bẩn và nói số ô; hai lỗi server gắn đúng hai dòng; hộp rời
+   trang có ba nút khi có `save`, hai nút khi không; Hoàn tác gửi đúng bản trước. `tests/client/settings-search.test.tsx`:
+   `/` focus ô tìm, không cướp phím khi đang gõ trong ô khác; "lam tron" khớp "làm tròn"; "131" khớp theo giá trị; chọn kết
+   quả đổi route kèm hash. Chạy lại `tests/client/settings*.test.ts*` vì đụng `SettingsModulePage`, và các test có
+   `usePageLeave` (`grep -rl usePageLeave tests`).
+
+**Phiên C, Công ty và Thiết lập**: dựng đúng bảng nhóm và ô của mục "Tab Công ty", "Tab Thiết lập" bằng bộ dòng của B và ô
+của A; bỏ `title`/`description` riêng tab (xoá khoá locale không còn dùng); `layout='form'`. Ô trống có lý do: hook
+`useHasChoices(endpoint, filter)` gọi danh sách lựa chọn với `limit=1` một lần cho các ô tài khoản đang trống; không có lựa
+chọn thì hiện câu hổ phách và liên kết tới danh mục tài khoản. "thiếu" ở mục lục chỉ tính ba ô của nhóm Làm tròn. Dòng thuế:
+một `ChoiceSettingRow` ánh xạ hai cờ như mục "Tab Thiết lập". Khoảng tuổi nợ: các ô số, "+ Mốc", nút × trên mỗi mốc khi có
+hơn một mốc, chip xem trước; lưu chuỗi cũ. Danh mục tìm `search-index.ts`: một mục cho mỗi ô của bốn tab (26 + 19 + ô
+mẫu sơ đồ + hai ô khoá sổ), mỗi mục `{id, tab, group, labelKey, keywordsKey}`; id trùng `name` của ô để dùng làm hash.
+Giải thích: ba khoá `use`, `change`, `example` cho mọi ô có nút (theo mục "Giải thích bằng lời thường"); câu "Đổi thì sao"
+của ô tài khoản mặc định theo một khuôn chung. Bảng lệnh: thêm cách đăng ký danh mục cài đặt (`registerSettingsIndex`), nhóm
+"Cài đặt" chỉ khi người dùng có quyền đọc trang. Test: đủ 26 và 19 ô có nhãn (đếm theo `FILTERS` và danh sách ô), mọi ô
+trong danh mục tìm có trong form và ngược lại, mọi ô có nút Giải thích có đủ ba khoá ở ba ngôn ngữ, ánh xạ hai cờ thuế (ba
+lựa chọn → hai cờ), chuỗi tuổi nợ sai thì lỗi tại dòng, chỉ đọc thì không còn ô nhập và không có thanh lưu.
+
+**Phiên D, Sơ đồ và Khoá sổ**: `charts/status` trả thêm `costCenters` (đếm, có test server: có và không có quyền);
+thẻ tình trạng, ba bước, chân thẻ có lý do khoá nút; thẻ khoá khi đã có bút toán; xem trước tự chạy khi chọn nguồn hoặc
+tệp (kể cả kéo thả), giữ bản xem trước trước đó để nói "Đã hết N lỗi" / "Còn N lỗi, mới thêm M" (so theo số dòng và câu
+lỗi); nạp xong thu ba bước thành dòng kết quả và đánh dấu "Vừa điền" ở tab Công ty (truyền qua state của route, không lưu).
+Khoá sổ: thẻ tình trạng, dải tháng từ năm tài chính chứa hôm nay (`documents/fiscalYear`, lọc theo ngày), **ô tháng là
+nút** điền ngày cuối tháng, dải xem trước bản nháp (khoá thêm sọc tím, mở lại sọc hổ phách), câu thanh lưu theo khoảng ngày,
+hộp mở lại "Giữ khoá" có focus; ba nút nhanh tính ngày ở trình duyệt, nút cho đúng giá trị đang có thì mờ; nhật ký định dạng
+ngày giờ của app. Test client: dải tháng tô đúng với ngày khoá giữa năm, đầu năm, trống; bấm ô tháng điền đúng ngày cuối
+tháng (tháng 2 năm nhuận); xem trước tô đúng tháng sẽ khoá và sẽ mở; mở lại thì có hộp, khoá thêm thì không; nút nhanh điền
+đúng ngày cuối tháng và quý trước; tab Sơ đồ hai trạng thái; chọn tệp gọi xem trước không cần bấm; so lỗi hai lần xem trước.
+
+**Kiểm từng luồng trên trình duyệt** (phiên C sau khi C xong cho luồng 1 đến 3, phiên D cho luồng 4 và 5; viết thành
+`tests/playwright/accounting-settings-flows.test.ts` theo khuôn `tests/playwright/user-profile.test.ts`: chạy trên app đang
+chạy với `APP_URL`, `E2E_EMAIL`, `E2E_PASSWORD`, mỗi bước chụp vào `SHOTS_DIR`). Chạy ở 1440 với chuột và 390 với cảm ứng,
+nền sáng và tối. Mọi lần lưu trong test đều được trả lại ngay bằng "Hoàn tác" và test kiểm giá trị đã về như cũ; nếu Hoàn
+tác hỏng thì test đặt lại giá trị cũ qua API rồi mới báo lỗi. Không nạp sơ đồ trên database dev.
+
+1. **Luồng 1.** Mở `/main/settings/accounting/company`. Bấm "Giải thích" ở dòng "Tài khoản phải thu khách hàng": thấy ba phần
+   "Dùng để làm gì", "Đổi thì sao", "Ví dụ"; bấm lại thì đóng. Bấm ô "Tài khoản doanh thu": danh sách mở, dòng đầu "Doanh thu,
+   chỉ tài khoản chi tiết", có ✓ ở giá trị hiện tại, không dòng nào có lớp `truncate`. Gõ "5111": còn các dòng bắt đầu 5111.
+   Bấm dòng đầu: ô hiện số hiệu có màu gốc Doanh thu; dòng có "Đã sửa" và "Trước khi sửa: …" đúng giá trị cũ; mục lục "đã sửa
+   1"; thanh lưu "Đã sửa 1 ô". Ở 390: đo thanh lưu không đè lên ô vừa sửa sau khi cuộn hết trang. Nhấn Ctrl S (1440) hoặc
+   chạm Lưu (390): thông báo "Đã lưu 1 ô…" có nút "Hoàn tác"; bấm "Hoàn tác": thông báo "Đã hoàn tác 1 ô", ô trở về giá trị cũ
+   (tải lại trang để chắc). Bằng phím: Tab tới ô, Alt ↓ mở, gõ, Enter, Esc: ô không đổi.
+2. **Luồng 2.** Ở tab Công ty, nhấn `/`: con trỏ vào ô tìm. Gõ "lam tron": có nhóm "Tab Công ty" ba kết quả và "Tab Thiết lập"
+   một kết quả, "Làm tròn" được tô. Nhấn ↓ ba lần rồi Enter: địa chỉ là `/settings#round_row_wise_tax` (id thật theo danh mục),
+   dòng "Làm tròn thuế theo từng dòng" nằm trong màn và có viền tô, focus ở công tắc. Gõ "131": kết quả "Tài khoản phải thu
+   khách hàng". Gõ "zzz": câu không khớp và liên kết Ctrl K. Đứng ở `/main` (trang chủ), Ctrl K, gõ "khoá sổ", Enter: tới tab
+   Khoá sổ, dòng ngày được tô. Ở 390: chạm ô tìm thì tấm toàn màn hình, chạm kết quả thì tấm đóng và trang tới dòng. Đang gõ
+   trong ô "Tên công ty" mà nhấn `/` thì chữ "/" vào ô, ô tìm không cướp.
+3. **Luồng 3.** Trên app đang chạy: đổi "Hạn mức công nợ mặc định" (ô vô hại). Bấm tab "Khoá sổ": hộp có "Lưu rồi đi",
+   "Bỏ thay đổi", "Ở lại", nút có focus là "Ở lại", câu hỏi nói "Còn 1 ô chưa lưu ở Công nợ"; nhấn Enter: vẫn ở tab Công ty,
+   giá trị còn. Bấm tab lần nữa, "Bỏ thay đổi": sang Khoá sổ; quay lại thấy hạn mức như cũ. Đổi lại hạn mức, bấm tab, "Lưu rồi
+   đi": sang Khoá sổ, thông báo "Đã lưu 1 ô của tab Công ty"; bấm "Hoàn tác" trong thông báo ngay ở tab Khoá sổ: "Đã hoàn tác
+   1 ô"; quay lại tab Công ty thấy giá trị cũ. Ngắt mạng (`context.setOffline(true)`), sửa một ô, Lưu: "Không gửi được…" trong
+   thanh lưu, giá trị giữ; bật mạng, "Bỏ thay đổi". Ở 390 làm lại phần hộp rời trang: ba nút xếp dọc, rộng hết. Phần từ chối
+   của server (mẫu điều khoản bị tắt) kiểm bằng test client với page-harness, phản hồi giả `ACCOUNTING_COMPANY_PAYMENT_TERMS_INVALID`
+   cho `paymentTerms`: dòng ấy có viền đỏ và câu lỗi, `scrollIntoView` được gọi cho dòng ấy, focus ở ô, mục lục "lỗi 1", nút
+   chữ "1 ô cần sửa trước khi lưu" có trong thanh lưu.
+4. **Luồng 4.** Trên database dev đã có bút toán: tab Sơ đồ chỉ có thẻ tình trạng ("Bút toán đã ghi: Đã có") và thẻ khoá với
+   lý do và nút "Mở hệ thống tài khoản"; không có nút Nạp xám nào. Ba bước kiểm bằng test client (page-harness, phản hồi giả
+   của `charts/status`, `charts/preview`): chọn tệp có hai lỗi thì xem trước tự gọi một lần, có chip "2 lỗi", hai dòng lỗi
+   có "Dòng 52", "Dòng 117", nút Nạp tắt và câu lý do; "Xem trong cây" làm dòng 3388 nằm trong vùng cuộn của cây; chọn tệp
+   thứ hai không lỗi thì chip "Đã hết 2 lỗi", nút Nạp sáng; bấm Nạp thì hộp có Huỷ được focus và câu "Không hoàn tác được";
+   phản hồi nạp thành công thì dòng kết quả và "Xem tab Công ty". Nếu có một database cách ly chưa có bút toán (như test
+   `authorization-assignment-safety`), chạy thêm luồng thật trên đó ở 1440.
+5. **Luồng 5.** Mở `/main/settings/accounting/closing`. Câu lớn khớp ngày đang khoá; số ô tháng tím đúng bằng số tháng tới
+   ngày khoá. Bấm ô tháng sau tháng đang khoá: ô ngày thành ngày cuối tháng ấy, ô tháng có sọc tím, chú thích "Sẽ khoá khi
+   lưu", thanh lưu nói khoảng ngày. Bấm "Bỏ thay đổi": dải về như cũ. Bấm ô tháng trước tháng đang khoá: sọc hổ phách, "Sẽ
+   mở lại khi lưu"; Lưu: hộp "Mở lại tháng …?" với "Giữ khoá" có focus; nhấn Esc: không lưu, bản nháp còn. Bấm "Bỏ thay đổi".
+   Nút nhanh cho đúng ngày đang có thì mờ. Ở 390: dải hai hàng sáu ô, không cuộn ngang, ô tháng cao ít nhất 40px. Không lưu
+   ngày khoá trên dev; lưu và Hoàn tác của tab này kiểm bằng test client.
+
+**Cuối cùng (phiên điều phối)**: cập nhật `.agents/rules/components.md` mục "Accounting settings forms (U4)" thành luật mới
+(khung `layout='form'`, dòng nhãn trái ô phải ở cột 26rem, nhóm là thẻ có màu nhận diện, ô trống có lý do, thanh lưu nói
+đổi gì và không che dòng cuối), thêm vào "UI fixes after U5" mục 1 rằng × nằm trong ô và số hiệu thẳng dòng đầu của tên;
+chạy kiểm trình duyệt đủ bốn bề rộng hai nền và 1850; đánh dấu mục này "đã build".
+
+**Phần đã build bị bỏ**: `max-w-3xl` và lưới hai cột `Section` của `FormFrame`/`form.tsx`; `SwitchRow` có khung viền riêng;
+tiêu đề và mô tả riêng từng tab (khoá locale `accounting.company.title`, `.description` và ba tab còn lại); nút × ngoài ô
+của `CatalogPicker`; cột số `w-14` và `truncate` của danh sách; bản vá "cho chữ xuống dòng" của ô chọn tài khoản được giữ ý
+nhưng thay bằng lưới (số hiệu căn dòng đầu). Ba khung số và danh sách thay đổi của tab Khoá sổ giữ dữ liệu, đổi cách vẽ.
+
 ## Mẫu tham khảo
 
 Đã mở từng trang bằng trình duyệt không giao diện, chụp ảnh, đọc chữ trên trang. Ảnh để trong thư mục tạm, không đưa
@@ -137,6 +827,8 @@ công ty" ẩn. Số dư ghi kèm chữ "Nợ" hoặc "Có" thay cho dấu âm. 
 lệch phải bằng 0 mà khác 0 mới dùng màu lỗi.
 
 ### Tài khoản trong ô chọn
+
+> **Đã thay (2026-11-28)** bằng "Ô chọn liên kết và ô tài khoản" của mục Làm lại; bộ lọc theo từng ô vẫn như dưới.
 
 Ô chọn tài khoản hiện số hiệu ở một cột hẹp chữ đều bên trái và tên bên phải, tìm theo cả số và tên. Đây là chỗ khác
 luật "chỉ hiện tên" của ô chọn danh mục, nêu ở mục cuối để chủ dự án chốt. Ô chỉ liệt kê tài khoản lá còn dùng, trừ ô
@@ -389,6 +1081,8 @@ ngày, Giá thuần từ, Giá thuần đến. Mặt hàng có thêm `max_discou
 - Quyền: form chỉ đọc thì bảng là bảng hiển thị, không ô nhập, không ⋮.
 
 ## 3. Cài đặt kế toán
+
+> **Đã thay (2026-11-28)** bằng mục "Làm lại (2026-11-28): trang Cài đặt hệ thống › Kế toán" ở đầu tài liệu. Phần dưới giữ làm lịch sử; chỗ nào khác mục Làm lại thì theo mục Làm lại, trừ "Cần từ phía server".
 
 ### Mục đích
 
