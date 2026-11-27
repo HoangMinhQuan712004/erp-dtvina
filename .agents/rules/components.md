@@ -1024,3 +1024,24 @@ widths: hint visible, type a value, save, clear, save a bad value; add a tax row
 - A request that changes data sends the operation key the submission provider makes (`timestamp.uuid`); a bare UUID is refused with `INVALID_OPERATION_KEY`. A button that creates something (Đảo bút toán) goes through `useSubmission`, like Lưu.
 - The module's documents sit first in its menu under "Chứng từ", above the catalogs, and first on its home page.
 
+## Owner's review of 2026-11-28 (UI fixes after U5)
+
+Each item is a defect found in screenshots; none may ship again.
+
+1. **A chosen value is never cut, in any picker.** `CatalogPicker`'s closed field grows (`h-auto`, `break-words`) instead of
+   ending in "…", in a form of two columns at 1440 as well as in a table cell. "511 Doanh thu bán hàng và cung cấp dịc…"
+   was cut. Fix a cut value in the shared component, never on one page.
+2. **No button with only an icon and no context.** An icon-only button is allowed only where its meaning is plain from
+   the place it stands (the ⋮ of a row, × next to a field it clears, with `aria-label`). A block of the record's side
+   column that holds icon buttons alone, with no heading, is not allowed: every action there shows its name, the block has
+   its heading ("Thao tác nhanh"), and a block with nothing of its own to offer is left out. A tooltip does not count as a
+   label: it never shows on touch.
+3. **An error of a file names the row, what the file says, and why it fails.** "“111 Tiền mặt”: cột tài khoản cha ghi
+   "99 Không có", nhưng tệp không có tài khoản nào có số hiệu và tên đó", never a key as the server builds it
+   ("99 - Không có"). A row whose parent is missing is listed once; its children are not repeated.
+4. **The sample data gives the company a real name.** `seed-accounting` replaces an empty name or the default "Công ty"
+   with a made-up one; a name a person set stays.
+
+**States to open for this section:** every accounting form and catalog form that has an account or catalog picker with a
+long name chosen, at 1440, 1024, 768 and 390; a record drawer's side column with and without quick actions; the cards of every
+accounting list at 390 (no raw key, no raw date); the chart preview with a broken parent.

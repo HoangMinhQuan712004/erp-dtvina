@@ -3234,7 +3234,8 @@ const viVN: AppResource = {
           unknownAccountType: '"{{account}}": "{{value}}" không phải loại tài khoản.',
           unknownRootType: '"{{account}}": "{{value}}" không phải loại gốc.',
           noRootType: '"{{account}}": tài khoản gốc thiếu loại gốc.',
-          parentMissing: '"{{account}}": không có tài khoản cha "{{value}}" trong tệp.',
+          parentMissing:
+            '"{{account}}": cột tài khoản cha ghi "{{value}}", nhưng tệp không có tài khoản nào có số hiệu và tên đó. Thêm tài khoản ấy vào tệp hoặc sửa cột cha.',
           cycle: '"{{account}}": cha và con trỏ vòng quanh nhau.',
         },
         note: {

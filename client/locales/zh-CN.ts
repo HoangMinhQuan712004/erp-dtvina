@@ -2980,7 +2980,8 @@ const zhCN: AppResource = {
           unknownAccountType: '“{{account}}”：“{{value}}”不是科目类型。',
           unknownRootType: '“{{account}}”：“{{value}}”不是根类型。',
           noRootType: '“{{account}}”：根科目缺少根类型。',
-          parentMissing: '“{{account}}”：文件中没有上级科目“{{value}}”。',
+          parentMissing:
+            '“{{account}}”：上级科目一栏写的是“{{value}}”，但文件中没有科目具有该编号和名称。请把该科目加入文件，或修改上级科目一栏。',
           cycle: '“{{account}}”：上级和下级互相指向。',
         },
         note: {

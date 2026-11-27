@@ -3246,7 +3246,7 @@ const enUS = {
           unknownRootType: '"{{account}}": "{{value}}" is not a root type.',
           noRootType: '"{{account}}": a root account needs a root type.',
           parentMissing:
-            '"{{account}}": the parent "{{value}}" is not in the file.',
+            '"{{account}}": the parent column says "{{value}}", but no account in the file has that number and name. Add that account to the file or fix the parent column.',
           cycle: '"{{account}}": parent and child point at each other.',
         },
         note: {

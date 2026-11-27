@@ -23,7 +23,9 @@ import {
   BANK_LEDGER_ACCOUNTS,
   BANK_PARENT_ACCOUNT,
   BANKS,
+  COMPANY_NAME,
   COMPANY_TAX_ID,
+  DEFAULT_COMPANY_NAME,
   COST_CENTER_TREE,
   CUSTOMER_GROUP_TREE,
   CUSTOMERS,
@@ -44,8 +46,6 @@ import {
   UNITS_OF_MEASURE,
   type TreeNode,
 } from './accounting-sample-data.js';
-
-/** The chart the sample data is written for; loaded only when the books hold no accounts at all. */
 import {
   INVOICES,
   PARTIAL_RECEIPT,
@@ -53,6 +53,8 @@ import {
   partyName,
   type InvoiceSeed,
 } from './accounting-sample-invoices.js';
+
+/** The chart the sample data is written for; loaded only when the books hold no accounts at all. */
 export const SAMPLE_CHART = 'vn_tt99_2025';
 
 export interface SeedCount {
@@ -297,8 +299,6 @@ class Seeder {
     await this.documents.transition(this.caller, 'journalEntry', id, 'submit');
   }
 
-  /** Makes a branch under a node that exists; a group has children, a leaf none. Returns the ids of the leaves by name. */
-  async tree(
   /**
    * An invoice found by its remarks, or made and approved (which posts it) when missing; a draft stays a draft. An invoice that
    * exists is left alone whatever its state. Returns its id, or null in a dry run's placeholder case never (a placeholder id).
@@ -323,6 +323,8 @@ class Seeder {
     return id;
   }
 
+  /** Makes a branch under a node that exists; a group has children, a leaf none. Returns the ids of the leaves by name. */
+  async tree(
     type: string,
     parentField: string,
     rootName: string,
@@ -509,14 +511,23 @@ async function work(
   await ensureChart(accounting, seeder, userId, dryRun);
   await ensureTaxTemplates(app, seeder, userId, dryRun);
 
-  // Company: the tax number only, when it is empty. The name is the one the books started with and stays.
+  // Company: the tax number when it is empty, and a made-up name when the name is empty or still the default "Công ty". A name
+  // the person chose stays. The root cost centre follows the name (`updateCompany`), so this runs before the cost centres.
   const company = await accounting.company();
-  if (!company.taxId) {
-    if (!dryRun)
-      await accounting.updateCompany(userId, { taxId: COMPANY_TAX_ID });
-    seeder.notes.push(
-      `The company's tax number was empty: set to ${COMPANY_TAX_ID}.`,
-    );
+  const name = (company.companyName ?? '').trim();
+  const patch: { companyName?: string; taxId?: string } = {};
+  if (!name || name === DEFAULT_COMPANY_NAME) patch.companyName = COMPANY_NAME;
+  if (!company.taxId) patch.taxId = COMPANY_TAX_ID;
+  if (Object.keys(patch).length) {
+    if (!dryRun) await accounting.updateCompany(userId, patch);
+    if (patch.companyName)
+      seeder.notes.push(
+        `The company's name was "${name}": set to "${COMPANY_NAME}".`,
+      );
+    if (patch.taxId)
+      seeder.notes.push(
+        `The company's tax number was empty: set to ${COMPANY_TAX_ID}.`,
+      );
   }
 
   const accounts = await seeder.records('account', 'accountNumber');
@@ -526,11 +537,12 @@ async function work(
     return String(row.id);
   };
 
-  // Cost centres below the company's root (the root's name is the company's).
+  // Cost centres below the company's root (the root's name is the company's). The name is read again: it may have just
+  // changed above, and the root was renamed with it (a dry run changes nothing, so it reads the old name).
   const centers = await seeder.tree(
     'costCenter',
     'parentCostCenter',
-    company.companyName,
+    (await accounting.company()).companyName,
     COST_CENTER_TREE,
   );
   const sellingCenter = centers.get(SAMPLE_COST_CENTERS.selling);
@@ -925,7 +937,6 @@ async function work(
         },
       })),
     );
-}
 
   // Sales and purchase invoices (approved ones post), one return, and a journal entry that receives part of one invoice.
   const customers = await seeder.records('customer');
@@ -1023,3 +1034,4 @@ async function work(
         },
       ],
     );
+}

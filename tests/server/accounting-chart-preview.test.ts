@@ -286,6 +286,12 @@ test('a file lists every problem with its line, and a clean file previews what t
     '21:unknownRootType',
     '22:noRootType',
   ]);
+  // The parent that is missing is written as the file writes it ("98 Nowhere"), not as the server's key ("98 - Nowhere").
+  expect(
+    broken.body.data.problems.find(
+      (item: { code: string }) => item.code === 'parentMissing',
+    ),
+  ).toMatchObject({ account: '99 Orphan', value: '98 Nowhere' });
   expect(broken.body.data.ok).toBe(false);
   // The tree still shows what could be read, each row with the line it is on.
   const lines = broken.body.data.accounts.map(
@@ -296,6 +302,16 @@ test('a file lists every problem with its line, and a clean file previews what t
     broken.body.data.accounts.find((item: { line: number }) => item.line === 17)
       .problem,
   ).toBe(true);
+
+  // Children of a row whose parent is missing are not listed again: only the row to fix is.
+  const orphans = await preview(
+    admin,
+    'chart.csv',
+    csv([...GOOD, 'Orphan,Nowhere,99,98,0,,,', 'Child,Orphan,991,99,0,,,']),
+  );
+  expect(
+    orphans.body.data.problems.map((item: { code: string }) => item.code),
+  ).toEqual(['parentMissing']);
 
   const loop = await preview(
     admin,

@@ -297,7 +297,7 @@ function PostingBadge({
 }
 
 function JournalRecord({ id }: { readonly id: string }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const navigate = useNavigate();
@@ -527,7 +527,7 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
         summary={({ record }) => [
           {
             label: t('accountingDocument.journal.totalAmount'),
-            value: new Intl.NumberFormat(undefined, {
+            value: new Intl.NumberFormat(i18n.language, {
               maximumFractionDigits: 6,
             }).format(Number(record.totalDebit ?? 0)),
           },

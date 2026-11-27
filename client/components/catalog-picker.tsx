@@ -297,10 +297,8 @@ export function CatalogPicker({
           {current.number}
         </span>
       ) : null}
-      {/* In a table cell a long name takes a second line: a chosen value is never cut. */}
-      <span className={cn('min-w-0', bare ? 'break-words' : 'truncate')}>
-        {current.name}
-      </span>
+      {/* A chosen value is never cut, in a form or in a table cell: a long name takes a second line. */}
+      <span className='min-w-0 break-words'>{current.name}</span>
       {!current.active ? (
         <StatusBadge tone='neutral' size='sm' className='shrink-0'>
           {t('catalogs.common.inactive')}
@@ -347,7 +345,8 @@ export function CatalogPicker({
       type='button'
       variant='outline'
       className={cn(
-        'w-full min-w-0 flex-1 justify-between font-normal pointer-coarse:min-h-11',
+        // The box grows with the chosen value (h-auto) instead of cutting it with an ellipsis.
+        'h-auto min-h-8 w-full min-w-0 flex-1 justify-between py-1 font-normal whitespace-normal pointer-coarse:min-h-11',
         bare &&
           'h-auto min-h-8 border-transparent bg-transparent py-1 whitespace-normal hover:border-input focus-visible:border-ring aria-invalid:border-destructive pointer-coarse:min-h-11',
         emptyText && !current && 'h-auto min-h-9 py-1.5 whitespace-normal',

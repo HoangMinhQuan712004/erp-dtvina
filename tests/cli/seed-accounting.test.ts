@@ -23,14 +23,15 @@ import {
   BANK_ACCOUNTS,
   BANK_LEDGER_ACCOUNTS,
   BANKS,
+  COMPANY_NAME,
   COMPANY_TAX_ID,
   CUSTOMERS,
   ITEMS,
   JOURNAL_ENTRIES,
   SUPPLIERS,
 } from '../../cli/commands/dev/lib/accounting-sample-data.js';
-import {
 import { INVOICES } from '../../cli/commands/dev/lib/accounting-sample-invoices.js';
+import {
   sampleTaxId,
   taxIdChecksumOk,
 } from '../../cli/commands/dev/lib/accounting-sample.js';
@@ -167,6 +168,7 @@ class Inspect extends AppCommand {
         itemTaxRows: (await all('itemTaxRows')).length,
         priceListLines: (await all('priceListLines')).length,
         companyTaxId: (await all('companies'))[0]?.taxId,
+        companyName: (await all('companies'))[0]?.companyName,
         templateRows: (await all('paymentTermsTemplateDetails')).length,
         journals: (await all('journalEntries')).map((j) => ({
           remark: j.userRemark,
@@ -174,8 +176,6 @@ class Inspect extends AppCommand {
           postingStatus: j.postingStatus,
           isOpening: j.isOpening === true || j.isOpening === 1,
         })),
-        journalLedgerRows: (await all('glEntries')).filter(
-          (g) => g.voucherType === 'journalEntry',
         salesInvoices: (await all('salesInvoices')).map((i) => ({
           remarks: i.remarks,
           status: i.status,
@@ -194,6 +194,8 @@ class Inspect extends AppCommand {
             g.voucherType === 'salesInvoice' ||
             g.voucherType === 'purchaseInvoice',
         ).length,
+        journalLedgerRows: (await all('glEntries')).filter(
+          (g) => g.voucherType === 'journalEntry',
         ).length,
       };
     });
@@ -479,6 +481,8 @@ describe('app dev seed-accounting', () => {
       expect(seen.itemTaxRows).toBe(ITEMS.filter((i) => i.tax).length);
       expect(seen.priceListLines).toBeGreaterThan(ITEMS.length * 2);
       expect(seen.companyTaxId).toBe(COMPANY_TAX_ID);
+      // The books started as "Công ty": the sample gives it a real name (a name a person set would stay).
+      expect(seen.companyName).toBe(COMPANY_NAME);
       // The journal entries are approved and posted: two opening entries and one expense, one ledger line for each entry line.
       expect(seen.journals).toHaveLength(JOURNAL_ENTRIES.length + 1);
       for (const journal of seen.journals) {
@@ -513,11 +517,11 @@ describe('app dev seed-accounting', () => {
       expect(new Set(purchases.map((i) => i.paymentStatus))).toEqual(
         new Set(['draft', 'unpaid', 'overdue', 'paid']),
       );
+      expect(seen.invoiceLedgerRows).toBeGreaterThan(20);
 
       // The second run finds everything by name and writes nothing.
       const second = await run('--confirm-dev');
       expect(second.error).toBeUndefined();
-      expect(seen.invoiceLedgerRows).toBeGreaterThan(20);
       const secondJson = second.json() as unknown as {
         status: string;
         result: Result;

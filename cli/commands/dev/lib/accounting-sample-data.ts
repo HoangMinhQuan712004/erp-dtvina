@@ -115,6 +115,11 @@ export const FISCAL_YEARS = [
   { name: '2026', start: '2026-01-01', end: '2026-12-31' },
 ] as const;
 
+/** Tên công ty mẫu, đặt thay cho tên trống hoặc tên mặc định "Công ty"; tên người dùng đã đặt thì giữ. */
+export const COMPANY_NAME = 'Công ty TNHH Thương mại Minh An';
+/** Tên mà sổ sách có lúc mới tạo: coi như chưa đặt tên. */
+export const DEFAULT_COMPANY_NAME = 'Công ty';
+
 /** Mã số thuế giả hợp lệ của công ty (mười số, số cuối là số kiểm theo trọng số của cơ quan thuế). */
 export const COMPANY_TAX_ID = '0312345673';
 

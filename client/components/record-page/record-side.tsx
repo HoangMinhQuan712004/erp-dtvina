@@ -32,11 +32,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '#components/ui/collapsible';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
 
 import {
   hoverReveal,
@@ -67,31 +62,29 @@ function QuickActionButton({
   readonly action: RecordQuickAction;
 }): ReactElement {
   const Icon: LucideIcon = action.icon;
+  // The name is written on the button: an icon alone says nothing on a touch screen, where a tooltip never shows.
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant='outline'
-            size='icon'
-            aria-label={action.label}
-            onClick={action.onSelect}
-            disabled={action.disabled}
-          />
-        }
-      >
-        <Icon />
-      </TooltipTrigger>
-      <TooltipContent>{action.label}</TooltipContent>
-    </Tooltip>
+    <Button
+      variant='outline'
+      onClick={action.onSelect}
+      disabled={action.disabled}
+      className='h-auto min-h-8 py-1 whitespace-normal pointer-coarse:min-h-11'
+    >
+      <Icon />
+      <span className='min-w-0 break-words'>{action.label}</span>
+    </Button>
   );
 }
 
-/** "Thao tác nhanh": icons with tooltips; only what the viewer may do. */
-function QuickActionsBlock(): ReactElement {
+/**
+ * "Thao tác nhanh": each action with its name, only what the viewer may do. The block is left out when the page offers no
+ * action of its own: "Sao chép liên kết" is in the ⋮ menu already, and a lone button for it told nobody what it was for.
+ */
+function QuickActionsBlock(): ReactElement | null {
   const { t } = useTranslation();
   const toaster = useToaster();
   const { quickActions } = useRecordPage();
+  if (!quickActions.length) return null;
   const copyLink: RecordQuickAction = {
     key: 'copyLink',
     label: t('recordPage.actions.copyLink'),
@@ -107,7 +100,7 @@ function QuickActionsBlock(): ReactElement {
     },
   };
   return (
-    <SideSection aria-label={t('recordPage.blocks.quickActions')}>
+    <SideSection title={t('recordPage.blocks.quickActions')}>
       <div className='flex flex-wrap gap-2'>
         {[copyLink, ...quickActions].map((action) => (
           <QuickActionButton key={action.key} action={action} />

@@ -198,6 +198,8 @@ interface Entry {
   readonly key: string;
   readonly name: string;
   readonly parentKey: string | null;
+  /** The parent as the file writes it ("99 Không có"), for the sentence that says it is not in the file. */
+  readonly parentLabel: string | null;
   readonly number: string | null;
   readonly isGroup: boolean;
   readonly accountType: string | null;
@@ -291,6 +293,7 @@ export function previewRows(
       key,
       name,
       parentKey,
+      parentLabel: parent ? label(parentNumber || null, parent) : null,
       number: number || null,
       isGroup: Number.parseInt(group, 10) === 1,
       accountType: accountType ?? null,
@@ -306,19 +309,24 @@ export function previewRows(
     if (!entry.parentKey && !entry.rootType && !bad.has(entry.key))
       add(entry.line, 'noRootType', label(entry.number, entry.name), entry.key);
   // Every parent is in the file and none loops (`return_parent`).
+  const reportedParents = new Set<string>();
   for (const entry of entries) {
     const seen = new Set<string>([entry.key]);
     let at = entry;
     while (at.parentKey) {
       const parent = byKey.get(at.parentKey);
       if (!parent) {
-        add(
-          entry.line,
-          'parentMissing',
-          label(entry.number, entry.name),
-          entry.key,
-          at.parentKey,
-        );
+        // The row whose own parent is missing is the one to fix; its descendants are not listed again.
+        if (!reportedParents.has(at.key)) {
+          reportedParents.add(at.key);
+          add(
+            at.line,
+            'parentMissing',
+            label(at.number, at.name),
+            at.key,
+            at.parentLabel ?? at.parentKey,
+          );
+        }
         break;
       }
       if (seen.has(parent.key)) {
