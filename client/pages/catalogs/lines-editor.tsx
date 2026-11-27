@@ -1,0 +1,1285 @@
+import { useApiClient } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  EllipsisVertical,
+  ListPlus,
+  Plus,
+  Search,
+  Trash2,
+  XIcon,
+  type LucideIcon,
+} from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { cn } from 'cn';
+
+import type { CatalogOption } from '#components/catalog-picker';
+import type {
+  CatalogRefs,
+  DescribedField,
+  DocumentTypeDescription,
+} from '#components/document-list';
+import { IconTile } from '#components/icon-tile';
+import { FieldError, FormField } from '#components/overlay';
+import { RecordLink } from '#components/record-link';
+import { StatusBadge } from '#components/status-badge';
+import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '#components/ui/input-group';
+import { Input } from '#components/ui/input';
+import { Textarea } from '#components/ui/textarea';
+import { usePageSearch } from '#hooks/use-page-search';
+import { matchesSearch } from '#lib/search-text';
+
+import { holds, type LineRules } from './conditions.js';
+import { CATALOG_ICONS, CATALOG_SUBSYSTEM, type CatalogKey } from './config.js';
+import { formatAmount, isBlankLine, type LineDraft } from './form-model.js';
+import {
+  ChoiceField,
+  CountInput,
+  UnitInput,
+  YesNoField,
+  type Unit,
+} from './inputs.js';
+import { LinkPicker } from './link-picker.js';
+import { useCatalogLinks } from './links.js';
+import { catalogModule, type CatalogPlace } from './modules.js';
+import { useCatalogNoun } from './noun.js';
+
+/** Values of one line, as text. */
+export type Values = Readonly<Record<string, string>>;
+
+/**
+ * One column of the wide table, and one cell of the narrow card. `fields` are alternatives that share the cell: the first
+ * one the line shows is drawn (the credit days or the credit months). A cell with no `width` is not a column: it lives in
+ * the line's details, which open under the line.
+ */
+export interface LineCell {
+  readonly fields: readonly string[];
+  /** The column's grid track (`minmax(0,1fr)`, `7rem`). */
+  readonly width?: string;
+  /** A translation key for the column's heading where the field's own label does not fit it. */
+  readonly heading?: string;
+  /** A number's unit; a number with none is a plain number. */
+  readonly unit?: (values: Values) => Unit;
+}
+
+export interface AddManyProps {
+  readonly source: string;
+  readonly held: ReadonlySet<string>;
+  readonly onClose: () => void;
+  readonly onAdd: (options: readonly CatalogOption[]) => void;
+}
+
+export interface LinesSpec {
+  readonly cells: readonly LineCell[];
+  /** The table is drawn from this width of its own (px); narrower, each line is a card. */
+  readonly tableFrom: number;
+  /** What a new line starts with. */
+  readonly newLine?: Values;
+  /** At most one line, drawn as ordinary fields of a group (the account of a mode of payment). */
+  readonly single?: boolean;
+  /** The translation keys of the words around the table; `catalogs.linesEditor` unless named. */
+  readonly copy?: string;
+  /** The words `copy` has of its own; the rest are the shared ones. All of them when left out. */
+  readonly ownCopy?: readonly string[];
+  /** The `data-slot` of a line. */
+  readonly rowSlot?: string;
+  readonly emptyIcon?: LucideIcon;
+  /** The field Enter moves down, adding a line at the last. */
+  readonly enterField?: string;
+  /** A × on every line of the wide table beside the menu. */
+  readonly quickRemove?: boolean;
+  /** The search box over the lines appears from this many; it looks at the label of this catalog field. */
+  readonly search?: { readonly from: number; readonly field: string };
+  readonly addMany?: {
+    readonly field: string;
+    readonly Dialog: ComponentType<AddManyProps>;
+  };
+  /** What else a line takes when one of its fields changed (the rate of a type "Actual" is nothing). */
+  readonly afterChange?: (
+    field: string,
+    values: Values,
+    at: { readonly index: number },
+  ) => Values;
+  /** What a line takes from the record it just chose (a term's days) once the record is read. */
+  readonly fetchOnPick?: Readonly<
+    Record<
+      string,
+      {
+        readonly catalog: CatalogKey;
+        readonly apply: (
+          record: Record<string, unknown>,
+          values: Values,
+        ) => Values;
+      }
+    >
+  >;
+  /** The line read as one sentence, on the card ("30 % sau 0 ngày kể từ ngày hoá đơn"). */
+  readonly summary?: (
+    values: Values,
+    t: (key: string, options?: Record<string, unknown>) => string,
+  ) => string | undefined;
+  /** The foot of the table: a total. */
+  readonly footer?: (
+    rows: readonly LineDraft[],
+    t: (key: string, options?: Record<string, unknown>) => string,
+  ) => { readonly text: string; readonly invalid: boolean } | undefined;
+}
+
+export interface LinesEditorProps {
+  readonly spec: LinesSpec;
+  readonly place: CatalogPlace;
+  /** The catalog the lines belong to. */
+  readonly catalog: CatalogKey;
+  /** The line table as the type describes it. */
+  readonly line: DocumentTypeDescription['lines'][number];
+  readonly rows: readonly LineDraft[];
+  /** Left out, the lines are read only. */
+  readonly onChange?: (rows: readonly LineDraft[]) => void;
+  readonly problems: Readonly<Record<string, string>>;
+  readonly refs?: CatalogRefs;
+  readonly rules?: LineRules;
+  /** The record's own values, which a rule of a line may look at. */
+  readonly parent?: Values;
+}
+
+let made = 0;
+/** A new line, named on screen only. */
+function newLine(start: Values = {}): LineDraft {
+  made += 1;
+  return { key: `new-line-${made}`, values: { ...start } };
+}
+
+type Label = Omit<CatalogOption, 'id'>;
+
+const REM = 16;
+
+/** The width of the box in px, kept up to date; 0 before it is measured (a test without layout). */
+function useWidth(ref: React.RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    setWidth(node.clientWidth);
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setWidth(node.clientWidth));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
+
+/**
+ * The shared editor of the line tables of the accounting catalogs (docs/design/accounting-ui.md, section 2), grown from the
+ * price list's: a table typed in like a spreadsheet from its own width, one card per line below it. Each cell follows its
+ * rules (conditions.ts: it shows, is required or is locked by the other values of its line), the menu of a line inserts,
+ * duplicates, moves and deletes, and what does not fit a column opens under the line as its details. Left without
+ * `onChange` it reads only.
+ */
+export function LinesEditor({
+  spec,
+  place,
+  catalog,
+  line,
+  rows,
+  onChange,
+  problems,
+  refs,
+  rules,
+  parent,
+}: LinesEditorProps): ReactElement {
+  const { t, i18n } = useTranslation();
+  const api = useApiClient();
+  const noun = useCatalogNoun();
+  const links = useCatalogLinks(place.module);
+  const pageSearch = usePageSearch();
+  const rootRef = useRef<HTMLElement>(null);
+  const width = useWidth(rootRef);
+  // Before it is measured (and where nothing is laid out, as in a test) the table is drawn.
+  const wide = width === 0 || width >= spec.tableFrom;
+  const copy = spec.copy ?? 'catalogs.linesEditor';
+  // The words around the table: the catalog's own where it has them, else the shared ones.
+  const w = (name: string, options?: Record<string, unknown>): string =>
+    t(
+      !spec.ownCopy || spec.ownCopy.includes(name)
+        ? `${copy}.${name}`
+        : `catalogs.linesEditor.${name}`,
+      options,
+    );
+  const rowSlot = spec.rowSlot ?? 'lines-row';
+  const [query, setQuery] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [opening, setOpening] = useState<string>();
+  const [details, setDetails] = useState<ReadonlySet<string>>(() => new Set());
+  const [taken, setTaken] = useState<Readonly<Record<string, Label>>>({});
+  const focusRef = useRef<{ key?: string; part: string }>(undefined);
+  // The newest lines, for an answer that comes after the person has gone on typing.
+  const rowsRef = useRef(rows);
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+
+  const fields = new Map(line.fields.map((field) => [field.name, field]));
+  const editable = Boolean(onChange);
+  const problemAt = (index: number, field: string) =>
+    problems[`lines.${line.key}.${index}.${field}`];
+  const tableProblem = problems[`lines.${line.key}`];
+  const scopeOf = (values: Values) => ({ values, parent });
+  const shown = (field: string, values: Values) =>
+    holds(rules?.depends?.[field], scopeOf(values), true);
+  const lockedBy = (field: string, values: Values) =>
+    holds(rules?.readOnly?.[field], scopeOf(values));
+  const requiredBy = (field: string, values: Values) =>
+    Boolean(fields.get(field)?.required) ||
+    holds(rules?.mandatory?.[field], scopeOf(values));
+  const fieldLabel = (field: string) => t(fields.get(field)?.title ?? field);
+  const labelOf = (catalogKey: string, id: string): Label | undefined => {
+    const held = refs?.[catalogKey]?.[id];
+    return held
+      ? { code: held.code, name: held.name, active: held.active }
+      : taken[`${catalogKey}:${id}`];
+  };
+
+  const isNumberCell = (cell: LineCell): boolean => {
+    const field = fields.get(cell.fields[0] ?? '');
+    return field?.type === 'decimal' || field?.type === 'integer';
+  };
+  const tableCells = spec.cells.filter((cell) => cell.width);
+  const detailCells = spec.cells.filter((cell) => !cell.width);
+  const cellField = (cell: LineCell, values: Values) =>
+    cell.fields.find((name) => shown(name, values));
+  const filled = rows.filter((row) => !isBlankLine(row)).length;
+
+  // Each value of a field no two lines may share, and the first line that has it.
+  const firstLine = new Map<string, number>();
+  rows.forEach((row, index) => {
+    for (const name of line.unique ?? []) {
+      const value = row.values[name];
+      if (value && !firstLine.has(`${name}:${value}`))
+        firstLine.set(`${name}:${value}`, index);
+    }
+  });
+
+  const searching =
+    spec.search !== undefined &&
+    rows.length >= spec.search.from &&
+    query.trim() !== '';
+  const visible = rows
+    .map((row, index) => ({ row, index }))
+    .filter(({ row, index }) => {
+      if (!searching || !spec.search) return true;
+      const id = row.values[spec.search.field];
+      const label = id
+        ? labelOf(fields.get(spec.search.field)?.catalog ?? '', id)
+        : undefined;
+      // A line still being filled in, or with a problem, is never hidden.
+      return (
+        !label ||
+        Object.keys(problems).some((path) =>
+          path.startsWith(`lines.${line.key}.${index}.`),
+        ) ||
+        matchesSearch(`${label.code} ${label.name}`, query)
+      );
+    });
+
+  const element = useCallback((key: string | undefined, part: string) => {
+    const scope = key
+      ? rootRef.current?.querySelector(`[data-line-key="${key}"]`)
+      : rootRef.current;
+    const found = scope?.querySelectorAll<HTMLElement>(
+      `[data-part="${part}"] :is(button, input, textarea), :is(button, input, textarea)[data-part="${part}"]`,
+    );
+    return [...(found ?? [])].find((node) => node.checkVisibility?.() ?? true);
+  }, []);
+  useEffect(() => {
+    const next = focusRef.current;
+    if (!next) return;
+    focusRef.current = undefined;
+    element(next.key, next.part)?.focus();
+  });
+
+  const change = (next: readonly LineDraft[]) => {
+    rowsRef.current = next;
+    onChange?.(next);
+  };
+  const update = (key: string, patch: (values: Values) => Values) =>
+    change(
+      rowsRef.current.map((row) =>
+        row.key === key ? { ...row, values: patch(row.values) } : row,
+      ),
+    );
+  const setValue = (key: string, field: string, value: string) => {
+    const index = rowsRef.current.findIndex((row) => row.key === key);
+    update(key, (values) => {
+      const next = { ...values, [field]: value };
+      return spec.afterChange?.(field, next, { index }) ?? next;
+    });
+  };
+  const pick = (
+    key: string,
+    field: string,
+    id: string | null,
+    option?: CatalogOption,
+  ) => {
+    const target = fields.get(field)?.catalog;
+    if (option && target)
+      setTaken((held) => ({ ...held, [`${target}:${option.id}`]: option }));
+    setValue(key, field, id ?? '');
+    const fetcher = spec.fetchOnPick?.[field];
+    if (!id || !fetcher) return;
+    api
+      .request<{ data: Record<string, unknown> }>({
+        path: `documents/${fetcher.catalog}/records/${encodeURIComponent(id)}`,
+      })
+      .then((answer) => {
+        // Only while the line still holds the record that was asked for.
+        const current = rowsRef.current.find((row) => row.key === key);
+        if (current?.values[field] === id)
+          update(key, (values) => fetcher.apply(answer.data, values));
+      })
+      .catch(() => undefined);
+  };
+
+  const addLine = (at = rowsRef.current.length) => {
+    const next = newLine(spec.newLine);
+    setQuery('');
+    const first = spec.cells[0]?.fields[0];
+    if (fields.get(first ?? '')?.type === 'catalog') setOpening(next.key);
+    else focusRef.current = { key: next.key, part: first ?? '' };
+    const list = [...rowsRef.current];
+    list.splice(at, 0, next);
+    change(list);
+  };
+  const remove = (index: number) => {
+    const list = rowsRef.current;
+    const after = list[index + 1] ?? list[index - 1];
+    focusRef.current = after
+      ? { key: after.key, part: 'menu' }
+      : { part: 'add' };
+    change(list.filter((_, at) => at !== index));
+  };
+  const duplicate = (index: number) => {
+    const copyOf = newLine(rowsRef.current[index]?.values);
+    const list = [...rowsRef.current];
+    list.splice(index + 1, 0, copyOf);
+    change(list);
+  };
+  const move = (index: number, by: -1 | 1) => {
+    const list = [...rowsRef.current];
+    const to = index + by;
+    if (to < 0 || to >= list.length) return;
+    [list[index], list[to]] = [list[to], list[index]];
+    change(list);
+  };
+  const toggleDetails = (key: string) =>
+    setDetails((open) => {
+      const next = new Set(open);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  const addMany = (options: readonly CatalogOption[]) => {
+    const many = spec.addMany;
+    if (!many) return;
+    setAdding(false);
+    setQuery('');
+    const target = fields.get(many.field)?.catalog ?? '';
+    setTaken((held) => ({
+      ...held,
+      ...Object.fromEntries(
+        options.map((option) => [`${target}:${option.id}`, option]),
+      ),
+    }));
+    const added = options.map((option) =>
+      newLine({ ...spec.newLine, [many.field]: option.id }),
+    );
+    // Lines nothing was typed in would stand between the old lines and the new ones.
+    change([...rowsRef.current.filter((row) => !isBlankLine(row)), ...added]);
+    const first = added[0]?.key;
+    const enter = spec.enterField;
+    // After the dialog has handed the focus back to the button that opened it.
+    if (first && enter) setTimeout(() => element(first, enter)?.focus(), 80);
+  };
+
+  const onEnter = (index: number, event: KeyboardEvent) => {
+    if (
+      event.key !== 'Enter' ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.nativeEvent.isComposing ||
+      !spec.enterField
+    )
+      return;
+    event.preventDefault();
+    // The form around the table must not take this Enter as "save".
+    event.stopPropagation();
+    const at = visible.findIndex((entry) => entry.index === index);
+    const next = visible[at + (event.shiftKey ? -1 : 1)];
+    if (next) element(next.row.key, spec.enterField)?.focus();
+    else if (!event.shiftKey) {
+      addLine();
+      focusRef.current = undefined;
+    }
+  };
+
+  const showLine = (index: number) => {
+    setQuery('');
+    const key = rows[index]?.key;
+    const first = spec.cells[0]?.fields[0];
+    if (!key || !first) return;
+    requestAnimationFrame(() => {
+      const target = element(key, first);
+      target?.scrollIntoView?.({ block: 'center' });
+      target?.focus();
+    });
+  };
+
+  // ---------------------------------------------------------------------------------------------------------- one cell
+
+  const textOf = (field: DescribedField, values: Values): ReactNode => {
+    const value = values[field.name] ?? '';
+    if (!value) return <span className='text-muted-foreground'>–</span>;
+    if (field.type === 'catalog' && field.catalog) {
+      const known = labelOf(field.catalog, value);
+      const path = links.recordPath(field.catalog, value);
+      const text = known ? known.name : value;
+      return (
+        <span className='inline-flex min-w-0 flex-wrap items-center gap-2'>
+          {path ? (
+            <RecordLink
+              to={{ pathname: path, search: pageSearch }}
+              className='min-w-0 break-words'
+            >
+              {text}
+            </RecordLink>
+          ) : (
+            text
+          )}
+          {known && !known.active ? (
+            <StatusBadge tone='neutral' size='sm'>
+              {t('catalogs.common.inactive')}
+            </StatusBadge>
+          ) : null}
+        </span>
+      );
+    }
+    if (field.type === 'choice') {
+      const option = field.options?.find((item) => item.value === value);
+      return option ? t(option.title) : value;
+    }
+    if (field.type === 'boolean')
+      return t(
+        value === 'true' ? 'dataTable.filter.yes' : 'dataTable.filter.no',
+      );
+    if (field.type === 'decimal' || field.type === 'integer') {
+      const cell = spec.cells.find((item) => item.fields.includes(field.name));
+      const unit = cell?.unit?.(values);
+      const number = formatAmount(value, i18n.language);
+      return (
+        <span className='tabular-nums'>
+          {number}
+          {unit === 'percent'
+            ? '%'
+            : unit === 'money'
+              ? ` ${t('catalogs.common.currency')}`
+              : unit === 'days'
+                ? ` ${t('catalogs.common.days')}`
+                : unit === 'months'
+                  ? ` ${t('catalogs.common.months')}`
+                  : ''}
+        </span>
+      );
+    }
+    return <span className='whitespace-pre-wrap'>{value}</span>;
+  };
+
+  /** The input of one field of one line; `inTable` is a cell of the wide table. */
+  const control = (
+    row: LineDraft,
+    index: number,
+    name: string,
+    inTable: boolean,
+    cell: LineCell,
+  ): ReactNode => {
+    const field = fields.get(name);
+    if (!field) return null;
+    const values = row.values;
+    const value = values[name] ?? '';
+    const number = index + 1;
+    const id = `lines-${line.key}-${row.key}-${name}`;
+    const label = w('cellOf', { field: fieldLabel(name), line: number });
+    const problem = problemAt(index, name);
+    const locked = lockedBy(name, values);
+    const invalid = Boolean(problem);
+    const describedBy = problem ? `${id}-error` : undefined;
+    const onKeyDown =
+      spec.enterField === name
+        ? (event: KeyboardEvent<HTMLInputElement>) => onEnter(index, event)
+        : undefined;
+    if (field.type === 'catalog' && field.catalog) {
+      const target = field.catalog as CatalogKey;
+      const first = firstLine.get(`${name}:${value}`);
+      const again = first !== undefined && first < index;
+      return (
+        <LinkPicker
+          target={target}
+          id={id}
+          label={label}
+          noun={noun(target)}
+          source={`documents/${catalog}/options/${line.key}.${name}`}
+          noCreate
+          value={value || null}
+          selected={value ? labelOf(target, value) : undefined}
+          onChange={(next, option) => pick(row.key, name, next, option)}
+          unavailable={
+            line.unique?.includes(name)
+              ? (other) => {
+                  const at = rows.findIndex(
+                    (entry) =>
+                      entry.key !== row.key && entry.values[name] === other,
+                  );
+                  return at < 0 ? undefined : w('taken', { line: at + 1 });
+                }
+              : undefined
+          }
+          icon={CATALOG_ICONS[target]}
+          tone={catalogModule(CATALOG_SUBSYSTEM[target]).tone}
+          disabled={locked}
+          clearable={!requiredBy(name, values)}
+          invalid={invalid || again}
+          describedBy={describedBy}
+          defaultOpen={opening === row.key && name === spec.cells[0]?.fields[0]}
+          bare={inTable}
+          triggerClassName={
+            inTable
+              ? 'border-transparent bg-transparent hover:border-input focus-visible:border-ring aria-invalid:border-destructive'
+              : undefined
+          }
+        />
+      );
+    }
+    if (field.type === 'choice')
+      return (
+        <ChoiceField
+          id={id}
+          label={label}
+          value={value}
+          options={(field.options ?? []).map((option) => ({
+            value: option.value,
+            label: t(option.title),
+          }))}
+          invalid={invalid}
+          describedBy={describedBy}
+          disabled={locked}
+          compact={inTable}
+          clearable={!requiredBy(name, values)}
+          onChange={(next) => setValue(row.key, name, next)}
+          className={
+            inTable
+              ? 'border-transparent bg-transparent hover:border-input'
+              : undefined
+          }
+        />
+      );
+    if (field.type === 'boolean')
+      return (
+        <YesNoField
+          id={id}
+          label={label}
+          value={value}
+          describedBy={describedBy}
+          disabled={locked}
+          onChange={(next) => setValue(row.key, name, next)}
+        />
+      );
+    if (field.type === 'decimal' || field.type === 'integer') {
+      const unit = cell.unit?.(values);
+      const shared = {
+        id,
+        label,
+        value,
+        invalid,
+        describedBy,
+        readOnly: locked,
+        onChange: (next: string) => setValue(row.key, name, next),
+        onKeyDown,
+      };
+      if (unit) return <UnitInput {...shared} unit={unit} />;
+      return (
+        <CountInput
+          {...shared}
+          unit='days'
+          suffixClassName='hidden'
+          placeholder={field.type === 'integer' ? '0' : undefined}
+        />
+      );
+    }
+    if (field.type === 'text' && !inTable)
+      return (
+        <Textarea
+          id={id}
+          rows={2}
+          className='min-h-14'
+          aria-label={label}
+          maxLength={field.maxLength}
+          readOnly={locked}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
+          value={value}
+          onChange={(event) => setValue(row.key, name, event.target.value)}
+        />
+      );
+    return (
+      <Input
+        id={id}
+        aria-label={label}
+        autoComplete='off'
+        maxLength={field.maxLength}
+        readOnly={locked}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        className={cn(
+          'pointer-coarse:h-11',
+          inTable &&
+            'border-transparent bg-transparent hover:border-input focus-visible:border-ring',
+        )}
+        value={value}
+        onKeyDown={onKeyDown}
+        onChange={(event) => setValue(row.key, name, event.target.value)}
+      />
+    );
+  };
+
+  /** A control with its error, or a read-only value. */
+  const cellBody = (
+    row: LineDraft,
+    index: number,
+    cell: LineCell,
+    inTable: boolean,
+  ): ReactNode => {
+    const name = cellField(cell, row.values);
+    if (!name) return null;
+    const field = fields.get(name);
+    if (!field) return null;
+    if (!editable) return textOf(field, row.values);
+    const problem = problemAt(index, name);
+    const id = `lines-${line.key}-${row.key}-${name}`;
+    const first = firstLine.get(`${name}:${row.values[name]}`);
+    const again =
+      field.type === 'catalog' &&
+      first !== undefined &&
+      first < index &&
+      line.unique?.includes(name);
+    return (
+      <>
+        {control(row, index, name, inTable, cell)}
+        {again ? (
+          <FieldError id={`${id}-error`} className='mt-1'>
+            {w('duplicate')}{' '}
+            <button
+              type='button'
+              className='cursor-pointer font-medium underline underline-offset-4 pointer-coarse:min-h-11'
+              onClick={() => showLine(first)}
+            >
+              {w('duplicateLine', { line: first + 1 })}
+            </button>
+            {w('duplicateEnd')}
+          </FieldError>
+        ) : problem ? (
+          <FieldError id={`${id}-error`} className='mt-1'>
+            {problem}
+          </FieldError>
+        ) : null}
+      </>
+    );
+  };
+
+  /** A cell with its label above, in a card or in the details. */
+  const labelled = (
+    row: LineDraft,
+    index: number,
+    cell: LineCell,
+  ): ReactNode => {
+    const name = cellField(cell, row.values);
+    if (!name) return null;
+    const field = fields.get(name);
+    if (!field) return null;
+    const heading = cell.heading ? t(cell.heading) : fieldLabel(name);
+    if (!editable)
+      return (
+        <dl key={name} data-field={name} className='flex min-w-0 flex-col'>
+          <dt className='text-[13px] leading-5 text-muted-foreground'>
+            {heading}
+          </dt>
+          <dd className='min-w-0 text-sm leading-6 break-words'>
+            {textOf(field, row.values)}
+          </dd>
+        </dl>
+      );
+    const id = `lines-${line.key}-${row.key}-${name}`;
+    return (
+      <div key={name} data-part={name} data-field={name} className='min-w-0'>
+        <FormField
+          id={id}
+          label={heading}
+          optional={!requiredBy(name, row.values) && field.type !== 'boolean'}
+        >
+          {control(row, index, name, false, cell)}
+        </FormField>
+        {problemAt(index, name) ? (
+          <FieldError id={`${id}-error`} className='mt-1'>
+            {problemAt(index, name)}
+          </FieldError>
+        ) : null}
+      </div>
+    );
+  };
+
+  // ---------------------------------------------------------------------------------------------------- single line
+
+  if (spec.single) {
+    const row = rows[0] ?? { key: 'single-line', values: {} };
+    const setSingle = (name: string, value: string) => {
+      const next: LineDraft = {
+        key: row.key,
+        values: { ...row.values, [name]: value },
+      };
+      change([next]);
+    };
+    return (
+      <section
+        ref={rootRef}
+        data-slot='lines-single'
+        aria-label={t(line.title)}
+        className='@container/lines flex min-w-0 flex-col gap-3 border-t pt-5'
+      >
+        {/* A heading that only repeats the one field's label is left out. */}
+        {spec.cells.length === 1 &&
+        fieldLabel(spec.cells[0].fields[0]).toLocaleLowerCase() ===
+          t(line.title).toLocaleLowerCase() ? null : (
+          <h3 className='text-[13px] leading-5 font-semibold'>
+            {t(line.title)}
+          </h3>
+        )}
+        {spec.cells.map((cell) => {
+          const name = cell.fields[0];
+          const field = fields.get(name);
+          if (!field) return null;
+          const id = `lines-${line.key}-${name}`;
+          if (!editable)
+            return (
+              <dl
+                key={name}
+                data-field={name}
+                className='flex min-w-0 flex-col'
+              >
+                <dt className='text-[13px] leading-5 text-muted-foreground'>
+                  {fieldLabel(name)}
+                </dt>
+                <dd className='min-w-0 text-sm leading-6 break-words'>
+                  {textOf(field, row.values)}
+                </dd>
+              </dl>
+            );
+          const problem = problemAt(0, name);
+          return (
+            <div key={name} data-field={name} className='min-w-0'>
+              <FormField
+                id={id}
+                label={fieldLabel(name)}
+                optional
+                error={problem}
+              >
+                {field.type === 'catalog' && field.catalog ? (
+                  <LinkPicker
+                    target={field.catalog as CatalogKey}
+                    id={id}
+                    label={fieldLabel(name)}
+                    noun={noun(field.catalog)}
+                    source={`documents/${catalog}/options/${line.key}.${name}`}
+                    noCreate
+                    value={row.values[name] || null}
+                    selected={
+                      row.values[name]
+                        ? labelOf(field.catalog, row.values[name])
+                        : undefined
+                    }
+                    onChange={(next, option) => {
+                      if (option)
+                        setTaken((held) => ({
+                          ...held,
+                          [`${field.catalog}:${option.id}`]: option,
+                        }));
+                      setSingle(name, next ?? '');
+                    }}
+                    icon={CATALOG_ICONS[field.catalog as CatalogKey]}
+                    tone={
+                      catalogModule(
+                        CATALOG_SUBSYSTEM[field.catalog as CatalogKey],
+                      ).tone
+                    }
+                    clearable
+                    invalid={Boolean(problem)}
+                    describedBy={problem ? `${id}-error` : undefined}
+                  />
+                ) : (
+                  <Input
+                    id={id}
+                    value={row.values[name] ?? ''}
+                    onChange={(event) => setSingle(name, event.target.value)}
+                  />
+                )}
+              </FormField>
+            </div>
+          );
+        })}
+      </section>
+    );
+  }
+
+  // --------------------------------------------------------------------------------------------------------- the table
+
+  const heading = (
+    <h3 className='flex items-baseline gap-2 text-[13px] leading-5 font-semibold'>
+      {t(line.title)}
+      <span
+        data-slot='lines-count'
+        className='font-normal text-muted-foreground tabular-nums'
+      >
+        {filled}
+      </span>
+    </h3>
+  );
+
+  const addMenu = spec.addMany ? (
+    <Button
+      type='button'
+      variant='outline'
+      className='pointer-coarse:min-h-11'
+      onClick={() => setAdding(true)}
+    >
+      <ListPlus aria-hidden />
+      {w('addMany')}
+    </Button>
+  ) : null;
+
+  const gridColumns = (extra: string) =>
+    `2.5rem ${tableCells.map((cell) => cell.width).join(' ')} ${extra}`;
+  const actionsWidth = `${(spec.quickRemove ? 2.75 : 0) + (detailCells.length ? 2.75 : 0) + 2.75}rem`;
+
+  const footer = spec.footer?.(rows, t);
+
+  const rowMenu = (row: LineDraft, index: number) => {
+    const number = index + 1;
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon'
+              data-part='menu'
+              className={wide ? 'size-8 pointer-coarse:size-11' : 'size-11'}
+            />
+          }
+          aria-label={w('menu', { line: number })}
+        >
+          <EllipsisVertical />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end' className='w-52'>
+          {detailCells.length ? (
+            <DropdownMenuItem
+              className='pointer-coarse:min-h-11'
+              onClick={() => toggleDetails(row.key)}
+            >
+              {details.has(row.key) ? w('hideDetails') : w('showDetails')}
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuItem
+            className='pointer-coarse:min-h-11'
+            onClick={() => addLine(index)}
+          >
+            <Plus aria-hidden />
+            {w('insertAbove')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className='pointer-coarse:min-h-11'
+            onClick={() => duplicate(index)}
+          >
+            <Copy aria-hidden />
+            {w('duplicateLineAction')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className='pointer-coarse:min-h-11'
+            disabled={index === 0}
+            onClick={() => move(index, -1)}
+          >
+            <ChevronUp aria-hidden />
+            {w('moveUp')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className='pointer-coarse:min-h-11'
+            disabled={index === rows.length - 1}
+            onClick={() => move(index, 1)}
+          >
+            <ChevronDown aria-hidden />
+            {w('moveDown')}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant='destructive'
+            className='pointer-coarse:min-h-11'
+            onClick={() => remove(index)}
+          >
+            <Trash2 aria-hidden />
+            {w('removeShort')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  };
+
+  const detailPanel = (row: LineDraft, index: number) =>
+    detailCells.length && details.has(row.key) ? (
+      <div
+        data-slot='lines-details'
+        className='grid min-w-0 gap-4 border-t bg-muted/30 p-3 @[28rem]/lines:grid-cols-2'
+        style={wide ? { gridColumn: '1 / -1' } : undefined}
+      >
+        {detailCells.map((cell) => labelled(row, index, cell))}
+      </div>
+    ) : null;
+
+  const body = !rows.length ? (
+    <div
+      data-slot='lines-empty'
+      className='flex flex-col items-center gap-2 rounded-lg bg-muted/50 px-4 py-6 text-center'
+    >
+      {spec.emptyIcon ? (
+        <IconTile
+          icon={spec.emptyIcon}
+          tone={catalogModule(place.module).tone}
+          size={32}
+        />
+      ) : null}
+      <p className='text-sm font-medium'>{w('emptyTitle')}</p>
+      {editable ? (
+        <>
+          <p className='max-w-sm text-sm text-muted-foreground'>
+            {w('emptyText')}
+          </p>
+          <div className='mt-1 flex flex-wrap justify-center gap-2'>
+            <Button
+              type='button'
+              variant='outline'
+              data-part='add'
+              className='pointer-coarse:min-h-11'
+              onClick={() => addLine()}
+            >
+              <Plus aria-hidden />
+              {w('add')}
+            </Button>
+            {addMenu}
+          </div>
+        </>
+      ) : null}
+    </div>
+  ) : (
+    <>
+      <div
+        className={cn('min-w-0', wide && 'overflow-hidden rounded-lg border')}
+      >
+        {wide ? (
+          <div
+            aria-hidden
+            className='grid min-h-[30px] items-center gap-2 rounded-t-lg bg-muted py-1 pr-1 text-sm leading-4 text-muted-foreground'
+            style={{
+              gridTemplateColumns: gridColumns(editable ? actionsWidth : '0px'),
+            }}
+          >
+            <span className='text-center'>#</span>
+            {tableCells.map((cell) => (
+              <span
+                key={cell.fields.join()}
+                // A heading wraps onto a second line rather than being cut off.
+                className={cn(
+                  'min-w-0 break-words',
+                  editable && 'px-2.5',
+                  isNumberCell(cell) && 'text-right',
+                )}
+              >
+                {cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0])}
+              </span>
+            ))}
+            <span />
+          </div>
+        ) : null}
+        <ul
+          className={cn('flex min-w-0 flex-col', wide ? 'divide-y' : 'gap-3')}
+        >
+          {visible.map(({ row, index }) => {
+            const number = index + 1;
+            const summary = spec.summary?.(row.values, t);
+            const numberText = (
+              <span className='text-sm text-muted-foreground tabular-nums'>
+                {wide ? (
+                  <>
+                    <span className='sr-only'>
+                      {w('line', { line: number })}
+                    </span>
+                    <span aria-hidden>{number}</span>
+                  </>
+                ) : (
+                  <span>{w('line', { line: number })}</span>
+                )}
+              </span>
+            );
+            if (wide)
+              return (
+                <li
+                  key={row.key}
+                  data-slot={rowSlot}
+                  data-line-key={row.key}
+                  className='min-w-0'
+                >
+                  <div
+                    className='grid min-w-0 items-start gap-2 py-1 pr-1'
+                    style={{
+                      gridTemplateColumns: gridColumns(
+                        editable ? actionsWidth : '0px',
+                      ),
+                    }}
+                  >
+                    <div className='flex min-h-8 items-center justify-center pointer-coarse:min-h-11'>
+                      {numberText}
+                    </div>
+                    {tableCells.map((cell) => {
+                      const name = cellField(cell, row.values);
+                      return (
+                        <div
+                          key={cell.fields.join()}
+                          data-part={name}
+                          className={cn(
+                            'min-w-0',
+                            !editable &&
+                              'flex min-h-8 items-center px-2.5 text-sm',
+                          )}
+                        >
+                          {cellBody(row, index, cell, true)}
+                        </div>
+                      );
+                    })}
+                    {editable ? (
+                      <div className='flex items-center justify-end'>
+                        {spec.quickRemove ? (
+                          <Button
+                            type='button'
+                            variant='ghost'
+                            size='icon'
+                            data-part='menu'
+                            className='pointer-coarse:size-11'
+                            aria-label={w('remove', { line: number })}
+                            title={w('remove', { line: number })}
+                            onClick={() => remove(index)}
+                          >
+                            <XIcon />
+                          </Button>
+                        ) : null}
+                        {detailCells.length ? (
+                          <Button
+                            type='button'
+                            variant='ghost'
+                            size='icon'
+                            aria-expanded={details.has(row.key)}
+                            className='pointer-coarse:size-11'
+                            aria-label={w('detailsOf', {
+                              line: number,
+                            })}
+                            title={w('detailsOf', { line: number })}
+                            onClick={() => toggleDetails(row.key)}
+                          >
+                            {details.has(row.key) ? (
+                              <ChevronUp />
+                            ) : (
+                              <ChevronDown />
+                            )}
+                          </Button>
+                        ) : null}
+                        {rowMenu(row, index)}
+                      </div>
+                    ) : (
+                      <span />
+                    )}
+                    {detailPanel(row, index)}
+                  </div>
+                </li>
+              );
+            return (
+              <li
+                key={row.key}
+                data-slot={rowSlot}
+                data-line-key={row.key}
+                className='flex min-w-0 flex-col gap-3 rounded-lg border p-3'
+              >
+                <div className='flex min-w-0 items-center justify-between gap-2'>
+                  {numberText}
+                  {editable ? rowMenu(row, index) : null}
+                </div>
+                {summary ? (
+                  <p
+                    data-slot='lines-summary'
+                    className='text-sm break-words text-muted-foreground'
+                  >
+                    {summary}
+                  </p>
+                ) : null}
+                <div className='grid min-w-0 gap-3'>
+                  {tableCells.map((cell) => labelled(row, index, cell))}
+                </div>
+                {detailCells.length ? (
+                  <>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      aria-expanded={details.has(row.key)}
+                      className='self-start pointer-coarse:min-h-11'
+                      onClick={() => toggleDetails(row.key)}
+                    >
+                      {details.has(row.key) ? <ChevronUp /> : <ChevronDown />}
+                      {details.has(row.key)
+                        ? w('hideDetails')
+                        : w('showDetails')}
+                    </Button>
+                    {detailPanel(row, index)}
+                  </>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+        {searching && !visible.length ? (
+          <p className='px-3 py-4 text-center text-sm break-words text-muted-foreground'>
+            {w('noMatch', { q: query.trim() })}
+          </p>
+        ) : null}
+      </div>
+      {tableProblem ? (
+        <FieldError id={`lines-${line.key}-error`}>{tableProblem}</FieldError>
+      ) : null}
+      {footer ? (
+        <p
+          data-slot='lines-footer'
+          className={cn(
+            'text-right text-sm tabular-nums',
+            footer.invalid
+              ? 'font-medium text-destructive'
+              : 'text-muted-foreground',
+          )}
+        >
+          {footer.text}
+        </p>
+      ) : null}
+      {editable ? (
+        <Button
+          type='button'
+          variant='ghost'
+          data-part='add'
+          className={cn(
+            'pointer-coarse:min-h-11',
+            wide ? 'self-start' : 'self-stretch border-border',
+          )}
+          onClick={() => addLine()}
+        >
+          <Plus aria-hidden />
+          {w('add')}
+        </Button>
+      ) : null}
+    </>
+  );
+
+  return (
+    <section
+      ref={rootRef}
+      data-slot='lines-editor'
+      data-wide={wide || undefined}
+      aria-label={t(line.title)}
+      className='@container/lines flex min-w-0 flex-col gap-3 border-t pt-5'
+    >
+      <div className='flex min-w-0 flex-wrap items-center justify-between gap-2'>
+        {heading}
+        {rows.length ? (
+          <div className='flex min-w-0 flex-wrap items-center gap-2'>
+            {spec.search && rows.length >= spec.search.from ? (
+              <InputGroup className='w-60 pointer-coarse:h-11 max-sm:w-full'>
+                <InputGroupAddon>
+                  <Search aria-hidden />
+                </InputGroupAddon>
+                <InputGroupInput
+                  type='search'
+                  aria-label={w('search')}
+                  placeholder={w('search')}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    // Enter in the search box must not save the form around it.
+                    if (event.key === 'Enter') event.stopPropagation();
+                  }}
+                />
+              </InputGroup>
+            ) : null}
+            {editable ? addMenu : null}
+          </div>
+        ) : null}
+      </div>
+      {body}
+      {tableProblem && !rows.length ? (
+        <FieldError id={`lines-${line.key}-error`}>{tableProblem}</FieldError>
+      ) : null}
+      {adding && spec.addMany ? (
+        // Keys typed in the dialog stay in it: the form around the table would take Enter as "save".
+        <div
+          className='contents'
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          <spec.addMany.Dialog
+            source={`documents/${catalog}/options/${line.key}.${spec.addMany.field}`}
+            held={
+              new Set(
+                rows
+                  .map((row) => row.values[spec.addMany!.field])
+                  .filter((value): value is string => Boolean(value)),
+              )
+            }
+            onClose={() => setAdding(false)}
+            onAdd={addMany}
+          />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export const LINES_REM = REM;

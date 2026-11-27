@@ -7,6 +7,7 @@ import type {
 import type { RecordSummaryItem } from '#components/record-page/context';
 import type { RecordPageBundle } from '#components/record-page/model';
 
+import type { LineRules } from './conditions.js';
 import type { CatalogKey } from './config.js';
 import { useCustomerSummary } from './customer-summary.js';
 import type { LineDraft } from './form-model.js';
@@ -14,6 +15,14 @@ import { ItemImage } from './item-image.js';
 import { useItemSummary } from './item-summary.js';
 import type { CatalogPlace } from './modules.js';
 import { usePriceListSummary } from './price-list-summary.js';
+import {
+  ITEM_TAX_SPEC,
+  MODE_ACCOUNT_SPEC,
+  PURCHASE_TAXES_SPEC,
+  SALES_TAXES_SPEC,
+  TERMS_SPEC,
+  linesFor,
+} from './line-specs.js';
 import { PriceLinesEditor } from './price-lines.js';
 
 export interface CatalogLinesProps {
@@ -27,6 +36,10 @@ export interface CatalogLinesProps {
   readonly problems: Readonly<Record<string, string>>;
   /** The names of the records the saved lines point to. */
   readonly refs?: CatalogRefs;
+  /** The rules of the table's cells (`CatalogConfig.lineRules`). */
+  readonly rules?: LineRules;
+  /** The record's own values, which a rule of a cell may look at. */
+  readonly parent?: Readonly<Record<string, string>>;
 }
 
 /** What one catalog adds to the shared screens beyond its configuration (`config.ts`). */
@@ -50,4 +63,15 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
   item: { Lead: ItemImage, useSummary: useItemSummary },
   priceList: { Lines: PriceLinesEditor, useSummary: usePriceListSummary },
   customer: { useSummary: useCustomerSummary },
+  paymentTermsTemplate: {
+    Lines: linesFor('paymentTermsTemplate', TERMS_SPEC),
+  },
+  modeOfPayment: { Lines: linesFor('modeOfPayment', MODE_ACCOUNT_SPEC) },
+  salesTaxesAndChargesTemplate: {
+    Lines: linesFor('salesTaxesAndChargesTemplate', SALES_TAXES_SPEC),
+  },
+  purchaseTaxesAndChargesTemplate: {
+    Lines: linesFor('purchaseTaxesAndChargesTemplate', PURCHASE_TAXES_SPEC),
+  },
+  itemTaxTemplate: { Lines: linesFor('itemTaxTemplate', ITEM_TAX_SPEC) },
 };

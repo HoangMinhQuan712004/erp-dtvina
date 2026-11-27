@@ -318,6 +318,34 @@ test('a template needs terms that add to 100 %, takes its rows from their terms 
     creditMonths: 0,
     description: 'Đợt một',
   });
+  // `fetch_if_empty`: a share or a day count the row already holds stays; the description comes from the term.
+  const kept = await create(
+    admin,
+    'paymentTermsTemplate',
+    { name: `Mẫu ${mark()}` },
+    {
+      lines: {
+        terms: [
+          {
+            values: {
+              paymentTerm: termId,
+              invoicePortion: 100,
+              creditDays: 12,
+            },
+          },
+        ],
+      },
+    },
+  );
+  expect(
+    (await read(admin, 'paymentTermsTemplate', kept)).body.data!.lines!
+      .terms![0],
+  ).toMatchObject({
+    invoicePortion: '100',
+    creditDays: 12,
+    description: 'Đợt một',
+    dueDateBasedOn: 'daysAfterEndOfInvoiceMonth',
+  });
   const half = await create(admin, 'paymentTerm', {
     name: `Net ${mark()}`,
     invoicePortion: 50,

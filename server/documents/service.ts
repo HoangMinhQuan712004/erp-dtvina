@@ -2092,7 +2092,11 @@ export class DocumentService {
     }
     if (creating)
       for (const [name, definition] of Object.entries(type.fields))
-        if (definition.default !== undefined && !(name in result))
+        // A value sent as null on a new record is a value not given: the default stands.
+        if (
+          definition.default !== undefined &&
+          (!(name in result) || result[name] === null)
+        )
           result[name] = definition.default;
     // A required field is there on a new record, and no edit empties it.
     for (const [name, definition] of Object.entries(type.fields))

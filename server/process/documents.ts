@@ -159,7 +159,10 @@ export class DocumentProcess {
           values[name] = coerce(field, `lines.${key}.${index}.${name}`, raw);
         }
         for (const [name, field] of Object.entries(line.fields))
-          if (field.default !== undefined && !(name in values))
+          if (
+            field.default !== undefined &&
+            (!(name in values) || values[name] === null)
+          )
             values[name] = field.default;
         const id = randomUUID();
         const source = row.source;

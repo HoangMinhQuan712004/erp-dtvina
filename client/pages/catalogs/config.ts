@@ -21,6 +21,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import type { LineRules, Rule, UnitRule } from './conditions.js';
+
 /**
  * What each catalog's screens show (docs/design/catalogs.md, "Giao diện"). The list page, the record drawer, the add
  * dialog, the picker, the module homes and the routes are built from these entries; a catalog is switched on by adding
@@ -85,9 +87,10 @@ export interface CatalogConfig {
   /**
    * The catalog's main part is a child table its form cannot enter yet, so its page cannot be used: it stays out of the
    * menu and the module's home until the build group named here (docs/design/accounting-ui.md, "Chia việc build") lays
-   * the line editor. The API and the data are untouched. Remove the flag when that group ships.
+   * the screen that enters it. The API and the data are untouched. Remove the flag when that group ships. (No catalog is
+   * pending since U2 laid the line editor; the flag stays for the next one.)
    */
-  readonly pending?: 'U2';
+  readonly pending?: 'U3';
   /**
    * A tree catalog (docs/design/accounting-ui.md, section 1): its list also shows as a tree with rows that open and close.
    * `parent` is the field naming the parent. `number` is the field the tree shows first and orders by (an account number).
@@ -102,6 +105,8 @@ export interface CatalogConfig {
   };
   /** The server numbers the record with a code nobody needs to read (TK00323): no "Mã" column, no code field. */
   readonly hideCode?: boolean;
+  /** The status column starts hidden (it can be switched on): the type has more useful columns to show. */
+  readonly hideStatus?: boolean;
   /** No "Người phụ trách" column. */
   readonly noOwner?: boolean;
   /** The table's order until the viewer picks one: a field name, `-` before it for descending. */
@@ -127,6 +132,19 @@ export interface CatalogConfig {
    * the field, so a reason never outlives the hold.
    */
   readonly showWhen?: Readonly<Record<string, string>>;
+  /**
+   * ERPNext's `depends_on`, `mandatory_depends_on` and `read_only_depends_on` by field (conditions.ts): a field shows,
+   * is required or is locked by the value of another. A field that depends on nothing is always there.
+   */
+  readonly depends?: Readonly<Record<string, Rule>>;
+  readonly mandatory?: Readonly<Record<string, Rule>>;
+  readonly readOnlyWhen?: Readonly<Record<string, Rule>>;
+  /** Fields that cannot be changed once the record exists (`set_only_once`, `read_only_depends_on: !__islocal`). */
+  readonly lockedOnEdit?: readonly string[];
+  /** A number's unit follows another field: the discount is a share or an amount by its type. */
+  readonly units?: Readonly<Record<string, UnitRule>>;
+  /** The same rules for the cells of a line table, by the table's key. */
+  readonly lineRules?: Readonly<Record<string, LineRules>>;
   /** How "Thêm" opens (dialogs.md, "Khi nào dùng hộp, ngăn"). */
   readonly createAs: 'dialog' | 'drawer';
   /** What a new record starts with where the type declares no default of its own. */
@@ -177,6 +195,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'parentCustomerGroup',
           'isGroup',
           'defaultPriceList',
+          'paymentTerms',
         ],
       },
     ],
@@ -204,7 +223,11 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { title: 'catalogs.formGroups.item', rows: [['code', 'name']] },
       {
         title: 'catalogs.formGroups.classification',
-        rows: ['itemType', ['itemGroup', 'uom']],
+        rows: [
+          'itemType',
+          ['itemGroup', 'uom'],
+          ['isSalesItem', 'isPurchaseItem'],
+        ],
       },
       {
         title: 'catalogs.formGroups.pricing',
@@ -341,6 +364,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     hidden: ['creditMonths', 'discountType', 'description'],
     filters: ['dueDateBasedOn', 'modeOfPayment'],
     card: ['dueDateBasedOn', 'modeOfPayment'],
+    // payment_term.json's order: the name, share and mode; the due date; the early-payment discount; the description last.
     form: [
       {
         rows: [
@@ -350,7 +374,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       },
       {
         title: 'catalogs.formGroups.dueDate',
-        rows: ['dueDateBasedOn', ['creditDays', 'creditMonths'], 'description'],
+        rows: ['dueDateBasedOn', 'creditDays', 'creditMonths'],
       },
       {
         title: 'catalogs.formGroups.discount',
@@ -359,7 +383,35 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           ['discountValidityBasedOn', 'discountValidity'],
         ],
       },
+      { rows: ['description'] },
     ],
+    // payment_term.json: the credit days or months by the way the due date is set; the discount's hold only with a discount.
+    depends: {
+      creditDays: {
+        field: 'dueDateBasedOn',
+        oneOf: ['daysAfterInvoiceDate', 'daysAfterEndOfInvoiceMonth'],
+      },
+      creditMonths: {
+        field: 'dueDateBasedOn',
+        oneOf: ['monthsAfterEndOfInvoiceMonth'],
+      },
+      discountValidityBasedOn: { field: 'discount', filled: true },
+      discountValidity: { field: 'discount', filled: true },
+    },
+    mandatory: { discountValidity: { field: 'discount', filled: true } },
+    units: {
+      discount: {
+        by: 'discountType',
+        map: { percentage: 'percent', amount: 'money' },
+        otherwise: 'percent',
+      },
+      discountValidity: {
+        by: 'discountValidityBasedOn',
+        map: { monthsAfterEndOfInvoiceMonth: 'months' },
+        otherwise: 'days',
+      },
+      creditMonths: { by: 'dueDateBasedOn', map: {}, otherwise: 'months' },
+    },
     percent: ['invoicePortion'],
     days: ['creditDays'],
     createAs: 'drawer',
@@ -367,11 +419,34 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   },
   paymentTermsTemplate: {
     key: 'paymentTermsTemplate',
-    // The `terms` rows come with U2's line editor; until then the page cannot enter the catalog's main part.
-    pending: 'U2',
     icon: ClipboardList,
     columns: [{ field: 'name' }],
     form: [{ rows: [['code', 'name'], 'allocatePaymentBasedOnPaymentTerms'] }],
+    // payment_terms_template_detail.json, and the template's `toggle_reqd` of the term.
+    lineRules: {
+      terms: {
+        depends: {
+          creditDays: {
+            field: 'dueDateBasedOn',
+            oneOf: ['daysAfterInvoiceDate', 'daysAfterEndOfInvoiceMonth'],
+          },
+          creditMonths: {
+            field: 'dueDateBasedOn',
+            oneOf: ['monthsAfterEndOfInvoiceMonth'],
+          },
+          discountValidityBasedOn: { field: 'discount', filled: true },
+          discountValidity: { field: 'discount', filled: true },
+        },
+        mandatory: {
+          paymentTerm: {
+            field: 'allocatePaymentBasedOnPaymentTerms',
+            parent: true,
+            filled: true,
+          },
+          discountValidity: { field: 'discount', filled: true },
+        },
+      },
+    },
     createAs: 'drawer',
     drawer: 'record',
   },
@@ -391,27 +466,43 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     columns: [
       { field: 'accountNumber', keep: true },
       { field: 'name' },
-      { field: 'accountType' },
       { field: 'parentAccount', chip: true },
+      { field: 'rootType' },
+      { field: 'accountType' },
+      { field: 'isGroup' },
+      { field: 'accountCurrency' },
     ],
-    hidden: ['rootType', 'reportType', 'accountCurrency', 'balanceMustBe'],
+    hidden: ['reportType', 'balanceMustBe'],
+    hideStatus: true,
     filters: ['rootType', 'accountType', 'isGroup'],
     searchHint: 'catalogs.account.searchPlaceholder',
     card: ['accountNumber', 'accountType', 'parentAccount'],
     // `rootType` and `reportType` follow the parent (account.py); only the chart loader sets a root's, so no form field.
+    // account.json's order: the name and number, the parent, group flag; then the use, its rate, the freeze and the side the
+    // balance must be on. The rate is for a Tax account that is not a group, the freeze for an account that is not a group
+    // (account.js 33 to 38 and 73 to 75).
     form: [
       {
         rows: [['accountNumber', 'name'], 'parentAccount', 'isGroup'],
       },
       {
         title: 'catalogs.formGroups.accountClass',
-        rows: [['accountType', 'taxRate']],
+        rows: ['accountType', 'taxRate'],
       },
       {
         title: 'catalogs.formGroups.accountControl',
-        rows: ['balanceMustBe', 'freezeAccount'],
+        rows: ['freezeAccount', 'balanceMustBe'],
       },
     ],
+    depends: {
+      taxRate: {
+        allOf: [
+          { field: 'accountType', oneOf: ['tax'] },
+          { field: 'isGroup', filled: false },
+        ],
+      },
+      freezeAccount: { field: 'isGroup', filled: false },
+    },
     switches: ['freezeAccount'],
     searchChoices: ['accountType'],
     percent: ['taxRate'],
@@ -436,15 +527,12 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'parentCostCenter', chip: true },
     ],
     filters: ['isGroup'],
+    lockedOnEdit: ['costCenterNumber'],
     searchHint: 'catalogs.tree.searchNumbered',
     card: ['costCenterNumber', 'parentCostCenter'],
     form: [
       {
-        rows: [
-          ['costCenterNumber', 'name'],
-          'parentCostCenter',
-          'isGroup',
-        ],
+        rows: [['costCenterNumber', 'name'], 'parentCostCenter', 'isGroup'],
       },
     ],
     createAs: 'dialog',
@@ -463,6 +551,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     hidden: ['autoCreated'],
     filters: ['yearStartDate', 'yearEndDate', 'isShortYear'],
     card: ['yearStartDate', 'yearEndDate'],
+    lockedOnEdit: ['yearStartDate', 'yearEndDate', 'isShortYear'],
     // The dates and the short-year flag are set once (the rules); the schedule makes the next year by itself.
     form: [
       {
@@ -493,8 +582,6 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     ],
   }),
   modeOfPayment: simple('modeOfPayment', Wallet, {
-    // The default account row (`accounts`) comes with U2's line editor; until then the page cannot enter it.
-    pending: 'U2',
     columns: [{ field: 'name' }, { field: 'modeType' }],
     filters: ['modeType'],
     card: ['modeType'],
@@ -534,35 +621,86 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   },
   salesTaxesAndChargesTemplate: {
     key: 'salesTaxesAndChargesTemplate',
-    // The `taxes` rows come with U2's line editor; until then the page cannot enter the catalog's main part.
-    pending: 'U2',
     icon: Receipt,
     columns: [{ field: 'name' }],
     filters: ['isDefault'],
     form: [{ rows: [['code', 'name'], 'isDefault'] }],
+    lineRules: {
+      taxes: {
+        // accounts.js `setup_tax_filters` and taxes.py: no account before the type; the type decides which of rate and
+        // amount is typed; a row refers to another only on the previous row's amount or total.
+        depends: {
+          rowId: {
+            field: 'chargeType',
+            oneOf: ['onPreviousRowAmount', 'onPreviousRowTotal'],
+          },
+        },
+        mandatory: {
+          rowId: {
+            field: 'chargeType',
+            oneOf: ['onPreviousRowAmount', 'onPreviousRowTotal'],
+          },
+        },
+        readOnly: {
+          accountHead: { field: 'chargeType', filled: false },
+          rate: { field: 'chargeType', oneOf: ['actual'] },
+          taxAmount: { field: 'chargeType', oneOf: ['actual'], not: true },
+          includedInPrintRate: { field: 'chargeType', oneOf: ['actual'] },
+        },
+      },
+    },
     createAs: 'drawer',
     drawer: 'record',
   },
   purchaseTaxesAndChargesTemplate: {
     key: 'purchaseTaxesAndChargesTemplate',
-    // The `taxes` rows come with U2's line editor; until then the page cannot enter the catalog's main part.
-    pending: 'U2',
     icon: ReceiptText,
     columns: [{ field: 'name' }],
     filters: ['isDefault'],
     form: [{ rows: [['code', 'name'], 'isDefault'] }],
+    lineRules: {
+      taxes: {
+        // accounts.js `setup_tax_filters` and taxes.py: no account before the type; the type decides which of rate and
+        // amount is typed; a row refers to another only on the previous row's amount or total.
+        depends: {
+          rowId: {
+            field: 'chargeType',
+            oneOf: ['onPreviousRowAmount', 'onPreviousRowTotal'],
+          },
+        },
+        mandatory: {
+          rowId: {
+            field: 'chargeType',
+            oneOf: ['onPreviousRowAmount', 'onPreviousRowTotal'],
+          },
+        },
+        readOnly: {
+          accountHead: { field: 'chargeType', filled: false },
+          rate: { field: 'chargeType', oneOf: ['actual'] },
+          taxAmount: { field: 'chargeType', oneOf: ['actual'], not: true },
+          includedInPrintRate: [
+            { field: 'chargeType', oneOf: ['actual'] },
+            { field: 'category', oneOf: ['valuation'] },
+          ],
+        },
+      },
+    },
     createAs: 'drawer',
     drawer: 'record',
   },
   itemTaxTemplate: {
     key: 'itemTaxTemplate',
-    // The `taxes` rows come with U2's line editor; until then the page cannot enter the catalog's main part.
-    pending: 'U2',
     icon: Percent,
     columns: [{ field: 'name' }, { field: 'vatKind' }],
     filters: ['vatKind'],
     card: ['vatKind'],
     form: [{ rows: [['code', 'name'], 'vatKind'] }],
+    // item_tax_template.json: a rate is locked while the row is "not applicable".
+    lineRules: {
+      taxes: {
+        readOnly: { taxRate: { field: 'notApplicable', filled: true } },
+      },
+    },
     createAs: 'drawer',
     drawer: 'record',
   },

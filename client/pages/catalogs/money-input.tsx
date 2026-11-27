@@ -31,6 +31,7 @@ export function MoneyInput({
   placeholder,
   onKeyDown,
   suffixClassName,
+  readOnly,
 }: ControlProps & {
   /** Names the box where no label is wired to it: a cell of a line table. */
   readonly label?: string;
@@ -38,6 +39,8 @@ export function MoneyInput({
   readonly onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
   /** Hides "VND" where the column already says it. */
   readonly suffixClassName?: string;
+  /** The value is shown, not typed (a field another field's value locks). */
+  readonly readOnly?: boolean;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   // The text as typed while the field has focus.
@@ -51,7 +54,8 @@ export function MoneyInput({
         autoFocus={autoFocus}
         inputMode='decimal'
         autoComplete='off'
-        className='text-right tabular-nums'
+        readOnly={readOnly}
+        className={cn('text-right tabular-nums', readOnly && 'bg-muted/60')}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         value={typed ?? formatAmount(value, i18n.language)}

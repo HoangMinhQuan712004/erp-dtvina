@@ -31,14 +31,8 @@ const ACCOUNTING_ONLY = [
   'purchaseTaxesAndChargesTemplate',
   'itemTaxTemplate',
 ] as const;
-// Their main part is a child table the form cannot enter until U2's line editor: kept out of the menu (`pending`).
-const PENDING = [
-  'paymentTermsTemplate',
-  'modeOfPayment',
-  'salesTaxesAndChargesTemplate',
-  'purchaseTaxesAndChargesTemplate',
-  'itemTaxTemplate',
-] as const;
+// Their main part is a child table; U2's line editor made it enterable, so none is held back any more.
+const PENDING: readonly string[] = [];
 
 const catalogsOf = (locale: unknown) =>
   (locale as { catalogs: Record<string, Record<string, unknown>> }).catalogs;
@@ -46,14 +40,11 @@ const catalogsOf = (locale: unknown) =>
 describe('the catalogs of B3a and B3b', () => {
   it.each(KEYS)('%s has a config and a place in a module menu', (key) => {
     expect(CATALOG_CONFIGS[key]).toBeDefined();
-    // A catalog waiting for the line editor has a config but no place: no menu entry, home card or link.
+    // A catalog whose main part cannot be entered yet is held back (`pending`): no menu entry, home card or link.
     expect(CATALOG_PLACES.some((place) => place.key === key)).toBe(
-      !(PENDING as readonly string[]).includes(key),
+      !PENDING.includes(key),
     );
-  });
-
-  it.each(PENDING)('%s is held back until U2', (key) => {
-    expect(CATALOG_CONFIGS[key]?.pending).toBe('U2');
+    expect(CATALOG_CONFIGS[key]?.pending).toBeUndefined();
   });
 
   it('puts the banks and the taxes in the accounting module', () => {

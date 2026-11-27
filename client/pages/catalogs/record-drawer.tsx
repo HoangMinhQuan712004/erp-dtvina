@@ -106,7 +106,7 @@ function InfoTab({
     });
     // A field changed to something that passes the form's own check drops the error of the last save; a line's error
     // follows its line.
-    const found = problemsOf(description, next, (field) => field.name);
+    const found = problemsOf(description, next, (field) => field.name, config);
     const moved = movedProblems(page.errors, draft, next);
     const still = Object.fromEntries(
       Object.entries(moved).filter(
@@ -196,7 +196,7 @@ function CatalogRecord({
     const body = changesOf(description, edits.base, edits.draft);
     if (!body) return;
     const found = problems.local(
-      problemsOf(description, edits.draft, (field) => t(field.title)),
+      problemsOf(description, edits.draft, (field) => t(field.title), config),
     );
     if (Object.keys(found).length) throw invalidForm(found);
     const path = recordPath(type, id);
@@ -221,7 +221,7 @@ function CatalogRecord({
     // The saved values stay on screen until the record is read again.
     setEdits({ ...edits, base: edits.draft });
     announceDataChange({ scopes: [`documents/${type}`] });
-  }, [api, description, edits, id, problems, submission, t, type]);
+  }, [api, config, description, edits, id, problems, submission, t, type]);
 
   const useSummary = CATALOG_PARTS[type]?.useSummary ?? noSummary;
   const [bundle, setBundle] = useState<RecordPageBundle>();

@@ -62,7 +62,8 @@ export function useFormProblems(
                 ? 'catalogs.errors.notFound'
                 : reason === 'DUPLICATE_LINE'
                   ? 'catalogs.errors.duplicateLine'
-                  : reason?.startsWith('TREE_')
+                  : reason?.startsWith('TREE_') ||
+                      reason?.startsWith('ACCOUNTING_')
                     ? `docs.errors.${reason}`
                     : /required/u.test(words)
                       ? field?.catalog

@@ -1,5 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+
+import { DatePicker } from '#components/date-picker';
 import { cn } from 'cn';
 
 import type {
@@ -7,23 +9,10 @@ import type {
   DescribedField,
   DocumentTypeDescription,
 } from '#components/document-list';
-import { SegmentedFilter } from '#components/list-detail/tab-parts';
 import { FormField, FormSection } from '#components/overlay';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import { Input } from '#components/ui/input';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { TouchSwitch } from '#components/touch-switch';
 import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
@@ -36,172 +25,31 @@ import {
   type CatalogConfig,
   type CatalogKey,
 } from './config.js';
-import { formatAmount, formFields, type CatalogDraft } from './form-model.js';
+import { holds, unitOf } from './conditions.js';
+import {
+  fieldShown,
+  formatAmount,
+  formFields,
+  type CatalogDraft,
+} from './form-model.js';
+import {
+  ChoiceField,
+  DaysInput,
+  PercentInput,
+  UnitInput,
+  YesNoField,
+} from './inputs.js';
+import { yesNoOf } from './choice-rules.js';
 import { ACCOUNT_TYPE_HEADINGS, ACCOUNT_TYPE_ROOTS } from './account-types.js';
 import { ChoiceCombobox, type ChoiceGroup } from './choice-combobox.js';
 import { LinkPicker } from './link-picker.js';
 import { useCatalogLinks } from './links.js';
-import { MoneyInput, type ControlProps } from './money-input.js';
+import { MoneyInput } from './money-input.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 import { capitalized, fieldId, useCatalogNoun } from './noun.js';
 import { CATALOG_PARTS } from './parts.js';
 
-/** A whole number of days. */
-export function DaysInput({
-  id,
-  value,
-  onChange,
-  invalid,
-  describedBy,
-  autoFocus,
-}: ControlProps): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <InputGroup className='pointer-coarse:h-11'>
-      <InputGroupInput
-        id={id}
-        autoFocus={autoFocus}
-        inputMode='numeric'
-        autoComplete='off'
-        className='text-right tabular-nums'
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      <InputGroupAddon align='inline-end' className='font-normal'>
-        {t('catalogs.common.days')}
-      </InputGroupAddon>
-    </InputGroup>
-  );
-}
-
-/**
- * A percentage: typed with a comma or a point, kept as "12.5", shown in the language's own way once the person leaves it.
- */
-export function PercentInput({
-  id,
-  value,
-  onChange,
-  invalid,
-  describedBy,
-  autoFocus,
-}: ControlProps): ReactElement {
-  const { i18n } = useTranslation();
-  const [typed, setTyped] = useState<string>();
-  const shown = formatAmount(value, i18n.language);
-  return (
-    <InputGroup className='pointer-coarse:h-11'>
-      <InputGroupInput
-        id={id}
-        autoFocus={autoFocus}
-        inputMode='decimal'
-        autoComplete='off'
-        className='text-right tabular-nums'
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        value={typed ?? shown}
-        onFocus={() => setTyped(shown)}
-        onBlur={() => setTyped(undefined)}
-        onChange={(event) => {
-          setTyped(event.target.value);
-          onChange(event.target.value.replace(/\s/gu, '').replace(',', '.'));
-        }}
-      />
-      <InputGroupAddon align='inline-end' className='font-normal'>
-        %
-      </InputGroupAddon>
-    </InputGroup>
-  );
-}
-
-/** A yes/no switch with its answer written beside it; the value is the text "true" or "false". */
-export function YesNoField({
-  id,
-  label,
-  value,
-  onChange,
-  describedBy,
-}: {
-  readonly id: string;
-  readonly label: string;
-  readonly value: string;
-  readonly onChange: (value: string) => void;
-  readonly describedBy?: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  const on = value === 'true';
-  return (
-    <TouchSwitch
-      id={id}
-      ariaLabel={label}
-      describedBy={describedBy}
-      checked={on}
-      onCheckedChange={(next) => onChange(next ? 'true' : 'false')}
-      label={t(on ? 'dataTable.filter.yes' : 'dataTable.filter.no')}
-    />
-  );
-}
-
-/** A fixed choice: joined buttons for up to three values, a select beyond. */
-export function ChoiceField({
-  id,
-  label,
-  value,
-  options,
-  onChange,
-  invalid,
-}: {
-  readonly id: string;
-  readonly label: string;
-  readonly value: string;
-  readonly options: readonly {
-    readonly value: string;
-    readonly label: string;
-  }[];
-  readonly onChange: (value: string) => void;
-  readonly invalid?: boolean;
-}): ReactElement {
-  if (options.length <= 3)
-    return (
-      <div
-        id={id}
-        data-slot='choice-field'
-        data-invalid={invalid || undefined}
-        className='flex min-w-0 max-sm:[&_[data-slot=toggle-group-item]]:flex-1 max-sm:[&_[data-slot=toggle-group]]:w-full pointer-coarse:[&_[data-slot=toggle-group-item]]:min-h-11'
-      >
-        <SegmentedFilter
-          label={label}
-          value={value}
-          options={options}
-          onChange={onChange}
-        />
-      </div>
-    );
-  return (
-    <Select
-      value={value || null}
-      items={options}
-      onValueChange={(next) => onChange(String(next ?? ''))}
-    >
-      <SelectTrigger
-        id={id}
-        aria-label={label}
-        aria-invalid={invalid || undefined}
-        className='w-full pointer-coarse:min-h-11'
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
+export { ChoiceField, DaysInput, PercentInput, YesNoField };
 
 export interface CatalogFieldsProps {
   readonly place: CatalogPlace;
@@ -256,10 +104,8 @@ export function CatalogFields({
   );
   const Lines = CATALOG_PARTS[config.key]?.Lines;
   // A field shown while a switch is on starts over when the switch is turned off (`showWhen`).
-  const shown = (name: string): boolean => {
-    const master = config.showWhen?.[name];
-    return !master || draft.values[master] === 'true';
-  };
+  const shown = (name: string): boolean =>
+    fieldShown(config, name, draft.values);
   const set = (name: string, value: string) => {
     const next = { ...draft.values, [name]: value };
     if (value !== 'true')
@@ -304,6 +150,17 @@ export function CatalogFields({
       const option = field.options?.find((item) => item.value === value);
       return option ? t(option.title) : value;
     }
+    if (field.type === 'date' && /^\d{4}-\d{2}-\d{2}/u.test(value))
+      return (
+        <span className='tabular-nums'>
+          {new Intl.DateTimeFormat(i18n.language, {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            timeZone: 'UTC',
+          }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`))}
+        </span>
+      );
     if (config.money?.includes(field.name))
       return (
         <span className='tabular-nums'>
@@ -329,6 +186,12 @@ export function CatalogFields({
     const value = draft.values[name] ?? '';
     const error = problems[name];
     const code = name === 'code';
+    const needed =
+      Boolean(field.required) ||
+      holds(config.mandatory?.[name], { values: draft.values });
+    const lockedByRule =
+      holds(config.readOnlyWhen?.[name], { values: draft.values }) ||
+      (mode === 'edit' && Boolean(config.lockedOnEdit?.includes(name)));
     if (!onChange)
       return (
         <dl key={name} data-field={name} className='flex min-w-0 flex-col'>
@@ -419,6 +282,7 @@ export function CatalogFields({
           id={id}
           ariaLabel={label}
           describedBy={describedBy}
+          disabled={lockedByRule}
           checked={value === 'yes'}
           onCheckedChange={(next) => set(name, next ? 'yes' : 'no')}
           label={t(
@@ -443,7 +307,8 @@ export function CatalogFields({
           }
           invalid={Boolean(error)}
           describedBy={describedBy}
-          clearable={!field.required}
+          clearable={!needed}
+          disabled={lockedByRule}
           onChange={shared.onChange}
         />
       );
@@ -458,7 +323,28 @@ export function CatalogFields({
             label: t(option.title),
           }))}
           invalid={Boolean(error)}
+          describedBy={describedBy}
+          disabled={lockedByRule}
+          clearable={!needed}
           onChange={shared.onChange}
+        />
+      );
+    else if (field.type === 'date')
+      input = (
+        <DatePicker
+          id={id}
+          label={label}
+          value={value}
+          disabled={lockedByRule}
+          onChange={shared.onChange}
+        />
+      );
+    else if (config.units?.[name])
+      input = (
+        <UnitInput
+          {...shared}
+          readOnly={lockedByRule}
+          unit={unitOf(config.units[name], draft.values)}
         />
       );
     else if (config.money?.includes(name)) input = <MoneyInput {...shared} />;
@@ -512,7 +398,17 @@ export function CatalogFields({
           optional={
             code
               ? mode === 'create'
-              : !field.required && field.type !== 'boolean'
+              : !needed &&
+                field.type !== 'boolean' &&
+                !(
+                  field.type === 'choice' &&
+                  yesNoOf(
+                    (field.options ?? []).map((option) => ({
+                      value: option.value,
+                      label: option.title,
+                    })),
+                  )
+                )
           }
           hint={hint}
           error={error}
@@ -523,6 +419,23 @@ export function CatalogFields({
     );
   };
 
+  // A group of one field whose title only repeats that field's label has no title.
+  const groupTitle = (
+    group: CatalogConfig['form'][number],
+  ): string | undefined => {
+    if (!group.title) return undefined;
+    const names = group.rows
+      .flat()
+      .filter((name) => byName.has(name) && shown(name));
+    const only = names.length === 1 ? byName.get(names[0]) : undefined;
+    const title = t(group.title);
+    return only &&
+      t(only.title).trim().toLocaleLowerCase() ===
+        title.trim().toLocaleLowerCase()
+      ? undefined
+      : title;
+  };
+
   return (
     <div
       data-slot='catalog-fields'
@@ -531,7 +444,7 @@ export function CatalogFields({
       {config.form.map((group) => (
         <FormSection
           key={group.rows.flat().join('.')}
-          title={group.title ? t(group.title) : undefined}
+          title={groupTitle(group)}
         >
           {group.rows.map((row) =>
             typeof row === 'string' ? (
@@ -572,6 +485,8 @@ export function CatalogFields({
                 ),
               )}
               refs={refs}
+              rules={config.lineRules?.[line.key]}
+              parent={draft.values}
             />
           ))
         : null}
@@ -586,7 +501,9 @@ function accountTypeGroups(
 ): ChoiceGroup[] {
   return ACCOUNT_TYPE_HEADINGS.flatMap((heading) => {
     const items = options
-      .filter((option) => (ACCOUNT_TYPE_ROOTS[option.value] ?? 'other') === heading)
+      .filter(
+        (option) => (ACCOUNT_TYPE_ROOTS[option.value] ?? 'other') === heading,
+      )
       .map((option) => ({ value: option.value, label: t(option.title) }))
       .sort((a, b) => a.label.localeCompare(b.label, 'vi'));
     return items.length
@@ -615,7 +532,8 @@ function useAccountLine(parent: string | undefined): string | undefined {
   if (!parent || read.path !== path) return undefined;
   const record = read.data?.data;
   const root = typeof record?.rootType === 'string' ? record.rootType : '';
-  const report = typeof record?.reportType === 'string' ? record.reportType : '';
+  const report =
+    typeof record?.reportType === 'string' ? record.reportType : '';
   return root && report
     ? t('catalogs.tree.accountLine', {
         root: t(`catalogs.options.rootType.${root}`),

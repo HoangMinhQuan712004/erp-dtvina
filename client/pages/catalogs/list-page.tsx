@@ -366,6 +366,10 @@ function CatalogList({
             </span>
           );
         }
+        if (field.type === 'boolean')
+          return t(
+            value === 'true' ? 'dataTable.filter.yes' : 'dataTable.filter.no',
+          );
         if (field.type === 'choice') {
           const option = field.options?.find((item) => item.value === value);
           return option ? t(option.title) : value;
@@ -450,28 +454,28 @@ function CatalogList({
         ...(config.hideCode
           ? []
           : [
-        {
-          id: 'code',
-          accessorFn: (record) => record.code,
-          header: codeLabel,
-          enableHiding: false,
-          meta: { label: codeLabel, fitWidth: 96, minWidth: 96 },
-          cell: ({ row }) => (
-            <span className='flex items-center gap-2 whitespace-nowrap'>
-              <RecordLink
-                to={{
-                  pathname: recordHref(row.original),
-                  search: context.search,
-                }}
-                className='tabular-nums'
-              >
-                {textOf(row.original.code)}
-              </RecordLink>
-              <CommentCount count={counts?.[row.original.id]} />
-            </span>
-          ),
-        } satisfies ColumnDef<DocumentRecord>,
-        ]),
+              {
+                id: 'code',
+                accessorFn: (record) => record.code,
+                header: codeLabel,
+                enableHiding: false,
+                meta: { label: codeLabel, fitWidth: 96, minWidth: 96 },
+                cell: ({ row }) => (
+                  <span className='flex items-center gap-2 whitespace-nowrap'>
+                    <RecordLink
+                      to={{
+                        pathname: recordHref(row.original),
+                        search: context.search,
+                      }}
+                      className='tabular-nums'
+                    >
+                      {textOf(row.original.code)}
+                    </RecordLink>
+                    <CommentCount count={counts?.[row.original.id]} />
+                  </span>
+                ),
+              } satisfies ColumnDef<DocumentRecord>,
+            ]),
         ...config.columns.map((item, index) =>
           column(item.field, false, {
             // The type's own columns after the name: the kept one stays, the others leave last-first.
@@ -486,7 +490,7 @@ function CatalogList({
         ),
         column(
           'active',
-          false,
+          config.hideStatus === true,
           { fitWidth: 112, minWidth: 112 },
           {
             label: t('catalogs.common.status'),
@@ -758,22 +762,23 @@ function CatalogList({
         <SortChoice table={table} number={config.defaultSort} />
       </>
     ),
-    bulkActions: changeOwner && !config.noOwner
-      ? [
-          {
-            key: 'owner',
-            label: t('catalogs.owner.bulk'),
-            icon: UserRoundPen,
-            onSelect: (picked) =>
-              setOwnerRows(
-                picked.map((row) => ({
-                  id: row.original.id,
-                  code: textOf(row.original.code),
-                })),
-              ),
-          },
-        ]
-      : undefined,
+    bulkActions:
+      changeOwner && !config.noOwner
+        ? [
+            {
+              key: 'owner',
+              label: t('catalogs.owner.bulk'),
+              icon: UserRoundPen,
+              onSelect: (picked) =>
+                setOwnerRows(
+                  picked.map((row) => ({
+                    id: row.original.id,
+                    code: textOf(row.original.code),
+                  })),
+                ),
+            },
+          ]
+        : undefined,
     columns,
     filterFields,
     serverConditions: activeConditions,

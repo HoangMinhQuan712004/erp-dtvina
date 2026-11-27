@@ -933,3 +933,46 @@ Four defects the owner rejected in Kế toán and Mua hàng. Each is a rule for 
 **States to open, added 2026-11-28:** every tree catalog in Cây and Bảng at 1440, 1024, 768, 390 (touch); open all,
 close all, search, Lọc, ⋮ menu, Thêm con; one list at 1850px, loaded cold and after a reload; a click on a column edge
 followed by a reload (the width must not change).
+
+## Owner's review of 2026-11-28 (U2): fixed choices, line tables, fields that follow other fields
+
+Each item is a defect the owner rejected; none may ship again. The code is `client/pages/catalogs/inputs.tsx`
+(`ChoiceField`), `choice-rules.ts`, `lines-editor.tsx`, `line-specs.tsx`, `conditions.ts`, `line-checks.ts`.
+
+1. **A select opens below its box, never over it.** The list that covers the box hides what was chosen. Every
+   `SelectContent` of a catalog form uses `alignItemWithTrigger={false}`, and is `w-auto min-w-(--anchor-width)` so a long
+   label is never cut by the width of the box ("Trên tổng đến dòng trước" was).
+2. **Joined buttons only for two or three short labels (up to 14 characters each, 28 in all), and never cut.**
+   `Segments` measures itself; if the buttons do not fit the room they hand over to a select. A table cell never gets
+   joined buttons (`compact`). A label too long for the buttons is a select, whatever the number of values.
+3. **Yes/No is a switch, never a select or two buttons.** A field with the values `yes/no` or `true/false` is
+   `TouchSwitch` with the answer written beside it ("Có/Không").
+4. **A long list has a search box.** More than 8 values is a combobox with the search opening below the box
+   (`ChoiceCombobox`, flat); up to 8 is a select. The account type (about 30 values) is the model.
+5. **An empty select says what to do ("Chọn…"), it is never a blank box.**
+6. **A field that follows another field is data, not code in a form.** `depends`, `mandatory`, `readOnlyWhen` and
+   `lineRules` in `config.ts` (`Rule` of `conditions.ts`) hold ERPNext's `depends_on`, `mandatory_depends_on` and
+   `read_only_depends_on`; the form, the card, the table cell and the check before saving all read them, and the
+   server checks again (the server decides). A hidden field is never required and never sent as an error. The unit
+   beside a number follows another field's value (`units`, `UnitRule`).
+7. **A line table is `LinesEditor` with a `LinesSpec`, never a hand-drawn table per catalog.** Wide: a table of the main
+   cells with the other fields of the line opened under it ("Mở chi tiết dòng"); narrow (under `tableFrom`, measured, not
+   guessed): a card per line with the same fields. The ⋮ menu has open/close details, insert above, duplicate, move up and
+   down, remove. A one-field table is `single`: no heading when it repeats the label. A heading may wrap; it is never cut.
+8. **A cell the server takes from another record is taken at once.** Choosing a term fills the row (`fetchOnPick`), and
+   the server keeps it as `fetch_if_empty` does: the description and mode of payment follow the term, the share and the
+   days the person changed stay.
+9. **A yes/no cell the person never touched is sent as no, not as nothing.** The server gives a field its default when
+   the client sends `null` for it on a new record or line (it was a 500, "NOT NULL constraint failed").
+10. **A table of a record that is only shown has the columns that tell one record from another, and no horizontal
+    scroll at 1440 and 1024.** The accounts table: Số hiệu, Tên, Tài khoản cha, Loại gốc, Loại tài khoản, Là nhóm, Tiền
+    tệ; the rest start hidden and can be switched on (`hidden`, `hideStatus`). Columns the person saved (`me/tableSettings`)
+    override these defaults. A yes/no column reads Có/Không, never `true`/`false`.
+11. **One name for one thing.** "Trung tâm chi phí" everywhere, not "Bộ phận" on a tax row.
+
+**States to open when checking a catalog with a line table or fixed choices** (every one, at 1440, 1024, 768 and 390
+with touch): the list; the create form; add two lines; change a line, remove a line; change the value that hides or shows
+a field (the type of due date, a discount, the type of charge, "Không áp dụng"); open every select and combobox and look
+where it opens and whether a label is cut; save a broken record (no row, shares not 100, a row that refers to a later row,
+a repeated name) and read the errors, at the cell and at the table; save a good record and reopen it; edit a sample record,
+save, and put it back.

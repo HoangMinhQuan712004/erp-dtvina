@@ -33,7 +33,7 @@ describe('business module menus', () => {
     }
   });
 
-  it('builds no route for a pending catalog and none for an empty group', () => {
+  it('builds a route for each catalog that can be entered, the tax group included', () => {
     const names: string[] = [];
     const walk = (routes: readonly { name?: string; children?: unknown }[]) => {
       for (const route of routes) {
@@ -43,9 +43,9 @@ describe('business module menus', () => {
     };
     walk(catalogModuleRoutes.routes as never);
     expect(names).toContain('accountingAccounts');
-    expect(names).not.toContain('accountingSalesTaxTemplates');
-    expect(names).not.toContain('accountingModeOfPayments');
-    // `accountingTaxes` held only pending catalogs, so the group is gone.
-    expect(names).not.toContain('accountingTaxes');
+    // U2's line editor made the payment terms template, the modes of payment and the tax templates enterable.
+    expect(names).toContain('accountingSalesTaxTemplates');
+    expect(names).toContain('accountingModeOfPayments');
+    expect(names).toContain('accountingTaxes');
   });
 });

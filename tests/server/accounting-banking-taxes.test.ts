@@ -390,6 +390,38 @@ test('a tax template row refers only to an earlier row, and a price-inclusive ro
   expect((await template([salesRow({ accountHead: vat })])).status).toBe(201);
 });
 
+test('a yes/no cell a form leaves untouched arrives as null and takes its default', async ({
+  app,
+  testApp,
+}) => {
+  const { admin } = await world(app, testApp);
+  const vat = await accountId(app, '33311');
+  const created = await post(
+    admin,
+    'salesTaxesAndChargesTemplate',
+    { name: `MT ${mark()}` },
+    {
+      lines: {
+        taxes: [
+          salesRow({
+            accountHead: vat,
+            includedInPrintRate: null,
+            includedInPaidAmount: null,
+          }),
+        ],
+      },
+    },
+  );
+  expect(created.status).toBe(201);
+  const stored = (
+    await read(admin, 'salesTaxesAndChargesTemplate', created.body.data!.id)
+  ).body.data!;
+  expect(stored.lines!.taxes![0]).toMatchObject({
+    includedInPrintRate: false,
+    includedInPaidAmount: false,
+  });
+});
+
 test('only one sales template is the default, and the default cannot be turned off by disabling', async ({
   app,
   testApp,

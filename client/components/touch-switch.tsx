@@ -16,6 +16,7 @@ export function TouchSwitch({
   label,
   ariaLabel,
   describedBy,
+  disabled,
   className,
 }: {
   readonly id: string;
@@ -26,6 +27,7 @@ export function TouchSwitch({
   /** Names the switch when `label` is not its name, as in a form field whose label stands above. */
   readonly ariaLabel?: string;
   readonly describedBy?: string;
+  readonly disabled?: boolean;
   readonly className?: string;
 }): ReactElement {
   return (
@@ -34,6 +36,7 @@ export function TouchSwitch({
       data-slot='touch-switch'
       className={cn(
         'flex min-h-9 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11',
+        disabled && 'cursor-default opacity-60',
         className,
       )}
     >
@@ -42,6 +45,7 @@ export function TouchSwitch({
         aria-label={ariaLabel}
         aria-describedby={describedBy}
         checked={checked}
+        disabled={disabled}
         onCheckedChange={onCheckedChange}
         className='pointer-coarse:after:-inset-y-[13px]'
       />

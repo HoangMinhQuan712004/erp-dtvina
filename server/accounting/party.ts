@@ -385,6 +385,13 @@ const FETCHED = [
   'discountValidity',
 ] as const;
 
+/** The two columns of a row that follow the term on every save; the rest are fetched only into an empty cell. */
+const ALWAYS_FETCHED: readonly string[] = ['description', 'modeOfPayment'];
+
+/** Frappe's idea of "empty" for `fetch_if_empty`: nothing, a blank text, or 0. */
+const isEmptyCell = (value: unknown): boolean =>
+  value === null || value === undefined || value === '' || Number(value) === 0;
+
 /** The stored rows of a template, for a check on the flag alone. */
 async function storedTerms(
   tx: DatabaseConnection,
@@ -458,7 +465,13 @@ export function paymentTermsTemplateRules(): DocumentRules {
             .selectAll()
             .where('id', '=', termId)
             .executeTakeFirst<Record<string, unknown>>();
-          if (term) for (const name of FETCHED) row[name] = term[name] ?? null;
+          // `fetch_from` takes the term's value on every save for the description and the mode of payment, and only into an
+          // empty cell (nothing, or 0) for the rest (`fetch_if_empty` in payment_terms_template_detail.json): a share or a
+          // day count the person changed in the row stays.
+          if (term)
+            for (const name of FETCHED)
+              if (ALWAYS_FETCHED.includes(name) || isEmptyCell(row[name]))
+                row[name] = term[name] ?? null;
         }
         if (given) {
           row.creditDays ??= 0;

@@ -53,6 +53,8 @@ export function ChoiceCombobox({
   invalid,
   describedBy,
   clearable,
+  disabled,
+  flat,
   onChange,
 }: {
   readonly id: string;
@@ -66,6 +68,9 @@ export function ChoiceCombobox({
   readonly invalid?: boolean;
   readonly describedBy?: string;
   readonly clearable?: boolean;
+  readonly disabled?: boolean;
+  /** One group with no heading. */
+  readonly flat?: boolean;
   readonly onChange: (value: string) => void;
 }): ReactElement {
   const [query, setQuery] = useState('');
@@ -80,7 +85,9 @@ export function ChoiceCombobox({
       <Combobox
         items={groups as ChoiceGroup[]}
         value={selected}
-        onValueChange={(next: ChoiceOption | null) => onChange(next?.value ?? '')}
+        onValueChange={(next: ChoiceOption | null) =>
+          onChange(next?.value ?? '')
+        }
         itemToStringLabel={(item: ChoiceOption) => item.label}
         isItemEqualToValue={(a: ChoiceOption, b: ChoiceOption) =>
           a.value === b.value
@@ -89,7 +96,10 @@ export function ChoiceCombobox({
           plain(item.label).includes(plain(text))
         }
         onInputValueChange={(next: string, details: { reason: string }) => {
-          if (details.reason === 'input-change' || details.reason === 'input-clear')
+          if (
+            details.reason === 'input-change' ||
+            details.reason === 'input-clear'
+          )
             setQuery(next);
         }}
         onOpenChange={(open: boolean) => {
@@ -98,6 +108,7 @@ export function ChoiceCombobox({
       >
         <ComboboxTrigger
           id={id}
+          disabled={disabled}
           aria-label={label}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
@@ -135,8 +146,11 @@ export function ChoiceCombobox({
           </ComboboxEmpty>
           <ComboboxList className='max-h-64'>
             {(group: ChoiceGroup) => (
-              <ComboboxGroup key={group.value} items={group.items as ChoiceOption[]}>
-                <ComboboxLabel>{group.label}</ComboboxLabel>
+              <ComboboxGroup
+                key={group.value}
+                items={group.items as ChoiceOption[]}
+              >
+                {flat ? null : <ComboboxLabel>{group.label}</ComboboxLabel>}
                 <ComboboxCollection>
                   {(option: ChoiceOption) => (
                     <ComboboxItem
@@ -154,7 +168,7 @@ export function ChoiceCombobox({
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-      {clearable && value ? (
+      {clearable && value && !disabled ? (
         <Button
           type='button'
           variant='ghost'

@@ -104,7 +104,7 @@ export default function QuickCreateDialog({
     if (busy) return;
     setFailure(undefined);
     const found = problemsText.local(
-      problemsOf(description, draft, (field) => t(field.title)),
+      problemsOf(description, draft, (field) => t(field.title), config),
     );
     setProblems(found);
     if (Object.keys(found).length) {

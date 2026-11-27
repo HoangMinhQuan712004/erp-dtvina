@@ -4,7 +4,9 @@ import type {
   DocumentTypeDescription,
 } from '#components/document-list';
 
+import { holds } from './conditions.js';
 import type { CatalogConfig } from './config.js';
+import { lineChecks } from './line-checks.js';
 
 /** One line of a draft. `key` names it on screen while it is edited; the server numbers lines itself. */
 export interface LineDraft {
@@ -111,14 +113,26 @@ export function formatAmount(value: string, language: string): string {
 export const isBlankLine = (line: LineDraft): boolean =>
   Object.values(line.values).every((value) => !value.trim());
 
+/** Whether a field is on the form for these values: its switch is on and its `depends_on` holds (conditions.ts). */
+export function fieldShown(
+  config: CatalogConfig | undefined,
+  name: string,
+  values: Readonly<Record<string, string>>,
+): boolean {
+  const master = config?.showWhen?.[name];
+  if (master && values[master] !== 'true') return false;
+  return holds(config?.depends?.[name], { values }, true);
+}
+
 function problemOf(
   field: DescribedField,
   value: string,
   label: string,
+  required = field.required,
 ): FormProblems[string] | undefined {
   const text = value.trim();
   if (!text) {
-    if (!field.required) return undefined;
+    if (!required) return undefined;
     // The code is optional by design: the server numbers it.
     return {
       key:
@@ -156,27 +170,36 @@ export function problemsOf(
   description: DocumentTypeDescription,
   draft: CatalogDraft,
   label: (field: DescribedField) => string,
+  config?: CatalogConfig,
 ): FormProblems {
   const problems: Record<string, FormProblems[string]> = {};
   for (const field of formFields(description)) {
     if (field.name === 'code') continue;
+    // A field that is not on the form is not asked for.
+    if (!fieldShown(config, field.name, draft.values)) continue;
     const problem = problemOf(
       field,
       draft.values[field.name] ?? '',
       label(field),
+      field.required ||
+        holds(config?.mandatory?.[field.name], { values: draft.values }),
     );
     if (problem) problems[field.name] = problem;
   }
   for (const line of description.lines) {
     // Where each value of a field no two lines may share first stands.
     const first = new Map<string, number>();
+    const rules = config?.lineRules?.[line.key];
     (draft.lines[line.key] ?? []).forEach((row, index) => {
       if (isBlankLine(row)) return;
+      const scope = { values: row.values, parent: draft.values };
       for (const field of line.fields) {
+        if (!holds(rules?.depends?.[field.name], scope, true)) continue;
         const problem = problemOf(
           field,
           row.values[field.name] ?? '',
           label(field),
+          field.required || holds(rules?.mandatory?.[field.name], scope),
         );
         const path = `lines.${line.key}.${index}.${field.name}`;
         if (problem) problems[path] = problem;
@@ -191,6 +214,9 @@ export function problemsOf(
           };
       }
     });
+    // What no single cell shows: the table as a whole (the shares add to 100, a row refers to an earlier one).
+    if (config)
+      Object.assign(problems, lineChecks(config.key, line.key, draft));
   }
   return problems;
 }
