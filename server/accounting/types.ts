@@ -46,10 +46,11 @@ const account = catalog(
     // value sent is replaced by the rule, and only the loader sets a root's.
     rootType: optionalChoice('rootType', ROOT_TYPES),
     reportType: optionalChoice('reportType', REPORT_TYPES),
+    // Not filterable: ERPNext's account list has no currency filter, and a filterable string needs a trigram index on
+    // PostgreSQL that an 8-character code never repays (the B2 migration indexes the column for sorting only).
     accountCurrency: field('accountCurrency', {
       type: 'string',
       maxLength: 8,
-      filterable: true,
     }),
     accountType: optionalChoice('accountType', ACCOUNT_TYPES),
     taxRate: field('taxRate', { type: 'decimal', digits: [9, 4] }),
