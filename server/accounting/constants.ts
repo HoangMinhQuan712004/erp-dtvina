@@ -157,6 +157,10 @@ export const COMPANY_ACCOUNT_FIELDS: readonly string[] = [
   'defaultDiscountAccount',
   'roundOffAccount',
   'roundOffForOpening',
+  // company.json `default_expense_account`, the account an invoice's expense line takes when the item names none; stage 1 by
+  // the owner's decision (accounting-plan.md, log of B2). The loader fills it from the chart's defaults file (number 6321 in
+  // the Circular 99 chart, ERPNext finds it by account type `Cost of Goods Sold`, company.py 745 to 760).
+  'defaultExpenseAccount',
   // company.py 420 to 441: the two advance accounts are held to the company's currency too.
   'defaultAdvanceReceivedAccount',
   'defaultAdvancePaidAccount',

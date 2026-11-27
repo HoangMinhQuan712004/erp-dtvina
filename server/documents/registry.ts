@@ -165,6 +165,13 @@ export interface DocumentFieldDefinition {
    * that is a group, as ERPNext does not. The tree's own parent field lists groups only.
    */
   readonly treeNodes?: 'leaf' | 'any';
+  /**
+   * Only for `catalog` fields: columns of the named catalog that the field's picker must equal, as ERPNext's `set_query`
+   * filters a Link field (customer.js: the receivable account is `account_type: Receivable`, `root_type: Asset`; the default
+   * price list is `selling: 1`). The picker only: the value of a form field is not refused for it (the type's own rules decide
+   * what is refused), and a list filter ignores it.
+   */
+  readonly pickWhere?: Readonly<Record<string, string | boolean>>;
 }
 
 /**
@@ -434,6 +441,8 @@ export function defineDocumentType(
       fail(`${where}${name}: only a catalog field names a catalog`);
     if (field.treeNodes !== undefined && field.type !== 'catalog')
       fail(`${where}${name}: only a catalog field has treeNodes`);
+    if (field.pickWhere !== undefined && field.type !== 'catalog')
+      fail(`${where}${name}: only a catalog field has pickWhere`);
     if (field.type === 'choice') {
       const options = field.options ?? [];
       const values = options.map((option) => option.value);

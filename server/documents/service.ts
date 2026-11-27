@@ -330,6 +330,28 @@ interface TreePick {
   readonly nodes: (f: FilterBuilder) => FilterNode[];
 }
 
+/** A picker's own conditions (`pickWhere`) added to the tree's: each column of the target equals the value declared. */
+function wherePick(
+  pick: TreePick | undefined,
+  where: Readonly<Record<string, string | boolean>> | undefined,
+): TreePick | undefined {
+  const entries = Object.entries(where ?? {});
+  if (!entries.length) return pick;
+  return {
+    fields: [...(pick?.fields ?? []), ...entries.map(([name]) => name)],
+    nodes: (f) => [
+      ...(pick?.nodes(f) ?? []),
+      ...entries.map(([name, value]) =>
+        typeof value === 'boolean'
+          ? value
+            ? f.boolean(name).isTrue()
+            : f.boolean(name).isFalse()
+          : f.string(name).eq(value),
+      ),
+    ],
+  };
+}
+
 const MAX_LIMIT = 200;
 /** The page of an export's scan (`list(…, { scan: true })`). */
 export const MAX_SCAN = 1000;
@@ -1619,7 +1641,10 @@ export class DocumentService {
         target,
         search,
         ids,
-        await this.treePick(type, field, definition, target, input),
+        wherePick(
+          await this.treePick(type, field, definition, target, input),
+          input.purpose === 'filter' ? undefined : definition.pickWhere,
+        ),
       );
     }
     if (ref === 'unit') {
@@ -2551,12 +2576,17 @@ export class DocumentService {
                 creating: true,
               })
             : undefined;
-        if (prepared && lineInput) this.process.assertLines(type, prepared);
         // A tree catalog takes the tree's lock before any other row, then checks and defaults the parent.
         const placed = await this.placeInTree(tx, type, values);
         // The type's own rules (accounts, cost centres), under the tree's lock and before the values are used.
         const own = await this.ruleContext(tx, type, caller, ruleInput);
         await own?.rules.beforeCreate?.(own.context, values);
+        // The rules see the lines before their required fields are checked (a row that fetches its fields from a record).
+        await own?.rules.lines?.(own.context, {
+          values,
+          lines: editableLines(prepared),
+        });
+        if (prepared && lineInput) this.process.assertLines(type, prepared);
         // Before the number is issued, so catalog rows are always locked ahead of the counter.
         await this.assertCatalogRefs(tx, type, values, prepared);
         if (
@@ -2821,8 +2851,14 @@ export class DocumentService {
             creating: false,
             exclude: key,
           });
-          this.process.assertLines(type, prepared);
         }
+        await own?.rules.lines?.(own.context, {
+          id,
+          before,
+          values,
+          lines: editableLines(prepared),
+        });
+        if (prepared) this.process.assertLines(type, prepared);
         // What the record already named stays usable, turned off or not.
         await this.assertCatalogRefs(tx, type, values, prepared, {
           values: before,
@@ -3853,6 +3889,19 @@ function copiedValue(
 }
 
 /** The written lines of a document as the API returns them: by line key, each row's id, order and values. */
+/** The prepared lines as rows a rule may change: the same objects that are written. */
+function editableLines(
+  prepared: PreparedLines | undefined,
+): Record<string, Record<string, unknown>[]> | undefined {
+  if (!prepared) return undefined;
+  return Object.fromEntries(
+    Object.entries(prepared.lines).map(([key, rows]) => [
+      key,
+      rows.map((row) => row.values as Record<string, unknown>),
+    ]),
+  );
+}
+
 function linesOf(
   type: DocumentType,
   prepared: {

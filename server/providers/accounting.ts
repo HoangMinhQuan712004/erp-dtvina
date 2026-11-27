@@ -20,6 +20,12 @@ import {
   fiscalYearRules,
 } from '../accounting/rules.js';
 import {
+  paymentTermRules,
+  paymentTermsTemplateRules,
+  partyRules,
+  priceListRules,
+} from '../accounting/party.js';
+import {
   AccountingService,
   accountingServiceToken,
 } from '../accounting/service.js';
@@ -40,7 +46,8 @@ export const ACCOUNTING_SETTINGS = {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Registers the Kế toán module (docs/design/accounting.md): the catalogs Account, Cost Center and Fiscal Year with their
+ * Registers the Kế toán module (docs/design/accounting.md): the catalogs Account, Cost Center, Fiscal Year, Payment Term and
+ * Payment Terms Template with their
  * rules, the service behind the company, Accounts Settings and the chart loader, the permission item `accounting.settings`,
  * the audit object types of the settings, and the daily job that makes the next fiscal year (`auto_create_fiscal_year`).
  * Roles grant the catalogs like any type; no grant is seeded for anyone.
@@ -89,6 +96,15 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       documents.useRules('account', accountRules(deps)),
       documents.useRules('costCenter', costCenterRules(deps)),
       documents.useRules('fiscalYear', fiscalYearRules()),
+      documents.useRules('paymentTerm', paymentTermRules()),
+      documents.useRules(
+        'paymentTermsTemplate',
+        paymentTermsTemplateRules(),
+      ),
+      // The Sales catalogs' own accounting rules (customers, groups, price lists); the types are the catalogs provider's.
+      documents.useRules('customer', partyRules('customer')),
+      documents.useRules('customerGroup', partyRules('customerGroup')),
+      documents.useRules('priceList', priceListRules()),
     );
     if (container.has(authorizationToken)) {
       const authz = container.resolve(authorizationToken);

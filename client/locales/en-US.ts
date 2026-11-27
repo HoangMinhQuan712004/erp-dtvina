@@ -665,6 +665,10 @@ const enUS = {
         title: 'Accounting',
         description: 'Chart of accounts, cost centers and fiscal years.',
       },
+      purchasing: {
+        title: 'Buying',
+        description: 'Suppliers and supplier groups.',
+      },
     },
     groups: {
       salesGoods: 'Goods and prices',
@@ -673,6 +677,8 @@ const enUS = {
       stockSetup: 'Setup',
       accountingChart: 'Chart',
       accountingPeriods: 'Periods',
+      accountingTerms: 'Payment terms',
+      purchasingSuppliers: 'Suppliers',
     },
     uom: {
       title: 'Units of measure',
@@ -774,6 +780,42 @@ const enUS = {
       newTitle: 'New fiscal year',
       emptyTitle: 'No fiscal years yet',
       emptyText: 'Add the first fiscal year to start posting.',
+    },
+    paymentTerm: {
+      title: 'Payment terms',
+      description:
+        'One instalment of an invoice: its portion, how its due date is set and the early-payment discount.',
+      new: 'Add payment term',
+      newTitle: 'New payment term',
+      emptyTitle: 'No payment terms yet',
+      emptyText: 'Add terms such as "Due on receipt" or "Net 30".',
+    },
+    paymentTermsTemplate: {
+      title: 'Payment terms templates',
+      description:
+        'Several terms combined into one schedule; the portions must add to 100%.',
+      new: 'Add template',
+      newTitle: 'New payment terms template',
+      emptyTitle: 'No payment terms templates yet',
+      emptyText:
+        'Add a template to give to customers, suppliers and the company.',
+    },
+    supplierGroup: {
+      title: 'Supplier groups',
+      description: 'Suppliers grouped in a tree.',
+      new: 'Add supplier group',
+      newTitle: 'New supplier group',
+      emptyTitle: 'No supplier groups yet',
+      emptyText: 'Add a group to sort suppliers.',
+    },
+    supplier: {
+      title: 'Suppliers',
+      description:
+        'Companies and people we buy from, with their payment terms and payable account.',
+      new: 'Add supplier',
+      newTitle: 'New supplier',
+      emptyTitle: 'No suppliers yet',
+      emptyText: 'Add suppliers to use on purchase invoices later.',
     },
     common: {
       ownerShort: 'Owner',
@@ -969,6 +1011,10 @@ const enUS = {
       account: 'Account',
       costCenter: 'Cost center',
       fiscalYear: 'Fiscal year',
+      paymentTerm: 'Payment term',
+      paymentTermsTemplate: 'Payment terms template',
+      supplierGroup: 'Supplier group',
+      supplier: 'Supplier',
     },
     fields: {
       name: 'Name',
@@ -1015,9 +1061,34 @@ const enUS = {
       yearEndDate: 'End date',
       isShortYear: 'Short year (not 12 months)',
       autoCreated: 'Created automatically',
+      paymentTerms: 'Payment terms template',
+      releaseDate: 'Held until',
+      isFrozen: 'Frozen',
+      account: 'Receivable or payable account',
+      advanceAccount: 'Advance account',
+      overdueBillingThreshold: 'Overdue limit',
+      buying: 'Used for buying',
+      selling: 'Used for selling',
+      supplierType: 'Supplier type',
+      supplierGroup: 'Supplier group',
+      parentSupplierGroup: 'Parent group',
+      holdType: 'What is held',
+      invoicePortion: 'Share of the invoice (%)',
+      modeOfPayment: 'Mode of payment',
+      dueDateBasedOn: 'How the due date is set',
+      creditMonths: 'Credit months',
+      discountType: 'Early-payment discount type',
+      discount: 'Early-payment discount',
+      discountValidityBasedOn: 'How the discount deadline is set',
+      discountValidity: 'Days or months the discount holds',
+      allocatePaymentBasedOnPaymentTerms: 'Allocate payments by payment term',
+      paymentTerm: 'Payment term',
     },
     lines: {
       items: 'Item prices',
+      accounts: 'Accounts of the company',
+      creditLimits: 'Credit limits',
+      terms: 'Terms',
     },
     options: {
       itemType: {
@@ -1027,6 +1098,33 @@ const enUS = {
       customerType: {
         company: 'Company',
         individual: 'Individual',
+        partnership: 'Partnership',
+      },
+      supplierType: {
+        company: 'Company',
+        individual: 'Individual',
+        partnership: 'Partnership',
+      },
+      holdType: {
+        all: 'All',
+        invoices: 'Invoices',
+        payments: 'Payments',
+      },
+      dueDateBasedOn: {
+        daysAfterInvoiceDate: 'Days after the invoice date',
+        daysAfterEndOfInvoiceMonth: 'Days after the end of the invoice month',
+        monthsAfterEndOfInvoiceMonth:
+          'Months after the end of the invoice month',
+      },
+      discountValidityBasedOn: {
+        daysAfterInvoiceDate: 'Days after the invoice date',
+        daysAfterEndOfInvoiceMonth: 'Days after the end of the invoice month',
+        monthsAfterEndOfInvoiceMonth:
+          'Months after the end of the invoice month',
+      },
+      discountType: {
+        percentage: 'Percentage',
+        amount: 'Amount',
       },
       rootType: {
         asset: 'Asset',
@@ -1110,6 +1208,8 @@ const enUS = {
       stock: 'Stock',
       sales: 'Sales',
       general: 'General',
+      accounting: 'Accounting',
+      purchasing: 'Buying',
     },
     statuses: {
       draft: 'Draft',
@@ -1211,6 +1311,41 @@ const enUS = {
       ACCOUNTING_CHART_UNKNOWN_TEMPLATE:
         'The application has no such chart template.',
       ACCOUNTING_CHART_ROW: 'A row of the chart is not valid.',
+      ACCOUNTING_PARTY_GROUP_IS_GROUP:
+        'Choose a group that is not a parent group.',
+      ACCOUNTING_PARTY_NAME_IS_GROUP:
+        'A customer or customer group already has this name; change it.',
+      ACCOUNTING_PARTY_ACCOUNT_DUPLICATE:
+        'There can be only one account row for the company.',
+      ACCOUNTING_PARTY_ACCOUNT_INVALID:
+        'The account must be an active ledger account.',
+      ACCOUNTING_PARTY_ACCOUNT_TYPE:
+        'The account is of the wrong type: customers use a receivable account, suppliers a payable one.',
+      ACCOUNTING_PARTY_ACCOUNT_CURRENCY:
+        'The account must be in the company currency.',
+      ACCOUNTING_CREDIT_LIMIT_DUPLICATE:
+        'A credit limit is already set for the company.',
+      ACCOUNTING_PRICE_LIST_NO_SIDE:
+        'A price list must apply to buying or selling.',
+      ACCOUNTING_PRICE_LIST_SIDE:
+        'This price list does not apply to this side (buying or selling).',
+      ACCOUNTING_PRICE_LIST_SIDE_IN_USE:
+        'The price list is the default of a customer, group or supplier, so it must keep this side.',
+      ACCOUNTING_PAYMENT_TERM_NAME_TAKEN:
+        'A payment term with this name already exists.',
+      ACCOUNTING_PAYMENT_TERM_DISCOUNT_VALIDITY:
+        'With a discount, enter how many days or months it holds.',
+      ACCOUNTING_TEMPLATE_NAME_TAKEN:
+        'A payment terms template with this name already exists.',
+      ACCOUNTING_TEMPLATE_NO_TERMS: 'A template needs at least one term.',
+      ACCOUNTING_TEMPLATE_PORTION: 'The portions of the rows must add to 100%.',
+      ACCOUNTING_TEMPLATE_TERM_REQUIRED:
+        'When allocating by terms, every row must name its term.',
+      ACCOUNTING_TEMPLATE_DUPLICATE_TERM: 'Two rows may be the same term.',
+      ACCOUNTING_TEMPLATE_IS_COMPANY_DEFAULT:
+        'The company uses this template as its default; change that on the company first.',
+      ACCOUNTING_COMPANY_PAYMENT_TERMS_INVALID:
+        'Choose a payment terms template that is in use.',
       // Phase 8: the process (server/process).
       INVALID_STEP: 'This step is not possible in the current status.',
       NOTHING_BELOW:
@@ -1878,6 +2013,7 @@ const enUS = {
     pickers: {
       account: 'account',
       costCenter: 'cost center',
+      paymentTermsTemplate: 'payment terms template',
     },
     permissions: {
       section: 'Accounting',
@@ -1917,6 +2053,7 @@ const enUS = {
         defaultReceivableAccount: 'Default receivable account',
         defaultPayableAccount: 'Default payable account',
         defaultIncomeAccount: 'Default income account',
+        defaultExpenseAccount: 'Default expense account',
         defaultDiscountAccount: 'Default discount account',
         writeOffAccount: 'Write-off account',
         bankChargesAccount: 'Bank charges account',

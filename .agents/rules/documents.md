@@ -151,6 +151,16 @@ nestedset.py lines it ports.
   the write's `tx` (and `lockTree` already taken for a tree type). A rule throws `DocumentError`; accounting's are
   `AccountingError` (`ACCOUNTING_*`, see [accounting.md](accounting.md)). It returns the way to remove the rules.
 
+### Rules that see lines and filter a picker (accounting-plan.md, B3a)
+
+`DocumentRules.lines(context, { id?, before?, values, lines })` runs after `beforeCreate`/`beforeUpdate` and before the lines are
+checked against their declaration, so a rule can read and rewrite the rows being written (`fetch_from`: the rows of a payment
+terms template copy fields from the term they name). `lines` is `undefined` when a save sends none. A catalog link may also
+declare `pickWhere: { column: value }`: its picker lists only records of the target whose column holds the value (ERPNext's
+`set_query`, e.g. a supplier's price list is a buying one); it is the picker's filter only, the rule that refuses a wrong value
+is the type's own. The providers register in the order Accounting, Catalogs, Purchasing, because a catalog can only name
+types registered before it.
+
 ## Filters and line tables (phase 6g)
 
 - A list filters only on the common columns (`DOCUMENT_FILTERABLE`: status, number, createdAt, ownerId, unitId;

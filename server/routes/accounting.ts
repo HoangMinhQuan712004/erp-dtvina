@@ -75,6 +75,7 @@ const CompanyInput = z
     bankChargesAccount: account,
     defaultPayableAccount: account,
     defaultIncomeAccount: account,
+    defaultExpenseAccount: account,
     defaultDiscountAccount: account,
     defaultAdvanceReceivedAccount: account,
     defaultAdvancePaidAccount: account,
@@ -264,13 +265,17 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Accounts or cost centres for the company form',
         description:
-          'Ledger accounts (in the company currency or none) or cost centres in use, searched by number, name or code, twenty at a time; `ids` (comma-separated, at most 100) names the ones the form holds, in use or not. The shape of `GET /api/documents/:type/options/:field`. Needs `accounting.settings` read.',
+          'Ledger accounts (in the company currency or none), cost centres or payment terms templates in use, searched by number, name or code, twenty at a time; `ids` (comma-separated, at most 100) names the ones the form holds, in use or not. The shape of `GET /api/documents/:type/options/:field`. Needs `accounting.settings` read.',
         operationId: 'listAccountingOptions',
         responses: { '200': dataResponse(z.array(OptionSchema)), ...errors },
       }),
       apiValidator(
         'param',
-        z.object({ kind: z.enum(['account', 'costCenter']) }).strict(),
+        z
+          .object({
+            kind: z.enum(['account', 'costCenter', 'paymentTermsTemplate']),
+          })
+          .strict(),
       ),
       apiValidator('query', OptionsQuery),
       async (context) => {

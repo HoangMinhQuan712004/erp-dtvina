@@ -667,6 +667,10 @@ const viVN: AppResource = {
         title: 'Kế toán',
         description: 'Sơ đồ tài khoản, trung tâm chi phí và năm tài chính.',
       },
+      purchasing: {
+        title: 'Mua hàng',
+        description: 'Nhà cung cấp và nhóm nhà cung cấp.',
+      },
     },
     groups: {
       salesGoods: 'Hàng hoá và giá',
@@ -675,6 +679,8 @@ const viVN: AppResource = {
       stockSetup: 'Thiết lập',
       accountingChart: 'Sơ đồ tài khoản',
       accountingPeriods: 'Kỳ kế toán',
+      accountingTerms: 'Điều khoản thanh toán',
+      purchasingSuppliers: 'Nhà cung cấp',
     },
     uom: {
       title: 'Đơn vị tính',
@@ -776,6 +782,41 @@ const viVN: AppResource = {
       newTitle: 'Năm tài chính mới',
       emptyTitle: 'Chưa có năm tài chính',
       emptyText: 'Thêm năm tài chính đầu tiên để bắt đầu ghi sổ.',
+    },
+    paymentTerm: {
+      title: 'Điều khoản thanh toán',
+      description:
+        'Một đợt trả tiền của hoá đơn: tỷ lệ, cách tính hạn và chiết khấu trả sớm.',
+      new: 'Thêm điều khoản',
+      newTitle: 'Điều khoản thanh toán mới',
+      emptyTitle: 'Chưa có điều khoản thanh toán',
+      emptyText: 'Thêm điều khoản như "Trả ngay" hay "Trả sau 30 ngày".',
+    },
+    paymentTermsTemplate: {
+      title: 'Mẫu điều khoản thanh toán',
+      description:
+        'Gộp nhiều điều khoản thành một lịch trả; tổng tỷ lệ phải bằng 100%.',
+      new: 'Thêm mẫu điều khoản',
+      newTitle: 'Mẫu điều khoản thanh toán mới',
+      emptyTitle: 'Chưa có mẫu điều khoản thanh toán',
+      emptyText: 'Thêm mẫu để gắn cho khách hàng, nhà cung cấp và công ty.',
+    },
+    supplierGroup: {
+      title: 'Nhóm nhà cung cấp',
+      description: 'Xếp nhà cung cấp theo nhóm, theo cây.',
+      new: 'Thêm nhóm nhà cung cấp',
+      newTitle: 'Nhóm nhà cung cấp mới',
+      emptyTitle: 'Chưa có nhóm nhà cung cấp',
+      emptyText: 'Thêm nhóm để xếp nhà cung cấp.',
+    },
+    supplier: {
+      title: 'Nhà cung cấp',
+      description:
+        'Công ty và cá nhân bán hàng cho mình, kèm điều khoản thanh toán và tài khoản phải trả.',
+      new: 'Thêm nhà cung cấp',
+      newTitle: 'Nhà cung cấp mới',
+      emptyTitle: 'Chưa có nhà cung cấp nào',
+      emptyText: 'Thêm nhà cung cấp để dùng khi lập hoá đơn mua sau này.',
     },
     common: {
       ownerShort: 'Phụ trách',
@@ -969,6 +1010,10 @@ const viVN: AppResource = {
       account: 'Tài khoản kế toán',
       costCenter: 'Trung tâm chi phí',
       fiscalYear: 'Năm tài chính',
+      paymentTerm: 'Điều khoản thanh toán',
+      paymentTermsTemplate: 'Mẫu điều khoản thanh toán',
+      supplierGroup: 'Nhóm nhà cung cấp',
+      supplier: 'Nhà cung cấp',
     },
     fields: {
       name: 'Tên',
@@ -1015,9 +1060,35 @@ const viVN: AppResource = {
       yearEndDate: 'Ngày kết thúc',
       isShortYear: 'Năm ngắn (không tròn 12 tháng)',
       autoCreated: 'Tự động tạo',
+      paymentTerms: 'Mẫu điều khoản thanh toán',
+      releaseDate: 'Tạm giữ đến ngày',
+      isFrozen: 'Đóng băng',
+      account: 'Tài khoản phải thu, phải trả',
+      advanceAccount: 'Tài khoản trả trước',
+      overdueBillingThreshold: 'Hạn mức nợ quá hạn',
+      buying: 'Dùng cho mua',
+      selling: 'Dùng cho bán',
+      supplierType: 'Loại nhà cung cấp',
+      supplierGroup: 'Nhóm nhà cung cấp',
+      parentSupplierGroup: 'Nhóm cha',
+      holdType: 'Phạm vi chặn',
+      invoicePortion: 'Tỷ lệ trên giá trị hoá đơn (%)',
+      modeOfPayment: 'Hình thức thanh toán',
+      dueDateBasedOn: 'Cách tính hạn thanh toán',
+      creditMonths: 'Số tháng được nợ',
+      discountType: 'Kiểu chiết khấu trả sớm',
+      discount: 'Mức chiết khấu trả sớm',
+      discountValidityBasedOn: 'Cách tính hạn hưởng chiết khấu',
+      discountValidity: 'Số ngày hoặc tháng được hưởng chiết khấu',
+      allocatePaymentBasedOnPaymentTerms:
+        'Phân bổ thanh toán theo từng điều khoản',
+      paymentTerm: 'Điều khoản',
     },
     lines: {
       items: 'Giá mặt hàng',
+      accounts: 'Tài khoản theo công ty',
+      creditLimits: 'Hạn mức công nợ',
+      terms: 'Các điều khoản',
     },
     options: {
       itemType: {
@@ -1027,6 +1098,31 @@ const viVN: AppResource = {
       customerType: {
         company: 'Công ty',
         individual: 'Cá nhân',
+        partnership: 'Hợp danh',
+      },
+      supplierType: {
+        company: 'Công ty',
+        individual: 'Cá nhân',
+        partnership: 'Hợp danh',
+      },
+      holdType: {
+        all: 'Tất cả',
+        invoices: 'Hoá đơn',
+        payments: 'Thanh toán',
+      },
+      dueDateBasedOn: {
+        daysAfterInvoiceDate: 'Số ngày sau ngày hoá đơn',
+        daysAfterEndOfInvoiceMonth: 'Số ngày sau cuối tháng hoá đơn',
+        monthsAfterEndOfInvoiceMonth: 'Số tháng sau cuối tháng hoá đơn',
+      },
+      discountValidityBasedOn: {
+        daysAfterInvoiceDate: 'Số ngày sau ngày hoá đơn',
+        daysAfterEndOfInvoiceMonth: 'Số ngày sau cuối tháng hoá đơn',
+        monthsAfterEndOfInvoiceMonth: 'Số tháng sau cuối tháng hoá đơn',
+      },
+      discountType: {
+        percentage: 'Phần trăm',
+        amount: 'Số tiền',
       },
       rootType: {
         asset: 'Tài sản',
@@ -1109,6 +1205,8 @@ const viVN: AppResource = {
       stock: 'Kho',
       sales: 'Bán hàng',
       general: 'Chung',
+      accounting: 'Kế toán',
+      purchasing: 'Mua hàng',
     },
     statuses: {
       draft: 'Nháp',
@@ -1210,6 +1308,39 @@ const viVN: AppResource = {
       ACCOUNTING_CHART_UNKNOWN_TEMPLATE:
         'Ứng dụng không có sơ đồ tài khoản mẫu này.',
       ACCOUNTING_CHART_ROW: 'Một dòng của sơ đồ không hợp lệ.',
+      ACCOUNTING_PARTY_GROUP_IS_GROUP:
+        'Chọn nhóm chi tiết, không chọn nhóm tổng hợp.',
+      ACCOUNTING_PARTY_NAME_IS_GROUP:
+        'Đã có khách hàng hoặc nhóm khách hàng trùng tên này; hãy đổi tên.',
+      ACCOUNTING_PARTY_ACCOUNT_DUPLICATE:
+        'Mỗi công ty chỉ có một dòng tài khoản.',
+      ACCOUNTING_PARTY_ACCOUNT_INVALID:
+        'Tài khoản phải là tài khoản chi tiết đang dùng.',
+      ACCOUNTING_PARTY_ACCOUNT_TYPE:
+        'Tài khoản không đúng loại: khách dùng tài khoản phải thu, nhà cung cấp dùng tài khoản phải trả.',
+      ACCOUNTING_PARTY_ACCOUNT_CURRENCY:
+        'Tài khoản phải cùng tiền tệ với công ty.',
+      ACCOUNTING_CREDIT_LIMIT_DUPLICATE: 'Hạn mức công nợ của công ty đã có.',
+      ACCOUNTING_PRICE_LIST_NO_SIDE: 'Bảng giá phải dùng cho mua hoặc cho bán.',
+      ACCOUNTING_PRICE_LIST_SIDE:
+        'Bảng giá này không dùng cho phía này (mua hoặc bán).',
+      ACCOUNTING_PRICE_LIST_SIDE_IN_USE:
+        'Bảng giá đang là bảng giá mặc định của khách hàng, nhóm hoặc nhà cung cấp nên phải giữ phía này.',
+      ACCOUNTING_PAYMENT_TERM_NAME_TAKEN:
+        'Đã có điều khoản thanh toán tên này.',
+      ACCOUNTING_PAYMENT_TERM_DISCOUNT_VALIDITY:
+        'Có chiết khấu thì phải nhập số ngày hoặc tháng được hưởng.',
+      ACCOUNTING_TEMPLATE_NAME_TAKEN:
+        'Đã có mẫu điều khoản thanh toán tên này.',
+      ACCOUNTING_TEMPLATE_NO_TERMS: 'Mẫu cần ít nhất một điều khoản.',
+      ACCOUNTING_TEMPLATE_PORTION: 'Tổng tỷ lệ của các dòng phải bằng 100%.',
+      ACCOUNTING_TEMPLATE_TERM_REQUIRED:
+        'Phân bổ theo điều khoản thì mỗi dòng phải chọn điều khoản.',
+      ACCOUNTING_TEMPLATE_DUPLICATE_TERM: 'Hai dòng có thể trùng điều khoản.',
+      ACCOUNTING_TEMPLATE_IS_COMPANY_DEFAULT:
+        'Công ty đang dùng mẫu này làm mặc định, hãy đổi ở Công ty trước.',
+      ACCOUNTING_COMPANY_PAYMENT_TERMS_INVALID:
+        'Phải chọn một mẫu điều khoản thanh toán đang dùng.',
       // Phase 8: the process (server/process).
       INVALID_STEP: 'Trạng thái hiện tại không cho bước này.',
       NOTHING_BELOW:
@@ -1877,6 +2008,7 @@ const viVN: AppResource = {
     pickers: {
       account: 'tài khoản',
       costCenter: 'trung tâm chi phí',
+      paymentTermsTemplate: 'mẫu điều khoản thanh toán',
     },
     permissions: {
       section: 'Kế toán',
@@ -1916,6 +2048,7 @@ const viVN: AppResource = {
         defaultReceivableAccount: 'Tài khoản phải thu mặc định',
         defaultPayableAccount: 'Tài khoản phải trả mặc định',
         defaultIncomeAccount: 'Tài khoản doanh thu mặc định',
+        defaultExpenseAccount: 'Tài khoản chi phí mặc định',
         defaultDiscountAccount: 'Tài khoản chiết khấu mặc định',
         writeOffAccount: 'Tài khoản xoá nợ',
         bankChargesAccount: 'Tài khoản phí ngân hàng',

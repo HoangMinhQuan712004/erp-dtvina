@@ -14,7 +14,7 @@ import {
 } from '#components/ui/select';
 import { Switch } from '#components/ui/switch';
 import { useRoles, useTitle } from '../permissions/data.js';
-import { BookOpenText, Landmark } from 'lucide-react';
+import { BookOpenText, CalendarClock, Landmark } from 'lucide-react';
 
 export function Field({
   id,
@@ -146,7 +146,7 @@ export function AccountPicker({
   disabled,
 }: {
   readonly id: string;
-  readonly kind: 'account' | 'costCenter';
+  readonly kind: 'account' | 'costCenter' | 'paymentTermsTemplate';
   readonly label: string;
   readonly value: string | null;
   readonly onChange: (value: string | null) => void;
@@ -160,7 +160,13 @@ export function AccountPicker({
       noun={t(`accounting.pickers.${kind}`)}
       source={`accounting/options/${kind}`}
       value={value}
-      icon={kind === 'account' ? BookOpenText : Landmark}
+      icon={
+        kind === 'account'
+          ? BookOpenText
+          : kind === 'costCenter'
+            ? Landmark
+            : CalendarClock
+      }
       tone='green'
       clearable
       disabled={disabled === true}

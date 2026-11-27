@@ -40,6 +40,8 @@ export const link = (
     readonly required?: boolean;
     readonly key?: string;
     readonly treeNodes?: 'leaf' | 'any';
+    /** What the field's picker narrows the catalog to (ERPNext's `set_query`); see `DocumentFieldDefinition.pickWhere`. */
+    readonly pickWhere?: Readonly<Record<string, string | boolean>>;
   } = {},
 ): DocumentFieldDefinition =>
   field(options.key ?? catalog, {
@@ -48,6 +50,7 @@ export const link = (
     filterable: true,
     ...(options.required === undefined ? {} : { required: options.required }),
     ...(options.treeNodes ? { treeNodes: options.treeNodes } : {}),
+    ...(options.pickWhere ? { pickWhere: options.pickWhere } : {}),
   });
 
 export const choice = (
@@ -97,6 +100,63 @@ export const treeOf = (
     tree: { parentField, groupField: 'isGroup', ...options },
   };
 };
+
+/**
+ * The child table "Party Account" of a customer, customer group, supplier or supplier group (party_account.json; stage 1 has
+ * one company, so `company` is a fixed value and not a column, and the table holds at most one row: `validate_party_account_rows`,
+ * accounts/party.py 695 to 737). The pickers filter as customer.js 79 to 100, customer_group.js 15 to 35, supplier.js 19 to 41
+ * and supplier_group.js 15 to 35 do: ledger accounts of the party's own account type, the advance account on the other side
+ * of the balance sheet.
+ */
+export const partyAccountLines = (
+  collection: string,
+  party: 'receivable' | 'payable',
+): NonNullable<DocumentTypeDefinition['lines']> => [
+  {
+    key: 'accounts',
+    collection,
+    title: 'catalogs.lines.accounts',
+    fields: {
+      account: link('account', {
+        key: 'account',
+        pickWhere: {
+          accountType: party,
+          rootType: party === 'receivable' ? 'asset' : 'liability',
+        },
+      }),
+      advanceAccount: link('account', {
+        key: 'advanceAccount',
+        pickWhere: {
+          accountType: party,
+          rootType: party === 'receivable' ? 'liability' : 'asset',
+        },
+      }),
+    },
+  },
+];
+
+/** The child table "Customer Credit Limit" of a customer or customer group (customer_credit_limit.json; 0 is no limit). */
+export const creditLimitLines = (
+  collection: string,
+): NonNullable<DocumentTypeDefinition['lines']> => [
+  {
+    key: 'creditLimits',
+    collection,
+    title: 'catalogs.lines.creditLimits',
+    fields: {
+      creditLimit: field('creditLimit', {
+        type: 'decimal',
+        min: 0,
+        digits: [18, 2],
+      }),
+      overdueBillingThreshold: field('overdueBillingThreshold', {
+        type: 'decimal',
+        min: 0,
+        digits: [18, 2],
+      }),
+    },
+  },
+];
 
 export const catalog = (
   key: string,
@@ -166,59 +226,114 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     description: field('description', { type: 'text' }),
     note: field('note', { type: 'text' }),
   }),
-  catalog('priceList', 'priceLists', 'sales', 'BG', {}, [
+  catalog(
+    'priceList',
+    'priceLists',
+    'sales',
+    'BG',
     {
-      key: 'items',
-      collection: 'priceListLines',
-      title: 'catalogs.lines.items',
-      fields: {
-        item: link('item', { required: true }),
-        price: field('price', {
-          type: 'decimal',
-          required: true,
-          min: 0,
-          digits: [18, 2],
-        }),
-      },
-      unique: ['item'],
+      // price_list.json: where the list applies. A list must apply to buying or selling (price_list.py 52 to 55); a customer's
+      // is a selling list and a supplier's a buying one. erp2's lists were all selling lists, so selling starts on.
+      buying: field('buying', {
+        type: 'boolean',
+        default: false,
+        filterable: true,
+      }),
+      selling: field('selling', {
+        type: 'boolean',
+        default: true,
+        filterable: true,
+      }),
     },
-  ]),
+    [
+      {
+        key: 'items',
+        collection: 'priceListLines',
+        title: 'catalogs.lines.items',
+        fields: {
+          item: link('item', { required: true }),
+          price: field('price', {
+            type: 'decimal',
+            required: true,
+            min: 0,
+            digits: [18, 2],
+          }),
+        },
+        unique: ['item'],
+      },
+    ],
+  ),
   // After the price list, which its default price list names.
   catalog(
     'customerGroup',
     'customerGroups',
     'sales',
     'NKH',
-    { defaultPriceList: link('priceList', { key: 'defaultPriceList' }) },
-    undefined,
+    {
+      defaultPriceList: link('priceList', {
+        key: 'defaultPriceList',
+        pickWhere: { selling: true },
+      }),
+      paymentTerms: link('paymentTermsTemplate', { key: 'paymentTerms' }),
+    },
+    [
+      ...partyAccountLines('customerGroupAccounts', 'receivable'),
+      ...creditLimitLines('customerGroupCreditLimits'),
+    ],
     // A group that has customers cannot be made a group (customer_group.py 44 to 50).
     treeOf('customerGroup', { blockGroupWhenUsed: true }),
   ),
-  catalog('customer', 'customers', 'sales', 'KH', {
-    customerType: choice('customerType', ['company', 'individual'], {
-      default: 'company',
-    }),
-    customerGroup: link('customerGroup'),
-    territory: link('territory'),
-    // A customer with no price list takes its group's (docs/design/catalogs.md, "Đợt 2").
-    defaultPriceList: link('priceList', { key: 'defaultPriceList' }),
-    // A customer on hold takes no new transaction; the reason is for the people who lift it.
-    onHold: field('onHold', { type: 'boolean', default: false }),
-    holdReason: field('holdReason', { type: 'string', maxLength: 255 }),
-    taxId: field('taxId', { type: 'string', maxLength: 32, searchable: true }),
-    address: field('address', {
-      type: 'text',
-      maxLength: 1000,
-      searchable: true,
-    }),
-    contactName: field('contactName', { type: 'string', searchable: true }),
-    phone: field('phone', { type: 'string', maxLength: 32, searchable: true }),
-    email: field('email', { type: 'string', searchable: true }),
-    creditLimit: field('creditLimit', {
-      type: 'decimal',
-      min: 0,
-      digits: [18, 2],
-    }),
-    creditDays: field('creditDays', { type: 'integer', min: 0 }),
-  }),
+  catalog(
+    'customer',
+    'customers',
+    'sales',
+    'KH',
+    {
+      customerType: choice(
+        'customerType',
+        ['company', 'individual', 'partnership'],
+        { default: 'company' },
+      ),
+      customerGroup: link('customerGroup'),
+      territory: link('territory'),
+      // A customer with no price list takes its group's (docs/design/catalogs.md, "Đợt 2").
+      defaultPriceList: link('priceList', {
+        key: 'defaultPriceList',
+        pickWhere: { selling: true },
+      }),
+      paymentTerms: link('paymentTermsTemplate', { key: 'paymentTerms' }),
+      // A customer on hold takes no new transaction; the reason is for the people who lift it. `releaseDate` (customer.json,
+      // shown when on hold) is the day it opens again; `isFrozen` stops every new transaction for anyone but the role the
+      // company names (accounts/party.py 918 to 935).
+      onHold: field('onHold', { type: 'boolean', default: false }),
+      holdReason: field('holdReason', { type: 'string', maxLength: 255 }),
+      releaseDate: field('releaseDate', { type: 'date' }),
+      isFrozen: field('isFrozen', {
+        type: 'boolean',
+        default: false,
+        filterable: true,
+      }),
+      taxId: field('taxId', {
+        type: 'string',
+        maxLength: 32,
+        searchable: true,
+      }),
+      address: field('address', {
+        type: 'text',
+        maxLength: 1000,
+        searchable: true,
+      }),
+      contactName: field('contactName', { type: 'string', searchable: true }),
+      phone: field('phone', {
+        type: 'string',
+        maxLength: 32,
+        searchable: true,
+      }),
+      email: field('email', { type: 'string', searchable: true }),
+    },
+    [
+      ...partyAccountLines('customerAccounts', 'receivable'),
+      ...creditLimitLines('customerCreditLimits'),
+    ],
+  ),
 ].map(defineDocumentType);

@@ -38,6 +38,7 @@ export interface CompanyView {
   bankChargesAccount: string | null;
   defaultPayableAccount: string | null;
   defaultIncomeAccount: string | null;
+  defaultExpenseAccount: string | null;
   defaultDiscountAccount: string | null;
   defaultAdvanceReceivedAccount: string | null;
   defaultAdvancePaidAccount: string | null;
@@ -197,6 +198,20 @@ async function check(
           `${String(row.name)} is in ${currency}, not in the company's currency ${next.defaultCurrency}.`,
         );
     }
+  }
+  // company.json `payment_terms` links a Payment Terms Template: one that exists and is in use.
+  if (next.paymentTerms && next.paymentTerms !== before.paymentTerms) {
+    const template = await tx.query
+      .selectFrom('paymentTermsTemplates')
+      .select(['id', 'active'])
+      .where('id', '=', next.paymentTerms)
+      .executeTakeFirst<Record<string, unknown>>();
+    if (!template || !flag(template.active))
+      throw new AccountingError(
+        'ACCOUNTING_COMPANY_PAYMENT_TERMS_INVALID',
+        'The payment terms template does not exist or is turned off.',
+        'paymentTerms',
+      );
   }
   for (const field of ['roundOffCostCenter', 'costCenter'] as const) {
     const id = next[field];

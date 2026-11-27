@@ -1,4 +1,4 @@
-import { catalog, choice, field, treeOf } from '../catalogs/types.js';
+import { catalog, choice, field, link, treeOf } from '../catalogs/types.js';
 import type { DocumentType } from '../documents/registry.js';
 import { defineDocumentType } from '../documents/registry.js';
 import type { DocumentTone } from '../documents/tone.js';
@@ -114,9 +114,94 @@ const fiscalYear = catalog(
   },
 );
 
-/** In dependency order: the cost centres and the accounts name no other catalog, and no field names the fiscal year. */
+/** The three ways a term sets a date (payment_term.json `due_date_based_on` and `discount_validity_based_on`). */
+export const DUE_DATE_BASES = [
+  'daysAfterInvoiceDate',
+  'daysAfterEndOfInvoiceMonth',
+  'monthsAfterEndOfInvoiceMonth',
+] as const;
+export const DISCOUNT_TYPES = ['percentage', 'amount'] as const;
+
+/**
+ * The fields a payment term and a row of a template share (payment_term.json and payment_terms_template_detail.json: the row
+ * copies them from its term). `invoicePortion` is a percentage of the invoice; a row's own is required.
+ */
+const termFields = (row: boolean) => ({
+  invoicePortion: field('invoicePortion', {
+    type: 'decimal',
+    digits: [9, 4],
+    min: 0,
+    max: 100,
+    ...(row ? { required: true } : {}),
+  }),
+  // TODO(B3b): becomes `link('modeOfPayment')` when the Mode of Payment catalog exists; the column is the same.
+  modeOfPayment: field('modeOfPayment', { type: 'string', maxLength: 64 }),
+  dueDateBasedOn: choice('dueDateBasedOn', DUE_DATE_BASES.map(String), {
+    required: row,
+  }),
+  // A row's credit days and months start at 0 (the rules write it: a number field has no declared default).
+  creditDays: field('creditDays', { type: 'integer', min: 0 }),
+  creditMonths: field('creditMonths', { type: 'integer', min: 0 }),
+  description: field('description', { type: 'text', maxLength: 1000 }),
+  discountType: choice('discountType', DISCOUNT_TYPES, {
+    default: 'percentage',
+    required: false,
+  }),
+  discount: field('discount', {
+    type: 'decimal',
+    digits: [18, 4],
+    min: 0,
+  }),
+  discountValidityBasedOn: choice(
+    'discountValidityBasedOn',
+    DUE_DATE_BASES.map(String),
+    { default: 'daysAfterInvoiceDate', required: false },
+  ),
+  discountValidity: field('discountValidity', { type: 'integer', min: 0 }),
+});
+
+/** payment_term.json: the name is `payment_term_name` (unique, autoname `field:payment_term_name`). */
+const paymentTerm = catalog(
+  'paymentTerm',
+  'paymentTerms',
+  ACCOUNTING_SUBSYSTEM,
+  'DK',
+  termFields(false),
+);
+
+/**
+ * payment_terms_template.json and its row (payment_terms_template_detail.json): the name is `template_name`; the table is
+ * required and its portions add to 100 (`validate_invoice_portion`, payment_terms_template.py 33 to 39).
+ */
+const paymentTermsTemplate = catalog(
+  'paymentTermsTemplate',
+  'paymentTermsTemplates',
+  ACCOUNTING_SUBSYSTEM,
+  'MDK',
+  {
+    allocatePaymentBasedOnPaymentTerms: field(
+      'allocatePaymentBasedOnPaymentTerms',
+      { type: 'boolean', default: false },
+    ),
+  },
+  [
+    {
+      key: 'terms',
+      collection: 'paymentTermsTemplateDetails',
+      title: 'catalogs.lines.terms',
+      fields: { paymentTerm: link('paymentTerm'), ...termFields(true) },
+    },
+  ],
+);
+
+/**
+ * In dependency order: the cost centres, the accounts and the payment terms name no other catalog, the template names the
+ * terms, and no field names the fiscal year.
+ */
 export const ACCOUNTING_TYPES: readonly DocumentType[] = [
   account,
   costCenter,
   fiscalYear,
+  paymentTerm,
+  paymentTermsTemplate,
 ].map(defineDocumentType);

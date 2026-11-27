@@ -412,27 +412,31 @@ test('an item checks its choice, its required links and the state of what it nam
   );
 });
 
-test('a customer keeps its numbers at zero or more', async ({
+test('a customer keeps its credit limit at zero or more, in its credit limit row', async ({
   app,
   testApp,
   database,
 }) => {
   const { admin } = await world(app, testApp, database);
   const values = { name: 'An Phát', customerType: 'company' };
+  const limit = (creditLimit: unknown) => ({
+    lines: { creditLimits: [{ values: { creditLimit } }] },
+  });
   refused(
-    await post(admin, 'customer', { ...values, creditLimit: -1 }),
+    await post(admin, 'customer', values, limit(-1)),
     'INVALID_VALUE',
+    'lines.creditLimits.0.creditLimit',
+  );
+  // The old columns are gone: `creditLimit` and `creditDays` are no fields of a customer any more.
+  refused(
+    await post(admin, 'customer', { ...values, creditDays: 3 }),
+    'FIELD_NOT_ALLOWED',
+    'creditDays',
+  );
+  refused(
+    await post(admin, 'customer', { ...values, creditLimit: 3 }),
+    'FIELD_NOT_ALLOWED',
     'creditLimit',
-  );
-  refused(
-    await post(admin, 'customer', { ...values, creditDays: -1 }),
-    'INVALID_VALUE',
-    'creditDays',
-  );
-  refused(
-    await post(admin, 'customer', { ...values, creditDays: 1.5 }),
-    'INVALID_VALUE',
-    'creditDays',
   );
   refused(
     await post(admin, 'customer', { name: 'x', customerType: 'other' }),
@@ -441,26 +445,25 @@ test('a customer keeps its numbers at zero or more', async ({
   );
   for (const creditLimit of [1.234, '12345678901234567', 2 ** 54, 1e-7])
     refused(
-      await post(admin, 'customer', { ...values, creditLimit }),
+      await post(admin, 'customer', values, limit(creditLimit)),
       'INVALID_VALUE',
-      'creditLimit',
+      'lines.creditLimits.0.creditLimit',
     );
   expect(
-    await post(admin, 'customer', {
-      ...values,
-      creditLimit: '9999999999999999.99',
-    }),
+    await post(admin, 'customer', values, limit('9999999999999999.99')),
   ).toMatchObject({ status: 201 });
-  // Left out, the type is a company.
+  // Left out, the type is a company; a partnership is a type too.
   expect(await post(admin, 'customer', { name: 'y' })).toMatchObject({
     status: 201,
     body: { data: { customerType: 'company' } },
   });
-  await create(admin, 'customer', {
-    ...values,
-    creditLimit: 0,
-    creditDays: 0,
-  });
+  expect(
+    await post(admin, 'customer', {
+      name: 'Cửa hàng hợp danh',
+      customerType: 'partnership',
+    }),
+  ).toMatchObject({ status: 201 });
+  await create(admin, 'customer', values, limit(0));
 });
 
 test('the fields of the second round are stored, bounded and checked like the older ones', async ({

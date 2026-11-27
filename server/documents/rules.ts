@@ -25,6 +25,22 @@ export interface DocumentRules {
    * the organisation snapshot).
    */
   readonly prepare?: (caller: DocumentCaller) => Promise<unknown>;
+  /**
+   * The lines (child tables) of a record being created or edited, after the framework has typed them and before it checks
+   * required line fields: `lines` is undefined when the write sent none, else the rows by line key, which a hook may change
+   * (ERPNext's `fetch_from` on a child row). `values` is what the write sent for the header (never the stored record: read
+   * `before` for that). On a create it runs right after `beforeCreate`, on an edit right after `beforeUpdate`; both under the
+   * tree's lock when the type is a tree.
+   */
+  readonly lines?: (
+    context: DocumentRuleContext,
+    change: {
+      readonly id?: string;
+      readonly before?: DocumentRecord;
+      readonly values: Record<string, unknown>;
+      readonly lines: Record<string, Record<string, unknown>[]> | undefined;
+    },
+  ) => Promise<void>;
   /** A new record, its values checked by the framework; may change them (derived fields) before the insert. */
   readonly beforeCreate?: (
     context: DocumentRuleContext,

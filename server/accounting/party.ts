@@ -1,0 +1,503 @@
+import type { DatabaseConnection } from '@nocobase/db';
+
+import type { DocumentRuleContext, DocumentRules } from '../documents/rules.js';
+import { AccountingError } from './errors.js';
+import { DISCOUNT_TYPES } from './types.js';
+import { flag, readAccount, readCompanyRow, text } from './records.js';
+
+/**
+ * The rules of the parties and of the payment terms (docs/design/accounting-fields/khai-bao.md: Customer, Customer Group,
+ * Supplier, Supplier Group, Payment Term, Payment Terms Template, Price List), ported from ERPNext's own doctype classes. Each
+ * comment names the ERPNext file and lines it follows. erp2 has one company, so a party's account table and credit limit table
+ * hold at most one row each (ERPNext allows one per company) and `company` is no column.
+ */
+
+type PartyType = 'customer' | 'customerGroup' | 'supplier' | 'supplierGroup';
+
+interface PartyKind {
+  readonly type: PartyType;
+  /** The side of the books its accounts are on: a customer's accounts are receivable, a supplier's payable. */
+  readonly side: 'receivable' | 'payable';
+  /** The field naming the party's group and the group table, when the party has one. */
+  readonly group?: { readonly field: string; readonly table: string };
+  /** The price list side its default must apply to (`validate_default_price_list_side`). */
+  readonly priceSide?: 'selling' | 'buying';
+  readonly creditLimits: boolean;
+}
+
+const KINDS: Readonly<Record<PartyType, PartyKind>> = {
+  customer: {
+    type: 'customer',
+    side: 'receivable',
+    group: { field: 'customerGroup', table: 'customerGroups' },
+    priceSide: 'selling',
+    creditLimits: true,
+  },
+  customerGroup: {
+    type: 'customerGroup',
+    side: 'receivable',
+    priceSide: 'selling',
+    creditLimits: true,
+  },
+  supplier: {
+    type: 'supplier',
+    side: 'payable',
+    group: { field: 'supplierGroup', table: 'supplierGroups' },
+    priceSide: 'buying',
+    creditLimits: false,
+  },
+  supplierGroup: {
+    type: 'supplierGroup',
+    side: 'payable',
+    creditLimits: false,
+  },
+};
+
+const merged = (
+  before: Record<string, unknown> | undefined,
+  values: Record<string, unknown>,
+): Record<string, unknown> => ({ ...(before ?? {}), ...values });
+
+async function companyCurrency(tx: DatabaseConnection): Promise<string> {
+  return text((await readCompanyRow(tx)).defaultCurrency) ?? 'VND';
+}
+
+/** One row of `table` by id, with the columns named. */
+async function rowOf(
+  tx: DatabaseConnection,
+  table: string,
+  id: string,
+  columns: readonly string[],
+): Promise<Record<string, unknown> | undefined> {
+  return tx.query
+    .selectFrom(table)
+    .select([...columns])
+    .where('id', '=', id)
+    .executeTakeFirst<Record<string, unknown>>();
+}
+
+/**
+ * The header checks of a customer, supplier or group: the group is a leaf (customer.py 489 to 498, supplier.py 170 to 178),
+ * the name is not a group's (customer.py 465 to 472, customer_group.py 39 to 43 and 90 to 95), the default price list applies
+ * to the party's side (`validate_default_price_list_side`, price_list.py 152 to 158, called from customer.py 190,
+ * customer_group.py 57, supplier.py 159), and a supplier's hold is tidied before saving (supplier.py 98 to 102).
+ */
+async function checkHeader(
+  tx: DatabaseConnection,
+  kind: PartyKind,
+  before: Record<string, unknown> | undefined,
+  values: Record<string, unknown>,
+): Promise<void> {
+  const all = merged(before, values);
+  if (kind.group) {
+    const id = text(all[kind.group.field]);
+    const group = id
+      ? await rowOf(tx, kind.group.table, id, ['isGroup'])
+      : undefined;
+    if (group && flag(group.isGroup))
+      throw new AccountingError(
+        'ACCOUNTING_PARTY_GROUP_IS_GROUP',
+        'Choose a group that is not a parent group.',
+        kind.group.field,
+      );
+  }
+  // A customer and a customer group may not share a name: ERPNext keys both by name (customer.py 465 to 472 on the
+  // customer, customer_group.py 39 to 43 and 90 to 95 on the group); a rename is the edit that could break it.
+  if (
+    (kind.type === 'customer' || kind.type === 'customerGroup') &&
+    ('name' in values || !before)
+  ) {
+    const other = kind.type === 'customer' ? 'customerGroups' : 'customers';
+    const name = text(all.name);
+    const clash = name
+      ? await tx.query
+          .selectFrom(other)
+          .select(['id'])
+          .where('name', '=', name)
+          .executeTakeFirst<Record<string, unknown>>()
+      : undefined;
+    if (clash)
+      throw new AccountingError(
+        'ACCOUNTING_PARTY_NAME_IS_GROUP',
+        kind.type === 'customer'
+          ? 'A customer group has the same name; change the customer name.'
+          : 'A customer has the same name; change the group name.',
+        'name',
+      );
+  }
+  const priceList = text(all.defaultPriceList);
+  if (kind.priceSide && priceList) {
+    const list = await rowOf(tx, 'priceLists', priceList, [kind.priceSide]);
+    if (list && !flag(list[kind.priceSide]))
+      throw new AccountingError(
+        'ACCOUNTING_PRICE_LIST_SIDE',
+        `The default price list is not applicable for ${kind.priceSide === 'selling' ? 'selling' : 'buying'}.`,
+        'defaultPriceList',
+        { side: kind.priceSide },
+      );
+  }
+  if (kind.type === 'supplier') {
+    // supplier.py 98 to 102: no hold, no release date; a hold with no type holds everything.
+    if (!flag(all.onHold) && all.releaseDate) values.releaseDate = null;
+    else if (flag(all.onHold) && !text(all.holdType)) values.holdType = 'all';
+  }
+}
+
+/**
+ * The account table: one row (one company), and in it accounts that exist, are ledger accounts, are in use and are of the
+ * party's own account type (accounts/party.py 695 to 737, `validate_party_account_rows` and `validate_party_account_type`),
+ * in the company's currency, the pair in one currency (party.py 669 to 692, customer.py 194 to 216, customer_group.py 60 to
+ * 88, supplier.py 168, supplier_group.py 38 to 67). The picker's `root_type` filter is the browser's alone (customer.js 79 to
+ * 100): the server does not check it, as ERPNext does not.
+ */
+async function checkAccounts(
+  tx: DatabaseConnection,
+  kind: PartyKind,
+  rows: readonly Record<string, unknown>[],
+): Promise<void> {
+  if (rows.length > 1)
+    throw new AccountingError(
+      'ACCOUNTING_PARTY_ACCOUNT_DUPLICATE',
+      'There can only be one account row for the company.',
+      'lines.accounts.1',
+    );
+  const currency = await companyCurrency(tx);
+  for (const [index, row] of rows.entries()) {
+    const currencies: (string | null)[] = [];
+    for (const name of ['account', 'advanceAccount'] as const) {
+      const id = text(row[name]);
+      if (!id) continue;
+      const path = `lines.accounts.${index}.${name}`;
+      const account = await readAccount(tx, id);
+      // A missing account is the framework's REF_NOT_FOUND, raised after the rules.
+      if (!account) continue;
+      if (account.isGroup)
+        throw new AccountingError(
+          'ACCOUNTING_PARTY_ACCOUNT_INVALID',
+          `${account.name} is a group account; choose a single account.`,
+          path,
+        );
+      if (!account.active)
+        throw new AccountingError(
+          'ACCOUNTING_PARTY_ACCOUNT_INVALID',
+          `${account.name} is disabled.`,
+          path,
+        );
+      if (account.accountType !== kind.side)
+        throw new AccountingError(
+          'ACCOUNTING_PARTY_ACCOUNT_TYPE',
+          `${account.name} must be a ${kind.side} account.`,
+          path,
+          { accountType: kind.side },
+        );
+      if (account.accountCurrency && account.accountCurrency !== currency)
+        throw new AccountingError(
+          'ACCOUNTING_PARTY_ACCOUNT_CURRENCY',
+          `${account.name} is in ${account.accountCurrency}, not in the company's currency ${currency}.`,
+          path,
+        );
+      currencies.push(account.accountCurrency);
+    }
+    const [first, second] = currencies;
+    if (first && second && first !== second)
+      throw new AccountingError(
+        'ACCOUNTING_PARTY_ACCOUNT_CURRENCY',
+        'The account and the advance account must be in the same currency.',
+        `lines.accounts.${index}.advanceAccount`,
+      );
+  }
+}
+
+/**
+ * The credit limit table: one row (customer.py 500 to 505, customer_group.py 52 to 56). That a new limit is not below what
+ * the customer still owes (customer.py 507 to 538) needs the ledger: TODO(B8), with the check at invoicing.
+ */
+function checkCreditLimits(rows: readonly Record<string, unknown>[]): void {
+  if (rows.length > 1)
+    throw new AccountingError(
+      'ACCOUNTING_CREDIT_LIMIT_DUPLICATE',
+      'A credit limit is already defined for the company.',
+      'lines.creditLimits.1',
+    );
+}
+
+/** The rules of a customer, customer group, supplier or supplier group. */
+export function partyRules(type: PartyType): DocumentRules {
+  const kind = KINDS[type];
+  return {
+    beforeCreate: async ({ tx }: DocumentRuleContext, values) => {
+      await checkHeader(tx, kind, undefined, values);
+    },
+    beforeUpdate: async ({ tx }: DocumentRuleContext, { before, values }) => {
+      await checkHeader(tx, kind, before, values);
+    },
+    lines: async ({ tx }: DocumentRuleContext, { lines }) => {
+      if (lines?.accounts) await checkAccounts(tx, kind, lines.accounts);
+      if (kind.creditLimits && lines?.creditLimits)
+        checkCreditLimits(lines.creditLimits);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------- price lists
+
+/** The tables that hold a price list as their default, by side (`get_doctype_using_as_default`, price_list.py 69 to 77). */
+const PRICE_LIST_HOLDERS: Readonly<Record<'selling' | 'buying', string[]>> = {
+  selling: ['customers', 'customerGroups'],
+  buying: ['suppliers'],
+};
+
+/**
+ * price_list.py 52 to 67: a list applies to buying or selling (`validate`, 52 to 55), and a side that a customer, a group or
+ * a supplier names as its default cannot be switched off (`validate_side_not_used_as_default`).
+ */
+export function priceListRules(): DocumentRules {
+  return {
+    beforeCreate: async (_context, values) => {
+      const selling = 'selling' in values ? values.selling : true;
+      if (!flag(values.buying) && !flag(selling))
+        throw new AccountingError(
+          'ACCOUNTING_PRICE_LIST_NO_SIDE',
+          'A price list must apply to buying or selling.',
+          'selling',
+        );
+    },
+    beforeUpdate: async ({ tx }, { id, before, values }) => {
+      const next = {
+        buying: 'buying' in values ? values.buying : before.buying,
+        selling: 'selling' in values ? values.selling : before.selling,
+      };
+      if (!flag(next.buying) && !flag(next.selling))
+        throw new AccountingError(
+          'ACCOUNTING_PRICE_LIST_NO_SIDE',
+          'A price list must apply to buying or selling.',
+          'selling',
+        );
+      for (const side of ['selling', 'buying'] as const) {
+        if (flag(next[side]) || !flag(before[side])) continue;
+        for (const table of PRICE_LIST_HOLDERS[side]) {
+          const used = await tx.query
+            .selectFrom(table)
+            .select(['id'])
+            .where('defaultPriceList', '=', id)
+            .executeTakeFirst<Record<string, unknown>>();
+          if (used)
+            throw new AccountingError(
+              'ACCOUNTING_PRICE_LIST_SIDE_IN_USE',
+              `The price list is the default of a ${table.replace(/s$/u, '')}, so it must stay applicable for ${side}.`,
+              side,
+              { side },
+            );
+        }
+      }
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------- payment terms
+
+/** A name is the key of a payment term and of a template (autoname `field:payment_term_name` and `field:template_name`). */
+async function assertNameFree(
+  tx: DatabaseConnection,
+  table: string,
+  name: string | null,
+  exceptId: string | undefined,
+  reason:
+    | 'ACCOUNTING_PAYMENT_TERM_NAME_TAKEN'
+    | 'ACCOUNTING_TEMPLATE_NAME_TAKEN',
+): Promise<void> {
+  if (!name) return;
+  let query = tx.query
+    .selectFrom(table)
+    .select(['id'])
+    .where('name', '=', name);
+  if (exceptId) query = query.where('id', '!=', exceptId);
+  if (await query.executeTakeFirst<Record<string, unknown>>())
+    throw new AccountingError(
+      reason,
+      `The name ${name} is already used.`,
+      'name',
+    );
+}
+
+/** `discount_validity` is mandatory when there is a discount (payment_term.json, `mandatory_depends_on: discount`). */
+function assertDiscountValidity(
+  row: Record<string, unknown>,
+  path: string,
+): void {
+  if (Number(row.discount ?? 0) && (row.discountValidity ?? null) === null)
+    throw new AccountingError(
+      'ACCOUNTING_PAYMENT_TERM_DISCOUNT_VALIDITY',
+      'Enter how long the discount holds.',
+      path,
+    );
+}
+
+export function paymentTermRules(): DocumentRules {
+  const check = async (
+    tx: DatabaseConnection,
+    id: string | undefined,
+    before: Record<string, unknown> | undefined,
+    values: Record<string, unknown>,
+  ) => {
+    const all = merged(before, values);
+    await assertNameFree(
+      tx,
+      'paymentTerms',
+      text(all.name),
+      id,
+      'ACCOUNTING_PAYMENT_TERM_NAME_TAKEN',
+    );
+    assertDiscountValidity(all, 'discountValidity');
+  };
+  return {
+    beforeCreate: async ({ tx }, values) => {
+      await check(tx, undefined, undefined, values);
+    },
+    beforeUpdate: async ({ tx }, { id, before, values }) => {
+      await check(tx, id, before, values);
+    },
+  };
+}
+
+/** The columns a template row copies from its term (payment_terms_template_detail.json `fetch_from`). */
+const FETCHED = [
+  'description',
+  'invoicePortion',
+  'dueDateBasedOn',
+  'creditDays',
+  'creditMonths',
+  'modeOfPayment',
+  'discountType',
+  'discount',
+  'discountValidityBasedOn',
+  'discountValidity',
+] as const;
+
+/** The stored rows of a template, for a check on the flag alone. */
+async function storedTerms(
+  tx: DatabaseConnection,
+  id: string,
+): Promise<Record<string, unknown>[]> {
+  return tx.query
+    .selectFrom('paymentTermsTemplateDetails')
+    .selectAll()
+    .where('documentId', '=', id)
+    .orderBy('sort')
+    .execute<Record<string, unknown>>();
+}
+
+async function assertNotCompanyDefault(
+  tx: DatabaseConnection,
+  id: string,
+): Promise<void> {
+  if (text((await readCompanyRow(tx)).paymentTerms) === id)
+    throw new AccountingError(
+      'ACCOUNTING_TEMPLATE_IS_COMPANY_DEFAULT',
+      'The template is the default payment terms of the company.',
+    );
+}
+
+/**
+ * payment_terms_template.py: the table is required (the doctype's `reqd`) and its portions add to 100 (33 to 39), each row
+ * names a term when allocation follows the terms (41 to 47) and no two rows repeat a term (48 to 56). A row takes its fields
+ * from the term it names (`fetch_from`); credit days and months start at 0.
+ */
+export function paymentTermsTemplateRules(): DocumentRules {
+  return {
+    beforeCreate: async ({ tx }, values) => {
+      await assertNameFree(
+        tx,
+        'paymentTermsTemplates',
+        text(values.name),
+        undefined,
+        'ACCOUNTING_TEMPLATE_NAME_TAKEN',
+      );
+    },
+    beforeUpdate: async ({ tx }, { id, values }) => {
+      if ('name' in values)
+        await assertNameFree(
+          tx,
+          'paymentTermsTemplates',
+          text(values.name),
+          id,
+          'ACCOUNTING_TEMPLATE_NAME_TAKEN',
+        );
+    },
+    lines: async ({ tx }, { id, before, values, lines }) => {
+      const given = lines?.terms;
+      if ((!before && !given?.length) || (given && !given.length))
+        throw new AccountingError(
+          'ACCOUNTING_TEMPLATE_NO_TERMS',
+          'A template needs at least one term.',
+          'lines.terms',
+        );
+      const allocate = flag(
+        'allocatePaymentBasedOnPaymentTerms' in values
+          ? values.allocatePaymentBasedOnPaymentTerms
+          : before?.allocatePaymentBasedOnPaymentTerms,
+      );
+      // The flag turned on with no rows sent: the stored rows are the ones checked.
+      const rows = given ?? (id && allocate ? await storedTerms(tx, id) : []);
+      for (const [index, row] of rows.entries()) {
+        const termId = text(row.paymentTerm);
+        if (given && termId) {
+          const term = await tx.query
+            .selectFrom('paymentTerms')
+            .selectAll()
+            .where('id', '=', termId)
+            .executeTakeFirst<Record<string, unknown>>();
+          if (term) for (const name of FETCHED) row[name] = term[name] ?? null;
+        }
+        if (given) {
+          row.creditDays ??= 0;
+          row.creditMonths ??= 0;
+          row.discountType ??= DISCOUNT_TYPES[0];
+          row.discountValidityBasedOn ??= 'daysAfterInvoiceDate';
+          assertDiscountValidity(row, `lines.terms.${index}.discountValidity`);
+        }
+        if (allocate && !termId)
+          throw new AccountingError(
+            'ACCOUNTING_TEMPLATE_TERM_REQUIRED',
+            `Row ${index + 1}: choose the payment term.`,
+            `lines.terms.${index}.paymentTerm`,
+          );
+      }
+      if (!given) return;
+      const total = rows.reduce(
+        (sum, row) => sum + Number(row.invoicePortion ?? 0),
+        0,
+      );
+      if (Math.round(total * 100) !== 10000)
+        throw new AccountingError(
+          'ACCOUNTING_TEMPLATE_PORTION',
+          'The combined invoice portion must equal 100%.',
+          'lines.terms',
+          { total: Math.round(total * 100) / 100 },
+        );
+      const seen = new Set<string>();
+      for (const [index, row] of rows.entries()) {
+        const key = JSON.stringify([
+          row.paymentTerm ?? null,
+          row.creditDays,
+          row.creditMonths,
+          row.dueDateBasedOn ?? null,
+        ]);
+        if (seen.has(key))
+          throw new AccountingError(
+            'ACCOUNTING_TEMPLATE_DUPLICATE_TERM',
+            `The payment term at row ${index + 1} is possibly a duplicate.`,
+            `lines.terms.${index}`,
+          );
+        seen.add(key);
+      }
+    },
+    // The company's default template cannot go: company.json `payment_terms` names it.
+    beforeRemove: async ({ tx }, { id }) => {
+      await assertNotCompanyDefault(tx, id);
+    },
+    beforeActive: async ({ tx }, { id, active }) => {
+      if (!active) await assertNotCompanyDefault(tx, id);
+    },
+  };
+}

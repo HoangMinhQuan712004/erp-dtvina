@@ -652,6 +652,10 @@ const zhCN: AppResource = {
         title: '会计',
         description: '科目表、成本中心和会计年度。',
       },
+      purchasing: {
+        title: '采购',
+        description: '供应商和供应商分组。',
+      },
     },
     groups: {
       salesGoods: '商品与价格',
@@ -660,6 +664,8 @@ const zhCN: AppResource = {
       stockSetup: '设置',
       accountingChart: '科目表',
       accountingPeriods: '会计期间',
+      accountingTerms: '付款条款',
+      purchasingSuppliers: '供应商',
     },
     uom: {
       title: '计量单位',
@@ -752,6 +758,38 @@ const zhCN: AppResource = {
       newTitle: '新会计年度',
       emptyTitle: '还没有会计年度',
       emptyText: '添加第一个会计年度即可开始记账。',
+    },
+    paymentTerm: {
+      title: '付款条款',
+      description: '发票的一期付款：比例、到期日算法和提前付款折扣。',
+      new: '添加付款条款',
+      newTitle: '新付款条款',
+      emptyTitle: '还没有付款条款',
+      emptyText: '添加如“即付”或“30 天内付清”的条款。',
+    },
+    paymentTermsTemplate: {
+      title: '付款条款模板',
+      description: '把多条条款合成一个付款计划，比例之和须为 100%。',
+      new: '添加模板',
+      newTitle: '新付款条款模板',
+      emptyTitle: '还没有付款条款模板',
+      emptyText: '添加模板，可用于客户、供应商和公司。',
+    },
+    supplierGroup: {
+      title: '供应商分组',
+      description: '按树形分组供应商。',
+      new: '添加供应商分组',
+      newTitle: '新供应商分组',
+      emptyTitle: '还没有供应商分组',
+      emptyText: '添加分组来归类供应商。',
+    },
+    supplier: {
+      title: '供应商',
+      description: '向我们供货的公司和个人，含付款条款和应付账款科目。',
+      new: '添加供应商',
+      newTitle: '新供应商',
+      emptyTitle: '还没有供应商',
+      emptyText: '添加供应商，以后开采购发票时使用。',
     },
     common: {
       ownerShort: '负责人',
@@ -942,6 +980,10 @@ const zhCN: AppResource = {
       account: '会计科目',
       costCenter: '成本中心',
       fiscalYear: '会计年度',
+      paymentTerm: '付款条款',
+      paymentTermsTemplate: '付款条款模板',
+      supplierGroup: '供应商分组',
+      supplier: '供应商',
     },
     fields: {
       name: '名称',
@@ -988,9 +1030,34 @@ const zhCN: AppResource = {
       yearEndDate: '结束日期',
       isShortYear: '短年度（不足12个月）',
       autoCreated: '自动创建',
+      paymentTerms: '付款条款模板',
+      releaseDate: '暂停至',
+      isFrozen: '冻结',
+      account: '应收或应付科目',
+      advanceAccount: '预付科目',
+      overdueBillingThreshold: '逾期额度',
+      buying: '用于采购',
+      selling: '用于销售',
+      supplierType: '供应商类型',
+      supplierGroup: '供应商分组',
+      parentSupplierGroup: '上级分组',
+      holdType: '暂停范围',
+      invoicePortion: '占发票金额比例 (%)',
+      modeOfPayment: '付款方式',
+      dueDateBasedOn: '到期日算法',
+      creditMonths: '账期月数',
+      discountType: '提前付款折扣类型',
+      discount: '提前付款折扣',
+      discountValidityBasedOn: '折扣期限算法',
+      discountValidity: '折扣有效的天数或月数',
+      allocatePaymentBasedOnPaymentTerms: '按付款条款分配付款',
+      paymentTerm: '付款条款',
     },
     lines: {
       items: '价格明细',
+      accounts: '公司科目',
+      creditLimits: '信用额度',
+      terms: '条款',
     },
     options: {
       itemType: {
@@ -1000,6 +1067,31 @@ const zhCN: AppResource = {
       customerType: {
         company: '公司',
         individual: '个人',
+        partnership: '合伙',
+      },
+      supplierType: {
+        company: '公司',
+        individual: '个人',
+        partnership: '合伙',
+      },
+      holdType: {
+        all: '全部',
+        invoices: '发票',
+        payments: '付款',
+      },
+      dueDateBasedOn: {
+        daysAfterInvoiceDate: '发票日期后的天数',
+        daysAfterEndOfInvoiceMonth: '发票月末后的天数',
+        monthsAfterEndOfInvoiceMonth: '发票月末后的月数',
+      },
+      discountValidityBasedOn: {
+        daysAfterInvoiceDate: '发票日期后的天数',
+        daysAfterEndOfInvoiceMonth: '发票月末后的天数',
+        monthsAfterEndOfInvoiceMonth: '发票月末后的月数',
+      },
+      discountType: {
+        percentage: '百分比',
+        amount: '金额',
       },
       rootType: {
         asset: '资产',
@@ -1082,6 +1174,8 @@ const zhCN: AppResource = {
       stock: '库存',
       sales: '销售',
       general: '通用',
+      accounting: '会计',
+      purchasing: '采购',
     },
     statuses: {
       draft: '草稿',
@@ -1164,6 +1258,30 @@ const zhCN: AppResource = {
         '科目表缺少必需的账户类型（现金、银行、应收、应付、库存、销货成本等）。',
       ACCOUNTING_CHART_UNKNOWN_TEMPLATE: '应用中没有此科目表模板。',
       ACCOUNTING_CHART_ROW: '科目表中有一行无效。',
+      ACCOUNTING_PARTY_GROUP_IS_GROUP: '请选择非汇总的分组。',
+      ACCOUNTING_PARTY_NAME_IS_GROUP: '已有同名的客户或客户分组，请改名。',
+      ACCOUNTING_PARTY_ACCOUNT_DUPLICATE: '每个公司只能有一行科目。',
+      ACCOUNTING_PARTY_ACCOUNT_INVALID: '科目必须是启用的明细科目。',
+      ACCOUNTING_PARTY_ACCOUNT_TYPE:
+        '科目类型不对：客户用应收科目，供应商用应付科目。',
+      ACCOUNTING_PARTY_ACCOUNT_CURRENCY: '科目必须与公司同币种。',
+      ACCOUNTING_CREDIT_LIMIT_DUPLICATE: '公司的信用额度已存在。',
+      ACCOUNTING_PRICE_LIST_NO_SIDE: '价目表必须用于采购或销售。',
+      ACCOUNTING_PRICE_LIST_SIDE: '该价目表不用于这一侧（采购或销售）。',
+      ACCOUNTING_PRICE_LIST_SIDE_IN_USE:
+        '该价目表是客户、分组或供应商的默认价目表，须保留这一侧。',
+      ACCOUNTING_PAYMENT_TERM_NAME_TAKEN: '已有同名的付款条款。',
+      ACCOUNTING_PAYMENT_TERM_DISCOUNT_VALIDITY:
+        '有折扣时须填写折扣有效的天数或月数。',
+      ACCOUNTING_TEMPLATE_NAME_TAKEN: '已有同名的付款条款模板。',
+      ACCOUNTING_TEMPLATE_NO_TERMS: '模板至少需要一条条款。',
+      ACCOUNTING_TEMPLATE_PORTION: '各行比例之和须为 100%。',
+      ACCOUNTING_TEMPLATE_TERM_REQUIRED: '按条款分配时，每行都要选择条款。',
+      ACCOUNTING_TEMPLATE_DUPLICATE_TERM: '两行可能是同一条款。',
+      ACCOUNTING_TEMPLATE_IS_COMPANY_DEFAULT:
+        '公司正用该模板作默认，请先在公司处更换。',
+      ACCOUNTING_COMPANY_PAYMENT_TERMS_INVALID:
+        '请选择一个启用的付款条款模板。',
       // Phase 8: the process (server/process).
       INVALID_STEP: '当前状态下不能进行此步骤。',
       NOTHING_BELOW: '此单据尚未有下游单据，请作废而不是关闭。',
@@ -1798,6 +1916,7 @@ const zhCN: AppResource = {
     pickers: {
       account: '科目',
       costCenter: '成本中心',
+      paymentTermsTemplate: '付款条款模板',
     },
     permissions: {
       section: '会计',
@@ -1836,6 +1955,7 @@ const zhCN: AppResource = {
         defaultReceivableAccount: '默认应收科目',
         defaultPayableAccount: '默认应付科目',
         defaultIncomeAccount: '默认收入科目',
+        defaultExpenseAccount: '默认费用科目',
         defaultDiscountAccount: '默认折扣科目',
         writeOffAccount: '核销科目',
         bankChargesAccount: '银行费用科目',

@@ -165,11 +165,16 @@ export class AccountingService {
    * `validate_default_accounts` asks (company.py 364 to 418).
    */
   async options(
-    kind: 'account' | 'costCenter',
+    kind: 'account' | 'costCenter' | 'paymentTermsTemplate',
     input: { readonly search?: string; readonly ids?: readonly string[] },
   ): Promise<{ id: string; code: string; name: string; active: boolean }[]> {
     const connection = this.connection;
-    const table = kind === 'account' ? 'accounts' : 'costCenters';
+    const table =
+      kind === 'account'
+        ? 'accounts'
+        : kind === 'costCenter'
+          ? 'costCenters'
+          : 'paymentTermsTemplates';
     let query = connection.query
       .selectFrom(table)
       .select(
@@ -179,7 +184,9 @@ export class AccountingService {
       );
     if (input.ids?.length) query = query.where('id', 'in', [...input.ids]);
     else {
-      query = query.where('isGroup', '=', false).where('active', '=', true);
+      query = query.where('active', '=', true);
+      if (kind !== 'paymentTermsTemplate')
+        query = query.where('isGroup', '=', false);
       if (kind === 'account') {
         const currency = (await this.company()).defaultCurrency;
         query = query.where((eb) =>
@@ -191,7 +198,10 @@ export class AccountingService {
       }
       for (const word of searchWords(input.search))
         query = query.where('searchText', 'like', `%${word}%`);
-      query = query.orderBy('lft').limit(20);
+      query =
+        kind === 'paymentTermsTemplate'
+          ? query.orderBy('name').limit(20)
+          : query.orderBy('lft').limit(20);
     }
     const rows = await query.execute<Record<string, unknown>>();
     return rows.map((row) => ({

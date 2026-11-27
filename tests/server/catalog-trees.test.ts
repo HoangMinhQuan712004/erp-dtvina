@@ -648,11 +648,16 @@ test('the pickers list what ERPNext lists: groups for a parent, leaves for a cus
       (item) => item.id,
     ),
   ).toEqual([top]);
-  // The server does not refuse a group there, as ERPNext does not: only the picker is filtered.
+  // The picker is filtered and so is the save: a customer's group must be a leaf (customer.py 489 to 498, B3a rule).
+  const refusedGroup = await post(admin, 'customer', {
+    name: `KH ${mark}`,
+    customerGroup: top,
+  });
+  expect(refusedGroup.status).toBe(400);
   expect(
-    (await post(admin, 'customer', { name: `KH ${mark}`, customerGroup: top }))
-      .status,
-  ).toBe(201);
+    (refusedGroup.body as unknown as { error: { reason: string } }).error
+      .reason,
+  ).toBe('ACCOUNTING_PARTY_GROUP_IS_GROUP');
   // The item's group and the customer's territory follow the same rule.
   const itemGroup = await create(admin, 'itemGroup', {
     name: `IG ${mark}`,

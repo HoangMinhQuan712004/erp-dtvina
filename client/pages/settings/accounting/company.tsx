@@ -30,6 +30,7 @@ const ACCOUNT_FIELDS = [
   'defaultReceivableAccount',
   'defaultPayableAccount',
   'defaultIncomeAccount',
+  'defaultExpenseAccount',
   'defaultDiscountAccount',
   'writeOffAccount',
   'bankChargesAccount',
@@ -113,7 +114,10 @@ export default function AccountingCompanyPage(): ReactElement {
       />
     </Field>
   );
-  const picker = (name: string, kind: 'account' | 'costCenter') => (
+  const picker = (
+    name: string,
+    kind: 'account' | 'costCenter' | 'paymentTermsTemplate',
+  ) => (
     <Field
       key={name}
       id={`company-${name}`}
@@ -165,7 +169,7 @@ export default function AccountingCompanyPage(): ReactElement {
           </Section>
           <Section title={t('accounting.company.sections.credit')}>
             {text('creditLimit', { numeric: true })}
-            {text('paymentTerms')}
+            {picker('paymentTerms', 'paymentTermsTemplate')}
           </Section>
           <Section title={t('accounting.company.sections.advance')}>
             <SwitchRow

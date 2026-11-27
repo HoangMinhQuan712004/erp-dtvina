@@ -64,6 +64,26 @@ tiền tệ.
 `autoCreated`. Tiến trình nào cũng chạy được: năm đã có tên đó thì bỏ qua, tên là duy nhất (`uq_fiscal_years_name`), nên hai
 tiến trình chạy cùng lúc chỉ tạo một năm. Ngày là chuỗi `YYYY-MM-DD`, mọi so sánh là so sánh chuỗi.
 
+## Đối tượng và điều khoản thanh toán (B3a)
+
+- Danh mục mới: `paymentTerm` (`DK`), `paymentTermsTemplate` (`MDK`, dòng `terms`) trong phân hệ Kế toán
+  (`server/accounting/types.ts`); `supplier` (`NCC`), `supplierGroup` (`NNCC`, cây) trong phân hệ **Mua hàng**
+  (`purchasing`, tông xanh dương, `server/purchasing/types.ts`). Khách hàng và nhóm khách đã có thêm ô và dòng
+  (`server/catalogs/types.ts`); bảng giá có cờ `buying`/`selling` (mặc định chỉ bán). Bảng ở migration
+  `202611271100_accounting_parties`.
+- Luật ở `server/accounting/party.ts` (từng luật ghi dòng ERPNext nó theo), ngày đến hạn ở `server/accounting/payment-terms.ts`
+  (B6 gọi). Thứ tự provider quan trọng: `AccountingProvider`, `CatalogsProvider`, `PurchasingProvider`, vì khách nêu tên
+  tài khoản và mẫu thanh toán nên chúng phải được đăng ký trước.
+- Một công ty nên bảng tài khoản (`accounts`) và bảng hạn mức (`creditLimits`) của đối tượng tối đa **một dòng** (ERPNext cho
+  một dòng mỗi công ty). `creditLimit` và `creditDays` cũ của khách đã chuyển: hạn mức thành dòng hạn mức, số ngày thành mẫu
+  "Công nợ N ngày" (migration chạy lại ngược được). `creditLimit` của **công ty** là ô khác, giữ nguyên.
+- Dòng mẫu điều khoản lấy ô từ điều khoản nó chọn (`fetch_from`), ghi đè giá trị gõ vào; tổng tỷ lệ phải 100 %.
+- Móc `lines` của `DocumentRules` và `pickWhere` của ô chọn: xem [documents.md](documents.md#rules-that-see-lines-and-filter-a-picker-accounting-planmd-b3a).
+- Chưa làm, có đánh dấu: `TODO(B3b)` `modeOfPayment` đang là chuỗi, đổi thành liên kết khi có Hình thức thanh toán;
+  `TODO(B8)` hạn mức mới không được thấp hơn công nợ còn, kiểm hạn mức khi ghi hoá đơn; chặn nhà cung cấp (`onHold`) mới
+  chỉ lưu và kiểm khi lưu, chặn thật ở B6, B7. Màn hình cho bốn danh mục mới và các dòng con để bước U (chưa có
+  `CatalogConfig`, nên chưa hiện trong menu); khách chưa có ô nhập hạn mức, số ngày trên form, chỉ qua API.
+
 ## Nhật ký (audit)
 
 Công ty, thiết lập và nạp sơ đồ ghi hành động `accounting.companyUpdate`, `accounting.settingsUpdate`, `accounting.chartLoad`
@@ -75,5 +95,6 @@ ghi `accounting.accountMerge` trên loại `account`. Thêm hành động thì t
 
 `tests/server/accounting-units.test.ts` (đọc tệp sơ đồ, ngày năm tài chính, khoảng tuổi nợ),
 `tests/server/accounting-setup.test.ts` (tuyến 401/403/200, nạp mẫu, CSV, Excel, luật từng loại, gộp, năm tài chính),
-`tests/database/accounting-setup-migration.test.ts`. Mẫu thử nhỏ ở `tests/fixtures/accounting-charts/` (dùng
+`tests/database/accounting-setup-migration.test.ts`; B3a: `tests/server/accounting-parties.test.ts`,
+`tests/server/payment-terms-dates.test.ts`, `tests/database/accounting-parties-migration.test.ts`. Mẫu thử nhỏ ở `tests/fixtures/accounting-charts/` (dùng
 `AccountingService.useChartsDirectory`); mẫu thật `vn_tt99_2025` chỉ được kiểm là đọc được và đủ điều kiện nạp.

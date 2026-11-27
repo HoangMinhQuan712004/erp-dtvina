@@ -1,5 +1,6 @@
 import {
   Calculator,
+  ShoppingBasket,
   ShoppingCart,
   Warehouse,
   type LucideIcon,
@@ -155,8 +156,42 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
           place('accounting', 'fiscalYear', 'FiscalYears', 'fiscal-years'),
         ],
       },
+      {
+        name: 'accountingTerms',
+        title: 'catalogs.groups.accountingTerms',
+        places: [
+          place(
+            'accounting',
+            'paymentTermsTemplate',
+            'PaymentTermsTemplates',
+            'payment-terms-templates',
+          ),
+          place('accounting', 'paymentTerm', 'PaymentTerms', 'payment-terms'),
+        ],
+      },
     ],
     stats: [{ key: 'account' }, { key: 'costCenter' }, { key: 'fiscalYear' }],
+  },
+  {
+    key: 'purchasing',
+    icon: ShoppingBasket,
+    tone: 'blue',
+    groups: [
+      {
+        name: 'purchasingSuppliers',
+        title: 'catalogs.groups.purchasingSuppliers',
+        places: [
+          place('purchasing', 'supplier', 'Suppliers', 'suppliers'),
+          place(
+            'purchasing',
+            'supplierGroup',
+            'SupplierGroups',
+            'supplier-groups',
+          ),
+        ],
+      },
+    ],
+    stats: [{ key: 'supplier' }],
   },
 ];
 

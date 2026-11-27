@@ -10,6 +10,7 @@ import NotificationSettingsProvider from './notification-settings.js';
 import OrganizationProvider from './organization.js';
 import PermissionsProvider from './permissions.js';
 import ProcessProvider from './process.js';
+import PurchasingProvider from './purchasing.js';
 import RecordAttachmentsProvider from './record-attachments.js';
 import RecordPageProvider from './record-page.js';
 import TableSettingsProvider from './table-settings.js';
@@ -24,8 +25,11 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   TableSettingsProvider,
   OrganizationProvider,
   DocumentsProvider,
-  CatalogsProvider,
+  // Accounting before the catalogs: a customer names an account and a payment terms template; the catalogs before purchasing,
+  // whose suppliers name a price list.
   AccountingProvider,
+  CatalogsProvider,
+  PurchasingProvider,
   RecordAttachmentsProvider,
   ProcessProvider,
   ApprovalProvider,

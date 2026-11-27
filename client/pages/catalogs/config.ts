@@ -1,6 +1,8 @@
 import {
   BookOpenText,
+  CalendarClock,
   CalendarRange,
+  ClipboardList,
   Contact,
   Landmark,
   MapPinHouse,
@@ -30,9 +32,13 @@ export type CatalogKey =
   | 'customer'
   | 'account'
   | 'costCenter'
-  | 'fiscalYear';
+  | 'fiscalYear'
+  | 'paymentTerm'
+  | 'paymentTermsTemplate'
+  | 'supplierGroup'
+  | 'supplier';
 
-export type CatalogModuleKey = 'sales' | 'stock' | 'accounting';
+export type CatalogModuleKey = 'sales' | 'stock' | 'accounting' | 'purchasing';
 
 /** A column after "Mã"; "Cập nhật" always follows the shown ones. */
 export interface CatalogColumn {
@@ -185,7 +191,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'name', sub: 'contactName' },
       { field: 'customerGroup', chip: true },
       { field: 'phone', keep: true },
-      { field: 'creditLimit' },
+      { field: 'paymentTerms', chip: true },
     ],
     // "Loại" and "Khu vực" start hidden since the list gained "Trạng thái" and "Người phụ trách": with them the table no
     // longer fits 1024px. Both stay filters, the territory has its own box, and the phone card still shows them.
@@ -195,7 +201,6 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       'taxId',
       'email',
       'address',
-      'creditDays',
       'defaultPriceList',
     ],
     filters: ['customerType', 'customerGroup', 'territory'],
@@ -217,16 +222,14 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       },
       {
         title: 'catalogs.formGroups.credit',
-        rows: ['taxId', ['creditLimit', 'creditDays']],
+        rows: ['taxId', 'paymentTerms'],
       },
       {
         title: 'catalogs.formGroups.transactions',
-        rows: ['onHold', 'holdReason'],
+        rows: ['onHold', 'holdReason', 'releaseDate', 'isFrozen'],
       },
     ],
-    money: ['creditLimit'],
-    days: ['creditDays'],
-    showWhen: { holdReason: 'onHold' },
+    showWhen: { holdReason: 'onHold', releaseDate: 'onHold' },
     createAs: 'drawer',
     // The add drawer has no "Thêm tiếp"; these fill a new customer from a list filtered to one value.
     keepOnCreateMore: ['customerType', 'customerGroup', 'territory'],
@@ -247,6 +250,10 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   account: BookOpenText,
   costCenter: Landmark,
   fiscalYear: CalendarRange,
+  paymentTerm: CalendarClock,
+  paymentTermsTemplate: ClipboardList,
+  supplierGroup: UsersRound,
+  supplier: Contact,
 };
 
 /** The subsystem a catalog's data belongs to (server/catalogs/types.ts). */
@@ -263,4 +270,8 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     account: 'accounting',
     costCenter: 'accounting',
     fiscalYear: 'accounting',
+    paymentTerm: 'accounting',
+    paymentTermsTemplate: 'accounting',
+    supplierGroup: 'purchasing',
+    supplier: 'purchasing',
   };

@@ -76,3 +76,7 @@ Trạng thái: **đang làm** (chủ dự án nói "lên kế hoạch kĩ rồi 
   nạp tệp mẫu thật chạy lại xanh. Chốt thêm: `default_expense_account` của công ty lên giai đoạn 1 (hoá đơn mua lấy làm tài
   khoản chi phí khi mặt hàng không khai, như ERPNext), làm ở B3a. B3 tách hai: B3a đối tượng và điều khoản thanh toán, B3b
   ngân hàng, hình thức thanh toán, thuế, ô kế toán của mặt hàng.
+- 2026-11-27: B3a xong. Nhà cung cấp, nhóm nhà cung cấp (phân hệ Mua hàng), điều khoản và mẫu điều khoản thanh toán; ô, dòng tài
+  khoản và hạn mức thêm vào khách hàng và nhóm khách; bảng giá có cờ mua/bán; công ty có tài khoản chi phí mặc định và mẫu
+  điều khoản mặc định (bộ nạp điền 6321). `creditLimit` và `creditDays` cũ của khách chuyển bằng migration. Khung thêm móc
+  `lines` và `pickWhere`. Chưa làm: màn hình (bước U), kiểm hạn mức theo công nợ (B8), Hình thức thanh toán thật (B3b).
