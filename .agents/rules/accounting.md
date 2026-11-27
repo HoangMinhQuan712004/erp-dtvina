@@ -111,6 +111,10 @@ tiến trình chạy cùng lúc chỉ tạo một năm. Ngày là chuỗi `YYYY-
   (mẫu điều khoản, mẫu thuế, hình thức thanh toán, dòng mặc định, thuế mặt hàng), cũng chưa có ô `partyType`/`party` của
   tài khoản ngân hàng: mẫu cần dòng bắt buộc chỉ tạo được qua API cho tới bước U.
 
+## Dữ liệu mẫu cho dev
+
+`pnpm nocobase app dev seed-accounting --confirm-dev` (thêm `--dry-run` để đếm trước, `--user <username>` để chọn người ghi; mặc định là tài khoản cũ nhất, không tạo tài khoản) nạp cây trung tâm chi phí, năm tài chính, ngân hàng, hình thức và điều khoản thanh toán, các cây nhóm khách, khu vực, nhóm nhà cung cấp, nhóm hàng, khoảng 40 khách, 20 nhà cung cấp, 44 mặt hàng và 3 bảng giá. Lệnh ghi qua `DocumentService` (đủ luật, số hiệu, `lft`/`rgt`, nhật ký), tìm theo tên nên chạy lại không tạo trùng, chỉ thêm cái còn thiếu, từ chối khi `NODE_ENV=production` hoặc thiếu `--confirm-dev`. Dữ liệu ở `cli/commands/dev/lib/accounting-sample-data.ts`, logic ở `accounting-sample.ts`; test `tests/cli/seed-accounting.test.ts`. Nó không đổi nút đang có (nên cây mẫu dùng khu vực "Bắc Bộ/Trung Bộ/Nam Bộ", không dùng "Miền Bắc/Nam" đã là lá), chỉ điền mã số thuế công ty khi trống, nạp sơ đồ TT99 khi sổ chưa có tài khoản nào, và thêm hai tài khoản ngân hàng 1121, 1122 vì sơ đồ chỉ có một tài khoản lá loại Ngân hàng (112) mà mỗi tài khoản ngân hàng của công ty cần tài khoản sổ cái riêng.
+
 ## Nhật ký (audit)
 
 Công ty, thiết lập và nạp sơ đồ ghi hành động `accounting.companyUpdate`, `accounting.settingsUpdate`, `accounting.chartLoad`
