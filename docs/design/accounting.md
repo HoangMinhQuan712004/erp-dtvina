@@ -190,7 +190,9 @@ Bảng nội bộ, đủ các cột của ERPNext:
 
 Có đủ cột ngoại tệ ngay từ đầu, như ERPNext. Giao diện ngoại tệ làm ở giai đoạn 3.
 
-Không sửa dòng sổ, không huỷ lẻ một dòng.
+Không sửa số tiền của dòng sổ, không huỷ lẻ một dòng. Như ERPNext, đối trừ, gỡ đối trừ và tự gỡ khi huỷ hoá đơn có sửa
+phần liên kết: cập nhật dòng phân bổ của chứng từ đã duyệt, xoá rồi sinh lại dòng sổ công nợ, đặt lại `against_voucher`
+của dòng sổ cái (`accounts/utils.py:518-590`, `:967`, `:1754`), dưới khoá dòng của các chứng từ liên quan.
 
 ### 3.2 Sổ công nợ (Payment Ledger Entry)
 
@@ -222,7 +224,11 @@ ERPNext ghi sổ khi chứng từ được **Submit**, và ghi bút toán huỷ 
 - **sửa (Amend):** Huỷ, Nhân bản, sửa, Gửi duyệt lại, như khung đã có.
 
 Việc ghi sổ chạy **trong giao dịch của bước đó**, qua một cổng ghi sổ mới đặt cạnh cổng duyệt và cổng phân việc trong
-`afterTransition` của bộ máy quy trình. Khai báo được đọc trước giao dịch, qua cache 30 giây như đánh số.
+`afterTransition` của bộ máy quy trình. Khai báo được đọc trước giao dịch, qua cache 30 giây như đánh số. Các kiểm
+(cân Nợ Có, khoá sổ, phiếu kết chuyển) chạy trước khi ghi dòng nào; ERPNext ghi sổ công nợ trước rồi mới kiểm, cùng
+giao dịch nên kết quả như nhau. Như ERPNext, phiếu kế toán hơn 100 dòng (`journal_entry.py:216`, `:229`), công cụ hoá
+đơn đầu kỳ từ 50 hoá đơn và phiếu kết chuyển lớn chạy qua việc nền của erp2 (trạng thái chờ ghi sổ); trong việc nền,
+ghi sổ vẫn là một giao dịch.
 
 ### 3.5 Đường ghi sổ chung (make_gl_entries)
 
@@ -232,7 +238,9 @@ Theo đúng thứ tự của ERPNext:
 2. Thêm bút toán cân đối theo chiều.
 3. Kiểm kỳ kế toán đã đóng cho loại chứng từ.
 4. Kiểm tài khoản bị tắt.
-5. Tách theo phân bổ bộ phận; gộp dòng trùng (trừ phiếu kế toán, trừ khi bật cài đặt gộp); số âm đảo sang cột bên kia.
+5. Tách theo phân bổ bộ phận; gộp dòng trùng chỉ ở chứng từ thanh toán và phiếu kế toán khi bật cài đặt gộp (mặc định
+   tắt; hoá đơn bán, mua không bao giờ gộp: `sales_invoice.py:1154`, `purchase_invoice.py:804`, `payment_entry.py:1514`,
+   `journal_entry.py:899`); số âm đảo sang cột bên kia.
 6. Sinh sổ công nợ.
 7. Làm tròn và kiểm cân: lệch tối đa 5 đơn vị nhỏ nhất với phiếu kế toán và chứng từ thanh toán, 0,5 với chứng từ khác.
    Phần lệch ghi vào tài khoản làm tròn. Vượt ngưỡng thì từ chối.
@@ -354,7 +362,9 @@ PT và PC, nhờ mẫu số theo điều kiện đã có. Danh sách lọc đư�
 - **Phần chưa phân bổ:** thành tiền trả trước nằm trên tài khoản công nợ.
 - **Khấu trừ:** phí ngân hàng, chênh lệch, chiết khấu trả sớm.
 - **Thuế trên chứng từ.**
-- **Chênh lệch tỷ giá:** sinh phiếu kế toán "chênh lệch tỷ giá" khi duyệt.
+- **Chênh lệch tỷ giá**, hai cơ chế như ERPNext: chênh giữa số chi và số nhận là một dòng khấu trừ tự sinh trong chính
+  chứng từ (`payment_entry.py:1322`); chênh trên từng dòng phân bổ sinh phiếu kế toán "chênh lệch tỷ giá" riêng khi
+  duyệt (`services/exchange_gain_loss.py:56`).
 
 Duyệt được khi phần chênh còn lại bằng 0. Huỷ thì đảo sổ, huỷ phiếu chênh lệch tỷ giá đi kèm, cập nhật lại lịch thanh
 toán.

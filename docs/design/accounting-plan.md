@@ -52,3 +52,10 @@ Trạng thái: **đang làm** (chủ dự án nói "lên kế hoạch kĩ rồi 
   (`margin_*`), khoá dòng gốc khi trả hàng, hệ số quy đổi mặc định 1. Số còn nợ là cột lưu trên hoá đơn, tính lại từ sổ
   công nợ (`accounts/utils.py:2210`). Bảng giá theo ERPNext có cờ mua và bán (`price_list.json`): B3 thêm vào danh mục
   bảng giá. Dự án để giai đoạn 2 cùng chiều kế toán; địa chỉ, liên hệ chụp chuỗi như S1.
+- 2026-11-27: S3 xong ([so-va-thanh-toan.md](accounting-fields/so-va-thanh-toan.md)), đối chiếu bằng máy: 21 doctype đủ
+  100% trường. Chốt theo ERPNext, thiết kế sửa theo: gộp dòng sổ cái chỉ ở chứng từ thanh toán và phiếu kế toán khi bật
+  cài đặt (mặc định tắt); đối trừ, gỡ đối trừ sửa liên kết tại chỗ như ERPNext, không sửa số tiền; chênh lệch tỷ giá có
+  hai cơ chế; phiếu kế toán hơn 100 dòng, hoá đơn đầu kỳ từ 50 hoá đơn, phiếu kết chuyển lớn chạy qua việc nền. Kiểm cân
+  và khoá sổ đặt trước khi ghi dòng nào (cùng giao dịch, kết quả như ERPNext). Nhánh ghi trả trước vào tài khoản riêng
+  làm ở giai đoạn 1 (B7) vì cờ đã ở giai đoạn 1 trong S1, mặc định tắt. Giữ các giai đoạn S3 tự gán (mục 7-16). Tên năm
+  cột chiều kế toán chốt ở B4.
