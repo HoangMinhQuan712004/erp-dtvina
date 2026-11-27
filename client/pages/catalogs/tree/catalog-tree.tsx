@@ -19,7 +19,6 @@ import {
   DataTable,
   type DataTableFilterField,
   type DataTableTree,
-  type FilterCondition,
 } from '#components/data-table';
 import { DataTableSearch } from '#components/data-table/search';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -33,6 +32,7 @@ import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
+import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 
 import { useCatalogPermissions } from '../actions.js';
 import type { CatalogConfig } from '../config.js';
@@ -247,8 +247,52 @@ export function CatalogTreeView({
 
   // The filter is the table's own "Lọc" (components.md: a toolbar holds no filter control of its own), the same button
   // and place as the flat table's: "Trạng thái" and, on the chart of accounts, "Loại gốc".
-  const [conditions, setConditions] = useState<readonly FilterCondition[]>([]);
-  const [q, setQ] = useState('');
+  const chips = useMemo(
+    () =>
+      config.tree.rootChips
+        ? ROOT_ORDER.filter((value) => options.has(`rootType.${value}`))
+        : [],
+    [config.tree.rootChips, options],
+  );
+
+  // What "Lọc" offers, as on the flat table: the state, and on the chart of accounts the root type.
+  const filterFields = useMemo<DataTableFilterField[]>(
+    () => [
+      {
+        name: 'active',
+        label: t('catalogs.common.status'),
+        kind: 'string',
+        operators: ['in'],
+        options: [
+          { value: 'true', label: t('catalogs.common.active') },
+          { value: 'false', label: t('catalogs.common.inactive') },
+        ],
+      },
+      ...(chips.length
+        ? [
+            {
+              name: 'rootType',
+              label: t(
+                description?.fields.find((field) => field.name === 'rootType')
+                  ?.title ?? 'catalogs.tree.rootChips',
+              ),
+              kind: 'string' as const,
+              operators: ['in' as const],
+              options: chips.map((value) => ({
+                value,
+                label: t(options.get(`rootType.${value}`) ?? value),
+              })),
+            },
+          ]
+        : []),
+    ],
+    [t, chips, options, description],
+  );
+
+  // The search text and the filter live in the address, as the flat table's do, so the Cây | Bảng switch keeps both
+  // (owner, 2026-11-28: UX of the switch).
+  const urlFilter = useTableFilterUrlState({ fields: filterFields });
+  const { conditions, setConditions, q, setSearch: setQ } = urlFilter;
   const [active, setActive] = useState(-1);
   const [trail, setTrail] = useState<readonly string[]>([]);
   const [digit, setDigit] = useState<string>();
@@ -301,48 +345,6 @@ export function CatalogTreeView({
     if (above && phone) setTrail(above);
   }
 
-  const chips = useMemo(
-    () =>
-      config.tree.rootChips
-        ? ROOT_ORDER.filter((value) => options.has(`rootType.${value}`))
-        : [],
-    [config.tree.rootChips, options],
-  );
-
-  // What "Lọc" offers, as on the flat table: the state, and on the chart of accounts the root type.
-  const filterFields = useMemo<DataTableFilterField[]>(
-    () => [
-      {
-        name: 'active',
-        label: t('catalogs.common.status'),
-        kind: 'string',
-        operators: ['in'],
-        options: [
-          { value: 'true', label: t('catalogs.common.active') },
-          { value: 'false', label: t('catalogs.common.inactive') },
-        ],
-      },
-      ...(chips.length
-        ? [
-            {
-              name: 'rootType',
-              label: t(
-                description?.fields.find((field) => field.name === 'rootType')
-                  ?.title ?? 'catalogs.tree.rootChips',
-              ),
-              kind: 'string' as const,
-              operators: ['in' as const],
-              options: chips.map((value) => ({
-                value,
-                label: t(options.get(`rootType.${value}`) ?? value),
-              })),
-            },
-          ]
-        : []),
-    ],
-    [t, chips, options, description],
-  );
-
   const roots = state.branches.get(ROOT);
   const empty =
     roots?.status === 'ready' && !roots.ids.length
@@ -387,7 +389,6 @@ export function CatalogTreeView({
     [level.items, tree.fresh],
   );
 
-  const numbered = Boolean(config.tree.number);
   const used = config.key === 'account';
   const title = t(`catalogs.${config.key}.title`);
   const { menu } = actions;
@@ -401,63 +402,9 @@ export function CatalogTreeView({
     [t, description],
   );
   const hideCode = config.hideCode === true;
-  const numberField = config.tree.number ?? '';
 
   const columns = useMemo<ColumnDef<TreeTableRow>[]>(
     () => [
-      ...(hideCode
-        ? []
-        : [
-            {
-              id: 'code',
-              header: t('documents.columns.code'),
-              enableSorting: false,
-              enableHiding: false,
-              meta: {
-                label: t('documents.columns.code'),
-                plain: true,
-                fitWidth: 96,
-                minWidth: 96,
-              },
-              cell: ({ row }) =>
-                row.original.item ? (
-                  <span className='whitespace-nowrap tabular-nums'>
-                    {row.original.item.code}
-                  </span>
-                ) : null,
-            } satisfies ColumnDef<TreeTableRow>,
-          ]),
-      ...(numbered
-        ? [
-            {
-              id: 'number',
-              header: titleOf(numberField, 'catalogs.tree.number'),
-              enableSorting: false,
-              enableHiding: false,
-              meta: {
-                label: titleOf(numberField, 'catalogs.tree.number'),
-                plain: true,
-                wrap: true,
-                fitWidth: 88,
-                minWidth: 88,
-              },
-              cell: ({ row }) => {
-                const item = row.original.item;
-                return item ? (
-                  <span
-                    className={cn(
-                      'tabular-nums',
-                      item.isGroup ? 'font-medium' : 'text-muted-foreground',
-                      !item.active && 'text-muted-foreground',
-                    )}
-                  >
-                    {item.number}
-                  </span>
-                ) : null;
-              },
-            } satisfies ColumnDef<TreeTableRow>,
-          ]
-        : []),
       {
         id: 'name',
         header: titleOf('name', 'catalogs.tree.name'),
@@ -486,7 +433,8 @@ export function CatalogTreeView({
             );
           const item = record.item;
           if (!item) return null;
-          const name = labelOf(item.number, item.name);
+          const prefix = item.number ?? (hideCode ? null : item.code);
+          const name = labelOf(prefix, item.name);
           const top = record.depth === 0 && item.hasChildren;
           return (
             <span
@@ -495,6 +443,11 @@ export function CatalogTreeView({
                 !item.active && 'text-muted-foreground',
               )}
             >
+              {prefix ? (
+                <span className='shrink-0 tabular-nums text-muted-foreground'>
+                  {prefix}
+                </span>
+              ) : null}
               {item.hasChildren ? (
                 <span
                   title={name}
@@ -570,11 +523,10 @@ export function CatalogTreeView({
         header: () => (
           <span className='sr-only'>{t('catalogs.common.actions')}</span>
         ),
-        cell: ({ row }) =>
-          row.original.item ? menu(row.original.item) : null,
+        cell: ({ row }) => (row.original.item ? menu(row.original.item) : null),
       } satisfies ColumnDef<TreeTableRow>,
     ],
-    [t, titleOf, hideCode, numberField, numbered, used, options, menu, load, listPath, search],
+    [t, titleOf, hideCode, used, options, menu, load, listPath, search],
   );
 
   const treeProps = useMemo<DataTableTree<TreeTableRow>>(
@@ -587,7 +539,10 @@ export function CatalogTreeView({
         open: record.open,
         tinted: record.tinted,
         label: record.item
-          ? labelOf(record.item.number, record.item.name)
+          ? labelOf(
+              record.item.number ?? (hideCode ? null : record.item.code),
+              record.item.name,
+            )
           : undefined,
       }),
       onToggle: (record) => {
@@ -600,7 +555,7 @@ export function CatalogTreeView({
       busy: tree.busy,
       disabled: !rootsReady,
     }),
-    [toggle, title, tree, rootsReady],
+    [toggle, title, tree, rootsReady, hideCode],
   );
 
   // The row's own click: a group opens or closes, a record opens its drawer. A link, the arrow and the row's menu do
@@ -711,7 +666,8 @@ export function CatalogTreeView({
     [t, used, options, listPath, search, ensure, setDigit, setTrail],
   );
 
-  const showHits = searching && hits !== undefined && !failed && hits.length > 0;
+  const showHits =
+    searching && hits !== undefined && !failed && hits.length > 0;
   const hitId = (index: number): string => `tree-hit-${index}`;
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (!searching || !hits?.length) return;

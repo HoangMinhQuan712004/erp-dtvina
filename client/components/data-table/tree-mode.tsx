@@ -5,7 +5,7 @@ import {
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
 } from 'lucide-react';
-import type { PointerEvent, ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
@@ -62,7 +62,7 @@ export interface DataTableTree<TData> {
    * one.
    */
   readonly scrollTo?: { readonly id: string; readonly nonce: number };
-  /** "Open all" and "Close all": two icon buttons beside the name column's heading when given; `busy` while the first works. */
+  /** "Open all" and "Close all": two icon buttons on the toolbar when given; `busy` while the first works. */
   readonly onOpenAll?: () => void;
   readonly onCloseAll?: () => void;
   readonly busy?: boolean;
@@ -151,38 +151,41 @@ export function TreeSkeleton({
 }
 
 /**
- * "Open all" and "Close all" as two icon buttons beside the name column's heading. Not on the toolbar: a catalog's tree
- * and its flat table share one toolbar, so switching views moves no button (owner, 2026-11-28); these two belong to the
- * rows and are only there while the rows are a tree. Each has a tooltip and an accessible name; under a finger 44px.
+ * "Open all" and "Close all" as two icon buttons on the toolbar, after the host's own controls (so after a catalog's
+ * "Cây | Bảng" switch). Not in the name column's heading: there they read as a sort arrow and a close mark, and an
+ * action does not belong in a heading (owner, 2026-11-28). They are there only while the rows are a tree, where a flat
+ * table has its sort box. Same height and border as the buttons beside them; each has a tooltip and an accessible
+ * name; under a finger 44px.
  */
-export function TreeHeaderButtons<TData>({
+export function TreeToolbarButtons<TData>({
   tree,
 }: {
   readonly tree: DataTableTree<TData>;
 }): ReactElement | null {
   const { t } = useTranslation();
   if (!tree.onOpenAll && !tree.onCloseAll) return null;
-  const open = t(tree.busy ? 'dataTable.tree.opening' : 'dataTable.tree.openAll');
+  const open = t(
+    tree.busy ? 'dataTable.tree.opening' : 'dataTable.tree.openAll',
+  );
   const close = t('dataTable.tree.closeAll');
-  // A press on a button must not start the column's drag.
-  const still = { onPointerDown: (event: PointerEvent<HTMLElement>) => event.stopPropagation() };
   return (
     <span
       data-slot='data-table-tree-buttons'
-      className='ml-1 inline-flex shrink-0 items-center'
+      role='group'
+      aria-label={tree.label}
+      className='inline-flex shrink-0 items-center gap-1.5'
     >
       {tree.onOpenAll ? (
         <Tooltip>
           <TooltipTrigger
             render={
               <Button
-                variant='ghost'
-                size='icon-sm'
+                variant='outline'
+                size='icon'
                 aria-label={open}
                 disabled={tree.busy || tree.disabled}
-                className='pointer-coarse:size-11'
+                className='shrink-0 pointer-coarse:size-11'
                 onClick={tree.onOpenAll}
-                {...still}
               />
             }
           >
@@ -196,13 +199,12 @@ export function TreeHeaderButtons<TData>({
           <TooltipTrigger
             render={
               <Button
-                variant='ghost'
-                size='icon-sm'
+                variant='outline'
+                size='icon'
                 aria-label={close}
                 disabled={tree.disabled}
-                className='pointer-coarse:size-11'
+                className='shrink-0 pointer-coarse:size-11'
                 onClick={tree.onCloseAll}
-                {...still}
               />
             }
           >

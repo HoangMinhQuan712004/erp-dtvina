@@ -260,10 +260,12 @@ function CatalogRecord({
             {stateBadge(current)}
           </>
         )}
-        // Every catalog shows who is responsible; only the larger ones also take files (docs/design/catalogs.md, "Đợt 2").
-        blocks={
-          config.drawer === 'simple' ? ['owner'] : ['owner', 'attachments']
-        }
+        // A catalog shows who is responsible, except the accounting set-up ones (`noOwner`, owner 2026-11-28); only the
+        // larger ones also take files (docs/design/catalogs.md, "Đợt 2").
+        blocks={[
+          ...(config.noOwner ? [] : (['owner'] as const)),
+          ...(config.drawer === 'simple' ? [] : (['attachments'] as const)),
+        ]}
         comments={config.drawer === 'record'}
         summary={() => summary}
         fieldLabel={(name) => {

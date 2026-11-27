@@ -912,9 +912,10 @@ Four defects the owner rejected in Kế toán and Mua hàng. Each is a rule for 
    same x and y), same column heading style, row height, borders, ⋮ menu and gear. A switch that makes anything jump is a
    defect. Open the same page in both views at 1440, 1024, 768, 390 and compare. Known, deliberate differences: Bảng
    alone has the checkbox column, Sort, Excel, and the parent and owner columns; Cây has a fixed order.
-3. **"Mở hết" and "Gập hết" are icon-only buttons in the name column's heading, beside "Tên"**, visible only in Cây
-   (tooltip and `aria-label` from `dataTable.tree.*`, 44px on touch). Reason: they act on that column's rows, they stay
-   in view while the rows scroll, and the toolbar stays identical in both views.
+3. **"Mở hết" and "Gập hết" are icon-only buttons on the toolbar, right after the Cây|Bảng switch** (outline, the same
+   height as the buttons beside them, tooltip and `aria-label` from `dataTable.tree.*`, 44px on touch), visible only in
+   Cây; in Bảng that place is the Sort box. They were first put in the name column's heading and then here
+   (owner, 2026-11-28: "trông như nút sắp xếp và dấu ✕"); see rule 10 below.
 4. **Spare width goes to the columns, not to the filler cell**; see `docs/design/table.md` ("Bề rộng dư"). A wide
    screen (1850px) must not show a wide empty strip beside a cut heading.
 5. **A heading is measured for every column, sortable or not.** Only sortable headings (`data-table-sort`) were
@@ -930,9 +931,27 @@ Four defects the owner rejected in Kế toán and Mua hàng. Each is a rule for 
    `tests/playwright/table-wide-headings.test.ts` (1850, 1440, 1024, 768; cold and after reload; filler under 400px; the
    press-without-drag case).
 
+8. **A tree puts the number in the tree column, never in a column of its own** (owner, 2026-11-28: an empty "Số hiệu"
+   column 250px wide, with the indent of the tree in the next one). The first column is the tree column: arrow, indent by
+   level, then the number (muted) and the name, "▸ 111 Tiền mặt"; a node without a number shows only its name. The
+   number is `tree.number`, or the code when the catalog shows one. Bảng keeps Số hiệu and Tên as columns. ERPNext draws
+   its chart of accounts the same way ("111 - Tiền mặt").
+9. **The header bar is one piece.** The filler cell carries its own `data-slot`, which hid it from the header rule, so
+   the bar broke into pieces beside the gear and the gear cell looked like a different-coloured block in the dark. Every
+   cell of a header row, the filler too, takes the header's token (`--muted`). A cell with an opaque ground of its own
+   (a pinned one) must follow every tint of its row (hover, selected, `data-fresh`, the keyboard's focus), or the tint
+   stops short of the row actions.
+10. **No action inside a column heading that looks like a sort or close mark.** A heading holds its text, its sort arrow
+    and the resize edge; an action button beside "Tên" was read as sorting and as ✕. Put it on the toolbar.
+11. **Every screen is checked on the dark ground too.** Set the system scheme to dark (Playwright `colorScheme`) and look
+    at the same states: borders, tinted rows, the header bar, arrows and chips are the first to break there.
+12. **Cây and Bảng share one address for the search text and the filter** (`q`, `filter`): the switch keeps both. A tree
+    answers Home and End like ↑ and ↓ (first and last row). A catalog flagged `noOwner` (every accounting set-up catalog,
+    owner 2026-11-28) has no owner column, filter, bulk change or side block.
+
 **States to open, added 2026-11-28:** every tree catalog in Cây and Bảng at 1440, 1024, 768, 390 (touch); open all,
 close all, search, Lọc, ⋮ menu, Thêm con; one list at 1850px, loaded cold and after a reload; a click on a column edge
-followed by a reload (the width must not change).
+followed by a reload (the width must not change); **every one of these on the dark ground as well as the light**.
 
 ## Owner's review of 2026-11-28 (U2): fixed choices, line tables, fields that follow other fields
 

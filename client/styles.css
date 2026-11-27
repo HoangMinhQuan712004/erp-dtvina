@@ -1076,6 +1076,12 @@ label:has(> .sr-only:focus-visible),
   font-size: var(--text-sm);
   font-weight: 500;
 }
+/* The filler cell of a table with a fixed layout carries its own data-slot, so the rule above does not reach it: give
+   it the header bar's ground, or the bar breaks into pieces beside the gear (owner, 2026-11-28, dark ground). */
+[data-slot='table-header'] [data-slot='data-table-filler'] {
+  height: 30px;
+  background: var(--muted);
+}
 [data-slot='table-head']:first-child {
   border-start-start-radius: 8px;
   border-end-start-radius: 8px;
@@ -1175,6 +1181,11 @@ label:has(> .sr-only:focus-visible),
 [data-slot='dialog-content'] [data-slot='data-table'] {
   --table-surface: var(--card);
 }
+/* The rows are transparent, so the page's glow shows through them; a pinned cell is opaque. The body gets the same
+   ground, or the row actions read as a lighter patch at the top (owner, 2026-11-28). */
+[data-slot='data-table'] [data-slot='table-container'] {
+  background: var(--table-surface);
+}
 [data-slot='data-table'] [data-pinned] {
   position: sticky;
   z-index: 1;
@@ -1189,6 +1200,16 @@ label:has(> .sr-only:focus-visible),
   [data-slot='table-row'][data-state='selected']
   > [data-pinned] {
   background: var(--row-surface);
+}
+/* A tree row tinted for a moment or holding the keyboard's focus colours the whole row, its pinned cells too: they
+   have their own opaque ground, so without these two the tint stopped short of the row actions (owner, 2026-11-28). */
+[data-slot='data-table'] [data-slot='table-row'][data-fresh] > [data-pinned] {
+  background: var(--accent);
+}
+[data-slot='data-table']
+  [data-slot='table-row'][data-tree-row]:focus-visible
+  > [data-pinned] {
+  background: color-mix(in srgb, var(--muted) 60%, var(--table-surface));
 }
 [data-slot='data-table'] [data-pinned='end'] {
   right: 0;

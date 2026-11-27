@@ -881,18 +881,29 @@ duyệt. Dạng Bảng giữ nguyên `CatalogListPage` hiện có. Bấm một d
 1440 / 1024
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ Hệ thống tài khoản                         [Cây|Bảng] [⚙] [+ Thêm tài khoản] │
-│ [Tìm số hoặc tên…]  [Tài sản][Nợ phải trả][Vốn][Doanh thu][Chi phí]          │
-│ [Mở hết] [Gập hết]  ☐ Hiện tài khoản ngừng dùng                              │
-├──────┬───────────────────────────────────┬─────────────┬─────────────────┬───┤
-│ Số   │ Tên tài khoản                     │ Công dụng   │ Số dư (VND)     │   │
-├──────┼───────────────────────────────────┼─────────────┼─────────────────┼───┤
-│      │ ▾ Tài sản                         │             │  12.480.000 Nợ  │ ⋮ │
-│ 11   │   ▾ Tiền                          │             │   3.200.000 Nợ  │ ⋮ │
-│ 111  │     ▸ Tiền mặt                    │ Tiền mặt    │   1.000.000 Nợ  │ ⋮ │
-│ 112  │     ▾ Tiền gửi ngân hàng          │ Ngân hàng   │   2.200.000 Nợ  │ ⋮ │
-│ 1121 │         Tiền gửi VND              │ Ngân hàng   │   2.200.000 Nợ  │ ⋮ │
-│ 1281 │         Tiền gửi có kỳ hạn  [Đóng băng]          │               0 │ ⋮ │
-└──────┴───────────────────────────────────┴─────────────┴─────────────────┴───┘
+│ [Tìm số hoặc tên…] [Lọc] [Cây|Bảng] [⇅][⇵]  [Tài sản][Nợ phải trả][Vốn]…    │
+├───────────────────────────────────────┬─────────────┬─────────────────┬────┤
+│ Tên                                   │ Công dụng   │ Số dư (VND)     │    │
+├───────────────────────────────────────┼─────────────┼─────────────────┼────┤
+│ ▾ Tài sản                             │             │  12.480.000 Nợ  │ ⋮  │
+│   ▾ 11 Tiền                           │             │   3.200.000 Nợ  │ ⋮  │
+│     ▸ 111 Tiền mặt                    │ Tiền mặt    │   1.000.000 Nợ  │ ⋮  │
+│     ▾ 112 Tiền gửi ngân hàng          │ Ngân hàng   │   2.200.000 Nợ  │ ⋮  │
+│         1121 Tiền gửi VND             │ Ngân hàng   │   2.200.000 Nợ  │ ⋮  │
+│         1281 Tiền gửi có kỳ hạn  [Đóng băng]        │               0 │ ⋮  │
+└───────────────────────────────────────┴─────────────┴─────────────────┴────┘
+
+[⇅] Mở hết, [⇵] Gập hết: hai nút chỉ có biểu tượng trên thanh công cụ, ngay sau công tắc Cây|Bảng, chỉ ở dạng Cây.
+```
+
+**Sửa 2026-11-28 (chủ dự án chê "xấu", xem ảnh cây tài khoản và cây trung tâm chi phí):** (1) cột "Số hiệu" riêng trống
+trơn và rộng 250 px trong khi thụt lề cây nằm ở cột Tên sau nó, nên số hiệu nay nằm trong chính cột cây, chữ màu phụ
+trước tên ("▸ 111 Tiền mặt"), nút không có số chỉ có tên; dạng Bảng vẫn giữ cột Số hiệu và Tên riêng; (2) Mở hết và Gập
+hết ở tiêu đề cột Tên bị đọc nhầm là nút sắp xếp và dấu ✕, nên chuyển lên thanh công cụ; (3) ô tiêu đề cạnh bánh răng ở
+nền tối khác màu vì ô đệm không có nền của thanh tiêu đề; (4) nền dòng đang chọn hay đang có con trỏ bàn phím không phủ
+tới các ô dính bên phải. Luật ở `.agents/rules/components.md`, "Owner's review of 2026-11-28", mục 8 đến 11.
+
+```text
 
 768: bỏ cột Công dụng (hiện trong ngăn bản ghi); số dư giữ.
 
@@ -916,8 +927,8 @@ tìm ở điện thoại là danh sách phẳng, dòng phụ ghi đường đi (
 
 ### Hàng và cột
 
-- Cột Số chỉ có ở tài khoản (`account_number`) và trung tâm chi phí khi có số. Các cây nhóm không có cột này.
-- Tên: thụt 1rem mỗi cấp, mũi tên chỉ ở nút nhóm, nút lá giữ chỗ mũi tên. Nút nhóm chữ đậm vừa. Nút ngừng dùng chữ mờ
+- Dạng Cây không có cột Số riêng: số hiệu (`account_number`, `cost_center_number`; ở cây nhóm là mã nếu danh mục hiện mã) đứng trong cột cây, trước tên, chữ màu phụ. Cột Số riêng chỉ có ở dạng Bảng.
+- Cột cây (tên): thụt 1,25rem mỗi cấp, mũi tên chỉ ở nút nhóm, nút lá giữ chỗ mũi tên. Nút nhóm chữ đậm vừa. Nút ngừng dùng chữ mờ
   và nhãn "Ngừng dùng"; chỉ hiện khi bật "Hiện tài khoản ngừng dùng" (như "Show all" của ERPNext).
 - Công dụng (`account_type`) là `ToneChip` trung tính; tài khoản thuế ghi thêm thuế suất ("Thuế 10 %").
 - Nhãn "Đóng băng" khi `freeze_account` là Có.

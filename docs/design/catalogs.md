@@ -624,7 +624,13 @@ dữ liệu dev dài nhất.
 
 Quyết định của chủ dự án, 2026-11-25. Đã code; **chưa kiểm trên trình duyệt qua đủ 4 cỡ màn hình** (xem cuối mục).
 
-### Người phụ trách (mọi danh mục)
+### Người phụ trách (mọi danh mục, trừ danh mục khai báo kế toán)
+
+**Ngoại lệ (chủ dự án hỏi 2026-11-28 "sao lại có cột người phụ trách"):** các danh mục khai báo kế toán không có người
+phụ trách: năm tài chính, ngân hàng, tài khoản ngân hàng, hình thức thanh toán, điều khoản thanh toán, mẫu điều khoản thanh
+toán, mẫu thuế bán, mẫu thuế mua, mẫu thuế theo mặt hàng, sơ đồ tài khoản, trung tâm chi phí. Cấu hình `noOwner` bỏ cả cột
+danh sách, điều kiện lọc, nút "Đổi người phụ trách" của thanh chọn hàng loạt và khối "Người phụ trách" ở ngăn bản ghi.
+Khách hàng, nhà cung cấp, mặt hàng, bảng giá và các nhóm giữ nguyên. Chứng từ (phiếu kế toán) không đổi.
 
 - **Danh sách:** cột "Người phụ trách" (avatar 24px và tên) hiện mặc định, sau cột Trạng thái; lọc được theo người
   (có "Của tôi" = `@me`) trong nút Lọc. Cột "Cập nhật" chỉ còn thời gian tương đối (tooltip: giờ đầy đủ và tên người

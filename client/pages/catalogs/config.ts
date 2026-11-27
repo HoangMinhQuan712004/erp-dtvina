@@ -363,6 +363,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   },
   paymentTerm: {
     key: 'paymentTerm',
+    noOwner: true,
     icon: CalendarClock,
     columns: [
       { field: 'name' },
@@ -428,6 +429,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   },
   paymentTermsTemplate: {
     key: 'paymentTermsTemplate',
+    noOwner: true,
     icon: ClipboardList,
     columns: [{ field: 'name' }],
     form: [{ rows: [['code', 'name'], 'allocatePaymentBasedOnPaymentTerms'] }],
@@ -550,6 +552,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   },
   fiscalYear: {
     key: 'fiscalYear',
+    noOwner: true,
     icon: CalendarRange,
     columns: [
       { field: 'name' },
@@ -575,6 +578,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     drawer: 'simple',
   },
   bank: simple('bank', University, {
+    noOwner: true,
     columns: [
       { field: 'name' },
       { field: 'swiftNumber' },
@@ -591,6 +595,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     ],
   }),
   modeOfPayment: simple('modeOfPayment', Wallet, {
+    noOwner: true,
     columns: [{ field: 'name' }, { field: 'modeType' }],
     filters: ['modeType'],
     card: ['modeType'],
@@ -598,6 +603,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   }),
   bankAccount: {
     key: 'bankAccount',
+    noOwner: true,
     icon: CreditCard,
     columns: [
       { field: 'name', sub: 'bankAccountNo' },
@@ -636,6 +642,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   },
   salesTaxesAndChargesTemplate: {
     key: 'salesTaxesAndChargesTemplate',
+    noOwner: true,
     icon: Receipt,
     columns: [{ field: 'name' }],
     filters: ['isDefault'],
@@ -669,6 +676,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   },
   purchaseTaxesAndChargesTemplate: {
     key: 'purchaseTaxesAndChargesTemplate',
+    noOwner: true,
     icon: ReceiptText,
     columns: [{ field: 'name' }],
     filters: ['isDefault'],
@@ -705,6 +713,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   },
   itemTaxTemplate: {
     key: 'itemTaxTemplate',
+    noOwner: true,
     icon: Percent,
     columns: [{ field: 'name' }, { field: 'vatKind' }],
     filters: ['vatKind'],

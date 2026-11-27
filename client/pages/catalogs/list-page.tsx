@@ -816,7 +816,7 @@ function CatalogList({
       ...config.columns.map((column) => column.field),
       ...(config.hidden ?? []),
       'active',
-      'ownerId',
+      ...(config.noOwner ? [] : ['ownerId']),
       'createdAt',
       'createdById',
       'updatedAt',

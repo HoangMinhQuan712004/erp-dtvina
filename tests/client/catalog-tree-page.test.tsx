@@ -274,11 +274,19 @@ describe('the tree view of the chart of accounts', () => {
     await renderAccounts();
     const grid = await screen.findByRole('treegrid', {}, LOAD);
     await waitFor(() => expect(treeRow('a')).not.toBeNull(), LOAD);
-    expect(within(grid).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(
-      expect.arrayContaining(['Account number', 'Name', 'Status']),
-    );
+    expect(
+      within(grid)
+        .getAllByRole('columnheader')
+        .map((th) => th.textContent),
+    ).toEqual(expect.arrayContaining(['Name', 'Status']));
+    // The number stands in the tree column ("1121 Bank deposit"), never in a column of its own (owner, 2026-11-28).
+    expect(
+      within(grid).queryByRole('columnheader', { name: /Account number/u }),
+    ).toBeNull();
     // The account is told apart by its number: neither a "Code" column nor an auto code is drawn.
-    expect(within(grid).queryByRole('columnheader', { name: /^Code$/u })).toBeNull();
+    expect(
+      within(grid).queryByRole('columnheader', { name: /^Code$/u }),
+    ).toBeNull();
     expect(screen.queryByText('TK-a')).toBeNull();
     expect(treeRow('a')).toHaveAttribute('aria-level', '1');
     expect(treeRow('a')).toHaveAttribute('aria-expanded', 'false');
@@ -337,16 +345,28 @@ describe('the tree view of the chart of accounts', () => {
     expect(within(treeRow('a1121')!).getByText('Bank')).toBeVisible();
   });
 
-  it('filters through the table\'s own Filter button and keeps expand all and collapse all beside the name heading', async () => {
+  it("filters through the table's own Filter button and puts expand all and collapse all on the toolbar, not in a heading", async () => {
     await renderAccounts();
     await screen.findByRole('treegrid', {}, LOAD);
     await waitFor(() => expect(treeRow('a')).not.toBeNull(), LOAD);
     // No filter control of its own on the toolbar: the one "Filter" button, as on the flat table.
-    expect(screen.queryByRole('combobox', { name: 'Filter by root type' })).toBeNull();
+    expect(
+      screen.queryByRole('combobox', { name: 'Filter by root type' }),
+    ).toBeNull();
     expect(screen.queryByRole('checkbox', { name: /out of use/u })).toBeNull();
     const heading = screen.getByRole('columnheader', { name: /Name/u });
-    expect(within(heading).getByRole('button', { name: 'Expand all' })).toBeEnabled();
-    expect(within(heading).getByRole('button', { name: 'Collapse all' })).toBeEnabled();
+    expect(
+      within(heading).queryByRole('button', { name: 'Expand all' }),
+    ).toBeNull();
+    const toolbar = document.querySelector<HTMLElement>(
+      '[data-slot="data-table-toolbar"]',
+    )!;
+    expect(
+      within(toolbar).getByRole('button', { name: 'Expand all' }),
+    ).toBeEnabled();
+    expect(
+      within(toolbar).getByRole('button', { name: 'Collapse all' }),
+    ).toBeEnabled();
     expect(screen.getByRole('button', { name: /^Filter/u })).toBeVisible();
   });
 });

@@ -90,7 +90,7 @@ import { moveFocus } from './tree-focus.js';
 import {
   TreeCell,
   TreeSkeleton,
-  TreeHeaderButtons,
+  TreeToolbarButtons,
   type DataTableTree,
   type TreeBridge,
 } from './tree-mode.js';
@@ -1403,6 +1403,8 @@ export function DataTable<TData, TValue = unknown>({
               />
             ) : null}
             {toolbar?.(table)}
+            {/* A tree's "Open all" and "Close all" stand right after the host's own controls (its view switch). */}
+            {tree ? <TreeToolbarButtons tree={tree} /> : null}
             {conditions === undefined ? null : (
               <DataTableFilterChips
                 controller={conditionController}
@@ -1662,11 +1664,6 @@ export function DataTable<TData, TValue = unknown>({
                                       ? settingsButton
                                       : undefined
                                   }
-                                  adornment={
-                                    tree && leaf && id === tree.column ? (
-                                      <TreeHeaderButtons tree={tree} />
-                                    ) : undefined
-                                  }
                                 />
                               </Fragment>
                             );
@@ -1898,6 +1895,13 @@ function DataTableRowImpl<TData>({
                   } else if (event.key === 'ArrowUp') {
                     event.preventDefault();
                     moveFocus(event.currentTarget, -1);
+                  } else if (event.key === 'Home' || event.key === 'End') {
+                    // Back to the top (or down to the end) of a long, fully opened tree without the pointer.
+                    event.preventDefault();
+                    moveFocus(
+                      event.currentTarget,
+                      event.key === 'Home' ? 'first' : 'last',
+                    );
                   }
                 },
           }
@@ -2092,7 +2096,6 @@ function HeaderCell<TData>({
   onResize,
   onResizeEnd,
   settings,
-  adornment,
 }: {
   readonly header: Header<TData, unknown>;
   readonly configurable: boolean;
@@ -2107,8 +2110,6 @@ function HeaderCell<TData>({
   readonly onResize: (width: number) => void;
   readonly onResizeEnd: (width: number | undefined) => void;
   readonly settings: ReactNode;
-  /** Something after the heading's text, such as a tree's "Open all" and "Close all". */
-  readonly adornment?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const column = header.column;
@@ -2217,14 +2218,6 @@ function HeaderCell<TData>({
         <span className='flex items-center justify-end'>
           <span className='sr-only'>{content}</span>
           {settings}
-        </span>
-      ) : adornment ? (
-        <span
-          data-slot='data-table-heading'
-          className='inline-flex max-w-full items-center'
-        >
-          <span className='truncate'>{content}</span>
-          {adornment}
         </span>
       ) : configurable ? (
         <span data-slot='data-table-heading' title={t('dataTable.notSortable')}>

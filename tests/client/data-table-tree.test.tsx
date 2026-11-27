@@ -109,7 +109,8 @@ function Harness({
   );
 }
 
-const render = (ui: ReactElement) => renderWithApp(ui, { namespace, namespaces });
+const render = (ui: ReactElement) =>
+  renderWithApp(ui, { namespace, namespaces });
 
 describe('DataTable tree rows', () => {
   it('indents the name column by depth and puts the arrow on rows with children', async () => {
@@ -126,8 +127,11 @@ describe('DataTable tree rows', () => {
     ]);
     // The indent is a spacer as wide as the depth: nothing indents a root, two levels the grandchild.
     const indent = (row: HTMLElement): string =>
-      (row.querySelector('[data-slot="data-table-tree-cell"] > span') as HTMLElement)
-        .style.width;
+      (
+        row.querySelector(
+          '[data-slot="data-table-tree-cell"] > span',
+        ) as HTMLElement
+      ).style.width;
     expect(indent(rows[0]!)).toBe('0rem');
     expect(indent(rows[2]!)).toBe('2.5rem');
     // The arrow is only on rows that have children; the row itself says whether it is open.
@@ -141,7 +145,9 @@ describe('DataTable tree rows', () => {
     expect(
       within(rows[1]!).getByRole('button', { name: 'Expand Cash' }),
     ).toBeVisible();
-    expect(within(rows[2]!).queryByRole('button', { name: /Expand|Collapse/u })).toBeNull();
+    expect(
+      within(rows[2]!).queryByRole('button', { name: /Expand|Collapse/u }),
+    ).toBeNull();
   });
 
   it('opens and closes a row from its arrow and from the keyboard, and a click on the arrow is not a row click', async () => {
@@ -186,7 +192,13 @@ describe('DataTable tree rows', () => {
     const data: Node[] = [
       { id: 'a', name: 'Assets', depth: 0, parent: true },
       { id: 'a:s0', name: '', depth: 1, parent: false, kind: 'skeleton' },
-      { id: 'a:err', name: 'Failed branch', depth: 1, parent: false, kind: 'status' },
+      {
+        id: 'a:err',
+        name: 'Failed branch',
+        depth: 1,
+        parent: false,
+        kind: 'status',
+      },
     ];
     const clicked = vi.fn();
     await renderWithApp(
@@ -236,6 +248,16 @@ describe('DataTable tree rows', () => {
         })}
       />,
     );
+    // On the toolbar, not in a heading where it would read as a sort arrow.
+    const toolbar = document.querySelector<HTMLElement>(
+      '[data-slot="data-table-toolbar"]',
+    )!;
+    expect(
+      within(toolbar).getByRole('button', { name: 'Expand all' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('columnheader', { name: /Expand all/u }),
+    ).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Expand all' }));
     await user.click(screen.getByRole('button', { name: 'Collapse all' }));
     expect(openAll).toHaveBeenCalledTimes(1);
@@ -299,7 +321,9 @@ describe('DataTable tree rows', () => {
       expect(row).not.toHaveAttribute('aria-level');
       expect(row).not.toHaveAttribute('tabindex');
     }
-    expect(screen.queryByRole('button', { name: /Expand|Collapse/u })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Expand|Collapse/u }),
+    ).toBeNull();
     expect(
       document.querySelector('[data-slot="data-table-tree-cell"]'),
     ).toBeNull();

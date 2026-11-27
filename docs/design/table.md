@@ -157,6 +157,11 @@ chạy… khi các trang đó được bật) và mọi bảng sau này tự có
    Mọi cột chưa chạm trần thì không có filler. Tiêu đề cột không bao giờ bị cắt khi bảng còn chỗ (cả cột không sắp xếp được:
    chúng cũng được đo). Kéo cả ô tiêu đề sang trái hoặc phải
    để đổi thứ tự. Bàn phím đổi thứ tự trong hộp cấu hình.
+   **Dạng Cây (chủ dự án chê, 2026-11-28):** cột đầu là cột cây (mũi tên, thụt lề, rồi số hiệu chữ phụ và tên); không có cột
+   Số hiệu riêng, vì cột đó trống và rộng trong khi thụt lề nằm ở cột sau. "Mở hết" và "Gập hết" là hai nút biểu tượng
+   (viền, cao bằng nút bên cạnh) trên thanh công cụ ngay sau công tắc Cây|Bảng, không đặt trong tiêu đề cột vì ở đó chúng bị
+   đọc thành nút sắp xếp và dấu ✕. Ô đệm (filler) của hàng tiêu đề cũng nền `--muted`, nếu không thanh tiêu đề đứt
+   đoạn cạnh bánh răng, rõ nhất ở nền tối. Ô dính bên phải theo mọi màu nền của dòng (hover, chọn, tô nổi, con trỏ bàn phím).
 3. **Dính cột chỉ bật trong hộp "Cấu hình cột"** (bánh răng, mục 4). Mặc định không cột dữ liệu nào dính. Cách dính
    theo đúng ERPNext (đã thao tác thử, xem bên dưới): cột được đánh dấu **giữ nguyên vị trí** trong bảng; khi cuộn
    ngang tới, nó dừng lại ở mép trái, ngay sau các cột đã dính, còn các cột đứng trước nó trôi đi. Cột đang dính có nền
