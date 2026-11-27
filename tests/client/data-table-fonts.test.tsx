@@ -1,0 +1,43 @@
+// Owner's review of 2026-11-27: a list drew "Trạng t…" and "Cập n…" with a wide empty strip at its right. The columns had
+// been measured while the page still drew in the fallback font; the table now measures again when a web font finishes
+// loading (`useFontEpoch`).
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { useFontEpoch } from '../../client/components/data-table/viewport.js';
+
+describe('useFontEpoch', () => {
+  const original = Object.getOwnPropertyDescriptor(document, 'fonts');
+  afterEach(() => {
+    if (original) Object.defineProperty(document, 'fonts', original);
+    else delete (document as { fonts?: unknown }).fonts;
+  });
+
+  it('goes up each time a web font finishes loading', () => {
+    const fonts = new EventTarget();
+    Object.defineProperty(document, 'fonts', {
+      value: fonts,
+      configurable: true,
+    });
+    const { result } = renderHook(() => useFontEpoch());
+    const first = result.current;
+    act(() => {
+      fonts.dispatchEvent(new Event('loadingdone'));
+    });
+    expect(result.current).toBe(first + 1);
+    act(() => {
+      fonts.dispatchEvent(new Event('loadingdone'));
+    });
+    expect(result.current).toBe(first + 2);
+  });
+
+  it('stays still where the document has no font set', () => {
+    Object.defineProperty(document, 'fonts', {
+      value: undefined,
+      configurable: true,
+    });
+    const { result } = renderHook(() => useFontEpoch());
+    const before = result.current;
+    expect(result.current).toBe(before);
+  });
+});

@@ -168,7 +168,15 @@ export class AccountingService {
   async options(
     kind: 'account' | 'costCenter' | 'paymentTermsTemplate',
     input: { readonly search?: string; readonly ids?: readonly string[] },
-  ): Promise<{ id: string; code: string; name: string; active: boolean }[]> {
+  ): Promise<
+    {
+      id: string;
+      code: string;
+      name: string;
+      active: boolean;
+      number?: string | null;
+    }[]
+  > {
     const connection = this.connection;
     const table =
       kind === 'account'
@@ -181,7 +189,9 @@ export class AccountingService {
       .select(
         kind === 'account'
           ? ['id', 'code', 'name', 'active', 'accountNumber']
-          : ['id', 'code', 'name', 'active'],
+          : kind === 'costCenter'
+            ? ['id', 'code', 'name', 'active', 'costCenterNumber']
+            : ['id', 'code', 'name', 'active'],
       );
     if (input.ids?.length) query = query.where('id', 'in', [...input.ids]);
     else {
@@ -208,11 +218,17 @@ export class AccountingService {
     return rows.map((row) => ({
       id: String(row.id),
       code: asString(row.code),
-      name:
-        typeof row.accountNumber === 'string' && row.accountNumber
-          ? `${row.accountNumber} - ${String(row.name)}`
-          : String(row.name),
+      name: String(row.name),
       active: row.active === true || row.active === 1 || row.active === '1',
+      // The picker draws the number in a column of its own, left of the name.
+      ...(kind !== 'paymentTermsTemplate'
+        ? {
+            number:
+              ((kind === 'account'
+                ? row.accountNumber
+                : row.costCenterNumber) as string | null) || null,
+          }
+        : {}),
     }));
   }
 

@@ -93,3 +93,10 @@ Trạng thái: **đang làm** (chủ dự án nói "lên kế hoạch kĩ rồi 
   Trung tâm chi phí, Năm tài chính, trang mẫu thuế không nhập được dòng, tiêu đề cột bị cắt) và đồng ý đổi thứ tự: F1 sửa
   các lỗi đó và ẩn danh mục chưa nhập được dòng, rồi U2 (trình sửa dòng) trước B4; U1, U3, U4 song song với B4; mọi bước
   có giao diện kiểm trên trình duyệt ở 1440, 1024, 768, 390 trước khi báo xong.
+- 2026-11-27: F1 xong (sửa giao diện phân hệ Kế toán, Mua hàng). `BUSINESS_MODULES` đọc từ `CATALOG_MODULES` nên menu Kế toán và
+  Mua hàng vẽ nhóm thành tiêu đề như Kho; Tài khoản, Trung tâm chi phí, Năm tài chính có mục khai ở `CATALOG_CONFIGS`
+  (danh sách, cây làm ở U1) và ô chọn hiện số hiệu ở cột riêng bên trái tên (`number` tách khỏi `name` ở hai API options);
+  năm danh mục có dòng con chưa nhập được (mẫu thuế bán, mua, theo mặt hàng, mẫu điều khoản, hình thức thanh toán) mang cờ
+  `pending: 'U2'`, không có route, menu, thẻ ở trang chủ; U2 gỡ cờ khi có trình sửa dòng. Bảng bị cắt chữ tiêu đề vì đo cột
+  lúc trình duyệt còn vẽ bằng font dự phòng (Trạng thái đo 98 px, cần 101 px) rồi giữ nguyên khi font Inter về: bảng nay đo lại
+  khi font tải xong (`useFontEpoch`). Luật mới ở `.agents/rules/components.md` mục "Owner's review of 2026-11-27".

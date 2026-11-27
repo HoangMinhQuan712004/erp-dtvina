@@ -27,3 +27,36 @@ export function useIsPhone(enabled: boolean, query = phoneMedia): boolean {
     () => false,
   );
 }
+
+let fontEpoch = 0;
+const fontListeners = new Set<() => void>();
+let fontWatching = false;
+
+/**
+ * A number that goes up each time a web font finishes loading. A column measured while the page still draws in the
+ * fallback font is narrower than its heading once the real font arrives (a "Trạng t…" cut with room to spare on the
+ * right), so the table measures again when it changes (docs: `.agents/rules/components.md`, "Tiêu đề cột không bị cắt").
+ */
+export function useFontEpoch(): number {
+  return useSyncExternalStore(
+    (onChange) => {
+      fontListeners.add(onChange);
+      const fonts =
+        typeof document === 'undefined' ? undefined : document.fonts;
+      if (
+        fonts &&
+        !fontWatching &&
+        typeof fonts.addEventListener === 'function'
+      ) {
+        fontWatching = true;
+        fonts.addEventListener('loadingdone', () => {
+          fontEpoch += 1;
+          for (const listener of fontListeners) listener();
+        });
+      }
+      return () => fontListeners.delete(onChange);
+    },
+    () => fontEpoch,
+    () => 0,
+  );
+}

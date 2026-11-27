@@ -237,10 +237,14 @@ export function catalogModule(key: CatalogModuleKey): CatalogModule {
   return CATALOG_MODULES.find((module) => module.key === key)!;
 }
 
-/** The places of the catalogs switched on, in menu order. */
+/** The places of the catalogs switched on and usable, in menu order. */
 export const CATALOG_PLACES: readonly CatalogPlace[] = CATALOG_MODULES.flatMap(
   (module) => module.groups.flatMap((group) => group.places),
-).filter((item) => CATALOG_CONFIGS[item.key] !== undefined);
+).filter((item) => {
+  const config = CATALOG_CONFIGS[item.key];
+  // A catalog still `pending` has no route, so no menu entry, home card or link.
+  return config !== undefined && !config.pending;
+});
 
 /** A type's places, its own subsystem's first: the order a link tries them in. */
 export function placesOf(key: CatalogKey): readonly CatalogPlace[] {

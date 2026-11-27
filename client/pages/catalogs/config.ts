@@ -82,6 +82,12 @@ export interface CatalogConfig {
   readonly hidden?: readonly string[];
   /** The filter fields beside "Trạng thái" and "Ngày tạo"; a line field is `<line>.<field>`. */
   readonly filters?: readonly string[];
+  /**
+   * The catalog's main part is a child table its form cannot enter yet, so its page cannot be used: it stays out of the
+   * menu and the module's home until the build group named here (docs/design/accounting-ui.md, "Chia việc build") lays
+   * the line editor. The API and the data are untouched. Remove the flag when that group ships.
+   */
+  readonly pending?: 'U2';
   /** A translation key for the search box's placeholder where it names more than code and name. */
   readonly searchHint?: string;
   /** Catalog-link fields with their own box on the toolbar, beside the Filter button; the box and its chip agree. */
@@ -310,7 +316,12 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     filters: ['dueDateBasedOn', 'modeOfPayment'],
     card: ['dueDateBasedOn', 'modeOfPayment'],
     form: [
-      { rows: [['code', 'name'], ['invoicePortion', 'modeOfPayment']] },
+      {
+        rows: [
+          ['code', 'name'],
+          ['invoicePortion', 'modeOfPayment'],
+        ],
+      },
       {
         title: 'catalogs.formGroups.dueDate',
         rows: ['dueDateBasedOn', ['creditDays', 'creditMonths'], 'description'],
@@ -330,18 +341,113 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   },
   paymentTermsTemplate: {
     key: 'paymentTermsTemplate',
+    // The `terms` rows come with U2's line editor; until then the page cannot enter the catalog's main part.
+    pending: 'U2',
     icon: ClipboardList,
     columns: [{ field: 'name' }],
     form: [{ rows: [['code', 'name'], 'allocatePaymentBasedOnPaymentTerms'] }],
     createAs: 'drawer',
     drawer: 'record',
   },
+  account: {
+    key: 'account',
+    icon: BookOpenText,
+    columns: [
+      { field: 'accountNumber', keep: true },
+      { field: 'name' },
+      { field: 'accountType' },
+      { field: 'parentAccount', chip: true },
+    ],
+    hidden: ['rootType', 'reportType', 'accountCurrency', 'balanceMustBe'],
+    filters: ['rootType', 'accountType', 'isGroup'],
+    searchHint: 'catalogs.account.searchPlaceholder',
+    card: ['accountNumber', 'accountType', 'parentAccount'],
+    // `rootType` and `reportType` follow the parent (account.py); only the chart loader sets a root's, so no form field.
+    form: [
+      {
+        rows: [['code', 'name'], ['accountNumber', 'parentAccount'], 'isGroup'],
+      },
+      {
+        title: 'catalogs.formGroups.accountClass',
+        rows: [['accountType', 'taxRate']],
+      },
+      {
+        title: 'catalogs.formGroups.accountControl',
+        rows: [['balanceMustBe', 'freezeAccount']],
+      },
+    ],
+    percent: ['taxRate'],
+    createAs: 'drawer',
+    keepOnCreateMore: ['parentAccount'],
+    drawer: 'record',
+  },
+  costCenter: {
+    key: 'costCenter',
+    icon: Landmark,
+    columns: [
+      { field: 'costCenterNumber', keep: true },
+      { field: 'name' },
+      { field: 'parentCostCenter', chip: true },
+    ],
+    filters: ['isGroup'],
+    card: ['costCenterNumber', 'parentCostCenter'],
+    form: [
+      {
+        rows: [
+          ['code', 'name'],
+          ['costCenterNumber', 'parentCostCenter'],
+          'isGroup',
+        ],
+      },
+    ],
+    createAs: 'dialog',
+    keepOnCreateMore: ['parentCostCenter'],
+    drawer: 'simple',
+  },
+  fiscalYear: {
+    key: 'fiscalYear',
+    icon: CalendarRange,
+    columns: [
+      { field: 'name' },
+      { field: 'yearStartDate', keep: true },
+      { field: 'yearEndDate' },
+      { field: 'isShortYear' },
+    ],
+    hidden: ['autoCreated'],
+    filters: ['yearStartDate', 'yearEndDate', 'isShortYear'],
+    card: ['yearStartDate', 'yearEndDate'],
+    // The dates and the short-year flag are set once (the rules); the schedule makes the next year by itself.
+    form: [
+      {
+        rows: [
+          ['code', 'name'],
+          ['yearStartDate', 'yearEndDate'],
+          'isShortYear',
+        ],
+      },
+    ],
+    createAs: 'dialog',
+    drawer: 'simple',
+  },
   bank: simple('bank', University, {
-    columns: [{ field: 'name' }, { field: 'swiftNumber' }, { field: 'website' }],
+    columns: [
+      { field: 'name' },
+      { field: 'swiftNumber' },
+      { field: 'website' },
+    ],
     card: ['swiftNumber', 'website'],
-    form: [{ rows: [['code', 'name'], ['swiftNumber', 'website']] }],
+    form: [
+      {
+        rows: [
+          ['code', 'name'],
+          ['swiftNumber', 'website'],
+        ],
+      },
+    ],
   }),
   modeOfPayment: simple('modeOfPayment', Wallet, {
+    // The default account row (`accounts`) comes with U2's line editor; until then the page cannot enter it.
+    pending: 'U2',
     columns: [{ field: 'name' }, { field: 'modeType' }],
     filters: ['modeType'],
     card: ['modeType'],
@@ -381,6 +487,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   },
   salesTaxesAndChargesTemplate: {
     key: 'salesTaxesAndChargesTemplate',
+    // The `taxes` rows come with U2's line editor; until then the page cannot enter the catalog's main part.
+    pending: 'U2',
     icon: Receipt,
     columns: [{ field: 'name' }],
     filters: ['isDefault'],
@@ -390,6 +498,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   },
   purchaseTaxesAndChargesTemplate: {
     key: 'purchaseTaxesAndChargesTemplate',
+    // The `taxes` rows come with U2's line editor; until then the page cannot enter the catalog's main part.
+    pending: 'U2',
     icon: ReceiptText,
     columns: [{ field: 'name' }],
     filters: ['isDefault'],
@@ -399,6 +509,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   },
   itemTaxTemplate: {
     key: 'itemTaxTemplate',
+    // The `taxes` rows come with U2's line editor; until then the page cannot enter the catalog's main part.
+    pending: 'U2',
     icon: Percent,
     columns: [{ field: 'name' }, { field: 'vatKind' }],
     filters: ['vatKind'],

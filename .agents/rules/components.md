@@ -576,7 +576,11 @@ record from then on (approval.md, assignment.md). A new picker for one record st
   vào mã như thế, khó chịu lắm"). This holds for the picker's value and its options, a field in the drawer, a list
   cell, a filter chip, a price line, the "add several" list, a dialog title, a record drawer's title, the module
   home's recent list and the Ctrl+K palette rows (a number shows only for a record with no name). The code stays searchable and has its
-  own column on the record's own list; it is not repeated beside a name anywhere else.
+  own column on the record's own list; it is not repeated beside a name anywhere else. One exception, decided
+  2026-11-27 (docs/design/accounting-ui.md, "Tài khoản trong ô chọn"): the picker of an account or cost center draws
+  its number (131, 3331) in a narrow tabular column left of the name, because accountants call these by number. The
+  option's `number` comes apart from `name` (`documents/<type>/options/<field>` and `accounting/options/:kind`); it is
+  not glued into `name`. Other catalogs keep the name-only rule.
 - **A record page has no "Người tạo, người sửa cuối" block**: who made and changed a record is the Nhật ký tab's
   job (owner, 2026-11-25). **A text box never shows the corner resize grip** and grows with its text (`styles.css`
   base layer); a comment composer is one framed `InputGroup` with the hint and Gửi inside its bottom edge, and a
@@ -852,3 +856,45 @@ before a change to it is called done.
    States to open (measured by script, not by eye): Mặt hàng and Khách hàng at 1440 with the sidebar open and
    collapsed, 1024 and 768: scrollWidth equals clientWidth, no heading and no cell cut (`scrollWidth >
 clientWidth`), no cell overlapping the next, the name wraps to two lines when it is long.
+
+## Owner's review of 2026-11-27: the accounting and purchasing menus, pages that cannot be used, cut headings
+
+Four defects the owner rejected in Kế toán and Mua hàng. Each is a rule for every module, present and future.
+
+1. **A business module's menu draws its groups as headed sections, like Kho and Bán hàng.** Kế toán and Mua hàng drew
+   them as collapsible sub-menus with arrows, indented items and wrapped names, because `BUSINESS_MODULES`
+   (`client/lib/navigation-transform.ts`) was a hand-written list of two. It is now read from `CATALOG_MODULES`, so a
+   module added in `client/pages/catalogs/modules.ts` is drawn the same way with nothing to remember. A module that is
+   not a catalog module (it has its own pages) must be added to the same list on purpose. Test:
+   `tests/client/business-module-menu.test.ts`.
+2. **A page that cannot enter its main part stays off the menu.** A catalog whose substance is a child table (the lines
+   of a tax template, the terms of a payment terms template, the account row of a mode of payment) is useless until the
+   form has the line editor: the owner opened them and found nothing to fill. Such a config carries `pending: 'U2'` in
+   `CATALOG_CONFIGS` with a comment naming what it waits for. A pending catalog has no route, no menu entry, no home
+   card and no document link (`CATALOG_PLACES` and `routes.ts` skip it); the API and the data stay. A group left with
+   no entry is not drawn. Remove the flag in the build group that ships the editor (U2 for these five). Before
+   switching any catalog on, open its Add form and check the record's main part can be filled.
+3. **Every catalog of a module that exists in the server has a config.** The three accounting catalogs of B2 (Tài
+   khoản, Trung tâm chi phí, Năm tài chính) were built on the server and had no `CATALOG_CONFIGS` entry, so no route
+   and no menu entry: a catalog with a server type and no config is invisible. Done as lists first; the tree form is
+   U1.
+4. **A column heading is never cut while the table has room.** Rejected: "Trạng t…" and "Cập n…" with a wide empty
+   strip at the right (Mẫu thuế bán hàng at 1440). Cause, found in the browser with the web font held back for three
+   seconds: the table measures its columns once the rows show, and that can happen while the page still draws in the
+   fallback font; the columns are then measured too narrow (Trạng thái 98px, needed 101px) and kept after the Inter
+   web font arrives. `DataTable` now includes a font epoch (`useFontEpoch`, `viewport.ts`, bumped by the document's
+   `loadingdone`) in its measurement key, so it measures again when a font finishes loading. Anything else that
+   measures text in the browser (a column, a chip row, a clamp) must also re-measure after fonts load. Test:
+   `tests/playwright/table-heading-font.test.ts` (holds the font back, then checks no heading is cut) and
+   `tests/client/data-table-fonts.test.tsx`.
+
+**States to open before reporting UI as done, added 2026-11-27:**
+
+- Every menu of every module (Kế toán, Mua hàng, Kho, Bán hàng): groups are headed sections, no arrows, nothing
+  collapses, no name wraps at 1440, 1024, 768 and, in the sheet, 390 with touch.
+- Every item a menu offers is opened, and its Add form is opened: if the record's main part cannot be entered, the item
+  is not on the menu.
+- A list with the web font slowed (hold `*.woff2` for three seconds in Playwright) and with it cached: no heading cut,
+  and a table with few columns does not stop short of its place without a reason.
+- Every UI task is opened in a real browser at 1440, 1024, 768 and 390 (touch) before it is reported done; passing
+  vitest is not the check.

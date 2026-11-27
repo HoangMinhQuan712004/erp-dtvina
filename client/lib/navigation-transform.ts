@@ -1,5 +1,6 @@
 import { groupFoundationNavigation } from '@nocobase/app-plugin-foundation/client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
+import { CATALOG_MODULES } from '../pages/catalogs/modules.js';
 import type { RouteNavigationItem } from '../routing/route-navigation.js';
 
 /**
@@ -29,9 +30,13 @@ export function organizeNavigation(
 /**
  * The business modules with a home page of their own (docs/design/catalogs.md, "Menu phân hệ"). Their home asks for no
  * grant, so permission filtering keeps it with nothing below; drop it then, or the rail would show a lone page. Their
- * groups are headed sections of the module's menu, always open, rather than collapsible sub-menus.
+ * groups are headed sections of the module's menu, always open, rather than collapsible sub-menus. The list is read from
+ * `CATALOG_MODULES`, so a module added there joins it with nothing else to remember (it was a hand-written list that left
+ * Kế toán and Mua hàng with collapsible groups).
  */
-export const BUSINESS_MODULES: readonly string[] = ['sales', 'stock'];
+export const BUSINESS_MODULES: readonly string[] = CATALOG_MODULES.map(
+  (module) => module.key,
+);
 
 function withCatalogModules(
   items: RouteNavigationItem[],

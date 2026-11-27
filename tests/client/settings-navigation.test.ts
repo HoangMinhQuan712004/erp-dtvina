@@ -210,6 +210,10 @@ describe('System settings navigation', () => {
         ],
       ],
       [
+        'settingsBusiness',
+        [['accountingSettings', '/settings/accounting/company']],
+      ],
+      [
         'settingsSystem',
         [
           ['auditManagement', '/settings/audit/events'],
@@ -229,7 +233,14 @@ describe('System settings navigation', () => {
       buildRouteNavigation(routes, new Set()).map(({ route }) => route.name),
       // With nothing denied the business modules stand between them; the shell drops a module with no catalog the
       // viewer may open (`organizeNavigation`).
-    ).toEqual(['home', 'sales', 'stock', 'settingsHome']);
+    ).toEqual([
+      'home',
+      'sales',
+      'stock',
+      'accounting',
+      'purchasing',
+      'settingsHome',
+    ]);
   });
 });
 
@@ -271,8 +282,13 @@ it('places database browsing in System and hides its card when access is denied'
   ];
   const excel = ['excelAdmin', '/settings/excel'];
   const backgroundJobs = ['backgroundJobs', '/settings/background-jobs'];
+  const accounting = [
+    'settingsBusiness',
+    [['accountingSettings', '/settings/accounting/company']],
+  ];
   expect(catalog(routes)).toEqual([
     account,
+    accounting,
     [
       'settingsSystem',
       [
@@ -288,6 +304,7 @@ it('places database browsing in System and hides its card when access is denied'
   ]);
   expect(catalog(routes, new Set([routeKey(page)]))).toEqual([
     account,
+    accounting,
     [
       'settingsSystem',
       [audit, numbering, processModule, notifications, excel, backgroundJobs],

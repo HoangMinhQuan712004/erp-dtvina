@@ -276,7 +276,15 @@ export interface DocumentRefOption {
   /** Catalog records: their code, and whether they are in use. */
   readonly code?: string | null;
   readonly active?: boolean;
+  /** An account or cost centre's own number (131, 3331): the picker draws it in a column left of the name. */
+  readonly number?: string | null;
 }
+
+/** The field that holds the number a ledger catalog is called by (docs/design/accounting-ui.md, "Tài khoản trong ô chọn"). */
+const NUMBER_FIELD: Readonly<Record<string, string>> = {
+  account: 'accountNumber',
+  costCenter: 'costCenterNumber',
+};
 
 const textOrNull = (value: unknown) =>
   typeof value === 'string' ? value : null;
@@ -1462,6 +1470,7 @@ export class DocumentService {
           'name',
           'active',
           'searchText',
+          ...(NUMBER_FIELD[target.key] ? [NUMBER_FIELD[target.key]] : []),
           ...(pick?.fields ?? []),
         ]),
       );
@@ -1497,11 +1506,13 @@ export class DocumentService {
         ...rows.filter((row) => !exact.some((match) => match.id === row.id)),
       ].slice(0, OPTIONS_PAGE);
     }
+    const numberField = NUMBER_FIELD[target.key];
     return rows.map((row) => ({
       id: String(row.id),
       name: textOrNull(row.name) ?? textOrNull(row.code) ?? String(row.id),
       code: textOrNull(row.code),
       active: isOn(row.active),
+      ...(numberField ? { number: textOrNull(row[numberField]) || null } : {}),
     }));
   }
 

@@ -20,10 +20,30 @@ const box = { id: 'u1', code: 'DVT-001', name: 'Box', active: true };
 
 let failing = false;
 let empty = false;
+let numbered = false;
 const api = vi.fn((call: ApiCall) => {
   if (call.path !== 'documents/item/options/uom')
     return new Response(null, { status: 404 });
   if (failing) return new Response(null, { status: 500 });
+  if (numbered)
+    return {
+      data: [
+        {
+          id: 'a1',
+          code: 'TK1',
+          name: 'Phải thu',
+          active: true,
+          number: '131',
+        },
+        {
+          id: 'a2',
+          code: 'TK2',
+          name: 'Tiền mặt',
+          active: true,
+          number: '111',
+        },
+      ],
+    };
   return { data: empty ? [] : [box] };
 });
 
@@ -67,10 +87,23 @@ const field = () => screen.getByRole('combobox', { name: 'Unit' });
 beforeEach(() => {
   failing = false;
   empty = false;
+  numbered = false;
   api.mockClear();
 });
 
 describe('CatalogPicker', () => {
+  it('draws an account number in a column of its own, left of the name', async () => {
+    numbered = true;
+    const user = await renderPicker();
+    await user.click(field());
+    const numbers = await screen.findAllByText(/^(131|111)$/);
+    expect(numbers.map((item) => item.textContent)).toEqual(['131', '111']);
+    for (const item of numbers)
+      expect(item.getAttribute('data-slot')).toBe('picker-number');
+    // The name is a separate element, after the number.
+    expect(await screen.findByText('Phải thu')).toBeTruthy();
+  });
+
   it('asks the server as the person types, takes a record and clears it', async () => {
     const user = await renderPicker();
     await user.click(field());

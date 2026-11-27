@@ -459,6 +459,22 @@ test('account rules: parent, root and report type, numbers, default accounts, le
     currency: 'VND',
     parent: fixed.id,
   });
+  // A picker draws the number in a column of its own: both option endpoints send it apart from the name.
+  const numbered = await call(admin, '/accounting/options/account?search=122');
+  expect(numbered.body.data).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ name: 'Laptops', number: '122' }),
+    ]),
+  );
+  const generic = await call(
+    admin,
+    `/documents/bankAccount/options/companyAccount?ids=${laptops.body.data!.id}`,
+  );
+  expect(generic.body.data).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ name: 'Laptops', number: '122' }),
+    ]),
+  );
   const taken = await create(admin, 'account', {
     name: 'Again',
     accountNumber: '122',

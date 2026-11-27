@@ -83,7 +83,7 @@ import {
 } from './use-condition-controller.js';
 import { DataTablePagination, type DataTablePageBounds } from './pagination.js';
 import { DataTableSortMenu } from './sort-menu.js';
-import { useIsPhone } from './viewport.js';
+import { useFontEpoch, useIsPhone } from './viewport.js';
 import {
   Table,
   TableBody,
@@ -1017,7 +1017,9 @@ export function DataTable<TData, TValue = unknown>({
   // wrap. Only widths a person set by dragging can make it scroll (responsive review 2026-11-21: the Users table
   // measured 1116px in a 1094px place at 1440).
   const visibleIds = table.getVisibleLeafColumns().map((column) => column.id);
-  const measureKey = `${visibleIds.join('\u0000')}\u0001${placeWidth}`;
+  // The font is part of the key: columns measured in the fallback font are too narrow once the real one has loaded.
+  const fontEpoch = useFontEpoch();
+  const measureKey = `${visibleIds.join('\u0000')}\u0001${placeWidth}\u0001${fontEpoch}`;
   const [measured, setMeasured] = useState<{
     key: string;
     widths: Readonly<Record<string, number>>;

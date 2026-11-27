@@ -40,6 +40,11 @@ export interface CatalogOption {
   readonly code: string;
   readonly name: string;
   readonly active: boolean;
+  /**
+   * An account or cost centre's number (131, 3331). The list draws it in a column of its own, left of the name, as
+   * accountants call these by number (docs/design/accounting-ui.md, "Tài khoản trong ô chọn").
+   */
+  readonly number?: string | null;
 }
 
 const SEARCH_DELAY_MS = 200;
@@ -211,6 +216,8 @@ export function CatalogPicker({
   const failed = !loading && !found.items;
   const items = loading || failed ? [] : (found.items ?? []);
   const options = new Map(items.map((item) => [item.id, item]));
+  // One number column for the whole list, so the names line up.
+  const numbered = items.some((item) => item.number);
 
   const typedName = search.trim();
   // A name already in the list is chosen, not created again: same letters without accents or case.
@@ -265,13 +272,20 @@ export function CatalogPicker({
     onChange(next, option);
   };
 
-  const text = current?.name;
+  const text = current?.number
+    ? `${current.number} ${current.name}`
+    : current?.name;
   const placeholder = t('catalogs.picker.placeholder', { noun });
   const shown = current ? (
     <span
       className='flex min-w-0 flex-1 items-center gap-2 text-left'
       title={text}
     >
+      {current.number ? (
+        <span className='shrink-0 text-muted-foreground tabular-nums'>
+          {current.number}
+        </span>
+      ) : null}
       <span className='min-w-0 truncate'>{current.name}</span>
       {!current.active ? (
         <StatusBadge tone='neutral' size='sm' className='shrink-0'>
@@ -400,7 +414,9 @@ export function CatalogPicker({
           if (!option) return null;
           const reason =
             option.id === value ? undefined : unavailable?.(option.id);
-          const line = option.name;
+          const line = option.number
+            ? `${option.number} ${option.name}`
+            : option.name;
           return (
             <ComboboxItem
               key={item}
@@ -411,6 +427,14 @@ export function CatalogPicker({
             >
               <span className='flex w-full min-w-0 flex-col'>
                 <span className='flex min-w-0 items-baseline gap-2'>
+                  {numbered ? (
+                    <span
+                      className='w-14 shrink-0 text-muted-foreground tabular-nums'
+                      data-slot='picker-number'
+                    >
+                      {option.number}
+                    </span>
+                  ) : null}
                   <span className='min-w-0 truncate'>{option.name}</span>
                 </span>
                 {reason ? (
