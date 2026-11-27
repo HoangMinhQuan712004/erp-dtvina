@@ -79,9 +79,6 @@ const migration: MigrationDefinition = defineMigration({
       c.index(['referenceType', 'documentId'], {
         name: `ix_${LINES_TABLE}_reference_type`,
       });
-      c.index(['isAdvance', 'documentId'], {
-        name: `ix_${LINES_TABLE}_is_advance`,
-      });
       // "Which entries name this voucher" (the reference checks, the reversal and the payments that pay an entry).
       c.index(['referenceType', 'referenceName'], {
         name: `ix_${LINES_TABLE}_reference`,
@@ -152,9 +149,6 @@ const migration: MigrationDefinition = defineMigration({
       c.index(['postingDate'], { name: `ix_${HEADER_TABLE}_posting_date` });
       c.index(['dueDate'], { name: `ix_${HEADER_TABLE}_due_date` });
       c.index(['isOpening'], { name: `ix_${HEADER_TABLE}_is_opening` });
-      c.index(['writeOffBasedOn'], {
-        name: `ix_${HEADER_TABLE}_write_off_based_on`,
-      });
       c.index(['modeOfPayment'], {
         name: `ix_${HEADER_TABLE}_mode_of_payment`,
       });
