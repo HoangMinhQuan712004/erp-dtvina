@@ -275,6 +275,7 @@ const enUS = {
       excel: 'Excel import and export',
       jobs: 'Background jobs',
       notifications: 'Notifications',
+      accounting: 'Accounting',
     },
     empty: {
       title: 'Nothing recorded yet',
@@ -397,6 +398,12 @@ const enUS = {
         settingsUpdate: 'Change Excel settings',
       },
       jobs: { retry: 'Retry a failed background job' },
+      accounting: {
+        companyUpdate: 'Change the company',
+        settingsUpdate: 'Change Accounts Settings',
+        chartLoad: 'Load a chart of accounts',
+        accountMerge: 'Merge accounts',
+      },
       notification: {
         scenarioSwitch: 'Switch a notice channel',
         channelSwitch: 'Switch a channel for every notice',
@@ -654,12 +661,18 @@ const enUS = {
         title: 'Stock',
         description: 'Items, warehouses and units of measure.',
       },
+      accounting: {
+        title: 'Accounting',
+        description: 'Chart of accounts, cost centers and fiscal years.',
+      },
     },
     groups: {
       salesGoods: 'Goods and prices',
       salesCustomers: 'Customers',
       stockGoods: 'Goods',
       stockSetup: 'Setup',
+      accountingChart: 'Chart',
+      accountingPeriods: 'Periods',
     },
     uom: {
       title: 'Units of measure',
@@ -732,6 +745,35 @@ const enUS = {
       emptyTitle: 'No customers yet',
       emptyText: 'Add customers to use in quotations and orders later.',
       searchPlaceholder: 'Search code, name, phone, address…',
+    },
+    account: {
+      title: 'Chart of accounts',
+      description:
+        "The company's chart of accounts as a tree of groups and ledger accounts.",
+      new: 'Add account',
+      newTitle: 'New account',
+      emptyTitle: 'No accounts yet',
+      emptyText:
+        'Load a chart in System settings, Accounting, Chart of accounts.',
+      searchPlaceholder: 'Search number, name, code…',
+    },
+    costCenter: {
+      title: 'Cost centers',
+      description:
+        'Where costs and income are booked, to see profit and loss by part of the business.',
+      new: 'Add cost center',
+      newTitle: 'New cost center',
+      emptyTitle: 'No cost centers yet',
+      emptyText: 'Loading a chart makes the root and "Chính" cost centers.',
+    },
+    fiscalYear: {
+      title: 'Fiscal years',
+      description:
+        "The company's accounting years; the next one is made automatically as the current one ends.",
+      new: 'Add fiscal year',
+      newTitle: 'New fiscal year',
+      emptyTitle: 'No fiscal years yet',
+      emptyText: 'Add the first fiscal year to start posting.',
     },
     common: {
       ownerShort: 'Owner',
@@ -908,6 +950,8 @@ const enUS = {
       credit: 'Tax and credit',
       pricing: 'Price and warehouse',
       transactions: 'Transactions',
+      accountClass: 'Classification',
+      accountControl: 'Control',
     },
     summary: {
       lineCount: 'Price lines',
@@ -922,6 +966,9 @@ const enUS = {
       item: 'Item',
       priceList: 'Price list',
       customer: 'Customer',
+      account: 'Account',
+      costCenter: 'Cost center',
+      fiscalYear: 'Fiscal year',
     },
     fields: {
       name: 'Name',
@@ -953,6 +1000,21 @@ const enUS = {
       parentItemGroup: 'Parent item group',
       parentCustomerGroup: 'Parent customer group',
       parentTerritory: 'Parent territory',
+      accountNumber: 'Account number',
+      rootType: 'Root type',
+      reportType: 'Report type',
+      accountCurrency: 'Account currency',
+      accountType: 'Account type',
+      taxRate: 'Tax rate (%)',
+      freezeAccount: 'Freeze account',
+      balanceMustBe: 'Balance must be',
+      parentAccount: 'Parent account',
+      costCenterNumber: 'Cost center number',
+      parentCostCenter: 'Parent cost center',
+      yearStartDate: 'Start date',
+      yearEndDate: 'End date',
+      isShortYear: 'Short year (not 12 months)',
+      autoCreated: 'Created automatically',
     },
     lines: {
       items: 'Item prices',
@@ -965,6 +1027,60 @@ const enUS = {
       customerType: {
         company: 'Company',
         individual: 'Individual',
+      },
+      rootType: {
+        asset: 'Asset',
+        liability: 'Liability',
+        income: 'Income',
+        expense: 'Expense',
+        equity: 'Equity',
+      },
+      reportType: {
+        balanceSheet: 'Balance sheet',
+        profitAndLoss: 'Profit and loss',
+      },
+      accountType: {
+        accumulatedDepreciation: 'Accumulated depreciation',
+        assetReceivedButNotBilled: 'Asset received but not billed',
+        bank: 'Bank',
+        cash: 'Cash',
+        chargeable: 'Chargeable',
+        capitalWorkInProgress: 'Capital work in progress',
+        costOfGoodsSold: 'Cost of goods sold',
+        currentAsset: 'Current asset',
+        currentLiability: 'Current liability',
+        depreciation: 'Depreciation',
+        directExpense: 'Direct expense',
+        directIncome: 'Direct income',
+        equity: 'Equity',
+        expenseAccount: 'Expense account',
+        expensesIncludedInAssetValuation:
+          'Expenses included in asset valuation',
+        expensesIncludedInValuation: 'Expenses included in valuation',
+        fixedAsset: 'Fixed asset',
+        incomeAccount: 'Income account',
+        indirectExpense: 'Indirect expense',
+        indirectIncome: 'Indirect income',
+        liability: 'Liability',
+        payable: 'Payable',
+        receivable: 'Receivable',
+        roundOff: 'Round off',
+        roundOffForOpening: 'Round off for opening',
+        stock: 'Stock',
+        stockAdjustment: 'Stock adjustment',
+        stockReceivedButNotBilled: 'Stock received but not billed',
+        stockDeliveredButNotBilled: 'Stock delivered but not billed',
+        serviceReceivedButNotBilled: 'Service received but not billed',
+        tax: 'Tax',
+        temporary: 'Temporary',
+      },
+      freezeAccount: {
+        no: 'No',
+        yes: 'Yes',
+      },
+      balanceMustBe: {
+        debit: 'Debit',
+        credit: 'Credit',
       },
     },
   },
@@ -1027,6 +1143,74 @@ const enUS = {
       TREE_GROUP_IN_USE:
         'This record is already used elsewhere, so it cannot become a group.',
       TREE_MULTIPLE_ROOTS: 'A tree has one root.',
+      ACCOUNTING_ACCOUNT_PARENT_REQUIRED:
+        'A new account must sit under a group; only the loader makes roots.',
+      ACCOUNTING_ACCOUNT_ROOT_NOT_EDITABLE:
+        'A root account cannot be edited, deleted or retired.',
+      ACCOUNTING_ACCOUNT_NUMBER_TAKEN:
+        'This account number is used by another account.',
+      ACCOUNTING_ACCOUNT_TYPE_PARENT_ONLY:
+        "This account type belongs to a group only; a child cannot carry its parent's type.",
+      ACCOUNTING_ACCOUNT_HAS_ENTRIES:
+        'The account has entries, so this cannot change.',
+      ACCOUNTING_ACCOUNT_REPORT_TYPE_LOCKED:
+        'This branch has entries, so its report type cannot change.',
+      ACCOUNTING_ACCOUNT_TYPE_BLOCKS_GROUP:
+        'An account of this type cannot become a group.',
+      ACCOUNTING_ACCOUNT_IS_DEFAULT:
+        'The company uses this account as a default; change it in Company first.',
+      ACCOUNTING_ACCOUNT_FREEZE_NOT_ALLOWED:
+        'You do not hold the role that may freeze or unfreeze accounts.',
+      ACCOUNTING_ACCOUNT_BALANCE_MUST_BE:
+        'The current balance does not match "Balance must be".',
+      ACCOUNTING_ACCOUNT_CURRENCY: 'The account currency is not valid.',
+      ACCOUNTING_ACCOUNT_CURRENCY_LOCKED:
+        'The account has entries, so its currency cannot change.',
+      ACCOUNTING_ACCOUNT_MERGE:
+        'These accounts cannot be merged: same group flag, root type, currency and, for ledger accounts, account type.',
+      ACCOUNTING_COST_CENTER_PARENT_REQUIRED:
+        'A new cost center must sit under a group.',
+      ACCOUNTING_COST_CENTER_ROOT_HAS_PARENT:
+        'The root cost center has no parent.',
+      ACCOUNTING_COST_CENTER_HAS_ENTRIES:
+        'The cost center has entries, so this cannot change.',
+      ACCOUNTING_COST_CENTER_NUMBER_LOCKED: 'A saved number cannot change.',
+      ACCOUNTING_COST_CENTER_IS_DEFAULT:
+        'The company uses this cost center as a default; change it in Company first.',
+      ACCOUNTING_FISCAL_YEAR_DATES:
+        'The end date cannot be before the start date.',
+      ACCOUNTING_FISCAL_YEAR_NOT_ONE_YEAR:
+        'A fiscal year is one year less a day; tick "Short year" for another length.',
+      ACCOUNTING_FISCAL_YEAR_OVERLAP:
+        'These dates overlap another fiscal year.',
+      ACCOUNTING_FISCAL_YEAR_NAME_TAKEN: 'A fiscal year with this name exists.',
+      ACCOUNTING_FISCAL_YEAR_LOCKED:
+        'Start date, end date and "Short year" cannot change once saved.',
+      ACCOUNTING_COMPANY_ACCOUNT_INVALID:
+        'A default account must be an active ledger account in the company currency.',
+      ACCOUNTING_COMPANY_CURRENCY_LOCKED:
+        'The company has transactions, so its currency cannot change.',
+      ACCOUNTING_COMPANY_CHART_SOURCE:
+        'This chart of accounts is not in the application.',
+      ACCOUNTING_COMPANY_ROLE_NOT_FOUND: 'This role does not exist.',
+      ACCOUNTING_COMPANY_COST_CENTER_INVALID:
+        'Choose an active cost center that is not a group.',
+      ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:
+        'Taxes cannot come from both the item tax template and the taxes and charges template.',
+      ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: 'This role does not exist.',
+      ACCOUNTING_SETTINGS_AGEING_RANGE:
+        'The ageing range is days that grow, such as 30, 60, 90, 120.',
+      ACCOUNTING_CHART_HAS_ENTRIES:
+        'The company has transactions, so the chart cannot be replaced.',
+      ACCOUNTING_CHART_FILE:
+        'The file does not follow the template: use a .csv or .xlsx with the 8 standard columns.',
+      ACCOUNTING_CHART_MISSING_ROOT:
+        'A chart needs all five roots: asset, liability, income, expense, equity.',
+      ACCOUNTING_CHART_MISSING_TYPES:
+        'The chart lacks a required account type (cash, bank, receivable, payable, stock, cost of goods sold…).',
+      ACCOUNTING_CHART_UNKNOWN_TEMPLATE:
+        'The application has no such chart template.',
+      ACCOUNTING_CHART_ROW: 'A row of the chart is not valid.',
       // Phase 8: the process (server/process).
       INVALID_STEP: 'This step is not possible in the current status.',
       NOTHING_BELOW:
@@ -1679,6 +1863,169 @@ const enUS = {
     clear: 'Clear unit',
   },
   // Phase 7 (docs/design/numbering.md): System settings › Document numbering, and the refusals of its API.
+  accounting: {
+    title: 'Accounting',
+    description: 'The company, accounting settings and the chart of accounts.',
+    saved: 'Saved',
+    save: 'Save',
+    cancel: 'Cancel',
+    errors: {
+      generic: 'It could not be saved. Try again.',
+    },
+    common: {
+      none: 'None',
+    },
+    pickers: {
+      account: 'account',
+      costCenter: 'cost center',
+    },
+    permissions: {
+      section: 'Accounting',
+      settings: 'Accounting settings',
+      actions: {
+        read: 'View',
+        update: 'Change',
+      },
+    },
+    company: {
+      tab: 'Company',
+      title: 'Company',
+      description:
+        'Name, currency, default accounts and the accounting options of the company.',
+      chartNone: 'No chart loaded yet',
+      frozenHint: 'Nothing can be posted up to and including this date.',
+      sections: {
+        identity: 'Details',
+        chart: 'Chart of accounts',
+        accounts: 'Default accounts and cost centers',
+        credit: 'Credit',
+        advance: 'Advance payments',
+        frozen: 'Frozen entries',
+      },
+      reconciliation: {
+        advancePaymentDate: 'Advance payment date',
+        oldestOfInvoiceOrAdvance: 'Oldest of invoice or advance',
+        reconciliationDate: 'Reconciliation date',
+      },
+      fields: {
+        companyName: 'Company name',
+        taxId: 'Tax ID',
+        defaultCurrency: 'Default currency',
+        chartOfAccounts: 'Chart in use',
+        defaultBankAccount: 'Default bank account',
+        defaultCashAccount: 'Default cash account',
+        defaultReceivableAccount: 'Default receivable account',
+        defaultPayableAccount: 'Default payable account',
+        defaultIncomeAccount: 'Default income account',
+        defaultDiscountAccount: 'Default discount account',
+        writeOffAccount: 'Write-off account',
+        bankChargesAccount: 'Bank charges account',
+        roundOffAccount: 'Round-off account',
+        roundOffForOpening: 'Round-off account for opening',
+        defaultAdvanceReceivedAccount: 'Default advance received account',
+        defaultAdvancePaidAccount: 'Default advance paid account',
+        costCenter: 'Default cost center',
+        roundOffCostCenter: 'Round-off cost center',
+        creditLimit: 'Credit limit',
+        paymentTerms: 'Default payment terms',
+        bookAdvancePaymentsInSeparatePartyAccount:
+          'Book advance payments in a separate party account',
+        reconcileOnAdvancePaymentDate: 'Reconcile on advance payment date',
+        reconciliationTakesEffectOn: 'Reconciliation takes effect on',
+        accountsFrozenTillDate: 'Accounts frozen till',
+        roleAllowedForFrozenEntries: 'Role allowed for frozen entries',
+      },
+    },
+    settings: {
+      tab: 'Settings',
+      title: 'Accounts Settings',
+      description: 'How accounting treats invoices, taxes, reports and credit.',
+      groups: {
+        invoicing: 'Invoices and payments',
+        taxes: 'Taxes',
+        reports: 'Reports',
+        credit: 'Credit',
+        display: 'Display',
+      },
+      fields: {
+        checkSupplierInvoiceUniqueness:
+          'Check supplier invoice number uniqueness',
+        unlinkPaymentOnCancellationOfInvoice:
+          'Unlink payment on cancellation of invoice',
+        addTaxesFromItemTaxTemplate: 'Add taxes from item tax template',
+        enableOverdueBillingThreshold: 'Enable overdue billing threshold',
+        showBalanceInCoa: 'Show balances in chart of accounts',
+        bookTaxDiscountLoss: 'Book tax loss on early payment discount',
+        mergeSimilarAccountHeads: 'Merge similar account heads',
+        roundRowWiseTax: 'Round tax amount row-wise',
+        ignoreIsOpeningCheckForReporting:
+          'Ignore "Is opening" check for reporting',
+        confirmBeforeResettingPostingDate:
+          'Confirm before resetting posting date',
+        addTaxesFromTaxesAndChargesTemplate:
+          'Add taxes from taxes and charges template',
+        enableDiscountsAndMargin: 'Enable discounts and margin',
+        previewMode: 'Preview mode',
+        creditController: 'Credit controller role',
+        roleAllowedToBypassOverdueBilling:
+          'Role allowed to bypass overdue billing',
+        generalLedgerRemarksLength: 'General ledger remarks length',
+        receivablePayableRemarksLength: 'Receivable/payable remarks length',
+        defaultAgeingRange: 'Default ageing range',
+      },
+      hints: {
+        checkSupplierInvoiceUniqueness:
+          'Refuses a purchase invoice whose number the supplier already used.',
+        unlinkPaymentOnCancellationOfInvoice:
+          'Cancelling an invoice unlinks the payments against it.',
+        addTaxesFromItemTaxTemplate:
+          'Cannot be on together with the taxes and charges template.',
+        enableOverdueBillingThreshold:
+          'Blocks invoicing a customer whose overdue amount passes the threshold.',
+        showBalanceInCoa: 'The balance column in the account tree.',
+        bookTaxDiscountLoss:
+          'The tax difference of an early payment discount goes to loss.',
+        mergeSimilarAccountHeads: 'Reports merge accounts that share a head.',
+        roundRowWiseTax: "Rounds each row's tax before adding.",
+        ignoreIsOpeningCheckForReporting: 'Reports include opening entries.',
+        confirmBeforeResettingPostingDate:
+          'Asks before a document resets its posting date.',
+        addTaxesFromTaxesAndChargesTemplate:
+          'Cannot be on together with the item tax template.',
+        enableDiscountsAndMargin: 'Allows a discount and margin on each line.',
+        previewMode: 'Shows the entries a document would make before it posts.',
+        creditController: 'People with this role may go past a credit limit.',
+        roleAllowedToBypassOverdueBilling:
+          'People with this role may invoice despite overdue amounts.',
+        generalLedgerRemarksLength:
+          'Characters of remarks shown in the ledger; 0 is no limit.',
+        receivablePayableRemarksLength:
+          'Characters of remarks shown in receivable and payable reports; 0 is no limit.',
+        defaultAgeingRange: 'Days that grow, separated by commas.',
+      },
+    },
+    chart: {
+      tab: 'Chart of accounts',
+      title: 'Load a chart of accounts',
+      description:
+        'Build the accounts from a shipped chart or a CSV or Excel file.',
+      warning:
+        'Loading replaces every account and cost center. It works only while the company has no entries.',
+      templates: 'Shipped charts',
+      noTemplates: 'The application has no chart template yet.',
+      accountCount_one: '{{count}} account',
+      accountCount_other: '{{count}} accounts',
+      load: 'Load chart',
+      confirm: 'Replace every account',
+      fromFile: 'From a file',
+      fileHint:
+        'CSV or Excel, 8 columns: Account Name, Parent Account, Account Number, Parent Account Number, Is Group, Account Type, Root Type, Account Currency.',
+      chooseFile: 'Choose a file…',
+      loaded: 'Chart of accounts loaded',
+      result: 'Made {{accounts}} accounts and {{costCenters}} cost centers.',
+      defaultsMissing: 'Default accounts not set: {{list}}.',
+    },
+  },
   numbering: {
     // System settings › Document numbering, the administration page (storage/ui-workflow/numbering-ui/design.md).
     admin: {

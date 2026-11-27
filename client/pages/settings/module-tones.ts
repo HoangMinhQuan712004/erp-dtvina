@@ -20,6 +20,8 @@ export const SETTINGS_MODULE_TONES: Readonly<Record<string, Tone>> = {
   processManagement: 'lime',
   // System settings → Việc nền (docs/design/redis-plugins.md).
   backgroundJobs: 'violet',
+  // System settings → Kế toán (.agents/rules/accounting.md).
+  accountingSettings: 'green',
 };
 
 /** The tone of the first listed route name, or `undefined` when none is a known module. */

@@ -67,6 +67,7 @@ import {
   type TreeSql,
 } from './tree.js';
 import { ChainError, type DocumentChain, type RegistryEntry } from './chain.js';
+import type { DocumentRuleContext, DocumentRules } from './rules.js';
 import {
   CANCELLABLE_STATUSES,
   catalogFieldsOf,
@@ -432,6 +433,43 @@ export class DocumentService {
   onRemoved(hook: DocumentRemovedHook): () => void {
     this.removedHooks.add(hook);
     return () => this.removedHooks.delete(hook);
+  }
+
+  private readonly rules = new Map<string, DocumentRules>();
+
+  /**
+   * Adds a feature's rules to a catalog type (`server/documents/rules.ts`); one set per type. Returns the removal.
+   */
+  useRules(typeKey: string, rules: DocumentRules): () => void {
+    if (this.rules.has(typeKey))
+      throw new Error(`Document type ${typeKey} already has rules.`);
+    this.rules.set(typeKey, rules);
+    return () => {
+      if (this.rules.get(typeKey) === rules) this.rules.delete(typeKey);
+    };
+  }
+
+  /** What a type's rules read before the transaction (see `DocumentRules.prepare`). */
+  private async prepareRules(
+    type: DocumentType,
+    caller: DocumentCaller,
+  ): Promise<unknown> {
+    return this.rules.get(type.key)?.prepare?.(caller);
+  }
+
+  /** The rules of a type with the context they run in; the tree's lock is taken first, as every write to a tree does. */
+  private async ruleContext(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    caller: DocumentCaller,
+    prepared: unknown,
+  ): Promise<
+    { rules: DocumentRules; context: DocumentRuleContext } | undefined
+  > {
+    const rules = this.rules.get(type.key);
+    if (!rules) return undefined;
+    if (type.tree) await lockTree(await treeSql(tx, type));
+    return { rules, context: { tx, type, caller, prepared } };
   }
 
   type(key: string): DocumentType {
@@ -2184,7 +2222,8 @@ export class DocumentService {
     await lockTree(sql);
     const field = type.tree.parentField;
     let parentId = isBlank(values[field]) ? null : String(values[field]);
-    parentId ??= (await rootId(sql)) ?? null;
+    // A tree with many roots (accounts) has no default parent: a record with none is a root.
+    if (!type.tree.multiRoot) parentId ??= (await rootId(sql)) ?? null;
     if (parentId) {
       const parent = await readNode(sql, parentId);
       if (!parent)
@@ -2231,7 +2270,7 @@ export class DocumentService {
           ? null
           : String(values[field])
         : node.parentId;
-    if (!parentId) {
+    if (!parentId && !tree.multiRoot) {
       const root = await rootId(sql);
       parentId = root && root !== id ? root : null;
     }
@@ -2261,7 +2300,7 @@ export class DocumentService {
       await this.assertNotNamed(tx, type, id);
     if (parentId !== node.parentId) {
       await moveNode(sql, node, parentId);
-      if (!parentId) await assertOneRoot(sql);
+      if (!parentId && !tree.multiRoot) await assertOneRoot(sql);
     }
     return { parentId };
   }
@@ -2427,6 +2466,7 @@ export class DocumentService {
           await this.viewScope(caller, this.type(source.type)),
         );
 
+    const ruleInput = await this.prepareRules(type, caller);
     const engine = this.engine();
     // Work assignment: a source with work of this type is done by its assignee (assignment.md, "Ai lập được").
     const work =
@@ -2514,6 +2554,9 @@ export class DocumentService {
         if (prepared && lineInput) this.process.assertLines(type, prepared);
         // A tree catalog takes the tree's lock before any other row, then checks and defaults the parent.
         const placed = await this.placeInTree(tx, type, values);
+        // The type's own rules (accounts, cost centres), under the tree's lock and before the values are used.
+        const own = await this.ruleContext(tx, type, caller, ruleInput);
+        await own?.rules.beforeCreate?.(own.context, values);
         // Before the number is issued, so catalog rows are always locked ahead of the counter.
         await this.assertCatalogRefs(tx, type, values, prepared);
         if (
@@ -2629,7 +2672,8 @@ export class DocumentService {
                 : record,
             )
             .execute();
-          if (placed && !placed.parentId) await assertOneRoot(placed.sql);
+          if (placed && !placed.parentId && !type.tree?.multiRoot)
+            await assertOneRoot(placed.sql);
           if (prepared) {
             await this.process.writeLines(tx, type, id, prepared, {
               creating: true,
@@ -2735,6 +2779,7 @@ export class DocumentService {
     const values = this.validate(type, input, false);
     if (!Object.keys(values).length && !lines)
       throw new DocumentError('INVALID_VALUE', 'Nothing to change.');
+    const ruleInput = await this.prepareRules(type, caller);
     const levels = await this.groupLevels(caller, type);
     const scopes = await this.scopesFor(caller, type, 'update');
     return this.guarded(() =>
@@ -2756,6 +2801,9 @@ export class DocumentService {
             'A turned-off record cannot be edited.',
           );
         const key = docKey(type.key, id);
+        // The type's own rules (accounts, cost centres), which may derive values, then the tree's own.
+        const own = await this.ruleContext(tx, type, caller, ruleInput);
+        await own?.rules.beforeUpdate?.(own.context, { id, before, values });
         // A tree catalog whose parent or group flag changes: the tree's lock, the rules, and the move of the subtree.
         const moved = await this.reshapeTree(tx, type, id, values);
         let prepared: PreparedLines | undefined;
@@ -2816,6 +2864,7 @@ export class DocumentService {
           );
         // A catalog's lines after its own row, whose lock puts two edits of one record in turn.
         if (type.kind === 'catalog') written = await writeLines();
+        await own?.rules.afterUpdate?.(own.context, { id, before, values });
         await this.audit()?.record(tx, {
           category: 'data',
           action: 'record.update',
@@ -2863,6 +2912,7 @@ export class DocumentService {
     });
     if (await replayReceipt(this.database.connection(), call)) return;
     const scopes = await this.scopesFor(caller, type, 'delete');
+    const ruleInput = await this.prepareRules(type, caller);
     await this.guarded(() =>
       transactionUnder(this.database.connection(), call, async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, 'delete');
@@ -2870,6 +2920,8 @@ export class DocumentService {
         if (type.kind === 'catalog') {
           // A tree catalog: the tree's lock first, and a record with children stays (validate_if_child_exists).
           const leaving = await this.leaveTree(tx, type, id);
+          const own = await this.ruleContext(tx, type, caller, ruleInput);
+          await own?.rules.beforeRemove?.(own.context, { id, before });
           // Locked before the count: a write naming it has committed, or waits and then finds it gone.
           await this.lockRecords(tx, type, [id], 'update');
           await this.assertNotInUse(tx, type, id);
@@ -2959,10 +3011,13 @@ export class DocumentService {
         'active',
       );
     const scopes = await this.scopesFor(caller, type, 'update');
+    const ruleInput = await this.prepareRules(type, caller);
     await this.guarded(() =>
       this.database.connection().transaction(async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, 'update');
         if (isOn(before.active) === active) return;
+        const own = await this.ruleContext(tx, type, caller, ruleInput);
+        await own?.rules.beforeActive?.(own.context, { id, before, active });
         await tx.query
           .updateTable(type.collection)
           .set({ active, updatedById: caller.userId, updatedAt: new Date() })

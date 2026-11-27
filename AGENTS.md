@@ -138,30 +138,31 @@ Standard Repository writes require an operation key through the registered submi
 
 ## Index
 
-| Read                                                                             | When                                                                                                                 |
-| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| [.agents/rules/architecture.md](.agents/rules/architecture.md)                   | Designing any route, job, cache, list, notice, table or client data loading; layering, multi-process and scale rules |
-| [.agents/rules/workspace.md](.agents/rules/workspace.md)                         | Adding internal packages or changing workspace development and validation                                            |
-| [.agents/rules/components.md](.agents/rules/components.md)                       | Adding or changing a component, a shadcn primitive, a UI Library item, or the visual design                          |
-| [.agents/rules/shell.md](.agents/rules/shell.md)                                 | Changing layouts, the header, sidebar, breadcrumbs, the account menu or loading indicators                           |
-| [.agents/rules/build-and-deploy.md](.agents/rules/build-and-deploy.md)           | Changing the build, packing a deployment, the Docker image, `CDN_BASE_URL`, or building for another platform         |
-| [.agents/rules/foundation-guide-i18n.md](.agents/rules/foundation-guide-i18n.md) | Upgrading `@nocobase/app-plugin-foundation`, or changing the Vietnamese wording of its capability guide              |
-| [.agents/rules/organization.md](.agents/rules/organization.md)                   | Reading or changing units, heads, deputies, members, or anything that walks the organisation tree                    |
-| [.agents/rules/org-chart.md](.agents/rules/org-chart.md)                         | The whole-tree chart, a unit's Overview, Sub-units and Intake tabs, the chart fixture and how to measure it          |
-| [.agents/rules/documents.md](.agents/rules/documents.md)                         | Declaring a document type or catalog, its table and migration, chains, data scopes or information groups             |
-| [.agents/rules/audit.md](.agents/rules/audit.md)                                 | Writing audit rows, adding an audited action or module, the audit list's filters, sorts and cursors                  |
-| [.agents/rules/numbering.md](.agents/rules/numbering.md)                         | Numbering documents and catalog codes, patterns, counters, typed numbers, or the numbering settings API              |
-| [.agents/rules/process.md](.agents/rules/process.md)                             | Declaring a type's process, execution parts, parameters, follow-up actions, steps or progress, and the approval seam |
-| [.agents/rules/approval.md](.agents/rules/approval.md)                           | Approval flows, runs, tasks, delegation, approval APIs, notices, the sweep, approval screens and their components    |
-| [.agents/rules/users-permissions.md](.agents/rules/users-permissions.md)         | Deleting, disabling, searching or inviting accounts, account guards, role keys, bulk role changes, the trail         |
-| [.agents/rules/permission-matrix.md](.agents/rules/permission-matrix.md)         | A role's Quyền tab, Lưới/Tổng quan, "Theo module", the moduleAccess API, matrix editing, history and performance     |
-| [.agents/rules/record-page.md](.agents/rules/record-page.md)                     | Building a record's page, its tabs, side blocks, comments, activity, attachments, or the page bundle endpoint        |
-| [.agents/rules/import-export.md](.agents/rules/import-export.md)                 | Excel export of a list or the audit trail, the import template, imports, previews, undo, Excel history, settings     |
-| [.agents/rules/files.md](.agents/rules/files.md)                                 | Any endpoint that receives or sends a stored file, upload limits, Range/304, a proxy sending files (Caddy)           |
-| [.agents/rules/notifications.md](.agents/rules/notifications.md)                 | Notices to many people, the notification jobs backend, concurrency and retry, the patched Web Push transport         |
-| [.agents/rules/assignment.md](.agents/rules/assignment.md)                       | Work assignment: work steps, unit intake, work items, the queue, "Lập B", the work sweep and its notices             |
-| [.agents/rules/redis-plugins.md](.agents/rules/redis-plugins.md)                 | Application-owned Redis backends (locks, jobs, queues, realtime): registration, config, limits, tests                |
-| [.agents/rules/database.md](.agents/rules/database.md)                           | The patched `@nocobase/db` (shared Collection resolutions), raw DDL, or upgrading `@nocobase/db`                     |
+| Read                                                                             | When                                                                                                                               |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| [.agents/rules/architecture.md](.agents/rules/architecture.md)                   | Designing any route, job, cache, list, notice, table or client data loading; layering, multi-process and scale rules               |
+| [.agents/rules/workspace.md](.agents/rules/workspace.md)                         | Adding internal packages or changing workspace development and validation                                                          |
+| [.agents/rules/components.md](.agents/rules/components.md)                       | Adding or changing a component, a shadcn primitive, a UI Library item, or the visual design                                        |
+| [.agents/rules/shell.md](.agents/rules/shell.md)                                 | Changing layouts, the header, sidebar, breadcrumbs, the account menu or loading indicators                                         |
+| [.agents/rules/build-and-deploy.md](.agents/rules/build-and-deploy.md)           | Changing the build, packing a deployment, the Docker image, `CDN_BASE_URL`, or building for another platform                       |
+| [.agents/rules/foundation-guide-i18n.md](.agents/rules/foundation-guide-i18n.md) | Upgrading `@nocobase/app-plugin-foundation`, or changing the Vietnamese wording of its capability guide                            |
+| [.agents/rules/organization.md](.agents/rules/organization.md)                   | Reading or changing units, heads, deputies, members, or anything that walks the organisation tree                                  |
+| [.agents/rules/org-chart.md](.agents/rules/org-chart.md)                         | The whole-tree chart, a unit's Overview, Sub-units and Intake tabs, the chart fixture and how to measure it                        |
+| [.agents/rules/documents.md](.agents/rules/documents.md)                         | Declaring a document type or catalog, its table and migration, chains, data scopes or information groups                           |
+| [.agents/rules/audit.md](.agents/rules/audit.md)                                 | Writing audit rows, adding an audited action or module, the audit list's filters, sorts and cursors                                |
+| [.agents/rules/numbering.md](.agents/rules/numbering.md)                         | Numbering documents and catalog codes, patterns, counters, typed numbers, or the numbering settings API                            |
+| [.agents/rules/process.md](.agents/rules/process.md)                             | Declaring a type's process, execution parts, parameters, follow-up actions, steps or progress, and the approval seam               |
+| [.agents/rules/approval.md](.agents/rules/approval.md)                           | Approval flows, runs, tasks, delegation, approval APIs, notices, the sweep, approval screens and their components                  |
+| [.agents/rules/users-permissions.md](.agents/rules/users-permissions.md)         | Deleting, disabling, searching or inviting accounts, account guards, role keys, bulk role changes, the trail                       |
+| [.agents/rules/permission-matrix.md](.agents/rules/permission-matrix.md)         | A role's Quyền tab, Lưới/Tổng quan, "Theo module", the moduleAccess API, matrix editing, history and performance                   |
+| [.agents/rules/record-page.md](.agents/rules/record-page.md)                     | Building a record's page, its tabs, side blocks, comments, activity, attachments, or the page bundle endpoint                      |
+| [.agents/rules/import-export.md](.agents/rules/import-export.md)                 | Excel export of a list or the audit trail, the import template, imports, previews, undo, Excel history, settings                   |
+| [.agents/rules/files.md](.agents/rules/files.md)                                 | Any endpoint that receives or sends a stored file, upload limits, Range/304, a proxy sending files (Caddy)                         |
+| [.agents/rules/notifications.md](.agents/rules/notifications.md)                 | Notices to many people, the notification jobs backend, concurrency and retry, the patched Web Push transport                       |
+| [.agents/rules/assignment.md](.agents/rules/assignment.md)                       | Work assignment: work steps, unit intake, work items, the queue, "Lập B", the work sweep and its notices                           |
+| [.agents/rules/redis-plugins.md](.agents/rules/redis-plugins.md)                 | Application-owned Redis backends (locks, jobs, queues, realtime): registration, config, limits, tests                              |
+| [.agents/rules/database.md](.agents/rules/database.md)                           | The patched `@nocobase/db` (shared Collection resolutions), raw DDL, or upgrading `@nocobase/db`                                   |
+| [.agents/rules/accounting.md](.agents/rules/accounting.md)                       | Accounting setup: accounts, cost centres, fiscal years, the company, Accounts Settings, the chart loader and its build requirement |
 
 ## Visible and manageable role assignments
 

@@ -1,0 +1,70 @@
+import {
+  BookOpenCheck,
+  Building2,
+  FileSpreadsheet,
+  SlidersHorizontal,
+} from 'lucide-react';
+import {
+  defineAppRoutes,
+  type AppClientRouteContribution,
+} from '@nocobase/app-client/plugins';
+
+import { withTone } from '#lib/module-tone';
+
+const SETTINGS_READ = {
+  resource: { type: 'settings', id: 'accounting.settings' },
+  action: 'read',
+} as const;
+
+/**
+ * System settings → Kế toán (docs/design/system-settings.md; .agents/rules/accounting.md): a module of three tabs under
+ * the settings item `accounting.settings`: the company, Accounts Settings and the chart of accounts loader. The accounts,
+ * cost centres and fiscal years are catalogs in the Kế toán module of the sidebar, not here.
+ */
+const accountingSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
+  {
+    parent: 'settingsBusiness',
+    name: 'accountingSettings',
+    navigation: withTone({
+      title: 'accounting.title',
+      description: 'accounting.description',
+      icon: BookOpenCheck,
+      tone: 'green',
+    }),
+    breadcrumb: { title: 'accounting.title' },
+    children: [
+      {
+        name: 'accountingCompany',
+        path: '/accounting/company',
+        auth: 'required',
+        authz: SETTINGS_READ,
+        navigation: { title: 'accounting.company.tab', icon: Building2 },
+        breadcrumb: { title: 'accounting.company.tab' },
+        componentLoader: () => import('./company.js'),
+      },
+      {
+        name: 'accountingAccountsSettings',
+        path: '/accounting/settings',
+        auth: 'required',
+        authz: SETTINGS_READ,
+        navigation: {
+          title: 'accounting.settings.tab',
+          icon: SlidersHorizontal,
+        },
+        breadcrumb: { title: 'accounting.settings.tab' },
+        componentLoader: () => import('./settings.js'),
+      },
+      {
+        name: 'accountingChartLoader',
+        path: '/accounting/chart',
+        auth: 'required',
+        authz: SETTINGS_READ,
+        navigation: { title: 'accounting.chart.tab', icon: FileSpreadsheet },
+        breadcrumb: { title: 'accounting.chart.tab' },
+        componentLoader: () => import('./chart.js'),
+      },
+    ],
+  },
+]);
+
+export default accountingSettingsRoutes;

@@ -1,3 +1,4 @@
+import AccountingProvider from './accounting.js';
 import ApprovalProvider from './approval.js';
 import AssignmentProvider from './assignment.js';
 import AuditProvider from './audit.js';
@@ -24,6 +25,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   OrganizationProvider,
   DocumentsProvider,
   CatalogsProvider,
+  AccountingProvider,
   RecordAttachmentsProvider,
   ProcessProvider,
   ApprovalProvider,

@@ -4,6 +4,7 @@ import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js
 import numberingRoutes from './pages/settings/numbering/routes.js';
 import organizationRoutes from './pages/settings/organization/routes.js';
 import processRoutes from './pages/settings/process/routes.js';
+import accountingSettingsRoutes from './pages/settings/accounting/routes.js';
 import excelRoutes from './pages/excel/routes.js';
 import backgroundJobsRoutes from './pages/settings/background-jobs/routes.js';
 import { readAppClientRuntimeConfig } from '@nocobase/app-client/runtime';
@@ -140,6 +141,9 @@ export function createApplicationRoutes(
     excelRoutes,
     // Application change: System settings → Việc nền, the Redis jobs backend (docs/design/redis-plugins.md).
     backgroundJobsRoutes,
+    // Application change: System settings → Kế toán, the company, Accounts Settings and the chart loader
+    // (.agents/rules/accounting.md).
+    accountingSettingsRoutes,
   ];
 }
 

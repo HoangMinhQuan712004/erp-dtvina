@@ -1,0 +1,50 @@
+{
+  "country_code": "xx",
+  "name": "Mini test chart",
+  "tree": {
+    "Assets": {
+      "root_type": "Asset",
+      "account_number": "1",
+      "Current Assets": {
+        "account_number": "11",
+        "Cash": { "account_number": "111", "account_type": "Cash" },
+        "Bank": { "account_number": "112", "account_type": "Bank" },
+        "Receivables": { "account_number": "113", "account_type": "Receivable" },
+        "Stock": { "account_number": "114", "account_type": "Stock" }
+      },
+      "Fixed Assets": {
+        "account_number": "12",
+        "Equipment": { "account_number": "121", "account_type": "Fixed Asset" }
+      }
+    },
+    "Liabilities": {
+      "root_type": "Liability",
+      "account_number": "2",
+      "Payables": { "account_number": "21", "account_type": "Payable" }
+    },
+    "Income": {
+      "root_type": "Income",
+      "account_number": "3",
+      "Sales": { "account_number": "31" }
+    },
+    "Expenses": {
+      "root_type": "Expense",
+      "account_number": "4",
+      "Cost of Goods": {
+        "account_number": "41",
+        "account_type": "Cost of Goods Sold"
+      },
+      "Depreciation": { "account_number": "42", "account_type": "Depreciation" },
+      "Stock Adjustment": {
+        "account_number": "43",
+        "account_type": "Stock Adjustment"
+      },
+      "Round Off": { "account_number": "44", "account_type": "Round Off" }
+    },
+    "Equity": {
+      "root_type": "Equity",
+      "account_number": "5",
+      "Capital": { "account_number": "51" }
+    }
+  }
+}

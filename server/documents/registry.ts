@@ -184,6 +184,12 @@ export interface DocumentTreeDefinition {
    * customers cannot be made a group, customer_group.py 44-50).
    */
   readonly blockGroupWhenUsed?: boolean;
+  /**
+   * A tree that has many roots, as ERPNext's chart of accounts has one per root type (account.py 264 to 271): a record
+   * saved without a parent is a root, and no root is made or required for it. There is no `validate_one_root`. Whoever may
+   * make a root is the type's own rule (`DocumentRules`), which accounts and cost centres limit to the chart importer.
+   */
+  readonly multiRoot?: boolean;
 }
 
 /**

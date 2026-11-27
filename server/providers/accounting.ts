@@ -1,0 +1,151 @@
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+import { databaseManagerToken } from '@nocobase/db';
+import type { ScheduleExecutor } from '@nocobase/jobs';
+import { ServiceProvider } from '@nocobase/service-provider';
+
+import {
+  ACCOUNTING_TYPES,
+  ACCOUNTING_SUBSYSTEM,
+  ACCOUNTING_TONE,
+} from '../accounting/types.js';
+import {
+  AccountingLedger,
+  accountingLedgerToken,
+} from '../accounting/ledger.js';
+import {
+  accountRules,
+  costCenterRules,
+  fiscalYearRules,
+} from '../accounting/rules.js';
+import {
+  AccountingService,
+  accountingServiceToken,
+} from '../accounting/service.js';
+import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
+import { auditServiceToken } from '../audit/service.js';
+import { documentRegistryToken } from '../documents/registry.js';
+import { documentServiceToken } from '../documents/service.js';
+import { numberingServiceToken } from '../numbering/service.js';
+import { organizationServiceToken } from '../organization/service.js';
+import { appText } from './audit.js';
+
+/** The settings item of System settings › Kế toán: the company, Accounts Settings and the chart loader. */
+export const ACCOUNTING_SETTINGS = {
+  id: 'accounting.settings',
+  actions: ['read', 'update'],
+} as const;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Registers the Kế toán module (docs/design/accounting.md): the catalogs Account, Cost Center and Fiscal Year with their
+ * rules, the service behind the company, Accounts Settings and the chart loader, the permission item `accounting.settings`,
+ * the audit object types of the settings, and the daily job that makes the next fiscal year (`auto_create_fiscal_year`).
+ * Roles grant the catalogs like any type; no grant is seeded for anyone.
+ */
+export default class AccountingProvider extends ServiceProvider<Application> {
+  readonly name = 'erp2/accounting';
+  private readonly releases: (() => void)[] = [];
+  private fiscalYearJob?: ScheduleExecutor;
+
+  override register(): void {
+    const container = this.app.container;
+    container.singleton(accountingLedgerToken, () => new AccountingLedger());
+    container.singleton(
+      accountingServiceToken,
+      () =>
+        new AccountingService({
+          database: container.resolve(databaseManagerToken),
+          registry: container.resolve(documentRegistryToken),
+          numbering: () => container.resolve(numberingServiceToken),
+          audit: () =>
+            container.has(auditServiceToken)
+              ? container.resolve(auditServiceToken)
+              : undefined,
+          authz: () => container.resolve(authorizationToken),
+          organization: () => container.resolve(organizationServiceToken),
+          ledger: container.resolve(accountingLedgerToken),
+        }),
+    );
+  }
+
+  override async boot(): Promise<void> {
+    const container = this.app.container;
+    const registry = container.resolve(documentRegistryToken);
+    this.releases.push(
+      registry.declareSubsystemTone(ACCOUNTING_SUBSYSTEM, ACCOUNTING_TONE),
+    );
+    for (const type of ACCOUNTING_TYPES) this.releases.push(registry.add(type));
+    const documents = container.resolve(documentServiceToken);
+    const ledger = container.resolve(accountingLedgerToken);
+    const service = container.resolve(accountingServiceToken);
+    const deps = {
+      ledger: () => ledger.current,
+      mayFreeze: (userId: string) => service.mayFreeze(userId),
+    };
+    this.releases.push(
+      documents.useRules('account', accountRules(deps)),
+      documents.useRules('costCenter', costCenterRules(deps)),
+      documents.useRules('fiscalYear', fiscalYearRules()),
+    );
+    if (container.has(authorizationToken)) {
+      const authz = container.resolve(authorizationToken);
+      authz.ui.sections.add({
+        name: 'erp2.accounting',
+        title: appText('accounting.permissions.section'),
+        parent: 'administration',
+      });
+      authz.settings.add({
+        id: ACCOUNTING_SETTINGS.id,
+        title: appText('accounting.permissions.settings'),
+        actions: ACCOUNTING_SETTINGS.actions.map((name) => ({
+          name,
+          title: appText(`accounting.permissions.actions.${name}`),
+        })),
+      });
+      authz.ui.place(
+        { type: 'settings', id: ACCOUNTING_SETTINGS.id },
+        { section: 'erp2.accounting' },
+      );
+    }
+    if (container.has(auditServiceToken)) {
+      const audit = container.resolve(auditServiceToken);
+      for (const type of [
+        'accounting.company',
+        'accounting.settings',
+        'accounting.chart',
+      ])
+        audit.registerObjectType({
+          type,
+          subsystem: SETTINGS_SUBSYSTEM,
+          module: 'accounting',
+        });
+    }
+  }
+
+  override async start(): Promise<void> {
+    if (!this.app.container.has(jobExecutorServiceToken)) return;
+    const service = this.app.container.resolve(accountingServiceToken);
+    // Every process may run it: a year that exists is skipped and the name is unique (fiscal-year.ts).
+    this.fiscalYearJob = this.app.container
+      .resolve(jobExecutorServiceToken)
+      .getScheduleExecutor('erp2.accounting-fiscal-year');
+    await this.fiscalYearJob.addJob({
+      name: 'autoCreate',
+      options: { every: DAY_MS },
+      payload: {},
+      execute: async () => {
+        await service.autoCreateFiscalYear();
+      },
+    });
+    await this.fiscalYearJob.setup();
+  }
+
+  override async shutdown(): Promise<void> {
+    await this.fiscalYearJob?.shutdown();
+    // Newest first: a type goes before the ones it names.
+    for (const release of this.releases.splice(0).reverse()) release();
+  }
+}

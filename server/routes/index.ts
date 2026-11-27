@@ -1,6 +1,7 @@
 import type { Application } from '@nocobase/app-server/application';
 import type { AppRouteContribution } from '@nocobase/app-server/router';
 
+import { accountingRoutes } from './accounting.js';
 import { approvalRoutes } from './approval.js';
 import { assignmentRoutes } from './assignment.js';
 import { auditRoutes } from './audit.js';
@@ -43,6 +44,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   codeRoutes,
   backgroundJobsRoutes,
   notificationSettingsRoutes,
+  accountingRoutes,
 ];
 
 export default routes;

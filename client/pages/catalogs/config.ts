@@ -1,5 +1,8 @@
 import {
+  BookOpenText,
+  CalendarRange,
   Contact,
+  Landmark,
   MapPinHouse,
   MapPinned,
   Package,
@@ -24,9 +27,12 @@ export type CatalogKey =
   | 'territory'
   | 'item'
   | 'priceList'
-  | 'customer';
+  | 'customer'
+  | 'account'
+  | 'costCenter'
+  | 'fiscalYear';
 
-export type CatalogModuleKey = 'sales' | 'stock';
+export type CatalogModuleKey = 'sales' | 'stock' | 'accounting';
 
 /** A column after "Mã"; "Cập nhật" always follows the shown ones. */
 export interface CatalogColumn {
@@ -238,6 +244,9 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   item: Package,
   priceList: Tags,
   customer: Contact,
+  account: BookOpenText,
+  costCenter: Landmark,
+  fiscalYear: CalendarRange,
 };
 
 /** The subsystem a catalog's data belongs to (server/catalogs/types.ts). */
@@ -251,4 +260,7 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     territory: 'sales',
     priceList: 'sales',
     customer: 'sales',
+    account: 'accounting',
+    costCenter: 'accounting',
+    fiscalYear: 'accounting',
   };

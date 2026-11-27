@@ -1,0 +1,6 @@
+{
+  "default_income_account": "31",
+  "write_off_account": "44",
+  "bank_charges_account": "44",
+  "default_discount_account": "999"
+}

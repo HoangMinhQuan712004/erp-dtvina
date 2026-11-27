@@ -27,6 +27,7 @@ import {
 import { recordCommentServiceToken } from '../record-page/comments.js';
 import { DOCUMENT_FIELD_TYPES } from '../documents/registry.js';
 import { DOCUMENT_TONES } from '../documents/tone.js';
+import { accountingStatus } from '../accounting/errors.js';
 import { NumberingError, numberingStatus } from '../numbering/service.js';
 import {
   DocumentError,
@@ -37,7 +38,7 @@ import {
 } from '../documents/service.js';
 
 const STATUS: Record<
-  DocumentErrorReason,
+  Exclude<DocumentErrorReason, `ACCOUNTING_${string}`>,
   | 'NOT_FOUND'
   | 'INVALID_ARGUMENT'
   | 'FAILED_PRECONDITION'
@@ -90,11 +91,18 @@ const STATUS: Record<
   TREE_MULTIPLE_ROOTS: 'FAILED_PRECONDITION',
 };
 /** Reasons whose HTTP status is not the one of their category. */
-const HTTP_STATUS: Partial<Record<DocumentErrorReason, 409>> = {
+const HTTP_STATUS: Partial<Record<string, 409>> = {
   RECORD_IN_USE: 409,
   TREE_HAS_CHILDREN: 409,
   TREE_MULTIPLE_ROOTS: 409,
 };
+
+/** An accounting rule's reason carries its own status (`ACCOUNTING_ERRORS`); every other one is in `STATUS`. */
+function statusOf(reason: DocumentErrorReason) {
+  return reason.startsWith('ACCOUNTING_')
+    ? accountingStatus(reason)
+    : STATUS[reason as Exclude<DocumentErrorReason, `ACCOUNTING_${string}`>];
+}
 
 /** The service's refusals as API errors whose `reason` the client translates; anything else propagates. */
 export async function translate<T>(work: () => Promise<T>): Promise<T> {
@@ -121,7 +129,7 @@ export async function translate<T>(work: () => Promise<T>): Promise<T> {
         : caught;
     if (error instanceof DocumentError)
       throw new ApiError({
-        status: STATUS[error.reason],
+        status: statusOf(error.reason),
         reason: error.reason,
         domain: 'documents',
         message: error.message,

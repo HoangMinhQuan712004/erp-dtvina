@@ -141,6 +141,16 @@ nestedset.py lines it ports.
 - Tests: `tests/server/catalog-trees.test.ts` (checks the nested set is exact after every step) and
   `tests/database/catalog-trees-migration.test.ts`.
 
+### Several roots and per-type rules (accounting-plan.md, B2)
+
+- `tree: { multiRoot: true }` (`treeOf(key, { multiRoot: true })`): a tree may have many roots, as ERPNext's chart of accounts has
+  one per root type. A new record then has no default root parent, and `assertOneRoot` is skipped. Only the chart loader makes
+  roots; the type's own rules say who may add one. Every other tree keeps one root.
+- `DocumentService.useRules(typeKey, rules)` (`server/documents/rules.ts`) gives a type its own checks: `prepare(caller)` reads
+  before the transaction, then `beforeCreate`, `beforeUpdate`, `afterUpdate`, `beforeRemove`, `beforeActive` run inside it with
+  the write's `tx` (and `lockTree` already taken for a tree type). A rule throws `DocumentError`; accounting's are
+  `AccountingError` (`ACCOUNTING_*`, see [accounting.md](accounting.md)). It returns the way to remove the rules.
+
 ## Filters and line tables (phase 6g)
 
 - A list filters only on the common columns (`DOCUMENT_FILTERABLE`: status, number, createdAt, ownerId, unitId;

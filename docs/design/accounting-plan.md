@@ -63,3 +63,10 @@ Trạng thái: **đang làm** (chủ dự án nói "lên kế hoạch kĩ rồi 
   ERPNext); nhóm hàng, nhóm khách hàng, khu vực là cây với gốc "Tất cả …" do migration `202611270900_catalog_trees` tạo; luật
   1 đến 8 có test; ô chọn lọc theo nhóm/lá, bộ lọc "thuộc nhánh" (`descendants`), API con và tổ tiên của một nút. Màn xem
   dạng cây chưa làm (bước giao diện U). Quy ước ở `.agents/rules/documents.md`, mục "Tree catalogs".
+- 2026-11-27: B2 xong. Phân hệ Kế toán có ba danh mục (Tài khoản, Trung tâm chi phí, Năm tài chính; hai cây nhiều gốc nhờ
+  `multiRoot` thêm vào khung cây), công ty và Cài đặt kế toán một hàng mỗi bảng, trang System settings › Kế toán (Công ty,
+  Thiết lập, Sơ đồ tài khoản), bộ nạp sơ đồ từ mẫu và từ CSV/Excel (xoá sơ đồ cũ chỉ khi chưa có bút toán, tạo trung tâm chi phí
+  gốc và "Chính", điền tài khoản mặc định theo loại và theo tệp `.defaults.json`), gộp tài khoản, lịch tự tạo năm tài chính
+  mỗi ngày. Khung danh mục có thêm luật riêng từng loại (`DocumentService.useRules`). Chỗ chờ B4: câu hỏi "đã có bút toán"
+  qua `LedgerProbe` (trả "chưa có"), chuyển bút toán khi gộp. Giai đoạn 1 chỉ một tiền tệ. `tsconfig.server.json` mang tệp mẫu
+  sơ đồ sang `dist`. Quy ước ở `.agents/rules/accounting.md`.

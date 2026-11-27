@@ -276,6 +276,7 @@ const viVN: AppResource = {
       excel: 'Nhập và xuất Excel',
       jobs: 'Việc nền',
       notifications: 'Thông báo',
+      accounting: 'Kế toán',
     },
     empty: {
       title: 'Chưa có thao tác nào được ghi',
@@ -398,6 +399,12 @@ const viVN: AppResource = {
         settingsUpdate: 'Đổi cài đặt nhập và xuất Excel',
       },
       jobs: { retry: 'Chạy lại việc nền bị hỏng' },
+      accounting: {
+        companyUpdate: 'Sửa công ty',
+        settingsUpdate: 'Sửa cài đặt kế toán',
+        chartLoad: 'Nạp sơ đồ tài khoản',
+        accountMerge: 'Gộp tài khoản',
+      },
       notification: {
         scenarioSwitch: 'Bật tắt kênh của một loại thông báo',
         channelSwitch: 'Bật tắt một kênh cho mọi thông báo',
@@ -656,12 +663,18 @@ const viVN: AppResource = {
         title: 'Kho',
         description: 'Mặt hàng, kho và đơn vị tính.',
       },
+      accounting: {
+        title: 'Kế toán',
+        description: 'Sơ đồ tài khoản, trung tâm chi phí và năm tài chính.',
+      },
     },
     groups: {
       salesGoods: 'Hàng hoá và giá',
       salesCustomers: 'Khách hàng',
       stockGoods: 'Hàng hoá',
       stockSetup: 'Thiết lập',
+      accountingChart: 'Sơ đồ tài khoản',
+      accountingPeriods: 'Kỳ kế toán',
     },
     uom: {
       title: 'Đơn vị tính',
@@ -734,6 +747,35 @@ const viVN: AppResource = {
       emptyTitle: 'Chưa có khách hàng nào',
       emptyText: 'Thêm khách hàng để dùng khi lập báo giá và đơn hàng sau này.',
       searchPlaceholder: 'Tìm mã, tên, điện thoại, địa chỉ…',
+    },
+    account: {
+      title: 'Tài khoản kế toán',
+      description:
+        'Hệ thống tài khoản (chart of accounts) của công ty, theo cây: nhóm và tài khoản chi tiết.',
+      new: 'Thêm tài khoản',
+      newTitle: 'Tài khoản mới',
+      emptyTitle: 'Chưa có tài khoản',
+      emptyText:
+        'Nạp sơ đồ tài khoản ở System settings, Kế toán, Sơ đồ tài khoản.',
+      searchPlaceholder: 'Tìm số hiệu, tên, mã…',
+    },
+    costCenter: {
+      title: 'Trung tâm chi phí',
+      description:
+        'Nơi ghi nhận chi phí và doanh thu để xem lãi lỗ theo bộ phận.',
+      new: 'Thêm trung tâm chi phí',
+      newTitle: 'Trung tâm chi phí mới',
+      emptyTitle: 'Chưa có trung tâm chi phí',
+      emptyText: 'Nạp sơ đồ tài khoản để tạo trung tâm chi phí gốc và "Chính".',
+    },
+    fiscalYear: {
+      title: 'Năm tài chính',
+      description:
+        'Kỳ kế toán một năm của công ty; năm kế tiếp tự tạo khi năm hiện tại sắp hết.',
+      new: 'Thêm năm tài chính',
+      newTitle: 'Năm tài chính mới',
+      emptyTitle: 'Chưa có năm tài chính',
+      emptyText: 'Thêm năm tài chính đầu tiên để bắt đầu ghi sổ.',
     },
     common: {
       ownerShort: 'Phụ trách',
@@ -908,6 +950,8 @@ const viVN: AppResource = {
       credit: 'Thuế và công nợ',
       pricing: 'Giá và kho',
       transactions: 'Giao dịch',
+      accountClass: 'Phân loại',
+      accountControl: 'Kiểm soát',
     },
     summary: {
       lineCount: 'Số dòng giá',
@@ -922,6 +966,9 @@ const viVN: AppResource = {
       item: 'Mặt hàng',
       priceList: 'Bảng giá',
       customer: 'Khách hàng',
+      account: 'Tài khoản kế toán',
+      costCenter: 'Trung tâm chi phí',
+      fiscalYear: 'Năm tài chính',
     },
     fields: {
       name: 'Tên',
@@ -953,6 +1000,21 @@ const viVN: AppResource = {
       parentItemGroup: 'Nhóm cha',
       parentCustomerGroup: 'Nhóm cha',
       parentTerritory: 'Khu vực cha',
+      accountNumber: 'Số hiệu tài khoản',
+      rootType: 'Loại gốc',
+      reportType: 'Loại báo cáo',
+      accountCurrency: 'Tiền tệ tài khoản',
+      accountType: 'Loại tài khoản',
+      taxRate: 'Thuế suất (%)',
+      freezeAccount: 'Đóng băng tài khoản',
+      balanceMustBe: 'Số dư phải ở bên',
+      parentAccount: 'Tài khoản cha',
+      costCenterNumber: 'Số hiệu trung tâm chi phí',
+      parentCostCenter: 'Trung tâm chi phí cha',
+      yearStartDate: 'Ngày bắt đầu',
+      yearEndDate: 'Ngày kết thúc',
+      isShortYear: 'Năm ngắn (không tròn 12 tháng)',
+      autoCreated: 'Tự động tạo',
     },
     lines: {
       items: 'Giá mặt hàng',
@@ -965,6 +1027,59 @@ const viVN: AppResource = {
       customerType: {
         company: 'Công ty',
         individual: 'Cá nhân',
+      },
+      rootType: {
+        asset: 'Tài sản',
+        liability: 'Nợ phải trả',
+        income: 'Doanh thu',
+        expense: 'Chi phí',
+        equity: 'Vốn chủ sở hữu',
+      },
+      reportType: {
+        balanceSheet: 'Bảng cân đối kế toán',
+        profitAndLoss: 'Báo cáo kết quả kinh doanh',
+      },
+      accountType: {
+        accumulatedDepreciation: 'Hao mòn luỹ kế',
+        assetReceivedButNotBilled: 'Tài sản đã nhận chưa lập hoá đơn',
+        bank: 'Ngân hàng',
+        cash: 'Tiền mặt',
+        chargeable: 'Chi phí tính lại cho khách',
+        capitalWorkInProgress: 'Xây dựng cơ bản dở dang',
+        costOfGoodsSold: 'Giá vốn hàng bán',
+        currentAsset: 'Tài sản ngắn hạn',
+        currentLiability: 'Nợ ngắn hạn',
+        depreciation: 'Khấu hao',
+        directExpense: 'Chi phí trực tiếp',
+        directIncome: 'Thu nhập trực tiếp',
+        equity: 'Vốn chủ sở hữu',
+        expenseAccount: 'Tài khoản chi phí',
+        expensesIncludedInAssetValuation: 'Chi phí tính vào giá trị tài sản',
+        expensesIncludedInValuation: 'Chi phí tính vào giá trị hàng tồn kho',
+        fixedAsset: 'Tài sản cố định',
+        incomeAccount: 'Tài khoản thu nhập',
+        indirectExpense: 'Chi phí gián tiếp',
+        indirectIncome: 'Thu nhập gián tiếp',
+        liability: 'Nợ phải trả',
+        payable: 'Phải trả',
+        receivable: 'Phải thu',
+        roundOff: 'Làm tròn',
+        roundOffForOpening: 'Làm tròn khi mở số dư',
+        stock: 'Hàng tồn kho',
+        stockAdjustment: 'Điều chỉnh tồn kho',
+        stockReceivedButNotBilled: 'Hàng đã nhận chưa lập hoá đơn',
+        stockDeliveredButNotBilled: 'Hàng đã giao chưa lập hoá đơn',
+        serviceReceivedButNotBilled: 'Dịch vụ đã nhận chưa lập hoá đơn',
+        tax: 'Thuế',
+        temporary: 'Tạm thời',
+      },
+      freezeAccount: {
+        no: 'Không',
+        yes: 'Có',
+      },
+      balanceMustBe: {
+        debit: 'Nợ',
+        credit: 'Có',
       },
     },
   },
@@ -1027,6 +1142,74 @@ const viVN: AppResource = {
       TREE_GROUP_IN_USE:
         'Bản ghi đã được dùng ở nơi khác nên không đổi thành nhóm được.',
       TREE_MULTIPLE_ROOTS: 'Mỗi cây chỉ có một gốc.',
+      ACCOUNTING_ACCOUNT_PARENT_REQUIRED:
+        'Tài khoản mới phải nằm dưới một nhóm; chỉ tài khoản gốc do bộ nạp sơ đồ tạo.',
+      ACCOUNTING_ACCOUNT_ROOT_NOT_EDITABLE:
+        'Không sửa, xoá hay ngừng dùng được tài khoản gốc.',
+      ACCOUNTING_ACCOUNT_NUMBER_TAKEN:
+        'Số hiệu tài khoản đã có ở tài khoản khác.',
+      ACCOUNTING_ACCOUNT_TYPE_PARENT_ONLY:
+        'Loại tài khoản này chỉ dành cho nhóm; tài khoản con không mang cùng loại.',
+      ACCOUNTING_ACCOUNT_HAS_ENTRIES:
+        'Tài khoản đã có bút toán nên không đổi được.',
+      ACCOUNTING_ACCOUNT_REPORT_TYPE_LOCKED:
+        'Nhánh này đã có bút toán nên không đổi được loại báo cáo.',
+      ACCOUNTING_ACCOUNT_TYPE_BLOCKS_GROUP:
+        'Tài khoản có loại tài khoản này không thể thành nhóm.',
+      ACCOUNTING_ACCOUNT_IS_DEFAULT:
+        'Công ty đang dùng tài khoản này làm tài khoản mặc định, hãy đổi ở Công ty trước.',
+      ACCOUNTING_ACCOUNT_FREEZE_NOT_ALLOWED:
+        'Bạn không có vai trò được phép đóng băng hay mở băng tài khoản.',
+      ACCOUNTING_ACCOUNT_BALANCE_MUST_BE:
+        'Số dư hiện tại không khớp với bên "Số dư phải ở bên".',
+      ACCOUNTING_ACCOUNT_CURRENCY: 'Tiền tệ tài khoản không hợp lệ.',
+      ACCOUNTING_ACCOUNT_CURRENCY_LOCKED:
+        'Tài khoản đã có bút toán nên không đổi được tiền tệ.',
+      ACCOUNTING_ACCOUNT_MERGE:
+        'Không gộp được: hai tài khoản phải cùng nhóm/chi tiết, loại gốc, tiền tệ và (tài khoản chi tiết) cùng loại tài khoản.',
+      ACCOUNTING_COST_CENTER_PARENT_REQUIRED:
+        'Trung tâm chi phí mới phải nằm dưới một nhóm.',
+      ACCOUNTING_COST_CENTER_ROOT_HAS_PARENT:
+        'Trung tâm chi phí gốc không có cấp trên.',
+      ACCOUNTING_COST_CENTER_HAS_ENTRIES:
+        'Trung tâm chi phí đã có bút toán nên không đổi được.',
+      ACCOUNTING_COST_CENTER_NUMBER_LOCKED: 'Số hiệu đã lưu thì không đổi nữa.',
+      ACCOUNTING_COST_CENTER_IS_DEFAULT:
+        'Công ty đang dùng trung tâm chi phí này làm mặc định, hãy đổi ở Công ty trước.',
+      ACCOUNTING_FISCAL_YEAR_DATES:
+        'Ngày kết thúc không thể trước ngày bắt đầu.',
+      ACCOUNTING_FISCAL_YEAR_NOT_ONE_YEAR:
+        'Năm tài chính dài đúng một năm trừ một ngày; muốn khác thì đánh dấu "Năm ngắn".',
+      ACCOUNTING_FISCAL_YEAR_OVERLAP:
+        'Ngày của năm này trùng với một năm tài chính khác.',
+      ACCOUNTING_FISCAL_YEAR_NAME_TAKEN: 'Đã có năm tài chính tên này.',
+      ACCOUNTING_FISCAL_YEAR_LOCKED:
+        'Ngày bắt đầu, ngày kết thúc và "Năm ngắn" không đổi được sau khi lưu.',
+      ACCOUNTING_COMPANY_ACCOUNT_INVALID:
+        'Tài khoản mặc định phải là tài khoản chi tiết đang dùng, cùng tiền tệ với công ty.',
+      ACCOUNTING_COMPANY_CURRENCY_LOCKED:
+        'Công ty đã có giao dịch nên không đổi được tiền tệ.',
+      ACCOUNTING_COMPANY_CHART_SOURCE:
+        'Sơ đồ tài khoản này không có trong ứng dụng.',
+      ACCOUNTING_COMPANY_ROLE_NOT_FOUND: 'Vai trò này không tồn tại.',
+      ACCOUNTING_COMPANY_COST_CENTER_INVALID:
+        'Phải chọn một trung tâm chi phí chi tiết đang dùng.',
+      ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:
+        'Không thể cùng lấy thuế từ mẫu thuế mặt hàng và mẫu thuế và phí.',
+      ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: 'Vai trò này không tồn tại.',
+      ACCOUNTING_SETTINGS_AGEING_RANGE:
+        'Khoảng tuổi nợ là các số ngày tăng dần, ví dụ 30, 60, 90, 120.',
+      ACCOUNTING_CHART_HAS_ENTRIES:
+        'Công ty đã có giao dịch nên không thay được sơ đồ tài khoản.',
+      ACCOUNTING_CHART_FILE:
+        'Tệp không đúng mẫu: cần .csv hoặc .xlsx đủ 8 cột như mẫu chuẩn.',
+      ACCOUNTING_CHART_MISSING_ROOT:
+        'Sơ đồ phải có đủ 5 tài khoản gốc: Tài sản, Nợ phải trả, Doanh thu, Chi phí, Vốn chủ sở hữu.',
+      ACCOUNTING_CHART_MISSING_TYPES:
+        'Sơ đồ thiếu loại tài khoản bắt buộc (tiền mặt, ngân hàng, phải thu, phải trả, hàng tồn kho, giá vốn…).',
+      ACCOUNTING_CHART_UNKNOWN_TEMPLATE:
+        'Ứng dụng không có sơ đồ tài khoản mẫu này.',
+      ACCOUNTING_CHART_ROW: 'Một dòng của sơ đồ không hợp lệ.',
       // Phase 8: the process (server/process).
       INVALID_STEP: 'Trạng thái hiện tại không cho bước này.',
       NOTHING_BELOW:
@@ -1679,6 +1862,170 @@ const viVN: AppResource = {
     clear: 'Bỏ chọn đơn vị',
   },
   // Phase 7 (docs/design/numbering.md): System settings › Document numbering, and the refusals of its API.
+  accounting: {
+    title: 'Kế toán',
+    description: 'Công ty, thiết lập kế toán và sơ đồ tài khoản.',
+    saved: 'Đã lưu',
+    save: 'Lưu',
+    cancel: 'Huỷ',
+    errors: {
+      generic: 'Không lưu được. Thử lại.',
+    },
+    common: {
+      none: 'Không chọn',
+    },
+    pickers: {
+      account: 'tài khoản',
+      costCenter: 'trung tâm chi phí',
+    },
+    permissions: {
+      section: 'Kế toán',
+      settings: 'Thiết lập kế toán',
+      actions: {
+        read: 'Xem',
+        update: 'Sửa',
+      },
+    },
+    company: {
+      tab: 'Công ty',
+      title: 'Công ty',
+      description:
+        'Tên, tiền tệ, tài khoản mặc định và các tuỳ chọn kế toán của công ty.',
+      chartNone: 'Chưa nạp sơ đồ tài khoản',
+      frozenHint: 'Không ghi sổ được tới hết ngày này.',
+      sections: {
+        identity: 'Thông tin',
+        chart: 'Sơ đồ tài khoản',
+        accounts: 'Tài khoản và trung tâm chi phí mặc định',
+        credit: 'Công nợ',
+        advance: 'Tiền ứng trước',
+        frozen: 'Khoá sổ',
+      },
+      reconciliation: {
+        advancePaymentDate: 'Ngày thanh toán ứng trước',
+        oldestOfInvoiceOrAdvance: 'Ngày cũ nhất của hoá đơn hoặc ứng trước',
+        reconciliationDate: 'Ngày đối chiếu',
+      },
+      fields: {
+        companyName: 'Tên công ty',
+        taxId: 'Mã số thuế',
+        defaultCurrency: 'Tiền tệ mặc định',
+        chartOfAccounts: 'Sơ đồ đang dùng',
+        defaultBankAccount: 'Tài khoản ngân hàng mặc định',
+        defaultCashAccount: 'Tài khoản tiền mặt mặc định',
+        defaultReceivableAccount: 'Tài khoản phải thu mặc định',
+        defaultPayableAccount: 'Tài khoản phải trả mặc định',
+        defaultIncomeAccount: 'Tài khoản doanh thu mặc định',
+        defaultDiscountAccount: 'Tài khoản chiết khấu mặc định',
+        writeOffAccount: 'Tài khoản xoá nợ',
+        bankChargesAccount: 'Tài khoản phí ngân hàng',
+        roundOffAccount: 'Tài khoản làm tròn',
+        roundOffForOpening: 'Tài khoản làm tròn khi mở số dư',
+        defaultAdvanceReceivedAccount: 'Tài khoản nhận ứng trước mặc định',
+        defaultAdvancePaidAccount: 'Tài khoản trả ứng trước mặc định',
+        costCenter: 'Trung tâm chi phí mặc định',
+        roundOffCostCenter: 'Trung tâm chi phí làm tròn',
+        creditLimit: 'Hạn mức công nợ',
+        paymentTerms: 'Điều khoản thanh toán mặc định',
+        bookAdvancePaymentsInSeparatePartyAccount:
+          'Ghi tiền ứng trước vào tài khoản riêng của đối tác',
+        reconcileOnAdvancePaymentDate:
+          'Đối chiếu theo ngày thanh toán ứng trước',
+        reconciliationTakesEffectOn: 'Đối chiếu có hiệu lực vào',
+        accountsFrozenTillDate: 'Khoá sổ đến hết ngày',
+        roleAllowedForFrozenEntries: 'Vai trò được ghi sổ khi đã khoá',
+      },
+    },
+    settings: {
+      tab: 'Thiết lập',
+      title: 'Thiết lập kế toán',
+      description:
+        'Cách hệ thống kế toán xử lý hoá đơn, thuế, báo cáo và công nợ.',
+      groups: {
+        invoicing: 'Hoá đơn và thanh toán',
+        taxes: 'Thuế',
+        reports: 'Báo cáo',
+        credit: 'Công nợ',
+        display: 'Hiển thị',
+      },
+      fields: {
+        checkSupplierInvoiceUniqueness:
+          'Kiểm số hoá đơn nhà cung cấp không trùng',
+        unlinkPaymentOnCancellationOfInvoice:
+          'Gỡ liên kết thanh toán khi huỷ hoá đơn',
+        addTaxesFromItemTaxTemplate: 'Lấy thuế từ mẫu thuế mặt hàng',
+        enableOverdueBillingThreshold: 'Bật ngưỡng chặn khi quá hạn thanh toán',
+        showBalanceInCoa: 'Hiện số dư trong sơ đồ tài khoản',
+        bookTaxDiscountLoss: 'Ghi lỗ chênh lệch thuế khi chiết khấu',
+        mergeSimilarAccountHeads: 'Gộp tài khoản cùng tên khi lập báo cáo',
+        roundRowWiseTax: 'Làm tròn thuế theo từng dòng',
+        ignoreIsOpeningCheckForReporting:
+          'Bỏ qua dấu "bút toán mở số dư" khi lập báo cáo',
+        confirmBeforeResettingPostingDate:
+          'Hỏi lại trước khi đặt lại ngày ghi sổ',
+        addTaxesFromTaxesAndChargesTemplate: 'Lấy thuế từ mẫu thuế và phí',
+        enableDiscountsAndMargin: 'Bật chiết khấu và biên lợi nhuận trên dòng',
+        previewMode: 'Chế độ xem trước',
+        creditController: 'Vai trò kiểm soát công nợ',
+        roleAllowedToBypassOverdueBilling: 'Vai trò được vượt ngưỡng quá hạn',
+        generalLedgerRemarksLength: 'Độ dài diễn giải sổ cái',
+        receivablePayableRemarksLength:
+          'Độ dài diễn giải báo cáo phải thu, phải trả',
+        defaultAgeingRange: 'Khoảng tuổi nợ mặc định',
+      },
+      hints: {
+        checkSupplierInvoiceUniqueness:
+          'Từ chối hoá đơn mua trùng số của cùng nhà cung cấp.',
+        unlinkPaymentOnCancellationOfInvoice:
+          'Huỷ hoá đơn thì thanh toán gắn với nó được gỡ ra.',
+        addTaxesFromItemTaxTemplate: 'Không bật cùng lúc với mẫu thuế và phí.',
+        enableOverdueBillingThreshold:
+          'Chặn lập hoá đơn cho khách nợ quá hạn vượt ngưỡng.',
+        showBalanceInCoa: 'Cột số dư ở cây tài khoản.',
+        bookTaxDiscountLoss: 'Phần thuế chênh khi trả sớm ghi vào lỗ.',
+        mergeSimilarAccountHeads: 'Báo cáo gộp các tài khoản trùng tên.',
+        roundRowWiseTax: 'Làm tròn thuế từng dòng rồi mới cộng.',
+        ignoreIsOpeningCheckForReporting: 'Báo cáo lấy cả bút toán mở số dư.',
+        confirmBeforeResettingPostingDate:
+          'Hỏi trước khi chứng từ tự đổi ngày ghi sổ.',
+        addTaxesFromTaxesAndChargesTemplate:
+          'Không bật cùng lúc với mẫu thuế mặt hàng.',
+        enableDiscountsAndMargin:
+          'Cho nhập chiết khấu và biên lợi nhuận trên từng dòng.',
+        previewMode: 'Thử bút toán sinh ra trước khi ghi sổ.',
+        creditController: 'Người có vai trò này được vượt hạn mức công nợ.',
+        roleAllowedToBypassOverdueBilling:
+          'Người có vai trò này lập được hoá đơn dù khách quá hạn.',
+        generalLedgerRemarksLength:
+          'Số ký tự diễn giải hiện ở sổ cái; 0 là không giới hạn.',
+        receivablePayableRemarksLength:
+          'Số ký tự diễn giải ở báo cáo phải thu, phải trả; 0 là không giới hạn.',
+        defaultAgeingRange: 'Các mốc ngày, tăng dần, cách nhau bằng dấu phẩy.',
+      },
+    },
+    chart: {
+      tab: 'Sơ đồ tài khoản',
+      title: 'Nạp sơ đồ tài khoản',
+      description:
+        'Dựng hệ thống tài khoản từ mẫu có sẵn hoặc từ tệp CSV, Excel.',
+      warning:
+        'Nạp sơ đồ thay toàn bộ tài khoản và trung tâm chi phí hiện có. Chỉ làm được khi công ty chưa có bút toán nào.',
+      templates: 'Sơ đồ có sẵn',
+      noTemplates: 'Ứng dụng chưa có sơ đồ mẫu nào.',
+      accountCount_one: '{{count}} tài khoản',
+      accountCount_other: '{{count}} tài khoản',
+      load: 'Nạp sơ đồ',
+      confirm: 'Thay toàn bộ tài khoản',
+      fromFile: 'Từ tệp',
+      fileHint:
+        'CSV hoặc Excel, 8 cột: Account Name, Parent Account, Account Number, Parent Account Number, Is Group, Account Type, Root Type, Account Currency.',
+      chooseFile: 'Chọn tệp…',
+      loaded: 'Đã nạp sơ đồ tài khoản',
+      result:
+        'Đã tạo {{accounts}} tài khoản và {{costCenters}} trung tâm chi phí.',
+      defaultsMissing: 'Chưa đặt được tài khoản mặc định: {{list}}.',
+    },
+  },
   numbering: {
     // System settings › Document numbering, the administration page (storage/ui-workflow/numbering-ui/design.md).
     admin: {

@@ -1,4 +1,9 @@
-import { ShoppingCart, Warehouse, type LucideIcon } from 'lucide-react';
+import {
+  Calculator,
+  ShoppingCart,
+  Warehouse,
+  type LucideIcon,
+} from 'lucide-react';
 
 import type { Tone } from '#components/tone';
 
@@ -129,6 +134,29 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
       },
     ],
     stats: [{ key: 'item', hint: SERVICES }, { key: 'warehouse' }],
+  },
+  {
+    key: 'accounting',
+    icon: Calculator,
+    tone: 'green',
+    groups: [
+      {
+        name: 'accountingChart',
+        title: 'catalogs.groups.accountingChart',
+        places: [
+          place('accounting', 'account', 'Accounts', 'accounts'),
+          place('accounting', 'costCenter', 'CostCenters', 'cost-centers'),
+        ],
+      },
+      {
+        name: 'accountingPeriods',
+        title: 'catalogs.groups.accountingPeriods',
+        places: [
+          place('accounting', 'fiscalYear', 'FiscalYears', 'fiscal-years'),
+        ],
+      },
+    ],
+    stats: [{ key: 'account' }, { key: 'costCenter' }, { key: 'fiscalYear' }],
   },
 ];
 

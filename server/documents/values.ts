@@ -53,6 +53,9 @@ export type DocumentErrorReason =
   | 'TREE_GROUP_HAS_CHILDREN'
   | 'TREE_GROUP_IN_USE'
   | 'TREE_MULTIPLE_ROOTS'
+  // The accounting rules of a type (`server/accounting/rules.ts`): each has a reason of its own, `ACCOUNTING_<NAME>`, whose
+  // status is in `ACCOUNTING_ERRORS` (`server/accounting/errors.ts`).
+  | `ACCOUNTING_${string}`
   // Work assignment (phase 10): the source has work of this type and the person is not its assignee or dispatcher.
   | 'WORK_NOT_ASSIGNED';
 

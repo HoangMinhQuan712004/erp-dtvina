@@ -196,6 +196,12 @@ export const AUDIT_ACTIONS = {
   audit: ['audit.retentionUpdate', 'audit.purge', 'audit.export'],
   // Phase 12 (.agents/rules/import-export.md): System settings › Nhập và xuất Excel.
   excel: ['excel.settingsUpdate'],
+  accounting: [
+    'accounting.companyUpdate',
+    'accounting.settingsUpdate',
+    'accounting.chartLoad',
+    'accounting.accountMerge',
+  ],
   numbering: [
     'numbering.seriesCreate',
     'numbering.seriesUpdate',

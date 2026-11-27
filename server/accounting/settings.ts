@@ -1,0 +1,172 @@
+import type { DatabaseConnection } from '@nocobase/db';
+
+import { diffFields } from '../audit/service.js';
+import type { AuditService } from '../audit/service.js';
+import { AccountingError } from './errors.js';
+import { asString, flag, text } from './records.js';
+
+/**
+ * Accounts Settings (accounts/doctype/accounts_settings/accounts_settings.py, the first-stage fields of
+ * docs/design/accounting-fields/khai-bao.md): one row, `accountSettings.id = 'main'`, made by the migration with the
+ * defaults of `accounts_settings.json`.
+ */
+
+/** Every Check of the stage-1 form, with ERPNext's default (accounts_settings.json). */
+export const SETTINGS_CHECKS = [
+  ['checkSupplierInvoiceUniqueness', false],
+  ['unlinkPaymentOnCancellationOfInvoice', true],
+  ['addTaxesFromItemTaxTemplate', true],
+  ['enableOverdueBillingThreshold', false],
+  ['showBalanceInCoa', true],
+  ['bookTaxDiscountLoss', false],
+  ['mergeSimilarAccountHeads', false],
+  ['roundRowWiseTax', false],
+  ['ignoreIsOpeningCheckForReporting', false],
+  ['confirmBeforeResettingPostingDate', true],
+  ['addTaxesFromTaxesAndChargesTemplate', false],
+  ['enableDiscountsAndMargin', false],
+  ['previewMode', false],
+] as const;
+
+export type SettingsCheck = (typeof SETTINGS_CHECKS)[number][0];
+
+export interface SettingsView extends Record<SettingsCheck, boolean> {
+  creditController: string | null;
+  roleAllowedToBypassOverdueBilling: string | null;
+  generalLedgerRemarksLength: number;
+  receivablePayableRemarksLength: number;
+  defaultAgeingRange: string;
+}
+
+export type SettingsInput = Partial<SettingsView>;
+
+export const SETTINGS_FIELDS: readonly string[] = [
+  'creditController',
+  ...SETTINGS_CHECKS.map(([name]) => name),
+  'roleAllowedToBypassOverdueBilling',
+  'generalLedgerRemarksLength',
+  'receivablePayableRemarksLength',
+  'defaultAgeingRange',
+];
+
+export function settingsView(row: Record<string, unknown>): SettingsView {
+  const view: Record<string, unknown> = {
+    creditController: text(row.creditController),
+    roleAllowedToBypassOverdueBilling: text(
+      row.roleAllowedToBypassOverdueBilling,
+    ),
+    generalLedgerRemarksLength: Number(row.generalLedgerRemarksLength ?? 0),
+    receivablePayableRemarksLength: Number(
+      row.receivablePayableRemarksLength ?? 0,
+    ),
+    defaultAgeingRange: asString(row.defaultAgeingRange, '30, 60, 90, 120'),
+  };
+  for (const [name] of SETTINGS_CHECKS) view[name] = flag(row[name]);
+  return view as unknown as SettingsView;
+}
+
+export async function readSettings(
+  connection: DatabaseConnection,
+): Promise<SettingsView> {
+  const row = await connection.query
+    .selectFrom('accountSettings')
+    .selectAll()
+    .where('id', '=', 'main')
+    .executeTakeFirst<Record<string, unknown>>();
+  if (!row) throw new Error('The accounts settings row is missing.');
+  return settingsView(row);
+}
+
+export interface SettingsContext {
+  readonly userId: string;
+  readonly roles: ReadonlySet<string>;
+  readonly audit: AuditService | undefined;
+}
+
+/** "30, 60, 90, 120": whole numbers, each larger than the one before, at most ten of them. */
+export function parseAgeingRange(value: string): number[] | undefined {
+  const parts = value
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (!parts.length || parts.length > 10) return undefined;
+  const numbers = parts.map((part) =>
+    /^\d{1,5}$/u.test(part) ? Number(part) : NaN,
+  );
+  if (numbers.some((n) => !Number.isInteger(n) || n < 1)) return undefined;
+  for (let index = 1; index < numbers.length; index += 1)
+    if (numbers[index] <= numbers[index - 1]) return undefined;
+  return numbers;
+}
+
+/**
+ * `validate` (accounts_settings.py 203 to 211): taxes cannot come from both the item tax template and the taxes and
+ * charges template; the two roles must exist; the ageing range is a rising list of days.
+ */
+export async function updateSettings(
+  tx: DatabaseConnection,
+  input: SettingsInput,
+  context: SettingsContext,
+): Promise<{ before: SettingsView; after: SettingsView }> {
+  const before = await readSettings(tx);
+  const next: Record<string, unknown> = { ...before };
+  for (const name of SETTINGS_FIELDS) {
+    if (!(name in input)) continue;
+    const value = (input as Record<string, unknown>)[name];
+    next[name] = typeof value === 'string' ? value.trim() || null : value;
+  }
+  const after = next as unknown as SettingsView;
+  if (
+    after.addTaxesFromItemTaxTemplate &&
+    after.addTaxesFromTaxesAndChargesTemplate
+  )
+    throw new AccountingError(
+      'ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH',
+      'Taxes cannot be added from both the item tax template and the taxes and charges template.',
+      'addTaxesFromTaxesAndChargesTemplate',
+    );
+  for (const name of [
+    'creditController',
+    'roleAllowedToBypassOverdueBilling',
+  ] as const)
+    if (after[name] && !context.roles.has(after[name]))
+      throw new AccountingError(
+        'ACCOUNTING_SETTINGS_ROLE_NOT_FOUND',
+        `The role ${after[name]} does not exist.`,
+        name,
+      );
+  const range = parseAgeingRange(String(after.defaultAgeingRange ?? ''));
+  if (!range)
+    throw new AccountingError(
+      'ACCOUNTING_SETTINGS_AGEING_RANGE',
+      'The ageing range is whole numbers of days that grow, such as 30, 60, 90, 120.',
+      'defaultAgeingRange',
+    );
+  after.defaultAgeingRange = range.join(', ');
+  const changed = diffFields(
+    before as unknown as Record<string, unknown>,
+    after as unknown as Record<string, unknown>,
+    SETTINGS_FIELDS,
+  );
+  const names = Object.keys(changed);
+  if (!names.length) return { before, after: before };
+  const values: Record<string, unknown> = {
+    updatedById: context.userId,
+    updatedAt: new Date(),
+  };
+  for (const name of names) values[name] = next[name];
+  await tx.query
+    .updateTable('accountSettings')
+    .set(values)
+    .where('id', '=', 'main')
+    .execute();
+  await context.audit?.record(tx, {
+    category: 'admin',
+    action: 'accounting.settingsUpdate',
+    objectType: 'accounting.settings',
+    objectId: 'main',
+    objectLabel: 'Accounts Settings',
+    changes: { fields: changed },
+  });
+  return { before, after };
+}

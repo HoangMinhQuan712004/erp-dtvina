@@ -1,0 +1,286 @@
+import type { DatabaseConnection } from '@nocobase/db';
+
+import { diffFields } from '../audit/service.js';
+import type { AuditService } from '../audit/service.js';
+import type { DocumentType } from '../documents/registry.js';
+import { searchTextOf } from '../documents/search.js';
+import { COMPANY_ACCOUNT_FIELDS } from './constants.js';
+import { AccountingError } from './errors.js';
+import type { LedgerProbe } from './ledger.js';
+import { asString, dateText, flag, readCompanyRow, text } from './records.js';
+
+/**
+ * The one company (accounts/doctype company/company.py, the accounting part: docs/design/accounting-fields/khai-bao.md,
+ * Company, stage 1) and what saving it checks. erp2 has one company, so the row is `companies.id = 'main'`, made by the
+ * migration; there is no create, no delete and no tree of companies.
+ */
+
+export const COMPANY_RECONCILIATION_OPTIONS = [
+  'advancePaymentDate',
+  'oldestOfInvoiceOrAdvance',
+  'reconciliationDate',
+] as const;
+
+export const COMPANY_CHART_BASES = ['standardTemplate'] as const;
+
+/** The company as the API shows it; dates are `YYYY-MM-DD`. */
+export interface CompanyView {
+  companyName: string;
+  taxId: string | null;
+  defaultCurrency: string;
+  createChartOfAccountsBasedOn: string | null;
+  chartOfAccounts: string | null;
+  defaultBankAccount: string | null;
+  defaultCashAccount: string | null;
+  defaultReceivableAccount: string | null;
+  roundOffAccount: string | null;
+  writeOffAccount: string | null;
+  bankChargesAccount: string | null;
+  defaultPayableAccount: string | null;
+  defaultIncomeAccount: string | null;
+  defaultDiscountAccount: string | null;
+  defaultAdvanceReceivedAccount: string | null;
+  defaultAdvancePaidAccount: string | null;
+  roundOffForOpening: string | null;
+  roundOffCostCenter: string | null;
+  costCenter: string | null;
+  creditLimit: number | null;
+  paymentTerms: string | null;
+  bookAdvancePaymentsInSeparatePartyAccount: boolean;
+  reconcileOnAdvancePaymentDate: boolean;
+  reconciliationTakesEffectOn: string;
+  accountsFrozenTillDate: string | null;
+  roleAllowedForFrozenEntries: string | null;
+}
+
+export type CompanyInput = Partial<CompanyView>;
+
+/** The columns a person may write: every one of the view. (`updatedById` and `updatedAt` are the row's own.) */
+export const COMPANY_FIELDS = [
+  'companyName',
+  'taxId',
+  'defaultCurrency',
+  'createChartOfAccountsBasedOn',
+  'chartOfAccounts',
+  ...COMPANY_ACCOUNT_FIELDS,
+  'roundOffCostCenter',
+  'costCenter',
+  'creditLimit',
+  'paymentTerms',
+  'bookAdvancePaymentsInSeparatePartyAccount',
+  'reconcileOnAdvancePaymentDate',
+  'reconciliationTakesEffectOn',
+  'accountsFrozenTillDate',
+  'roleAllowedForFrozenEntries',
+] as readonly string[];
+
+export function companyView(row: Record<string, unknown>): CompanyView {
+  const view = {} as Record<string, unknown>;
+  for (const name of COMPANY_FIELDS) view[name] = row[name] ?? null;
+  const credit = row.creditLimit;
+  return {
+    ...(view as unknown as CompanyView),
+    companyName: asString(row.companyName),
+    defaultCurrency: asString(row.defaultCurrency, 'VND'),
+    creditLimit:
+      credit === null || credit === undefined ? null : Number(credit),
+    bookAdvancePaymentsInSeparatePartyAccount: flag(
+      row.bookAdvancePaymentsInSeparatePartyAccount,
+    ),
+    reconcileOnAdvancePaymentDate: flag(row.reconcileOnAdvancePaymentDate),
+    reconciliationTakesEffectOn: asString(
+      row.reconciliationTakesEffectOn,
+      'oldestOfInvoiceOrAdvance',
+    ),
+    accountsFrozenTillDate: dateText(row.accountsFrozenTillDate),
+    taxId: text(row.taxId),
+    chartOfAccounts: text(row.chartOfAccounts),
+    createChartOfAccountsBasedOn: text(row.createChartOfAccountsBasedOn),
+    paymentTerms: text(row.paymentTerms),
+    roleAllowedForFrozenEntries: text(row.roleAllowedForFrozenEntries),
+  };
+}
+
+export async function readCompany(
+  connection: DatabaseConnection,
+): Promise<CompanyView> {
+  return companyView(await readCompanyRow(connection));
+}
+
+export interface CompanyContext {
+  readonly userId: string;
+  /** The keys of the roles that exist, read before the transaction. */
+  readonly roles: ReadonlySet<string>;
+  /** The keys of the chart templates shipped with the app. */
+  readonly charts: ReadonlySet<string>;
+  readonly ledger: LedgerProbe;
+  readonly audit: AuditService | undefined;
+  readonly costCenterType: DocumentType;
+}
+
+const trimmed = (value: string | null | undefined): string | null => {
+  const clean = (value ?? '').trim();
+  return clean || null;
+};
+
+/**
+ * `validate_default_accounts` and its neighbours (company.py 364 to 457): every default account exists, is in use, is a
+ * ledger account and holds the company's currency (or none); the cost centres are ledger cost centres; the currency
+ * cannot change once there are entries.
+ */
+async function check(
+  tx: DatabaseConnection,
+  before: CompanyView,
+  next: CompanyView,
+  context: CompanyContext,
+): Promise<void> {
+  if (!next.companyName)
+    throw new AccountingError(
+      'ACCOUNTING_COMPANY_ACCOUNT_INVALID',
+      'The company needs a name.',
+      'companyName',
+    );
+  // company.py 443 to 457 `check_if_transactions_exist`.
+  if (
+    next.defaultCurrency !== before.defaultCurrency &&
+    (await context.ledger.hasAnyEntries(tx))
+  )
+    throw new AccountingError(
+      'ACCOUNTING_COMPANY_CURRENCY_LOCKED',
+      'The currency cannot change: the company already has transactions.',
+      'defaultCurrency',
+    );
+  if (next.chartOfAccounts && !context.charts.has(next.chartOfAccounts))
+    throw new AccountingError(
+      'ACCOUNTING_COMPANY_CHART_SOURCE',
+      `${next.chartOfAccounts} is not a chart of accounts of this application.`,
+      'chartOfAccounts',
+    );
+  for (const field of ['roleAllowedForFrozenEntries'] as const)
+    if (next[field] && !context.roles.has(next[field]))
+      throw new AccountingError(
+        'ACCOUNTING_COMPANY_ROLE_NOT_FOUND',
+        `The role ${next[field]} does not exist.`,
+        field,
+      );
+  const ids = [
+    ...new Set(
+      COMPANY_ACCOUNT_FIELDS.map(
+        (field) => next[field as keyof CompanyView] as string | null,
+      ).filter((id): id is string => !!id),
+    ),
+  ];
+  if (ids.length) {
+    const rows = await tx.query
+      .selectFrom('accounts')
+      .select(['id', 'name', 'isGroup', 'active', 'accountCurrency'])
+      .where('id', 'in', ids)
+      .execute<Record<string, unknown>>();
+    const byId = new Map(rows.map((row) => [String(row.id), row]));
+    for (const field of COMPANY_ACCOUNT_FIELDS) {
+      const id = next[field as keyof CompanyView] as string | null;
+      if (!id) continue;
+      const row = byId.get(id);
+      const invalid = (message: string) =>
+        new AccountingError(
+          'ACCOUNTING_COMPANY_ACCOUNT_INVALID',
+          message,
+          field,
+        );
+      if (!row) throw invalid('The account does not exist.');
+      if (!flag(row.active)) throw invalid(`${String(row.name)} is disabled.`);
+      if (flag(row.isGroup))
+        throw invalid(`${String(row.name)} is a group, not a ledger account.`);
+      const currency = text(row.accountCurrency);
+      if (currency && currency !== next.defaultCurrency)
+        throw invalid(
+          `${String(row.name)} is in ${currency}, not in the company's currency ${next.defaultCurrency}.`,
+        );
+    }
+  }
+  for (const field of ['roundOffCostCenter', 'costCenter'] as const) {
+    const id = next[field];
+    if (!id) continue;
+    const row = await tx.query
+      .selectFrom('costCenters')
+      .select(['id', 'isGroup', 'active'])
+      .where('id', '=', id)
+      .executeTakeFirst<Record<string, unknown>>();
+    if (!row || flag(row.isGroup) || !flag(row.active))
+      throw new AccountingError(
+        'ACCOUNTING_COMPANY_COST_CENTER_INVALID',
+        'The cost centre must be an active cost centre that is not a group.',
+        field,
+      );
+  }
+}
+
+/**
+ * Saves the company: the fields sent change, the rest stay (a PUT of part of the form). The root cost centre follows the
+ * company's name (company.py 216 to 224: the root cost centre is renamed with the company). One audit row names every field
+ * that changed.
+ */
+export async function updateCompany(
+  tx: DatabaseConnection,
+  input: CompanyInput,
+  context: CompanyContext,
+): Promise<{ before: CompanyView; after: CompanyView }> {
+  const before = await readCompany(tx);
+  const next: CompanyView = { ...before };
+  for (const field of COMPANY_FIELDS) {
+    if (!(field in input)) continue;
+    const value = (input as Record<string, unknown>)[field];
+    (next as unknown as Record<string, unknown>)[field] =
+      typeof value === 'string' ? trimmed(value) : (value ?? null);
+  }
+  if (!next.defaultCurrency) next.defaultCurrency = before.defaultCurrency;
+  next.companyName = (next.companyName ?? '').trim();
+  await check(tx, before, next, context);
+  const changed = diffFields(
+    before as unknown as Record<string, unknown>,
+    next as unknown as Record<string, unknown>,
+    COMPANY_FIELDS,
+  );
+  const names = Object.keys(changed);
+  if (!names.length) return { before, after: before };
+  const values: Record<string, unknown> = {
+    updatedById: context.userId,
+    updatedAt: new Date(),
+  };
+  for (const name of names)
+    values[name] = (next as unknown as Record<string, unknown>)[name];
+  await tx.query
+    .updateTable('companies')
+    .set(values)
+    .where('id', '=', 'main')
+    .execute();
+  if (next.companyName !== before.companyName) {
+    const roots = await tx.query
+      .selectFrom('costCenters')
+      .selectAll()
+      .where('parentCostCenter', 'is', null)
+      .where('name', '=', before.companyName)
+      .execute<Record<string, unknown>>();
+    for (const root of roots) {
+      const renamed = { ...root, name: next.companyName };
+      await tx.query
+        .updateTable('costCenters')
+        .set({
+          name: next.companyName,
+          searchText: searchTextOf(context.costCenterType, renamed),
+          updatedAt: new Date(),
+        })
+        .where('id', '=', String(root.id))
+        .execute();
+    }
+  }
+  await context.audit?.record(tx, {
+    category: 'admin',
+    action: 'accounting.companyUpdate',
+    objectType: 'accounting.company',
+    objectId: 'main',
+    objectLabel: next.companyName,
+    changes: { fields: changed },
+  });
+  return { before, after: next };
+}

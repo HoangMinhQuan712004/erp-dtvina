@@ -1,0 +1,407 @@
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import {
+  authorizationToken,
+  type AuthorizationContext,
+} from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import {
+  ApiError,
+  apiErrorResponse,
+  apiValidator,
+  dataResponse,
+  defineApiRoutes,
+  describeRoute,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { Hono, type Context } from 'hono';
+import { createMiddleware } from 'hono/factory';
+import { z } from 'zod';
+
+import {
+  COMPANY_CHART_BASES,
+  COMPANY_RECONCILIATION_OPTIONS,
+} from '../accounting/company.js';
+import {
+  accountingServiceToken,
+  type AccountingService,
+} from '../accounting/service.js';
+import { ACCOUNTING_SETTINGS } from '../providers/accounting.js';
+import { receiveUpload } from '../shared/file-transfer.js';
+import {
+  markReplayed,
+  operationReceipt,
+  RECEIPT_NOTE,
+} from '../shared/operation-receipt.js';
+import { translate } from './documents.js';
+
+const SETTINGS = { type: 'settings', id: ACCOUNTING_SETTINGS.id } as const;
+const BASE = '/accounting';
+const tags = ['Accounting'];
+/** A chart file is a few hundred rows; two megabytes is far above any real one. */
+const MAX_CHART_FILE = 2 * 1024 * 1024;
+
+const authzOf = (context: Context) =>
+  (context.var as unknown as { authz: AuthorizationContext }).authz;
+
+function userOf(context: Context): string {
+  const principal = authzOf(context).identity.principal;
+  if (principal.type !== 'user')
+    throw new ApiError({
+      status: 'PERMISSION_DENIED',
+      reason: 'USER_REQUIRED',
+      domain: 'accounting',
+      message: 'Accounting settings are changed by people.',
+    });
+  return principal.id;
+}
+
+const id = z.string().min(1).max(64);
+const account = id.nullable();
+const text = (max: number) => z.string().max(max).nullable();
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
+
+const CompanyInput = z
+  .object({
+    companyName: z.string().min(1).max(255),
+    taxId: text(32),
+    defaultCurrency: z.string().regex(/^[A-Z]{3,8}$/u),
+    createChartOfAccountsBasedOn: z.enum(COMPANY_CHART_BASES).nullable(),
+    chartOfAccounts: text(100),
+    defaultBankAccount: account,
+    defaultCashAccount: account,
+    defaultReceivableAccount: account,
+    roundOffAccount: account,
+    writeOffAccount: account,
+    bankChargesAccount: account,
+    defaultPayableAccount: account,
+    defaultIncomeAccount: account,
+    defaultDiscountAccount: account,
+    defaultAdvanceReceivedAccount: account,
+    defaultAdvancePaidAccount: account,
+    roundOffForOpening: account,
+    roundOffCostCenter: account,
+    costCenter: account,
+    creditLimit: z.number().min(0).max(1e15).nullable(),
+    paymentTerms: text(64),
+    bookAdvancePaymentsInSeparatePartyAccount: z.boolean(),
+    reconcileOnAdvancePaymentDate: z.boolean(),
+    reconciliationTakesEffectOn: z.enum(COMPANY_RECONCILIATION_OPTIONS),
+    accountsFrozenTillDate: date.nullable(),
+    roleAllowedForFrozenEntries: text(64),
+  })
+  .partial()
+  .strict();
+
+const SettingsInput = z
+  .object({
+    creditController: text(64),
+    checkSupplierInvoiceUniqueness: z.boolean(),
+    unlinkPaymentOnCancellationOfInvoice: z.boolean(),
+    addTaxesFromItemTaxTemplate: z.boolean(),
+    enableOverdueBillingThreshold: z.boolean(),
+    roleAllowedToBypassOverdueBilling: text(64),
+    showBalanceInCoa: z.boolean(),
+    bookTaxDiscountLoss: z.boolean(),
+    mergeSimilarAccountHeads: z.boolean(),
+    roundRowWiseTax: z.boolean(),
+    ignoreIsOpeningCheckForReporting: z.boolean(),
+    confirmBeforeResettingPostingDate: z.boolean(),
+    addTaxesFromTaxesAndChargesTemplate: z.boolean(),
+    enableDiscountsAndMargin: z.boolean(),
+    previewMode: z.boolean(),
+    generalLedgerRemarksLength: z.number().int().min(0).max(10_000),
+    receivablePayableRemarksLength: z.number().int().min(0).max(10_000),
+    defaultAgeingRange: z.string().min(1).max(100),
+  })
+  .partial()
+  .strict();
+
+const LoadInput = z
+  .object({ template: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/u) })
+  .strict();
+const MergeInput = z.object({ from: id, into: id }).strict();
+
+const OptionsQuery = z
+  .object({
+    search: z.string().max(200).optional(),
+    ids: z
+      .string()
+      .max(7_000)
+      .transform((value) => value.split(',').filter(Boolean).slice(0, 100))
+      .optional(),
+  })
+  .strict();
+const OptionSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  active: z.boolean(),
+});
+const CompanySchema = z.record(z.string(), z.unknown());
+const SettingsSchema = z.record(z.string(), z.unknown());
+const ChartSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  countryCode: z.string().nullable(),
+  accounts: z.number().int(),
+});
+const LoadResultSchema = z.object({
+  accounts: z.number().int(),
+  costCenters: z.number().int(),
+  defaultsSet: z.array(z.string()),
+  defaultsMissing: z.array(z.string()),
+});
+const errors = {
+  '400': apiErrorResponse(400),
+  '401': apiErrorResponse(401),
+  '403': apiErrorResponse(403),
+  '409': apiErrorResponse(409),
+};
+
+/**
+ * `/api/accounting`: the company, Accounts Settings and the chart loader of System settings › Kế toán, under the settings
+ * item `accounting.settings` (read, update). Mounting authenticates nothing: every route here installs `auth.required()` and
+ * its own check of the item. The accounts, cost centres and fiscal years themselves are catalogs, served by `/api/documents`.
+ */
+export const accountingRoutes: AppApiRouteContribution<Application> =
+  defineApiRoutes((app) => {
+    const router = new Hono();
+    const auth = app.container.resolve(authenticationToken);
+    const authz = app.container.resolve(authorizationToken);
+    const accounting = (): AccountingService =>
+      app.container.resolve(accountingServiceToken);
+    const allowed = (action: 'read' | 'update') =>
+      createMiddleware(async (context, next) => {
+        if (!(await authzOf(context).can({ resource: SETTINGS, action })))
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACCOUNTING_SETTINGS_FORBIDDEN',
+            domain: 'accounting',
+            message: `Needs ${ACCOUNTING_SETTINGS.id} ${action}.`,
+          });
+        await next();
+      });
+
+    router.use(`${BASE}/*`, auth.required(), authz.middleware());
+
+    router.get(
+      `${BASE}/company`,
+      allowed('read'),
+      describeRoute({
+        tags,
+        summary: 'The company',
+        description:
+          'The one company: its name, currency, default accounts and the accounting options of its form. Dates are `YYYY-MM-DD`. Needs `accounting.settings` read.',
+        operationId: 'getAccountingCompany',
+        responses: { '200': dataResponse(CompanySchema), ...errors },
+      }),
+      async (context) => context.json({ data: await accounting().company() }),
+    );
+
+    router.put(
+      `${BASE}/company`,
+      allowed('update'),
+      describeRoute({
+        tags,
+        summary: 'Save the company',
+        description:
+          'The fields sent change, the rest stay. A default account must be an active ledger account in the company currency (400 `ACCOUNTING_COMPANY_ACCOUNT_INVALID`); the currency cannot change once there are entries (409 `ACCOUNTING_COMPANY_CURRENCY_LOCKED`). The root cost centre follows the name. Written to the audit trail. Needs `accounting.settings` update.',
+        operationId: 'updateAccountingCompany',
+        responses: { '200': dataResponse(CompanySchema), ...errors },
+      }),
+      apiValidator('json', CompanyInput),
+      async (context) => {
+        const company = await translate(() =>
+          accounting().updateCompany(
+            userOf(context),
+            context.req.valid('json') as never,
+          ),
+        );
+        return context.json({ data: company });
+      },
+    );
+
+    router.get(
+      `${BASE}/settings`,
+      allowed('read'),
+      describeRoute({
+        tags,
+        summary: 'Accounts Settings',
+        description: 'Needs `accounting.settings` read.',
+        operationId: 'getAccountingSettings',
+        responses: { '200': dataResponse(SettingsSchema), ...errors },
+      }),
+      async (context) => context.json({ data: await accounting().settings() }),
+    );
+
+    router.put(
+      `${BASE}/settings`,
+      allowed('update'),
+      describeRoute({
+        tags,
+        summary: 'Save Accounts Settings',
+        description:
+          'The fields sent change, the rest stay. Taxes cannot come from both templates (400 `ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH`). Written to the audit trail. Needs `accounting.settings` update.',
+        operationId: 'updateAccountingSettings',
+        responses: { '200': dataResponse(SettingsSchema), ...errors },
+      }),
+      apiValidator('json', SettingsInput),
+      async (context) => {
+        const settings = await translate(() =>
+          accounting().updateSettings(
+            userOf(context),
+            context.req.valid('json') as never,
+          ),
+        );
+        return context.json({ data: settings });
+      },
+    );
+
+    router.get(
+      `${BASE}/options/:kind`,
+      allowed('read'),
+      describeRoute({
+        tags,
+        summary: 'Accounts or cost centres for the company form',
+        description:
+          'Ledger accounts (in the company currency or none) or cost centres in use, searched by number, name or code, twenty at a time; `ids` (comma-separated, at most 100) names the ones the form holds, in use or not. The shape of `GET /api/documents/:type/options/:field`. Needs `accounting.settings` read.',
+        operationId: 'listAccountingOptions',
+        responses: { '200': dataResponse(z.array(OptionSchema)), ...errors },
+      }),
+      apiValidator(
+        'param',
+        z.object({ kind: z.enum(['account', 'costCenter']) }).strict(),
+      ),
+      apiValidator('query', OptionsQuery),
+      async (context) => {
+        const { kind } = context.req.valid('param');
+        const { search, ids } = context.req.valid('query');
+        return context.json({
+          data: await accounting().options(kind, { search, ids }),
+        });
+      },
+    );
+
+    router.get(
+      `${BASE}/charts`,
+      allowed('read'),
+      describeRoute({
+        tags,
+        summary: 'The charts of accounts shipped with the application',
+        description: 'Needs `accounting.settings` read.',
+        operationId: 'listAccountingCharts',
+        responses: { '200': dataResponse(z.array(ChartSchema)), ...errors },
+      }),
+      (context) => context.json({ data: accounting().charts() }),
+    );
+
+    router.post(
+      `${BASE}/charts/load`,
+      allowed('update'),
+      describeRoute({
+        tags,
+        summary: 'Load a shipped chart of accounts',
+        description:
+          'Replaces every account and cost centre with the chart, makes the root and "Chính" cost centres and fills the company\'s default accounts. Refused once the company has transactions (409 `ACCOUNTING_CHART_HAS_ENTRIES`), and when the chart lacks one of the five roots or a mandatory account type (400 `ACCOUNTING_CHART_MISSING_ROOT`, `ACCOUNTING_CHART_MISSING_TYPES`).' +
+          RECEIPT_NOTE,
+        operationId: 'loadAccountingChart',
+        responses: { '200': dataResponse(LoadResultSchema), ...errors },
+      }),
+      apiValidator('json', LoadInput),
+      async (context) => {
+        const userId = userOf(context);
+        const receipt = operationReceipt(context, app.appName, userId);
+        const { template } = context.req.valid('json');
+        const result = await translate(() =>
+          accounting().loadTemplate(userId, template, receipt),
+        );
+        markReplayed(context, receipt);
+        return context.json({ data: result });
+      },
+    );
+
+    router.post(
+      `${BASE}/charts/upload`,
+      allowed('update'),
+      describeRoute({
+        tags,
+        summary: 'Load a chart of accounts from a CSV or Excel file',
+        description:
+          'A `multipart/form-data` body with one `file`: .csv or .xlsx in the eight columns of the importer (Account Name, Parent Account, Account Number, Parent Account Number, Is Group, Account Type, Root Type, Account Currency). The same checks and the same result as loading a shipped chart.' +
+          RECEIPT_NOTE,
+        operationId: 'uploadAccountingChart',
+        responses: { '200': dataResponse(LoadResultSchema), ...errors },
+      }),
+      async (context) => {
+        const userId = userOf(context);
+        const receipt = operationReceipt(context, app.appName, userId);
+        const upload = await receiveUpload(context, {
+          maxFileBytes: MAX_CHART_FILE,
+          maxFields: 2,
+          tooLarge: () =>
+            new ApiError({
+              status: 'INVALID_ARGUMENT',
+              reason: 'FILE_TOO_LARGE',
+              domain: 'file',
+              httpStatus: 413,
+              message: 'The chart file is larger than 2 MB.',
+            }),
+        });
+        try {
+          const file = upload.file;
+          if (!file || upload.fileCount !== 1)
+            throw new ApiError({
+              status: 'INVALID_ARGUMENT',
+              reason: 'INVALID_FILE',
+              domain: 'file',
+              message: 'Exactly one File is required.',
+              fieldViolations: [
+                { field: 'file', description: 'Exactly one file.' },
+              ],
+            });
+          const content = new Uint8Array(await file.arrayBuffer());
+          const result = await translate(() =>
+            accounting().loadFile(
+              userId,
+              { name: file.name, content },
+              receipt,
+            ),
+          );
+          markReplayed(context, receipt);
+          return context.json({ data: result });
+        } finally {
+          await upload.dispose();
+        }
+      },
+    );
+
+    router.post(
+      `${BASE}/accounts/merge`,
+      allowed('update'),
+      describeRoute({
+        tags,
+        summary: 'Merge one account into another',
+        description:
+          '`from` goes and `into` takes its place: its children and the company columns that named it. Both must have the same group flag, root type, currency and, for a ledger account, account type (409 `ACCOUNTING_ACCOUNT_MERGE`).' +
+          RECEIPT_NOTE,
+        operationId: 'mergeAccountingAccounts',
+        responses: {
+          '200': dataResponse(z.object({ id: z.string() })),
+          ...errors,
+        },
+      }),
+      apiValidator('json', MergeInput),
+      async (context) => {
+        const userId = userOf(context);
+        const receipt = operationReceipt(context, app.appName, userId);
+        const { from, into } = context.req.valid('json');
+        const result = await translate(() =>
+          accounting().mergeAccounts(from, into, receipt),
+        );
+        markReplayed(context, receipt);
+        return context.json({ data: result });
+      },
+    );
+
+    return router;
+  });

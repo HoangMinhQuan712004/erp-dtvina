@@ -27,6 +27,8 @@ export const SETTINGS_MODULES = [
   'jobs',
   // Notification switches, words, tests and retries (System settings › Thông báo).
   'notifications',
+  // The company, Accounts Settings and the chart loader (System settings › Kế toán).
+  'accounting',
 ] as const;
 export type SettingsModule = (typeof SETTINGS_MODULES)[number];
 
@@ -52,6 +54,7 @@ const ROUTE_MODULES: readonly (readonly [string, SettingsModule])[] = [
   ['/api/auth', 'accounts'],
   ['/api/backgroundJobs', 'jobs'],
   ['/api/notificationSettings', 'notifications'],
+  ['/api/accounting', 'accounting'],
 ];
 
 const settings = (module: SettingsModule): AuditPlace => ({
@@ -92,6 +95,7 @@ export function classifyAudit(
     objectType === 'notification.settings'
   )
     return settings('notifications');
+  if (objectType?.startsWith('accounting.')) return settings('accounting');
   const place = objectType ? declared(objectType) : undefined;
   if (place?.module) return place;
   if (objectType === 'apiKey') return settings('accounts');

@@ -16,7 +16,7 @@ export const CATALOG_SUBSYSTEM_TONES: Readonly<
   Record<'stock' | 'sales', DocumentTone>
 > = { stock: 'teal', sales: 'orange' };
 
-const field = (
+export const field = (
   name: string,
   definition: Omit<DocumentFieldDefinition, 'title'>,
 ): DocumentFieldDefinition => ({
@@ -25,7 +25,7 @@ const field = (
 });
 
 /** Every catalog has a required name, which searches, filters and labels its records. */
-const name = field('name', {
+export const nameField = field('name', {
   type: 'string',
   required: true,
   searchable: true,
@@ -34,21 +34,26 @@ const name = field('name', {
 
 /** A field naming a record of another catalog; the list filters on it. Its label is `catalogs.fields.<key>`, the
  * field's own key (`defaultPriceList`), which defaults to the catalog's key when the two are the same. */
-const link = (
+export const link = (
   catalog: string,
-  options: { readonly required?: boolean; readonly key?: string } = {},
+  options: {
+    readonly required?: boolean;
+    readonly key?: string;
+    readonly treeNodes?: 'leaf' | 'any';
+  } = {},
 ): DocumentFieldDefinition =>
   field(options.key ?? catalog, {
     type: 'catalog',
     catalog,
     filterable: true,
     ...(options.required === undefined ? {} : { required: options.required }),
+    ...(options.treeNodes ? { treeNodes: options.treeNodes } : {}),
   });
 
-const choice = (
+export const choice = (
   key: string,
   values: readonly string[],
-  options: { readonly default?: string } = {},
+  options: { readonly default?: string; readonly required?: boolean } = {},
 ): DocumentFieldDefinition =>
   field(key, {
     type: 'choice',
@@ -66,9 +71,12 @@ const choice = (
  * parent field is the catalog's own `parent<Key>` and names the catalog itself; `lft`, `rgt` and `oldParent` are the
  * table's, never fields (`server/documents/tree.ts`). The parent field comes first, as on ERPNext's form.
  */
-const treeOf = (
+export const treeOf = (
   key: string,
-  options: { readonly blockGroupWhenUsed?: boolean } = {},
+  options: {
+    readonly blockGroupWhenUsed?: boolean;
+    readonly multiRoot?: boolean;
+  } = {},
 ): Pick<DocumentTypeDefinition, 'tree'> & {
   readonly fields: DocumentTypeDefinition['fields'];
 } => {
@@ -90,10 +98,10 @@ const treeOf = (
   };
 };
 
-const catalog = (
+export const catalog = (
   key: string,
   collection: string,
-  subsystem: 'stock' | 'sales',
+  subsystem: string,
   prefix: string,
   fields: DocumentTypeDefinition['fields'] = {},
   lines?: DocumentTypeDefinition['lines'],
@@ -106,7 +114,7 @@ const catalog = (
   subsystem,
   // A short Vietnamese prefix: the framework default `<KEY>{#####}` gives codes like CUSTOMERGROUP00001.
   numbering: { pattern: `${prefix}{#####}` },
-  fields: { name, ...tree?.fields, ...fields },
+  fields: { name: nameField, ...tree?.fields, ...fields },
   ...(tree ? { tree: tree.tree } : {}),
   ...(lines ? { lines } : {}),
 });
