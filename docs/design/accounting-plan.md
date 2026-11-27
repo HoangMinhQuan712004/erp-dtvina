@@ -70,3 +70,9 @@ Trạng thái: **đang làm** (chủ dự án nói "lên kế hoạch kĩ rồi 
   mỗi ngày. Khung danh mục có thêm luật riêng từng loại (`DocumentService.useRules`). Chỗ chờ B4: câu hỏi "đã có bút toán"
   qua `LedgerProbe` (trả "chưa có"), chuyển bút toán khi gộp. Giai đoạn 1 chỉ một tiền tệ. `tsconfig.server.json` mang tệp mẫu
   sơ đồ sang `dist`. Quy ước ở `.agents/rules/accounting.md`.
+- 2026-11-27: rà B2. Hệ thống tài khoản Thông tư 99/2025 (`server/accounting/charts/vn_tt99_2025.json`, 188 tài khoản, ce60573)
+  dựng từ bản PDF chính thức; điều phối thêm 6321/6322 dưới 632 và 33881/33882 dưới 3388 như demo ERPNext, để giá vốn,
+  chênh lệch kho và tài khoản tạm đầu kỳ mỗi thứ một tài khoản. B2 code (6b18a44) đủ 13/6/6/24/18 trường giai đoạn 1; test
+  nạp tệp mẫu thật chạy lại xanh. Chốt thêm: `default_expense_account` của công ty lên giai đoạn 1 (hoá đơn mua lấy làm tài
+  khoản chi phí khi mặt hàng không khai, như ERPNext), làm ở B3a. B3 tách hai: B3a đối tượng và điều khoản thanh toán, B3b
+  ngân hàng, hình thức thanh toán, thuế, ô kế toán của mặt hàng.
