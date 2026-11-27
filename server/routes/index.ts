@@ -2,11 +2,12 @@ import type { Application } from '@nocobase/app-server/application';
 import type { AppRouteContribution } from '@nocobase/app-server/router';
 
 import { accountingRoutes } from './accounting.js';
+import { accountingHintRoutes } from './accounting-hints.js';
 import { approvalRoutes } from './approval.js';
 import { assignmentRoutes } from './assignment.js';
 import { auditRoutes } from './audit.js';
-import { clientErrorRoutes } from './client-errors.js';
 import { ledgerRoutes } from './ledger.js';
+import { clientErrorRoutes } from './client-errors.js';
 import { codeRoutes } from './codes.js';
 import { documentRoutes } from './documents.js';
 import { excelRoutes } from './excel.js';
@@ -46,8 +47,8 @@ const routes: readonly AppRouteContribution<Application>[] = [
   backgroundJobsRoutes,
   notificationSettingsRoutes,
   accountingRoutes,
-];
   accountingHintRoutes,
   ledgerRoutes,
+];
 
 export default routes;

@@ -293,7 +293,15 @@ const bankAccount = catalog(
     partyType: choice('partyType', BANK_ACCOUNT_PARTY_TYPES, {
       required: false,
     }),
-    party: field('party', { type: 'string', maxLength: 64, filterable: true }),
+    party: field('party', {
+      type: 'string',
+      maxLength: 64,
+      filterable: true,
+      dynamicLink: {
+        typeField: 'partyType',
+        targets: BANK_ACCOUNT_PARTY_TYPES,
+      },
+    }),
     iban: field('iban', { type: 'string', maxLength: 64, searchable: true }),
     bankAccountNo: field('bankAccountNo', {
       type: 'string',

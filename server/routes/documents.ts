@@ -215,6 +215,7 @@ const RefsSchema = z.object({
         code: z.string().nullable(),
         name: z.string().nullable(),
         active: z.boolean(),
+        number: z.string().nullable().optional(),
       }),
     ),
   ),
@@ -358,6 +359,10 @@ const DescribedFieldSchema = z.object({
   min: z.number().optional(),
   /** On a `catalog` field: the key of the catalog it names. */
   catalog: z.string().optional(),
+  /** On a `string` field naming a record of the catalog another field holds (`party` by `partyType`). */
+  dynamicLink: z
+    .object({ typeField: z.string(), targets: z.array(z.string()) })
+    .optional(),
   /** On a `choice` field: its values and their title keys. */
   options: z
     .array(z.object({ value: z.string(), title: z.string() }))

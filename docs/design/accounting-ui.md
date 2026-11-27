@@ -368,7 +368,7 @@ Phải thu, nút lá (`mode_of_payment.js`).
 **Khách hàng, nhóm khách hàng** (nhóm form "Kế toán"): dòng `accounts` một dòng thành hai ô "Tài khoản phải thu riêng"
 (lọc Phải thu, gốc Tài sản) và "Tài khoản nhận trả trước riêng" (lọc Phải thu, gốc Nợ phải trả; hiện khi công ty bật ghi
 trả trước vào tài khoản riêng); dòng `credit_limits` một dòng thành ô "Hạn mức công nợ" (`MoneyInput`, để trống là không
-giới hạn), còn `overdue_billing_threshold` chỉ hiện khi Cài đặt bật `enable_overdue_billing_threshold`. Khách hàng có
+giới hạn; làm bằng `LinesEditor` kiểu `single`, vẫn lưu ở bảng con), còn `overdue_billing_threshold` chỉ hiện khi Cài đặt bật `enable_overdue_billing_threshold`. Khách hàng có
 thêm `payment_terms`, `is_frozen`, `on_hold`, `release_date` (hiện khi `on_hold`); nhóm khách có `payment_terms`. Ô để
 trống có chữ mờ nói giá trị thừa hưởng: "Theo nhóm: 1311" hoặc "Theo công ty: 131".
 
@@ -1023,7 +1023,7 @@ của phần mình. Sau mỗi nhóm có một lượt kiểm trên trình duyệ
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | U1   | Khung cây (mục 1): dạng Cây trên danh sách, đi từng cấp ở điện thoại, tìm theo tổ tiên, thêm con, chuyển nhánh, chuyển nhóm; áp cho sáu danh mục cây; hộp tạo tài khoản, trung tâm chi phí    | B1, B2 (đã xong). Cột số dư bật khi B4 có API số dư; trước đó ẩn                                |
 | U2   | `LinesEditor` (mục 2) thay `PriceLinesEditor`; áp vào mẫu thuế bán, mẫu thuế mua, thuế theo mặt hàng, mẫu điều khoản, hình thức thanh toán                                                    | Xong 2026-11-28 (chi tiết dòng mở ngay dưới dòng, không mở hộp thoại; xem accounting-plan.md)   |
-| U3   | Ô kế toán dạng một dòng thành ô thường và chữ thừa hưởng: khách hàng (trả lại ô hạn mức), nhóm khách, nhà cung cấp, nhóm nhà cung cấp, mặt hàng, nhóm hàng; bảng thuế của mặt hàng, nhóm hàng | U2, B3b                                                                                         |
+| U3   | (xong 2026-11-28) Ô kế toán dạng một dòng thành ô thường và chữ thừa hưởng: khách hàng (trả lại ô hạn mức), nhóm khách, nhà cung cấp, nhóm nhà cung cấp, mặt hàng, nhóm hàng; bảng thuế của mặt hàng, nhóm hàng | U2, B3b                                                                                         |
 | U4   | Cài đặt kế toán (mục 3): xếp lại tab Công ty và Thiết lập, tab Khoá sổ, xem trước nạp hệ thống tài khoản và lỗi theo dòng                                                                     | B2 (đã xong) cộng API xem trước nạp; kiểm khoá sổ khi ghi ở B8                                  |
 | U5   | Khung chứng từ (mục 4): danh sách, ngăn, tab Bút toán và xem trước, xác nhận ghi sổ, huỷ; phiếu kế toán và đảo phiếu (7.1, 7.2)                                                               | B4, B5, U2                                                                                      |
 | U6   | Hoá đơn bán, hoá đơn mua, trả hàng, điều chỉnh tăng (mục 5): dòng hàng, thuế, tổng, lịch thanh toán, tiền trả trước, trạng thái thanh toán, tạm giữ; menu Bán hàng, Mua hàng                  | B6; tiền trả trước cần B7; hộp hạn mức cần B8; U5. Hàm tính tiền của B6 phải dùng được ở client |

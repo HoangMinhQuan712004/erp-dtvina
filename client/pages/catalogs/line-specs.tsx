@@ -1,4 +1,4 @@
-import { Tags, Wallet } from 'lucide-react';
+import { Percent, Tags, Wallet } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import type { CatalogKey } from './config.js';
@@ -43,6 +43,7 @@ const TERM_COLUMNS = [
 
 export const TERMS_SPEC: LinesSpec = {
   tableFrom: 880,
+  collapse: true,
   newLine: {
     creditDays: '0',
     creditMonths: '0',
@@ -51,24 +52,33 @@ export const TERMS_SPEC: LinesSpec = {
   },
   emptyIcon: Wallet,
   cells: [
-    { fields: ['paymentTerm'], width: 'minmax(0,1fr)' },
+    { fields: ['paymentTerm'], width: 'minmax(0,1fr)', need: 13, main: true },
     {
       fields: ['invoicePortion'],
-      width: '7rem',
+      width: '7.5rem',
+      need: 7.5,
       heading: 'catalogs.linesEditor.portionHeading',
       unit: percent,
     },
-    { fields: ['dueDateBasedOn'], width: '15rem' },
+    { fields: ['dueDateBasedOn'], width: '16.5rem', need: 16.5, drop: 2 },
     {
       fields: ['creditDays', 'creditMonths'],
-      width: '7.5rem',
+      width: '8rem',
+      need: 8,
+      drop: 3,
       heading: 'catalogs.linesEditor.creditHeading',
       unit: (values) =>
         values.dueDateBasedOn === 'monthsAfterEndOfInvoiceMonth'
           ? 'months'
           : 'days',
     },
-    { fields: ['modeOfPayment'], width: '9rem' },
+    {
+      fields: ['modeOfPayment'],
+      width: '12rem',
+      need: 12,
+      drop: 1,
+      main: true,
+    },
     { fields: ['description'] },
     { fields: ['discountType'] },
     { fields: ['discount'], unit: (values) => discountUnit(values) },
@@ -163,12 +173,17 @@ const taxAccount: NonNullable<LinesSpec['fetchOnPick']>[string] = {
 };
 
 const taxCells = (purchase: boolean): LinesSpec['cells'] => [
-  { fields: ['chargeType'], width: '13rem' },
-  { fields: ['rowId'], width: '4.5rem' },
-  { fields: ['accountHead'], width: 'minmax(0,1fr)' },
-  { fields: ['rate'], width: '6.5rem', unit: percent },
-  { fields: ['taxAmount'], width: '8rem', unit: money },
-  { fields: ['description'], width: 'minmax(0,1fr)' },
+  { fields: ['chargeType'], width: '15rem', need: 15, main: true },
+  { fields: ['rowId'], width: '8rem', need: 8, drop: 2 },
+  {
+    fields: ['accountHead'],
+    width: 'minmax(0,1fr)',
+    need: 12,
+    main: true,
+  },
+  { fields: ['rate'], width: '7rem', need: 7, unit: percent, main: true },
+  { fields: ['taxAmount'], width: '9rem', need: 9, unit: money },
+  { fields: ['description'], width: 'minmax(0,1fr)', need: 10, drop: 1 },
   // Detail of the line: the purchase side leads with its two choices, ERPNext's first columns.
   ...(purchase ? [{ fields: ['category'] }, { fields: ['addDeductTax'] }] : []),
   { fields: ['costCenter'] },
@@ -178,6 +193,7 @@ const taxCells = (purchase: boolean): LinesSpec['cells'] => [
 
 const taxesSpec = (purchase: boolean): LinesSpec => ({
   tableFrom: 880,
+  collapse: true,
   newLine: purchase
     ? { category: 'total', addDeductTax: 'add', chargeType: 'onNetTotal' }
     : {},
@@ -247,12 +263,103 @@ export const PRICE_SPEC: LinesSpec = {
   ],
 };
 
-/** The line table component of a catalog, from its layout. */
+/**
+ * Party_Account of a customer or a group: a company has one row, so the table is two ordinary fields (accounting-ui.md,
+ * section 2). The pickers' filters are the server's `pickWhere` of the line field.
+ */
+const partyAccounts = (receivable: boolean): LinesSpec => ({
+  tableFrom: 0,
+  single: true,
+  cells: [
+    {
+      fields: ['account'],
+      heading: receivable
+        ? 'catalogs.accountingForm.receivableAccount'
+        : 'catalogs.accountingForm.payableAccount',
+    },
+    {
+      fields: ['advanceAccount'],
+      heading: receivable
+        ? 'catalogs.accountingForm.advanceReceived'
+        : 'catalogs.accountingForm.advancePaid',
+    },
+  ],
+});
+export const RECEIVABLE_ACCOUNTS_SPEC = partyAccounts(true);
+export const PAYABLE_ACCOUNTS_SPEC = partyAccounts(false);
+
+/** Customer Credit Limit: one row for the one company, so two ordinary fields; 0 or empty is no limit. */
+export const CREDIT_LIMIT_SPEC: LinesSpec = {
+  tableFrom: 0,
+  single: true,
+  cells: [
+    { fields: ['creditLimit'], unit: money },
+    { fields: ['overdueBillingThreshold'], unit: money },
+  ],
+};
+
+/** Item Default of an item or an item group: one row, the seven cells the books use, in the order of accounting-ui.md. */
+export const ITEM_DEFAULTS_SPEC: LinesSpec = {
+  tableFrom: 0,
+  single: true,
+  cells: [
+    { fields: ['incomeAccount'] },
+    { fields: ['expenseAccount'] },
+    { fields: ['sellingCostCenter'] },
+    { fields: ['buyingCostCenter'] },
+    { fields: ['defaultSupplier'] },
+    { fields: ['defaultPriceList'] },
+    { fields: ['defaultDiscountAccount'] },
+  ],
+};
+
+/** Item Tax of an item or an item group: as many rows as templates; a net price range picks the row (item.py). */
+export const ITEM_TAXES_SPEC: LinesSpec = {
+  tableFrom: 600,
+  collapse: true,
+  emptyIcon: Percent,
+  cells: [
+    {
+      fields: ['itemTaxTemplate'],
+      width: 'minmax(0,1fr)',
+      need: 12,
+      main: true,
+    },
+    { fields: ['validFrom'], width: '10.5rem', need: 10.5, drop: 1 },
+    {
+      fields: ['minimumNetRate'],
+      width: '9.5rem',
+      need: 9.5,
+      drop: 2,
+      heading: 'catalogs.linesEditor.netFrom',
+      unit: money,
+    },
+    {
+      fields: ['maximumNetRate'],
+      width: '9.5rem',
+      heading: 'catalogs.linesEditor.netTo',
+      need: 9.5,
+      drop: 3,
+      unit: money,
+    },
+  ],
+};
+
+const isSpec = (
+  specs: LinesSpec | Readonly<Record<string, LinesSpec>>,
+): specs is LinesSpec => 'cells' in specs && Array.isArray(specs.cells);
+
+/** The line table component of a catalog, from its layout; one layout per table when the catalog has several. */
 export function linesFor(
   catalog: CatalogKey,
-  spec: LinesSpec,
-): (props: CatalogLinesProps) => ReactElement {
-  return function CatalogLines(props: CatalogLinesProps): ReactElement {
-    return <LinesEditor {...props} spec={spec} catalog={catalog} />;
+  specs: LinesSpec | Readonly<Record<string, LinesSpec>>,
+): (props: CatalogLinesProps) => ReactElement | null {
+  return function CatalogLines(props: CatalogLinesProps): ReactElement | null {
+    const spec: LinesSpec | undefined = isSpec(specs)
+      ? specs
+      : specs[props.line.key];
+    return spec ? (
+      <LinesEditor {...props} spec={spec} catalog={catalog} />
+    ) : null;
   };
 }

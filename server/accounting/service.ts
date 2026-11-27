@@ -44,6 +44,11 @@ import {
   type CompanyView,
 } from './company.js';
 import { COMPANY_ACCOUNT_FIELDS } from './constants.js';
+import {
+  readInherited,
+  type InheritedType,
+  type InheritedValues,
+} from './inherited.js';
 import { AccountingError } from './errors.js';
 import { autoCreateFiscalYears, type AutoCreated } from './fiscal-year.js';
 import type { AccountingLedger } from './ledger.js';
@@ -63,13 +68,13 @@ export interface AccountingServiceDeps {
   readonly authz: () => AppAuthorization;
   readonly organization: () => OrganizationService;
   readonly ledger: AccountingLedger;
+  /** The company or Accounts Settings were saved: whoever caches them (the posting path) forgets them. */
+  readonly changed?: () => void;
 }
 
 /** A chart template as the picker lists it. */
 export interface ChartTemplateSummary {
   readonly key: string;
-  /** The company or Accounts Settings were saved: whoever caches them (the posting path) forgets them. */
-  readonly changed?: () => void;
   readonly name: string;
   readonly countryCode: string | null;
   readonly accounts: number;
@@ -112,6 +117,14 @@ export class AccountingService {
     );
   }
 
+  /** What the empty accounting cells of a party, item or group take (`inherited.ts`); `group` is its group, when it has one. */
+  inherited(
+    type: InheritedType,
+    group: string | null,
+  ): Promise<InheritedValues> {
+    return readInherited(this.connection, type, group);
+  }
+
   company(): Promise<CompanyView> {
     return readCompany(this.connection);
   }
@@ -134,6 +147,7 @@ export class AccountingService {
         costCenterType,
       }),
     );
+    this.deps.changed?.();
     return result.after;
   }
 
@@ -147,9 +161,9 @@ export class AccountingService {
   ): Promise<SettingsView> {
     const roles = await this.roles();
     const result = await this.connection.transaction((tx) =>
-    this.deps.changed?.();
       updateSettings(tx, input, { userId, roles, audit: this.deps.audit() }),
     );
+    this.deps.changed?.();
     return result.after;
   }
 
@@ -163,7 +177,12 @@ export class AccountingService {
     const snapshot = await this.deps.organization().snapshot();
     return (await roleHolders(this.deps.authz(), snapshot, role)).has(userId);
   }
-    this.deps.changed?.();
+
+  /** Whether the person holds the role (the posting path asks it for the role allowed to write frozen entries). */
+  async holdsRole(userId: string, role: string): Promise<boolean> {
+    const snapshot = await this.deps.organization().snapshot();
+    return (await roleHolders(this.deps.authz(), snapshot, role)).has(userId);
+  }
 
   /**
    * The picker of the company page: ledger accounts (or cost centres) in use, by number, name or code, twenty at a time; `ids`
@@ -178,12 +197,6 @@ export class AccountingService {
       id: string;
       code: string;
       name: string;
-  /** Whether the person holds the role (the posting path asks it for the role allowed to write frozen entries). */
-  async holdsRole(userId: string, role: string): Promise<boolean> {
-    const snapshot = await this.deps.organization().snapshot();
-    return (await roleHolders(this.deps.authz(), snapshot, role)).has(userId);
-  }
-
       active: boolean;
       number?: string | null;
     }[]

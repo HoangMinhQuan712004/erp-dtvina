@@ -886,6 +886,7 @@ const enUS = {
         'Load a chart of accounts to get the VAT templates, or add one.',
     },
     common: {
+      pickDate: 'Pick a day',
       ownerShort: 'Owner',
       inactive: 'Retired',
       active: 'In use',
@@ -988,11 +989,11 @@ const enUS = {
       convertedLeaf: '“{{name}}” is now a detail record.',
       actionFailed: 'That did not work. Try again.',
       accountLine: 'Under the {{root}} root, on the {{report}}.',
-      choosePlaceholder: 'Choose a use',
-      chooseSearch: 'Search uses',
+      choosePlaceholder: 'Choose {{field}}',
+      chooseSearch: 'Search {{field}}',
       chooseClear: 'Clear {{field}}',
-      chooseNone: 'No use matches “{{q}}”.',
-      chooseEmpty: 'There is no use to choose.',
+      chooseNone: 'No {{field}} matches “{{q}}”.',
+      chooseEmpty: 'There is no {{field}} to choose.',
       otherUses: 'Other',
     },
     sort: {
@@ -1132,6 +1133,8 @@ const enUS = {
       moveDown: 'Move down',
       showDetails: 'Show details',
       hideDetails: 'Hide details',
+      openLine: 'Show all fields',
+      closeLine: 'Collapse',
       detailsOf: 'Details of line {{line}}',
       emptyTitle: 'No lines yet',
       emptyText: 'Add the first line to this table.',
@@ -1141,8 +1144,10 @@ const enUS = {
       duplicate: 'This value is already on',
       duplicateLine: 'line {{line}}',
       duplicateEnd: '.',
-      creditHeading: 'Credit days or months',
+      creditHeading: 'Days/months',
       portionHeading: 'Share of invoice',
+      netFrom: 'Net price from',
+      netTo: 'Net price to',
       portionTotal: 'Total share {{total}}%',
       termSummary: {
         daysAfterInvoiceDate:
@@ -1167,6 +1172,23 @@ const enUS = {
       noAccess: 'You have no catalog of {{module}} to open',
       noAccessText: 'An administrator grants access in System settings, Roles.',
     },
+    inherited: {
+      fromCompany: 'Inherited from the company: {{value}}',
+      fromGroup: {
+        item: 'Inherited from item group {{name}}: {{value}}',
+        customer: 'Inherited from customer group {{name}}: {{value}}',
+        customerGroup: 'Inherited from parent group {{name}}: {{value}}',
+        supplier: 'Inherited from supplier group {{name}}: {{value}}',
+        supplierGroup: 'Inherited from parent group {{name}}: {{value}}',
+        itemGroup: 'Inherited from item group {{name}}: {{value}}',
+      },
+    },
+    accountingForm: {
+      receivableAccount: 'Receivable account (own)',
+      advanceReceived: 'Account for advances received (own)',
+      payableAccount: 'Payable account (own)',
+      advancePaid: 'Account for advances paid (own)',
+    },
     formGroups: {
       item: 'Item',
       classification: 'Classification',
@@ -1183,6 +1205,7 @@ const enUS = {
       bankAccount: 'Bank account',
       ledger: 'Ledger',
       numbers: 'Numbers',
+      partyOfAccount: 'Party of the account',
     },
     summary: {
       lineCount: 'Price lines',
@@ -1327,14 +1350,14 @@ const enUS = {
     },
     lines: {
       items: 'Item prices',
-      accounts: 'Accounts of the company',
-      creditLimits: 'Credit limits',
+      accounts: 'Default accounts',
+      creditLimits: 'Receivables',
       terms: 'Terms',
       modeAccounts: 'Accounts by company',
       taxes: 'Taxes and charges',
       itemTaxRates: 'Tax rates by account',
-      itemDefaults: 'Defaults by company (accounts, cost centers)',
-      itemGroupDefaults: 'Defaults by company (accounts, cost centers)',
+      itemDefaults: 'Accounting defaults',
+      itemGroupDefaults: 'Accounting defaults',
       itemTaxes: 'Item taxes',
       itemGroupTaxes: 'Item group taxes',
     },
@@ -1578,29 +1601,6 @@ const enUS = {
       ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: 'This role does not exist.',
       ACCOUNTING_SETTINGS_AGEING_RANGE:
         'The ageing range is days that grow, such as 30, 60, 90, 120.',
-      ACCOUNTING_CHART_HAS_ENTRIES:
-        'The company has transactions, so the chart cannot be replaced.',
-      ACCOUNTING_CHART_FILE:
-        'The file does not follow the template: use a .csv or .xlsx with the 8 standard columns.',
-      ACCOUNTING_CHART_MISSING_ROOT:
-        'A chart needs all five roots: asset, liability, income, expense, equity.',
-      ACCOUNTING_CHART_MISSING_TYPES:
-        'The chart lacks a required account type (cash, bank, receivable, payable, stock, cost of goods sold…).',
-      ACCOUNTING_CHART_UNKNOWN_TEMPLATE:
-        'The application has no such chart template.',
-      ACCOUNTING_CHART_ROW: 'A row of the chart is not valid.',
-      ACCOUNTING_PARTY_GROUP_IS_GROUP:
-        'Choose a group that is not a parent group.',
-      ACCOUNTING_PARTY_NAME_IS_GROUP:
-        'A customer or customer group already has this name; change it.',
-      ACCOUNTING_PARTY_ACCOUNT_DUPLICATE:
-        'There can be only one account row for the company.',
-      ACCOUNTING_PARTY_ACCOUNT_INVALID:
-        'The account must be an active ledger account.',
-      ACCOUNTING_PARTY_ACCOUNT_TYPE:
-        'The account is of the wrong type: customers use a receivable account, suppliers a payable one.',
-      ACCOUNTING_PARTY_ACCOUNT_CURRENCY:
-        'The account must be in the company currency.',
       ACCOUNTING_GL_POSTING_DATE: 'The document has no posting date.',
       ACCOUNTING_GL_NO_FISCAL_YEAR: 'No fiscal year contains the posting date.',
       ACCOUNTING_GL_ACCOUNT_NOT_FOUND:
@@ -1636,6 +1636,29 @@ const enUS = {
       ACCOUNTING_GL_UNBALANCED: 'Total debit and total credit are not equal.',
       ACCOUNTING_GL_ZERO_AMOUNT:
         'Every entry needs a debit or a credit amount.',
+      ACCOUNTING_CHART_HAS_ENTRIES:
+        'The company has transactions, so the chart cannot be replaced.',
+      ACCOUNTING_CHART_FILE:
+        'The file does not follow the template: use a .csv or .xlsx with the 8 standard columns.',
+      ACCOUNTING_CHART_MISSING_ROOT:
+        'A chart needs all five roots: asset, liability, income, expense, equity.',
+      ACCOUNTING_CHART_MISSING_TYPES:
+        'The chart lacks a required account type (cash, bank, receivable, payable, stock, cost of goods sold…).',
+      ACCOUNTING_CHART_UNKNOWN_TEMPLATE:
+        'The application has no such chart template.',
+      ACCOUNTING_CHART_ROW: 'A row of the chart is not valid.',
+      ACCOUNTING_PARTY_GROUP_IS_GROUP:
+        'Choose a group that is not a parent group.',
+      ACCOUNTING_PARTY_NAME_IS_GROUP:
+        'A customer or customer group already has this name; change it.',
+      ACCOUNTING_PARTY_ACCOUNT_DUPLICATE:
+        'There can be only one account row for the company.',
+      ACCOUNTING_PARTY_ACCOUNT_INVALID:
+        'The account must be an active ledger account.',
+      ACCOUNTING_PARTY_ACCOUNT_TYPE:
+        'The account is of the wrong type: customers use a receivable account, suppliers a payable one.',
+      ACCOUNTING_PARTY_ACCOUNT_CURRENCY:
+        'The account must be in the company currency.',
       ACCOUNTING_CREDIT_LIMIT_DUPLICATE:
         'A credit limit is already set for the company.',
       ACCOUNTING_PRICE_LIST_NO_SIDE:
@@ -2472,6 +2495,7 @@ const enUS = {
           'Add taxes from taxes and charges template',
         enableDiscountsAndMargin: 'Enable discounts and margin',
         previewMode: 'Preview mode',
+        enableImmutableLedger: 'Enable immutable ledger',
         creditController: 'Credit controller role',
         roleAllowedToBypassOverdueBilling:
           'Role allowed to bypass overdue billing',
@@ -2495,12 +2519,13 @@ const enUS = {
         roundRowWiseTax: "Rounds each row's tax before adding.",
         ignoreIsOpeningCheckForReporting: 'Reports include opening entries.',
         confirmBeforeResettingPostingDate:
-        enableImmutableLedger: 'Enable immutable ledger',
           'Asks before a document resets its posting date.',
         addTaxesFromTaxesAndChargesTemplate:
           'Cannot be on together with the item tax template.',
         enableDiscountsAndMargin: 'Allows a discount and margin on each line.',
         previewMode: 'Shows the entries a document would make before it posts.',
+        enableImmutableLedger:
+          'Cancelling a document keeps its entries and adds reversing entries dated today.',
         creditController: 'People with this role may go past a credit limit.',
         roleAllowedToBypassOverdueBilling:
           'People with this role may invoice despite overdue amounts.',
@@ -2524,8 +2549,6 @@ const enUS = {
       accountCount_other: '{{count}} accounts',
       load: 'Load chart',
       confirm: 'Replace every account',
-        enableImmutableLedger:
-          'Cancelling a document keeps its entries and adds reversing entries dated today.',
       fromFile: 'From a file',
       fileHint:
         'CSV or Excel, 8 columns: Account Name, Parent Account, Account Number, Parent Account Number, Is Group, Account Type, Root Type, Account Currency.',

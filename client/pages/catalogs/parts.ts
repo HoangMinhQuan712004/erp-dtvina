@@ -8,6 +8,7 @@ import type { RecordSummaryItem } from '#components/record-page/context';
 import type { RecordPageBundle } from '#components/record-page/model';
 
 import type { LineRules } from './conditions.js';
+import type { LineHints } from './lines-editor.js';
 import type { CatalogKey } from './config.js';
 import { useCustomerSummary } from './customer-summary.js';
 import type { LineDraft } from './form-model.js';
@@ -16,7 +17,12 @@ import { useItemSummary } from './item-summary.js';
 import type { CatalogPlace } from './modules.js';
 import { usePriceListSummary } from './price-list-summary.js';
 import {
+  ITEM_DEFAULTS_SPEC,
   ITEM_TAX_SPEC,
+  ITEM_TAXES_SPEC,
+  CREDIT_LIMIT_SPEC,
+  PAYABLE_ACCOUNTS_SPEC,
+  RECEIVABLE_ACCOUNTS_SPEC,
   MODE_ACCOUNT_SPEC,
   PURCHASE_TAXES_SPEC,
   SALES_TAXES_SPEC,
@@ -40,6 +46,8 @@ export interface CatalogLinesProps {
   readonly rules?: LineRules;
   /** The record's own values, which a rule of a cell may look at. */
   readonly parent?: Readonly<Record<string, string>>;
+  /** What an empty cell takes from the group or the company, and the cells left out for now. */
+  readonly hints?: LineHints;
 }
 
 /** What one catalog adds to the shared screens beyond its configuration (`config.ts`). */
@@ -60,9 +68,40 @@ export interface CatalogParts {
 
 /** Only the lazy pages import this, so a catalog's components stay out of the startup bundle. */
 export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
-  item: { Lead: ItemImage, useSummary: useItemSummary },
+  item: {
+    Lead: ItemImage,
+    useSummary: useItemSummary,
+    Lines: linesFor('item', {
+      itemDefaults: ITEM_DEFAULTS_SPEC,
+      taxes: ITEM_TAXES_SPEC,
+    }),
+  },
+  itemGroup: {
+    Lines: linesFor('itemGroup', {
+      itemGroupDefaults: ITEM_DEFAULTS_SPEC,
+      taxes: ITEM_TAXES_SPEC,
+    }),
+  },
+  customerGroup: {
+    Lines: linesFor('customerGroup', {
+      accounts: RECEIVABLE_ACCOUNTS_SPEC,
+      creditLimits: CREDIT_LIMIT_SPEC,
+    }),
+  },
+  supplier: {
+    Lines: linesFor('supplier', { accounts: PAYABLE_ACCOUNTS_SPEC }),
+  },
+  supplierGroup: {
+    Lines: linesFor('supplierGroup', { accounts: PAYABLE_ACCOUNTS_SPEC }),
+  },
   priceList: { Lines: PriceLinesEditor, useSummary: usePriceListSummary },
-  customer: { useSummary: useCustomerSummary },
+  customer: {
+    useSummary: useCustomerSummary,
+    Lines: linesFor('customer', {
+      accounts: RECEIVABLE_ACCOUNTS_SPEC,
+      creditLimits: CREDIT_LIMIT_SPEC,
+    }),
+  },
   paymentTermsTemplate: {
     Lines: linesFor('paymentTermsTemplate', TERMS_SPEC),
   },

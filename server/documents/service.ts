@@ -265,6 +265,8 @@ export interface CatalogLabel {
   readonly code: string | null;
   readonly name: string | null;
   readonly active: boolean;
+  /** An account's or cost centre's number: such a record is read as "112 Tiền gửi không kỳ hạn", number first. */
+  readonly number?: string | null;
 }
 
 /** One choice of a person or unit field's picker (build-plan.md, phase 6i). */
@@ -556,6 +558,13 @@ export class DocumentService {
         return readScopeOf(decision.conditions?.database?.[type.collection]);
       },
     );
+  }
+
+  /** Throws `ACTION_DENIED` unless the person's roles let them view the type: the check of a read that is no record list. */
+  async assertCanView(caller: DocumentCaller, typeKey: string): Promise<void> {
+    const type = this.type(typeKey);
+    if ((await this.roleScope(caller, type, 'view')) === false)
+      throw new DocumentError('ACTION_DENIED', `You may not view ${type.key}.`);
   }
 
   /**
@@ -1433,16 +1442,24 @@ export class DocumentService {
       if (!target) continue;
       const ids = [...set];
       const labels: Record<string, CatalogLabel> = {};
+      const numberField = NUMBER_FIELD[key];
       for (let at = 0; at < ids.length; at += 500)
         for (const row of await connection.query
           .selectFrom(target.collection)
-          .select(['id', 'code', 'name', 'active'])
+          .select([
+            'id',
+            'code',
+            'name',
+            'active',
+            ...(numberField ? [numberField] : []),
+          ])
           .where('id', 'in', ids.slice(at, at + 500))
           .execute<Record<string, unknown>>())
           labels[String(row.id)] = {
             code: textOrNull(row.code),
             name: textOrNull(row.name),
             active: isOn(row.active),
+            ...(numberField ? { number: textOrNull(row[numberField]) } : {}),
           };
       result[key] = labels;
     }
@@ -1716,6 +1733,44 @@ export class DocumentService {
   }
 
   /**
+   * The records of one target catalog for a dynamic link field (`party`, by the `partyType` the form holds): active ones by name
+   * and code, twenty at a time, or those `ids` name. To anyone whose role views the type, as `refOptions` is.
+   */
+  async dynamicLinkOptions(
+    caller: DocumentCaller,
+    typeKey: string,
+    field: string,
+    target: string,
+    input: { readonly search?: string; readonly ids?: readonly string[] },
+  ): Promise<DocumentRefOption[]> {
+    await this.assertCanView(caller, typeKey);
+    const type = this.type(typeKey);
+    const link = type.fields[field]?.dynamicLink;
+    if (!link)
+      throw new DocumentError(
+        'FIELD_NOT_ALLOWED',
+        `${field} is not a dynamic link.`,
+        field,
+      );
+    this.assertReadable(
+      type,
+      field,
+      new Set(this.visibleFields(type, await this.groupLevels(caller, type))),
+    );
+    if (!link.targets.includes(target))
+      throw new DocumentError(
+        'INVALID_VALUE',
+        `${field} cannot name a ${target}.`,
+        link.typeField,
+      );
+    return this.catalogOptions(
+      this.type(target),
+      input.search?.trim() ?? '',
+      [...new Set(input.ids ?? [])].slice(0, MAX_IN_VALUES),
+    );
+  }
+
+  /**
    * Enabled people matching a typed name, `limit` at most, by name. A search ignores accents and case, as every other
    * person picker does (UX review F6): "tran" finds "Trần". No view right is checked here: callers do.
    */
@@ -1797,6 +1852,7 @@ export class DocumentService {
         ...(field.min !== undefined ? { min: field.min } : {}),
         ...(field.max !== undefined ? { max: field.max } : {}),
         ...(field.catalog ? { catalog: field.catalog } : {}),
+        ...(field.dynamicLink ? { dynamicLink: field.dynamicLink } : {}),
         ...(field.options ? { options: field.options } : {}),
         // A form holds every value as text, so a boolean's default is described as "true" or "false".
         ...(field.default !== undefined
@@ -3134,6 +3190,9 @@ export class DocumentService {
     });
     if (await replayReceipt(this.database.connection(), call)) return;
     const scopes = await this.scopesFor(caller, type, 'cancel');
+    // What the ledger reads outside a transaction (it reverses the document's entries when the step ends at Đã huỷ).
+    const posting =
+      (await this.engine()?.preparePosting(type, caller.userId)) ?? {};
     await this.guarded(() =>
       transactionUnder(this.database.connection(), call, async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, 'cancel');
@@ -3190,9 +3249,6 @@ export class DocumentService {
           changes: {
             fields: { status: { from: before.status, to: 'cancelled' } },
           },
-    // What the ledger reads outside a transaction (it reverses the document's entries when the step ends at Đã huỷ).
-    const posting =
-      (await this.engine()?.preparePosting(type, caller.userId)) ?? {};
         });
       }),
     );
@@ -3389,6 +3445,11 @@ export class DocumentService {
           )
         : undefined;
     const target = plan?.target;
+    // What the ledger reads outside a transaction (it posts when the step ends at Đã duyệt).
+    const posting =
+      transition === 'submit'
+        ? await engine.preparePosting(type, caller.userId)
+        : {};
     // The lifecycle's own request id is the operation key when the caller gave none (submission.md: a lifecycle
     // action passes `requestId: key`), so its transition history agrees with the receipt.
     const requestId = options.requestId ?? call?.receipt.key;
@@ -3402,6 +3463,7 @@ export class DocumentService {
               ? { reason: options.reason.slice(0, 500) }
               : {}),
             ...(target ? { $target: target } : {}),
+            ...posting,
           },
           ...(options.expectVersion !== undefined
             ? { expectVersion: options.expectVersion }
@@ -3445,11 +3507,6 @@ export class DocumentService {
       .where('id', '=', id)
       .executeTakeFirst<{ status: string; lifecycleVersion: number | null }>();
     return {
-    // What the ledger reads outside a transaction (it posts when the step ends at Đã duyệt).
-    const posting =
-      transition === 'submit'
-        ? await engine.preparePosting(type, caller.userId)
-        : {};
       status: String(row?.status),
       lifecycleVersion: Number(row?.lifecycleVersion ?? 0),
     };
@@ -3463,7 +3520,6 @@ export class DocumentService {
     action: string,
   ): Promise<boolean> {
     const scope = await this.roleScope(caller, type, action);
-            ...posting,
     if (scope === false) return false;
     if (scope === true) return true;
     return !!(await this.database

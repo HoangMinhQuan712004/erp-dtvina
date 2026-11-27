@@ -884,6 +884,7 @@ const viVN: AppResource = {
         'Nạp sơ đồ tài khoản để có sẵn các mẫu thuế GTGT, hoặc thêm mẫu.',
     },
     common: {
+      pickDate: 'Chọn ngày',
       ownerShort: 'Phụ trách',
       inactive: 'Ngừng dùng',
       active: 'Đang dùng',
@@ -984,11 +985,11 @@ const viVN: AppResource = {
       convertedLeaf: 'Đã chuyển “{{name}}” thành chi tiết.',
       actionFailed: 'Không làm được. Thử lại.',
       accountLine: 'Thuộc gốc {{root}}, lên {{report}}.',
-      choosePlaceholder: 'Chọn công dụng',
-      chooseSearch: 'Tìm công dụng',
+      choosePlaceholder: 'Chọn {{field}}',
+      chooseSearch: 'Tìm {{field}}',
       chooseClear: 'Bỏ chọn {{field}}',
-      chooseNone: 'Không có công dụng nào khớp “{{q}}”.',
-      chooseEmpty: 'Chưa có công dụng nào.',
+      chooseNone: 'Không có {{field}} nào khớp “{{q}}”.',
+      chooseEmpty: 'Chưa có {{field}} nào.',
       otherUses: 'Khác',
     },
     sort: {
@@ -1125,6 +1126,8 @@ const viVN: AppResource = {
       moveDown: 'Xuống',
       showDetails: 'Mở chi tiết dòng',
       hideDetails: 'Thu chi tiết dòng',
+      openLine: 'Mở đủ ô',
+      closeLine: 'Thu gọn',
       detailsOf: 'Chi tiết dòng {{line}}',
       emptyTitle: 'Chưa có dòng nào',
       emptyText: 'Thêm dòng đầu tiên vào bảng này.',
@@ -1134,8 +1137,10 @@ const viVN: AppResource = {
       duplicate: 'Giá trị này đã có ở',
       duplicateLine: 'dòng {{line}}',
       duplicateEnd: '.',
-      creditHeading: 'Số ngày/tháng được nợ',
+      creditHeading: 'Ngày/tháng nợ',
       portionHeading: 'Tỷ lệ hoá đơn',
+      netFrom: 'Giá thuần từ',
+      netTo: 'Giá thuần đến',
       portionTotal: 'Tổng tỷ lệ {{total}}%',
       termSummary: {
         daysAfterInvoiceDate:
@@ -1160,6 +1165,23 @@ const viVN: AppResource = {
       noAccess: 'Bạn chưa được mở danh mục nào của {{module}}',
       noAccessText: 'Quản trị cấp quyền ở Cài đặt hệ thống, Vai trò.',
     },
+    inherited: {
+      fromCompany: 'Thừa hưởng từ công ty: {{value}}',
+      fromGroup: {
+        item: 'Thừa hưởng từ nhóm hàng {{name}}: {{value}}',
+        customer: 'Thừa hưởng từ nhóm khách {{name}}: {{value}}',
+        customerGroup: 'Thừa hưởng từ nhóm cha {{name}}: {{value}}',
+        supplier: 'Thừa hưởng từ nhóm nhà cung cấp {{name}}: {{value}}',
+        supplierGroup: 'Thừa hưởng từ nhóm cha {{name}}: {{value}}',
+        itemGroup: 'Thừa hưởng từ nhóm hàng {{name}}: {{value}}',
+      },
+    },
+    accountingForm: {
+      receivableAccount: 'Tài khoản phải thu riêng',
+      advanceReceived: 'Tài khoản nhận trả trước riêng',
+      payableAccount: 'Tài khoản phải trả riêng',
+      advancePaid: 'Tài khoản trả trước riêng',
+    },
     formGroups: {
       item: 'Mặt hàng',
       classification: 'Phân loại',
@@ -1176,6 +1198,7 @@ const viVN: AppResource = {
       bankAccount: 'Tài khoản ngân hàng',
       ledger: 'Sổ cái',
       numbers: 'Số tài khoản',
+      partyOfAccount: 'Đối tượng của tài khoản',
     },
     summary: {
       lineCount: 'Số dòng giá',
@@ -1309,10 +1332,10 @@ const viVN: AppResource = {
       isPurchaseItem: 'Được mua',
       isSalesItem: 'Được bán',
       defaultDiscountAccount: 'Tài khoản chiết khấu mặc định',
-      buyingCostCenter: 'Bộ phận khi mua',
+      buyingCostCenter: 'Trung tâm chi phí khi mua',
       defaultSupplier: 'Nhà cung cấp mặc định',
       expenseAccount: 'Tài khoản chi phí',
-      sellingCostCenter: 'Bộ phận khi bán',
+      sellingCostCenter: 'Trung tâm chi phí khi bán',
       incomeAccount: 'Tài khoản doanh thu',
       itemTaxTemplate: 'Mẫu thuế theo mặt hàng',
       validFrom: 'Có hiệu lực từ ngày',
@@ -1321,14 +1344,14 @@ const viVN: AppResource = {
     },
     lines: {
       items: 'Giá mặt hàng',
-      accounts: 'Tài khoản theo công ty',
-      creditLimits: 'Hạn mức công nợ',
+      accounts: 'Tài khoản mặc định',
+      creditLimits: 'Công nợ',
       terms: 'Các điều khoản',
       modeAccounts: 'Tài khoản theo công ty',
       taxes: 'Các dòng thuế và phí',
       itemTaxRates: 'Thuế suất theo tài khoản thuế',
-      itemDefaults: 'Mặc định theo công ty (tài khoản, bộ phận)',
-      itemGroupDefaults: 'Mặc định theo công ty (tài khoản, bộ phận)',
+      itemDefaults: 'Mặc định kế toán',
+      itemGroupDefaults: 'Mặc định kế toán',
       itemTaxes: 'Thuế theo mặt hàng',
       itemGroupTaxes: 'Thuế theo nhóm hàng',
     },
@@ -1569,29 +1592,6 @@ const viVN: AppResource = {
       ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: 'Vai trò này không tồn tại.',
       ACCOUNTING_SETTINGS_AGEING_RANGE:
         'Khoảng tuổi nợ là các số ngày tăng dần, ví dụ 30, 60, 90, 120.',
-      ACCOUNTING_CHART_HAS_ENTRIES:
-        'Công ty đã có giao dịch nên không thay được sơ đồ tài khoản.',
-      ACCOUNTING_CHART_FILE:
-        'Tệp không đúng mẫu: cần .csv hoặc .xlsx đủ 8 cột như mẫu chuẩn.',
-      ACCOUNTING_CHART_MISSING_ROOT:
-        'Sơ đồ phải có đủ 5 tài khoản gốc: Tài sản, Nợ phải trả, Doanh thu, Chi phí, Vốn chủ sở hữu.',
-      ACCOUNTING_CHART_MISSING_TYPES:
-        'Sơ đồ thiếu loại tài khoản bắt buộc (tiền mặt, ngân hàng, phải thu, phải trả, hàng tồn kho, giá vốn…).',
-      ACCOUNTING_CHART_UNKNOWN_TEMPLATE:
-        'Ứng dụng không có sơ đồ tài khoản mẫu này.',
-      ACCOUNTING_CHART_ROW: 'Một dòng của sơ đồ không hợp lệ.',
-      ACCOUNTING_PARTY_GROUP_IS_GROUP:
-        'Chọn nhóm chi tiết, không chọn nhóm tổng hợp.',
-      ACCOUNTING_PARTY_NAME_IS_GROUP:
-        'Đã có khách hàng hoặc nhóm khách hàng trùng tên này; hãy đổi tên.',
-      ACCOUNTING_PARTY_ACCOUNT_DUPLICATE:
-        'Mỗi công ty chỉ có một dòng tài khoản.',
-      ACCOUNTING_PARTY_ACCOUNT_INVALID:
-        'Tài khoản phải là tài khoản chi tiết đang dùng.',
-      ACCOUNTING_PARTY_ACCOUNT_TYPE:
-        'Tài khoản không đúng loại: khách dùng tài khoản phải thu, nhà cung cấp dùng tài khoản phải trả.',
-      ACCOUNTING_PARTY_ACCOUNT_CURRENCY:
-        'Tài khoản phải cùng tiền tệ với công ty.',
       ACCOUNTING_GL_POSTING_DATE: 'Chứng từ chưa có ngày ghi sổ.',
       ACCOUNTING_GL_NO_FISCAL_YEAR:
         'Không có năm tài chính nào chứa ngày ghi sổ.',
@@ -1629,6 +1629,29 @@ const viVN: AppResource = {
         'Chứng từ chỉ tạo ra một bút toán; cần ít nhất hai.',
       ACCOUNTING_GL_UNBALANCED: 'Tổng Nợ và tổng Có không bằng nhau.',
       ACCOUNTING_GL_ZERO_AMOUNT: 'Mỗi bút toán phải có số tiền Nợ hoặc Có.',
+      ACCOUNTING_CHART_HAS_ENTRIES:
+        'Công ty đã có giao dịch nên không thay được sơ đồ tài khoản.',
+      ACCOUNTING_CHART_FILE:
+        'Tệp không đúng mẫu: cần .csv hoặc .xlsx đủ 8 cột như mẫu chuẩn.',
+      ACCOUNTING_CHART_MISSING_ROOT:
+        'Sơ đồ phải có đủ 5 tài khoản gốc: Tài sản, Nợ phải trả, Doanh thu, Chi phí, Vốn chủ sở hữu.',
+      ACCOUNTING_CHART_MISSING_TYPES:
+        'Sơ đồ thiếu loại tài khoản bắt buộc (tiền mặt, ngân hàng, phải thu, phải trả, hàng tồn kho, giá vốn…).',
+      ACCOUNTING_CHART_UNKNOWN_TEMPLATE:
+        'Ứng dụng không có sơ đồ tài khoản mẫu này.',
+      ACCOUNTING_CHART_ROW: 'Một dòng của sơ đồ không hợp lệ.',
+      ACCOUNTING_PARTY_GROUP_IS_GROUP:
+        'Chọn nhóm chi tiết, không chọn nhóm tổng hợp.',
+      ACCOUNTING_PARTY_NAME_IS_GROUP:
+        'Đã có khách hàng hoặc nhóm khách hàng trùng tên này; hãy đổi tên.',
+      ACCOUNTING_PARTY_ACCOUNT_DUPLICATE:
+        'Mỗi công ty chỉ có một dòng tài khoản.',
+      ACCOUNTING_PARTY_ACCOUNT_INVALID:
+        'Tài khoản phải là tài khoản chi tiết đang dùng.',
+      ACCOUNTING_PARTY_ACCOUNT_TYPE:
+        'Tài khoản không đúng loại: khách dùng tài khoản phải thu, nhà cung cấp dùng tài khoản phải trả.',
+      ACCOUNTING_PARTY_ACCOUNT_CURRENCY:
+        'Tài khoản phải cùng tiền tệ với công ty.',
       ACCOUNTING_CREDIT_LIMIT_DUPLICATE: 'Hạn mức công nợ của công ty đã có.',
       ACCOUNTING_PRICE_LIST_NO_SIDE: 'Bảng giá phải dùng cho mua hoặc cho bán.',
       ACCOUNTING_PRICE_LIST_SIDE:
@@ -2458,6 +2481,7 @@ const viVN: AppResource = {
         addTaxesFromTaxesAndChargesTemplate: 'Lấy thuế từ mẫu thuế và phí',
         enableDiscountsAndMargin: 'Bật chiết khấu và biên lợi nhuận trên dòng',
         previewMode: 'Chế độ xem trước',
+        enableImmutableLedger: 'Sổ cái bất biến (immutable ledger)',
         creditController: 'Vai trò kiểm soát công nợ',
         roleAllowedToBypassOverdueBilling: 'Vai trò được vượt ngưỡng quá hạn',
         generalLedgerRemarksLength: 'Độ dài diễn giải sổ cái',
@@ -2481,11 +2505,12 @@ const viVN: AppResource = {
         confirmBeforeResettingPostingDate:
           'Hỏi trước khi chứng từ tự đổi ngày ghi sổ.',
         addTaxesFromTaxesAndChargesTemplate:
-        enableImmutableLedger: 'Sổ cái bất biến (immutable ledger)',
           'Không bật cùng lúc với mẫu thuế mặt hàng.',
         enableDiscountsAndMargin:
           'Cho nhập chiết khấu và biên lợi nhuận trên từng dòng.',
         previewMode: 'Thử bút toán sinh ra trước khi ghi sổ.',
+        enableImmutableLedger:
+          'Huỷ chứng từ thì giữ nguyên bút toán cũ và thêm bút toán đảo ghi theo ngày huỷ.',
         creditController: 'Người có vai trò này được vượt hạn mức công nợ.',
         roleAllowedToBypassOverdueBilling:
           'Người có vai trò này lập được hoá đơn dù khách quá hạn.',
@@ -2509,8 +2534,6 @@ const viVN: AppResource = {
       accountCount_other: '{{count}} tài khoản',
       load: 'Nạp sơ đồ',
       confirm: 'Thay toàn bộ tài khoản',
-        enableImmutableLedger:
-          'Huỷ chứng từ thì giữ nguyên bút toán cũ và thêm bút toán đảo ghi theo ngày huỷ.',
       fromFile: 'Từ tệp',
       fileHint:
         'CSV hoặc Excel, 8 cột: Account Name, Parent Account, Account Number, Parent Account Number, Is Group, Account Type, Root Type, Account Currency.',

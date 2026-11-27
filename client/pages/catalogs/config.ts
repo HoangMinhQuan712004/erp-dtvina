@@ -59,8 +59,6 @@ export interface CatalogColumn {
   readonly field: string;
   /** A muted second line under the value, from another field (the warehouse's address). */
   readonly sub?: string;
-  /** A catalog link drawn as a chip in the named record's tone (groups). */
-  readonly chip?: boolean;
   /**
    * The type's own most important column: it stays at every width, with "Mã", "Tên", "Trạng thái" and "Người phụ
    * trách". The other columns leave in reverse order of their place here while the table is too narrow (table.md,
@@ -145,6 +143,11 @@ export interface CatalogConfig {
   readonly units?: Readonly<Record<string, UnitRule>>;
   /** The same rules for the cells of a line table, by the table's key. */
   readonly lineRules?: Readonly<Record<string, LineRules>>;
+  /**
+   * The accounting cells of the form fall back to a group or the company when left empty (`accounting/inherited`, shown in
+   * the empty cell: "Thừa hưởng từ nhóm …"). `group` is the field naming the record's group, or its parent for a group.
+   */
+  readonly inherits?: { readonly group?: string };
   /** How "Thêm" opens (dialogs.md, "Khi nào dùng hộp, ngăn"). */
   readonly createAs: 'dialog' | 'drawer';
   /** What a new record starts with where the type declares no default of its own. */
@@ -175,7 +178,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   }),
   itemGroup: simple('itemGroup', Shapes, {
     tree: { parent: 'parentItemGroup', view: 'tree' },
-    columns: [{ field: 'name' }, { field: 'parentItemGroup', chip: true }],
+    inherits: {},
+    columns: [{ field: 'name' }, { field: 'parentItemGroup' }],
     card: ['parentItemGroup'],
     form: [{ rows: [['code', 'name'], 'parentItemGroup', 'isGroup'] }],
   }),
@@ -186,7 +190,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   }),
   customerGroup: simple('customerGroup', UsersRound, {
     tree: { parent: 'parentCustomerGroup', view: 'tree' },
-    columns: [{ field: 'name' }, { field: 'parentCustomerGroup', chip: true }],
+    inherits: { group: 'parentCustomerGroup' },
+    columns: [{ field: 'name' }, { field: 'parentCustomerGroup' }],
     card: ['parentCustomerGroup'],
     form: [
       {
@@ -202,16 +207,17 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   }),
   territory: simple('territory', MapPinned, {
     tree: { parent: 'parentTerritory', view: 'tree' },
-    columns: [{ field: 'name' }, { field: 'parentTerritory', chip: true }],
+    columns: [{ field: 'name' }, { field: 'parentTerritory' }],
     card: ['parentTerritory'],
     form: [{ rows: [['code', 'name'], 'parentTerritory', 'isGroup'] }],
   }),
   item: {
     key: 'item',
     icon: Package,
+    inherits: { group: 'itemGroup' },
     columns: [
       { field: 'name' },
-      { field: 'itemGroup', chip: true },
+      { field: 'itemGroup' },
       { field: 'uom' },
       { field: 'itemType' },
       { field: 'standardPrice', keep: true },
@@ -253,11 +259,12 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   customer: {
     key: 'customer',
     icon: Contact,
+    inherits: { group: 'customerGroup' },
     columns: [
       { field: 'name', sub: 'contactName' },
-      { field: 'customerGroup', chip: true },
+      { field: 'customerGroup' },
       { field: 'phone', keep: true },
-      { field: 'paymentTerms', chip: true },
+      { field: 'paymentTerms' },
     ],
     // "Loại" and "Khu vực" start hidden since the list gained "Trạng thái" and "Người phụ trách": with them the table no
     // longer fits 1024px. Both stay filters, the territory has its own box, and the phone card still shows them.
@@ -303,7 +310,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   },
   supplierGroup: simple('supplierGroup', UsersRound, {
     tree: { parent: 'parentSupplierGroup', view: 'tree' },
-    columns: [{ field: 'name' }, { field: 'parentSupplierGroup', chip: true }],
+    inherits: { group: 'parentSupplierGroup' },
+    columns: [{ field: 'name' }, { field: 'parentSupplierGroup' }],
     card: ['parentSupplierGroup'],
     form: [
       {
@@ -319,11 +327,12 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   supplier: {
     key: 'supplier',
     icon: Contact,
+    inherits: { group: 'supplierGroup' },
     columns: [
       { field: 'name' },
-      { field: 'supplierGroup', chip: true },
+      { field: 'supplierGroup' },
       { field: 'taxId', keep: true },
-      { field: 'paymentTerms', chip: true },
+      { field: 'paymentTerms' },
     ],
     hidden: ['supplierType', 'defaultPriceList'],
     filters: ['supplierType', 'supplierGroup'],
@@ -359,7 +368,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'name' },
       { field: 'dueDateBasedOn' },
       { field: 'creditDays', keep: true },
-      { field: 'modeOfPayment', chip: true },
+      { field: 'modeOfPayment' },
     ],
     hidden: ['creditMonths', 'discountType', 'description'],
     filters: ['dueDateBasedOn', 'modeOfPayment'],
@@ -466,7 +475,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     columns: [
       { field: 'accountNumber', keep: true },
       { field: 'name' },
-      { field: 'parentAccount', chip: true },
+      { field: 'parentAccount' },
       { field: 'rootType' },
       { field: 'accountType' },
       { field: 'isGroup' },
@@ -524,7 +533,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     columns: [
       { field: 'costCenterNumber', keep: true },
       { field: 'name' },
-      { field: 'parentCostCenter', chip: true },
+      { field: 'parentCostCenter' },
     ],
     filters: ['isGroup'],
     lockedOnEdit: ['costCenterNumber'],
@@ -592,8 +601,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     icon: CreditCard,
     columns: [
       { field: 'name', sub: 'bankAccountNo' },
-      { field: 'bank', chip: true },
-      { field: 'companyAccount', chip: true },
+      { field: 'bank' },
+      { field: 'companyAccount' },
     ],
     hidden: ['iban', 'branchCode'],
     filters: ['bank', 'isCompanyAccount', 'isCreditCard'],
@@ -609,12 +618,18 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         rows: ['isCompanyAccount', 'companyAccount'],
       },
       {
+        title: 'catalogs.formGroups.partyOfAccount',
+        rows: [['partyType', 'party']],
+      },
+      {
         title: 'catalogs.formGroups.numbers',
         rows: ['bankAccountNo', ['iban', 'branchCode']],
       },
       { rows: ['isDefaultAccount', 'isCreditCard'] },
     ],
     showWhen: { companyAccount: 'isCompanyAccount' },
+    // bank_account.json: the party is chosen once its type is (a dynamic link).
+    depends: { party: { field: 'partyType', filled: true } },
     createAs: 'drawer',
     keepOnCreateMore: ['bank'],
     drawer: 'record',

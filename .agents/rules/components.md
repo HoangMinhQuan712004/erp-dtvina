@@ -958,7 +958,9 @@ Each item is a defect the owner rejected; none may ship again. The code is `clie
 7. **A line table is `LinesEditor` with a `LinesSpec`, never a hand-drawn table per catalog.** Wide: a table of the main
    cells with the other fields of the line opened under it ("Mở chi tiết dòng"); narrow (under `tableFrom`, measured, not
    guessed): a card per line with the same fields. The ⋮ menu has open/close details, insert above, duplicate, move up and
-   down, remove. A one-field table is `single`: no heading when it repeats the label. A heading may wrap; it is never cut.
+   down, remove. A one-field table is `single`: no heading when it repeats the label. A heading never wraps to two lines
+   (U3 supersedes the earlier "may wrap"): `LineCell.need` (rem) says how wide a cell must be, the table keeps the cells
+   that fit the measured width and moves the highest `drop` first into the line's details.
 8. **A cell the server takes from another record is taken at once.** Choosing a term fills the row (`fetchOnPick`), and
    the server keeps it as `fetch_if_empty` does: the description and mode of payment follow the term, the share and the
    days the person changed stay.
@@ -976,3 +978,26 @@ a field (the type of due date, a discount, the type of charge, "Không áp dụn
 where it opens and whether a label is cut; save a broken record (no row, shares not 100, a row that refers to a later row,
 a repeated name) and read the errors, at the cell and at the table; save a good record and reopen it; edit a sample record,
 save, and put it back.
+
+## Owner's review of 2026-11-28 (U3): one-row tables, inherited text, long cells (`docs/design/accounting-ui.md` U3)
+
+1. **A child table that can hold one row is drawn as plain fields.** `LinesSpec.single: true` (accounts, credit limits,
+   item and item-group defaults): the cells are the form's own fields, stored in the child table; the server keeps one
+   row per company. Never a table with an add-line button for it.
+2. **An empty cell says where its value comes from.** "Thừa hưởng từ nhóm X: 5111 Doanh thu" or "Thừa hưởng từ công ty: …"
+   in muted text, from `GET /api/accounting/inherited` (`useInheritedHints`). The hint is read only; it is never saved.
+   Cells that exist only when the company or settings ask for them (`accounts.advanceAccount`,
+   `creditLimits.overdueBillingThreshold`) stay out until the server answers.
+3. **A chosen value is never cut.** In a table cell the picker wraps the name (`break-words`, `h-auto`); an empty cell
+   reads "Chọn…", never the long field label. A date cell reads "Chọn ngày".
+4. **One word per field in a placeholder.** A combobox's trigger, search box and empty text use the field's own label
+   (`{{field}}`), so "Loại tài khoản" never asks for "loại gốc".
+5. **A saved line is a summary, an unsaved one is open.** `LinesSpec.collapse` folds a saved card into one line plus its
+   `main` cells; "Mở đủ ô" opens it. Cards with problems and new lines stay open.
+6. **A link column is text, number first, never a chip** ("112 Tiền gửi ngân hàng"). The shared renderer in `list-page.tsx`
+   does it; `CatalogLabel.number` carries the number of an account or cost centre. There is no `chip` config any more.
+7. **A field whose target depends on another field is a dynamic link** (`dynamicLink {typeField, targets}`, options at
+   `GET /api/documents/:type/options/:field/linked`); changing the type clears the value.
+
+States to open for U3: each of customer, customer group, supplier, supplier group, item, item group, bank account at four
+widths: hint visible, type a value, save, clear, save a bad value; add a tax row, break the net range, remove the row.

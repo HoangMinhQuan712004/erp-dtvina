@@ -48,6 +48,7 @@ import { MoneyInput } from './money-input.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 import { capitalized, fieldId, useCatalogNoun } from './noun.js';
 import { CATALOG_PARTS } from './parts.js';
+import { useInheritedHints } from './inherited.js';
 
 export { ChoiceField, DaysInput, PercentInput, YesNoField };
 
@@ -103,11 +104,15 @@ export function CatalogFields({
     formFields(description).map((field) => [field.name, field]),
   );
   const Lines = CATALOG_PARTS[config.key]?.Lines;
+  const inherited = useInheritedHints(config, draft.values);
   // A field shown while a switch is on starts over when the switch is turned off (`showWhen`).
   const shown = (name: string): boolean =>
     fieldShown(config, name, draft.values);
   const set = (name: string, value: string) => {
     const next = { ...draft.values, [name]: value };
+    // The party names a record of the type chosen beside it: another type starts it over.
+    for (const dependent of byName.values())
+      if (dependent.dynamicLink?.typeField === name) next[dependent.name] = '';
     if (value !== 'true')
       for (const [dependent, master] of Object.entries(config.showWhen ?? {}))
         if (master === name) next[dependent] = '';
@@ -123,8 +128,17 @@ export function CatalogFields({
     if (!value)
       return (
         <span className='text-muted-foreground'>
-          {t('catalogs.common.unset')}
+          {inherited.texts[field.name] ?? t('catalogs.common.unset')}
         </span>
+      );
+    if (field.dynamicLink)
+      return (
+        <DynamicLinkText
+          type={config.key}
+          field={field.name}
+          target={draft.values[field.dynamicLink.typeField] ?? ''}
+          value={value}
+        />
       );
     if (field.type === 'catalog' && field.catalog) {
       const known = refs?.[field.catalog]?.[value];
@@ -230,7 +244,26 @@ export function CatalogFields({
       onChange: (next: string) => set(name, next),
     };
     let input: ReactNode;
-    if (field.type === 'catalog' && field.catalog && locked?.includes(name)) {
+    if (field.dynamicLink) {
+      const target = draft.values[field.dynamicLink.typeField] ?? '';
+      input = (
+        <DynamicLinkPicker
+          id={id}
+          label={label}
+          type={config.key}
+          field={name}
+          target={target}
+          value={value}
+          invalid={Boolean(error)}
+          describedBy={describedBy}
+          onChange={(next) => set(name, next)}
+        />
+      );
+    } else if (
+      field.type === 'catalog' &&
+      field.catalog &&
+      locked?.includes(name)
+    ) {
       input = (
         <LockedRecord
           id={id}
@@ -256,6 +289,7 @@ export function CatalogFields({
               ? { exclude: recordId }
               : undefined
           }
+          emptyText={inherited.texts[name]}
           value={value || null}
           selected={value ? refs?.[target]?.[value] : undefined}
           onChange={(next) => set(name, next ?? '')}
@@ -297,13 +331,23 @@ export function CatalogFields({
           label={label}
           value={value}
           groups={accountTypeGroups(field.options ?? [], t)}
-          placeholder={t('catalogs.tree.choosePlaceholder')}
-          searchLabel={t('catalogs.tree.chooseSearch')}
+          // One word for one thing: the box names the field as its label does ("Loại tài khoản").
+          placeholder={t('catalogs.tree.choosePlaceholder', {
+            field: label.toLocaleLowerCase(),
+          })}
+          searchLabel={t('catalogs.tree.chooseSearch', {
+            field: label.toLocaleLowerCase(),
+          })}
           clearLabel={t('catalogs.tree.chooseClear', { field: label })}
           empty={(query) =>
             query
-              ? t('catalogs.tree.chooseNone', { q: query })
-              : t('catalogs.tree.chooseEmpty')
+              ? t('catalogs.tree.chooseNone', {
+                  q: query,
+                  field: label.toLocaleLowerCase(),
+                })
+              : t('catalogs.tree.chooseEmpty', {
+                  field: label.toLocaleLowerCase(),
+                })
           }
           invalid={Boolean(error)}
           describedBy={describedBy}
@@ -487,6 +531,7 @@ export function CatalogFields({
               refs={refs}
               rules={config.lineRules?.[line.key]}
               parent={draft.values}
+              hints={inherited.forLines}
             />
           ))
         : null}
@@ -579,5 +624,86 @@ function LockedRecord({
     >
       <span className='min-w-0 truncate'>{text}</span>
     </div>
+  );
+}
+
+/**
+ * The party of a bank account: a record of the catalog the type beside it names (a dynamic link). The choices come from
+ * `GET /documents/:type/options/:field/linked?target=`; before a type is chosen there is nothing to pick.
+ */
+function DynamicLinkPicker({
+  id,
+  label,
+  type,
+  field,
+  target,
+  value,
+  invalid,
+  describedBy,
+  onChange,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly type: CatalogKey;
+  readonly field: string;
+  readonly target: string;
+  readonly value: string;
+  readonly invalid: boolean;
+  readonly describedBy?: string;
+  readonly onChange: (value: string) => void;
+}): ReactElement {
+  const noun = useCatalogNoun();
+  const catalog = target as CatalogKey;
+  return (
+    <LinkPicker
+      // A new type is a new list: the picker forgets the record it knew.
+      key={target}
+      target={catalog}
+      id={id}
+      label={label}
+      noun={target ? noun(catalog) : label.toLocaleLowerCase()}
+      source={`documents/${type}/options/${field}/linked`}
+      query={{ target }}
+      noCreate
+      disabled={!target}
+      value={value || null}
+      onChange={(next) => onChange(next ?? '')}
+      icon={CATALOG_ICONS[catalog] ?? CATALOG_ICONS.customer}
+      tone={
+        catalogModule(CATALOG_SUBSYSTEM[catalog] ?? CATALOG_SUBSYSTEM.customer)
+          .tone
+      }
+      clearable
+      invalid={invalid}
+      describedBy={describedBy}
+    />
+  );
+}
+
+/** The party of a saved bank account, by name: a link to the customer or the supplier when the viewer may open one. */
+function DynamicLinkText({
+  type,
+  field,
+  target,
+  value,
+}: {
+  readonly type: CatalogKey;
+  readonly field: string;
+  readonly target: string;
+  readonly value: string;
+}): ReactElement {
+  const links = useCatalogLinks('accounting');
+  const search = usePageSearch();
+  const path = `documents/${type}/options/${field}/linked?target=${encodeURIComponent(target)}&ids=${encodeURIComponent(value)}`;
+  const read = useListData<{ data: { id: string; name: string }[] }>(path, {
+    active: Boolean(target && value),
+  });
+  const found = read.path === path ? read.data?.data[0] : undefined;
+  const to = links.recordPath(target, value);
+  const text = found?.name ?? '…';
+  return to ? (
+    <RecordLink to={{ pathname: to, search }}>{text}</RecordLink>
+  ) : (
+    <span>{text}</span>
   );
 }

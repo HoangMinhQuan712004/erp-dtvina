@@ -34,8 +34,6 @@ import { PageHeader } from '#components/page-header';
 import { PersonAvatar } from '#components/person-avatar';
 import { RecordLink } from '#components/record-link';
 import { RowActions } from '#components/row-actions';
-import { toneOf } from '#components/tone';
-import { ToneChip } from '#components/tone-chip';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
@@ -354,15 +352,21 @@ function CatalogList({
         if (field.type === 'catalog' && field.catalog) {
           const target = context.refs?.catalogs?.[field.catalog]?.[value];
           if (!target) return null;
-          const full = target.name;
-          return config.columns.find((column) => column.field === name)
-            ?.chip ? (
-            <span className='flex max-w-56' title={full}>
-              <ToneChip tone={toneOf(value)}>{target.name}</ToneChip>
-            </span>
-          ) : (
-            <span className='block max-w-56 truncate' title={full}>
-              {target.name}
+          // A link is not a state, so it is text, never a chip: an account or a cost centre reads "112 Tiền gửi", number first.
+          const full = target.number
+            ? `${target.number} ${target.name}`
+            : target.name;
+          return (
+            <span className='flex max-w-64 min-w-0 gap-2' title={full}>
+              {target.number ? (
+                <span className='shrink-0 text-muted-foreground tabular-nums'>
+                  {target.number}
+                </span>
+              ) : null}
+              {/* A name that does not fit takes a second line, as the name column does. */}
+              <span className='min-w-0 line-clamp-2 break-words whitespace-normal'>
+                {target.name}
+              </span>
             </span>
           );
         }
@@ -404,7 +408,7 @@ function CatalogList({
           </span>
         );
       };
-      // What a column needs, by what it holds: an amount, a phone number, a choice, a catalog chip, other text.
+      // What a column needs, by what it holds: an amount, a phone number, a choice, a catalog link, other text.
       const fitOf = (name: string): FitMeta => {
         const field = byName.get(name);
         if (config.money?.includes(name) || config.days?.includes(name))
@@ -580,17 +584,13 @@ function CatalogList({
           if (field.type === 'catalog' && field.catalog) {
             const target = context.refs?.catalogs?.[field.catalog]?.[value];
             if (!target) return [];
-            return config.columns.find((item) => item.field === name)?.chip
-              ? [
-                  <ToneChip key={name} tone={toneOf(value)}>
-                    {target.name}
-                  </ToneChip>,
-                ]
-              : [
-                  <span key={name} className='max-w-full truncate'>
-                    {target.name}
-                  </span>,
-                ];
+            return [
+              <span key={name} className='max-w-full truncate'>
+                {target.number
+                  ? `${target.number} ${target.name}`
+                  : target.name}
+              </span>,
+            ];
           }
           const option = field.options?.find((item) => item.value === value);
           return [

@@ -133,6 +133,15 @@ export interface DocumentFieldDefinition {
   /** Only for `string` fields. */
   readonly ref?: DocumentFieldRef;
   /**
+   * Only for `string` fields: the field holds the id of a record of the catalog its type field names (ERPNext's Dynamic Link:
+   * `party` of a bank account, by `partyType`). `targets` are the catalog keys the type field may hold. The form's picker reads
+   * `GET /documents/:type/options/:field/linked?target=`; the type's own rules check the value.
+   */
+  readonly dynamicLink?: {
+    readonly typeField: string;
+    readonly targets: readonly string[];
+  };
+  /**
    * Only for `catalog` fields, and required there: the key of the catalog the id belongs to. That catalog is registered
    * before this type (the graph of types stays acyclic) and has a `name` string field outside every group.
    */
@@ -298,6 +307,12 @@ export interface DocumentTypeDefinition {
    * without it a document has the shared approval part and ends at Đã duyệt.
    */
   readonly process?: DocumentProcessDefinition;
+  /**
+   * What the document posts to the general ledger when it is approved and reverses when it is cancelled (accounting.md 3.3 to
+   * 3.6, `.agents/rules/accounting.md`). Documents only. The table then has the column `postingStatus` (`string(16)`, nullable),
+   * which the posting path keeps; it is not a field.
+   */
+  readonly accounting?: DocumentAccountingDefinition;
 }
 
 /** The framework's columns on every document table (build-plan.md, phase 6, "Cột chung"). */
@@ -307,12 +322,6 @@ export const DOCUMENT_COLUMNS = [
   'numberingSeriesId',
   'referenceNo',
   'unitId',
-  /**
-   * What the document posts to the general ledger when it is approved and reverses when it is cancelled (accounting.md 3.3 to
-   * 3.6, `.agents/rules/accounting.md`). Documents only. The table then has the column `postingStatus` (`string(16)`, nullable),
-   * which the posting path keeps; it is not a field.
-   */
-  readonly accounting?: DocumentAccountingDefinition;
   'ownerId',
   'createdById',
   'updatedById',
@@ -609,15 +618,6 @@ export function defineDocumentType(
     fail('a catalog has no chain, so no sources');
   if (definition.kind === 'catalog' && definition.process)
     fail('a catalog has no process');
-  const process = normalizeProcess(definition.key, definition.process, fail);
-  for (const column of process.progressColumns)
-    if (reserved.has(column) || column in definition.fields)
-      fail(`progress column ${column} has the name of a field`);
-  for (const source of Object.keys(process.from))
-    if (!sources.includes(source))
-      fail(`process.from names ${source}, which is not a source`);
-  // A type with an execution part gets Tạm dừng, Tiếp tục and Đóng as actions of its own, unless it declares them.
-  const actions = [
   if (definition.accounting) {
     if (definition.kind !== 'document')
       fail('a catalog posts nothing to the ledger');
@@ -629,6 +629,15 @@ export function defineDocumentType(
     if ('postingStatus' in definition.fields)
       fail("postingStatus is the posting path's column, not a field");
   }
+  const process = normalizeProcess(definition.key, definition.process, fail);
+  for (const column of process.progressColumns)
+    if (reserved.has(column) || column in definition.fields)
+      fail(`progress column ${column} has the name of a field`);
+  for (const source of Object.keys(process.from))
+    if (!sources.includes(source))
+      fail(`process.from names ${source}, which is not a source`);
+  // A type with an execution part gets Tạm dừng, Tiếp tục and Đóng as actions of its own, unless it declares them.
+  const actions = [
     ...custom,
     ...(process.hasExecution
       ? EXECUTION_ACTIONS.filter(

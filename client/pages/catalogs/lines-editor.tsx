@@ -26,6 +26,7 @@ import {
 import { cn } from 'cn';
 
 import type { CatalogOption } from '#components/catalog-picker';
+import { DatePicker } from '#components/date-picker';
 import type {
   CatalogRefs,
   DescribedField,
@@ -84,6 +85,15 @@ export interface LineCell {
   readonly heading?: string;
   /** A number's unit; a number with none is a plain number. */
   readonly unit?: (values: Values) => Unit;
+  /**
+   * The room (rem) the column needs for its longest value and its heading on one line. A chosen value is never cut and a
+   * heading never wraps, so a table too narrow for every column moves the cells with a `drop` into the line's details.
+   */
+  readonly need?: number;
+  /** Leaves the table for the details when the table is too narrow: the highest number goes first; none stays always. */
+  readonly drop?: number;
+  /** A main cell: a settled line shows it in its collapsed card (with the summary). */
+  readonly main?: boolean;
 }
 
 export interface AddManyProps {
@@ -110,6 +120,11 @@ export interface LinesSpec {
   readonly emptyIcon?: LucideIcon;
   /** The field Enter moves down, adding a line at the last. */
   readonly enterField?: string;
+  /**
+   * A card of a line that is already saved shows its summary and its main cells only; "Mở đủ ô" opens the rest. A line
+   * added now, or with a problem, is open.
+   */
+  readonly collapse?: boolean;
   /** A × on every line of the wide table beside the menu. */
   readonly quickRemove?: boolean;
   /** The search box over the lines appears from this many; it looks at the label of this catalog field. */
@@ -164,6 +179,18 @@ export interface LinesEditorProps {
   readonly rules?: LineRules;
   /** The record's own values, which a rule of a line may look at. */
   readonly parent?: Values;
+  /** What an empty cell takes from the group or the company, and the cells the form leaves out (`LineHints`). */
+  readonly hints?: LineHints;
+}
+
+/**
+ * What the form knows about the cells of a line table that the line itself does not: the text an empty cell says about the
+ * value it will take ("Thừa hưởng từ nhóm Cà phê: 5111 Doanh thu"), by `<line>.<field>`, and the cells that are not on the form
+ * (the advance account while the company does not keep advances apart).
+ */
+export interface LineHints {
+  readonly texts: Readonly<Record<string, string>>;
+  readonly hidden?: readonly string[];
 }
 
 let made = 0;
@@ -210,6 +237,7 @@ export function LinesEditor({
   refs,
   rules,
   parent,
+  hints,
 }: LinesEditorProps): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
@@ -234,6 +262,8 @@ export function LinesEditor({
   const [adding, setAdding] = useState(false);
   const [opening, setOpening] = useState<string>();
   const [details, setDetails] = useState<ReadonlySet<string>>(() => new Set());
+  // The cards of saved lines that were opened (`LinesSpec.collapse`).
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
   const [taken, setTaken] = useState<Readonly<Record<string, Label>>>({});
   const focusRef = useRef<{ key?: string; part: string }>(undefined);
   // The newest lines, for an answer that comes after the person has gone on typing.
@@ -256,10 +286,18 @@ export function LinesEditor({
     Boolean(fields.get(field)?.required) ||
     holds(rules?.mandatory?.[field], scopeOf(values));
   const fieldLabel = (field: string) => t(fields.get(field)?.title ?? field);
+  /** What an empty cell takes from elsewhere, said in words; none when the cell is filled in. */
+  const inheritedText = (field: string): string | undefined =>
+    hints?.texts[`${line.key}.${field}`];
   const labelOf = (catalogKey: string, id: string): Label | undefined => {
     const held = refs?.[catalogKey]?.[id];
     return held
-      ? { code: held.code, name: held.name, active: held.active }
+      ? {
+          code: held.code,
+          name: held.name,
+          active: held.active,
+          number: held.number,
+        }
       : taken[`${catalogKey}:${id}`];
   };
 
@@ -267,8 +305,34 @@ export function LinesEditor({
     const field = fields.get(cell.fields[0] ?? '');
     return field?.type === 'decimal' || field?.type === 'integer';
   };
-  const tableCells = spec.cells.filter((cell) => cell.width);
-  const detailCells = spec.cells.filter((cell) => !cell.width);
+  // The columns the table has room for: a cell that does not fit moves to the line's details, the one with the highest `drop`
+  // first, so no value is cut and no heading wraps.
+  const listed = spec.cells.filter((cell) => cell.width);
+  const tableCells = [...listed];
+  if (width > 0) {
+    const room = (cells: readonly LineCell[]) =>
+      cells.reduce((sum, cell) => sum + (cell.need ?? 0), 0) +
+      // The number, the line's buttons and the gaps between columns.
+      2.5 +
+      (editable ? 2.75 * (1 + (spec.quickRemove ? 1 : 0) + 1) : 0) +
+      0.5 * (cells.length + 2);
+    while (tableCells.length > 1 && room(tableCells) * REM > width) {
+      const out = tableCells.reduce<LineCell | undefined>(
+        (worst, cell) =>
+          cell.drop !== undefined &&
+          (worst === undefined || cell.drop > (worst.drop ?? 0))
+            ? cell
+            : worst,
+        undefined,
+      );
+      if (!out) break;
+      tableCells.splice(tableCells.indexOf(out), 1);
+    }
+  }
+  const detailCells = [
+    ...listed.filter((cell) => !tableCells.includes(cell)),
+    ...spec.cells.filter((cell) => !cell.width),
+  ];
   const cellField = (cell: LineCell, values: Values) =>
     cell.fields.find((name) => shown(name, values));
   const filled = rows.filter((row) => !isBlankLine(row)).length;
@@ -327,9 +391,12 @@ export function LinesEditor({
   };
   const update = (key: string, patch: (values: Values) => Values) =>
     change(
-      rowsRef.current.map((row) =>
-        row.key === key ? { ...row, values: patch(row.values) } : row,
-      ),
+      // The one line of a `single` table exists once something is typed in it.
+      spec.single && !rowsRef.current.some((row) => row.key === key)
+        ? [{ key, values: patch({}) }]
+        : rowsRef.current.map((row) =>
+            row.key === key ? { ...row, values: patch(row.values) } : row,
+          ),
     );
   const setValue = (key: string, field: string, value: string) => {
     const index = rowsRef.current.findIndex((row) => row.key === key);
@@ -394,6 +461,12 @@ export function LinesEditor({
     [list[index], list[to]] = [list[to], list[index]];
     change(list);
   };
+  const toggleCard = (key: string) =>
+    setOpened((open) => {
+      const next = new Set(open);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
   const toggleDetails = (key: string) =>
     setDetails((open) => {
       const next = new Set(open);
@@ -460,7 +533,12 @@ export function LinesEditor({
 
   const textOf = (field: DescribedField, values: Values): ReactNode => {
     const value = values[field.name] ?? '';
-    if (!value) return <span className='text-muted-foreground'>–</span>;
+    if (!value)
+      return (
+        <span className='text-muted-foreground'>
+          {inheritedText(field.name) ?? '–'}
+        </span>
+      );
     if (field.type === 'catalog' && field.catalog) {
       const known = labelOf(field.catalog, value);
       const path = links.recordPath(field.catalog, value);
@@ -529,7 +607,11 @@ export function LinesEditor({
     const value = values[name] ?? '';
     const number = index + 1;
     const id = `lines-${line.key}-${row.key}-${name}`;
-    const label = w('cellOf', { field: fieldLabel(name), line: number });
+    const label = spec.single
+      ? cell.heading
+        ? t(cell.heading)
+        : fieldLabel(name)
+      : w('cellOf', { field: fieldLabel(name), line: number });
     const problem = problemAt(index, name);
     const locked = lockedBy(name, values);
     const invalid = Boolean(problem);
@@ -550,6 +632,7 @@ export function LinesEditor({
           noun={noun(target)}
           source={`documents/${catalog}/options/${line.key}.${name}`}
           noCreate
+          emptyText={inheritedText(name)}
           value={value || null}
           selected={value ? labelOf(target, value) : undefined}
           onChange={(next, option) => pick(row.key, name, next, option)}
@@ -636,6 +719,18 @@ export function LinesEditor({
         />
       );
     }
+    if (field.type === 'date')
+      return (
+        <DatePicker
+          id={id}
+          label={label}
+          // A cell is too narrow for the heading's words: it says "Chọn ngày".
+          placeholder={inTable ? t('catalogs.common.pickDate') : undefined}
+          value={value}
+          disabled={locked}
+          onChange={(next) => setValue(row.key, name, next)}
+        />
+      );
     if (field.type === 'text' && !inTable)
       return (
         <Textarea
@@ -721,13 +816,15 @@ export function LinesEditor({
     row: LineDraft,
     index: number,
     cell: LineCell,
+    // The value as text under its label, even where the line can be edited (a collapsed card).
+    asText = false,
   ): ReactNode => {
     const name = cellField(cell, row.values);
     if (!name) return null;
     const field = fields.get(name);
     if (!field) return null;
     const heading = cell.heading ? t(cell.heading) : fieldLabel(name);
-    if (!editable)
+    if (!editable || asText)
       return (
         <dl key={name} data-field={name} className='flex min-w-0 flex-col'>
           <dt className='text-[13px] leading-5 text-muted-foreground'>
@@ -745,6 +842,12 @@ export function LinesEditor({
           id={id}
           label={heading}
           optional={!requiredBy(name, row.values) && field.type !== 'boolean'}
+          hint={
+            // A number says its inherited value under the box; a record says it inside the empty box.
+            !row.values[name] && field.type !== 'catalog'
+              ? inheritedText(name)
+              : undefined
+          }
         >
           {control(row, index, name, false, cell)}
         </FormField>
@@ -761,13 +864,6 @@ export function LinesEditor({
 
   if (spec.single) {
     const row = rows[0] ?? { key: 'single-line', values: {} };
-    const setSingle = (name: string, value: string) => {
-      const next: LineDraft = {
-        key: row.key,
-        values: { ...row.values, [name]: value },
-      };
-      change([next]);
-    };
     return (
       <section
         ref={rootRef}
@@ -783,78 +879,11 @@ export function LinesEditor({
             {t(line.title)}
           </h3>
         )}
-        {spec.cells.map((cell) => {
-          const name = cell.fields[0];
-          const field = fields.get(name);
-          if (!field) return null;
-          const id = `lines-${line.key}-${name}`;
-          if (!editable)
-            return (
-              <dl
-                key={name}
-                data-field={name}
-                className='flex min-w-0 flex-col'
-              >
-                <dt className='text-[13px] leading-5 text-muted-foreground'>
-                  {fieldLabel(name)}
-                </dt>
-                <dd className='min-w-0 text-sm leading-6 break-words'>
-                  {textOf(field, row.values)}
-                </dd>
-              </dl>
-            );
-          const problem = problemAt(0, name);
-          return (
-            <div key={name} data-field={name} className='min-w-0'>
-              <FormField
-                id={id}
-                label={fieldLabel(name)}
-                optional
-                error={problem}
-              >
-                {field.type === 'catalog' && field.catalog ? (
-                  <LinkPicker
-                    target={field.catalog as CatalogKey}
-                    id={id}
-                    label={fieldLabel(name)}
-                    noun={noun(field.catalog)}
-                    source={`documents/${catalog}/options/${line.key}.${name}`}
-                    noCreate
-                    value={row.values[name] || null}
-                    selected={
-                      row.values[name]
-                        ? labelOf(field.catalog, row.values[name])
-                        : undefined
-                    }
-                    onChange={(next, option) => {
-                      if (option)
-                        setTaken((held) => ({
-                          ...held,
-                          [`${field.catalog}:${option.id}`]: option,
-                        }));
-                      setSingle(name, next ?? '');
-                    }}
-                    icon={CATALOG_ICONS[field.catalog as CatalogKey]}
-                    tone={
-                      catalogModule(
-                        CATALOG_SUBSYSTEM[field.catalog as CatalogKey],
-                      ).tone
-                    }
-                    clearable
-                    invalid={Boolean(problem)}
-                    describedBy={problem ? `${id}-error` : undefined}
-                  />
-                ) : (
-                  <Input
-                    id={id}
-                    value={row.values[name] ?? ''}
-                    onChange={(event) => setSingle(name, event.target.value)}
-                  />
-                )}
-              </FormField>
-            </div>
-          );
-        })}
+        {spec.cells
+          .filter(
+            (cell) => !hints?.hidden?.includes(`${line.key}.${cell.fields[0]}`),
+          )
+          .map((cell) => labelled(row, 0, cell))}
       </section>
     );
   }
@@ -885,8 +914,13 @@ export function LinesEditor({
     </Button>
   ) : null;
 
+  // A flexible column keeps at least the room its values need.
+  const track = (cell: LineCell) =>
+    cell.need && cell.width === 'minmax(0,1fr)'
+      ? `minmax(${cell.need}rem,1fr)`
+      : cell.width;
   const gridColumns = (extra: string) =>
-    `2.5rem ${tableCells.map((cell) => cell.width).join(' ')} ${extra}`;
+    `2.5rem ${tableCells.map(track).join(' ')} ${extra}`;
   const actionsWidth = `${(spec.quickRemove ? 2.75 : 0) + (detailCells.length ? 2.75 : 0) + 2.75}rem`;
 
   const footer = spec.footer?.(rows, t);
@@ -1024,9 +1058,9 @@ export function LinesEditor({
             {tableCells.map((cell) => (
               <span
                 key={cell.fields.join()}
-                // A heading wraps onto a second line rather than being cut off.
+                // A heading stays on one line: the column's `need` includes it.
                 className={cn(
-                  'min-w-0 break-words',
+                  'min-w-0 whitespace-nowrap',
                   editable && 'px-2.5',
                   isNumberCell(cell) && 'text-right',
                 )}
@@ -1043,6 +1077,17 @@ export function LinesEditor({
           {visible.map(({ row, index }) => {
             const number = index + 1;
             const summary = spec.summary?.(row.values, t);
+            // A saved line without problems is a short card; one added now, or one that is wrong, is open.
+            const foldable =
+              Boolean(spec.collapse) &&
+              !row.key.startsWith('new-line-') &&
+              !Object.keys(problems).some((path) =>
+                path.startsWith(`lines.${line.key}.${index}.`),
+              );
+            const folded = foldable && !opened.has(row.key);
+            const mainCells = spec.cells.some((cell) => cell.main)
+              ? spec.cells.filter((cell) => cell.main)
+              : listed.slice(0, 1);
             const numberText = (
               <span className='text-sm text-muted-foreground tabular-nums'>
                 {wide ? (
@@ -1156,10 +1201,43 @@ export function LinesEditor({
                     {summary}
                   </p>
                 ) : null}
-                <div className='grid min-w-0 gap-3'>
-                  {tableCells.map((cell) => labelled(row, index, cell))}
-                </div>
-                {detailCells.length ? (
+                {folded ? (
+                  <div
+                    data-slot='lines-folded'
+                    className='grid min-w-0 gap-x-4 gap-y-2 @[28rem]/lines:grid-cols-2'
+                  >
+                    {mainCells.map((cell) => labelled(row, index, cell, true))}
+                  </div>
+                ) : (
+                  <div className='grid min-w-0 gap-3'>
+                    {tableCells.map((cell) => labelled(row, index, cell))}
+                  </div>
+                )}
+                {folded ? (
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    aria-expanded={false}
+                    className='self-start pointer-coarse:min-h-11'
+                    onClick={() => toggleCard(row.key)}
+                  >
+                    <ChevronDown />
+                    {w('openLine')}
+                  </Button>
+                ) : null}
+                {!folded && foldable ? (
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    aria-expanded
+                    className='self-start pointer-coarse:min-h-11'
+                    onClick={() => toggleCard(row.key)}
+                  >
+                    <ChevronUp />
+                    {w('closeLine')}
+                  </Button>
+                ) : null}
+                {!folded && detailCells.length ? (
                   <>
                     <Button
                       type='button'

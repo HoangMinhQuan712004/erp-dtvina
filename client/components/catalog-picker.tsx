@@ -99,6 +99,11 @@ export interface CatalogPickerProps {
   /** Extra classes of the closed field. */
   readonly triggerClassName?: string;
   readonly className?: string;
+  /**
+   * What the empty field says instead of "Chọn …": the value it will take when left empty ("Thừa hưởng từ nhóm hàng Cà phê:
+   * 5111 Doanh thu"), in the same muted type as the placeholder.
+   */
+  readonly emptyText?: string;
 }
 
 interface Found {
@@ -134,6 +139,7 @@ export function CatalogPicker({
   creator,
   className,
   triggerClassName,
+  emptyText,
 }: CatalogPickerProps): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -275,7 +281,12 @@ export function CatalogPicker({
   const text = current?.number
     ? `${current.number} ${current.name}`
     : current?.name;
-  const placeholder = t('catalogs.picker.placeholder', { noun });
+  // A cell of a table is too narrow for "Chọn điều khoản thanh toán": it says "Chọn…".
+  const placeholder =
+    emptyText ??
+    (bare
+      ? t('catalogs.common.choosePlaceholder')
+      : t('catalogs.picker.placeholder', { noun }));
   const shown = current ? (
     <span
       className='flex min-w-0 flex-1 items-center gap-2 text-left'
@@ -286,7 +297,10 @@ export function CatalogPicker({
           {current.number}
         </span>
       ) : null}
-      <span className='min-w-0 truncate'>{current.name}</span>
+      {/* In a table cell a long name takes a second line: a chosen value is never cut. */}
+      <span className={cn('min-w-0', bare ? 'break-words' : 'truncate')}>
+        {current.name}
+      </span>
       {!current.active ? (
         <StatusBadge tone='neutral' size='sm' className='shrink-0'>
           {t('catalogs.common.inactive')}
@@ -294,7 +308,13 @@ export function CatalogPicker({
       ) : null}
     </span>
   ) : (
-    <span className='min-w-0 flex-1 truncate text-left text-muted-foreground'>
+    <span
+      className={cn(
+        'min-w-0 flex-1 text-left text-muted-foreground',
+        // An inherited text ("Thừa hưởng từ nhóm X: 131 Phải thu…") takes a second line rather than being cut.
+        emptyText ? 'break-words' : 'truncate',
+      )}
+    >
       {value === null ? placeholder : '…'}
     </span>
   );
@@ -329,7 +349,8 @@ export function CatalogPicker({
       className={cn(
         'w-full min-w-0 flex-1 justify-between font-normal pointer-coarse:min-h-11',
         bare &&
-          'border-transparent bg-transparent hover:border-input focus-visible:border-ring aria-invalid:border-destructive',
+          'h-auto min-h-8 border-transparent bg-transparent py-1 whitespace-normal hover:border-input focus-visible:border-ring aria-invalid:border-destructive pointer-coarse:min-h-11',
+        emptyText && !current && 'h-auto min-h-9 py-1.5 whitespace-normal',
         triggerClassName,
       )}
     />

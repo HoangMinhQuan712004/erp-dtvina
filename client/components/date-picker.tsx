@@ -18,6 +18,8 @@ export interface DatePickerProps {
   readonly onChange: (value: string) => void;
   /** The field's accessible name, also shown while no day is picked. */
   readonly label: string;
+  /** What the empty field says where the label is too long for it (a cell of a table); the label otherwise. */
+  readonly placeholder?: string;
   readonly id?: string;
   readonly className?: string;
   readonly disabled?: boolean;
@@ -38,6 +40,7 @@ export function DatePicker({
   value,
   onChange,
   label,
+  placeholder,
   id,
   className,
   disabled,
@@ -83,7 +86,7 @@ export function DatePicker({
               selected ? undefined : 'text-muted-foreground',
             )}
           >
-            {selected ? format.format(selected) : label}
+            {selected ? format.format(selected) : (placeholder ?? label)}
           </span>
         </PopoverTrigger>
         <PopoverContent className='w-auto p-0' align='start'>

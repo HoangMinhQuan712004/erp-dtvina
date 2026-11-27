@@ -79,6 +79,11 @@ export interface DescribedField {
   readonly max?: number;
   /** The catalog a link field points to, such as `itemGroup`. */
   readonly catalog?: string;
+  /** A string field holding the id of a record of the catalog the type field names (`party` by `partyType`). */
+  readonly dynamicLink?: {
+    readonly typeField: string;
+    readonly targets: readonly string[];
+  };
   /** The choices of a choice field; `title` is a translation key. */
   readonly options?: readonly {
     readonly value: string;
@@ -136,6 +141,8 @@ export type CatalogRefs = Readonly<
           readonly code: string;
           readonly name: string;
           readonly active: boolean;
+          /** An account's or cost centre's number; the record reads "112 Tiền gửi", number first. */
+          readonly number?: string | null;
         }
       >
     >
