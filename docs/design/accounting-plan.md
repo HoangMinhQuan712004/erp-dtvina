@@ -1,0 +1,41 @@
+# Kế hoạch build Kế toán giai đoạn 1
+
+Trạng thái: **đang làm** (chủ dự án nói "lên kế hoạch kĩ rồi làm đi", 2026-11-27). Thiết kế ở
+[accounting.md](accounting.md). Phiên điều phối chỉ giao việc và rà kết quả. Mọi việc code do phiên con làm.
+
+## Luật giao việc
+
+- **Đúng và đủ trường nhập liệu của ERPNext** (chủ dự án, 2026-11-27). Mỗi việc build nhận một bảng trường lấy từ tệp
+  JSON của doctype ERPNext ([accounting-fields/](accounting-fields/)). Bảng ghi từng trường: tên, kiểu, bắt buộc, mặc định,
+  điều kiện hiện, giai đoạn. Phiên con làm đủ mọi trường mang nhãn giai đoạn 1, không tự bớt, không tự thêm.
+- Một việc một phiên con, ngữ cảnh mới, lời giao bằng tiếng Việt, tự đủ. Phiên con không tự sinh phiên con khác.
+- Code theo bản đặc tả: Sonnet medium. Kiểm trên trình duyệt, chụp ảnh, chạy lại test: Haiku. Thiết kế giao diện còn mở:
+  Opus high.
+- Tối đa 3 phiên con cùng lúc. Các việc build chạy lần lượt trên cùng thư mục, vì cùng sửa `client/locales`, migration,
+  provider. Phiên con chạy `tsc`, eslint, Playwright qua `flock /tmp/erp2-heavy.lock`.
+- Mỗi việc build xong: test của nó xanh, commit, dừng. Phiên điều phối đọc diff, đối chiếu bảng trường rồi mới giao việc
+  sau.
+
+## Các bước
+
+| #   | Việc                                                                                                                                                                                                                                                | Ai            | Phụ thuộc                   |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | --------------------------- |
+| S1  | Bảng trường: khai báo (tài khoản, công ty, cài đặt kế toán, năm tài chính, bộ phận, khách hàng, nhà cung cấp, mặt hàng, điều khoản thanh toán, ngân hàng, hình thức thanh toán, thuế)                                                               | Sonnet medium |                             |
+| S2  | Bảng trường: hoá đơn bán, hoá đơn mua và các bảng con, thứ tự bút toán, luật kiểm                                                                                                                                                                   | Sonnet medium |                             |
+| S3  | Bảng trường: sổ cái, sổ công nợ, chứng từ thanh toán, phiếu kế toán, đối trừ, gỡ đối trừ, công cụ hoá đơn đầu kỳ, kỳ kế toán, phiếu kết chuyển                                                                                                      | Sonnet medium |                             |
+| B1  | Khung danh mục dạng cây                                                                                                                                                                                                                             | Sonnet medium | S1                          |
+| B2  | Tài khoản (kèm hệ thống tài khoản Thông tư 99/2025 và công cụ nạp), bộ phận, năm tài chính, cài đặt kế toán và tài khoản mặc định                                                                                                                   | Sonnet medium | B1                          |
+| B3  | Nhà cung cấp, nhóm nhà cung cấp, điều khoản thanh toán, ngân hàng, tài khoản ngân hàng, hình thức thanh toán, mẫu thuế bán và mua, thuế theo mặt hàng; ô kế toán trên khách hàng, nhóm khách hàng, mặt hàng, nhóm hàng; phân hệ Kế toán và Mua hàng | Sonnet medium | B2                          |
+| B4  | Sổ cái, sổ công nợ, đường ghi sổ, cổng ghi sổ trong bộ máy quy trình, huỷ                                                                                                                                                                           | Sonnet medium | B2, S3                      |
+| B5  | Phiếu kế toán                                                                                                                                                                                                                                       | Sonnet medium | B4                          |
+| B6  | Hàm tính tiền và thuế; hoá đơn bán, hoá đơn mua (cả trả hàng), lịch thanh toán, trạng thái, lịch quá hạn                                                                                                                                            | Sonnet medium | B3, B5, S2                  |
+| B7  | Chứng từ thanh toán, tiền trả trước, công cụ đối trừ, gỡ đối trừ, tự gỡ khi huỷ hoá đơn                                                                                                                                                             | Sonnet medium | B6                          |
+| B8  | Công cụ hoá đơn đầu kỳ, hạn mức công nợ, ngày khoá sổ                                                                                                                                                                                               | Sonnet medium | B7                          |
+| B9  | Báo cáo: sổ cái chi tiết, bảng cân đối số phát sinh, tuổi nợ, sổ chi tiết công nợ, bảng kê theo thuế suất                                                                                                                                           | Sonnet medium | B8                          |
+| U0  | Thiết kế giao diện các màn hình kế toán (cây tài khoản, chứng từ có dòng, phân bổ, đối trừ, báo cáo), xem mẫu tham khảo trước                                                                                                                       | Opus high     | B3                          |
+| U1… | Build giao diện theo U0, mỗi nhóm trang một việc                                                                                                                                                                                                    | Sonnet medium | U0 và việc server tương ứng |
+| H…  | Kiểm trên trình duyệt 1440, 1024, 768, 390 sau mỗi U                                                                                                                                                                                                | Haiku         | U tương ứng                 |
+
+## Nhật ký
+
+- 2026-11-27: viết kế hoạch; giao S1, S2, S3.
