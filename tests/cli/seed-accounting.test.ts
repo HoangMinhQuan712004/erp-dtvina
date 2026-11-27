@@ -8,16 +8,20 @@ import {
   runAppCommand,
 } from '@nocobase/app-testing/cli';
 import { AppCommand } from '@nocobase/app-cli';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { describe, expect, it } from 'vitest';
 
 import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
 
+import { accountingServiceToken } from '../../server/accounting/service.js';
+import { documentServiceToken } from '../../server/documents/service.js';
 import { createApp } from '../../server/app.js';
 import appRuntime from '../../server/runtime.js';
 import SeedAccounting from '../../cli/commands/dev/seed-accounting.js';
 import {
   BANK_ACCOUNTS,
+  BANK_LEDGER_ACCOUNTS,
   BANKS,
   COMPANY_TAX_ID,
   CUSTOMERS,
@@ -92,7 +96,46 @@ class Inspect extends AppCommand {
         (await all('accounts')).map((r) => [String(r.id), r]),
       );
       const bankAccounts = await all('bankAccounts');
+      const byNumber = new Map(
+        [...accounts.values()].map((r) => [String(r.accountNumber), r]),
+      );
+      const company = (await all('companies'))[0]!;
+      const modes = new Map(
+        (await all('modeOfPayments')).map((r) => [String(r.id), r]),
+      );
+      const bankTree = {
+        parentIsGroup: isGroup(byNumber.get('112')?.isGroup),
+        parentType: byNumber.get('112')?.accountType ?? null,
+        parentOf: Object.fromEntries(
+          BANK_LEDGER_ACCOUNTS.map((l) => [
+            l.number,
+            accounts.get(String(byNumber.get(l.number)?.parentAccount))
+              ?.accountNumber,
+          ]),
+        ),
+        names: Object.fromEntries(
+          BANK_LEDGER_ACCOUNTS.map((l) => [
+            l.number,
+            byNumber.get(l.number)?.name,
+          ]),
+        ),
+        defaultBank: accounts.get(String(company.defaultBankAccount))
+          ?.accountNumber,
+        bankAccountLedgers: Object.fromEntries(
+          bankAccounts.map((b) => [
+            b.name,
+            accounts.get(String(b.companyAccount))?.accountNumber,
+          ]),
+        ),
+        modeLedgers: Object.fromEntries(
+          (await all('modeOfPaymentAccounts')).map((r) => [
+            modes.get(String(r.documentId))?.name,
+            accounts.get(String(r.defaultAccount))?.accountNumber,
+          ]),
+        ),
+      };
       return {
+        bankTree,
         brokenTrees,
         customersOnGroup: customers.filter(
           (c) =>
@@ -124,6 +167,91 @@ class Inspect extends AppCommand {
         companyTaxId: (await all('companies'))[0]?.taxId,
         templateRows: (await all('paymentTermsTemplateDetails')).length,
       };
+    });
+  }
+}
+
+/**
+ * Test only: puts the bank accounts back in the shape the first version of the sample made (112 a leaf that the company and
+ * the first bank account use, 1121 and 1122 beside it, mode of payment on 112), through the services, to see the seed repair it.
+ */
+class OldBankShape extends AppCommand {
+  public async run(): Promise<unknown> {
+    await this.parse(OldBankShape);
+    return this.withApp(async ({ app }) => {
+      await app.start();
+      const connection = app.container
+        .resolve(databaseManagerToken)
+        .connection();
+      const user = await connection.query
+        .selectFrom('user')
+        .select(['id'])
+        .orderBy('createdAt', 'asc')
+        .executeTakeFirstOrThrow<{ id: string }>();
+      const caller = {
+        authz: app.container
+          .resolve(authorizationToken)
+          .for({ principal: { type: 'user', id: user.id } }),
+        userId: user.id,
+      };
+      const documents = app.container.resolve(documentServiceToken);
+      const accounting = app.container.resolve(accountingServiceToken);
+      const idOf = async (table: string, column: string, value: string) =>
+        (
+          await connection.query
+            .selectFrom(table)
+            .select(['id'])
+            .where(column, '=', value)
+            .executeTakeFirstOrThrow<{ id: string }>()
+        ).id;
+      const id112 = await idOf('accounts', 'accountNumber', '112');
+      const parent = (
+        await connection.query
+          .selectFrom('accounts')
+          .select(['parentAccount'])
+          .where('id', '=', id112)
+          .executeTakeFirstOrThrow<{ parentAccount: string }>()
+      ).parentAccount;
+      for (const number of ['1121', '1122', '1123'])
+        await documents.update(
+          caller,
+          'account',
+          await idOf('accounts', 'accountNumber', number),
+          { parentAccount: parent },
+        );
+      await documents.update(caller, 'account', id112, {
+        isGroup: false,
+        accountType: 'bank',
+      });
+      await accounting.updateCompany(user.id, { defaultBankAccount: id112 });
+      const bankAccount = (name: string) => idOf('bankAccounts', 'name', name);
+      await documents.update(
+        caller,
+        'bankAccount',
+        await bankAccount(BANK_ACCOUNTS[0].name),
+        { companyAccount: id112 },
+      );
+      await documents.update(
+        caller,
+        'bankAccount',
+        await bankAccount(BANK_ACCOUNTS[1].name),
+        { companyAccount: await idOf('accounts', 'accountNumber', '1121') },
+      );
+      await documents.update(
+        caller,
+        'account',
+        await idOf('accounts', 'accountNumber', '1121'),
+        { name: 'Tiền gửi ngân hàng Techcombank' },
+      );
+      for (const mode of ['Chuyển khoản', 'Thẻ'])
+        await documents.update(
+          caller,
+          'modeOfPayment',
+          await idOf('modeOfPayments', 'name', mode),
+          {},
+          { accounts: [{ values: { defaultAccount: id112 } }] },
+        );
+      return { done: true };
     });
   }
 }
@@ -296,6 +424,20 @@ describe('app dev seed-accounting', () => {
         CUSTOMERS.filter((c) => c.ownReceivable).length,
       );
       expect(seen.bankAccountTypes).toEqual(['bank', 'bank', 'bank']);
+      const rightBankTree = {
+        parentIsGroup: true,
+        parentType: null,
+        parentOf: { '1121': '112', '1122': '112', '1123': '112' },
+        names: Object.fromEntries(
+          BANK_LEDGER_ACCOUNTS.map((l) => [l.number, l.name]),
+        ),
+        defaultBank: '1121',
+        bankAccountLedgers: Object.fromEntries(
+          BANK_ACCOUNTS.map((b) => [b.name, b.ledger]),
+        ),
+        modeLedgers: { 'Tiền mặt': '111', 'Chuyển khoản': '1121', Thẻ: '1121' },
+      };
+      expect(seen.bankTree).toEqual(rightBankTree);
       expect(seen.itemDefaultRows).toBe(ITEMS.length);
       expect(seen.itemTaxRows).toBe(ITEMS.filter((i) => i.tax).length);
       expect(seen.priceListLines).toBeGreaterThan(ITEMS.length * 2);
@@ -314,6 +456,37 @@ describe('app dev seed-accounting', () => {
         created: 0,
         existing: CUSTOMERS.length,
       });
+
+      // The older shape (112 a leaf, the default, in use) is repaired through the rules, once, and a rerun is quiet.
+      // Each command is a new process in real use. Here the earlier runs may have made ids ahead of the clock (their audit rows
+      // come from the snowflake generator, which borrows time when a millisecond's sequence is used up), and a new
+      // generator would start inside them: wait for the clock to pass.
+      await new Promise((resolve) => setTimeout(resolve, 6000));
+      const broke = await other(OldBankShape);
+      await new Promise((resolve) => setTimeout(resolve, 6000));
+      expect(JSON.stringify(broke.json())).toContain('"ok":true');
+      const repairRun = await run('--confirm-dev');
+      expect(JSON.stringify(repairRun.json())).toContain('"ok":true');
+      const repaired = repairRun.json() as unknown as {
+        result: Result;
+      };
+      expect(repaired.result.created).toBe(0);
+      expect(repaired.result.notes.join(' ')).toContain(
+        'Account 112 is now a group.',
+      );
+      expect(
+        (
+          (await other(Inspect)).json() as unknown as {
+            result: Record<string, any>;
+          }
+        ).result.bankTree,
+      ).toEqual(rightBankTree);
+      const quiet = (await run('--confirm-dev')).json() as unknown as {
+        status: string;
+        result: Result;
+      };
+      expect(quiet.status).toBe('success-noop');
+      expect(quiet.result.notes.join(' ')).not.toContain('Account');
 
       // A tax template that is gone is made again from the chart's taxes file; nothing else changes.
       expect(

@@ -148,19 +148,22 @@ export const BANKS = [
 ] as const;
 
 /**
- * Tài khoản kế toán loại Ngân hàng. Sơ đồ TT99 của ứng dụng chỉ có một tài khoản lá loại này (112), mà mỗi tài khoản ngân hàng
- * của công ty cần tài khoản sổ cái riêng; hai tài khoản sau thêm vào cùng nhóm cha với 112.
+ * Tài khoản sổ cái của ba tài khoản ngân hàng, con của 112 "Tiền gửi không kỳ hạn" (112 thành tài khoản tổng hợp). Sơ đồ TT99
+ * của ứng dụng nạp 112 là lá loại Ngân hàng; lệnh mở các tài khoản con ngang hàng với 112, chuyển các khoản đã trỏ vào 112
+ * sang con, rồi mới biến 112 thành nhóm và chuyển ba con vào dưới nó. Số 1121 là tài khoản của ngân hàng mặc định.
  */
+export const BANK_PARENT_ACCOUNT = '112';
 export const BANK_LEDGER_ACCOUNTS = [
-  { number: '1121', name: 'Tiền gửi ngân hàng Techcombank' },
+  { number: '1121', name: 'Tiền gửi ngân hàng Vietcombank' },
   { number: '1122', name: 'Tiền gửi ngân hàng BIDV' },
+  { number: '1123', name: 'Tiền gửi ngân hàng Techcombank' },
 ] as const;
 
 export const BANK_ACCOUNTS = [
   {
     name: 'Tài khoản VND chính - Vietcombank Hà Nội',
     bank: 'Vietcombank',
-    ledger: '112',
+    ledger: '1121',
     accountNo: '0011004567890',
     branch: 'Chi nhánh Hà Nội',
     isDefault: true,
@@ -168,7 +171,7 @@ export const BANK_ACCOUNTS = [
   {
     name: 'Tài khoản VND thanh toán - Techcombank Thăng Long',
     bank: 'Techcombank',
-    ledger: '1121',
+    ledger: '1123',
     accountNo: '19036789012345',
     branch: 'Chi nhánh Thăng Long',
     isDefault: false,
@@ -185,8 +188,8 @@ export const BANK_ACCOUNTS = [
 
 export const MODES_OF_PAYMENT = [
   { name: 'Tiền mặt', modeType: 'cash', ledger: '111' },
-  { name: 'Chuyển khoản', modeType: 'bank', ledger: '112' },
-  { name: 'Thẻ', modeType: 'bank', ledger: '112' },
+  { name: 'Chuyển khoản', modeType: 'bank', ledger: '1121' },
+  { name: 'Thẻ', modeType: 'bank', ledger: '1121' },
 ] as const;
 
 type DueBasis =

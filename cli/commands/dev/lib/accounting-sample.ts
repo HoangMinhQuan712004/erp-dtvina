@@ -21,6 +21,7 @@ import { requestTelemetryStore } from '../../../../server/telemetry/request-stor
 import {
   BANK_ACCOUNTS,
   BANK_LEDGER_ACCOUNTS,
+  BANK_PARENT_ACCOUNT,
   BANKS,
   COMPANY_TAX_ID,
   COST_CENTER_TREE,
@@ -190,6 +191,27 @@ class Seeder {
 
   private count(type: string): SeedCount {
     return (this.report[type] ??= { created: 0, existing: 0 });
+  }
+
+  /** Counts a record found and left alone (a record the caller looked up itself). */
+  skip(type: string): void {
+    this.count(type).existing += 1;
+  }
+
+  /** One record with its lines. */
+  read(type: string, id: string): Promise<{ lines?: unknown }> {
+    return this.documents.get(this.caller, type, id);
+  }
+
+  /** Edits a record through the service (rules and audit run); the cached copies are forgotten. */
+  async update(
+    type: string,
+    id: string,
+    values: Row,
+    lines?: Record<string, readonly { values: Row }[]>,
+  ): Promise<void> {
+    await this.documents.update(this.caller, type, id, values, lines);
+    this.cache.clear();
   }
 
   /** Every record of the type by its key (`name`, or the account number), read once. */
@@ -469,9 +491,19 @@ async function work(
       yearEndDate: year.end,
     });
 
-  // Bank ledger accounts: the chart has one leaf of type Bank, and each company bank account needs its own.
-  const bankParent = accounts.get('112')?.parentAccount;
-  for (const ledger of BANK_LEDGER_ACCOUNTS) {
+  // Bank ledger accounts. The chart loads 112 as the one ledger account of type Bank; the correct shape is 112 as a group
+  // with one ledger account per company bank account below it. A development database may still hold the older shape (112
+  // the default and the first bank account's ledger, 1121 and 1122 beside it), so the order matters (account.py: an account
+  // the company names as a default, or one that bank accounts use, cannot become a group): open the ledger accounts, point
+  // the company, the bank accounts and the payment modes at them, make 112 a group, then move the ledger accounts below it.
+  const bankParentRow = accounts.get(BANK_PARENT_ACCOUNT);
+  if (!bankParentRow)
+    throw new Error(`The chart has no account ${BANK_PARENT_ACCOUNT}.`);
+  const bankParentId = String(bankParentRow.id);
+  const bankLevel = bankParentRow.isGroup
+    ? String(accounts.get(BANK_LEDGER_ACCOUNTS[0].number)?.parentAccount ?? '')
+    : String(bankParentRow.parentAccount ?? '');
+  for (const ledger of BANK_LEDGER_ACCOUNTS)
     await seeder.ensure(
       'account',
       ledger.number,
@@ -480,12 +512,19 @@ async function work(
         accountNumber: ledger.number,
         accountType: 'bank',
         isGroup: false,
-        parentAccount: bankParent,
+        // Below 112 once it is a group, beside it before.
+        parentAccount: bankParentRow.isGroup ? bankParentId : bankLevel,
         accountCurrency: company.defaultCurrency,
       },
       { by: 'accountNumber' },
     );
-  }
+  if (!dryRun) seeder.reset();
+  const ledgers = await seeder.records('account', 'accountNumber');
+  const ledgerId = (number: string): string => {
+    const row = ledgers.get(number);
+    if (!row) throw new Error(`The chart has no account ${number}.`);
+    return String(row.id);
+  };
   for (const bank of BANKS)
     await seeder.ensure('bank', bank.name, {
       name: bank.name,
@@ -493,29 +532,132 @@ async function work(
       website: bank.website,
     });
   const banks = await seeder.records('bank');
-  for (const account of BANK_ACCOUNTS) {
-    const bankId = String(banks.get(account.bank)!.id);
-    await seeder.ensure('bankAccount', account.name, {
-      name: account.name,
-      bank: bankId,
-      companyAccount: accountId(account.ledger),
-      isCompanyAccount: true,
-      isDefaultAccount: account.isDefault,
-      bankAccountNo: account.accountNo,
-      branchCode: account.branch,
-    });
-  }
-  for (const mode of MODES_OF_PAYMENT)
-    await seeder.ensure(
-      'modeOfPayment',
-      mode.name,
-      { name: mode.name, modeType: mode.modeType },
-      {
-        lines: {
-          accounts: [{ values: { defaultAccount: accountId(mode.ledger) } }],
-        },
-      },
+  const bankAccounts = await seeder.records('bankAccount');
+  // A ledger account belongs to one bank account only, so a change waits until the target is free of another one.
+  const wanted = BANK_ACCOUNTS.map((account) => ({
+    account,
+    ledger: ledgerId(account.ledger),
+  }));
+  for (const item of wanted)
+    if (!bankAccounts.has(item.account.name))
+      await seeder.ensure('bankAccount', item.account.name, {
+        name: item.account.name,
+        bank: String(banks.get(item.account.bank)!.id),
+        companyAccount: item.ledger,
+        isCompanyAccount: true,
+        isDefaultAccount: item.account.isDefault,
+        bankAccountNo: item.account.accountNo,
+        branchCode: item.account.branch,
+      });
+    else seeder.skip('bankAccount');
+  if (!dryRun) {
+    let pending = wanted.filter(
+      (item) =>
+        bankAccounts.get(item.account.name)?.companyAccount !== item.ledger &&
+        bankAccounts.get(item.account.name)?.id !== undefined,
     );
+    while (pending.length) {
+      const held = new Map<string, string>();
+      for (const row of bankAccounts.values())
+        if (typeof row.companyAccount === 'string')
+          held.set(row.companyAccount, String(row.id));
+      const free = pending.filter((item) => {
+        const owner = held.get(item.ledger);
+        return (
+          !owner || owner === String(bankAccounts.get(item.account.name)!.id)
+        );
+      });
+      if (!free.length)
+        throw new Error("The bank accounts hold each other's ledger accounts.");
+      for (const item of free) {
+        const row = bankAccounts.get(item.account.name)!;
+        await seeder.update('bankAccount', String(row.id), {
+          companyAccount: item.ledger,
+        });
+        row.companyAccount = item.ledger;
+        seeder.notes.push(
+          `Bank account "${item.account.name}" now uses ledger account ${item.account.ledger}.`,
+        );
+      }
+      pending = pending.filter((item) => !free.includes(item));
+    }
+  }
+  const defaultLedger = ledgerId(
+    BANK_ACCOUNTS.find((account) => account.isDefault)!.ledger,
+  );
+  const currentCompany = await accounting.company();
+  if (
+    !dryRun &&
+    (!currentCompany.defaultBankAccount ||
+      currentCompany.defaultBankAccount === bankParentId)
+  ) {
+    await accounting.updateCompany(userId, {
+      defaultBankAccount: defaultLedger,
+    });
+    seeder.notes.push(
+      `The company's default bank account is now ledger account ${BANK_ACCOUNTS.find((account) => account.isDefault)!.ledger}.`,
+    );
+  }
+  for (const mode of MODES_OF_PAYMENT) {
+    const target = ledgerId(mode.ledger);
+    const existing = (await seeder.records('modeOfPayment')).get(mode.name);
+    if (!existing || dryRun)
+      await seeder.ensure(
+        'modeOfPayment',
+        mode.name,
+        { name: mode.name, modeType: mode.modeType },
+        { lines: { accounts: [{ values: { defaultAccount: target } }] } },
+      );
+    else {
+      seeder.skip('modeOfPayment');
+      const record = await seeder.read('modeOfPayment', String(existing.id));
+      const rows = (record.lines as Record<string, Row[]> | undefined)
+        ?.accounts;
+      if (rows?.[0]?.defaultAccount !== target) {
+        await seeder.update(
+          'modeOfPayment',
+          String(existing.id),
+          {},
+          { accounts: [{ values: { defaultAccount: target } }] },
+        );
+        seeder.notes.push(
+          `Mode of payment "${mode.name}" now uses ledger account ${mode.ledger}.`,
+        );
+      }
+    }
+  }
+  if (!dryRun) {
+    // Names follow the data (1121 was the Techcombank account before the numbers were put in order).
+    for (const ledger of BANK_LEDGER_ACCOUNTS) {
+      const row = ledgers.get(ledger.number)!;
+      if (row.name !== ledger.name) {
+        await seeder.update('account', String(row.id), { name: ledger.name });
+        seeder.notes.push(
+          `Account ${ledger.number} renamed to "${ledger.name}".`,
+        );
+      }
+    }
+    if (!bankParentRow.isGroup) {
+      await seeder.update('account', bankParentId, {
+        isGroup: true,
+        accountType: null,
+      });
+      seeder.notes.push(`Account ${BANK_PARENT_ACCOUNT} is now a group.`);
+    }
+    for (const ledger of BANK_LEDGER_ACCOUNTS) {
+      const row = ledgers.get(ledger.number)!;
+      if (row.parentAccount !== bankParentId) {
+        await seeder.update('account', String(row.id), {
+          parentAccount: bankParentId,
+        });
+        seeder.notes.push(
+          `Account ${ledger.number} moved below ${BANK_PARENT_ACCOUNT}.`,
+        );
+      }
+    }
+  } else if (!bankParentRow.isGroup)
+    seeder.notes.push(`Account ${BANK_PARENT_ACCOUNT} would become a group.`);
+  seeder.reset();
 
   // Payment terms and templates.
   for (const term of PAYMENT_TERMS)
