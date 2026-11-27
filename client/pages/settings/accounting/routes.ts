@@ -2,6 +2,7 @@ import {
   BookOpenCheck,
   Building2,
   FileSpreadsheet,
+  LockKeyhole,
   SlidersHorizontal,
 } from 'lucide-react';
 import {
@@ -17,8 +18,9 @@ const SETTINGS_READ = {
 } as const;
 
 /**
- * System settings → Kế toán (docs/design/system-settings.md; .agents/rules/accounting.md): a module of three tabs under
- * the settings item `accounting.settings`: the company, Accounts Settings and the chart of accounts loader. The accounts,
+ * System settings → Kế toán (docs/design/system-settings.md; .agents/rules/accounting.md): a module of four tabs under
+ * the settings item `accounting.settings`: the company, Accounts Settings, the chart of accounts loader and the closing of
+ * the books (Khoá sổ). The accounts,
  * cost centres and fiscal years are catalogs in the Kế toán module of the sidebar, not here.
  */
 const accountingSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
@@ -62,6 +64,15 @@ const accountingSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
         navigation: { title: 'accounting.chart.tab', icon: FileSpreadsheet },
         breadcrumb: { title: 'accounting.chart.tab' },
         componentLoader: () => import('./chart.js'),
+      },
+      {
+        name: 'accountingClosing',
+        path: '/accounting/closing',
+        auth: 'required',
+        authz: SETTINGS_READ,
+        navigation: { title: 'accounting.closing.tab', icon: LockKeyhole },
+        breadcrumb: { title: 'accounting.closing.tab' },
+        componentLoader: () => import('./closing.js'),
       },
     ],
   },

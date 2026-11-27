@@ -36,6 +36,12 @@ import {
   flatten,
 } from './chart.js';
 import { loadChart, type ChartLoadResult } from './chart-load.js';
+import {
+  fileProblem,
+  previewRows,
+  previewTemplate,
+  type ChartPreview,
+} from './chart-preview.js';
 import type { TaxSeed } from './taxes-setup.js';
 import {
   readCompany,
@@ -191,7 +197,13 @@ export class AccountingService {
    */
   async options(
     kind: 'account' | 'costCenter' | 'paymentTermsTemplate',
-    input: { readonly search?: string; readonly ids?: readonly string[] },
+    input: {
+      readonly search?: string;
+      readonly ids?: readonly string[];
+      /** An account's use and root, the filters of company.js `setup_queries` (stored keys: `receivable`, `expense`). */
+      readonly accountType?: readonly string[];
+      readonly rootType?: readonly string[];
+    },
   ): Promise<
     {
       id: string;
@@ -230,6 +242,10 @@ export class AccountingService {
             eb('accountCurrency', '=', currency),
           ]),
         );
+        if (input.accountType?.length)
+          query = query.where('accountType', 'in', [...input.accountType]);
+        if (input.rootType?.length)
+          query = query.where('rootType', 'in', [...input.rootType]);
       }
       for (const word of searchWords(input.search))
         query = query.where('searchText', 'like', `%${word}%`);
@@ -254,6 +270,106 @@ export class AccountingService {
           }
         : {}),
     }));
+  }
+
+  /**
+   * What loading a chart would replace: how many accounts and cost centres there are, and whether any entry names them
+   * (then the chart cannot be replaced, company.py 457 `check_if_transactions_exist`).
+   */
+  async chartStatus(): Promise<{
+    accounts: number;
+    costCenters: number;
+    hasEntries: boolean;
+    chartOfAccounts: string | null;
+  }> {
+    const connection = this.connection;
+    const count = async (table: string): Promise<number> => {
+      const row = await connection.query
+        .selectFrom(table)
+        .select((eb) => [eb.fn.countAll().as('total')])
+        .executeTakeFirst<Record<string, unknown>>();
+      return Number(row?.total ?? 0);
+    };
+    const accounts = await count('accounts');
+    const costCenters = await count('costCenters');
+    const hasEntries = await this.deps.ledger.current.hasAnyEntries(connection);
+    return {
+      accounts,
+      costCenters,
+      hasEntries,
+      chartOfAccounts: (await this.company()).chartOfAccounts,
+    };
+  }
+
+  /** The tree a shipped chart would create and what stops it, without writing anything. */
+  previewTemplate(key: string): ChartPreview {
+    const template = listChartTemplates(this.chartsFrom).find(
+      (item) => item.key === key,
+    );
+    if (!template)
+      throw new AccountingError(
+        'ACCOUNTING_CHART_UNKNOWN_TEMPLATE',
+        `${key} is not a chart of accounts of this application.`,
+        'template',
+      );
+    return previewTemplate(template.tree, template.defaults);
+  }
+
+  /** The same for an uploaded CSV or Excel file: every problem with its line, nothing written. */
+  async previewFile(file: {
+    readonly name: string;
+    readonly content: Uint8Array;
+  }): Promise<ChartPreview> {
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith('.csv'))
+      return previewRows(parseCsv(Buffer.from(file.content).toString('utf8')));
+    if (lower.endsWith('.xlsx')) {
+      try {
+        return previewRows(await rowsOfWorkbook(file.content));
+      } catch (error) {
+        if (error instanceof AccountingError) return fileProblem('notWorkbook');
+        throw error;
+      }
+    }
+    return fileProblem('type');
+  }
+
+  /**
+   * The accounts of the current chart that the chart's own defaults file would put in each empty company column
+   * (docs/design/accounting-ui.md, "Bộ nạp gợi ý 5111"): by account number, ledger accounts in use only.
+   */
+  async suggestions(): Promise<
+    Record<string, { id: string; number: string; name: string }>
+  > {
+    const key = (await this.company()).chartOfAccounts;
+    const template = key
+      ? listChartTemplates(this.chartsFrom).find((item) => item.key === key)
+      : undefined;
+    if (!template) return {};
+    const numbers = Object.values(template.defaults);
+    if (!numbers.length) return {};
+    const rows = await this.connection.query
+      .selectFrom('accounts')
+      .select(['id', 'name', 'accountNumber'])
+      .where('accountNumber', 'in', numbers)
+      .where('isGroup', '=', false)
+      .where('active', '=', true)
+      .execute<Record<string, unknown>>();
+    const byNumber = new Map(
+      rows.map((row) => [String(row.accountNumber), row]),
+    );
+    const out: Record<string, { id: string; number: string; name: string }> =
+      {};
+    for (const [column, number] of Object.entries(template.defaults)) {
+      const row = byNumber.get(number);
+      if (row)
+        out[column] = {
+          id: String(row.id),
+          number,
+          name: String(row.name),
+        };
+    }
+    return out;
   }
 
   charts(): ChartTemplateSummary[] {

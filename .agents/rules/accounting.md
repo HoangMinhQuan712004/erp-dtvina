@@ -114,6 +114,8 @@ Lỗi của luật mang mã lý do và ô bị lỗi (`.agents/rules/documents.m
 - **Khác ERPNext**: ERPNext chỉ đòi đủ năm gốc và các loại bắt buộc khi nhập từ tệp (`validate_root`,
   `get_mandatory_account_types`); erp2 đòi cho mọi sơ đồ, kể cả mẫu có sẵn. Hai kiểm tra đó là `assertChartComplete`.
 - Tệp CSV/Excel: tám cột của `chart_of_accounts_importer`, tối đa 2 MB; lỗi dòng gộp lại thành một thông báo.
+- **Xem trước (U4)**: `chart-preview.ts` liệt kê mọi lỗi của tệp theo dòng (số dòng là dòng của tệp, tiêu đề là dòng 1) rồi chạy lại `chartFromRows` và `assertChartComplete`, nên xem trước không bao giờ nói được khi nạp từ chối. Route: `GET charts/status`, `GET charts/sample`, `POST charts/preview` (mẫu có sẵn), `POST charts/preview-upload` (tệp), `GET company/suggestions`; đều `auth.required()` và quyền `accounting.settings`. Cha của dòng tệp được tìm theo cột Parent Account (tên), không theo số.
+- Màn Cài đặt kế toán có bốn tab (Công ty, Thiết lập, Sơ đồ tài khoản, Khoá sổ), mỗi tab là một route; Công ty và Khoá sổ cùng lưu qua `accounting/company`. Hook `useAccountingForm` giữ bản nháp, thanh lưu nổi và hỏi khi rời tab chưa lưu.
 
 ## Giai đoạn 1 chỉ có một tiền tệ
 

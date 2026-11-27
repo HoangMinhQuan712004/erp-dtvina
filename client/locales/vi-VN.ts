@@ -2439,11 +2439,19 @@ const viVN: AppResource = {
     saved: 'Đã lưu',
     save: 'Lưu',
     cancel: 'Huỷ',
+    discard: 'Huỷ thay đổi',
+    unsaved: 'Có thay đổi chưa lưu',
+    saveShortcut: '{{keys}} để lưu',
     errors: {
       generic: 'Không lưu được. Thử lại.',
+      required: 'Chưa nhập.',
+      invalid: 'Giá trị này không hợp lệ.',
     },
     common: {
       none: 'Không chọn',
+      choose: 'Chọn…',
+      yes: 'Có',
+      no: 'Không',
     },
     pickers: {
       account: 'tài khoản',
@@ -2556,144 +2564,242 @@ const viVN: AppResource = {
       tab: 'Công ty',
       title: 'Công ty',
       description:
-        'Tên, tiền tệ, tài khoản mặc định và các tuỳ chọn kế toán của công ty.',
-      chartNone: 'Chưa nạp sơ đồ tài khoản',
-      frozenHint: 'Không ghi sổ được tới hết ngày này.',
+        'Tài khoản mặc định, hạn mức công nợ và cách đối trừ tiền trả trước của công ty.',
+      currencyHint: 'Giai đoạn 1 chỉ có một tiền tệ, không đổi được ở đây.',
+      creditLimitHint: 'Dùng khi khách chưa có hạn mức riêng.',
+      bookAdvanceHint:
+        'Bật thì tiền trả trước ghi vào tài khoản riêng thay vì trừ thẳng vào phải thu, phải trả.',
+      reconcileOnAdvanceHint:
+        'Đối trừ tiền trả trước theo ngày trả, không theo ngày hoá đơn.',
+      suggest: 'Bộ nạp gợi ý {{account}}',
+      suggestUse: 'Dùng',
       sections: {
-        identity: 'Thông tin',
-        chart: 'Sơ đồ tài khoản',
-        accounts: 'Tài khoản và trung tâm chi phí mặc định',
+        general: 'Chung',
         credit: 'Công nợ',
-        advance: 'Tiền ứng trước',
-        frozen: 'Khoá sổ',
+        income: 'Doanh thu và chi phí',
+        rounding: 'Làm tròn',
+        money: 'Tiền',
+        advance: 'Trả trước và đối trừ',
       },
       reconciliation: {
-        advancePaymentDate: 'Ngày thanh toán ứng trước',
-        oldestOfInvoiceOrAdvance: 'Ngày cũ nhất của hoá đơn hoặc ứng trước',
-        reconciliationDate: 'Ngày đối chiếu',
+        advancePaymentDate: 'Ngày trả trước',
+        oldestOfInvoiceOrAdvance: 'Ngày cũ nhất của hoá đơn hoặc khoản trả trước',
+        reconciliationDate: 'Ngày đối trừ',
       },
       fields: {
         companyName: 'Tên công ty',
         taxId: 'Mã số thuế',
-        defaultCurrency: 'Tiền tệ mặc định',
-        chartOfAccounts: 'Sơ đồ đang dùng',
-        defaultBankAccount: 'Tài khoản ngân hàng mặc định',
-        defaultCashAccount: 'Tài khoản tiền mặt mặc định',
-        defaultReceivableAccount: 'Tài khoản phải thu mặc định',
-        defaultPayableAccount: 'Tài khoản phải trả mặc định',
+        defaultCurrency: 'Tiền tệ hạch toán',
+        costCenter: 'Trung tâm chi phí mặc định',
+        defaultReceivableAccount: 'Tài khoản phải thu khách hàng mặc định',
+        defaultPayableAccount: 'Tài khoản phải trả người bán mặc định',
+        creditLimit: 'Hạn mức công nợ mặc định',
+        paymentTerms: 'Mẫu điều khoản thanh toán mặc định',
         defaultIncomeAccount: 'Tài khoản doanh thu mặc định',
-        defaultExpenseAccount: 'Tài khoản chi phí mặc định',
-        defaultDiscountAccount: 'Tài khoản chiết khấu mặc định',
+        defaultExpenseAccount: 'Tài khoản giá vốn hàng bán mặc định',
+        defaultDiscountAccount: 'Tài khoản chiết khấu thanh toán mặc định',
         writeOffAccount: 'Tài khoản xoá nợ',
         bankChargesAccount: 'Tài khoản phí ngân hàng',
         roundOffAccount: 'Tài khoản làm tròn',
-        roundOffForOpening: 'Tài khoản làm tròn khi mở số dư',
-        defaultAdvanceReceivedAccount: 'Tài khoản nhận ứng trước mặc định',
-        defaultAdvancePaidAccount: 'Tài khoản trả ứng trước mặc định',
-        costCenter: 'Trung tâm chi phí mặc định',
-        roundOffCostCenter: 'Trung tâm chi phí làm tròn',
-        creditLimit: 'Hạn mức công nợ',
-        paymentTerms: 'Điều khoản thanh toán mặc định',
+        roundOffCostCenter: 'Trung tâm chi phí cho dòng làm tròn',
+        roundOffForOpening: 'Tài khoản làm tròn cho bút toán đầu kỳ',
+        defaultCashAccount: 'Tài khoản tiền mặt mặc định',
+        defaultBankAccount: 'Tài khoản tiền gửi ngân hàng mặc định',
         bookAdvancePaymentsInSeparatePartyAccount:
-          'Ghi tiền ứng trước vào tài khoản riêng của đối tác',
-        reconcileOnAdvancePaymentDate:
-          'Đối chiếu theo ngày thanh toán ứng trước',
-        reconciliationTakesEffectOn: 'Đối chiếu có hiệu lực vào',
-        accountsFrozenTillDate: 'Khoá sổ đến hết ngày',
-        roleAllowedForFrozenEntries: 'Vai trò được ghi sổ khi đã khoá',
+          'Ghi tiền trả trước vào tài khoản riêng',
+        defaultAdvanceReceivedAccount:
+          'Tài khoản người mua trả tiền trước mặc định',
+        defaultAdvancePaidAccount: 'Tài khoản trả trước cho người bán mặc định',
+        reconcileOnAdvancePaymentDate: 'Đối trừ theo ngày trả trước',
+        reconciliationTakesEffectOn: 'Ngày hiệu lực của đối trừ',
+        accountsFrozenTillDate: 'Ngày khoá sổ (khoá đến hết ngày)',
+        roleAllowedForFrozenEntries:
+          'Vai trò được ghi và sửa bút toán trong kỳ đã khoá',
       },
     },
     settings: {
       tab: 'Thiết lập',
       title: 'Thiết lập kế toán',
       description:
-        'Cách hệ thống kế toán xử lý hoá đơn, thuế, báo cáo và công nợ.',
+        'Cách hệ thống kế toán xử lý hoá đơn, thuế, công nợ quá hạn và báo cáo.',
+      ageingInvalid: 'Nhập các mốc ngày tăng dần, cách nhau bằng dấu phẩy, ví dụ 30, 60, 90, 120.',
       groups: {
         invoicing: 'Hoá đơn và thanh toán',
         taxes: 'Thuế',
-        reports: 'Báo cáo',
-        credit: 'Công nợ',
-        display: 'Hiển thị',
+        credit: 'Hạn mức và quá hạn',
+        reports: 'Sổ và báo cáo',
       },
       fields: {
-        checkSupplierInvoiceUniqueness:
-          'Kiểm số hoá đơn nhà cung cấp không trùng',
+        checkSupplierInvoiceUniqueness: 'Kiểm trùng số hoá đơn của nhà cung cấp',
         unlinkPaymentOnCancellationOfInvoice:
           'Gỡ liên kết thanh toán khi huỷ hoá đơn',
-        addTaxesFromItemTaxTemplate: 'Lấy thuế từ mẫu thuế mặt hàng',
-        enableOverdueBillingThreshold: 'Bật ngưỡng chặn khi quá hạn thanh toán',
-        showBalanceInCoa: 'Hiện số dư trong sơ đồ tài khoản',
-        bookTaxDiscountLoss: 'Ghi lỗ chênh lệch thuế khi chiết khấu',
-        mergeSimilarAccountHeads: 'Gộp tài khoản cùng tên khi lập báo cáo',
-        roundRowWiseTax: 'Làm tròn thuế theo từng dòng',
-        ignoreIsOpeningCheckForReporting:
-          'Bỏ qua dấu "bút toán mở số dư" khi lập báo cáo',
         confirmBeforeResettingPostingDate:
-          'Hỏi lại trước khi đặt lại ngày ghi sổ',
-        addTaxesFromTaxesAndChargesTemplate: 'Lấy thuế từ mẫu thuế và phí',
-        enableDiscountsAndMargin: 'Bật chiết khấu và biên lợi nhuận trên dòng',
-        previewMode: 'Chế độ xem trước',
-        enableImmutableLedger: 'Sổ cái bất biến (immutable ledger)',
-        creditController: 'Vai trò kiểm soát công nợ',
-        roleAllowedToBypassOverdueBilling: 'Vai trò được vượt ngưỡng quá hạn',
-        generalLedgerRemarksLength: 'Độ dài diễn giải sổ cái',
-        receivablePayableRemarksLength:
-          'Độ dài diễn giải báo cáo phải thu, phải trả',
+          'Hỏi trước khi đặt lại ngày hạch toán',
+        enableDiscountsAndMargin:
+          'Bật chiết khấu và biên lợi nhuận trên dòng hàng',
+        previewMode: 'Chế độ xem trước (kiểm khi lưu, chưa ghi)',
+        addTaxesFromItemTaxTemplate: 'Tự thêm thuế từ mẫu thuế theo mặt hàng',
+        addTaxesFromTaxesAndChargesTemplate:
+          'Tự thêm thuế từ mẫu thuế bán, mua',
+        roundRowWiseTax: 'Làm tròn thuế theo từng dòng',
+        bookTaxDiscountLoss:
+          'Tách lỗ chiết khấu trả sớm thành thu nhập và thuế',
+        creditController: 'Vai trò được vượt hạn mức công nợ',
+        enableOverdueBillingThreshold:
+          'Chặn lập hoá đơn bán khi khách nợ quá hạn',
+        roleAllowedToBypassOverdueBilling:
+          'Vai trò được bỏ qua chặn nợ quá hạn',
+        showBalanceInCoa: 'Hiện số dư trong cây tài khoản',
+        mergeSimilarAccountHeads: 'Gộp các dòng cùng tài khoản khi ghi sổ',
+        ignoreIsOpeningCheckForReporting:
+          'Bỏ cờ "đầu kỳ" cũ khi lập báo cáo',
+        enableImmutableLedger: 'Bật sổ bất biến',
         defaultAgeingRange: 'Khoảng tuổi nợ mặc định',
+        generalLedgerRemarksLength: 'Độ dài ghi chú trong sổ cái',
+        receivablePayableRemarksLength: 'Độ dài ghi chú trong sổ công nợ',
       },
       hints: {
         checkSupplierInvoiceUniqueness:
-          'Từ chối hoá đơn mua trùng số của cùng nhà cung cấp.',
+          'Từ chối hoá đơn mua trùng số của cùng một nhà cung cấp.',
         unlinkPaymentOnCancellationOfInvoice:
-          'Huỷ hoá đơn thì thanh toán gắn với nó được gỡ ra.',
-        addTaxesFromItemTaxTemplate: 'Không bật cùng lúc với mẫu thuế và phí.',
-        enableOverdueBillingThreshold:
-          'Chặn lập hoá đơn cho khách nợ quá hạn vượt ngưỡng.',
-        showBalanceInCoa: 'Cột số dư ở cây tài khoản.',
-        bookTaxDiscountLoss: 'Phần thuế chênh khi trả sớm ghi vào lỗ.',
-        mergeSimilarAccountHeads: 'Báo cáo gộp các tài khoản trùng tên.',
-        roundRowWiseTax: 'Làm tròn thuế từng dòng rồi mới cộng.',
-        ignoreIsOpeningCheckForReporting: 'Báo cáo lấy cả bút toán mở số dư.',
+          'Huỷ hoá đơn thì các khoản thanh toán gắn với nó được gỡ ra.',
         confirmBeforeResettingPostingDate:
-          'Hỏi trước khi chứng từ tự đổi ngày ghi sổ.',
-        addTaxesFromTaxesAndChargesTemplate:
-          'Không bật cùng lúc với mẫu thuế mặt hàng.',
+          'Hỏi lại trước khi chứng từ tự đổi ngày hạch toán về hôm nay.',
         enableDiscountsAndMargin:
-          'Cho nhập chiết khấu và biên lợi nhuận trên từng dòng.',
-        previewMode: 'Thử bút toán sinh ra trước khi ghi sổ.',
+          'Cho nhập chiết khấu và biên lợi nhuận trên từng dòng hàng.',
+        previewMode:
+          'Xem trước bút toán sẽ sinh ra, kiểm khi lưu nhưng chưa ghi sổ.',
+        addTaxesFromItemTaxTemplate:
+          'Lấy thuế theo mẫu thuế của mặt hàng. Bật ô này thì ô thuế bán, mua tự tắt.',
+        addTaxesFromTaxesAndChargesTemplate:
+          'Lấy thuế theo mẫu thuế bán, mua. Bật ô này thì ô thuế theo mặt hàng tự tắt.',
+        roundRowWiseTax: 'Làm tròn thuế của từng dòng rồi mới cộng lại.',
+        bookTaxDiscountLoss:
+          'Khoản lỗ khi khách trả sớm được chia thành thu nhập và thuế.',
+        creditController:
+          'Người có vai trò này được lập hoá đơn vượt hạn mức công nợ.',
+        enableOverdueBillingThreshold:
+          'Khách còn nợ quá hạn vượt ngưỡng thì không lập được hoá đơn bán.',
+        roleAllowedToBypassOverdueBilling:
+          'Người có vai trò này lập được hoá đơn dù khách nợ quá hạn.',
+        showBalanceInCoa: 'Hiện cột số dư ở cây tài khoản.',
+        mergeSimilarAccountHeads:
+          'Gộp các dòng cùng tài khoản thành một dòng. Chỉ áp cho phiếu kế toán và chứng từ thanh toán.',
+        ignoreIsOpeningCheckForReporting:
+          'Báo cáo bỏ qua cờ "đầu kỳ" của các bút toán cũ.',
         enableImmutableLedger:
           'Huỷ chứng từ thì giữ nguyên bút toán cũ và thêm bút toán đảo ghi theo ngày huỷ.',
-        creditController: 'Người có vai trò này được vượt hạn mức công nợ.',
-        roleAllowedToBypassOverdueBilling:
-          'Người có vai trò này lập được hoá đơn dù khách quá hạn.',
-        generalLedgerRemarksLength:
-          'Số ký tự diễn giải hiện ở sổ cái; 0 là không giới hạn.',
-        receivablePayableRemarksLength:
-          'Số ký tự diễn giải ở báo cáo phải thu, phải trả; 0 là không giới hạn.',
         defaultAgeingRange: 'Các mốc ngày, tăng dần, cách nhau bằng dấu phẩy.',
+        generalLedgerRemarksLength:
+          'Số ký tự ghi chú hiện ở sổ cái; 0 là không giới hạn.',
+        receivablePayableRemarksLength:
+          'Số ký tự ghi chú hiện ở sổ công nợ; 0 là không giới hạn.',
       },
     },
     chart: {
       tab: 'Sơ đồ tài khoản',
-      title: 'Nạp sơ đồ tài khoản',
+      title: 'Sơ đồ tài khoản',
       description:
-        'Dựng hệ thống tài khoản từ mẫu có sẵn hoặc từ tệp CSV, Excel.',
-      warning:
-        'Nạp sơ đồ thay toàn bộ tài khoản và trung tâm chi phí hiện có. Chỉ làm được khi công ty chưa có bút toán nào.',
-      templates: 'Sơ đồ có sẵn',
+        'Dựng hệ thống tài khoản từ mẫu có sẵn hoặc từ tệp CSV, Excel, sau khi xem trước.',
+      status: {
+        none: 'Hệ thống chưa có tài khoản nào.',
+        noEntries_one: 'Hệ thống đang có {{count}} tài khoản, chưa có bút toán.',
+        noEntries_other:
+          'Hệ thống đang có {{count}} tài khoản, chưa có bút toán.',
+        withEntries_one: 'Hệ thống đang có {{count}} tài khoản và đã có bút toán.',
+        withEntries_other:
+          'Hệ thống đang có {{count}} tài khoản và đã có bút toán.',
+        from: 'Dựng từ sơ đồ: {{name}}.',
+        replace: 'Nạp lại sẽ xoá hệ thống hiện tại.',
+      },
+      locked:
+        'Đã có bút toán nên không nạp lại được. Sửa từng tài khoản ở Hệ thống tài khoản.',
+      openAccounts: 'Mở hệ thống tài khoản',
+      sourceLabel: 'Nguồn của sơ đồ',
+      fromTemplate: 'Mẫu có sẵn',
+      fromFile: 'Từ tệp',
       noTemplates: 'Ứng dụng chưa có sơ đồ mẫu nào.',
       accountCount_one: '{{count}} tài khoản',
       accountCount_other: '{{count}} tài khoản',
-      load: 'Nạp sơ đồ',
-      confirm: 'Thay toàn bộ tài khoản',
-      fromFile: 'Từ tệp',
       fileHint:
-        'CSV hoặc Excel, 8 cột: Account Name, Parent Account, Account Number, Parent Account Number, Is Group, Account Type, Root Type, Account Currency.',
-      chooseFile: 'Chọn tệp…',
+        'Tệp CSV hoặc Excel (.xlsx), 8 cột như tệp mẫu: Account Name, Parent Account, Account Number, Parent Account Number, Is Group, Account Type, Root Type, Account Currency.',
+      chooseFile: 'Chọn tệp CSV hoặc Excel',
+      changeFile: 'Chọn tệp khác',
+      sample: 'Tải tệp mẫu',
+      preview: {
+        run: 'Xem trước',
+        title: 'Xem trước',
+        count_one: 'Xem trước: {{count}} tài khoản, {{roots}} gốc',
+        count_other: 'Xem trước: {{count}} tài khoản, {{roots}} gốc',
+        noProblem: 'Không có lỗi',
+        problemCount_one: '{{count}} lỗi',
+        problemCount_other: '{{count}} lỗi',
+        problems: 'Lỗi của sơ đồ',
+        treeLabel: 'Cây tài khoản sẽ tạo',
+        empty: 'Không đọc được tài khoản nào.',
+        line: 'Dòng',
+        lineShort: 'Dòng {{line}}',
+        number: 'Số hiệu',
+        name: 'Tên',
+        root: 'Loại gốc',
+        use: 'Loại tài khoản',
+        file: {
+          blank: 'Tệp trống.',
+          headerOnly: 'Tệp chỉ có dòng tiêu đề, chưa có tài khoản nào.',
+          columns:
+            'Các cột không đúng tệp mẫu: mỗi dòng phải có đúng 8 cột. Tải tệp mẫu để đối chiếu.',
+          notWorkbook: 'Tệp không phải là bảng tính Excel.',
+          type: 'Chỉ nhận tệp .csv hoặc .xlsx.',
+        },
+        problem: {
+          noName: 'Dòng này chưa có tên tài khoản.',
+          duplicate: '"{{account}}" bị trùng: đổi tên hoặc số hiệu.',
+          unknownAccountType: '"{{account}}": "{{value}}" không phải loại tài khoản.',
+          unknownRootType: '"{{account}}": "{{value}}" không phải loại gốc.',
+          noRootType: '"{{account}}": tài khoản gốc thiếu loại gốc.',
+          parentMissing: '"{{account}}": không có tài khoản cha "{{value}}" trong tệp.',
+          cycle: '"{{account}}": cha và con trỏ vòng quanh nhau.',
+        },
+        note: {
+          parentBecomesGroup:
+            'Dòng {{line}} "{{account}}" có tài khoản con nên sẽ được đặt là nhóm.',
+        },
+        missingRoots: 'Thiếu tài khoản gốc cho: {{list}}.',
+        missingTypes: 'Thiếu tài khoản thuộc các loại: {{list}}.',
+        defaults: 'Sẽ điền tài khoản mặc định cho công ty: {{list}}.',
+      },
+      load: 'Nạp hệ thống tài khoản',
+      confirmTitle: 'Nạp hệ thống tài khoản?',
+      confirmBody:
+        'Sẽ xoá {{removed}} tài khoản hiện có và tạo {{created}} tài khoản mới, cùng các trung tâm chi phí gốc và "Chính".',
+      confirmDefaults: 'Điền các tài khoản mặc định: {{list}}.',
+      confirm: 'Xoá và nạp',
       loaded: 'Đã nạp sơ đồ tài khoản',
       result:
         'Đã tạo {{accounts}} tài khoản và {{costCenters}} trung tâm chi phí.',
+      defaultsSet: 'Đã điền tài khoản mặc định: {{list}}.',
       defaultsMissing: 'Chưa đặt được tài khoản mặc định: {{list}}.',
+    },
+    closing: {
+      tab: 'Khoá sổ',
+      title: 'Khoá sổ',
+      description: 'Ngày khoá sổ và vai trò vẫn được ghi vào kỳ đã khoá.',
+      section: 'Kỳ đã khoá',
+      dateHint:
+        'Chứng từ có ngày hạch toán từ ngày này trở về trước không ghi được và không huỷ được, trừ người có vai trò dưới đây. Để trống là không khoá.',
+      roleHint: 'Người có vai trò này vẫn ghi, sửa được bút toán trong kỳ đã khoá.',
+      recent: 'Thay đổi gần nhất',
+      openLog: 'Xem Nhật ký',
+      noChanges: 'Chưa có thay đổi nào.',
+      loading: 'Đang tải…',
+      none: 'chưa đặt',
+      system: 'Hệ thống',
+      dateChanged: 'Ngày khoá sổ: {{from}} → {{to}}',
+      roleChanged: 'Vai trò được ghi vào kỳ đã khoá: {{from}} → {{to}}',
+      reopenTitle: 'Mở lại kỳ đã khoá?',
+      reopenBody:
+        'Ngày khoá sổ lùi từ {{from}} về {{to}}. Chứng từ có ngày hạch toán trong khoảng đó sẽ ghi và huỷ được trở lại.',
+      reopenConfirm: 'Mở lại kỳ',
     },
   },
   numbering: {

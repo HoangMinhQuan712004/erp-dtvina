@@ -2454,11 +2454,19 @@ const enUS = {
     saved: 'Saved',
     save: 'Save',
     cancel: 'Cancel',
+    discard: 'Discard changes',
+    unsaved: 'Unsaved changes',
+    saveShortcut: '{{keys}} to save',
     errors: {
       generic: 'It could not be saved. Try again.',
+      required: 'This is required.',
+      invalid: 'This value is not valid.',
     },
     common: {
       none: 'None',
+      choose: 'Choose…',
+      yes: 'Yes',
+      no: 'No',
     },
     pickers: {
       account: 'account',
@@ -2571,143 +2579,242 @@ const enUS = {
       tab: 'Company',
       title: 'Company',
       description:
-        'Name, currency, default accounts and the accounting options of the company.',
-      chartNone: 'No chart loaded yet',
-      frozenHint: 'Nothing can be posted up to and including this date.',
+        "The company's default accounts, credit limit and how advance payments are matched.",
+      currencyHint: 'Stage 1 has one currency; it cannot be changed here.',
+      creditLimitHint: 'Used when a customer has no limit of their own.',
+      bookAdvanceHint:
+        'On: advance payments are booked to their own account instead of straight against receivable or payable.',
+      reconcileOnAdvanceHint:
+        'Match advance payments by the date they were paid, not the invoice date.',
+      suggest: 'The loader suggests {{account}}',
+      suggestUse: 'Use it',
       sections: {
-        identity: 'Details',
-        chart: 'Chart of accounts',
-        accounts: 'Default accounts and cost centers',
-        credit: 'Credit',
-        advance: 'Advance payments',
-        frozen: 'Frozen entries',
+        general: 'General',
+        credit: 'Receivables and payables',
+        income: 'Income and expenses',
+        rounding: 'Rounding',
+        money: 'Cash and bank',
+        advance: 'Advances and matching',
       },
       reconciliation: {
         advancePaymentDate: 'Advance payment date',
         oldestOfInvoiceOrAdvance: 'Oldest of invoice or advance',
-        reconciliationDate: 'Reconciliation date',
+        reconciliationDate: 'Matching date',
       },
       fields: {
         companyName: 'Company name',
         taxId: 'Tax ID',
-        defaultCurrency: 'Default currency',
-        chartOfAccounts: 'Chart in use',
-        defaultBankAccount: 'Default bank account',
-        defaultCashAccount: 'Default cash account',
+        defaultCurrency: 'Accounting currency',
+        costCenter: 'Default cost center',
         defaultReceivableAccount: 'Default receivable account',
         defaultPayableAccount: 'Default payable account',
+        creditLimit: 'Default credit limit',
+        paymentTerms: 'Default payment terms template',
         defaultIncomeAccount: 'Default income account',
-        defaultExpenseAccount: 'Default expense account',
-        defaultDiscountAccount: 'Default discount account',
+        defaultExpenseAccount: 'Default cost of goods sold account',
+        defaultDiscountAccount: 'Default payment discount account',
         writeOffAccount: 'Write-off account',
         bankChargesAccount: 'Bank charges account',
         roundOffAccount: 'Round-off account',
-        roundOffForOpening: 'Round-off account for opening',
+        roundOffCostCenter: 'Cost center for round-off lines',
+        roundOffForOpening: 'Round-off account for opening entries',
+        defaultCashAccount: 'Default cash account',
+        defaultBankAccount: 'Default bank account',
+        bookAdvancePaymentsInSeparatePartyAccount:
+          'Book advance payments in a separate account',
         defaultAdvanceReceivedAccount: 'Default advance received account',
         defaultAdvancePaidAccount: 'Default advance paid account',
-        costCenter: 'Default cost center',
-        roundOffCostCenter: 'Round-off cost center',
-        creditLimit: 'Credit limit',
-        paymentTerms: 'Default payment terms',
-        bookAdvancePaymentsInSeparatePartyAccount:
-          'Book advance payments in a separate party account',
-        reconcileOnAdvancePaymentDate: 'Reconcile on advance payment date',
-        reconciliationTakesEffectOn: 'Reconciliation takes effect on',
-        accountsFrozenTillDate: 'Accounts frozen till',
-        roleAllowedForFrozenEntries: 'Role allowed for frozen entries',
+        reconcileOnAdvancePaymentDate: 'Match on the advance payment date',
+        reconciliationTakesEffectOn: 'Matching takes effect on',
+        accountsFrozenTillDate: 'Books closed until (inclusive)',
+        roleAllowedForFrozenEntries:
+          'Role allowed to post and edit entries in a closed period',
       },
     },
     settings: {
       tab: 'Settings',
-      title: 'Accounts Settings',
-      description: 'How accounting treats invoices, taxes, reports and credit.',
+      title: 'Accounting settings',
+      description:
+        'How accounting treats invoices, taxes, overdue credit and reports.',
+      ageingInvalid:
+        'Enter increasing day limits separated by commas, such as 30, 60, 90, 120.',
       groups: {
         invoicing: 'Invoices and payments',
         taxes: 'Taxes',
-        reports: 'Reports',
-        credit: 'Credit',
-        display: 'Display',
+        credit: 'Credit limits and overdue',
+        reports: 'Ledgers and reports',
       },
       fields: {
-        checkSupplierInvoiceUniqueness:
-          'Check supplier invoice number uniqueness',
+        checkSupplierInvoiceUniqueness: 'Check supplier invoice number is unique',
         unlinkPaymentOnCancellationOfInvoice:
-          'Unlink payment on cancellation of invoice',
-        addTaxesFromItemTaxTemplate: 'Add taxes from item tax template',
-        enableOverdueBillingThreshold: 'Enable overdue billing threshold',
-        showBalanceInCoa: 'Show balances in chart of accounts',
-        bookTaxDiscountLoss: 'Book tax loss on early payment discount',
-        mergeSimilarAccountHeads: 'Merge similar account heads',
-        roundRowWiseTax: 'Round tax amount row-wise',
-        ignoreIsOpeningCheckForReporting:
-          'Ignore "Is opening" check for reporting',
+          'Unlink payment when an invoice is cancelled',
         confirmBeforeResettingPostingDate:
-          'Confirm before resetting posting date',
+          'Ask before resetting the posting date',
+        enableDiscountsAndMargin: 'Enable discounts and margin on item lines',
+        previewMode: 'Preview mode (checked on save, not posted)',
+        addTaxesFromItemTaxTemplate: 'Add taxes from the item tax template',
         addTaxesFromTaxesAndChargesTemplate:
-          'Add taxes from taxes and charges template',
-        enableDiscountsAndMargin: 'Enable discounts and margin',
-        previewMode: 'Preview mode',
-        enableImmutableLedger: 'Enable immutable ledger',
-        creditController: 'Credit controller role',
+          'Add taxes from the sales or purchase taxes template',
+        roundRowWiseTax: 'Round tax row by row',
+        bookTaxDiscountLoss:
+          'Split early-payment discount loss into income and tax',
+        creditController: 'Role allowed to exceed the credit limit',
+        enableOverdueBillingThreshold:
+          'Block sales invoices for customers overdue',
         roleAllowedToBypassOverdueBilling:
-          'Role allowed to bypass overdue billing',
-        generalLedgerRemarksLength: 'General ledger remarks length',
-        receivablePayableRemarksLength: 'Receivable/payable remarks length',
+          'Role allowed to bypass the overdue block',
+        showBalanceInCoa: 'Show balances in the chart of accounts',
+        mergeSimilarAccountHeads: 'Merge lines of the same account when posting',
+        ignoreIsOpeningCheckForReporting:
+          'Ignore the old "opening" flag in reports',
+        enableImmutableLedger: 'Enable immutable ledger',
         defaultAgeingRange: 'Default ageing range',
+        generalLedgerRemarksLength: 'Remarks length in the general ledger',
+        receivablePayableRemarksLength:
+          'Remarks length in the receivable and payable ledger',
       },
       hints: {
         checkSupplierInvoiceUniqueness:
-          'Refuses a purchase invoice whose number the supplier already used.',
+          'Refuses a purchase invoice whose number a supplier already used.',
         unlinkPaymentOnCancellationOfInvoice:
-          'Cancelling an invoice unlinks the payments against it.',
-        addTaxesFromItemTaxTemplate:
-          'Cannot be on together with the taxes and charges template.',
-        enableOverdueBillingThreshold:
-          'Blocks invoicing a customer whose overdue amount passes the threshold.',
-        showBalanceInCoa: 'The balance column in the account tree.',
-        bookTaxDiscountLoss:
-          'The tax difference of an early payment discount goes to loss.',
-        mergeSimilarAccountHeads: 'Reports merge accounts that share a head.',
-        roundRowWiseTax: "Rounds each row's tax before adding.",
-        ignoreIsOpeningCheckForReporting: 'Reports include opening entries.',
+          'Cancelling an invoice unlinks the payments attached to it.',
         confirmBeforeResettingPostingDate:
-          'Asks before a document resets its posting date.',
+          'Asks before a voucher resets its posting date to today.',
+        enableDiscountsAndMargin: 'Lets item lines carry a discount and a margin.',
+        previewMode:
+          'Shows the entries a voucher would post; checked on save but not posted.',
+        addTaxesFromItemTaxTemplate:
+          'Takes taxes from the item tax template. Turning it on turns the sales or purchase template option off.',
         addTaxesFromTaxesAndChargesTemplate:
-          'Cannot be on together with the item tax template.',
-        enableDiscountsAndMargin: 'Allows a discount and margin on each line.',
-        previewMode: 'Shows the entries a document would make before it posts.',
-        enableImmutableLedger:
-          'Cancelling a document keeps its entries and adds reversing entries dated today.',
-        creditController: 'People with this role may go past a credit limit.',
+          'Takes taxes from the sales or purchase template. Turning it on turns the item option off.',
+        roundRowWiseTax: 'Rounds each row tax before adding them up.',
+        bookTaxDiscountLoss:
+          'The loss when a customer pays early is split into income and tax.',
+        creditController:
+          'People with this role can invoice beyond the credit limit.',
+        enableOverdueBillingThreshold:
+          'A customer overdue beyond the limit cannot be invoiced.',
         roleAllowedToBypassOverdueBilling:
-          'People with this role may invoice despite overdue amounts.',
+          'People with this role can invoice an overdue customer.',
+        showBalanceInCoa: 'Shows the balance column in the chart of accounts.',
+        mergeSimilarAccountHeads:
+          'Merges lines of one account into a single line. Only for journal vouchers and payments.',
+        ignoreIsOpeningCheckForReporting:
+          'Reports ignore the "opening" flag of old entries.',
+        enableImmutableLedger:
+          'Cancelling keeps the old entries and adds reversing entries dated on the cancellation.',
+        defaultAgeingRange: 'Day limits, increasing, separated by commas.',
         generalLedgerRemarksLength:
-          'Characters of remarks shown in the ledger; 0 is no limit.',
+          'How many characters of remarks the general ledger shows; 0 is no limit.',
         receivablePayableRemarksLength:
-          'Characters of remarks shown in receivable and payable reports; 0 is no limit.',
-        defaultAgeingRange: 'Days that grow, separated by commas.',
+          'How many characters of remarks the receivable and payable ledger shows; 0 is no limit.',
       },
     },
     chart: {
       tab: 'Chart of accounts',
-      title: 'Load a chart of accounts',
+      title: 'Chart of accounts',
       description:
-        'Build the accounts from a shipped chart or a CSV or Excel file.',
-      warning:
-        'Loading replaces every account and cost center. It works only while the company has no entries.',
-      templates: 'Shipped charts',
-      noTemplates: 'The application has no chart template yet.',
+        'Build the chart of accounts from a shipped template or a CSV or Excel file, after a preview.',
+      status: {
+        none: 'There are no accounts yet.',
+        noEntries_one: 'There is {{count}} account and no entries yet.',
+        noEntries_other: 'There are {{count}} accounts and no entries yet.',
+        withEntries_one: 'There is {{count}} account and there are entries.',
+        withEntries_other: 'There are {{count}} accounts and there are entries.',
+        from: 'Built from the chart: {{name}}.',
+        replace: 'Loading again replaces the current chart.',
+      },
+      locked:
+        'There are entries, so the chart cannot be loaded again. Change accounts one by one in the chart of accounts.',
+      openAccounts: 'Open the chart of accounts',
+      sourceLabel: 'Source of the chart',
+      fromTemplate: 'Shipped template',
+      fromFile: 'From a file',
+      noTemplates: 'The application ships no chart template.',
       accountCount_one: '{{count}} account',
       accountCount_other: '{{count}} accounts',
-      load: 'Load chart',
-      confirm: 'Replace every account',
-      fromFile: 'From a file',
       fileHint:
-        'CSV or Excel, 8 columns: Account Name, Parent Account, Account Number, Parent Account Number, Is Group, Account Type, Root Type, Account Currency.',
-      chooseFile: 'Choose a file…',
-      loaded: 'Chart of accounts loaded',
-      result: 'Made {{accounts}} accounts and {{costCenters}} cost centers.',
-      defaultsMissing: 'Default accounts not set: {{list}}.',
+        'A CSV or Excel (.xlsx) file in the 8 columns of the sample: Account Name, Parent Account, Account Number, Parent Account Number, Is Group, Account Type, Root Type, Account Currency.',
+      chooseFile: 'Choose a CSV or Excel file',
+      changeFile: 'Choose another file',
+      sample: 'Download the sample file',
+      preview: {
+        run: 'Preview',
+        title: 'Preview',
+        count_one: 'Preview: {{count}} account, {{roots}} roots',
+        count_other: 'Preview: {{count}} accounts, {{roots}} roots',
+        noProblem: 'No problems',
+        problemCount_one: '{{count}} problem',
+        problemCount_other: '{{count}} problems',
+        problems: 'Problems with the chart',
+        treeLabel: 'Accounts that would be created',
+        empty: 'No account could be read.',
+        line: 'Line',
+        lineShort: 'Line {{line}}',
+        number: 'Number',
+        name: 'Name',
+        root: 'Root type',
+        use: 'Account type',
+        file: {
+          blank: 'The file is blank.',
+          headerOnly: 'The file has a header only and no accounts.',
+          columns:
+            'The columns are not those of the sample: every line needs exactly 8. Download the sample to compare.',
+          notWorkbook: 'The file is not an Excel workbook.',
+          type: 'Only .csv or .xlsx files are accepted.',
+        },
+        problem: {
+          noName: 'This line has no account name.',
+          duplicate: '"{{account}}" is repeated: change its name or number.',
+          unknownAccountType: '"{{account}}": "{{value}}" is not an account type.',
+          unknownRootType: '"{{account}}": "{{value}}" is not a root type.',
+          noRootType: '"{{account}}": a root account needs a root type.',
+          parentMissing:
+            '"{{account}}": the parent "{{value}}" is not in the file.',
+          cycle: '"{{account}}": parent and child point at each other.',
+        },
+        note: {
+          parentBecomesGroup:
+            'Line {{line}} "{{account}}" has child accounts, so it will be made a group.',
+        },
+        missingRoots: 'There is no root account for: {{list}}.',
+        missingTypes: 'There are no accounts of these types: {{list}}.',
+        defaults: 'It would fill the company default accounts: {{list}}.',
+      },
+      load: 'Load the chart of accounts',
+      confirmTitle: 'Load the chart of accounts?',
+      confirmBody:
+        'This deletes {{removed}} existing accounts and creates {{created}} new ones, with the root and "Chính" cost centers.',
+      confirmDefaults: 'It fills these default accounts: {{list}}.',
+      confirm: 'Delete and load',
+      loaded: 'The chart of accounts was loaded',
+      result:
+        'Created {{accounts}} accounts and {{costCenters}} cost centers.',
+      defaultsSet: 'Default accounts filled: {{list}}.',
+      defaultsMissing: 'Default accounts that could not be set: {{list}}.',
+    },
+    closing: {
+      tab: 'Closing',
+      title: 'Closing the books',
+      description:
+        'The date the books are closed until and the role that may still post into it.',
+      section: 'Closed period',
+      dateHint:
+        'Vouchers dated on or before this day cannot be posted or cancelled, except by people with the role below. Leave empty for no closing.',
+      roleHint:
+        'People with this role can still post and edit entries in the closed period.',
+      recent: 'Latest changes',
+      openLog: 'Open the audit log',
+      noChanges: 'No changes yet.',
+      loading: 'Loading…',
+      none: 'not set',
+      system: 'System',
+      dateChanged: 'Books closed until: {{from}} → {{to}}',
+      roleChanged: 'Role allowed in a closed period: {{from}} → {{to}}',
+      reopenTitle: 'Reopen a closed period?',
+      reopenBody:
+        'The closing date moves back from {{from}} to {{to}}. Vouchers dated in between can be posted and cancelled again.',
+      reopenConfirm: 'Reopen the period',
     },
   },
   numbering: {

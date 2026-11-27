@@ -1001,3 +1001,12 @@ save, and put it back.
 
 States to open for U3: each of customer, customer group, supplier, supplier group, item, item group, bank account at four
 widths: hint visible, type a value, save, clear, save a bad value; add a tax row, break the net range, remove the row.
+
+## Accounting settings forms (U4, 2026-11-28)
+
+- A settings tab that edits one record keeps a draft and shows the floating `SaveBar` only when the draft differs from the saved record (`useAccountingForm` and `FormFrame` in `client/pages/settings/accounting/`); leaving the tab with unsaved changes asks through the shared leave guard, and Ctrl+S saves.
+- An account field takes leaf accounts only, filtered by root and use as ERPNext's `setup_queries`, and shows "số hiệu tên". A cleared account shows "Chọn…", with a clear button labelled "Bỏ chọn {noun}".
+- A server refusal shows at the field it names (`errorDetails(error)` carries `fieldViolations`); a blank required value reads "Chưa nhập." at the field, never only in a bottom message.
+- A switch row keeps its Có/Không label at least 44px wide so it never touches the row edge on 390 and 768.
+- Anything that cannot be undone (reopening a closed period, loading a chart over an existing one) is confirmed in an `AlertDialog` that names the numbers it will change; its default action is the cancel.
+- A list of codes from the server (missing root types, missing account uses) is shown through the same labels as the pickers, never as the raw key.

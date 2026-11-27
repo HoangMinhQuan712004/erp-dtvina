@@ -12,9 +12,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
-import { Switch } from '#components/ui/switch';
+import { TouchSwitch } from '#components/touch-switch';
 import { useRoles, useTitle } from '../permissions/data.js';
+import { MoneyInput } from '../../catalogs/money-input.js';
 import { BookOpenText, CalendarClock, Landmark } from 'lucide-react';
+
+const NONE = '__none__';
 
 export function Field({
   id,
@@ -52,7 +55,7 @@ export function Section({
   return (
     <section className='flex flex-col gap-4'>
       <h2 className='text-base font-semibold'>{title}</h2>
-      <div className='grid gap-4 sm:grid-cols-2'>{children}</div>
+      <div className='grid gap-4 lg:grid-cols-2'>{children}</div>
     </section>
   );
 }
@@ -81,6 +84,10 @@ export function TextInput({
   );
 }
 
+/**
+ * A yes/no setting: the name and its one-line explanation on the left, the switch on the right with the answer written
+ * beside it (components.md, U2 rule 3). The whole row is the target, 44px under touch.
+ */
 export function SwitchRow({
   id,
   label,
@@ -96,19 +103,59 @@ export function SwitchRow({
   readonly disabled?: boolean;
   readonly onChange: (value: boolean) => void;
 }): ReactElement {
+  const { t } = useTranslation();
+  const hintId = `${id}-hint`;
   return (
     <div className='flex min-w-0 items-start justify-between gap-4 rounded-lg border p-3'>
       <div className='flex min-w-0 flex-col gap-1'>
         <Label htmlFor={id}>{label}</Label>
-        {hint ? <p className='text-sm text-muted-foreground'>{hint}</p> : null}
+        {hint ? (
+          <p id={hintId} className='text-sm text-muted-foreground'>
+            {hint}
+          </p>
+        ) : null}
       </div>
-      <Switch
+      <TouchSwitch
         id={id}
         checked={checked}
-        disabled={disabled}
+        ariaLabel={label}
+        describedBy={hint ? hintId : undefined}
+        disabled={disabled === true}
         onCheckedChange={onChange}
+        className='shrink-0'
+        label={
+          <span className='min-w-11 text-sm text-muted-foreground'>
+            {checked ? t('accounting.common.yes') : t('accounting.common.no')}
+          </span>
+        }
       />
     </div>
+  );
+}
+
+/** An amount in the company currency (the credit limit), typed with the thousands grouped. */
+export function MoneyField({
+  id,
+  value,
+  onChange,
+  disabled,
+  label,
+}: {
+  readonly id: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly disabled?: boolean;
+  readonly label: string;
+}): ReactElement {
+  return (
+    <MoneyInput
+      id={id}
+      label={label}
+      value={value}
+      invalid={false}
+      readOnly={disabled === true}
+      onChange={onChange}
+    />
   );
 }
 
@@ -136,6 +183,12 @@ export function DateField({
   );
 }
 
+/** The filters of an account picker (company.js `setup_queries`); the values are stored keys such as `receivable`, `expense`. */
+export interface AccountFilter {
+  readonly accountType?: readonly string[];
+  readonly rootType?: readonly string[];
+}
+
 /** A record of the chart of accounts or the cost centres, by `GET /api/accounting/options/:kind`. */
 export function AccountPicker({
   id,
@@ -144,6 +197,8 @@ export function AccountPicker({
   value,
   onChange,
   disabled,
+  filter,
+  invalid,
 }: {
   readonly id: string;
   readonly kind: 'account' | 'costCenter' | 'paymentTermsTemplate';
@@ -151,6 +206,9 @@ export function AccountPicker({
   readonly value: string | null;
   readonly onChange: (value: string | null) => void;
   readonly disabled?: boolean;
+  /** company.js `setup_queries`: the use and root an account must have, as the stored keys. */
+  readonly filter?: AccountFilter;
+  readonly invalid?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -159,6 +217,19 @@ export function AccountPicker({
       label={label}
       noun={t(`accounting.pickers.${kind}`)}
       source={`accounting/options/${kind}`}
+      {...(filter
+        ? {
+            query: {
+              ...(filter.accountType
+                ? { accountType: filter.accountType.join(',') }
+                : {}),
+              ...(filter.rootType
+                ? { rootType: filter.rootType.join(',') }
+                : {}),
+            },
+          }
+        : {})}
+      invalid={invalid === true}
       value={value}
       icon={
         kind === 'account'
@@ -175,19 +246,26 @@ export function AccountPicker({
   );
 }
 
-const NONE = '__none__';
+/** The list opens below its box, as wide as its longest label up to a limit (components.md, U2 rule 1). */
+const LIST_CLASS =
+  'w-auto min-w-(--anchor-width) max-w-[min(24rem,var(--available-width))]';
 
-/** A role by its title when the roles can be listed; its key as text when they cannot. */
+/**
+ * A role by its title when the roles can be listed; its key as text when they cannot. Empty reads "Chọn…"; the first
+ * item clears it.
+ */
 export function RoleField({
   id,
   value,
   onChange,
   disabled,
+  label,
 }: {
   readonly id: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly disabled?: boolean;
+  readonly label?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const roles = useRoles();
@@ -202,20 +280,37 @@ export function RoleField({
         onChange={onChange}
       />
     );
+  const items = [
+    { value: NONE, label: t('accounting.common.none') },
+    ...list.map((role) => ({
+      value: role.key,
+      label: title(role.title, role.key),
+    })),
+  ];
   return (
     <Select
-      value={value || NONE}
+      value={value || null}
+      items={items}
       disabled={disabled === true}
-      onValueChange={(next) => onChange(!next || next === NONE ? '' : next)}
+      onValueChange={(next) =>
+        onChange(!next || next === NONE ? '' : String(next))
+      }
     >
-      <SelectTrigger id={id} className='w-full'>
-        <SelectValue />
+      <SelectTrigger
+        id={id}
+        aria-label={label}
+        className='w-full pointer-coarse:min-h-11'
+      >
+        <SelectValue placeholder={t('accounting.common.choose')} />
       </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={NONE}>{t('accounting.common.none')}</SelectItem>
-        {list.map((role) => (
-          <SelectItem key={role.key} value={role.key}>
-            {title(role.title, role.key)}
+      <SelectContent alignItemWithTrigger={false} className={LIST_CLASS}>
+        {items.map((item) => (
+          <SelectItem
+            key={item.value}
+            value={item.value}
+            className='pointer-coarse:min-h-11'
+          >
+            {item.label}
           </SelectItem>
         ))}
       </SelectContent>
@@ -229,6 +324,7 @@ export function ChoiceField({
   options,
   onChange,
   disabled,
+  label,
 }: {
   readonly id: string;
   readonly value: string;
@@ -238,19 +334,30 @@ export function ChoiceField({
   }[];
   readonly onChange: (value: string) => void;
   readonly disabled?: boolean;
+  readonly label?: string;
 }): ReactElement {
+  const { t } = useTranslation();
   return (
     <Select
-      value={value}
+      value={value || null}
+      items={options}
       disabled={disabled === true}
-      onValueChange={(next) => onChange(next ?? '')}
+      onValueChange={(next) => onChange(String(next ?? ''))}
     >
-      <SelectTrigger id={id} className='w-full'>
-        <SelectValue />
+      <SelectTrigger
+        id={id}
+        aria-label={label}
+        className='w-full pointer-coarse:min-h-11'
+      >
+        <SelectValue placeholder={t('accounting.common.choose')} />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent alignItemWithTrigger={false} className={LIST_CLASS}>
         {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
+          <SelectItem
+            key={option.value}
+            value={option.value}
+            className='pointer-coarse:min-h-11'
+          >
             {option.label}
           </SelectItem>
         ))}

@@ -123,6 +123,12 @@ const LoadInput = z
   .strict();
 const MergeInput = z.object({ from: id, into: id }).strict();
 
+const list = z
+  .string()
+  .max(400)
+  .regex(/^[A-Za-z]+(,[A-Za-z]+)*$/u)
+  .transform((value) => value.split(',').slice(0, 20))
+  .optional();
 const OptionsQuery = z
   .object({
     search: z.string().max(200).optional(),
@@ -131,6 +137,9 @@ const OptionsQuery = z
       .max(7_000)
       .transform((value) => value.split(',').filter(Boolean).slice(0, 100))
       .optional(),
+    // company.js `setup_queries`: a default account is of one use (`receivable`) and/or under one root (`expense,income`).
+    accountType: list,
+    rootType: list,
   })
   .strict();
 const OptionSchema = z.object({
@@ -154,6 +163,35 @@ const LoadResultSchema = z.object({
   defaultsSet: z.array(z.string()),
   defaultsMissing: z.array(z.string()),
 });
+const PreviewSchema = z.record(z.string(), z.unknown());
+const PreviewInput = z
+  .object({ template: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/u) })
+  .strict();
+/** The importer's own template (chart_of_accounts_importer.py `get_template`, "Blank Template"): the header and the five roots. */
+const SAMPLE_CSV = [
+  [
+    'Account Name',
+    'Parent Account',
+    'Account Number',
+    'Parent Account Number',
+    'Is Group',
+    'Account Type',
+    'Root Type',
+    'Account Currency',
+  ],
+  ...['Asset', 'Liability', 'Equity', 'Income', 'Expense'].map((root) => [
+    root,
+    '',
+    '',
+    '',
+    '1',
+    '',
+    root,
+    '',
+  ]),
+]
+  .map((row) => row.join(','))
+  .join('\r\n');
 const errors = {
   '400': apiErrorResponse(400),
   '401': apiErrorResponse(401),
@@ -282,9 +320,15 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
       apiValidator('query', OptionsQuery),
       async (context) => {
         const { kind } = context.req.valid('param');
-        const { search, ids } = context.req.valid('query');
+        const { search, ids, accountType, rootType } =
+          context.req.valid('query');
         return context.json({
-          data: await accounting().options(kind, { search, ids }),
+          data: await accounting().options(kind, {
+            search,
+            ids,
+            accountType,
+            rootType,
+          }),
         });
       },
     );
@@ -300,6 +344,131 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         responses: { '200': dataResponse(z.array(ChartSchema)), ...errors },
       }),
       (context) => context.json({ data: accounting().charts() }),
+    );
+
+    router.get(
+      `${BASE}/charts/status`,
+      allowed('read'),
+      describeRoute({
+        tags,
+        summary: 'What loading a chart would replace',
+        description:
+          'The number of accounts and cost centres now, whether any entry names them (then a chart cannot be loaded) and the chart the company holds. Needs `accounting.settings` read.',
+        operationId: 'getAccountingChartStatus',
+        responses: { '200': dataResponse(PreviewSchema), ...errors },
+      }),
+      async (context) =>
+        context.json({ data: await accounting().chartStatus() }),
+    );
+
+    router.get(
+      `${BASE}/charts/sample`,
+      allowed('read'),
+      describeRoute({
+        tags,
+        summary: 'The sample file of the chart importer',
+        description:
+          'A CSV with the eight columns of the importer and the five roots, to fill in and upload. Needs `accounting.settings` read.',
+        operationId: 'getAccountingChartSample',
+        responses: {
+          '200': {
+            description: 'A CSV file.',
+            content: { 'text/csv': { schema: { type: 'string' } } },
+          },
+          ...errors,
+        },
+      }),
+      () =>
+        new Response(`\uFEFF${SAMPLE_CSV}\r\n`, {
+          headers: {
+            'content-type': 'text/csv; charset=utf-8',
+            'content-disposition':
+              'attachment; filename="chart-of-accounts-template.csv"',
+          },
+        }),
+    );
+
+    router.post(
+      `${BASE}/charts/preview`,
+      allowed('update'),
+      describeRoute({
+        tags,
+        summary: 'Preview loading a shipped chart of accounts',
+        description:
+          'Reads the chart as the load does and answers the tree it would create, the default accounts it would fill and every problem; writes nothing. Needs `accounting.settings` update.',
+        operationId: 'previewAccountingChart',
+        responses: { '200': dataResponse(PreviewSchema), ...errors },
+      }),
+      apiValidator('json', PreviewInput),
+      async (context) =>
+        context.json({
+          data: await translate(async () =>
+            accounting().previewTemplate(context.req.valid('json').template),
+          ),
+        }),
+    );
+
+    router.post(
+      `${BASE}/charts/preview-upload`,
+      allowed('update'),
+      describeRoute({
+        tags,
+        summary: 'Preview loading a chart of accounts from a CSV or Excel file',
+        description:
+          'A `multipart/form-data` body with one `file` (.csv or .xlsx, eight columns of the importer). Answers the tree, the default accounts and every problem with its line of the file; writes nothing. Needs `accounting.settings` update.',
+        operationId: 'previewUploadAccountingChart',
+        responses: { '200': dataResponse(PreviewSchema), ...errors },
+      }),
+      async (context) => {
+        const upload = await receiveUpload(context, {
+          maxFileBytes: MAX_CHART_FILE,
+          maxFields: 2,
+          tooLarge: () =>
+            new ApiError({
+              status: 'INVALID_ARGUMENT',
+              reason: 'FILE_TOO_LARGE',
+              domain: 'file',
+              httpStatus: 413,
+              message: 'The chart file is larger than 2 MB.',
+            }),
+        });
+        try {
+          const file = upload.file;
+          if (!file || upload.fileCount !== 1)
+            throw new ApiError({
+              status: 'INVALID_ARGUMENT',
+              reason: 'INVALID_FILE',
+              domain: 'file',
+              message: 'Exactly one File is required.',
+              fieldViolations: [
+                { field: 'file', description: 'Exactly one file.' },
+              ],
+            });
+          const content = new Uint8Array(await file.arrayBuffer());
+          return context.json({
+            data: await translate(() =>
+              accounting().previewFile({ name: file.name, content }),
+            ),
+          });
+        } finally {
+          await upload.dispose();
+        }
+      },
+    );
+
+    router.get(
+      `${BASE}/company/suggestions`,
+      allowed('read'),
+      describeRoute({
+        tags,
+        summary: 'Accounts the chart loader would put in the company form',
+        description:
+          "For each company column the chart's defaults file names, the ledger account of that number in the current chart. Needs `accounting.settings` read.",
+        operationId: 'getAccountingCompanySuggestions',
+        responses: { '200': dataResponse(PreviewSchema), ...errors },
+      }),
+      async (context) =>
+        context.json({ data: await accounting().suggestions() }),
     );
 
     router.post(
