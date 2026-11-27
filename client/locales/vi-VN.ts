@@ -681,6 +681,8 @@ const viVN: AppResource = {
       accountingPeriods: 'Kỳ kế toán',
       accountingTerms: 'Điều khoản thanh toán',
       purchasingSuppliers: 'Nhà cung cấp',
+      accountingBanking: 'Ngân hàng và thanh toán',
+      accountingTaxes: 'Thuế',
     },
     uom: {
       title: 'Đơn vị tính',
@@ -817,6 +819,61 @@ const viVN: AppResource = {
       newTitle: 'Nhà cung cấp mới',
       emptyTitle: 'Chưa có nhà cung cấp nào',
       emptyText: 'Thêm nhà cung cấp để dùng khi lập hoá đơn mua sau này.',
+    },
+    bank: {
+      title: 'Ngân hàng',
+      description:
+        'Ngân hàng mà công ty, khách hàng và nhà cung cấp có tài khoản.',
+      new: 'Thêm ngân hàng',
+      newTitle: 'Ngân hàng mới',
+      emptyTitle: 'Chưa có ngân hàng nào',
+      emptyText: 'Thêm ngân hàng để khai tài khoản ngân hàng.',
+    },
+    bankAccount: {
+      title: 'Tài khoản ngân hàng',
+      description:
+        'Tài khoản ngân hàng của công ty, nối với tài khoản sổ cái loại Ngân hàng, và của khách hàng, nhà cung cấp.',
+      new: 'Thêm tài khoản ngân hàng',
+      newTitle: 'Tài khoản ngân hàng mới',
+      emptyTitle: 'Chưa có tài khoản ngân hàng',
+      emptyText: 'Thêm tài khoản ngân hàng của công ty để dùng khi thu, chi.',
+    },
+    modeOfPayment: {
+      title: 'Hình thức thanh toán',
+      description:
+        'Tiền mặt, chuyển khoản hay hình thức khác, kèm tài khoản mặc định của công ty.',
+      new: 'Thêm hình thức thanh toán',
+      newTitle: 'Hình thức thanh toán mới',
+      emptyTitle: 'Chưa có hình thức thanh toán',
+      emptyText: 'Thêm hình thức như Tiền mặt, Chuyển khoản.',
+    },
+    salesTaxesAndChargesTemplate: {
+      title: 'Mẫu thuế bán hàng',
+      description:
+        'Các dòng thuế và phí áp lên hoá đơn bán, như thuế GTGT đầu ra.',
+      new: 'Thêm mẫu thuế bán',
+      newTitle: 'Mẫu thuế bán mới',
+      emptyTitle: 'Chưa có mẫu thuế bán',
+      emptyText: 'Nạp sơ đồ tài khoản để có sẵn mẫu thuế GTGT, hoặc thêm mẫu.',
+    },
+    purchaseTaxesAndChargesTemplate: {
+      title: 'Mẫu thuế mua hàng',
+      description:
+        'Các dòng thuế và phí áp lên hoá đơn mua, như thuế GTGT được khấu trừ.',
+      new: 'Thêm mẫu thuế mua',
+      newTitle: 'Mẫu thuế mua mới',
+      emptyTitle: 'Chưa có mẫu thuế mua',
+      emptyText: 'Nạp sơ đồ tài khoản để có sẵn mẫu thuế GTGT, hoặc thêm mẫu.',
+    },
+    itemTaxTemplate: {
+      title: 'Mẫu thuế theo mặt hàng',
+      description:
+        'Thuế suất riêng của mặt hàng hoặc nhóm hàng, như 0%, 5%, 8%, 10%, không chịu thuế.',
+      new: 'Thêm mẫu thuế mặt hàng',
+      newTitle: 'Mẫu thuế mặt hàng mới',
+      emptyTitle: 'Chưa có mẫu thuế mặt hàng',
+      emptyText:
+        'Nạp sơ đồ tài khoản để có sẵn các mẫu thuế GTGT, hoặc thêm mẫu.',
     },
     common: {
       ownerShort: 'Phụ trách',
@@ -993,6 +1050,12 @@ const viVN: AppResource = {
       transactions: 'Giao dịch',
       accountClass: 'Phân loại',
       accountControl: 'Kiểm soát',
+      supplier: 'Nhà cung cấp',
+      dueDate: 'Hạn thanh toán',
+      discount: 'Chiết khấu trả sớm',
+      bankAccount: 'Tài khoản ngân hàng',
+      ledger: 'Sổ cái',
+      numbers: 'Số tài khoản',
     },
     summary: {
       lineCount: 'Số dòng giá',
@@ -1014,6 +1077,12 @@ const viVN: AppResource = {
       paymentTermsTemplate: 'Mẫu điều khoản thanh toán',
       supplierGroup: 'Nhóm nhà cung cấp',
       supplier: 'Nhà cung cấp',
+      bank: 'Ngân hàng',
+      bankAccount: 'Tài khoản ngân hàng',
+      modeOfPayment: 'Hình thức thanh toán',
+      salesTaxesAndChargesTemplate: 'Mẫu thuế và phí bán hàng',
+      purchaseTaxesAndChargesTemplate: 'Mẫu thuế và phí mua hàng',
+      itemTaxTemplate: 'Mẫu thuế theo mặt hàng',
     },
     fields: {
       name: 'Tên',
@@ -1083,14 +1152,97 @@ const viVN: AppResource = {
       allocatePaymentBasedOnPaymentTerms:
         'Phân bổ thanh toán theo từng điều khoản',
       paymentTerm: 'Điều khoản',
+      swiftNumber: 'Mã SWIFT',
+      website: 'Website',
+      modeType: 'Loại',
+      defaultAccount: 'Tài khoản mặc định',
+      bank: 'Ngân hàng',
+      companyAccount: 'Tài khoản sổ cái của công ty',
+      isDefaultAccount: 'Là tài khoản mặc định',
+      isCompanyAccount: 'Là tài khoản của công ty',
+      partyType: 'Loại đối tượng',
+      party: 'Đối tượng',
+      iban: 'Số IBAN',
+      bankAccountNo: 'Số tài khoản',
+      branchCode: 'Mã chi nhánh',
+      isCreditCard: 'Là thẻ tín dụng',
+      isDefault: 'Là mẫu mặc định',
+      chargeType: 'Cách tính',
+      rowId: 'Dòng tham chiếu',
+      accountHead: 'Tài khoản thuế hoặc phí',
+      costCenter: 'Bộ phận',
+      chargeDescription: 'Diễn giải',
+      includedInPrintRate: 'Thuế đã gồm trong giá',
+      rate: 'Thuế suất (%)',
+      taxAmount: 'Số tiền thuế',
+      taxAmountAfterDiscountAmount: 'Số thuế sau chiết khấu',
+      total: 'Tổng cộng đến dòng này',
+      includedInPaidAmount: 'Tính vào số tiền đã trả',
+      netAmount: 'Tiền chịu thuế (thuần)',
+      setByItemTaxTemplate: 'Do mẫu thuế mặt hàng đặt',
+      dontRecomputeTax: 'Không tính lại thuế',
+      chargeCategory: 'Tính thuế hay phí vào',
+      addDeductTax: 'Cộng hay trừ',
+      vatKind: 'Loại thuế GTGT',
+      taxType: 'Tài khoản thuế',
+      notApplicable: 'Không áp dụng',
+      isPurchaseItem: 'Được mua',
+      isSalesItem: 'Được bán',
+      defaultDiscountAccount: 'Tài khoản chiết khấu mặc định',
+      buyingCostCenter: 'Bộ phận khi mua',
+      defaultSupplier: 'Nhà cung cấp mặc định',
+      expenseAccount: 'Tài khoản chi phí',
+      sellingCostCenter: 'Bộ phận khi bán',
+      incomeAccount: 'Tài khoản doanh thu',
+      itemTaxTemplate: 'Mẫu thuế theo mặt hàng',
+      validFrom: 'Có hiệu lực từ ngày',
+      maximumNetRate: 'Đơn giá thuần tối đa',
+      minimumNetRate: 'Đơn giá thuần tối thiểu',
     },
     lines: {
       items: 'Giá mặt hàng',
       accounts: 'Tài khoản theo công ty',
       creditLimits: 'Hạn mức công nợ',
       terms: 'Các điều khoản',
+      modeAccounts: 'Tài khoản theo công ty',
+      taxes: 'Các dòng thuế và phí',
+      itemTaxRates: 'Thuế suất theo tài khoản thuế',
+      itemDefaults: 'Mặc định theo công ty (tài khoản, bộ phận)',
+      itemGroupDefaults: 'Mặc định theo công ty (tài khoản, bộ phận)',
+      itemTaxes: 'Thuế theo mặt hàng',
+      itemGroupTaxes: 'Thuế theo nhóm hàng',
     },
     options: {
+      modeType: {
+        cash: 'Tiền mặt',
+        bank: 'Ngân hàng',
+        general: 'Chung',
+      },
+      partyType: {
+        customer: 'Khách hàng',
+        supplier: 'Nhà cung cấp',
+      },
+      chargeType: {
+        actual: 'Thực tế',
+        onNetTotal: 'Trên tổng thuần',
+        onPreviousRowAmount: 'Trên số thuế dòng trước',
+        onPreviousRowTotal: 'Trên tổng đến dòng trước',
+        onItemQuantity: 'Theo số lượng',
+      },
+      chargeCategory: {
+        valuationAndTotal: 'Giá trị kho và tổng',
+        valuation: 'Giá trị kho',
+        total: 'Tổng',
+      },
+      addDeductTax: {
+        add: 'Cộng',
+        deduct: 'Trừ',
+      },
+      vatKind: {
+        byRate: 'Theo thuế suất',
+        exempt: 'Không chịu thuế',
+        notDeclared: 'Không kê khai, tính nộp',
+      },
       itemType: {
         goods: 'Hàng hoá',
         service: 'Dịch vụ',
@@ -1339,6 +1491,56 @@ const viVN: AppResource = {
       ACCOUNTING_TEMPLATE_DUPLICATE_TERM: 'Hai dòng có thể trùng điều khoản.',
       ACCOUNTING_TEMPLATE_IS_COMPANY_DEFAULT:
         'Công ty đang dùng mẫu này làm mặc định, hãy đổi ở Công ty trước.',
+      ACCOUNTING_BANK_NAME_TAKEN: 'Đã có ngân hàng tên này.',
+      ACCOUNTING_BANK_ACCOUNT_NAME_TAKEN:
+        'Ngân hàng này đã có tài khoản tên này.',
+      ACCOUNTING_BANK_ACCOUNT_LEDGER_REQUIRED:
+        'Tài khoản của công ty phải chọn tài khoản sổ cái.',
+      ACCOUNTING_BANK_ACCOUNT_LEDGER_INVALID:
+        'Tài khoản sổ cái phải là tài khoản chi tiết loại Ngân hàng.',
+      ACCOUNTING_BANK_ACCOUNT_LEDGER_USED:
+        'Tài khoản sổ cái này đã gắn với một tài khoản ngân hàng khác.',
+      ACCOUNTING_BANK_ACCOUNT_PARTY:
+        'Chọn loại đối tượng và một đối tượng có thật.',
+      ACCOUNTING_BANK_ACCOUNT_IBAN: 'Số IBAN không hợp lệ.',
+      ACCOUNTING_PARTY_HAS_BANK_ACCOUNT:
+        'Đối tượng này đang có tài khoản ngân hàng, hãy xoá tài khoản đó trước.',
+      ACCOUNTING_MODE_NAME_TAKEN: 'Đã có hình thức thanh toán tên này.',
+      ACCOUNTING_MODE_ACCOUNT_DUPLICATE:
+        'Mỗi công ty chỉ có một dòng tài khoản.',
+      ACCOUNTING_MODE_ACCOUNT_INVALID:
+        'Tài khoản phải là tài khoản chi tiết loại Ngân hàng, Tiền mặt hoặc Phải thu và còn dùng.',
+      ACCOUNTING_MODE_DISABLED: 'Hình thức thanh toán này đã ngừng dùng.',
+      ACCOUNTING_TAX_TEMPLATE_NAME_TAKEN: 'Đã có mẫu tên này.',
+      ACCOUNTING_TAX_TEMPLATE_DEFAULT_DISABLED:
+        'Mẫu đang là mặc định, hãy bỏ mặc định trước khi ngừng dùng.',
+      ACCOUNTING_TAX_ROW_NOT_ALLOWED:
+        'Chỉ dòng tính trên số thuế hoặc tổng của dòng trước mới có dòng tham chiếu.',
+      ACCOUNTING_TAX_ROW_FIRST: 'Dòng đầu không tính được trên dòng trước.',
+      ACCOUNTING_TAX_ROW_REQUIRED: 'Phải nhập dòng tham chiếu.',
+      ACCOUNTING_TAX_ROW_TOO_LATE: 'Dòng tham chiếu phải đứng trước dòng này.',
+      ACCOUNTING_TAX_ACCOUNT_GROUP:
+        'Phải chọn tài khoản chi tiết, không phải tài khoản tổng hợp.',
+      ACCOUNTING_TAX_INCLUSIVE_ACTUAL:
+        'Dòng kiểu Thực tế không gộp được vào giá.',
+      ACCOUNTING_TAX_INCLUSIVE_PREVIOUS:
+        'Muốn gộp dòng này vào giá thì các dòng nó tham chiếu cũng phải gộp.',
+      ACCOUNTING_TAX_INCLUSIVE_VALUATION:
+        'Khoản tính vào giá trị kho không gộp được vào giá.',
+      ACCOUNTING_TAX_DEDUCT_VALUATION:
+        'Khoản tính vào giá trị kho không được chọn "Trừ".',
+      ACCOUNTING_ITEM_TAX_NAME_TAKEN: 'Đã có mẫu thuế mặt hàng tên này.',
+      ACCOUNTING_ITEM_TAX_NO_ROWS: 'Mẫu cần ít nhất một dòng thuế suất.',
+      ACCOUNTING_ITEM_TAX_ACCOUNT_GROUP:
+        'Phải chọn tài khoản chi tiết, không phải tài khoản tổng hợp.',
+      ACCOUNTING_ITEM_TAX_ACCOUNT_TYPE:
+        'Tài khoản phải thuộc loại Thuế, Phí, Doanh thu, Chi phí hoặc Chi phí tính vào giá trị kho.',
+      ACCOUNTING_ITEM_TAX_ACCOUNT_TWICE:
+        'Mỗi tài khoản chỉ có một dòng trong mẫu.',
+      ACCOUNTING_ITEM_DEFAULT_DUPLICATE: 'Công ty chỉ có một dòng mặc định.',
+      ACCOUNTING_ITEM_TAX_RATE_RANGE:
+        'Đơn giá thuần tối đa không được nhỏ hơn mức tối thiểu.',
+      ACCOUNTING_ITEM_GROUP_TAX_TWICE: 'Mẫu thuế này đã có ở dòng khác.',
       ACCOUNTING_COMPANY_PAYMENT_TERMS_INVALID:
         'Phải chọn một mẫu điều khoản thanh toán đang dùng.',
       // Phase 8: the process (server/process).

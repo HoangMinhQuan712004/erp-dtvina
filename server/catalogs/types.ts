@@ -3,6 +3,7 @@ import {
   type DocumentFieldDefinition,
   type DocumentType,
   type DocumentTypeDefinition,
+  type PickValue,
 } from '../documents/registry.js';
 import type { DocumentTone } from '../documents/tone.js';
 
@@ -41,7 +42,10 @@ export const link = (
     readonly key?: string;
     readonly treeNodes?: 'leaf' | 'any';
     /** What the field's picker narrows the catalog to (ERPNext's `set_query`); see `DocumentFieldDefinition.pickWhere`. */
-    readonly pickWhere?: Readonly<Record<string, string | boolean>>;
+    readonly pickWhere?: Readonly<Record<string, PickValue>>;
+    readonly pickWhereAny?: readonly Readonly<Record<string, PickValue>>[];
+    /** The catalog is registered after this type; see `DocumentFieldDefinition.late`. */
+    readonly late?: boolean;
   } = {},
 ): DocumentFieldDefinition =>
   field(options.key ?? catalog, {
@@ -51,6 +55,8 @@ export const link = (
     ...(options.required === undefined ? {} : { required: options.required }),
     ...(options.treeNodes ? { treeNodes: options.treeNodes } : {}),
     ...(options.pickWhere ? { pickWhere: options.pickWhere } : {}),
+    ...(options.pickWhereAny ? { pickWhereAny: options.pickWhereAny } : {}),
+    ...(options.late ? { late: true } : {}),
   });
 
 export const choice = (
@@ -158,6 +164,86 @@ export const creditLimitLines = (
   },
 ];
 
+/**
+ * The child table "Item Default" of an item or an item group (item_default.json; stage 1 has one company, so `company` is a fixed
+ * value and the table holds at most one row: `validate_item_defaults`, item.py 1891 to 1895). Only the columns the books need are
+ * made; the warehouse, stock and asset columns come with their phases. The two catalogs a row names that are registered after the
+ * item (`priceList`, whose rows name items, and `supplier`) are `late` links. The pickers follow item.js 638 to 739: the income and
+ * expense accounts are any Profit and Loss account or one of a few account types, the discount account is Profit and Loss, the
+ * cost centres are ledger ones (a tree names leaves only).
+ */
+export const itemDefaultLines = (
+  key: string,
+  collection: string,
+): NonNullable<DocumentTypeDefinition['lines']> => [
+  {
+    key,
+    collection,
+    title: `catalogs.lines.${key}`,
+    fields: {
+      defaultPriceList: link('priceList', {
+        key: 'defaultPriceList',
+        late: true,
+      }),
+      defaultDiscountAccount: link('account', {
+        key: 'defaultDiscountAccount',
+        pickWhere: { reportType: 'profitAndLoss' },
+      }),
+      buyingCostCenter: link('costCenter', { key: 'buyingCostCenter' }),
+      defaultSupplier: link('supplier', { key: 'defaultSupplier', late: true }),
+      expenseAccount: link('account', {
+        key: 'expenseAccount',
+        pickWhereAny: [
+          { reportType: 'profitAndLoss' },
+          {
+            accountType: [
+              'expenseAccount',
+              'fixedAsset',
+              'temporary',
+              'assetReceivedButNotBilled',
+              'capitalWorkInProgress',
+            ],
+          },
+        ],
+      }),
+      sellingCostCenter: link('costCenter', { key: 'sellingCostCenter' }),
+      incomeAccount: link('account', {
+        key: 'incomeAccount',
+        pickWhereAny: [
+          { reportType: 'profitAndLoss' },
+          { accountType: ['incomeAccount', 'temporary'] },
+        ],
+      }),
+    },
+  },
+];
+
+/** The child table "Item Tax" of an item or an item group (item_tax.json; `tax_category` is stage 2). */
+export const itemTaxLines = (
+  collection: string,
+  title: string,
+): NonNullable<DocumentTypeDefinition['lines']> => [
+  {
+    key: 'taxes',
+    collection,
+    title,
+    fields: {
+      itemTaxTemplate: link('itemTaxTemplate', { required: true }),
+      validFrom: field('validFrom', { type: 'date' }),
+      maximumNetRate: field('maximumNetRate', {
+        type: 'decimal',
+        min: 0,
+        digits: [18, 2],
+      }),
+      minimumNetRate: field('minimumNetRate', {
+        type: 'decimal',
+        min: 0,
+        digits: [18, 2],
+      }),
+    },
+  },
+];
+
 export const catalog = (
   key: string,
   collection: string,
@@ -191,7 +277,10 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     'stock',
     'NH',
     {},
-    undefined,
+    [
+      ...itemDefaultLines('itemGroupDefaults', 'itemGroupDefaultRows'),
+      ...itemTaxLines('itemGroupTaxRows', 'catalogs.lines.itemGroupTaxes'),
+    ],
     treeOf('itemGroup'),
   ),
   catalog('warehouse', 'warehouses', 'stock', 'KHO', {
@@ -206,26 +295,48 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     undefined,
     treeOf('territory'),
   ),
-  catalog('item', 'items', 'stock', 'MH', {
-    itemGroup: link('itemGroup', { required: true }),
-    uom: link('uom', { required: true }),
-    itemType: choice('itemType', ['goods', 'service'], { default: 'goods' }),
-    standardPrice: field('standardPrice', {
-      type: 'decimal',
-      min: 0,
-      digits: [18, 2],
-    }),
-    // The most the item may be discounted, in percent of its price.
-    maxDiscount: field('maxDiscount', {
-      type: 'decimal',
-      min: 0,
-      max: 100,
-      digits: [5, 2],
-    }),
-    defaultWarehouse: link('warehouse', { key: 'defaultWarehouse' }),
-    description: field('description', { type: 'text' }),
-    note: field('note', { type: 'text' }),
-  }),
+  catalog(
+    'item',
+    'items',
+    'stock',
+    'MH',
+    {
+      itemGroup: link('itemGroup', { required: true }),
+      uom: link('uom', { required: true }),
+      itemType: choice('itemType', ['goods', 'service'], { default: 'goods' }),
+      standardPrice: field('standardPrice', {
+        type: 'decimal',
+        min: 0,
+        digits: [18, 2],
+      }),
+      // The most the item may be discounted, in percent of its price.
+      maxDiscount: field('maxDiscount', {
+        type: 'decimal',
+        min: 0,
+        max: 100,
+        digits: [5, 2],
+      }),
+      defaultWarehouse: link('warehouse', { key: 'defaultWarehouse' }),
+      description: field('description', { type: 'text' }),
+      note: field('note', { type: 'text' }),
+      // item.json `is_purchase_item` and `is_sales_item` (both start on). `is_stock_item` is `itemType` here: goods are kept in
+      // stock, a service is not, so no second column says the same.
+      isPurchaseItem: field('isPurchaseItem', {
+        type: 'boolean',
+        default: true,
+        filterable: true,
+      }),
+      isSalesItem: field('isSalesItem', {
+        type: 'boolean',
+        default: true,
+        filterable: true,
+      }),
+    },
+    [
+      ...itemDefaultLines('itemDefaults', 'itemDefaultRows'),
+      ...itemTaxLines('itemTaxRows', 'catalogs.lines.itemTaxes'),
+    ],
+  ),
   catalog(
     'priceList',
     'priceLists',

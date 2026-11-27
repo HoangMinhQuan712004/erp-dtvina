@@ -15,6 +15,12 @@ import {
 import { AccountingError } from './errors.js';
 import type { LedgerProbe } from './ledger.js';
 import { asString, readCompanyRow, text } from './records.js';
+import {
+  createTaxTemplates,
+  releaseAccountReferences,
+  type TaxSeed,
+  type TaxSetupContext,
+} from './taxes-setup.js';
 
 /**
  * Loads a chart of accounts into the tables, as ERPNext's `create_charts` and `set_default_accounts` do
@@ -29,6 +35,8 @@ export interface ChartSource {
   readonly tree: readonly ChartNode[];
   /** `<Company column>` → account number; from the template's defaults file. */
   readonly defaults: Readonly<Record<string, string>>;
+  /** The tax templates made with the chart (`<key>.taxes.json`); an uploaded file has none. */
+  readonly taxes?: TaxSeed;
 }
 
 export interface ChartLoadContext {
@@ -40,6 +48,8 @@ export interface ChartLoadContext {
   readonly costCenterPlan: NumberingPlan;
   readonly accountType: DocumentType;
   readonly costCenterType: DocumentType;
+  /** The numbering plans and types of the tax templates the chart makes. */
+  readonly taxes: Pick<TaxSetupContext, 'plans' | 'types'>;
 }
 
 export interface ChartLoadResult {
@@ -49,6 +59,11 @@ export interface ChartLoadResult {
   readonly defaultsSet: readonly string[];
   /** Columns the defaults file named whose account is not in the chart or is a group (left empty). */
   readonly defaultsMissing: readonly string[];
+  /** The tax templates made with the chart, and the ones left alone (a template of that name exists). */
+  readonly taxTemplates: {
+    readonly created: readonly string[];
+    readonly skipped: readonly string[];
+  };
 }
 
 interface Row extends Record<string, unknown> {
@@ -107,6 +122,8 @@ export async function loadChart(
     .set(cleared)
     .where('id', '=', 'main')
     .execute();
+  // What names an account or a cost centre goes first: the tax templates, the modes of payment's accounts, the party rows.
+  await releaseAccountReferences(tx);
   await tx.query.deleteFrom('costCenters').allowAllRows().execute();
   await tx.query.deleteFrom('accounts').allowAllRows().execute();
 
@@ -216,11 +233,27 @@ export async function loadChart(
     .where('id', '=', 'main')
     .execute();
 
+  // The tax templates of the chart, as ERPNext makes them when it sets a company up (taxes_setup.py 12 to 31).
+  const taxTemplates = source.taxes
+    ? await createTaxTemplates(tx, source.taxes, {
+        userId: context.userId,
+        numbering: context.numbering,
+        ...context.taxes,
+        accounts: new Map(
+          [...byNumber]
+            .filter(([, row]) => !row.isGroup)
+            .map(([number, row]) => [number, row.id]),
+        ),
+        costCenter: mainCenter.id,
+      })
+    : { created: [], skipped: [] };
+
   const result: ChartLoadResult = {
     accounts: rows.length,
     costCenters: 2,
     defaultsSet: Object.keys(found),
     defaultsMissing: missing,
+    taxTemplates,
   };
   await context.audit?.record(tx, {
     category: 'admin',
@@ -238,6 +271,9 @@ export async function loadChart(
         defaultsSet: { from: null, to: result.defaultsSet },
         ...(missing.length
           ? { defaultsMissing: { from: null, to: missing } }
+          : {}),
+        ...(taxTemplates.created.length
+          ? { taxTemplates: { from: null, to: taxTemplates.created } }
           : {}),
       },
     },

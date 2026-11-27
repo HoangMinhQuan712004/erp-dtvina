@@ -171,8 +171,23 @@ export interface DocumentFieldDefinition {
    * price list is `selling: 1`). The picker only: the value of a form field is not refused for it (the type's own rules decide
    * what is refused), and a list filter ignores it.
    */
-  readonly pickWhere?: Readonly<Record<string, string | boolean>>;
+  readonly pickWhere?: Readonly<Record<string, PickValue>>;
+  /**
+   * Only for `catalog` fields: alternatives of which at least one must hold, each a set of conditions like `pickWhere`
+   * (ERPNext's `get_expense_account` query: `report_type` is Profit and Loss OR `account_type` is one of a list). Picker only.
+   */
+  readonly pickWhereAny?: readonly Readonly<Record<string, PickValue>>[];
+  /**
+   * Only for `catalog` fields: the named catalog is registered after this type, not before it (ERPNext's item defaults name
+   * a price list, whose rows name the item, so one of the two must come second). The registry checks the target when it is
+   * added and `unresolvedLateLinks()` lists any that never arrived; nothing else differs, since every read and write of a
+   * record happens once the types are all registered.
+   */
+  readonly late?: boolean;
 }
+
+/** What a picker's condition on a column holds: a value it equals, or a list of which it is one. */
+export type PickValue = string | boolean | readonly string[];
 
 /**
  * A catalog kept as a tree, the way ERPNext's NestedSet keeps one (`frappe/utils/nestedset.py`): each record has at most
@@ -443,6 +458,11 @@ export function defineDocumentType(
       fail(`${where}${name}: only a catalog field has treeNodes`);
     if (field.pickWhere !== undefined && field.type !== 'catalog')
       fail(`${where}${name}: only a catalog field has pickWhere`);
+    if (
+      (field.pickWhereAny !== undefined || field.late !== undefined) &&
+      field.type !== 'catalog'
+    )
+      fail(`${where}${name}: only a catalog field has pickWhereAny and late`);
     if (field.type === 'choice') {
       const options = field.options ?? [];
       const values = options.map((option) => option.value);
@@ -719,6 +739,8 @@ export class DocumentRegistry {
   private readonly listeners = new Set<DocumentTypeListener>();
   private readonly depthOf = new Map<string, number>();
   private readonly subsystemTones = new Map<string, DocumentTone>();
+  /** Fields declared `late` whose catalog has not been added yet. */
+  private lateLinks: { type: string; where: string; catalog: string }[] = [];
 
   /**
    * The tone of a subsystem's types that declare none: the tone of the subsystem's module on the rail, declared by the
@@ -770,6 +792,10 @@ export class DocumentRegistry {
       // A tree's parent field names the type itself, which is not registered yet (defineDocumentType checked it).
       const target =
         field.catalog === type.key ? type : this.types.get(field.catalog!);
+      if (!target && field.late) {
+        this.lateLinks.push({ type: type.key, where, catalog: field.catalog! });
+        continue;
+      }
       if (!target)
         throw new DocumentTypeError(
           `${label}: catalog ${field.catalog} is not registered; register it first, which also rules out a cycle`,
@@ -808,6 +834,20 @@ export class DocumentRegistry {
       throw new DocumentTypeError(
         `Document type ${type.key}: a chain through it would be deeper than ${MAX_CHAIN_DEPTH}`,
       );
+    // A type that an earlier one named as a late link: it must be a catalog with a plain `name` (the check a link gets).
+    for (const link of this.lateLinks.filter(
+      (item) => item.catalog === type.key,
+    )) {
+      if (type.kind !== 'catalog')
+        throw new DocumentTypeError(
+          `Document type ${link.type}: field ${link.where}: ${type.key} is not a catalog`,
+        );
+      if (type.fields.name?.type !== 'string' || type.groupOf.has('name'))
+        throw new DocumentTypeError(
+          `Document type ${link.type}: field ${link.where}: catalog ${type.key} needs a string field "name" outside every group, which labels its records`,
+        );
+    }
+    this.lateLinks = this.lateLinks.filter((item) => item.catalog !== type.key);
     this.types.set(type.key, type);
     this.byCollection.set(type.collection, type);
     for (const line of type.lines)
@@ -817,6 +857,7 @@ export class DocumentRegistry {
     return () => {
       if (this.types.get(type.key) !== type) return;
       this.types.delete(type.key);
+      this.lateLinks = this.lateLinks.filter((link) => link.type !== type.key);
       this.byCollection.delete(type.collection);
       for (const line of type.lines)
         this.lineCollections.delete(line.collection);
@@ -826,6 +867,13 @@ export class DocumentRegistry {
 
   get(key: string): DocumentType | undefined {
     return this.types.get(key);
+  }
+
+  /** The `late` links whose catalog is still not registered, `<type>.<field> → <catalog>`; empty once everything is. */
+  unresolvedLateLinks(): readonly string[] {
+    return this.lateLinks.map(
+      (link) => `${link.type}.${link.where} → ${link.catalog}`,
+    );
   }
 
   /** Every column, of a record or of a line, that holds the id of a record of the catalog `key`. */

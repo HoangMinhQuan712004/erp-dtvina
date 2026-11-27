@@ -1,0 +1,60 @@
+{
+  "sales_tax_templates": [
+    {
+      "title": "Thuế GTGT 10%",
+      "taxes": [
+        {
+          "account_head": "33311",
+          "rate": 10,
+          "description": "Thuế GTGT 10%"
+        }
+      ]
+    }
+  ],
+  "purchase_tax_templates": [
+    {
+      "title": "Thuế GTGT được khấu trừ 10%",
+      "taxes": [
+        {
+          "account_head": "1331",
+          "rate": 10,
+          "description": "Thuế GTGT được khấu trừ 10%"
+        }
+      ]
+    }
+  ],
+  "item_tax_templates": [
+    {
+      "title": "Thuế GTGT 5%",
+      "vat_kind": "byRate",
+      "taxes": [
+        {
+          "tax_type": "33311",
+          "tax_rate": 5,
+          "not_applicable": false
+        },
+        {
+          "tax_type": "1331",
+          "tax_rate": 5,
+          "not_applicable": false
+        }
+      ]
+    },
+    {
+      "title": "Không chịu thuế GTGT",
+      "vat_kind": "exempt",
+      "taxes": [
+        {
+          "tax_type": "33311",
+          "tax_rate": 0,
+          "not_applicable": true
+        },
+        {
+          "tax_type": "1331",
+          "tax_rate": 0,
+          "not_applicable": true
+        }
+      ]
+    }
+  ]
+}

@@ -679,6 +679,8 @@ const enUS = {
       accountingPeriods: 'Periods',
       accountingTerms: 'Payment terms',
       purchasingSuppliers: 'Suppliers',
+      accountingBanking: 'Banks and payments',
+      accountingTaxes: 'Taxes',
     },
     uom: {
       title: 'Units of measure',
@@ -816,6 +818,64 @@ const enUS = {
       newTitle: 'New supplier',
       emptyTitle: 'No suppliers yet',
       emptyText: 'Add suppliers to use on purchase invoices later.',
+    },
+    bank: {
+      title: 'Banks',
+      description:
+        'Banks where the company, customers and suppliers hold accounts.',
+      new: 'Add bank',
+      newTitle: 'New bank',
+      emptyTitle: 'No banks yet',
+      emptyText: 'Add a bank to declare bank accounts.',
+    },
+    bankAccount: {
+      title: 'Bank accounts',
+      description:
+        'Bank accounts of the company, tied to a Bank ledger account, and of customers and suppliers.',
+      new: 'Add bank account',
+      newTitle: 'New bank account',
+      emptyTitle: 'No bank accounts yet',
+      emptyText:
+        "Add the company's bank accounts to use in receipts and payments.",
+    },
+    modeOfPayment: {
+      title: 'Modes of payment',
+      description:
+        "Cash, bank transfer or another mode, with the company's default account.",
+      new: 'Add mode of payment',
+      newTitle: 'New mode of payment',
+      emptyTitle: 'No modes of payment yet',
+      emptyText: 'Add modes such as Cash or Bank transfer.',
+    },
+    salesTaxesAndChargesTemplate: {
+      title: 'Sales tax templates',
+      description:
+        'The taxes and charges added to a sales invoice, such as output VAT.',
+      new: 'Add sales tax template',
+      newTitle: 'New sales tax template',
+      emptyTitle: 'No sales tax templates yet',
+      emptyText:
+        'Load a chart of accounts to get the VAT template, or add one.',
+    },
+    purchaseTaxesAndChargesTemplate: {
+      title: 'Purchase tax templates',
+      description:
+        'The taxes and charges added to a purchase invoice, such as deductible input VAT.',
+      new: 'Add purchase tax template',
+      newTitle: 'New purchase tax template',
+      emptyTitle: 'No purchase tax templates yet',
+      emptyText:
+        'Load a chart of accounts to get the VAT template, or add one.',
+    },
+    itemTaxTemplate: {
+      title: 'Item tax templates',
+      description:
+        'Tax rates for an item or item group, such as 0%, 5%, 8%, 10%, exempt.',
+      new: 'Add item tax template',
+      newTitle: 'New item tax template',
+      emptyTitle: 'No item tax templates yet',
+      emptyText:
+        'Load a chart of accounts to get the VAT templates, or add one.',
     },
     common: {
       ownerShort: 'Owner',
@@ -994,6 +1054,12 @@ const enUS = {
       transactions: 'Transactions',
       accountClass: 'Classification',
       accountControl: 'Control',
+      supplier: 'Supplier',
+      dueDate: 'Due date',
+      discount: 'Early payment discount',
+      bankAccount: 'Bank account',
+      ledger: 'Ledger',
+      numbers: 'Numbers',
     },
     summary: {
       lineCount: 'Price lines',
@@ -1015,6 +1081,12 @@ const enUS = {
       paymentTermsTemplate: 'Payment terms template',
       supplierGroup: 'Supplier group',
       supplier: 'Supplier',
+      bank: 'Bank',
+      bankAccount: 'Bank account',
+      modeOfPayment: 'Mode of payment',
+      salesTaxesAndChargesTemplate: 'Sales taxes and charges template',
+      purchaseTaxesAndChargesTemplate: 'Purchase taxes and charges template',
+      itemTaxTemplate: 'Item tax template',
     },
     fields: {
       name: 'Name',
@@ -1083,14 +1155,97 @@ const enUS = {
       discountValidity: 'Days or months the discount holds',
       allocatePaymentBasedOnPaymentTerms: 'Allocate payments by payment term',
       paymentTerm: 'Payment term',
+      swiftNumber: 'SWIFT code',
+      website: 'Website',
+      modeType: 'Type',
+      defaultAccount: 'Default account',
+      bank: 'Bank',
+      companyAccount: 'Company ledger account',
+      isDefaultAccount: 'Is default account',
+      isCompanyAccount: 'Is company account',
+      partyType: 'Party type',
+      party: 'Party',
+      iban: 'IBAN',
+      bankAccountNo: 'Account number',
+      branchCode: 'Branch code',
+      isCreditCard: 'Is credit card',
+      isDefault: 'Default template',
+      chargeType: 'Calculated on',
+      rowId: 'Reference row #',
+      accountHead: 'Tax or charge account',
+      costCenter: 'Cost center',
+      chargeDescription: 'Description',
+      includedInPrintRate: 'Included in basic rate',
+      rate: 'Tax rate (%)',
+      taxAmount: 'Tax amount',
+      taxAmountAfterDiscountAmount: 'Tax amount after discount',
+      total: 'Total up to this row',
+      includedInPaidAmount: 'Considered in paid amount',
+      netAmount: 'Net amount',
+      setByItemTaxTemplate: 'Set by item tax template',
+      dontRecomputeTax: 'Do not recompute tax',
+      chargeCategory: 'Consider tax or charge for',
+      addDeductTax: 'Add or deduct',
+      vatKind: 'VAT type',
+      taxType: 'Tax account',
+      notApplicable: 'Not applicable',
+      isPurchaseItem: 'Allow purchase',
+      isSalesItem: 'Allow sales',
+      defaultDiscountAccount: 'Default discount account',
+      buyingCostCenter: 'Buying cost center',
+      defaultSupplier: 'Default supplier',
+      expenseAccount: 'Expense account',
+      sellingCostCenter: 'Selling cost center',
+      incomeAccount: 'Income account',
+      itemTaxTemplate: 'Item tax template',
+      validFrom: 'Valid from',
+      maximumNetRate: 'Maximum net rate',
+      minimumNetRate: 'Minimum net rate',
     },
     lines: {
       items: 'Item prices',
       accounts: 'Accounts of the company',
       creditLimits: 'Credit limits',
       terms: 'Terms',
+      modeAccounts: 'Accounts by company',
+      taxes: 'Taxes and charges',
+      itemTaxRates: 'Tax rates by account',
+      itemDefaults: 'Defaults by company (accounts, cost centers)',
+      itemGroupDefaults: 'Defaults by company (accounts, cost centers)',
+      itemTaxes: 'Item taxes',
+      itemGroupTaxes: 'Item group taxes',
     },
     options: {
+      modeType: {
+        cash: 'Cash',
+        bank: 'Bank',
+        general: 'General',
+      },
+      partyType: {
+        customer: 'Customer',
+        supplier: 'Supplier',
+      },
+      chargeType: {
+        actual: 'Actual',
+        onNetTotal: 'On net total',
+        onPreviousRowAmount: 'On previous row amount',
+        onPreviousRowTotal: 'On previous row total',
+        onItemQuantity: 'On item quantity',
+      },
+      chargeCategory: {
+        valuationAndTotal: 'Valuation and total',
+        valuation: 'Valuation',
+        total: 'Total',
+      },
+      addDeductTax: {
+        add: 'Add',
+        deduct: 'Deduct',
+      },
+      vatKind: {
+        byRate: 'By rate',
+        exempt: 'Exempt from VAT',
+        notDeclared: 'Not declared, not paid',
+      },
       itemType: {
         goods: 'Goods',
         service: 'Service',
@@ -1344,6 +1499,62 @@ const enUS = {
       ACCOUNTING_TEMPLATE_DUPLICATE_TERM: 'Two rows may be the same term.',
       ACCOUNTING_TEMPLATE_IS_COMPANY_DEFAULT:
         'The company uses this template as its default; change that on the company first.',
+      ACCOUNTING_BANK_NAME_TAKEN: 'A bank with this name already exists.',
+      ACCOUNTING_BANK_ACCOUNT_NAME_TAKEN:
+        'This bank already has an account with this name.',
+      ACCOUNTING_BANK_ACCOUNT_LEDGER_REQUIRED:
+        'A company account needs its ledger account.',
+      ACCOUNTING_BANK_ACCOUNT_LEDGER_INVALID:
+        'The ledger account must be a non-group account of type Bank.',
+      ACCOUNTING_BANK_ACCOUNT_LEDGER_USED:
+        'This ledger account is already used by another bank account.',
+      ACCOUNTING_BANK_ACCOUNT_PARTY:
+        'Choose a party type and an existing party.',
+      ACCOUNTING_BANK_ACCOUNT_IBAN: 'The IBAN is not valid.',
+      ACCOUNTING_PARTY_HAS_BANK_ACCOUNT:
+        'A bank account names this party; delete it first.',
+      ACCOUNTING_MODE_NAME_TAKEN:
+        'A mode of payment with this name already exists.',
+      ACCOUNTING_MODE_ACCOUNT_DUPLICATE:
+        'A company can have only one account row.',
+      ACCOUNTING_MODE_ACCOUNT_INVALID:
+        'The account must be an enabled non-group account of type Bank, Cash or Receivable.',
+      ACCOUNTING_MODE_DISABLED: 'This mode of payment is disabled.',
+      ACCOUNTING_TAX_TEMPLATE_NAME_TAKEN:
+        'A template with this name already exists.',
+      ACCOUNTING_TAX_TEMPLATE_DEFAULT_DISABLED:
+        'The default template cannot be disabled; remove its default flag first.',
+      ACCOUNTING_TAX_ROW_NOT_ALLOWED:
+        "Only a row calculated on the previous row's amount or total can refer to a row.",
+      ACCOUNTING_TAX_ROW_FIRST:
+        'The first row cannot be calculated on a previous row.',
+      ACCOUNTING_TAX_ROW_REQUIRED: 'Enter the row it refers to.',
+      ACCOUNTING_TAX_ROW_TOO_LATE:
+        'The reference row must come before this row.',
+      ACCOUNTING_TAX_ACCOUNT_GROUP: 'Choose a ledger account, not a group.',
+      ACCOUNTING_TAX_INCLUSIVE_ACTUAL:
+        'A row of type Actual cannot be included in the price.',
+      ACCOUNTING_TAX_INCLUSIVE_PREVIOUS:
+        'To include this row in the price, the rows it refers to must be included too.',
+      ACCOUNTING_TAX_INCLUSIVE_VALUATION:
+        'A valuation charge cannot be included in the price.',
+      ACCOUNTING_TAX_DEDUCT_VALUATION:
+        'A valuation charge cannot be set to Deduct.',
+      ACCOUNTING_ITEM_TAX_NAME_TAKEN:
+        'An item tax template with this name already exists.',
+      ACCOUNTING_ITEM_TAX_NO_ROWS: 'A template needs at least one tax rate.',
+      ACCOUNTING_ITEM_TAX_ACCOUNT_GROUP:
+        'Choose a ledger account, not a group.',
+      ACCOUNTING_ITEM_TAX_ACCOUNT_TYPE:
+        'The account must be of type Tax, Chargeable, Income, Expense or Expenses Included In Valuation.',
+      ACCOUNTING_ITEM_TAX_ACCOUNT_TWICE:
+        'An account can have only one row in the template.',
+      ACCOUNTING_ITEM_DEFAULT_DUPLICATE:
+        'A company can have only one defaults row.',
+      ACCOUNTING_ITEM_TAX_RATE_RANGE:
+        'The maximum net rate cannot be smaller than the minimum.',
+      ACCOUNTING_ITEM_GROUP_TAX_TWICE:
+        'This tax template is already in another row.',
       ACCOUNTING_COMPANY_PAYMENT_TERMS_INVALID:
         'Choose a payment terms template that is in use.',
       // Phase 8: the process (server/process).

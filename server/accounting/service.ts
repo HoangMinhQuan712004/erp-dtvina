@@ -35,6 +35,7 @@ import {
   flatten,
 } from './chart.js';
 import { loadChart, type ChartLoadResult } from './chart-load.js';
+import type { TaxSeed } from './taxes-setup.js';
 import {
   readCompany,
   updateCompany,
@@ -241,7 +242,12 @@ export class AccountingService {
       );
     return this.load(
       userId,
-      { key, tree: template.tree, defaults: template.defaults },
+      {
+        key,
+        tree: template.tree,
+        defaults: template.defaults,
+        ...(template.taxes ? { taxes: template.taxes } : {}),
+      },
       { operation: `accounting.chartLoad:${key}`, input: { template: key } },
       receipt,
     );
@@ -283,6 +289,7 @@ export class AccountingService {
       key: string | null;
       tree: readonly ChartNode[];
       defaults: Readonly<Record<string, string>>;
+      taxes?: TaxSeed;
     },
     call: { operation: string; input: unknown },
     receipt?: OperationReceipt,
@@ -295,6 +302,16 @@ export class AccountingService {
     // The numbers are planned before the transaction and issued inside it (numbering.md).
     const accountPlan = await numbering.plan('account', {});
     const costCenterPlan = await numbering.plan('costCenter', {});
+    const taxPlans = {
+      sales: await numbering.plan('salesTaxesAndChargesTemplate', {}),
+      purchase: await numbering.plan('purchaseTaxesAndChargesTemplate', {}),
+      item: await numbering.plan('itemTaxTemplate', {}),
+    };
+    const taxTypes = {
+      sales: this.type('salesTaxesAndChargesTemplate'),
+      purchase: this.type('purchaseTaxesAndChargesTemplate'),
+      item: this.type('itemTaxTemplate'),
+    };
     const accountType = this.type('account');
     const costCenterType = this.type('costCenter');
     return transactionUnder(connection, withReceipt, async (tx) => {
@@ -309,6 +326,7 @@ export class AccountingService {
         costCenterPlan,
         accountType,
         costCenterType,
+        taxes: { plans: taxPlans, types: taxTypes },
       });
     });
   }

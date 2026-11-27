@@ -80,3 +80,8 @@ Trạng thái: **đang làm** (chủ dự án nói "lên kế hoạch kĩ rồi 
   khoản và hạn mức thêm vào khách hàng và nhóm khách; bảng giá có cờ mua/bán; công ty có tài khoản chi phí mặc định và mẫu
   điều khoản mặc định (bộ nạp điền 6321). `creditLimit` và `creditDays` cũ của khách chuyển bằng migration. Khung thêm móc
   `lines` và `pickWhere`. Chưa làm: màn hình (bước U), kiểm hạn mức theo công nợ (B8), Hình thức thanh toán thật (B3b).
+- 2026-11-27: B3b xong. Ngân hàng, tài khoản ngân hàng, hình thức thanh toán, mẫu thuế bán, mua và mẫu thuế mặt hàng (kèm ô
+  "Loại thuế GTGT"); ô kế toán và dòng mặc định, thuế của mặt hàng và nhóm hàng; `modeOfPayment` của điều khoản thành liên
+  kết. Bộ nạp sơ đồ tạo mẫu thuế GTGT từ `vn_tt99_2025.taxes.json`. Khung thêm ô `late`, `pickWhere` dạng danh sách và
+  `pickWhereAny`. Mọi danh mục B3a, B3b có cấu hình màn hình và chỗ trong menu, form chỉ có ô đầu. Chưa làm: trình sửa
+  dòng (bước U), tuyến mở `resolveItemDefaults`, tính ô của dòng thuế (B6).

@@ -169,6 +169,44 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
           place('accounting', 'paymentTerm', 'PaymentTerms', 'payment-terms'),
         ],
       },
+      {
+        name: 'accountingBanking',
+        title: 'catalogs.groups.accountingBanking',
+        places: [
+          place('accounting', 'bank', 'Banks', 'banks'),
+          place('accounting', 'bankAccount', 'BankAccounts', 'bank-accounts'),
+          place(
+            'accounting',
+            'modeOfPayment',
+            'ModeOfPayments',
+            'modes-of-payment',
+          ),
+        ],
+      },
+      {
+        name: 'accountingTaxes',
+        title: 'catalogs.groups.accountingTaxes',
+        places: [
+          place(
+            'accounting',
+            'salesTaxesAndChargesTemplate',
+            'SalesTaxTemplates',
+            'sales-tax-templates',
+          ),
+          place(
+            'accounting',
+            'purchaseTaxesAndChargesTemplate',
+            'PurchaseTaxTemplates',
+            'purchase-tax-templates',
+          ),
+          place(
+            'accounting',
+            'itemTaxTemplate',
+            'ItemTaxTemplates',
+            'item-tax-templates',
+          ),
+        ],
+      },
     ],
     stats: [{ key: 'account' }, { key: 'costCenter' }, { key: 'fiscalYear' }],
   },
@@ -178,7 +216,7 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
     tone: 'blue',
     groups: [
       {
-        name: 'purchasingSuppliers',
+        name: 'purchasingParties',
         title: 'catalogs.groups.purchasingSuppliers',
         places: [
           place('purchasing', 'supplier', 'Suppliers', 'suppliers'),

@@ -134,8 +134,8 @@ const termFields = (row: boolean) => ({
     max: 100,
     ...(row ? { required: true } : {}),
   }),
-  // TODO(B3b): becomes `link('modeOfPayment')` when the Mode of Payment catalog exists; the column is the same.
-  modeOfPayment: field('modeOfPayment', { type: 'string', maxLength: 64 }),
+  // payment_term.json `mode_of_payment`: a link to the Mode of Payment catalog (the column held its name until B3b).
+  modeOfPayment: link('modeOfPayment'),
   dueDateBasedOn: choice('dueDateBasedOn', DUE_DATE_BASES.map(String), {
     required: row,
   }),
@@ -194,14 +194,281 @@ const paymentTermsTemplate = catalog(
   ],
 );
 
+/** The `account_type` values the pickers below narrow the chart to, as ERPNext's `.js` files do (stored in camelCase). */
+const types = (...names: string[]) => names.map(camelKey);
+const BANK_MODE_ACCOUNT_TYPES = types('Bank', 'Cash', 'Receivable');
+/** accounts.js 24 to 30: the account heads of a sales template, and of a purchase template. */
+const SALES_TAX_ACCOUNT_TYPES = types('Tax', 'Chargeable', 'Expense Account');
+const PURCHASE_TAX_ACCOUNT_TYPES = types(
+  'Tax',
+  'Chargeable',
+  'Income Account',
+  'Expenses Included In Valuation',
+);
+/** item_tax_template.js 6 to 21. */
+export const ITEM_TAX_ACCOUNT_TYPES = types(
+  'Tax',
+  'Chargeable',
+  'Income Account',
+  'Expense Account',
+  'Expenses Included In Valuation',
+);
+
+/** bank.json: the name is `bank_name` (autoname `field:bank_name`, unique). */
+const bank = catalog('bank', 'banks', ACCOUNTING_SUBSYSTEM, 'NGH', {
+  swiftNumber: field('swiftNumber', { type: 'string', maxLength: 64 }),
+  website: field('website', { type: 'string', maxLength: 255 }),
+});
+
+export const MODE_OF_PAYMENT_TYPES = ['cash', 'bank', 'general'] as const;
+
 /**
- * In dependency order: the cost centres, the accounts and the payment terms name no other catalog, the template names the
- * terms, and no field names the fiscal year.
+ * mode_of_payment.json and its row (mode_of_payment_account.json). `enabled` is the record's `active`; `type` is `modeType` (a
+ * property named `type` would be read as the record's own). The value "Phone" is the payment gateway's and is not made. The
+ * account of the one company is a row of one (`company` is a fixed value): `validate_repeating_companies`.
+ */
+const modeOfPayment = catalog(
+  'modeOfPayment',
+  'modeOfPayments',
+  ACCOUNTING_SUBSYSTEM,
+  'HTTT',
+  {
+    modeType: choice('modeType', MODE_OF_PAYMENT_TYPES, {
+      required: false,
+    }),
+  },
+  [
+    {
+      key: 'accounts',
+      collection: 'modeOfPaymentAccounts',
+      title: 'catalogs.lines.modeAccounts',
+      fields: {
+        // mode_of_payment.js 5 to 15: a ledger account of type Bank, Cash or Receivable that is in use.
+        defaultAccount: link('account', {
+          key: 'defaultAccount',
+          pickWhere: { accountType: BANK_MODE_ACCOUNT_TYPES },
+        }),
+      },
+    },
+  ],
+);
+
+export const BANK_ACCOUNT_PARTY_TYPES = ['customer', 'supplier'] as const;
+
+/**
+ * bank_account.json. `account_name` is the record's name, `disabled` its `active` the other way round, and `company` is a fixed
+ * value. `account` is `companyAccount` (its label would clash with the party rows' `account`); the picker narrows to ledger
+ * accounts of type Bank (bank_account.js 6 to 13). `party` holds the id of a customer or a supplier by `partyType` (a dynamic
+ * link: the rules check it, not the framework). Not made: `account_type`, `account_subtype` (their catalogs are not made) and
+ * the Plaid fields.
+ */
+const bankAccount = catalog(
+  'bankAccount',
+  'bankAccounts',
+  ACCOUNTING_SUBSYSTEM,
+  'TKNH',
+  {
+    bank: link('bank', { required: true }),
+    companyAccount: link('account', {
+      key: 'companyAccount',
+      pickWhere: { accountType: camelKey('Bank') },
+    }),
+    isDefaultAccount: field('isDefaultAccount', {
+      type: 'boolean',
+      default: false,
+      filterable: true,
+    }),
+    isCompanyAccount: field('isCompanyAccount', {
+      type: 'boolean',
+      default: false,
+      filterable: true,
+    }),
+    partyType: choice('partyType', BANK_ACCOUNT_PARTY_TYPES, {
+      required: false,
+    }),
+    party: field('party', { type: 'string', maxLength: 64, filterable: true }),
+    iban: field('iban', { type: 'string', maxLength: 64, searchable: true }),
+    bankAccountNo: field('bankAccountNo', {
+      type: 'string',
+      maxLength: 64,
+      searchable: true,
+    }),
+    branchCode: field('branchCode', { type: 'string', maxLength: 64 }),
+    isCreditCard: field('isCreditCard', {
+      type: 'boolean',
+      default: false,
+      filterable: true,
+    }),
+  },
+);
+
+export const CHARGE_TYPES = [
+  'actual',
+  'onNetTotal',
+  'onPreviousRowAmount',
+  'onPreviousRowTotal',
+  'onItemQuantity',
+] as const;
+export const TAX_CATEGORIES = [
+  'valuationAndTotal',
+  'valuation',
+  'total',
+] as const;
+export const ADD_DEDUCT = ['add', 'deduct'] as const;
+
+const money = (name: string) =>
+  field(name, { type: 'decimal', digits: [18, 2] });
+
+/**
+ * The row of a sales or purchase template (sales_taxes_and_charges.json, purchase_taxes_and_charges.json). A template holds the
+ * whole row; the invoice's own taxes (and the columns the sum fills: `total`, `netAmount` and the like) are B6. `row_id` is the
+ * number of the row it refers to (an integer here; ERPNext keeps it as text). `cost_center` starts as the company's.
+ */
+const taxLineFields = (purchase: boolean, accountTypes: readonly string[]) => ({
+  ...(purchase
+    ? {
+        category: choice('chargeCategory', TAX_CATEGORIES, {
+          default: 'total',
+        }),
+        addDeductTax: choice('addDeductTax', ADD_DEDUCT, { default: 'add' }),
+      }
+    : {}),
+  chargeType: choice(
+    'chargeType',
+    CHARGE_TYPES,
+    purchase ? { default: 'onNetTotal' } : {},
+  ),
+  rowId: field('rowId', { type: 'integer', min: 1 }),
+  accountHead: link('account', {
+    key: 'accountHead',
+    required: true,
+    pickWhere: { accountType: accountTypes },
+  }),
+  costCenter: link('costCenter'),
+  description: field('chargeDescription', {
+    type: 'text',
+    maxLength: 1000,
+    required: true,
+  }),
+  includedInPrintRate: field('includedInPrintRate', {
+    type: 'boolean',
+    default: false,
+  }),
+  rate: field('rate', { type: 'decimal', digits: [9, 4] }),
+  taxAmount: money('taxAmount'),
+  taxAmountAfterDiscountAmount: money('taxAmountAfterDiscountAmount'),
+  total: money('total'),
+  includedInPaidAmount: field('includedInPaidAmount', {
+    type: 'boolean',
+    default: false,
+  }),
+  netAmount: money('netAmount'),
+  setByItemTaxTemplate: field('setByItemTaxTemplate', {
+    type: 'boolean',
+    default: false,
+  }),
+  dontRecomputeTax: field('dontRecomputeTax', {
+    type: 'boolean',
+    default: false,
+  }),
+});
+
+/**
+ * sales_taxes_and_charges_template.json: `title` is the name (unique: the record's name is `title - company abbreviation`, and
+ * there is one company), `disabled` is `active` the other way round, `company` is fixed. `tax_category` is stage 2.
+ */
+const salesTaxesTemplate = catalog(
+  'salesTaxesAndChargesTemplate',
+  'salesTaxesAndChargesTemplates',
+  ACCOUNTING_SUBSYSTEM,
+  'MTB',
+  {
+    isDefault: field('isDefault', {
+      type: 'boolean',
+      default: false,
+      filterable: true,
+    }),
+  },
+  [
+    {
+      key: 'taxes',
+      collection: 'salesTaxesAndCharges',
+      title: 'catalogs.lines.taxes',
+      fields: taxLineFields(false, SALES_TAX_ACCOUNT_TYPES),
+    },
+  ],
+);
+
+const purchaseTaxesTemplate = catalog(
+  'purchaseTaxesAndChargesTemplate',
+  'purchaseTaxesAndChargesTemplates',
+  ACCOUNTING_SUBSYSTEM,
+  'MTM',
+  {
+    isDefault: field('isDefault', {
+      type: 'boolean',
+      default: false,
+      filterable: true,
+    }),
+  },
+  [
+    {
+      key: 'taxes',
+      collection: 'purchaseTaxesAndCharges',
+      title: 'catalogs.lines.taxes',
+      fields: taxLineFields(true, PURCHASE_TAX_ACCOUNT_TYPES),
+    },
+  ],
+);
+
+/** How the VAT of an item shows on the sales and purchase lists (accounting.md 12): by rate, exempt, or not declared. */
+export const VAT_KINDS = ['byRate', 'exempt', 'notDeclared'] as const;
+
+/**
+ * item_tax_template.json and its row (item_tax_template_detail.json), with one field ERPNext has not: `vatKind` ("Loại thuế
+ * GTGT", accounting.md 12), which keeps "không chịu thuế" and "không kê khai, tính nộp" apart from a rate of 0 %.
+ */
+const itemTaxTemplate = catalog(
+  'itemTaxTemplate',
+  'itemTaxTemplates',
+  ACCOUNTING_SUBSYSTEM,
+  'MTH',
+  { vatKind: choice('vatKind', VAT_KINDS, { default: 'byRate' }) },
+  [
+    {
+      key: 'taxes',
+      collection: 'itemTaxTemplateDetails',
+      title: 'catalogs.lines.itemTaxRates',
+      fields: {
+        taxType: link('account', {
+          key: 'taxType',
+          required: true,
+          pickWhere: { accountType: ITEM_TAX_ACCOUNT_TYPES },
+        }),
+        taxRate: field('taxRate', { type: 'decimal', digits: [9, 4] }),
+        notApplicable: field('notApplicable', {
+          type: 'boolean',
+          default: false,
+        }),
+      },
+    },
+  ],
+);
+
+/**
+ * In dependency order: the cost centres, the accounts and the banks name no other catalog, a mode of payment names accounts, a
+ * payment term a mode of payment, a template its terms, and no field names the fiscal year.
  */
 export const ACCOUNTING_TYPES: readonly DocumentType[] = [
   account,
   costCenter,
   fiscalYear,
+  bank,
+  modeOfPayment,
+  bankAccount,
   paymentTerm,
   paymentTermsTemplate,
+  salesTaxesTemplate,
+  purchaseTaxesTemplate,
+  itemTaxTemplate,
 ].map(defineDocumentType);

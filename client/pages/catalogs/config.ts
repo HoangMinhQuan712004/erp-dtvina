@@ -4,7 +4,13 @@ import {
   CalendarRange,
   ClipboardList,
   Contact,
+  CreditCard,
   Landmark,
+  Percent,
+  Receipt,
+  ReceiptText,
+  University,
+  Wallet,
   MapPinHouse,
   MapPinned,
   Package,
@@ -36,7 +42,13 @@ export type CatalogKey =
   | 'paymentTerm'
   | 'paymentTermsTemplate'
   | 'supplierGroup'
-  | 'supplier';
+  | 'supplier'
+  | 'bank'
+  | 'bankAccount'
+  | 'modeOfPayment'
+  | 'salesTaxesAndChargesTemplate'
+  | 'purchaseTaxesAndChargesTemplate'
+  | 'itemTaxTemplate';
 
 export type CatalogModuleKey = 'sales' | 'stock' | 'accounting' | 'purchasing';
 
@@ -235,6 +247,166 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     keepOnCreateMore: ['customerType', 'customerGroup', 'territory'],
     drawer: 'record',
   },
+  supplierGroup: simple('supplierGroup', UsersRound, {
+    columns: [{ field: 'name' }, { field: 'parentSupplierGroup', chip: true }],
+    card: ['parentSupplierGroup'],
+    form: [
+      {
+        rows: [
+          ['code', 'name'],
+          'parentSupplierGroup',
+          'isGroup',
+          'paymentTerms',
+        ],
+      },
+    ],
+  }),
+  supplier: {
+    key: 'supplier',
+    icon: Contact,
+    columns: [
+      { field: 'name' },
+      { field: 'supplierGroup', chip: true },
+      { field: 'taxId', keep: true },
+      { field: 'paymentTerms', chip: true },
+    ],
+    hidden: ['supplierType', 'defaultPriceList'],
+    filters: ['supplierType', 'supplierGroup'],
+    quickFilters: ['supplierGroup'],
+    card: ['supplierGroup', 'taxId'],
+    form: [
+      {
+        title: 'catalogs.formGroups.supplier',
+        rows: [['code', 'name'], 'supplierType'],
+      },
+      {
+        title: 'catalogs.formGroups.classification',
+        rows: ['supplierGroup', 'defaultPriceList'],
+      },
+      {
+        title: 'catalogs.formGroups.credit',
+        rows: ['taxId', 'paymentTerms'],
+      },
+      {
+        title: 'catalogs.formGroups.transactions',
+        rows: ['onHold', 'holdType', 'releaseDate', 'isFrozen'],
+      },
+    ],
+    showWhen: { holdType: 'onHold', releaseDate: 'onHold' },
+    createAs: 'drawer',
+    keepOnCreateMore: ['supplierType', 'supplierGroup'],
+    drawer: 'record',
+  },
+  paymentTerm: {
+    key: 'paymentTerm',
+    icon: CalendarClock,
+    columns: [
+      { field: 'name' },
+      { field: 'dueDateBasedOn' },
+      { field: 'creditDays', keep: true },
+      { field: 'modeOfPayment', chip: true },
+    ],
+    hidden: ['creditMonths', 'discountType', 'description'],
+    filters: ['dueDateBasedOn', 'modeOfPayment'],
+    card: ['dueDateBasedOn', 'modeOfPayment'],
+    form: [
+      { rows: [['code', 'name'], ['invoicePortion', 'modeOfPayment']] },
+      {
+        title: 'catalogs.formGroups.dueDate',
+        rows: ['dueDateBasedOn', ['creditDays', 'creditMonths'], 'description'],
+      },
+      {
+        title: 'catalogs.formGroups.discount',
+        rows: [
+          ['discountType', 'discount'],
+          ['discountValidityBasedOn', 'discountValidity'],
+        ],
+      },
+    ],
+    percent: ['invoicePortion'],
+    days: ['creditDays'],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  paymentTermsTemplate: {
+    key: 'paymentTermsTemplate',
+    icon: ClipboardList,
+    columns: [{ field: 'name' }],
+    form: [{ rows: [['code', 'name'], 'allocatePaymentBasedOnPaymentTerms'] }],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  bank: simple('bank', University, {
+    columns: [{ field: 'name' }, { field: 'swiftNumber' }, { field: 'website' }],
+    card: ['swiftNumber', 'website'],
+    form: [{ rows: [['code', 'name'], ['swiftNumber', 'website']] }],
+  }),
+  modeOfPayment: simple('modeOfPayment', Wallet, {
+    columns: [{ field: 'name' }, { field: 'modeType' }],
+    filters: ['modeType'],
+    card: ['modeType'],
+    form: [{ rows: [['code', 'name'], 'modeType'] }],
+  }),
+  bankAccount: {
+    key: 'bankAccount',
+    icon: CreditCard,
+    columns: [
+      { field: 'name', sub: 'bankAccountNo' },
+      { field: 'bank', chip: true },
+      { field: 'companyAccount', chip: true },
+    ],
+    hidden: ['iban', 'branchCode'],
+    filters: ['bank', 'isCompanyAccount', 'isCreditCard'],
+    quickFilters: ['bank'],
+    card: ['bank', 'companyAccount'],
+    form: [
+      {
+        title: 'catalogs.formGroups.bankAccount',
+        rows: [['code', 'name'], 'bank'],
+      },
+      {
+        title: 'catalogs.formGroups.ledger',
+        rows: ['isCompanyAccount', 'companyAccount'],
+      },
+      {
+        title: 'catalogs.formGroups.numbers',
+        rows: ['bankAccountNo', ['iban', 'branchCode']],
+      },
+      { rows: ['isDefaultAccount', 'isCreditCard'] },
+    ],
+    showWhen: { companyAccount: 'isCompanyAccount' },
+    createAs: 'drawer',
+    keepOnCreateMore: ['bank'],
+    drawer: 'record',
+  },
+  salesTaxesAndChargesTemplate: {
+    key: 'salesTaxesAndChargesTemplate',
+    icon: Receipt,
+    columns: [{ field: 'name' }],
+    filters: ['isDefault'],
+    form: [{ rows: [['code', 'name'], 'isDefault'] }],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  purchaseTaxesAndChargesTemplate: {
+    key: 'purchaseTaxesAndChargesTemplate',
+    icon: ReceiptText,
+    columns: [{ field: 'name' }],
+    filters: ['isDefault'],
+    form: [{ rows: [['code', 'name'], 'isDefault'] }],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
+  itemTaxTemplate: {
+    key: 'itemTaxTemplate',
+    icon: Percent,
+    columns: [{ field: 'name' }, { field: 'vatKind' }],
+    filters: ['vatKind'],
+    card: ['vatKind'],
+    form: [{ rows: [['code', 'name'], 'vatKind'] }],
+    createAs: 'drawer',
+    drawer: 'record',
+  },
 };
 
 /** Each catalog's icon, also for those not switched on yet (a picker or a usage may name them). */
@@ -254,6 +426,12 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   paymentTermsTemplate: ClipboardList,
   supplierGroup: UsersRound,
   supplier: Contact,
+  bank: University,
+  bankAccount: CreditCard,
+  modeOfPayment: Wallet,
+  salesTaxesAndChargesTemplate: Receipt,
+  purchaseTaxesAndChargesTemplate: ReceiptText,
+  itemTaxTemplate: Percent,
 };
 
 /** The subsystem a catalog's data belongs to (server/catalogs/types.ts). */
@@ -274,4 +452,10 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     paymentTermsTemplate: 'accounting',
     supplierGroup: 'purchasing',
     supplier: 'purchasing',
+    bank: 'accounting',
+    bankAccount: 'accounting',
+    modeOfPayment: 'accounting',
+    salesTaxesAndChargesTemplate: 'accounting',
+    purchaseTaxesAndChargesTemplate: 'accounting',
+    itemTaxTemplate: 'accounting',
   };

@@ -1,6 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentRuleContext, DocumentRules } from '../documents/rules.js';
+import { assertNoBankAccountOf } from './banking.js';
 import { AccountingError } from './errors.js';
 import { DISCOUNT_TYPES } from './types.js';
 import { flag, readAccount, readCompanyRow, text } from './records.js';
@@ -236,6 +237,17 @@ export function partyRules(type: PartyType): DocumentRules {
       if (kind.creditLimits && lines?.creditLimits)
         checkCreditLimits(lines.creditLimits);
     },
+    // A bank account names its party by a dynamic link, which Frappe's delete check follows (bank_account.json `party`).
+    ...(type === 'customer' || type === 'supplier'
+      ? {
+          beforeRemove: async (
+            { tx }: DocumentRuleContext,
+            { id }: { readonly id: string },
+          ) => {
+            await assertNoBankAccountOf(tx, type, id);
+          },
+        }
+      : {}),
   };
 }
 
@@ -303,8 +315,7 @@ async function assertNameFree(
   name: string | null,
   exceptId: string | undefined,
   reason:
-    | 'ACCOUNTING_PAYMENT_TERM_NAME_TAKEN'
-    | 'ACCOUNTING_TEMPLATE_NAME_TAKEN',
+    'ACCOUNTING_PAYMENT_TERM_NAME_TAKEN' | 'ACCOUNTING_TEMPLATE_NAME_TAKEN',
 ): Promise<void> {
   if (!name) return;
   let query = tx.query

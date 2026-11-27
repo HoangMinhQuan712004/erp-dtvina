@@ -20,6 +20,13 @@ import {
   fiscalYearRules,
 } from '../accounting/rules.js';
 import {
+  bankAccountRules,
+  bankRules,
+  modeOfPaymentRules,
+} from '../accounting/banking.js';
+import { itemGroupRules, itemRules } from '../accounting/items.js';
+import { itemTaxTemplateRules, taxTemplateRules } from '../accounting/taxes.js';
+import {
   paymentTermRules,
   paymentTermsTemplateRules,
   partyRules,
@@ -96,15 +103,27 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       documents.useRules('account', accountRules(deps)),
       documents.useRules('costCenter', costCenterRules(deps)),
       documents.useRules('fiscalYear', fiscalYearRules()),
-      documents.useRules('paymentTerm', paymentTermRules()),
+      documents.useRules('bank', bankRules()),
+      documents.useRules('modeOfPayment', modeOfPaymentRules()),
+      documents.useRules('bankAccount', bankAccountRules()),
       documents.useRules(
-        'paymentTermsTemplate',
-        paymentTermsTemplateRules(),
+        'salesTaxesAndChargesTemplate',
+        taxTemplateRules('sales'),
       ),
+      documents.useRules(
+        'purchaseTaxesAndChargesTemplate',
+        taxTemplateRules('purchase'),
+      ),
+      documents.useRules('itemTaxTemplate', itemTaxTemplateRules()),
+      documents.useRules('paymentTerm', paymentTermRules()),
+      documents.useRules('paymentTermsTemplate', paymentTermsTemplateRules()),
       // The Sales catalogs' own accounting rules (customers, groups, price lists); the types are the catalogs provider's.
       documents.useRules('customer', partyRules('customer')),
       documents.useRules('customerGroup', partyRules('customerGroup')),
       documents.useRules('priceList', priceListRules()),
+      // The Stock catalogs' accounting rules (items and item groups).
+      documents.useRules('item', itemRules()),
+      documents.useRules('itemGroup', itemGroupRules()),
     );
     if (container.has(authorizationToken)) {
       const authz = container.resolve(authorizationToken);

@@ -161,6 +161,15 @@ declare `pickWhere: { column: value }`: its picker lists only records of the tar
 is the type's own. The providers register in the order Accounting, Catalogs, Purchasing, because a catalog can only name
 types registered before it.
 
+### Late links and picker alternatives (accounting-plan.md, B3b)
+
+A catalog field may declare `late: true` when the type it names is registered after it (a price list names items, an item's
+defaults name a price list): `DocumentRegistry.add` keeps the link open and validates it, a catalog with a plain `name`, when
+the target arrives; `unresolvedLateLinks()` lists any that never did and must be empty once the application has started.
+`pickWhere` values may be a list (the column holds any of them). `pickWhereAny` is a list of alternative `pickWhere`
+objects, at least one of which must hold (ERPNext's `get_expense_account`: an expense account, or one of a valuation type).
+Both only filter the picker; the type's rules refuse a wrong value.
+
 ## Filters and line tables (phase 6g)
 
 - A list filters only on the common columns (`DOCUMENT_FILTERABLE`: status, number, createdAt, ownerId, unitId;

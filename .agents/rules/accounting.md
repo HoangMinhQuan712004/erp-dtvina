@@ -79,10 +79,37 @@ tiến trình chạy cùng lúc chỉ tạo một năm. Ngày là chuỗi `YYYY-
   "Công nợ N ngày" (migration chạy lại ngược được). `creditLimit` của **công ty** là ô khác, giữ nguyên.
 - Dòng mẫu điều khoản lấy ô từ điều khoản nó chọn (`fetch_from`), ghi đè giá trị gõ vào; tổng tỷ lệ phải 100 %.
 - Móc `lines` của `DocumentRules` và `pickWhere` của ô chọn: xem [documents.md](documents.md#rules-that-see-lines-and-filter-a-picker-accounting-planmd-b3a).
-- Chưa làm, có đánh dấu: `TODO(B3b)` `modeOfPayment` đang là chuỗi, đổi thành liên kết khi có Hình thức thanh toán;
-  `TODO(B8)` hạn mức mới không được thấp hơn công nợ còn, kiểm hạn mức khi ghi hoá đơn; chặn nhà cung cấp (`onHold`) mới
-  chỉ lưu và kiểm khi lưu, chặn thật ở B6, B7. Màn hình cho bốn danh mục mới và các dòng con để bước U (chưa có
-  `CatalogConfig`, nên chưa hiện trong menu); khách chưa có ô nhập hạn mức, số ngày trên form, chỉ qua API.
+- Chưa làm, có đánh dấu: `TODO(B8)` hạn mức mới không được thấp hơn công nợ còn, kiểm hạn mức khi ghi hoá đơn; chặn nhà
+  cung cấp (`onHold`) mới chỉ lưu và kiểm khi lưu, chặn thật ở B6, B7. Khách chưa có ô nhập hạn mức, số ngày trên form,
+  chỉ qua API. Màn hình của các danh mục B3a có từ B3b (xem dưới), form chỉ có ô đầu, dòng con để bước U.
+
+## Ngân hàng, hình thức thanh toán, thuế, ô kế toán của mặt hàng (B3b)
+
+- Danh mục mới (`server/accounting/types.ts`, phân hệ Kế toán, nhóm menu "Ngân hàng và thanh toán" và "Thuế"): `bank`
+  (`NGH`), `modeOfPayment` (`HTTT`, dòng `accounts`), `bankAccount` (`TKNH`), `salesTaxesAndChargesTemplate` (`MTB`, dòng
+  `taxes`), `purchaseTaxesAndChargesTemplate` (`MTM`), `itemTaxTemplate` (`MTH`, ô `vatKind`: byRate/exempt/notDeclared).
+  Mặt hàng có thêm `isPurchaseItem`, `isSalesItem` và dòng `itemDefaults`, `taxes`; nhóm hàng có `itemGroupDefaults`,
+  `taxes` (`server/catalogs/types.ts`). `is_stock_item` của ERPNext là `itemType` sẵn có, không thêm cột. Migration
+  `202611271200_accounting_banks_taxes` (chạy lại ngược được); `modeOfPayment` của điều khoản và dòng mẫu điều khoản đổi
+  từ chuỗi thành liên kết, giá trị cũ thành bản ghi hình thức thanh toán, chuỗi toàn dấu cách thành rỗng. `belongsTo`
+  tự tạo chỉ mục cột khoá (`idx_<bảng>_<cột>`), `down` phải gỡ chỉ mục đó, `dropFields` không gỡ.
+- Luật: `banking.ts` (ngân hàng, hình thức thanh toán, tài khoản ngân hàng, IBAN chỉ kiểm tổng kiểm ISO 13616, không kiểm độ
+  dài theo nước), `taxes.ts` (mẫu thuế bán, mua, mẫu thuế mặt hàng), `items.ts` (mặt hàng, nhóm hàng; `resolveItemDefaults`
+  cho ô ảo `vf_` của dòng mặc định: dòng mặt hàng, rồi dòng nhóm hàng, rồi cột của công ty; chưa có tuyến mở ra ngoài,
+  B6 gọi trực tiếp). Mỗi luật ghi dòng ERPNext nó theo. Ô tính của dòng thuế (`taxAmount`, `total`...) có cột nhưng
+  chưa tính, để B6. "Valuation + Deduct" luôn bị từ chối. Không làm: POS, xoá liên hệ và địa chỉ của ngân hàng.
+- Khung: ô liên kết `late: true` cho vòng kiểu bảng giá <-> mặt hàng <-> nhà cung cấp; `DocumentRegistry.unresolvedLateLinks()`
+  phải rỗng sau khi khởi động (có test). `pickWhere` nhận danh sách giá trị, `pickWhereAny` là các lựa chọn thay thế
+  (ERPNext `get_expense_account`/`get_income_account`). Xem [documents.md](documents.md#late-links-and-picker-alternatives-accounting-planmd-b3b).
+- Bộ nạp sơ đồ: tệp `<khoá>.taxes.json` đứng cạnh sơ đồ (không phải mẫu sơ đồ, `isChartFile` loại ra) tạo mẫu thuế bán, mua
+  và mẫu thuế mặt hàng, bỏ qua mẫu trùng tên; tài khoản gọi bằng số hiệu. `releaseAccountReferences` xoá mẫu thuế, dòng
+  thuế mặt hàng, tài khoản của hình thức thanh toán và đối tượng, và đặt rỗng cột tài khoản/bộ phận của dòng mặc định
+  trước khi xoá tài khoản; vì vậy nạp lại sơ đồ làm lại các mẫu thuế (mẫu tự tạo thêm bằng tay mất theo). Mẫu thật
+  `vn_tt99_2025.taxes.json`: thuế GTGT bán 10 % (33311), mua khấu trừ 10 % (1331), mẫu mặt hàng 0/5/8/10 %, không chịu
+  thuế, không kê khai.
+- Màn hình: mọi danh mục B3a và B3b có `CatalogConfig` và chỗ trong menu; form chỉ có ô đầu. Chưa có trình sửa dòng
+  (mẫu điều khoản, mẫu thuế, hình thức thanh toán, dòng mặc định, thuế mặt hàng), cũng chưa có ô `partyType`/`party` của
+  tài khoản ngân hàng: mẫu cần dòng bắt buộc chỉ tạo được qua API cho tới bước U.
 
 ## Nhật ký (audit)
 
@@ -96,5 +123,7 @@ ghi `accounting.accountMerge` trên loại `account`. Thêm hành động thì t
 `tests/server/accounting-units.test.ts` (đọc tệp sơ đồ, ngày năm tài chính, khoảng tuổi nợ),
 `tests/server/accounting-setup.test.ts` (tuyến 401/403/200, nạp mẫu, CSV, Excel, luật từng loại, gộp, năm tài chính),
 `tests/database/accounting-setup-migration.test.ts`; B3a: `tests/server/accounting-parties.test.ts`,
-`tests/server/payment-terms-dates.test.ts`, `tests/database/accounting-parties-migration.test.ts`. Mẫu thử nhỏ ở `tests/fixtures/accounting-charts/` (dùng
+`tests/server/payment-terms-dates.test.ts`, `tests/database/accounting-parties-migration.test.ts`; B3b:
+`tests/server/accounting-banking-taxes.test.ts` (tuyến 401/403/200, luật, bộ nạp mẫu thuế), `tests/database/accounting-banks-taxes-migration.test.ts`,
+`tests/client/catalog-accounting-b3.test.ts` (cấu hình, menu, ba locale). Mẫu thử có thuế: `tests/fixtures/accounting-charts-tax/minitax*` (thư mục riêng để test danh sách mẫu không thấy). Mẫu thử nhỏ ở `tests/fixtures/accounting-charts/` (dùng
 `AccountingService.useChartsDirectory`); mẫu thật `vn_tt99_2025` chỉ được kiểm là đọc được và đủ điều kiện nạp.

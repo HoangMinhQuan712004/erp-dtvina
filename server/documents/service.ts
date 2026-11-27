@@ -92,6 +92,7 @@ import {
   type DocumentRegistry,
   type DocumentStatus,
   type DocumentType,
+  type PickValue,
 } from './registry.js';
 import type { DocumentTone } from './tone.js';
 import {
@@ -330,24 +331,48 @@ interface TreePick {
   readonly nodes: (f: FilterBuilder) => FilterNode[];
 }
 
-/** A picker's own conditions (`pickWhere`) added to the tree's: each column of the target equals the value declared. */
+/** One column's condition of a picker: equals a boolean or a string, or is one of a list. */
+function pickNode(
+  f: FilterBuilder,
+  name: string,
+  value: string | boolean | readonly string[],
+): FilterNode {
+  if (typeof value === 'boolean')
+    return value ? f.boolean(name).isTrue() : f.boolean(name).isFalse();
+  if (typeof value === 'string') return f.string(name).eq(value);
+  return f.or(value.map((item) => f.string(name).eq(item)));
+}
+
+/**
+ * A picker's own conditions added to the tree's: each column of `where` (`pickWhere`) equals the value declared, and, when
+ * `any` (`pickWhereAny`) is given, at least one of its alternatives holds in full.
+ */
 function wherePick(
   pick: TreePick | undefined,
-  where: Readonly<Record<string, string | boolean>> | undefined,
+  where: Readonly<Record<string, PickValue>> | undefined,
+  any?: readonly Readonly<Record<string, PickValue>>[],
 ): TreePick | undefined {
   const entries = Object.entries(where ?? {});
-  if (!entries.length) return pick;
+  const alternatives = (any ?? []).map((item) => Object.entries(item));
+  if (!entries.length && !alternatives.length) return pick;
   return {
-    fields: [...(pick?.fields ?? []), ...entries.map(([name]) => name)],
+    fields: [
+      ...(pick?.fields ?? []),
+      ...entries.map(([name]) => name),
+      ...alternatives.flatMap((item) => item.map(([name]) => name)),
+    ],
     nodes: (f) => [
       ...(pick?.nodes(f) ?? []),
-      ...entries.map(([name, value]) =>
-        typeof value === 'boolean'
-          ? value
-            ? f.boolean(name).isTrue()
-            : f.boolean(name).isFalse()
-          : f.string(name).eq(value),
-      ),
+      ...entries.map(([name, value]) => pickNode(f, name, value)),
+      ...(alternatives.length
+        ? [
+            f.or(
+              alternatives.map((item) =>
+                f.and(item.map(([name, value]) => pickNode(f, name, value))),
+              ),
+            ),
+          ]
+        : []),
     ],
   };
 }
@@ -1644,6 +1669,7 @@ export class DocumentService {
         wherePick(
           await this.treePick(type, field, definition, target, input),
           input.purpose === 'filter' ? undefined : definition.pickWhere,
+          input.purpose === 'filter' ? undefined : definition.pickWhereAny,
         ),
       );
     }

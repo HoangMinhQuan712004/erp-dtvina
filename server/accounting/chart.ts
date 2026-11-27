@@ -12,6 +12,7 @@ import {
   ROOT_TYPES,
 } from './constants.js';
 import { AccountingError } from './errors.js';
+import { parseTaxSeed, type TaxSeed } from './taxes-setup.js';
 import { normalizeSearch } from '../documents/search.js';
 
 /**
@@ -45,6 +46,8 @@ export interface ChartTemplate {
   readonly tree: readonly ChartNode[];
   /** `<Company column>` → account number, from `<key>.defaults.json` (`camelCase` columns; ERPNext fieldnames are taken too). */
   readonly defaults: Readonly<Record<string, string>>;
+  /** The tax templates made with the chart, from `<key>.taxes.json` (taxes-setup.ts). */
+  readonly taxes?: TaxSeed;
 }
 
 /** chart_of_accounts.py 287 to 297 `get_chart_metadata_fields`: the keys of a node that are not children. */
@@ -170,14 +173,18 @@ export function chartFromTree(tree: unknown): ChartNode[] {
   return build(tree as Record<string, unknown>, null, true);
 }
 
+/** A chart's own file: `<key>.json`, not its `<key>.defaults.json` or `<key>.taxes.json`. */
+const isChartFile = (file: string): boolean =>
+  file.endsWith('.json') &&
+  !file.endsWith('.defaults.json') &&
+  !file.endsWith('.taxes.json');
+
 /** The keys of the charts in a directory, from the file names alone (no file is read). */
 export function listChartKeys(directory = chartsDirectory()): string[] {
   if (!existsSync(directory)) return [];
   return readdirSync(directory)
     .sort()
-    .filter(
-      (file) => file.endsWith('.json') && !file.endsWith('.defaults.json'),
-    )
+    .filter((file) => isChartFile(file))
     .map((file) => file.slice(0, -'.json'.length));
 }
 
@@ -188,7 +195,7 @@ export function listChartTemplates(
   if (!existsSync(directory)) return [];
   const templates: ChartTemplate[] = [];
   for (const file of readdirSync(directory).sort()) {
-    if (!file.endsWith('.json') || file.endsWith('.defaults.json')) continue;
+    if (!isChartFile(file)) continue;
     const key = file.slice(0, -'.json'.length);
     const content = JSON.parse(
       readFileSync(path.join(directory, file), 'utf8'),
@@ -210,12 +217,16 @@ export function listChartTemplates(
       for (const [field, number] of Object.entries(raw))
         if (cstr(number)) defaults[camelField(field)] = cstr(number);
     }
+    const taxesFile = path.join(directory, `${key}.taxes.json`);
     templates.push({
       key,
       name: content.name ?? key,
       countryCode: content.country_code ?? null,
       tree: chartFromTree(content.tree),
       defaults,
+      taxes: existsSync(taxesFile)
+        ? parseTaxSeed(JSON.parse(readFileSync(taxesFile, 'utf8')))
+        : undefined,
     });
   }
   return templates;

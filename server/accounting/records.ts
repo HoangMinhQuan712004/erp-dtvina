@@ -119,6 +119,40 @@ export async function readCompanyRow(
   return row;
 }
 
+/** The record as it will be once the write's `values` are applied to what was stored. */
+export const merged = (
+  before: Record<string, unknown> | undefined,
+  values: Record<string, unknown>,
+): Record<string, unknown> => ({ ...(before ?? {}), ...values });
+
+/** One row of `table` by id, with the columns named. */
+export async function rowOf(
+  tx: DatabaseConnection,
+  table: string,
+  id: string,
+  columns: readonly string[],
+): Promise<Record<string, unknown> | undefined> {
+  return tx.query
+    .selectFrom(table)
+    .select([...columns])
+    .where('id', '=', id)
+    .executeTakeFirst<Record<string, unknown>>();
+}
+
+/** Whether another row of `table` has these column values (`exceptId` is the record being saved). */
+export async function otherRowHas(
+  tx: DatabaseConnection,
+  table: string,
+  where: Readonly<Record<string, string>>,
+  exceptId: string | undefined,
+): Promise<boolean> {
+  let query = tx.query.selectFrom(table).select(['id']);
+  for (const [column, value] of Object.entries(where))
+    query = query.where(column, '=', value);
+  if (exceptId) query = query.where('id', '!=', exceptId);
+  return Boolean(await query.executeTakeFirst<Record<string, unknown>>());
+}
+
 /** The company columns that hold this account, when any (account.py 334 to 354, `validate_default_accounts_in_company`). */
 export async function companyFieldsNaming(
   tx: DatabaseConnection,
