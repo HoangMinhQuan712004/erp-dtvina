@@ -14,10 +14,12 @@ import {
   coerce,
   DocumentError,
   isBlank,
+  type DocumentErrorReason,
   type DocumentLineInput,
   type DocumentLinesInput,
 } from '../documents/values.js';
 import type { ProcessCause, ProcessEngine } from './engine.js';
+import { collectRuleLocations } from './rule-location.js';
 import { directSources, round, type LockedEntry } from './progress.js';
 
 /** One line as it is written: its id, its order and its values. */
@@ -379,21 +381,24 @@ export class DocumentProcess {
         'TRANSITION_NOT_FOUND',
         'Documents have no process here.',
       );
+    const locations = new Map<string, string>();
     try {
       // The document's registry row first, as every change that moves it or what depends on it does (progress.ts):
       // an approval decision takes it before the approval run's row, so a step and a decision never wait on each other.
       await engine.lock(tx, [docKey(type.key, String(record.id))]);
-      const result = await engine.fire(tx, type, record, transition, {
-        actor: { id: options.userId },
-        ...(options.input ? { input: options.input } : {}),
-        ...(options.expectVersion !== undefined
-          ? { expectVersion: options.expectVersion }
-          : {}),
-        ...(options.requestId ? { requestId: options.requestId } : {}),
-      });
+      const result = await collectRuleLocations(locations, () =>
+        engine.fire(tx, type, record, transition, {
+          actor: { id: options.userId },
+          ...(options.input ? { input: options.input } : {}),
+          ...(options.expectVersion !== undefined
+            ? { expectVersion: options.expectVersion }
+            : {}),
+          ...(options.requestId ? { requestId: options.requestId } : {}),
+        }),
+      );
       return { ...result.record };
     } catch (error) {
-      throw processError(error);
+      throw processError(error, locations);
     }
   }
 
@@ -404,7 +409,10 @@ export class DocumentProcess {
 }
 
 /** The lifecycle's refusals as document errors whose reason the client translates; anything else as it is. */
-export function processError(error: unknown): unknown {
+export function processError(
+  error: unknown,
+  locations?: ReadonlyMap<string, string>,
+): unknown {
   if (!(error instanceof LifecycleError)) return error;
   const blocker = error.blockers[0];
   switch (error.code) {
@@ -417,6 +425,14 @@ export function processError(error: unknown): unknown {
         code === 'NOT_SUBMITTER'
       )
         return new DocumentError(code, blocker.message);
+      // A rule's own reason (the accounting rules') goes through with the field it named, so a form shows the refusal at
+      // the cell; a rule that gave none is `RULE_REJECTED`, as before.
+      if (blocker && blocker.code.startsWith('ACCOUNTING_'))
+        return new DocumentError(
+          blocker.code as DocumentErrorReason,
+          blocker.message,
+          locations?.get(blocker.code),
+        );
       return new DocumentError(
         'RULE_REJECTED',
         blocker?.message ?? error.message,

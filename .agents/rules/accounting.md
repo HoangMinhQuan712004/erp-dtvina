@@ -97,6 +97,8 @@ Phiếu hơn 100 dòng (`JOURNAL_INLINE_LINE_LIMIT`) để `postingStatus='pendi
 
 Độ lệch so với ERPNext: một công ty và một tiền tệ nên không có `company`, nhiều tiền tệ bị từ chối (`ACCOUNTING_JE_MULTI_CURRENCY`); in/PDF, nút điền dòng từ hoá đơn và tỷ giá chờ các bước sau; `totalAmountInWords` chỉ cho VND (`money-words.ts`).
 
+Lỗi của luật mang mã lý do và ô bị lỗi (`.agents/rules/documents.md`, "A rule's refusal names its reason and its cell"): khi lưu là `AccountingError(reason, message, field)` với `field` dạng `lines.accounts.<chỉ số từ 0>.<trường>` (`fail` trong `journal-rules.ts`); khi duyệt, `submitRule` trả `{ code, message, field }` (`ACCOUNTING_JE_UNBALANCED` chỉ `difference`, `ACCOUNTING_JE_CHEQUE_REQUIRED` chỉ `chequeNo` hoặc `chequeDate`). API trả `error.reason`, `fieldViolations[0].field` và `error.metadata.location` = `{ field, line?, row? }` (`row` từ 1). Mọi loại dùng `useRules` hưởng chung, vd. Item Tax `lines.taxes.0.maximumNetRate` → `{ field: 'maximumNetRate', line: 'taxes', row: 1 }`. Luật mới: trường chuỗi khai `filterable` thì PostgreSQL bắt có chỉ mục trigram (`documents-indexes`); mã tiền tệ không đáng, nên `accountCurrency` không `filterable`. Một migration đã áp lên dev thì không sửa nữa dù chưa commit: chỉ mục thêm sau nằm ở migration mới (`202611281110_accounting_journal_entry_indexes`).
+
 ## Sơ đồ tài khoản
 
 - Mẫu nằm ở `server/accounting/charts/<khoá>.json` (+ `<khoá>.defaults.json`), do **phiên khác** viết; mã đọc mọi `*.json`

@@ -232,6 +232,16 @@ gin_trgm_ops)`; `tests/server/documents-indexes.test.ts` checks it when it runs 
   type's records does this, the type tab of the search page included (`client/pages/search/type-results.tsx`); never
   send `count=true` on every page. A server caller that shows a total passes
   `count: true` (global search, the Excel export's probe, the run history).
+- **A rule's refusal names its reason and its cell.** A hook of `useRules` refuses by throwing a `DocumentError` (the
+  accounting ones `AccountingError`, reason `ACCOUNTING_*`) with `field`: a header field, or `lines.<line>.<index>.<field>`
+  for a cell of a line table (the index counts from 0). The API answers `error.reason` (the rule's own, never a generic
+  one), `fieldViolations[0].field` (that path) and `error.metadata.location` = `{ field, line?, row? }` (`fieldLocation`
+  in `server/documents/values.ts`; `row` counts from 1, as the form shows it), so a form shows the message at the cell
+  without parsing the path. The same for a step: a `ProcessRule` (`rules.submit` and the other ruled steps) returns
+  `{ code, message, field? }`; a `code` starting `ACCOUNTING_` becomes the error's reason and `field` its location
+  (`server/process/rule-location.ts` carries the field past the lifecycle, which keeps only code and message in a blocker).
+  Any other code stays `RULE_REJECTED` with no location. The disabled button shows `message` only. A hook that throws a
+  plain `Error` is a 500, not a refusal.
 - Approvers (`approverUsers`) see every information group of their document; viewers (`viewerUsers`) and coordinators
   (`workUnits`) see what their roles show.
 - `authz.can()` is false for a conditional (database) decision. To ask "has this group or action at all", use

@@ -85,11 +85,13 @@ const submitRule: ProcessRule = ({ record }) => {
   if (!exempt && numberOf(record.difference) !== 0)
     return {
       code: 'ACCOUNTING_JE_UNBALANCED',
+      field: 'difference',
       message: `Total Debit must be equal to Total Credit. The difference is ${numberOf(record.difference)}.`,
     };
   if (type === 'bankEntry' && (!text(record.chequeNo) || !record.chequeDate))
     return {
       code: 'ACCOUNTING_JE_CHEQUE_REQUIRED',
+      field: text(record.chequeNo) ? 'chequeDate' : 'chequeNo',
       message:
         'The number and date of the bank document are required for a bank entry.',
     };

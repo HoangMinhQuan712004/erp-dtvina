@@ -86,7 +86,13 @@ interface Reply {
       items?: { id: string }[];
       lines?: Record<string, Record<string, unknown>[]>;
     };
-    error?: { reason: string; fieldViolations?: { field: string }[] };
+    error?: {
+      reason: string;
+      fieldViolations?: { field: string }[];
+      metadata?: {
+        location?: { field: string; line?: string; row?: number };
+      };
+    };
   };
 }
 async function call(
@@ -563,18 +569,26 @@ test('an item keeps one defaults row per company and a net rate range', async ({
     }),
     'ACCOUNTING_ITEM_DEFAULT_DUPLICATE',
   );
+  // The refusal names the row and the cell: the first taxes row (row 1), its maximum net rate.
+  const range = await item({
+    taxes: [
+      row({
+        itemTaxTemplate: template.id,
+        minimumNetRate: 10,
+        maximumNetRate: 5,
+      }),
+    ],
+  });
   refused(
-    await item({
-      taxes: [
-        row({
-          itemTaxTemplate: template.id,
-          minimumNetRate: 10,
-          maximumNetRate: 5,
-        }),
-      ],
-    }),
+    range,
     'ACCOUNTING_ITEM_TAX_RATE_RANGE',
+    'lines.taxes.0.maximumNetRate',
   );
+  expect(range.body.error?.metadata?.location).toEqual({
+    field: 'maximumNetRate',
+    line: 'taxes',
+    row: 1,
+  });
   expect(
     await item({
       itemDefaults: [row({ incomeAccount: sales })],

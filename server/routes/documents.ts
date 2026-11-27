@@ -27,6 +27,7 @@ import {
 import { recordCommentServiceToken } from '../record-page/comments.js';
 import { DOCUMENT_FIELD_TYPES } from '../documents/registry.js';
 import { DOCUMENT_TONES } from '../documents/tone.js';
+import { fieldLocation } from '../documents/values.js';
 import { accountingStatus } from '../accounting/errors.js';
 import { NumberingError, numberingStatus } from '../numbering/service.js';
 import {
@@ -140,7 +141,17 @@ export async function translate<T>(work: () => Promise<T>): Promise<T> {
               ],
             }
           : {}),
-        ...(error.metadata ? { metadata: error.metadata } : {}),
+        // A rule's refusal names its cell: `metadata.location` is `{ field, line?, row? }` (`fieldLocation`), so a form can
+        // show the message at the field, or at the field of the row. The reason is the rule's own, whether it refused a
+        // save or a step.
+        ...(error.field || error.metadata
+          ? {
+              metadata: {
+                ...error.metadata,
+                ...(error.field ? { location: fieldLocation(error.field) } : {}),
+              },
+            }
+          : {}),
         ...(HTTP_STATUS[error.reason]
           ? { httpStatus: HTTP_STATUS[error.reason] }
           : {}),

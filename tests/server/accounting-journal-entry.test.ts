@@ -48,7 +48,13 @@ interface Reply {
   status: number;
   body: {
     data?: Record<string, unknown> & { id: string };
-    error?: { reason: string };
+    error?: {
+      reason: string;
+      fieldViolations?: { field: string }[];
+      metadata?: {
+        location?: { field: string; line?: string; row?: number };
+      };
+    };
   };
 }
 async function call(
@@ -404,6 +410,26 @@ test('each check of the entry refuses with its own reason', async ({
     ],
     'ACCOUNTING_JE_ADVANCE_ORDER',
   );
+  // A refusal of a save names the row (from 1) and the cell, for the form to show it there.
+  const cell = await make(w, [
+    {
+      account: w.acc['113'],
+      credit: 10,
+      partyType: 'customer',
+      party: w.customer,
+      referenceType: 'salesOrder',
+      referenceName: 'SO-1',
+    },
+    { account: w.acc['111'], debit: 10 },
+  ]);
+  expect(cell.body.error?.fieldViolations?.[0]?.field).toBe(
+    'lines.accounts.0.isAdvance',
+  );
+  expect(cell.body.error?.metadata?.location).toEqual({
+    field: 'isAdvance',
+    line: 'accounts',
+    row: 1,
+  });
   await refused(
     [
       {
@@ -436,6 +462,12 @@ test('each check of the entry refuses with its own reason', async ({
   expect(JSON.stringify(refusal.body)).toContain(
     'Total Debit must be equal to Total Credit',
   );
+  // The step's refusal carries the rule's own reason and the field to show it at, not a bare RULE_REJECTED.
+  expect(reasonOf(refusal)).toBe('ACCOUNTING_JE_UNBALANCED');
+  expect(refusal.body.error?.fieldViolations?.[0]?.field).toBe('difference');
+  expect(refusal.body.error?.metadata?.location).toEqual({
+    field: 'difference',
+  });
   expect(await ledgerOf(app, id)).toHaveLength(0);
   expect((await header(app, id)).status).toBe('draft');
 });

@@ -81,6 +81,24 @@ export class DocumentError extends Error {
   }
 }
 
+/**
+ * Where a refusal points, for a form to show it in the cell: `field` is the header field, or the line field when `line` is
+ * set; `row` counts from 1, as the form shows it. A field named `lines.<line>.<index>.<field>` (how every rule names a line
+ * cell; the index counts from 0) is a line cell, anything else is a header field.
+ */
+export interface FieldLocation {
+  readonly field: string;
+  readonly line?: string;
+  readonly row?: number;
+}
+
+export function fieldLocation(path: string): FieldLocation {
+  const match = /^lines\.([^.]+)\.(\d+)\.(.+)$/u.exec(path);
+  return match
+    ? { field: match[3], line: match[1], row: Number(match[2]) + 1 }
+    : { field: path };
+}
+
 /** One line as a client sends it: its values, and the source line it takes its tracked quantity from. */
 export interface DocumentLineInput {
   readonly values: Readonly<Record<string, unknown>>;

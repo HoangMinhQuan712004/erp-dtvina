@@ -130,8 +130,18 @@ export interface ProcessRuleContext {
   >;
 }
 /** `true` to allow; a refusal shows on the disabled button (process.md, "rê chuột vào thấy lý do"). */
+/**
+ * An object is a refusal. Its `code` is the reason the API answers with when it is a document reason (`ACCOUNTING_*`, the
+ * four of `processError`), else `RULE_REJECTED`; `field` is where a form shows it, as a header field or
+ * `lines.<line>.<index>.<field>` (`fieldLocation`). The disabled button shows `message` and ignores `field`.
+ */
 export type ProcessRuleVerdict =
-  boolean | { readonly code: string; readonly message: string };
+  | boolean
+  | {
+      readonly code: string;
+      readonly message: string;
+      readonly field?: string;
+    };
 export type ProcessRule = (
   context: ProcessRuleContext,
 ) => ProcessRuleVerdict | Promise<ProcessRuleVerdict>;

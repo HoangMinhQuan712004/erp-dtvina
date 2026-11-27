@@ -23,6 +23,7 @@ import {
   type DocumentRegistry,
   type DocumentType,
 } from '../documents/registry.js';
+import { noteRuleLocation } from './rule-location.js';
 import { NO_APPROVAL, type ApprovalGate, type SubmitPlan } from './approval.js';
 import {
   COUNTED_STATUSES,
@@ -625,7 +626,12 @@ export class ProcessEngine {
         message: 'The rules of this document type do not allow it now.',
         kind: 'precondition',
       };
-    return { ...verdict, kind: 'precondition' };
+    if (verdict.field) noteRuleLocation(verdict.code, verdict.field);
+    return {
+      code: verdict.code,
+      message: verdict.message,
+      kind: 'precondition',
+    };
   }
 
   /**
