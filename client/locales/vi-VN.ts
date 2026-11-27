@@ -1733,6 +1733,92 @@ const viVN: AppResource = {
         'Một dòng không được vừa Nợ vừa Có.',
       ACCOUNTING_SETTINGS_ROUNDING_METHOD:
         'Cách làm tròn phải là bankers hoặc commercial.',
+      ACCOUNTING_PE_PAYMENT_TYPE_INVALID:
+        'Loại thanh toán phải là thu tiền, chi tiền hoặc chuyển tiền nội bộ.',
+      ACCOUNTING_PE_PARTY_REQUIRED:
+        'Chọn đối tượng (khách hàng hoặc nhà cung cấp).',
+      ACCOUNTING_PE_PARTY_INVALID:
+        'Đối tượng này không tồn tại hoặc không phải khách hàng, nhà cung cấp.',
+      ACCOUNTING_PE_PARTY_DISABLED:
+        'Đối tượng này đã ngừng sử dụng.',
+      ACCOUNTING_PE_PARTY_BLOCKED:
+        'Đối tượng này đang bị chặn thanh toán.',
+      ACCOUNTING_PE_MODE_OF_PAYMENT_DISABLED:
+        'Hình thức thanh toán này đã ngừng sử dụng.',
+      ACCOUNTING_PE_ACCOUNT_REQUIRED:
+        'Chọn tài khoản.',
+      ACCOUNTING_PE_ACCOUNT_INVALID:
+        'Tài khoản phải là tài khoản chi tiết đang sử dụng.',
+      ACCOUNTING_PE_ACCOUNT_SAME:
+        'Tài khoản chi ra và nhận vào phải khác nhau.',
+      ACCOUNTING_PE_ACCOUNT_PARTY_TYPE:
+        'Tài khoản của đối tượng phải là phải thu (khách hàng) hoặc phải trả (nhà cung cấp).',
+      ACCOUNTING_PE_CURRENCY:
+        'Tài khoản dùng tiền tệ khác; chứng từ thanh toán dùng tiền công ty.',
+      ACCOUNTING_PE_AMOUNT_REQUIRED:
+        'Nhập số tiền.',
+      ACCOUNTING_PE_AMOUNT_NEGATIVE:
+        'Số tiền phải lớn hơn 0.',
+      ACCOUNTING_PE_RECEIVED_EXCEEDS_PAID:
+        'Số tiền nhận vào không được lớn hơn số tiền chi ra.',
+      ACCOUNTING_PE_NO_FISCAL_YEAR:
+        'Ngày ghi sổ không thuộc năm tài chính nào.',
+      ACCOUNTING_PE_CHEQUE_REQUIRED:
+        'Giao dịch ngân hàng cần số và ngày chứng từ ngân hàng.',
+      ACCOUNTING_PE_NEGATIVE_OUTSTANDING_RECEIVE:
+        'Không thể thu tiền của khách hàng cho khoản còn nợ âm.',
+      ACCOUNTING_PE_DIFFERENCE_NOT_ZERO:
+        'Chênh lệch phải bằng 0 mới duyệt được chứng từ.',
+      ACCOUNTING_PE_EXCHANGE_ACCOUNT_REQUIRED:
+        'Cần đặt tài khoản phí ngân hàng và trung tâm chi phí trong công ty để hạch toán phần chênh.',
+      ACCOUNTING_PE_REFERENCE_TYPE_INVALID:
+        'Đối tượng này không phân bổ được vào loại chứng từ này.',
+      ACCOUNTING_PE_REFERENCE_REQUIRED:
+        'Nêu loại và số của chứng từ tham chiếu.',
+      ACCOUNTING_PE_REFERENCE_NOT_FOUND:
+        'Chứng từ này không tồn tại.',
+      ACCOUNTING_PE_REFERENCE_NOT_APPROVED:
+        'Chứng từ này phải được duyệt trước.',
+      ACCOUNTING_PE_REFERENCE_PARTY_MISMATCH:
+        'Chứng từ này của đối tượng khác.',
+      ACCOUNTING_PE_REFERENCE_PARTY_ACCOUNT:
+        'Chứng từ này dùng tài khoản phải thu/phải trả khác.',
+      ACCOUNTING_PE_REFERENCE_ON_HOLD:
+        'Hoá đơn này đang bị giữ lại.',
+      ACCOUNTING_PE_REFERENCE_UNAVAILABLE:
+        'Chưa phân bổ được vào loại chứng từ này.',
+      ACCOUNTING_PE_REFERENCE_DUPLICATE:
+        'Cùng chứng từ và đợt thanh toán xuất hiện hai lần.',
+      ACCOUNTING_PE_REFERENCE_ORDER_STATE:
+        'Đơn hàng này đã đóng hoặc đã xuất hoá đơn đủ.',
+      ACCOUNTING_PE_ALLOCATED_EXCEEDS_OUTSTANDING:
+        'Số tiền phân bổ lớn hơn số còn nợ.',
+      ACCOUNTING_PE_ALLOCATED_EXCEEDS_TERM:
+        'Số tiền phân bổ lớn hơn số còn nợ của đợt thanh toán.',
+      ACCOUNTING_PE_ALLOCATED_ORDER_TOTAL:
+        'Tiền trả trước không được vượt tổng giá trị đơn hàng.',
+      ACCOUNTING_PE_PAYMENT_TERM_REQUIRED:
+        'Hoá đơn này thanh toán theo đợt: chọn đợt thanh toán.',
+      ACCOUNTING_PE_PAYMENT_TERM_UNKNOWN:
+        'Hoá đơn không có đợt thanh toán này.',
+      ACCOUNTING_PE_DEDUCTION_ACCOUNT_REQUIRED:
+        'Chọn tài khoản của dòng khấu trừ.',
+      ACCOUNTING_PE_DEDUCTION_ACCOUNT_INVALID:
+        'Tài khoản khấu trừ phải là tài khoản chi tiết đang sử dụng.',
+      ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED:
+        'Chọn tài khoản thuế.',
+      ACCOUNTING_PE_TAX_ACCOUNT_INVALID:
+        'Tài khoản thuế phải là tài khoản chi tiết đang sử dụng.',
+      ACCOUNTING_PE_TAX_ROW_REFERENCE_FIRST_ROW:
+        'Dòng thuế đầu tiên không thể tính trên dòng trước.',
+      ACCOUNTING_PE_TAX_ROW_REFERENCE_FORWARD:
+        'Dòng thuế chỉ tham chiếu được dòng đứng trước nó.',
+      ACCOUNTING_PE_TAX_INCLUDED_ACTUAL:
+        'Thuế loại số tiền cố định không thể gồm trong số tiền chi ra.',
+      ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
+        'Hoá đơn đã có chứng từ thanh toán được duyệt: huỷ chứng từ thanh toán trước.',
+      ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
+        'Chứng từ thanh toán không còn đủ tiền chưa phân bổ.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Hãy chọn khách hàng.',
       ACCOUNTING_SI_PARTY_DISABLED: 'Khách hàng này đã bị tắt.',
       ACCOUNTING_SI_PARTY_BLOCKED:
@@ -1774,6 +1860,12 @@ const viVN: AppResource = {
         'Tỷ lệ các điều khoản thanh toán phải cộng đúng 100.',
       ACCOUNTING_SI_ADVANCE_REFERENCE_REQUIRED:
         'Hãy nêu phiếu thanh toán hoặc bút toán của khoản ứng này.',
+      ACCOUNTING_SI_ADVANCE_NOT_AVAILABLE:
+        'Chứng từ thanh toán này chưa được duyệt hoặc không cấn được.',
+      ACCOUNTING_SI_ADVANCE_EXCEEDS_UNALLOCATED:
+        'Chứng từ thanh toán không còn đủ tiền chưa phân bổ để cấn.',
+      ACCOUNTING_SI_ADVANCE_PARTY_MISMATCH:
+        'Chứng từ thanh toán này của đối tượng khác.',
       ACCOUNTING_SI_ADVANCE_EXCEEDS_TOTAL:
         'Tổng tiền ứng không được vượt tổng của hoá đơn bán.',
       ACCOUNTING_SI_RETURN_AGAINST_NOT_FOUND:
@@ -1864,6 +1956,12 @@ const viVN: AppResource = {
         'Tỷ lệ các điều khoản thanh toán phải cộng đúng 100.',
       ACCOUNTING_PI_ADVANCE_REFERENCE_REQUIRED:
         'Hãy nêu phiếu thanh toán hoặc bút toán của khoản ứng này.',
+      ACCOUNTING_PI_ADVANCE_NOT_AVAILABLE:
+        'Chứng từ thanh toán này chưa được duyệt hoặc không cấn được.',
+      ACCOUNTING_PI_ADVANCE_EXCEEDS_UNALLOCATED:
+        'Chứng từ thanh toán không còn đủ tiền chưa phân bổ để cấn.',
+      ACCOUNTING_PI_ADVANCE_PARTY_MISMATCH:
+        'Chứng từ thanh toán này của đối tượng khác.',
       ACCOUNTING_PI_ADVANCE_EXCEEDS_TOTAL:
         'Tổng tiền ứng không được vượt tổng của hoá đơn mua.',
       ACCOUNTING_PI_RETURN_AGAINST_NOT_FOUND:
@@ -2935,6 +3033,125 @@ const viVN: AppResource = {
     },
     salesInvoice: { title: 'Hoá đơn bán' },
     purchaseInvoice: { title: 'Hoá đơn mua' },
+    paymentEntry: {
+      title: 'Chứng từ thanh toán',
+      lines: {
+        references: 'Phân bổ',
+        deductions: 'Khấu trừ',
+        taxes: 'Thuế và phí',
+      },
+      fields: {
+        paymentType: 'Loại thanh toán',
+        postingDate: 'Ngày ghi sổ',
+        costCenter: 'Trung tâm chi phí',
+        modeOfPayment: 'Hình thức thanh toán',
+        partyType: 'Loại đối tượng',
+        party: 'Đối tượng',
+        partyName: 'Tên đối tượng',
+        paidFrom: 'Tài khoản chi ra',
+        paidFromAccountCurrency: 'Tiền tệ tài khoản chi ra',
+        paidFromBankAccount: 'Tài khoản ngân hàng chi ra',
+        paidTo: 'Tài khoản nhận vào',
+        paidToAccountCurrency: 'Tiền tệ tài khoản nhận vào',
+        paidToBankAccount: 'Tài khoản ngân hàng nhận vào',
+        paidAmount: 'Số tiền chi ra',
+        sourceExchangeRate: 'Tỷ giá bên chi',
+        basePaidAmount: 'Số tiền chi ra (tiền công ty)',
+        receivedAmount: 'Số tiền nhận vào',
+        targetExchangeRate: 'Tỷ giá bên nhận',
+        baseReceivedAmount: 'Số tiền nhận vào (tiền công ty)',
+        totalAllocatedAmount: 'Tổng đã phân bổ',
+        baseTotalAllocatedAmount: 'Tổng đã phân bổ (tiền công ty)',
+        unallocatedAmount: 'Chưa phân bổ (trả trước)',
+        differenceAmount: 'Chênh lệch',
+        chequeNo: 'Số chứng từ ngân hàng',
+        chequeDate: 'Ngày chứng từ ngân hàng',
+        remarks: 'Ghi chú',
+        bank: 'Ngân hàng',
+        bankAccountNo: 'Số tài khoản ngân hàng',
+        title: 'Tiêu đề',
+        bankAccount: 'Tài khoản ngân hàng',
+        partyBankAccount: 'Tài khoản ngân hàng của đối tượng',
+        customRemarks: 'Tự ghi ghi chú',
+        purchaseTaxesAndChargesTemplate: 'Mẫu thuế mua hàng',
+        salesTaxesAndChargesTemplate: 'Mẫu thuế bán hàng',
+        baseTotalTaxesAndCharges: 'Tổng thuế và phí (tiền công ty)',
+        totalTaxesAndCharges: 'Tổng thuế và phí',
+        paidAmountAfterTax: 'Số tiền chi ra sau thuế',
+        basePaidAmountAfterTax: 'Số tiền chi ra sau thuế (tiền công ty)',
+        receivedAmountAfterTax: 'Số tiền nhận vào sau thuế',
+        baseReceivedAmountAfterTax: 'Số tiền nhận vào sau thuế (tiền công ty)',
+        paidFromAccountType: 'Loại tài khoản chi ra',
+        paidToAccountType: 'Loại tài khoản nhận vào',
+        bookAdvancePaymentsInSeparatePartyAccount: 'Hạch toán trả trước vào tài khoản riêng',
+        baseInWords: 'Bằng chữ (tiền công ty)',
+        inWords: 'Bằng chữ',
+        reconcileOnAdvancePaymentDate: 'Đối trừ theo ngày trả trước',
+        isOpening: 'Bút toán đầu kỳ',
+        paymentTermDiscountsCalculated: 'Đã tính chiết khấu theo đợt',
+        referenceDoctype: 'Loại chứng từ tham chiếu',
+        referenceName: 'Chứng từ tham chiếu',
+        dueDate: 'Ngày đến hạn',
+        billNo: 'Số hoá đơn nhà cung cấp',
+        totalAmount: 'Tổng tiền',
+        outstandingAmount: 'Còn nợ',
+        allocatedAmount: 'Số tiền phân bổ',
+        exchangeRate: 'Tỷ giá',
+        paymentTerm: 'Đợt thanh toán',
+        exchangeGainLoss: 'Lãi lỗ chênh lệch tỷ giá',
+        account: 'Tài khoản',
+        accountType: 'Loại tài khoản',
+        paymentTermOutstanding: 'Còn nợ của đợt',
+        reconcileEffectOn: 'Ngày có hiệu lực đối trừ',
+        advanceVoucherType: 'Loại đơn hàng nhận trả trước',
+        advanceVoucherNo: 'Đơn hàng nhận trả trước',
+        paymentTermDiscount: 'Chiết khấu thanh toán sớm',
+        amount: 'Số tiền',
+        description: 'Mô tả',
+        isExchangeGainLoss: 'Dòng lãi lỗ chênh lệch',
+        chargeType: 'Cách tính',
+        rowId: 'Dòng tham chiếu',
+        accountHead: 'Tài khoản thuế',
+        rate: 'Thuế suất',
+        taxAmount: 'Tiền thuế',
+        total: 'Cộng dồn',
+        baseTaxAmount: 'Tiền thuế (tiền công ty)',
+        baseTotal: 'Cộng dồn (tiền công ty)',
+        addDeductTax: 'Cộng hay trừ',
+        includedInPaidAmount: 'Đã gồm trong số tiền chi ra',
+        currency: 'Tiền tệ',
+        netAmount: 'Tiền thuần',
+        baseNetAmount: 'Tiền thuần (tiền công ty)',
+      },
+      options: {
+        paymentType: {
+          receive: 'Thu tiền',
+          pay: 'Chi tiền',
+          internalTransfer: 'Chuyển tiền nội bộ',
+        },
+        partyType: {
+          customer: 'Khách hàng',
+          supplier: 'Nhà cung cấp',
+        },
+        referenceDoctype: {
+          salesInvoice: 'Hoá đơn bán',
+          purchaseInvoice: 'Hoá đơn mua',
+          journalEntry: 'Phiếu kế toán',
+          salesOrder: 'Đơn bán hàng',
+          purchaseOrder: 'Đơn mua hàng',
+        },
+        chargeType: {
+          actual: 'Số tiền cố định',
+          onPaidAmount: 'Trên số tiền chi ra',
+          onPreviousRowAmount: 'Trên tiền thuế dòng trước',
+          onPreviousRowTotal: 'Trên cộng dồn dòng trước',
+        },
+        addDeductTax: {
+          add: 'Cộng',
+          deduct: 'Trừ',
+        },
+      },
+    },
     journalEntry: {
       title: 'Phiếu kế toán',
       lines: { accounts: 'Dòng bút toán' },

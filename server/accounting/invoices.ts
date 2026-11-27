@@ -2,7 +2,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { readCompany } from './company.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
-import { todayOf } from './invoice-build.js';
+import { invoicePostingHooks, todayOf } from './invoice-build.js';
 import {
   invoiceStatus,
   isOverdue,
@@ -52,6 +52,42 @@ async function statusInput(
   };
 }
 
+/** What the approved payments allocated to each payment term of an invoice, and the discount they took on it. */
+async function termPayments(
+  tx: DatabaseConnection,
+  spec: InvoiceSpec,
+  id: string,
+): Promise<Map<string, { allocated: number; discounted: number }>> {
+  const refs = await tx.query
+    .selectFrom('paymentEntryReferences')
+    .select(['documentId', 'paymentTerm', 'allocatedAmount', 'paymentTermDiscount'])
+    .where('referenceDoctype', '=', spec.type)
+    .where('referenceName', '=', id)
+    .execute<Row>();
+  const out = new Map<string, { allocated: number; discounted: number }>();
+  const named = refs.filter((row) => text(row.paymentTerm));
+  if (!named.length) return out;
+  const live = new Set(
+    (
+      await tx.query
+        .selectFrom('paymentEntries')
+        .select(['id'])
+        .where('id', 'in', [...new Set(named.map((row) => String(row.documentId)))])
+        .where('status', '=', 'approved')
+        .execute<Row>()
+    ).map((row) => String(row.id)),
+  );
+  for (const row of named) {
+    if (!live.has(String(row.documentId))) continue;
+    const term = String(row.paymentTerm);
+    const at = out.get(term) ?? { allocated: 0, discounted: 0 };
+    at.allocated += numberOf(row.allocatedAmount);
+    at.discounted += numberOf(row.paymentTermDiscount);
+    out.set(term, at);
+  }
+  return out;
+}
+
 /**
  * Reads each invoice back: its payment status from the outstanding amount the payment ledger gave it, and the outstanding and
  * paid amounts of its schedule rows from the same figure (`update_voucher_outstanding` calls `set_status` and
@@ -78,6 +114,8 @@ export async function refreshInvoices(
       .execute<Row>();
     const approved = record.status === 'approved';
     if (approved && schedule.length) {
+      // What approved payments allocated to a term by name, and the early payment discount they took (B7a).
+      const terms = await termPayments(tx, spec, id);
       const settled = settleSchedule(
         schedule.map((row) => ({
           paymentAmount: numberOf(row.paymentAmount),
@@ -85,12 +123,19 @@ export async function refreshInvoices(
         })),
         numberOf(record.outstandingAmount),
         round,
+        schedule.map((row) => terms.get(text(row.paymentTerm) ?? '')?.allocated ?? 0),
       );
       for (const [index, row] of schedule.entries()) {
         const next = settled[index];
+        const discounted = round(
+          terms.get(text(row.paymentTerm) ?? '')?.discounted ?? 0,
+        );
+        // A discount settles the term without being paid: paid is what settled less what was forgiven.
+        const paid = round(Math.max(0, next.paid - discounted));
         if (
           numberOf(row.outstanding) === next.outstanding &&
-          numberOf(row.paidAmount) === next.paid
+          numberOf(row.paidAmount) === paid &&
+          numberOf(row.discountedAmount) === discounted
         )
           continue;
         await tx.query
@@ -98,8 +143,9 @@ export async function refreshInvoices(
           .set({
             outstanding: next.outstanding,
             baseOutstanding: next.outstanding,
-            paidAmount: next.paid,
-            basePaidAmount: next.paid,
+            paidAmount: paid,
+            basePaidAmount: paid,
+            discountedAmount: discounted,
           })
           .where('id', '=', String(row.id))
           .execute();
@@ -137,6 +183,10 @@ export const afterStepOf =
   ): Promise<void> => {
     const record = await storedInvoice(tx, spec, step.id);
     if (!record) return;
+    // The payments the invoice takes or lets go of (B7a): before its status is read, so the status sees them.
+    for (const hook of invoicePostingHooks())
+      if (step.cancelling) await hook.afterCancel?.(tx, record, spec);
+      else await hook.afterPost?.(tx, record, spec);
     await refreshInvoices(tx, spec, [step.id]);
     const against = text(record.returnAgainst);
     if (flag(record.isReturn) && against)

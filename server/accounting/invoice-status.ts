@@ -74,9 +74,24 @@ export function settleSchedule(
   rows: readonly ScheduleRowAmounts[],
   outstanding: number,
   round: (value: number) => number,
+  /**
+   * What payments that named the row's payment term allocated to it (discount included), in the order of `rows`. A payment of a
+   * term settles that term before the earliest-first rule spreads the rest (`update_payment_schedule`, payment_entry.py:936).
+   */
+  preferred: readonly number[] = [],
 ): { readonly paid: number; readonly outstanding: number }[] {
   const total = rows.reduce((sum, row) => sum + row.paymentAmount, 0);
   let remaining = Math.max(0, round(total - Math.max(0, outstanding)));
+  const settled = rows.map(() => 0);
+  rows.forEach((row, index) => {
+    const wanted = Math.min(
+      Math.max(0, preferred[index] ?? 0),
+      row.paymentAmount,
+      remaining,
+    );
+    settled[index] = round(wanted);
+    remaining = round(remaining - wanted);
+  });
   const order = rows
     .map((row, index) => ({ row, index }))
     .sort((a, b) => {
@@ -86,12 +101,10 @@ export function settleSchedule(
     });
   const out = rows.map(() => ({ paid: 0, outstanding: 0 }));
   for (const { row, index } of order) {
-    const paid = Math.min(row.paymentAmount, remaining);
-    remaining = round(remaining - paid);
-    out[index] = {
-      paid: round(paid),
-      outstanding: round(row.paymentAmount - paid),
-    };
+    const extra = Math.min(row.paymentAmount - settled[index], remaining);
+    remaining = round(remaining - extra);
+    const paid = round(settled[index] + extra);
+    out[index] = { paid, outstanding: round(row.paymentAmount - paid) };
   }
   return out;
 }

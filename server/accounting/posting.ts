@@ -19,7 +19,11 @@ import { AccountingError, type AccountingErrorReason } from './errors.js';
 import {
   anyGl,
   balancesOf,
+  delinkAdvanceOf,
   delinkPleOf,
+  insertAdvance,
+  liveAdvanceOf,
+  type AdvanceRow,
   glRow,
   GL_TABLE,
   insertGl,
@@ -40,6 +44,8 @@ import {
   numberOf,
   precisionOf,
   roundTo,
+  roundWith,
+  type Round,
 } from './posting-math.js';
 import {
   DIMENSION_COLUMNS,
@@ -200,6 +206,7 @@ export class PostingService implements PostingGate {
         previewMode: settings.previewMode,
         generalLedgerRemarksLength: settings.generalLedgerRemarksLength,
         receivablePayableRemarksLength: settings.receivablePayableRemarksLength,
+        roundingMethod: settings.roundingMethod,
       },
     };
     this.cached = next;
@@ -304,6 +311,10 @@ export class PostingService implements PostingGate {
       tx,
       prepared.ple.map((row) => ({ ...row, created_at: createdAt })),
     );
+    await insertAdvance(
+      tx,
+      prepared.advance.map((row) => ({ ...row, created_at: createdAt })),
+    );
     await insertGl(
       tx,
       prepared.lines.map((line, index) =>
@@ -350,6 +361,85 @@ export class PostingService implements PostingGate {
     return this.post(tx, request, { force: true });
   }
 
+  /**
+   * `reconcile_against_document` and `repost_advance_payment_ledger` (utils.py:630, :1177): the payment ledger rows and the advance
+   * ledger rows of a posted voucher are deleted and made again from what the voucher now says, the general ledger untouched. A
+   * payment entry that was allocated to an invoice afterwards (or let go of one) calls this, and B7b's reconciliation tool will.
+   * The vouchers the old rows and the new ones point at are read back, in key order, as a posting does. Nothing is checked here
+   * but what `build` checks: the general ledger did not change, so no period or freezing date is in the way.
+   */
+  async rebuildPaymentLedger(
+    tx: DatabaseConnection,
+    request: { readonly type: string; readonly id: string },
+  ): Promise<{ readonly paymentLedger: number }> {
+    const type = this.deps.registry.get(request.type);
+    if (!type?.accounting)
+      throw new Error(`The document type ${request.type} posts nothing.`);
+    const def = type.accounting;
+    await lockEntries(tx, [docKey(type.key, request.id)]);
+    const record = await this.readRecord(tx, type, request.id);
+    if (text(record.postingStatus) !== 'posted')
+      return { paymentLedger: 0 };
+    const postingDate = dayOf(record[def.postingDate]);
+    if (!postingDate) return { paymentLedger: 0 };
+    const { company, settings } = await this.declarations(tx);
+    const precision = precisionOf(company.defaultCurrency);
+    const round = roundWith(settings.roundingMethod);
+    const built = await def.build({
+      connection: tx,
+      type: type.key,
+      record,
+      lines: await this.readLines(tx, type, request.id),
+      company,
+      settings,
+    });
+    const defaults = {
+      party: def.party?.(record) ?? null,
+      dueDate: def.dueDate ? dayOf(record[def.dueDate]) : null,
+      isOpening: def.isOpening ? flag(record[def.isOpening]) : false,
+      remarks: def.remarks ? text(record[def.remarks]) : null,
+    };
+    let lines = built.map((line, index) =>
+      normalize(line, index + 1, company, settings, defaults, precision, round),
+    );
+    const exempt = def.skipBalanceCheck?.(record) === true;
+    if (def.mergeWhenEnabled === true && settings.mergeSimilarAccountHeads)
+      lines = mergeSimilar(lines, precision, exempt, round);
+    lines = lines.map(toggleNegative);
+    const accounts = await this.readAccounts(
+      tx,
+      lines.map((line) => line.account),
+    );
+    const ledger = {
+      round,
+      type: type.key,
+      id: request.id,
+      postingDate,
+      remarksLength: settings.receivablePayableRemarksLength,
+    };
+    const ple = this.paymentLedgerRows(lines, accounts, ledger);
+    const advance = this.advanceLedgerRows(lines, accounts, ledger);
+    const oldPle = await livePleOf(tx, type.key, request.id);
+    const touched = outstandingKeys(this.deps.registry, [...oldPle, ...ple]);
+    await lockEntries(
+      tx,
+      touched.map((key) => docKey(key.type, key.id)),
+    );
+    const createdAt = this.now();
+    await delinkPleOf(tx, type.key, request.id);
+    await delinkAdvanceOf(tx, type.key, request.id);
+    await insertPle(
+      tx,
+      ple.map((row) => ({ ...row, created_at: createdAt })),
+    );
+    await insertAdvance(
+      tx,
+      advance.map((row) => ({ ...row, created_at: createdAt })),
+    );
+    await this.recomputeOutstanding(tx, touched);
+    return { paymentLedger: ple.length };
+  }
+
   /** The preview of a draft (or any voucher): the lines the path would write and the reasons it would refuse. Writes nothing. */
   async preview(
     connection: DatabaseConnection,
@@ -379,11 +469,11 @@ export class PostingService implements PostingGate {
         };
       }),
       issues: prepared.issues,
-      totalDebit: roundTo(
+      totalDebit: prepared.round(
         prepared.lines.reduce((sum, line) => sum + line.debit, 0),
         precisionOf(prepared.currency),
       ),
-      totalCredit: roundTo(
+      totalCredit: prepared.round(
         prepared.lines.reduce((sum, line) => sum + line.credit, 0),
         precisionOf(prepared.currency),
       ),
@@ -414,6 +504,7 @@ export class PostingService implements PostingGate {
     // 1. The live lines, locked.
     const old = await liveGlOf(tx, type.key, request.id, true);
     const oldPle = await livePleOf(tx, type.key, request.id);
+    const oldAdvance = await liveAdvanceOf(tx, type.key, request.id);
     const today = this.today();
     const context: GuardContext = {
       connection: tx,
@@ -439,6 +530,7 @@ export class PostingService implements PostingGate {
     await run(() => this.guards.validateFrozenDate(context, when));
     await run(() => this.guards.validatePeriodClosing(context, when, opening));
     const precision = precisionOf(company.defaultCurrency);
+    const round = roundWith(settings.roundingMethod);
     const fiscalYear = immutable ? await this.fiscalYearOf(tx, when) : null;
     if (immutable && !fiscalYear)
       throw new AccountingError(
@@ -457,7 +549,15 @@ export class PostingService implements PostingGate {
         (delta.get(String(row.account)) ?? 0) -
           (numberOf(row.debit) - numberOf(row.credit)),
       );
-    await this.checkBalanceTypes(tx, accounts, delta, precision, false, issues);
+    await this.checkBalanceTypes(
+      tx,
+      accounts,
+      delta,
+      precision,
+      false,
+      issues,
+      round,
+    );
     const failure = issues[0];
     if (failure)
       throw new AccountingError(
@@ -473,8 +573,8 @@ export class PostingService implements PostingGate {
       .map((row) => reversed(row))
       .filter(
         (row) =>
-          roundTo(numberOf(row.debit), precision) !== 0 ||
-          roundTo(numberOf(row.credit), precision) !== 0 ||
+          round(numberOf(row.debit), precision) !== 0 ||
+          round(numberOf(row.credit), precision) !== 0 ||
           numberOf(row.debit_in_account_currency) !== 0 ||
           numberOf(row.credit_in_account_currency) !== 0,
       )
@@ -494,7 +594,21 @@ export class PostingService implements PostingGate {
       tx,
       touched.map((key) => docKey(key.type, key.id)),
     );
-    if (!immutable) await delinkPleOf(tx, type.key, request.id);
+    if (!immutable) {
+      await delinkPleOf(tx, type.key, request.id);
+      await delinkAdvanceOf(tx, type.key, request.id);
+    }
+    await insertAdvance(
+      tx,
+      oldAdvance.map((row) => ({
+        ...row,
+        id: newId(),
+        amount: -numberOf(row.amount),
+        event: 'cancel',
+        delinked: !immutable,
+        created_at: createdAt,
+      })),
+    );
     await insertPle(
       tx,
       oldPle.map((row) => ({
@@ -536,12 +650,14 @@ export class PostingService implements PostingGate {
   ): Promise<{
     lines: LedgerLine[];
     ple: PleRow[];
+    advance: AdvanceRow[];
     issues: PostingIssue[];
     postingDate: string;
     fiscalYear: string | null;
     subtype: string | null;
     accounts: Map<string, AccountInfo>;
     currency: string;
+    round: Round;
   }> {
     const { type, def, record, voucherId } = input;
     const issues: PostingIssue[] = [];
@@ -549,15 +665,18 @@ export class PostingService implements PostingGate {
     const { company, settings } =
       input.plan ?? (await this.declarations(connection));
     const precision = precisionOf(company.defaultCurrency);
+    const round = roundWith(settings.roundingMethod);
     const empty = (postingDate: string) => ({
       lines: [] as LedgerLine[],
       ple: [] as PleRow[],
+      advance: [] as AdvanceRow[],
       issues,
       postingDate,
       fiscalYear: null,
       subtype: null,
       accounts: new Map<string, AccountInfo>(),
       currency: company.defaultCurrency,
+      round,
     });
     const postingDate = dayOf(record[def.postingDate]);
     if (!postingDate) {
@@ -602,7 +721,7 @@ export class PostingService implements PostingGate {
           ? text(record[def.subtype])
           : null;
     let lines = built.map((line, index) =>
-      normalize(line, index + 1, company, settings, defaults, precision),
+      normalize(line, index + 1, company, settings, defaults, precision, round),
     );
     // 1. Budget (phase 3). 2. Offsetting entries of the dimensions (phase 2). 3. The closed period.
     await run(() => this.guards.validateBudget(context, lines));
@@ -629,7 +748,7 @@ export class PostingService implements PostingGate {
     lines = await this.guards.distributeByCostCenterAllocation(context, lines);
     const exempt = def.skipBalanceCheck?.(record) === true;
     if (def.mergeWhenEnabled === true && settings.mergeSimilarAccountHeads)
-      lines = mergeSimilar(lines, precision, exempt);
+      lines = mergeSimilar(lines, precision, exempt, round);
     lines = lines.map(toggleNegative);
     // The path refuses a voucher that makes exactly one line (`Incorrect number of General Ledger Entries`).
     if (lines.length === 1)
@@ -640,12 +759,15 @@ export class PostingService implements PostingGate {
         );
       });
     // 6. The payment ledger, from the receivable and payable lines.
-    const ple = this.paymentLedgerRows(lines, accounts, {
+    const ledger = {
+      round,
       type: type.key,
       id: voucherId,
       postingDate,
       remarksLength: settings.receivablePayableRemarksLength,
-    });
+    };
+    const ple = this.paymentLedgerRows(lines, accounts, ledger);
+    const advance = this.advanceLedgerRows(lines, accounts, ledger);
     // 7. Round off and check the balance.
     const hasOpening = lines.some((line) => line.isOpening);
     const roundOffAccounts = await this.roundOff(
@@ -659,6 +781,7 @@ export class PostingService implements PostingGate {
         record,
         hasOpening,
         accounts,
+        round,
       },
       run,
     );
@@ -697,10 +820,11 @@ export class PostingService implements PostingGate {
       precision,
       true,
       issues,
+      round,
       input.collect,
     );
     // `against` of every line, after the last one was added.
-    setAgainst(lines, precision);
+    setAgainst(lines, precision, round);
     if (issues.length && !input.collect) {
       const first = issues[0];
       throw new AccountingError(
@@ -713,16 +837,61 @@ export class PostingService implements PostingGate {
     return {
       lines,
       ple,
+      advance,
       issues,
       postingDate,
       fiscalYear,
       subtype,
       accounts,
       currency: company.defaultCurrency,
+      round,
     };
   }
 
   /** `get_payment_ledger_entries` (utils.py:2059): one row for each line on a receivable or payable account. */
+  /**
+   * `get_advance_ledger_entry` (utils.py:2144): a line that names an order (`advance_voucher_*`) also makes a row of the advance
+   * ledger, of the amount of its payment ledger row; `submit` when it points at its own voucher (a prepayment), `adjustment`
+   * when the voucher is allocated to another one.
+   */
+  private advanceLedgerRows(
+    lines: readonly LedgerLine[],
+    accounts: ReadonlyMap<string, AccountInfo>,
+    voucher: {
+      readonly type: string;
+      readonly id: string;
+      readonly round: Round;
+    },
+  ): AdvanceRow[] {
+    const rows: AdvanceRow[] = [];
+    for (const line of lines) {
+      if (!line.advanceVoucherNo) continue;
+      const kind = accounts.get(line.account)?.accountType;
+      if (kind !== RECEIVABLE && kind !== PAYABLE) continue;
+      const sign = kind === RECEIVABLE ? 1 : -1;
+      const againstType = line.againstVoucherType ?? voucher.type;
+      const againstNo = line.againstVoucher ?? voucher.id;
+      rows.push({
+        id: newId(),
+        voucher_type: voucher.type,
+        voucher_no: voucher.id,
+        against_voucher_type: line.advanceVoucherType,
+        against_voucher_no: line.advanceVoucherNo,
+        amount: voucher.round(
+          sign * (line.debitInAccountCurrency - line.creditInAccountCurrency),
+          9,
+        ),
+        currency: line.accountCurrency,
+        event:
+          againstType === voucher.type && againstNo === voucher.id
+            ? 'submit'
+            : 'adjustment',
+        delinked: false,
+      });
+    }
+    return rows;
+  }
+
   private paymentLedgerRows(
     lines: readonly LedgerLine[],
     accounts: ReadonlyMap<string, AccountInfo>,
@@ -731,6 +900,7 @@ export class PostingService implements PostingGate {
       readonly id: string;
       readonly postingDate: string;
       readonly remarksLength: number;
+      readonly round: Round;
     },
   ): PleRow[] {
     const rows: PleRow[] = [];
@@ -753,9 +923,9 @@ export class PostingService implements PostingGate {
         voucher_no: voucher.id,
         against_voucher_type: line.againstVoucherType ?? voucher.type,
         against_voucher_no: line.againstVoucher ?? voucher.id,
-        amount: roundTo(sign * (line.debit - line.credit), 9),
+        amount: voucher.round(sign * (line.debit - line.credit), 9),
         account_currency: line.accountCurrency,
-        amount_in_account_currency: roundTo(
+        amount_in_account_currency: voucher.round(
           sign * (line.debitInAccountCurrency - line.creditInAccountCurrency),
           9,
         ),
@@ -791,19 +961,20 @@ export class PostingService implements PostingGate {
       readonly record: Readonly<Record<string, unknown>>;
       readonly hasOpening: boolean;
       readonly accounts: ReadonlyMap<string, AccountInfo>;
+      readonly round: Round;
     },
     run: Collector,
   ): Promise<Map<string, AccountInfo>> {
     const added = new Map<string, AccountInfo>();
     if (!lines.length) return added;
-    const { precision, allowance, exempt } = input;
+    const { precision, allowance, exempt, round } = input;
     const unit = 1 / 10 ** precision;
     const difference = () => {
       for (const line of lines) {
-        line.debit = roundTo(line.debit, precision);
-        line.credit = roundTo(line.credit, precision);
+        line.debit = round(line.debit, precision);
+        line.credit = round(line.credit, precision);
       }
-      return roundTo(
+      return round(
         lines.reduce((sum, line) => sum + line.debit - line.credit, 0),
         precision,
       );
@@ -839,9 +1010,10 @@ export class PostingService implements PostingGate {
       readonly company: PostingCompany;
       readonly record: Readonly<Record<string, unknown>>;
       readonly hasOpening: boolean;
+      readonly round: Round;
     },
   ): Promise<AccountInfo | undefined> {
-    const { company, precision } = input;
+    const { company, precision, round } = input;
     const unit = 1 / 10 ** precision;
     const account = input.hasOpening
       ? company.roundOffForOpening
@@ -868,7 +1040,7 @@ export class PostingService implements PostingGate {
         existing = line;
         rest -= line.debit - line.credit;
       }
-    rest = roundTo(rest, precision);
+    rest = round(rest, precision);
     if (existing && Math.abs(rest) < unit) {
       lines.splice(lines.indexOf(existing), 1);
       return undefined;
@@ -884,6 +1056,7 @@ export class PostingService implements PostingGate {
         { generalLedgerRemarksLength: 0 } as PostingSettings,
         { party: null, dueDate: null, isOpening: false, remarks: null },
         precision,
+        round,
       );
     Object.assign(row, {
       account,
@@ -1056,6 +1229,7 @@ export class PostingService implements PostingGate {
     precision: number,
     posting: boolean,
     issues: PostingIssue[],
+    round: Round,
     collect = false,
   ): Promise<void> {
     const watched = [...delta.keys()].filter(
@@ -1065,7 +1239,7 @@ export class PostingService implements PostingGate {
     const balances = await balancesOf(connection, watched);
     for (const id of watched.sort()) {
       const account = accounts.get(id)!;
-      const after = roundTo(
+      const after = round(
         (balances.get(id) ?? 0) + (delta.get(id) ?? 0),
         precision,
       );
@@ -1234,6 +1408,7 @@ export class PostingService implements PostingGate {
         : undefined;
       const company = await this.declarations(tx);
       const precision = precisionOf(company.company.defaultCurrency);
+      const round = roundWith(company.settings.roundingMethod);
       const amounts = new Map<string, number>();
       for (const id of ids) {
         const accounts = sums.get(`${typeKey}:${id}`);
@@ -1243,7 +1418,7 @@ export class PostingService implements PostingGate {
             ? (accounts.get(account) ?? 0)
             : [...accounts.values()].reduce((sum, value) => sum + value, 0)
           : 0;
-        amounts.set(id, roundTo(total, precision));
+        amounts.set(id, round(total, precision));
       }
       await writeOutstanding(
         tx,
@@ -1358,9 +1533,10 @@ function normalize(
     readonly remarks: string | null;
   },
   precision: number,
+  round: Round,
 ): LedgerLine {
-  const debit = roundTo(line.debit ?? 0, precision);
-  const credit = roundTo(line.credit ?? 0, precision);
+  const debit = round(line.debit ?? 0, precision);
+  const credit = round(line.credit ?? 0, precision);
   const remarks = line.remarks ?? defaults.remarks;
   const length = settings.generalLedgerRemarksLength;
   return {
@@ -1368,21 +1544,21 @@ function normalize(
     debit,
     credit,
     accountCurrency: company.defaultCurrency,
-    debitInAccountCurrency: roundTo(
+    debitInAccountCurrency: round(
       line.debitInAccountCurrency ?? debit,
       precision,
     ),
-    creditInAccountCurrency: roundTo(
+    creditInAccountCurrency: round(
       line.creditInAccountCurrency ?? credit,
       precision,
     ),
     transactionCurrency: company.defaultCurrency,
     transactionExchangeRate: 1,
-    debitInTransactionCurrency: roundTo(
+    debitInTransactionCurrency: round(
       line.debitInTransactionCurrency ?? debit,
       precision,
     ),
-    creditInTransactionCurrency: roundTo(
+    creditInTransactionCurrency: round(
       line.creditInTransactionCurrency ?? credit,
       precision,
     ),
@@ -1416,6 +1592,7 @@ function mergeSimilar(
   lines: readonly LedgerLine[],
   precision: number,
   keepZero: boolean,
+  round: Round,
 ): LedgerLine[] {
   const merged: LedgerLine[] = [];
   const keys = new Map<string, LedgerLine>();
@@ -1456,8 +1633,8 @@ function mergeSimilar(
   return merged.filter(
     (line) =>
       keepZero ||
-      roundTo(line.debit, precision) !== 0 ||
-      roundTo(line.credit, precision) !== 0,
+      round(line.debit, precision) !== 0 ||
+      round(line.credit, precision) !== 0,
   );
 }
 
@@ -1499,19 +1676,23 @@ function toggleNegative(line: LedgerLine): LedgerLine {
 }
 
 /** `update_against_account` (gl_entry.py:443): each side names the parties or accounts of the other. */
-function setAgainst(lines: LedgerLine[], precision: number): void {
+function setAgainst(
+  lines: LedgerLine[],
+  precision: number,
+  round: Round,
+): void {
   const debited: string[] = [];
   const credited: string[] = [];
   const name = (line: LedgerLine) => line.party ?? line.account;
   for (const line of lines) {
-    if (roundTo(line.debit, precision) > 0) debited.push(name(line));
-    if (roundTo(line.credit, precision) > 0) credited.push(name(line));
+    if (round(line.debit, precision) > 0) debited.push(name(line));
+    if (round(line.credit, precision) > 0) credited.push(name(line));
   }
   for (const line of lines) {
     let against: string | null = null;
-    if (roundTo(line.debit, precision) > 0)
+    if (round(line.debit, precision) > 0)
       against = [...new Set(credited)].join(', ');
-    if (roundTo(line.credit, precision) > 0)
+    if (round(line.credit, precision) > 0)
       against = [...new Set(debited)].join(', ');
     line.against = against;
   }

@@ -145,6 +145,46 @@ export const PARTIAL_RECEIPT = {
   party: 2,
 } as const;
 
+/**
+ * The payment entries of B7a, written through the document service and found again by their remarks. `amount` of 0 pays what the
+ * invoice still owes; an `invoice` of none leaves the money unallocated (an advance). Posting dates are fixed days of 2026.
+ */
+export interface PaymentSeed {
+  readonly kind: 'receive' | 'pay';
+  readonly remark: string;
+  /** Index into CUSTOMERS or SUPPLIERS. */
+  readonly party: number;
+  readonly postingDate: string;
+  readonly invoice?: string;
+  readonly amount: number;
+}
+
+export const PAYMENTS: readonly PaymentSeed[] = [
+  {
+    kind: 'receive',
+    remark: 'Phiếu thu mẫu 01: thu đủ hoá đơn bán 05',
+    party: 0,
+    postingDate: '2026-11-20',
+    invoice: 'Hoá đơn bán mẫu 05: chiết khấu thêm 5%',
+    amount: 0,
+  },
+  {
+    kind: 'receive',
+    remark: 'Phiếu thu mẫu 02: khách trả trước, chưa cấn',
+    party: 3,
+    postingDate: '2026-11-26',
+    amount: 2_000_000,
+  },
+  {
+    kind: 'pay',
+    remark: 'Phiếu chi mẫu 01: trả một phần hoá đơn mua 03',
+    party: 2,
+    postingDate: '2026-11-24',
+    invoice: 'Hoá đơn mua mẫu 03: quá hạn',
+    amount: 1_000_000,
+  },
+];
+
 export const partyName = (kind: InvoiceSeed['kind'], index: number): string =>
   (kind === 'salesInvoice' ? CUSTOMERS : SUPPLIERS)[index].name;
 export const itemName = (index: number): string => ITEMS[index].name;

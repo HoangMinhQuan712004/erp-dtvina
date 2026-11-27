@@ -1741,6 +1741,92 @@ const enUS = {
         'A line cannot be both a debit and a credit.',
       ACCOUNTING_SETTINGS_ROUNDING_METHOD:
         'The rounding method must be bankers or commercial.',
+      ACCOUNTING_PE_PAYMENT_TYPE_INVALID:
+        'The payment type must be receipt, payment or internal transfer.',
+      ACCOUNTING_PE_PARTY_REQUIRED:
+        'Choose the party.',
+      ACCOUNTING_PE_PARTY_INVALID:
+        'This party does not exist or is not a customer or supplier.',
+      ACCOUNTING_PE_PARTY_DISABLED:
+        'This party is disabled.',
+      ACCOUNTING_PE_PARTY_BLOCKED:
+        'This party is blocked from payments.',
+      ACCOUNTING_PE_MODE_OF_PAYMENT_DISABLED:
+        'This mode of payment is disabled.',
+      ACCOUNTING_PE_ACCOUNT_REQUIRED:
+        'Choose the account.',
+      ACCOUNTING_PE_ACCOUNT_INVALID:
+        'The account must be a ledger account that is in use.',
+      ACCOUNTING_PE_ACCOUNT_SAME:
+        'Paid from and paid to must be different accounts.',
+      ACCOUNTING_PE_ACCOUNT_PARTY_TYPE:
+        'The party account must be a receivable account for a customer and a payable account for a supplier.',
+      ACCOUNTING_PE_CURRENCY:
+        'The account is in another currency; payments are in the company currency.',
+      ACCOUNTING_PE_AMOUNT_REQUIRED:
+        'Enter the amount.',
+      ACCOUNTING_PE_AMOUNT_NEGATIVE:
+        'The amount must be greater than zero.',
+      ACCOUNTING_PE_RECEIVED_EXCEEDS_PAID:
+        'The received amount cannot be greater than the paid amount.',
+      ACCOUNTING_PE_NO_FISCAL_YEAR:
+        'The posting date is in no fiscal year.',
+      ACCOUNTING_PE_CHEQUE_REQUIRED:
+        'A bank transaction needs the bank document number and date.',
+      ACCOUNTING_PE_NEGATIVE_OUTSTANDING_RECEIVE:
+        'Cannot receive from a customer against a negative outstanding.',
+      ACCOUNTING_PE_DIFFERENCE_NOT_ZERO:
+        'The difference must be zero before the payment is approved.',
+      ACCOUNTING_PE_EXCHANGE_ACCOUNT_REQUIRED:
+        'Set the bank charges account and the cost center in the company to account for the difference.',
+      ACCOUNTING_PE_REFERENCE_TYPE_INVALID:
+        'This party cannot be paid against this type of document.',
+      ACCOUNTING_PE_REFERENCE_REQUIRED:
+        'Name the type and number of the document.',
+      ACCOUNTING_PE_REFERENCE_NOT_FOUND:
+        'This document does not exist.',
+      ACCOUNTING_PE_REFERENCE_NOT_APPROVED:
+        'This document must be approved first.',
+      ACCOUNTING_PE_REFERENCE_PARTY_MISMATCH:
+        'This document belongs to another party.',
+      ACCOUNTING_PE_REFERENCE_PARTY_ACCOUNT:
+        'This document is on another receivable or payable account.',
+      ACCOUNTING_PE_REFERENCE_ON_HOLD:
+        'This invoice is on hold.',
+      ACCOUNTING_PE_REFERENCE_UNAVAILABLE:
+        'Payments against this type of document are not available yet.',
+      ACCOUNTING_PE_REFERENCE_DUPLICATE:
+        'The same document and payment term is listed twice.',
+      ACCOUNTING_PE_REFERENCE_ORDER_STATE:
+        'This order is closed or fully billed.',
+      ACCOUNTING_PE_ALLOCATED_EXCEEDS_OUTSTANDING:
+        'The allocated amount is more than what is outstanding.',
+      ACCOUNTING_PE_ALLOCATED_EXCEEDS_TERM:
+        'The allocated amount is more than what is outstanding on the payment term.',
+      ACCOUNTING_PE_ALLOCATED_ORDER_TOTAL:
+        'The advances cannot be more than the total of the order.',
+      ACCOUNTING_PE_PAYMENT_TERM_REQUIRED:
+        'This invoice is paid by payment terms: choose the payment term.',
+      ACCOUNTING_PE_PAYMENT_TERM_UNKNOWN:
+        'The invoice has no such payment term.',
+      ACCOUNTING_PE_DEDUCTION_ACCOUNT_REQUIRED:
+        'Choose the account of the deduction.',
+      ACCOUNTING_PE_DEDUCTION_ACCOUNT_INVALID:
+        'The deduction account must be a ledger account that is in use.',
+      ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED:
+        'Choose the tax account.',
+      ACCOUNTING_PE_TAX_ACCOUNT_INVALID:
+        'The tax account must be a ledger account that is in use.',
+      ACCOUNTING_PE_TAX_ROW_REFERENCE_FIRST_ROW:
+        'The first tax row cannot be on a previous row.',
+      ACCOUNTING_PE_TAX_ROW_REFERENCE_FORWARD:
+        'A tax row can refer only to a row before it.',
+      ACCOUNTING_PE_TAX_INCLUDED_ACTUAL:
+        'A tax of type actual cannot be included in the paid amount.',
+      ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
+        'This invoice is paid by an approved payment: cancel the payment first.',
+      ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
+        'The payment has less unallocated than the amount taken.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Choose the customer.',
       ACCOUNTING_SI_PARTY_DISABLED: 'This customer is disabled.',
       ACCOUNTING_SI_PARTY_BLOCKED:
@@ -1781,6 +1867,12 @@ const enUS = {
         'The invoice portions of the payment terms must add up to 100.',
       ACCOUNTING_SI_ADVANCE_REFERENCE_REQUIRED:
         'Name the payment or journal entry of this advance.',
+      ACCOUNTING_SI_ADVANCE_NOT_AVAILABLE:
+        'This payment is not an approved payment that can be taken as an advance.',
+      ACCOUNTING_SI_ADVANCE_EXCEEDS_UNALLOCATED:
+        'The payment has less left to take than this amount.',
+      ACCOUNTING_SI_ADVANCE_PARTY_MISMATCH:
+        'This payment belongs to another party.',
       ACCOUNTING_SI_ADVANCE_EXCEEDS_TOTAL:
         'The advances cannot exceed the total of the sales invoice.',
       ACCOUNTING_SI_RETURN_AGAINST_NOT_FOUND:
@@ -1870,6 +1962,12 @@ const enUS = {
         'The invoice portions of the payment terms must add up to 100.',
       ACCOUNTING_PI_ADVANCE_REFERENCE_REQUIRED:
         'Name the payment or journal entry of this advance.',
+      ACCOUNTING_PI_ADVANCE_NOT_AVAILABLE:
+        'This payment is not an approved payment that can be taken as an advance.',
+      ACCOUNTING_PI_ADVANCE_EXCEEDS_UNALLOCATED:
+        'The payment has less left to take than this amount.',
+      ACCOUNTING_PI_ADVANCE_PARTY_MISMATCH:
+        'This payment belongs to another party.',
       ACCOUNTING_PI_ADVANCE_EXCEEDS_TOTAL:
         'The advances cannot exceed the total of the purchase invoice.',
       ACCOUNTING_PI_RETURN_AGAINST_NOT_FOUND:
@@ -2949,6 +3047,125 @@ const enUS = {
     },
     salesInvoice: { title: 'Sales invoice' },
     purchaseInvoice: { title: 'Purchase invoice' },
+    paymentEntry: {
+      title: 'Payment entry',
+      lines: {
+        references: 'References',
+        deductions: 'Deductions',
+        taxes: 'Taxes and charges',
+      },
+      fields: {
+        paymentType: 'Payment type',
+        postingDate: 'Posting date',
+        costCenter: 'Cost center',
+        modeOfPayment: 'Mode of payment',
+        partyType: 'Party type',
+        party: 'Party',
+        partyName: 'Party name',
+        paidFrom: 'Paid from',
+        paidFromAccountCurrency: 'Paid from currency',
+        paidFromBankAccount: 'Paid from bank account',
+        paidTo: 'Paid to',
+        paidToAccountCurrency: 'Paid to currency',
+        paidToBankAccount: 'Paid to bank account',
+        paidAmount: 'Paid amount',
+        sourceExchangeRate: 'Source exchange rate',
+        basePaidAmount: 'Paid amount (company currency)',
+        receivedAmount: 'Received amount',
+        targetExchangeRate: 'Target exchange rate',
+        baseReceivedAmount: 'Received amount (company currency)',
+        totalAllocatedAmount: 'Total allocated',
+        baseTotalAllocatedAmount: 'Total allocated (company currency)',
+        unallocatedAmount: 'Unallocated (advance)',
+        differenceAmount: 'Difference',
+        chequeNo: 'Bank document number',
+        chequeDate: 'Bank document date',
+        remarks: 'Remarks',
+        bank: 'Bank',
+        bankAccountNo: 'Bank account number',
+        title: 'Title',
+        bankAccount: 'Bank account',
+        partyBankAccount: 'Party bank account',
+        customRemarks: 'Custom remarks',
+        purchaseTaxesAndChargesTemplate: 'Purchase taxes template',
+        salesTaxesAndChargesTemplate: 'Sales taxes template',
+        baseTotalTaxesAndCharges: 'Total taxes (company currency)',
+        totalTaxesAndCharges: 'Total taxes and charges',
+        paidAmountAfterTax: 'Paid amount after tax',
+        basePaidAmountAfterTax: 'Paid amount after tax (company currency)',
+        receivedAmountAfterTax: 'Received amount after tax',
+        baseReceivedAmountAfterTax: 'Received amount after tax (company currency)',
+        paidFromAccountType: 'Paid from account type',
+        paidToAccountType: 'Paid to account type',
+        bookAdvancePaymentsInSeparatePartyAccount: 'Book advances in a separate party account',
+        baseInWords: 'In words (company currency)',
+        inWords: 'In words',
+        reconcileOnAdvancePaymentDate: 'Reconcile on advance payment date',
+        isOpening: 'Opening entry',
+        paymentTermDiscountsCalculated: 'Payment term discounts calculated',
+        referenceDoctype: 'Reference type',
+        referenceName: 'Reference',
+        dueDate: 'Due date',
+        billNo: 'Supplier invoice number',
+        totalAmount: 'Total amount',
+        outstandingAmount: 'Outstanding',
+        allocatedAmount: 'Allocated amount',
+        exchangeRate: 'Exchange rate',
+        paymentTerm: 'Payment term',
+        exchangeGainLoss: 'Exchange gain or loss',
+        account: 'Account',
+        accountType: 'Account type',
+        paymentTermOutstanding: 'Payment term outstanding',
+        reconcileEffectOn: 'Reconcile effect on',
+        advanceVoucherType: 'Advance order type',
+        advanceVoucherNo: 'Advance order',
+        paymentTermDiscount: 'Payment term discount',
+        amount: 'Amount',
+        description: 'Description',
+        isExchangeGainLoss: 'Exchange gain or loss row',
+        chargeType: 'Charge type',
+        rowId: 'Row',
+        accountHead: 'Tax account',
+        rate: 'Rate',
+        taxAmount: 'Tax amount',
+        total: 'Total',
+        baseTaxAmount: 'Tax amount (company currency)',
+        baseTotal: 'Total (company currency)',
+        addDeductTax: 'Add or deduct',
+        includedInPaidAmount: 'Included in paid amount',
+        currency: 'Currency',
+        netAmount: 'Net amount',
+        baseNetAmount: 'Net amount (company currency)',
+      },
+      options: {
+        paymentType: {
+          receive: 'Receipt',
+          pay: 'Payment',
+          internalTransfer: 'Internal transfer',
+        },
+        partyType: {
+          customer: 'Customer',
+          supplier: 'Supplier',
+        },
+        referenceDoctype: {
+          salesInvoice: 'Sales invoice',
+          purchaseInvoice: 'Purchase invoice',
+          journalEntry: 'Journal entry',
+          salesOrder: 'Sales order',
+          purchaseOrder: 'Purchase order',
+        },
+        chargeType: {
+          actual: 'Actual',
+          onPaidAmount: 'On paid amount',
+          onPreviousRowAmount: 'On previous row amount',
+          onPreviousRowTotal: 'On previous row total',
+        },
+        addDeductTax: {
+          add: 'Add',
+          deduct: 'Deduct',
+        },
+      },
+    },
     journalEntry: {
       title: 'Journal entry',
       lines: { accounts: 'Entries' },

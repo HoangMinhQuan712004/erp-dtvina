@@ -49,6 +49,7 @@ import {
 import {
   INVOICES,
   PARTIAL_RECEIPT,
+  PAYMENTS,
   itemName,
   partyName,
   type InvoiceSeed,
@@ -321,6 +322,26 @@ class Seeder {
       return id;
     await this.documents.transition(this.caller, type, id, 'submit');
     return id;
+  }
+
+  /**
+   * A payment entry found by its remarks, or made and approved (which posts it) when missing. One that exists is left alone
+   * whatever its state.
+   */
+  async ensurePayment(
+    remark: string,
+    values: Row,
+    references: readonly { values: Row }[],
+  ): Promise<void> {
+    const before = this.count('paymentEntry').created;
+    const id = await this.ensure(
+      'paymentEntry',
+      remark,
+      { ...values, remarks: remark, customRemarks: true },
+      { lines: { references }, by: 'remarks' },
+    );
+    if (this.dryRun || this.count('paymentEntry').created === before) return;
+    await this.documents.transition(this.caller, 'paymentEntry', id, 'submit');
   }
 
   /** Makes a branch under a node that exists; a group has children, a leaf none. Returns the ids of the leaves by name. */
@@ -1034,4 +1055,52 @@ async function work(
         },
       ],
     );
+
+  // Payment entries: a receipt in full, an advance not yet taken by any invoice, and a part payment to a supplier.
+  for (const payment of PAYMENTS) {
+    const receive = payment.kind === 'receive';
+    const party = (receive ? customers : suppliers).get(
+      partyName(receive ? 'salesInvoice' : 'purchaseInvoice', payment.party),
+    );
+    const invoiceId = payment.invoice ? made.get(payment.invoice) : undefined;
+    if (!party || (payment.invoice && !invoiceId)) {
+      seeder.notes.push(
+        `Payment "${payment.remark}" skipped: the party or the invoice is missing.`,
+      );
+      continue;
+    }
+    // One that exists is left alone; its invoice has nothing owing now, so the amount would come out as zero.
+    if ((await seeder.records('paymentEntry', 'remarks')).has(payment.remark)) {
+      seeder.skip('paymentEntry');
+      continue;
+    }
+    const type = receive ? 'salesInvoice' : 'purchaseInvoice';
+    let amount = payment.amount;
+    if (invoiceId && !amount && !invoiceId.startsWith('dry-')) {
+      const record = (await seeder.read(type, invoiceId)) as Row;
+      amount = Number(record.outstandingAmount ?? 0);
+    }
+    await seeder.ensurePayment(
+      payment.remark,
+      {
+        paymentType: payment.kind,
+        postingDate: payment.postingDate,
+        partyType: receive ? 'customer' : 'supplier',
+        party: String(party.id),
+        paidAmount: amount,
+        [receive ? 'paidTo' : 'paidFrom']: cash,
+      },
+      invoiceId
+        ? [
+            {
+              values: {
+                referenceDoctype: type,
+                referenceName: invoiceId,
+                allocatedAmount: amount,
+              },
+            },
+          ]
+        : [],
+    );
+  }
 }

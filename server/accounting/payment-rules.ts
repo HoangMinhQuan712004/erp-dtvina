@@ -1,0 +1,996 @@
+import type { DatabaseConnection } from '@nocobase/db';
+
+import { docKey } from '../documents/registry.js';
+import { lockEntries } from '../process/progress.js';
+import type { CompanyView } from './company.js';
+import { AccountingError, type AccountingErrorReason } from './errors.js';
+import {
+  readParty,
+  readPartyAccount,
+  readPartyGroup,
+  readTaxTemplate,
+  storedInvoice,
+} from './invoice-store.js';
+import {
+  PURCHASE_INVOICE,
+  SALES_INVOICE,
+  specOfType,
+  type InvoiceSpec,
+} from './invoice-types.js';
+import { JOURNAL_LINES_COLLECTION } from './journal-types.js';
+import type { JournalReferences } from './journal-references.js';
+import { moneyInWords } from './money-words.js';
+import { outstandingSums } from './ledger-sql.js';
+import {
+  calculatePayment,
+  PaymentCalcError,
+  type CalcDeduction,
+  type CalcTax,
+  type PaymentCalcOutput,
+} from './payment-calc.js';
+import {
+  isInvoiceType,
+  isOrderType,
+  PAYMENT_KINDS,
+  PAYMENT_PARTY_TYPES,
+  REFERENCE_TYPES_OF_PARTY,
+  type PaymentKind,
+  type PaymentPartyType,
+  type Row,
+} from './payment-types.js';
+import { numberOf, precisionOf, roundWith } from './posting-math.js';
+import { dateText, flag, readAccount, text, type AccountRow } from './records.js';
+import type { SettingsView } from './settings.js';
+
+/**
+ * The checks and the derived fields of a payment entry on every save, and again at the moment of approval (ERPNext runs
+ * `validate` on submit): `payment_entry.py` `validate` in its order, docs/design/accounting-fields/so-va-thanh-toan.md 3.1 to 3.4,
+ * "Luật kiểm và tính tự động". Every read goes through the `tx` it is given (`.agents/rules/documents.md`). At approval the invoices
+ * a payment names are locked in key order first, so two payments of one invoice meet one after the other and the second reads the
+ * outstanding amount the first left.
+ */
+
+export interface PaymentContext {
+  readonly tx: DatabaseConnection;
+  readonly company: CompanyView;
+  readonly settings: SettingsView;
+  /** `YYYY-MM-DD` in the company's calendar. */
+  readonly today: string;
+  /** The payment being saved; null for a new one. */
+  readonly id: string | null;
+  /** `save`: the person's write; `post`: the check again at approval, which locks what it reads. */
+  readonly mode: 'save' | 'post';
+  readonly references: () => JournalReferences;
+}
+
+export interface PaymentLines {
+  references: Row[];
+  deductions: Row[];
+  taxes: Row[];
+}
+
+export interface PaymentCheckInput {
+  /** The header as it will be: stored values with what the write sent on top. */
+  readonly header: Row;
+  readonly lines: PaymentLines;
+}
+
+export interface PaymentCheckOutcome {
+  /** The header columns the server derives, to merge into the write's values. */
+  readonly values: Row;
+  readonly lines: PaymentLines;
+  readonly calculation: PaymentCalcOutput;
+}
+
+function refuse(
+  name: string,
+  message: string,
+  field?: string,
+  metadata?: Readonly<Record<string, unknown>>,
+): never {
+  throw new AccountingError(
+    `ACCOUNTING_PE_${name}` as AccountingErrorReason,
+    message,
+    field,
+    metadata,
+  );
+}
+
+const cell = (line: string, index: number, field: string): string =>
+  `lines.${line}.${index}.${field}`;
+
+const SPEC_OF_PARTY: Readonly<Record<PaymentPartyType, InvoiceSpec>> = {
+  customer: SALES_INVOICE,
+  supplier: PURCHASE_INVOICE,
+};
+
+/** The side of the payment the party's receivable or payable account stands on. */
+export const partySide = (kind: PaymentKind): 'paidFrom' | 'paidTo' | null =>
+  kind === 'receive' ? 'paidFrom' : kind === 'pay' ? 'paidTo' : null;
+export const bankSide = (kind: PaymentKind): 'paidFrom' | 'paidTo' =>
+  kind === 'receive' ? 'paidTo' : 'paidFrom';
+
+/** An invoice or an order the payment is allocated against, as the rules read it. */
+interface ReferenceFacts {
+  readonly total: number;
+  readonly outstanding: number;
+  readonly dueDate: string | null;
+  readonly billNo: string | null;
+  readonly account: string | null;
+  readonly termBased: boolean;
+  readonly terms: readonly Row[];
+  readonly invoiceTaxAccounts: readonly string[];
+  readonly invoiceTotal: number;
+}
+
+/** Reads, checks and fills the reference rows; returns the rows that carry an allocation, in order. */
+async function checkReferences(
+  ctx: PaymentContext,
+  header: Row,
+  kind: PaymentKind,
+  partyType: PaymentPartyType,
+  party: string,
+  partyAccount: string,
+  rows: readonly Row[],
+  deductionRows: readonly Row[],
+): Promise<Row[]> {
+  const { tx } = ctx;
+  const allowed = REFERENCE_TYPES_OF_PARTY[partyType];
+  const kept = rows
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => numberOf(row.allocatedAmount) !== 0);
+  // The lock first, in key order, so the figures read next are the ones another payment left (accounting.md 3.5, step 10).
+  if (ctx.mode === 'post') {
+    const keys = new Set<string>();
+    for (const { row } of kept) {
+      const type = text(row.referenceDoctype);
+      const name = text(row.referenceName);
+      if (type && name && isInvoiceType(type)) keys.add(docKey(type, name));
+    }
+    if (keys.size) await lockEntries(tx, [...keys].sort());
+  }
+  const facts = new Map<string, ReferenceFacts>();
+  const seen = new Set<string>();
+  const allocatedBy = new Map<string, number>();
+  const allocatedByTerm = new Map<string, number>();
+  const out: Row[] = [];
+  const remainingDiscount = new Map<string, number>();
+  const remainingDeductions = new Map<number, number>();
+  deductionRows.forEach((row, index) => {
+    if (flag(row.isExchangeGainLoss)) return;
+    remainingDeductions.set(
+      index,
+      Math.max(0, numberOf(row.amount) * (kind === 'pay' ? -1 : 1)),
+    );
+  });
+  for (const { row, index } of kept) {
+    const at = (name: string) => cell('references', index, name);
+    const type = text(row.referenceDoctype);
+    const name = text(row.referenceName);
+    if (!type || !name)
+      refuse(
+        'REFERENCE_REQUIRED',
+        'A reference needs its type and its number.',
+        at(type ? 'referenceName' : 'referenceDoctype'),
+      );
+    if (!(allowed as readonly string[]).includes(type))
+      refuse(
+        'REFERENCE_TYPE_INVALID',
+        `A ${partyType} can be paid against ${allowed.join(', ')} only.`,
+        at('referenceDoctype'),
+      );
+    const t = type;
+    const n = name;
+    const term = text(row.paymentTerm);
+    const key = `${t}:${n}`;
+    const unique = `${key}:${term ?? ''}`;
+    if (seen.has(unique))
+      refuse(
+        'REFERENCE_DUPLICATE',
+        `${n} is listed twice for the same payment term.`,
+        at('referenceName'),
+      );
+    seen.add(unique);
+    let fact = facts.get(key);
+    if (!fact) {
+      fact = await readReference(ctx, t, n, partyType, party, partyAccount, kind, at);
+      facts.set(key, fact);
+    }
+    const allocated = numberOf(row.allocatedAmount);
+    const sum = (allocatedBy.get(key) ?? 0) + allocated;
+    allocatedBy.set(key, sum);
+    const base: Row = {
+      ...row,
+      referenceDoctype: t,
+      referenceName: n,
+      billNo: fact.billNo,
+      dueDate: fact.dueDate,
+      account: partyAccount,
+      accountType: partyType === 'customer' ? 'receivable' : 'payable',
+      paymentType: kind,
+      exchangeRate: 1,
+      exchangeGainLoss: 0,
+      reconcileEffectOn: header.postingDate,
+      paymentTermDiscount: 0,
+    };
+    if (isOrderType(t)) {
+      // An order takes a prepayment: nothing is owed on it yet. `advance_voucher_*` makes the line a row of the advance ledger.
+      base.totalAmount = fact.total;
+      base.outstandingAmount = fact.outstanding;
+      base.advanceVoucherType = t;
+      base.advanceVoucherNo = n;
+      if (sum > fact.outstanding)
+        refuse(
+          'ALLOCATED_ORDER_TOTAL',
+          `The advances of ${n} cannot be more than its total (${fact.outstanding} left).`,
+          at('allocatedAmount'),
+          { outstanding: fact.outstanding },
+        );
+      out.push(base);
+      continue;
+    }
+    let outstanding = fact.outstanding;
+    base.totalAmount = fact.total;
+    base.advanceVoucherType = null;
+    base.advanceVoucherNo = null;
+    if (fact.termBased && !term)
+      refuse(
+        'PAYMENT_TERM_REQUIRED',
+        `${n} is paid by payment terms: pick the payment term of the row.`,
+        at('paymentTerm'),
+      );
+    if (term) {
+      const found = fact.terms.find((item) => text(item.paymentTerm) === term);
+      if (!found)
+        refuse(
+          'PAYMENT_TERM_UNKNOWN',
+          `${n} has no payment term ${term}.`,
+          at('paymentTerm'),
+        );
+      const termOutstanding = numberOf((found).outstanding);
+      base.totalAmount = numberOf((found).paymentAmount);
+      base.paymentTermOutstanding = termOutstanding;
+      base.dueDate = dateText((found).dueDate) ?? fact.dueDate;
+      outstanding = fact.outstanding;
+      const termKey = `${unique}`;
+      const termSum = (allocatedByTerm.get(termKey) ?? 0) + allocated;
+      allocatedByTerm.set(termKey, termSum);
+      if (fact.termBased && allocated > 0 && termSum > termOutstanding)
+        refuse(
+          'ALLOCATED_EXCEEDS_TERM',
+          `Allocated ${termSum} is more than the ${termOutstanding} left of the payment term ${term}.`,
+          at('allocatedAmount'),
+          { outstanding: termOutstanding },
+        );
+      // The early payment discount of the term (`set_payment_term_discounts`).
+      const reference = text(header.chequeDate) ?? text(header.postingDate);
+      const termDate = dateText((found).discountDate);
+      const discountKey = `${key}:${term}`;
+      if (!remainingDiscount.has(discountKey)) {
+        const discount = numberOf((found).discount);
+        remainingDiscount.set(
+          discountKey,
+          discount &&
+            !numberOf((found).discountedAmount) &&
+            termDate &&
+            reference &&
+            dateText(reference) &&
+            (dateText(reference) as string) <= termDate
+            ? text((found).discountType) === 'amount'
+              ? discount
+              : (fact.invoiceTotal * discount) / 100
+            : 0,
+        );
+      }
+      const left = remainingDiscount.get(discountKey) ?? 0;
+      if (left) {
+        const accounts = new Set<string | null>([
+          ctx.company.defaultDiscountAccount,
+          ctx.company.roundOffAccount,
+          ...fact.invoiceTaxAccounts,
+        ]);
+        let discounted = 0;
+        const wanted = Math.min(left, allocated);
+        deductionRows.forEach((deduction, at2) => {
+          const room = remainingDeductions.get(at2) ?? 0;
+          if (!room || !accounts.has(text(deduction.account))) return;
+          const amount = Math.min(room, Math.max(0, wanted - discounted));
+          discounted += amount;
+          remainingDeductions.set(at2, room - amount);
+        });
+        base.paymentTermDiscount = discounted;
+        remainingDiscount.set(discountKey, left - discounted);
+      }
+    }
+    base.outstandingAmount = outstanding;
+    // `validate_allocated_amount_with_latest_data`: no more than what is owed, in either direction.
+    if (
+      (allocated > 0 && sum > outstanding) ||
+      (allocated < 0 && sum < outstanding)
+    )
+      refuse(
+        'ALLOCATED_EXCEEDS_OUTSTANDING',
+        `Allocated ${sum} is more than the ${outstanding} outstanding on ${n}.`,
+        at('allocatedAmount'),
+        { outstanding },
+      );
+    out.push(base);
+  }
+  return out;
+}
+
+/** One invoice, journal entry or order the payment names. */
+async function readReference(
+  ctx: PaymentContext,
+  type: string,
+  id: string,
+  partyType: PaymentPartyType,
+  party: string,
+  partyAccount: string,
+  kind: PaymentKind,
+  at: (name: string) => string,
+): Promise<ReferenceFacts> {
+  const { tx } = ctx;
+  const empty = {
+    terms: [] as Row[],
+    termBased: false,
+    invoiceTaxAccounts: [] as string[],
+    invoiceTotal: 0,
+  };
+  const spec = specOfType(type);
+  if (spec) {
+    const invoice = await storedInvoice(tx, spec, id);
+    if (!invoice)
+      refuse('REFERENCE_NOT_FOUND', `${id} does not exist.`, at('referenceName'));
+    const record = invoice;
+    if (text(record[spec.party]) !== party)
+      refuse(
+        'REFERENCE_PARTY_MISMATCH',
+        `${id} belongs to another ${partyType}.`,
+        at('referenceName'),
+      );
+    if (text(record[spec.accountField]) !== partyAccount)
+      refuse(
+        'REFERENCE_PARTY_ACCOUNT',
+        `${id} is on account ${String(record[spec.accountField])}, not ${partyAccount}.`,
+        at('referenceName'),
+      );
+    if (spec.kind === 'purchase' && flag(record.onHold)) {
+      const release = dateText(record.releaseDate);
+      if (!release || ctx.today < release)
+        refuse(
+          'REFERENCE_ON_HOLD',
+          `${id} is on hold.`,
+          at('referenceName'),
+        );
+    }
+    if (record.status !== 'approved')
+      refuse(
+        'REFERENCE_NOT_APPROVED',
+        `${id} must be approved.`,
+        at('referenceName'),
+      );
+    const terms = await tx.query
+      .selectFrom(spec.lineTables.paymentSchedule)
+      .selectAll()
+      .where('documentId', '=', id)
+      .orderBy('sort')
+      .execute<Row>();
+    const template = text(record.paymentTermsTemplate);
+    const head = template
+      ? await tx.query
+          .selectFrom('paymentTermsTemplates')
+          .select(['allocatePaymentBasedOnPaymentTerms'])
+          .where('id', '=', template)
+          .executeTakeFirst<Row>()
+      : undefined;
+    const taxes = await tx.query
+      .selectFrom(spec.lineTables.taxes)
+      .select(['accountHead'])
+      .where('documentId', '=', id)
+      .execute<Row>();
+    const total = numberOf(record.roundedTotal) || numberOf(record.grandTotal);
+    return {
+      total,
+      outstanding: numberOf(record.outstandingAmount),
+      dueDate: dateText(record.dueDate),
+      billNo: text(record.billNo),
+      account: text(record[spec.accountField]),
+      termBased:
+        flag(head?.allocatePaymentBasedOnPaymentTerms) && terms.length > 0,
+      terms,
+      invoiceTaxAccounts: taxes
+        .map((row) => text(row.accountHead))
+        .filter((value): value is string => value !== null),
+      invoiceTotal: total,
+    };
+  }
+  if (type === 'journalEntry') {
+    const entry = await tx.query
+      .selectFrom('journalEntries')
+      .select(['id', 'status', 'dueDate'])
+      .where('id', '=', id)
+      .executeTakeFirst<Row>();
+    if (!entry)
+      refuse('REFERENCE_NOT_FOUND', `${id} does not exist.`, at('referenceName'));
+    if ((entry).status !== 'approved')
+      refuse(
+        'REFERENCE_NOT_APPROVED',
+        `${id} must be approved.`,
+        at('referenceName'),
+      );
+    // `validate_journal_entry`: the entry must have a line on the party's account for this party that no voucher took yet.
+    const lines = await tx.query
+      .selectFrom(JOURNAL_LINES_COLLECTION)
+      .select(['debit', 'credit', 'referenceType'])
+      .where('documentId', '=', id)
+      .where('account', '=', partyAccount)
+      .where('party', '=', party)
+      .execute<Row>();
+    const usable = lines.filter(
+      (line) =>
+        !text(line.referenceType) ||
+        text(line.referenceType) === 'salesOrder' ||
+        text(line.referenceType) === 'purchaseOrder',
+    );
+    if (!usable.length)
+      refuse(
+        'REFERENCE_PARTY_ACCOUNT',
+        `${id} has no line on account ${partyAccount} for this party, or it is already matched to another voucher.`,
+        at('referenceName'),
+      );
+    const side = kind === 'receive' ? 'debit' : 'credit';
+    if (!usable.some((line) => numberOf(line[side]) > 0))
+      refuse(
+        'REFERENCE_PARTY_ACCOUNT',
+        `${id} has no unmatched ${side} entry.`,
+        at('referenceName'),
+      );
+    const sums = await outstandingSums(tx, [{ type, id }]);
+    const outstanding = sums.get(`${type}:${id}`)?.get(partyAccount) ?? 0;
+    return {
+      ...empty,
+      total: usable.reduce((sum, line) => sum + numberOf(line[side]), 0),
+      outstanding,
+      dueDate: dateText((entry).dueDate),
+      billNo: null,
+      account: partyAccount,
+    };
+  }
+  // An order: B6's orders register themselves with the journal references (`journalReferencesToken`); until then, none is known.
+  const resolver = ctx.references().get(type);
+  if (!resolver)
+    refuse(
+      'REFERENCE_UNAVAILABLE',
+      `Payments against ${type} are not available yet.`,
+      at('referenceDoctype'),
+    );
+  const order = await (resolver).read(tx, id);
+  if (!order || order.kind !== 'order')
+    refuse('REFERENCE_NOT_FOUND', `${id} does not exist.`, at('referenceName'));
+  const found = order;
+  if (!found.approved)
+    refuse(
+      'REFERENCE_NOT_APPROVED',
+      `${id} must be approved.`,
+      at('referenceName'),
+    );
+  if (found.party !== party)
+    refuse(
+      'REFERENCE_PARTY_MISMATCH',
+      `${id} belongs to another ${partyType}.`,
+      at('referenceName'),
+    );
+  if (found.fullyBilled || found.closed)
+    refuse(
+      'REFERENCE_ORDER_STATE',
+      `${id} is closed or fully billed.`,
+      at('referenceName'),
+    );
+  return {
+    ...empty,
+    total: found.total,
+    outstanding: found.total - found.advancePaid,
+    dueDate: null,
+    billNo: null,
+    account: partyAccount,
+  };
+}
+
+/** A ledger account the payment may use: not a group, in use, in the company's currency. */
+async function ledgerAccount(
+  ctx: PaymentContext,
+  id: string | null,
+  field: string,
+  reason: 'ACCOUNT_REQUIRED' | 'DEDUCTION_ACCOUNT_REQUIRED' | 'TAX_ACCOUNT_REQUIRED',
+  invalid: 'ACCOUNT_INVALID' | 'DEDUCTION_ACCOUNT_INVALID' | 'TAX_ACCOUNT_INVALID',
+): Promise<AccountRow> {
+  if (!id) refuse(reason, 'The account is required.', field);
+  const account = await readAccount(ctx.tx, id);
+  if (!account || account.isGroup || !account.active)
+    refuse(
+      invalid,
+      'The account must be a ledger account that is in use.',
+      field,
+    );
+  const row = account;
+  const currency = ctx.company.defaultCurrency;
+  if (row.accountCurrency && row.accountCurrency !== currency)
+    refuse(
+      'CURRENCY',
+      `Account ${row.name} is in ${row.accountCurrency}; a payment is in ${currency}.`,
+      field,
+    );
+  return row;
+}
+
+const typedNumber = (value: unknown): number | null =>
+  value === null || value === undefined || value === '' ? null : numberOf(value);
+
+export async function checkPayment(
+  ctx: PaymentContext,
+  input: PaymentCheckInput,
+): Promise<PaymentCheckOutcome> {
+  const { tx, company, settings } = ctx;
+  const header = input.header;
+  const values: Row = {};
+  const set = (name: string, value: unknown) => {
+    values[name] = value;
+    header[name] = value;
+  };
+  const currency = company.defaultCurrency;
+  const precision = precisionOf(currency);
+  const roundBy = roundWith(settings.roundingMethod);
+  const round = (value: number): number => roundBy(value, precision);
+
+  // ---- The kind and the date -----------------------------------------------------------------------------------------------
+  const kind = text(header.paymentType) as PaymentKind | null;
+  if (!kind || !(PAYMENT_KINDS as readonly string[]).includes(kind))
+    refuse(
+      'PAYMENT_TYPE_INVALID',
+      'The payment type must be receive, pay or internal transfer.',
+      'paymentType',
+    );
+  const type = kind;
+  const transfer = type === 'internalTransfer';
+  const postingDate = dateText(header.postingDate) ?? ctx.today;
+  if (!dateText(header.postingDate)) set('postingDate', postingDate);
+  const fiscalYear = await tx.query
+    .selectFrom('fiscalYears')
+    .select(['id'])
+    .where('yearStartDate', '<=', postingDate)
+    .where('yearEndDate', '>=', postingDate)
+    .executeTakeFirst<Row>();
+  if (!fiscalYear)
+    refuse(
+      'NO_FISCAL_YEAR',
+      `No fiscal year contains ${postingDate}.`,
+      'postingDate',
+    );
+
+  const mode = text(header.modeOfPayment);
+  let modeRow: Row | undefined;
+  if (mode) {
+    modeRow = await tx.query
+      .selectFrom('modeOfPayments')
+      .select(['id', 'active', 'modeType'])
+      .where('id', '=', mode)
+      .executeTakeFirst<Row>();
+    if (modeRow && !flag(modeRow.active))
+      refuse(
+        'MODE_OF_PAYMENT_DISABLED',
+        'The mode of payment is not in use.',
+        'modeOfPayment',
+      );
+  }
+
+  // ---- The party ----------------------------------------------------------------------------------------------------------
+  let partyType: PaymentPartyType | null = null;
+  let party: string | null = null;
+  let partyAccountId: string | null = null;
+  if (transfer) {
+    for (const name of ['partyType', 'party', 'partyName', 'partyBankAccount'])
+      set(name, null);
+    for (const name of [
+      'totalAllocatedAmount',
+      'baseTotalAllocatedAmount',
+      'unallocatedAmount',
+    ])
+      set(name, null);
+  } else {
+    const rawType = text(header.partyType);
+    if (!rawType)
+      refuse('PARTY_REQUIRED', 'The party type is required.', 'partyType');
+    if (!(PAYMENT_PARTY_TYPES as readonly string[]).includes(rawType))
+      refuse('PARTY_INVALID', `${rawType} is not a party type.`, 'partyType');
+    partyType = rawType as PaymentPartyType;
+    party = text(header.party);
+    if (!party) refuse('PARTY_REQUIRED', 'The party is required.', 'party');
+    const spec = SPEC_OF_PARTY[partyType];
+    const found = await readParty(tx, spec, party);
+    if (!found)
+      refuse('PARTY_INVALID', `${party} does not exist.`, 'party');
+    const row = found;
+    if (!row.active)
+      refuse('PARTY_DISABLED', `${row.name} is not in use.`, 'party');
+    if (ctx.mode === 'save') {
+      if (row.isFrozen)
+        refuse('PARTY_BLOCKED', `${row.name} is frozen.`, 'party');
+      if (
+        partyType === 'supplier' &&
+        row.onHold &&
+        (row.holdType === 'all' || row.holdType === 'payments') &&
+        (!row.releaseDate || ctx.today < row.releaseDate)
+      )
+        refuse('PARTY_BLOCKED', `${row.name} is on hold.`, 'party');
+    }
+    set('partyName', row.name);
+    // The party's own account: its row, its group's, the company's default.
+    const group = row.groupId
+      ? await readPartyGroup(tx, spec, row.groupId)
+      : undefined;
+    const own =
+      (await readPartyAccount(tx, spec, row.id)) ??
+      group?.account ??
+      (partyType === 'customer'
+        ? company.defaultReceivableAccount
+        : company.defaultPayableAccount) ??
+      null;
+    const side = partySide(type) as 'paidFrom' | 'paidTo';
+    // A receipt takes the party account from `paidFrom`, a payment from `paidTo`; the other side is the bank or the cash.
+    partyAccountId = text(header[side]) ?? own;
+    set(side, partyAccountId);
+  }
+
+  // ---- The accounts -------------------------------------------------------------------------------------------------------
+  if (!transfer) {
+    const side = bankSide(type);
+    if (!text(header[side])) {
+      let fallback: string | null = null;
+      if (mode) {
+        const link = await tx.query
+          .selectFrom('modeOfPaymentAccounts')
+          .select(['defaultAccount'])
+          .where('documentId', '=', mode)
+          .orderBy('sort')
+          .executeTakeFirst<Row>();
+        fallback = text(link?.defaultAccount);
+      }
+      fallback ??=
+        text(modeRow?.modeType) === 'cash'
+          ? company.defaultCashAccount
+          : company.defaultBankAccount;
+      set(side, fallback);
+    }
+  }
+  const from = await ledgerAccount(
+    ctx,
+    text(header.paidFrom),
+    'paidFrom',
+    'ACCOUNT_REQUIRED',
+    'ACCOUNT_INVALID',
+  );
+  const to = await ledgerAccount(
+    ctx,
+    text(header.paidTo),
+    'paidTo',
+    'ACCOUNT_REQUIRED',
+    'ACCOUNT_INVALID',
+  );
+  set('paidFromAccountCurrency', currency);
+  set('paidToAccountCurrency', currency);
+  set('paidFromAccountType', from.accountType);
+  set('paidToAccountType', to.accountType);
+  if (transfer && from.id === to.id)
+    refuse(
+      'ACCOUNT_SAME',
+      'Paid from and paid to must be different accounts for an internal transfer.',
+      'paidTo',
+    );
+  if (!transfer) {
+    const partySideId = partySide(type) as 'paidFrom' | 'paidTo';
+    const account = partySideId === 'paidFrom' ? from : to;
+    const wanted = partyType === 'customer' ? 'receivable' : 'payable';
+    if (account.accountType !== wanted)
+      refuse(
+        'ACCOUNT_PARTY_TYPE',
+        `Account ${account.name} is not a ${wanted} account, which a ${partyType} needs.`,
+        partySideId,
+      );
+    partyAccountId = account.id;
+  }
+  // `set_internal_transfer_bank_accounts` and the bank's own details.
+  if (transfer) {
+    for (const side of ['paidFrom', 'paidTo'] as const) {
+      const bank = await tx.query
+        .selectFrom('bankAccounts')
+        .select(['id'])
+        .where('companyAccount', '=', side === 'paidFrom' ? from.id : to.id)
+        .where('active', '=', true)
+        .executeTakeFirst<Row>();
+      set(`${side}BankAccount`, text(bank?.id));
+    }
+  } else {
+    set('paidFromBankAccount', null);
+    set('paidToBankAccount', null);
+  }
+  const bankId = text(header.bankAccount);
+  if (bankId && !transfer) {
+    const bank = await tx.query
+      .selectFrom('bankAccounts')
+      .select(['bank', 'bankAccountNo'])
+      .where('id', '=', bankId)
+      .executeTakeFirst<Row>();
+    set('bank', text(bank?.bank));
+    set('bankAccountNo', text(bank?.bankAccountNo));
+  } else {
+    set('bank', null);
+    set('bankAccountNo', null);
+  }
+  set('sourceExchangeRate', 1);
+  set('targetExchangeRate', 1);
+
+  // `validate_transaction_reference`: a bank entry carries the bank's own number and date.
+  const bankAccountRow = type === 'receive' ? to : from;
+  if (
+    bankAccountRow.accountType === 'bank' &&
+    (!text(header.chequeNo) || !dateText(header.chequeDate))
+  )
+    refuse(
+      'CHEQUE_REQUIRED',
+      'The reference number and date are required for a bank transaction.',
+      text(header.chequeNo) ? 'chequeDate' : 'chequeNo',
+    );
+
+  // ---- The amounts that are asked for ---------------------------------------------------------------------------------------
+  const paid = round(numberOf(header.paidAmount));
+  const askedReceived = transfer ? round(numberOf(header.receivedAmount)) : paid;
+  for (const [name, value] of [
+    ['paidAmount', paid],
+    ['receivedAmount', askedReceived],
+  ] as const) {
+    if (value < 0)
+      refuse('AMOUNT_NEGATIVE', 'The amount must be greater than zero.', name);
+    if (!value)
+      refuse('AMOUNT_REQUIRED', 'The amount is required.', name);
+  }
+  if (askedReceived > paid)
+    refuse(
+      'RECEIVED_EXCEEDS_PAID',
+      'The received amount cannot be greater than the paid amount.',
+      'receivedAmount',
+    );
+
+  // ---- Deductions ---------------------------------------------------------------------------------------------------------
+  const deductions: Row[] = [];
+  const sentDeductions = input.lines.deductions;
+  for (const [index, row] of sentDeductions.entries()) {
+    if (flag(row.isExchangeGainLoss)) continue;
+    const amount = numberOf(row.amount);
+    if (!amount && !text(row.account)) continue;
+    const account = await ledgerAccount(
+      ctx,
+      text(row.account),
+      cell('deductions', index, 'account'),
+      'DEDUCTION_ACCOUNT_REQUIRED',
+      'DEDUCTION_ACCOUNT_INVALID',
+    );
+    deductions.push({
+      ...row,
+      account: account.id,
+      amount: round(amount),
+      costCenter: text(row.costCenter) ?? company.costCenter,
+      isExchangeGainLoss: false,
+    });
+  }
+
+  // ---- References -----------------------------------------------------------------------------------------------------------
+  let references: Row[] = [];
+  if (!transfer) {
+    references = await checkReferences(
+      ctx,
+      header,
+      type,
+      partyType as PaymentPartyType,
+      party as string,
+      partyAccountId as string,
+      input.lines.references,
+      deductions,
+    );
+    // `validate_payment_type_with_outstanding`.
+    const net = references.reduce(
+      (sum, row) => sum + numberOf(row.allocatedAmount),
+      0,
+    );
+    if (net < 0 && partyType === 'customer' && type === 'receive')
+      refuse(
+        'NEGATIVE_OUTSTANDING_RECEIVE',
+        'Cannot receive from a customer against a negative outstanding.',
+        'references',
+      );
+  }
+
+  // ---- Taxes ------------------------------------------------------------------------------------------------------------------
+  let taxRows = input.lines.taxes;
+  const templateField =
+    partyType === 'customer'
+      ? 'salesTaxesAndChargesTemplate'
+      : partyType === 'supplier'
+        ? 'purchaseTaxesAndChargesTemplate'
+        : null;
+  const template = templateField ? text(header[templateField]) : null;
+  if (!taxRows.length && template && partyType) {
+    const copied = await readTaxTemplate(tx, SPEC_OF_PARTY[partyType], template);
+    taxRows = (copied?.rows ?? []).map((row) => ({
+      chargeType:
+        text(row.chargeType) === 'onNetTotal' ||
+        text(row.chargeType) === 'onItemQuantity'
+          ? 'onPaidAmount'
+          : text(row.chargeType),
+      rowId: row.rowId ?? null,
+      accountHead: row.accountHead,
+      description: row.description,
+      costCenter: row.costCenter,
+      rate: row.rate,
+      taxAmount: row.taxAmount,
+      addDeductTax: text(row.addDeductTax) ?? 'add',
+      includedInPaidAmount: flag(row.includedInPrintRate),
+    }));
+  }
+  const taxes: Row[] = [];
+  for (const [index, row] of taxRows.entries()) {
+    const account = await ledgerAccount(
+      ctx,
+      text(row.accountHead),
+      cell('taxes', index, 'accountHead'),
+      'TAX_ACCOUNT_REQUIRED',
+      'TAX_ACCOUNT_INVALID',
+    );
+    taxes.push({
+      ...row,
+      accountHead: account.id,
+      chargeType: text(row.chargeType) ?? 'onPaidAmount',
+      addDeductTax: text(row.addDeductTax) ?? 'add',
+      costCenter: text(row.costCenter) ?? company.costCenter,
+      currency,
+    });
+  }
+  const calcTaxes: CalcTax[] = taxes.map((row) => ({
+    chargeType: String(row.chargeType),
+    rowId: typedNumber(row.rowId),
+    rate: numberOf(row.rate),
+    taxAmount: numberOf(row.taxAmount),
+    addDeductTax: row.addDeductTax === 'deduct' ? 'deduct' : 'add',
+    includedInPaidAmount: flag(row.includedInPaidAmount),
+  }));
+
+  // ---- The amounts ----------------------------------------------------------------------------------------------------------
+  const calcDeductions = (): CalcDeduction[] =>
+    deductions.map((row) => ({
+      amount: numberOf(row.amount),
+      isExchangeGainLoss: flag(row.isExchangeGainLoss),
+    }));
+  const run = (): PaymentCalcOutput => {
+    try {
+      return calculatePayment({
+        kind: type,
+        hasParty: party !== null,
+        paidAmount: paid,
+        receivedAmount: askedReceived,
+        allocated: references.map((row) => numberOf(row.allocatedAmount)),
+        deductions: calcDeductions(),
+        taxes: calcTaxes,
+        round,
+      });
+    } catch (error) {
+      if (error instanceof PaymentCalcError)
+        refuse(
+          error.code === 'TAX_INCLUDED_ACTUAL'
+            ? 'TAX_INCLUDED_ACTUAL'
+            : error.code,
+          error.code === 'TAX_INCLUDED_ACTUAL'
+            ? 'A tax of type actual cannot be included in the paid amount.'
+            : error.code === 'TAX_ROW_REFERENCE_FIRST_ROW'
+              ? 'The first tax row cannot be on the previous row.'
+              : 'A tax row can refer only to a row before it.',
+          cell('taxes', error.row - 1, 'chargeType'),
+        );
+      throw error;
+    }
+  };
+  let calc = run();
+  // `set_exchange_gain_loss`: an internal transfer that receives less than it pays carries the rest as a deduction.
+  if (calc.exchangeGainLoss) {
+    const account = company.bankChargesAccount;
+    if (!account || !company.costCenter)
+      refuse(
+        'EXCHANGE_ACCOUNT_REQUIRED',
+        'Set the bank charges account and the cost centre in the company to account for the difference.',
+        'receivedAmount',
+      );
+    deductions.push({
+      account,
+      costCenter: company.costCenter,
+      amount: calc.exchangeGainLoss,
+      isExchangeGainLoss: true,
+    });
+    calc = run();
+  }
+
+  // ---- What the server derives ------------------------------------------------------------------------------------------------
+  set('receivedAmount', calc.receivedAmount);
+  set('paidAmount', paid);
+  set('basePaidAmount', calc.basePaidAmount);
+  set('baseReceivedAmount', calc.baseReceivedAmount);
+  if (!transfer) {
+    set('totalAllocatedAmount', calc.totalAllocatedAmount);
+    set('baseTotalAllocatedAmount', calc.baseTotalAllocatedAmount);
+    set('unallocatedAmount', calc.unallocatedAmount);
+  }
+  set('differenceAmount', calc.differenceAmount);
+  set('totalTaxesAndCharges', calc.totalTaxesAndCharges);
+  set('baseTotalTaxesAndCharges', calc.baseTotalTaxesAndCharges);
+  set('paidAmountAfterTax', calc.paidAmountAfterTax);
+  set('basePaidAmountAfterTax', calc.basePaidAmountAfterTax);
+  set('receivedAmountAfterTax', calc.receivedAmountAfterTax);
+  set('baseReceivedAmountAfterTax', calc.baseReceivedAmountAfterTax);
+  set('paymentTermDiscountsCalculated', true);
+  set('title', transfer ? `${from.name} - ${to.name}` : header.partyName);
+  const shown = type === 'receive' ? paid : calc.receivedAmount;
+  set('inWords', moneyInWords(Math.abs(shown), currency));
+  set('baseInWords', moneyInWords(Math.abs(shown), currency));
+  if (!flag(header.customRemarks))
+    set('remarks', remarksOf(type, header, references, deductions, currency, from, to));
+  taxes.forEach((row, index) => {
+    const calced = calc.taxes[index];
+    row.taxAmount = calced.taxAmount;
+    row.baseTaxAmount = calced.baseTaxAmount;
+    row.total = calced.total;
+    row.baseTotal = calced.baseTotal;
+    row.netAmount = calced.netAmount;
+    row.baseNetAmount = calced.baseNetAmount;
+  });
+  return {
+    values,
+    lines: { references, deductions, taxes },
+    calculation: calc,
+  };
+}
+
+/** `set_remarks` (payment_entry.py:1445): what the payment says about itself, unless the person wrote it. */
+function remarksOf(
+  kind: PaymentKind,
+  header: Row,
+  references: readonly Row[],
+  deductions: readonly Row[],
+  currency: string,
+  from: AccountRow,
+  to: AccountRow,
+): string {
+  const paid = numberOf(header.paidAmount);
+  const received = numberOf(header.receivedAmount);
+  const lines: string[] = [];
+  if (kind === 'internalTransfer')
+    lines.push(`Amount ${currency} ${paid} transferred from ${from.name} to ${to.name}`);
+  else
+    lines.push(
+      kind === 'receive'
+        ? `Amount ${currency} ${paid} received from ${String(header.partyName)}`
+        : `Amount ${currency} ${received} paid to ${String(header.partyName)}`,
+    );
+  if (text(header.chequeNo))
+    lines.push(
+      `Transaction reference no ${String(header.chequeNo)} dated ${dateText(header.chequeDate) ?? ''}`,
+    );
+  if (kind !== 'internalTransfer')
+    for (const row of references)
+      lines.push(
+        `Amount ${currency} ${numberOf(row.allocatedAmount)} adjusted against ${String(row.referenceDoctype)} ${String(row.referenceName)}`,
+      );
+  for (const row of deductions)
+    if (numberOf(row.amount))
+      lines.push(
+        `Amount ${currency} ${numberOf(row.amount)} as adjustment to ${String(row.account)}`,
+      );
+  return lines.join('\n');
+}

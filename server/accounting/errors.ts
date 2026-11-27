@@ -1,5 +1,6 @@
 import { DocumentError } from '../documents/values.js';
 import { INVOICE_ERRORS } from './invoice-errors.js';
+import { PAYMENT_ERRORS } from './payment-errors.js';
 
 /**
  * The refusals of the accounting rules, each with a reason of its own (`ACCOUNTING_<NAME>`), which the client translates
@@ -161,6 +162,8 @@ export const ACCOUNTING_ERRORS = {
   ACCOUNTING_JE_REVERSAL_SOURCE_NOT_FOUND: 'INVALID_ARGUMENT',
   // The sales and purchase invoice (hoa-don.md 2): `ACCOUNTING_SI_*` and `ACCOUNTING_PI_*`.
   ...INVOICE_ERRORS,
+  // The payment entry (so-va-thanh-toan.md 3): `ACCOUNTING_PE_*`.
+  ...PAYMENT_ERRORS,
 } as const;
 
 export type AccountingErrorReason = keyof typeof ACCOUNTING_ERRORS;

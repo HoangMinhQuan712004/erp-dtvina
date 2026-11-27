@@ -1,0 +1,134 @@
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import {
+  authorizationToken,
+  type AuthorizationContext,
+} from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import { databaseManagerToken } from '@nocobase/db';
+import {
+  ApiError,
+  apiErrorResponse,
+  apiValidator,
+  dataResponse,
+  defineApiRoutes,
+  describeRoute,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { Hono, type Context } from 'hono';
+import { z } from 'zod';
+
+import { storedInvoice } from '../accounting/invoice-store.js';
+import { specOfType } from '../accounting/invoice-types.js';
+import { advanceEntries } from '../accounting/payments.js';
+import { text } from '../accounting/records.js';
+import { documentRegistryToken } from '../documents/registry.js';
+import { documentServiceToken } from '../documents/service.js';
+import { callerOf, translate } from './documents.js';
+
+const tags = ['Accounting'];
+const Params = z
+  .object({
+    type: z.enum(['salesInvoice', 'purchaseInvoice']),
+    id: z.string().min(1).max(64),
+  })
+  .strict();
+const AdvancesSchema = z.array(
+  z.object({
+    id: z.string(),
+    number: z.string().nullable(),
+    postingDate: z.string().nullable(),
+    remarks: z.string().nullable(),
+    unallocatedAmount: z.number(),
+  }),
+);
+const errors = {
+  '400': apiErrorResponse(400),
+  '401': apiErrorResponse(401),
+  '403': apiErrorResponse(403),
+  '404': apiErrorResponse(404),
+};
+
+const authzOf = (context: Context) =>
+  (context.var as unknown as { authz: AuthorizationContext }).authz;
+
+/**
+ * What a payment entry gives the invoice screens that the generic document routes do not. Mounting authenticates nothing: each
+ * route installs `auth.required()` and its own check.
+ *
+ * `GET /api/accounting/invoices/:type/:id/advances`: the approved payments of the invoice's party that still have something
+ * unallocated, on the invoice's own receivable or payable account, oldest first (`get_advance_entries`): what the "Lấy khoản trả
+ * trước" button of a draft invoice offers. Needs view on the invoice type and a right to read this invoice.
+ */
+export const paymentRoutes: AppApiRouteContribution<Application> =
+  defineApiRoutes((app) => {
+    const router = new Hono();
+    const auth = app.container.resolve(authenticationToken);
+    const authz = app.container.resolve(authorizationToken);
+
+    router.get(
+      '/accounting/invoices/:type/:id/advances',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The advances an invoice can take',
+        description:
+          'The approved payments of the invoice\'s party with an unallocated amount, of the kind that pays this invoice (a receipt for a sales invoice, a payment for a purchase invoice), on the invoice\'s receivable or payable account, oldest first. Each is `{ id, number, postingDate, remarks, unallocatedAmount }`. Needs view on the invoice type and a right to read the invoice.',
+        operationId: 'listInvoiceAdvances',
+        responses: { '200': dataResponse(AdvancesSchema), ...errors },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const caller = callerOf(context);
+        const registered = app.container
+          .resolve(documentRegistryToken)
+          .get(type);
+        if (!registered)
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'TYPE_NOT_FOUND',
+            domain: 'accounting',
+            message: `The document type ${type} is not registered.`,
+          });
+        const decision = await authzOf(context).authorize({
+          resource: { type: 'composite', id: registered.compositeId },
+          action: 'view',
+        });
+        if (decision.effect === 'deny')
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: 'accounting',
+            message: `You may not view ${type}.`,
+          });
+        // Reading the invoice is the check of the person's record scope.
+        await translate(() =>
+          app.container.resolve(documentServiceToken).get(caller, type, id),
+        );
+        const spec = specOfType(type);
+        const connection = app.container
+          .resolve(databaseManagerToken)
+          .connection();
+        const invoice = spec
+          ? await storedInvoice(connection, spec, id)
+          : undefined;
+        if (!spec || !invoice)
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'RECORD_NOT_FOUND',
+            domain: 'accounting',
+            message: `The invoice ${id} does not exist.`,
+          });
+        const party = text(invoice[spec.party]);
+        const account = text(invoice[spec.accountField]);
+        const data =
+          party && account
+            ? await advanceEntries(connection, spec, party, account)
+            : [];
+        return context.json({ data });
+      },
+    );
+
+    return router;
+  });

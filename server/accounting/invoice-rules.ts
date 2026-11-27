@@ -36,6 +36,7 @@ import {
 import { INVOICE_LINE_KEYS, type InvoiceSpec } from './invoice-types.js';
 import { resolveItemDefaults } from './items.js';
 import { moneyInWords } from './money-words.js';
+import { advanceEntries, unallocatedOf } from './payments.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import {
   dateText,
@@ -633,6 +634,76 @@ export async function checkInvoice(
 
   // The purchase invoice: write-off and paying at once (pi:422, :597).
   let writeOff = spec.kind === 'purchase' ? numberOf(header.writeOffAmount) : 0;
+  // Take the advances of the party by itself (`allocate_advances_automatically`, `set_advances`): the approved payments with
+  // something unallocated, oldest first, each as much as the invoice still owes (B7a).
+  if (
+    ctx.mode === 'save' &&
+    flag(header.allocateAdvancesAutomatically) &&
+    !isReturn &&
+    !(spec.kind === 'purchase' && isPaid)
+  ) {
+    advances.length = 0;
+    advanceInputs.length = 0;
+    const base = calculate({ writeOffAmount: writeOff, paidAmount: 0 });
+    let left = roundTo(base.roundedTotal || base.grandTotal, precision) - writeOff;
+    for (const entry of await advanceEntries(tx, spec, party.id, partyAccountId)) {
+      if (left <= 0) break;
+      const allocated = Math.min(entry.unallocatedAmount, left);
+      left = roundTo(left - allocated, precision);
+      advances.push({
+        referenceType: 'paymentEntry',
+        referenceName: entry.id,
+        remarks: entry.remarks,
+        advanceAmount: entry.unallocatedAmount,
+        allocatedAmount: allocated,
+      });
+      advanceInputs.push({ allocatedAmount: allocated });
+    }
+  }
+  // The advances named are approved payments of this party, and no payment gives more than it has left.
+  if (ctx.mode === 'save') {
+    const named = advances.filter((row) => row.referenceType === 'paymentEntry');
+    const found = await unallocatedOf(
+      tx,
+      named.map((row) => String(row.referenceName)),
+    );
+    const taken = new Map<string, number>();
+    for (const [index, row] of advances.entries()) {
+      if (row.referenceType !== 'paymentEntry') continue;
+      const name = String(row.referenceName);
+      const payment = found.get(name);
+      if (
+        !payment ||
+        payment.status !== 'approved' ||
+        payment.postingStatus !== 'posted'
+      )
+        refuse(
+          ctx,
+          'ADVANCE_NOT_AVAILABLE',
+          `Advance row ${index + 1}: the payment ${name} is not an approved payment.`,
+          cell('advances', index, 'referenceName'),
+        );
+      if (payment.partyType !== spec.party || payment.party !== party.id)
+        refuse(
+          ctx,
+          'ADVANCE_PARTY_MISMATCH',
+          `Advance row ${index + 1}: the payment ${name} is another party's.`,
+          cell('advances', index, 'referenceName'),
+        );
+      const sum = (taken.get(name) ?? 0) + numberOf(row.allocatedAmount);
+      taken.set(name, sum);
+      const left = numberOf(payment.unallocatedAmount);
+      row.advanceAmount = left;
+      if (sum > left + 1e-9)
+        refuse(
+          ctx,
+          'ADVANCE_EXCEEDS_UNALLOCATED',
+          `Advance row ${index + 1}: only ${left} of the payment ${name} is left to take.`,
+          cell('advances', index, 'allocatedAmount'),
+          { unallocated: left },
+        );
+    }
+  }
   let calc = calculate({ writeOffAmount: writeOff, paidAmount: 0 });
   let paid = 0;
   if (spec.kind === 'purchase') {

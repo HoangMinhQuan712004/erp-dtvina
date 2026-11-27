@@ -23,6 +23,7 @@ export type PostingSettings = Pick<
   | 'previewMode'
   | 'generalLedgerRemarksLength'
   | 'receivablePayableRemarksLength'
+  | 'roundingMethod'
 >;
 
 /** What `PostingGate.prepare` reads before the step's transaction. */

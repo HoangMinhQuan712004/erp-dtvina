@@ -1653,6 +1653,92 @@ const zhCN: AppResource = {
       ACCOUNTING_JE_BOTH_SIDES:
         '一行不能同时有借方和贷方。',
       ACCOUNTING_SETTINGS_ROUNDING_METHOD: '舍入方式必须是 bankers 或 commercial。',
+      ACCOUNTING_PE_PAYMENT_TYPE_INVALID:
+        '付款类型必须是收款、付款或内部转账。',
+      ACCOUNTING_PE_PARTY_REQUIRED:
+        '请选择往来方。',
+      ACCOUNTING_PE_PARTY_INVALID:
+        '该往来方不存在，或不是客户/供应商。',
+      ACCOUNTING_PE_PARTY_DISABLED:
+        '该往来方已停用。',
+      ACCOUNTING_PE_PARTY_BLOCKED:
+        '该往来方被禁止付款。',
+      ACCOUNTING_PE_MODE_OF_PAYMENT_DISABLED:
+        '该付款方式已停用。',
+      ACCOUNTING_PE_ACCOUNT_REQUIRED:
+        '请选择科目。',
+      ACCOUNTING_PE_ACCOUNT_INVALID:
+        '科目必须是启用的明细科目。',
+      ACCOUNTING_PE_ACCOUNT_SAME:
+        '付款账户与收款账户必须不同。',
+      ACCOUNTING_PE_ACCOUNT_PARTY_TYPE:
+        '往来科目：客户用应收，供应商用应付。',
+      ACCOUNTING_PE_CURRENCY:
+        '科目币种与公司币种不同。',
+      ACCOUNTING_PE_AMOUNT_REQUIRED:
+        '请输入金额。',
+      ACCOUNTING_PE_AMOUNT_NEGATIVE:
+        '金额必须大于零。',
+      ACCOUNTING_PE_RECEIVED_EXCEEDS_PAID:
+        '收款金额不能大于付款金额。',
+      ACCOUNTING_PE_NO_FISCAL_YEAR:
+        '记账日期不在任何会计年度内。',
+      ACCOUNTING_PE_CHEQUE_REQUIRED:
+        '银行交易必须填写单据号和日期。',
+      ACCOUNTING_PE_NEGATIVE_OUTSTANDING_RECEIVE:
+        '不能对负的未结金额向客户收款。',
+      ACCOUNTING_PE_DIFFERENCE_NOT_ZERO:
+        '差额为零才能审批。',
+      ACCOUNTING_PE_EXCHANGE_ACCOUNT_REQUIRED:
+        '请在公司设置中指定银行手续费科目和成本中心，以核算差额。',
+      ACCOUNTING_PE_REFERENCE_TYPE_INVALID:
+        '该往来方不能对此类单据付款。',
+      ACCOUNTING_PE_REFERENCE_REQUIRED:
+        '请填写引用单据的类型和编号。',
+      ACCOUNTING_PE_REFERENCE_NOT_FOUND:
+        '该单据不存在。',
+      ACCOUNTING_PE_REFERENCE_NOT_APPROVED:
+        '该单据须先审批。',
+      ACCOUNTING_PE_REFERENCE_PARTY_MISMATCH:
+        '该单据属于其他往来方。',
+      ACCOUNTING_PE_REFERENCE_PARTY_ACCOUNT:
+        '该单据使用的应收/应付科目不同。',
+      ACCOUNTING_PE_REFERENCE_ON_HOLD:
+        '该发票已被搁置。',
+      ACCOUNTING_PE_REFERENCE_UNAVAILABLE:
+        '暂不支持对此类单据付款。',
+      ACCOUNTING_PE_REFERENCE_DUPLICATE:
+        '同一单据与付款期限重复。',
+      ACCOUNTING_PE_REFERENCE_ORDER_STATE:
+        '该订单已关闭或已全额开票。',
+      ACCOUNTING_PE_ALLOCATED_EXCEEDS_OUTSTANDING:
+        '分配金额超过未结金额。',
+      ACCOUNTING_PE_ALLOCATED_EXCEEDS_TERM:
+        '分配金额超过该付款期限的未结金额。',
+      ACCOUNTING_PE_ALLOCATED_ORDER_TOTAL:
+        '预付款不能超过订单总额。',
+      ACCOUNTING_PE_PAYMENT_TERM_REQUIRED:
+        '该发票按付款期限收款，请选择付款期限。',
+      ACCOUNTING_PE_PAYMENT_TERM_UNKNOWN:
+        '发票没有该付款期限。',
+      ACCOUNTING_PE_DEDUCTION_ACCOUNT_REQUIRED:
+        '请选择扣减科目。',
+      ACCOUNTING_PE_DEDUCTION_ACCOUNT_INVALID:
+        '扣减科目必须是启用的明细科目。',
+      ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED:
+        '请选择税费科目。',
+      ACCOUNTING_PE_TAX_ACCOUNT_INVALID:
+        '税费科目必须是启用的明细科目。',
+      ACCOUNTING_PE_TAX_ROW_REFERENCE_FIRST_ROW:
+        '第一行税费不能按上一行计算。',
+      ACCOUNTING_PE_TAX_ROW_REFERENCE_FORWARD:
+        '税费行只能引用其之前的行。',
+      ACCOUNTING_PE_TAX_INCLUDED_ACTUAL:
+        '实际金额类税费不能含在付款金额内。',
+      ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
+        '该发票已有审批的付款单，请先取消付款单。',
+      ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
+        '付款单未分配金额不足。',
       ACCOUNTING_SI_PARTY_REQUIRED: '请选择客户。',
       ACCOUNTING_SI_PARTY_DISABLED: '该客户已停用。',
       ACCOUNTING_SI_PARTY_BLOCKED: '该客户已被禁止开具销售发票。',
@@ -1678,6 +1764,12 @@ const zhCN: AppResource = {
       ACCOUNTING_SI_PAYMENT_SCHEDULE_DUE_BEFORE_DATE: '到期日不能早于记账日期。',
       ACCOUNTING_SI_PAYMENT_TERMS_PORTION_TOTAL: '付款条款的比例合计必须为 100。',
       ACCOUNTING_SI_ADVANCE_REFERENCE_REQUIRED: '请填写该预付款对应的付款单或分录。',
+      ACCOUNTING_SI_ADVANCE_NOT_AVAILABLE:
+        '该付款单未审批，不能作为预付款抵扣。',
+      ACCOUNTING_SI_ADVANCE_EXCEEDS_UNALLOCATED:
+        '付款单剩余未分配金额不足。',
+      ACCOUNTING_SI_ADVANCE_PARTY_MISMATCH:
+        '该付款单属于其他往来方。',
       ACCOUNTING_SI_ADVANCE_EXCEEDS_TOTAL: '预付款合计不能超过销售发票合计。',
       ACCOUNTING_SI_RETURN_AGAINST_NOT_FOUND: '退货所指的发票不存在。',
       ACCOUNTING_SI_RETURN_AGAINST_NOT_APPROVED: '退货所指的发票尚未批准。',
@@ -1728,6 +1820,12 @@ const zhCN: AppResource = {
       ACCOUNTING_PI_PAYMENT_SCHEDULE_DUE_BEFORE_DATE: '到期日不能早于记账日期。',
       ACCOUNTING_PI_PAYMENT_TERMS_PORTION_TOTAL: '付款条款的比例合计必须为 100。',
       ACCOUNTING_PI_ADVANCE_REFERENCE_REQUIRED: '请填写该预付款对应的付款单或分录。',
+      ACCOUNTING_PI_ADVANCE_NOT_AVAILABLE:
+        '该付款单未审批，不能作为预付款抵扣。',
+      ACCOUNTING_PI_ADVANCE_EXCEEDS_UNALLOCATED:
+        '付款单剩余未分配金额不足。',
+      ACCOUNTING_PI_ADVANCE_PARTY_MISMATCH:
+        '该付款单属于其他往来方。',
       ACCOUNTING_PI_ADVANCE_EXCEEDS_TOTAL: '预付款合计不能超过采购发票合计。',
       ACCOUNTING_PI_RETURN_AGAINST_NOT_FOUND: '退货所指的发票不存在。',
       ACCOUNTING_PI_RETURN_AGAINST_NOT_APPROVED: '退货所指的发票尚未批准。',
@@ -2714,6 +2812,125 @@ const zhCN: AppResource = {
     },
     salesInvoice: { title: '销售发票' },
     purchaseInvoice: { title: '采购发票' },
+    paymentEntry: {
+      title: '付款单',
+      lines: {
+        references: '引用',
+        deductions: '扣减',
+        taxes: '税费',
+      },
+      fields: {
+        paymentType: '付款类型',
+        postingDate: '记账日期',
+        costCenter: '成本中心',
+        modeOfPayment: '付款方式',
+        partyType: '往来方类型',
+        party: '往来方',
+        partyName: '往来方名称',
+        paidFrom: '付款账户',
+        paidFromAccountCurrency: '付款账户币种',
+        paidFromBankAccount: '付款银行账户',
+        paidTo: '收款账户',
+        paidToAccountCurrency: '收款账户币种',
+        paidToBankAccount: '收款银行账户',
+        paidAmount: '付款金额',
+        sourceExchangeRate: '付款汇率',
+        basePaidAmount: '付款金额（公司币种）',
+        receivedAmount: '收款金额',
+        targetExchangeRate: '收款汇率',
+        baseReceivedAmount: '收款金额（公司币种）',
+        totalAllocatedAmount: '已分配合计',
+        baseTotalAllocatedAmount: '已分配合计（公司币种）',
+        unallocatedAmount: '未分配（预付）',
+        differenceAmount: '差额',
+        chequeNo: '银行单据号',
+        chequeDate: '银行单据日期',
+        remarks: '备注',
+        bank: '银行',
+        bankAccountNo: '银行账号',
+        title: '标题',
+        bankAccount: '银行账户',
+        partyBankAccount: '往来方银行账户',
+        customRemarks: '自定义备注',
+        purchaseTaxesAndChargesTemplate: '采购税费模板',
+        salesTaxesAndChargesTemplate: '销售税费模板',
+        baseTotalTaxesAndCharges: '税费合计（公司币种）',
+        totalTaxesAndCharges: '税费合计',
+        paidAmountAfterTax: '税后付款金额',
+        basePaidAmountAfterTax: '税后付款金额（公司币种）',
+        receivedAmountAfterTax: '税后收款金额',
+        baseReceivedAmountAfterTax: '税后收款金额（公司币种）',
+        paidFromAccountType: '付款账户类型',
+        paidToAccountType: '收款账户类型',
+        bookAdvancePaymentsInSeparatePartyAccount: '预付款记入单独往来账户',
+        baseInWords: '大写金额（公司币种）',
+        inWords: '大写金额',
+        reconcileOnAdvancePaymentDate: '按预付款日期核销',
+        isOpening: '期初分录',
+        paymentTermDiscountsCalculated: '已计算付款期限折扣',
+        referenceDoctype: '引用类型',
+        referenceName: '引用单据',
+        dueDate: '到期日',
+        billNo: '供应商发票号',
+        totalAmount: '总金额',
+        outstandingAmount: '未结金额',
+        allocatedAmount: '分配金额',
+        exchangeRate: '汇率',
+        paymentTerm: '付款期限',
+        exchangeGainLoss: '汇兑损益',
+        account: '科目',
+        accountType: '科目类型',
+        paymentTermOutstanding: '期限未结金额',
+        reconcileEffectOn: '核销生效日',
+        advanceVoucherType: '预付订单类型',
+        advanceVoucherNo: '预付订单',
+        paymentTermDiscount: '提前付款折扣',
+        amount: '金额',
+        description: '说明',
+        isExchangeGainLoss: '汇兑损益行',
+        chargeType: '计费类型',
+        rowId: '引用行',
+        accountHead: '税费科目',
+        rate: '税率',
+        taxAmount: '税额',
+        total: '累计',
+        baseTaxAmount: '税额（公司币种）',
+        baseTotal: '累计（公司币种）',
+        addDeductTax: '加或减',
+        includedInPaidAmount: '含在付款金额内',
+        currency: '币种',
+        netAmount: '净额',
+        baseNetAmount: '净额（公司币种）',
+      },
+      options: {
+        paymentType: {
+          receive: '收款',
+          pay: '付款',
+          internalTransfer: '内部转账',
+        },
+        partyType: {
+          customer: '客户',
+          supplier: '供应商',
+        },
+        referenceDoctype: {
+          salesInvoice: '销售发票',
+          purchaseInvoice: '采购发票',
+          journalEntry: '记账凭证',
+          salesOrder: '销售订单',
+          purchaseOrder: '采购订单',
+        },
+        chargeType: {
+          actual: '实际金额',
+          onPaidAmount: '按付款金额',
+          onPreviousRowAmount: '按上一行金额',
+          onPreviousRowTotal: '按上一行累计',
+        },
+        addDeductTax: {
+          add: '加',
+          deduct: '减',
+        },
+      },
+    },
     journalEntry: {
       title: '记账凭证',
       lines: { accounts: '分录行' },

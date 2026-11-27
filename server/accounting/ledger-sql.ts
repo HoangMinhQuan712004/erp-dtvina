@@ -14,6 +14,7 @@ import { DIMENSION_COLUMNS } from './posting-types.js';
  */
 export const GL_TABLE = 'gl_entries';
 export const PLE_TABLE = 'payment_ledger_entries';
+export const ADVANCE_TABLE = 'advance_payment_ledger_entries';
 
 const snake = (name: string): string =>
   name.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`);
@@ -48,6 +49,14 @@ export const insertPle = async (
   tx: DatabaseConnection,
   rows: readonly PleRow[],
 ): Promise<void> => insertAll(await tx.client<Knex>(), PLE_TABLE, rows);
+
+/** A row of `advance_payment_ledger_entries` (accounting.md 2.3). */
+export type AdvanceRow = Record<string, unknown>;
+
+export const insertAdvance = async (
+  tx: DatabaseConnection,
+  rows: readonly AdvanceRow[],
+): Promise<void> => insertAll(await tx.client<Knex>(), ADVANCE_TABLE, rows);
 
 export const newId = (): string => randomUUID();
 
@@ -297,3 +306,48 @@ export async function anyGl(
 }
 
 export const physicalColumn = snake;
+
+/** The advance ledger rows of a voucher that are still linked. */
+export async function liveAdvanceOf(
+  tx: DatabaseConnection,
+  voucherType: string,
+  voucherNo: string,
+): Promise<AdvanceRow[]> {
+  const knex = await tx.client<Knex>();
+  return (await knex(ADVANCE_TABLE)
+    .select('*')
+    .where({ voucher_type: voucherType, voucher_no: voucherNo })
+    .where('delinked', false)
+    .orderBy('id')) as AdvanceRow[];
+}
+
+/** The advance ledger rows of a voucher leave the sums (`_delete_adv_pl_entries` and the delink of a cancellation). */
+export async function delinkAdvanceOf(
+  tx: DatabaseConnection,
+  voucherType: string,
+  voucherNo: string,
+): Promise<void> {
+  const knex = await tx.client<Knex>();
+  await knex(ADVANCE_TABLE)
+    .where({ voucher_type: voucherType, voucher_no: voucherNo })
+    .where('delinked', false)
+    .update({ delinked: true });
+}
+
+/**
+ * `calculate_total_advance_from_ledger` (services/advances.py): what was paid in advance against an order, the absolute sum of
+ * the rows that are still linked. Read by the orders when they exist.
+ */
+export async function advancePaidOf(
+  tx: DatabaseConnection,
+  orderType: string,
+  orderNo: string,
+): Promise<number> {
+  const knex = await tx.client<Knex>();
+  const row: Record<string, unknown> | undefined = await knex(ADVANCE_TABLE)
+    .sum({ amount: 'amount' })
+    .where({ against_voucher_type: orderType, against_voucher_no: orderNo })
+    .where('delinked', false)
+    .first();
+  return Math.abs(numberOf(row?.amount));
+}

@@ -200,7 +200,10 @@ async function postingContext(
   return { header, lines, company };
 }
 
-/** Hooks the later steps plug into (the credit limit is B8's, the allocation of advances B7's). */
+/**
+ * Hooks the later steps plug into: the credit limit is B8's; the advances an invoice takes and the payments it lets go of when
+ * it is cancelled are the payment entry's (`payments.ts`, registered by `providers/payments.ts`).
+ */
 export interface InvoicePostingHooks {
   /** Before the entries are built: refuse by throwing an `AccountingError` (the credit limit of a sales invoice, accounting.md 2.7). */
   beforePost?(
@@ -208,9 +211,26 @@ export interface InvoicePostingHooks {
     invoice: Row,
     spec: InvoiceSpec,
   ): Promise<void> | void;
+  /** After the invoice was approved and posted, in the same transaction: it takes the advances its rows name. */
+  afterPost?(
+    tx: DatabaseConnection,
+    invoice: Row,
+    spec: InvoiceSpec,
+  ): Promise<void> | void;
+  /** After the invoice was cancelled and its entries reversed, in the same transaction: the payments allocated to it let go. */
+  afterCancel?(
+    tx: DatabaseConnection,
+    invoice: Row,
+    spec: InvoiceSpec,
+  ): Promise<void> | void;
 }
 
 const hooks = new Set<InvoicePostingHooks>();
+
+/** The hooks registered, for `afterStepOf` (invoices.ts), which runs the ones that come after the entries. */
+export const invoicePostingHooks = (): readonly InvoicePostingHooks[] => [
+  ...hooks,
+];
 
 /** Registers a hook of the posting of invoices; the returned function removes it. */
 export function useInvoicePostingHooks(hook: InvoicePostingHooks): () => void {

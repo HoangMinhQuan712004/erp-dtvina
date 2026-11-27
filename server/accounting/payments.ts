@@ -1,0 +1,424 @@
+import type { DatabaseConnection } from '@nocobase/db';
+
+import { docKey } from '../documents/registry.js';
+import { lockEntries } from '../process/progress.js';
+import { AccountingError } from './errors.js';
+import { newId } from './ledger-sql.js';
+import { storedInvoice } from './invoice-store.js';
+import { INVOICE_SPECS, type InvoiceSpec } from './invoice-types.js';
+import {
+  PAYMENT_LINE_TABLES,
+  PAYMENT_COLLECTION,
+  PAYMENT_TYPE,
+  type Row,
+} from './payment-types.js';
+import { numberOf, roundTo } from './posting-math.js';
+import type { PostingService } from './posting.js';
+import { dateText, text } from './records.js';
+
+/**
+ * What the payment entry does to the invoices and what the invoices do to it (docs/design/accounting-fields/so-va-thanh-toan.md,
+ * 3.1 "Luật" and 2.3; `.agents/rules/accounting.md`, "Chứng từ thanh toán"):
+ * - the advances an invoice may take: the approved payments of its party with something left unallocated (`get_advance_entries`);
+ * - an invoice that takes an advance when it is approved: a reference row is added to the payment, its totals are read again and
+ *   its payment ledger rows are made again, the general ledger untouched (`reconcile_against_document`);
+ * - an invoice that is cancelled: the payments allocated to it let go and what they paid becomes an advance again (setting
+ *   `unlinkPaymentOnCancellationOfInvoice`), or the invoice refuses to be cancelled;
+ * - a payment that is cancelled: the advance rows of invoices that took it are deleted.
+ * The reconciliation tool of B7b calls the same two moves, `allocateToReference` and `releaseReference`.
+ */
+
+/** One approved payment of the party with something left unallocated. */
+export interface AdvanceEntry {
+  readonly id: string;
+  readonly number: string | null;
+  readonly postingDate: string | null;
+  readonly remarks: string | null;
+  readonly unallocatedAmount: number;
+}
+
+/**
+ * `get_advance_entries` (accounts_controller.py): the approved payments of this party, of the kind the invoice is paid by
+ * (a receipt for a sales invoice, a payment for a purchase invoice), on the invoice's own receivable or payable account, with an
+ * unallocated amount, oldest first. Journal entries that carry an advance are B7b's.
+ */
+export async function advanceEntries(
+  tx: DatabaseConnection,
+  spec: InvoiceSpec,
+  party: string,
+  partyAccount: string,
+): Promise<AdvanceEntry[]> {
+  const rows = await tx.query
+    .selectFrom(PAYMENT_COLLECTION)
+    .select([
+      'id',
+      'number',
+      'postingDate',
+      'remarks',
+      'unallocatedAmount',
+      'createdAt',
+    ])
+    .where('status', '=', 'approved')
+    .where('postingStatus', '=', 'posted')
+    .where('partyType', '=', spec.party)
+    .where('party', '=', party)
+    .where('paymentType', '=', spec.kind === 'sales' ? 'receive' : 'pay')
+    .where(spec.kind === 'sales' ? 'paidFrom' : 'paidTo', '=', partyAccount)
+    .where('unallocatedAmount', '>', 0)
+    .orderBy('postingDate')
+    .orderBy('createdAt')
+    .orderBy('id')
+    .execute<Row>();
+  return rows.map((row) => ({
+    id: String(row.id),
+    number: text(row.number),
+    postingDate: dateText(row.postingDate),
+    remarks: text(row.remarks),
+    unallocatedAmount: numberOf(row.unallocatedAmount),
+  }));
+}
+
+/** The unallocated amount of each payment, for the advance rows of an invoice being saved. */
+export async function unallocatedOf(
+  tx: DatabaseConnection,
+  ids: readonly string[],
+): Promise<Map<string, Row>> {
+  const out = new Map<string, Row>();
+  if (!ids.length) return out;
+  const rows = await tx.query
+    .selectFrom(PAYMENT_COLLECTION)
+    .select([
+      'id',
+      'status',
+      'postingStatus',
+      'partyType',
+      'party',
+      'paymentType',
+      'unallocatedAmount',
+    ])
+    .where('id', 'in', [...ids])
+    .execute<Row>();
+  for (const row of rows) out.set(String(row.id), row);
+  return out;
+}
+
+const refuse = (
+  reason:
+    | 'ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED'
+    | 'ACCOUNTING_PE_INVOICE_HAS_PAYMENTS',
+  message: string,
+  field?: string,
+  metadata?: Readonly<Record<string, unknown>>,
+): never => {
+  throw new AccountingError(reason, message, field, metadata);
+};
+
+const key = (id: string): string => docKey(PAYMENT_TYPE, id);
+
+/** A payment as stored, with its lock taken first. */
+async function lockedPayment(
+  tx: DatabaseConnection,
+  id: string,
+): Promise<Row | undefined> {
+  await lockEntries(tx, [key(id)]);
+  return tx.query
+    .selectFrom(PAYMENT_COLLECTION)
+    .selectAll()
+    .where('id', '=', id)
+    .executeTakeFirst<Row>();
+}
+
+/**
+ * Adds an allocation of `amount` to the invoice (or other voucher) to an approved payment, reads its totals again and makes its
+ * payment ledger rows again (`reconcile_against_document`, utils.py:630). The amount is taken from what the payment left
+ * unallocated; the general ledger does not change, only what the party's line points at.
+ */
+export async function allocateToReference(
+  tx: DatabaseConnection,
+  posting: PostingService,
+  input: {
+    readonly paymentEntryId: string;
+    readonly referenceType: string;
+    readonly referenceName: string;
+    readonly amount: number;
+    readonly precision: number;
+    readonly details: {
+      readonly totalAmount: number;
+      readonly outstandingAmount: number;
+      readonly dueDate: string | null;
+      readonly billNo: string | null;
+      readonly account: string | null;
+      readonly accountType: 'receivable' | 'payable';
+      readonly postingDate: string | null;
+    };
+  },
+): Promise<void> {
+  const payment = await lockedPayment(tx, input.paymentEntryId);
+  if (
+    !payment ||
+    payment.status !== 'approved' ||
+    payment.postingStatus !== 'posted'
+  )
+    refuse(
+      'ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED',
+      `The payment ${input.paymentEntryId} is not an approved, posted payment.`,
+      'advances',
+    );
+  const row = payment as Row;
+  const left = numberOf(row.unallocatedAmount);
+  if (input.amount > left + 1e-9)
+    refuse(
+      'ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED',
+      `Only ${left} of the payment ${text(row.number) ?? input.paymentEntryId} is unallocated; ${input.amount} was asked.`,
+      'advances',
+      { unallocated: left },
+    );
+  const round = (value: number) => roundTo(value, input.precision);
+  const existing = await tx.query
+    .selectFrom(PAYMENT_LINE_TABLES.references)
+    .selectAll()
+    .where('documentId', '=', input.paymentEntryId)
+    .orderBy('sort')
+    .execute<Row>();
+  const same = existing.find(
+    (item) =>
+      item.referenceDoctype === input.referenceType &&
+      item.referenceName === input.referenceName &&
+      !text(item.paymentTerm),
+  );
+  if (same)
+    await tx.query
+      .updateTable(PAYMENT_LINE_TABLES.references)
+      .set({
+        allocatedAmount: round(numberOf(same.allocatedAmount) + input.amount),
+      })
+      .where('id', '=', String(same.id))
+      .execute();
+  else
+    await tx.query
+      .insertInto(PAYMENT_LINE_TABLES.references)
+      .values({
+        id: newId(),
+        documentId: input.paymentEntryId,
+        sort: existing.reduce((max, item) => Math.max(max, numberOf(item.sort)), 0) + 1,
+        referenceDoctype: input.referenceType,
+        referenceName: input.referenceName,
+        dueDate: input.details.dueDate,
+        billNo: input.details.billNo,
+        totalAmount: input.details.totalAmount,
+        outstandingAmount: input.details.outstandingAmount,
+        allocatedAmount: input.amount,
+        exchangeRate: 1,
+        exchangeGainLoss: 0,
+        account: input.details.account,
+        accountType: input.details.accountType,
+        paymentType: text(row.paymentType),
+        reconcileEffectOn: input.details.postingDate,
+        paymentTermDiscount: 0,
+      })
+      .execute();
+  await tx.query
+    .updateTable(PAYMENT_COLLECTION)
+    .set({
+      totalAllocatedAmount: round(numberOf(row.totalAllocatedAmount) + input.amount),
+      baseTotalAllocatedAmount: round(
+        numberOf(row.baseTotalAllocatedAmount) + input.amount,
+      ),
+      unallocatedAmount: round(left - input.amount),
+    })
+    .where('id', '=', input.paymentEntryId)
+    .execute();
+  await posting.rebuildPaymentLedger(tx, {
+    type: PAYMENT_TYPE,
+    id: input.paymentEntryId,
+  });
+}
+
+/**
+ * Takes every allocation of the approved payments to one voucher away and gives it back as unallocated (the other half of
+ * `reconcile_against_document`, and what `unlink_payments_on_invoice_cancel` does): the reference rows go, the totals are read
+ * again and the payment ledger rows are made again. Returns the payments that were changed.
+ */
+export async function releaseReference(
+  tx: DatabaseConnection,
+  posting: PostingService,
+  input: {
+    readonly referenceType: string;
+    readonly referenceName: string;
+    readonly precision: number;
+  },
+): Promise<string[]> {
+  const rows = await tx.query
+    .selectFrom(PAYMENT_LINE_TABLES.references)
+    .selectAll()
+    .where('referenceDoctype', '=', input.referenceType)
+    .where('referenceName', '=', input.referenceName)
+    .execute<Row>();
+  const owners = [...new Set(rows.map((row) => String(row.documentId)))].sort();
+  const round = (value: number) => roundTo(value, input.precision);
+  const changed: string[] = [];
+  for (const id of owners) {
+    const payment = await lockedPayment(tx, id);
+    if (
+      !payment ||
+      payment.status !== 'approved' ||
+      payment.postingStatus !== 'posted'
+    )
+      continue;
+    const own = rows.filter((row) => String(row.documentId) === id);
+    const released = own.reduce((sum, row) => sum + numberOf(row.allocatedAmount), 0);
+    await tx.query
+      .deleteFrom(PAYMENT_LINE_TABLES.references)
+      .where('id', 'in', own.map((row) => String(row.id)))
+      .execute();
+    await tx.query
+      .updateTable(PAYMENT_COLLECTION)
+      .set({
+        totalAllocatedAmount: round(
+          Math.max(0, numberOf(payment.totalAllocatedAmount) - Math.abs(released)),
+        ),
+        baseTotalAllocatedAmount: round(
+          Math.max(0, numberOf(payment.baseTotalAllocatedAmount) - Math.abs(released)),
+        ),
+        unallocatedAmount: round(
+          numberOf(payment.unallocatedAmount) + Math.abs(released),
+        ),
+      })
+      .where('id', '=', id)
+      .execute();
+    await posting.rebuildPaymentLedger(tx, { type: PAYMENT_TYPE, id });
+    changed.push(id);
+  }
+  return changed;
+}
+
+/**
+ * An invoice was approved: the advance rows it carries (the payments it takes) are applied to those payments, oldest id first so
+ * two invoices that take from one payment meet in the same order (`reconcile_against_document` on submit, `set_advances`).
+ */
+export async function takeAdvances(
+  tx: DatabaseConnection,
+  posting: PostingService,
+  spec: InvoiceSpec,
+  invoice: Row,
+  precision: number,
+): Promise<void> {
+  const rows = await tx.query
+    .selectFrom(spec.lineTables.advances)
+    .selectAll()
+    .where('documentId', '=', String(invoice.id))
+    .orderBy('sort')
+    .execute<Row>();
+  const wanted = rows
+    .filter(
+      (row) =>
+        row.referenceType === 'paymentEntry' &&
+        numberOf(row.allocatedAmount) > 0 &&
+        text(row.referenceName),
+    )
+    .sort((a, b) => String(a.referenceName).localeCompare(String(b.referenceName)));
+  for (const row of wanted) {
+    const total = numberOf(invoice.roundedTotal) || numberOf(invoice.grandTotal);
+    await allocateToReference(tx, posting, {
+      paymentEntryId: String(row.referenceName),
+      referenceType: spec.type,
+      referenceName: String(invoice.id),
+      amount: numberOf(row.allocatedAmount),
+      precision,
+      details: {
+        totalAmount: total,
+        outstandingAmount: total,
+        dueDate: dateText(invoice.dueDate),
+        billNo: text(invoice.billNo),
+        account: text(invoice[spec.accountField]),
+        accountType: spec.accountType,
+        postingDate: dateText(invoice.postingDate),
+      },
+    });
+  }
+}
+
+/**
+ * An invoice was cancelled: the payments allocated to it let go (the setting `unlinkPaymentOnCancellationOfInvoice`, on by
+ * default), or the invoice refuses to be cancelled while an approved payment names it (`check_if_advance_entry_modified`,
+ * `unlink_payments_on_invoice_cancel`: "Cancel the payment first").
+ */
+export async function releasePayments(
+  tx: DatabaseConnection,
+  posting: PostingService,
+  spec: InvoiceSpec,
+  invoiceId: string,
+  options: { readonly unlink: boolean; readonly precision: number },
+): Promise<void> {
+  if (!options.unlink) {
+    const named = await tx.query
+      .selectFrom(PAYMENT_LINE_TABLES.references)
+      .select(['documentId'])
+      .where('referenceDoctype', '=', spec.type)
+      .where('referenceName', '=', invoiceId)
+      .execute<Row>();
+    if (named.length) {
+      const owners = await tx.query
+        .selectFrom(PAYMENT_COLLECTION)
+        .select(['id'])
+        .where('id', 'in', named.map((row) => String(row.documentId)))
+        .where('status', '=', 'approved')
+        .execute<Row>();
+      if (owners.length)
+        refuse(
+          'ACCOUNTING_PE_INVOICE_HAS_PAYMENTS',
+          'The invoice is paid by an approved payment: cancel the payment first.',
+          undefined,
+          { payments: owners.map((row) => String(row.id)) },
+        );
+    }
+    return;
+  }
+  await releaseReference(tx, posting, {
+    referenceType: spec.type,
+    referenceName: invoiceId,
+    precision: options.precision,
+  });
+}
+
+/**
+ * A payment was cancelled: the invoices that took it as an advance forget it (`delink_advance_entry_references`), and their
+ * total advance is read again. What they owe is the payment ledger's, already read back.
+ */
+export async function forgetCancelledPayment(
+  tx: DatabaseConnection,
+  paymentId: string,
+): Promise<void> {
+  for (const spec of INVOICE_SPECS) {
+    const rows = await tx.query
+      .selectFrom(spec.lineTables.advances)
+      .selectAll()
+      .where('referenceType', '=', 'paymentEntry')
+      .where('referenceName', '=', paymentId)
+      .execute<Row>();
+    if (!rows.length) continue;
+    await tx.query
+      .deleteFrom(spec.lineTables.advances)
+      .where('id', 'in', rows.map((row) => String(row.id)))
+      .execute();
+    for (const documentId of new Set(rows.map((row) => String(row.documentId)))) {
+      const left = await tx.query
+        .selectFrom(spec.lineTables.advances)
+        .select(['allocatedAmount'])
+        .where('documentId', '=', documentId)
+        .execute<Row>();
+      const invoice = await storedInvoice(tx, spec, documentId);
+      if (!invoice) continue;
+      await tx.query
+        .updateTable(spec.collection)
+        .set({
+          totalAdvance: left.reduce(
+            (sum, row) => sum + numberOf(row.allocatedAmount),
+            0,
+          ),
+        })
+        .where('id', '=', documentId)
+        .execute();
+    }
+  }
+}

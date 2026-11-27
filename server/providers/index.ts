@@ -11,6 +11,7 @@ import OrganizationProvider from './organization.js';
 import PermissionsProvider from './permissions.js';
 import ProcessProvider from './process.js';
 import InvoicesProvider from './invoices.js';
+import PaymentsProvider from './payments.js';
 import PurchasingProvider from './purchasing.js';
 import RecordAttachmentsProvider from './record-attachments.js';
 import RecordPageProvider from './record-page.js';
@@ -33,6 +34,8 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   PurchasingProvider,
   // The invoices name customers, items and suppliers, so they come after the catalogs and purchasing.
   InvoicesProvider,
+  // The payment entry names the invoices, so it comes right after them.
+  PaymentsProvider,
   RecordAttachmentsProvider,
   ProcessProvider,
   ApprovalProvider,

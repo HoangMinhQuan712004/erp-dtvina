@@ -30,7 +30,7 @@ import {
   JOURNAL_ENTRIES,
   SUPPLIERS,
 } from '../../cli/commands/dev/lib/accounting-sample-data.js';
-import { INVOICES } from '../../cli/commands/dev/lib/accounting-sample-invoices.js';
+import { INVOICES, PAYMENTS } from '../../cli/commands/dev/lib/accounting-sample-invoices.js';
 import {
   sampleTaxId,
   taxIdChecksumOk,
@@ -188,6 +188,12 @@ class Inspect extends AppCommand {
           status: i.status,
           paymentStatus: i.paymentStatus,
           outstanding: Number(i.outstandingAmount),
+        })),
+        payments: (await all('paymentEntries')).map((p) => ({
+          remarks: p.remarks,
+          status: p.status,
+          postingStatus: p.postingStatus,
+          unallocated: Number(p.unallocatedAmount),
         })),
         invoiceLedgerRows: (await all('glEntries')).filter(
           (g) =>
@@ -512,12 +518,22 @@ describe('app dev seed-accounting', () => {
         INVOICES.filter((i) => i.kind === 'salesInvoice' && i.draft).length,
       );
       expect(new Set(sales.map((i) => i.paymentStatus))).toEqual(
-        new Set(['draft', 'unpaid', 'overdue', 'partlyPaid', 'return']),
+        new Set(['draft', 'unpaid', 'overdue', 'partlyPaid', 'paid', 'return']),
       );
       expect(new Set(purchases.map((i) => i.paymentStatus))).toEqual(
         new Set(['draft', 'unpaid', 'overdue', 'paid']),
       );
       expect(seen.invoiceLedgerRows).toBeGreaterThan(20);
+      // The payment entries are approved and posted; one is an advance no invoice has taken, and a rerun makes none more.
+      const payments = seen.payments as Row[];
+      expect(payments).toHaveLength(PAYMENTS.length);
+      for (const payment of payments) {
+        expect(payment.status).toBe('approved');
+        expect(payment.postingStatus).toBe('posted');
+      }
+      expect(payments.filter((p) => p.unallocated > 0)).toHaveLength(
+        PAYMENTS.filter((p) => !p.invoice).length,
+      );
 
       // The second run finds everything by name and writes nothing.
       const second = await run('--confirm-dev');

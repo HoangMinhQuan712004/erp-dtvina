@@ -464,6 +464,44 @@ test('with the immutable ledger on, cancel keeps the entries live and adds rever
   }
 });
 
+test('the rounding method of Accounts Settings decides how a half unit is posted', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  lastWorld = w;
+  const posting = app.container.resolve(postingServiceToken);
+  const lines = [
+    { account: w.acc['111'], debit: 1000.5 },
+    { account: w.acc['51'], credit: 1000 },
+  ];
+  try {
+    // Commercial rounds the half up: 1001 against 1000, so one unit goes to the round-off account.
+    await setting(app, 'roundingMethod', 'commercial');
+    posting.forget();
+    const up = await voucher(app, 'GJ', {}, lines);
+    await post(app, 'GJ', up);
+    const rowsUp = await ledgerOf(app, up);
+    expect(rowsUp).toHaveLength(3);
+    expect(
+      amount(rowsUp.find((row) => row.account === w.acc['111'])!.debit),
+    ).toBe(1001);
+    // Bankers rounds the half to the even unit: 1000, nothing left over.
+    await setting(app, 'roundingMethod', 'bankers');
+    posting.forget();
+    const even = await voucher(app, 'GJ', {}, lines);
+    await post(app, 'GJ', even);
+    const rowsEven = await ledgerOf(app, even);
+    expect(rowsEven).toHaveLength(2);
+    expect(
+      amount(rowsEven.find((row) => row.account === w.acc['111'])!.debit),
+    ).toBe(1000);
+  } finally {
+    await setting(app, 'roundingMethod', 'bankers');
+    posting.forget();
+  }
+});
+
 test('a small difference goes to the round-off account; a large one refuses the voucher', async ({
   app,
   testApp,

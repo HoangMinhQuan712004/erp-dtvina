@@ -1,0 +1,451 @@
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+
+import type {
+  DocumentFieldDefinition,
+  DocumentType,
+  DocumentTypeDefinition,
+} from '../documents/registry.js';
+import { defineDocumentType } from '../documents/registry.js';
+import type { DocumentRules } from '../documents/rules.js';
+import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
+import type { ProcessRule } from '../process/declaration.js';
+import { readCompany } from './company.js';
+import { forgetCancelledPayment } from './payments.js';
+import type { JournalReferences } from './journal-references.js';
+import {
+  PAYMENT_DEDUCTION_FIELDS,
+  PAYMENT_HEADER_FIELDS,
+  PAYMENT_REFERENCE_FIELDS,
+  PAYMENT_TAX_FIELDS,
+} from './payment-fields.js';
+import {
+  checkPayment,
+  type PaymentContext,
+  type PaymentLines,
+} from './payment-rules.js';
+import {
+  PAYMENT_COLLECTION,
+  PAYMENT_LINE_KEYS,
+  PAYMENT_LINE_TABLES,
+  PAYMENT_TYPE,
+  type PaymentKind,
+  type PaymentLineKey,
+  type Row,
+} from './payment-types.js';
+import { numberOf, precisionOf, roundTo } from './posting-math.js';
+import type { PostingBuildContext, PostingLine } from './posting-types.js';
+import { dateText, flag, text } from './records.js';
+import { readSettings } from './settings.js';
+import { ACCOUNTING_SUBSYSTEM } from './types.js';
+
+/**
+ * The payment entry (Chứng từ thanh toán): `payment_entry.json` with its three child tables, every stage-1 field of
+ * docs/design/accounting-fields/so-va-thanh-toan.md 3.1 to 3.4. Its tables are
+ * `database/main/migrations/202611281400_accounting_payment_entry.ts`. The fields are `payment-fields.ts`, the checks and derived
+ * fields `payment-rules.ts`, the amounts `payment-calc.ts`, what follows a payment `payments.ts`.
+ *
+ * The three kinds (Thu tiền, Chi tiền, Chuyển tiền nội bộ) are one document with a `paymentType`, as in ERPNext; they count
+ * their numbers apart (PT, PC, CT: the conditional patterns the migration made). No approval flow is declared: the shared one ends
+ * at Đã duyệt, which posts.
+ */
+
+const LINE_TITLES: Readonly<Record<PaymentLineKey, string>> = {
+  references: 'accounting.paymentEntry.lines.references',
+  deductions: 'accounting.paymentEntry.lines.deductions',
+  taxes: 'accounting.paymentEntry.lines.taxes',
+};
+
+const LINE_FIELDS: Readonly<
+  Record<PaymentLineKey, Readonly<Record<string, DocumentFieldDefinition>>>
+> = {
+  references: PAYMENT_REFERENCE_FIELDS,
+  deductions: PAYMENT_DEDUCTION_FIELDS,
+  taxes: PAYMENT_TAX_FIELDS,
+};
+
+/** `YYYY-MM-DD` of today in the company's calendar. */
+const todayOf = (now: Date = new Date()): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: NUMBERING_TIME_ZONE }).format(
+    now,
+  );
+
+/** "Before submit": a payment that does not balance cannot be approved (`Difference Amount must be zero`). */
+const submitRule: ProcessRule = ({ record }) => {
+  if (numberOf(record.differenceAmount) !== 0)
+    return {
+      code: 'ACCOUNTING_PE_DIFFERENCE_NOT_ZERO',
+      field: 'differenceAmount',
+      message: `Difference Amount must be zero. It is ${numberOf(record.differenceAmount)}.`,
+    };
+  return true;
+};
+
+/**
+ * A value as the framework's typed rows carry it: dates as `YYYY-MM-DD`, booleans as booleans, numbers as numbers. A stored row
+ * comes back from the database as the dialect hands it, and the rules hand rows back to the framework, which types them again.
+ */
+function typedRow(
+  fields: Readonly<Record<string, DocumentFieldDefinition>>,
+  row: Row,
+): Row {
+  const out: Row = {};
+  for (const [name, definition] of Object.entries(fields)) {
+    const value = row[name];
+    if (value === undefined) continue;
+    if (value === null) out[name] = null;
+    else if (definition.type === 'date') out[name] = dateText(value);
+    else if (definition.type === 'boolean') out[name] = flag(value);
+    else if (definition.type === 'decimal' || definition.type === 'integer')
+      out[name] = numberOf(value);
+    else out[name] = value;
+  }
+  return out;
+}
+
+const emptyLines = (): PaymentLines => ({
+  references: [],
+  deductions: [],
+  taxes: [],
+});
+
+async function storedPaymentLines(
+  tx: DatabaseConnection,
+  id: string,
+): Promise<PaymentLines> {
+  const lines = emptyLines();
+  for (const key of PAYMENT_LINE_KEYS)
+    lines[key] = await tx.query
+      .selectFrom(PAYMENT_LINE_TABLES[key])
+      .selectAll()
+      .where('documentId', '=', id)
+      .orderBy('sort')
+      .orderBy('id')
+      .execute<Row>();
+  return lines;
+}
+
+const typedLines = (lines: Readonly<Record<string, Row[]>>): PaymentLines => {
+  const out = emptyLines();
+  for (const key of PAYMENT_LINE_KEYS)
+    out[key] = (lines[key] ?? []).map((row) => typedRow(LINE_FIELDS[key], row));
+  return out;
+};
+
+/** Only the fields the line table declares, with a value. */
+function keepDeclared(
+  fields: Readonly<Record<string, DocumentFieldDefinition>>,
+  row: Row,
+): Row {
+  const out: Row = {};
+  for (const [name, value] of Object.entries(row))
+    if (fields[name] && value !== undefined) out[name] = value;
+  return out;
+}
+
+/**
+ * The rules of the payment entry for `DocumentService.useRules`: the check and the derived fields on every save. `prepare`
+ * reads the company and the settings before the transaction (SQLite does not read through the root connection inside it).
+ */
+export function paymentEntryRules(deps: {
+  readonly database: DatabaseManager;
+  readonly references: () => JournalReferences;
+}): DocumentRules {
+  return {
+    prepare: async () => {
+      const connection = deps.database.connection();
+      return {
+        company: await readCompany(connection),
+        settings: await readSettings(connection),
+      };
+    },
+    // The columns only the server fills never come from the client.
+    beforeCreate: (_context, values) => {
+      delete values.postingStatus;
+      return Promise.resolve();
+    },
+    beforeUpdate: (_context, { values }) => {
+      delete values.postingStatus;
+      return Promise.resolve();
+    },
+    lines: async (context, change) => {
+      const prepared = context.prepared as Pick<
+        PaymentContext,
+        'company' | 'settings'
+      >;
+      const stored = change.id
+        ? typedLines(
+            (await storedPaymentLines(context.tx, change.id)) as unknown as Record<
+              string,
+              Row[]
+            >,
+          )
+        : emptyLines();
+      const sent = change.lines;
+      const lines = emptyLines();
+      for (const key of PAYMENT_LINE_KEYS) lines[key] = sent?.[key] ?? stored[key];
+      const header = {
+        ...typedRow(context.type.fields, change.before ?? {}),
+        ...change.values,
+      };
+      const outcome = await checkPayment(
+        {
+          tx: context.tx,
+          company: prepared.company,
+          settings: prepared.settings,
+          today: todayOf(),
+          id: change.id ?? null,
+          mode: 'save',
+          references: deps.references,
+        },
+        { header, lines },
+      );
+      for (const [name, value] of Object.entries(outcome.values))
+        if (context.type.fields[name]) change.values[name] = value;
+      for (const key of PAYMENT_LINE_KEYS)
+        change.replaceLines(
+          key,
+          outcome.lines[key].map((row) => keepDeclared(LINE_FIELDS[key], row)),
+        );
+    },
+  };
+}
+
+/** The lines of a payment: a negative amount is the path's to put on the other side. */
+const side = (credit: boolean, amount: number) =>
+  credit ? { credit: amount } : { debit: amount };
+
+/**
+ * `PaymentEntryGLComposer.compose` (payment_entry/services/gl_composer.py:22), in its order: the party (one line for each
+ * reference, then what is left unallocated), the bank or cash, the deductions, the taxes. A deduction with a negative amount
+ * goes to the other side in the path. The rounding of ERPNext's `get_unallocated_amount_rounding` is the path's own round-off.
+ */
+async function buildPaymentLines(
+  references: () => JournalReferences,
+  context: PostingBuildContext,
+): Promise<PostingLine[]> {
+  const company = await readCompany(context.connection);
+  const settings = await readSettings(context.connection);
+  const id = String(context.record.id);
+  const header: Row = {
+    ...context.record,
+    ...typedRow(PAYMENT_HEADER_FIELDS, context.record),
+  };
+  const lines = typedLines(
+    context.lines as unknown as Readonly<Record<string, Row[]>>,
+  );
+  // The payment is checked again at the moment of approval: what was saved must still hold, and the invoices it pays are locked.
+  // Not when the ledger of a posted payment is made again (an advance taken by an invoice): its own allocations are in what the
+  // invoices owe by then.
+  const checked =
+    text(context.record.postingStatus) === 'posted'
+      ? undefined
+      : await checkPayment(
+          {
+            tx: context.connection,
+            company,
+            settings,
+            today: todayOf(),
+            id,
+            mode: 'post',
+            references,
+          },
+          { header: { ...header }, lines },
+        );
+  // The early payment discount is read again against what other payments took since the save.
+  for (const row of checked?.lines.references ?? []) {
+    const stored = lines.references.find((item) => item.id === row.id);
+    if (
+      stored &&
+      numberOf(stored.paymentTermDiscount) !== numberOf(row.paymentTermDiscount)
+    ) {
+      await context.connection.query
+        .updateTable(PAYMENT_LINE_TABLES.references)
+        .set({ paymentTermDiscount: numberOf(row.paymentTermDiscount) })
+        .where('id', '=', String(row.id))
+        .execute();
+      stored.paymentTermDiscount = numberOf(row.paymentTermDiscount);
+    }
+  }
+  const kind = text(header.paymentType) as PaymentKind;
+  const receive = kind === 'receive';
+  const transfer = kind === 'internalTransfer';
+  const precision = precisionOf(company.defaultCurrency);
+  const money = (value: unknown): number => roundTo(numberOf(value), precision);
+  const centre = text(header.costCenter);
+  const remarks = text(header.remarks);
+  const partyType = text(header.partyType) as 'customer' | 'supplier' | null;
+  const party = text(header.party);
+  const out: PostingLine[] = [];
+
+  // 1. The party.
+  const partyAccount = transfer
+    ? null
+    : text(receive ? header.paidFrom : header.paidTo);
+  const against = receive ? text(header.paidTo) : text(header.paidFrom);
+  if (partyAccount && partyType && party) {
+    const own = {
+      account: partyAccount,
+      partyType,
+      party,
+      remarks,
+    } as const;
+    for (const row of lines.references) {
+      const allocated = money(row.allocatedAmount);
+      if (!allocated) continue;
+      const type = String(row.referenceDoctype);
+      const invoice = type === 'salesInvoice' || type === 'purchaseInvoice';
+      const order = type === 'salesOrder' || type === 'purchaseOrder';
+      // A negative allocation on an invoice is a refund: the sign flips so the path's own flip lands it on the right side.
+      const flipped =
+        invoice &&
+        allocated < 0 &&
+        ((partyType === 'customer' && kind === 'pay') ||
+          (partyType === 'supplier' && kind === 'receive'));
+      const credit = receive !== flipped;
+      let cost = centre;
+      if (!cost && type === 'salesInvoice') {
+        const invoiceRow = await context.connection.query
+          .selectFrom('salesInvoices')
+          .select(['costCenter'])
+          .where('id', '=', String(row.referenceName))
+          .executeTakeFirst<Row>();
+        cost = text(invoiceRow?.costCenter);
+      }
+      out.push({
+        ...own,
+        ...side(credit, allocated),
+        costCenter: cost,
+        ...(order
+          ? {
+              againstVoucherType: 'paymentEntry',
+              againstVoucher: id,
+              advanceVoucherType: type,
+              advanceVoucherNo: String(row.referenceName),
+            }
+          : {
+              againstVoucherType: type,
+              againstVoucher: String(row.referenceName),
+            }),
+        voucherDetailNo: text(row.id),
+      });
+    }
+    const unallocated = money(header.unallocatedAmount);
+    if (unallocated)
+      out.push({
+        ...own,
+        ...side(receive, unallocated),
+        costCenter: centre,
+      });
+  }
+
+  // 2. The bank or the cash.
+  if (kind === 'pay' || transfer)
+    out.push({
+      account: String(header.paidFrom),
+      credit: money(header.basePaidAmount),
+      costCenter: centre,
+      postNetValue: true,
+      remarks,
+    });
+  if (receive || transfer)
+    out.push({
+      account: String(header.paidTo),
+      debit: money(header.baseReceivedAmount),
+      costCenter: centre,
+      remarks,
+    });
+
+  // 3. The deductions.
+  for (const row of lines.deductions) {
+    const amount = money(row.amount);
+    if (!amount) continue;
+    out.push({
+      account: String(row.account),
+      debit: amount,
+      costCenter: text(row.costCenter),
+      remarks,
+    });
+  }
+
+  // 4. The taxes: the tax account, and against it the bank or cash account that carried the tax.
+  for (const row of lines.taxes) {
+    const amount = money(row.taxAmount);
+    const add = row.addDeductTax !== 'deduct';
+    const credit = receive ? add : !add;
+    out.push({
+      account: String(row.accountHead),
+      ...side(credit, amount),
+      costCenter: text(row.costCenter),
+      postNetValue: true,
+      remarks,
+    });
+    if (!flag(row.includedInPaidAmount))
+      out.push({
+        account: String(receive ? header.paidTo : header.paidFrom),
+        ...side(!credit, amount),
+        costCenter: centre,
+        postNetValue: true,
+        remarks,
+      });
+  }
+  void against;
+  return out;
+}
+
+/** The type. A factory because its checks read the order references B6 registers (`JournalReferences`), kept in the container. */
+export function createPaymentEntryType(
+  references: () => JournalReferences,
+): DocumentType {
+  const definition: DocumentTypeDefinition = {
+    key: PAYMENT_TYPE,
+    collection: PAYMENT_COLLECTION,
+    kind: 'document',
+    title: 'accounting.paymentEntry.title',
+    subsystem: ACCOUNTING_SUBSYSTEM,
+    // The pattern of each kind is a conditional pattern the migration made (PT, PC, CT); this one counts what has no kind.
+    numbering: {
+      pattern: 'TT-{YYYY}-{#####}',
+      reset: 'year',
+      dateField: 'postingDate',
+    },
+    fields: PAYMENT_HEADER_FIELDS,
+    lines: PAYMENT_LINE_KEYS.map((key) => ({
+      key,
+      collection: PAYMENT_LINE_TABLES[key],
+      title: LINE_TITLES[key],
+      fields: LINE_FIELDS[key],
+    })),
+    process: { rules: { submit: submitRule } },
+    accounting: {
+      postingDate: 'postingDate',
+      party: (record) => {
+        const type = text(record.partyType);
+        const id = text(record.party);
+        return id && (type === 'customer' || type === 'supplier')
+          ? { type, id }
+          : null;
+      },
+      partyAccount: (record) =>
+        text(record.paymentType) === 'receive'
+          ? text(record.paidFrom)
+          : text(record.paymentType) === 'pay'
+            ? text(record.paidTo)
+            : null,
+      // The voucher subtype of ERPNext's ledger: the payment type.
+      subtype: 'paymentType',
+      isOpening: 'isOpening',
+      remarks: 'remarks',
+      // Payment entries merge lines of the same account when Accounts Settings say so (payment_entry.py), and a difference of
+      // five of the smallest unit is the round-off's.
+      mergeWhenEnabled: true,
+      balanceAllowance: 'fiveUnits',
+      build: (context) => buildPaymentLines(references, context),
+      // The invoices that took this payment as an advance forget it when it is cancelled.
+      afterStep: async (tx, step) => {
+        if (step.cancelling) await forgetCancelledPayment(tx, step.id);
+      },
+    },
+  };
+  return defineDocumentType(definition);
+}
+
