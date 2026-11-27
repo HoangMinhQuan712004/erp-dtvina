@@ -123,3 +123,36 @@ describe('CatalogPicker', () => {
     expect(await screen.findByRole('option', { name: /^Box$/u })).toBeDefined();
   });
 });
+
+describe('CatalogPicker on a tree', () => {
+  it('sends the extra query of the field with every request, as a tree parent picker leaves out its own record', async () => {
+    const user = userEvent.setup();
+    await renderWithApp(
+      <CatalogPicker
+        label='Parent'
+        noun='group'
+        source='documents/item/options/uom'
+        query={{ exclude: 'g1' }}
+        value={null}
+        onChange={() => undefined}
+        icon={Ruler}
+        tone='teal'
+      />,
+      {
+        namespace: packageMetadata.name,
+        namespaces: { [packageMetadata.name]: enUS },
+        fetch: answerApi(api),
+      },
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Parent' }));
+    await waitFor(() =>
+      expect(
+        api.mock.calls.some(
+          ([call]) =>
+            (call as ApiCall).query?.exclude === 'g1' ||
+            JSON.stringify(call).includes('exclude'),
+        ),
+      ).toBe(true),
+    );
+  });
+});

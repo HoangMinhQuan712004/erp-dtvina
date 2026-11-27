@@ -61,6 +61,35 @@ const choice = (
     ...options,
   });
 
+/**
+ * The fields of a tree catalog (ERPNext's NestedSet doctypes: `is_group` and `parent_<doctype>`), and its declaration. The
+ * parent field is the catalog's own `parent<Key>` and names the catalog itself; `lft`, `rgt` and `oldParent` are the
+ * table's, never fields (`server/documents/tree.ts`). The parent field comes first, as on ERPNext's form.
+ */
+const treeOf = (
+  key: string,
+  options: { readonly blockGroupWhenUsed?: boolean } = {},
+): Pick<DocumentTypeDefinition, 'tree'> & {
+  readonly fields: DocumentTypeDefinition['fields'];
+} => {
+  const parentField = `parent${key.charAt(0).toUpperCase()}${key.slice(1)}`;
+  return {
+    fields: {
+      [parentField]: field(parentField, {
+        type: 'catalog',
+        catalog: key,
+        filterable: true,
+      }),
+      isGroup: field('isGroup', {
+        type: 'boolean',
+        default: false,
+        filterable: true,
+      }),
+    },
+    tree: { parentField, groupField: 'isGroup', ...options },
+  };
+};
+
 const catalog = (
   key: string,
   collection: string,
@@ -68,6 +97,7 @@ const catalog = (
   prefix: string,
   fields: DocumentTypeDefinition['fields'] = {},
   lines?: DocumentTypeDefinition['lines'],
+  tree?: ReturnType<typeof treeOf>,
 ): DocumentTypeDefinition => ({
   key,
   collection,
@@ -76,7 +106,8 @@ const catalog = (
   subsystem,
   // A short Vietnamese prefix: the framework default `<KEY>{#####}` gives codes like CUSTOMERGROUP00001.
   numbering: { pattern: `${prefix}{#####}` },
-  fields: { name, ...fields },
+  fields: { name, ...tree?.fields, ...fields },
+  ...(tree ? { tree: tree.tree } : {}),
   ...(lines ? { lines } : {}),
 });
 
@@ -86,11 +117,27 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     // A unit that counts whole things only (cái, hộp): a quantity in it must be a whole number once orders exist.
     wholeNumber: field('wholeNumber', { type: 'boolean', default: false }),
   }),
-  catalog('itemGroup', 'itemGroups', 'stock', 'NH'),
+  catalog(
+    'itemGroup',
+    'itemGroups',
+    'stock',
+    'NH',
+    {},
+    undefined,
+    treeOf('itemGroup'),
+  ),
   catalog('warehouse', 'warehouses', 'stock', 'KHO', {
     address: field('address', { type: 'text', maxLength: 1000 }),
   }),
-  catalog('territory', 'territories', 'sales', 'KV'),
+  catalog(
+    'territory',
+    'territories',
+    'sales',
+    'KV',
+    {},
+    undefined,
+    treeOf('territory'),
+  ),
   catalog('item', 'items', 'stock', 'MH', {
     itemGroup: link('itemGroup', { required: true }),
     uom: link('uom', { required: true }),
@@ -129,9 +176,16 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     },
   ]),
   // After the price list, which its default price list names.
-  catalog('customerGroup', 'customerGroups', 'sales', 'NKH', {
-    defaultPriceList: link('priceList', { key: 'defaultPriceList' }),
-  }),
+  catalog(
+    'customerGroup',
+    'customerGroups',
+    'sales',
+    'NKH',
+    { defaultPriceList: link('priceList', { key: 'defaultPriceList' }) },
+    undefined,
+    // A group that has customers cannot be made a group (customer_group.py 44 to 50).
+    treeOf('customerGroup', { blockGroupWhenUsed: true }),
+  ),
   catalog('customer', 'customers', 'sales', 'KH', {
     customerType: choice('customerType', ['company', 'individual'], {
       default: 'company',

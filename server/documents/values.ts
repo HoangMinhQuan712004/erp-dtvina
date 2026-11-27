@@ -45,6 +45,14 @@ export type DocumentErrorReason =
   | 'REF_INACTIVE'
   | 'DUPLICATE_LINE'
   | 'RECORD_IN_USE'
+  // Tree catalogs (server/documents/tree.ts, ERPNext nestedset.py): a loop, a parent that is no group, deleting a record
+  // that has children, making a group with children a leaf, making a used record a group, a second root.
+  | 'TREE_LOOP'
+  | 'TREE_PARENT_NOT_GROUP'
+  | 'TREE_HAS_CHILDREN'
+  | 'TREE_GROUP_HAS_CHILDREN'
+  | 'TREE_GROUP_IN_USE'
+  | 'TREE_MULTIPLE_ROOTS'
   // Work assignment (phase 10): the source has work of this type and the person is not its assignee or dispatcher.
   | 'WORK_NOT_ASSIGNED';
 

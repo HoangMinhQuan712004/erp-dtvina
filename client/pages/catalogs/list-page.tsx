@@ -127,7 +127,7 @@ function useLinkSources(config: CatalogConfig): {
                 data: { id: string; code: string; name: string }[];
               }>({
                 path: `documents/${config.key}/options/${field}`,
-                query: text ? { search: text } : {},
+                query: { purpose: 'filter', ...(text ? { search: text } : {}) },
                 signal,
               });
               return data.map((item) => ({

@@ -103,16 +103,35 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   uom: simple('uom', Ruler, {
     form: [{ rows: [['code', 'name'], 'wholeNumber'] }],
   }),
-  itemGroup: simple('itemGroup', Shapes),
+  itemGroup: simple('itemGroup', Shapes, {
+    columns: [{ field: 'name' }, { field: 'parentItemGroup', chip: true }],
+    card: ['parentItemGroup'],
+    form: [{ rows: [['code', 'name'], 'parentItemGroup', 'isGroup'] }],
+  }),
   warehouse: simple('warehouse', MapPinHouse, {
     columns: [{ field: 'name', sub: 'address' }],
     card: ['address'],
     form: [{ rows: [['code', 'name'], 'address'] }],
   }),
   customerGroup: simple('customerGroup', UsersRound, {
-    form: [{ rows: [['code', 'name'], 'defaultPriceList'] }],
+    columns: [{ field: 'name' }, { field: 'parentCustomerGroup', chip: true }],
+    card: ['parentCustomerGroup'],
+    form: [
+      {
+        rows: [
+          ['code', 'name'],
+          'parentCustomerGroup',
+          'isGroup',
+          'defaultPriceList',
+        ],
+      },
+    ],
   }),
-  territory: simple('territory', MapPinned),
+  territory: simple('territory', MapPinned, {
+    columns: [{ field: 'name' }, { field: 'parentTerritory', chip: true }],
+    card: ['parentTerritory'],
+    form: [{ rows: [['code', 'name'], 'parentTerritory', 'isGroup'] }],
+  }),
   item: {
     key: 'item',
     icon: Package,

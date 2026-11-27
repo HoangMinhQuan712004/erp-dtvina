@@ -59,3 +59,7 @@ Trạng thái: **đang làm** (chủ dự án nói "lên kế hoạch kĩ rồi 
   và khoá sổ đặt trước khi ghi dòng nào (cùng giao dịch, kết quả như ERPNext). Nhánh ghi trả trước vào tài khoản riêng
   làm ở giai đoạn 1 (B7) vì cờ đã ở giai đoạn 1 trong S1, mặc định tắt. Giữ các giai đoạn S3 tự gán (mục 7-16). Tên năm
   cột chiều kế toán chốt ở B4.
+- 2026-11-27: B1 xong. Khung danh mục có kiểu cây (`tree` trong khai báo, `server/documents/tree.ts`, port từ nestedset.py của
+  ERPNext); nhóm hàng, nhóm khách hàng, khu vực là cây với gốc "Tất cả …" do migration `202611270900_catalog_trees` tạo; luật
+  1 đến 8 có test; ô chọn lọc theo nhóm/lá, bộ lọc "thuộc nhánh" (`descendants`), API con và tổ tiên của một nút. Màn xem
+  dạng cây chưa làm (bước giao diện U). Quy ước ở `.agents/rules/documents.md`, mục "Tree catalogs".

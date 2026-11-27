@@ -101,6 +101,46 @@ constraints: false })`: the list sorts the column by the named record's code thr
   `GET /api/documents` (`DocumentService.viewableTypes`), see `.agents/rules/shell.md`, "Document view access".
   The same list answers every other `doc.*` action on the client: use `useDocumentCan(key, action)`, never `useCan`.
 
+## Tree catalogs (accounting-plan.md, B1)
+
+A catalog is a tree the way ERPNext's NestedSet doctypes are (`frappe/frappe/utils/nestedset.py`): `tree: { parentField,
+groupField, blockGroupWhenUsed? }` on its declaration, with a parent field that names the catalog itself
+(`parentItemGroup`) and a boolean group flag (`isGroup`). Item groups, customer groups and territories are trees
+(`server/catalogs/types.ts`); the accounts, cost centres and supplier groups will be, with the same declaration. The
+logic is `server/documents/tree.ts`, called by `DocumentService` inside the write transaction; each function names the
+nestedset.py lines it ports.
+
+- **The table** (migration `202611270900_catalog_trees.ts` is the model, self-contained as always): `isGroup` (boolean, not
+  null, default false), the parent column (`string(64)`, nullable, no foreign key, with the `belongsTo('<parent>Record')`
+  every catalog column has), `lft` and `rgt` (integer, not null), `oldParent` (`string(64)`), indexes on the parent, on
+  `isGroup` (a filterable field) and on `(lft, rgt)`, and one root created by the migration: a group with no parent, no
+  code, `searchText` `||<name without accents>|`. `lft`, `rgt` and `oldParent` are never fields: not read, not filtered,
+  not written by a client (`TREE_COLUMNS`, reserved names).
+- **Rules**, as in ERPNext: one root (`validate_one_root`); a record saved without a parent takes the root (`validate` of
+  customer_group.py, item_group.py, territory.py), the root itself none; the parent must exist, be a group
+  (`TREE_PARENT_NOT_GROUP`) and not be the record or below it (`TREE_LOOP`); a record with children cannot be deleted
+  (409 `TREE_HAS_CHILDREN`, checked before the "in use" rule, which still applies) nor stop being a group
+  (`TREE_GROUP_HAS_CHILDREN`); `blockGroupWhenUsed` (customer groups) refuses making a record a group while another
+  catalog names it (`TREE_GROUP_IN_USE`); a changed parent moves the whole subtree (`moveNode`, `update_move_node`).
+  `lft`/`rgt` stay exact after every add, edit, move and delete. Unlike ERPNext, deleting closes the gap instead of
+  leaving a hole.
+- **Concurrency**: every write that changes a tree's shape takes `lockTree` first (the root rows `FOR UPDATE`; a PostgreSQL
+  advisory transaction lock when there is no root; SQLite has one writer), before any other row of the write is locked.
+  Reading the nodes goes through the transaction (`treeSql(tx, type)`), never the root connection: on SQLite that waits
+  forever.
+- **Pickers** (`GET /documents/:type/options/:field`, ERPNext filters only here and the server accepts any value): the
+  tree's own parent field lists groups, without `exclude=<id>` and everything below it; a field naming a tree catalog
+  from another type lists leaves only (customer.js 240 to 254, item.js 76) unless the field says `treeNodes: 'any'`;
+  `purpose=filter` lists every node. The client's `CatalogPicker` takes `query` for these parameters.
+- **Branch filter**: `descendants: true` on a condition of a field naming a tree catalog (`eq`, `ne`, `in`, `notIn`)
+  takes the given records and everything below them (ERPNext's "descendants of (inclusive)"), expanded from the nested
+  set in one query, up to 2 000 records (`INVALID_VALUE` past it).
+- **Reading the tree**: `GET /documents/:type/tree/children?parent=<id>` (roots without `parent`, `limit` up to 500,
+  `hasMore`) loads it level by level; `GET /documents/:type/records/:id/ancestors` gives the chain root first. Both need
+  view on the catalog, whatever the record scope, like a picker. The tree screen is not built yet.
+- Tests: `tests/server/catalog-trees.test.ts` (checks the nested set is exact after every step) and
+  `tests/database/catalog-trees-migration.test.ts`.
+
 ## Filters and line tables (phase 6g)
 
 - A list filters only on the common columns (`DOCUMENT_FILTERABLE`: status, number, createdAt, ownerId, unitId;

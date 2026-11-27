@@ -180,6 +180,8 @@ export function QuickFilter({
       label={label}
       noun={noun}
       source={`documents/${type}/options/${field}`}
+      // A list filter may pick any node of a tree catalog, a group too.
+      query={{ purpose: 'filter' }}
       value={id}
       selected={known}
       onChange={(next) =>

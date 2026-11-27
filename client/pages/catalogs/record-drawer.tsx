@@ -141,6 +141,7 @@ function InfoTab({
         refs={page.bundle.refs?.catalogs}
         mode='edit'
         idPrefix={`catalog-${place.key}`}
+        recordId={String(record.id)}
       />
     </div>
   );

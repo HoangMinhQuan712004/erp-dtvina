@@ -216,6 +216,8 @@ export interface CatalogFieldsProps {
   readonly idPrefix: string;
   /** The field focused when the form appears. */
   readonly autoFocus?: string;
+  /** The record being edited: a tree catalog's parent picker leaves it and what lies below it out. */
+  readonly recordId?: string;
 }
 
 /**
@@ -233,6 +235,7 @@ export function CatalogFields({
   mode,
   idPrefix,
   autoFocus,
+  recordId,
 }: CatalogFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const noun = useCatalogNoun();
@@ -361,6 +364,13 @@ export function CatalogFields({
           label={label}
           noun={noun(target)}
           source={`documents/${config.key}/options/${name}`}
+          noCreate={field.catalog === config.key}
+          // A tree's own parent field: not the record itself, nor anything below it (customer_group.js).
+          query={
+            recordId && field.catalog === config.key
+              ? { exclude: recordId }
+              : undefined
+          }
           value={value || null}
           selected={value ? refs?.[target]?.[value] : undefined}
           onChange={(next) => set(name, next ?? '')}

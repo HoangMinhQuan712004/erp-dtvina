@@ -47,6 +47,25 @@ import {
 } from '../process/declaration.js';
 import { SYSTEM_TRANSITIONS } from '../process/lifecycle.js';
 import { normalizeSearch, searchTextOf, searchWords } from './search.js';
+import {
+  addNode,
+  ancestorsOf,
+  assertGroup,
+  assertNoLoop,
+  assertOneRoot,
+  branchIds,
+  childrenOf,
+  closeGap,
+  hasChildren,
+  lockTree,
+  moveNode,
+  readNode,
+  rootId,
+  treeSql,
+  type TreeListing,
+  type TreeNode,
+  type TreeSql,
+} from './tree.js';
 import { ChainError, type DocumentChain, type RegistryEntry } from './chain.js';
 import {
   CANCELLABLE_STATUSES,
@@ -120,7 +139,10 @@ export interface DocumentFilterCondition {
     | 'notIn';
   /** A list for `in` and `notIn` (at most {@link MAX_IN_VALUES}). `@me` on a person field is the caller. */
   readonly value?: string | number | boolean | null | readonly string[];
-  /** On a unit field: the units below the given ones match too ("gồm cả đơn vị cấp dưới"). */
+  /**
+   * On a unit field: the units below the given ones match too ("gồm cả đơn vị cấp dưới"). On a field naming a tree
+   * catalog: the records of the branch, the given ones and everything below (ERPNext's "descendants of (inclusive)").
+   */
   readonly descendants?: boolean;
 }
 
@@ -297,6 +319,14 @@ interface FilterTarget {
 interface FilterContext {
   readonly userId: string;
   readonly snapshot: OrgSnapshot;
+  /** A condition on a tree catalog's field with `descendants`, with the ids it reaches (see {@link DocumentService.branches}). */
+  readonly branches?: ReadonlyMap<DocumentFilterCondition, readonly string[]>;
+}
+
+/** What a picker of a tree catalog adds to its query (see {@link DocumentService.treePick}). */
+interface TreePick {
+  readonly fields: readonly string[];
+  readonly nodes: (f: FilterBuilder) => FilterNode[];
 }
 
 const MAX_LIMIT = 200;
@@ -676,7 +706,14 @@ export class DocumentService {
         `At most ${MAX_IN_VALUES} values in one condition.`,
         raw.field,
       );
-    const item = this.resolveValues(target, raw, context);
+    const branch = context.branches?.get(raw);
+    const item: DocumentFilterCondition = branch
+      ? {
+          ...raw,
+          op: raw.op === 'ne' || raw.op === 'notIn' ? 'notIn' : 'in',
+          value: branch,
+        }
+      : this.resolveValues(target, raw, context);
     const kind = target.kind;
     const field = target.column;
     const value = item.value;
@@ -1005,6 +1042,7 @@ export class DocumentService {
     const context: FilterContext = {
       userId: caller.userId,
       snapshot: await this.organization().snapshot(),
+      branches: await this.branches(type, conditions, targets),
     };
     const words = searchWords(query.q);
     /** The filter, the search words and, for a ranking partition, its extra conditions; all joined with AND. */
@@ -1181,6 +1219,36 @@ export class DocumentService {
     };
   }
 
+  /**
+   * A condition with `descendants` on a field that names a tree catalog stands for the whole branch: the ids given and
+   * every record below them, read from the nested set in one query (ERPNext expands the same way, `get_descendants_of`).
+   * Conditions on any other field keep their meaning (`descendants` is for units there, and ignored elsewhere).
+   */
+  private async branches(
+    type: DocumentType,
+    conditions: readonly DocumentFilterCondition[],
+    targets: readonly FilterTarget[],
+  ): Promise<Map<DocumentFilterCondition, readonly string[]> | undefined> {
+    let found: Map<DocumentFilterCondition, readonly string[]> | undefined;
+    for (const [index, item] of conditions.entries()) {
+      if (!item.descendants || targets[index].line) continue;
+      const catalog = type.fields[item.field]?.catalog;
+      const target = catalog ? this.registry.get(catalog) : undefined;
+      if (!target?.tree) continue;
+      if (!['eq', 'ne', 'in', 'notIn'].includes(item.op)) continue;
+      const given =
+        typeof item.value === 'string'
+          ? [item.value]
+          : Array.isArray(item.value)
+            ? (item.value as readonly string[])
+            : [];
+      const sql = await treeSql(this.database.connection(), target);
+      found ??= new Map();
+      found.set(item, await branchIds(sql, given));
+    }
+    return found;
+  }
+
   /** The id fields of a type and what they hold: the common ones and the business fields declared with `ref`. */
   private refFields(type: DocumentType): [string, DocumentFieldRef][] {
     return [
@@ -1296,13 +1364,21 @@ export class DocumentService {
     target: DocumentType,
     search: string,
     ids: readonly string[],
+    pick?: TreePick,
   ): Promise<DocumentRefOption[]> {
     const words = searchWords(search);
     const repository = this.database
       .connection()
       .repository(target.collection)
       .withPolicy(
-        this.policy(true, ['id', 'code', 'name', 'active', 'searchText']),
+        this.policy(true, [
+          'id',
+          'code',
+          'name',
+          'active',
+          'searchText',
+          ...(pick?.fields ?? []),
+        ]),
       );
     const find = async (
       text: readonly string[],
@@ -1316,6 +1392,7 @@ export class DocumentService {
               : [
                   f.boolean('active').isTrue(),
                   ...text.map((part) => f.string('searchText').includes(part)),
+                  ...(pick?.nodes(f) ?? []),
                 ],
           ),
         ),
@@ -1343,6 +1420,106 @@ export class DocumentService {
     }));
   }
 
+  /**
+   * Which records of a tree catalog a field's picker lists (ERPNext filters the picker only and the server accepts the
+   * rest): the tree's own parent field lists groups, without the record being edited (customer_group.js 5 to 13,
+   * territory.js 15 to 20, item_group.js 12; the owner asked for what lies below it to be left out as well, which
+   * ERPNext refuses only on save); another field lists leaves (`is_group: 0`, customer.js 240 to 254,
+   * item.js 76) unless it says `treeNodes: 'any'`, and a list filter picks any node.
+   */
+  private async treePick(
+    type: DocumentType,
+    field: string,
+    definition: DocumentFieldDefinition,
+    target: DocumentType,
+    input: { readonly exclude?: string; readonly purpose?: 'edit' | 'filter' },
+  ): Promise<TreePick | undefined> {
+    const tree = target.tree;
+    if (!tree) return undefined;
+    const own = type.key === target.key && field === tree.parentField;
+    const mode = own
+      ? 'group'
+      : input.purpose === 'filter' || definition.treeNodes === 'any'
+        ? 'any'
+        : 'leaf';
+    let outside: TreeNode | undefined;
+    if (own && input.exclude)
+      outside = await readNode(
+        await treeSql(this.database.connection(), target),
+        input.exclude,
+      );
+    if (mode === 'any' && !outside) return undefined;
+    return {
+      fields: [tree.groupField, 'lft'],
+      nodes: (f) => [
+        ...(mode === 'group'
+          ? [f.boolean(tree.groupField).isTrue()]
+          : mode === 'leaf'
+            ? [f.boolean(tree.groupField).isFalse()]
+            : []),
+        // Everything below the record has its `lft` inside the record's range.
+        ...(outside
+          ? [
+              f.or([
+                f.number('lft').lt(outside.lft),
+                f.number('lft').gt(outside.rgt),
+              ]),
+            ]
+          : []),
+      ],
+    };
+  }
+
+  /**
+   * The children of a node of a tree catalog (the roots when `parentId` is left out), in tree order, for a tree that
+   * loads level by level. Anyone whose role may view the catalog reads it, as with a picker.
+   */
+  async treeChildren(
+    caller: DocumentCaller,
+    typeKey: string,
+    parentId: string | undefined,
+    limit: number,
+  ): Promise<{ items: TreeListing[]; hasMore: boolean }> {
+    const { type, sql } = await this.treeReader(caller, typeKey);
+    if (parentId && !(await readNode(sql, parentId)))
+      throw new DocumentError(
+        'DOC_NOT_FOUND',
+        `There is no ${type.key} ${parentId}.`,
+      );
+    return childrenOf(sql, parentId ?? null, limit);
+  }
+
+  /** The ancestors of a node of a tree catalog, the root first and the node's parent last. */
+  async treeAncestors(
+    caller: DocumentCaller,
+    typeKey: string,
+    id: string,
+  ): Promise<TreeListing[]> {
+    const { type, sql } = await this.treeReader(caller, typeKey);
+    const node = await readNode(sql, id);
+    if (!node)
+      throw new DocumentError(
+        'DOC_NOT_FOUND',
+        `There is no ${type.key} ${id}.`,
+      );
+    return ancestorsOf(sql, node);
+  }
+
+  private async treeReader(
+    caller: DocumentCaller,
+    typeKey: string,
+  ): Promise<{ type: DocumentType; sql: TreeSql }> {
+    const type = this.type(typeKey);
+    if (!type.tree)
+      throw new DocumentError(
+        'DOC_TYPE_NOT_FOUND',
+        `${type.key} is not a tree catalog.`,
+      );
+    if ((await this.roleScope(caller, type, 'view')) === false)
+      throw new DocumentError('ACTION_DENIED', `You may not view ${type.key}.`);
+    return { type, sql: await treeSql(this.database.connection(), type) };
+  }
+
   /** {@link refsOf} for one record the caller has already read (the record page). */
   async refsFor(
     typeKey: string,
@@ -1364,7 +1541,14 @@ export class DocumentService {
     caller: DocumentCaller,
     typeKey: string,
     field: string,
-    input: { readonly search?: string; readonly ids?: readonly string[] },
+    input: {
+      readonly search?: string;
+      readonly ids?: readonly string[];
+      /** A tree catalog's parent picker: the record being edited, which it and its descendants cannot be the parent of. */
+      readonly exclude?: string;
+      /** `filter`: a list filter, which may pick any node of a tree. Anything else is a form field. */
+      readonly purpose?: 'edit' | 'filter';
+    },
   ): Promise<DocumentRefOption[]> {
     const type = this.type(typeKey);
     // A role's view, not the automatic sources: everyone has those on a document, and the picker lists the directory.
@@ -1388,7 +1572,18 @@ export class DocumentService {
       );
     const ids = [...new Set(input.ids ?? [])].slice(0, MAX_IN_VALUES);
     const search = input.search?.trim() ?? '';
-    if (catalog) return this.catalogOptions(this.type(catalog), search, ids);
+    if (catalog) {
+      const target = this.type(catalog);
+      const definition = catalogFieldsOf(type).find(
+        ([name]) => name === field,
+      )![1];
+      return this.catalogOptions(
+        target,
+        search,
+        ids,
+        await this.treePick(type, field, definition, target, input),
+      );
+    }
     if (ref === 'unit') {
       const snapshot = await this.organization().snapshot();
       const words = searchWords(search);
@@ -1974,6 +2169,157 @@ export class DocumentService {
     );
   }
 
+  /**
+   * A new record of a tree catalog (nestedset.py, and `validate` of customer_group.py 39 to 41, item_group.py 33 to 37,
+   * territory.py 36 to 39): takes the tree's lock, gives a record with no parent the root as its parent, and checks that
+   * the parent is a group. Writes the parent back into `values`. The place in the tree is made at the insert.
+   */
+  private async placeInTree(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    values: Record<string, unknown>,
+  ): Promise<{ sql: TreeSql; parentId: string | null } | undefined> {
+    if (!type.tree) return undefined;
+    const sql = await treeSql(tx, type);
+    await lockTree(sql);
+    const field = type.tree.parentField;
+    let parentId = isBlank(values[field]) ? null : String(values[field]);
+    parentId ??= (await rootId(sql)) ?? null;
+    if (parentId) {
+      const parent = await readNode(sql, parentId);
+      if (!parent)
+        throw new DocumentError(
+          'REF_NOT_FOUND',
+          `${field}: there is no ${type.key} ${parentId}.`,
+          field,
+        );
+      assertGroup(sql, parent);
+    }
+    values[field] = parentId;
+    return { sql, parentId };
+  }
+
+  /**
+   * The tree rules of an edit that touches the parent or the group flag of a tree catalog's record (`update_nsm`,
+   * nestedset.py 42 to 68). A cleared parent becomes the root again, except for the root itself; a new parent must exist,
+   * be a group and not lie below the record (`validate_nsm_parent`, 299 to 318); a record with children stays a group
+   * (`validate_ledger`, 399 to 404); and a changed parent moves the record with its subtree (`update_move_node`).
+   * Returns the parent the record now has, or nothing when the edit leaves the tree alone.
+   */
+  private async reshapeTree(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    id: string,
+    values: Record<string, unknown>,
+  ): Promise<{ parentId: string | null } | undefined> {
+    const tree = type.tree;
+    if (!tree || !(tree.parentField in values || tree.groupField in values))
+      return undefined;
+    const sql = await treeSql(tx, type);
+    await lockTree(sql);
+    // Read again under the lock: the row `forAction` read may have been moved since.
+    const node = await readNode(sql, id);
+    if (!node)
+      throw new DocumentError(
+        'CONFLICT',
+        'The record changed meanwhile; reload it.',
+      );
+    const field = tree.parentField;
+    let parentId =
+      tree.parentField in values
+        ? isBlank(values[field])
+          ? null
+          : String(values[field])
+        : node.parentId;
+    if (!parentId) {
+      const root = await rootId(sql);
+      parentId = root && root !== id ? root : null;
+    }
+    if (field in values) values[field] = parentId;
+    if (parentId !== node.parentId && parentId) {
+      const parent = await readNode(sql, parentId);
+      if (!parent)
+        throw new DocumentError(
+          'REF_NOT_FOUND',
+          `${field}: there is no ${type.key} ${parentId}.`,
+          field,
+        );
+      assertNoLoop(sql, node, parent);
+      assertGroup(sql, parent);
+    }
+    const group =
+      tree.groupField in values
+        ? values[tree.groupField] === true
+        : node.isGroup;
+    if (!group && (await hasChildren(sql, id)))
+      throw new DocumentError(
+        'TREE_GROUP_HAS_CHILDREN',
+        'A record with children is a group.',
+        tree.groupField,
+      );
+    if (group && !node.isGroup && tree.blockGroupWhenUsed)
+      await this.assertNotNamed(tx, type, id);
+    if (parentId !== node.parentId) {
+      await moveNode(sql, node, parentId);
+      if (!parentId) await assertOneRoot(sql);
+    }
+    return { parentId };
+  }
+
+  /** A record that other catalogs name cannot become a group (customer_group.py 44 to 50). */
+  private async assertNotNamed(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    id: string,
+  ): Promise<void> {
+    for (const reference of this.registry.referencesTo(type.key)) {
+      // The tree's own parent field is the tree, not a use.
+      if (
+        reference.type.key === type.key &&
+        reference.field === type.tree?.parentField
+      )
+        continue;
+      const used = await tx.query
+        .selectFrom(reference.collection)
+        .select(['id'])
+        .where(reference.field, '=', id)
+        .limit(1)
+        .execute();
+      if (used.length)
+        throw new DocumentError(
+          'TREE_GROUP_IN_USE',
+          'A record that is already used cannot become a group.',
+          type.tree?.groupField,
+        );
+    }
+  }
+
+  /**
+   * Deleting a tree catalog's record (`on_trash`, nestedset.py 320 to 352): the tree's lock, then a record that has
+   * children stays. The caller closes the gap once the row is gone.
+   */
+  private async leaveTree(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    id: string,
+  ): Promise<{ sql: TreeSql; node: TreeNode } | undefined> {
+    if (!type.tree) return undefined;
+    const sql = await treeSql(tx, type);
+    await lockTree(sql);
+    const node = await readNode(sql, id);
+    if (!node)
+      throw new DocumentError(
+        'CONFLICT',
+        'The record changed meanwhile; reload it.',
+      );
+    if (await hasChildren(sql, id))
+      throw new DocumentError(
+        'TREE_HAS_CHILDREN',
+        'This record has children; move or delete them first.',
+      );
+    return { sql, node };
+  }
+
   /** Every written field of a group needs "Xem và sửa" on that group. */
   private assertGroupsWritable(
     type: DocumentType,
@@ -2166,6 +2512,8 @@ export class DocumentService {
               })
             : undefined;
         if (prepared && lineInput) this.process.assertLines(type, prepared);
+        // A tree catalog takes the tree's lock before any other row, then checks and defaults the parent.
+        const placed = await this.placeInTree(tx, type, values);
         // Before the number is issued, so catalog rows are always locked ahead of the counter.
         await this.assertCatalogRefs(tx, type, values, prepared);
         if (
@@ -2271,7 +2619,17 @@ export class DocumentService {
             updatedAt: now,
           };
           record.searchText = searchTextOf(type, record);
-          await tx.query.insertInto(type.collection).values(record).execute();
+          // update_add_node (nestedset.py 83 to 115): the new node is the parent's last child.
+          const lft = placed ? await addNode(placed.sql, placed.parentId) : 0;
+          await tx.query
+            .insertInto(type.collection)
+            .values(
+              placed
+                ? { ...record, lft, rgt: lft + 1, oldParent: placed.parentId }
+                : record,
+            )
+            .execute();
+          if (placed && !placed.parentId) await assertOneRoot(placed.sql);
           if (prepared) {
             await this.process.writeLines(tx, type, id, prepared, {
               creating: true,
@@ -2398,6 +2756,8 @@ export class DocumentService {
             'A turned-off record cannot be edited.',
           );
         const key = docKey(type.key, id);
+        // A tree catalog whose parent or group flag changes: the tree's lock, the rules, and the move of the subtree.
+        const moved = await this.reshapeTree(tx, type, id, values);
         let prepared: PreparedLines | undefined;
         if (lines) {
           // What its sources still have room for, with this document's own lines left out, under their lock.
@@ -2438,6 +2798,7 @@ export class DocumentService {
           .updateTable(type.collection)
           .set({
             ...values,
+            ...(moved ? { oldParent: moved.parentId } : {}),
             searchText: searchTextOf(type, { ...before, ...values }),
             updatedById: caller.userId,
             updatedAt: now,
@@ -2507,6 +2868,8 @@ export class DocumentService {
         const before = await this.forAction(tx, scopes, type, id, 'delete');
         let lines: Record<string, Record<string, unknown>[]> | undefined;
         if (type.kind === 'catalog') {
+          // A tree catalog: the tree's lock first, and a record with children stays (validate_if_child_exists).
+          const leaving = await this.leaveTree(tx, type, id);
           // Locked before the count: a write naming it has committed, or waits and then finds it gone.
           await this.lockRecords(tx, type, [id], 'update');
           await this.assertNotInUse(tx, type, id);
@@ -2523,6 +2886,7 @@ export class DocumentService {
               'CONFLICT',
               'The record changed meanwhile; reload it.',
             );
+          if (leaving) await closeGap(leaving.sql, leaving.node);
           for (const hook of this.removedHooks)
             await hook(tx, { type: type.key, id });
         } else {

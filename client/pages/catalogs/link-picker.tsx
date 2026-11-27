@@ -33,6 +33,8 @@ interface Created {
 export interface LinkPickerProps extends Omit<CatalogPickerProps, 'creator'> {
   /** The catalog this field chooses from, such as `itemGroup`. */
   readonly target: CatalogKey;
+  /** No "Tạo ..." row: a tree's parent must be a group, which a name alone does not make. */
+  readonly noCreate?: boolean;
 }
 
 /**
@@ -45,6 +47,7 @@ export function LinkPicker({
   target,
   selected,
   onChange,
+  noCreate = false,
   ...picker
 }: LinkPickerProps): ReactElement {
   const { t } = useTranslation();
@@ -61,7 +64,7 @@ export function LinkPicker({
   const [made, setMade] = useState<CatalogOption>();
 
   const creator = useMemo<CatalogCreator | undefined>(() => {
-    if (!can) return undefined;
+    if (!can || noCreate) return undefined;
     return {
       create: async (name) => {
         let description: DocumentTypeDescription;
@@ -123,7 +126,7 @@ export function LinkPicker({
         }
       },
     };
-  }, [can, api, target, submission, toaster, t, serverProblems]);
+  }, [can, noCreate, api, target, submission, toaster, t, serverProblems]);
 
   return (
     <>

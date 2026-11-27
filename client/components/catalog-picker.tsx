@@ -69,6 +69,8 @@ export interface CatalogPickerProps {
   readonly noun: string;
   /** The options endpoint of the field, such as `documents/item/options/itemGroup`. */
   readonly source: string;
+  /** Further query parameters of every request to `source`, such as `{ exclude: id }` for a tree's parent picker. */
+  readonly query?: Readonly<Record<string, string>>;
   /** The chosen record's id, or null. */
   readonly value: string | null;
   /** The chosen record, when the page already knows it (`refs.catalogs`); else it is looked up by id. */
@@ -110,6 +112,7 @@ export function CatalogPicker({
   label,
   noun,
   source,
+  query: extraQuery,
   value,
   selected,
   onChange,
@@ -137,6 +140,8 @@ export function CatalogPicker({
   // The option taken or looked up, so the closed field reads before and after any search.
   const [known, setKnown] = useState<CatalogOption>();
   const sheetRef = useRef<HTMLDivElement>(null);
+  // Compared by content: a caller builds the object anew on every render.
+  const extraKey = JSON.stringify(extraQuery ?? {});
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string>();
   // The list closes by itself when a row is chosen; while a creation may still fail it must stay open.
@@ -151,7 +156,10 @@ export function CatalogPicker({
         void api
           .request<{ data: CatalogOption[] }>({
             path: source,
-            query: search.trim() ? { search: search.trim() } : {},
+            query: {
+              ...(JSON.parse(extraKey) as Record<string, string>),
+              ...(search.trim() ? { search: search.trim() } : {}),
+            },
             signal: controller.signal,
           })
           .then(
@@ -168,7 +176,7 @@ export function CatalogPicker({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [api, open, search, attempt, source]);
+  }, [api, open, search, attempt, source, extraKey]);
 
   const current =
     value === null
@@ -186,7 +194,10 @@ export function CatalogPicker({
     void api
       .request<{ data: CatalogOption[] }>({
         path: source,
-        query: { ids: value },
+        query: {
+          ...(JSON.parse(extraKey) as Record<string, string>),
+          ids: value,
+        },
         signal: controller.signal,
       })
       .then(
@@ -194,7 +205,7 @@ export function CatalogPicker({
         () => undefined,
       );
     return () => controller.abort();
-  }, [api, missing, value, source]);
+  }, [api, missing, value, source, extraKey]);
 
   const loading = !found || found.query !== search || found.attempt !== attempt;
   const failed = !loading && !found.items;

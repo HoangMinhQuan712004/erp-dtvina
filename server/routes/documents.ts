@@ -81,10 +81,19 @@ const STATUS: Record<
   DUPLICATE_LINE: 'INVALID_ARGUMENT',
   // Answered with 409 (`HTTP_STATUS`).
   RECORD_IN_USE: 'FAILED_PRECONDITION',
+  TREE_LOOP: 'INVALID_ARGUMENT',
+  TREE_PARENT_NOT_GROUP: 'INVALID_ARGUMENT',
+  TREE_GROUP_HAS_CHILDREN: 'INVALID_ARGUMENT',
+  TREE_GROUP_IN_USE: 'INVALID_ARGUMENT',
+  // Answered with 409 (`HTTP_STATUS`).
+  TREE_HAS_CHILDREN: 'FAILED_PRECONDITION',
+  TREE_MULTIPLE_ROOTS: 'FAILED_PRECONDITION',
 };
 /** Reasons whose HTTP status is not the one of their category. */
 const HTTP_STATUS: Partial<Record<DocumentErrorReason, 409>> = {
   RECORD_IN_USE: 409,
+  TREE_HAS_CHILDREN: 409,
+  TREE_MULTIPLE_ROOTS: 409,
 };
 
 /** The service's refusals as API errors whose `reason` the client translates; anything else propagates. */
@@ -162,8 +171,28 @@ const OptionQuery = z
   .object({
     search: z.string().max(100).optional(),
     ids: z.string().max(7000).optional(),
+    /** A tree catalog's parent picker: the record being edited, left out with everything below it. */
+    exclude: recordId.optional(),
+    /** `filter`: a list filter, which may pick any node of a tree catalog. */
+    purpose: z.enum(['edit', 'filter']).optional(),
   })
   .strict();
+const TreeChildrenQuery = z
+  .object({
+    /** The node whose children to list; left out for the roots. */
+    parent: recordId.optional(),
+    limit: z.coerce.number().int().min(1).max(500).optional(),
+  })
+  .strict();
+const TreeNodeSchema = z.object({
+  id: z.string(),
+  code: z.string().nullable(),
+  name: z.string(),
+  active: z.boolean(),
+  isGroup: z.boolean(),
+  parentId: z.string().nullable(),
+  hasChildren: z.boolean(),
+});
 const RefsSchema = z.object({
   users: z.record(z.string(), z.string()),
   units: z.record(z.string(), z.string()),
@@ -453,7 +482,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary: 'Choices of a person, unit or catalog field',
         description:
-          "For the field's filter and editor, to anyone whose role may view the type, without the Users or Organisation permission or view on the named catalog: enabled people by name (id and name only), active units by title, or catalog records in use by name (with `code` and `active`, searched by code and the catalog's searchable fields), twenty at a time; `ids` (comma-separated, at most 100) names values a link carries, disabled people, inactive units and turned-off records included. `<line>.<field>` names a catalog field of a line table. 400 `FIELD_NOT_ALLOWED` when the field holds none of them; a field of a hidden information group is refused like a filter on it.",
+          "For the field's filter and editor, to anyone whose role may view the type, without the Users or Organisation permission or view on the named catalog: enabled people by name (id and name only), active units by title, or catalog records in use by name (with `code` and `active`, searched by code and the catalog's searchable fields), twenty at a time; `ids` (comma-separated, at most 100) names values a link carries, disabled people, inactive units and turned-off records included. `<line>.<field>` names a catalog field of a line table. 400 `FIELD_NOT_ALLOWED` when the field holds none of them; a field of a hidden information group is refused like a filter on it. On a field naming a tree catalog (item group, customer group, territory) the editor lists leaf nodes only, and the tree's own parent field lists groups only, without the record `exclude` and everything below it, as ERPNext's pickers do; `purpose=filter` lists every node.",
         operationId: 'listDocumentRefOptions',
         responses: {
           '200': dataResponse(
@@ -474,10 +503,12 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       apiValidator('query', OptionQuery),
       async (context) => {
         const { type, field } = context.req.valid('param');
-        const { search, ids } = context.req.valid('query');
+        const { search, ids, exclude, purpose } = context.req.valid('query');
         const options = await translate(() =>
           documents().refOptions(callerOf(context), type, field, {
             search,
+            ...(exclude ? { exclude } : {}),
+            ...(purpose ? { purpose } : {}),
             ids: ids
               ?.split(',')
               .map((item) => item.trim())
@@ -489,12 +520,67 @@ export const documentRoutes: AppApiRouteContribution<Application> =
     );
 
     router.get(
+      '/documents/:type/tree/children',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Children of a node of a tree catalog',
+        description:
+          'The roots of a tree catalog (`parent` left out) or the children of one node, in tree order, up to `limit` (default 200, at most 500) with `hasMore`; each node says whether it has children, so a tree loads level by level. Read by anyone whose role may view the catalog (403 `ACTION_DENIED` otherwise), whatever the record scope, as a picker is. 404 `DOC_TYPE_NOT_FOUND` for a type that is no tree, 404 `DOC_NOT_FOUND` for a `parent` that does not exist.',
+        operationId: 'listTreeChildren',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              items: z.array(TreeNodeSchema),
+              hasMore: z.boolean(),
+            }),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('query', TreeChildrenQuery),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const { parent, limit } = context.req.valid('query');
+        const page = await translate(() =>
+          documents().treeChildren(
+            callerOf(context),
+            type,
+            parent,
+            limit ?? 200,
+          ),
+        );
+        return context.json({ data: page });
+      },
+    );
+
+    router.get(
+      '/documents/:type/records/:id/ancestors',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Ancestors of a node of a tree catalog',
+        description:
+          'The nodes above a record of a tree catalog, the root first and its parent last (empty for the root). Read by anyone whose role may view the catalog, whatever the record scope. 404 `DOC_TYPE_NOT_FOUND` for a type that is no tree, 404 `DOC_NOT_FOUND` for an unknown record.',
+        operationId: 'listTreeAncestors',
+        responses: { '200': dataResponse(z.array(TreeNodeSchema)), ...errors },
+      }),
+      apiValidator('param', RecordParams),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const nodes = await translate(() =>
+          documents().treeAncestors(callerOf(context), type, id),
+        );
+        return context.json({ data: nodes });
+      },
+    );
+
+    router.get(
       '/documents/:type/records',
       describeRoute({
         tags: ['Documents'],
         summary: 'List the records of a document type the caller may view',
         description:
-          "Records within the view scope of the caller's roles, or reached through approval, assignment or coordination. Fields of hidden information groups are absent and cannot be filtered or sorted on. `filter` is a JSON array of conditions joined with AND: `{ field, op, value }`, `op` one of eq, ne, contains, gt, gte, lt, lte, empty, notEmpty, in, notIn (a list of at most 100). Only fields the type declares filterable (and the common status, number, createdAt, ownerId, unitId; code and active on catalogs) are accepted, otherwise 400 `FIELD_NOT_FILTERABLE`. `<line>.<field>` matches records with at least one such line. `@me` on a person field is the caller; `descendants: true` on a unit field includes the units below. `q` searches the number and reference (code on catalogs) and the fields the type declares searchable, without accents or case; every word must appear. Without `sort`, a search lists the exact number first, then records with a searched field starting with `q`, then the rest. `refs` names the people, units and catalog records the page's id fields hold (a catalog record by code and name, also without view on that catalog). `hasMore` says whether a record follows the page. `total` (up to 1 000, `totalCapped` past it) is counted only when `count=true`, or on the first page when `count` is left out; a list keeps it while it turns pages.",
+          "Records within the view scope of the caller's roles, or reached through approval, assignment or coordination. Fields of hidden information groups are absent and cannot be filtered or sorted on. `filter` is a JSON array of conditions joined with AND: `{ field, op, value }`, `op` one of eq, ne, contains, gt, gte, lt, lte, empty, notEmpty, in, notIn (a list of at most 100). Only fields the type declares filterable (and the common status, number, createdAt, ownerId, unitId; code and active on catalogs) are accepted, otherwise 400 `FIELD_NOT_FILTERABLE`. `<line>.<field>` matches records with at least one such line. `@me` on a person field is the caller; `descendants: true` on a unit field includes the units below, and on a field naming a tree catalog (item group, customer group, territory) with `eq`, `ne`, `in` or `notIn` it takes the whole branch, each given record and everything below it (the `descendants of (inclusive)` filter of ERPNext; a branch of more than 2 000 records is 400 `INVALID_VALUE`). `q` searches the number and reference (code on catalogs) and the fields the type declares searchable, without accents or case; every word must appear. Without `sort`, a search lists the exact number first, then records with a searched field starting with `q`, then the rest. `refs` names the people, units and catalog records the page's id fields hold (a catalog record by code and name, also without view on that catalog). `hasMore` says whether a record follows the page. `total` (up to 1 000, `totalCapped` past it) is counted only when `count=true`, or on the first page when `count` is left out; a list keeps it while it turns pages.",
         operationId: 'listDocuments',
         responses: {
           '200': dataResponse(

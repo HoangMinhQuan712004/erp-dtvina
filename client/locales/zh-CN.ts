@@ -926,6 +926,10 @@ const zhCN: AppResource = {
       defaultPriceList: '默认价目表',
       onHold: '暂停交易',
       holdReason: '暂停原因',
+      isGroup: '是否为组',
+      parentItemGroup: '上级物料组',
+      parentCustomerGroup: '上级客户组',
+      parentTerritory: '上级区域',
     },
     lines: {
       items: '价格明细',
@@ -989,6 +993,13 @@ const zhCN: AppResource = {
       REF_INACTIVE: '所选记录已停用。',
       DUPLICATE_LINE: '该值已出现在上面的行中。',
       RECORD_IN_USE: '该记录正在被使用，无法删除。请改为停用。',
+      // Tree catalogs (item groups, customer groups, territories): the rules of ERPNext's tree.
+      TREE_LOOP: '不能把记录放到它自己或它的下级之下。',
+      TREE_PARENT_NOT_GROUP: '上级必须是一个组。',
+      TREE_HAS_CHILDREN: '该记录还有下级，无法删除。请先移动或删除下级。',
+      TREE_GROUP_HAS_CHILDREN: '该记录还有下级，必须保持为组。',
+      TREE_GROUP_IN_USE: '该记录已被其他地方使用，不能改为组。',
+      TREE_MULTIPLE_ROOTS: '一棵树只能有一个根。',
       // Phase 8: the process (server/process).
       INVALID_STEP: '当前状态下不能进行此步骤。',
       NOTHING_BELOW: '此单据尚未有下游单据，请作废而不是关闭。',

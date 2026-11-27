@@ -62,11 +62,13 @@ export function useFormProblems(
                 ? 'catalogs.errors.notFound'
                 : reason === 'DUPLICATE_LINE'
                   ? 'catalogs.errors.duplicateLine'
-                  : /required/u.test(words)
-                    ? field?.catalog
-                      ? 'catalogs.errors.choose'
-                      : 'catalogs.errors.required'
-                    : 'catalogs.errors.invalid';
+                  : reason?.startsWith('TREE_')
+                    ? `docs.errors.${reason}`
+                    : /required/u.test(words)
+                      ? field?.catalog
+                        ? 'catalogs.errors.choose'
+                        : 'catalogs.errors.required'
+                      : 'catalogs.errors.invalid';
           return [
             path,
             t(key, {

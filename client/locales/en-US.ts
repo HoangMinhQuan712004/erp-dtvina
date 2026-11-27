@@ -949,6 +949,10 @@ const enUS = {
       defaultPriceList: 'Default price list',
       onHold: 'Hold transactions',
       holdReason: 'Reason for the hold',
+      isGroup: 'Is a group',
+      parentItemGroup: 'Parent item group',
+      parentCustomerGroup: 'Parent customer group',
+      parentTerritory: 'Parent territory',
     },
     lines: {
       items: 'Item prices',
@@ -1013,6 +1017,16 @@ const enUS = {
       DUPLICATE_LINE: 'This value is already on a line above.',
       RECORD_IN_USE:
         'This record is in use, so it cannot be deleted. Stop using it instead.',
+      // Tree catalogs (item groups, customer groups, territories): the rules of ERPNext's tree.
+      TREE_LOOP:
+        'A record cannot be placed below itself or below one of its own descendants.',
+      TREE_PARENT_NOT_GROUP: 'The parent must be a group.',
+      TREE_HAS_CHILDREN:
+        'This record has children, so it cannot be deleted. Move or delete the children first.',
+      TREE_GROUP_HAS_CHILDREN: 'This record has children, so it stays a group.',
+      TREE_GROUP_IN_USE:
+        'This record is already used elsewhere, so it cannot become a group.',
+      TREE_MULTIPLE_ROOTS: 'A tree has one root.',
       // Phase 8: the process (server/process).
       INVALID_STEP: 'This step is not possible in the current status.',
       NOTHING_BELOW:

@@ -158,6 +158,32 @@ export interface DocumentFieldDefinition {
    * (documents) or code (catalogs) are always searched.
    */
   readonly searchable?: boolean;
+  /**
+   * Only for `catalog` fields naming a catalog with a `tree`: which nodes the field's picker lists (docs/design/
+   * accounting.md 2.1). Like ERPNext's `is_group: 0` filter on the customer's group and territory (customer.js 240-254,
+   * item.js 76), a field naming a tree lists leaf nodes only unless it says `any`; the server does not refuse a value
+   * that is a group, as ERPNext does not. The tree's own parent field lists groups only.
+   */
+  readonly treeNodes?: 'leaf' | 'any';
+}
+
+/**
+ * A catalog kept as a tree, the way ERPNext's NestedSet keeps one (`frappe/utils/nestedset.py`): each record has at most
+ * one parent, which is itself a catalog record, and the table keeps `lft` and `rgt` so "everything below" is one range
+ * read. The table of such a type has the columns `lft` and `rgt` (integer, not null), `oldParent` (string(64)),
+ * indexes on the parent column and on `(lft, rgt)`, and one root record that its migration creates. See
+ * `server/documents/tree.ts` and `.agents/rules/documents.md`, "Tree catalogs".
+ */
+export interface DocumentTreeDefinition {
+  /** The `catalog` field that names this same catalog: the record's parent. */
+  readonly parentField: string;
+  /** The boolean field "is a group": only a group may be a parent. */
+  readonly groupField: string;
+  /**
+   * A record cannot become a group while another catalog's record names it (ERPNext: a customer group that has
+   * customers cannot be made a group, customer_group.py 44-50).
+   */
+  readonly blockGroupWhenUsed?: boolean;
 }
 
 /**
@@ -216,6 +242,8 @@ export interface DocumentTypeDefinition {
   readonly actions?: readonly DocumentCustomAction[];
   /** The Ctrl+K search and the search page look in this type (sidebar.md, "Tìm kiếm chung"); on unless `false`. */
   readonly globalSearch?: boolean;
+  /** Catalogs only: the catalog is a tree (see {@link DocumentTreeDefinition}). */
+  readonly tree?: DocumentTreeDefinition;
   /**
    * The default numbering pattern (numbering.md), created the first time the type issues a number; administrators add
    * others above it. Defaults: a document `<KEY>-{YYYY}-{#####}` reset each year, a catalog `<KEY>{#####}` never reset.
@@ -273,6 +301,11 @@ export const CATALOG_COLUMNS = [
   'createdAt',
   'updatedAt',
 ] as const;
+/**
+ * The columns of a tree catalog's table beyond the catalog columns (`DocumentTreeDefinition`): the nested set and the
+ * parent the record had when it was last placed. Never a field: the client neither reads nor writes them.
+ */
+export const TREE_COLUMNS = ['lft', 'rgt', 'oldParent'] as const;
 /** Common columns every list filters on (build-plan.md, phase 6g). */
 export const DOCUMENT_FILTERABLE: readonly string[] = [
   'status',
@@ -361,9 +394,10 @@ export function defineDocumentType(
     fail(`tone ${String(definition.tone)} is not an identity tone`);
   if (!NAME.test(definition.collection))
     fail('the collection must match ' + NAME.source);
-  const reserved = new Set<string>(
-    definition.kind === 'document' ? DOCUMENT_COLUMNS : CATALOG_COLUMNS,
-  );
+  const reserved = new Set<string>([
+    ...(definition.kind === 'document' ? DOCUMENT_COLUMNS : CATALOG_COLUMNS),
+    ...TREE_COLUMNS,
+  ]);
   const checkField = (
     where: string,
     name: string,
@@ -382,8 +416,18 @@ export function defineDocumentType(
     if (field.type === 'catalog') {
       if (!field.catalog)
         fail(`${where}${name}: a catalog field names its catalog`);
+      // Naming its own catalog is the parent field of a tree, and nothing else.
+      if (
+        field.catalog === definition.key &&
+        (where !== 'field ' || definition.tree?.parentField !== name)
+      )
+        fail(
+          `${where}${name}: only the parent field of a tree names its own catalog`,
+        );
     } else if (field.catalog !== undefined)
       fail(`${where}${name}: only a catalog field names a catalog`);
+    if (field.treeNodes !== undefined && field.type !== 'catalog')
+      fail(`${where}${name}: only a catalog field has treeNodes`);
     if (field.type === 'choice') {
       const options = field.options ?? [];
       const values = options.map((option) => option.value);
@@ -470,6 +514,24 @@ export function defineDocumentType(
   }
   if (new Set(groups.map((group) => group.key)).size !== groups.length)
     fail('group keys repeat');
+  const tree = definition.tree;
+  if (tree) {
+    if (definition.kind !== 'catalog') fail('only a catalog is a tree');
+    const parent = definition.fields[tree.parentField];
+    if (parent?.type !== 'catalog' || parent.catalog !== definition.key)
+      fail(
+        `tree.parentField ${tree.parentField} must be a catalog field naming ${definition.key}`,
+      );
+    // The root has no parent, so the field cannot be required.
+    if (parent.required) fail('the parent field of a tree is not required');
+    const group = definition.fields[tree.groupField];
+    if (group?.type !== 'boolean' || group.required)
+      fail(
+        `tree.groupField ${tree.groupField} must be an optional boolean field`,
+      );
+    if (groupOf.has(tree.parentField) || groupOf.has(tree.groupField))
+      fail('the fields of a tree are outside every information group');
+  }
   const searchFields = Object.entries(definition.fields)
     .filter(([, field]) => field.searchable)
     .map(([name]) => name);
@@ -690,7 +752,9 @@ export class DocumentRegistry {
         );
     for (const [where, field] of catalogFieldsOf(type)) {
       const label = `Document type ${type.key}: field ${where}`;
-      const target = this.types.get(field.catalog!);
+      // A tree's parent field names the type itself, which is not registered yet (defineDocumentType checked it).
+      const target =
+        field.catalog === type.key ? type : this.types.get(field.catalog!);
       if (!target)
         throw new DocumentTypeError(
           `${label}: catalog ${field.catalog} is not registered; register it first, which also rules out a cycle`,

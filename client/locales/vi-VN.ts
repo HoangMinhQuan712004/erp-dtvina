@@ -949,6 +949,10 @@ const viVN: AppResource = {
       defaultPriceList: 'Bảng giá mặc định',
       onHold: 'Tạm khoá giao dịch',
       holdReason: 'Lý do tạm khoá',
+      isGroup: 'Là nhóm',
+      parentItemGroup: 'Nhóm cha',
+      parentCustomerGroup: 'Nhóm cha',
+      parentTerritory: 'Khu vực cha',
     },
     lines: {
       items: 'Giá mặt hàng',
@@ -1013,6 +1017,16 @@ const viVN: AppResource = {
       DUPLICATE_LINE: 'Giá trị này đã có ở một dòng phía trên.',
       RECORD_IN_USE:
         'Bản ghi đang được dùng nên không xoá được. Hãy ngừng dùng thay vì xoá.',
+      // Tree catalogs (nhóm hàng, nhóm khách hàng, khu vực): the rules of ERPNext's tree.
+      TREE_LOOP:
+        'Không đặt được một bản ghi dưới chính nó hoặc dưới cấp dưới của nó.',
+      TREE_PARENT_NOT_GROUP: 'Bản ghi cha phải là một nhóm.',
+      TREE_HAS_CHILDREN:
+        'Bản ghi còn bản ghi con nên không xoá được. Hãy chuyển hoặc xoá các bản ghi con trước.',
+      TREE_GROUP_HAS_CHILDREN: 'Bản ghi còn bản ghi con nên phải giữ là nhóm.',
+      TREE_GROUP_IN_USE:
+        'Bản ghi đã được dùng ở nơi khác nên không đổi thành nhóm được.',
+      TREE_MULTIPLE_ROOTS: 'Mỗi cây chỉ có một gốc.',
       // Phase 8: the process (server/process).
       INVALID_STEP: 'Trạng thái hiện tại không cho bước này.',
       NOTHING_BELOW:
