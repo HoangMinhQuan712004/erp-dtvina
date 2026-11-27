@@ -148,8 +148,14 @@ chạy… khi các trang đó được bật) và mọi bảng sau này tự có
    ứng dụng tự làm đường sắp phía server, không tắt cột. Chỉ cột thao tác và cột mà tiêu đề là nút điều khiển (như cột
    bật cả cột trong ma trận quyền) mới không sắp.
 2. **Kéo cột.** Kéo mép phải tiêu đề để đổi độ rộng: con trỏ thành mũi tên ngang, mép hiện vạch 1px `--border`, rộng
-   tối thiểu 64px. Chỉ cột được kéo đổi; các cột khác giữ nguyên độ rộng, bảng rộng bằng tổng các cột, phần thừa bên
-   phải để trống, bảng rộng quá thì cuộn ngang (chủ dự án yêu cầu, 2026-11-21). Kéo cả ô tiêu đề sang trái hoặc phải
+   tối thiểu 64px. Chỉ cột được kéo đổi; các cột khác giữ nguyên độ rộng đã đặt, bảng rộng quá thì cuộn ngang (chủ dự án yêu cầu, 2026-11-21).
+   **Bề rộng dư (sửa 2026-11-28):** quy tắc cũ "phần thừa bên phải để trống" bị chủ dự án bác (màn 1850px: một dải trống rất
+   rộng giữa cột cuối và nút cấu hình cột, tiêu đề vẫn cắt). Nay chỗ dư chia cho các cột trước, ô đệm cuối hàng (filler) chỉ
+   nhận phần không cột nào nhận nổi: cột Tên (cột chữ đầu tiên, hoặc cột cây) lớn dần tới 480px (cây: 640px, chừa chỗ cho
+   các cấp sâu), rồi các cột chữ khác tới 320px, rồi các cột còn lại tới 1,5 lần độ rộng đo được; cột canh phải và cột
+   người đặt độ rộng thì không đổi. Hàm `growColumns` (`column-settings.ts`), test `tests/client/data-table-grow.test.ts`.
+   Mọi cột chưa chạm trần thì không có filler. Tiêu đề cột không bao giờ bị cắt khi bảng còn chỗ (cả cột không sắp xếp được:
+   chúng cũng được đo). Kéo cả ô tiêu đề sang trái hoặc phải
    để đổi thứ tự. Bàn phím đổi thứ tự trong hộp cấu hình.
 3. **Dính cột chỉ bật trong hộp "Cấu hình cột"** (bánh răng, mục 4). Mặc định không cột dữ liệu nào dính. Cách dính
    theo đúng ERPNext (đã thao tác thử, xem bên dưới): cột được đánh dấu **giữ nguyên vị trí** trong bảng; khi cuộn

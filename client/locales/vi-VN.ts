@@ -116,6 +116,14 @@ const viVN: AppResource = {
   },
   dataTable: {
     ...systemViVN.dataTable,
+    // Application change: tree rows (components.md, "Tree data is a DataTable").
+    tree: {
+      expand: 'Mở {{name}}',
+      collapse: 'Gập {{name}}',
+      openAll: 'Mở hết',
+      closeAll: 'Gập hết',
+      opening: 'Đang mở…',
+    },
     // Application change (audit trail, build-plan.md 6k): a page count capped by the server shows the page alone.
     page: 'Trang {{page}}',
     // Application change: the table redesign (docs/design/table.md): bulk selection and "Column settings".

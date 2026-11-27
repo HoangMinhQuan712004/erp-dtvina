@@ -45,6 +45,7 @@ import {
 import {
   type ComponentProps,
   type CSSProperties,
+  type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
   type ReactNode,
@@ -65,6 +66,7 @@ import {
   clampWidth,
   columnsLeftOut,
   fitColumns,
+  growColumns,
   isCompactPlace,
   RESERVED_CELLS_WIDTH,
   DEFAULT_FIT_WIDTH,
@@ -84,6 +86,14 @@ import {
 import { DataTablePagination, type DataTablePageBounds } from './pagination.js';
 import { DataTableSortMenu } from './sort-menu.js';
 import { useFontEpoch, useIsPhone } from './viewport.js';
+import { moveFocus } from './tree-focus.js';
+import {
+  TreeCell,
+  TreeSkeleton,
+  TreeHeaderButtons,
+  type DataTableTree,
+  type TreeBridge,
+} from './tree-mode.js';
 import {
   Table,
   TableBody,
@@ -276,6 +286,14 @@ export interface DataTableProps<TData, TValue = unknown> {
   readonly bulkActions?: (
     rows: readonly Row<TData>[],
   ) => readonly DataTableBulkAction<TData>[];
+  /**
+   * Draws the rows as a tree: the column the prop names is indented by each row's depth and carries the open and close
+   * arrow, a row can be a placeholder for a branch being read, and the toolbar gets "Open all" and "Close all". Every
+   * other feature of the table stays as it is. See `DataTableTree`. A tree is not paged or sorted by the table: pass
+   * `pagination={false}`, give the columns `enableSorting: false`, and give the name column `meta.wrap` with a
+   * `minWidth` (it takes the room the other columns leave).
+   */
+  readonly tree?: DataTableTree<TData>;
 }
 
 export interface DataTableCardParts {
@@ -349,6 +367,9 @@ declare module '@tanstack/react-table' {
     readonly compact?: boolean;
   }
 }
+/** The widest a table's name column grows to with spare room, and the widest another wrapping text column does. */
+const NAME_MAX_WIDTH = 480;
+const TEXT_MAX_WIDTH = 320;
 /** The cell padding (`px-2` on both sides) and the room of the resize handle, added to a heading's own width. */
 const HEADING_PADDING = 20;
 const HEADING_SLOT = '#heading';
@@ -425,8 +446,26 @@ export function DataTable<TData, TValue = unknown>({
   selectionColumnId = 'select',
   sortableColumns,
   bulkActions,
+  tree,
 }: DataTableProps<TData, TValue>): ReactElement {
   const { t } = useTranslation();
+  // The tree mode's reading of a record is kept in a ref and handed to the rows as one object, so rows stay memoised.
+  const treeRef = useRef(tree);
+  useLayoutEffect(() => {
+    treeRef.current = tree;
+  });
+  const treeColumn = tree?.column;
+  const treeBridge = useMemo<TreeBridge<TData> | undefined>(
+    () =>
+      treeColumn === undefined
+        ? undefined
+        : {
+            column: treeColumn,
+            info: (original) => treeRef.current!.row(original),
+            toggle: (original) => treeRef.current?.onToggle(original),
+          },
+    [treeColumn],
+  );
   const phone = useIsPhone(
     renderCard !== undefined || conditions !== undefined,
   );
@@ -577,6 +616,7 @@ export function DataTable<TData, TValue = unknown>({
         minWidth?: number;
         wrap?: boolean;
         compact?: boolean;
+        end?: boolean;
       }
     >();
     for (const column of withSelection.flatMap((item) =>
@@ -590,6 +630,7 @@ export function DataTable<TData, TValue = unknown>({
           minWidth: column.meta.minWidth,
           wrap: column.meta.wrap,
           compact: column.meta.compact,
+          end: column.meta.align === 'end',
         });
     }
     return info;
@@ -1019,7 +1060,10 @@ export function DataTable<TData, TValue = unknown>({
   const visibleIds = table.getVisibleLeafColumns().map((column) => column.id);
   // The font is part of the key: columns measured in the fallback font are too narrow once the real one has loaded.
   const fontEpoch = useFontEpoch();
-  const measureKey = `${visibleIds.join('\u0000')}\u0001${placeWidth}\u0001${fontEpoch}`;
+  // A heading found cut while its column has no width a person set means the measurement was wrong (a font that was
+  // not there yet, a change nobody reported): measure again, at most twice.
+  const [stale, setStale] = useState(0);
+  const measureKey = `${visibleIds.join('\u0000')}\u0001${placeWidth}\u0001${fontEpoch}\u0001${stale}`;
   const [measured, setMeasured] = useState<{
     key: string;
     widths: Readonly<Record<string, number>>;
@@ -1050,8 +1094,10 @@ export function DataTable<TData, TValue = unknown>({
         const id = cell.dataset.column!;
         natural[id] = cell.offsetWidth;
         // The heading alone (its text and sort mark, with the cell's padding): no column is squeezed below it.
+        // A heading that cannot sort is measured too (`data-table-heading`): only the sortable ones used to be, so a plain
+        // column such as a tree's number was squeezed below its heading (owner, 2026-11-28).
         const sort = cell.querySelector<HTMLElement>(
-          '[data-slot="data-table-sort"]',
+          '[data-slot="data-table-sort"], [data-slot="data-table-heading"]',
         );
         if (sort) heading[id] = sort.offsetWidth + HEADING_PADDING;
       }
@@ -1103,10 +1149,51 @@ export function DataTable<TData, TValue = unknown>({
         if (own > 0) floors[id] = own;
       } else if (natural[id] > 0) floors[id] = natural[id];
     }
-    setMeasured({
-      key: measureKey,
-      widths: { ...next, ...fitColumns(next, flexible, place, floors) },
-    });
+    const fitted = { ...next, ...fitColumns(next, flexible, place, floors) };
+    // Spare room goes to the columns before the filler cell does (owner, 2026-11-28; table.md, "Bề rộng dư"): the name
+    // column first, up to a width that still reads as a name, then the other text columns up to half as much again.
+    // The filler is what is left when every column is as wide as it reasonably gets.
+    if (place > 0) {
+      const total =
+        Object.values(fitted).reduce((sum, width) => sum + width, 0) +
+        (hasActionsColumn ? 0 : 40);
+      const eligible = flexible.filter((id) => !fitInfo.get(id)?.end);
+      const wrapIds = eligible
+        .filter((id) => fitInfo.get(id)?.wrap)
+        .sort(
+          (a, b) =>
+            (fitInfo.get(b)?.minWidth ?? 0) - (fitInfo.get(a)?.minWidth ?? 0),
+        );
+      // A tree's name column is the name: it also gets room for names opened a few levels deeper than the roots it was
+      // measured on, so Cây and Bảng share one arrangement of columns (owner, 2026-11-28).
+      const nameId =
+        treeColumn !== undefined && eligible.includes(treeColumn)
+          ? treeColumn
+          : wrapIds[0];
+      if (nameId !== undefined && !wrapIds.includes(nameId))
+        wrapIds.unshift(nameId);
+      Object.assign(
+        fitted,
+        growColumns(
+          fitted,
+          [
+            {
+              ids: wrapIds,
+              cap: (id) =>
+                id === nameId
+                  ? NAME_MAX_WIDTH + (treeColumn === id ? 160 : 0)
+                  : TEXT_MAX_WIDTH,
+            },
+            {
+              ids: eligible.filter((id) => !wrapIds.includes(id)),
+              cap: (_id, width) => Math.round(width * 1.5),
+            },
+          ],
+          place - total,
+        ),
+      );
+    }
+    setMeasured({ key: measureKey, widths: fitted });
   }, [
     showRows,
     selecting,
@@ -1121,7 +1208,25 @@ export function DataTable<TData, TValue = unknown>({
     fitInfo,
     place,
     naturalKey,
+    treeColumn,
+    hasActionsColumn,
   ]);
+  useEffect(() => {
+    const head = headerRef.current;
+    if (!fixedLayout || stale >= 2 || !head || selecting) return;
+    const cut = [...head.querySelectorAll<HTMLElement>('th[data-column]')].some(
+      (cell) =>
+        widths[cell.dataset.column ?? ''] === undefined &&
+        cell.querySelector('.sr-only') === null &&
+        [cell, ...cell.querySelectorAll<HTMLElement>('*')].some(
+          (element) =>
+            element.scrollWidth > element.clientWidth + 1 &&
+            getComputedStyle(element).overflow !== 'visible' &&
+            (element.textContent ?? '').trim() !== '',
+        ),
+    );
+    if (cut) setStale((count) => count + 1);
+  }, [fixedLayout, stale, selecting, widths, measured]);
   const widthOf = (id: string): number | undefined =>
     widths[id] ?? (fixedLayout ? measured?.widths[id] : undefined);
   // The filler stands before the row actions column, which stays at the right edge, or before the gear cell.
@@ -1172,6 +1277,22 @@ export function DataTable<TData, TValue = unknown>({
     [],
   );
   const rowClick = onRowClick ? stableRowClick : undefined;
+  // A tree row asked for by id is brought into view once, when it is drawn (it may appear only after its branch
+  // is read); a new nonce asks again.
+  const scrolledRef = useRef<number>(undefined);
+  const scrollTo = tree?.scrollTo;
+  useEffect(() => {
+    if (!scrollTo || scrolledRef.current === scrollTo.nonce) return;
+    const frame = requestAnimationFrame(() => {
+      const row = wrapperRef.current?.querySelector(
+        `[data-tree-row="${CSS.escape(scrollTo.id)}"]`,
+      );
+      if (!row) return;
+      scrolledRef.current = scrollTo.nonce;
+      row.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [scrollTo, rows.length]);
   const columnSpan = headerColumnCount + (fixedLayout ? 1 : 0);
   const colgroup = fixedLayout ? (
     <colgroup>
@@ -1264,7 +1385,8 @@ export function DataTable<TData, TValue = unknown>({
                 className={cn(
                   'flex min-w-0 flex-1 basis-40 md:max-w-sm',
                   // With conditions the box keeps one width on a desktop, so the chips do not resize it.
-                  conditions !== undefined && 'md:w-60 md:flex-none',
+                  (conditions !== undefined || tree !== undefined) &&
+                    'md:w-60 md:flex-none',
                 )}
               >
                 {search}
@@ -1452,6 +1574,9 @@ export function DataTable<TData, TValue = unknown>({
               <Table
                 aria-busy={loading && showRows}
                 className={fixedLayout ? 'table-fixed' : undefined}
+                {...(tree
+                  ? { role: 'treegrid', 'aria-label': tree.label }
+                  : {})}
               >
                 {colgroup}
                 <TableHeader ref={headerRef}>
@@ -1523,6 +1648,7 @@ export function DataTable<TData, TValue = unknown>({
                                   }
                                   onResizeEnd={(width) => {
                                     setDragWidth(undefined);
+                                    if (width === undefined) return;
                                     persist({
                                       ...resolved,
                                       widths: {
@@ -1535,6 +1661,11 @@ export function DataTable<TData, TValue = unknown>({
                                     leaf && id === actionsColumnId
                                       ? settingsButton
                                       : undefined
+                                  }
+                                  adornment={
+                                    tree && leaf && id === tree.column ? (
+                                      <TreeHeaderButtons tree={tree} />
+                                    ) : undefined
                                   }
                                 />
                               </Fragment>
@@ -1596,6 +1727,7 @@ export function DataTable<TData, TValue = unknown>({
                           selected={row.getIsSelected()}
                           layout={rowLayout}
                           onRowClick={rowClick}
+                          tree={treeBridge}
                         />
                       ))
                     : null}
@@ -1700,6 +1832,8 @@ function sameRow<TData>(
 interface DataTableRowProps<TData> extends RowIdentity<TData> {
   readonly layout: RowLayout;
   readonly onRowClick?: (row: Row<TData>) => void;
+  /** Set in a tree table (`DataTable`'s `tree`). */
+  readonly tree?: TreeBridge<TData>;
 }
 
 /**
@@ -1712,20 +1846,75 @@ function DataTableRowImpl<TData>({
   selected,
   layout,
   onRowClick,
+  tree,
 }: DataTableRowProps<TData>): ReactElement {
   const filler = (
     <TableCell aria-hidden data-slot='data-table-filler' className='p-0' />
   );
+  const info = tree?.info(row.original);
+  const placeholder = info !== undefined && info.kind && info.kind !== 'node';
+  const clickable = onRowClick !== undefined && !placeholder;
   return (
     <TableRow
       data-state={selected ? 'selected' : undefined}
-      className={onRowClick ? 'cursor-pointer' : undefined}
-      onClick={onRowClick ? () => onRowClick(row) : undefined}
+      className={cn(
+        clickable && 'cursor-pointer',
+        info?.tinted && 'bg-accent hover:bg-accent',
+        tree && !placeholder && 'outline-none focus-visible:bg-muted/60',
+      )}
+      onClick={clickable ? () => onRowClick(row) : undefined}
+      {...(tree && info
+        ? {
+            'data-tree-row': row.id,
+            'aria-level': info.depth + 1,
+            'aria-expanded': info.hasChildren ? info.open : undefined,
+            'aria-busy': info.kind === 'skeleton' || undefined,
+            'data-fresh': info.tinted || undefined,
+            tabIndex: placeholder ? undefined : 0,
+            onKeyDown: placeholder
+              ? undefined
+              : (event: KeyboardEvent<HTMLTableRowElement>) => {
+                  // The arrow, the row's menu and any control inside do their own keys.
+                  if (event.target !== event.currentTarget) return;
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    if (onRowClick) onRowClick(row);
+                    else if (info.hasChildren) tree.toggle(row.original);
+                  } else if (
+                    event.key === 'ArrowRight' &&
+                    info.hasChildren &&
+                    !info.open
+                  )
+                    tree.toggle(row.original);
+                  else if (
+                    event.key === 'ArrowLeft' &&
+                    info.hasChildren &&
+                    info.open
+                  )
+                    tree.toggle(row.original);
+                  else if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    moveFocus(event.currentTarget, 1);
+                  } else if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    moveFocus(event.currentTarget, -1);
+                  }
+                },
+          }
+        : {})}
     >
       {row.getVisibleCells().map((cell) => {
         const id = cell.column.id;
         const own = layout.cells[id] ?? {};
         const align = metaOf(cell.column as Column<unknown, unknown>).align;
+        const treeColumn = tree !== undefined && id === tree.column;
+        // A placeholder row draws only the tree column, and a branch being read only a bar in it.
+        const content =
+          placeholder && !treeColumn ? null : info?.kind === 'skeleton' ? (
+            <TreeSkeleton info={info} />
+          ) : (
+            flexRender(cell.column.columnDef.cell, cell.getContext())
+          );
         return (
           <Fragment key={cell.id}>
             {id === layout.fillerBefore ? filler : null}
@@ -1742,7 +1931,20 @@ function DataTableRowImpl<TData>({
                 ...(own.left === undefined ? {} : { left: own.left }),
               }}
             >
-              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              {treeColumn && info ? (
+                info.kind === 'skeleton' ? (
+                  content
+                ) : (
+                  <TreeCell
+                    info={info}
+                    onToggle={() => tree.toggle(row.original)}
+                  >
+                    {content}
+                  </TreeCell>
+                )
+              ) : (
+                content
+              )}
             </TableCell>
           </Fragment>
         );
@@ -1762,7 +1964,8 @@ const DataTableRow = memo(
   (previous, next) =>
     sameRow(previous, next) &&
     previous.layout === next.layout &&
-    previous.onRowClick === next.onRowClick,
+    previous.onRowClick === next.onRowClick &&
+    previous.tree === next.tree,
 ) as typeof DataTableRowImpl;
 
 interface DataTableCardProps<TData> extends RowIdentity<TData> {
@@ -1889,6 +2092,7 @@ function HeaderCell<TData>({
   onResize,
   onResizeEnd,
   settings,
+  adornment,
 }: {
   readonly header: Header<TData, unknown>;
   readonly configurable: boolean;
@@ -1901,8 +2105,10 @@ function HeaderCell<TData>({
   readonly drag: ColumnDrag;
   readonly onSort: () => void;
   readonly onResize: (width: number) => void;
-  readonly onResizeEnd: (width: number) => void;
+  readonly onResizeEnd: (width: number | undefined) => void;
   readonly settings: ReactNode;
+  /** Something after the heading's text, such as a tree's "Open all" and "Close all". */
+  readonly adornment?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const column = header.column;
@@ -1942,7 +2148,9 @@ function HeaderCell<TData>({
     const startX = event.clientX;
     const startWidth = cellRef.current?.offsetWidth ?? width ?? 120;
     let latest = startWidth;
+    let dragged = false;
     const move = (moved: PointerEvent) => {
+      dragged = true;
       latest = clampWidth(startWidth + moved.clientX - startX);
       onResize(latest);
     };
@@ -1950,7 +2158,9 @@ function HeaderCell<TData>({
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
-      onResizeEnd(latest);
+      // A press on the edge that never moved is not a resize: it must not freeze the measured width as the person's
+      // own (that kept a heading cut for good, owner 2026-11-28).
+      onResizeEnd(dragged ? latest : undefined);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -2008,10 +2218,20 @@ function HeaderCell<TData>({
           <span className='sr-only'>{content}</span>
           {settings}
         </span>
+      ) : adornment ? (
+        <span
+          data-slot='data-table-heading'
+          className='inline-flex max-w-full items-center'
+        >
+          <span className='truncate'>{content}</span>
+          {adornment}
+        </span>
       ) : configurable ? (
-        <span title={t('dataTable.notSortable')}>{content}</span>
+        <span data-slot='data-table-heading' title={t('dataTable.notSortable')}>
+          {content}
+        </span>
       ) : (
-        content
+        <span data-slot='data-table-heading'>{content}</span>
       )}
       {configurable ? (
         // Pointer only and hidden from assistive technology, so the header's name stays the column's name; the

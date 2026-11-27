@@ -115,6 +115,14 @@ const enUS = {
   },
   dataTable: {
     ...systemEnUS.dataTable,
+    // Application change: tree rows (components.md, "Tree data is a DataTable").
+    tree: {
+      expand: 'Expand {{name}}',
+      collapse: 'Collapse {{name}}',
+      openAll: 'Expand all',
+      closeAll: 'Collapse all',
+      opening: 'Opening…',
+    },
     // Application change (audit trail, build-plan.md 6k): a page count capped by the server shows the page alone.
     page: 'Page {{page}}',
     // Application change: the table redesign (docs/design/table.md): bulk selection and "Column settings".

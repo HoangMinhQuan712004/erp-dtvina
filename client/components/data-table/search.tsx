@@ -1,6 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { SearchIcon, XIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactElement,
+} from 'react';
 
 import {
   InputGroup,
@@ -40,6 +46,17 @@ export interface DataTableSearchProps {
    * sách", item 6). On by default; turn it off for a second search box on the same page.
    */
   readonly shortcut?: boolean;
+  /**
+   * The box drives a list of results shown beside it (a tree's search results): it is a combobox that names the list
+   * (`controls`), says whether it is open and which result is the active one, and gets the arrow keys first. A key the
+   * host handles and calls `preventDefault()` on is not handled again here (Enter would otherwise apply the search).
+   */
+  readonly combobox?: {
+    readonly expanded: boolean;
+    readonly controls: string;
+    readonly activeId?: string;
+    readonly onKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
+  };
 }
 
 /**
@@ -56,6 +73,7 @@ export function DataTableSearch({
   placeholder,
   debounceMs = 300,
   shortcut = true,
+  combobox,
 }: DataTableSearchProps): ReactElement {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -124,6 +142,15 @@ export function DataTableSearch({
         className='[&::-webkit-search-cancel-button]:appearance-none'
         enterKeyHint='search'
         aria-label={label}
+        {...(combobox
+          ? {
+              role: 'combobox',
+              'aria-expanded': combobox.expanded,
+              'aria-controls': combobox.controls,
+              'aria-activedescendant': combobox.activeId,
+              'aria-autocomplete': 'list' as const,
+            }
+          : {})}
         placeholder={placeholder ?? label}
         value={text}
         onChange={(event) => setText(event.target.value)}
@@ -135,6 +162,8 @@ export function DataTableSearch({
           setText(event.currentTarget.value);
         }}
         onKeyDown={(event) => {
+          if (!event.nativeEvent.isComposing) combobox?.onKeyDown(event);
+          if (event.defaultPrevented) return;
           if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
           event.preventDefault();
           if (text.trim() === value) return;

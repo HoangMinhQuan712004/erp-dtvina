@@ -898,3 +898,38 @@ Four defects the owner rejected in Kế toán and Mua hàng. Each is a rule for 
   and a table with few columns does not stop short of its place without a reason.
 - Every UI task is opened in a real browser at 1440, 1024, 768 and 390 (touch) before it is reported done; passing
   vitest is not the check.
+
+## Owner's review of 2026-11-28: trees are drawn by `DataTable`, Cây and Bảng look alike, wide screens
+
+1. **A tree is a table: `DataTable` draws it (owner: "cây thì bản chất nó cũng là dạng bảng mà").** Never hand-draw a
+   grid for hierarchical data. Pass `tree` to `DataTable` (`client/components/data-table/tree-mode.tsx`): the rows are
+   flattened levels with `aria-level`/`aria-expanded` (`role="treegrid"`), the `tree.column` cell carries the indent and
+   the open/close toggle, children are read per level with skeleton rows while they load, keyboard arrows move between
+   rows (`tree-focus.ts`). The catalog trees (`client/pages/catalogs/tree/catalog-tree.tsx`) are the model; the filter is
+   the table's own "Lọc" (`conditions`), the toolbar holds no filter control of its own. Tests:
+   `tests/client/data-table-tree.test.tsx`, `tests/client/catalog-tree-page.test.tsx`.
+2. **Cây and Bảng differ only in how the rows are arranged.** Same toolbar (search, Lọc and the Cây|Bảng switch at the
+   same x and y), same column heading style, row height, borders, ⋮ menu and gear. A switch that makes anything jump is a
+   defect. Open the same page in both views at 1440, 1024, 768, 390 and compare. Known, deliberate differences: Bảng
+   alone has the checkbox column, Sort, Excel, and the parent and owner columns; Cây has a fixed order.
+3. **"Mở hết" and "Gập hết" are icon-only buttons in the name column's heading, beside "Tên"**, visible only in Cây
+   (tooltip and `aria-label` from `dataTable.tree.*`, 44px on touch). Reason: they act on that column's rows, they stay
+   in view while the rows scroll, and the toolbar stays identical in both views.
+4. **Spare width goes to the columns, not to the filler cell**; see `docs/design/table.md` ("Bề rộng dư"). A wide
+   screen (1850px) must not show a wide empty strip beside a cut heading.
+5. **A heading is measured for every column, sortable or not.** Only sortable headings (`data-table-sort`) were
+   measured, so a plain column (a tree's Số hiệu) was squeezed below its heading. Every heading is wrapped in
+   `data-table-sort` or `data-table-heading` and counted in the column's floor.
+6. **A press on a column edge that does not move saves nothing.** The resize handle saved the cell's current width on
+   every pointer-up, so one click near an edge stored the stretched width of that moment as the person's own, and the
+   column kept it for good (Số hiệu 64px with its heading cut; Tên 709px past the place). `onResizeEnd` now fires only
+   after a drag.
+7. **The font race has two doors.** `loadingdone` is missed when the font arrives before the table subscribes, so
+   `useFontEpoch` also bumps once on `document.fonts.ready`; and a table that finds a heading cut after measuring
+   (`stale`, at most twice) measures again. Tests: `tests/client/data-table-fonts.test.tsx` and
+   `tests/playwright/table-wide-headings.test.ts` (1850, 1440, 1024, 768; cold and after reload; filler under 400px; the
+   press-without-drag case).
+
+**States to open, added 2026-11-28:** every tree catalog in Cây and Bảng at 1440, 1024, 768, 390 (touch); open all,
+close all, search, Lọc, ⋮ menu, Thêm con; one list at 1850px, loaded cold and after a reload; a click on a column edge
+followed by a reload (the width must not change).

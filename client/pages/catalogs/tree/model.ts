@@ -69,8 +69,8 @@ export type TreeRow =
 export interface RowFilter {
   /** Show nodes that are out of use (their branches with them). */
   readonly inactive: boolean;
-  /** Only the roots of this root type (`values.rootType`); other roots and their branches are left out. */
-  readonly rootType?: string;
+  /** Only the roots of these root types (`values.rootType`); other roots and their branches are left out. */
+  readonly rootTypes?: ReadonlySet<string>;
   /** The roots in this order of `values.rootType` (a chart of accounts lists assets first), not by name. */
   readonly rootOrder?: readonly string[];
 }
@@ -94,7 +94,11 @@ function orderOf(
 /** Whether a node is shown under the filter; a node out of use takes its branch with it, as ERPNext's tree does. */
 function visible(item: TreeItem, filter: RowFilter, depth: number): boolean {
   if (!filter.inactive && !item.active) return false;
-  if (depth === 0 && filter.rootType && item.values.rootType !== filter.rootType)
+  if (
+    depth === 0 &&
+    filter.rootTypes?.size &&
+    !filter.rootTypes.has(item.values.rootType ?? '')
+  )
     return false;
   return true;
 }

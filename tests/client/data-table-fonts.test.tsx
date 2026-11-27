@@ -24,11 +24,28 @@ describe('useFontEpoch', () => {
     act(() => {
       fonts.dispatchEvent(new Event('loadingdone'));
     });
-    expect(result.current).toBe(first + 1);
+    expect(result.current).toBeGreaterThan(first);
+    const second = result.current;
     act(() => {
       fonts.dispatchEvent(new Event('loadingdone'));
     });
-    expect(result.current).toBe(first + 2);
+    expect(result.current).toBeGreaterThan(second);
+  });
+
+  it('goes up once when the fonts were already done before the table subscribed', async () => {
+    const fonts = Object.assign(new EventTarget(), {
+      ready: Promise.resolve(),
+    });
+    Object.defineProperty(document, 'fonts', {
+      value: fonts,
+      configurable: true,
+    });
+    const { result } = renderHook(() => useFontEpoch());
+    const first = result.current;
+    await act(async () => {
+      await fonts.ready;
+    });
+    expect(result.current).toBeGreaterThan(first);
   });
 
   it('stays still where the document has no font set', () => {

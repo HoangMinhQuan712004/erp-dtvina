@@ -739,6 +739,8 @@ function CatalogList({
       : undefined,
     toolbar: (table, context) => (
       <>
+        {/* A tree catalog's switch stands right after "Lọc" in both views, so switching moves no button. */}
+        {switcher}
         {(config.quickFilters ?? []).map((field) => {
           const target = context.description.fields.find(
             (item) => item.name === field,
@@ -754,7 +756,6 @@ function CatalogList({
           ) : null;
         })}
         <SortChoice table={table} number={config.defaultSort} />
-        {switcher}
       </>
     ),
     bulkActions: changeOwner && !config.noOwner

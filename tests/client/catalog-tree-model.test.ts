@@ -79,7 +79,7 @@ describe('catalog tree model', () => {
       hasMore: false,
     });
     expect(
-      flatten(state, { inactive: false, rootType: 'Liability' }).map(
+      flatten(state, { inactive: false, rootTypes: new Set(['Liability']) }).map(
         (r) => r.key,
       ),
     ).toEqual(['b']);

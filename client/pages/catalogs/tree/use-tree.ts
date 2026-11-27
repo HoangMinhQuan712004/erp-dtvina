@@ -37,6 +37,8 @@ export interface CatalogTree {
   readonly busy: boolean;
   readonly toggle: (id: string) => void;
   readonly load: (parent: string) => Promise<void>;
+  /** Reads a branch when it is not read yet or failed to read; nothing when it is. */
+  readonly ensure: (parent: string) => void;
   readonly openAll: () => Promise<void>;
   readonly closeAll: () => void;
   /**
@@ -136,6 +138,14 @@ export function useCatalogTree(type: string): CatalogTree {
 
   useDataChange([`documents/${type}`], () => void reload());
 
+  const ensure = useCallback(
+    (id: string): void => {
+      const branch = stored.current.branches.get(id);
+      if (!branch || branch.status === 'error') void load(id);
+    },
+    [load],
+  );
+
   const toggle = useCallback(
     (id: string): void => {
       const current = stored.current;
@@ -218,5 +228,17 @@ export function useCatalogTree(type: string): CatalogTree {
     [api, type, load, update, flash],
   );
 
-  return { state, fresh, target, limited, busy, toggle, load, openAll, closeAll, reveal };
+  return {
+    state,
+    fresh,
+    target,
+    limited,
+    busy,
+    toggle,
+    load,
+    ensure,
+    openAll,
+    closeAll,
+    reveal,
+  };
 }

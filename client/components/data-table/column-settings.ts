@@ -204,3 +204,49 @@ export function fitColumns(
   }
   return fitted;
 }
+
+/** Columns that share spare width, and the most each may grow to. */
+export interface GrowGroup {
+  readonly ids: readonly string[];
+  /** The widest a column of the group grows to, given the width it has. Never narrower than that width. */
+  readonly cap: (id: string, width: number) => number;
+}
+
+/**
+ * Shares `slack` px of spare room between columns, group by group (docs/design/table.md, "Bề rộng dư", owner 2026-11-28):
+ * the first group grows until each column reaches its cap, evenly, then the next group gets what is left. Returns the
+ * columns that grew with their new widths; room no group can take stays with the table's filler cell. A column never
+ * shrinks, and a column with no width in `widths` is left alone.
+ */
+export function growColumns(
+  widths: Readonly<Record<string, number>>,
+  groups: readonly GrowGroup[],
+  slack: number,
+): Record<string, number> {
+  const grown: Record<string, number> = {};
+  let room = Math.floor(slack);
+  for (const group of groups) {
+    const current = new Map<string, number>();
+    for (const id of group.ids) {
+      const width = grown[id] ?? widths[id];
+      if (width !== undefined) current.set(id, width);
+    }
+    const caps = new Map(
+      [...current].map(([id, width]) => [id, Math.max(width, group.cap(id, width))]),
+    );
+    for (;;) {
+      const free = [...current].filter(([id, width]) => width < (caps.get(id) ?? 0));
+      if (free.length === 0 || room < 1) break;
+      const share = Math.max(1, Math.floor(room / free.length));
+      for (const [id, width] of free) {
+        const add = Math.min(share, (caps.get(id) ?? width) - width, room);
+        if (add <= 0) continue;
+        current.set(id, width + add);
+        room -= add;
+      }
+    }
+    for (const [id, width] of current)
+      if (width !== widths[id]) grown[id] = width;
+  }
+  return grown;
+}

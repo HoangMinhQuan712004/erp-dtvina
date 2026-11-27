@@ -106,6 +106,14 @@ const zhCN: AppResource = {
   },
   dataTable: {
     ...systemZhCN.dataTable,
+    // Application change: tree rows (components.md, "Tree data is a DataTable").
+    tree: {
+      expand: '展开 {{name}}',
+      collapse: '收起 {{name}}',
+      openAll: '全部展开',
+      closeAll: '全部收起',
+      opening: '正在展开…',
+    },
     // Application change (audit trail, build-plan.md 6k): a page count capped by the server shows the page alone.
     page: '第 {{page}} 页',
     // Application change: the table redesign (docs/design/table.md): bulk selection and "Column settings".

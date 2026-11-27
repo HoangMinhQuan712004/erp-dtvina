@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 /** Below the `md` breakpoint, the width `useIsMobile` and the sidebar also use. */
 const PHONE_QUERY = '(max-width: 767px)';
@@ -38,7 +38,7 @@ let fontWatching = false;
  * right), so the table measures again when it changes (docs: `.agents/rules/components.md`, "Tiêu đề cột không bị cắt").
  */
 export function useFontEpoch(): number {
-  return useSyncExternalStore(
+  const global = useSyncExternalStore(
     (onChange) => {
       fontListeners.add(onChange);
       const fonts =
@@ -59,4 +59,18 @@ export function useFontEpoch(): number {
     () => fontEpoch,
     () => 0,
   );
+  // `loadingdone` is missed when the font finishes (a cached file does, within a frame) before this hook has subscribed,
+  // which left a table measured in the fallback font for good (owner, 2026-11-28). The `ready` promise settles whenever
+  // the fonts are done, however early, so each table measures once more after it.
+  const [settled, setSettled] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void document.fonts?.ready?.then(() => {
+      if (live) setSettled(1);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return global * 2 + settled;
 }
