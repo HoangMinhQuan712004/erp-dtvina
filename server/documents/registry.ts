@@ -1,3 +1,4 @@
+import type { DatabaseConnection } from '@nocobase/db';
 import {
   createServiceToken,
   type ServiceToken,
@@ -313,6 +314,22 @@ export interface DocumentTypeDefinition {
    * which the posting path keeps; it is not a field.
    */
   readonly accounting?: DocumentAccountingDefinition;
+  /**
+   * What the document does when a step has moved it, in the transaction of the step, after the history, approval and posting
+   * hooks have run (docs/design/accounting-fields/so-va-thanh-toan.md 6.1: Unreconcile Payment's `on_submit` has no ledger
+   * lines to post, so it has no `accounting` part). A refusal (a thrown `DocumentError`) rolls the step back. Documents only.
+   */
+  readonly onStep?: (
+    tx: DatabaseConnection,
+    step: {
+      readonly id: string;
+      readonly transition: string;
+      readonly from: string | null;
+      readonly to: string;
+      readonly actorId: string;
+      readonly system: boolean;
+    },
+  ) => Promise<void>;
 }
 
 /** The framework's columns on every document table (build-plan.md, phase 6, "Cột chung"). */

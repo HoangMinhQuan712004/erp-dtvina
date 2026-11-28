@@ -12,6 +12,11 @@ import {
   PAYMENT_TYPE,
   type Row,
 } from './payment-types.js';
+import {
+  openJournalLines,
+  releaseJournalReference,
+  splitJournalLine,
+} from './journal-advances.js';
 import { numberOf, roundTo } from './posting-math.js';
 import type { PostingService } from './posting.js';
 import { dateText, text } from './records.js';
@@ -30,6 +35,9 @@ import { dateText, text } from './records.js';
 
 /** One approved payment of the party with something left unallocated. */
 export interface AdvanceEntry {
+  /** `paymentEntry` (the payment itself) or `journalEntry` (a line of the entry that is marked as an advance, `referenceRow`). */
+  readonly referenceType: 'paymentEntry' | 'journalEntry';
+  readonly referenceRow: string | null;
   readonly id: string;
   readonly number: string | null;
   readonly postingDate: string | null;
@@ -40,7 +48,8 @@ export interface AdvanceEntry {
 /**
  * `get_advance_entries` (accounts_controller.py): the approved payments of this party, of the kind the invoice is paid by
  * (a receipt for a sales invoice, a payment for a purchase invoice), on the invoice's own receivable or payable account, with an
- * unallocated amount, oldest first. Journal entries that carry an advance are B7b's.
+ * unallocated amount, and the lines of approved journal entries of this party on this account that are marked as an advance (`is_advance`)
+ * and name no voucher (`get_advance_journal_entries`), oldest first.
  */
 export async function advanceEntries(
   tx: DatabaseConnection,
@@ -69,13 +78,33 @@ export async function advanceEntries(
     .orderBy('createdAt')
     .orderBy('id')
     .execute<Row>();
-  return rows.map((row) => ({
+  const out: AdvanceEntry[] = rows.map((row) => ({
+    referenceType: 'paymentEntry' as const,
+    referenceRow: null,
     id: String(row.id),
     number: text(row.number),
     postingDate: dateText(row.postingDate),
     remarks: text(row.remarks),
     unallocatedAmount: numberOf(row.unallocatedAmount),
   }));
+  for (const line of await openJournalLines(tx, {
+    partyType: spec.party,
+    party,
+    account: partyAccount,
+    advanceOnly: true,
+  }))
+    out.push({
+      referenceType: 'journalEntry',
+      referenceRow: line.lineId,
+      id: line.entryId,
+      number: line.number,
+      postingDate: line.postingDate,
+      remarks: line.remarks,
+      unallocatedAmount: line.amount,
+    });
+  return out.sort((a, b) =>
+    (a.postingDate ?? '9999-12-31').localeCompare(b.postingDate ?? '9999-12-31'),
+  );
 }
 
 /** The unallocated amount of each payment, for the advance rows of an invoice being saved. */
@@ -246,14 +275,19 @@ export async function releaseReference(
     readonly referenceType: string;
     readonly referenceName: string;
     readonly precision: number;
+    /** Only this payment (or journal entry) lets go; without it every voucher that names the invoice does. */
+    readonly paymentId?: string;
   },
 ): Promise<string[]> {
-  const rows = await tx.query
+  const found = tx.query
     .selectFrom(PAYMENT_LINE_TABLES.references)
     .selectAll()
     .where('referenceDoctype', '=', input.referenceType)
-    .where('referenceName', '=', input.referenceName)
-    .execute<Row>();
+    .where('referenceName', '=', input.referenceName);
+  const rows = await (input.paymentId
+    ? found.where('documentId', '=', input.paymentId)
+    : found
+  ).execute<Row>();
   const owners = [...new Set(rows.map((row) => String(row.documentId)))].sort();
   const round = (value: number) => roundTo(value, input.precision);
   const changed: string[] = [];
@@ -289,6 +323,26 @@ export async function releaseReference(
     await posting.rebuildPaymentLedger(tx, { type: PAYMENT_TYPE, id });
     changed.push(id);
   }
+  // The journal entry lines that name the invoice stop naming it (`remove_ref_doc_link_from_jv`).
+  if (!input.paymentId) {
+    const knex = await tx.client<import('knex').Knex>();
+    const entries = (await knex('journal_entry_accounts as l')
+      .join('journal_entries as e', 'e.id', 'l.document_id')
+      .distinct('e.id')
+      .where('l.reference_type', input.referenceType)
+      .where('l.reference_name', input.referenceName)
+      .where('e.status', 'approved')
+      .where('e.posting_status', 'posted')
+      .orderBy('e.id')) as { id: string }[];
+    for (const entry of entries) {
+      const released = await releaseJournalReference(tx, posting, {
+        entryId: String(entry.id),
+        referenceType: input.referenceType,
+        referenceName: input.referenceName,
+      });
+      if (released) changed.push(String(entry.id));
+    }
+  }
   return changed;
 }
 
@@ -312,13 +366,28 @@ export async function takeAdvances(
   const wanted = rows
     .filter(
       (row) =>
-        row.referenceType === 'paymentEntry' &&
+        (row.referenceType === 'paymentEntry' ||
+          (row.referenceType === 'journalEntry' && text(row.referenceRow))) &&
         numberOf(row.allocatedAmount) > 0 &&
         text(row.referenceName),
     )
     .sort((a, b) => String(a.referenceName).localeCompare(String(b.referenceName)));
   for (const row of wanted) {
     const total = numberOf(invoice.roundedTotal) || numberOf(invoice.grandTotal);
+    if (row.referenceType === 'journalEntry') {
+      await splitJournalLine(tx, posting, {
+        entryId: String(row.referenceName),
+        lineId: String(row.referenceRow),
+        referenceType: spec.type,
+        referenceName: String(invoice.id),
+        amount: numberOf(row.allocatedAmount),
+        precision,
+        party: { type: spec.party, id: String(invoice[spec.party]) },
+        account: String(invoice[spec.accountField]),
+        field: 'lines.advances.referenceName',
+      });
+      continue;
+    }
     await allocateToReference(tx, posting, {
       paymentEntryId: String(row.referenceName),
       referenceType: spec.type,
@@ -388,14 +457,35 @@ export async function releasePayments(
 export async function forgetCancelledPayment(
   tx: DatabaseConnection,
   paymentId: string,
+  referenceType: 'paymentEntry' | 'journalEntry' = PAYMENT_TYPE,
+): Promise<void> {
+  await forgetAdvanceRows(tx, { referenceType, referenceName: paymentId });
+}
+
+/**
+ * The advance rows of invoices that name a payment or a journal entry are deleted, and the total advance of each invoice is read
+ * again. `invoiceType` and `invoiceId` limit it to one invoice (`remove_ref_from_advance_section`, an unreconcile).
+ */
+export async function forgetAdvanceRows(
+  tx: DatabaseConnection,
+  input: {
+    readonly referenceType: string;
+    readonly referenceName: string;
+    readonly invoiceType?: string;
+    readonly invoiceId?: string;
+  },
 ): Promise<void> {
   for (const spec of INVOICE_SPECS) {
-    const rows = await tx.query
+    if (input.invoiceType && spec.type !== input.invoiceType) continue;
+    const found = tx.query
       .selectFrom(spec.lineTables.advances)
       .selectAll()
-      .where('referenceType', '=', 'paymentEntry')
-      .where('referenceName', '=', paymentId)
-      .execute<Row>();
+      .where('referenceType', '=', input.referenceType)
+      .where('referenceName', '=', input.referenceName);
+    const rows = await (input.invoiceId
+      ? found.where('documentId', '=', input.invoiceId)
+      : found
+    ).execute<Row>();
     if (!rows.length) continue;
     await tx.query
       .deleteFrom(spec.lineTables.advances)

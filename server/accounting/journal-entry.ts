@@ -27,7 +27,9 @@ import {
   JOURNAL_VOUCHER_TYPES,
   JOURNAL_WRITE_OFF_BASES,
 } from './journal-types.js';
+import { forgetAdvanceRows } from './payments.js';
 import { postingServiceToken } from './posting.js';
+import { assertNoteWithinOutstanding } from './reconciliation-note.js';
 import { numberOf } from './posting-math.js';
 import { flag, text } from './records.js';
 
@@ -280,6 +282,15 @@ export function createJournalEntryType(
       deferred: (_record, counts) =>
         (counts[JOURNAL_LINES] ?? 0) > JOURNAL_INLINE_LINE_LIMIT,
       build: (context) => buildJournalLines(context, references()),
+      // The invoices that took one of its lines as an advance forget it when it is cancelled; a credit or debit note the
+      // reconciliation tool made may not pay an invoice more than it owed (two reconciliations of one invoice at once).
+      afterStep: async (tx, step) => {
+        if (step.cancelling) await forgetAdvanceRows(tx, {
+          referenceType: JOURNAL_TYPE,
+          referenceName: step.id,
+        });
+        else await assertNoteWithinOutstanding(tx, step.id);
+      },
     },
   };
   return defineDocumentType(definition);

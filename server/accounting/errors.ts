@@ -1,6 +1,7 @@
 import { DocumentError } from '../documents/values.js';
 import { INVOICE_ERRORS } from './invoice-errors.js';
 import { PAYMENT_ERRORS } from './payment-errors.js';
+import { RECONCILIATION_ERRORS } from './reconciliation-errors.js';
 
 /**
  * The refusals of the accounting rules, each with a reason of its own (`ACCOUNTING_<NAME>`), which the client translates
@@ -164,6 +165,8 @@ export const ACCOUNTING_ERRORS = {
   ...INVOICE_ERRORS,
   // The payment entry (so-va-thanh-toan.md 3): `ACCOUNTING_PE_*`.
   ...PAYMENT_ERRORS,
+  // The reconciliation tool and Unreconcile Payment (so-va-thanh-toan.md 5 and 6): `ACCOUNTING_RECON_*`.
+  ...RECONCILIATION_ERRORS,
 } as const;
 
 export type AccountingErrorReason = keyof typeof ACCOUNTING_ERRORS;

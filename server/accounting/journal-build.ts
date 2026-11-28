@@ -44,18 +44,22 @@ export async function buildJournalLines(
 ): Promise<PostingLine[]> {
   const header = journalHeaderOf(context.record);
   const rows = (context.lines[JOURNAL_LINES] ?? []).map((row) => ({ ...row }));
-  await checkJournal(
-    {
-      tx: context.connection,
-      currency: context.company.defaultCurrency,
-      references,
-      today: today(),
-      id: text(context.record.id),
-    },
-    header,
-    rows,
-    'post',
-  );
+  // An entry that is already posted is only read again (a line was given to an invoice by the reconciliation tool, so the payment
+  // ledger rows are made again): it was checked when it was posted, and its references now count the invoices it has paid, which
+  // the check of an outstanding amount would count twice.
+  if (text(context.record.postingStatus) !== 'posted')
+    await checkJournal(
+      {
+        tx: context.connection,
+        currency: context.company.defaultCurrency,
+        references,
+        today: today(),
+        id: text(context.record.id),
+      },
+      header,
+      rows,
+      'post',
+    );
   const exchangeGainLoss =
     header.voucherType === 'exchangeGainOrLoss' && header.multiCurrency;
   const id = String(context.record.id);

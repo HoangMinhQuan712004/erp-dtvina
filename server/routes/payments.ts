@@ -34,6 +34,9 @@ const Params = z
   .strict();
 const AdvancesSchema = z.array(
   z.object({
+    /** `paymentEntry`, or `journalEntry` with the `referenceRow` of the line marked as an advance. */
+    referenceType: z.enum(['paymentEntry', 'journalEntry']),
+    referenceRow: z.string().nullable(),
     id: z.string(),
     number: z.string().nullable(),
     postingDate: z.string().nullable(),
@@ -73,7 +76,7 @@ export const paymentRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The advances an invoice can take',
         description:
-          'The approved payments of the invoice\'s party with an unallocated amount, of the kind that pays this invoice (a receipt for a sales invoice, a payment for a purchase invoice), on the invoice\'s receivable or payable account, oldest first. Each is `{ id, number, postingDate, remarks, unallocatedAmount }`. Needs view on the invoice type and a right to read the invoice.',
+          'The approved payments of the invoice\'s party with an unallocated amount (and the lines of approved journal entries marked as an advance and naming no voucher, `referenceType: journalEntry`), of the kind that pays this invoice (a receipt for a sales invoice, a payment for a purchase invoice), on the invoice\'s receivable or payable account, oldest first. Each is `{ referenceType, referenceRow, id, number, postingDate, remarks, unallocatedAmount }`. Needs view on the invoice type and a right to read the invoice.',
         operationId: 'listInvoiceAdvances',
         responses: { '200': dataResponse(AdvancesSchema), ...errors },
       }),

@@ -30,7 +30,11 @@ import {
   JOURNAL_ENTRIES,
   SUPPLIERS,
 } from '../../cli/commands/dev/lib/accounting-sample-data.js';
-import { INVOICES, PAYMENTS } from '../../cli/commands/dev/lib/accounting-sample-invoices.js';
+import {
+  ADVANCE_RECONCILIATION,
+  INVOICES,
+  PAYMENTS,
+} from '../../cli/commands/dev/lib/accounting-sample-invoices.js';
 import {
   sampleTaxId,
   taxIdChecksumOk,
@@ -531,9 +535,19 @@ describe('app dev seed-accounting', () => {
         expect(payment.status).toBe('approved');
         expect(payment.postingStatus).toBe('posted');
       }
+      // The one advance is reconciled against the customer's overdue invoice (B7b), so none holds an amount any more.
       expect(payments.filter((p) => p.unallocated > 0)).toHaveLength(
-        PAYMENTS.filter((p) => !p.invoice).length,
+        PAYMENTS.filter((p) => !p.invoice).length - 1,
       );
+      const advanced = payments.find(
+        (p) => p.remarks === ADVANCE_RECONCILIATION.payment,
+      );
+      expect(advanced?.unallocated).toBe(0);
+      const taken = sales.find(
+        (i) => i.remarks === ADVANCE_RECONCILIATION.invoice,
+      );
+      expect(taken?.status).toBe('approved');
+      expect(taken?.outstanding).toBeGreaterThan(0);
 
       // The second run finds everything by name and writes nothing.
       const second = await run('--confirm-dev');

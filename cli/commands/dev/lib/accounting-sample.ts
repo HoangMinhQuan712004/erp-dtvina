@@ -9,6 +9,11 @@ import {
   type AccountingService,
 } from '../../../../server/accounting/service.js';
 import { listChartTemplates } from '../../../../server/accounting/chart.js';
+import {
+  reconciliationServiceToken,
+  type ReconcileInput,
+  type ReconciliationService,
+} from '../../../../server/accounting/reconciliation.js';
 import { createTaxTemplates } from '../../../../server/accounting/taxes-setup.js';
 import {
   documentServiceToken,
@@ -48,6 +53,7 @@ import {
 } from './accounting-sample-data.js';
 import {
   INVOICES,
+  ADVANCE_RECONCILIATION,
   PARTIAL_RECEIPT,
   PAYMENTS,
   itemName,
@@ -342,6 +348,18 @@ class Seeder {
     );
     if (this.dryRun || this.count('paymentEntry').created === before) return;
     await this.documents.transition(this.caller, 'paymentEntry', id, 'submit');
+  }
+
+  /**
+   * Applies one pair through the reconciliation service (rules, ledgers and audit rows as the tool's own). Nothing is written in a
+   * dry run.
+   */
+  async reconcile(
+    service: ReconciliationService,
+    input: ReconcileInput,
+  ): Promise<void> {
+    if (this.dryRun) return;
+    await service.reconcile(this.caller, input);
   }
 
   /** Makes a branch under a node that exists; a group has children, a leaf none. Returns the ids of the leaves by name. */
@@ -1102,5 +1120,45 @@ async function work(
           ]
         : [],
     );
+  }
+
+  // The advance receipt is taken by the customer's overdue invoice (the reconciliation tool, B7b). Only while the receipt still
+  // holds the whole amount: one already reconciled (or reconciled further by a person) is left alone.
+  const advanceParty = customers.get(
+    partyName('salesInvoice', ADVANCE_RECONCILIATION.party),
+  );
+  const advanceInvoice = made.get(ADVANCE_RECONCILIATION.invoice);
+  const advancePayment = (await seeder.records('paymentEntry', 'remarks')).get(
+    ADVANCE_RECONCILIATION.payment,
+  );
+  if (advanceParty && advanceInvoice && advancePayment) {
+    const held = Number(
+      ((await seeder.read('paymentEntry', String(advancePayment.id))) as Row)
+        .unallocatedAmount ?? 0,
+    );
+    if (
+      held >= ADVANCE_RECONCILIATION.amount &&
+      !advanceInvoice.startsWith('dry-')
+    ) {
+      await seeder.reconcile(
+        app.container.resolve(reconciliationServiceToken),
+        {
+          partyType: 'customer',
+          party: String(advanceParty.id),
+          receivablePayableAccount: ledgerId(SAMPLE_ACCOUNTS.receivable),
+          allocations: [
+            {
+              referenceType: 'paymentEntry',
+              referenceName: String(advancePayment.id),
+              invoiceType: 'salesInvoice',
+              invoiceNumber: advanceInvoice,
+              allocatedAmount: ADVANCE_RECONCILIATION.amount,
+            },
+          ],
+        },
+      );
+      seeder.report.reconciliation ??= { created: 0, existing: 0 };
+      seeder.report.reconciliation.created += 1;
+    } else seeder.skip('reconciliation');
   }
 }

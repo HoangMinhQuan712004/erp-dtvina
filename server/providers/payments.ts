@@ -1,3 +1,7 @@
+import {
+  authorizationToken,
+  type AuthorizationContext,
+} from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
@@ -13,9 +17,22 @@ import { PAYMENT_TYPE } from '../accounting/payment-types.js';
 import { takeAdvances, releasePayments } from '../accounting/payments.js';
 import { precisionOf } from '../accounting/posting-math.js';
 import { postingServiceToken } from '../accounting/posting.js';
+import {
+  ReconciliationService,
+  reconciliationServiceToken,
+} from '../accounting/reconciliation.js';
 import { readSettings } from '../accounting/settings.js';
+import {
+  createUnreconcilePaymentType,
+  RECONCILIATION_ACCESS,
+  UNRECONCILE_TYPE,
+  unreconcileApproved,
+  unreconcileRules,
+} from '../accounting/unreconcile.js';
+import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { appText } from './audit.js';
 
 /**
  * Registers the payment entry (docs/design/accounting-fields/so-va-thanh-toan.md 3) and plugs it into the invoices: an invoice that
@@ -26,6 +43,23 @@ export default class PaymentsProvider extends ServiceProvider<Application> {
   readonly name = 'erp2/payments';
   private readonly releases: (() => void)[] = [];
 
+  override register(): void {
+    const container = this.app.container;
+    container.singleton(
+      reconciliationServiceToken,
+      () =>
+        new ReconciliationService({
+          database: () => container.resolve(databaseManagerToken).connection(),
+          posting: () => container.resolve(postingServiceToken),
+          documents: () => container.resolve(documentServiceToken),
+          audit: () =>
+            container.has(auditServiceToken)
+              ? container.resolve(auditServiceToken)
+              : undefined,
+        }),
+    );
+  }
+
   override async boot(): Promise<void> {
     const container = this.app.container;
     const registry = container.resolve(documentRegistryToken);
@@ -33,8 +67,31 @@ export default class PaymentsProvider extends ServiceProvider<Application> {
     const database = container.resolve(databaseManagerToken);
     const references = () => container.resolve(journalReferencesToken);
     const posting = () => container.resolve(postingServiceToken);
+    const audit = () =>
+      container.has(auditServiceToken)
+        ? container.resolve(auditServiceToken)
+        : undefined;
+    const may = (action: 'reconcile' | 'unreconcile') => (caller: {
+      readonly authz: AuthorizationContext;
+    }) =>
+      caller.authz.can({
+        resource: { type: 'settings', id: RECONCILIATION_ACCESS.id },
+        action,
+      });
     this.releases.push(
       registry.add(createPaymentEntryType(references)),
+      // Unreconcile Payment: a document that lets a payment or a journal entry go of the invoices it paid, when it is approved.
+      registry.add(
+        createUnreconcilePaymentType((tx, step) =>
+          unreconcileApproved(tx, { posting: posting(), audit: audit() }, step.id).then(
+            () => undefined,
+          ),
+        ),
+      ),
+      documents.useRules(
+        UNRECONCILE_TYPE,
+        unreconcileRules({ mayUnreconcile: may('unreconcile') }),
+      ),
       documents.useRules(
         PAYMENT_TYPE,
         paymentEntryRules({ database, references }),
@@ -59,6 +116,26 @@ export default class PaymentsProvider extends ServiceProvider<Application> {
           });
         },
       }),
+    );
+    this.registerAccess();
+  }
+
+  /** The permission item of both tools, on the roles' page next to System settings › Kế toán. */
+  private registerAccess(): void {
+    const container = this.app.container;
+    if (!container.has(authorizationToken)) return;
+    const authz = container.resolve(authorizationToken);
+    authz.settings.add({
+      id: RECONCILIATION_ACCESS.id,
+      title: appText('accounting.permissions.reconciliation'),
+      actions: RECONCILIATION_ACCESS.actions.map((name) => ({
+        name,
+        title: appText(`accounting.permissions.actions.${name}`),
+      })),
+    });
+    authz.ui.place(
+      { type: 'settings', id: RECONCILIATION_ACCESS.id },
+      { section: 'erp2.accounting' },
     );
   }
 

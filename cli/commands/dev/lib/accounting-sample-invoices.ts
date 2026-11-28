@@ -185,6 +185,18 @@ export const PAYMENTS: readonly PaymentSeed[] = [
   },
 ];
 
+/**
+ * B7b: the advance receipt `PAYMENTS[1]` (customer 3 paid before any invoice) is reconciled, through the reconciliation service,
+ * against the customer's overdue invoice, so the sample shows an invoice taken in part by a payment that named none. A rerun finds
+ * the receipt with nothing left to allocate and does nothing.
+ */
+export const ADVANCE_RECONCILIATION = {
+  payment: PAYMENTS[1].remark,
+  invoice: 'Hoá đơn bán mẫu 04: quá hạn',
+  party: PAYMENTS[1].party,
+  amount: 2_000_000,
+} as const;
+
 export const partyName = (kind: InvoiceSeed['kind'], index: number): string =>
   (kind === 'salesInvoice' ? CUSTOMERS : SUPPLIERS)[index].name;
 export const itemName = (index: number): string => ITEMS[index].name;

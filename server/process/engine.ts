@@ -704,6 +704,15 @@ export class ProcessEngine {
       record: context.record,
       input: context.input,
     });
+    // What the type itself does after a step (Unreconcile Payment lets its vouchers go when it is approved).
+    await type.onStep?.(tx, {
+      id,
+      transition,
+      from: context.from,
+      to: context.to,
+      actorId: context.actor.id,
+      system: context.actor.system === true,
+    });
     const self: ProcessCause = { type: type.key, id, number };
     if (
       type.sources.length &&

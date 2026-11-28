@@ -202,6 +202,26 @@ export async function delinkPleOf(
     .update({ delinked: true });
 }
 
+/**
+ * `update_accounting_ledgers_after_reference_removal` (utils.py:967), the general ledger half: the lines of one voucher that named
+ * another voucher (`against_voucher`) name nothing. The payment ledger half is the voucher's rows made again.
+ */
+export async function clearAgainst(
+  tx: DatabaseConnection,
+  voucherNo: string,
+  againstType: string,
+  againstNo: string,
+): Promise<void> {
+  const knex = await tx.client<Knex>();
+  await knex(GL_TABLE)
+    .where({
+      voucher_no: voucherNo,
+      against_voucher_type: againstType,
+      against_voucher: againstNo,
+    })
+    .update({ against_voucher_type: null, against_voucher: null });
+}
+
 /** Debit minus credit of the live entries of each account, one grouped statement. */
 export async function balancesOf(
   tx: DatabaseConnection,

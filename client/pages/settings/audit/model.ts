@@ -201,6 +201,8 @@ export const AUDIT_ACTIONS = {
     'accounting.settingsUpdate',
     'accounting.chartLoad',
     'accounting.accountMerge',
+    'accounting.reconcile',
+    'accounting.unreconcile',
   ],
   numbering: [
     'numbering.seriesCreate',

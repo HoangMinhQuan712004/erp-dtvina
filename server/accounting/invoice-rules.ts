@@ -36,6 +36,7 @@ import {
 import { INVOICE_LINE_KEYS, type InvoiceSpec } from './invoice-types.js';
 import { resolveItemDefaults } from './items.js';
 import { moneyInWords } from './money-words.js';
+import { openJournalLines } from './journal-advances.js';
 import { advanceEntries, unallocatedOf } from './payments.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import {
@@ -651,8 +652,9 @@ export async function checkInvoice(
       const allocated = Math.min(entry.unallocatedAmount, left);
       left = roundTo(left - allocated, precision);
       advances.push({
-        referenceType: 'paymentEntry',
+        referenceType: entry.referenceType,
         referenceName: entry.id,
+        ...(entry.referenceRow ? { referenceRow: entry.referenceRow } : {}),
         remarks: entry.remarks,
         advanceAmount: entry.unallocatedAmount,
         allocatedAmount: allocated,
@@ -701,6 +703,42 @@ export async function checkInvoice(
           `Advance row ${index + 1}: only ${left} of the payment ${name} is left to take.`,
           cell('advances', index, 'allocatedAmount'),
           { unallocated: left },
+        );
+    }
+  }
+  // The lines of journal entries marked as an advance: still open on this party's account, no more taken than they hold.
+  if (ctx.mode === 'save' && advances.some((row) => row.referenceType === 'journalEntry')) {
+    const open = await openJournalLines(tx, {
+      partyType: spec.party,
+      party: party.id,
+      account: partyAccountId,
+      advanceOnly: true,
+    });
+    const taken = new Map<string, number>();
+    for (const [index, row] of advances.entries()) {
+      if (row.referenceType !== 'journalEntry') continue;
+      const line = open.find(
+        (item) =>
+          item.entryId === String(row.referenceName) &&
+          item.lineId === text(row.referenceRow),
+      );
+      if (!line)
+        refuse(
+          ctx,
+          'ADVANCE_NOT_AVAILABLE',
+          `Advance row ${index + 1}: the journal entry ${String(row.referenceName)} has no open advance line ${text(row.referenceRow) ?? ''} of this party.`,
+          cell('advances', index, 'referenceName'),
+        );
+      const sum = (taken.get(line.lineId) ?? 0) + numberOf(row.allocatedAmount);
+      taken.set(line.lineId, sum);
+      row.advanceAmount = line.amount;
+      if (sum > line.amount + 1e-9)
+        refuse(
+          ctx,
+          'ADVANCE_EXCEEDS_UNALLOCATED',
+          `Advance row ${index + 1}: only ${line.amount} of the journal entry line is left to take.`,
+          cell('advances', index, 'allocatedAmount'),
+          { unallocated: line.amount },
         );
     }
   }
