@@ -2842,6 +2842,22 @@ const enUS = {
       add: 'Add to a unit',
       addButton: 'Add',
       alreadyIn: 'Already in {{unit}}.',
+      heldAt: 'Holds a position in',
+      openUnit: 'Open {{unit}}',
+    },
+  },
+  // The shared unit picker (client/components/org-unit-picker.tsx), used by Organization and by user forms.
+  orgUnitPicker: {
+    none: 'No unit',
+    search: 'Search units by name or code',
+    loading: 'Searching...',
+    empty: 'No unit matches.',
+    failed: 'The unit list could not be loaded.',
+    archived: 'Archived',
+    more: 'Showing {{shown}} of {{total}}; type to narrow the list.',
+    clear: 'Clear unit',
+  },
+  // Phase 7 (docs/design/numbering.md): System settings › Document numbering, and the refusals of its API.
   settingsForm: {
     changed: 'Edited',
     previous: 'Before editing:',
@@ -2882,13 +2898,13 @@ const enUS = {
     },
     save: { saving: 'Saving…' },
   },
-      heldAt: 'Holds a position in',
-      openUnit: 'Open {{unit}}',
-    },
-  },
-  // The shared unit picker (client/components/org-unit-picker.tsx), used by Organization and by user forms.
-  orgUnitPicker: {
-    none: 'No unit',
+  accounting: {
+    title: 'Accounting',
+    description: 'The company, accounting settings and the chart of accounts.',
+    saved: 'Saved',
+    save: 'Save',
+    cancel: 'Cancel',
+    discard: 'Discard changes',
     module: {
       description:
         'Company, how entries are posted, the chart of accounts and closing the books.',
@@ -2909,22 +2925,6 @@ const enUS = {
       leaveSummary: '{{count}} fields are not saved',
       leaveSummaryGroups: '{{count}} fields are not saved in {{groups}}',
     },
-    search: 'Search units by name or code',
-    loading: 'Searching...',
-    empty: 'No unit matches.',
-    failed: 'The unit list could not be loaded.',
-    archived: 'Archived',
-    more: 'Showing {{shown}} of {{total}}; type to narrow the list.',
-    clear: 'Clear unit',
-  },
-  // Phase 7 (docs/design/numbering.md): System settings › Document numbering, and the refusals of its API.
-  accounting: {
-    title: 'Accounting',
-    description: 'The company, accounting settings and the chart of accounts.',
-    saved: 'Saved',
-    save: 'Save',
-    cancel: 'Cancel',
-    discard: 'Discard changes',
     unsaved: 'Unsaved changes',
     saveShortcut: '{{keys}} to save',
     errors: {

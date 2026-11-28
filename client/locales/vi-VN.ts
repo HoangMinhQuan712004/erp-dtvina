@@ -2829,6 +2829,21 @@ const viVN: AppResource = {
       addButton: 'Thêm',
       alreadyIn: 'Đã ở {{unit}}.',
       heldAt: 'Giữ vị trí ở',
+      openUnit: 'Mở {{unit}}',
+    },
+  },
+  // Ô chọn đơn vị dùng chung (client/components/org-unit-picker.tsx), cho trang Tổ chức và form người dùng.
+  orgUnitPicker: {
+    none: 'Chưa chọn đơn vị',
+    search: 'Tìm đơn vị theo tên hoặc mã',
+    loading: 'Đang tìm...',
+    empty: 'Không có đơn vị nào khớp.',
+    failed: 'Không tải được danh sách đơn vị.',
+    archived: 'Đã lưu trữ',
+    more: 'Đang hiện {{shown}} trên {{total}}; gõ thêm để lọc.',
+    clear: 'Bỏ chọn đơn vị',
+  },
+  // Phase 7 (docs/design/numbering.md): System settings › Document numbering, and the refusals of its API.
   settingsForm: {
     changed: 'Đã sửa',
     previous: 'Trước khi sửa:',
@@ -2869,13 +2884,13 @@ const viVN: AppResource = {
     },
     save: { saving: 'Đang lưu…' },
   },
-      openUnit: 'Mở {{unit}}',
-    },
-  },
-  // Ô chọn đơn vị dùng chung (client/components/org-unit-picker.tsx), cho trang Tổ chức và form người dùng.
-  orgUnitPicker: {
-    none: 'Chưa chọn đơn vị',
-    search: 'Tìm đơn vị theo tên hoặc mã',
+  accounting: {
+    title: 'Kế toán',
+    description: 'Công ty, thiết lập kế toán và sơ đồ tài khoản.',
+    saved: 'Đã lưu',
+    save: 'Lưu',
+    cancel: 'Huỷ',
+    discard: 'Huỷ thay đổi',
     module: {
       description: 'Công ty, cách hạch toán, hệ thống tài khoản và khoá sổ.',
       openChart: 'Hệ thống tài khoản',
@@ -2895,21 +2910,6 @@ const viVN: AppResource = {
       leaveSummary: 'Còn {{count}} ô chưa lưu',
       leaveSummaryGroups: 'Còn {{count}} ô chưa lưu ở {{groups}}',
     },
-    loading: 'Đang tìm...',
-    empty: 'Không có đơn vị nào khớp.',
-    failed: 'Không tải được danh sách đơn vị.',
-    archived: 'Đã lưu trữ',
-    more: 'Đang hiện {{shown}} trên {{total}}; gõ thêm để lọc.',
-    clear: 'Bỏ chọn đơn vị',
-  },
-  // Phase 7 (docs/design/numbering.md): System settings › Document numbering, and the refusals of its API.
-  accounting: {
-    title: 'Kế toán',
-    description: 'Công ty, thiết lập kế toán và sơ đồ tài khoản.',
-    saved: 'Đã lưu',
-    save: 'Lưu',
-    cancel: 'Huỷ',
-    discard: 'Huỷ thay đổi',
     unsaved: 'Có thay đổi chưa lưu',
     saveShortcut: '{{keys}} để lưu',
     errors: {
