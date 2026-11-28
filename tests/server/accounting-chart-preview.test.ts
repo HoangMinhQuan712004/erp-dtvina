@@ -373,8 +373,9 @@ test('a file lists every problem with its line, and a clean file previews what t
 test('the status says what a load would replace, and the sample is the importer template', async ({
   app,
   testApp,
+  request,
 }) => {
-  const { admin } = await world(app, testApp);
+  const { admin, reader, stranger } = await world(app, testApp);
   const loaded = await call(
     admin,
     '/accounting/charts/load',
@@ -388,6 +389,15 @@ test('the status says what a load would replace, and the sample is the importer 
     hasEntries: false,
     chartOfAccounts: 'mini',
   });
+  // The count of cost centres is part of the answer for anyone who may read the settings (the status card of the chart
+  // tab), and the answer is refused to someone who may not, and to someone not signed in.
+  const read = await call(reader, '/accounting/charts/status');
+  expect(read.status).toBe(200);
+  expect(read.body.data.costCenters).toBe(2);
+  const refused = await call(stranger, '/accounting/charts/status');
+  expect(refused.status).toBe(403);
+  expect(refused.body.data).toBeUndefined();
+  expect((await request('/accounting/charts/status')).status).toBe(401);
   const release = app.container
     .resolve(accountingLedgerToken)
     .use({ ...NO_LEDGER, hasAnyEntries: () => Promise.resolve(true) });

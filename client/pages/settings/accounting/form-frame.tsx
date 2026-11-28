@@ -38,6 +38,8 @@ export function FormFrame({
   disabled,
   invalid = [],
   skeleton,
+  barTitle,
+  barText,
 }: {
   readonly form: ReturnType<typeof useAccountingForm>;
   readonly children: ReactNode;
@@ -51,6 +53,10 @@ export function FormFrame({
   readonly invalid?: readonly string[];
   /** The loading state when it is not the generic one. */
   readonly skeleton?: ReactNode;
+  /** Says what saving does in the tab's own words (Khoá sổ: "Khoá thêm tháng 11/2026") in place of "Đã sửa N ô". */
+  readonly barTitle?: string;
+  /** The sentence under `barTitle`, before the group names. */
+  readonly barText?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const id = useId();
@@ -166,12 +172,16 @@ export function FormFrame({
           className='sticky bottom-4 z-20 -mx-3 md:-mx-5'
         >
           <SaveBar
-            title={t('accounting.form.changed', {
-              count: form.changedFields.length,
-            })}
+            title={
+              barTitle ??
+              t('accounting.form.changed', {
+                count: form.changedFields.length,
+              })
+            }
             status={
               <span className='flex flex-wrap items-baseline gap-x-3'>
-                {form.groupNames.length ? (
+                {barText ? <span>{barText}</span> : null}
+                {!barText && form.groupNames.length ? (
                   <span>{form.groupNames.join(', ')}</span>
                 ) : null}
                 {refused > 0 ? (

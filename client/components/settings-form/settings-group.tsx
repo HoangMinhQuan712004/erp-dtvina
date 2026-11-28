@@ -16,6 +16,7 @@ export function SettingsGroup({
   description,
   children,
   footer,
+  headerEnd,
 }: {
   readonly id: string;
   readonly tone: Tone;
@@ -24,6 +25,8 @@ export function SettingsGroup({
   readonly description?: ReactNode;
   readonly children: ReactNode;
   readonly footer?: ReactNode;
+  /** At the right end of the head: one quiet action that belongs to the whole group. */
+  readonly headerEnd?: ReactNode;
 }): ReactElement {
   const headingId = `${id}-title`;
   return (
@@ -48,6 +51,7 @@ export function SettingsGroup({
             </p>
           ) : null}
         </div>
+        {headerEnd ? <div className='ml-auto shrink-0'>{headerEnd}</div> : null}
       </header>
       <div className='flex flex-col'>{children}</div>
       {footer ? <footer className='border-t p-4'>{footer}</footer> : null}
