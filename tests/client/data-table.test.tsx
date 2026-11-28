@@ -152,7 +152,7 @@ describe('standard DataTable', () => {
   });
 
   // Column lines (owner, 2026-11-28): every cell carries the data-slot the shared rule in client/styles.css draws the
-  // 1px --border line from; a table never switches it off.
+  // 1px --column-line (--border at 60%) line from; a table never switches it off.
   it('gives every head and cell the slot the shared column-line rule draws from', async () => {
     await renderWithApp(
       <DataTable
@@ -180,7 +180,7 @@ describe('standard DataTable', () => {
       'utf8',
     );
     expect(css).toMatch(
-      /\[data-slot='table-head'\],\s*\[data-slot='table-cell'\][^{]*\):not\(:last-child\)::after \{[^}]*var\(--border\)/u,
+      /\[data-slot='table-head'\],\s*\[data-slot='table-cell'\][^{]*\):not\(:last-child\)::after \{[^}]*var\(--column-line\)/u,
     );
   });
 });
