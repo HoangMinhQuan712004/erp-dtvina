@@ -1842,6 +1842,8 @@ const enUS = {
         'The account must be a ledger account that is in use.',
       ACCOUNTING_PE_ACCOUNT_SAME:
         'Paid from and paid to must be different accounts.',
+      ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED:
+        'Set the default advance account of the company (Accounting settings › Company), or the party\'s advance account.',
       ACCOUNTING_PE_ACCOUNT_PARTY_TYPE:
         'The party account must be a receivable account for a customer and a payable account for a supplier.',
       ACCOUNTING_PE_CURRENCY:

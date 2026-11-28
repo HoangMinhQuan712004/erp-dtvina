@@ -167,6 +167,8 @@ export interface AgingFilters {
   readonly mode: AgingMode;
   readonly reportDate: string;
   readonly ageingBasedOn: AgeBasis;
+  /** Which day the age counts to: the report day (the default) or today. */
+  readonly ageAsOn: 'reportDate' | 'today';
   /** Empty means the Cài đặt kế toán's ranges. */
   readonly ranges: readonly number[];
   readonly parties: readonly string[];
@@ -233,6 +235,7 @@ export function readAgingFilters(
       (basis !== 'supplierInvoiceDate' || kind === 'payable')
         ? basis
         : 'dueDate',
+    ageAsOn: params.get('ageAsOn') === 'today' ? 'today' : 'reportDate',
     ranges: parseRanges(params.get('ranges')),
     parties: list(params.get('parties')),
     partyAccount: params.get('partyAccount') ?? '',
@@ -261,6 +264,7 @@ export function agingQuery(filters: AgingFilters): Record<string, string> {
     mode: filters.mode,
     reportDate: filters.reportDate,
     ageingBasedOn: filters.ageingBasedOn,
+    ...(filters.ageAsOn === 'today' ? { ageAsOn: 'today' } : {}),
     ...(filters.ranges.length ? { ranges: filters.ranges.join(',') } : {}),
     ...(filters.parties.length ? { parties: filters.parties.join(',') } : {}),
     ...(filters.partyAccount ? { partyAccount: filters.partyAccount } : {}),
@@ -309,6 +313,7 @@ export function nextAgingPage(
 /** How many of the filters the folded part of the bar holds are on (the number on "Lọc"). */
 export function foldedCount(filters: AgingFilters): number {
   return [
+    filters.ageAsOn === 'today',
     filters.ranges.length > 0,
     filters.costCenters.length > 0,
     filters.group !== '',

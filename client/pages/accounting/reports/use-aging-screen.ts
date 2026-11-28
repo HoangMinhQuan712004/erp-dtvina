@@ -28,6 +28,7 @@ const LISTS = ['parties', 'costCenters', 'ranges', 'was'] as const;
 const TEXTS = [
   'reportDate',
   'ageingBasedOn',
+  'ageAsOn',
   'partyAccount',
   'group',
   'territory',

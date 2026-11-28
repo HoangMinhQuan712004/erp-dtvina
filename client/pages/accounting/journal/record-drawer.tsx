@@ -12,6 +12,7 @@ import {
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
+import { AfterApprovalEditor } from '#components/accounting-document/after-approval-editor';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
@@ -136,6 +137,7 @@ function InfoTab({
   readonly onEdit: (edits: Edits) => void;
   readonly relation: Relation | undefined;
 }): ReactElement {
+  const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
   const errors = page.errors;
   const seenRef = useRef(errors);
@@ -196,6 +198,18 @@ function InfoTab({
   };
   return (
     <div ref={rootRef} className='flex flex-col gap-5'>
+      {record.status === 'approved' && description ? (
+        <AfterApprovalEditor
+          type={JOURNAL_KEY}
+          id={String(record.id)}
+          record={record}
+          label={(key) => {
+            const field = description.fields.find((item) => item.name === key);
+            return field ? t(field.title) : key;
+          }}
+          onSaved={page.reload}
+        />
+      ) : null}
       <Related page={page} relation={relation} />
       <JournalFields
         description={description}

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
+import { AfterApprovalEditor } from '#components/accounting-document/after-approval-editor';
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
@@ -79,6 +80,7 @@ function InfoTab({
   readonly edits: Edits | undefined;
   readonly onEdit: (edits: Edits) => void;
 }): ReactElement {
+  const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
   const errors = page.errors;
   const seenRef = useRef(errors);
@@ -136,6 +138,18 @@ function InfoTab({
   };
   return (
     <div ref={rootRef} className='flex flex-col gap-5'>
+      {record.status === 'approved' && description ? (
+        <AfterApprovalEditor
+          type={PAYMENT_TYPE}
+          id={String(record.id)}
+          record={record}
+          label={(key) => {
+            const field = description.fields.find((item) => item.name === key);
+            return field ? t(field.title) : key;
+          }}
+          onSaved={page.reload}
+        />
+      ) : null}
       <PaymentFields
         description={description}
         draft={draft}

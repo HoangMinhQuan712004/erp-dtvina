@@ -21,6 +21,8 @@ import { cn } from 'cn';
 
 import { CatalogPicker, type CatalogOption } from '#components/catalog-picker';
 import { DataTable } from '#components/data-table';
+import { FrozenDateNote } from '#components/accounting-document/frozen-date';
+import { useAccountingControls } from '#components/accounting-document/frozen-controls';
 import { DatePicker } from '#components/date-picker';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -34,6 +36,12 @@ import { settleSubmission } from '#hooks/use-submissions';
 import { useRouteCan } from '../../../routing/document-view-access.js';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { ChoiceField } from '../../catalogs/inputs.js';
+import { ReconciliationFilterBar } from './filters.js';
+import {
+  extraQuery,
+  NO_EXTRA,
+  type ExtraFilters,
+} from './filters-model.js';
 
 /**
  * Đối trừ công nợ (docs/design/accounting-ui.md 7.3): the payments of a party that are not yet charged to an invoice, and the
@@ -76,12 +84,33 @@ interface Pair {
   readonly allocatedAmount: number;
   readonly unreconciledAmount?: number | null;
   readonly costCenter?: string | null;
+  /** Only for a payment that is a return invoice: the day its credit or debit note is posted. */
+  readonly debitOrCreditNotePostingDate?: string | null;
+}
+
+/** How many matched a side, counted up to 1 000, and what it was cut to. */
+interface SidePage {
+  readonly total: number;
+  readonly totalCapped: boolean;
+  readonly limit: number;
 }
 
 interface Entries {
   readonly payments: readonly PaymentRow[];
   readonly invoices: readonly InvoiceRow[];
+  readonly paymentsPage: SidePage;
+  readonly invoicesPage: SidePage;
 }
+
+/** A return invoice given as a payment makes a credit or debit note, which has a day of its own. */
+const isReturnSource = (type: string): boolean =>
+  type === 'salesInvoice' || type === 'purchaseInvoice';
+
+/** Today in the company's calendar, as `YYYY-MM-DD` (the server's default for the note's day). */
+const todayText = (): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
+    new Date(),
+  );
 
 const paymentKey = (row: PaymentRow | Pair): string =>
   `${row.referenceType}:${row.referenceName}:${row.referenceRow ?? ''}`;
@@ -134,6 +163,7 @@ function PickTable<Row>({
   rowKey,
   card,
   onPick,
+  note,
 }: {
   readonly tableId: string;
   readonly slot: string;
@@ -144,6 +174,8 @@ function PickTable<Row>({
   readonly rowKey: (row: Row) => string;
   readonly card: (row: Row, select: ReactNode, toggle: () => void) => ReactNode;
   readonly onPick: (rows: readonly Row[]) => void;
+  /** Said under the heading when the list was cut to its limit. */
+  readonly note?: ReactNode;
 }): ReactElement {
   const rowData = useCallback(
     () => ({ 'line-slot': slot.replace('-table', '-row') }),
@@ -160,6 +192,7 @@ function PickTable<Row>({
           ({rows.length})
         </span>
       </h3>
+      {note}
       {rows.length === 0 ? (
         <p
           data-slot='entries-empty'
@@ -207,8 +240,8 @@ export function ReconciliationPage(): ReactElement {
   const [account, setAccount] = useState<CatalogOption | null>(null);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [above, setAbove] = useState('');
-  const [below, setBelow] = useState('');
+  const [extra, setExtra] = useState<ExtraFilters>(NO_EXTRA);
+  const controls = useAccountingControls();
   const [entries, setEntries] = useState<Entries>();
   const [loading, setLoading] = useState(false);
   const [loadFailure, setLoadFailure] = useState<string>();
@@ -229,7 +262,7 @@ export function ReconciliationPage(): ReactElement {
   const money = (value: number | string) =>
     formatAmount(String(value), i18n.language);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (override: Record<string, string> = {}) => {
     if (!party || !account) return;
     const turn = (turnRef.current += 1);
     setLoading(true);
@@ -247,14 +280,7 @@ export function ReconciliationPage(): ReactElement {
       query.toInvoiceDate = to;
       query.toPaymentDate = to;
     }
-    if (above && Number.isFinite(Number(above))) {
-      query.minimumInvoiceAmount = above;
-      query.minimumPaymentAmount = above;
-    }
-    if (below && Number.isFinite(Number(below))) {
-      query.maximumInvoiceAmount = below;
-      query.maximumPaymentAmount = below;
-    }
+    Object.assign(query, extraQuery(extra), override);
     try {
       const answer = await api.request<{ data: Entries }>({
         path: 'accounting/reconciliation/entries',
@@ -276,7 +302,7 @@ export function ReconciliationPage(): ReactElement {
     } finally {
       if (turn === turnRef.current) setLoading(false);
     }
-  }, [above, account, api, below, from, party, partyType, t, to]);
+  }, [account, api, extra, from, party, partyType, t, to]);
 
   /** Choosing a party brings its own receivable or payable account in. */
   async function pickParty(id: string | null, option?: CatalogOption) {
@@ -359,7 +385,14 @@ export function ReconciliationPage(): ReactElement {
         method: 'POST',
         json: { payments: pickedPayments, invoices: pickedInvoices },
       });
-      setPairs(answer.data);
+      // A return invoice made a payment: its credit or debit note is posted today unless the person says another day.
+      setPairs(
+        answer.data.map((row) =>
+          isReturnSource(row.referenceType)
+            ? { ...row, debitOrCreditNotePostingDate: todayText() }
+            : row,
+        ),
+      );
       setTab('pairs');
     } catch (error) {
       const { reason } = reasonOf(error);
@@ -416,6 +449,12 @@ export function ReconciliationPage(): ReactElement {
         allocatedAmount: row.allocatedAmount,
         unreconciledAmount: row.unreconciledAmount ?? null,
         costCenter: row.costCenter ?? null,
+        ...(isReturnSource(row.referenceType)
+          ? {
+              debitOrCreditNotePostingDate:
+                row.debitOrCreditNotePostingDate || todayText(),
+            }
+          : {}),
       })),
     };
     try {
@@ -627,6 +666,43 @@ export function ReconciliationPage(): ReactElement {
     </div>
   );
 
+  /** "Showing 50 of 120": the list was cut to its limit; the person narrows the filters or lifts the limit (to 500 at most). */
+  function cutNote(
+    side: 'invoices' | 'payments',
+    page: SidePage | undefined,
+    shown: number,
+  ): ReactNode {
+    if (!page || page.total <= shown) return null;
+    const total = page.totalCapped ? `${money(page.total)}+` : money(page.total);
+    const key = side === 'invoices' ? 'invoiceLimit' : 'paymentLimit';
+    return (
+      <p
+        data-slot={`${side}-cut`}
+        role='status'
+        className='flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-muted px-3 py-2 text-[13px]'
+      >
+        <span className='min-w-0 flex-1 basis-48'>
+          {t(`accountingReconciliation.cut.${side}`, { shown, total })}
+        </span>
+        {page.limit < 500 ? (
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            className='pointer-coarse:min-h-11'
+            data-action={`raise-${side}`}
+            onClick={() => {
+              setExtra((held) => ({ ...held, [key]: '500' }));
+              void load({ [key === 'invoiceLimit' ? 'invoiceLimit' : 'paymentLimit']: '500' });
+            }}
+          >
+            {t('accountingReconciliation.cut.raise')}
+          </Button>
+        ) : null}
+      </p>
+    );
+  }
+
   const ready = Boolean(party && account);
   const stage: 'fetch' | 'pair' | 'apply' = pairs.length
     ? 'apply'
@@ -717,46 +793,14 @@ export function ReconciliationPage(): ReactElement {
             />
           </div>
         </div>
-        <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
-          {(
-            [
-              ['recon-from', 'from', from, setFrom],
-              ['recon-to', 'to', to, setTo],
-            ] as const
-          ).map(([id, label, value, set]) => (
-            <div key={id} className='flex min-w-0 flex-col gap-1.5'>
-              <label htmlFor={id} className='text-[13px] font-medium'>
-                {t(`accountingReconciliation.${label}`)}
-              </label>
-              <DatePicker
-                id={id}
-                value={value}
-                onChange={set}
-                label={t(`accountingReconciliation.${label}`)}
-              />
-            </div>
-          ))}
-          {(
-            [
-              ['recon-above', 'above', above, setAbove],
-              ['recon-below', 'below', below, setBelow],
-            ] as const
-          ).map(([id, label, value, set]) => (
-            <div key={id} className='flex min-w-0 flex-col gap-1.5'>
-              <label htmlFor={id} className='text-[13px] font-medium'>
-                {t(`accountingReconciliation.${label}`)}
-              </label>
-              <Input
-                id={id}
-                inputMode='decimal'
-                autoComplete='off'
-                className='text-right tabular-nums pointer-coarse:h-11'
-                value={value}
-                onChange={(event) => set(event.target.value)}
-              />
-            </div>
-          ))}
-        </div>
+        <ReconciliationFilterBar
+          from={from}
+          to={to}
+          onFrom={setFrom}
+          onTo={setTo}
+          extra={extra}
+          onExtra={(patch) => setExtra((held) => ({ ...held, ...patch }))}
+        />
         <div className='flex flex-wrap items-center gap-3'>
           {can ? (
             <Button
@@ -846,6 +890,7 @@ export function ReconciliationPage(): ReactElement {
                   party: party?.name ?? '',
                 })}
                 rows={invoices}
+                note={cutNote('invoices', entries.invoicesPage, invoices.length)}
                 columns={invoiceColumns}
                 rowKey={invoiceKey}
                 card={invoiceCard}
@@ -866,6 +911,7 @@ export function ReconciliationPage(): ReactElement {
                   party: party?.name ?? '',
                 })}
                 rows={payments}
+                note={cutNote('payments', entries.paymentsPage, payments.length)}
                 columns={paymentColumns}
                 rowKey={paymentKey}
                 card={paymentCard}
@@ -984,6 +1030,50 @@ export function ReconciliationPage(): ReactElement {
                         }}
                       />
                     </span>
+                    {isReturnSource(row.referenceType) ? (
+                      <span
+                        data-slot='note-date'
+                        className='flex min-w-0 basis-full flex-col gap-1'
+                      >
+                        <label
+                          htmlFor={`pair-note-date-${index}`}
+                          className='text-xs text-muted-foreground'
+                        >
+                          {t('accountingReconciliation.noteDate')}
+                        </label>
+                        <span className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+                          <DatePicker
+                            id={`pair-note-date-${index}`}
+                            value={row.debitOrCreditNotePostingDate ?? ''}
+                            label={t('accountingReconciliation.noteDate')}
+                            onChange={(value) =>
+                              setPairs((held) =>
+                                held.map((item, at) =>
+                                  at === index
+                                    ? {
+                                        ...item,
+                                        debitOrCreditNotePostingDate:
+                                          value || todayText(),
+                                      }
+                                    : item,
+                                ),
+                              )
+                            }
+                          />
+                          <FrozenDateNote
+                            posting={row.debitOrCreditNotePostingDate ?? ''}
+                            controls={controls}
+                          />
+                        </span>
+                        <span className='text-xs text-muted-foreground'>
+                          {t(
+                            row.referenceType === 'salesInvoice'
+                              ? 'accountingReconciliation.noteHintSales'
+                              : 'accountingReconciliation.noteHintPurchase',
+                          )}
+                        </span>
+                      </span>
+                    ) : null}
                     <Button
                       type='button'
                       variant='ghost'

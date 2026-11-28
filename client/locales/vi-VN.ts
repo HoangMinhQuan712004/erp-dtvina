@@ -1833,6 +1833,8 @@ const viVN: AppResource = {
         'Tài khoản phải là tài khoản chi tiết đang sử dụng.',
       ACCOUNTING_PE_ACCOUNT_SAME:
         'Tài khoản chi ra và nhận vào phải khác nhau.',
+      ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED:
+        'Chưa đặt tài khoản trả trước mặc định của công ty (Thiết lập kế toán › Công ty), hoặc tài khoản trả trước của đối tượng.',
       ACCOUNTING_PE_ACCOUNT_PARTY_TYPE:
         'Tài khoản của đối tượng phải là phải thu (khách hàng) hoặc phải trả (nhà cung cấp).',
       ACCOUNTING_PE_CURRENCY:

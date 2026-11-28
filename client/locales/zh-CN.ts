@@ -1750,6 +1750,7 @@ const zhCN: AppResource = {
         '科目必须是启用的明细科目。',
       ACCOUNTING_PE_ACCOUNT_SAME:
         '付款账户与收款账户必须不同。',
+      ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED: '请设置公司默认的预收预付科目，或往来方的预收预付科目。',
       ACCOUNTING_PE_ACCOUNT_PARTY_TYPE:
         '往来科目：客户用应收，供应商用应付。',
       ACCOUNTING_PE_CURRENCY:

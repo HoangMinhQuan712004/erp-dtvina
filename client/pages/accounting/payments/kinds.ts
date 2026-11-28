@@ -309,7 +309,7 @@ export const REFERENCES_SPEC: LinesSpec = {
         need: 7,
         unit: money,
         noSuffix: true,
-        heading: 'accountingPayment.columns.outstanding',
+        heading: 'accountingPayment.columns.outstandingAtEntry',
       },
       {
         fields: ['allocatedAmount'],
@@ -352,7 +352,7 @@ export const REFERENCES_SPEC: LinesSpec = {
       need: 8.5,
       unit: money,
       noSuffix: true,
-      heading: 'accountingPayment.columns.outstanding',
+      heading: 'accountingPayment.columns.outstandingAtEntry',
       main: true,
     },
     {

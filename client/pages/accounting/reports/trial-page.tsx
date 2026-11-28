@@ -96,7 +96,7 @@ function useTrialScreen() {
           if (name === 'from' || name === 'to') {
             if (typeof value === 'string' && value) next.set(name, value);
             else next.delete(name);
-          } else if (name === 'showNetValues') {
+          } else if (name === 'showNetValues' || name === 'showGroupAccounts') {
             // On unless the URL says otherwise (ERPNext's default), so only "off" is written.
             if (value) next.delete(name);
             else next.set(name, 'false');
@@ -575,6 +575,7 @@ export function TrialBalancePage(): ReactElement {
       filters.showZeroValues,
       // Net is the default: it counts as a change from the first view only when it is off.
       !filters.showNetValues,
+      !filters.showGroupAccounts,
       filters.showOpeningEntries,
     ].filter(Boolean).length + (filters.costCenters.length ? 1 : 0);
   const switchFilter = (
@@ -650,6 +651,25 @@ export function TrialBalancePage(): ReactElement {
         />
       ),
     },
+    // Group accounts are shown first: the chip shows while they are hidden, and its × shows them again.
+    {
+      ...switchFilter(
+        'groups',
+        t('accountingReports.filters.showGroupsTitle'),
+        t('accountingReports.filters.showGroups'),
+        filters.showGroupAccounts,
+        !filters.showGroupAccounts,
+        (showGroupAccounts) => screen.update({ showGroupAccounts }),
+        true,
+      ),
+      chips: (
+        <FilterChip
+          label=''
+          text={t('accountingReports.filters.showGroupsOff')}
+          onRemove={() => screen.update({ showGroupAccounts: true })}
+        />
+      ),
+    },
     switchFilter(
       'opening',
       t('accountingReports.filters.showOpeningTitle'),
@@ -707,6 +727,7 @@ export function TrialBalancePage(): ReactElement {
               costCenters: [],
               showZeroValues: false,
               showNetValues: true,
+              showGroupAccounts: true,
               showOpeningEntries: false,
             })
           }

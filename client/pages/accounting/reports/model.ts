@@ -189,6 +189,8 @@ export interface LedgerFilters {
   readonly partyType: PartyType | '';
   readonly parties: readonly string[];
   readonly voucher: string;
+  /** The counter-voucher: the document a line is booked against (`against_voucher`). */
+  readonly againstVoucher: string;
   readonly costCenters: readonly string[];
   readonly groupBy: GroupBy;
   readonly showCancelled: boolean;
@@ -201,6 +203,8 @@ export interface TrialFilters {
   readonly costCenters: readonly string[];
   readonly showZeroValues: boolean;
   readonly showNetValues: boolean;
+  /** The group accounts are shown with their sums unless the URL turns them off (the server's default). */
+  readonly showGroupAccounts: boolean;
   readonly showOpeningEntries: boolean;
   readonly showUnclosedProfitLoss: boolean;
 }
@@ -237,6 +241,7 @@ export function readLedgerFilters(
           : '',
     parties: list(params.get('parties')),
     voucher: params.get('voucher') ?? '',
+    againstVoucher: params.get('againstVoucher') ?? '',
     costCenters: list(params.get('costCenters')),
     groupBy:
       kind === 'partyLedger'
@@ -260,6 +265,7 @@ export function readTrialFilters(
     showZeroValues: flag(params.get('showZeroValues')),
     // Net (one side per balance) unless the URL turns it off, as ERPNext's `show_net_values` default.
     showNetValues: params.get('showNetValues') !== 'false',
+    showGroupAccounts: params.get('showGroupAccounts') !== 'false',
     showOpeningEntries: flag(params.get('showOpeningEntries')),
     showUnclosedProfitLoss: flag(params.get('showUnclosedProfitLoss')),
   };
@@ -281,6 +287,9 @@ export function ledgerQuery(
       : {}),
     ...(filters.parties.length ? { parties: filters.parties.join(',') } : {}),
     ...(filters.voucher ? { voucher: filters.voucher } : {}),
+    ...(filters.againstVoucher
+      ? { againstVoucher: filters.againstVoucher }
+      : {}),
     ...(filters.costCenters.length
       ? { costCenters: filters.costCenters.join(',') }
       : {}),
@@ -299,6 +308,7 @@ export function trialQuery(filters: TrialFilters): Record<string, string> {
       : {}),
     ...(filters.showZeroValues ? { showZeroValues: 'true' } : {}),
     ...(filters.showNetValues ? {} : { showNetValues: 'false' }),
+    ...(filters.showGroupAccounts ? {} : { showGroupAccounts: 'false' }),
     ...(filters.showOpeningEntries ? { showOpeningEntries: 'true' } : {}),
     ...(filters.showUnclosedProfitLoss
       ? { showUnclosedProfitLoss: 'true' }

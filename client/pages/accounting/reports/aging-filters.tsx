@@ -227,6 +227,32 @@ export function AgingFilterBar({
   });
   const secondary: ReportFilter[] = [
     {
+      key: 'ageAsOn',
+      label: t('accountingReports.aging.filters.ageAsOn'),
+      hint: t('accountingReports.aging.filters.ageAsOnHelp'),
+      control: (
+        <SelectField
+          label={t('accountingReports.aging.filters.ageAsOn')}
+          value={filters.ageAsOn}
+          options={[
+            { value: 'reportDate', label: t('accountingReports.aging.filters.ageAsOnReport') },
+            { value: 'today', label: t('accountingReports.aging.filters.ageAsOnToday') },
+          ]}
+          onChange={(ageAsOn) =>
+            onChange({ ageAsOn: ageAsOn as AgingFilters['ageAsOn'] })
+          }
+        />
+      ),
+      on: filters.ageAsOn === 'today',
+      chips: (
+        <FilterChip
+          label={t('accountingReports.aging.filters.ageAsOn')}
+          text={t('accountingReports.aging.filters.ageAsOnToday')}
+          onRemove={() => onChange({ ageAsOn: 'reportDate' })}
+        />
+      ),
+    },
+    {
       key: 'ranges',
       label: t('accountingReports.aging.filters.ranges'),
       hint: t('accountingReports.aging.filters.rangesHelp'),
@@ -371,6 +397,7 @@ export function AgingFilterBar({
       filtered={filtered}
       onClearSecondary={() =>
         onChange({
+          ageAsOn: 'reportDate',
           ranges: [],
           costCenters: [],
           group: '',

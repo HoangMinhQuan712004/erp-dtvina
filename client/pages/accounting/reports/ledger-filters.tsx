@@ -140,6 +140,28 @@ export function LedgerFilterBar({
       ),
     },
     {
+      key: 'againstVoucher',
+      label: t('accountingReports.filters.againstVoucher'),
+      hint: t('accountingReports.filters.againstVoucherHelp'),
+      control: (
+        <TextFilter
+          label={t('accountingReports.filters.againstVoucher')}
+          value={filters.againstVoucher}
+          placeholder={t('accountingReports.filters.againstVoucherHint')}
+          className='sm:w-full'
+          onCommit={(againstVoucher) => onChange({ againstVoucher })}
+        />
+      ),
+      on: Boolean(filters.againstVoucher),
+      chips: (
+        <FilterChip
+          label={t('accountingReports.filters.againstVoucher')}
+          text={filters.againstVoucher}
+          onRemove={() => onChange({ againstVoucher: '' })}
+        />
+      ),
+    },
+    {
       key: 'costCenters',
       label: t('accountingReports.filters.costCenters'),
       control: (
@@ -261,6 +283,7 @@ export function LedgerFilterBar({
         onChange({
           parties: kind === 'generalLedger' ? [] : filters.parties,
           voucher: '',
+          againstVoucher: '',
           costCenters: [],
           showCancelled: false,
           showOpeningEntries: false,

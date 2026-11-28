@@ -1,0 +1,145 @@
+// A1 (docs/design/accounting-audit-b.md, 3 and 4): the filters the reconciliation tool and the reports gained, and the card an
+// approved voucher is edited in (the `allow_on_submit` fields).
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import { describe, expect, it, vi } from 'vitest';
+
+import { AfterApprovalEditor } from '../../client/components/accounting-document/after-approval-editor.js';
+import { AFTER_APPROVAL_FIELDS } from '../../client/components/accounting-document/after-approval-fields.js';
+import enUS from '../../client/locales/en-US.js';
+import {
+  extraQuery,
+  NO_EXTRA,
+} from '../../client/pages/accounting/reconciliation/filters-model.js';
+import {
+  agingQuery,
+  readAgingFilters,
+} from '../../client/pages/accounting/reports/aging-model.js';
+import {
+  ledgerQuery,
+  readLedgerFilters,
+  readTrialFilters,
+  trialQuery,
+} from '../../client/pages/accounting/reports/model.js';
+import packageMetadata from '../../package.json' with { type: 'json' };
+
+const NOW = new Date(2026, 10, 28);
+
+describe('the reconciliation filters', () => {
+  it('sends only what is filled, the limits cut to 1..500', () => {
+    expect(extraQuery(NO_EXTRA)).toEqual({});
+    expect(
+      extraQuery({
+        ...NO_EXTRA,
+        costCenter: 'cc1',
+        bankCash: 'acc112',
+        invoiceName: 'HDB-0001',
+        paymentName: 'PT-0002',
+        invoiceAbove: '100',
+        invoiceBelow: 'abc',
+        paymentAbove: '5.5',
+        invoiceLimit: '1000',
+        paymentLimit: '25',
+      }),
+    ).toEqual({
+      costCenter: 'cc1',
+      bankCashAccount: 'acc112',
+      invoiceName: 'HDB-0001',
+      paymentName: 'PT-0002',
+      minimumInvoiceAmount: '100',
+      minimumPaymentAmount: '5.5',
+      invoiceLimit: '500',
+      paymentLimit: '25',
+    });
+  });
+});
+
+describe('the three report filters the server already took', () => {
+  it('the ledger carries the counter-voucher on the URL and to the API', () => {
+    const filters = readLedgerFilters(
+      new URLSearchParams('againstVoucher=HDB-0007'),
+      'generalLedger',
+      NOW,
+    );
+    expect(filters.againstVoucher).toBe('HDB-0007');
+    expect(ledgerQuery(filters, 'generalLedger').againstVoucher).toBe('HDB-0007');
+    expect(
+      ledgerQuery(readLedgerFilters(new URLSearchParams(), 'generalLedger', NOW), 'generalLedger'),
+    ).not.toHaveProperty('againstVoucher');
+  });
+
+  it('the trial balance shows the group accounts unless the URL turns them off', () => {
+    expect(readTrialFilters(new URLSearchParams(), NOW).showGroupAccounts).toBe(true);
+    expect(trialQuery(readTrialFilters(new URLSearchParams(), NOW))).not.toHaveProperty(
+      'showGroupAccounts',
+    );
+    const off = readTrialFilters(new URLSearchParams('showGroupAccounts=false'), NOW);
+    expect(off.showGroupAccounts).toBe(false);
+    expect(trialQuery(off).showGroupAccounts).toBe('false');
+  });
+
+  it('the ageing report counts the age to the report day, or to today when asked', () => {
+    const first = readAgingFilters(new URLSearchParams(), 'receivable', NOW);
+    expect(first.ageAsOn).toBe('reportDate');
+    expect(agingQuery(first)).not.toHaveProperty('ageAsOn');
+    const today = readAgingFilters(new URLSearchParams('ageAsOn=today'), 'receivable', NOW);
+    expect(today.ageAsOn).toBe('today');
+    expect(agingQuery(today).ageAsOn).toBe('today');
+  });
+});
+
+describe('the card of an approved voucher', () => {
+  it('names the same fields as the server accepts', () => {
+    expect(Object.fromEntries(
+      Object.entries(AFTER_APPROVAL_FIELDS).map(([type, fields]) => [
+        type,
+        fields.map((field) => field.key),
+      ]),
+    )).toEqual({
+      salesInvoice: ['costCenter', 'poNo', 'poDate', 'additionalDiscountAccount'],
+      purchaseInvoice: ['costCenter', 'cashBankAccount', 'writeOffAccount', 'isOpening'],
+      paymentEntry: ['costCenter', 'partyName'],
+      journalEntry: ['title', 'payToRecdFrom'],
+    });
+  });
+
+  it('sends only the fields that changed, and starts again from the record after a save', async () => {
+    const calls: ApiCall[] = [];
+    const api = vi.fn((call: ApiCall) => {
+      calls.push(call);
+      return { data: [] };
+    });
+    const saved = vi.fn();
+    await renderWithApp(
+      <AfterApprovalEditor
+        type='journalEntry'
+        id='je1'
+        record={{ id: 'je1', title: 'Cũ', payToRecdFrom: '' }}
+        label={(key) => key}
+        onSaved={saved}
+      />,
+      {
+        namespace: packageMetadata.name,
+        namespaces: { [packageMetadata.name]: enUS },
+        fetch: answerApi(api),
+      },
+    );
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    const user = userEvent.setup();
+    const title = screen.getByRole('textbox', { name: 'title' });
+    await user.clear(title);
+    await user.type(title, 'Mới');
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    await user.click(save);
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    const patch = calls.find((call) => call.method === 'PATCH');
+    expect(patch?.path).toBe('documents/journalEntry/records/je1');
+    expect(patch?.json).toEqual({ values: { title: 'Mới' } });
+  });
+});

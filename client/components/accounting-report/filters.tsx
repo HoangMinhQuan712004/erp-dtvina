@@ -335,12 +335,14 @@ export function TextFilter({
   onCommit,
   placeholder,
   className,
+  inputMode,
 }: {
   readonly label: string;
   readonly value: string;
   readonly onCommit: (value: string) => void;
   readonly placeholder?: string;
   readonly className?: string;
+  readonly inputMode?: 'decimal' | 'numeric' | 'text';
 }): ReactElement {
   const [draft, setDraft] = useState(value);
   // The URL changed from elsewhere (Xoá bộ lọc, back): the box follows.
@@ -357,6 +359,7 @@ export function TextFilter({
     <Input
       aria-label={label}
       value={draft}
+      {...(inputMode ? { inputMode } : {})}
       placeholder={placeholder ?? label}
       className={cn('w-full sm:w-44', className)}
       onChange={(event) => setDraft(event.target.value)}

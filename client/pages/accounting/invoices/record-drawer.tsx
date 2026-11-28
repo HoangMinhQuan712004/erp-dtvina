@@ -25,6 +25,7 @@ import {
 } from 'react-router';
 
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
+import { AfterApprovalEditor } from '#components/accounting-document/after-approval-editor';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
 import { UnreconcileDialog } from '#components/accounting-document/unreconcile-dialog';
@@ -131,6 +132,7 @@ function InfoTab({
   readonly onEdit: (edits: Edits) => void;
   readonly strip: ReactNode;
 }): ReactElement {
+  const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
   const errors = page.errors;
   const seenRef = useRef(errors);
@@ -189,6 +191,18 @@ function InfoTab({
   };
   return (
     <div ref={rootRef} className='flex flex-col gap-5'>
+      {record.status === 'approved' && description ? (
+        <AfterApprovalEditor
+          type={kind.type}
+          id={String(record.id)}
+          record={record}
+          label={(key) => {
+            const field = description.fields.find((item) => item.name === key);
+            return field ? t(field.title) : key;
+          }}
+          onSaved={page.reload}
+        />
+      ) : null}
       {strip}
       <InvoiceFields
         kind={kind}
