@@ -18,6 +18,7 @@ import {
   type LedgerFilters,
   type LedgerPageInput,
   type LedgerResult,
+  type LedgerSort,
 } from './general-ledger.js';
 import {
   ledgerCheck,
@@ -104,7 +105,11 @@ export class AccountingReportService {
   /** "Sổ chi tiết công nợ": the ledger of the party accounts, grouped by party. */
   async partyLedger(
     filters: PartyLedgerFilters,
-    page: { cursor?: string | undefined; limit?: number | undefined } = {},
+    page: {
+      cursor?: string | undefined;
+      limit?: number | undefined;
+      sort?: LedgerSort | undefined;
+    } = {},
   ): Promise<LedgerResult> {
     const ctx = await this.context();
     const type = filters.partyType === 'customer' ? 'receivable' : 'payable';
@@ -127,6 +132,7 @@ export class AccountingReportService {
         groups: [],
         rows: [],
         nextCursor: null,
+        sort: null,
       };
     const ledger: LedgerFilters = {
       from: filters.from,

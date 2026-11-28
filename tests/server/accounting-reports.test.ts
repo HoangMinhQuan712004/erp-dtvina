@@ -547,6 +547,121 @@ test('the general ledger runs the same through every page size: the running bala
   );
 });
 
+test('the general ledger sorts by every data column on the server and keeps its keyset: pages of any size join into the sorted whole', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const base = {
+    from: at('01', '01'),
+    to: at('12', '31'),
+    showCancelled: true,
+  };
+  const readAll = async (extra: Row, size: number): Promise<Row[]> => {
+    const rows: Row[] = [];
+    let cursor: string | undefined;
+    let pages = 0;
+    do {
+      const page = await get(w.viewer, `${BASE}/generalLedger`, {
+        ...base,
+        ...extra,
+        limit: size,
+        cursor,
+      });
+      rows.push(...page.rows);
+      cursor = page.nextCursor ?? undefined;
+      pages += 1;
+      expect(pages).toBeLessThan(80);
+    } while (cursor);
+    return rows;
+  };
+  const keys = [
+    'date',
+    'voucher',
+    'remarks',
+    'account',
+    'party',
+    'against',
+    'due',
+    'debit',
+    'credit',
+  ];
+  for (const groupBy of ['none', 'account', 'party'])
+    for (const sortBy of keys)
+      for (const sortDir of ['asc', 'desc']) {
+        // Date ascending is the ledger's own order, the one with a balance.
+        if (sortBy === 'date' && sortDir === 'asc') continue;
+        const whole = await get(w.viewer, `${BASE}/generalLedger`, {
+          ...base,
+          groupBy,
+          sortBy,
+          sortDir,
+          limit: 1000,
+        });
+        expect(whole.sort).toEqual({ by: sortBy, dir: sortDir });
+        expect(whole.nextCursor).toBeNull();
+        for (const size of [1, 3]) {
+          const paged = await readAll({ groupBy, sortBy, sortDir }, size);
+          // Pages of any size join into exactly the whole, with no row lost or read twice.
+          expect(paged.map((row) => row.id)).toEqual(
+            whole.rows.map((row: Row) => row.id),
+          );
+        }
+        // Under another sort there is no running balance.
+        expect(whole.rows.every((row: Row) => row.balance === 0)).toBe(true);
+      }
+  // The sort is the one asked for: Nợ descending puts the largest debit first, within the ungrouped ledger.
+  const byDebit = await get(w.viewer, `${BASE}/generalLedger`, {
+    ...base,
+    sortBy: 'debit',
+    sortDir: 'desc',
+    limit: 1000,
+  });
+  const debits = byDebit.rows.map((row: Row) => Number(row.debit));
+  expect(debits).toEqual([...debits].sort((a, b) => b - a));
+  const byVoucher = await get(w.viewer, `${BASE}/generalLedger`, {
+    ...base,
+    sortBy: 'voucher',
+    sortDir: 'asc',
+    limit: 1000,
+  });
+  const numbers = byVoucher.rows.map((row: Row) =>
+    String(row.voucherNumber ?? row.voucherNo),
+  );
+  expect(numbers).toEqual([...numbers].sort());
+  // The default order keeps its balance and says it is not sorted.
+  const plain = await get(w.viewer, `${BASE}/generalLedger`, {
+    ...base,
+    sortBy: 'date',
+    sortDir: 'asc',
+    limit: 1000,
+  });
+  expect(plain.sort).toBeNull();
+  // A voucher grouping sorts by the columns its rows have, and refuses the others.
+  const consolidated = await get(w.viewer, `${BASE}/generalLedger`, {
+    ...base,
+    groupBy: 'voucher',
+    sortBy: 'debit',
+    sortDir: 'desc',
+    limit: 1000,
+  });
+  const sums = consolidated.rows.map((row: Row) => Number(row.debit));
+  expect(sums).toEqual([...sums].sort((a, b) => b - a));
+  const pagedSums = await readAll(
+    { groupBy: 'voucher', sortBy: 'debit', sortDir: 'desc' },
+    2,
+  );
+  expect(pagedSums.map((row) => row.id)).toEqual(
+    consolidated.rows.map((row: Row) => row.id),
+  );
+  const refused = await call(
+    w.viewer,
+    `${BASE}/generalLedger?${query({ ...base, groupBy: 'voucher', sortBy: 'remarks' })}`,
+  );
+  expect(refused.status).toBe(400);
+  expect(refused.body.error?.reason).toBe('ACCOUNTING_REPORT_SORT_UNSUPPORTED');
+});
+
 test('the trial balance: debit equals credit in all three pairs, and a group is the sum of what is below it', async ({
   app,
   testApp,

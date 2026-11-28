@@ -18,6 +18,10 @@ import { z } from 'zod';
 
 import { REPORT_ACCESS, ReportError } from '../accounting/reports/shared.js';
 import type { ReportExportRequest } from '../accounting/reports/export.js';
+import type {
+  LedgerSort,
+  LedgerSortKey,
+} from '../accounting/reports/general-ledger.js';
 import { accountingReportServiceToken } from '../accounting/reports/service.js';
 import {
   excelServiceToken,
@@ -65,6 +69,27 @@ const locale = z.enum(['vi-VN', 'en-US', 'zh-CN']).optional();
 const GroupBy = z.enum(['none', 'account', 'party', 'voucher']);
 const AgeBasis = z.enum(['dueDate', 'postingDate', 'supplierInvoiceDate']);
 
+const sortFields = {
+  sortBy: z
+    .enum([
+      'date',
+      'voucher',
+      'remarks',
+      'account',
+      'party',
+      'against',
+      'due',
+      'debit',
+      'credit',
+    ])
+    .optional(),
+  sortDir: z.enum(['asc', 'desc']).optional(),
+};
+const sortOf = (
+  input: { sortBy?: LedgerSortKey | undefined; sortDir?: 'asc' | 'desc' | undefined },
+): LedgerSort | undefined =>
+  input.sortBy ? { by: input.sortBy, dir: input.sortDir ?? 'asc' } : undefined;
+
 const LedgerQuery = z
   .object({
     from: day,
@@ -80,6 +105,7 @@ const LedgerQuery = z
     showOpeningEntries: flag.optional(),
     cursor: cursor.optional(),
     limit: limit.optional(),
+    ...sortFields,
   })
   .strict();
 
@@ -96,6 +122,7 @@ const PartyLedgerQuery = z
     showOpeningEntries: flag.optional(),
     cursor: cursor.optional(),
     limit: limit.optional(),
+    ...sortFields,
   })
   .strict();
 
@@ -398,18 +425,20 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'General ledger',
         description:
-          'The lines of `gl_entries` for a period, keyset-paged: `cursor` is the `nextCursor` of the page before; `limit` 1 to 1 000 (200). `accounts` (a group means its branch), `partyType`, `parties`, `voucher` (id or number), `againstVoucher`, `costCenters` (a group means its branch), `groupBy` (`none`, `account`, `party`, `voucher`), `showCancelled`, `showOpeningEntries`. Each line carries `voucherType` and `voucherId`; the running balance restarts for each group and is right across pages. `summary` is on the first page only. Needs `accounting.reports` view.',
+          'The lines of `gl_entries` for a period, keyset-paged: `cursor` is the `nextCursor` of the page before; `limit` 1 to 1 000 (200). `accounts` (a group means its branch), `partyType`, `parties`, `voucher` (id or number), `againstVoucher`, `costCenters` (a group means its branch), `groupBy` (`none`, `account`, `party`, `voucher`), `showCancelled`, `showOpeningEntries`, `sortBy` (`date`, `voucher`, `remarks`, `account`, `party`, `against`, `due`, `debit`, `credit`) with `sortDir` (`asc`, `desc`; the cursor keeps the sort, a voucher grouping sorts by `date`, `voucher`, `account`, `debit` or `credit` only). Each line carries `voucherType` and `voucherId`; the running balance restarts for each group and is right across pages, in the date order; under another sort every `balance` is 0 and the `sort` of the answer says so. `summary` is on the first page only. Needs `accounting.reports` view.',
         operationId: 'getAccountingGeneralLedger',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
       apiValidator('query', LedgerQuery),
       async (context) => {
-        const { cursor, limit, ...filters } = context.req.valid('query');
+        const { cursor, limit, sortBy, sortDir, ...filters } =
+          context.req.valid('query');
         const data = await translate(() =>
           reports().generalLedger({
             filters: clean(filters),
             cursor,
             limit,
+            sort: sortOf({ sortBy, sortDir }),
           }),
         );
         return context.json({ data });
@@ -428,9 +457,14 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
       }),
       apiValidator('query', PartyLedgerQuery),
       async (context) => {
-        const { cursor, limit, ...filters } = context.req.valid('query');
+        const { cursor, limit, sortBy, sortDir, ...filters } =
+          context.req.valid('query');
         const data = await translate(() =>
-          reports().partyLedger(clean(filters), { cursor, limit }),
+          reports().partyLedger(clean(filters), {
+            cursor,
+            limit,
+            sort: sortOf({ sortBy, sortDir }),
+          }),
         );
         return context.json({ data });
       },

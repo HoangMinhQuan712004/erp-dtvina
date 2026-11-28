@@ -7,6 +7,7 @@ import {
   clampLimit,
   costCentersWithChildren,
   dateOf,
+  day,
   decodeCursor,
   encodeCursor,
   fiscalYearAt,
@@ -53,10 +54,32 @@ export interface LedgerFilters {
   readonly showOpeningEntries?: boolean;
 }
 
+/**
+ * The columns a ledger can be sorted by on the server (docs/design/table.md, "Tương tác cột": every data column sorts).
+ * `date` ascending is the ledger's own order, the only one in which the running balance means anything.
+ */
+export const LEDGER_SORTS = [
+  'date',
+  'voucher',
+  'remarks',
+  'account',
+  'party',
+  'against',
+  'due',
+  'debit',
+  'credit',
+] as const;
+export type LedgerSortKey = (typeof LEDGER_SORTS)[number];
+export interface LedgerSort {
+  readonly by: LedgerSortKey;
+  readonly dir: 'asc' | 'desc';
+}
+
 export interface LedgerPageInput {
   readonly filters: LedgerFilters;
   readonly cursor?: string | undefined;
   readonly limit?: number | undefined;
+  readonly sort?: LedgerSort | undefined;
 }
 
 export interface Side {
@@ -124,6 +147,11 @@ export interface LedgerResult {
   readonly groups: readonly LedgerGroup[];
   readonly rows: readonly LedgerRow[];
   readonly nextCursor: string | null;
+  /**
+   * The sort the page was read in, or null for the ledger's own order (date, ascending). Under any other sort the
+   * running balance is not worked out (every row's `balance` is 0): it only means something in the date order.
+   */
+  readonly sort: LedgerSort | null;
 }
 
 export interface Plan {
@@ -163,6 +191,75 @@ const VOUCHER_KEY = [
   "COALESCE(party_type, '')",
   "COALESCE(party, '')",
 ] as const;
+
+/** A sort other than the ledger's own order (date, ascending), which is the only one with a running balance. */
+const customSortOf = (sort: LedgerSort | undefined): LedgerSort | null =>
+  sort && !(sort.by === 'date' && sort.dir === 'asc') ? sort : null;
+
+/** What each sortable column orders by, written so a missing value sorts as an empty one (a keyset needs non-null keys). */
+function sortExpression(
+  ctx: ReportContext,
+  key: LedgerSortKey,
+  consolidated: boolean,
+): string {
+  switch (key) {
+    case 'date':
+      return PDATE;
+    case 'voucher':
+      return VSORT;
+    case 'account':
+      return "COALESCE((SELECT a.account_number FROM accounts a WHERE a.id = gl_entries.account), '')";
+    case 'debit':
+      return consolidated ? 'SUM(debit)' : 'debit';
+    case 'credit':
+      return consolidated ? 'SUM(credit)' : 'credit';
+    case 'remarks':
+      return "COALESCE(remarks, '')";
+    case 'party':
+      return "COALESCE((SELECT c.name FROM customers c WHERE gl_entries.party_type = 'customer' AND c.id = gl_entries.party), (SELECT s.name FROM suppliers s WHERE gl_entries.party_type = 'supplier' AND s.id = gl_entries.party), '')";
+    case 'against':
+      // The lowest account number among the counter accounts (the column holds their ids, comma-joined).
+      return "COALESCE((SELECT MIN(a.account_number) FROM accounts a WHERE gl_entries.against LIKE '%' || a.id || '%'), '')";
+    case 'due':
+      return `COALESCE(${dateOf(ctx, 'due_date')}, '')`;
+  }
+}
+
+const NUMERIC_SORTS: readonly LedgerSortKey[] = ['debit', 'credit'];
+
+/** The columns a voucher-consolidated report can sort by: the ones its rows have. */
+const CONSOLIDATED_SORTS: readonly LedgerSortKey[] = [
+  'date',
+  'voucher',
+  'account',
+  'debit',
+  'credit',
+];
+
+/**
+ * The rows after a key when the ledger is sorted by `expression` (a keyset over the sort value and then the ledger's own
+ * key, which breaks ties and keeps the order total): `(E > v) OR (E = v AND key > k)`, with `<` first for a descending sort.
+ */
+function afterSorted(
+  expression: string,
+  dir: 'asc' | 'desc',
+  value: unknown,
+  columns: readonly string[],
+  keys: readonly unknown[],
+): { sql: string; bindings: unknown[] } {
+  const tail = lexical(columns, keys, true);
+  return {
+    sql: `(${expression} ${dir === 'asc' ? '>' : '<'} ? OR (${expression} = ? AND ${tail.sql}))`,
+    bindings: [value, value, ...tail.bindings],
+  };
+}
+
+/** The value the sort column had on a fetched row, as a cursor keeps it. */
+function sortValueOf(sort: LedgerSort, row: Record<string, unknown>): unknown {
+  if (NUMERIC_SORTS.includes(sort.by)) return numberOf(row.sortv);
+  // PostgreSQL answers a date as a local `Date`; the keyset compares the day text.
+  return sort.by === 'date' ? (day(row.sortv) ?? str(row.sortv)) : str(row.sortv);
+}
 
 const accountKeyOf = (account: string): string => `a:${account}`;
 const partyKeyOf = (type: string, party: string): string =>
@@ -575,6 +672,8 @@ interface LineCursor {
   /** The group the last row of the previous page was in. */
   g?: string;
   k: unknown[];
+  /** The value of the sort column on that row, when the page was sorted. */
+  s?: unknown;
 }
 
 const lineKeyOf = (row: Record<string, unknown>): unknown[] => [
@@ -674,8 +773,10 @@ async function ungrouped(
   // Opening and the period of the whole report: one total when the report is not grouped.
   const whole = (await sumsOf(plan, { group: [] })).get('') ?? emptySums();
   const all = split(whole, plan);
+  const sort = customSortOf(input.sort);
   let running = all.opening.debit - all.opening.credit;
-  if (cursor) {
+  // Only the ledger's own order has a running balance; under another sort the page holds no balance.
+  if (cursor && !sort) {
     const upTo = (
       await sumsOf(plan, {
         group: [],
@@ -689,8 +790,13 @@ async function ungrouped(
       running += upTo.perD - moved.d - (upTo.perC - moved.c);
     }
   }
-  const query = inPeriod(applyBase(knex(GL), plan), plan)
-    .select(lineSelect(plan))
+  const query = inPeriod(applyBase(knex(GL), plan), plan).select(
+    lineSelect(plan),
+  );
+  const expression = sort ? sortExpression(plan.ctx, sort.by, false) : null;
+  if (sort && expression)
+    query.select(knex.raw(`${expression} as sortv`)).orderByRaw(`${expression} ${sort.dir}`);
+  query
     .orderByRaw(PDATE)
     .orderByRaw(VSORT)
     .orderBy('sort')
@@ -698,7 +804,10 @@ async function ungrouped(
     .limit(limit + 1);
   if (!plan.showOpening) query.where('is_opening', false);
   if (cursor) {
-    const cond = lexical(LINE_KEY, cursor.k, true);
+    const cond =
+      sort && expression
+        ? afterSorted(expression, sort.dir, cursor.s, LINE_KEY, cursor.k)
+        : lexical(LINE_KEY, cursor.k, true);
     query.whereRaw(cond.sql, cond.bindings as Knex.RawBinding[]);
   }
   const fetched = (await query) as Record<string, unknown>[];
@@ -707,8 +816,9 @@ async function ungrouped(
   const named = await enrich(plan, rows);
   const lines = rows.map((row) => {
     running += numberOf(row.debit) - numberOf(row.credit);
-    return lineOf(row, named, running, null, text(row.due_date));
+    return lineOf(row, named, sort ? 0 : running, null, text(row.due_date));
   });
+  const last = rows[rows.length - 1];
   return {
     from: plan.from,
     to: plan.to,
@@ -719,9 +829,14 @@ async function ungrouped(
       : { opening: all.opening, total: all.total, closing: all.closing },
     groups: [],
     rows: lines,
-    nextCursor: more
-      ? encodeCursor({ k: lineKeyOf(rows[rows.length - 1]) })
-      : null,
+    nextCursor:
+      more && last
+        ? encodeCursor({
+            k: lineKeyOf(last),
+            ...(sort ? { s: sortValueOf(sort, last) } : {}),
+          })
+        : null,
+    sort,
   };
 }
 
@@ -750,13 +865,16 @@ async function grouped(
   const owners: string[] = [];
   const balances: number[] = [];
   let lastKey: unknown[] | null = null;
+  let lastSort: unknown = null;
   let lastGroup: string | null = null;
   let more = false;
+  const sort = customSortOf(input.sort);
+  const expression = sort ? sortExpression(plan.ctx, sort.by, false) : null;
   for (let index = at; index < groups.length && !more; index += 1) {
     const group = groups[index];
     let running = group.opening.debit - group.opening.credit;
     const resumed = index === at && cursor?.g === group.key;
-    if (resumed) {
+    if (resumed && !sort) {
       const upTo = (
         await sumsOf(plan, {
           group: [],
@@ -772,8 +890,15 @@ async function grouped(
       }
     }
     const remaining = limit + 1 - raw.length;
-    const query = inPeriod(applyBase(knex(GL), plan), plan)
-      .select(lineSelect(plan))
+    const query = inPeriod(applyBase(knex(GL), plan), plan).select(
+      lineSelect(plan),
+    );
+    // Sorted, the lines of each group are in the sort's order; the groups themselves keep theirs.
+    if (sort && expression)
+      query
+        .select(knex.raw(`${expression} as sortv`))
+        .orderByRaw(`${expression} ${sort.dir}`);
+    query
       .orderByRaw(PDATE)
       .orderByRaw(VSORT)
       .orderBy('sort')
@@ -782,7 +907,10 @@ async function grouped(
     groupOnly(group)(query);
     if (!plan.showOpening) query.where('is_opening', false);
     if (resumed) {
-      const cond = lexical(LINE_KEY, cursor.k, true);
+      const cond =
+        sort && expression
+          ? afterSorted(expression, sort.dir, cursor.s, LINE_KEY, cursor.k)
+          : lexical(LINE_KEY, cursor.k, true);
       query.whereRaw(cond.sql, cond.bindings as Knex.RawBinding[]);
     }
     for (const row of (await query) as Record<string, unknown>[]) {
@@ -796,13 +924,20 @@ async function grouped(
       balances.push(running);
       shown.set(group.key, group);
       lastKey = lineKeyOf(row);
+      lastSort = sort ? sortValueOf(sort, row) : null;
       lastGroup = group.key;
     }
   }
   const named = await enrich(plan, raw);
   raw.forEach((row, index) =>
     rows.push(
-      lineOf(row, named, balances[index], owners[index], text(row.due_date)),
+      lineOf(
+        row,
+        named,
+        sort ? 0 : balances[index],
+        owners[index],
+        text(row.due_date),
+      ),
     ),
   );
   return {
@@ -832,7 +967,14 @@ async function grouped(
     }),
     rows,
     nextCursor:
-      more && lastKey ? encodeCursor({ g: lastGroup, k: lastKey }) : null,
+      more && lastKey
+        ? encodeCursor({
+            g: lastGroup,
+            k: lastKey,
+            ...(sort ? { s: lastSort } : {}),
+          })
+        : null,
+    sort,
   };
 }
 
@@ -847,7 +989,16 @@ async function consolidated(
   const whole = (await sumsOf(plan, { group: [] })).get('') ?? emptySums();
   const all = split(whole, plan);
   let running = all.opening.debit - all.opening.credit;
-  if (cursor) {
+  const sort = customSortOf(input.sort);
+  if (sort && !CONSOLIDATED_SORTS.includes(sort.by))
+    throw new ReportError(
+      'ACCOUNTING_REPORT_SORT_UNSUPPORTED',
+      'A report by voucher cannot be sorted by this column.',
+      400,
+      'sortBy',
+    );
+  const expression = sort ? sortExpression(plan.ctx, sort.by, true) : null;
+  if (cursor && !sort) {
     const upTo = (
       await sumsOf(plan, {
         group: [],
@@ -883,18 +1034,29 @@ async function consolidated(
       knex.raw("COALESCE(party_type, '')"),
       knex.raw("COALESCE(party, '')"),
     )
+    .limit(limit + 1);
+  if (sort && expression)
+    query
+      .select(knex.raw(`${expression} as sortv`))
+      .orderByRaw(`${expression} ${sort.dir}`);
+  query
     .orderByRaw(PDATE)
     .orderByRaw(VSORT)
     .orderBy('voucher_type')
     .orderBy('voucher_no')
     .orderBy('account')
     .orderByRaw("COALESCE(party_type, '')")
-    .orderByRaw("COALESCE(party, '')")
-    .limit(limit + 1);
+    .orderByRaw("COALESCE(party, '')");
   if (!plan.showOpening) query.where('is_opening', false);
   if (cursor) {
-    const cond = lexical(VOUCHER_KEY, cursor.k, true);
-    query.whereRaw(cond.sql, cond.bindings as Knex.RawBinding[]);
+    const cond =
+      sort && expression
+        ? afterSorted(expression, sort.dir, cursor.s, VOUCHER_KEY, cursor.k)
+        : lexical(VOUCHER_KEY, cursor.k, true);
+    // A sum is a condition on the groups, not on the lines before they are summed.
+    if (sort && NUMERIC_SORTS.includes(sort.by))
+      query.havingRaw(cond.sql, cond.bindings as Knex.RawBinding[]);
+    else query.whereRaw(cond.sql, cond.bindings as Knex.RawBinding[]);
   }
   const fetched = (await query) as Record<string, unknown>[];
   const more = fetched.length > limit;
@@ -913,7 +1075,7 @@ async function consolidated(
   const named = await enrich(plan, prepared);
   const rows = prepared.map((row) => {
     running += numberOf(row.debit) - numberOf(row.credit);
-    return lineOf(row, named, running, null, null);
+    return lineOf(row, named, sort ? 0 : running, null, null);
   });
   const last = page[page.length - 1];
   return {
@@ -938,7 +1100,9 @@ async function consolidated(
               str(last.party_type),
               str(last.party),
             ],
+            ...(sort ? { s: sortValueOf(sort, last) } : {}),
           })
         : null,
+    sort,
   };
 }
