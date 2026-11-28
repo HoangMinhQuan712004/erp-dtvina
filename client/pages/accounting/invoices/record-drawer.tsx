@@ -1,7 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  CircleAlert,
   FileDiff,
   Hand,
   HandCoins,
@@ -67,6 +66,8 @@ import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { withPseudo } from './draft.js';
 import { useInvoiceSettings } from './engine.js';
+import { CreditStrip } from './notices.js';
+import { useCreditText, type CreditWarning } from './notice-text.js';
 import { InvoiceFields } from './form.js';
 import {
   INVOICE_KINDS,
@@ -79,12 +80,6 @@ interface Edits {
   readonly stamp: string;
   readonly base: CatalogDraft;
   readonly draft: CatalogDraft;
-}
-
-interface Warning {
-  readonly reason: string;
-  readonly message?: string;
-  readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
 const money = (language: string, value: unknown): string =>
@@ -367,12 +362,12 @@ function InvoiceRecord({
   // The credit limit, said while the invoice is still a draft (previewMode of the accounting settings).
   const watched =
     kind.key === 'sales' && isDraft && Boolean(bundle) && !dirty;
-  const warned = useListData<{ data: { warnings: Warning[] } }>(
+  const warned = useListData<{ data: { warnings: CreditWarning[] } }>(
     `accounting/invoices/salesInvoice/${encodeURIComponent(id)}/warnings`,
     { active: watched, scopes: [`documents/${kind.type}`] },
   );
-  const [refused, setRefused] = useState<Warning>();
-  const creditWarnings: readonly Warning[] = [
+  const [refused, setRefused] = useState<CreditWarning>();
+  const creditWarnings: readonly CreditWarning[] = [
     ...(refused ? [refused] : []),
     ...(watched ? (warned.data?.data.warnings ?? []) : []),
   ];
@@ -485,17 +480,7 @@ function InvoiceRecord({
     onError: showErrors,
   };
 
-  const creditText = (warning: Warning): string => {
-    const metadata = warning.metadata ?? {};
-    const limit = Number(metadata.limit ?? 0);
-    const outstanding = Number(metadata.outstanding ?? 0);
-    return t(`accountingInvoice.credit.${warning.reason}`, {
-      defaultValue: warning.message ?? warning.reason,
-      limit: money(i18n.language, limit),
-      outstanding: money(i18n.language, outstanding),
-      excess: money(i18n.language, Math.max(0, outstanding - limit)),
-    });
-  };
+  const creditText = useCreditText();
 
   const heldRecord = bundle?.record;
   const holdNote: ReactNode =
@@ -517,29 +502,7 @@ function InvoiceRecord({
     ) : null;
 
   const strip: ReactNode = creditWarnings.length ? (
-    <Alert
-      variant={refused ? 'destructive' : 'default'}
-      data-slot='credit-warnings'
-      className={refused ? undefined : 'border-warning/40'}
-    >
-      <CircleAlert />
-      <AlertTitle>
-        {t(
-          refused
-            ? 'accountingInvoice.credit.refusedTitle'
-            : 'accountingInvoice.credit.title',
-        )}
-      </AlertTitle>
-      <AlertDescription>
-        <ul className='flex flex-col gap-1'>
-          {creditWarnings.map((warning) => (
-            <li key={creditText(warning)} className='break-words'>
-              {creditText(warning)}
-            </li>
-          ))}
-        </ul>
-      </AlertDescription>
-    </Alert>
+    <CreditStrip warnings={creditWarnings} refused={Boolean(refused)} />
   ) : (
     holdNote
   );

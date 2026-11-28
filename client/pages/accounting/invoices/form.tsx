@@ -1,6 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronDown, CircleAlert, Info, Snowflake } from 'lucide-react';
+import { ChevronDown, CircleAlert, Info } from 'lucide-react';
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
@@ -9,7 +9,7 @@ import type {
   CatalogRefs,
   DocumentTypeDescription,
 } from '#components/document-list';
-import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
+import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 
@@ -20,6 +20,7 @@ import { LinesEditor } from '../../catalogs/lines-editor.js';
 import type { CatalogConfig } from '../../catalogs/config.js';
 import { amountOf, plain } from './calc.js';
 import { useInvoiceEngine, useInvoiceSettings } from './engine.js';
+import { FrozenNotice } from './notices.js';
 import {
   ADVANCE_BLOCK,
   ADVANCE_RULES,
@@ -415,8 +416,6 @@ export function InvoiceFields({
   );
   const scheduled = hasSchedule(kind, values);
   const frozen = company.accountsFrozenTillDate ?? '';
-  const frozenHit =
-    Boolean(frozen) && Boolean(values.postingDate) && values.postingDate <= frozen;
   const parent = {
     ...values,
     discountsAndMargin: settings.enableDiscountsAndMargin ? 'true' : '',
@@ -514,17 +513,7 @@ export function InvoiceFields({
 
   return (
     <div data-slot='invoice-fields' className='flex min-w-0 flex-col gap-5'>
-      {frozenHit ? (
-        <Alert data-slot='frozen-notice' className='border-warning/40'>
-          <Snowflake />
-          <AlertTitle>
-            {t('accountingInvoice.frozen.title', { date: frozen })}
-          </AlertTitle>
-          <AlertDescription>
-            {t('accountingInvoice.frozen.text')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <FrozenNotice posting={values.postingDate ?? ''} frozenTill={frozen} />
       <ErrorStepper count={Object.keys(problems).length} />
       {refusalText ? (
         <Alert variant='destructive' data-slot='calc-refusal'>
