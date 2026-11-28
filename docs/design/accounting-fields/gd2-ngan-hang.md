@@ -789,3 +789,11 @@ Chỉ những điều mã ERPNext không trả lời được:
 6. **Giao diện `/banking` (SPA).** Logic gợi ý "Suggest creating a …" và việc tính dòng phiếu từ công thức của luật nằm ở `public/banking/assets/*.js` đã đóng gói (minify), không đọc hết được. Mục 4.6 và 7.1 dựa vào mã Python (máy chủ nhận dòng dựng sẵn, không có tự lập chứng từ);
    cách SPA xử lý công thức (ví dụ làm tròn, thứ tự dòng, xử lý dòng cuối không có nợ có) suy ra từ `validate_amount_formula` và từ chuỗi hiển thị, chưa đối chiếu được. Có thể SPA gọi thêm hàm whitelist ngoài danh sách ở mục 4.1.
 7. **Số dòng trích `file:dòng`** lấy từ bản ERPNext ở `/root/jobs/erpnext`; tôi **chỉ đọc mã, không chạy ERPNext**, nên các ví dụ số là số tính tay theo luật ở mã, chưa đối chiếu với kết quả ERPNext chạy thật. Nâng cấp ERPNext thì dòng lệch.
+
+### Quyết định của điều phối (2026-11-28)
+
+Các mục được chốt theo ERPNext. Không mục nào là chủ dự án chọn cắt.
+
+1. **Khớp mờ.** B15 viết hàm `token_set_ratio` cho erp2, cho ra cùng kết quả với `rapidfuzz`, hoặc dùng một gói so chuỗi nhỏ. Giữ ngưỡng 80 và luật bỏ khi hai điểm cao nhất bằng nhau.
+2. **Sao kê PDF.** Làm như ERPNext: đọc bảng từ PDF có chữ, không OCR, mở được PDF có mật khẩu bằng `statement_password`. `pdf_tables` chuyển sang GĐ2. B15 thêm gói đọc PDF vào `dependencies` của server và làm phần này ở bước cuối của B15.
+3. **Payment Order.** Lệnh chi (`payment_order`, `payment_order_reference`) nằm ngoài danh sách S4. Đầu việc B15 phải viết bổ sung bảng trường cho hai doctype này theo cùng mẫu, rồi mới build.

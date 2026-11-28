@@ -865,3 +865,12 @@ Chỉ những điều mã ERPNext không trả lời được:
 8. **Payment Order (Lệnh thanh toán).** `payment_request.payment_order` và `make_payment_order` (`payment_request.py:1535`) trỏ doctype Payment Order, ngoài danh sách S4 (và đã nêu ở [gd2-ngan-hang.md](gd2-ngan-hang.md), "Chỗ chưa chắc" 4). Cột có, bảng đích chưa có.
 9. **Số dòng trích `file:dòng`** lấy từ bản ERPNext ở `/root/jobs/erpnext` (và Frappe cạnh nó); tôi **chỉ đọc mã, không chạy ERPNext**, nên các ví dụ số là số tính tay theo luật ở mã, chưa đối chiếu bằng cách chạy.
    Cờ `allow_auto_repeat` ở mục 4.2 là chỗ duy nhất tôi hỏi ERPNext đang chạy (chỉ đọc, không lưu gì).
+
+### Quyết định của điều phối (2026-11-28)
+
+Các mục được chốt theo ERPNext. Không mục nào là chủ dự án chọn cắt.
+
+1. **Thư nhắc nợ.** Nội dung thư dùng cú pháp biến của mẫu thông báo trong app (`.agents/rules/notification-templates.md`), thay cho Jinja. Biến cấp cho thư giống hệt `doc` của ERPNext: các trường của phiếu nhắc nợ và bảng `overdue_payments`. Lệch có ghi: erp2 không chạy Jinja.
+2. **Lặp định kỳ.** Theo cờ mặc định của ERPNext: chỉ phiếu kế toán và chứng từ thanh toán (`allow_auto_repeat = 1`) được lặp. Hoá đơn định kỳ đi qua Thuê bao, như ERPNext. Đề xuất cho lặp cả hoá đơn không được làm.
+3. **`get_prorata_factor`.** Dùng ngày huỷ. Khi huỷ ngay trong ngày, cách này cho cùng kết quả với `nowdate()` của ERPNext, còn khi chạy bù quá khứ thì không lệch.
+4. **Nhóm tài khoản (`account_category`) theo TT99.** Gán theo mã chỉ tiêu của mẫu B01 và B02 trong phụ lục Thông tư 99/2025. S5 lập bảng gán này từ văn bản thông tư, có trích dẫn, và B16 điền vào `vn_tt99_2025.json`.
