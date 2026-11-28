@@ -120,6 +120,7 @@ const SETTINGS = {
   unlinkPaymentOnCancellationOfInvoice: true,
   confirmBeforeResettingPostingDate: true,
   enableDiscountsAndMargin: false,
+  enableDiscountAccounting: false,
   previewMode: false,
   addTaxesFromItemTaxTemplate: true,
   addTaxesFromTaxesAndChargesTemplate: false,
@@ -285,11 +286,11 @@ describe('the rows and the search catalogue', () => {
     expect(drawn).toContain('defaultAdvancePaidAccount');
   });
 
-  it('Thiết lập draws the 19 rows in four groups, the role that bypasses the block under its switch, and each is in the catalogue', async () => {
+  it('Thiết lập draws the 20 rows in four groups, the role that bypasses the block under its switch, and each is in the catalogue', async () => {
     await render('settings');
     await loaded();
     const declared = SETTINGS_GROUPS.flatMap((group) => group.rows);
-    expect(declared).toHaveLength(19);
+    expect(declared).toHaveLength(20);
     // The overdue block is on in the fixture, so its role row is drawn under it.
     expect(new Set(rowIds())).toEqual(new Set(declared));
     expect(new Set(tabRows('accountingAccountsSettings'))).toEqual(

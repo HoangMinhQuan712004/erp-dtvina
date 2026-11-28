@@ -1361,6 +1361,7 @@ const viVN: AppResource = {
       credit: 'Thuế và công nợ',
       pricing: 'Giá và kho',
       transactions: 'Giao dịch',
+      accountRoot: 'Tài khoản gốc',
       accountClass: 'Phân loại',
       accountControl: 'Kiểm soát',
       supplier: 'Nhà cung cấp',
@@ -1706,8 +1707,11 @@ const viVN: AppResource = {
       TREE_GROUP_IN_USE:
         'Bản ghi đã được dùng ở nơi khác nên không đổi thành nhóm được.',
       TREE_MULTIPLE_ROOTS: 'Mỗi cây chỉ có một gốc.',
-      ACCOUNTING_ACCOUNT_PARENT_REQUIRED:
-        'Tài khoản mới phải nằm dưới một nhóm; chỉ tài khoản gốc do bộ nạp sơ đồ tạo.',
+      ACCOUNTING_ACCOUNT_PARENT_REQUIRED: 'Hãy chọn tài khoản cha.',
+      ACCOUNTING_ACCOUNT_ROOT_MUST_BE_GROUP:
+        'Tài khoản không có cha là tài khoản gốc, và tài khoản gốc phải là tài khoản nhóm.',
+      ACCOUNTING_ACCOUNT_ROOT_TYPE_REQUIRED:
+        'Tài khoản gốc phải có loại gốc (Tài sản, Nợ phải trả, Vốn chủ sở hữu, Doanh thu hoặc Chi phí).',
       ACCOUNTING_ACCOUNT_ROOT_NOT_EDITABLE:
         'Không sửa, xoá hay ngừng dùng được tài khoản gốc.',
       ACCOUNTING_ACCOUNT_NUMBER_TAKEN:
@@ -1946,6 +1950,8 @@ const viVN: AppResource = {
         'Một hoá đơn bán không thể vừa là trả hàng vừa là điều chỉnh tăng giá.',
       ACCOUNTING_SI_DUE_DATE_BEFORE_POSTING:
         'Hạn thanh toán không được trước ngày hạch toán.',
+      ACCOUNTING_SI_DUE_DATE_BEYOND_TERMS:
+        'Hạn thanh toán muộn hơn điều khoản thanh toán cho phép. Chỉ người kiểm soát tín dụng mới được vượt.',
       ACCOUNTING_SI_NEGATIVE_TOTAL:
         'Tổng của hoá đơn bán không được âm; hãy lập thành hoá đơn trả hàng.',
       ACCOUNTING_SI_ACCOUNT_REQUIRED: 'Hãy chọn tài khoản phải thu.',
@@ -2032,6 +2038,8 @@ const viVN: AppResource = {
         'Hãy đặt tài khoản làm tròn cho bút toán đầu kỳ trong Cài đặt kế toán.',
       ACCOUNTING_SI_DISCOUNT_ABOVE_MAX:
         'Chiết khấu vượt mức cao nhất mặt hàng này cho phép.',
+      ACCOUNTING_SI_DISCOUNT_ACCOUNT_REQUIRED:
+        'Chiết khấu thanh toán / ngoài thương mại cần tài khoản để ghi chiết khấu.',
       ACCOUNTING_PI_PARTY_REQUIRED: 'Hãy chọn nhà cung cấp.',
       ACCOUNTING_PI_PARTY_DISABLED: 'Nhà cung cấp này đã bị tắt.',
       ACCOUNTING_PI_PARTY_BLOCKED:
@@ -2042,6 +2050,8 @@ const viVN: AppResource = {
         'Một hoá đơn mua không thể vừa là trả hàng vừa là điều chỉnh tăng giá.',
       ACCOUNTING_PI_DUE_DATE_BEFORE_POSTING:
         'Hạn thanh toán không được trước ngày hạch toán.',
+      ACCOUNTING_PI_DUE_DATE_BEYOND_TERMS:
+        'Hạn thanh toán muộn hơn điều khoản thanh toán cho phép. Chỉ người kiểm soát tín dụng mới được vượt.',
       ACCOUNTING_PI_NEGATIVE_TOTAL:
         'Tổng của hoá đơn mua không được âm; hãy lập thành hoá đơn trả hàng.',
       ACCOUNTING_PI_ACCOUNT_REQUIRED: 'Hãy chọn tài khoản phải trả.',
@@ -3517,13 +3527,15 @@ const viVN: AppResource = {
         reports: 'Sổ và báo cáo',
       },
       fields: {
-        checkSupplierInvoiceUniqueness: 'Kiểm trùng số hoá đơn của nhà cung cấp',
+        checkSupplierInvoiceUniqueness:
+          'Kiểm trùng số hoá đơn của nhà cung cấp',
         unlinkPaymentOnCancellationOfInvoice:
           'Gỡ liên kết thanh toán khi huỷ hoá đơn',
         confirmBeforeResettingPostingDate:
           'Hỏi trước khi đặt lại ngày hạch toán',
         enableDiscountsAndMargin:
           'Bật chiết khấu và biên lợi nhuận trên dòng hàng',
+        enableDiscountAccounting: 'Ghi chiết khấu vào tài khoản chiết khấu',
         previewMode: 'Chế độ xem trước (kiểm khi lưu, chưa ghi)',
         addTaxesFromItemTaxTemplate: 'Tự thêm thuế từ mẫu thuế theo mặt hàng',
         addTaxesFromTaxesAndChargesTemplate:
@@ -3556,6 +3568,9 @@ const viVN: AppResource = {
         costCenters: 'Trung tâm chi phí',
         builtFrom: 'Dựng từ sơ đồ',
         builtFromNone: 'Không dựng từ sơ đồ nào',
+        basedOn: 'Tạo sơ đồ dựa trên',
+        basedOnStandard: 'Mẫu chuẩn',
+        basedOnNone: 'Chưa chọn',
         entries: 'Bút toán đã ghi',
         entriesNone: 'Chưa có',
         entriesSome: 'Đã có',

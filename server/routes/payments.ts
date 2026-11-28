@@ -22,7 +22,7 @@ import { auditServiceToken } from '../audit/service.js';
 import { storedInvoice } from '../accounting/invoice-store.js';
 import { specOfType } from '../accounting/invoice-types.js';
 import { advanceEntries } from '../accounting/payments.js';
-import { text } from '../accounting/records.js';
+import { flag, text } from '../accounting/records.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import {
@@ -145,7 +145,9 @@ export const paymentRoutes: AppApiRouteContribution<Application> =
         const account = text(invoice[spec.accountField]);
         const data =
           party && account
-            ? await advanceEntries(connection, spec, party, account)
+            ? await advanceEntries(connection, spec, party, account, {
+                onlyAllocated: flag(invoice.onlyIncludeAllocatedPayments),
+              })
             : [];
         return context.json({ data });
       },

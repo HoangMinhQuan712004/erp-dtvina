@@ -104,15 +104,23 @@ export interface AdvanceEntry {
  * (a receipt for a sales invoice, a payment for a purchase invoice), on the invoice's own receivable or payable account, with an
  * unallocated amount, and the lines of approved journal entries of this party on this account that are marked as an advance (`is_advance`)
  * and name no voucher (`get_advance_journal_entries`), oldest first.
+ *
+ * `onlyAllocated` is `only_include_allocated_payments` (`set_advances`, accounts/services/advances.py:29): `include_unallocated` is
+ * then false, and a payment is taken only through the orders the invoice's rows come from (`get_advance_payment_entries`,
+ * `if order_list or against_all_orders`). An invoice here has no order (erp2 has no sales or purchase orders yet), so no payment is
+ * left; the journal lines stay, since their query only drops its "no reference" branch.
  */
 export async function advanceEntries(
   tx: DatabaseConnection,
   spec: InvoiceSpec,
   party: string,
   partyAccount: string,
+  options: { readonly onlyAllocated?: boolean } = {},
 ): Promise<AdvanceEntry[]> {
   const accounts = await paymentAccountsOf(tx, spec, party, partyAccount);
-  const rows = await tx.query
+  const rows = options.onlyAllocated
+    ? []
+    : await tx.query
     .selectFrom(PAYMENT_COLLECTION)
     .select([
       'id',

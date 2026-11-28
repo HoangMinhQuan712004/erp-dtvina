@@ -213,6 +213,8 @@ export const settings = {
     confirmBeforeResettingPostingDate:
       'Ask before a document changes its posting date to today by itself.',
     enableDiscountsAndMargin: 'Allow a discount and a margin on each item row.',
+    enableDiscountAccounting:
+      'A sales invoice books its discounts to the discount accounts instead of lowering the income.',
     enableOverdueBillingThreshold:
       'A customer who owes more than the threshold overdue cannot be invoiced.',
     ignoreIsOpeningCheckForReporting:
@@ -421,6 +423,13 @@ export const explain = {
       'Only changes the entry form from now on. Discounts already entered are kept.',
     example:
       'An item row of 2,000,000 with a 10% discount: the row amount is 1,800,000.',
+  },
+  enableDiscountAccounting: {
+    use: 'On, a discount is not taken off the income of a sales invoice: the income keeps the full amount and the discount is debited to the discount account of the item row or of the invoice. A row or an invoice with no discount account keeps the old way.',
+    change:
+      'Only invoices approved from now on. Approved invoices keep their entries until their discount account is edited.',
+    example:
+      'An item row of 1,000,000 with 100,000 discount and a discount account: Cr income 1,000,000, Dr discount account 100,000 (instead of Cr income 900,000).',
   },
   previewMode: {
     use: 'On, saving a draft builds the entries as a trial and reports errors at once (a missing account, debit not equal to credit…), but nothing is posted.',

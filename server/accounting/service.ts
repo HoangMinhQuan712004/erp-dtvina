@@ -303,6 +303,7 @@ export class AccountingService {
     costCenters: number;
     hasEntries: boolean;
     chartOfAccounts: string | null;
+    createChartOfAccountsBasedOn: string | null;
   }> {
     const connection = this.connection;
     const count = async (table: string): Promise<number> => {
@@ -320,6 +321,8 @@ export class AccountingService {
       costCenters,
       hasEntries,
       chartOfAccounts: (await this.company()).chartOfAccounts,
+      createChartOfAccountsBasedOn: (await this.company())
+        .createChartOfAccountsBasedOn,
     };
   }
 

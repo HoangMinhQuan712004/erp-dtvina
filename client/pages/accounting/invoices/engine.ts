@@ -52,6 +52,7 @@ const num = (value: unknown): number | null => {
 interface SettingsData {
   readonly roundingMethod?: RoundingMethod;
   readonly enableDiscountsAndMargin?: boolean;
+  readonly enableDiscountAccounting?: boolean;
   readonly previewMode?: boolean;
   readonly unlinkPaymentOnCancellationOfInvoice?: boolean;
 }

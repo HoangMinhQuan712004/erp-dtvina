@@ -250,6 +250,9 @@ export async function updateCompany(
   }
   if (!next.defaultCurrency) next.defaultCurrency = before.defaultCurrency;
   next.companyName = (next.companyName ?? '').trim();
+  // `validate_coa_input` (company.py 657 to 667): anything but "Existing Company" is "Standard Template". There is one company, so
+  // "Existing Company" is not a choice (khai-bao.md) and the value is always the template one.
+  next.createChartOfAccountsBasedOn = 'standardTemplate';
   await check(tx, before, next, context);
   const changed = diffFields(
     before as unknown as Record<string, unknown>,

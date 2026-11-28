@@ -93,6 +93,7 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
       'unlinkPaymentOnCancellationOfInvoice',
       'confirmBeforeResettingPostingDate',
       'enableDiscountsAndMargin',
+      'enableDiscountAccounting',
       'previewMode',
     ],
   },

@@ -447,6 +447,7 @@ export function InvoiceFields({
   const parent = {
     ...values,
     discountsAndMargin: settings.enableDiscountsAndMargin ? 'true' : '',
+    discountAccounting: settings.enableDiscountAccounting ? 'true' : '',
   };
 
   /** The discount group opens when a discount is set; its "tính trên" has a default and does not count. */

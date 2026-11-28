@@ -569,6 +569,7 @@ function chartWorld(hasEntries: boolean, previews: unknown[] = []) {
           costCenters: 12,
           hasEntries,
           chartOfAccounts: 'vn_tt99_2025',
+          createChartOfAccountsBasedOn: 'standardTemplate',
         },
       };
     if (call.path === 'documents/account') return { data: { fields: [] } };

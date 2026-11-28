@@ -15,6 +15,7 @@ import {
   sweepOverdue,
 } from '../accounting/invoices.js';
 import { journalReferencesToken } from '../accounting/journal-references.js';
+import { accountingServiceToken } from '../accounting/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
@@ -35,16 +36,18 @@ export default class InvoicesProvider extends ServiceProvider<Application> {
     const documents = container.resolve(documentServiceToken);
     const database = container.resolve(databaseManagerToken);
     const types = invoiceTypes();
+    const deps = {
+      database,
+      holdsRole: (userId: string, role: string) =>
+        container.resolve(accountingServiceToken).holdsRole(userId, role),
+    };
     this.releases.push(
       registry.add(types.salesInvoice),
       registry.add(types.purchaseInvoice),
-      documents.useRules(
-        'salesInvoice',
-        invoiceRules(SALES_INVOICE, { database }),
-      ),
+      documents.useRules('salesInvoice', invoiceRules(SALES_INVOICE, deps)),
       documents.useRules(
         'purchaseInvoice',
-        invoiceRules(PURCHASE_INVOICE, { database }),
+        invoiceRules(PURCHASE_INVOICE, deps),
       ),
       registerInvoiceReferences(container.resolve(journalReferencesToken)),
     );

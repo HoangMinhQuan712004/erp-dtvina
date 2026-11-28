@@ -226,7 +226,8 @@ export async function loadChart(
       costCenter: mainCenter.id,
       roundOffCostCenter: mainCenter.id,
       chartOfAccounts: source.key,
-      createChartOfAccountsBasedOn: source.key ? 'standardTemplate' : null,
+      // `validate_coa_input`: a chart from a file is a custom one but the company is still "Standard Template" (company.py 664).
+      createChartOfAccountsBasedOn: 'standardTemplate',
       updatedById: context.userId,
       updatedAt: now,
     })

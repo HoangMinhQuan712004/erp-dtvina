@@ -44,6 +44,7 @@ const SWITCHES = new Set([
   'unlinkPaymentOnCancellationOfInvoice',
   'confirmBeforeResettingPostingDate',
   'enableDiscountsAndMargin',
+  'enableDiscountAccounting',
   'previewMode',
   'roundRowWiseTax',
   'bookTaxDiscountLoss',

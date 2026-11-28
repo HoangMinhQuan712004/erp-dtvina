@@ -439,12 +439,13 @@ test('account rules: parent, root and report type, numbers, default accounts, le
   const root = await byNumber(app, '1');
   const cash = await byNumber(app, '111');
 
-  // A new account sits under a group and takes its root and report type, whatever was sent.
+  // A new account sits under a group and takes its root and report type, whatever was sent. With no parent it is a root, which must
+  // be a group (account.py `validate_root_details`; the root type rules are in accounting-invoices-a2.test.ts).
   expect(
     reasonOf(
       await create(admin, 'account', { name: 'Loose', accountNumber: '9' }),
     ),
-  ).toBe('ACCOUNTING_ACCOUNT_PARENT_REQUIRED');
+  ).toBe('ACCOUNTING_ACCOUNT_ROOT_MUST_BE_GROUP');
   const laptops = await create(admin, 'account', {
     name: 'Laptops',
     accountNumber: '122',

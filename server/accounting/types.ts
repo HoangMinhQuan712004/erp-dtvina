@@ -27,8 +27,8 @@ const optionalChoice = (key: string, values: readonly string[]) =>
   choice(key, values, { required: false });
 
 /**
- * account.json. The chart is a tree with a root per root type (`multiRoot`), made by the chart loader only: a person adds
- * accounts below a group (`ACCOUNTING_ACCOUNT_PARENT_REQUIRED`).
+ * account.json. The chart is a tree with a root per root type (`multiRoot`), made by the chart loader or by hand: an account with no
+ * parent is a root and brings its own root and report type (`ACCOUNTING_ACCOUNT_ROOT_*`).
  */
 const account = catalog(
   'account',
@@ -42,8 +42,8 @@ const account = catalog(
       searchable: true,
       filterable: true,
     }),
-    // `root_type` and `report_type` are read-only on ERPNext's form: they follow the parent (account.py 169 to 200), so a
-    // value sent is replaced by the rule, and only the loader sets a root's.
+    // `root_type` and `report_type` follow the parent (account.py 169 to 200), so a value sent is replaced by the rule; only an
+    // account with no parent (a root) keeps the ones it was given.
     rootType: optionalChoice('rootType', ROOT_TYPES),
     reportType: optionalChoice('reportType', REPORT_TYPES),
     // Not filterable: ERPNext's account list has no currency filter, and a filterable string needs a trigram index on

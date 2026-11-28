@@ -25,6 +25,8 @@ export const SETTINGS_CHECKS = [
   ['confirmBeforeResettingPostingDate', true],
   ['addTaxesFromTaxesAndChargesTemplate', false],
   ['enableDiscountsAndMargin', false],
+  // Selling Settings `enable_discount_accounting`: kept here because erp2 has no Selling Settings page (migration 202611291000).
+  ['enableDiscountAccounting', false],
   ['previewMode', false],
   // Not in the stage-1 field list: the ledger's cancel path reads it (accounts_settings.json `enable_immutable_ledger`).
   ['enableImmutableLedger', false],

@@ -187,6 +187,7 @@ export const settings = {
       '作废发票时，与它关联的付款解除关联。',
     confirmBeforeResettingPostingDate: '单据自动把记账日期改为今天之前先询问。',
     enableDiscountsAndMargin: '允许在每个商品行填写折扣和毛利率。',
+    enableDiscountAccounting: '销售发票把折扣记入折扣科目，而不是冲减收入。',
     enableOverdueBillingThreshold: '客户逾期欠款超过阈值就不能再开销售发票。',
     ignoreIsOpeningCheckForReporting: '报表忽略旧分录的“期初”标记。',
     enableImmutableLedger: '作废单据时保留旧分录并追加冲销分录。',
@@ -381,6 +382,11 @@ export const explain = {
     use: '开启后，单据每个商品行多出折扣和毛利率两个字段。不用的话可以关闭，让表单更简洁。',
     change: '只改变今后的录入界面。已录入的折扣数据保留。',
     example: '一个 2,000,000 的商品行折扣 10%：行金额 1,800,000。',
+  },
+  enableDiscountAccounting: {
+    use: '开启后，折扣不再直接冲减销售发票的收入：收入保持全额，折扣借记商品行或发票上的折扣科目。没有折扣科目的行或发票沿用旧方式。',
+    change: '只对今后审批的发票生效。已审批的发票保持原分录，直到修改其折扣科目。',
+    example: '商品行 1,000,000，折扣 100,000，有折扣科目：贷收入 1,000,000，借折扣科目 100,000（而不是贷收入 900,000）。',
   },
   previewMode: {
     use: '开启后，保存草稿时系统试生成分录并立即报错（缺科目、借贷不平等），但不过账。',

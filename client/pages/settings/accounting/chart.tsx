@@ -70,6 +70,7 @@ interface Status {
   readonly costCenters: number;
   readonly hasEntries: boolean;
   readonly chartOfAccounts: string | null;
+  readonly createChartOfAccountsBasedOn: string | null;
 }
 interface LoadResult {
   readonly accounts: number;
@@ -418,9 +419,23 @@ export default function AccountingChartPage(): ReactElement {
                   {status.costCenters}
                 </span>
               </Cell>
-              <Cell label={t('accounting.chart.now.builtFrom')}>
-                <span className='text-sm font-medium'>
-                  {chartName || t('accounting.chart.now.builtFromNone')}
+              {/* `create_chart_of_accounts_based_on`: the template's name shows only under "Standard Template" (company.json depends_on). */}
+              <Cell label={t('accounting.chart.now.basedOn')}>
+                <span
+                  data-slot='chart-based-on'
+                  className='flex min-w-0 flex-col text-sm'
+                >
+                  <span className='font-medium'>
+                    {status.createChartOfAccountsBasedOn === 'standardTemplate'
+                      ? t('accounting.chart.now.basedOnStandard')
+                      : t('accounting.chart.now.basedOnNone')}
+                  </span>
+                  {status.createChartOfAccountsBasedOn ===
+                  'standardTemplate' ? (
+                    <span className='text-muted-foreground'>
+                      {chartName || t('accounting.chart.now.builtFromNone')}
+                    </span>
+                  ) : null}
                 </span>
               </Cell>
               <Cell label={t('accounting.chart.now.entries')}>

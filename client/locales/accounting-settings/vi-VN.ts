@@ -213,6 +213,8 @@ export const settings = {
       'Hỏi lại trước khi chứng từ tự đổi ngày hạch toán về hôm nay.',
     enableDiscountsAndMargin:
       'Cho nhập chiết khấu và biên lợi nhuận trên từng dòng hàng.',
+    enableDiscountAccounting:
+      'Hoá đơn bán ghi chiết khấu vào tài khoản chiết khấu thay vì trừ vào doanh thu.',
     enableOverdueBillingThreshold:
       'Khách còn nợ quá hạn vượt ngưỡng thì không lập được hoá đơn bán.',
     ignoreIsOpeningCheckForReporting:
@@ -426,6 +428,13 @@ export const explain = {
       'Chỉ đổi giao diện nhập từ giờ. Số liệu chiết khấu đã nhập vẫn giữ.',
     example:
       'Dòng hàng 2.000.000 chiết khấu 10%: thành tiền dòng là 1.800.000.',
+  },
+  enableDiscountAccounting: {
+    use: 'Bật thì chiết khấu không bị trừ thẳng vào doanh thu của hoá đơn bán: doanh thu giữ đủ số tiền và chiết khấu được ghi Nợ vào tài khoản chiết khấu của dòng hàng hoặc của hoá đơn. Dòng hoặc hoá đơn không có tài khoản chiết khấu thì giữ cách cũ.',
+    change:
+      'Chỉ áp cho hoá đơn duyệt từ giờ. Hoá đơn đã duyệt giữ nguyên bút toán cho tới khi sửa tài khoản chiết khấu của nó.',
+    example:
+      'Dòng hàng 1.000.000, chiết khấu 100.000, có tài khoản chiết khấu: Có doanh thu 1.000.000, Nợ tài khoản chiết khấu 100.000 (thay vì Có doanh thu 900.000).',
   },
   previewMode: {
     use: 'Bật thì khi lưu nháp một chứng từ, hệ thống dựng thử bút toán và báo lỗi ngay (thiếu tài khoản, lệch Nợ Có…), nhưng chưa ghi sổ.',

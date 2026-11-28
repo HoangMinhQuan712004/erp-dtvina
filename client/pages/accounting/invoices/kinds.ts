@@ -233,6 +233,7 @@ export const DISCOUNT_BLOCK: CatalogConfig = {
         'applyDiscountOn',
         ['additionalDiscountPercentage', 'discountAmount'],
         'isCashOrNonTradeDiscount',
+        'additionalDiscountAccount',
         'disableRoundedTotal',
       ],
     },
@@ -241,8 +242,16 @@ export const DISCOUNT_BLOCK: CatalogConfig = {
   percent: ['additionalDiscountPercentage'],
   depends: {
     isCashOrNonTradeDiscount: { field: 'applyDiscountOn', oneOf: ['grandTotal'] },
+    // The account the discount is debited to: a cash or non-trade discount needs it (gl_composer.py:100); with discount accounting
+    // on (Accounts Settings) it books the whole invoice's discount as well, so the cell is there too.
+    additionalDiscountAccount: [
+      { field: 'isCashOrNonTradeDiscount', filled: true },
+      { field: 'discountAccounting', parent: true, filled: true },
+    ],
   },
-  mandatory: {},
+  mandatory: {
+    additionalDiscountAccount: { field: 'isCashOrNonTradeDiscount', filled: true },
+  },
   readOnlyWhen: {},
 };
 
@@ -976,6 +985,7 @@ export const HEAD_SURFACE = {
     'remarks',
     'disableRoundedTotal',
     'isCashOrNonTradeDiscount',
+    'additionalDiscountAccount',
     'onlyIncludeAllocatedPayments',
     'useCompanyRoundoffCostCenter',
     'updateOutstandingForSelf',
@@ -1030,7 +1040,6 @@ export const HEAD_SURFACE = {
     'plcConversionRate',
     'partyAccountCurrency',
     'isOpening',
-    'additionalDiscountAccount',
     'ignoreDefaultPaymentTermsTemplate',
     'baseTotal',
     'baseNetTotal',

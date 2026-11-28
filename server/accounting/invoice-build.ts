@@ -82,14 +82,23 @@ const headerOf = (type: DocumentType, record: Row): Row => ({
  */
 export function invoiceRules(
   spec: InvoiceSpec,
-  deps: { readonly database: DatabaseManager },
+  deps: {
+    readonly database: DatabaseManager;
+    /** Whether the user holds the role (the credit controller of Accounts Settings). */
+    readonly holdsRole: (userId: string, role: string) => Promise<boolean>;
+  },
 ): DocumentRules {
   return {
-    prepare: async () => {
+    prepare: async (caller) => {
       const connection = deps.database.connection();
+      const settings = await readSettings(connection);
       return {
         company: await readCompany(connection),
-        settings: await readSettings(connection),
+        settings,
+        creditController:
+          settings.creditController && caller.userId
+            ? await deps.holdsRole(caller.userId, settings.creditController)
+            : false,
       };
     },
     // The columns only the server fills never come from the client.
@@ -108,7 +117,7 @@ export function invoiceRules(
     lines: async (context, change) => {
       const prepared = context.prepared as Pick<
         InvoiceContext,
-        'company' | 'settings'
+        'company' | 'settings' | 'creditController'
       >;
       const stored = change.id
         ? typedLines(
@@ -133,6 +142,7 @@ export function invoiceRules(
           spec,
           company: prepared.company,
           settings: prepared.settings,
+          creditController: prepared.creditController,
           today: todayOf(),
           id: change.id ?? null,
           lifecycle,
@@ -142,6 +152,7 @@ export function invoiceRules(
           header,
           lines,
           keepSchedule: sent?.paymentSchedule !== undefined,
+          dueDateSent: change.values.dueDate !== undefined,
           refreshTaxes:
             sent?.taxes === undefined &&
             change.before !== undefined &&
@@ -188,6 +199,7 @@ async function postingContext(
   readonly header: Row;
   readonly lines: InvoiceLines;
   readonly company: Awaited<ReturnType<typeof readCompany>>;
+  readonly settings: Awaited<ReturnType<typeof readSettings>>;
 }> {
   const company = await readCompany(context.connection);
   const settings = await readSettings(context.connection);
@@ -207,7 +219,7 @@ async function postingContext(
     },
     { header, lines, keepSchedule: true, refreshTaxes: false },
   );
-  return { header, lines, company };
+  return { header, lines, company, settings };
 }
 
 /**
@@ -271,7 +283,11 @@ export async function buildInvoiceLines(
   type: DocumentType,
   context: PostingBuildContext,
 ): Promise<PostingLine[]> {
-  const { header, lines, company } = await postingContext(context, spec, type);
+  const { header, lines, company, settings } = await postingContext(
+    context,
+    spec,
+    type,
+  );
   for (const hook of hooks) await hook.beforePost?.(context, header, spec);
   const sales = spec.kind === 'sales';
   const out: PostingLine[] = [];
@@ -312,9 +328,22 @@ export async function buildInvoiceLines(
     });
 
   // 2 (sales) / 4 (purchase). The tax rows.
+  // With discount accounting the sales invoice books the discount to its own account, so income and tax keep the amounts before the
+  // additional discount (`TaxService.get_amount_and_base_amount` / `get_tax_amounts`, accounts/services/taxes.py:142-170).
+  const discounting = sales && settings.enableDiscountAccounting;
+  const additionalAccount = text(header.additionalDiscountAccount);
+  const bookDiscount =
+    discounting &&
+    Boolean(numberOf(header.discountAmount)) &&
+    Boolean(additionalAccount);
   const taxLines: PostingLine[] = [];
   for (const row of lines.taxes) {
-    const amount = money(row.baseTaxAmountAfterDiscountAmount);
+    // ERPNext decides on the amount after the discount, then books the amount `get_tax_amounts` hands back.
+    if (!money(row.baseTaxAmountAfterDiscountAmount)) continue;
+    const amount =
+      bookDiscount && text(header.applyDiscountOn) === 'grandTotal'
+        ? money(row.baseTaxAmount)
+        : money(row.baseTaxAmountAfterDiscountAmount);
     if (!amount) continue;
     if (!sales && text(row.category) === 'valuation') continue;
     const deduct = !sales && text(row.addDeductTax) === 'deduct';
@@ -327,8 +356,24 @@ export async function buildInvoiceLines(
   }
   // 4 (sales) / 2 (purchase). One line for each item row with an amount.
   const itemLines: PostingLine[] = [];
+  // Whether the additional discount was shared over the rows (`__has_distributed_discount_set`): when it was not, the income is the
+  // amount of the row before any discount of the invoice.
+  const distributed = lines.items.some((row) =>
+    Boolean(numberOf(row.distributedDiscountAmount)),
+  );
+  const conversion = numberOf(header.conversionRate) || 1;
   for (const row of lines.items) {
-    const amount = money(row.baseNetAmount);
+    const amount = bookDiscount
+      ? distributed
+        ? money(
+            numberOf(row.baseNetAmount) +
+              roundTo(
+                numberOf(row.distributedDiscountAmount) * conversion,
+                precision,
+              ),
+          )
+        : money(row.baseAmount)
+      : money(row.baseNetAmount);
     if (!amount) continue;
     itemLines.push({
       account: String(row[spec.itemAccountField]),
@@ -357,6 +402,52 @@ export async function buildInvoiceLines(
     });
   }
   if (!sales) out.push(...taxLines);
+
+  // 7 (sales). The discounts: Nợ the discount account of a row / Có its income account, the discount of the whole invoice Nợ its
+  // account (`make_discount_gl_entries`, sales_invoice/services/gl_composer.py:89-115). A cash or non-trade discount is booked even
+  // with the setting off, because only the receivable was reduced by it.
+  if (sales) {
+    if (discounting)
+      for (const row of lines.items) {
+        const account = text(row.discountAccount);
+        if (!numberOf(row.discountAmount) || !account) continue;
+        const amount = money(
+          numberOf(row.discountAmount) * numberOf(row.qty) * conversion,
+        );
+        if (!amount) continue;
+        const rowCentre = text(row.costCenter) ?? centre;
+        out.push(
+          {
+            account,
+            debit: amount,
+            costCenter: rowCentre,
+            voucherDetailNo: text(row.id),
+            remarks,
+          },
+          {
+            account: String(row[spec.itemAccountField]),
+            credit: amount,
+            costCenter: rowCentre,
+            voucherDetailNo: text(row.id),
+            remarks,
+          },
+        );
+      }
+    if (
+      (discounting || flag(header.isCashOrNonTradeDiscount)) &&
+      additionalAccount &&
+      numberOf(header.discountAmount)
+    ) {
+      const amount = money(header.baseDiscountAmount);
+      if (amount)
+        out.push({
+          account: additionalAccount,
+          debit: amount,
+          costCenter: centre,
+          remarks,
+        });
+    }
+  }
 
   // 7 (purchase). Paying at once: Nợ phải trả / Có tiền.
   if (

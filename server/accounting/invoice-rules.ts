@@ -19,6 +19,7 @@ import {
 import type { CompanyView } from './company.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import { calcReason } from './invoice-errors.js';
+import { dueDateFinding } from './invoice-due-date.js';
 import {
   approvedReturns,
   defaultItemTaxTemplate,
@@ -67,6 +68,11 @@ export interface InvoiceContext {
   readonly id: string | null;
   /** The approval step the invoice is in (`draft` for a new one). */
   readonly lifecycle: string;
+  /**
+   * The person saving holds the credit controller role (Accounts Settings): a due date beyond what the payment terms allow is then
+   * only a note (`validate_due_date_with_template`, accounts/party.py:810). False when nobody is saving (the system's own writes).
+   */
+  readonly creditController?: boolean;
   /** `save`: the person's write; `post`: the check again at the moment of approval, which must not refuse what was saved. */
   readonly mode: 'save' | 'post';
 }
@@ -80,6 +86,8 @@ export interface InvoiceCheckInput {
   readonly keepSchedule: boolean;
   /** The write sent no tax rows and changed the template: copy the template again. */
   readonly refreshTaxes: boolean;
+  /** The write itself carried a due date: only a date somebody typed is held against the payment terms. */
+  readonly dueDateSent?: boolean;
 }
 
 export interface InvoiceCheckOutcome {
@@ -633,6 +641,21 @@ export async function checkInvoice(
     }
   };
 
+  // A cash or non-trade discount is booked to the account of the discount (sales_invoice gl_composer.py:100-114): without one the
+  // entries do not balance (ERPNext lets it through to that refusal; here it is refused at its cell).
+  if (
+    spec.kind === 'sales' &&
+    flag(header.isCashOrNonTradeDiscount) &&
+    numberOf(header.discountAmount) &&
+    !text(header.additionalDiscountAccount)
+  )
+    refuse(
+      ctx,
+      'DISCOUNT_ACCOUNT_REQUIRED',
+      'A cash or non-trade discount needs the account the discount is booked to.',
+      'additionalDiscountAccount',
+    );
+
   // The purchase invoice: write-off and paying at once (pi:422, :597).
   let writeOff = spec.kind === 'purchase' ? numberOf(header.writeOffAmount) : 0;
   // Take the advances of the party by itself (`allocate_advances_automatically`, `set_advances`): the approved payments with
@@ -647,7 +670,9 @@ export async function checkInvoice(
     advanceInputs.length = 0;
     const base = calculate({ writeOffAmount: writeOff, paidAmount: 0 });
     let left = roundTo(base.roundedTotal || base.grandTotal, precision) - writeOff;
-    for (const entry of await advanceEntries(tx, spec, party.id, partyAccountId)) {
+    for (const entry of await advanceEntries(tx, spec, party.id, partyAccountId, {
+      onlyAllocated: flag(header.onlyIncludeAllocatedPayments),
+    })) {
       if (left <= 0) break;
       const allocated = Math.min(entry.unallocatedAmount, left);
       left = roundTo(left - allocated, precision);
@@ -879,6 +904,45 @@ export async function checkInvoice(
     }
   }
   const typedRows = input.keepSchedule ? input.lines.paymentSchedule : [];
+  // `validate_due_date` (accounts_controller.py:791) is run on the due date as it stands before the schedule is built: the latest due
+  // date of the rows the invoice already has (`set_due_date`), else the one typed. A template then builds rows that never break it, so
+  // only a typed date or edited rows can. It is skipped with the schedule's amount check by `ignore_default_payment_terms_template`.
+  let typedDueDate: string | null = null;
+  if (ctx.mode === 'save' && !noSchedule && !flag(header.ignoreDefaultPaymentTermsTemplate)) {
+    const rowDates = typedRows
+      .map((row) => dateText(row.dueDate))
+      .filter((date): date is string => Boolean(date));
+    const asked = rowDates.length
+      ? rowDates.reduce((a, b) => (a > b ? a : b))
+      : input.dueDateSent
+        ? dateText(header.dueDate)
+        : null;
+    if (asked) {
+      if (!rowDates.length) typedDueDate = asked;
+      const template = termsId ? await readTermsTemplate(tx, termsId) : undefined;
+      const finding = dueDateFinding({
+        dueDate: asked,
+        basis: dateBasis,
+        templateRows: template ? template.rows : null,
+      });
+      if (finding?.kind === 'beforePosting')
+        refuse(
+          ctx,
+          'DUE_DATE_BEFORE_POSTING',
+          `The due date cannot be before ${spec.kind === 'purchase' ? 'the supplier invoice date' : 'the posting date'}.`,
+          'dueDate',
+        );
+      // The credit controller is told, not stopped (the note is read back by `GET .../warnings`).
+      if (finding?.kind === 'beyondTerms' && !ctx.creditController)
+        refuse(
+          ctx,
+          'DUE_DATE_BEYOND_TERMS',
+          `The due date cannot be after ${finding.allowedDate}.`,
+          'dueDate',
+          { allowedDate: finding.allowedDate, daysOver: finding.days },
+        );
+    }
+  }
   try {
     const built = buildPaymentSchedule(
       {
@@ -951,12 +1015,21 @@ export async function checkInvoice(
       );
     }
     set('dueDate', built.dueDate ?? dateText(header.dueDate) ?? dateBasis);
+    // The date somebody typed is the invoice's own when the credit controller took it past the terms (ERPNext keeps the typed
+    // `due_date` while it builds the rows from the template; the rows are what the ledger ages by).
+    if (typedDueDate && built.dueDate && typedDueDate > built.dueDate)
+      set('dueDate', typedDueDate);
   } catch (error) {
     if (error instanceof AccountingCalcError) fromCalc(ctx, error);
     throw error;
   }
   const due = dateText(header.dueDate);
-  if (!noSchedule && due && due < dateBasis)
+  if (
+    !noSchedule &&
+    due &&
+    due < dateBasis &&
+    !flag(header.ignoreDefaultPaymentTermsTemplate)
+  )
     refuse(
       ctx,
       'DUE_DATE_BEFORE_POSTING',

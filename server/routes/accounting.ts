@@ -111,6 +111,7 @@ const SettingsInput = z
     confirmBeforeResettingPostingDate: z.boolean(),
     addTaxesFromTaxesAndChargesTemplate: z.boolean(),
     enableDiscountsAndMargin: z.boolean(),
+    enableDiscountAccounting: z.boolean(),
     previewMode: z.boolean(),
     enableImmutableLedger: z.boolean(),
     generalLedgerRemarksLength: z.number().int().min(0).max(10_000),

@@ -24,7 +24,8 @@ import {
   overdueCrossing,
 } from '../accounting/credit-limit.js';
 import { todayOf } from '../accounting/invoice-build.js';
-import { storedInvoice } from '../accounting/invoice-store.js';
+import { dueDateFinding } from '../accounting/invoice-due-date.js';
+import { readTermsTemplate, storedInvoice } from '../accounting/invoice-store.js';
 import {
   OPENING_ACCESS,
   OPENING_BACKGROUND_FROM,
@@ -33,10 +34,10 @@ import {
   type OpeningInput,
 } from '../accounting/opening-invoices.js';
 import { numberOf, precisionOf } from '../accounting/posting-math.js';
-import { flag, text } from '../accounting/records.js';
+import { dateText, flag, text } from '../accounting/records.js';
 import { accountingServiceToken } from '../accounting/service.js';
 import { readSettings } from '../accounting/settings.js';
-import { SALES_INVOICE } from '../accounting/invoice-types.js';
+import { PURCHASE_INVOICE, SALES_INVOICE } from '../accounting/invoice-types.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import {
@@ -295,103 +296,138 @@ export const openingInvoiceRoutes: AppApiRouteContribution<Application> =
       },
     );
 
-    router.get(
-      '/accounting/invoices/salesInvoice/:id/warnings',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'The warnings of a draft sales invoice',
-        description:
-          'What saving a draft only warns about, as ERPNext\'s pre-submit warning does (`pre_submit_validation`, accounts/utils.py): when Accounts Settings turn `previewMode` on and the invoice is a draft that is not a return, the credit limit of its customer counted with the grand total of this invoice. Each warning is `{ reason, message, metadata }` (`ACCOUNTING_CREDIT_LIMIT_EXCEEDED` with the customer, `outstanding` and `limit`). Empty when the setting is off, when the person holds the credit controller role, or when there is nothing to say. Approving the invoice refuses instead. Needs view on the invoice type and a right to read this invoice.',
-        operationId: 'salesInvoiceWarnings',
-        responses: { '200': dataResponse(WarningsSchema), ...errors },
-      }),
-      apiValidator('param', InvoiceParams),
-      async (context) => {
-        const { id: invoiceId } = context.req.valid('param');
-        const caller = callerOf(context);
-        const registered = app.container
-          .resolve(documentRegistryToken)
-          .get('salesInvoice');
-        if (!registered)
-          throw new ApiError({
-            status: 'NOT_FOUND',
-            reason: 'TYPE_NOT_FOUND',
-            domain: 'accounting',
-            message: 'The document type salesInvoice is not registered.',
+    for (const spec of [SALES_INVOICE, PURCHASE_INVOICE]) {
+      router.get(
+        `/accounting/invoices/${spec.type}/:id/warnings`,
+        auth.required(),
+        authz.middleware(),
+        describeRoute({
+          tags,
+          summary: `The warnings of a draft ${spec.kind === 'sales' ? 'sales' : 'purchase'} invoice`,
+          description:
+            'What saving a draft only warns about, as ERPNext\'s pre-submit warning does (`pre_submit_validation`, accounts/utils.py): when Accounts Settings turn `previewMode` on and the invoice is a draft that is not a return, the credit limit of its customer counted with the grand total of this invoice. Each warning is `{ reason, message, metadata }` (`ACCOUNTING_CREDIT_LIMIT_EXCEEDED` with the customer, `outstanding` and `limit`). Empty when the setting is off, when the person holds the credit controller role, or when there is nothing to say. Approving the invoice refuses instead. Needs view on the invoice type and a right to read this invoice.',
+          operationId: `${spec.type}Warnings`,
+          responses: { '200': dataResponse(WarningsSchema), ...errors },
+        }),
+        apiValidator('param', InvoiceParams),
+        async (context) => {
+          const { id: invoiceId } = context.req.valid('param');
+          const caller = callerOf(context);
+          const registered = app.container
+            .resolve(documentRegistryToken)
+            .get(spec.type);
+          if (!registered)
+            throw new ApiError({
+              status: 'NOT_FOUND',
+              reason: 'TYPE_NOT_FOUND',
+              domain: 'accounting',
+              message: `The document type ${spec.type} is not registered.`,
+            });
+          const decision = await authzOf(context).authorize({
+            resource: { type: 'composite', id: registered.compositeId },
+            action: 'view',
           });
-        const decision = await authzOf(context).authorize({
-          resource: { type: 'composite', id: registered.compositeId },
-          action: 'view',
-        });
-        if (decision.effect === 'deny')
-          throw new ApiError({
-            status: 'PERMISSION_DENIED',
-            reason: 'ACTION_DENIED',
-            domain: 'accounting',
-            message: 'You may not view salesInvoice.',
-          });
-        // Reading the invoice is the check of the person's record scope.
-        await translate(() =>
-          app.container
-            .resolve(documentServiceToken)
-            .get(caller, 'salesInvoice', invoiceId),
-        );
-        const connection = app.container
-          .resolve(databaseManagerToken)
-          .connection();
-        const invoice = await storedInvoice(connection, SALES_INVOICE, invoiceId);
-        if (!invoice)
-          throw new ApiError({
-            status: 'NOT_FOUND',
-            reason: 'RECORD_NOT_FOUND',
-            domain: 'accounting',
-            message: `The invoice ${invoiceId} does not exist.`,
-          });
-        const warnings: {
-          reason: string;
-          message: string;
-          metadata?: Record<string, unknown>;
-        }[] = [];
-        const settings = await readSettings(connection);
-        const customer = text(invoice.customer);
-        if (
-          settings.previewMode &&
-          customer &&
-          text(invoice.status) === 'draft' &&
-          !flag(invoice.isReturn) &&
-          !flag(invoice.isOpening)
-        ) {
-          const controller = settings.creditController
-            ? await app.container
-                .resolve(accountingServiceToken)
-                .holdsRole(caller.userId, settings.creditController)
-            : false;
-          if (!controller) {
-            const company = await readCompany(connection);
-            const crossing = await creditCrossing(
-              connection,
-              customer,
-              precisionOf(company.defaultCurrency),
-              numberOf(invoice.baseGrandTotal),
-            );
-            if (crossing) {
-              const error = creditLimitError(
-                text(invoice.customerName) ?? customer,
-                crossing,
+          if (decision.effect === 'deny')
+            throw new ApiError({
+              status: 'PERMISSION_DENIED',
+              reason: 'ACTION_DENIED',
+              domain: 'accounting',
+              message: `You may not view ${spec.type}.`,
+            });
+          // Reading the invoice is the check of the person's record scope.
+          await translate(() =>
+            app.container
+              .resolve(documentServiceToken)
+              .get(caller, spec.type, invoiceId),
+          );
+          const connection = app.container
+            .resolve(databaseManagerToken)
+            .connection();
+          const invoice = await storedInvoice(connection, spec, invoiceId);
+          if (!invoice)
+            throw new ApiError({
+              status: 'NOT_FOUND',
+              reason: 'RECORD_NOT_FOUND',
+              domain: 'accounting',
+              message: `The invoice ${invoiceId} does not exist.`,
+            });
+          const warnings: {
+            reason: string;
+            message: string;
+            metadata?: Record<string, unknown>;
+          }[] = [];
+          const settings = await readSettings(connection);
+          const customer =
+            spec.kind === 'sales' ? text(invoice.customer) : null;
+          if (
+            settings.previewMode &&
+            customer &&
+            text(invoice.status) === 'draft' &&
+            !flag(invoice.isReturn) &&
+            !flag(invoice.isOpening)
+          ) {
+            const controller = settings.creditController
+              ? await app.container
+                  .resolve(accountingServiceToken)
+                  .holdsRole(caller.userId, settings.creditController)
+              : false;
+            if (!controller) {
+              const company = await readCompany(connection);
+              const crossing = await creditCrossing(
+                connection,
+                customer,
+                precisionOf(company.defaultCurrency),
+                numberOf(invoice.baseGrandTotal),
               );
-              warnings.push({
-                reason: error.reason,
-                message: error.message,
-                ...(error.metadata ? { metadata: { ...error.metadata } } : {}),
-              });
+              if (crossing) {
+                const error = creditLimitError(
+                  text(invoice.customerName) ?? customer,
+                  crossing,
+                );
+                warnings.push({
+                  reason: error.reason,
+                  message: error.message,
+                  ...(error.metadata ? { metadata: { ...error.metadata } } : {}),
+                });
+              }
             }
           }
-        }
-        return context.json({ data: { warnings } });
-      },
-    );
+          // What the credit controller is told when the due date goes beyond the payment terms: others were refused when saving.
+          const templateId = text(invoice.paymentTermsTemplate);
+          if (
+            templateId &&
+            text(invoice.status) === 'draft' &&
+            !flag(invoice.isReturn) &&
+            !flag(invoice.isOpening) &&
+            !flag(invoice.ignoreDefaultPaymentTermsTemplate) &&
+            text(invoice.dueDate)
+          ) {
+            const template = await readTermsTemplate(connection, templateId);
+            const basis =
+              (spec.kind === 'purchase' ? dateText(invoice.billDate) : null) ??
+              dateText(invoice.postingDate);
+            const finding =
+              template && basis
+                ? dueDateFinding({
+                    dueDate: dateText(invoice.dueDate) ?? basis,
+                    basis,
+                    templateRows: template.rows,
+                  })
+                : null;
+            if (finding?.kind === 'beyondTerms')
+              warnings.push({
+                reason: `ACCOUNTING_${spec.prefix}_DUE_DATE_BEYOND_TERMS`,
+                message: `Due date exceeds the allowed credit days by ${finding.days} day(s).`,
+                metadata: {
+                  allowedDate: finding.allowedDate,
+                  daysOver: finding.days,
+                },
+              });
+          }
+          return context.json({ data: { warnings } });
+        },
+      );
+    }
 
     router.get(
       '/accounting/controls',

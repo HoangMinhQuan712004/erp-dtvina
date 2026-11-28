@@ -490,13 +490,18 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     filters: ['rootType', 'accountType', 'isGroup'],
     searchHint: 'catalogs.account.searchPlaceholder',
     card: ['accountNumber', 'accountType', 'parentAccount'],
-    // `rootType` and `reportType` follow the parent (account.py); only the chart loader sets a root's, so no form field.
+    // `rootType` and `reportType` follow the parent (account.py); an account with no parent is a root and is given its own, so
+    // the two cells show (and are required) only while there is no parent (`validate_mandatory`).
     // account.json's order: the name and number, the parent, group flag; then the use, its rate, the freeze and the side the
     // balance must be on. The rate is for a Tax account that is not a group, the freeze for an account that is not a group
     // (account.js 33 to 38 and 73 to 75).
     form: [
       {
         rows: [['accountNumber', 'name'], 'parentAccount', 'isGroup'],
+      },
+      {
+        title: 'catalogs.formGroups.accountRoot',
+        rows: [['rootType', 'reportType']],
       },
       {
         title: 'catalogs.formGroups.accountClass',
@@ -508,6 +513,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       },
     ],
     depends: {
+      rootType: { field: 'parentAccount', filled: false },
+      reportType: { field: 'parentAccount', filled: false },
       taxRate: {
         allOf: [
           { field: 'accountType', oneOf: ['tax'] },
@@ -515,6 +522,10 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         ],
       },
       freezeAccount: { field: 'isGroup', filled: false },
+    },
+    mandatory: {
+      rootType: { field: 'parentAccount', filled: false },
+      reportType: { field: 'parentAccount', filled: false },
     },
     switches: ['freezeAccount'],
     searchChoices: ['accountType'],

@@ -1370,6 +1370,7 @@ const enUS = {
       credit: 'Tax and credit',
       pricing: 'Price and warehouse',
       transactions: 'Transactions',
+      accountRoot: 'Root account',
       accountClass: 'Classification',
       accountControl: 'Control',
       supplier: 'Supplier',
@@ -1717,8 +1718,11 @@ const enUS = {
       TREE_GROUP_IN_USE:
         'This record is already used elsewhere, so it cannot become a group.',
       TREE_MULTIPLE_ROOTS: 'A tree has one root.',
-      ACCOUNTING_ACCOUNT_PARENT_REQUIRED:
-        'A new account must sit under a group; only the loader makes roots.',
+      ACCOUNTING_ACCOUNT_PARENT_REQUIRED: 'Choose the parent account.',
+      ACCOUNTING_ACCOUNT_ROOT_MUST_BE_GROUP:
+        'An account with no parent is a root, and a root must be a group.',
+      ACCOUNTING_ACCOUNT_ROOT_TYPE_REQUIRED:
+        'A root account needs its root type (Asset, Liability, Equity, Income or Expense).',
       ACCOUNTING_ACCOUNT_ROOT_NOT_EDITABLE:
         'A root account cannot be edited, deleted or retired.',
       ACCOUNTING_ACCOUNT_NUMBER_TAKEN:
@@ -1954,6 +1958,8 @@ const enUS = {
         'A sales invoice cannot be both a return and a debit note.',
       ACCOUNTING_SI_DUE_DATE_BEFORE_POSTING:
         'The due date cannot be before the posting date.',
+      ACCOUNTING_SI_DUE_DATE_BEYOND_TERMS:
+        'The due date is later than the payment terms allow. Only the credit controller may go past them.',
       ACCOUNTING_SI_NEGATIVE_TOTAL:
         'The total of a sales invoice cannot be negative; make it a return.',
       ACCOUNTING_SI_ACCOUNT_REQUIRED: 'Choose the receivable account.',
@@ -2040,6 +2046,8 @@ const enUS = {
         'Set the round-off account for opening entries in Accounts Settings.',
       ACCOUNTING_SI_DISCOUNT_ABOVE_MAX:
         'The discount is above the highest this item allows.',
+      ACCOUNTING_SI_DISCOUNT_ACCOUNT_REQUIRED:
+        'A cash or non-trade discount needs the account the discount is booked to.',
       ACCOUNTING_PI_PARTY_REQUIRED: 'Choose the supplier.',
       ACCOUNTING_PI_PARTY_DISABLED: 'This supplier is disabled.',
       ACCOUNTING_PI_PARTY_BLOCKED:
@@ -2049,6 +2057,8 @@ const enUS = {
         'A purchase invoice cannot be both a return and a debit note.',
       ACCOUNTING_PI_DUE_DATE_BEFORE_POSTING:
         'The due date cannot be before the posting date.',
+      ACCOUNTING_PI_DUE_DATE_BEYOND_TERMS:
+        'The due date is later than the payment terms allow. Only the credit controller may go past them.',
       ACCOUNTING_PI_NEGATIVE_TOTAL:
         'The total of a purchase invoice cannot be negative; make it a return.',
       ACCOUNTING_PI_ACCOUNT_REQUIRED: 'Choose the payable account.',
@@ -3532,12 +3542,14 @@ const enUS = {
         reports: 'Ledgers and reports',
       },
       fields: {
-        checkSupplierInvoiceUniqueness: 'Check supplier invoice number is unique',
+        checkSupplierInvoiceUniqueness:
+          'Check supplier invoice number is unique',
         unlinkPaymentOnCancellationOfInvoice:
           'Unlink payment when an invoice is cancelled',
         confirmBeforeResettingPostingDate:
           'Ask before resetting the posting date',
         enableDiscountsAndMargin: 'Enable discounts and margin on item lines',
+        enableDiscountAccounting: 'Book discounts to discount accounts',
         previewMode: 'Preview mode (checked on save, not posted)',
         addTaxesFromItemTaxTemplate: 'Add taxes from the item tax template',
         addTaxesFromTaxesAndChargesTemplate:
@@ -3571,6 +3583,9 @@ const enUS = {
         costCenters: 'Cost centres',
         builtFrom: 'Built from',
         builtFromNone: 'Not built from a chart',
+        basedOn: 'Chart created from',
+        basedOnStandard: 'Standard template',
+        basedOnNone: 'Not chosen yet',
         entries: 'Entries posted',
         entriesNone: 'None',
         entriesSome: 'Yes',

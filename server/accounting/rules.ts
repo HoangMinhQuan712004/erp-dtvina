@@ -140,14 +140,32 @@ export function accountRules(deps: AccountingRuleDeps): DocumentRules {
     beforeCreate: async ({ tx }: DocumentRuleContext, values) => {
       cleaned(values, 'accountNumber');
       const parentId = text(values.parentAccount);
-      // The first account of a root type is made by the chart loader; a person adds one under a group (account.py 144 to
-      // 167 reads the parent; the form makes it mandatory).
-      if (!parentId)
-        throw new AccountingError(
-          'ACCOUNTING_ACCOUNT_PARENT_REQUIRED',
-          'Choose the parent account.',
-          'parentAccount',
+      // An account with no parent is a root (the chart loader makes them too, and a person may): account.py 235 to 240
+      // `validate_root_details` wants a group, `validate_mandatory` (507) wants its root type and report type, and
+      // `set_root_and_report_type` (169 to 200) gives the report type its root type's when only that was typed.
+      if (!parentId) {
+        if (!values.isGroup)
+          throw new AccountingError(
+            'ACCOUNTING_ACCOUNT_ROOT_MUST_BE_GROUP',
+            'The root account must be a group.',
+            'isGroup',
+          );
+        const rootType = text(values.rootType);
+        if (!rootType)
+          throw new AccountingError(
+            'ACCOUNTING_ACCOUNT_ROOT_TYPE_REQUIRED',
+            'Root Type is mandatory.',
+            'rootType',
+          );
+        values.rootType = rootType;
+        values.reportType = text(values.reportType) ?? reportTypeOf(rootType);
+        await assertNumberFree(tx, text(values.accountNumber));
+        values.accountCurrency = await accountCurrency(
+          tx,
+          values.accountCurrency,
         );
+        return;
+      }
       const parent = (await readAccount(tx, parentId))!;
       assertParentChildType(text(values.accountType), parent.accountType);
       await assertNumberFree(tx, text(values.accountNumber));
