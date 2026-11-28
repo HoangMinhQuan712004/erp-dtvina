@@ -1,22 +1,43 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ReactElement } from 'react';
+import { Lock } from 'lucide-react';
+import { useRef, type ReactElement } from 'react';
+import { Link, useLocation } from 'react-router';
 
+import type { CatalogOption } from '#components/catalog-picker';
+import {
+  GroupIndex,
+  ReadOnlyValue,
+  RevealRows,
+  SettingRow,
+  SettingsGroup,
+  SettingsLayout,
+  SwitchSettingRow,
+  type GroupIndexItem,
+  type SettingExplanation,
+} from '#components/settings-form';
 import { Button } from '#components/ui/button';
 
 import { useSettingsData } from '../hooks.js';
-import { AccountingSettingsPage } from './frame.js';
+import { useExplain } from './explain.js';
+import {
+  COMPANY_GROUPS,
+  LINK_KINDS,
+  POSTING_ROWS,
+  type FieldGroup,
+} from './fields.js';
 import {
   AccountPicker,
   ChoiceField,
-  Field,
   MoneyField,
-  Section,
-  SwitchRow,
   TextInput,
   type AccountFilter,
 } from './form.js';
 import { FormFrame } from './form-frame.js';
-import { asText, useAccountingForm } from './use-form.js';
+import { AccountingSettingsPage } from './frame.js';
+import { LinkValue, optionText } from './link-value.js';
+import { companyHint, companyLabel, keyExists } from './row-text.js';
+import { asText, useAccountingForm, type Value } from './use-form.js';
+import { useHasChoices, useOptionLookup } from './use-has-choices.js';
 
 const RECONCILIATION = [
   'advancePaymentDate',
@@ -28,7 +49,8 @@ const RECONCILIATION = [
  * The filter of each account field, as ERPNext's `setup_queries` (company.js 292 to 342) gives it; the values are the stored
  * keys of the account's use and root. A field with no entry takes any ledger account.
  */
-const FILTERS: Readonly<Record<string, AccountFilter>> = {
+// eslint-disable-next-line react-refresh/only-export-components -- shared with the search values, not a component
+export const FILTERS: Readonly<Record<string, AccountFilter>> = {
   defaultReceivableAccount: {
     rootType: ['asset'],
     accountType: ['receivable'],
@@ -39,6 +61,7 @@ const FILTERS: Readonly<Record<string, AccountFilter>> = {
   },
   defaultIncomeAccount: { rootType: ['income'] },
   defaultExpenseAccount: { rootType: ['expense'] },
+  defaultDiscountAccount: { rootType: ['expense'] },
   writeOffAccount: { rootType: ['expense'] },
   bankChargesAccount: { rootType: ['expense'] },
   roundOffAccount: { rootType: ['expense', 'income'] },
@@ -64,219 +87,497 @@ interface Suggestion {
   readonly name: string;
 }
 
+type Form = ReturnType<typeof useAccountingForm>;
+type Lookup = ReadonlyMap<string, CatalogOption>;
+
+const CATALOG_PATHS = {
+  account: '/accounting/chart',
+  costCenter: '/accounting/cost-centers',
+  paymentTermsTemplate: '/accounting/payment-terms-templates',
+} as const;
+
+/** The filter in words: the use ("Phải thu") when it has one, else the root ("Chi phí / Doanh thu"). */
+function filterWords(
+  t: (key: string, options?: Record<string, string>) => string,
+  filter: AccountFilter | undefined,
+): { names: string; what: string } | undefined {
+  if (!filter) return undefined;
+  const types = (filter.accountType ?? []).map((key) =>
+    t(`accounting.company.types.${key}`),
+  );
+  const roots = (filter.rootType ?? []).map((key) =>
+    t(`accounting.company.roots.${key}`),
+  );
+  const names = (types.length ? types : roots).join(' / ');
+  return {
+    names,
+    what: t(
+      types.length ? 'accounting.company.byType' : 'accounting.company.byRoot',
+      { names },
+    ),
+  };
+}
+
 /**
- * System settings → Kế toán → Công ty (docs/design/accounting-ui.md, section 3; docs/design/accounting-fields/khai-bao.md,
- * Company, stage 1). The frozen date and its role are the Khoá sổ tab; the chart the company was built on is the
- * Sơ đồ tài khoản tab.
+ * One row that picks a record of a catalog: an account, a cost centre or a payment terms template. An empty row says why
+ * when the catalog has nothing for it, and offers the chart loader's suggestion when it has one.
+ */
+function LinkRow({
+  name,
+  form,
+  lookup,
+  suggestion,
+  explain,
+  filled,
+  onPicked,
+}: {
+  readonly name: string;
+  /** The chart load just filled this row (route state from the Sơ đồ tab). */
+  readonly filled: boolean;
+  readonly form: Form;
+  readonly lookup: Lookup;
+  readonly suggestion: Suggestion | undefined;
+  readonly explain: SettingExplanation | undefined;
+  readonly onPicked: (name: string, option: CatalogOption | undefined) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const kind = LINK_KINDS[name];
+  const filter = FILTERS[name];
+  const label = companyLabel(t, keyExists(t), name);
+  const chosen = (form.value(name) as string | null) || null;
+  const saved = (form.current?.[name] as string | null | undefined) || null;
+  const controlId = `company-${name}`;
+  const empty = chosen === null && form.canUpdate;
+  const has = useHasChoices(`accounting/options/${kind}`, filter, empty);
+  const path = CATALOG_PATHS[kind];
+  const words = filterWords(t, filter);
+  const picked = chosen ? lookup.get(chosen) : undefined;
+  let note: ReactElement | undefined;
+  if (empty && has === false) {
+    note = (
+      <span data-slot='no-choices'>
+        {kind === 'account'
+          ? t('accounting.company.noChoices', { what: words?.what ?? '' })
+          : kind === 'costCenter'
+            ? t('accounting.company.noCostCenters')
+            : t('accounting.company.noTemplates')}{' '}
+        <Link to={path} className='font-medium underline underline-offset-2'>
+          {kind === 'account'
+            ? t('accounting.company.noChoicesOpen')
+            : kind === 'costCenter'
+              ? t('accounting.company.noCostCentersOpen')
+              : t('accounting.company.noTemplatesOpen')}
+        </Link>
+        {kind === 'account' && words
+          ? ` ${t('accounting.company.noChoicesAfter', { how: words.what })}`
+          : null}
+      </span>
+    );
+  } else if (empty && suggestion && kind === 'account') {
+    note = (
+      <span className='flex flex-wrap items-center gap-x-2'>
+        <span>
+          {t('accounting.company.suggest', {
+            account: `${suggestion.number} ${suggestion.name}`,
+          })}
+        </span>
+        <Button
+          type='button'
+          variant='link'
+          size='sm'
+          className='h-auto px-0 pointer-coarse:min-h-11'
+          onClick={() => form.set(name, suggestion.id)}
+        >
+          {t('accounting.company.suggestUse')}
+        </Button>
+      </span>
+    );
+  }
+  const hasFilterNote = kind === 'account' && filter;
+  return (
+    <SettingRow
+      id={name}
+      controlId={controlId}
+      label={label}
+      hint={companyHint(t, name)}
+      {...(filled ? { badge: t('accounting.company.justFilled') } : {})}
+      changed={form.changed(name)}
+      previous={
+        optionText(saved ? lookup.get(saved) : undefined) ??
+        (saved ? '' : t('accounting.company.unset'))
+      }
+      error={form.error(name)}
+      {...(note ? { note } : {})}
+      {...(explain ? { explain } : {})}
+      control={
+        form.canUpdate ? (
+          <AccountPicker
+            id={controlId}
+            kind={kind}
+            label={label}
+            value={chosen}
+            invalid={form.error(name) !== undefined}
+            {...(filter ? { filter } : {})}
+            {...(hasFilterNote && words
+              ? {
+                  filterNote: t('accounting.company.filterNote', {
+                    what: words.names,
+                  }),
+                  footerNote: t('accounting.company.footerNote'),
+                }
+              : {})}
+            onChange={(next, option) => {
+              onPicked(name, option);
+              form.set(name, next);
+            }}
+          />
+        ) : (
+          <ReadOnlyValue empty={t('accounting.company.unset')}>
+            {picked ? <LinkValue option={picked} /> : undefined}
+          </ReadOnlyValue>
+        )
+      }
+    />
+  );
+}
+
+/**
+ * System settings → Kế toán → Công ty (docs/design/accounting-ui.md, "Tab Công ty"; docs/design/accounting-fields/
+ * khai-bao.md, Company, stage 1). The frozen date and its role are the Khoá sổ tab; the chart the company was built on is
+ * the Sơ đồ tài khoản tab.
  */
 export default function AccountingCompanyPage(): ReactElement {
-  const { t } = useTranslation();
-  const form = useAccountingForm('accounting/company', (draft) => {
-    const json: Record<string, unknown> = {};
-    for (const [name, next] of Object.entries(draft)) {
-      if (name === 'creditLimit')
-        json[name] = next === '' || next === null ? null : Number(next);
-      else json[name] = next === '' ? null : next;
-    }
-    return json;
-  });
+  const { t, i18n } = useTranslation();
+  const exists = keyExists(t);
+  const pickedRef = useRef<Record<string, CatalogOption | undefined>>({});
+  const groupTitle = (group: FieldGroup) =>
+    t(`accounting.company.groups.${group.id}.title`);
+  const groupOf = (field: string) => {
+    const group = COMPANY_GROUPS.find((item) => item.rows.includes(field));
+    return group ? groupTitle(group) : undefined;
+  };
+  const form = useAccountingForm(
+    'accounting/company',
+    (draft) => {
+      const json: Record<string, unknown> = {};
+      for (const [name, next] of Object.entries(draft)) {
+        if (name === 'creditLimit')
+          json[name] = next === '' || next === null ? null : Number(next);
+        else json[name] = next === '' ? null : next;
+      }
+      return json;
+    },
+    {
+      tab: t('accounting.company.tab'),
+      groupOf,
+      consequence: (fields) => {
+        const only = fields.length === 1 ? fields[0] : undefined;
+        const option = only ? pickedRef.current[only] : undefined;
+        return only && option && LINK_KINDS[only] === 'account'
+          ? t('accounting.company.savedAccount', {
+              account: optionText(option) ?? option.name,
+            })
+          : undefined;
+      },
+    },
+  );
   const { current, canUpdate, value, set, error } = form;
+  const explainOf = useExplain();
+  // Right after a chart load the Sơ đồ tab sends the names of the rows it filled in the route's state (`JustFilledState`).
+  const routeState = useLocation().state as { justFilled?: unknown } | null;
+  const justFilled: readonly string[] = Array.isArray(routeState?.justFilled)
+    ? (routeState.justFilled as string[])
+    : [];
   const suggestions = useSettingsData<{ data: Record<string, Suggestion> }>(
     'accounting/company/suggestions',
   );
-  const label = (name: string) => t(`accounting.company.fields.${name}`);
 
-  const account = (
-    name: string,
-    kind: 'account' | 'costCenter' = 'account',
-  ) => {
-    const chosen = (value(name) as string | null) || null;
-    const hint = suggestions.data?.data?.[name];
-    return (
-      <Field
-        key={name}
-        id={`company-${name}`}
-        label={label(name)}
-        error={error(name)}
-      >
-        <AccountPicker
-          id={`company-${name}`}
-          kind={kind}
+  // The saved records, to name what a row held before it was edited and to show them to a reader.
+  const idsOf = (kind: string): string[] =>
+    Object.entries(LINK_KINDS).flatMap(([name, k]) => {
+      const id = current?.[name];
+      return k === kind && typeof id === 'string' && id ? [id] : [];
+    });
+  const accounts = useOptionLookup('account', idsOf('account'));
+  const centers = useOptionLookup('costCenter', idsOf('costCenter'));
+  const templates = useOptionLookup(
+    'paymentTermsTemplate',
+    idsOf('paymentTermsTemplate'),
+  );
+  const lookupOf = (name: string): Lookup =>
+    LINK_KINDS[name] === 'account'
+      ? accounts
+      : LINK_KINDS[name] === 'costCenter'
+        ? centers
+        : templates;
+
+  const label = (name: string) => companyLabel(t, exists, name);
+  const text = (name: string): string => asText(value(name));
+  const savedText = (name: string): string => asText(current?.[name]);
+  const explainProps = (name: string) => {
+    const explain = explainOf(name);
+    return explain ? { explain } : {};
+  };
+
+  const link = (name: string): ReactElement => (
+    <LinkRow
+      key={name}
+      name={name}
+      form={form}
+      lookup={lookupOf(name)}
+      suggestion={suggestions.data?.data?.[name]}
+      explain={explainOf(name)}
+      filled={justFilled.includes(name)}
+      onPicked={(field, option) => {
+        pickedRef.current[field] = option;
+      }}
+    />
+  );
+
+  const textRow = (name: 'companyName' | 'taxId'): ReactElement => (
+    <SettingRow
+      key={name}
+      id={name}
+      controlId={`company-${name}`}
+      label={label(name)}
+      hint={companyHint(t, name)}
+      changed={form.changed(name)}
+      previous={savedText(name) || t('accounting.company.unset')}
+      error={error(name)}
+      control={
+        canUpdate ? (
+          <TextInput
+            id={`company-${name}`}
+            value={text(name)}
+            invalid={error(name) !== undefined}
+            onChange={(next) => set(name, next)}
+          />
+        ) : (
+          <ReadOnlyValue empty={t('accounting.company.unset')}>
+            {savedText(name) || undefined}
+          </ReadOnlyValue>
+        )
+      }
+    />
+  );
+
+  const rowFor = (name: string): ReactElement | null => {
+    if (name === 'companyName' || name === 'taxId') return textRow(name);
+    if (name === 'defaultCurrency')
+      return (
+        <SettingRow
+          key={name}
+          id={name}
           label={label(name)}
-          value={chosen}
-          disabled={!canUpdate}
-          invalid={error(name) !== undefined}
-          {...(FILTERS[name] ? { filter: FILTERS[name] } : {})}
+          hint={companyHint(t, name)}
+          control={
+            <span
+              data-slot='currency-value'
+              className='flex min-h-8 items-center gap-2 rounded-lg border border-input bg-muted/60 px-2.5 text-sm pointer-coarse:min-h-11'
+            >
+              <b className='rounded-sm bg-background px-1.5 py-0.5 text-xs font-semibold'>
+                {asText(current?.defaultCurrency) ||
+                  t('accounting.company.unit')}
+              </b>
+              <span className='min-w-0 flex-1'>
+                {t('accounting.company.currencyName')}
+              </span>
+              <Lock aria-hidden className='size-3.5 text-muted-foreground' />
+            </span>
+          }
+        />
+      );
+    if (name === 'creditLimit')
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          controlId={`company-${name}`}
+          label={label(name)}
+          hint={companyHint(t, name)}
+          changed={form.changed(name)}
+          previous={
+            savedText(name)
+              ? `${Number(savedText(name)).toLocaleString(i18n.language)} ${t('accounting.company.unit')}`
+              : t('accounting.company.unset')
+          }
+          error={error(name)}
+          {...explainProps(name)}
+          control={
+            canUpdate ? (
+              <MoneyField
+                id={`company-${name}`}
+                label={label(name)}
+                value={text(name)}
+                invalid={error(name) !== undefined}
+                onChange={(next) => set(name, next)}
+              />
+            ) : (
+              <ReadOnlyValue empty={t('accounting.company.unset')}>
+                {savedText(name)
+                  ? `${Number(savedText(name)).toLocaleString(i18n.language)} ${t('accounting.company.unit')}`
+                  : undefined}
+              </ReadOnlyValue>
+            )
+          }
+        />
+      );
+    if (name === 'bookAdvancePaymentsInSeparatePartyAccount')
+      return (
+        <SwitchSettingRow
+          key={name}
+          id={name}
+          controlId='company-bookAdvance'
+          label={label(name)}
+          hint={companyHint(t, name)}
+          checked={value(name) === true}
+          readOnly={!canUpdate}
+          changed={form.changed(name)}
+          previous={
+            current?.[name] === true
+              ? t('settingsForm.yes')
+              : t('settingsForm.no')
+          }
+          error={error(name)}
+          {...explainProps(name)}
           onChange={(next) => set(name, next)}
         />
-        {!chosen && hint && canUpdate && kind === 'account' ? (
-          <p className='flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground'>
-            <span>
-              {t('accounting.company.suggest', {
-                account: `${hint.number} ${hint.name}`,
-              })}
-            </span>
-            <Button
-              type='button'
-              variant='link'
-              size='sm'
-              className='h-auto px-0'
-              onClick={() => set(name, hint.id)}
-            >
-              {t('accounting.company.suggestUse')}
-            </Button>
-          </p>
-        ) : null}
-      </Field>
-    );
+      );
+    if (name === 'reconcileOnAdvancePaymentDate')
+      return (
+        <SwitchSettingRow
+          key={name}
+          id={name}
+          controlId='company-reconcileOnAdvance'
+          label={label(name)}
+          hint={companyHint(t, name)}
+          checked={value(name) === true}
+          readOnly={!canUpdate}
+          changed={form.changed(name)}
+          previous={
+            current?.[name] === true
+              ? t('settingsForm.yes')
+              : t('settingsForm.no')
+          }
+          error={error(name)}
+          {...explainProps(name)}
+          onChange={(next) => set(name, next)}
+        />
+      );
+    if (name === 'reconciliationTakesEffectOn') {
+      const options = RECONCILIATION.map((option) => ({
+        value: option,
+        label: t(`accounting.company.reconciliation.${option}`),
+      }));
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          controlId='company-reconciliation'
+          label={label(name)}
+          hint={companyHint(t, name)}
+          changed={form.changed(name)}
+          previous={
+            options.find((option) => option.value === savedText(name))?.label
+          }
+          error={error(name)}
+          {...explainProps(name)}
+          control={
+            canUpdate ? (
+              <ChoiceField
+                id='company-reconciliation'
+                label={label(name)}
+                value={text(name)}
+                options={options}
+                onChange={(next) => set(name, next)}
+              />
+            ) : (
+              <ReadOnlyValue>
+                {
+                  options.find((option) => option.value === savedText(name))
+                    ?.label
+                }
+              </ReadOnlyValue>
+            )
+          }
+        />
+      );
+    }
+    return link(name);
   };
 
   const separate = value('bookAdvancePaymentsInSeparatePartyAccount') === true;
+  const isSet = (name: string): boolean => {
+    const v: Value = value(name);
+    return v !== null && v !== '' && v !== undefined;
+  };
+  const indexItems: GroupIndexItem[] = COMPANY_GROUPS.map((group) => {
+    const changed = group.rows.filter((row) => form.changed(row)).length;
+    const errors = group.rows.filter((row) => error(row) !== undefined).length;
+    const missing = group.rows.filter(
+      (row) => POSTING_ROWS.includes(row) && !isSet(row),
+    ).length;
+    return {
+      id: `company-group-${group.id}`,
+      tone: group.tone,
+      icon: group.icon,
+      title: t(`accounting.company.groups.${group.id}.short`),
+      count: `${group.rows.filter(isSet).length}/${group.rows.length}`,
+      ...(missing ? { missing } : {}),
+      ...(changed ? { changed } : {}),
+      ...(errors ? { errors } : {}),
+    };
+  });
+  const rowsTotal = COMPANY_GROUPS.reduce(
+    (sum, group) => sum + group.rows.length,
+    0,
+  );
 
   return (
     <AccountingSettingsPage>
       <FormFrame form={form}>
         {current ? (
-          <>
-            <Section title={t('accounting.company.sections.general')}>
-              <Field
-                id='company-companyName'
-                label={label('companyName')}
-                error={error('companyName')}
+          <SettingsLayout
+            index={
+              <GroupIndex
+                groups={indexItems}
+                footer={t('accounting.company.footerIndex', {
+                  count: rowsTotal,
+                })}
+              />
+            }
+          >
+            {COMPANY_GROUPS.map((group) => (
+              <SettingsGroup
+                key={group.id}
+                id={`company-group-${group.id}`}
+                tone={group.tone}
+                icon={group.icon}
+                title={groupTitle(group)}
+                description={t(
+                  `accounting.company.groups.${group.id}.description`,
+                )}
               >
-                <TextInput
-                  id='company-companyName'
-                  value={asText(value('companyName'))}
-                  disabled={!canUpdate}
-                  onChange={(next) => set('companyName', next)}
-                />
-              </Field>
-              <Field
-                id='company-taxId'
-                label={label('taxId')}
-                error={error('taxId')}
-              >
-                <TextInput
-                  id='company-taxId'
-                  value={asText(value('taxId'))}
-                  disabled={!canUpdate}
-                  onChange={(next) => set('taxId', next)}
-                />
-              </Field>
-              <Field
-                id='company-defaultCurrency'
-                label={label('defaultCurrency')}
-                hint={t('accounting.company.currencyHint')}
-              >
-                <TextInput
-                  id='company-defaultCurrency'
-                  value={asText(current.defaultCurrency)}
-                  disabled
-                  onChange={() => undefined}
-                />
-              </Field>
-              {account('costCenter', 'costCenter')}
-            </Section>
-            <Section title={t('accounting.company.sections.credit')}>
-              {account('defaultReceivableAccount')}
-              {account('defaultPayableAccount')}
-              <Field
-                id='company-creditLimit'
-                label={label('creditLimit')}
-                error={error('creditLimit')}
-                hint={t('accounting.company.creditLimitHint')}
-              >
-                <MoneyField
-                  id='company-creditLimit'
-                  label={label('creditLimit')}
-                  value={asText(value('creditLimit'))}
-                  disabled={!canUpdate}
-                  onChange={(next) => set('creditLimit', next)}
-                />
-              </Field>
-              <Field
-                id='company-paymentTerms'
-                label={label('paymentTerms')}
-                error={error('paymentTerms')}
-              >
-                <AccountPicker
-                  id='company-paymentTerms'
-                  kind='paymentTermsTemplate'
-                  label={label('paymentTerms')}
-                  value={(value('paymentTerms') as string | null) || null}
-                  disabled={!canUpdate}
-                  invalid={error('paymentTerms') !== undefined}
-                  onChange={(next) => set('paymentTerms', next)}
-                />
-              </Field>
-            </Section>
-            <Section title={t('accounting.company.sections.income')}>
-              {account('defaultIncomeAccount')}
-              {account('defaultExpenseAccount')}
-              {account('defaultDiscountAccount')}
-              {account('writeOffAccount')}
-              {account('bankChargesAccount')}
-            </Section>
-            <Section title={t('accounting.company.sections.rounding')}>
-              {account('roundOffAccount')}
-              {account('roundOffCostCenter', 'costCenter')}
-              {account('roundOffForOpening')}
-            </Section>
-            <Section title={t('accounting.company.sections.money')}>
-              {account('defaultCashAccount')}
-              {account('defaultBankAccount')}
-            </Section>
-            <Section title={t('accounting.company.sections.advance')}>
-              <div className='lg:col-span-2'>
-                <SwitchRow
-                  id='company-bookAdvance'
-                  label={label('bookAdvancePaymentsInSeparatePartyAccount')}
-                  hint={t('accounting.company.bookAdvanceHint')}
-                  checked={separate}
-                  disabled={!canUpdate}
-                  onChange={(next) =>
-                    set('bookAdvancePaymentsInSeparatePartyAccount', next)
-                  }
-                />
-              </div>
-              {/* Off: the three fields are hidden but keep their values (depends_on of company.json). */}
-              {separate ? (
-                <>
-                  {account('defaultAdvanceReceivedAccount')}
-                  {account('defaultAdvancePaidAccount')}
-                  <div className='lg:col-span-2'>
-                    <SwitchRow
-                      id='company-reconcileOnAdvance'
-                      label={label('reconcileOnAdvancePaymentDate')}
-                      hint={t('accounting.company.reconcileOnAdvanceHint')}
-                      checked={value('reconcileOnAdvancePaymentDate') === true}
-                      disabled={!canUpdate}
-                      onChange={(next) =>
-                        set('reconcileOnAdvancePaymentDate', next)
-                      }
-                    />
-                  </div>
-                </>
-              ) : null}
-              <Field
-                id='company-reconciliation'
-                label={label('reconciliationTakesEffectOn')}
-                error={error('reconciliationTakesEffectOn')}
-              >
-                <ChoiceField
-                  id='company-reconciliation'
-                  label={label('reconciliationTakesEffectOn')}
-                  value={asText(value('reconciliationTakesEffectOn'))}
-                  disabled={!canUpdate}
-                  options={RECONCILIATION.map((option) => ({
-                    value: option,
-                    label: t(`accounting.company.reconciliation.${option}`),
-                  }))}
-                  onChange={(next) => set('reconciliationTakesEffectOn', next)}
-                />
-              </Field>
-            </Section>
-          </>
+                {group.id === 'advance' ? (
+                  <>
+                    {rowFor('bookAdvancePaymentsInSeparatePartyAccount')}
+                    {/* Off: the three rows are hidden but keep their values (depends_on of company.json). */}
+                    <RevealRows
+                      caption={t('accounting.company.revealAdvance')}
+                      open={separate}
+                    >
+                      {rowFor('defaultAdvanceReceivedAccount')}
+                      {rowFor('defaultAdvancePaidAccount')}
+                      {rowFor('reconcileOnAdvancePaymentDate')}
+                    </RevealRows>
+                    {rowFor('reconciliationTakesEffectOn')}
+                  </>
+                ) : (
+                  group.rows.map(rowFor)
+                )}
+              </SettingsGroup>
+            ))}
+          </SettingsLayout>
         ) : null}
       </FormFrame>
     </AccountingSettingsPage>

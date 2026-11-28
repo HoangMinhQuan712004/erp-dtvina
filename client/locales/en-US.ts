@@ -1,7 +1,8 @@
 import permissionAdmin from './permission-admin/en-US.js';
-import * as accountingControls from './accounting-controls/en-US.js';
 import permissionMatrix from './permission-matrix/en-US.js';
 import orgChart from './org-chart/en-US.js';
+import * as accountingSettings from './accounting-settings/en-US.js';
+import * as accountingControls from './accounting-controls/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
@@ -2861,6 +2862,7 @@ const enUS = {
   },
   // Phase 7 (docs/design/numbering.md): System settings › Document numbering, and the refusals of its API.
   settingsForm: {
+    paletteGroup: 'Settings',
     changed: 'Edited',
     previous: 'Before editing:',
     explain: 'Explain',
@@ -2901,6 +2903,9 @@ const enUS = {
     save: { saving: 'Saving…' },
   },
   accounting: {
+    explain: accountingSettings.explain,
+    refusals: accountingSettings.refusals,
+    search: accountingSettings.search,
     title: 'Accounting',
     description: 'The company, accounting settings and the chart of accounts.',
     saved: 'Saved',
@@ -3397,26 +3402,10 @@ const enUS = {
       },
     },
     company: {
+      ...accountingSettings.company,
       tab: 'Company',
-      title: 'Company',
-      description:
-        "The company's default accounts, credit limit and how advance payments are matched.",
-      currencyHint: 'Stage 1 has one currency; it cannot be changed here.',
-      creditLimitHint: 'Used when a customer has no limit of their own.',
-      bookAdvanceHint:
-        'On: advance payments are booked to their own account instead of straight against receivable or payable.',
-      reconcileOnAdvanceHint:
-        'Match advance payments by the date they were paid, not the invoice date.',
       suggest: 'The loader suggests {{account}}',
       suggestUse: 'Use it',
-      sections: {
-        general: 'General',
-        credit: 'Receivables and payables',
-        income: 'Income and expenses',
-        rounding: 'Rounding',
-        money: 'Cash and bank',
-        advance: 'Advances and matching',
-      },
       reconciliation: {
         advancePaymentDate: 'Advance payment date',
         oldestOfInvoiceOrAdvance: 'Oldest of invoice or advance',
@@ -3453,12 +3442,8 @@ const enUS = {
       },
     },
     settings: {
+      ...accountingSettings.settings,
       tab: 'Settings',
-      title: 'Accounting settings',
-      description:
-        'How accounting treats invoices, taxes, overdue credit and reports.',
-      ageingInvalid:
-        'Enter increasing day limits separated by commas, such as 30, 60, 90, 120.',
       groups: {
         invoicing: 'Invoices and payments',
         taxes: 'Taxes',
@@ -3493,42 +3478,6 @@ const enUS = {
         generalLedgerRemarksLength: 'Remarks length in the general ledger',
         receivablePayableRemarksLength:
           'Remarks length in the receivable and payable ledger',
-      },
-      hints: {
-        checkSupplierInvoiceUniqueness:
-          'Refuses a purchase invoice whose number a supplier already used.',
-        unlinkPaymentOnCancellationOfInvoice:
-          'Cancelling an invoice unlinks the payments attached to it.',
-        confirmBeforeResettingPostingDate:
-          'Asks before a voucher resets its posting date to today.',
-        enableDiscountsAndMargin: 'Lets item lines carry a discount and a margin.',
-        previewMode:
-          'Shows the entries a voucher would post; checked on save but not posted.',
-        addTaxesFromItemTaxTemplate:
-          'Takes taxes from the item tax template. Turning it on turns the sales or purchase template option off.',
-        addTaxesFromTaxesAndChargesTemplate:
-          'Takes taxes from the sales or purchase template. Turning it on turns the item option off.',
-        roundRowWiseTax: 'Rounds each row tax before adding them up.',
-        bookTaxDiscountLoss:
-          'The loss when a customer pays early is split into income and tax.',
-        creditController:
-          'People with this role can invoice beyond the credit limit.',
-        enableOverdueBillingThreshold:
-          'A customer overdue beyond the limit cannot be invoiced.',
-        roleAllowedToBypassOverdueBilling:
-          'People with this role can invoice an overdue customer.',
-        showBalanceInCoa: 'Shows the balance column in the chart of accounts.',
-        mergeSimilarAccountHeads:
-          'Merges lines of one account into a single line. Only for journal vouchers and payments.',
-        ignoreIsOpeningCheckForReporting:
-          'Reports ignore the "opening" flag of old entries.',
-        enableImmutableLedger:
-          'Cancelling keeps the old entries and adds reversing entries dated on the cancellation.',
-        defaultAgeingRange: 'Day limits, increasing, separated by commas.',
-        generalLedgerRemarksLength:
-          'How many characters of remarks the general ledger shows; 0 is no limit.',
-        receivablePayableRemarksLength:
-          'How many characters of remarks the receivable and payable ledger shows; 0 is no limit.',
       },
     },
     chart: {
@@ -3719,7 +3668,7 @@ const enUS = {
         title: 'Change the closing date',
         description:
           'Moving the date earlier reopens a closed period; you are asked again before it is saved.',
-        dateLabel: 'Books closed through',
+        dateLabel: 'Books closed until (inclusive)',
         dateHint: 'Leave empty to close nothing.',
         roleLabel: 'Role that may post into a closed period',
         roleHint:

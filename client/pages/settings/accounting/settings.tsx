@@ -1,169 +1,545 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ReactElement } from 'react';
+import { X } from 'lucide-react';
+import { useRef, useState, type ReactElement } from 'react';
+import { cn } from 'cn';
 
-import { AccountingSettingsPage } from './frame.js';
+import {
+  ChoiceSettingRow,
+  GroupIndex,
+  ReadOnlyValue,
+  RevealRows,
+  SettingRow,
+  SettingsGroup,
+  SettingsLayout,
+  SwitchSettingRow,
+  type GroupIndexItem,
+} from '#components/settings-form';
+import { Button } from '#components/ui/button';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '#components/ui/input-group';
+
+import { useRoles, useTitle } from '../permissions/data.js';
 import { ageingRangeIsValid } from './ageing.js';
-import { Field, RoleField, Section, SwitchRow, TextInput } from './form.js';
+import { useExplain } from './explain.js';
+import { SETTINGS_GROUPS, type FieldGroup } from './fields.js';
+import { RoleField } from './form.js';
 import { FormFrame } from './form-frame.js';
+import { AccountingSettingsPage } from './frame.js';
+import { keyExists, settingsHint, settingsLabel } from './row-text.js';
 import { asText, useAccountingForm } from './use-form.js';
 
-/**
- * The checks of accounts_settings.json that stage 1 carries (docs/design/accounting-fields/khai-bao.md, Accounts Settings),
- * in the groups ERPNext's tabs make. `enableImmutableLedger` is the one field of stage 2 that is already built (B4's ledger
- * reads it), so it sits with the ledger group instead of being left without a place to set it.
- */
-const GROUPS: readonly {
-  readonly title: string;
-  readonly checks: readonly string[];
-}[] = [
-  {
-    title: 'invoicing',
-    checks: [
-      'checkSupplierInvoiceUniqueness',
-      'unlinkPaymentOnCancellationOfInvoice',
-      'confirmBeforeResettingPostingDate',
-      'enableDiscountsAndMargin',
-      'previewMode',
-    ],
-  },
-  {
-    title: 'taxes',
-    checks: [
-      'addTaxesFromItemTaxTemplate',
-      'addTaxesFromTaxesAndChargesTemplate',
-      'roundRowWiseTax',
-      'bookTaxDiscountLoss',
-    ],
-  },
-];
-const LEDGER_CHECKS = [
+const TAX_ITEM = 'addTaxesFromItemTaxTemplate';
+const TAX_CHARGES = 'addTaxesFromTaxesAndChargesTemplate';
+type TaxSource = 'item' | 'charges' | 'none';
+
+/** The two flags of the tax row as the one choice they stand for (both on cannot be: the server refuses it). */
+const taxSourceOf = (item: unknown, charges: unknown): TaxSource =>
+  item === true ? 'item' : charges === true ? 'charges' : 'none';
+
+const SWITCHES = new Set([
+  'checkSupplierInvoiceUniqueness',
+  'unlinkPaymentOnCancellationOfInvoice',
+  'confirmBeforeResettingPostingDate',
+  'enableDiscountsAndMargin',
+  'previewMode',
+  'roundRowWiseTax',
+  'bookTaxDiscountLoss',
+  'enableOverdueBillingThreshold',
   'showBalanceInCoa',
   'mergeSimilarAccountHeads',
   'ignoreIsOpeningCheckForReporting',
   'enableImmutableLedger',
+]);
+const ROLES = new Set([
+  'creditController',
+  'roleAllowedToBypassOverdueBilling',
+]);
+const REMARKS = new Set([
+  'generalLedgerRemarksLength',
+  'receivablePayableRemarksLength',
+]);
+/** The tone of an ageing chip, from the youngest debt to the oldest: green to rose. */
+const AGE_TONES = [
+  'bg-tone-green-surface text-tone-green-foreground',
+  'bg-tone-lime-surface text-tone-lime-foreground',
+  'bg-tone-amber-surface text-tone-amber-foreground',
+  'bg-tone-orange-surface text-tone-orange-foreground',
+  'bg-tone-rose-surface text-tone-rose-foreground',
 ] as const;
 
-/** The two ways of adding taxes cannot both be on (accounts_settings.py `validate_stale_days`'s neighbour; 400 on the server). */
-const EXCLUSIVE: Readonly<Record<string, string>> = {
-  addTaxesFromItemTaxTemplate: 'addTaxesFromTaxesAndChargesTemplate',
-  addTaxesFromTaxesAndChargesTemplate: 'addTaxesFromItemTaxTemplate',
-};
+/** The first limit that is not a whole number above zero or not larger than the one before (1-based), else 0. */
+function firstBadLimit(parts: readonly string[]): number {
+  let before = 0;
+  for (const [index, part] of parts.entries()) {
+    const n = /^[1-9]\d{0,5}$/u.test(part.trim()) ? Number(part) : NaN;
+    if (!(n > before)) return index + 1;
+    before = n;
+  }
+  return 0;
+}
 
-/** System settings → Kế toán → Thiết lập (Accounts Settings, stage 1). */
+/**
+ * The ageing limits as small number boxes with a "+ Mốc" button and a row of chips that previews the ranges they make;
+ * what is saved is the old text, "30, 60, 90, 120".
+ */
+function AgeingRow({
+  value,
+  saved,
+  disabled,
+  changed,
+  error,
+  touched,
+  onTouch,
+  onChange,
+  explain,
+}: {
+  readonly value: string;
+  readonly saved: string;
+  readonly disabled: boolean;
+  readonly changed: boolean;
+  readonly error: string | undefined;
+  readonly touched: boolean;
+  readonly onTouch: () => void;
+  readonly onChange: (next: string) => void;
+  readonly explain: ReturnType<ReturnType<typeof useExplain>>;
+}): ReactElement {
+  const { t } = useTranslation();
+  const parts =
+    value === '' ? [''] : value.split(',').map((part) => part.trim());
+  const bad = firstBadLimit(parts);
+  const shown =
+    error ??
+    (touched && bad
+      ? parts.every((part) => part === '')
+        ? t('accounting.settings.ageing.empty')
+        : t('accounting.settings.ageing.invalid', { n: bad })
+      : undefined);
+  const boxesRef = useRef<(HTMLInputElement | null)[]>([]);
+  const label = settingsLabel(t, keyExists(t), 'defaultAgeingRange');
+  const write = (next: readonly string[]) => onChange(next.join(', '));
+  const numbers = parts.map(Number);
+  const valid = bad === 0;
+  const chips = valid
+    ? [
+        ...numbers.map((to, index) =>
+          index === 0
+            ? t('accounting.settings.ageing.first', { to })
+            : t('accounting.settings.ageing.between', {
+                from: (numbers[index - 1] ?? 0) + 1,
+                to,
+              }),
+        ),
+        t('accounting.settings.ageing.over', { from: numbers.at(-1) }),
+      ]
+    : [];
+  return (
+    <SettingRow
+      id='defaultAgeingRange'
+      controlId='settings-ageing-1'
+      label={label}
+      hint={settingsHint(t, 'defaultAgeingRange')}
+      changed={changed}
+      previous={saved}
+      error={shown}
+      {...(explain ? { explain } : {})}
+      control={
+        disabled ? (
+          <ReadOnlyValue>{saved}</ReadOnlyValue>
+        ) : (
+          <div className='flex flex-col gap-2'>
+            <div
+              role='group'
+              aria-label={label}
+              className='flex flex-wrap items-center gap-2'
+            >
+              {parts.map((part, index) => (
+                <span
+                  // The boxes are positional: a limit has no identity of its own.
+                  // eslint-disable-next-line @eslint-react/no-array-index-key
+                  key={index}
+                  className='flex items-center gap-1'
+                >
+                  <input
+                    id={`settings-ageing-${index + 1}`}
+                    ref={(element) => {
+                      boxesRef.current[index] = element;
+                    }}
+                    inputMode='numeric'
+                    autoComplete='off'
+                    aria-label={t('accounting.settings.ageing.mark', {
+                      n: index + 1,
+                    })}
+                    aria-invalid={shown && bad === index + 1 ? true : undefined}
+                    value={part}
+                    className='h-8 w-16 min-w-0 rounded-lg border border-input bg-transparent px-2 text-center text-sm tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 pointer-coarse:h-11 pointer-coarse:w-[4.5rem] dark:bg-input/30'
+                    onBlur={onTouch}
+                    onChange={(event) => {
+                      const next = [...parts];
+                      next[index] = event.target.value.replace(/\D/gu, '');
+                      write(next);
+                    }}
+                  />
+                  {parts.length > 1 ? (
+                    <button
+                      type='button'
+                      aria-label={t('accounting.settings.ageing.remove', {
+                        n: index + 1,
+                      })}
+                      className='inline-flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-9'
+                      onClick={() =>
+                        write(parts.filter((_, at) => at !== index))
+                      }
+                    >
+                      <X aria-hidden className='size-3.5' />
+                    </button>
+                  ) : null}
+                </span>
+              ))}
+              <Button
+                type='button'
+                variant='ghost'
+                size='sm'
+                className='pointer-coarse:h-11'
+                onClick={() => {
+                  const last = Number(parts.at(-1));
+                  write([...parts, String(last > 0 ? last + 30 : 30)]);
+                  requestAnimationFrame(() =>
+                    boxesRef.current[parts.length]?.focus(),
+                  );
+                }}
+              >
+                {t('accounting.settings.ageing.add')}
+              </Button>
+            </div>
+            {chips.length ? (
+              <ul
+                data-slot='ageing-preview'
+                className='flex flex-wrap gap-1.5'
+                aria-hidden
+              >
+                {chips.map((chip, index) => (
+                  <li
+                    key={chip}
+                    className={cn(
+                      'rounded-full px-2 py-0.5 text-xs font-medium tabular-nums',
+                      AGE_TONES[
+                        Math.min(
+                          AGE_TONES.length - 1,
+                          Math.round(
+                            (index / Math.max(chips.length - 1, 1)) *
+                              (AGE_TONES.length - 1),
+                          ),
+                        )
+                      ],
+                    )}
+                  >
+                    {chip}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        )
+      }
+    />
+  );
+}
+
+/** System settings → Kế toán → Thiết lập (Accounts Settings, stage 1; docs/design/accounting-ui.md, "Tab Thiết lập"). */
 export default function AccountingAccountsSettingsPage(): ReactElement {
   const { t } = useTranslation();
-  const form = useAccountingForm('accounting/settings', (draft) => {
-    const json: Record<string, unknown> = {};
-    for (const [name, next] of Object.entries(draft)) {
-      if (name.endsWith('RemarksLength')) json[name] = Number(next || 0);
-      else json[name] = next === '' ? null : next;
-    }
-    return json;
-  });
+  const exists = keyExists(t);
+  const groupTitle = (group: FieldGroup) =>
+    t(`accounting.settings.groups.${group.id}`);
+  const groupOf = (field: string) => {
+    const row =
+      field === TAX_ITEM || field === TAX_CHARGES ? 'taxSource' : field;
+    const group = SETTINGS_GROUPS.find((item) => item.rows.includes(row));
+    return group ? groupTitle(group) : undefined;
+  };
+  const form = useAccountingForm(
+    'accounting/settings',
+    (draft) => {
+      const json: Record<string, unknown> = {};
+      for (const [name, next] of Object.entries(draft)) {
+        if (name.endsWith('RemarksLength')) json[name] = Number(next || 0);
+        else json[name] = next === '' ? null : next;
+      }
+      return json;
+    },
+    { tab: t('accounting.settings.tab'), groupOf },
+  );
   const { current, canUpdate, value, set, error } = form;
-  const label = (name: string) => t(`accounting.settings.fields.${name}`);
-  const hint = (name: string) => t(`accounting.settings.hints.${name}`);
-  const ageing = asText(value('defaultAgeingRange'));
-  const ageingBad = ageing !== '' && !ageingRangeIsValid(ageing);
+  const explainOf = useExplain();
+  const roles = useRoles().data?.data;
+  const roleTitle = useTitle();
+  const showRole = (raw: unknown): string => {
+    const key = asText(raw);
+    if (!key) return t('accounting.common.none');
+    const found = roles?.find((role) => role.key === key);
+    return found ? roleTitle(found.title, found.key) : key;
+  };
+  const [ageingTouched, setAgeingTouched] = useState(false);
 
-  const check = (name: string) => (
-    <div key={name} className='flex flex-col gap-1.5 lg:col-span-2'>
-      <SwitchRow
-        id={`settings-${name}`}
-        label={label(name)}
-        hint={hint(name)}
-        checked={value(name) === true}
-        disabled={!canUpdate}
-        onChange={(next) => {
-          set(name, next);
-          const other = EXCLUSIVE[name];
-          if (next && other && value(other) === true) set(other, false);
-        }}
-      />
-      {error(name) ? (
-        <p className='text-sm text-destructive'>{error(name)}</p>
-      ) : null}
-    </div>
-  );
-  const number = (name: string) => (
-    <Field
-      key={name}
-      id={`settings-${name}`}
-      label={label(name)}
-      hint={hint(name)}
-      error={error(name)}
-    >
-      <TextInput
-        id={`settings-${name}`}
-        inputMode='numeric'
-        value={asText(value(name))}
-        disabled={!canUpdate}
-        onChange={(next) => set(name, next.replace(/\D/gu, ''))}
-      />
-    </Field>
-  );
-  const role = (name: string) => (
-    <Field
-      key={name}
-      id={`settings-${name}`}
-      label={label(name)}
-      hint={hint(name)}
-      error={error(name)}
-    >
-      <RoleField
-        id={`settings-${name}`}
-        label={label(name)}
-        value={asText(value(name))}
-        disabled={!canUpdate}
-        onChange={(next) => set(name, next)}
-      />
-    </Field>
+  const ageing = asText(value('defaultAgeingRange'));
+  const ageingBad = ageing === '' || !ageingRangeIsValid(ageing);
+  const label = (name: string) => settingsLabel(t, exists, name);
+  const yesNo = (flag: unknown) =>
+    flag === true ? t('settingsForm.yes') : t('settingsForm.no');
+  const explainProps = (name: string) => {
+    const explain = explainOf(name);
+    return explain ? { explain } : {};
+  };
+
+  const rowFor = (name: string): ReactElement | null => {
+    if (SWITCHES.has(name))
+      return (
+        <SwitchSettingRow
+          key={name}
+          id={name}
+          controlId={`settings-${name}`}
+          label={label(name)}
+          hint={settingsHint(t, name)}
+          checked={value(name) === true}
+          readOnly={!canUpdate}
+          changed={form.changed(name)}
+          previous={yesNo(current?.[name])}
+          error={error(name)}
+          {...explainProps(name)}
+          onChange={(next) => set(name, next)}
+        />
+      );
+    if (name === 'taxSource') {
+      const choice = taxSourceOf(value(TAX_ITEM), value(TAX_CHARGES));
+      const was = taxSourceOf(current?.[TAX_ITEM], current?.[TAX_CHARGES]);
+      return (
+        <ChoiceSettingRow<TaxSource>
+          key={name}
+          id={name}
+          controlId='settings-taxSource'
+          label={label(name)}
+          hint={settingsHint(t, name)}
+          value={choice}
+          readOnly={!canUpdate}
+          changed={form.changed(TAX_ITEM) || form.changed(TAX_CHARGES)}
+          previous={t(`accounting.settings.taxSource.${was}.label`)}
+          error={error(TAX_ITEM) ?? error(TAX_CHARGES)}
+          {...explainProps(name)}
+          choices={(['item', 'charges', 'none'] as const).map((key) => ({
+            value: key,
+            label: t(`accounting.settings.taxSource.${key}.label`),
+            description: t(`accounting.settings.taxSource.${key}.description`),
+          }))}
+          onChange={(next) => {
+            set(TAX_ITEM, next === 'item');
+            set(TAX_CHARGES, next === 'charges');
+          }}
+        />
+      );
+    }
+    if (name === 'roundingMethod') {
+      const current_ = asText(value(name)) || 'bankers';
+      return (
+        <ChoiceSettingRow<'bankers' | 'commercial'>
+          key={name}
+          id={name}
+          controlId='settings-roundingMethod'
+          label={label(name)}
+          hint={settingsHint(t, name)}
+          value={current_ === 'commercial' ? 'commercial' : 'bankers'}
+          readOnly={!canUpdate}
+          changed={form.changed(name)}
+          previous={t(
+            `accounting.settings.roundingMethod.${asText(current?.[name]) === 'commercial' ? 'commercial' : 'bankers'}.label`,
+          )}
+          error={error(name)}
+          {...explainProps(name)}
+          choices={(['bankers', 'commercial'] as const).map((key) => ({
+            value: key,
+            label: t(`accounting.settings.roundingMethod.${key}.label`),
+            description: t(
+              `accounting.settings.roundingMethod.${key}.description`,
+            ),
+          }))}
+          onChange={(next) => set(name, next)}
+        />
+      );
+    }
+    if (ROLES.has(name))
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          controlId={`settings-${name}`}
+          label={label(name)}
+          hint={settingsHint(t, name)}
+          changed={form.changed(name)}
+          previous={showRole(current?.[name])}
+          error={error(name)}
+          {...explainProps(name)}
+          control={
+            canUpdate ? (
+              <RoleField
+                id={`settings-${name}`}
+                label={label(name)}
+                value={asText(value(name))}
+                onChange={(next) => set(name, next)}
+              />
+            ) : (
+              <ReadOnlyValue empty={t('accounting.common.none')}>
+                {asText(current?.[name])
+                  ? showRole(current?.[name])
+                  : undefined}
+              </ReadOnlyValue>
+            )
+          }
+        />
+      );
+    if (name === 'defaultAgeingRange')
+      return (
+        <AgeingRow
+          key={name}
+          value={ageing}
+          saved={asText(current?.defaultAgeingRange)}
+          disabled={!canUpdate}
+          changed={form.changed(name)}
+          error={error(name)}
+          touched={ageingTouched}
+          onTouch={() => setAgeingTouched(true)}
+          onChange={(next) => set(name, next)}
+          explain={explainOf(name)}
+        />
+      );
+    if (REMARKS.has(name))
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          controlId={`settings-${name}`}
+          label={label(name)}
+          hint={settingsHint(t, name)}
+          changed={form.changed(name)}
+          previous={`${asText(current?.[name])} ${t('accounting.settings.remarksUnit')}`}
+          error={error(name)}
+          {...explainProps(name)}
+          control={
+            canUpdate ? (
+              <InputGroup className='max-w-44 pointer-coarse:h-11'>
+                <InputGroupInput
+                  id={`settings-${name}`}
+                  inputMode='numeric'
+                  autoComplete='off'
+                  aria-label={label(name)}
+                  aria-invalid={error(name) ? true : undefined}
+                  className='text-right tabular-nums'
+                  value={asText(value(name))}
+                  onChange={(event) =>
+                    set(name, event.target.value.replace(/\D/gu, ''))
+                  }
+                />
+                <InputGroupAddon align='inline-end' className='font-normal'>
+                  {t('accounting.settings.remarksUnit')}
+                </InputGroupAddon>
+              </InputGroup>
+            ) : (
+              <ReadOnlyValue>
+                {`${asText(current?.[name])} ${t('accounting.settings.remarksUnit')}`}
+              </ReadOnlyValue>
+            )
+          }
+        />
+      );
+    return null;
+  };
+
+  const rowsOf = (group: FieldGroup): ReactElement[] => {
+    // The role that bypasses the overdue block shows only while the block is on, in a band under its switch.
+    const out: ReactElement[] = [];
+    for (const name of group.rows) {
+      if (name === 'roleAllowedToBypassOverdueBilling') continue;
+      const row = rowFor(name);
+      if (row) out.push(row);
+      if (name === 'enableOverdueBillingThreshold')
+        out.push(
+          <RevealRows
+            key='bypass'
+            caption={t('accounting.settings.revealOverdue')}
+            open={value('enableOverdueBillingThreshold') === true}
+          >
+            {rowFor('roleAllowedToBypassOverdueBilling')}
+          </RevealRows>,
+        );
+    }
+    return out;
+  };
+
+  const changedRows = (group: FieldGroup): number =>
+    group.rows.filter((row) =>
+      row === 'taxSource'
+        ? form.changed(TAX_ITEM) || form.changed(TAX_CHARGES)
+        : form.changed(row),
+    ).length;
+  const errorRows = (group: FieldGroup): number =>
+    group.rows.filter((row) =>
+      row === 'taxSource'
+        ? error(TAX_ITEM) !== undefined || error(TAX_CHARGES) !== undefined
+        : error(row) !== undefined,
+    ).length;
+  const indexItems: GroupIndexItem[] = SETTINGS_GROUPS.map((group) => {
+    const changed = changedRows(group);
+    const errors = errorRows(group);
+    return {
+      id: `settings-group-${group.id}`,
+      tone: group.tone,
+      icon: group.icon,
+      title: t(`accounting.settings.groupShort.${group.id}`),
+      count: String(group.rows.length),
+      ...(changed ? { changed } : {}),
+      ...(errors ? { errors } : {}),
+    };
+  });
+  const rowsTotal = SETTINGS_GROUPS.reduce(
+    (sum, group) => sum + group.rows.length,
+    0,
   );
 
   return (
     <AccountingSettingsPage>
-      <FormFrame form={form} disabled={ageingBad}>
+      <FormFrame
+        form={form}
+        disabled={ageingBad}
+        invalid={ageingBad ? ['defaultAgeingRange'] : []}
+        onRefuse={() => setAgeingTouched(true)}
+      >
         {current ? (
-          <>
-            {GROUPS.map((group) => (
-              <Section
-                key={group.title}
-                title={t(`accounting.settings.groups.${group.title}`)}
+          <SettingsLayout
+            index={
+              <GroupIndex
+                groups={indexItems}
+                footer={t('accounting.settings.footerIndex', {
+                  count: rowsTotal,
+                })}
+              />
+            }
+          >
+            {SETTINGS_GROUPS.map((group) => (
+              <SettingsGroup
+                key={group.id}
+                id={`settings-group-${group.id}`}
+                tone={group.tone}
+                icon={group.icon}
+                title={groupTitle(group)}
+                description={t(
+                  `accounting.settings.groupDescriptions.${group.id}`,
+                )}
               >
-                {group.checks.map(check)}
-              </Section>
+                {rowsOf(group)}
+              </SettingsGroup>
             ))}
-            <Section title={t('accounting.settings.groups.credit')}>
-              {role('creditController')}
-              {check('enableOverdueBillingThreshold')}
-              {value('enableOverdueBillingThreshold') === true
-                ? role('roleAllowedToBypassOverdueBilling')
-                : null}
-            </Section>
-            <Section title={t('accounting.settings.groups.reports')}>
-              {LEDGER_CHECKS.map(check)}
-              <Field
-                id='settings-ageing'
-                label={label('defaultAgeingRange')}
-                hint={hint('defaultAgeingRange')}
-                error={
-                  error('defaultAgeingRange') ??
-                  (ageingBad
-                    ? t('accounting.settings.ageingInvalid')
-                    : undefined)
-                }
-              >
-                <TextInput
-                  id='settings-ageing'
-                  value={ageing}
-                  disabled={!canUpdate}
-                  onChange={(next) => set('defaultAgeingRange', next)}
-                />
-              </Field>
-              {number('generalLedgerRemarksLength')}
-              {number('receivablePayableRemarksLength')}
-            </Section>
-          </>
+          </SettingsLayout>
         ) : null}
       </FormFrame>
     </AccountingSettingsPage>

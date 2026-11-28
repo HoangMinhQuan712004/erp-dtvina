@@ -32,6 +32,7 @@ export function SettingRow({
   previous,
   error,
   note,
+  badge,
   explain,
   className,
 }: {
@@ -47,6 +48,8 @@ export function SettingRow({
   readonly error?: ReactNode;
   /** A line under the control that is neither error nor previous value (an amber "why this is empty"). */
   readonly note?: ReactNode;
+  /** A small word after the label that is not about editing ("Vừa điền" after a chart load). */
+  readonly badge?: string;
   readonly explain?: SettingExplanation;
   readonly className?: string;
 }): ReactElement {
@@ -86,6 +89,14 @@ export function SettingRow({
           >
             {label}
           </label>
+          {badge ? (
+            <span
+              data-slot='filled-chip'
+              className='text-xs font-medium text-muted-foreground'
+            >
+              {badge}
+            </span>
+          ) : null}
           {changed ? (
             <span
               data-slot='changed-chip'
@@ -173,6 +184,7 @@ export function SwitchSettingRow({
   checked,
   onChange,
   disabled,
+  readOnly,
   changed,
   previous,
   error,
@@ -183,6 +195,8 @@ export function SwitchSettingRow({
   readonly label: string;
   readonly hint?: ReactNode;
   readonly checked: boolean;
+  /** A reader sees "Có"/"Không" as text, not a switch that cannot be moved. */
+  readonly readOnly?: boolean;
   readonly onChange: (checked: boolean) => void;
   readonly disabled?: boolean;
   readonly changed?: boolean;
@@ -202,19 +216,25 @@ export function SwitchSettingRow({
       {...(error !== undefined ? { error } : {})}
       {...(explain ? { explain } : {})}
       control={
-        <TouchSwitch
-          id={controlId}
-          checked={checked}
-          ariaLabel={label}
-          disabled={disabled === true}
-          onCheckedChange={onChange}
-          className='justify-end @[640px]/settings:justify-end'
-          label={
-            <span className='min-w-11 text-sm text-muted-foreground'>
-              {checked ? t('settingsForm.yes') : t('settingsForm.no')}
-            </span>
-          }
-        />
+        readOnly === true ? (
+          <ReadOnlyValue>
+            {checked ? t('settingsForm.yes') : t('settingsForm.no')}
+          </ReadOnlyValue>
+        ) : (
+          <TouchSwitch
+            id={controlId}
+            checked={checked}
+            ariaLabel={label}
+            disabled={disabled === true}
+            onCheckedChange={onChange}
+            className='justify-end @[640px]/settings:justify-end'
+            label={
+              <span className='min-w-11 text-sm text-muted-foreground'>
+                {checked ? t('settingsForm.yes') : t('settingsForm.no')}
+              </span>
+            }
+          />
+        )
       }
     />
   );
@@ -240,6 +260,7 @@ export function ChoiceSettingRow<V extends string>({
   choices,
   onChange,
   disabled,
+  readOnly,
   changed,
   previous,
   error,
@@ -250,6 +271,8 @@ export function ChoiceSettingRow<V extends string>({
   readonly label: string;
   readonly hint?: ReactNode;
   readonly value: V;
+  /** A reader sees the chosen option as text. */
+  readonly readOnly?: boolean;
   readonly choices: readonly SettingChoice<V>[];
   readonly onChange: (value: V) => void;
   readonly disabled?: boolean;
@@ -268,39 +291,45 @@ export function ChoiceSettingRow<V extends string>({
       {...(error !== undefined ? { error } : {})}
       {...(explain ? { explain } : {})}
       control={
-        <RadioGroup
-          id={controlId}
-          aria-label={label}
-          value={value}
-          disabled={disabled === true}
-          onValueChange={(next) => onChange(next as V)}
-          className='gap-1'
-        >
-          {choices.map((choice) => {
-            const itemId = `${controlId}-${choice.value}`;
-            return (
-              <label
-                key={choice.value}
-                htmlFor={itemId}
-                className='flex cursor-pointer items-start gap-2.5 rounded-lg p-1.5 hover:bg-muted pointer-coarse:min-h-11'
-              >
-                <RadioGroupItem
-                  id={itemId}
-                  value={choice.value}
-                  className='mt-0.5'
-                />
-                <span className='flex min-w-0 flex-col'>
-                  <span className='text-sm font-medium'>{choice.label}</span>
-                  {choice.description ? (
-                    <span className='text-xs text-muted-foreground'>
-                      {choice.description}
-                    </span>
-                  ) : null}
-                </span>
-              </label>
-            );
-          })}
-        </RadioGroup>
+        readOnly === true ? (
+          <ReadOnlyValue>
+            {choices.find((choice) => choice.value === value)?.label ?? value}
+          </ReadOnlyValue>
+        ) : (
+          <RadioGroup
+            id={controlId}
+            aria-label={label}
+            value={value}
+            disabled={disabled === true}
+            onValueChange={(next) => onChange(next as V)}
+            className='gap-1'
+          >
+            {choices.map((choice) => {
+              const itemId = `${controlId}-${choice.value}`;
+              return (
+                <label
+                  key={choice.value}
+                  htmlFor={itemId}
+                  className='flex cursor-pointer items-start gap-2.5 rounded-lg p-1.5 hover:bg-muted pointer-coarse:min-h-11'
+                >
+                  <RadioGroupItem
+                    id={itemId}
+                    value={choice.value}
+                    className='mt-0.5'
+                  />
+                  <span className='flex min-w-0 flex-col'>
+                    <span className='text-sm font-medium'>{choice.label}</span>
+                    {choice.description ? (
+                      <span className='text-xs text-muted-foreground'>
+                        {choice.description}
+                      </span>
+                    ) : null}
+                  </span>
+                </label>
+              );
+            })}
+          </RadioGroup>
+        )
       }
     />
   );

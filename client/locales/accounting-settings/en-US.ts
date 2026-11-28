@@ -1,0 +1,523 @@
+/** English words of the rebuilt Company and Settings tabs of System settings › Accounting; see `vi-VN.ts`. */
+
+const accountChange =
+  'Only documents made after you save use the new account. Documents already posted and old balances stay on the old account. Customers, suppliers and item groups that have their own setting are not affected.';
+
+export const company = {
+  groups: {
+    general: {
+      title: 'General',
+      short: 'General',
+      description:
+        'Name and tax code printed on documents; the currency and the default cost centre.',
+    },
+    credit: {
+      title: 'Credit',
+      short: 'Credit',
+      description:
+        'The accounts and limit used when a customer or supplier has none of its own.',
+    },
+    income: {
+      title: 'Income and expense',
+      short: 'Income, expense',
+      description:
+        'The accounts used when an item or item group does not set its own.',
+    },
+    money: {
+      title: 'Money',
+      short: 'Money',
+      description:
+        'The accounts filled in on payments and on money received or paid.',
+    },
+    rounding: {
+      title: 'Rounding',
+      short: 'Rounding',
+      description:
+        'Where the odd amount goes when total debit and total credit differ by a rounding cent.',
+    },
+    advance: {
+      title: 'Advances and matching',
+      short: 'Advances',
+      description:
+        'How money paid in advance is booked, and the date it is matched against an invoice.',
+    },
+  },
+  labels: {
+    costCenter: 'Cost centre',
+    defaultReceivableAccount: 'Receivable account',
+    defaultPayableAccount: 'Payable account',
+    creditLimit: 'Credit limit',
+    paymentTerms: 'Payment terms template',
+    defaultIncomeAccount: 'Income account',
+    defaultExpenseAccount: 'Cost of goods sold account',
+    defaultDiscountAccount: 'Payment discount account',
+    defaultCashAccount: 'Cash account',
+    defaultBankAccount: 'Bank account',
+    defaultAdvanceReceivedAccount: 'Advances received from buyers account',
+    defaultAdvancePaidAccount: 'Advances paid to suppliers account',
+  },
+  hints: {
+    companyName: 'Printed on every document.',
+    taxId: 'Printed on invoices and tax reports.',
+    defaultCurrency: 'Stage 1 uses one currency.',
+    costCenter: 'Used when a document names no cost centre.',
+    defaultReceivableAccount:
+      'A ledger account of type Receivable, root Asset.',
+    defaultPayableAccount: 'A ledger account of type Payable, root Liability.',
+    creditLimit:
+      'Used when a customer has no limit of its own. Empty means no limit.',
+    paymentTerms: 'The default payment schedule of an invoice.',
+    defaultIncomeAccount: 'A ledger account under the root Income.',
+    defaultExpenseAccount: 'A ledger account under the root Expense.',
+    defaultDiscountAccount:
+      'Root Expense. The discount given when a customer pays early.',
+    writeOffAccount:
+      'Root Expense. Where a debt that will not be collected goes.',
+    bankChargesAccount: 'Root Expense. Fees the bank takes on a transfer.',
+    defaultCashAccount: 'A ledger account of type Cash.',
+    defaultBankAccount: 'A ledger account of type Bank.',
+    roundOffAccount: 'Root Income or Expense.',
+    roundOffCostCenter: 'The cost centre that carries the rounding.',
+    roundOffForOpening: 'Type Round Off for Opening, root Liability.',
+    bookAdvancePaymentsInSeparatePartyAccount:
+      'On: advances are not taken straight off receivable or payable but wait in their own account until matched.',
+    defaultAdvanceReceivedAccount: 'Type Receivable, root Liability.',
+    defaultAdvancePaidAccount: 'Type Payable, root Asset.',
+    reconcileOnAdvancePaymentDate:
+      'Match on the date of the advance, not the invoice date.',
+    reconciliationTakesEffectOn:
+      'The date the entry gets when an advance is matched to an invoice.',
+  },
+  revealAdvance: 'Shown because “Book advances in their own account” is on.',
+  currencyName: 'Vietnamese dong',
+  unit: 'VND',
+  types: {
+    receivable: 'Receivable',
+    payable: 'Payable',
+    cash: 'Cash',
+    bank: 'Bank',
+    roundOffForOpening: 'Round Off for Opening',
+  },
+  roots: {
+    asset: 'Asset',
+    liability: 'Liability',
+    equity: 'Equity',
+    income: 'Income',
+    expense: 'Expense',
+  },
+  byType: 'of type {{names}}',
+  byRoot: 'under the root {{names}}',
+  savedAccount:
+    'Documents made from now on use {{account}}. Posted documents stay as they were.',
+  filterNote: '{{what}}, ledger accounts only',
+  footerNote: 'Group accounts cannot be chosen.',
+  noChoices:
+    'The system has no account {{what}} yet, so this field cannot be set.',
+  noChoicesOpen: 'Open the chart of accounts',
+  noChoicesAfter: 'and give {{how}} to one account.',
+  noCostCenters:
+    'The system has no cost centre yet, so this field cannot be set.',
+  noCostCentersOpen: 'Open the Cost centres catalog',
+  noTemplates:
+    'No payment terms template is in use yet, so this field cannot be set.',
+  noTemplatesOpen: 'Open the Payment terms templates catalog',
+  justFilled: 'Just filled',
+  unset: 'Not set',
+  footerIndex:
+    '{{count}} fields. The closing date is on the Closing tab, the chart template on the Chart tab.',
+};
+
+export const settings = {
+  groupDescriptions: {
+    invoicing:
+      'Checks when an invoice is made or cancelled and when it is posted.',
+    taxes: 'How tax is added to documents and how it is rounded.',
+    credit:
+      'Who may go over the credit limit, and whether overdue customers are blocked.',
+    reports: 'How the ledger is written and how reports read it.',
+  },
+  groupShort: {
+    invoicing: 'Invoices, payments',
+    taxes: 'Taxes',
+    credit: 'Limit, overdue',
+    reports: 'Ledger, reports',
+  },
+  footerIndex: '{{count}} fields. They apply to every accounting document.',
+  taxSource: {
+    label: 'Add taxes to documents automatically',
+    hint: 'Choose one source. Both cannot be on at once.',
+    item: {
+      label: 'From the item’s tax template',
+      description: 'Each item carries its own tax rate.',
+    },
+    charges: {
+      label: 'From the sales or purchase tax template',
+      description: 'One tax template for the whole document.',
+    },
+    none: {
+      label: 'Do not add',
+      description: 'The person making the document enters the tax lines.',
+    },
+  },
+  roundingMethod: {
+    label: 'How amounts are rounded',
+    hint: 'How tax, discounts and odd amounts are rounded.',
+    bankers: {
+      label: 'To the nearest even number',
+      description: 'An exact half rounds to the even digit: 2.5 becomes 2.',
+    },
+    commercial: {
+      label: 'Commercial rounding',
+      description: 'An exact half always rounds up: 2.5 becomes 3.',
+    },
+  },
+  revealOverdue:
+    'Shown because “Block sales invoices for overdue customers” is on.',
+  ageing: {
+    label: 'Default ageing ranges',
+    hint: 'Day limits in increasing order, used in the ageing reports.',
+    mark: 'Limit {{n}}',
+    add: '+ Limit',
+    remove: 'Remove limit {{n}}',
+    first: '0 to {{to}}',
+    between: '{{from}} to {{to}}',
+    over: 'over {{from}} days',
+    invalid:
+      'The limits are days in increasing order, such as 30, 60, 90, 120. Limit {{n}} is not larger than the one before.',
+    empty: 'Enter at least one limit.',
+  },
+  remarksUnit: 'characters',
+  labels: {
+    previewMode: 'Check the entries when saving a draft',
+  },
+  rowHints: {
+    previewMode:
+      'Saving a draft builds the entries as a trial and reports errors at once; nothing is posted.',
+    roundRowWiseTax: 'Round each row’s tax first, then add them up.',
+    bookTaxDiscountLoss:
+      'The reduction on early payment is split, with its tax part shown apart.',
+    creditController:
+      'People with this role may issue an invoice over the limit.',
+    roleAllowedToBypassOverdueBilling:
+      'People with this role can still issue the invoice.',
+    showBalanceInCoa: 'The chart of accounts gets a balance column.',
+    mergeSimilarAccountHeads: 'Applies to journal entries and payments only.',
+    defaultAgeingRange:
+      'Day limits in increasing order, used in the ageing reports.',
+    generalLedgerRemarksLength: '0 means no limit.',
+    receivablePayableRemarksLength: '0 means no limit.',
+    checkSupplierInvoiceUniqueness:
+      'Refuse a purchase invoice whose number the same supplier already has.',
+    unlinkPaymentOnCancellationOfInvoice:
+      'Cancelling an invoice unlinks the payments matched to it.',
+    confirmBeforeResettingPostingDate:
+      'Ask before a document changes its posting date to today by itself.',
+    enableDiscountsAndMargin: 'Allow a discount and a margin on each item row.',
+    enableOverdueBillingThreshold:
+      'A customer who owes more than the threshold overdue cannot be invoiced.',
+    ignoreIsOpeningCheckForReporting:
+      'Reports ignore the “opening” flag of old entries.',
+    enableImmutableLedger:
+      'Cancelling a document keeps the old entries and adds reversing ones.',
+  },
+};
+
+export const refusals = {
+  ACCOUNTING_COMPANY_PAYMENT_TERMS_INVALID:
+    'This template was switched off or deleted in the Payment terms templates catalog, so it cannot be saved. Choose another or clear it.',
+};
+
+export const search = {
+  keywords: {
+    defaultReceivableAccount: 'debt, receivable, customer owes, 131',
+    defaultPayableAccount: 'debt, payable, owed to supplier, 331',
+    creditLimit: 'debt, credit limit',
+    paymentTerms: 'debt, terms, due, instalments',
+    defaultIncomeAccount: 'revenue, sales, 511',
+    defaultExpenseAccount: 'cost of goods, expense, 632',
+    defaultDiscountAccount: 'discount',
+    writeOffAccount: 'write off, bad debt',
+    bankChargesAccount: 'bank fee, transfer fee',
+    defaultCashAccount: 'cash, till, 111',
+    defaultBankAccount: 'bank, deposit, 112',
+    roundOffAccount: 'rounding, odd amount',
+    roundOffCostCenter: 'rounding, odd amount',
+    roundOffForOpening: 'rounding, opening balance',
+    bookAdvancePaymentsInSeparatePartyAccount: 'advance, prepayment, deposit',
+    defaultAdvanceReceivedAccount: 'advance, prepayment, deposit',
+    defaultAdvancePaidAccount: 'advance, prepayment, deposit',
+    reconcileOnAdvancePaymentDate: 'reconcile, match, advance',
+    reconciliationTakesEffectOn: 'reconcile, match, effective date',
+    taxSource: 'tax, VAT, tax template',
+    roundRowWiseTax: 'rounding, tax, VAT',
+    bookTaxDiscountLoss: 'tax, discount, early payment',
+    roundingMethod: 'rounding, bankers, commercial',
+    creditController: 'debt, credit limit, override',
+    enableOverdueBillingThreshold: 'debt, overdue, block sales',
+    roleAllowedToBypassOverdueBilling: 'debt, overdue, block sales',
+    enableImmutableLedger: 'immutable ledger, reversal, cancel',
+    defaultAgeingRange: 'ageing, debt, overdue, report',
+    accountsFrozenTillDate: 'lock period, close books, freeze',
+    roleAllowedForFrozenEntries: 'lock period, close books, chief accountant',
+    chartTemplate: 'chart, chart of accounts, load, template, Circular',
+  },
+  tabs: {
+    accountingCompany: 'Company',
+    accountingAccountsSettings: 'Settings',
+    accountingChartLoader: 'Chart of accounts',
+    accountingClosing: 'Closing',
+  },
+  groups: {
+    chart: 'Chart template',
+    closing: 'Closed period',
+  },
+  chartTemplate: 'Chart of accounts template',
+  chartTemplateHint:
+    'Choose a template or a file to load the chart again while the books have no entries.',
+  palette: {
+    group: 'Settings',
+    where: 'Accounting › {{tab}}, {{group}}',
+  },
+};
+
+export const explain = {
+  accountChange,
+  costCenter: {
+    use: 'Every income and expense is booked to a cost centre (a department, shop or project) so you know whose money it is. This field is where it goes when the person making the document does not choose.',
+    change:
+      'Only documents made after you save use the new cost centre. Posted documents stay.',
+    example:
+      'A sales invoice of 11,000,000 with no cost centre is counted under “Main”.',
+  },
+  defaultReceivableAccount: {
+    use: 'Holds the money customers still owe after each sales invoice. The receivables report reads from this account.',
+    example:
+      'Sell 11,000,000 to An Phat Co., not yet paid: Debit 131 (receivable) 11,000,000, Credit 511 and 3331.',
+  },
+  defaultPayableAccount: {
+    use: 'Holds the money you still owe suppliers after each purchase invoice. The payables report reads from this account.',
+    example:
+      'Buy 5,500,000 from Binh Minh Co., not yet paid: Debit 156 and 1331, Credit 331 (payable) 5,500,000.',
+  },
+  creditLimit: {
+    use: 'The most a customer may owe. A customer with no limit of its own gets this one; empty means no limit.',
+    change:
+      'Applies to invoices made after you save, for customers with no limit of their own. Customers with their own limit and invoices already made do not change.',
+    example:
+      'Limit 500,000,000: a customer owing 480,000,000 invoiced another 40,000,000 goes over; only a role that may override can issue it.',
+  },
+  paymentTerms: {
+    use: 'The payment schedule filled in when an invoice is made: how much is due at once and the rest after how many days.',
+    change:
+      'Invoices made after you save start with the new template. Customers and suppliers with their own template and invoices already made do not change.',
+    example:
+      'The template “50% on order, 50% after 30 days”: an invoice of 10,000,000 has two instalments, 5,000,000 at once and 5,000,000 after 30 days.',
+  },
+  defaultIncomeAccount: {
+    use: 'Holds sales and services income when an item or item group sets no income account of its own.',
+    example:
+      'Sell 10,000,000 plus tax 1,000,000: Credit 511 (income) 10,000,000, Credit 3331 1,000,000.',
+  },
+  defaultExpenseAccount: {
+    use: 'Holds the cost of goods sold when an item or item group sets no cost account of its own.',
+    example:
+      'Ship goods that cost 6,000,000: Debit 632 (cost of goods) 6,000,000, Credit 156 (goods) 6,000,000.',
+  },
+  defaultDiscountAccount: {
+    use: 'Holds the reduction given when a customer pays before the due date and gets a payment discount.',
+    example:
+      'Invoice 10,000,000, early payment earns 100,000 off: Debit 635 (discount) 100,000, Credit 131 100,000.',
+  },
+  writeOffAccount: {
+    use: 'Holds the small difference when a customer is let off the last odd part of a debt (write-off).',
+    example:
+      'A customer pays 9,999,000 on an invoice of 10,000,000 and 1,000 is dropped: Debit 811 (write-off) 1,000, Credit 131 1,000.',
+  },
+  bankChargesAccount: {
+    use: 'Holds the fee the bank takes when money is sent or received; filled in on the fee line of a payment.',
+    example:
+      'Pay a supplier 5,500,000 and the bank takes 22,000: Debit 6427 (bank fees) 22,000, Credit 112 22,000.',
+  },
+  defaultCashAccount: {
+    use: 'The cash fund: filled in when the mode of payment is cash.',
+    example:
+      'A customer pays 3,000,000 in cash: Debit 111 (cash) 3,000,000, Credit 131 3,000,000.',
+  },
+  defaultBankAccount: {
+    use: 'The bank deposit account: filled in when the mode of payment is a transfer.',
+    example:
+      'A customer transfers 11,000,000: Debit 112 (bank deposit) 11,000,000, Credit 131 11,000,000.',
+  },
+  roundOffAccount: {
+    use: 'When total debit and total credit of an entry differ by a rounding cent, the odd amount goes to this account so the entry balances.',
+    example:
+      'Tax rounding leaves the credit side 2 short: 2 is booked to this account and the entry balances.',
+  },
+  roundOffCostCenter: {
+    use: 'The cost centre that carries the rounding above, so reports by cost centre still agree.',
+    change:
+      'Only the rounding line of documents made after you save uses the new one. Posted documents stay.',
+    example: 'The odd 2 of an invoice is counted under the cost centre “Main”.',
+  },
+  roundOffForOpening: {
+    use: 'When opening balances are entered, total debit and total credit may not be equal yet; the difference goes to this account so the ledger balances from the start.',
+    example:
+      'Opening debit 100,000,000 and credit 99,990,000: the 10,000 difference goes to the opening round-off account.',
+  },
+  bookAdvancePaymentsInSeparatePartyAccount: {
+    use: 'On: money a customer pays in advance, or you pay a supplier in advance, waits in its own account until it is matched to an invoice. Off: it is taken straight off receivable or payable.',
+    change:
+      'Only advances booked after you save follow the new way. Those already booked stay; turning it off and on again does not change entries already made.',
+    example:
+      'A customer leaves a deposit of 20,000,000 with no invoice yet: on, Debit 112, Credit the advances account 20,000,000; off, Credit 131 directly.',
+  },
+  defaultAdvanceReceivedAccount: {
+    use: 'Holds money customers pay as deposit or in advance until it is matched to a sales invoice. Used only when advances are booked in their own account.',
+    example:
+      'An Phat pays 20,000,000 in advance: Debit 112 20,000,000, Credit the “advances received” account 20,000,000.',
+  },
+  defaultAdvancePaidAccount: {
+    use: 'Holds money you pay suppliers in advance until it is matched to a purchase invoice. Used only when advances are booked in their own account.',
+    example:
+      'Pay Binh Minh 10,000,000 in advance: Debit the “advances paid” account 10,000,000, Credit 112 10,000,000.',
+  },
+  reconcileOnAdvancePaymentDate: {
+    use: 'When an advance is matched to an invoice, the matching entry takes the date of the advance instead of the invoice date.',
+    change:
+      'Only matchings made after you save. Matchings already made keep their date.',
+    example:
+      'Advance on 05/10, invoice on 20/10: on, the matching is dated 05/10; off, it follows “When matching takes effect”.',
+  },
+  reconciliationTakesEffectOn: {
+    use: 'The date of the entry when an advance is matched to an invoice: the advance date, the older of invoice and advance, or the day the matching is made.',
+    change: 'Only matchings made after you save. Matchings already made stay.',
+    example:
+      'Advance 05/10, invoice 20/10, matching made 28/11: “oldest date” books 05/10, “matching date” books 28/11.',
+  },
+  checkSupplierInvoiceUniqueness: {
+    use: 'Stops two purchase invoices with the same invoice number from one supplier, so one invoice is not booked twice.',
+    change:
+      'Only purchase invoices saved after you turn it on are checked. Duplicates already entered are not removed.',
+    example:
+      'Binh Minh already has invoice 0001234; entering another purchase invoice 0001234 from them is refused.',
+  },
+  unlinkPaymentOnCancellationOfInvoice: {
+    use: 'When an invoice is cancelled, the payments matched to it are unlinked so they can be matched to another invoice.',
+    change:
+      'Only invoices cancelled after you save. Off, each payment must be unlinked by hand before cancelling.',
+    example:
+      'A customer paid 5,000,000 on invoice A. Cancel A: the 5,000,000 becomes unmatched money again.',
+  },
+  confirmBeforeResettingPostingDate: {
+    use: 'Some documents change their posting date to today by themselves. On, the system asks first so the date is not changed by mistake.',
+    change:
+      'Takes effect the next time a document is edited; old documents do not change.',
+    example:
+      'An invoice made on 20/10, today 28/11: the system asks whether to change the posting date to 28/11.',
+  },
+  enableDiscountsAndMargin: {
+    use: 'On, each item row of a document gets a discount and a margin field. Turn it off to keep forms short if you do not use them.',
+    change:
+      'Only changes the entry form from now on. Discounts already entered are kept.',
+    example:
+      'An item row of 2,000,000 with a 10% discount: the row amount is 1,800,000.',
+  },
+  previewMode: {
+    use: 'On, saving a draft builds the entries as a trial and reports errors at once (a missing account, debit not equal to credit…), but nothing is posted.',
+    change:
+      'Only changes the check made on saving a draft. No entry is posted or edited.',
+    example:
+      'Saving a draft sales invoice with no income account: reported at once instead of when it is posted.',
+  },
+  taxSource: {
+    use: 'When a document is made, the system can add tax lines by itself: from the tax template of each item, from one sales or purchase tax template for the whole document, or leave it to the person making the document.',
+    change:
+      'Only documents made after you save add tax from the new source. Documents already made keep their tax lines.',
+    example:
+      'Item A taxed 8%, item B 10%: “from the item’s template” gives each row its own tax; “from the sales template” puts one 10% tax on the whole document.',
+  },
+  roundRowWiseTax: {
+    use: 'On, each row’s tax is rounded and then added; off, tax is added and the total is rounded.',
+    change:
+      'Only documents whose tax is calculated after you save. Posted documents stay.',
+    example:
+      'Two tax rows of 1,234.5 each: rounding each gives 1,235 + 1,235 = 2,470; adding first gives 2,469.',
+  },
+  bookTaxDiscountLoss: {
+    use: 'When a customer pays early and gets a reduction, the reduction includes tax. On, it is split into discount and tax part instead of booking it all as discount.',
+    change: 'Only entries posted after you save. Entries already posted stay.',
+    example:
+      'A reduction of 110,000 with 10,000 of tax: on, 100,000 is discount and 10,000 tax; off, 110,000 is discount.',
+  },
+  creditController: {
+    use: 'People with this role may issue a sales invoice even when the customer is over the credit limit. Others are blocked.',
+    change:
+      'Takes effect the next time an invoice is made; invoices already made do not change.',
+    example:
+      'A customer over the limit of 500,000,000: the “Chief accountant” role can invoice, a salesperson cannot.',
+  },
+  enableOverdueBillingThreshold: {
+    use: 'On, a customer with an overdue debt cannot be invoiced again, except by a role allowed to bypass.',
+    change:
+      'Takes effect the next time an invoice is made; invoices already made do not change.',
+    example:
+      'An Phat owes 8,000,000, 45 days overdue: a new sales invoice for them is blocked.',
+  },
+  roleAllowedToBypassOverdueBilling: {
+    use: 'People with this role can still issue a sales invoice to a customer with an overdue debt, while the block is on.',
+    change: 'Takes effect the next time an invoice is made.',
+    example:
+      'The “Director” role can invoice an overdue customer; other staff are blocked.',
+  },
+  showBalanceInCoa: {
+    use: 'On, the chart of accounts gets a column with each account’s current balance, so you can check without opening a report.',
+    change: 'Only changes how the chart is shown, not any figure.',
+    example: 'The chart shows “111 Cash, 45,000,000” right on the row.',
+  },
+  mergeSimilarAccountHeads: {
+    use: 'When posting, rows of the same account are merged into one, so the ledger is shorter. Applies to journal entries and payments only.',
+    change: 'Only entries posted after you save. Posted entries stay.',
+    example:
+      'An entry with two rows of Debit 111 at 1,000,000 each: on, the ledger gets one row Debit 111 2,000,000.',
+  },
+  ignoreIsOpeningCheckForReporting: {
+    use: 'For old data: reports ignore the “opening” flag of entries entered before and treat them as ordinary entries.',
+    change: 'Only changes how reports read data; no entry is edited.',
+    example:
+      'The entry of the opening balance has the “opening” flag: on, reports still count it as an ordinary entry of the period.',
+  },
+  enableImmutableLedger: {
+    use: 'Immutable ledger: cancelling a document does not delete its old entries but adds reversing entries on the cancel date, so every trace stays in the ledger.',
+    change:
+      'Immutable ledger: once on, cancelling a document keeps the old entries and adds reversing ones on the cancel date; turning it off again does not change entries already posted.',
+    example:
+      'Cancel on 28/11 an invoice dated 20/10: the ledger keeps the entry of 20/10 and adds a reversing entry on 28/11.',
+  },
+  roundingMethod: {
+    use: 'The rule for rounding odd amounts in tax, discounts and document totals: to the nearest even number (the bank way) or commercial (a half goes up).',
+    change:
+      'Only documents calculated after you save. Posted documents keep their amounts.',
+    example:
+      'The number 2.5: the bank way gives 2, commercial gives 3; the number 3.5 gives 4 either way.',
+  },
+  defaultAgeingRange: {
+    use: 'Splits debt by age in the receivables report: debt not over 30 days, 31 to 60 days… The limits are days, in increasing order.',
+    change:
+      'Only changes the columns of the ageing report from now on. No debt changes.',
+    example:
+      'Limits 30, 60, 90, 120: a debt 45 days overdue falls in the “31 to 60” column.',
+  },
+  generalLedgerRemarksLength: {
+    use: 'How many characters of the remark show on each ledger row; a longer remark is cut when shown. 0 means no limit.',
+    change:
+      'Only changes how the ledger is shown; the remark is still saved in full.',
+    example:
+      'Set 50: a remark of 120 characters shows its first 50 in the ledger.',
+  },
+  receivablePayableRemarksLength: {
+    use: 'How many characters of the remark show on each row of the receivable and payable ledger; a longer remark is cut when shown. 0 means no limit.',
+    change:
+      'Only changes how that ledger is shown; the remark is still saved in full.',
+    example: 'Set 0: the ledger shows the whole remark, however long.',
+  },
+};

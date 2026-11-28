@@ -13,6 +13,13 @@ export {
   type SettingExplanation,
 } from './setting-row.js';
 export { SettingsGroup } from './settings-group.js';
+export {
+  keyExists,
+  registerSettingsIndex,
+  settingsIndexSources,
+  type SettingsIndexSource,
+  type Translate,
+} from './search-registry.js';
 export { SettingsSearch } from './settings-search.js';
 export {
   searchSettings,

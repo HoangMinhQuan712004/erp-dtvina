@@ -37,6 +37,12 @@ import {
   type DocumentStatus,
 } from '#components/document-status';
 import { SearchHighlight } from '#components/search-highlight';
+import {
+  keyExists,
+  searchSettings,
+  settingsIndexSources,
+  type SettingSearchEntry,
+} from '#components/settings-form';
 import { StatusBadge } from '#components/status-badge';
 import { TONE_CLASSES, type Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
@@ -401,6 +407,30 @@ function PaletteBody({
   if (!composing && settled !== text) setSettled(text);
   const q = settled.trim();
   const remote = useGlobalSearch(q);
+  // "Cài đặt": the settings of the modules that registered a catalogue, for the pages the viewer may open. Built from the
+  // language at hand, searched in the browser like the pages.
+  const settingsHits = useMemo(() => {
+    if (q.length < 2) return [];
+    // A module appears in the menu once, at its first tab, and the tabs behind it share its access: a setting is offered
+    // when its path is that page or lies in the same folder.
+    const folders = pages.map((page) => page.path.replace(/\/[^/]+$/, '/'));
+    const canOpen = (path: string) =>
+      folders.some((folder) => folder.length > 1 && path.startsWith(folder));
+    const entries: { entry: SettingSearchEntry; path: string }[] = [];
+    for (const source of settingsIndexSources())
+      for (const entry of source.build(t, keyExists(t))) {
+        const path = source.pathOf(entry);
+        if (canOpen(path)) entries.push({ entry, path });
+      }
+    const found = new Set(
+      searchSettings(
+        entries.map((item) => item.entry),
+        {},
+        q,
+      ),
+    );
+    return entries.filter((item) => found.has(item.entry)).slice(0, 6);
+  }, [q, pages, t]);
 
   const go = (path: string) => {
     close(true);
@@ -537,6 +567,33 @@ function PaletteBody({
               query={q}
               onSelect={() => go(page.path)}
             />
+          ))}
+        </CommandGroup>,
+      );
+    // 2b. Cài đặt
+    if (settingsHits.length)
+      groups.push(
+        <CommandGroup key='settings' heading={t('settingsForm.paletteGroup')}>
+          {settingsHits.map(({ entry, path }) => (
+            <PaletteItem
+              key={`${path}#${entry.id}`}
+              value={`setting:${path}#${entry.id}`}
+              icon={entry.icon}
+              tone={entry.tone}
+              onSelect={() => {
+                close(true);
+                void navigate(`${path}#${entry.id}`, {
+                  state: { settingQuery: q },
+                });
+              }}
+            >
+              <span className='min-w-0 flex-1 truncate'>
+                <SearchHighlight text={entry.label} query={q} />
+              </span>
+              <span className='ml-auto max-w-[45%] shrink-0 truncate text-xs text-muted-foreground'>
+                {entry.tabLabel}, {entry.groupTitle}
+              </span>
+            </PaletteItem>
           ))}
         </CommandGroup>,
       );

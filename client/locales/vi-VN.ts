@@ -1,9 +1,10 @@
 import { registerGuideDictionary } from '@nocobase/app-plugin-foundation/capability-guide';
-import * as accountingControls from './accounting-controls/vi-VN.js';
 
 import permissionAdmin from './permission-admin/vi-VN.js';
 import permissionMatrix from './permission-matrix/vi-VN.js';
 import orgChart from './org-chart/vi-VN.js';
+import * as accountingSettings from './accounting-settings/vi-VN.js';
+import * as accountingControls from './accounting-controls/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
@@ -2847,6 +2848,7 @@ const viVN: AppResource = {
   },
   // Phase 7 (docs/design/numbering.md): System settings › Document numbering, and the refusals of its API.
   settingsForm: {
+    paletteGroup: 'Cài đặt',
     changed: 'Đã sửa',
     previous: 'Trước khi sửa:',
     explain: 'Giải thích',
@@ -2887,6 +2889,9 @@ const viVN: AppResource = {
     save: { saving: 'Đang lưu…' },
   },
   accounting: {
+    explain: accountingSettings.explain,
+    refusals: accountingSettings.refusals,
+    search: accountingSettings.search,
     title: 'Kế toán',
     description: 'Công ty, thiết lập kế toán và sơ đồ tài khoản.',
     saved: 'Đã lưu',
@@ -3382,26 +3387,10 @@ const viVN: AppResource = {
       },
     },
     company: {
+      ...accountingSettings.company,
       tab: 'Công ty',
-      title: 'Công ty',
-      description:
-        'Tài khoản mặc định, hạn mức công nợ và cách đối trừ tiền trả trước của công ty.',
-      currencyHint: 'Giai đoạn 1 chỉ có một tiền tệ, không đổi được ở đây.',
-      creditLimitHint: 'Dùng khi khách chưa có hạn mức riêng.',
-      bookAdvanceHint:
-        'Bật thì tiền trả trước ghi vào tài khoản riêng thay vì trừ thẳng vào phải thu, phải trả.',
-      reconcileOnAdvanceHint:
-        'Đối trừ tiền trả trước theo ngày trả, không theo ngày hoá đơn.',
       suggest: 'Bộ nạp gợi ý {{account}}',
       suggestUse: 'Dùng',
-      sections: {
-        general: 'Chung',
-        credit: 'Công nợ',
-        income: 'Doanh thu và chi phí',
-        rounding: 'Làm tròn',
-        money: 'Tiền',
-        advance: 'Trả trước và đối trừ',
-      },
       reconciliation: {
         advancePaymentDate: 'Ngày trả trước',
         oldestOfInvoiceOrAdvance: 'Ngày cũ nhất của hoá đơn hoặc khoản trả trước',
@@ -3439,11 +3428,8 @@ const viVN: AppResource = {
       },
     },
     settings: {
+      ...accountingSettings.settings,
       tab: 'Thiết lập',
-      title: 'Thiết lập kế toán',
-      description:
-        'Cách hệ thống kế toán xử lý hoá đơn, thuế, công nợ quá hạn và báo cáo.',
-      ageingInvalid: 'Nhập các mốc ngày tăng dần, cách nhau bằng dấu phẩy, ví dụ 30, 60, 90, 120.',
       groups: {
         invoicing: 'Hoá đơn và thanh toán',
         taxes: 'Thuế',
@@ -3478,43 +3464,6 @@ const viVN: AppResource = {
         defaultAgeingRange: 'Khoảng tuổi nợ mặc định',
         generalLedgerRemarksLength: 'Độ dài ghi chú trong sổ cái',
         receivablePayableRemarksLength: 'Độ dài ghi chú trong sổ công nợ',
-      },
-      hints: {
-        checkSupplierInvoiceUniqueness:
-          'Từ chối hoá đơn mua trùng số của cùng một nhà cung cấp.',
-        unlinkPaymentOnCancellationOfInvoice:
-          'Huỷ hoá đơn thì các khoản thanh toán gắn với nó được gỡ ra.',
-        confirmBeforeResettingPostingDate:
-          'Hỏi lại trước khi chứng từ tự đổi ngày hạch toán về hôm nay.',
-        enableDiscountsAndMargin:
-          'Cho nhập chiết khấu và biên lợi nhuận trên từng dòng hàng.',
-        previewMode:
-          'Xem trước bút toán sẽ sinh ra, kiểm khi lưu nhưng chưa ghi sổ.',
-        addTaxesFromItemTaxTemplate:
-          'Lấy thuế theo mẫu thuế của mặt hàng. Bật ô này thì ô thuế bán, mua tự tắt.',
-        addTaxesFromTaxesAndChargesTemplate:
-          'Lấy thuế theo mẫu thuế bán, mua. Bật ô này thì ô thuế theo mặt hàng tự tắt.',
-        roundRowWiseTax: 'Làm tròn thuế của từng dòng rồi mới cộng lại.',
-        bookTaxDiscountLoss:
-          'Khoản lỗ khi khách trả sớm được chia thành thu nhập và thuế.',
-        creditController:
-          'Người có vai trò này được lập hoá đơn vượt hạn mức công nợ.',
-        enableOverdueBillingThreshold:
-          'Khách còn nợ quá hạn vượt ngưỡng thì không lập được hoá đơn bán.',
-        roleAllowedToBypassOverdueBilling:
-          'Người có vai trò này lập được hoá đơn dù khách nợ quá hạn.',
-        showBalanceInCoa: 'Hiện cột số dư ở cây tài khoản.',
-        mergeSimilarAccountHeads:
-          'Gộp các dòng cùng tài khoản thành một dòng. Chỉ áp cho phiếu kế toán và chứng từ thanh toán.',
-        ignoreIsOpeningCheckForReporting:
-          'Báo cáo bỏ qua cờ "đầu kỳ" của các bút toán cũ.',
-        enableImmutableLedger:
-          'Huỷ chứng từ thì giữ nguyên bút toán cũ và thêm bút toán đảo ghi theo ngày huỷ.',
-        defaultAgeingRange: 'Các mốc ngày, tăng dần, cách nhau bằng dấu phẩy.',
-        generalLedgerRemarksLength:
-          'Số ký tự ghi chú hiện ở sổ cái; 0 là không giới hạn.',
-        receivablePayableRemarksLength:
-          'Số ký tự ghi chú hiện ở sổ công nợ; 0 là không giới hạn.',
       },
     },
     chart: {
@@ -3704,7 +3653,7 @@ const viVN: AppResource = {
         title: 'Đổi ngày khoá sổ',
         description:
           'Lùi ngày về trước là mở lại kỳ đã khoá, sẽ được hỏi lại trước khi lưu.',
-        dateLabel: 'Khoá sổ đến hết ngày',
+        dateLabel: 'Ngày khoá sổ (khoá đến hết ngày)',
         dateHint: 'Để trống là không khoá.',
         roleLabel: 'Vai trò được ghi vào kỳ đã khoá',
         roleHint:

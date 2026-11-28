@@ -1,0 +1,525 @@
+/**
+ * The words of the rebuilt Công ty and Thiết lập tabs of System settings › Kế toán (docs/design/accounting-ui.md): the
+ * groups, the hints under the rows, the plain-words "Giải thích" of every row and the keywords of the settings search.
+ * Spread into `accounting.company`, `accounting.settings` and `accounting` of `vi-VN.ts`.
+ */
+
+/** The sentence "Đổi thì sao" of a default account: one for all of them (the doc's common shape). */
+const accountChange =
+  'Chỉ chứng từ lập sau khi lưu mới dùng tài khoản mới. Chứng từ đã ghi sổ và số dư cũ vẫn ở tài khoản cũ. Khách hàng, nhà cung cấp, nhóm hàng… đã có cài đặt riêng thì không bị ảnh hưởng.';
+
+export const company = {
+  groups: {
+    general: {
+      title: 'Thông tin chung',
+      short: 'Thông tin chung',
+      description:
+        'Tên và mã số thuế in trên chứng từ; tiền tệ và trung tâm chi phí mặc định.',
+    },
+    credit: {
+      title: 'Công nợ',
+      short: 'Công nợ',
+      description:
+        'Tài khoản và hạn mức dùng khi khách hàng, nhà cung cấp không có cài đặt riêng.',
+    },
+    income: {
+      title: 'Doanh thu và chi phí',
+      short: 'Doanh thu và chi phí',
+      description:
+        'Tài khoản mặc định khi mặt hàng, nhóm hàng không đặt tài khoản riêng.',
+    },
+    money: {
+      title: 'Tiền',
+      short: 'Tiền',
+      description:
+        'Tài khoản điền sẵn ở chứng từ thanh toán và phiếu thu, chi.',
+    },
+    rounding: {
+      title: 'Làm tròn',
+      short: 'Làm tròn',
+      description:
+        'Nơi ghi phần lẻ khi tổng Nợ và tổng Có lệch vài đồng vì làm tròn.',
+    },
+    advance: {
+      title: 'Trả trước và đối trừ',
+      short: 'Trả trước, đối trừ',
+      description:
+        'Cách ghi tiền khách trả trước, tiền trả trước cho người bán và ngày ghép tiền vào hoá đơn.',
+    },
+  },
+  /** The label of a row: the field's name without the word "mặc định" every row would repeat. */
+  labels: {
+    costCenter: 'Trung tâm chi phí',
+    defaultReceivableAccount: 'Tài khoản phải thu khách hàng',
+    defaultPayableAccount: 'Tài khoản phải trả người bán',
+    creditLimit: 'Hạn mức công nợ',
+    paymentTerms: 'Mẫu điều khoản thanh toán',
+    defaultIncomeAccount: 'Tài khoản doanh thu',
+    defaultExpenseAccount: 'Tài khoản giá vốn hàng bán',
+    defaultDiscountAccount: 'Tài khoản chiết khấu thanh toán',
+    defaultCashAccount: 'Tài khoản tiền mặt',
+    defaultBankAccount: 'Tài khoản tiền gửi ngân hàng',
+    defaultAdvanceReceivedAccount: 'Tài khoản người mua trả tiền trước',
+    defaultAdvancePaidAccount: 'Tài khoản trả trước cho người bán',
+  },
+  hints: {
+    companyName: 'In trên mọi chứng từ.',
+    taxId: 'In trên hoá đơn và báo cáo thuế.',
+    defaultCurrency: 'Giai đoạn 1 chỉ dùng một tiền tệ.',
+    costCenter: 'Dùng khi chứng từ không chọn trung tâm chi phí.',
+    defaultReceivableAccount: 'Tài khoản chi tiết loại Phải thu, gốc Tài sản.',
+    defaultPayableAccount: 'Tài khoản chi tiết loại Phải trả, gốc Nợ phải trả.',
+    creditLimit:
+      'Dùng khi khách chưa có hạn mức riêng. Để trống là không giới hạn.',
+    paymentTerms: 'Lịch trả tiền mặc định của hoá đơn.',
+    defaultIncomeAccount: 'Tài khoản chi tiết gốc Doanh thu.',
+    defaultExpenseAccount: 'Tài khoản chi tiết gốc Chi phí.',
+    defaultDiscountAccount: 'Gốc Chi phí. Khoản giảm khi khách trả sớm.',
+    writeOffAccount: 'Gốc Chi phí. Ghi phần nợ không đòi được.',
+    bankChargesAccount: 'Gốc Chi phí. Phí ngân hàng thu khi chuyển tiền.',
+    defaultCashAccount: 'Tài khoản chi tiết loại Tiền mặt.',
+    defaultBankAccount: 'Tài khoản chi tiết loại Ngân hàng.',
+    roundOffAccount: 'Gốc Doanh thu hoặc Chi phí.',
+    roundOffCostCenter: 'Trung tâm chi phí chịu phần làm tròn.',
+    roundOffForOpening: 'Loại Làm tròn đầu kỳ, gốc Nợ phải trả.',
+    bookAdvancePaymentsInSeparatePartyAccount:
+      'Bật thì tiền trả trước không trừ thẳng vào phải thu, phải trả mà nằm ở tài khoản riêng tới khi đối trừ.',
+    defaultAdvanceReceivedAccount: 'Loại Phải thu, gốc Nợ phải trả.',
+    defaultAdvancePaidAccount: 'Loại Phải trả, gốc Tài sản.',
+    reconcileOnAdvancePaymentDate:
+      'Đối trừ theo ngày trả trước, không theo ngày hoá đơn.',
+    reconciliationTakesEffectOn: 'Ngày ghi bút toán khi ghép tiền vào hoá đơn.',
+  },
+  revealAdvance: 'Hiện vì đang bật “Ghi tiền trả trước vào tài khoản riêng”.',
+  currencyName: 'Đồng Việt Nam',
+  unit: 'VND',
+  /** The words of an account type and of a root, for the notes under an empty account row. */
+  types: {
+    receivable: 'Phải thu',
+    payable: 'Phải trả',
+    cash: 'Tiền mặt',
+    bank: 'Ngân hàng',
+    roundOffForOpening: 'Làm tròn đầu kỳ',
+  },
+  roots: {
+    asset: 'Tài sản',
+    liability: 'Nợ phải trả',
+    equity: 'Vốn chủ sở hữu',
+    income: 'Doanh thu',
+    expense: 'Chi phí',
+  },
+  byType: 'loại {{names}}',
+  byRoot: 'gốc {{names}}',
+  savedAccount:
+    'Chứng từ lập từ giờ dùng {{account}}. Chứng từ đã ghi sổ giữ nguyên.',
+  filterNote: '{{what}}, chỉ tài khoản chi tiết',
+  footerNote: 'Tài khoản nhóm không chọn được.',
+  noChoices: 'Hệ thống chưa có tài khoản {{what}}, nên ô này chưa chọn được.',
+  noChoicesOpen: 'Mở Hệ thống tài khoản',
+  noChoicesAfter: 'và đặt {{how}} cho một tài khoản.',
+  noCostCenters:
+    'Hệ thống chưa có trung tâm chi phí nào, nên ô này chưa chọn được.',
+  noCostCentersOpen: 'Mở danh mục Trung tâm chi phí',
+  noTemplates:
+    'Chưa có mẫu điều khoản thanh toán nào đang dùng, nên ô này chưa chọn được.',
+  noTemplatesOpen: 'Mở danh mục Mẫu điều khoản thanh toán',
+  /** What the row says when the viewer may read but not change. */
+  justFilled: 'Vừa điền',
+  unset: 'Chưa đặt',
+  footerIndex:
+    '{{count}} ô. Ngày khoá sổ ở tab Khoá sổ, mẫu sơ đồ ở tab Sơ đồ tài khoản.',
+};
+
+export const settings = {
+  groupDescriptions: {
+    invoicing: 'Kiểm tra khi lập, huỷ hoá đơn và khi ghi sổ.',
+    taxes: 'Thuế được thêm vào chứng từ thế nào và làm tròn ra sao.',
+    credit: 'Ai được vượt hạn mức công nợ và có chặn khách nợ quá hạn không.',
+    reports: 'Cách ghi sổ cái và cách đọc báo cáo.',
+  },
+  groupShort: {
+    invoicing: 'Hoá đơn, thanh toán',
+    taxes: 'Thuế',
+    credit: 'Hạn mức, quá hạn',
+    reports: 'Sổ và báo cáo',
+  },
+  footerIndex: '{{count}} ô. Áp cho mọi chứng từ kế toán.',
+  taxSource: {
+    label: 'Tự thêm thuế vào chứng từ',
+    hint: 'Chọn một nguồn. Hai nguồn không bật cùng lúc được.',
+    item: {
+      label: 'Theo mẫu thuế của mặt hàng',
+      description: 'Mỗi mặt hàng mang thuế suất riêng.',
+    },
+    charges: {
+      label: 'Theo mẫu thuế bán, mua',
+      description: 'Một mẫu thuế cho cả chứng từ.',
+    },
+    none: {
+      label: 'Không tự thêm',
+      description: 'Người lập tự nhập dòng thuế.',
+    },
+  },
+  roundingMethod: {
+    label: 'Cách làm tròn số tiền',
+    hint: 'Cách làm tròn khi tính thuế, chiết khấu và các số lẻ.',
+    bankers: {
+      label: 'Làm tròn về số chẵn gần nhất',
+      description: 'Số lẻ đúng một nửa làm tròn về chữ số chẵn: 2,5 thành 2.',
+    },
+    commercial: {
+      label: 'Làm tròn thương mại',
+      description: 'Số lẻ đúng một nửa luôn làm tròn lên: 2,5 thành 3.',
+    },
+  },
+  revealOverdue: 'Hiện vì đang bật “Chặn hoá đơn bán khi khách nợ quá hạn”.',
+  ageing: {
+    label: 'Khoảng tuổi nợ mặc định',
+    hint: 'Các mốc ngày tăng dần, dùng ở báo cáo tuổi nợ.',
+    mark: 'Mốc {{n}}',
+    add: '+ Mốc',
+    remove: 'Bỏ mốc {{n}}',
+    first: '0 đến {{to}}',
+    between: '{{from}} đến {{to}}',
+    over: 'trên {{from}} ngày',
+    invalid:
+      'Các mốc phải là số ngày tăng dần, ví dụ 30, 60, 90, 120. Mốc {{n}} chưa lớn hơn mốc trước.',
+    empty: 'Nhập ít nhất một mốc.',
+  },
+  remarksUnit: 'ký tự',
+  labels: {
+    previewMode: 'Kiểm bút toán ngay khi lưu nháp',
+  },
+  /** The hints that differ from the old page. */
+  rowHints: {
+    previewMode: 'Lưu nháp là dựng thử bút toán và báo lỗi ngay, chưa ghi sổ.',
+    roundRowWiseTax: 'Làm tròn thuế của từng dòng rồi mới cộng lại.',
+    bookTaxDiscountLoss:
+      'Khoản giảm khi khách trả sớm được chia phần thuế ra riêng.',
+    creditController: 'Người có vai trò này lập được hoá đơn vượt hạn mức.',
+    roleAllowedToBypassOverdueBilling:
+      'Người có vai trò này vẫn lập được hoá đơn.',
+    showBalanceInCoa: 'Cây tài khoản có thêm cột số dư.',
+    mergeSimilarAccountHeads:
+      'Chỉ áp cho phiếu kế toán và chứng từ thanh toán.',
+    defaultAgeingRange: 'Các mốc ngày tăng dần, dùng ở báo cáo tuổi nợ.',
+    generalLedgerRemarksLength: '0 là không giới hạn.',
+    receivablePayableRemarksLength: '0 là không giới hạn.',
+    checkSupplierInvoiceUniqueness:
+      'Từ chối hoá đơn mua trùng số của cùng một nhà cung cấp.',
+    unlinkPaymentOnCancellationOfInvoice:
+      'Huỷ hoá đơn thì các khoản thanh toán gắn với nó được gỡ ra.',
+    confirmBeforeResettingPostingDate:
+      'Hỏi lại trước khi chứng từ tự đổi ngày hạch toán về hôm nay.',
+    enableDiscountsAndMargin:
+      'Cho nhập chiết khấu và biên lợi nhuận trên từng dòng hàng.',
+    enableOverdueBillingThreshold:
+      'Khách còn nợ quá hạn vượt ngưỡng thì không lập được hoá đơn bán.',
+    ignoreIsOpeningCheckForReporting:
+      'Báo cáo bỏ qua cờ “đầu kỳ” của các bút toán cũ.',
+    enableImmutableLedger:
+      'Huỷ chứng từ thì giữ bút toán cũ và thêm bút toán đảo.',
+  },
+};
+
+/** The refusals of a save that this page says in its own words (they name the catalog to go to). */
+export const refusals = {
+  ACCOUNTING_COMPANY_PAYMENT_TERMS_INVALID:
+    'Mẫu này đã bị tắt hoặc xoá ở danh mục Mẫu điều khoản thanh toán, nên chưa lưu được. Chọn mẫu khác hoặc bỏ chọn.',
+};
+
+export const search = {
+  keywords: {
+    defaultReceivableAccount: 'công nợ, phải thu, khách nợ, 131',
+    defaultPayableAccount: 'công nợ, phải trả, nợ người bán, 331',
+    creditLimit: 'công nợ, hạn mức, giới hạn nợ',
+    paymentTerms: 'công nợ, điều khoản, kỳ hạn, trả chậm',
+    defaultIncomeAccount: 'doanh thu, bán hàng, 511',
+    defaultExpenseAccount: 'giá vốn, chi phí, 632',
+    defaultDiscountAccount: 'chiết khấu, giảm giá',
+    writeOffAccount: 'xoá nợ, nợ khó đòi',
+    bankChargesAccount: 'phí ngân hàng, phí chuyển khoản',
+    defaultCashAccount: 'tiền mặt, quỹ, 111',
+    defaultBankAccount: 'ngân hàng, tiền gửi, 112',
+    roundOffAccount: 'làm tròn, chênh lệch lẻ',
+    roundOffCostCenter: 'làm tròn, chênh lệch lẻ',
+    roundOffForOpening: 'làm tròn, số dư đầu kỳ',
+    bookAdvancePaymentsInSeparatePartyAccount:
+      'trả trước, ứng trước, đặt cọc, khách ứng',
+    defaultAdvanceReceivedAccount: 'trả trước, ứng trước, đặt cọc',
+    defaultAdvancePaidAccount: 'trả trước, ứng trước, đặt cọc',
+    reconcileOnAdvancePaymentDate: 'đối trừ, cấn trừ, trả trước',
+    reconciliationTakesEffectOn: 'đối trừ, cấn trừ, ngày hiệu lực',
+    taxSource: 'thuế, VAT, GTGT, mẫu thuế',
+    roundRowWiseTax: 'làm tròn, thuế, VAT',
+    bookTaxDiscountLoss: 'thuế, chiết khấu, trả sớm',
+    roundingMethod: 'làm tròn, bankers, thương mại',
+    creditController: 'công nợ, hạn mức, vượt hạn mức',
+    enableOverdueBillingThreshold: 'công nợ, quá hạn, chặn bán, nợ xấu',
+    roleAllowedToBypassOverdueBilling: 'công nợ, quá hạn, chặn bán',
+    enableImmutableLedger: 'sổ bất biến, đảo bút toán, huỷ chứng từ',
+    defaultAgeingRange: 'tuổi nợ, công nợ, quá hạn, báo cáo',
+    accountsFrozenTillDate: 'khoá kỳ, đóng sổ, đóng kỳ, khoá sổ',
+    roleAllowedForFrozenEntries: 'khoá kỳ, đóng sổ, kế toán trưởng',
+    chartTemplate: 'sơ đồ, hệ thống tài khoản, nạp, mẫu, Thông tư',
+  },
+  tabs: {
+    accountingCompany: 'Công ty',
+    accountingAccountsSettings: 'Thiết lập',
+    accountingChartLoader: 'Sơ đồ tài khoản',
+    accountingClosing: 'Khoá sổ',
+  },
+  groups: {
+    chart: 'Mẫu sơ đồ',
+    closing: 'Kỳ đã khoá',
+  },
+  chartTemplate: 'Mẫu hệ thống tài khoản',
+  chartTemplateHint:
+    'Chọn mẫu hoặc tệp để nạp lại hệ thống tài khoản khi sổ chưa có bút toán.',
+  palette: {
+    group: 'Cài đặt',
+    where: 'Kế toán › {{tab}}, {{group}}',
+  },
+};
+
+/** "Giải thích bằng lời thường": what a row is for, what changing it does, an example with an amount. */
+export const explain = {
+  accountChange,
+  costCenter: {
+    use: 'Mỗi khoản thu, chi được ghi vào một trung tâm chi phí (phòng ban, cửa hàng, dự án) để biết tiền của bộ phận nào. Ô này là nơi ghi khi người lập chứng từ không chọn.',
+    change:
+      'Chỉ chứng từ lập sau khi lưu dùng trung tâm chi phí mới. Chứng từ đã ghi sổ giữ nguyên.',
+    example:
+      'Hoá đơn bán 11.000.000 không chọn trung tâm chi phí: tiền được tính vào “Chính”.',
+  },
+  defaultReceivableAccount: {
+    use: 'Ghi số tiền khách còn nợ sau mỗi hoá đơn bán. Báo cáo công nợ phải thu đọc từ tài khoản này.',
+    example:
+      'Bán hàng 11.000.000 cho Công ty An Phát, chưa thu tiền: Nợ 131 (phải thu) 11.000.000, Có 511 và 3331.',
+  },
+  defaultPayableAccount: {
+    use: 'Ghi số tiền mình còn nợ nhà cung cấp sau mỗi hoá đơn mua. Báo cáo công nợ phải trả đọc từ tài khoản này.',
+    example:
+      'Mua hàng 5.500.000 của Công ty Bình Minh, chưa trả: Nợ 156 và 1331, Có 331 (phải trả) 5.500.000.',
+  },
+  creditLimit: {
+    use: 'Số tiền nợ tối đa một khách được có. Khách nào chưa có hạn mức riêng thì lấy số này; để trống là không giới hạn.',
+    change:
+      'Áp dụng cho hoá đơn lập sau khi lưu, với khách chưa có hạn mức riêng. Khách đã có hạn mức riêng và hoá đơn đã lập không đổi.',
+    example:
+      'Hạn mức 500.000.000: khách đang nợ 480.000.000, lập thêm hoá đơn 40.000.000 thì vượt hạn mức; chỉ người có vai trò được vượt mới lập được.',
+  },
+  paymentTerms: {
+    use: 'Lịch trả tiền điền sẵn khi lập hoá đơn: trả ngay bao nhiêu, phần còn lại trả sau bao nhiêu ngày.',
+    change:
+      'Hoá đơn lập sau khi lưu điền sẵn mẫu mới. Khách, nhà cung cấp đã có mẫu riêng và hoá đơn đã lập không đổi.',
+    example:
+      'Mẫu “Trả 50% khi đặt, 50% sau 30 ngày”: hoá đơn 10.000.000 có hai kỳ trả, 5.000.000 ngay và 5.000.000 sau 30 ngày.',
+  },
+  defaultIncomeAccount: {
+    use: 'Ghi tiền bán hàng và cung cấp dịch vụ khi mặt hàng hoặc nhóm hàng không đặt tài khoản doanh thu riêng.',
+    example:
+      'Bán hàng 10.000.000 cộng thuế 1.000.000: Có 511 (doanh thu) 10.000.000, Có 3331 1.000.000.',
+  },
+  defaultExpenseAccount: {
+    use: 'Ghi giá vốn của hàng đã bán khi mặt hàng hoặc nhóm hàng không đặt tài khoản giá vốn riêng.',
+    example:
+      'Xuất bán lô hàng vốn 6.000.000: Nợ 632 (giá vốn) 6.000.000, Có 156 (hàng hoá) 6.000.000.',
+  },
+  defaultDiscountAccount: {
+    use: 'Ghi khoản giảm giá khi khách trả tiền sớm hơn hạn và được hưởng chiết khấu thanh toán.',
+    example:
+      'Hoá đơn 10.000.000, khách trả sớm được giảm 100.000: Nợ 635 (chiết khấu) 100.000, Có 131 100.000.',
+  },
+  writeOffAccount: {
+    use: 'Ghi phần chênh lệch nhỏ khi cho khách bỏ phần nợ lẻ không đòi nữa (xoá nợ).',
+    example:
+      'Khách trả 9.999.000 cho hoá đơn 10.000.000, bỏ 1.000 lẻ: Nợ 811 (xoá nợ) 1.000, Có 131 1.000.',
+  },
+  bankChargesAccount: {
+    use: 'Ghi phí ngân hàng thu khi chuyển tiền hoặc nhận tiền, điền sẵn ở dòng phí của chứng từ thanh toán.',
+    example:
+      'Chuyển trả nhà cung cấp 5.500.000, ngân hàng thu phí 22.000: Nợ 6427 (phí ngân hàng) 22.000, Có 112 22.000.',
+  },
+  defaultCashAccount: {
+    use: 'Quỹ tiền mặt: điền sẵn khi hình thức thanh toán là tiền mặt.',
+    example:
+      'Khách trả tiền mặt 3.000.000: Nợ 111 (tiền mặt) 3.000.000, Có 131 3.000.000.',
+  },
+  defaultBankAccount: {
+    use: 'Tài khoản tiền gửi ngân hàng: điền sẵn khi hình thức thanh toán là chuyển khoản.',
+    example:
+      'Khách chuyển khoản 11.000.000: Nợ 112 (tiền gửi ngân hàng) 11.000.000, Có 131 11.000.000.',
+  },
+  roundOffAccount: {
+    use: 'Khi tổng Nợ và tổng Có của một bút toán lệch vài đồng vì làm tròn, phần lẻ ghi vào tài khoản này để bút toán cân.',
+    example:
+      'Thuế làm tròn khiến bên Có thiếu 2 đồng: Nợ 811 hoặc Có 711 ghi 2 đồng cho bút toán cân.',
+  },
+  roundOffCostCenter: {
+    use: 'Trung tâm chi phí chịu phần lẻ làm tròn ở trên, để báo cáo theo trung tâm vẫn khớp.',
+    change:
+      'Chỉ dòng làm tròn của chứng từ lập sau khi lưu dùng trung tâm mới. Chứng từ đã ghi sổ giữ nguyên.',
+    example:
+      'Phần lẻ 2 đồng của một hoá đơn được tính vào trung tâm chi phí “Chính”.',
+  },
+  roundOffForOpening: {
+    use: 'Khi nhập số dư đầu kỳ, tổng Nợ và tổng Có có thể chưa bằng nhau; phần chênh ghi vào tài khoản này để sổ cân từ đầu.',
+    example:
+      'Nhập số dư đầu kỳ Nợ 100.000.000 và Có 99.990.000: 10.000 chênh ghi vào tài khoản làm tròn đầu kỳ.',
+  },
+  bookAdvancePaymentsInSeparatePartyAccount: {
+    use: 'Bật thì tiền khách trả trước hoặc mình trả trước cho người bán nằm ở tài khoản riêng, tới khi ghép vào hoá đơn mới trừ nợ. Tắt thì trừ thẳng vào phải thu, phải trả.',
+    change:
+      'Chỉ khoản trả trước ghi sau khi lưu theo cách mới. Khoản đã ghi giữ nguyên chỗ cũ; tắt rồi bật lại không đổi các bút toán đã có.',
+    example:
+      'Khách đặt cọc 20.000.000 chưa có hoá đơn: bật thì Nợ 112, Có 131 trả trước (tài khoản riêng) 20.000.000; tắt thì ghi thẳng Có 131.',
+  },
+  defaultAdvanceReceivedAccount: {
+    use: 'Tài khoản giữ tiền khách đặt cọc, trả trước, cho tới khi ghép vào hoá đơn bán. Chỉ dùng khi bật ghi trả trước vào tài khoản riêng.',
+    example:
+      'Khách An Phát trả trước 20.000.000: Nợ 112 20.000.000, Có tài khoản “người mua trả tiền trước” 20.000.000.',
+  },
+  defaultAdvancePaidAccount: {
+    use: 'Tài khoản giữ tiền mình trả trước cho người bán, cho tới khi ghép vào hoá đơn mua. Chỉ dùng khi bật ghi trả trước vào tài khoản riêng.',
+    example:
+      'Trả trước Công ty Bình Minh 10.000.000: Nợ tài khoản “trả trước cho người bán” 10.000.000, Có 112 10.000.000.',
+  },
+  reconcileOnAdvancePaymentDate: {
+    use: 'Khi ghép khoản trả trước vào hoá đơn, bút toán đối trừ ghi theo ngày trả trước thay vì ngày hoá đơn.',
+    change:
+      'Chỉ những lần đối trừ làm sau khi lưu. Các lần đã đối trừ giữ nguyên ngày cũ.',
+    example:
+      'Trả trước ngày 05/10, hoá đơn ngày 20/10: bật thì đối trừ ghi ngày 05/10, tắt thì ghi theo ô “Ngày hiệu lực của đối trừ”.',
+  },
+  reconciliationTakesEffectOn: {
+    use: 'Chọn ngày ghi bút toán khi ghép tiền trả trước vào hoá đơn: ngày trả trước, ngày cũ hơn trong hai ngày (hoá đơn, trả trước), hoặc ngày làm đối trừ.',
+    change:
+      'Chỉ những lần đối trừ làm sau khi lưu. Các lần đã đối trừ giữ nguyên.',
+    example:
+      'Trả trước ngày 05/10, hoá đơn ngày 20/10, đối trừ làm ngày 28/11: “ngày cũ nhất” ghi ngày 05/10, “ngày đối trừ” ghi ngày 28/11.',
+  },
+  checkSupplierInvoiceUniqueness: {
+    use: 'Chặn nhập hai hoá đơn mua có cùng số hoá đơn của một nhà cung cấp, tránh ghi trùng một hoá đơn hai lần.',
+    change:
+      'Chỉ kiểm hoá đơn mua lưu sau khi bật. Hoá đơn đã nhập trùng từ trước không bị xoá.',
+    example:
+      'Công ty Bình Minh đã có hoá đơn số 0001234; nhập thêm hoá đơn mua số 0001234 của họ sẽ bị từ chối.',
+  },
+  unlinkPaymentOnCancellationOfInvoice: {
+    use: 'Khi huỷ một hoá đơn, các khoản thanh toán đã ghép với nó được gỡ ra để ghép lại vào hoá đơn khác.',
+    change:
+      'Chỉ áp cho hoá đơn huỷ sau khi lưu. Tắt thì phải gỡ từng khoản trước khi huỷ.',
+    example:
+      'Khách đã trả 5.000.000 cho hoá đơn A. Huỷ A: khoản 5.000.000 trở lại thành tiền chưa ghép.',
+  },
+  confirmBeforeResettingPostingDate: {
+    use: 'Một số chứng từ tự đổi ngày hạch toán về hôm nay. Bật thì hỏi lại trước, để không đổi nhầm ngày.',
+    change:
+      'Có hiệu lực ngay từ lần sửa chứng từ kế tiếp; không đổi gì ở chứng từ cũ.',
+    example:
+      'Hoá đơn lập ngày 20/10, hôm nay 28/11: hệ thống hỏi có đổi ngày hạch toán sang 28/11 không.',
+  },
+  enableDiscountsAndMargin: {
+    use: 'Bật thì từng dòng hàng của chứng từ có thêm ô chiết khấu và biên lợi nhuận. Tắt cho gọn nếu không dùng.',
+    change:
+      'Chỉ đổi giao diện nhập từ giờ. Số liệu chiết khấu đã nhập vẫn giữ.',
+    example:
+      'Dòng hàng 2.000.000 chiết khấu 10%: thành tiền dòng là 1.800.000.',
+  },
+  previewMode: {
+    use: 'Bật thì khi lưu nháp một chứng từ, hệ thống dựng thử bút toán và báo lỗi ngay (thiếu tài khoản, lệch Nợ Có…), nhưng chưa ghi sổ.',
+    change:
+      'Chỉ đổi cách kiểm lúc lưu nháp từ giờ. Không ghi hay sửa bút toán nào.',
+    example:
+      'Lưu nháp hoá đơn bán thiếu tài khoản doanh thu: báo lỗi ngay thay vì tới lúc ghi sổ mới biết.',
+  },
+  taxSource: {
+    use: 'Khi lập chứng từ, hệ thống có thể tự thêm dòng thuế: theo mẫu thuế gắn với từng mặt hàng, theo một mẫu thuế bán hoặc mua chung cho cả chứng từ, hoặc để người lập tự nhập.',
+    change:
+      'Chỉ chứng từ lập sau khi lưu tự thêm thuế theo nguồn mới. Chứng từ đã lập giữ nguyên các dòng thuế.',
+    example:
+      'Mặt hàng A thuế 8%, mặt hàng B thuế 10%: chọn “theo mẫu thuế của mặt hàng” thì mỗi dòng mang thuế riêng; chọn “theo mẫu thuế bán” thì cả chứng từ dùng một thuế 10%.',
+  },
+  roundRowWiseTax: {
+    use: 'Bật thì thuế của từng dòng được làm tròn rồi mới cộng; tắt thì cộng rồi làm tròn tổng thuế.',
+    change:
+      'Chỉ chứng từ tính thuế sau khi lưu. Chứng từ đã ghi sổ giữ nguyên.',
+    example:
+      'Hai dòng thuế 1.234,5 và 1.234,5: làm tròn từng dòng cho 1.235 + 1.235 = 2.470; cộng rồi làm tròn cho 2.469.',
+  },
+  bookTaxDiscountLoss: {
+    use: 'Khi khách trả sớm và được giảm, phần giảm gồm cả tiền thuế. Bật thì tách phần giảm đó thành chiết khấu và phần thuế, thay vì ghi cả cục vào chiết khấu.',
+    change: 'Chỉ áp cho bút toán ghi sau khi lưu. Bút toán đã ghi giữ nguyên.',
+    example:
+      'Giảm 110.000 gồm thuế 10.000: bật thì ghi 100.000 chiết khấu và 10.000 giảm thuế; tắt thì ghi 110.000 chiết khấu.',
+  },
+  creditController: {
+    use: 'Người có vai trò này được lập hoá đơn bán dù khách đã vượt hạn mức công nợ. Người khác bị chặn.',
+    change:
+      'Có hiệu lực ngay từ lần lập hoá đơn kế tiếp; hoá đơn đã lập không đổi.',
+    example:
+      'Khách vượt hạn mức 500.000.000, vai trò “Kế toán trưởng” lập được hoá đơn, nhân viên bán hàng thì không.',
+  },
+  enableOverdueBillingThreshold: {
+    use: 'Bật thì khách đang nợ quá hạn không được lập thêm hoá đơn bán, trừ người có vai trò được bỏ qua.',
+    change:
+      'Có hiệu lực ngay từ lần lập hoá đơn kế tiếp; hoá đơn đã lập không đổi.',
+    example:
+      'Khách An Phát còn nợ 8.000.000 quá hạn 45 ngày: lập hoá đơn bán mới cho họ bị chặn.',
+  },
+  roleAllowedToBypassOverdueBilling: {
+    use: 'Người có vai trò này vẫn lập được hoá đơn bán cho khách nợ quá hạn, khi đang bật chặn nợ quá hạn.',
+    change: 'Có hiệu lực ngay từ lần lập hoá đơn kế tiếp.',
+    example:
+      'Vai trò “Giám đốc” lập được hoá đơn cho khách nợ quá hạn; nhân viên khác thì bị chặn.',
+  },
+  showBalanceInCoa: {
+    use: 'Bật thì cây tài khoản có thêm cột số dư hiện tại của từng tài khoản, tiện đối chiếu mà không phải mở báo cáo.',
+    change: 'Chỉ đổi cách hiển thị cây tài khoản, không đổi số liệu.',
+    example: 'Cây tài khoản hiện “111 Tiền mặt, 45.000.000” ngay trên dòng.',
+  },
+  mergeSimilarAccountHeads: {
+    use: 'Khi ghi sổ, các dòng cùng một tài khoản được gộp thành một dòng, sổ cái gọn hơn. Chỉ áp cho phiếu kế toán và chứng từ thanh toán.',
+    change: 'Chỉ bút toán ghi sau khi lưu. Bút toán đã ghi giữ nguyên.',
+    example:
+      'Phiếu có hai dòng Nợ 111 mỗi dòng 1.000.000: bật thì sổ ghi một dòng Nợ 111 2.000.000.',
+  },
+  ignoreIsOpeningCheckForReporting: {
+    use: 'Dành cho dữ liệu cũ: báo cáo bỏ qua cờ “đầu kỳ” của các bút toán đã nhập trước đây, coi như bút toán thường.',
+    change: 'Chỉ đổi cách báo cáo đọc dữ liệu, không sửa bút toán nào.',
+    example:
+      'Bút toán số dư đầu năm có cờ “đầu kỳ”: bật thì báo cáo vẫn tính nó như bút toán thường trong kỳ.',
+  },
+  enableImmutableLedger: {
+    use: 'Sổ bất biến: huỷ chứng từ không xoá bút toán cũ mà thêm bút toán đảo vào ngày huỷ, nên mọi dấu vết đều còn trong sổ.',
+    change:
+      'Sổ bất biến: bật rồi thì huỷ chứng từ không xoá bút toán cũ mà thêm bút toán đảo vào ngày huỷ; tắt lại không đổi các bút toán đã ghi.',
+    example:
+      'Huỷ hoá đơn ngày 20/10 vào ngày 28/11: sổ giữ bút toán ngày 20/10 và thêm bút toán đảo ngày 28/11.',
+  },
+  roundingMethod: {
+    use: 'Quy tắc làm tròn số lẻ khi tính thuế, chiết khấu và tổng chứng từ: về số chẵn gần nhất (kiểu ngân hàng) hoặc thương mại (nửa thì lên).',
+    change:
+      'Chỉ chứng từ tính sau khi lưu. Chứng từ đã ghi sổ giữ nguyên số tiền.',
+    example:
+      'Số 2,5: làm tròn kiểu ngân hàng thành 2, thương mại thành 3; số 3,5 thì cả hai thành 4.',
+  },
+  defaultAgeingRange: {
+    use: 'Chia nợ theo tuổi trong báo cáo công nợ: nợ chưa quá 30 ngày, 31 đến 60 ngày… Các mốc là số ngày, tăng dần.',
+    change:
+      'Chỉ đổi cách chia cột của báo cáo tuổi nợ từ giờ. Không đổi số nợ.',
+    example:
+      'Mốc 30, 60, 90, 120: khoản nợ quá hạn 45 ngày nằm ở cột “31 đến 60”.',
+  },
+  generalLedgerRemarksLength: {
+    use: 'Số ký tự ghi chú hiện ở mỗi dòng sổ cái; ghi chú dài hơn bị cắt khi hiển thị. 0 là không giới hạn.',
+    change: 'Chỉ đổi cách hiển thị sổ cái; ghi chú vẫn lưu đầy đủ.',
+    example: 'Đặt 50: ghi chú dài 120 ký tự hiện 50 ký tự đầu ở sổ cái.',
+  },
+  receivablePayableRemarksLength: {
+    use: 'Số ký tự ghi chú hiện ở mỗi dòng sổ công nợ; ghi chú dài hơn bị cắt khi hiển thị. 0 là không giới hạn.',
+    change: 'Chỉ đổi cách hiển thị sổ công nợ; ghi chú vẫn lưu đầy đủ.',
+    example: 'Đặt 0: sổ công nợ hiện đủ ghi chú, dài bao nhiêu cũng hiện hết.',
+  },
+};

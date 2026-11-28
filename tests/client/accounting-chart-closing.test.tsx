@@ -203,7 +203,7 @@ const statesOf = () =>
     (element) => (element as HTMLElement).dataset.state,
   );
 const dateButton = () =>
-  screen.getByRole('button', { name: /^Books closed through: / });
+  screen.getByRole('button', { name: /^Books closed until \(inclusive\): / });
 const puts = (calls: readonly ApiCall[]) =>
   calls.filter((call) => call.method === 'PUT');
 
@@ -274,7 +274,7 @@ describe('Khoá sổ: the status and the months strip', () => {
       }),
     );
     expect(dateButton().getAttribute('aria-label')).toBe(
-      'Books closed through: 02/29/2028',
+      'Books closed until (inclusive): 02/29/2028',
     );
   });
 
@@ -300,7 +300,7 @@ describe('Khoá sổ: the draft, its preview and the save', () => {
       }),
     );
     expect(dateButton().getAttribute('aria-label')).toBe(
-      'Books closed through: 11/30/2026',
+      'Books closed until (inclusive): 11/30/2026',
     );
     expect(statesOf()[10]).toBe('willLock');
     expect(statesOf()[9]).toBe('locked');
@@ -355,7 +355,7 @@ describe('Khoá sổ: the draft, its preview and the save', () => {
     expect(puts(calls)).toHaveLength(0);
     // The draft is still there.
     expect(dateButton().getAttribute('aria-label')).toBe(
-      'Books closed through: 09/30/2026',
+      'Books closed until (inclusive): 09/30/2026',
     );
     expect(statesOf()[9]).toBe('willReopen');
 
@@ -435,13 +435,13 @@ describe('Khoá sổ: the draft, its preview and the save', () => {
     expect((lastQuarter as HTMLButtonElement).disabled).toBe(false);
     await user.click(lastQuarter);
     expect(dateButton().getAttribute('aria-label')).toBe(
-      'Books closed through: 09/30/2026',
+      'Books closed until (inclusive): 09/30/2026',
     );
     expect((lastQuarter as HTMLButtonElement).disabled).toBe(true);
     expect((lastMonth as HTMLButtonElement).disabled).toBe(false);
     await user.click(lastYear);
     expect(dateButton().getAttribute('aria-label')).toBe(
-      'Books closed through: 12/31/2025',
+      'Books closed until (inclusive): 12/31/2025',
     );
     expect(
       statesOf().every((state) => state === 'willReopen' || state === 'open'),
@@ -459,7 +459,7 @@ describe('Khoá sổ: the draft, its preview and the save', () => {
     expect(document.activeElement).toBe(month('2026-10'));
     await user.keyboard('{Enter}');
     expect(dateButton().getAttribute('aria-label')).toBe(
-      'Books closed through: 10/31/2026',
+      'Books closed until (inclusive): 10/31/2026',
     );
   });
 

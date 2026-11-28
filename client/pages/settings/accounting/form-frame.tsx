@@ -37,6 +37,7 @@ export function FormFrame({
   confirm,
   disabled,
   invalid = [],
+  onRefuse,
   skeleton,
   barTitle,
   barText,
@@ -51,6 +52,8 @@ export function FormFrame({
   readonly disabled?: boolean;
   /** The fields the browser already knows are wrong, by setting id, for "N ô cần sửa" to walk through. */
   readonly invalid?: readonly string[];
+  /** Called when Lưu is pressed while `disabled`, so the page can show the rows the browser already knows are wrong. */
+  readonly onRefuse?: () => void;
   /** The loading state when it is not the generic one. */
   readonly skeleton?: ReactNode;
   /** Says what saving does in the tab's own words (Khoá sổ: "Khoá thêm tháng 11/2026") in place of "Đã sửa N ô". */
@@ -76,6 +79,7 @@ export function FormFrame({
     if (!dirty || !canUpdate || saving) return;
     // What the browser already knows is wrong goes where a refusal would: the bar's button scrolls to it.
     if (disabled) {
+      onRefuse?.();
       focusInvalid();
       return;
     }

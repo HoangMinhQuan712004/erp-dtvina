@@ -167,6 +167,14 @@ Owner's changes of 2026-11-21 (docs/design/table.md items 1, 2 and 4):
 - "Column settings" receives the measured widths and shows a number for every column; a measured width left unchanged is not saved.
 - Sorting: a sortable header always shows a muted up-down arrow beside its name, not only on hover (owner, 2026-11-21); clicking the name cycles ascending, descending, unsorted. There is no ▾ sort menu beside the name (the owner removed it, 2026-11-21); do not add one back. A configurable header that cannot sort has the tooltip `dataTable.notSortable`. A server-sorted column needs an accessor (`accessorFn`) or TanStack reports it unsortable. Every data column sorts (owner's rule, 2026-11-21): when an endpoint cannot sort a column, add an application-owned sort path rather than disabling it — the Users list reads `GET /api/erp/users` (`server/routes/users-list.ts`) because the plugin sorts by name only: `server/users/sorted-list.ts` sorts and pages the ids in the database, reading the plugins' `user` and `authorizationPermissionSetAssignments` tables directly, and the plugin's service reads that page's records. On a Users, Authentication or Authorization plugin upgrade, run `tests/server/users-sorting.test.ts`; it fails when one of those columns changes. Only action columns and headers that are themselves controls stay unsortable.
 
+### Column lines: every table has them, drawn in one place (owner, 2026-11-28; reverses table.md's old "no vertical rules")
+
+1. **Every table draws a 1px `--border` line between each two columns**, from the head bar through the rows to the totals row, and none at the outer left and right edges. The rule lives once in `client/styles.css` ("Column lines"), as a `::after` on `[data-slot='table-head']` and `[data-slot='table-cell']` that are not `:last-child`. A table built from the `Table` primitives or `DataTable` gets it for free.
+2. **A table made of raw `<th>`/`<td>` opts in with `data-column-lines` on the `<table>`** (hand-built ones: the work inbox, the ledger tab) and gives its cells inline padding so text never touches a line. Never switch the lines off on a new table, and never add `border-r`/`border-l` per page: that doubles them.
+3. **A table that draws its own grid** (the permission matrix `grid.tsx`, "Theo module") keeps its group separators and does not opt in.
+4. **Pinned cells keep their own scroll-edge shadow** (`data-pinned`); the line is the cell's own `::after`, so it sits on the pinned ground and does not double with that shadow. The positioning rule is wrapped in `:where()` and skips `.sticky`, `.absolute`, `.fixed` and `[data-pinned]` so it never overrides a cell's own position.
+5. Test: `tests/client/data-table.test.tsx` (slots and the rule) and `tests/playwright/table-sticky-head.test.ts` (head and body lines level, none at the last column).
+
 ### A long list keeps its toolbar and column heads in view (owner's review 2026-11-28, `docs/design/table.md` "Thanh công cụ và hàng tiêu đề dính")
 
 After "Mở hết" the account tree is 196 rows; scrolled to the end, the search, "Lọc", "Cây | Bảng", "Gập hết" and the column heads were thousands of pixels above the screen. The cause: `Table`'s container is `overflow-x: auto`, which also makes it a **vertical** scroll box, so a sticky head bound to the container and never moved.
@@ -1034,14 +1042,28 @@ save, and put it back.
 States to open for U3: each of customer, customer group, supplier, supplier group, item, item group, bank account at four
 widths: hint visible, type a value, save, clear, save a bad value; add a tax row, break the net range, remove the row.
 
-## Accounting settings forms (U4, 2026-11-28)
+## Accounting settings forms (U4, 2026-11-28; redone 2026-11-28, "Settings forms and the linked-record field" below)
 
-- A settings tab that edits one record keeps a draft and shows the floating `SaveBar` only when the draft differs from the saved record (`useAccountingForm` and `FormFrame` in `client/pages/settings/accounting/`); leaving the tab with unsaved changes asks through the shared leave guard, and Ctrl+S saves.
-- An account field takes leaf accounts only, filtered by root and use as ERPNext's `setup_queries`, and shows "số hiệu tên". A cleared account shows "Chọn…", with a clear button labelled "Bỏ chọn {noun}".
-- A server refusal shows at the field it names (`errorDetails(error)` carries `fieldViolations`); a blank required value reads "Chưa nhập." at the field, never only in a bottom message.
-- A switch row keeps its Có/Không label at least 44px wide so it never touches the row edge on 390 and 768.
+The Kế toán tabs are one form each on the framework's `layout='form'` (label left, control right in a 26rem column, groups as
+cards with a tone-coloured icon tile, a save bar that says what changed and never covers the last row). The rules that
+still stand from the first build, restated for the new rows:
+
+- A tab keeps a draft and shows the `SaveBar` only when the draft differs from the saved record (`useAccountingForm`, `FormFrame`); leaving with unsaved changes asks through the three-button question.
+- An account field takes leaf accounts only, filtered by root and use as ERPNext's `setup_queries` (`FILTERS` in `company.tsx`), and shows "số hiệu tên". A cleared one shows "Chọn…".
+- **An empty field says why.** An account or catalog row that is empty and has no choice in the catalog (`useHasChoices`) carries an amber note with a link to the catalog that would fill it, and the group's index counts it as "thiếu N" only for rows a posting needs (`POSTING_ROWS`). A row that is empty but has choices says nothing.
+- A server refusal shows at the row it names, as in item 5 below; a refusal's words come from `accounting.refusals.<reason>` before the generic text.
+- A switch row keeps its Có/Không label at least 44px wide. A reader sees "Có"/"Không" and the chosen option as text (`readOnly` of `SwitchSettingRow`/`ChoiceSettingRow`), never a disabled control.
+- The tax choice is one `ChoiceSettingRow` that writes two flags; the ageing limits are number boxes with "+ Mốc", × inside each box, and preview chips of the ranges they make, and still save the old comma text. A limit that does not grow is told on its row after the box is left, and the save sends nothing.
 - Anything that cannot be undone (reopening a closed period, loading a chart over an existing one) is confirmed in an `AlertDialog` that names the numbers it will change; its default action is the cancel.
-- A list of codes from the server (missing root types, missing account uses) is shown through the same labels as the pickers, never as the raw key.
+- A list of codes from the server is shown through the same labels as the pickers, never as the raw key.
+
+**Every row is explained and findable (session C).** `accounting.explain.<row>.{use,change,example}` in the three locales gives
+the "Giải thích" button its three parts; the default accounts share one "Đổi thì sao" (`explain.accountChange`). The search
+catalogue's ids are the rows' `name`s, and an entry also holds the value set now, so "131" finds "Tài khoản phải thu khách hàng"
+(`useAccountingSearchValues`). The catalogue is registered with `registerSettingsIndex` and also feeds the "Cài đặt" group of
+Ctrl K (`command-palette.tsx`); a module appears in the palette's pages once, at its first tab, so a setting is offered when its
+path lies in the folder of a page the viewer may open. Ask whether a locale key exists with `keyExists(t)`, never `i18n.exists`
+(the default namespace is not the application's).
 
 ## Accounting documents (U5, 2026-11-28, `docs/design/accounting-ui.md` sections 4 and 7.1)
 
@@ -1062,7 +1084,8 @@ Each item is a defect found in screenshots; none may ship again.
 
 1. **A chosen value is never cut, in any picker.** `CatalogPicker`'s closed field grows (`h-auto`, `break-words`) instead of
    ending in "…", in a form of two columns at 1440 as well as in a table cell. "511 Doanh thu bán hàng và cung cấp dịc…"
-   was cut. Fix a cut value in the shared component, never on one page.
+   was cut. Fix a cut value in the shared component, never on one page. The × that clears a value stands inside the box and the number lines up with the first line of the name, so
+   a long name wraps under itself and never pushes the number between lines.
 2. **No button with only an icon and no context.** An icon-only button is allowed only where its meaning is plain from
    the place it stands (the ⋮ of a row, × next to a field it clears, with `aria-label`). A block of the record's side
    column that holds icon buttons alone, with no heading, is not allowed: every action there shows its name, the block has

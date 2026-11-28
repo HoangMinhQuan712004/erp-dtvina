@@ -1,0 +1,167 @@
+import {
+  Building2,
+  Calculator,
+  Coins,
+  CreditCard,
+  FileText,
+  Hourglass,
+  LineChart,
+  Percent,
+  ShieldAlert,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+
+import type { Tone } from '#components/tone';
+
+/**
+ * The groups and rows of the two form tabs of System settings › Kế toán (docs/design/accounting-ui.md, "Tab Công ty",
+ * "Tab Thiết lập"). One list feeds the page, the index of groups, the settings search and the tests, so a row that is on
+ * the page is in the search and the other way round. The id of a row is the field's name; the tax choice, which stands
+ * for two flags, has the id `taxSource`.
+ */
+export interface FieldGroup {
+  readonly id: string;
+  readonly tone: Tone;
+  readonly icon: LucideIcon;
+  readonly rows: readonly string[];
+}
+
+export const COMPANY_GROUPS: readonly FieldGroup[] = [
+  {
+    id: 'general',
+    tone: 'blue',
+    icon: Building2,
+    rows: ['companyName', 'taxId', 'defaultCurrency', 'costCenter'],
+  },
+  {
+    id: 'credit',
+    tone: 'orange',
+    icon: CreditCard,
+    rows: [
+      'defaultReceivableAccount',
+      'defaultPayableAccount',
+      'creditLimit',
+      'paymentTerms',
+    ],
+  },
+  {
+    id: 'income',
+    tone: 'green',
+    icon: LineChart,
+    rows: [
+      'defaultIncomeAccount',
+      'defaultExpenseAccount',
+      'defaultDiscountAccount',
+      'writeOffAccount',
+      'bankChargesAccount',
+    ],
+  },
+  {
+    id: 'money',
+    tone: 'cyan',
+    icon: Wallet,
+    rows: ['defaultCashAccount', 'defaultBankAccount'],
+  },
+  {
+    id: 'rounding',
+    tone: 'slate',
+    icon: Calculator,
+    rows: ['roundOffAccount', 'roundOffCostCenter', 'roundOffForOpening'],
+  },
+  {
+    id: 'advance',
+    tone: 'violet',
+    icon: Hourglass,
+    rows: [
+      'bookAdvancePaymentsInSeparatePartyAccount',
+      'defaultAdvanceReceivedAccount',
+      'defaultAdvancePaidAccount',
+      'reconcileOnAdvancePaymentDate',
+      'reconciliationTakesEffectOn',
+    ],
+  },
+];
+
+export const SETTINGS_GROUPS: readonly FieldGroup[] = [
+  {
+    id: 'invoicing',
+    tone: 'blue',
+    icon: FileText,
+    rows: [
+      'checkSupplierInvoiceUniqueness',
+      'unlinkPaymentOnCancellationOfInvoice',
+      'confirmBeforeResettingPostingDate',
+      'enableDiscountsAndMargin',
+      'previewMode',
+    ],
+  },
+  {
+    id: 'taxes',
+    tone: 'rose',
+    icon: Percent,
+    rows: ['taxSource', 'roundRowWiseTax', 'bookTaxDiscountLoss'],
+  },
+  {
+    id: 'credit',
+    tone: 'amber',
+    icon: ShieldAlert,
+    rows: [
+      'creditController',
+      'enableOverdueBillingThreshold',
+      'roleAllowedToBypassOverdueBilling',
+    ],
+  },
+  {
+    id: 'reports',
+    tone: 'violet',
+    icon: Coins,
+    rows: [
+      'showBalanceInCoa',
+      'mergeSimilarAccountHeads',
+      'ignoreIsOpeningCheckForReporting',
+      'enableImmutableLedger',
+      'roundingMethod',
+      'defaultAgeingRange',
+      'generalLedgerRemarksLength',
+      'receivablePayableRemarksLength',
+    ],
+  },
+];
+
+/** The rows that name an account, a cost centre or a payment terms template, by the catalog they pick from. */
+export const LINK_KINDS: Readonly<
+  Record<string, 'account' | 'costCenter' | 'paymentTermsTemplate'>
+> = {
+  costCenter: 'costCenter',
+  roundOffCostCenter: 'costCenter',
+  paymentTerms: 'paymentTermsTemplate',
+  defaultReceivableAccount: 'account',
+  defaultPayableAccount: 'account',
+  defaultIncomeAccount: 'account',
+  defaultExpenseAccount: 'account',
+  defaultDiscountAccount: 'account',
+  writeOffAccount: 'account',
+  bankChargesAccount: 'account',
+  defaultCashAccount: 'account',
+  defaultBankAccount: 'account',
+  roundOffAccount: 'account',
+  roundOffForOpening: 'account',
+  defaultAdvanceReceivedAccount: 'account',
+  defaultAdvancePaidAccount: 'account',
+};
+
+/** The ledger accounts a company field takes; the others take any ledger account. */
+export const ACCOUNT_ROWS = Object.keys(LINK_KINDS).filter(
+  (name) => LINK_KINDS[name] === 'account',
+);
+
+/** The rows of the "Làm tròn" group that posting needs: the index says "thiếu N" for each one left empty. */
+export const POSTING_ROWS: readonly string[] = [
+  'roundOffAccount',
+  'roundOffCostCenter',
+  'roundOffForOpening',
+];
+
+/** The rows with no "Giải thích": a name, a tax code and the one currency. */
+export const UNEXPLAINED = ['companyName', 'taxId', 'defaultCurrency'] as const;

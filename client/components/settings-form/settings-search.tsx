@@ -162,6 +162,19 @@ export function SettingsSearch({
   );
   const showList = open && query.trim() !== '';
 
+  // The sheet's own `initialFocus` is not applied when it was opened by a touch, so the caret (and the keyboard) goes to the
+  // search box here, once the sheet has drawn it.
+  useEffect(() => {
+    if (!phone || !open) return;
+    // Twice: once as soon as it is drawn, once after the sheet has finished sliding in and its focus trap has settled.
+    const first = window.setTimeout(() => inputRef.current?.focus(), 30);
+    const second = window.setTimeout(() => inputRef.current?.focus(), 400);
+    return () => {
+      window.clearTimeout(first);
+      window.clearTimeout(second);
+    };
+  }, [phone, open]);
+
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (

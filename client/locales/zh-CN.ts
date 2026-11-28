@@ -1,7 +1,8 @@
 import permissionAdmin from './permission-admin/zh-CN.js';
-import * as accountingControls from './accounting-controls/zh-CN.js';
 import permissionMatrix from './permission-matrix/zh-CN.js';
 import orgChart from './org-chart/zh-CN.js';
+import * as accountingSettings from './accounting-settings/zh-CN.js';
+import * as accountingControls from './accounting-controls/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
@@ -2625,6 +2626,7 @@ const zhCN: AppResource = {
   },
   // Phase 7 (docs/design/numbering.md): System settings › Document numbering, and the refusals of its API.
   settingsForm: {
+    paletteGroup: '设置',
     changed: '已修改',
     previous: '修改前：',
     explain: '说明',
@@ -2664,6 +2666,9 @@ const zhCN: AppResource = {
     save: { saving: '正在保存…' },
   },
   accounting: {
+    explain: accountingSettings.explain,
+    refusals: accountingSettings.refusals,
+    search: accountingSettings.search,
     title: '会计',
     description: '公司、会计设置和科目表。',
     saved: '已保存',
@@ -3158,23 +3163,10 @@ const zhCN: AppResource = {
       },
     },
     company: {
+      ...accountingSettings.company,
       tab: '公司',
-      title: '公司',
-      description: '公司的默认科目、信用额度和预付款的核销方式。',
-      currencyHint: '第 1 阶段只有一种币种，不能在此修改。',
-      creditLimitHint: '客户没有自己的额度时使用。',
-      bookAdvanceHint: '开启后，预付款记入单独科目，而不是直接冲减应收或应付。',
-      reconcileOnAdvanceHint: '按预付款的付款日期核销，而不是按发票日期。',
       suggest: '加载器建议 {{account}}',
       suggestUse: '使用',
-      sections: {
-        general: '常规',
-        credit: '应收应付',
-        income: '收入和费用',
-        rounding: '舍入',
-        money: '现金和银行',
-        advance: '预付和核销',
-      },
       reconciliation: {
         advancePaymentDate: '预付款日期',
         oldestOfInvoiceOrAdvance: '发票或预付款中最早的日期',
@@ -3209,10 +3201,8 @@ const zhCN: AppResource = {
       },
     },
     settings: {
+      ...accountingSettings.settings,
       tab: '设置',
-      title: '会计设置',
-      description: '会计如何处理发票、税、逾期信用和报表。',
-      ageingInvalid: '请输入递增的天数，用逗号分隔，例如 30, 60, 90, 120。',
       groups: {
         invoicing: '发票和付款',
         taxes: '税',
@@ -3239,30 +3229,6 @@ const zhCN: AppResource = {
         defaultAgeingRange: '默认账龄区间',
         generalLedgerRemarksLength: '总账备注长度',
         receivablePayableRemarksLength: '往来账备注长度',
-      },
-      hints: {
-        checkSupplierInvoiceUniqueness: '拒绝同一供应商重复使用的采购发票号。',
-        unlinkPaymentOnCancellationOfInvoice: '作废发票时，解除与其关联的付款。',
-        confirmBeforeResettingPostingDate: '凭证把记账日期重置为今天前先询问。',
-        enableDiscountsAndMargin: '允许在每个商品行填写折扣和利润率。',
-        previewMode: '显示凭证将生成的分录，保存时检查但不记账。',
-        addTaxesFromItemTaxTemplate:
-          '按商品的税模板取税。开启后，销售、采购税模板选项会自动关闭。',
-        addTaxesFromTaxesAndChargesTemplate:
-          '按销售、采购税模板取税。开启后，商品税模板选项会自动关闭。',
-        roundRowWiseTax: '先对每行税额舍入，再相加。',
-        bookTaxDiscountLoss: '客户提前付款产生的损失拆分为收入和税。',
-        creditController: '拥有此角色的人可开出超过信用额度的发票。',
-        enableOverdueBillingThreshold: '客户逾期超过阈值时不能开销售发票。',
-        roleAllowedToBypassOverdueBilling: '拥有此角色的人可为逾期客户开发票。',
-        showBalanceInCoa: '在科目表中显示余额列。',
-        mergeSimilarAccountHeads:
-          '把同一科目的行合并为一行。仅适用于记账凭证和付款凭证。',
-        ignoreIsOpeningCheckForReporting: '报表忽略旧分录的“期初”标记。',
-        enableImmutableLedger: '作废时保留原分录，并按作废日期增加冲销分录。',
-        defaultAgeingRange: '天数区间，递增，用逗号分隔。',
-        generalLedgerRemarksLength: '总账显示的备注字数；0 表示不限。',
-        receivablePayableRemarksLength: '往来账显示的备注字数；0 表示不限。',
       },
     },
     chart: {
@@ -3440,7 +3406,7 @@ const zhCN: AppResource = {
       change: {
         title: '更改关账日期',
         description: '把日期改到更早就是重新开放已关闭的期间,保存前会再次询问。',
-        dateLabel: '关账至(含当天)',
+        dateLabel: '关账日期（含当日）',
         dateHint: '留空表示不关账。',
         roleLabel: '可向已关闭期间记账的角色',
         roleHint: '拥有该角色的人仍可在已关闭期间记账、修改和作废单据。',

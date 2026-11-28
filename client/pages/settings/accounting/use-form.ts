@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router';
 
 import { useSettingsData, useSettingsLeave } from '../hooks.js';
 import { errorDetails } from '../user-admin/model.js';
+import { keyExists } from './row-text.js';
 import { useErrorWords } from './words.js';
 
 export type Value = string | number | boolean | null;
@@ -55,6 +56,7 @@ export function useAccountingForm(
   options: AccountingFormOptions = {},
 ) {
   const { t, i18n } = useTranslation();
+  const hasKey = keyExists(t);
   const api = useApiClient();
   const navigate = useNavigate();
   const toaster = useToaster();
@@ -122,8 +124,7 @@ export function useAccountingForm(
       const tab = options.tab ?? '';
       const consequence =
         options.consequence?.(fields) ??
-        (fields.length === 1 &&
-        i18n.exists(`accounting.explain.${fields[0]}.change`)
+        (fields.length === 1 && hasKey(`accounting.explain.${fields[0]}.change`)
           ? t(`accounting.explain.${fields[0]}.change`)
           : t('accounting.form.consequence'));
       toaster.show({
@@ -187,9 +188,10 @@ export function useAccountingForm(
         if (mapped.some((problem) => problem.field === violation.field))
           continue;
         // A value the schema refused: an empty required field, or one that is not of the field's kind.
-        const text =
-          violation.reason === 'INVALID_INPUT' ||
-          error.reason === 'INVALID_INPUT'
+        const text = hasKey(`accounting.refusals.${violation.reason}`)
+          ? t(`accounting.refusals.${violation.reason}`)
+          : violation.reason === 'INVALID_INPUT' ||
+              error.reason === 'INVALID_INPUT'
             ? t(
                 sent[violation.field] === ''
                   ? 'accounting.errors.required'

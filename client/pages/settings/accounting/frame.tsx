@@ -9,8 +9,7 @@ import { Button } from '#components/ui/button';
 import { SettingsModulePage } from '../settings-module-page.js';
 import { useClosingTabHints } from './closing-hint.js';
 import { tabPath, useAccountingSearchIndex } from './search-index.js';
-
-const NO_VALUES = {};
+import { useAccountingSearchValues } from './values.js';
 
 /**
  * The frame every tab of System settings › Kế toán sits in (docs/design/accounting-ui.md, "Khung trang"): the form layout
@@ -27,6 +26,7 @@ export function AccountingSettingsPage({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const index = useAccountingSearchIndex();
+  const values = useAccountingSearchValues();
   // The Khoá sổ tab says up to when the books are closed, on every tab; Khoá sổ passes its own saved date instead.
   const closingHints = useClosingTabHints(tabHints ? '' : undefined);
   const hints = tabHints ?? closingHints;
@@ -38,7 +38,7 @@ export function AccountingSettingsPage({
       headerEnd={
         <SettingsSearch
           index={index}
-          values={NO_VALUES}
+          values={values}
           onPick={(entry, query) =>
             void navigate(`${tabPath(entry.tab)}#${entry.id}`, {
               state: { settingQuery: query },

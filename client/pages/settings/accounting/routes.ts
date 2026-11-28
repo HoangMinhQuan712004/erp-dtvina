@@ -12,6 +12,11 @@ import {
 
 import { withTone } from '#lib/module-tone';
 
+import { registerAccountingSettingsIndex } from './search-index.js';
+
+// The settings of this module are searchable from Ctrl K on every page, so the catalogue is known from start-up.
+registerAccountingSettingsIndex();
+
 const SETTINGS_READ = {
   resource: { type: 'settings', id: 'accounting.settings' },
   action: 'read',
