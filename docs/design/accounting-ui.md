@@ -1840,6 +1840,380 @@ Bốn việc, mỗi việc một ngữ cảnh mới (Sonnet, mức vừa; việc
 - **Danh mục và Cài đặt**: các trang dùng `FoldingFilterBar` (Nhật ký) nên chuyển sang `ListToolbar` ở một lần riêng sau khi A ổn, vì bố cục khác (khoảng thời gian luôn trên hàng).
 - Ảnh hiện trạng cho thấy cột bánh răng nằm ngoài cùng của bảng, rộng 36px và trống cả cột; đè nó lên ô cuối hàng tiêu đề trả lại 36px cho cột tiền ở 768 và 390.
 
+## Làm lại 4 (2026-11-29): danh mục, trang chủ phân hệ, thanh bên
+
+Chủ dự án gửi ảnh drawer Mặt hàng: bảy ô chọn kế toán xếp dọc, mỗi ô một hàng, nhãn nào cũng kèm "không bắt buộc", rồi nói "nhiều cái ux rất khó chịu ấy, kiểu cứ lướt xuống mãi mãi mãi ấy, chưa kể nhiều cái ui/ux cũng tệ nữa". Trước đó họ đã chê nút bấm, popup, thông tin trùng lặp và bộ lọc (đã xử lý ở "Làm lại 2" và "Làm lại 3"). Lần này làm phần còn lại của danh mục: **form tạo và drawer xem, sửa của mọi danh mục, danh sách danh mục và cây, trang chủ phân hệ, thanh bên, và các hộp dùng chung của danh mục**. Cách làm như ba lần trước: làm lại từ đầu, không chờ duyệt thiết kế, bố cục chọn theo mẫu đẹp nhất trong các tham khảo đã mở; ERPNext chỉ là nguồn trường và luật nghiệp vụ, nên **giữ đủ mọi ô** của từng danh mục, đúng bắt buộc, mặc định và điều kiện hiện; ô ít dùng được gom vào nhóm gập chứ không bỏ.
+
+Mục này **dùng đúng các mẫu của "Làm lại 2"** (khung form, thứ bậc nút bốn tầng, dấu sao thay chữ "không bắt buộc", công tắc nằm trong ô lưới, luật mỗi thông tin chỉ hiện một lần, hộp chuẩn ba cỡ, nhóm gập có dòng tóm tắt, bảng sửa tại chỗ, thanh lưu dính đáy) **và của "Làm lại 3"** (mô hình lọc chung, tab nhanh gạch chân, chip khác nút, ẩn mặc định thứ đã huỷ). Chỗ nào danh mục cần khác thì ghi ngay tại chỗ kèm lý do. Danh mục là **một thiết kế qua component chung**, không có màn vẽ riêng cho từng danh mục: bảng "Từng danh mục" ở dưới cho thấy mỗi danh mục rơi vào đâu.
+
+Mockup: [catalogs.html](mockups/accounting-redo/catalogs.html), một tệp tự đủ, token chép từ `compact.css` như hai mockup trước, nút **Sáng, tối** ở góc trái dưới. Tham số `?screen=item-view|item-edit|item-new|price-list|customer|items-list|accounts|home-acc|sidebars`; `&state=editing` (đang sửa), `fold` (nhóm gập mở), `error` (lỗi khi tạo), `filtered` (có điều kiện lọc), `select` (chọn nhiều), `search` (tìm trong cây), `delete` (hộp xoá); `&theme=dark`; `&shot` (ẩn nút Sáng, tối để chụp). Ảnh chụp ở `storage/ui-workflow/accounting-redo/mockup-r4/` (bốn bề rộng 1440, 1024, 768, 390, sáng và tối), ảnh hiện trạng mới chụp ở `storage/ui-workflow/accounting-redo/live-r4/`, ảnh tham khảo `refs/` tiền tố `r4-`; ảnh của phiên rà ở `/tmp/erp2-ux-audit/` (có thể bị dọn, số quan trọng đã chép ở [ux-audit-2026-11-28.md](ux-audit-2026-11-28.md)). Thư mục `storage/` bị ignore, không vào commit.
+
+Phạm vi theo phiên rà [ux-audit-2026-11-28.md](ux-audit-2026-11-28.md): mọi lỗi nhãn **R4** (K18, K19, S3 đến S8, W2 đến W4, M2, M3, nhóm lỗi chung 1, 4, 8, 9, 11), **R3** (K1, K2, K3, S1, W1, M1, nhóm lỗi chung 7), và các lỗi danh sách danh mục mà tệp gắn R2 nhưng nằm ở `client/pages/catalogs/list-controls.tsx` và `list-page.tsx` (S2, K20, hộp chọn thẻ 16px, ba hàng điều khiển ở 390). Ngoài phạm vi: màn chứng từ (R1), báo cáo và đối trừ (R2), Cài đặt kế toán (đã làm lại). Mục này **thay phần bố cục** của `docs/design/catalogs.md` ("Giao diện": form, drawer, trang chủ phân hệ, menu phân hệ) và mục 1 "Cây tài khoản…" và mục 2 "Trình sửa dòng con dùng chung" ở phần "Mẫu" bên dưới; **giữ nguyên** luật nghiệp vụ của danh mục (điều kiện hiện `depends`, bắt buộc `mandatory`, đơn vị `units`, thừa hưởng `inherits`, khoá khi sửa `lockedOnEdit`, API, quyền).
+
+### Hiện trạng đã chụp
+
+Mở app thật ở `http://127.0.0.1:13100/main` bằng tài khoản kiểm, chỉ xem: mọi yêu cầu ghi bị chặn ở tầng mạng nên không lưu, xoá hay đổi gì (các lượt bấm "Ngừng dùng" và "Tạo nhóm hàng mới" bên dưới đều bị chặn và báo lỗi, chủ ý của lượt chụp). Số đo cũ lấy từ phiên rà; ảnh mới của lượt này nằm ở `live-r4/`.
+
+**Thang độ dài hiện nay** (số màn, đo ở 1440 / 390, nguồn phiên rà): drawer Mặt hàng 2,12 / 3,32; form Mặt hàng 1,88 / 2,65; drawer Bảng giá 1,94 / **9,48**; drawer Khách hàng 1,72 / 2,74; form Khách hàng 1,72 / 2,37; drawer Nhà cung cấp 1,24 / 2,00; Nhóm hàng (form) 1,22 / 1,59; Điều khoản thanh toán (form) ≤1,3 / 1,24; danh sách Khách hàng 3,66 và Nhà cung cấp 3,68 ở 390; trang chủ Kế toán 1,55 / 2,78.
+
+**Các điều mới thấy khi mở thật** (phiên rà đã ghi là chưa mở các hộp này):
+
+1. **Drawer Mặt hàng vừa mở đã là một form đầy ô.** Không có chế độ xem: ảnh 1440 có ô ảnh 80px kèm câu "Chưa có ảnh. Thêm một ảnh ở khối Tệp đính kèm…", ô Mã chỉ-đọc xám kèm "Mã không đổi được sau khi đã cấp", "Được bán" và "Được mua" mỗi công tắc chiếm nửa hàng kèm chữ "Có", "Không" (hai chữ nói điều mà công tắc đã nói), "Giá bán chuẩn" và "Chiết khấu tối đa" mỗi ô nửa hàng, Kho mặc định một hàng, Mô tả và Ghi chú hai ô lớn trống, rồi bảy ô kế toán, rồi bảng Thuế theo mặt hàng 0 với `EmptyState` cao khoảng 180px.
+2. **Hộp tạo Mặt hàng là hộp rộng 36rem, cao hơn màn.** Ảnh `live-r4/04-new-item.png`: cùng bảng ô với drawer nhưng trong hộp, "Mã không bắt buộc" đứng trước "Tên" (ô bắt buộc nhất lại là ô thứ hai), "Loại" là phân đoạn rộng nửa hàng, bảy ô kế toán dài tới tận cuối; thanh chân ghi "Thêm tiếp" (công tắc) cạnh "Huỷ Esc" và "Thêm mặt hàng Ctrl ↵".
+3. **Ô chọn liên kết** (`live-r4/05-picker.png`): popover ô tìm "Gõ mã hoặc tên", danh sách 11 dòng, chân là dòng "+ Tạo nhóm hàng mới" rồi dòng "15 nhóm hàng" (một số đếm, trái luật "không ghi N mục" của `table.md`). Bấm "+ Tạo nhóm hàng mới" khi chưa gõ gì **tạo ngay** (lượt chụp bị chặn nên báo đỏ "Không thêm được. Thử lại." ngay trong popover, ảnh `08-quick-create.png`); hộp tạo nhanh `QuickCreateDialog` (hộp `md`, hai ô Mã và Tên) chỉ mở khi có chữ gõ sẵn, chưa chụp được ở lượt này (xem "Chưa kiểm").
+4. **Menu ⋯ của drawer**: "Nhân bản", "Sao chép liên kết", **"Ngừng dùng"**, "Xoá" (ảnh `06-menu.png`). **"Ngừng dùng" chạy ngay, không hỏi** (lượt chụp bấm vào nên thấy ngay thông báo "Không đổi được trạng thái. Thử lại." do bị chặn); "Xoá" mới mở hộp xác nhận (`live-r4/11-delete-dialog.png`, xem mục hộp).
+5. **Bảng giá: hai nút biểu tượng mỗi dòng** ("Xoá dòng N" và "Thao tác với dòng N", cộng ô chọn mặt hàng "Mặt hàng, dòng N") ở 28 dòng là 84 điều khiển; ở 390 mỗi dòng là một thẻ ba hàng (nhãn "Mặt hàng", ô, nhãn "Giá (VND)", ô). Hộp "Thêm nhiều mặt hàng…" (`10-price-items-dialog.png`): hộp rộng 36rem, ô tìm, danh sách ô tick (những dòng đã có hiện tick mờ và chữ "Đã có" bên phải), chân ghi "Chưa chọn mặt hàng nào" với "Huỷ Esc" và nút chính **"Thêm mặt hàng" xám khi chưa chọn** (trái luật "nút chính không bao giờ xám" của R1); ô biểu tượng ở đầu hộp là biểu tượng của mặt hàng chứ không của bảng giá.
+6. **Danh sách Mặt hàng ở 1440**: hàng tiêu đề "Trạng" cắt chữ, chip "Đang…" cắt ("Đang" rồi dấu), bảng có nút cuộn ngang ở mép phải (hai mũi tên ‹ ›), dù cột Tên còn dư chỗ. Mỗi dòng đều có chip "Đang dùng" (100% dòng cùng một nhãn).
+7. **Trang chủ phân hệ** (`/tmp/erp2-ux-audit/accounting/accounting-home__list-tall__1440l.png`): 28 thẻ liên kết có mô tả (đúng bằng cột menu bên trái, ngay cạnh), số tiền ở 390 bị cắt, "Mới cập nhật" toàn "Đã huỷ" (K1, K2, K3).
+8. **Thanh bên Kế toán**: 7 tiêu đề nhóm cộng 21 mục (với Trang chủ là 29 dòng, đều mở); năm nhóm có 1 đến 3 mục (Kỳ kế toán: 1, Sơ đồ tài khoản: 2, Điều khoản: 2, Thuế: 3, Ngân hàng: 3). Bán hàng: 3 tiêu đề, 7 mục (Chứng từ: 1). Kho: 2 tiêu đề, 4 mục. Mua hàng: 2 tiêu đề, 3 mục.
+
+**Chưa kiểm** (nói rõ để phiên sau không tin là đã kiểm): hộp tạo nhanh khi có chữ gõ sẵn; hộp "Thao tác với dòng" của bảng giá (lượt chụp bấm vào nút nhưng chưa xem ảnh `12-row-menu.png` kịp, xem ghi chú ở cuối); mọi hộp ở 390; trạng thái lỗi khi lưu của drawer (dự đoán từ mã); thao tác kéo thả đổi cha của cây (`move-dialog.tsx`); dữ liệu rất dài (tên mặt hàng 80 chữ).
+
+### Nguyên nhân gốc
+
+Gom theo nguyên nhân, mỗi cái ghi nó nằm ở component nào và vì sao.
+
+1. **`CatalogFields` xếp mọi thứ dọc và không có khái niệm "ô rộng mấy phần".** `client/pages/catalogs/fields.tsx` (khoảng dòng 495 đến 520): mỗi nhóm là một `FormSection` có tiêu đề, mỗi hàng là một ô hoặc đúng hai ô do `config.ts` ghép tay trong `rows` (`['standardPrice', 'maxDiscount']`). Ô chọn, công tắc, ngày, tiền, phần trăm đều chiếm trọn một phần hai hoặc cả hàng. Cấu hình không nói được "ô này chỉ cần một phần tư hàng", nên `config.ts` phải tự ghép, và đa số danh mục không ghép (ô chọn xếp dọc như ảnh chủ dự án gửi).
+2. **Nhãn "không bắt buộc" là cách đánh dấu mặc định.** `client/components/overlay/field.tsx:90-94` (`FormField optional`) viết chữ cạnh nhãn của ô tuỳ chọn; `fields.tsx:452` bật nó cho mọi ô tuỳ chọn (trừ công tắc), `lines-editor.tsx:1044` bật nó cho mọi ô con. Danh mục có nhiều ô tuỳ chọn hơn ô bắt buộc nên chữ xuất hiện 12 đến 13 lần ở một màn. Chú thích của `FormField` nói: "Most fields are required, so the exception says so" (đúng với hộp nhận dạng của Users, sai với danh mục).
+3. **Cả nhóm kế toán là một "dòng con duy nhất" nhưng vẽ như bảy ô lẻ.** `client/pages/catalogs/line-specs.tsx:302` (`ITEM_DEFAULTS_SPEC`, `single: true`, bảy `cells`) được `lines-editor.tsx` dựng thành bảy ô xếp dọc có tiêu đề "Mặc định kế toán"; `inherited.ts` đẩy chữ "Thừa hưởng từ công ty: …" vào chữ gợi ý của năm ô. Không có nhóm gập, không có tóm tắt, không có "chỉ hiện khi có giá trị".
+4. **Drawer là form, không phải màn xem.** `client/pages/catalogs/record-drawer.tsx` (`InfoTab`) dùng lại đúng `CatalogFields` ở chế độ sửa cho cả người chỉ xem lẫn người sửa; chỉ khác `readOnly`. Vì vậy ô trống, ô khoá, chữ giải thích đều hiện ở chế độ xem. (Luật của "Làm lại 2": ô trống không hiện ở chế độ xem.)
+5. **`LinesEditor` dùng một chế độ thẻ cho mọi dòng con.** `client/pages/catalogs/lines-editor.tsx` (1.720 dòng) chọn "bảng" hay "thẻ" theo `tableFrom` (640 với bảng giá, 880 với điều khoản và thuế, 520 với thuế mặt hàng). Dưới ngưỡng, **mỗi dòng là một thẻ có nhãn đầy đủ trên mỗi ô** (bảng giá: nhãn "Mặt hàng" và "Giá (VND)" lặp 28 lần, 60 ô). Không có phân trang (tìm kiếm chỉ có từ 10 dòng, `search: { from: 10 }`) nên 28 dòng thành 9,48 màn. Khối trống dùng `EmptyState` (`client/components/empty-state.tsx`) cao 180px kèm nút riêng.
+6. **Hộp "sửa dòng" là `Dialog` tự động cho mọi dòng**, hai nút biểu tượng mỗi dòng (xoá, thao tác) cộng ô chọn; cùng nguyên nhân 6 của "Làm lại 2".
+7. **Ô ngày tự lấy nhãn làm chữ gợi ý.** `client/components/date-picker.tsx:92` (`placeholder ?? label`): "Ngày bắt đầu" rồi lại "Ngày bắt đầu" trong ô.
+8. **Trang chủ phân hệ dựng từ chính danh sách menu.** `client/pages/catalogs/home.tsx` (và `client/pages/accounting/home/index.tsx`) lặp qua `CATALOG_MODULES[].groups[].places[]` rồi vẽ mỗi mục một thẻ có mô tả `truncate`; không có gì mà menu không có. `stats.tsx` đặt số trong ô cố định chiều rộng nên số tiền lớn bị cắt.
+9. **Thanh bên mỗi phân hệ là một danh sách phẳng các nhóm nhỏ.** `modules.ts` khai báo `groups` theo từng chủ đề (Kỳ kế toán, Sơ đồ tài khoản, Điều khoản…), mỗi nhóm thành một `SidebarGroupLabel` cố định mở; không nhóm nào gập. Vỏ đã hỗ trợ nhóm gập (`navigation-menu.tsx`: "nested groups are controlled Collapsible sub-menus") nhưng `modules.ts` không dùng.
+10. **Thanh công cụ danh sách có quá nhiều thứ thường trực.** `list-page.tsx:748` vẽ mỗi `quickFilters` thành một ô chọn thường trực cạnh nút Lọc; `list-controls.tsx` vẽ hộp sắp xếp thường trực (`SortChoice`) và `StateChip` (chip trạng thái "Đang dùng" cho mọi dòng). Ở 390 ba hàng điều khiển xếp trước thẻ đầu; hộp chọn của thẻ 16px (`data-table.tsx:2457`).
+
+### Tham khảo đã mở
+
+Mở bằng trình duyệt không giao diện (Playwright), chụp vào `storage/ui-workflow/accounting-redo/refs/` tiền tố `r4-`. Chỉ ghi trang đã mở; phần lớn trang công khai không cho xem màn bản ghi thật mà chỉ cho ảnh minh hoạ, ghi từng trang cho được gì.
+
+- **Linear Docs, Creating issues** (`r4-linear-issue`, `r4-linear-issue-full`): ảnh sản phẩm thật của hộp tạo issue: tiêu đề lớn, mô tả, **một hàng thuộc tính dạng ô chữ nhỏ ngay dưới mô tả** (Backlog, Medium, người, dự án, nhãn), chân hộp có công tắc "Create more" và nút chính "Create issue". Thanh bên trái: các nhóm "Planning", "Issues and cycles" có mục con thụt vào, mục cuối mờ dần (gập). **Lấy**: thuộc tính ngắn là ô chữ nhỏ trong một hàng, không phải ô nhập có nhãn riêng; công tắc "tạo tiếp" ở chân hộp (ta đã có "Thêm tiếp"); thanh bên gom bằng nhóm có tiêu đề nhỏ và mục con thụt, ít tiêu đề. **Không lấy**: nền tối tím, ô mô tả to là tâm của hộp.
+- **Linear Docs, Insights** (`r4-linear-insights-full`): ảnh bảng điều khiển có bảng số dưới biểu đồ, panel bên phải chứa "Measure, Dimension, Segment" là các ô chọn xếp thành khối nhỏ cùng bề rộng, công tắc nằm cạnh nhãn của chính nó. **Lấy**: khối tuỳ chọn là lưới nhãn trái, điều khiển phải, công tắc cạnh chữ; số liệu đầu trang là con số lớn, chữ nhãn nhỏ. **Không lấy**: biểu đồ cột (không có dữ liệu để vẽ).
+- **Airtable, Interface Designer** (`r4-airtable-full`, `r4-airtable-records`): ảnh trang ghi nhận một bản ghi: **dải thuộc tính một hàng nhãn nhỏ trên giá trị dưới** (Type, Owner, Status, Approved by) ở đầu, tài sản bên trái, **bình luận ở cột phải**, ô nhãn trạng thái màu tươi riêng; bảng lưới bên cạnh với cột trạng thái dạng nhãn viên. **Lấy**: bản ghi xem là dải `dl` nhãn trên giá trị dưới, trạng thái là nhãn màu, bình luận cạnh chứ không dưới; ta đã dùng cho `RecordPage`. **Không lấy**: ảnh to chiếm nửa màn.
+- **HubSpot, Free CRM** (`r4-hubspot-crm`): thẻ liên hệ có hàng nút hành động (Note, Email, Call, Task, Meeting) dưới tên, **menu ⋯ chia nhóm** ("Follow", "View all properties", "View property history", "View association history", "Summarize with AI", "Search in Google", "Opt out", "Export contact data"). **Lấy**: hàng việc thường làm gồm các ô có biểu tượng và chữ động từ, ngay dưới tên bản ghi, cho trang chủ phân hệ; menu ⋯ có nhóm. **Không lấy**: nền xanh đen.
+- **Stripe Docs, Manage products and prices** (`r4-stripe-products`): trang chữ (không ảnh giao diện): **mục "Archive a product" tách khỏi "Delete a product"**, chỉ cho xoá khi chưa dùng, archive khi đã có giao dịch. **Lấy**: luật nghiệp vụ cho hộp xoá: danh mục đang dùng thì việc đúng là "Ngừng dùng", xoá hẳn chỉ khi chưa dùng. **Không lấy** gì về hình.
+- **Vercel Docs, Projects overview** (`r4-vercel-dashboard`): trang chữ, ba ảnh minh hoạ nhỏ về trang tổng quan dự án; chỉ cho thấy một trang chủ gồm số, danh sách "gần đây" và "việc cần làm". **Lấy** ý "dự án đã mở gần đây" cho dải "Bạn mở gần đây". Không có chi tiết hình.
+- **Shopify Help, Adding and updating products** (`r4-shopify-products`, `r4-shopify-products-full`): trang trợ giúp có video, không có ảnh giao diện sản phẩm ở đoạn đầu (ảnh chụp chỉ thấy video và đoạn chữ). Không lấy gì về hình; ghi lại để không ai mở lại.
+
+Không mở được: **Attio** (`/platform/crm` trả 404), **Notion databases** (404), **Odoo Inventory** (403 Forbidden), **Odoo 19 product form** (ảnh minh hoạ không có trên trang công khai). Hệ quả: bộ tham khảo có **hai nguồn có ảnh sản phẩm thật** (Linear hộp tạo issue và Insights, Airtable bản ghi), HubSpot cho menu ⋯ có nhóm, Stripe cho luật xoá, hai nguồn không cho gì về hình (Vercel, Shopify): đủ sáu trang mở được nhưng **thiếu một ảnh sản phẩm thật của trang bản ghi dạng thuộc tính** (Attio, Notion không mở được); phần "xem rồi sửa tại chỗ" dưới đây dựa trên thói quen của các trang bản ghi này và trên Làm lại 2, ghi rõ để không coi là đã so với ảnh.
+
+### Thiết kế
+
+#### Luật chung cho danh mục (kế thừa Làm lại 2 và 3, thêm các luật riêng)
+
+Kế thừa nguyên văn, không đặt kiểu riêng: thứ bậc nút bốn tầng; dấu sao bắt buộc; công tắc trong ô lưới; mỗi thông tin chỉ hiện một lần; ô trống không hiện ở chế độ xem; hộp ba cỡ (`sm` 24rem, `md` 32rem, `lg` 44rem; điện thoại là tấm từ đáy); không hộp trên hộp; nhóm gập có dòng tóm tắt; thanh lưu dính đáy không nói "không có gì"; tab nhanh, chip bật tắt, chip điều kiện, hàng "đang áp"; "ẩn mặc định thứ đã huỷ". Thêm cho danh mục:
+
+1. **Hai chế độ của một ngăn: xem rồi sửa.** Bấm một dòng mở ngăn ở **chế độ xem** (`RecordView`: lưới `dl` nhãn nhỏ trên giá trị dưới, chỉ ô có giá trị). Nút chính **Sửa** (`E`) ở đầu ngăn (từ dưới 640px: ở thanh dưới) đổi **cùng ngăn** sang chế độ sửa tại chỗ, con trỏ ở ô đầu; `Esc` hỏi nếu có sửa rồi về chế độ xem. Không đổi chiều ngăn (vẫn là lớp phủ, luật "ngăn mở rộng vẫn là lớp phủ" giữ). Lý do: ảnh chủ dự án gửi cho thấy mở ngăn là gặp ngay một form đầy ô; người chỉ muốn xem không phải cuộn qua 7 ô chọn. Người không có quyền sửa không thấy nút Sửa (luật cũ: nút người xem không có quyền thì không vẽ).
+2. **Lưới bốn phần.** Mỗi ô khai bề rộng bằng phần của hàng bốn phần, theo bề rộng **của chỗ chứa** (container query của thân ngăn, không theo màn hình): từ 36rem bốn phần, dưới đó hai phần (ô `s1` một nửa, các ô còn lại cả hàng). Cấu hình `config.ts` **không phải ghép hàng tay nữa**: `rows` giữ làm **thứ tự đọc**, máy tự xếp theo bề rộng suy từ kiểu ô (bảng dưới); ô có thể ghi đè bằng `span: 1 | 2 | 3 | 4` khi cần.
+3. **Dấu sao thay "không bắt buộc"** (Làm lại 2): `FormField` có `required`; hết chữ "không bắt buộc" ở mọi nơi. Chân form có một dòng chú thích nhỏ "* là bắt buộc" **chỉ khi** có ít nhất một ô dấu sao và form không phải form của Users, Roles (xem "Kế hoạch build", việc 1: `FormField` giữ prop `optional` cũ chạy được, chỉ thôi ghi chữ).
+4. **Mã chỉ-đọc không là ô.** Mã đã cấp (`MH00071`) hiện ở dòng nhỏ đầu ngăn ("Mặt hàng MH00071"), không có ô khoá và câu "Mã không đổi được sau khi đã cấp" (nói trong `title` của dòng đầu ngăn). **Khi tạo mới, Mã là ô tuỳ chọn một phần có chữ gợi ý "Tự sinh"** (số hiệu tài khoản, trung tâm chi phí, nơi Mã là số tự nhập: ô bắt buộc dấu sao, đứng đầu hàng). **Tên đứng trước Mã** (ô bắt buộc nhất ở trên cùng, rộng ba phần).
+5. **Công tắc là một ô lưới, nhãn nằm cạnh công tắc**, cao bằng ô nhập, chiếm một phần hoặc hai; không có hàng nhãn riêng, không chữ "Có/Không" (công tắc tự nói trạng thái).
+6. **Phần "Mặc định kế toán", "Tạm giữ giao dịch", "Chiết khấu trả sớm"… là nhóm gập có dòng tóm tắt** (mẫu `DocFold` của Làm lại 2): gập sẵn, trừ khi có ô bắt buộc trống hoặc có lỗi (khi đó tự mở). Dòng tóm tắt bên phải khi gập: "Doanh thu 511, Chi phí 6417, 2 trung tâm chi phí" (chỉ các ô có giá trị, tối đa ba mục và "+N"), hoặc "Dùng mặc định công ty" khi không ô nào có giá trị. **Chế độ xem không có nhóm gập**: nhóm có nội dung thì hiện tiêu đề và `dl` mở sẵn, nhóm không có thì không hiện; dưới nhóm một dòng "3 ô để trống, dùng mặc định của công ty".
+7. **Ô thừa hưởng từ công ty không còn nguyên câu làm chữ gợi ý.** Chữ gợi ý ngắn "Mặc định công ty" (cùng một cụm cho cả nhóm), một dòng chú thích duy nhất "Ô để trống thì dùng mặc định của công ty." ở đầu nhóm, và giá trị cụ thể ("635 Chi phí tài chính") hiện **một lần, ở dòng phụ dưới ô khi con trỏ đang ở ô ấy** (`hint` hiện theo focus). Hết "Thừa hưởng từ công ty: …" ×5.
+8. **Chip trạng thái "Đang dùng" không hiện ở dòng** (và không có cột Trạng thái mặc định): trạng thái mặc định không cần nhãn; chỉ **"Ngừng dùng"** có nhãn màu tươi riêng (`--status-paused`, hồng). Bản ghi ngừng dùng **ẩn mặc định** ở danh sách và có chip bật tắt **"Ngừng dùng"** (mắt gạch) như chip "Đã huỷ" của Làm lại 3; bật thì cột Trạng thái tự hiện.
+9. **Ô ngày có chữ gợi ý ngắn "dd/mm/yyyy"**, không lặp nhãn (`date-picker.tsx:92` bỏ `placeholder ?? label`); hết "Ngày bắt đầu" hai lần.
+10. **Không câu dẫn dưới tiêu đề nhóm**, không đoạn chữ giải thích dưới ô: giải nghĩa nằm ở dấu `i` của nhãn (rê hoặc chạm) và chữ phụ của ô khi nó quyết định ("Bán: khách còn nợ mình, ghi Phải thu 131").
+
+#### Bề rộng ô theo kiểu trường (suy tự động, không khai tay)
+
+| Kiểu ô | Bề rộng (trong 4) | Ghi chú |
+| --- | --- | --- |
+| Tên (`name`) | 3 khi tạo, 4 khi sửa (Mã đã ở đầu ngăn) | luôn là ô đầu |
+| Mã (`code`) khi tạo | 1 | "Tự sinh" |
+| Số hiệu (`accountNumber`, `costCenterNumber`) | 1 | trước Tên, Tên rộng 3 |
+| Lựa chọn 2 đến 3 giá trị (Loại, Loại khách, Cá nhân hay Công ty) | 2, **ô phân đoạn** (`seg`), tự rộng bằng nội dung nếu hẹp | không còn ô chọn xổ xuống cho 2 giá trị |
+| Lựa chọn nhiều giá trị | 2 | ô chọn |
+| Liên kết danh mục (Nhóm hàng, Nhóm khách, Khu vực, tài khoản, kho) | 2, ngoại trừ Đơn vị tính, Khu vực (1) | `CatalogPicker`, số hiệu đậm màu gốc |
+| Số, tiền, phần trăm, ngày, số ngày | 1, **tiền 2** | đơn vị `₫`, `%`, "ngày" nằm trong ô |
+| Công tắc (có/không) | 1 hoặc 2 | cặp công tắc chung một hàng |
+| Chữ ngắn (MST, điện thoại, email, người liên hệ) | 2 (MST, ĐT: 1 khi đủ chỗ) | `inputMode` đúng |
+| Chữ dài (Mô tả, Địa chỉ, Ghi chú) | 4, ba dòng tự lớn, **tối đa 6 dòng rồi cuộn trong ô** | Ghi chú vào nhóm gập |
+
+Hết "Giá bán chuẩn" nửa hàng và "Chiết khấu" nửa hàng: **ba ô số, đơn vị tính, giá, chiết khấu, nằm một hàng**.
+
+#### Khung ngăn và form (một thành phần cho mọi danh mục)
+
+```text
+1440, drawer xem (ngăn 1010px; cột phải 280px từ ngăn 60rem)
+┌ [tile] Mặt hàng MH00071                      [Sửa E] [⋯]  |  [<] [>] [⤢] [×] ┐
+│        Đào tạo sử dụng phần mềm quản lý                                       │
+│ [Thông tin] [Nhật ký]                                                         │
+├──────────────────────────────────────────────────────────────┬───────────────┤
+│ Loại      Nhóm hàng        Đơn vị tính   Giá bán chuẩn      │ Có trong bảng │
+│ Dịch vụ   Dịch vụ tư vấn   Giờ           600.000 ₫          │ giá        2  │
+│ Kho mặc định               Được bán                          │ Phụ trách  A  │
+│ Kho trung tâm Hà Nội       [Được bán]                        │ Tệp đính kèm  │
+│ Mặc định kế toán                                             │ Bình luận     │
+│ TK doanh thu 511 …    TK chi phí 6417 …                      │               │
+│ TTCP bán …            TTCP mua …                             │               │
+│ 3 ô để trống, dùng mặc định của công ty.                     │               │
+│ Thuế theo mặt hàng 1                                         │               │
+│ Thuế GTGT 10%                                                │               │
+└──────────────────────────────────────────────────────────────┴───────────────┘
+
+1440, drawer sửa hoặc form mới (cùng khung, đổi thân)
+│ Tên mặt hàng*  ......................................  Mã (Tự sinh)          │  ← khi tạo
+│ Loại* [Hàng hoá|Dịch vụ]    Nhóm hàng* ........................               │
+│ Đơn vị tính* ..  Giá bán chuẩn ..........₫   Chiết khấu tối đa ..%            │
+│ Kho mặc định .........................  [Được bán]  [Được mua]               │
+│ Mô tả ...........................................................             │
+│ ▸ Mặc định kế toán        Doanh thu 511, Chi phí 6417, 2 trung tâm chi phí    │
+│ ▸ Thuế theo mặt hàng                                      Thuế GTGT 10%       │
+│ ▸ Ghi chú                                                          Chưa có    │
+├───────────────────────────────────────────────────────────────────────────────┤
+│ Đã sửa 2 ô, chưa lưu                        [Bỏ thay đổi Esc] [Lưu Ctrl S]    │
+
+390 (chạm), cùng ngăn: một cột, ô một phần xếp cặp (Đơn vị tính cạnh Giá? không: cặp Giá, Chiết khấu),
+  thanh dưới dính đáy; ở chế độ xem nút Sửa nằm ở thanh dưới, đầu ngăn chỉ có ⋯ và ×.
+```
+
+- **Đầu ngăn** (mẫu "Làm lại 2"): ô biểu tượng 36px màu theo phân hệ, dòng nhỏ "Mặt hàng MH00071", tên 20px (ở 390 tối đa hai dòng), **không** nhãn "Đang dùng"; nếu ngừng dùng: nhãn "Ngừng dùng" ngay sau tên. Bên phải ở xem: nút chính **Sửa**, ⋯ (Nhân bản, Sao chép liên kết, Ngừng dùng, ngăn cách, Xoá chữ đỏ), ngăn cách, trước, sau, mở rộng, đóng. Ở sửa và tạo: chỉ mở rộng và đóng.
+- **Ảnh mặt hàng**: hết khối ảnh 80px kèm câu dẫn. Ô biểu tượng của đầu ngăn là ảnh mặt hàng khi có (36px); thêm ảnh ở thẻ "Tệp đính kèm" của cột phải như hiện nay (đã có); không có chữ "Chưa có ảnh…" ở thân.
+- **Cột phải** (từ ngăn 60rem, dính khi cuộn): "Có trong bảng giá 2" (liên kết), "Người phụ trách", "Tệp đính kèm" và "Bình luận" là hai dòng gập một dòng ("Chưa có" và dấu +), hết hai khối to. Dưới 60rem: bốn dòng này nằm dưới thân.
+- **Tab**: "Thông tin" và "Nhật ký" (luật chung của app: Nhật ký là tab riêng), không thêm tab.
+- **Thanh lưu dưới** (`DocBar`): trái "Đã sửa N ô, chưa lưu" (khi chưa sửa: không có thanh; chế độ xem không có thanh, trừ thanh dưới có "Sửa" ở 390); phải "Bỏ thay đổi" (nhẹ, `Esc`) và nút chính **Lưu** (`Ctrl S`); ở form mới nút chính tách đôi: **Tạo mặt hàng** và mũi tên mở "Tạo và thêm tiếp" (thay công tắc "Thêm tiếp" hiện nay; giữ các ô `keepOnCreateMore` cho lần sau, chân trái ghi "Giữ ô Loại, Nhóm hàng, Đơn vị cho lần sau").
+- **Form mới là ngăn, không là hộp.** Hộp tạo hiện nay (`createAs: 'dialog'` cho Mặt hàng, Nhóm hàng, Tài khoản, Trung tâm chi phí, Năm tài chính, Kho, Đơn vị tính, Ngân hàng, Hình thức thanh toán) và ngăn (`createAs: 'drawer'`) **gộp**: danh mục **ít hơn bảy ô và không có bảng con** (Đơn vị tính, Kho, Nhóm khách, Khu vực, Nhóm nhà cung cấp, Trung tâm chi phí, Ngân hàng, Hình thức thanh toán, Năm tài chính, Tài khoản, Nhóm hàng) mở **hộp `md`** (32rem, lưới hai cột, chân một hàng); mọi danh mục còn lại mở **ngăn**. `createAs` thành giá trị suy ra từ số ô, không khai tay (giữ cấu hình để ghi đè).
+- **Lỗi khi tạo hoặc lưu** (mẫu Làm lại 2): dải đầu thân nền đỏ nhạt viền `--destructive`: "Chưa tạo được, 3 chỗ cần sửa" kèm liên kết tới từng ô; ô lỗi viền đỏ, câu lỗi một dòng dưới ô; thanh dưới "3 chỗ cần sửa trước khi tạo" màu `--destructive`; nhóm gập chứa ô lỗi tự mở. Mã trùng: câu lỗi dưới ô Mã, nút "Dùng mã kế tiếp" (nút nhẹ).
+- **Đang sửa**: ô đã đổi viền `--primary`; chạm ra ngoài không mất sửa; rời trang có thay đổi chưa lưu hỏi một hộp `sm` (cơ chế `RouteLeaveBoundary` đã có).
+
+#### Bảng con (dòng giá, thuế theo mặt hàng, tài khoản theo công ty, các dòng thuế, các dòng điều khoản)
+
+Thay `LinesEditor` thẻ-cho-mọi-thứ bằng **ba kiểu theo bề rộng chỗ chứa**, cùng một mô tả cột (`LinesSpec` không đổi):
+
+1. **Bảng sửa tại chỗ** (từ 640px): lưới cột cố định, đường kẻ cột mảnh, cột số căn phải không cắt, dòng 40px; **đầu phần một dòng** ("Dòng giá 28", ô tìm, nút phụ "Thêm nhiều mặt hàng" ở đầu phần, hết nút "Thêm mặt hàng" ở cuối gây nhầm); **hàng "Thêm mặt hàng" nằm trong bảng** (liên kết xanh, kèm gợi ý "Enter ở ô giá xuống dòng dưới" khi chuột). Dòng trống: bảng có đầu cột và đúng hàng "Thêm", **không `EmptyState` 180px**. Mỗi dòng **một nút ⋮** (hết hai nút xoá và thao tác): Mở rộng, Nhân dòng, Xoá (chữ đỏ, hoàn tác 8 giây ở thông báo nổi, không hộp hỏi).
+2. **Danh sách dòng gọn** (dưới 640px, dành cho dòng có hai cột chính như bảng giá, thuế mặt hàng): mỗi dòng **52px** là tên bên trái (tối đa hai dòng, `…`), ô số bên phải (112 đến 128px, 44px khi chạm), **không nhãn lặp trên từng dòng**, nhãn cột một lần ở đầu bảng; ⋮ nằm cuối dòng chỉ khi chọn dòng (chạm vào tên). Bảng giá 28 dòng ở 390: 52px × 15 dòng một trang = 780px, cộng đầu phần và phân trang khoảng **1,6 màn** thay cho 9,48.
+3. **Thẻ gọn** (dưới 640px, dòng nhiều cột như điều khoản thanh toán, dòng thuế): dòng một: ô chính (tên mẫu, loại tính) và ⋮; dòng hai: tối đa hai hoặc ba ô số cùng hàng; mọi ô còn lại vào **dải mở rộng tại chỗ** (mũi tên ⌄), một lúc một dải. Không thẻ ba hàng nhãn đầy đủ.
+- **Phân trang số cho bảng dài** (từ 15 dòng): "Số dòng mỗi trang 15" (10 ở dưới 640px) và `‹ 1 2 3 ›` như `DataTable`; ô tìm trong bảng luôn có từ 10 dòng (`search.from` đã có); đổi tìm hoặc xoá về trang 1; **`Enter` ở ô giá xuống ô giá dòng kế, kể cả qua trang**; sửa một giá không mất khi chuyển trang (thay đổi giữ ở trạng thái của ngăn, thanh lưu báo "Đã sửa N giá").
+- **Một bảng ở chế độ xem**: bảng chỉ đọc cùng lưới (không ô nhập), dòng 40px; dưới 640px là danh sách gọn không ⋮.
+- **Bảng một dòng (`single`)** như "Mặc định kế toán", "Tài khoản phải thu", "Hạn mức công nợ" **không là bảng**: là các ô của một nhóm (gập hoặc lưới đầu), vì mỗi công ty một dòng và hiện chỉ có một công ty.
+- **Hộp "Thêm nhiều mặt hàng"** (`PriceItemsDialog`): hộp `lg` theo chuẩn Làm lại 2: ô tìm, danh sách tick, dòng đã có ở cuối danh sách hoặc ẩn khi tìm ("Đã có" chỉ ở dòng đã có), **chân một hàng**: trái "Đã chọn 3 mặt hàng", phải "Huỷ" (nhẹ, `Esc`) và **nút chính "Thêm 3 mặt hàng"**; chưa chọn: nút chính vẫn sáng, bấm thì cuộn tới ô tìm và ghi "Chọn ít nhất một mặt hàng" (không nút xám). Đầu hộp dùng biểu tượng của bảng giá. Ở 390 là tấm từ đáy cao 92%, dòng 48px.
+
+#### Từng danh mục
+
+Số ô tính theo `config.ts` cộng bảng trường (không bỏ ô nào, mỗi ô có chỗ). Độ dài là số màn (844px ở 390, 900px ở 1440); **dấu `*` là số đo ở mockup, không dấu là ước tính theo cùng công thức** (mỗi hàng lưới 73px ở 1440 và 81px ở 390, nhóm gập 60px, phần đầu và thanh dưới cố định; công thức khớp mockup trong ±0,05 màn ở ba màn đo).
+
+| Danh mục | Số ô | Nơi mở | Nhóm gập | Xem hoặc sửa (1440 / 390) | Tạo mới (1440 / 390) |
+| --- | --- | --- | --- | --- | --- |
+| Đơn vị tính | 3 | hộp md | 0 | 0.37 / 0.37 | 0.46 / 0.47 |
+| Kho | 3 | hộp md | 0 | 0.38 / 0.39 | 0.47 / 0.49 |
+| Khu vực | 4 | hộp md | 0 | 0.46 / 0.47 | 0.54 / 0.57 |
+| Nhóm khách hàng | 6 | hộp md | 0 | 0.63 / 0.66 | 0.72 / 0.76 |
+| Nhóm nhà cung cấp | 5 | hộp md | 0 | 0.54 / 0.57 | 0.63 / 0.66 |
+| Nhóm hàng | 11 + bảng | ngăn | 2 | 0.69 / 0.87 | 0.69 / 0.97 |
+| Mặt hàng | 19 | ngăn | 3 | 0.84* / 1.25* | 0.84* / 1.31* |
+| Bảng giá | 2 + bảng (28 dòng, 12 dòng một trang) | ngăn | 0 | 1.00* / 1.40* | 1.00* / 1.40* |
+| Khách hàng | 20 | ngăn | 2 | 0.77* / 1.20* | 0.79 / 1.29 |
+| Nhà cung cấp | 14 | ngăn | 2 | 0.60 / 0.89 | 0.60 / 0.99 |
+| Mẫu điều khoản thanh toán | 3 + bảng | ngăn | 0 | 0.64 / 0.82 | 0.64 / 0.92 |
+| Điều khoản thanh toán | 12 | ngăn | 1 | 0.63 / 0.94 | 0.63 / 0.94 |
+| Tài khoản kế toán | 8 | hộp md | 1 | 0.72 / 0.76 | 0.72 / 0.76 |
+| Trung tâm chi phí | 4 | hộp md | 0 | 0.54 / 0.57 | 0.54 / 0.57 |
+| Năm tài chính | 5 | hộp md | 0 | 0.54 / 0.57 | 0.63 / 0.66 |
+| Ngân hàng | 4 | hộp md | 0 | 0.46 / 0.47 | 0.54 / 0.57 |
+| Hình thức thanh toán | 3 | hộp md | 1 | 0.37 / 0.37 | 0.46 / 0.47 |
+| Tài khoản ngân hàng | 12 | ngăn | 2 | 0.69 / 1.08 | 0.69 / 1.18 |
+| Mẫu thuế bán hàng | 2 + bảng | ngăn | 0 | 0.64 / 0.82 | 0.64 / 0.92 |
+| Mẫu thuế mua hàng | 2 + bảng | ngăn | 0 | 0.64 / 0.82 | 0.64 / 0.92 |
+| Mẫu thuế theo mặt hàng | 3 + bảng | ngăn | 0 | 0.64 / 0.76 | 0.64 / 0.85 |
+
+Ô theo từng nhóm của các danh mục dài (đủ mọi ô, đúng bắt buộc `*`):
+
+- **Mặt hàng** (19 ô cộng bảng thuế): mở sẵn Tên\*, Mã (khi tạo), Loại\*, Nhóm hàng\*, Đơn vị tính\*, Giá bán chuẩn, Chiết khấu tối đa, Kho mặc định, Được bán, Được mua, Mô tả. Gập "Mặc định kế toán" (Tài khoản doanh thu, Tài khoản chi phí, Trung tâm chi phí khi bán, Trung tâm chi phí khi mua, Nhà cung cấp mặc định, Bảng giá mặc định, Tài khoản chiết khấu mặc định). Gập "Thuế theo mặt hàng" (bảng `ITEM_TAXES_SPEC`: Mẫu thuế, Có hiệu lực từ, Giá trị ròng từ, đến; hai ô sau trong dải mở rộng). Gập "Ghi chú".
+- **Nhóm hàng** và **Nhóm khách hàng**, **Nhóm nhà cung cấp**, **Khu vực**: Tên\*, Mã, nhóm cha, Là nhóm (công tắc); Nhóm hàng thêm gập "Mặc định kế toán" cùng bảy ô và "Thuế theo mặt hàng"; Nhóm khách thêm Bảng giá mặc định, Điều khoản thanh toán (hai ô, mở sẵn vì chỉ hai); Nhóm nhà cung cấp thêm Điều khoản.
+- **Bảng giá**: Tên\*, Mã; bảng "Dòng giá" (Mặt hàng, Giá). Cột phải: số dòng giá.
+- **Khách hàng** (20 ô cộng bảng): mở sẵn Tên\*, Loại khách\*, Nhóm khách hàng\*, Khu vực, Mã số thuế, Điện thoại, Người liên hệ, Email, Địa chỉ. Gập "Công nợ và kế toán" (Hạn mức công nợ, Quá hạn tối đa, Tài khoản phải thu, Tài khoản nhận trước, Bảng giá mặc định, Điều khoản thanh toán). Gập "Tạm giữ giao dịch" (Tạm giữ giao dịch, Lý do, Ngày mở, Đóng băng; Lý do và Ngày mở chỉ hiện khi Tạm giữ bật, `showWhen`).
+- **Nhà cung cấp** (14 ô cộng bảng): Tên\*, Loại, Nhóm\*, Mã số thuế, Điều khoản thanh toán mở sẵn; gập "Công nợ và kế toán" (Tài khoản phải trả, Tài khoản trả trước, Bảng giá mặc định); gập "Tạm giữ giao dịch" (Tạm giữ, Loại tạm giữ, Ngày mở, Đóng băng).
+- **Điều khoản thanh toán** (12 ô): Tên\*, Mã, Tỷ lệ hoá đơn (%), Hình thức thanh toán, Tính hạn theo\*, Số ngày hoặc Số tháng (hiện theo `depends`), Mô tả; gập "Chiết khấu trả sớm" (Loại chiết khấu, Giá trị, Tính hiệu lực theo, Số ngày hiệu lực; bắt buộc Số ngày hiệu lực khi có chiết khấu, `mandatory`), dòng tóm tắt "Giảm 2% nếu trả trong 10 ngày".
+- **Mẫu điều khoản thanh toán**: Tên\*, Mã, công tắc "Phân bổ theo điều khoản"; bảng điều khoản (Điều khoản, Tỷ lệ, Tính hạn theo, Số ngày; dải mở rộng: Hình thức, Mô tả, Chiết khấu, Hiệu lực), chân bảng "Tổng tỷ lệ 100%" xanh khi đủ, đỏ khi lệch (luật cũ giữ, `footer`).
+- **Tài khoản kế toán** (8 ô): Số hiệu\*, Tên\*, Tài khoản cha, Là nhóm; Loại tài khoản (ô tìm trong danh sách có nhóm `searchChoices`), Thuế suất (hiện khi loại là Thuế và không phải nhóm); gập "Kiểm soát" (Đóng băng, Số dư phải là).
+- **Trung tâm chi phí**: Số hiệu\*, Tên\*, cha, Là nhóm. **Năm tài chính**: Tên\*, Mã; Ngày bắt đầu\*, Ngày kết thúc\*, Năm ngắn (ngày và năm ngắn khoá khi sửa, `lockedOnEdit`, ô khoá hiện dạng nét đứt như ô ngày hạch toán khoá).
+- **Ngân hàng**: Tên\*, Mã, SWIFT, Website. **Hình thức thanh toán**: Tên\*, Mã, Loại; bảng một dòng "Tài khoản mặc định theo công ty" thành nhóm gập.
+- **Tài khoản ngân hàng** (12 ô): Tên\*, Mã, Ngân hàng\*, Số tài khoản, công tắc "Là tài khoản của công ty" kèm Tài khoản sổ cái (hiện và bắt buộc khi bật, `showWhen`), công tắc Mặc định, Thẻ tín dụng; gập "Chủ tài khoản" (Loại đối tượng, Đối tượng); gập "Số quốc tế" (IBAN, Mã chi nhánh).
+- **Mẫu thuế bán, mua, theo mặt hàng**: Tên\*, Mã, Mặc định (mẫu bán, mua) hoặc Loại VAT (mẫu mặt hàng); bảng dòng thuế (Loại tính\*, Tài khoản\*, Thuế suất, Số tiền; dải mở rộng: Mô tả, Trung tâm chi phí, Danh mục thuế, Đã gồm trong giá, Đã gồm trong số đã trả, và ở mẫu mua thêm Loại, Cộng hay trừ; **ô khoá theo `readOnly`** hiện nét đứt kèm lý do ở `title`: "Số tiền tính tay chỉ khi Loại tính là Thực tế").
+
+#### Danh sách danh mục (theo Làm lại 3, qua `ListToolbar`)
+
+- **Một thanh công cụ**: ô tìm 240px (`/`), nút phụ **Lọc** (`F`), nút nhẹ **Bộ lọc đã lưu**; phải: **Xuất Excel** (phụ). Nút chính **Thêm mặt hàng** (`N`) ở đầu trang (40px: ô biểu tượng, tên, nút). **Hết hộp sắp xếp thường trực** (sắp xếp bằng bấm tiêu đề cột, đã có; ở 390 trong menu ⋯). **Hết các ô chọn thường trực `quickFilters`** (Nhóm khách hàng, Khu vực, Ngân hàng…): thành trường "Hay dùng" ở đầu popover Lọc (`common`), và khi đã chọn thành chip điều kiện (Làm lại 3).
+- **Tab nhanh khi danh mục có một trường người ta đọc theo**: Mặt hàng "Tất cả, Hàng hoá, Dịch vụ" (`itemType`), Khách hàng "Tất cả, Công ty, Cá nhân" (`customerType`), Nhà cung cấp tương tự, Tài khoản ngân hàng "Tất cả, Của công ty, Của đối tác"; các danh mục khác không có hàng tab (không thêm tab cho đủ bộ). Không số đếm.
+- **Chip "Ngừng dùng"** (xem luật 8), ở cuối hàng tab (hoặc cuối thanh công cụ khi không có tab).
+- **Bảng không cuộn ngang ở 1440 và 1024**: cột mặc định của Mặt hàng là Mã, Tên (co giãn, `truncate`), Nhóm hàng, ĐVT, Loại, Giá bán chuẩn (`keep`), Người phụ trách, Cập nhật: **8 cột, không cột Trạng thái** (chip xem luật 8); ở 1024 ẩn Cập nhật rồi Người phụ trách rồi Nhóm (thứ tự `keep` đã có, "Cột ưu tiên" của `table.md`); ở 768 còn Mã, Tên, Giá. Cột Tên co giãn và **cột còn lại đo theo nội dung** (`fitWidth` của `DataTable`, việc của R2 build A), nên "Trạng" và "Đang…" không còn bị cắt vì cột đó không còn. Cột số (Giá) không bao giờ cắt.
+- **Ở 390**: thẻ; đầu trang 40px; hàng tab (44px cuộn ngang, nếu có); **một hàng công cụ**: ô tìm (co giãn), nút Lọc (biểu tượng 44px), nút ⋯ (Xuất Excel, Sắp xếp, Chọn nhiều); hàng chip điều kiện chỉ khi có. Trước thẻ đầu: 48 + 40 + 44 + 52 = khoảng 184px ở 390 (hiện nay ≈ 240px chỉ riêng ba hàng điều khiển cộng đầu trang). **Hết "Chọn tất cả" thường trực**: "Chọn nhiều" trong ⋯ vào chế độ chọn, thanh công cụ đổi thành "Đã chọn 2", "Thao tác ⌄", "Bỏ chọn"; **ô chọn chỉ hiện ở chế độ chọn, vùng chạm 44×44** quanh ô vẽ 20px, đặt ở góc trái thẻ (hết 44 điều khiển dưới 44px). Thẻ ba dòng: số hiệu đậm và số tiền bên phải; tên (hai dòng); nhóm, đơn vị, nhãn loại cách nhau bằng khoảng trắng (không "·").
+- **Trống** (Làm lại 3): nêu điều kiện và nút phụ "Bỏ điều kiện …"; danh mục vừa tạo chưa có dòng nào: một câu và nút chính "Thêm mặt hàng đầu tiên" (không biểu tượng to).
+
+#### Cây tài khoản và cây danh mục (Cây | Bảng)
+
+- **Cùng thanh công cụ và chip của danh sách**; **Cây | Bảng** là **ô phân đoạn** (`seg`) ở bên phải thanh công cụ (biểu tượng và chữ), lựa chọn nhớ theo người (đã có); "Mở hết" và "Gập hết" là hai nút biểu tượng có tên (`aria-label`, chữ từ 1024px).
+- **Hàng gốc năm loại** (`rootChips`): chip bật tắt (nền `--muted`, bật thì `--accent`) cho Tài sản, Nợ phải trả, Vốn, Doanh thu, Chi phí; một hàng cuộn ngang ở 390.
+- **Hàng cây 36px** (44px khi chạm): mũi tên mở, số hiệu đậm theo màu gốc (`--tone-*`, năm gốc đã có), tên (`truncate`); **cột "Loại tài khoản"** hiện loại ("Tiền mặt", "Ngân hàng"…), **nhóm hiện "Nhóm" nhạt thay vì để trống**; hết chip "Đang dùng" ở mọi dòng. Cuối dòng một nút ⋯ (Thêm tài khoản con, Di chuyển, Ngừng dùng, Xoá), hiện khi rê chuột, **luôn hiện khi chạm**; bấm hàng mở ngăn xem. Ở dưới 768px ẩn cột loại.
+- **Tìm trong cây**: gõ "5111" thì cây **tự mở các nhánh chứa dòng khớp, ẩn nhánh không khớp** (giữ cha để thấy vị trí), chữ khớp tô `mark`; `Enter` chọn dòng khớp đầu, `↓` đi dòng sau; xoá chữ thì cây về trạng thái mở trước đó. Tìm theo số hiệu hoặc tên không dấu.
+- Bảng (chế độ Bảng): như danh sách, cột Số hiệu, Tên, Tài khoản cha, Gốc, Loại, Nhóm.
+- Di chuyển (kéo thả hoặc "Di chuyển…" trong ⋯): hộp `sm` chọn cha mới (`move-dialog.tsx` đã có); chưa kiểm hiện trạng.
+
+#### Hộp dùng chung của danh mục
+
+| Hộp | Hiện nay (mở thật, `live-r4/`) | Thiết kế |
+| --- | --- | --- |
+| **Xoá** (`DeleteDialog`, `DangerDialog`) | mở từ ⋯ → "Xoá": tiêu đề là tên, dòng nhỏ "Xoá mặt hàng", hai thẻ lựa chọn "Ngừng dùng" và "Xoá hẳn" kèm mô tả, khối đỏ liệt kê nơi đang dùng khi bị khoá (`catalogs.delete.inUse`, `usage`) | hộp **`sm`**. Đầu: dòng nhỏ "Xoá mặt hàng MH00068", tên. Thân: **đang dùng**: dải đỏ nhạt một câu "Đang dùng ở **3 hoá đơn bán** và **2 bảng giá**, nên chưa xoá hẳn được." (hai cụm là liên kết mở danh sách đã lọc) và một dòng "Ngừng dùng thì mặt hàng ẩn khỏi ô chọn mới, hoá đơn cũ giữ nguyên."; chân: "Huỷ" (nhẹ, `Esc`) và nút chính **Ngừng dùng** (`Enter`); **không có nút "Xoá hẳn"** (không nút chết). **Chưa dùng**: thân một câu "Xoá hẳn không khôi phục được."; chân "Huỷ", nút chính **Xoá** (`destructive`), liên kết nhẹ "Ngừng dùng thay vì xoá". Luật Stripe: đang dùng thì chỉ có ngừng dùng |
+| **Ngừng dùng** (menu ⋯) | chạy ngay, không hỏi, báo lỗi nếu hỏng | giữ chạy ngay (hoàn tác được) nhưng **kèm thông báo nổi 8 giây "Đã ngừng dùng MH00068, Hoàn tác"**; chỉ chạy qua hộp khi đang được dùng ở bản ghi chưa xong (hộp xoá ở trên) |
+| **Tạo nhanh** (`QuickCreateDialog`, mở từ ô chọn) | ở chân popover "+ Tạo nhóm hàng mới"; bấm khi chưa gõ chữ tạo ngay, lỗi hiện đỏ trong popover | popover ô chọn: chân "+ Tạo "{chữ đã gõ}"" **chỉ khi đã gõ**, bấm thì mở **hộp `md`** (Tên\* đã điền sẵn bằng chữ gõ, Mã tuỳ chọn, các ô bắt buộc còn lại của danh mục đó), chân "Huỷ" và **Tạo và chọn**; xong hộp đóng và giá trị đã nằm trong ô. Hết số đếm "15 nhóm hàng" ở chân popover (luật "không ghi N mục"). Không hộp mở hộp: hộp tạo nhanh mở trên ngăn hoặc hộp tạo, là lớp thứ hai nhưng chỉ một hộp trên ngăn **thay** popover; nếu ô chọn nằm trong hộp tạo (không phải ngăn) thì popover mở thay vì hộp, tạo nhanh chỉ tạo tên (bắt buộc duy nhất) |
+| **Chọn liên kết** (`LinkPicker`, `CatalogPicker`) | popover ô tìm "Gõ mã hoặc tên", 11 dòng, chân hai dòng | popover gắn vào ô, ô tìm đứng đầu, dòng 36px (44px khi chạm, tấm từ đáy ở dưới 640px có ô tìm cố định), số hiệu đậm màu gốc rồi tên; dòng "Mặc định công ty" ở đầu nhóm kế toán khi ô thừa hưởng; gõ không dấu vẫn khớp |
+| **Thêm nhiều mặt hàng** | hộp rộng, nút chính xám khi chưa chọn, đầu hộp sai biểu tượng | xem mục "Bảng con" |
+| **Sửa dòng** ("Thao tác với dòng N") | `Dialog` (hộp) cho từng dòng; hai nút biểu tượng mỗi dòng | **mở rộng tại chỗ** (dải dưới dòng), không hộp; một nút ⋮ mỗi dòng |
+| **Rời ngăn khi chưa lưu** | `RouteLeaveBoundary` | hộp `sm`: "Bỏ 2 thay đổi chưa lưu?" "Ở lại" (nhẹ, `Esc`), nút chính **Lưu và rời** (khi hợp lệ) hoặc **Bỏ thay đổi** (`destructive`) |
+| **Đổi người phụ trách** | `OwnerChangeDialog` | giữ (hộp `sm`, Chọn người, Đổi), chỉ chỉnh chân một hàng theo chuẩn |
+
+#### Trang chủ phân hệ (Kế toán, Bán hàng, Kho, Mua hàng)
+
+Trang chủ phân hệ **không liệt kê mục của menu** (menu đã ngay bên trái). Mỗi trang gồm các phần sau, dùng chung component `ModuleHome` (một bố cục, mỗi phân hệ khai nội dung):
+
+1. **Đầu trang 40px**: ô biểu tượng màu phân hệ, tên, và bên phải nút phụ "Tìm màn hình, chứng từ" `Ctrl K` (mở bảng lệnh có sẵn `command-palette.tsx`; ở 390 chỉ biểu tượng).
+2. **Dải bốn số** (như `stat` hiện nay nhưng **không bao giờ cắt**: ô cao tự do, số `tabular-nums` không xuống dòng, cỡ 22px, 19px ở 390, hai cột ở dưới 768px): Kế toán: Phải thu, Phải trả, Tiền và ngân hàng, Hoá đơn bán quá hạn (kèm số tiền dòng phụ). Bán hàng: Doanh số tháng này, Phải thu, Hoá đơn bán quá hạn, Hoá đơn nháp. Mua hàng: Phải trả, Hoá đơn mua đến hạn 7 ngày, Hoá đơn mua nháp, Nhà cung cấp mới tháng này. Kho: Mặt hàng (hàng hoá và dịch vụ dòng phụ), Kho, Mặt hàng chưa có giá bán, Mới tháng này.
+3. **Việc thường làm** (lưới 3 cột ở 1440, 2 cột ở 390): sáu ô có biểu tượng màu và chữ động từ, **một bấm là vào việc** (mở thẳng form mới hoặc màn): Kế toán: Lập hoá đơn bán (`N`), Thu tiền, Chi tiền, Lập phiếu kế toán, Đối trừ công nợ, Sổ cái chi tiết. Bán hàng: Lập hoá đơn bán, Thêm mặt hàng, Thêm khách hàng, Thêm bảng giá, Bảng giá, Tuổi nợ phải thu. Mua hàng: Lập hoá đơn mua, Thêm nhà cung cấp, Chi tiền, Tuổi nợ phải trả. Kho: Thêm mặt hàng, Thêm kho, Thêm đơn vị tính. Việc nào người xem không có quyền thì không vẽ (luật hiện có).
+4. **Cần chú ý** (danh sách một dòng mỗi việc, 48px): số nhỏ có màu, chữ, số tiền (nếu có), mũi tên; **mỗi dòng dẫn tới danh sách đã lọc sẵn** (`?tab=overdue`, `?tab=unallocated`, `?tab=draft`): Kế toán: Hoá đơn bán quá hạn (số tiền), Thanh toán chưa phân bổ hết, Phiếu nháp chưa duyệt, Hoá đơn mua đến hạn trong 7 ngày (số tiền). Chỉ hiện việc có số khác 0; không có việc nào thì cả phần ghi một câu "Không có việc cần chú ý" (không khối trống to). Nguồn số: các điểm đếm đã có của `home.tsx` (`countPath`) cộng các điểm đếm có lọc của danh sách chứng từ (xem "Kế hoạch build", chỗ phải xác nhận).
+5. **Mới cập nhật** (5 dòng, **không có chứng từ đã huỷ**, K3): số chứng từ đậm, thời điểm tương đối, **một** nhãn trạng thái (Nháp, Đã duyệt, hoặc nhãn thanh toán), bấm mở ngăn.
+6. **Bạn mở gần đây** (một dải chip bốn đến sáu màn của phân hệ này, lưu theo người ở trình duyệt, chỉ trong phân hệ): vào danh mục hay báo cáo mình hay dùng mà không cuộn menu. Là chip liên kết (nền `--muted`), không phải nút. Người mới chưa có thì phần không hiện.
+
+Hết: 28 thẻ liên kết, mô tả dài, ô "Tìm báo cáo". Dài: Kế toán **0,79 màn ở 1440 và 1,49 ở 390** (hiện nay 1,55 và 2,78). Nội dung nặng chỉ đến từ số liệu thật nên **mọi phần tự ẩn khi không có số** (Kho: không "Cần chú ý" khi mọi số bằng 0).
+
+#### Thanh bên (menu phân hệ)
+
+Quy tắc: **một phân hệ có chứng từ thì có đúng các nhóm "Chứng từ", "Báo cáo" (nếu có) và "Danh mục"; phân hệ chỉ có danh mục (Kho) là một danh sách phẳng không tiêu đề; mọi nhóm trừ "Chứng từ" gập được và nhớ trạng thái; nhóm chứa trang đang mở tự mở; không bao giờ một tiêu đề cho một mục lẻ ngoài "Chứng từ"**. Vỏ đã có nhóm gập (`NavigationMenu`: nhóm lồng là `Collapsible`) nên **không đổi vỏ**, chỉ đổi cách `modules.ts` khai nhóm (`groups`) và cách các tuyến chứng từ, báo cáo khai `navigation` (xem kế hoạch).
+
+| Phân hệ | Hiện nay | Sau khi làm lại (mở lúc đầu) |
+| --- | --- | --- |
+| Kế toán | Trang chủ; Chứng từ (4); Báo cáo (6); Sơ đồ tài khoản (2); Kỳ kế toán (1); Điều khoản thanh toán (2); Ngân hàng và thanh toán (3); Thuế (3): **7 tiêu đề, 21 mục, 29 dòng** | Trang chủ; **Chứng từ** (4 mục, mở); **Báo cáo** (6, gập); **Danh mục** (11, gập; thứ tự: Tài khoản kế toán, Trung tâm chi phí, Năm tài chính, Mẫu điều khoản, Điều khoản, Ngân hàng, Tài khoản ngân hàng, Hình thức thanh toán, ba mẫu thuế): **3 tiêu đề, 8 dòng thấy lúc đầu** (Trang chủ, tiêu đề Chứng từ và bốn mục, hai tiêu đề gập) thay cho 29 |
+| Bán hàng | Trang chủ; Chứng từ (1); Hàng hoá và giá (3); Khách hàng (3): **3 tiêu đề, 7 mục** | Trang chủ; Chứng từ (1: Hoá đơn bán); **Danh mục** (6, mở: Mặt hàng, Nhóm hàng, Bảng giá, Khách hàng, Nhóm khách hàng, Khu vực) |
+| Kho | Trang chủ; Hàng hoá (2); Thiết lập (2) | Trang chủ; **danh sách phẳng không tiêu đề** (4: Mặt hàng, Nhóm hàng, Kho, Đơn vị tính) |
+| Mua hàng | Trang chủ; Chứng từ (1); Nhà cung cấp (2) | Trang chủ; Chứng từ (1: Hoá đơn mua); **Danh mục** (2: Nhà cung cấp, Nhóm nhà cung cấp) |
+
+- Tiêu đề nhóm gập hiện **một dòng tóm tắt ở bên phải khi gập** ("6 báo cáo") nhỏ, để thấy bên trong có gì mà không mở; bấm cả dòng để gập hoặc mở; đã gập thì nhớ.
+- Hết mô tả, hết nhãn dài xuống hai dòng; "Mẫu điều khoản thanh toán" và "Mẫu thuế theo mặt hàng" xuống dòng thì giữ như vỏ đã định ("nhãn xuống dòng chứ không cắt").
+- **Mặt hàng ở cả Bán hàng và Kho**: giữ (hai mục cùng một danh sách, quyết định cũ của `catalogs.md`); mục nào đang mở thì mục ấy sáng ở phân hệ của nó.
+- **Điện thoại (dưới 768px)**: tầng hai của tờ điều hướng (`phone-navigation.tsx`) dùng cùng nhóm gập; hàng 44px; nhóm "Danh mục" gập sẵn ở Kế toán.
+- Không thêm mục thanh bên cho phần quản trị (luật chủ dự án): thiết kế không đụng System settings.
+
+#### Trước và sau: năm màn dài nhất
+
+Số màn (844px ở 390, 900px ở 1440). "Trước" là số đo của phiên rà (cột ghi nguồn), "sau" là số đo ở mockup (nhóm gập đang gập, ba mặt hàng đầu của bảng giá phân trang 12 dòng một trang).
+
+| Màn | Trước 1440 | Sau 1440 | Trước 390 | Sau 390 |
+| --- | --- | --- | --- | --- |
+| Drawer Bảng giá (28 dòng giá) | 1,94 | 1,00 | **9,48** | **1,40** |
+| Drawer Mặt hàng (sửa) | 2,12 | 0,84 | 3,32 | 1,25 |
+| Trang chủ Kế toán | 1,55 | 0,79 | 2,78 | 1,49 |
+| Drawer Khách hàng (sửa) | 1,72 | 0,77 | 2,74 | 1,20 |
+| Form tạo Mặt hàng | 1,88 | 0,84 | 2,65 | 1,31 |
+
+Mọi số "sau" đã đo trong mockup `catalogs.html` bằng chiều cao tự nhiên của thân drawer (không phải chiều cao khung nhìn). Mở nhóm gập thì dài thêm đúng số hàng của nhóm (ảnh `item-edit-fold` và `item-new-fold` cho thấy trạng thái mở).
+
+### Luồng thao tác
+
+Năm luồng, từng bước. **Phím** ghi ở chỗ có; mọi bước làm được bằng chạm ở 390.
+
+**1. Tạo mặt hàng có mặc định kế toán, chỉ bằng bàn phím** (1440, ảnh `item-new__1440l`)
+
+1. Ở danh sách Mặt hàng bấm `N` (hoặc nút chính "Thêm mặt hàng"). Ngăn mở bên phải, con trỏ nằm sẵn ở ô **Tên\*** (không phải ô Mã: mã tự cấp, hiện nhạt "Tự cấp khi lưu" ở dải đầu).
+2. Gõ "Bàn phím cơ Keychron K2". Bấm `Tab`: sang **Loại\***, ô phân đoạn Hàng hoá | Dịch vụ; `←` `→` đổi, đã chọn sẵn Hàng hoá.
+3. `Tab`: **Nhóm hàng\***. Gõ "phu", danh sách thu còn "Phụ kiện"; `Enter` chọn. Ô kế `Tab` đúng ô **Đơn vị tính\***: gõ "cai" (không dấu) ra "Cái", `Enter`. Hai ô này đứng cùng một hàng ở 1440 (lưới 4 phần: Nhóm hàng chiếm 2, Đơn vị 1, Loại 1).
+4. `Tab` qua Giá bán chuẩn (gõ `2.150.000`, tự chèn dấu chấm), Chiết khấu tối đa (bỏ qua), Kho mặc định, hai công tắc **Được bán** và **Được mua** (đã bật sẵn; `Space` đổi).
+5. `Tab` tới dòng gập **Mặc định kế toán** (tóm tắt bên phải: "Thừa hưởng từ công ty"): `Enter` hoặc `→` mở. Bảy ô hiện thành **lưới 2 hàng** (4 + 3 ô), ô trống ghi chữ gợi ý "Công ty: 511" chứ không phải ô trống trơn. `Tab` đến Tài khoản doanh thu, gõ "5111", `Enter` chọn. Ô nào để trống nghĩa là lấy mặc định công ty; không ô nào là bắt buộc nên không dấu sao.
+6. `Ctrl Enter` lưu (khớp nút chính "Thêm mặt hàng" ở thanh dưới). Hợp lệ thì ngăn **chuyển sang chế độ xem của mặt hàng vừa tạo**, con trỏ ở tiêu đề; chưa hợp lệ thì thanh dưới ghi "Còn 1 ô bắt buộc: Nhóm hàng", con trỏ nhảy tới ô đó. Muốn nhập tiếp: công tắc "Thêm tiếp" ở chân (nhớ lựa chọn): lưu xong ngăn giữ Nhóm hàng, Loại, Đơn vị (`keepOnCreateMore`) và xoá Tên.
+7. `Esc` khi đã gõ gì: hộp `sm` "Bỏ 3 thay đổi chưa lưu?": `Esc` lần hai là "Ở lại".
+
+Số lần `Tab` tới khi lưu được: 9 (Tên, Loại, Nhóm, ĐVT, Giá, Chiết khấu, Kho, hai công tắc), cộng nhóm gập nếu cần.
+
+**2. Sửa một giá trong bảng giá 28 dòng ở 390** (ảnh `price-list__390d`)
+
+1. Danh sách Bảng giá, chạm dòng "Bảng giá bán lẻ": tấm drawer từ đáy cao 92%. Đầu: tên, biểu tượng bảng giá, nút ⋯; **dải bốn thông tin một hàng** (Mã, Số dòng giá "28", Cập nhật, Người phụ trách). Không còn ô trống.
+2. Dưới dải: tiêu đề bảng "Dòng giá" cạnh ô tìm (co giãn) và nút biểu tượng "Thêm nhiều mặt hàng" (nhãn có tên cho trình đọc màn hình). Dòng là **dòng nén 52px, hai cột: mã và tên mặt hàng, giá bên phải** (một dòng chữ 14px, tên cắt ba chấm, giá không bao giờ cắt, không nhãn lặp lại). Một trang **12 dòng**, chân bảng ghi trang bằng số "1 2 3" (không cuộn vô tận), cả tấm khoảng **1,4 màn thay cho 9,48**.
+3. Gõ "chuột" vào ô tìm: danh sách thu còn dòng khớp, số trang cập nhật. (Hoặc đi tới trang 2 bằng "2".)
+4. Chạm giá của "Chuột không dây Logitech M331" (vùng chạm cả dòng, 52px). Dòng **mở rộng tại chỗ**: ô giá hiện thành ô nhập số 44px, bàn phím số mở (`inputMode="decimal"`), chữ cũ chọn sẵn.
+5. Gõ `219000`. Thanh dưới dính đáy đổi: trái "Đã sửa 1 dòng", phải nút phụ "Bỏ thay đổi" và nút chính **Lưu**. Dòng vừa sửa có chấm màu nhẹ.
+6. Chạm Lưu: thanh báo "Đã lưu bảng giá" (nổi 4 giây), dòng đóng lại, giá mới hiện. Chạm ngoài khi chưa lưu: hộp `sm` "Bỏ 1 thay đổi chưa lưu?" (Ở lại, **Lưu và rời**).
+7. Xoá một dòng: vuốt hoặc ⋮ trên dòng, "Xoá dòng", **hoàn tác 8 giây ở thanh nổi** thay cho hộp xác nhận (xoá dòng chưa lưu chỉ ở trình duyệt).
+
+**3. Tìm một tài khoản trong cây rồi sửa** (1024, ảnh `accounts__1024d`)
+
+1. Menu Kế toán › Danh mục › Tài khoản kế toán. Trang mở ở chế độ **Cây** (nhớ theo người), năm gốc (Tài sản, Nợ phải trả, Vốn, Doanh thu, Chi phí) đang gập, hàng chip gốc ở trên.
+2. Bấm `/`: con trỏ ở ô tìm. Gõ "5111". Cây **tự mở các nhánh chứa dòng khớp** (5 Doanh thu, 51 Doanh thu bán hàng, 511, 5111), ẩn nhánh không khớp, chữ khớp tô nền `mark`; dưới ô tìm ghi "1 tài khoản khớp".
+3. `Enter` chọn dòng khớp đầu tiên (hoặc `↓` dòng khớp kế); dòng được chọn sáng, cuộn vào giữa. Chip "Loại" ở dòng cho biết đây là tài khoản chi tiết "Doanh thu".
+4. `Enter` lần nữa (hoặc bấm dòng) mở **ngăn xem** (chế độ xem: Số hiệu, Tên, Tài khoản cha, Loại, Thuế suất; ô trống không hiện; nhóm "Kiểm soát" gập hiện "Không đóng băng"). Nút phụ **Sửa** (`E`) ở đầu ngăn.
+5. Bấm `E`: ngăn sang chế độ sửa tại chỗ, con trỏ ở Tên; Số hiệu khoá nét đứt nếu đã có bút toán, ghi "Đã có 12 bút toán, không đổi được" ở `title` và dòng phụ. Sửa tên, `Ctrl Enter` lưu: ngăn về chế độ xem, dòng trong cây đổi ngay (không tải lại cả cây), cây giữ nguyên trạng thái mở và dòng đang chọn.
+6. Xoá chữ ở ô tìm: cây về đúng trạng thái mở trước khi tìm. `Esc` đóng ngăn, con trỏ về dòng đã chọn.
+
+**4. Từ trang chủ Kế toán tới một việc thường làm trong 1 đến 2 lần chạm** (390, ảnh `home-acc__390d`)
+
+1. Chạm "Kế toán" ở thanh dưới hoặc tờ điều hướng: vào trang chủ phân hệ; không phải cuộn để thấy việc làm được (trước thẻ đầu là đầu trang 40px và dải bốn số hai hàng).
+2. **Một chạm**: ô "Lập hoá đơn bán" ở "Việc thường làm" (hai cột, ô 56px): mở thẳng form hoá đơn mới (ngăn từ đáy). "Thu tiền" mở thẳng form thanh toán loại Thu. Việc không có quyền thì ô không vẽ.
+3. **Một chạm** cho việc cần xử lý: dòng "Hoá đơn bán quá hạn 4, 41.217.000" ở "Cần chú ý" dẫn tới **danh sách hoá đơn bán đã lọc sẵn quá hạn** (có chip "Quá hạn" hiện sẵn, "Về mặc định" xoá).
+4. **Hai chạm** cho danh mục hay dùng: chip "Tài khoản kế toán" ở "Bạn mở gần đây" (một chạm); danh mục chưa từng mở: nút tìm ở đầu trang (`Ctrl K`), gõ tên, chạm kết quả (hai chạm); hoặc chạm biểu tượng menu rồi "Danh mục" rồi tên (ba chạm: dùng cho lần đầu).
+5. Chạm chứng từ ở "Mới cập nhật" mở thẳng ngăn xem chứng từ ấy.
+
+**5. Xoá một bản ghi danh mục đang được dùng** (1440, ảnh `item-view-delete__1440l`; hộp xem mục "Hộp dùng chung")
+
+1. Mở mặt hàng MH00068 (Laptop Dell Inspiron) ở ngăn xem. Bấm ⋯ ở đầu ngăn: menu có nhóm: "Nhân bản", "Sao chép liên kết", đường kẻ, "Ngừng dùng", "Xoá" (chữ đỏ nhạt).
+2. Bấm **Xoá**: hộp `sm` "Xoá mặt hàng MH00068" mở. Vì mặt hàng đang dùng, thân ghi dải đỏ nhạt: "Đang dùng ở **3 hoá đơn bán** và **2 bảng giá**, nên chưa xoá hẳn được." (hai cụm là liên kết mở danh sách tương ứng ở thẻ mới) và dòng "Ngừng dùng thì mặt hàng ẩn khỏi ô chọn mới, hoá đơn cũ giữ nguyên."
+3. Chân hộp: "Huỷ" (nhẹ, `Esc`) và nút chính **Ngừng dùng** (`Enter`). **Không có nút "Xoá hẳn"**: người dùng không thấy nút chết.
+4. Bấm Ngừng dùng: hộp đóng, thông báo nổi 8 giây "Đã ngừng dùng MH00068, **Hoàn tác**"; ngăn đổi nhãn đầu thành "Ngừng dùng" (nhãn xám đậm) và mặt hàng biến khỏi danh sách (chip "Ngừng dùng" ở thanh công cụ cho xem lại).
+5. Mặt hàng **chưa dùng ở đâu**: bước 2 khác: thân một câu "Xoá hẳn không khôi phục được.", chân "Huỷ", nút chính **Xoá** (`destructive`) và liên kết nhẹ "Ngừng dùng thay vì xoá". Bấm Xoá: thông báo "Đã xoá MH00068", ngăn đóng, ghi một dòng vào Nhật ký (đúng như hiện nay).
+6. Người không có quyền xoá: mục "Xoá" không có trong menu (không hiện rồi báo lỗi).
+
+### Kế hoạch build
+
+Ba việc, mỗi việc một ngữ cảnh mới (Sonnet, mức vừa; việc 1 mức cao vì sửa thành phần dùng chung). **Việc 1 chạy trước và phải commit**; việc 2 và 3 chạy sau việc 1 (có thể song song vì chạm tệp khác nhau). Phụ thuộc ngoài mục này:
+
+- **Việc 1 và 2 cần khung form của Làm lại 2 (R1 build A)**: `DocFold` (nhóm gập có tóm tắt), `DocBar` (thanh lưu dính đáy), `DocLines` (bảng sửa tại chỗ), hộp chuẩn ba cỡ (`DocDialog`) và bộ nút bốn tầng. Nếu build R1-A chưa commit thì việc 1 tự dựng `FormFold` trong `client/components/overlay/` đúng theo đặc tả của R1 và R1-A sẽ đổi tên sau (ghi vào commit).
+- **Việc 3 (danh sách) cần `ListToolbar`, `QuickTabs`, `ToggleChip`, `ConditionChip` của Làm lại 3 (R2 build A)**; không dựng bản riêng. Cột `fitWidth` của `DataTable` (R2 build A) cho "cột đo theo nội dung".
+- **Phân trang số** của R2 build B (`usePagedReport`) cho bảng dài trong ngăn: nếu chưa có thì việc 1 dùng phân trang phía trình duyệt (28 dòng nằm hết trong bộ nhớ).
+
+| Việc | Nội dung | Tệp | Tầng |
+| --- | --- | --- | --- |
+| 1 | **Thành phần dùng chung của form danh mục** | `client/components/overlay/field.tsx` (`FormField`: dấu sao thay chữ "không bắt buộc", thêm `span` 1 đến 4 phần), `client/pages/catalogs/fields.tsx` (lưới 4 phần theo container query của thân ngăn, bề rộng suy từ kiểu trường như bảng "Bề rộng ô theo kiểu trường", nhóm gập `DocFold` có tóm tắt; **`rows` của `config.ts` hết cần ghép tay**: giữ đọc được nhưng bỏ cách ghép), `client/pages/catalogs/lines-editor.tsx` (chế độ `compact` dòng nén 52px, mở rộng tại chỗ thay `Dialog` "Thao tác với dòng", nhóm `single` thành ô trong nhóm gập, `search` ngay từ đầu, phân trang số 12 dòng, hết `EmptyState` 180px), `client/pages/catalogs/line-specs.tsx` (khai `collapse`, `summary`), `client/components/date-picker.tsx` (bỏ `placeholder ?? label`), tests `catalog-new-fields`, `catalog-price-lines`, `catalogs` cập nhật | dùng chung |
+| 2 | **Ngăn xem và sửa, hộp tạo, hộp dùng chung** | `client/pages/catalogs/record-drawer.tsx` (chế độ **xem** riêng: dải `dl`, ô trống ẩn; **sửa tại chỗ** bằng nút Sửa; menu ⋯ có nhóm; thanh `DocBar`), `create.tsx` (hộp tạo; ngăn từ phải ở 1440 như `record-drawer`, tấm đáy ở 390; Tên đứng đầu, Mã tự cấp hiện nhạt), `delete-dialog.tsx` (luật xoá theo mục "Hộp dùng chung", chân một hàng), `quick-create.tsx` (tạo "chữ đã gõ", hộp `md`), `inherited.ts` (chữ gợi ý "Công ty: 511" thay chữ "Thừa hưởng từ công ty"), `config.ts` (đưa mọi `rows` về danh sách trường theo nhóm, giữ `showWhen`, `depends`, `mandatory`, `lockedOnEdit`, `keepOnCreateMore`), locale `catalogs.*` (en, vi, zh) | danh mục |
+| 3 | **Danh sách, cây, trang chủ phân hệ, thanh bên** | `client/pages/catalogs/list-page.tsx` và `list-controls.tsx` (thanh công cụ qua `ListToolbar`, bỏ `quickFilters` thường trực và `SortChoice`, bỏ `StateChip` thay bằng chip "Ngừng dùng", chế độ chọn nhiều, hộp chọn 44px), `client/pages/catalogs/tree/catalog-tree.tsx` (cột loại, tìm trong cây, ⋯ cuối dòng), `client/pages/catalogs/home.tsx` và `client/pages/accounting/home/index.tsx` (cả hai dùng một `ModuleHome` mới ở `client/pages/catalogs/module-home.tsx`; dải số không cắt; việc thường làm; cần chú ý; mới cập nhật; gần đây), `client/pages/catalogs/modules.ts` (nhóm "Chứng từ", "Báo cáo", "Danh mục" gập), khai `navigation` của các tuyến chứng từ và báo cáo kế toán theo nhóm mới, `client/layouts/components/phone-navigation.tsx` (nhóm gập ở tầng hai), `.agents/rules/shell.md` (ghi quy tắc nhóm), tests `catalog-tree-page`, `catalogs`, thêm `module-home.test.tsx` | danh mục và vỏ |
+
+**Phải xác nhận trước khi build việc 3**: nguồn số cho "Cần chú ý" và dải bốn số. `home.tsx` đã có `countPath` đếm số bản ghi; số **có lọc** (hoá đơn quá hạn, thanh toán chưa phân bổ, phiếu nháp, hoá đơn mua đến hạn 7 ngày) cần các điểm đếm của danh sách chứng từ (`?tab=overdue` đã có ở hoá đơn; `unallocated` và `due7` có thể chưa): nếu thiếu thì việc 3 thêm một route `GET /api/accounting/homeSummary` trả một lần mọi số (đúng luật "một yêu cầu cho một trang" của `architecture.md`, có `describeRoute`, `auth.required()` và kiểm quyền từng số), và khi người xem không có quyền với số nào thì số ấy không có trong kết quả. Không dựng 8 yêu cầu đếm riêng.
+
+**Màn ngoài danh mục dùng chung các thành phần của việc 1 và cách kiểm để không vỡ**:
+
+| Màn | Dùng gì | Cách kiểm |
+| --- | --- | --- |
+| Người dùng: `user-form.tsx`, `invite-dialog.tsx`, `bulk.tsx` | `FormField` (đổi dấu sao) | Các hộp mời, sửa, đổi vai trò hàng loạt: ô tuỳ chọn không còn chữ "không bắt buộc" mà bắt buộc có dấu sao; `tests/client/` của Người dùng chạy lại; mở ở 1440 và 390 |
+| Vai trò: `role-dialog.tsx`, `role-info-dialog.tsx` | `FormField` | như trên; đặc biệt ô nào đang truyền `optional` hiển thị đúng |
+| Tổ chức: `unit-form.tsx`, `unit-actions.tsx`, `membership.tsx` | `FormField` | mở hộp tạo đơn vị và thêm thành viên |
+| Duyệt, ghi nhật ký, hộp chuẩn: `delegations.tsx`, `danger-dialog.tsx`, `move-dialog.tsx`, `log-drawer.tsx`, `work-panel.tsx`, `record-page.tsx` | `FormField` | mở từng hộp một lần ở 1440 |
+| Hoá đơn, thanh toán, phiếu kế toán, công nợ đầu kỳ (R1) | `LinesEditor` (`line-specs.tsx`) | mở màn tạo, thêm dòng, sửa dòng; việc 1 **giữ nguyên hành vi mặc định**, chế độ nén chỉ bật khi `LinesSpec.compact` đặt: R1 chưa đổi gì thì màn R1 không đổi |
+
+Cách chung: trước khi sửa `FormField` đếm lượt dùng `optional` ở các tệp trên (`grep -n "optional" ...`). Ý định của "chữ không bắt buộc" giữ nguyên ở các hộp nhận dạng của Người dùng và Vai trò (ô nào ít, đa số bắt buộc) nên thêm **một tuỳ chọn `markOptional`** để màn nào muốn chữ vẫn có (mặc định bật ở các tệp cũ, tắt ở danh mục), thay vì đổi hành vi mặc định mà vỡ chúng: đổi mặc định chỉ khi chủ dự án muốn dấu sao khắp nơi (xem "Luật đề xuất").
+
+**Test** (viết trong `tests/client/`, không bên cạnh mã nguồn): việc 1: `FormField` có dấu sao và không có chữ "không bắt buộc" ở danh mục; lưới đặt ô theo kiểu (ô chọn chiếm 2, công tắc chiếm 1); nhóm gập mặc định gập khi mọi ô trống, mở khi có giá trị, tóm tắt đúng; `LinesEditor` nén: 28 dòng hiện 12, tìm lọc đúng, sửa một giá và `Lưu` gọi một lần, hoàn tác xoá dòng. Việc 2: ngăn xem không hiện ô trống; `Sửa` giữ con trỏ và dữ liệu; hộp xoá khi đang dùng không có nút xoá, khi chưa dùng có; hộp tạo nhanh có Tên điền sẵn; chuyển sang chế độ xem sau khi tạo. Việc 3: không còn `quickFilters` thường trực (nhưng trường "Hay dùng" có trong popover Lọc), tab nhanh không sinh chip, chip "Ngừng dùng" lọc đúng; cây tìm "5111" mở nhánh và ẩn nhánh khác; `ModuleHome` ẩn phần không có số, không vẽ việc không có quyền; mỗi phân hệ có nhóm đúng như bảng thanh bên (vitest đọc `modules.ts`); `tests/project/agents-md.test.ts` chạy lại vì sửa `shell.md`.
+
+**Kiểm trình duyệt**: đăng nhập tài khoản kiểm (`/root/.config/erp2-e2e.env`, không in ra); mỗi màn ở 1440, 1024, 768 (cảm ứng), 390 (cảm ứng), sáng và tối, so với ảnh mockup cùng màn ở `storage/ui-workflow/accounting-redo/mockup-r4/`. Trạng thái phải mở: ngăn xem, sửa, tạo (kèm lỗi thiếu ô bắt buộc), nhóm gập mở, bảng giá 28 dòng ở 390, hộp xoá đang dùng và chưa dùng (chỉ mở rồi Huỷ, không bấm Xoá thật), danh sách có lọc, chọn nhiều, trống, cây tìm "5111", trang chủ không số (Kho mới), thanh bên ở bốn phân hệ và ở tờ điều hướng điện thoại; tên mặt hàng 80 chữ. Không lưu dữ liệu thật; nếu buộc phải lưu để kiểm thì hoàn lại ngay và ghi vào báo cáo. Đo **số màn dài** của năm màn ở bảng trên và so với cột "sau" (sai quá 0,15 màn thì sửa).
+
+### Luật đề xuất cho `.agents/rules/components.md` (chưa sửa tệp ấy, chờ chủ dự án)
+
+1. **Form dài tối đa ở mức nào**: ngăn tạo hoặc sửa một danh mục không vượt 1,0 màn ở 1440 và 1,4 màn ở 390 khi mọi nhóm gập đang gập. Vượt thì gom ô ít dùng vào nhóm gập chứ không bỏ ô.
+2. **Ô ngắn đứng cạnh nhau**: ô chọn, ô số, ô ngày, công tắc rộng một đến hai phần trong lưới bốn phần; chỉ ô văn bản dài (tên, mô tả, địa chỉ) chiếm cả hàng. Cấu hình danh mục không ghép hàng tay; component suy theo kiểu trường.
+3. **Một dấu cho ô bắt buộc**: dấu sao đỏ nhạt cạnh nhãn; không viết "không bắt buộc" trừ ở hộp mà ô tuỳ chọn là ngoại lệ hiếm (cờ `markOptional`).
+4. **Ô trống không hiện ở chế độ xem**; chế độ sửa là hành động (nút Sửa hoặc `E`), không phải trạng thái mặc định của ngăn.
+5. **Bảng con trên điện thoại**: dòng nén một hàng (tên trái, giá trị phải), mở rộng tại chỗ để sửa; không thẻ ba hàng nhãn lặp; từ 12 dòng thì phân trang số, từ 10 dòng thì có ô tìm; không `Dialog` cho từng dòng.
+6. **Khối trống nhỏ**: bảng con chưa có dòng nào là một câu và một nút, cao không quá 72px.
+7. **Xoá bản ghi danh mục**: đang dùng thì chỉ có "Ngừng dùng" (kèm nơi đang dùng bằng liên kết); chưa dùng mới có "Xoá". "Ngừng dùng" chạy ngay kèm hoàn tác 8 giây thay cho hộp xác nhận khi không ảnh hưởng bản ghi chưa xong.
+8. **Trang chủ phân hệ không nhắc lại menu**: chỉ số, việc thường làm, việc cần chú ý, mới cập nhật, gần đây; phần nào không có dữ liệu thì không vẽ.
+9. **Menu phân hệ**: nhóm "Chứng từ", "Báo cáo", "Danh mục"; phân hệ chỉ có danh mục thì danh sách phẳng; mọi nhóm trừ "Chứng từ" gập được và nhớ; không tiêu đề cho một mục lẻ.
+10. **Danh sách danh mục không có bộ chọn thường trực**: lọc ở popover Lọc; tab nhanh chỉ cho trường người ta đọc theo; chip "Ngừng dùng" thay chip trạng thái của mọi dòng.
+
+### Ghi chú ngoài phạm vi (để phiên khác dùng)
+
+- **Mặt hàng ở hai phân hệ** (Bán hàng và Kho) cùng một danh sách; nếu chủ dự án muốn Kho có số tồn thì là tính năng mới, không thuộc mục này.
+- **Hộp tạo nhanh khi đã gõ chữ**, hộp "Thao tác với dòng" ở trạng thái mở, mọi hộp ở 390 và dữ liệu rất dài chưa kiểm ở hiện trạng (xem "Chưa kiểm"); bước build phải mở và ghi lại.
+- **Kéo thả đổi cha ở cây** (`move-dialog.tsx`) chưa kiểm; thiết kế chỉ giữ hộp `sm` "Di chuyển…".
+- **Cài đặt kế toán** (đã làm lại) có chung ô chọn tài khoản `LinkPicker`: đổi popover ở việc 2 sẽ đổi cả ở đó, kiểm lại trang Công ty khi build.
+- **Nhóm quyền của "Ngừng dùng"**: hiện chạy không hỏi và dùng quyền sửa; giữ nguyên quyền, chỉ đổi cách hỏi.
+- **Số liệu ở mockup là mẫu** (ví dụ "Phải thu 113.007.000"); không phải dữ liệu thật và không dùng làm nghiệm thu về số.
+- **Tên ảnh** ở `mockup-r4/`: `<màn>__<bề rộng><l|d>.png`, `l` là sáng, `d` là tối.
+
 ## Mẫu tham khảo
 
 Đã mở từng trang bằng trình duyệt không giao diện, chụp ảnh, đọc chữ trên trang. Ảnh để trong thư mục tạm, không đưa
