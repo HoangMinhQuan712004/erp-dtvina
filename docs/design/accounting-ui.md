@@ -1386,6 +1386,460 @@ Bốn việc build, mỗi việc một ngữ cảnh mới (Sonnet, mức vừa; 
 tên khách dài ở 390; số 15 chữ số trong cột tiền; kiểm cỡ chạm ≥ 44px ở 390 (đo chiều cao nút và ô); đo cuộn ngang bằng `scrollWidth` của ngăn; dòng hàng đầu hiện trong màn đầu (844px) ở 390. Không lưu dữ liệu thật; nếu buộc lưu để kiểm thì dùng bản nháp rồi xoá nháp và ghi vào báo cáo.
 Thứ tự luồng Playwright: các luồng 1 đến 8 của mục này, viết vào `tests/playwright/accounting-document-flows.test.ts` (1440 chuột và bàn phím, 390 chạm, sáng và tối), chạy trong `flock`.
 
+## Làm lại 3 (2026-11-28): lọc, danh sách và báo cáo
+
+Cùng lời chê của chủ dự án ở "Làm lại 2" ("khá nhiều ui/ux của kế toán tôi thấy chưa được lắm", "nhiều cái nhỏ nhỏ cũng khó chịu như nút
+bấm, popup, rồi có khi bị trùng lặp thông tin, rồi cái lọc nó cứ kiểu gì ấy"). Phiên R2 làm phần **lọc, thanh công cụ, danh sách và
+báo cáo**, theo đúng cách của hai lần trước: làm lại từ đầu, không chờ duyệt thiết kế, bố cục chọn theo mẫu đẹp nhất trong các tham
+khảo đã mở, ERPNext chỉ là nguồn trường và luật nghiệp vụ.
+
+Phạm vi: **mô hình lọc chung** (tìm, tab nhanh, công tắc, lọc thêm, lọc đang áp, lưu và chọn lại, về mặc định, lọc trên URL); **thanh công
+cụ và thứ bậc nút** của danh sách và báo cáo; **danh sách chứng từ** (hoá đơn bán, hoá đơn mua, chứng từ thanh toán, phiếu kế
+toán); **khung báo cáo** (Sổ cái chi tiết, Sổ chi tiết công nợ, Bảng cân đối số phát sinh, Tuổi nợ phải thu và phải trả, Bảng kê hoá đơn
+theo thuế suất) kể cả **phân trang bằng số trang** cho báo cáo; **Đối trừ công nợ**; **Công nợ đầu kỳ**; popover và hộp của các màn ấy.
+Ngoài phạm vi: màn chứng từ (R1, mục "Làm lại 2"), trang chủ phân hệ và thanh bên (R3 sau); chỗ thấy thì ghi ở "Ghi chú ngoài phạm vi".
+
+**Thứ bậc nút khớp "Làm lại 2" (R1)**, không thêm tầng nào: chính (`default`, đúng một nút mỗi chỗ), phụ (`secondary`, không viền), nhẹ
+(`ghost` và `link`), biểu tượng (`ghost` vuông, có `aria-label`); chip lọc và nhãn trạng thái **không phải nút**. Mục này chỉ thêm
+hai thứ R1 chưa có: chip có hai loại (bật tắt và điều kiện) và **tab nhanh** (gạch chân), để chip lọc và nút thao tác nhìn khác nhau rõ.
+
+Mockup: [lists-reports.html](mockups/accounting-redo/lists-reports.html), một tệp tự đủ, token chép từ `compact.css`, nút **Sáng, tối**
+ở góc trái dưới. Tham số chọn màn `?screen=invoices|ledger|aging|recon|opening`; tham số trạng thái `&state=` (ghép được bằng dấu phẩy):
+`applied` (có lọc đang áp), `add` (bấm "Lọc": thêm điều kiện), `edit` (sửa điều kiện: chọn khách), `saved` (menu bộ lọc đã lưu), `save` (hộp lưu bộ
+lọc), `cancelled` (chip Đã huỷ bật), `empty` (lọc không ra gì), `loading` (đang tải), `info` (hộp "Cách đọc báo cáo này"), `grouped` (Sổ cái gộp theo tài
+khoản), `paired` (đối trừ đã ghép), `error` (công nợ đầu kỳ thiếu dữ liệu), `sheet-add` và `sheet-edit` (ngăn dưới ở 390); `&tab=` (tab nhanh của danh
+sách, hoặc khoảng tuổi nợ 0 đến 5), `&rtab=inv|pay|pair` (ba tab của đối trừ ở 390); `&theme=dark`. Ảnh chụp mockup ở
+`storage/ui-workflow/accounting-redo/mockup-r2/`, ảnh app thật ở `storage/ui-workflow/accounting-redo/live-r2/` và `/tmp/erp2-h2/shots/`, ảnh tham khảo ở
+`storage/ui-workflow/accounting-redo/refs/` tiền tố `r2-` (thư mục `storage/` bị ignore, không vào commit).
+
+### Hiện trạng đã chụp và thao tác thật
+
+Điều phối đã chụp `02-hoa-don-ban-*`, `05-doi-tru-*`, `06-cong-no-dau-ky-*`, `07a` đến `07f` (báo cáo), mỗi ảnh 1440, 1024, 768, 390, sáng và tối
+(`/tmp/erp2-h2/shots/`). Phiên này xem lại ảnh, đọc mã, rồi thao tác thật trên app dev (`http://127.0.0.1:13100/main`, chỉ xem: không lưu gì, không đổi quyền,
+bộ lọc chỉ ở URL) ở 1440, 768 và 390: mở "Lọc", bấm chip Chưa trả, bỏ lọc, mở Sổ cái và đo đầu trang cùng chiều cao dòng. Số đo ở bảng "Số đo hiện trạng" dưới đây.
+
+Số liệu dev để thấy vì sao chip "Đã huỷ" cần có: qua API danh sách, hoá đơn bán có **185 chứng từ đã huỷ trên 12 chứng từ còn sống**, hoá đơn mua 94 trên
+5, chứng từ thanh toán 195 trên 3, phiếu kế toán 7 trên 6. Danh sách hiện không ẩn chứng từ đã huỷ.
+
+**Các chỗ trùng thông tin trong phạm vi** (mỗi dòng là một thông tin hiện từ hai lần trở lên trên cùng màn; **12 chỗ**):
+
+1. Tên trang ba lần ở mọi danh sách và báo cáo: mục menu đang sáng, breadcrumb "Hoá đơn bán" ở thanh trên, và tiêu đề lớn "Hoá đơn bán".
+2. Lọc nhanh và lọc đang áp cùng nói một điều: chip "Chưa trả" (nút viền xanh) và, ngay sau khi bấm, chip "Tình trạng thanh toán Chưa trả, Trả một phần +1"
+   ở cuối hàng (cùng điều kiện, hai chỗ, hai cách gọi tên).
+3. Câu mô tả dưới tiêu đề ("Lập, duyệt (ghi sổ) và theo dõi tiền khách còn nợ") nói lại điều tên trang và nút chính "Lập hoá đơn bán" đã nói; ở báo cáo mô tả
+   hai dòng cộng "Cách đọc báo cáo này" chiếm khoảng **190px** trước khi tới ô lọc đầu tiên.
+4. Sổ cái: hai ô to "Phát sinh Nợ, Phát sinh Có" ở đầu và dòng "Cộng phát sinh" của chính bảng (hai chỗ cho cùng hai số, hai ô chiếm khoảng 66px chỉ để ghi hai số).
+5. Sổ cái: cột Chứng từ ghi số rồi dòng thứ hai "Hoá đơn bán", trong khi tiền tố `HDB-` của số đã nói loại chứng từ.
+6. Công tắc ở bảng lọc báo cáo: nhãn "Chứng từ đã huỷ" rồi câu "Hiện cả chứng từ đã huỷ"; "Bút toán đầu kỳ" rồi "Hiện cả bút toán số dư đầu kỳ" (hai lần, mỗi công tắc).
+7. Tuổi nợ: bảy khoảng tuổi nói ba lần: thanh nhiều màu, sáu ô có số tiền, rồi sáu cột của bảng; cộng thêm "Tổng còn nợ" ở thẻ và dòng tổng ở bảng; cộng thêm câu
+   chú "Bấm một khoảng tuổi để chỉ xem…" (khối ấy cao khoảng 175px ở 1440).
+8. Đối trừ: câu mô tả trang rồi câu mô tả "Sửa số ghép nếu cần…" rồi dải "Đã chọn: hoá đơn …, thanh toán …, chênh lệch …" rồi khối "Dòng ghép" lại ghi hai số
+   ấy trên từng cặp (số đã chọn hiện ở hai chỗ).
+9. Đối trừ: tên đối tượng ở ô chọn xuống ba dòng, và "Loại đối tượng" rồi "Đối tượng" là hai ô cho một lựa chọn.
+10. Công nợ đầu kỳ: câu mô tả trang rồi ba đoạn chú giải nhỏ dưới ba ô cấu hình (mỗi ô một câu lặp nhãn), nhãn "không bắt buộc" ở một ô, rồi dòng thông tin
+    "Đã có 1 hoá đơn bán đầu kỳ…" ở trên, tiêu đề phần "Các khoản công nợ 1".
+11. Công nợ đầu kỳ: thanh dưới ghi "Chưa có dòng nào để tạo" (nói điều không có) và nút "Tạo hoá đơn" xám đi; mỗi dòng có ba biểu tượng (×, ⌄, ⋮) không biết cái nào là xoá.
+12. Danh sách: tên khách xuống ba dòng trong cột (ảnh `02-hoa-don-ban-loc-panel`: "Công ty TNHH Một thành viên Phân phối Điện máy Sao Mai"), làm dòng cao 60px, trong khi
+    ô Khách hàng của ngăn xem đã cho đủ tên.
+
+**Bảng số đo** (thao tác thật bằng `live-r2.mjs`, chỉ xem, không lưu gì; px là điểm ảnh CSS):
+
+| Số đo | 1440 | 768 | 390 |
+| --- | --- | --- | --- |
+| Hoá đơn bán: đầu bảng cách mép trên trang | 216 | 292 | không đo được (bảng là thẻ) |
+| Hoá đơn bán: số dòng trên một trang | 20 | 20 | không đo được |
+| Hoá đơn bán: dòng mang nhãn Đã huỷ trong 20 dòng | 19 | 19 | 19 |
+| Sổ cái: đầu bảng cách mép trên trang | 423 | 509 | không đo được |
+| Sổ cái: chiều cao 12 dòng đầu | 49 đến 87 | 45 đến 89 | không đo được |
+| Sổ cái: bảng cuộn ngang | không | **có** (rộng 758 trong khung 746) | không |
+| Tuổi nợ phải thu: đầu bảng cách mép trên trang | 530 | 676 | không đo được |
+
+Ba điều rút ra. Một: ở tuổi nợ, người dùng phải đi qua 530px (1440) hay 676px (768) mới tới dòng dữ liệu đầu tiên, tức hơn một nửa màn hình
+chỉ là tiêu đề, mô tả, bộ lọc và thẻ tổng. Hai: dòng Sổ cái cao 49 đến 89px vì tên tài khoản và đối tượng xuống hàng, nên một màn 1440 chỉ thấy khoảng 8 dòng.
+Ba: 19 trong 20 dòng đầu của danh sách hoá đơn bán là chứng từ đã huỷ, tức danh sách mặc định gần như toàn dữ liệu rác. Cột "390" của
+những dòng "không đo được" là giới hạn của số đo (script tìm thẻ `table` mà ở 390 danh sách là thẻ), không phải số 0.
+
+
+### Nguyên nhân gốc
+
+Gom theo nguyên nhân, mỗi nguyên nhân ghi nó nằm ở component nào và vì sao.
+
+1. **Hai mô hình lọc cạnh nhau, không cái nào là "mô hình".** Danh sách chứng từ dùng `DataTable` với `conditions` (nút "Lọc" của
+   `data-table/filter-popover.tsx`, chip điều kiện của `condition-summary.ts`) cộng một hàng chip nhanh do **từng trang tự vẽ**
+   (`invoices/list-page.tsx`, hàm `Chips`, ghi thẳng một điều kiện `in` lên đúng trường `paymentStatus`). Chip nhanh và chip điều kiện
+   là hai thứ cùng viết lên một danh sách điều kiện nhưng vẽ riêng, nên điều kiện do chip nhanh đặt hiện lại thành chip điều kiện (trùng 2) và
+   hai chip nói một điều bằng hai cách. Báo cáo dùng một khung thứ ba, `ReportFilterBar` (`accounting-report/filter-bar.tsx`): vài ô trên hàng,
+   phần còn lại trong popover có nút "Xong", và `FoldingFilterBar` của các tab Nhật ký (`list-detail/filter-bar.tsx`) là khung thứ tư. Bốn nơi, bốn
+   bố cục, bốn cách đọc "đang lọc gì".
+2. **Nút "Lọc" liệt kê trường theo khai báo của bảng dữ liệu, không theo việc người ta làm.** Danh sách trường trong `filter-popover.tsx` là
+   thứ tự khai báo: "Số", "Đơn vị", "Người phụ trách", "Trạng thái", "Ngày tạo"…, không có "hay dùng" hay gợi ý; "Khách hàng", điều kiện hay dùng nhất của hoá
+   đơn bán, nằm thứ sáu. Chữ "Lọc" nói về cơ chế, người dùng muốn nói "của khách nào, quá hạn bao lâu, trên bao nhiêu tiền".
+3. **Ở `compact.css` mọi `Button variant='outline'` có nhãn là "ghost xanh"** (quyết định 2026-11-21, nguyên nhân 5 của "Làm lại 2"). Nút "Lọc",
+   "Xuất Excel", "Dán từ Excel", "Lấy chứng từ", "Ghép", "Đối trừ", và các chip nhanh (cũng `outline`, chỉ khác khi bật là `secondary`) cùng một dáng chữ xanh viền xanh, nên chip
+   lọc và nút thao tác không phân biệt được (đúng lời chê). Mã `Chips` ở `invoices/list-page.tsx` chọn `outline` khi tắt và `secondary` khi bật, tức là chọn chip
+   bằng cách đổi kiểu nút.
+4. **`ReportPage` dựng đầu trang bằng `PageHeader` có biểu tượng, tiêu đề, mô tả hai dòng, một `details` "Cách đọc báo cáo này", rồi mới tới bộ lọc**
+   (`accounting-report/report-frame.tsx`), và thân báo cáo mở bằng một thẻ tổng riêng của từng màn (`age-bar.tsx`, thẻ "Phát sinh" của Sổ cái). Không có
+   chỗ nào bảo "một trang chỉ có một tên và một nút", nên cái nào cũng thêm một khối. Tên trang còn nằm ở breadcrumb của vỏ (`layouts/app-layout.tsx`, `Breadcrumbs`) vì vỏ
+   không biết trang sẽ tự vẽ tiêu đề cùng chữ (trùng 1).
+5. **Bảng báo cáo cho cột chữ dài `wrap: true` (`line-clamp-2`) và cho dòng chứng từ hai dòng chữ** (`ledger-view.tsx`: `remarks`, `account`, `party`
+   đều `wrap`, mỗi ô có thể hai dòng, ô chứng từ lại có dòng loại chứng từ), nên dòng Sổ cái cao 60 đến 90px khi tên tài khoản và tên đối tượng xuống hàng cùng lúc;
+   ở 768 các cột `fitWidth` (ngày 104, chứng từ 150, diễn giải 220, tài khoản 200, đối tượng 180, Nợ và Có 120, Số dư 150) cộng lại vượt chỗ, `DataTable` ẩn theo `autoHide` nhưng cột Số dư (không `autoHide`) vẫn nằm
+   ngoài mép và bảng thành cuộn ngang (ảnh `07a-so-cai-mac-dinh-768-light`: thấy "3" của Số dư bị cắt ở mép phải).
+6. **Phân trang báo cáo là "Tải thêm" nên không có số trang.** `useKeysetReport` (`reports/use-report.ts`) giữ `pages[]` nối nhau và `loadMore`; hai sổ cái trả
+   `nextCursor`, tuổi nợ và bảng kê thuế trả `offset` (server dựng đủ kết quả rồi `slice`), nên chỗ nào cũng "thêm", không đi tới trang N được và không ghi được trang lên URL.
+   Lọc khoảng tuổi nợ (`slice`) cắt ở máy khách trên những trang đã tải (`use-aging-screen.ts`, `inSlice`), do đó nếu chuyển sang phân trang ở server mà
+   không đổi thì phép lọc chỉ thấy trang hiện có (nhận xét của phiên H2).
+7. **Đối trừ là bốn giai đoạn xếp chồng (bộ lọc, hai bảng, dải đã chọn, dòng ghép) và mỗi giai đoạn một thẻ riêng** (`reconciliation/page.tsx`, nguyên tắc U7 "bốn giai
+   đoạn trên một trang, không phải trình hướng dẫn"). Giữ "một trang" đúng nhưng chồng dọc nên "Ghép" nằm giữa trang và "Đối trừ" nằm cuối trang, cách nhau hai thẻ; "Lấy chứng từ" là một nút
+   mà lẽ ra là hệ quả của việc chọn đối tượng. Ô chọn đối tượng cho tên xuống dòng nên ô tăng chiều cao (ba dòng ở ảnh `05-doi-tru-bang-ghep`). Ô "Số
+   tiền từ, đến" là `Input` số trần, không đơn vị.
+8. **Công nợ đầu kỳ dùng bảng sửa của `LinesEditor` bọc ngoài bằng ba ô cấu hình có chú giải dài** (`opening/page.tsx`): ba chú giải nhỏ dưới ba ô là cách giải nghĩa duy nhất vì chưa có luật "giải nghĩa
+   vào dấu `i`", nút phụ và nút cuối trang cùng viền xanh, thanh dưới cố định chứa câu "Chưa có dòng nào để tạo".
+9. **Không có khái niệm "bộ lọc mặc định có điều kiện ẩn".** Chứng từ đã huỷ là một giá trị bình thường của `status`, nên danh sách chứa chúng
+   như mọi giá trị khác; báo cáo thì có công tắc "Chứng từ đã huỷ" mặc định tắt (đúng) nhưng nằm trong popover. Thiếu một chỗ chung "ẩn mặc định, bật bằng một chip".
+
+
+### Tham khảo đã mở
+
+Mở bằng trình duyệt không giao diện (Playwright, `refs.mjs`), chụp vào `storage/ui-workflow/accounting-redo/refs/` tiền tố `r2-` (và hai ảnh của R1 tiền tố `doc-` được xem lại vì đúng chủ đề). Chỉ ghi trang đã thực sự mở và nói rõ trang cho được gì: ở phần lớn trang tài liệu sản phẩm, ảnh giao diện chỉ là hình minh hoạ nhỏ.
+
+- **Linear Docs, Filters** (`r2-linear-filters`): trang tài liệu có ảnh sản phẩm thật. Bộ lọc là một dãy **chip "Tên trường, phép so sánh, giá trị" có × ở cuối** (`Assignee is any of …`, `Labels include …`), mở bằng menu lọc hoặc phím **`F`**; có "Quick search filters" (gõ tên trường để chọn nhanh); **bộ lọc đang áp ghi trên URL của trình duyệt**, mở link thì áp đúng như vậy, còn tuỳ chọn hiển thị và lọc nhanh thì không vào URL. Có "Advanced filters" (nhóm AND/OR). **Lấy**: chip có đủ ba phần và ×, phím `F`, tìm điều kiện bằng cách gõ, URL mang bộ lọc. **Không lấy**: nhóm AND/OR lồng nhau (đã ngoài phạm vi ở `table.md`), nền tối tím của ảnh.
+- **Notion Help, Views, filters, sorts & groups** (`r2-notion-filters`): ảnh giao diện thật của cơ sở dữ liệu. **Hàng tab chế độ xem** ngay dưới tên ("All Tasks, By Status, Assigned to Me, 3 more…") là các bộ lọc đã lưu đặt tên; biểu tượng lọc, sắp, tìm nằm gọn bên phải; bảng cài đặt chế độ xem có công tắc **"Show vertical lines"** (đường kẻ cột, đúng luật chủ dự án) và "Wrap all columns"; mỗi nhóm có "Remove grouping". Giải thích rằng thay đổi bộ lọc của một chế độ xem chỉ ảnh hưởng chế độ ấy. **Lấy**: bộ lọc đã lưu là **có tên và chọn lại bằng một bấm**, tuỳ chọn trình bày (Gộp, bọc chữ) tách khỏi điều kiện lọc, đường kẻ cột là một công tắc. **Không lấy**: tab chế độ xem làm hàng chính (vì với kế toán, hàng tab đã dành cho tab nhanh theo tình trạng; bộ lọc đã lưu vào menu), nhiều kiểu xem (Kanban, Lịch…, ngoài phạm vi).
+- **Airtable Support, Filtering records using conditions** (`r2-airtable-filter`): chỉ có chữ (mục lục: conditions, conjunctions, rearranging, removing, condition groups, relative date filters, "filtering by a number of days"); hộp cookie che dưới màn. **Lấy** một ý: ngày tương đối ("N ngày qua") là một kiểu điều kiện riêng, khớp với khoảng ngày có tên đã có của app. **Không lấy** gì về hình.
+- **Attio Help, Filter and sort views** (`r2-attio-filters`): chỉ có chữ. Nói rõ **lưu cài đặt lọc áp dụng cho mọi thành viên có quyền xem danh sách đó**, nghĩa là bộ lọc đã lưu của Attio là chung. **Lấy**: có "lọc nhóm" (Create filter groups) để nhắc rằng cần ranh giới giữa bộ lọc cá nhân và chung. **Không lấy**: lưu chung; ở app này bộ lọc đã lưu là **của riêng người dùng** (không ai khác bị đổi danh sách của mình), chia sẻ để sau.
+- **Stripe Docs, Use the Dashboard** (`r2-stripe-docs-filter`, và ảnh Dashboard thật của R1 `doc-stripe-docs-dashboard-img1`): danh sách hoá đơn Stripe có **đúng một nút tô đậm "Create invoice" với phím tắt `N` trong nút**, hai nút **Filter và Export** viền trung tính, **tab gạch chân All invoices, Draft, Outstanding, Past due, Paid** (không số đếm, đúng luật "không ghi N mục" của app), cột tiền và số hoá đơn một dòng chữ, bánh răng cạnh tiêu đề cột **Customer**, menu "…" của dòng chia nhóm ACTIONS và CONNECTIONS. Trang tài liệu có video không phát được. **Lấy**: **tab gạch chân thay cho chip nhanh**, thứ bậc nút (một chính, Lọc và Xuất là nút phụ cùng hàng), `N` trong nút chính, bánh răng cột ở tiêu đề (nên giữ chỗ cũ), nhãn trạng thái chữ nhỏ có nền màu. **Không lấy**: chữ in hoa ở tiêu đề cột.
+- **GitHub Docs, Filtering and searching issues and pull requests** (`r2-github-filter`): ảnh danh sách Issues thật (nhỏ): hàng trên có ô tìm có sẵn chuỗi lọc ("is:issue is:open"), nút "Filters", các nút thả "Labels, Milestones, New issue"; **"17 Open, 18 Closed" là hai lựa chọn trạng thái, mặc định chỉ hiện Open**, tức là **ẩn mặc định thứ đã đóng và có một chỗ bật để xem**, giống ca chứng từ đã huỷ; hàng tiêu đề có các nút thả Author, Label, Projects, Assignee, Sort. **Lấy**: ẩn mặc định thứ đã đóng, bật bằng một điều khiển nằm cùng hàng với tab; **ô tìm nhận được cả điều kiện** (không làm; ngoài phạm vi). **Không lấy**: số đếm 17 và 18 (app không ghi số mục), chuỗi lọc gõ tay.
+- **Linear Docs, Display options** (ảnh R1 `doc-linear-docs-views`, xem lại): lựa chọn bật tắt là ô chữ nền nhạt, khác hẳn nút có viền. **Lấy**: chip bật tắt là ngôn ngữ riêng, không là nút (luật 4 của R1).
+
+**Không mở được hoặc không dùng được** (ghi để không ai mở lại): Xero (trang báo cáo trả 404), Zoho Books (404, như lần trước), Pennylane (trang trả 404 "Hey Jude le compte n'y est pas"), QuickBooks (quá 30 giây không tải xong, thêm lần nữa), Mobbin (cần đăng nhập, đã ghi ở lần trước). Vì vậy bộ tham khảo có **sáu mẫu mở được** (Linear, Notion, Airtable, Attio, Stripe, GitHub) cộng một ảnh xem lại của R1, trong đó **chỉ ba mẫu có ảnh giao diện thật** (Linear, Notion, Stripe); **không mẫu báo cáo tài chính nào mở được** (Xero, Zoho, QuickBooks, Pennylane đều hỏng), nên phần khung báo cáo và phân trang theo nhóm dựa trên **mẫu bộ lọc, tab và danh sách ở trên, ảnh hiện trạng của chính app và luật kế toán** (dòng cộng của nhóm chỉ đúng khi đủ nhóm), không dựa trên ảnh một báo cáo kế toán đã mở. Ghi rõ như vậy; việc cắt trang theo nhóm chưa có mẫu nào xác nhận bằng ảnh.
+
+
+### Thiết kế
+
+#### Luật chung: mỗi thông tin chỉ hiện một lần trên một màn
+
+Mười hai chỗ trùng ở "Hiện trạng" gỡ như sau, và thành luật cho mọi danh sách, báo cáo và công cụ:
+
+1. **Tên trang một lần.** Tên trang chỉ nằm ở tiêu đề của trang (hàng đầu trang gọn 40px: ô biểu tượng 36px, tên 20px, nút ở bên phải). Mục menu đang sáng là chỉ dẫn
+   của menu nên được giữ. **Breadcrumb ở thanh trên của vỏ bỏ mục cuối khi mục ấy cùng chữ với tiêu đề** (chỉ còn "Kế toán", "Bán hàng"); trang dùng `PageHeader` báo cho
+   vỏ qua `PageBreadcrumbProvider` (đã có) rằng trang tự vẽ tên. Chỗ này là vỏ (R3), nên ghi cả ở "Ghi chú ngoài phạm vi"; việc build chỉ thêm tuỳ chọn, không đổi trang nào ngoài danh sách và báo cáo.
+2. **Không câu mô tả dưới tiêu đề.** Danh sách không có mô tả (tên và nút chính đủ nói); báo cáo và công cụ có một nút `?` ngay sau tên, bấm mở một
+   **hộp nhỏ giải nghĩa thuật ngữ** (thay cho khối "Cách đọc báo cáo này" chiếm 200px); câu "Ghép các khoản trả trước… " của đối trừ nằm trong chính hộp ấy. Đầu trang
+   chỉ còn 40px, bớt khoảng 150px mỗi báo cáo.
+3. **Một điều kiện chỉ hiện ở một chỗ: chỗ của điều khiển đang giữ nó.** Điều kiện do tab nhanh giữ chỉ sáng ở tab; điều kiện do chip Đã huỷ giữ chỉ sáng ở chip ấy; **hàng
+   "đang áp" chỉ liệt kê điều kiện mà không điều khiển nào đang hiện giữ** (chip điều kiện). Nút "Lọc" không có số đếm vì chính hàng chip đã nói số ấy.
+4. **Số liệu kỳ chỉ một chỗ.** Báo cáo có đúng một dải số một hàng (bốn số) ngay dưới thanh lọc; bảng không lặp "Cộng phát sinh" và "Số dư cuối kỳ" (chỉ còn dòng "Số dư đầu kỳ" ở đầu
+   trang một, vì nó là điểm bắt đầu của cột Số dư). Dải tuổi nợ là tab, bảng chỉ còn cột của khoảng đang chọn khi chọn.
+5. **Loại chứng từ ở tiền tố của số** (`HDB-`, `PTT-`, `PKT-`), không thêm dòng chữ; tên loại đầy đủ ở `title` của số và ở ngăn xem.
+6. **Công tắc có một nhãn.** Công tắc dạng chip chỉ có nhãn ngắn ("Đã huỷ", "Đầu kỳ", "Số ròng") và biểu tượng mắt; giải nghĩa ở `title` và ở hộp `?`. Không có dòng chú thích lặp nhãn.
+7. **Ô cấu hình không chú giải dưới.** Giải nghĩa nằm vào chữ phụ của lựa chọn khi nó quyết định ("Bán: Khách còn nợ mình, ghi Phải thu 131") hoặc vào hộp `?`. Ô tuỳ chọn không ghi
+   "không bắt buộc" (luật của R1: chỉ ô bắt buộc có dấu sao).
+8. **Trạng thái "không có gì" không có chữ.** Hết "Chưa có dòng nào để tạo": thanh dưới ghi số dòng và tổng khi có dòng; khi chưa có dòng, nó ghi việc kế tiếp bằng nút ("Thêm dòng") và không có nút xám.
+9. **Một nhãn trạng thái mỗi dòng** (luật 4 của R1), "Quá hạn" là nhãn thứ hai khi quá hạn. Cột Hạn không lặp chữ "Quá hạn".
+10. **Số đã chọn một chỗ.** Đối trừ ghi "Hoá đơn đã chọn, Thanh toán đã chọn, Sẽ đối trừ" ở một dải (khối dưới), không lặp ở tiêu đề hai bảng và ở dải giữa trang.
+
+#### Mô hình lọc chung
+
+Một thành phần, `ListToolbar` (thay cho `FoldingFilterBar`, `ReportFilterBar` và khối chip tự vẽ của từng trang), nói cùng một ngôn ngữ ở danh sách và báo cáo. Bốn lớp, mỗi lớp một dáng:
+
+| Lớp | Việc | Dáng | Nằm ở đâu |
+| --- | --- | --- | --- |
+| **Tab nhanh** | chọn **một** giá trị của **một** trường người ta đọc theo (Tình trạng thanh toán; loại chứng từ thanh toán; khoảng tuổi nợ) | chữ, gạch chân 2px ở tab đang chọn (kiểu Stripe), không viền, không nền; ở tuổi nợ mỗi tab có thêm số tiền và thanh tỷ lệ 3px | hàng đầu, ngay dưới đầu trang |
+| **Chip bật tắt** | một giá trị đúng-sai mặc định tắt (hoặc bật) thu hẹp hoặc nới lọc: "Đã huỷ", "Đầu kỳ", "Số ròng" | ô chữ nền `--muted`, không viền, có biểu tượng mắt (mắt gạch khi tắt); bật: nền `--accent`, chữ `--accent-foreground`, mắt mở | cuối hàng tab (danh sách) hoặc đầu nhóm bên phải của thanh công cụ (báo cáo) |
+| **Chip điều kiện** | một điều kiện thêm: "Khách hàng Công ty …", "Hạn thanh toán trước 31/12/2026" | nền `--accent`, tên trường chữ nhạt rồi giá trị đậm, **có × ở cuối**, bo `--radius-control`; không bao giờ là nút | hàng "đang áp" dưới thanh công cụ, chỉ hiện khi có điều kiện |
+| **Nút** | "Lọc", "Bộ lọc đã lưu", "Về mặc định", "Lưu bộ lọc", "Xuất Excel", bánh răng | theo bảng bốn tầng của R1 | thanh công cụ |
+
+Ba dáng đầu cố ý khác nhau để không nhầm nhau và không nhầm với nút: **tab là chữ, chip là ô nhạt, nút là ô đặc hoặc ô `secondary` có chữ động từ**. Ở nút "Lọc" chữ là động từ ("Lọc") còn chip là danh từ đã có giá trị. Chip bật tắt và chip điều kiện cùng nền `--accent` khi sáng
+nhưng chip điều kiện luôn có chữ tên trường và × còn chip bật tắt luôn có biểu tượng mắt và không ×; chip dài không bao giờ co hẹp hơn chữ (luật cũ) và cắt chữ bằng `…`, đủ chữ ở `title`.
+
+**Thanh công cụ (một hàng, hai bên).** Trái: ô tìm (240px, `/` để tới, gợi ý ở chữ nền "Số hoá đơn, khách hàng"), nút phụ **Lọc** (biểu tượng phễu, `secondary`), nút nhẹ
+**Bộ lọc đã lưu** (biểu tượng dấu trang, `ghost`; từ dưới 1024px chỉ còn biểu tượng). Phải: **Xuất Excel** (`secondary`; từ dưới 1024px chỉ còn biểu tượng). Báo cáo thêm ở bên trái ô ngày
+và ở bên phải các tuỳ chọn (xem "Khung báo cáo"). Nút chính của trang không nằm ở đây mà ở đầu trang. Cao 32px (44px khi chạm). Thanh công cụ dính khi cuộn theo luật hiện có ("A long list keeps its toolbar and column
+heads in view"), nay gồm cả hàng tab nếu có (tối đa 128px).
+
+**Bấm "Lọc".** Mở popover rộng 20rem dưới nút (ngăn dưới 85% màn hình ở dưới 768px; không bao giờ "Xong" vì mỗi thay đổi áp ngay):
+
+- ô tìm điều kiện ("Tìm điều kiện", gõ không dấu vẫn khớp), con trỏ nằm sẵn;
+- **Gợi ý** (0 đến 3 câu theo từng danh sách, một bấm thêm cả điều kiện): hoá đơn bán "Quá hạn trên 30 ngày", "Còn nợ từ 10.000.000 ₫", "Lập trong tháng này"; Sổ cái "Chỉ tài khoản phải thu"; không có thì không hiện cả nhóm;
+- **Hay dùng**: những trường mà khai báo danh sách đánh dấu `common` theo **thứ tự đọc nghiệp vụ** (hoá đơn bán: Khách hàng, Ngày hạch toán, Hạn thanh toán, Tổng thanh toán, Còn nợ, Người lập), mỗi dòng có biểu tượng kiểu dữ liệu (người, lịch, số, chọn) và ở bên phải một chữ nhỏ nói cách nhập ("khoảng ngày", "chọn", "số");
+- **Thêm N trường**: gập, mở ra các trường còn lại theo tên (hết "Số, Đơn vị, Ngày tạo" ở đầu danh sách).
+
+Chọn một trường: popover đổi sang **phần sửa điều kiện** ngay trong chỗ ấy (không mở popover thứ hai), chip điều kiện hiện ở hàng "đang áp" và có vòng `--ring` khi đang sửa. Phần sửa: đầu là tên trường và ô phép so sánh bằng chữ thường dùng ("là", "không là", "chứa", "trong khoảng": ô này chỉ hiện khi trường có hơn một phép), thân là giá trị theo kiểu trường (danh sách tick có ô tìm cho khách, lịch cho ngày, hai ô Từ và Đến **có đơn vị ₫ ở cuối ô** cho tiền), chân là "Bỏ điều kiện" (nút nhẹ, chữ `--destructive`) và "Xong" (nút chính). Mỗi thay đổi áp ngay; `Esc` giữ điều kiện và đóng; bấm ra ngoài giữ điều kiện; điều kiện chưa có giá trị thì mất khi đóng (luật cũ của `table.md`).
+
+**Chip điều kiện.** Bấm chữ: mở phần sửa. Bấm ×: bỏ riêng điều kiện ấy, danh sách đọc lại, con trỏ sang chip kế (hết thì về "Lọc"). Nhiều giá trị của một trường là **một chip** ("Tài khoản 131, 511, 33311"; "Khách hàng A và 2 khác"), không một chip cho mỗi giá trị.
+Tên khách dài cắt bằng `…` ở 280px (ở 390: tối đa bề rộng hàng). Cuối hàng, khi có ít nhất một điều kiện hoặc công tắc khác mặc định: **"Về mặc định"** (nút nhẹ) đưa tab, chip bật tắt và điều kiện về lúc mở trang (không đụng ô tìm, sắp xếp, cột); và khi
+điều kiện chưa trùng bộ nào đã lưu: **"Lưu bộ lọc"** (nút nhẹ, dấu trang).
+
+**Lưu và chọn lại.** "Lưu bộ lọc" mở hộp nhỏ 300px ngay dưới nút (một ô Tên, `Enter` lưu, `Esc` huỷ; "chỉ mình bạn thấy"). Bộ lọc là của người dùng, mỗi danh sách tối đa 20, lưu cùng chỗ cấu hình cột theo người của bảng (`tableId`), gồm tab, công tắc và điều kiện, **không** gồm ô tìm hay sắp xếp. "Bộ lọc đã lưu" mở menu: dòng đầu "Mặc định, không lọc", rồi các bộ đã lưu (dấu tích ở bộ đang trùng với URL), mỗi bộ có "⋯" (Đổi tên, Xoá); chân menu "Lưu bộ lọc hiện tại…". Vì URL là nguồn sự thật, **bộ lọc đã lưu chỉ là tên cho một chuỗi URL**: bộ nào trùng với điều kiện hiện tại thì được đánh dấu, sửa một điều kiện là hết trùng, không có trạng thái "đang sửa bộ X" ẩn.
+
+**Lọc ghi trên URL.** `?tab=unpaid&huy=1&f=<điều kiện>&q=<tìm>&sort=<…>&page=2`. Tab, công tắc và điều kiện đều ở URL; mở lại link hay Back thấy đúng như cũ; khoảng ngày có sẵn lưu bằng tên ("last30days"), luật cũ. Đổi tab, công tắc, điều kiện, ô tìm, sắp xếp hay cỡ trang thì bỏ `page` (về trang 1).
+
+**Trạng thái của danh sách.** Đang tải: thanh công cụ và tab hiện ngay, thân là khung xám (skeleton) cùng chiều cao với dòng thật. Trống vì lọc: một câu **nêu tên điều kiện** ("Không có hoá đơn chưa trả nào của Công ty … có hạn thanh toán trước 31/12/2026") kèm nút phụ "Bỏ điều kiện Hạn thanh toán" (điều kiện gần nhất) và nút nhẹ "Về mặc định". Trống vì tìm: câu nêu chữ đã tìm; nếu chỉ còn chứng từ đã huỷ khớp: nút "Hiện chứng từ đã huỷ" (không ghi số lượng, luật "không ghi N mục" của `table.md` được giữ).
+
+**Chứng từ đã huỷ.** Ẩn mặc định ở danh sách và ở các báo cáo có chứng từ (Sổ cái, Sổ chi tiết công nợ, Bảng kê thuế). Chip **Đã huỷ** (mắt gạch) ở cuối hàng tab, bật thì dòng đã huỷ hiện lẫn trong danh sách với chữ `--muted-foreground`, số tiền gạch ngang và nhãn Đã huỷ (đỏ). Bật chip cùng với điều kiện "Trạng thái là Đã huỷ" cho ra riêng chúng. Không ghi số lượng đã huỷ trên chip. Cách làm ở server: `includeCancelled` (mặc định không); ở máy khách là **cấu hình `hideByDefault` của danh sách**, không phải một điều kiện nên không hiện thành chip điều kiện (tránh trùng 2).
+
+#### Thanh công cụ và thứ bậc nút của danh sách và báo cáo
+
+Dùng đúng bảng bốn tầng của R1 ("Làm lại 2", mục Nút), thêm bảng việc cụ thể cho các màn của mục này:
+
+| Tầng | Nút ở các màn này |
+| --- | --- |
+| Chính (đúng một) | danh sách: "Lập hoá đơn bán", "Lập chứng từ thanh toán", "Lập phiếu kế toán" ở đầu trang (biểu tượng +, phím tắt `N` ghi trong nút, ẩn khi chạm); đối trừ: "Đối trừ 13.739.000" ở khối dưới; công nợ đầu kỳ: "Tạo 2 hoá đơn" ở thanh dưới. **Báo cáo không có nút chính** |
+| Phụ (`secondary`) | "Lọc", "Xuất Excel", "Dán từ Excel", "Ghép lại" của đối trừ, "Bỏ điều kiện …" trong trang trống |
+| Nhẹ (`ghost`, `link`) | "Bộ lọc đã lưu", "Về mặc định", "Lưu bộ lọc", "Gộp theo …" (tuỳ chọn có giá trị hiện kèm), "Bỏ điều kiện" trong phần sửa, "Huỷ" ở chân hộp, "Thêm dòng" (liên kết xanh) |
+| Biểu tượng | bánh răng cột (ở hàng tiêu đề), `?`, xoá dòng, chuyển trang, đóng |
+| Không phải nút | tab nhanh, chip bật tắt, chip điều kiện, nhãn trạng thái, nhãn "Quá hạn" |
+
+- **Xuất Excel** là nút phụ mọi nơi: danh sách ở thanh công cụ (bên phải), báo cáo ở đầu trang (bên phải, cạnh `?`). Xuất đúng bộ lọc đang xem, kể cả công tắc; `title` nói vậy.
+- **Bánh răng "Cấu hình cột" giữ ở hàng tiêu đề bảng** (quyết định đã chốt của `table.md`; Stripe cũng đặt nó cạnh tiêu đề cột) nhưng **không còn cột riêng 36px**: nó nằm đè lên ô cuối của hàng tiêu đề (ô cuối chừa 28px bên phải), trả 36px cho cột tiền ở 768 và 390. Không có bánh răng ở thanh công cụ (một biểu tượng cho một việc).
+- Nút nhỏ `sm` 28px ở thanh công cụ trên chuột, 44px khi `pointer: coarse` (cả ô tìm, tab, chip, bước phân trang). Khoảng giữa hai nút ≥ 8px.
+- **Phím**: `/` tới ô tìm, `F` mở "Lọc" (đã có ở danh sách danh mục), `N` tạo mới (ghi trong nút), `Esc` đóng popover rồi trả focus về nút đã mở, `Ctrl Enter` ở các công cụ có nút chính.
+- **Không đảo quyết định cũ của chủ dự án về `outline` xanh**: giữ `compact.css` như R1, danh sách và báo cáo dùng `secondary` thay cho `outline` ở các nút trên. Cần chủ dự án chốt chung với R1 (xem "Luật đề xuất").
+
+#### Danh sách chứng từ
+
+Cùng một bố cục cho bốn danh sách (`DocumentListPage` + cấu hình `quickTabs`, `hideByDefault`, `common`, `suggestions` của từng loại). Mật độ hàng 40px, hàng hai tầng 52px ở dưới 1100px, thẻ dưới 768px.
+
+| Danh sách | Tab nhanh | Cột (1440) | Ghi chú |
+| --- | --- | --- | --- |
+| Hoá đơn bán | Tất cả, Nháp, Chưa trả (gồm trả một phần và quá hạn), Quá hạn, Đã trả | Số, Ngày hạch toán, Khách hàng, Trạng thái, Hạn thanh toán, Tổng, Còn nợ | trường hay dùng: Khách hàng, Ngày hạch toán, Hạn thanh toán, Tổng thanh toán, Còn nợ, Người lập |
+| Hoá đơn mua | Tất cả, Nháp, Chưa trả, Quá hạn, Đã trả, Đang tạm giữ | Số, Ngày, Nhà cung cấp, Số hoá đơn NCC, Trạng thái (kèm nhãn Tạm giữ), Hạn, Tổng, Còn nợ | "Tạm giữ" là tab, không là chip lọc |
+| Chứng từ thanh toán | Tất cả, Thu tiền, Chi tiền, Chuyển nội bộ, Chưa phân bổ hết | Số, Ngày, Loại (chữ có màu), Đối tượng, Hình thức, Số tiền, Chưa phân bổ, Trạng thái | "Chưa phân bổ hết" là việc cần làm tiếp |
+| Phiếu kế toán | Tất cả, Nháp, Đã duyệt, Đầu kỳ | Số, Ngày, Loại phiếu, Diễn giải, Số tiền (Nợ bằng Có nên một cột), Trạng thái | không cột Nợ, Có riêng |
+
+- **Cột "Khách hàng" một dòng** từ 1024px trở lên (`truncate`, đủ chữ ở `title` và ở ngăn xem), tối đa hai dòng khi cột hẹp dưới 220px, **không bao giờ ba dòng** (sửa `meta.wrap: true` đang `line-clamp-2` cộng chiều rộng thật không đủ). Cột tiền `fitWidth` đo theo dòng đang hiện, **không bao giờ cắt số** (luật 2026-11-28 giữ nguyên).
+- **Trạng thái một nhãn**, "Quá hạn" nhãn thứ hai (nhỏ, hồng đỏ); dòng đã huỷ: chữ nhạt, số tiền gạch ngang. Bốn nhãn thanh toán dùng đúng `--status-pay-*` ở bảng "Vòng đời" của R1; không thêm màu.
+- Dưới 1100px: ngày chuyển xuống dòng thứ hai của cột Số, cột Hạn thanh toán ẩn (hạn có ở ngăn xem và ở tab Quá hạn). Dưới 768px: thẻ gồm số và nhãn trên cùng một hàng, tên khách (một dòng cắt `…`), Tổng thanh toán và Còn nợ kèm "đến dd/mm" (hạn); không ngăn cách bằng "·".
+- Phân trang bằng số trang (`table.md` mục 7): "Số dòng mỗi trang" bên trái, "‹‹ ‹ 1 2 3 … › ››" bên phải, trang hiện tại nền `--accent`, nút cuối tắt khi số đếm bị chặn (`countCapped`, luật cũ). Không ghi số dòng.
+- **Chọn nhiều dòng**: hàng công cụ đổi thành "Đã chọn N" kèm một menu "Thao tác" (luật cũ); không nút mới.
+- Bấm một dòng mở ngăn xem (luật chủ dự án: bản ghi mở trong drawer); ngăn xem do R1 làm.
+
+
+#### Khung báo cáo (`ReportPage` làm lại)
+
+```text
+1440, Sổ cái chi tiết (nội dung rộng 1112px)
+┌ [tile] Sổ cái chi tiết [?]                                                    [Xuất Excel] ┐  40px
+│ [📅 01/10/2026 – 28/11/2026 ⌄] [Lọc] [🔖]            [Đã huỷ] [Đầu kỳ] [Gộp theo Không gộp ⌄] │  32px
+│ [Tài khoản 131, 511, 33311 ×]  Về mặc định  Lưu bộ lọc                                          │  28px, chỉ khi có điều kiện
+│ ┌ Số dư đầu kỳ ─┬ Phát sinh Nợ ──┬ Phát sinh Có ──┬ Số dư cuối kỳ ┐                              │  52px
+│ └ 0             ┴ 117.018.000   ┴ 130.757.000   ┴ 13.739.000 Có ┘                              │
+│ Ngày  Chứng từ  Diễn giải  Tài khoản  Đối tượng  Nợ  Có  Số dư      (dòng 40px, một dòng chữ)    │
+│ …                                                                                               │
+│ Số dòng mỗi trang 100 ⌄                                           ‹‹ ‹ 1 2 3 … › ››              │
+└─────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Từ trên xuống, **cùng một khung cho cả năm báo cáo** (từ dưới 1024px các nhóm trong hàng hai xuống dòng theo nguyên khối, nút cuối dòng vẫn là Xuất Excel; ở 390 mỗi hàng là một dòng cuộn ngang hoặc xếp chồng):
+
+1. **Đầu trang 40px**: tên báo cáo, `?` (hộp giải nghĩa thuật ngữ, rộng 24rem, đóng bằng `Esc`), Xuất Excel bên phải. Không mô tả, không "Cách đọc báo cáo này".
+2. **Hàng tham số**: ô kỳ (hoặc ngày "Tính đến", theo báo cáo, có viền như ô nhập, 32px), **Lọc**, **Bộ lọc đã lưu**; bên phải: chip bật tắt, tuỳ chọn có giá trị hiện kèm ("Gộp theo Tài khoản ⌄", "Tính tuổi theo Ngày đến hạn ⌄", nút nhẹ), chế độ xem (Chi tiết | Tổng hợp, ô phân đoạn). Bánh răng cột ở hàng tiêu đề bảng.
+   Ba loại thứ ở hàng này tách bạch: **tham số** (làm đổi cách tính, một giá trị luôn có: ngày, kỳ), **điều kiện** (thu hẹp dòng: tài khoản, đối tượng, số chứng từ, trung tâm chi phí, nhóm, khu vực) và **tuỳ chọn trình bày** (gộp theo, tính tuổi theo, khoảng tuổi, số ròng): tham số là ô có viền, điều kiện là chip, tuỳ chọn là nút nhẹ có giá trị. Hết bảng lọc nhiều tầng có nút "Xong" và hết câu chú dưới công tắc.
+3. **Hàng đang áp**: chip điều kiện cộng "Về mặc định" và "Lưu bộ lọc"; không điều kiện thì không có hàng (không để trống 28px).
+4. **Dải số liệu một hàng**, bốn ô cùng 52px (nhãn 12,5px trên, số 15px đậm dưới, thêm "Nợ/Có" nhỏ ở số dư) trong một thẻ viền đủ bốn cạnh với đường kẻ cột; ở 390 hai hàng hai ô. Số lấy từ `summary` của server (đúng với mọi trang). Báo cáo không có số kỳ (Bảng cân đối đã có dòng tổng; Bảng kê thuế dùng dải bốn số: tiền hàng, thuế, cộng, số hoá đơn) thì chọn một dải cho phù hợp, không bỏ trống chỗ.
+5. **Bảng** (`DataTable`, dòng 40px) và **chân phân trang**.
+
+Trạng thái: đang tải giữ nguyên hàng 1 đến 3 và dải số (khung xám), bảng là skeleton; sau 2 giây có nút "Dừng" (luật `ReportState`); lỗi 413, 403 và lỗi khác như hiện nay nhưng nằm trong khung bảng, không thay cả trang; trống: câu nêu điều kiện kèm "Bỏ điều kiện …" như danh sách. Hộp `?` mở bằng `Esc` đóng, mở lại trả focus về nút `?`.
+
+**Từng báo cáo**:
+
+| Báo cáo | Hàng tham số | Điều kiện (Lọc) | Chip bật tắt | Tuỳ chọn trình bày | Dải số | Bảng |
+| --- | --- | --- | --- | --- | --- | --- |
+| Sổ cái chi tiết | kỳ | Tài khoản, Đối tượng, Số chứng từ, Số chứng từ đối ứng, Trung tâm chi phí | Đã huỷ, Đầu kỳ | Gộp theo (Không gộp, Tài khoản, Đối tượng, Chứng từ) | Số dư đầu kỳ, Phát sinh Nợ, Phát sinh Có, Số dư cuối kỳ | Ngày, Chứng từ, Diễn giải, Tài khoản, Đối tượng, Nợ, Có, Số dư; **phân trang bằng số** (keyset) |
+| Sổ chi tiết công nợ | kỳ, loại đối tượng (Khách hàng \| Nhà cung cấp) | Đối tượng, Tài khoản công nợ, Số chứng từ, Trung tâm chi phí | Đã huỷ, Đầu kỳ | Gộp theo (Đối tượng, Chứng từ, Không gộp) | như Sổ cái | như Sổ cái, thêm cột Hạn; **phân trang bằng số** (keyset) |
+| Bảng cân đối số phát sinh | kỳ (năm tài chính) | Tài khoản, Trung tâm chi phí | Số ròng (bật mặc định), Tài khoản nhóm (bật mặc định) | — (Mở hết, Gập hết nằm ở thanh công cụ của bảng) | Dư đầu kỳ, Phát sinh Nợ, Phát sinh Có, Dư cuối kỳ (mỗi số Nợ và Có) | **cây, không phân trang** |
+| Tuổi nợ phải thu, phải trả | "Tính đến" ngày | Khách hàng (hoặc NCC), Nhóm, Khu vực, Trung tâm chi phí, Mẫu điều khoản | — | Tính tuổi theo (Ngày đến hạn, Ngày hạch toán, Ngày hoá đơn NCC), Tính tuổi từ (ngày báo cáo, hôm nay), khoảng tuổi (trong hộp "Tuỳ chọn"); Chi tiết \| Tổng hợp là ô phân đoạn | **tab khoảng tuổi** thay cả dải số lẫn thanh tuổi nợ | nhóm theo đối tượng; **phân trang bằng số** (theo nhóm) |
+| Bảng kê hoá đơn theo thuế suất | kỳ, phía (Bán ra \| Mua vào) | Đối tượng, Thuế suất, Mẫu thuế | Đã huỷ | — | Tiền hàng, Thuế, Tổng, Số hoá đơn | nhóm theo thuế suất; **phân trang bằng số** (theo nhóm) |
+
+**Tab khoảng tuổi nợ** thay cho "thanh tuổi nợ + sáu ô + chú giải" (khoảng 175px ở 1440, nay 62px): một hàng tab trong một thẻ, **Tất cả** rồi **Chưa đến hạn, 0–30, 31–60, 61–90, 91–120, 121+ ngày**; mỗi tab có tên (12,5px), số tiền (14px đậm) và một thanh 3px cho tỷ lệ so với tổng, màu từ nhạt đến đậm theo tuổi (xám cho chưa đến hạn; không dùng màu trạng thái, luật cũ). Tab đang chọn nền `--accent`; bấm lần nữa hoặc "Tất cả" để bỏ chọn. Khoảng tuổi nợ ở URL là `slice=<0..5|notDue>`. Ở 390 là một hàng cuộn ngang, tab rộng 118px, 60px cao khi chạm. Dòng tổng cộng và "Tổng còn nợ" không lặp: tab "Tất cả" mang con số ấy. Bảng giữ **cột của khoảng đang chọn** (và ẩn các khoảng khác dưới 1300px); dưới 1300px cột khoảng tuổi có tổng bằng 0 tự ẩn vì dải tab đã nói số ấy.
+
+**Sổ cái ở 768 và 390, không mất cột tiền.** Ba kiểu theo **bề rộng chỗ của bảng** (container query của `DataTable`, vì cùng màn này đứng cạnh ngăn kéo), không theo cửa sổ:
+- **Từ 1300px** (1440 mở thanh bên): tám cột một dòng, 40px: Ngày 92, Chứng từ 150, Diễn giải (co giãn, `truncate`), Tài khoản 210 (số hiệu đậm rồi tên, `truncate`), Đối tượng 150 (`truncate`), Nợ 112, Có 112, Số dư 124.
+- **900 đến 1299px** (1024): sáu cột, hàng hai tầng 52px: Ngày 92, Chứng từ 140 (số trên, diễn giải nhỏ dưới, `truncate`), Tài khoản 210 (số hiệu và tên trên, đối tượng nhỏ dưới), Nợ 104, Có 104, Số dư 120.
+- **768 đến 899px** (768): năm cột, hàng hai tầng: **Chứng từ 128 (số trên, ngày dưới)**, Tài khoản (co giãn, số hiệu và tên trên, đối tượng dưới), Nợ 100, Có 100, Số dư 116 = 444px cố định cộng cột Tài khoản co giãn trong 672px còn lại, **không cuộn ngang**; Diễn giải ẩn (có ở ngăn xem chứng từ và ở `title`).
+- **Dưới 768px** (390): **thẻ**: hàng một số chứng từ đậm và ngày bên phải; hàng hai số hiệu tài khoản đậm và tên (`truncate`); hàng ba ba ô nhãn nhỏ trên số dưới: Nợ, Có, Số dư (số dư kèm "Nợ" hay "Có"). Tiền không bao giờ cắt vì mỗi ô một phần ba hàng (≥ 110px ở 390), nhãn trên số nên không chen. Cột Tài khoản luôn là cột **nhường chỗ** (tên cắt `…`, số hiệu không bao giờ cắt, `shrink-0`).
+Mọi `wrap` của Sổ cái bỏ: một dòng chữ cho mỗi ô, cắt `…` và đủ chữ ở `title`. Khi tiền quá 10 chữ số thì cột tiền rộng ra theo `fitWidth` đo và cột Tài khoản nhường.
+
+**Gộp theo.** Gộp theo Tài khoản: hàng đầu nhóm (nền `--muted`, số hiệu đậm màu gốc và tên tài khoản, **kèm phát sinh Nợ, Có và số dư cuối nhóm ngay trên hàng đầu nhóm**, không có hàng cộng nhóm riêng nên không cao thêm); các dòng; số dư chạy riêng từng nhóm. Chọn "Không gộp" trả về một dãy.
+
+#### Phân trang báo cáo bằng số trang
+
+Chung: **số trang, chọn cỡ trang (50, 100, 200; mặc định 100) và nút `‹‹ ‹ 1 2 3 … › ››`** như `DataTable` (`manualPagination` và `pageBounds`, y như Nhật ký kiểm toán và bảng thành viên đơn vị). Không ghi số dòng (luật 2026-11-22). Trang hiện tại ghi `?page=N` trên URL (trang 1 không ghi). **Đổi lọc, tab, công tắc, tuỳ chọn trình bày, sắp xếp, cỡ trang đều về trang 1.** Dải số và tab lấy từ `summary` của server nên không đổi theo trang. Dòng "Số dư đầu kỳ" chỉ ở đầu trang 1; dòng "Cộng" và "Số dư cuối kỳ" không còn ở cuối bảng (dải số đã có).
+
+**Sổ cái chi tiết và Sổ chi tiết công nợ (keyset).** Chọn: **máy chủ nhận `page` (số trang) bên cạnh `cursor` và trả `prevCursor`, `nextCursor`, `total`, `totalCapped`, `page`**; máy khách không giữ ngăn xếp con trỏ làm nguồn sự thật.
+Lý do: ngăn xếp con trỏ ở máy khách mất khi tải lại trang và khi dán link (mà trang đã ghi trên URL), và không cho nhảy tới "trang 5" hay "trang cuối". Cách làm: khi máy khách biết con trỏ của trang kế (vừa đọc xong trang trước) nó gửi `cursor` như hiện nay (rẻ nhất, một truy vấn trên chỉ mục); khi nhảy hay tải lại nó gửi `page=N` và **máy chủ tìm con trỏ của trang N bằng một truy vấn chỉ mục-only `OFFSET (N-1)*limit LIMIT 1`**
+trên đúng khoá sắp xếp của sổ cái, giới hạn `(N-1)*limit ≤ 20.000` dòng, quá thì `400 REPORT_PAGE_TOO_DEEP` với câu "Thu hẹp kỳ hoặc xuất Excel" (cùng tinh thần với 413). Số dư chạy giữ như hiện nay (đúng qua các trang theo thứ tự ngày). Đếm tổng bằng `LIMIT 5001` như danh sách chứng từ: `total` (tới 5.000) và `totalCapped`; **`countCapped` thì chân ghi "Trang 3" không có "/ N" và nút "trang cuối" tắt**, như `pageBounds` của Nhật ký kiểm toán. Đo trước khi chốt (việc A): `tests/server/accounting-reports-performance.test.ts` thêm ca trang 50 của sổ 100.000 dòng, p95 phải dưới 300ms và **không `Seq Scan`** trên sổ.
+
+**Tuổi nợ và Bảng kê thuế (offset trên kết quả đã dựng).** Máy chủ vốn dựng đủ kết quả đã sắp rồi cắt (`slice`), nên số trang rẻ: `page` và `limit` thay cho `offset` ở máy khách. **Lọc khoảng tuổi chuyển xuống máy chủ**: tham số `slice` (`0..5` hoặc `notDue`) lọc dòng **trước** khi cắt trang; câu trả lời có `total` (số dòng trong khoảng), `totals` (**của cả kết quả chưa lọc khoảng**, để dải tab giữ nguyên số khi chọn một tab) và `sliceTotals[]` (sáu khoảng và Chưa đến hạn); thêm `slice` vào khoá chỉ mục kết quả để đổi khoảng không dựng lại cả kết quả (bộ nhớ đệm theo bộ lọc, hết hạn 60 giây). Hết `inSlice` ở `use-aging-screen.ts`.
+**Cắt trang không cắt ngang một nhóm.** Nhóm là đơn vị đọc (một khách, một thuế suất) và dòng cộng của nhóm chỉ đúng khi đủ nhóm. Trang gồm **các nhóm nguyên vẹn** cộng dần cho tới khi đủ `limit` dòng (trang có thể dài hơn `limit` tới hết nhóm cuối, tối đa `limit * 1,5`). **Một nhóm lớn hơn `limit * 1,5` thì cắt**: trang sau mở đầu bằng **dòng đầu nhóm lặp lại kèm "(tiếp)"**, và dòng cộng nhóm chỉ ở trang chứa dòng cuối của nhóm. Ranh giới trang tính một lần trên kết quả đã sắp (tổng dòng nhóm đã có) nên `page=N` quay lại đúng chỗ. Lý do chọn: bảng kê thuế có nhóm lớn (nhóm 10% cả nghìn dòng), tuổi nợ thường nhóm nhỏ (vài chứng từ mỗi khách), nên một luật "nguyên nhóm, nhóm khổng lồ thì lặp đầu nhóm" phủ cả hai, và đầu nhóm lặp ở trang sau cho người đọc biết ngay mình đang ở khách nào. Hàng đầu nhóm mang tổng nhóm (không hàng cộng riêng), cho nên lặp đầu nhóm cũng lặp tổng của cả nhóm (số của cả nhóm, không phải của phần ở trang này).
+
+**Bảng cân đối số phát sinh**: cây, **không phân trang**; chân không có "Số dòng mỗi trang"; "Mở hết" và "Gập hết" ở thanh công cụ của bảng (đã có). Số tài khoản của một cây kế toán nằm trong vài trăm dòng.
+
+**Thứ tự cắt trang với sắp xếp.** Đổi sắp xếp: về trang 1 (luật cũ và luật mới nhất quán). Ở sổ cái khi sắp theo thứ tự không phải ngày, số dư ẩn kèm "Về thứ tự theo ngày" (giữ nguyên).
+
+
+#### Đối trừ công nợ
+
+Giữ nguyên **luật nghiệp vụ** của U7 (số ghép không vượt số chưa cấn và số còn nợ; một lần ghi với khoá thao tác; đọc lại hai bảng sau mỗi lần ghi, kể cả khi bị từ chối; nút người xem không có quyền thì không vẽ). Đổi **cách xếp**: từ bốn giai đoạn xếp chồng thành **một hàng tham số, hai bảng cạnh nhau, và một khối dưới dính đáy** chứa số đã chọn, cặp ghép và hai nút cạnh nhau.
+
+```text
+1440 (nội dung rộng 1112px)
+┌ [tile] Đối trừ công nợ [?]                                                                  ┐
+│ [Khách hàng | Nhà cung cấp] [Công ty Cổ phần Công nghệ … Minh Phát ×] [Phải thu 131 …⌄] [Lọc] │  một hàng
+│ [Ngày hạch toán 01/10 – 28/11/2026 ×] [Số tiền từ 1.000.000 ₫ đến 50.000.000 ₫ ×]  Về mặc định │
+│ ┌ Hoá đơn còn nợ        Đã chọn 1: 41.217.000 ┐ ┌ Thanh toán chưa cấn  Đã chọn 1: 13.739.000 ┐ │
+│ │ ☑ HDB-2026-00002   hạn 04/01/2027  41.217.000 │ │ ☑ PTT-2026-00007  25/11 Hoá đơn trả hàng …│ │
+│ └────────────────────────────────────────────┘ └──────────────────────────────────────────┘ │
+│ ┌ (dính đáy) HDB-2026-00002 → PTT-2026-00007   [ 13.739.000 ₫ ]  🗑 ─────────────────────────┐ │
+│ │ Hoá đơn đã chọn 41.217.000  Thanh toán đã chọn 13.739.000  Sẽ đối trừ 13.739.000            │ │
+│ │                                            [Ghép lại]  [Đối trừ 13.739.000  Ctrl Enter]     │ │
+│ └─────────────────────────────────────────────────────────────────────────────────────────┘ │
+```
+
+- **Chọn khách là lấy chứng từ.** Hết nút "Lấy chứng từ": chọn đối tượng (hoặc đổi tài khoản, ngày, số tiền) thì hai bảng đọc lại tự động sau 300ms, như hộp "Lấy chứng từ còn nợ" của R1. Việc lấy không đổi gì trong sổ nên không cần bước xác nhận.
+- **Hàng tham số một dòng**: ô phân đoạn Khách hàng | Nhà cung cấp (thay cho hai ô "Loại đối tượng" rồi "Đối tượng"), ô đối tượng (340px, **một dòng cắt `…`**, × trong ô, đủ tên ở `title`), tài khoản phải thu (`131` đậm màu gốc rồi tên, tối đa 300px). Ngày và số tiền không còn là hàng ô riêng: là **điều kiện** của "Lọc" (mô hình chung), nên chỉ hiện khi dùng, thành chip "Ngày hạch toán 01/10 – 28/11/2026", "Số tiền từ 1.000.000 ₫ đến 50.000.000 ₫"; **ô số có đơn vị ₫ ở cuối ô** và dấu phân nghìn khi gõ.
+- **Hai bảng cạnh nhau** từ 768 (mỗi bảng ba cột: ô chọn 34px, Chứng từ co giãn với **hạn hay ngày và loại ở dòng nhỏ dưới số**, tiền 118 đến 130px); đầu mỗi bảng ghi "Đã chọn N: tổng" bên phải (số đã chọn một chỗ, luật 10 ở trên). Dòng đã chọn nền `--accent` nhạt. Không cột ngày riêng ở dưới 1100px (luật U7 giữ).
+- **Khối dưới dính đáy (`dock`) là chỗ duy nhất của hai nút.** Trên cùng danh sách cặp ghép (mỗi cặp một hàng: hoá đơn, mũi tên, thanh toán, ô số ghép có "₫", nút xoá cặp), dòng chữ nhỏ duy nhất "Sửa số ghép nếu cần: không quá số chưa cấn và số còn nợ"; rồi hàng ba số (Hoá đơn đã chọn, Thanh toán đã chọn, Sẽ đối trừ) và hai nút **cạnh nhau ở cực phải**. **Một nút chính tại một thời điểm**: chưa ghép thì **"Ghép 1 hoá đơn với 1 thanh toán"** là nút chính (không có nút Đối trừ, không có nút xám); đã có cặp thì **"Đối trừ 13.739.000"** là nút chính và "Ghép lại" là nút phụ. Chọn hai bảng khác nhau tự đưa nút chính về "Ghép". Bấm "Đối trừ" khi một cặp quá số: cuộn tới cặp đó và nói lý do ngay trong khối (nút không bao giờ xám đi, luật của R1). Xong thì thông báo nổi nói đã đối trừ N cặp kèm liên kết mở chứng từ; lỗi một phần: thông báo trong khối như U7 ("đã áp N, chưa áp M vì …"), rồi đọc lại.
+- **Ở 390**: ba tab "Hoá đơn còn nợ", "Thanh toán chưa cấn", "Cặp ghép" (tab gạch chân, cùng thành phần với tab nhanh); khối dưới dính đáy chỉ giữ một hàng: "Đã chọn 41.217.000 và 13.739.000" bên trái, **một** nút chính cao 44px bên phải ("Ghép" rồi "Đối trừ"); danh sách cặp ghép là tab thứ ba.
+- Hộp `?` chứa câu "Ghép các khoản trả trước hoặc hoá đơn trả hàng của một đối tượng vào hoá đơn đang còn nợ" (hết mô tả dưới tiêu đề). Tên đối tượng: một dòng, hết ba dòng.
+
+#### Công nợ đầu kỳ
+
+Giữ luật nghiệp vụ (mỗi dòng thành một hoá đơn đã duyệt; "Dán từ Excel"; tạo đối tượng nếu chưa có; Trung tâm chi phí mặc định). Đổi cách xếp theo cùng khung chứng từ của R1 (bảng sửa tại chỗ, thanh dưới có số, nút chính không xám):
+
+```text
+1440
+┌ [tile] Công nợ đầu kỳ [?]                                                   [Dán từ Excel] ┐
+│ [Bán: Khách còn nợ mình, ghi Phải thu 131 | Mua: Mình còn nợ nhà cung cấp]  (●) Tạo khách hàng nếu chưa có │
+│ [Trung tâm chi phí  Mặc định của công ty ⌄]                                                 │
+│ # Khách hàng            Số hoá đơn   Ngày hạch toán  Hạn thanh toán   Số còn nợ (VND)   🗑  │
+│ 1 Công ty TNHH … Đại Phát  HDB-DK-0001   31/12/2025      30/01/2026      12.000.000     🗑  │
+│ + Thêm dòng        Tab ở ô cuối cũng thêm dòng. Dán nhiều dòng từ Excel vào bất kỳ ô nào.   │
+│ ┌ (dính đáy) 2 dòng đủ, tổng 46.254.000   Đã có sẵn 1 hoá đơn bán đầu kỳ, 12.000.000   [Tạo 2 hoá đơn] ┐ │
+```
+
+- **Ba ô cấu hình một hàng** (phân đoạn Bán | Mua có chữ phụ giải nghĩa ngay trong nhãn, công tắc "Tạo khách hàng nếu chưa có", ô Trung tâm chi phí có giá trị mặc định ghi sẵn thay cho "không bắt buộc"). Hết ba đoạn chú giải dưới ô và dòng thông tin trên đầu.
+- **Bảng là bảng sửa tại chỗ của R1** (lưới CSS cố định, đường kẻ cột, cột số `tabular-nums` không cắt, hàng "Thêm dòng" ở trong bảng và gợi ý bàn phím ở cuối hàng). **Mỗi dòng chỉ một biểu tượng: xoá** (🗑, `aria-label` "Xoá dòng"); không ⌄ và ⋮ vì bảng không còn ô ẩn. Cột Khách hàng một dòng cắt `…`.
+- **Thanh dưới dính đáy** (cùng `DocBar` của R1): trái số dòng đủ và tổng (chữ nhỏ trên số 16px); giữa thông tin đã có sẵn ("Đã có sẵn 1 hoá đơn bán đầu kỳ, 12.000.000", thay cho dòng trên đầu); phải **nút chính "Tạo 2 hoá đơn"** (`Ctrl Enter`). Chưa có dòng đủ: nút ghi "Thêm dòng" và cuộn tới ô đầu tiên chưa điền; **không còn "Chưa có dòng nào để tạo" và không còn nút xám**. Dòng thiếu: thanh đổi nền đỏ nhạt viền `--destructive`, ghi "Dòng 3 thiếu khách hàng và số tiền" (liên kết cuộn tới ô), ô thiếu viền đỏ.
+- **Ở 390**: mỗi dòng là một thẻ (khách hàng một hàng đủ rộng, số hoá đơn và số tiền một hàng, xoá ở góc), nút "Thêm dòng" rộng hết thân 44px; ngày hạch toán và hạn mặc định ghi ở nhóm ⌄ của thẻ (mở rộng tại chỗ). Thanh dưới một hàng: tổng và "Tạo 2 hoá đơn".
+
+#### Popover và hộp của danh sách và báo cáo
+
+Chuẩn chung, theo "Làm lại 2" (ba cỡ hộp) cộng thêm cho popover:
+
+| Thứ | Bề rộng | Đóng | Nút | Chồng lớp |
+| --- | --- | --- | --- | --- |
+| Popover "Lọc" (thêm điều kiện) | 20rem | `Esc` hoặc bấm ra ngoài; focus về nút "Lọc" | không (áp ngay) | một popover một lúc; mở popover khác thì đóng cái trước |
+| Phần sửa điều kiện | 24rem (22rem cho trường chọn khách) | `Esc` hoặc ra ngoài, giữ điều kiện đã có giá trị | "Bỏ điều kiện" (nhẹ, đỏ), **Xong** (chính) | thay chỗ popover "Lọc", không mở lớp thứ hai |
+| Menu "Bộ lọc đã lưu" | 18rem | `Esc` | không (bấm một bộ là áp) | như trên |
+| Hộp "Lưu bộ lọc" | 18rem, gắn dưới nút | `Esc` (huỷ), `Enter` (lưu) | "Huỷ" (nhẹ), **Lưu** (chính) | không hộp trên hộp |
+| Hộp `?` giải nghĩa | 24rem | `Esc`, bấm ra ngoài | không | một lớp |
+| "Gộp theo", "Tính tuổi theo" | 14rem, menu chọn một | `Esc`, chọn xong là đóng | không | một lớp |
+| Dưới 768px | tấm từ đáy, rộng hết, cao tối đa 86% màn, đầu có "×", chân dính (Bỏ điều kiện, Xong), dòng 48px | kéo xuống, `×`, bấm nền | như trên | một tấm một lúc; chọn trường thì thay nội dung tấm, không chồng tấm |
+
+Luật: popover gắn vào nút đã mở (không giữa màn), cạnh phải không vượt mép (`max-width: calc(100vw - 16px)`), tối đa `100dvh - 7rem`, phần giữa cuộn; **không popover nào có "Xong" nếu mọi thay đổi đã áp ngay** (hết nút "Xong" của bảng lọc báo cáo); focus chạy vòng trong popover và trả về nút khi đóng; hộp từ R1 (Cấu hình cột, Xuất Excel đang chạy) theo chuẩn hộp của R1, đặc biệt chân một hàng, nút chính ở cực phải.
+
+
+### Luồng thao tác
+
+"Bấm" là một lần bấm chuột hoặc chạm; gõ chữ và phím tắt không tính. "Hiện nay" là cách app chạy theo ảnh và mã đã đọc. Ghi hai cột: **1440 chuột** và **390 chạm**.
+
+#### Luồng 1: hoá đơn chưa trả của một khách, rồi bỏ một điều kiện
+
+| Bước | 1440 chuột | 390 chạm | Thấy |
+| --- | --- | --- | --- |
+| 1 | mở "Hoá đơn bán" | như vậy | tab "Tất cả" đang chọn, chip "Đã huỷ" tắt (mắt gạch), 9 chứng từ còn sống (không 185 chứng từ huỷ) |
+| 2 | bấm tab **Chưa trả** | chạm tab (44px; hàng tab cuộn ngang) | bảng còn hoá đơn chưa trả; tab có gạch chân; **không có chip nào mới** ở hàng dưới (điều kiện do tab giữ) |
+| 3 | bấm **Lọc** (hoặc phím `F`) | chạm "Lọc" | 1440: popover 20rem dưới nút; 390: ngăn dưới "Thêm điều kiện"; con trỏ ở ô tìm; "Hay dùng" đầu danh sách là Khách hàng |
+| 4 | bấm **Khách hàng**, gõ "Minh", bấm dòng "Công ty Cổ phần … Minh Phát" | như vậy, dòng 48px | popover đổi thành phần sửa (không popover thứ hai); dòng có dấu tích; bảng đã lọc ngay |
+| 5 | bấm **Xong** (hoặc `Esc`) | chạm "Xong" ở chân tấm | hàng "đang áp" xuất hiện: chip **Khách hàng Công ty Cổ phần … Minh Phát ×**, "Về mặc định", "Lưu bộ lọc" |
+| 6 | bấm **Lọc**, **Hạn thanh toán**, "Trước ngày", chọn 31/12/2026, Xong | như vậy | chip thứ hai "Hạn thanh toán trước 31/12/2026 ×"; 2 dòng |
+| 7 | bấm **×** của chip Hạn thanh toán | chạm × (40px) | chip biến mất; danh sách đọc lại; tab và chip Khách hàng giữ nguyên; focus sang chip Khách hàng |
+| 8 | bấm **Về mặc định** | như vậy | tab về "Tất cả", hết chip, hết hàng "đang áp"; URL không còn `f=` và `tab=` |
+
+Tổng: 6 bấm cho bước 1 đến 5 ở 1440 (tab, Lọc, Khách hàng, dòng khách, Xong) so với hiện nay: bấm chip nhanh, bấm Lọc, cuộn tìm "Khách hàng" ở vị trí thứ sáu, chọn, chọn giá trị, đóng, rồi thấy hai chip cùng nói "chưa trả".
+
+#### Luồng 2: lưu một bộ lọc
+
+1. Đang có chip Khách hàng và tab Chưa trả (luồng 1 bước 5). Bấm **Lưu bộ lọc** (ở hàng "đang áp"). Hiện hộp 18rem dưới nút, ô Tên có con trỏ.
+2. Gõ "Chưa trả của Minh Phát", bấm **Lưu** (hoặc `Enter`). Hộp đóng; thông báo nổi "Đã lưu bộ lọc"; nút "Lưu bộ lọc" biến mất (điều kiện đã trùng một bộ); nút "Bộ lọc đã lưu" hiện tên bộ.
+3. Bấm **Về mặc định** rồi **Bộ lọc đã lưu**: menu có "Mặc định, không lọc" (dấu tích), "Chưa trả của Minh Phát"; bấm bộ ấy: tab, chip khớp lại, URL mang đủ điều kiện. Ở 390: nút dấu trang chỉ có biểu tượng (44px), menu là ngăn dưới.
+4. Sửa chip Khách hàng: dấu tích ở menu biến mất, "Lưu bộ lọc" hiện lại (không "đang sửa bộ X" ẩn).
+
+#### Luồng 3: Sổ cái ba tài khoản, gộp theo tài khoản
+
+1. Mở "Sổ cái chi tiết": ô kỳ 01/10/2026 – 28/11/2026, chưa có tài khoản nên bảng báo "Chọn một tài khoản…" (hiện nay cũng vậy, luật giữ), dải số 0.
+2. Bấm **Lọc**, **Tài khoản**; gõ "131", tick; "511", tick; "33311", tick; bấm **Xong**. Chip **Tài khoản 131, 511, 33311 ×** (một chip), dải số đổi (đầu kỳ 0, Nợ 117.018.000, Có 130.757.000, dư cuối 13.739.000 Có), bảng tám dòng một dòng chữ.
+3. Bấm **Gộp theo ⌄** rồi **Tài khoản**: ba nhóm; mỗi nhóm một hàng đầu (số hiệu đậm màu gốc, tên, Nợ, Có, số dư cuối nhóm); số dư chạy riêng từng nhóm.
+4. Bấm tên **trang 2** (nếu có): URL `?page=2`; hàng đầu nhóm cũ lặp "(tiếp)" nếu nhóm kéo qua trang. Đổi "Gộp theo" về trang 1.
+5. 390: các bước 2 và 3 qua ngăn dưới; bảng là thẻ ba ô Nợ, Có, Số dư; phân trang bằng số 44px cuối trang.
+
+#### Luồng 4: tuổi nợ, bấm một khoảng tuổi
+
+1. Mở "Tuổi nợ phải thu": đầu trang 40px, hàng tham số, **dải tab** "Tất cả 109.217.000, Chưa đến hạn…, 0–30 ngày …, 121+ ngày …". Bảng hiện các nhóm theo khách.
+2. Bấm tab **121+ ngày**: tab sáng, bảng chỉ còn các chứng từ trong khoảng và chỉ cột 121+ cùng Còn nợ (dưới 1300px); các số trên dải tab **không đổi** (từ `sliceTotals`); URL `?slice=5`. Phân trang tính lại ở máy chủ, về trang 1.
+3. Bấm lại tab hoặc **Tất cả**: về đủ. Ở 390 dải tab cuộn ngang; bảng là thẻ, thẻ chỉ ghi khoảng tuổi chứa dòng ấy và số tiền (không chín ô "–").
+
+#### Luồng 5: đối trừ, từ chọn khách tới Đối trừ
+
+| Bước | 1440 chuột | 390 chạm | Thấy |
+| --- | --- | --- | --- |
+| 1 | mở "Đối trừ công nợ" | như vậy | một hàng tham số; hai bảng trống kèm câu "Chọn khách hàng để xem chứng từ" |
+| 2 | bấm ô đối tượng, chọn "Công ty Cổ phần … Minh Phát" | như vậy (tấm từ đáy) | **hai bảng tự đọc** (không nút Lấy chứng từ); tên một dòng cắt `…` |
+| 3 | tick HDB-2026-00002 và PTT-2026-00007 | chạm hai dòng ở hai tab | đầu bảng "Đã chọn 1: 41.217.000", "Đã chọn 1: 13.739.000"; khối dưới có nút chính **Ghép 1 hoá đơn với 1 thanh toán** |
+| 4 | bấm **Ghép** | chạm | khối dưới đổi: cặp "HDB-2026-00002 → PTT-2026-00007 13.739.000 ₫"; nút chính đổi thành **Đối trừ 13.739.000**, "Ghép lại" là nút phụ cạnh nó |
+| 5 | (tuỳ chọn) sửa số ghép | như vậy | không vượt số chưa cấn và số còn nợ, vượt thì viền đỏ kèm câu |
+| 6 | bấm **Đối trừ** (hoặc `Ctrl Enter`) | chạm | thông báo nổi "Đã đối trừ 1 cặp" kèm liên kết; hai bảng đọc lại; khối dưới về trạng thái chưa chọn |
+
+Hai nút **cạnh nhau**; từ 5 bấm (chọn khách, hai tick, Ghép, Đối trừ) so với hiện nay: bấm chọn khách, bấm "Lấy chứng từ", hai tick, cuộn xuống bấm "Ghép", cuộn thêm bấm "Đối trừ".
+
+#### Luồng 6: chứng từ đã huỷ
+
+Hiện nay danh sách ngập chứng từ đã huỷ, không có cách ẩn trừ tự thêm điều kiện. Sau khi làm: ẩn sẵn. Bấm chip **Đã huỷ** (mắt gạch thành mắt mở, nền `--accent`): ba dòng đã huỷ hiện lẫn trong danh sách, chữ nhạt, số gạch ngang, nhãn Đã huỷ. Bấm lần nữa: ẩn. Tìm số chứng từ đã huỷ khi chip tắt: trang trống nêu "Không có chứng từ nào khớp "HDB-2026-00262"" kèm nút phụ "Hiện chứng từ đã huỷ".
+
+#### Luồng 7: công nợ đầu kỳ
+
+1. Mở trang: một hàng cấu hình, bảng một dòng trống, thanh dưới "Thêm dòng" (không xám). 2. Gõ khách, số hoá đơn, số tiền; `Tab` ở ô cuối thêm dòng mới và đưa con trỏ vào ô khách. 3. Bấm **Dán từ Excel** (hoặc dán trực tiếp vào ô): hộp `md` như hiện nay, theo chuẩn hộp R1. 4. Còn dòng thiếu: bấm **Tạo 2 hoá đơn** cuộn tới ô thiếu và thanh đổi đỏ nhạt nói "Dòng 3 thiếu khách hàng và số tiền". 5. Đủ: bấm lại, thông báo nổi và danh sách các hoá đơn đã tạo như hiện nay.
+
+
+### Kế hoạch build
+
+Bốn việc, mỗi việc một ngữ cảnh mới (Sonnet, mức vừa; việc A đọc kỹ hơn). **A chạy trước và phải commit**; B và C chạy sau A (có thể song song); D chạy sau việc A của R1 (khung chứng từ, `DocLines`, `DocBar`). **`tsc`, `eslint`, `vitest` và Playwright chạy lần lượt trong `flock /tmp/erp2-heavy.lock`**, eslint chỉ trên tệp vừa sửa. Mỗi việc chỉ `git add` tệp của mình, commit tiếng Anh, không push.
+
+| Việc | Nội dung | Tệp | Tầng |
+| --- | --- | --- | --- |
+| A | **Component lọc và thanh công cụ chung** | `client/components/list-toolbar/` (mới): `list-toolbar.tsx` (một hàng: tìm, Lọc, Bộ lọc đã lưu, bên phải Xuất Excel và bánh răng), `quick-tabs.tsx` (tab gạch chân, cũng dùng cho khoảng tuổi nợ và ba tab của đối trừ), `toggle-chip.tsx` (Đã huỷ, Đầu kỳ, Số ròng), `condition-chip.tsx` (chip có ×), `add-condition.tsx` (Gợi ý, Hay dùng, Thêm N trường), `saved-views.tsx` (menu và hộp lưu, lưu theo người ở nơi lưu cấu hình bảng), `applied-row.tsx` ("Về mặc định", "Lưu bộ lọc"); `client/components/data-table/data-table.tsx` và `filter-popover.tsx` (nhận `quickTabs`, `toggles`, `hideByDefault`, `common`, `suggestions`, `savedViews`; bánh răng cột thôi chiếm cột riêng, đè lên ô cuối hàng tiêu đề); `client/components/page-header.tsx` (tuỳ chọn `compact` và khe `help` cho nút `?`; báo vỏ bỏ mục breadcrumb cuối); `client/components/document-list.tsx` và `client/pages/accounting/{invoices,payments,journal}/list-page.tsx` (bỏ khối `Chips` tự vẽ, khai báo tab, `hideByDefault: status = cancelled`, `common`, `suggestions`); server `server/documents/service.ts` và `server/routes/documents` (`includeCancelled`, mặc định không, tuân theo quyền như cũ); locale `client/locales/list-toolbar/`; tests `tests/client/list-toolbar.test.tsx` | chung, mới |
+| B | **Khung báo cáo và phân trang số** | `client/components/accounting-report/report-frame.tsx` (đầu 40px, `?`, hàng tham số, dải số), `filter-bar.tsx` (gỡ, thay bằng `ListToolbar`), `age-bar.tsx` (thành tab khoảng tuổi), `report-hooks.tsx` và `client/pages/accounting/reports/use-report.ts` (`useKeysetReport` thành `usePagedReport`: `page`, `cursor` đã biết, `pageBounds`), `ledger-view.tsx` (ba kiểu theo bề rộng chỗ, hết `wrap`), `aging-*`, `tax-*`, `trial-page.tsx` (không phân trang); server `server/accounting/reports/{general-ledger,aging,tax-statement,shared}.ts` và `server/routes/accounting-reports.ts` (`page`, `prevCursor`, `total`, `totalCapped`, `slice`, `sliceTotals`, cắt trang không cắt nhóm), `export.ts` (xuất theo đúng bộ lọc kể cả công tắc); tests `tests/client/accounting-reports.test.tsx`, `tests/server/accounting-reports*.test.ts` (kể cả ca trang sâu 100.000 dòng, p95 dưới 300ms, không `Seq Scan`) | riêng |
+| C | **Đối trừ công nợ** | `client/pages/accounting/reconciliation/page.tsx` (một hàng tham số, hai bảng, khối dưới dính đáy, tự đọc khi chọn khách), `filters.tsx` (bỏ, dùng `ListToolbar` cho ngày và số tiền kèm ₫), tests `tests/client/accounting-reconciliation.test.tsx` | riêng |
+| D | **Công nợ đầu kỳ** | `client/pages/accounting/opening/page.tsx` dựng lại bằng `DocLines` và `DocBar` của R1, ba ô cấu hình một hàng; locale; tests | riêng, sau việc A của R1 |
+
+**Màn ngoài Kế toán bị ảnh hưởng và cách kiểm để không vỡ.** Việc A đổi `DataTable` dùng chung, nên các màn sau đổi theo: mọi danh sách danh mục (Mặt hàng, Nhóm hàng, Bảng giá, Khách hàng, Nhóm khách hàng, Khu vực, Nhà cung cấp), Người dùng, Vai trò, Nhật ký kiểm toán, Việc nền, Lịch sử gửi, Loại thông báo, Tổ chức (dạng bảng), Lịch sử Excel, kết quả Tìm kiếm; và các tab Nhật ký dùng `FoldingFilterBar` (`organization/overview/unit-log.tsx`, `permissions/log-tab.tsx`). Sự đổi **có chủ đích**: nút "Lọc" thành `secondary` (hết "ghost xanh"), bánh răng cột hết cột riêng 36px, thứ tự "Hay dùng" khi trường khai `common`. **Mọi thứ khác mặc định không đổi**: `quickTabs`, `toggles`, `hideByDefault`, `savedViews` là tuỳ chọn tắt mặc định; chỉ ba danh sách chứng từ kế toán và các báo cáo bật chúng. `FoldingFilterBar` chỉ đổi nút sang `secondary` ở lần này (không thay khung). Kiểm: `tests/client/data-table*.test.tsx`, `tests/client/filter*.test.tsx`, `tests/client/record-page*.test.tsx` chạy lại; ảnh trước sau (1440 và 390) của Khách hàng, Mặt hàng, Người dùng, Vai trò, Nhật ký kiểm toán so với ảnh hiện trạng, chỉ khác ở nút Lọc và cột cuối. `tests/playwright/table-sticky-head.test.ts` chạy lại vì thanh công cụ có thêm hàng tab.
+**Các quyết định cũ chạm đến, cần chủ dự án để ý khi duyệt build** (chủ dự án không duyệt thiết kế trước; ghi để biết, không phải để chờ): (1) tab nhanh là "lọc sẵn" mà 2026-11-22 chủ dự án đã bỏ ("bỏ cái lọc nhanh đi nhìn xấu lắm"), nhưng hoá đơn đã được thêm chip nhanh ở U-series và đề bài của R2 liệt kê "chip nhanh"; lần này dựng lại bằng tab gạch chân khác hẳn chip, **không số đếm** (giữ luật "không ghi N mục"); (2) "cách xem đã lưu" ở `table.md` từng "ngoài phạm vi", nay do đề bài thêm; (3) bánh răng cột vẫn ở hàng tiêu đề như `table.md` đã chốt, chỉ hết cột riêng; (4) `outline` xanh thành `secondary` ở các nút lọc (cùng câu hỏi với R1).
+
+**Test**: A: tab chọn một giá trị và không sinh chip điều kiện; điều kiện chỉ hiện ở chỗ điều khiển giữ nó (không trùng); chip bật tắt `aria-pressed`; "Về mặc định" xoá đúng ba thứ (tab, công tắc, điều kiện) và không đụng ô tìm; bộ lọc đã lưu trùng URL thì có dấu tích; lọc ghi và đọc trên URL; `includeCancelled` (ẩn mặc định, chip bật hiện, test server cho từng loại chứng từ); popover `Esc` trả focus; ở 390 là ngăn dưới. B: đổi lọc về trang 1; `page=N` trả đúng dòng và đúng số dư chạy; con trỏ đã biết thì không gọi tìm con trỏ; `slice` lọc ở máy chủ và `sliceTotals` không đổi khi chọn khoảng; nhóm không bị cắt ngang, nhóm lớn lặp đầu nhóm kèm "(tiếp)"; cột tiền không cắt ở 768 và 390; bảng cân đối không có phân trang. C: chọn khách tự đọc; một nút chính tại một thời điểm; số đã chọn một chỗ. D: nút chính không xám, thanh đỏ khi thiếu.
+**Kiểm trình duyệt** (mọi việc có giao diện): đăng nhập tài khoản kiểm (`/root/.config/erp2-e2e.env`, không in ra); mở từng màn ở 1440, 1024, 768 (cảm ứng), 390 (cảm ứng), sáng và tối, so với ảnh mockup cùng màn (`storage/ui-workflow/accounting-redo/mockup-r2/`). Trạng thái phải mở: lọc đang mở, có lọc đang áp, trống vì lọc, đang tải, ngăn dưới ở 390, chip Đã huỷ bật, bộ lọc đã lưu và hộp lưu, Sổ cái gộp theo tài khoản và trang 2, tuổi nợ chọn một khoảng và trang 2, tuổi nợ có nhóm lớn hơn `limit * 1,5`, đối trừ đã ghép, công nợ đầu kỳ thiếu dòng; tên khách dài ở 390; số 15 chữ số trong cột tiền; cỡ chạm ≥ 44px ở 390; `scrollWidth` bằng bề rộng ở mọi báo cáo 768 và 390. Không lưu dữ liệu thật ngoài bộ lọc đã lưu của tài khoản kiểm (xoá sau khi kiểm). Luồng Playwright: các luồng 1 đến 7 của mục này vào `tests/playwright/accounting-list-report-flows.test.ts`, chạy trong `flock`.
+
+### Luật đề xuất cho `.agents/rules/components.md` (chưa sửa tệp ấy, chờ chủ dự án)
+
+1. **Thứ bậc nút bốn tầng** (R1) áp cho danh sách và báo cáo; **tab, chip và nút là ba ngôn ngữ**: tab là chữ có gạch chân và chọn một giá trị; chip là ô nhạt (bật tắt có mắt, điều kiện có tên trường và ×); nút là ô đặc hay ô `secondary` với chữ động từ. Một thành phần không được vừa là chip vừa là nút (không dùng `Button` làm chip).
+2. **Mỗi điều kiện chỉ hiện ở chỗ điều khiển đang giữ nó**; hàng "đang áp" chỉ liệt kê điều kiện không điều khiển nào giữ; nút "Lọc" không có số đếm.
+3. **Một mô hình lọc** (`ListToolbar`): tìm, Lọc (Gợi ý, Hay dùng, Thêm N trường), chip điều kiện, tab nhanh, chip bật tắt, Về mặc định, Lưu bộ lọc, lọc ghi trên URL, đổi lọc về trang 1. Không tự vẽ khối lọc ở trang; không popover có "Xong" nếu mọi thay đổi đã áp ngay.
+4. **Chứng từ đã huỷ ẩn mặc định và có chip "Đã huỷ" để hiện** ở danh sách và báo cáo chứng từ; chip không ghi số lượng.
+5. **Đầu trang danh sách và báo cáo cao 40px**: tên, `?` giải nghĩa (báo cáo, công cụ), nút. **Không** mô tả dưới tiêu đề; breadcrumb không lặp tên trang.
+6. **Báo cáo có đúng một dải số một hàng; bảng không lặp số của dải**; hàng báo cáo một dòng chữ mỗi ô, cắt `…` với `title`, cột tiền không cắt, ẩn cột theo bề rộng chỗ của bảng (không theo cửa sổ) và ở dưới 768 là thẻ; **không báo cáo nào cuộn ngang ở 768**.
+7. **Báo cáo phân trang bằng số trang** (cỡ 50, 100, 200), trang ghi trên URL, máy chủ nhận `page`; không cắt ngang một nhóm (nhóm lớn hơn `limit * 1,5` thì lặp đầu nhóm kèm "(tiếp)"); bảng dạng cây không phân trang.
+8. **Công cụ ghép (đối trừ)**: chọn đối tượng là lấy chứng từ; số đã chọn ở một chỗ; hai nút kế nhau, một nút chính tại một thời điểm; ô tiền có đơn vị trong ô.
+9. **Popover**: gắn vào nút đã mở, `Esc` đóng và trả focus, một popover một lúc, không popover trong popover, dưới 768px là ngăn dưới có chân dính.
+
+### Ghi chú ngoài phạm vi (để phiên khác dùng)
+
+- **Vỏ (R3)**: breadcrumb bỏ mục cuối khi trang tự vẽ tên (luật chung 1); hiện nay ở 390 breadcrumb hai dòng "Kế toán / Sổ cái chi tiết" chiếm chỗ đầu trang, nên thành chữ "Kế toán" một dòng.
+- **Trang chủ phân hệ**: thẻ báo cáo nên dẫn tới báo cáo **đã lọc sẵn** (đã có) và có thể dẫn tới một bộ lọc đã lưu của người xem; hỏi R3 nếu làm.
+- **Màn chứng từ (R1)**: hộp "Lấy chứng từ còn nợ" tự lọc sau 300ms là cùng ngôn ngữ với đối trừ; khi R1 build `DocDialog`, hàng lọc của hộp nên dùng chip điều kiện chung thay cho hàng ô riêng.
+- **Danh mục và Cài đặt**: các trang dùng `FoldingFilterBar` (Nhật ký) nên chuyển sang `ListToolbar` ở một lần riêng sau khi A ổn, vì bố cục khác (khoảng thời gian luôn trên hàng).
+- Ảnh hiện trạng cho thấy cột bánh răng nằm ngoài cùng của bảng, rộng 36px và trống cả cột; đè nó lên ô cuối hàng tiêu đề trả lại 36px cho cột tiền ở 768 và 390.
+
 ## Mẫu tham khảo
 
 Đã mở từng trang bằng trình duyệt không giao diện, chụp ảnh, đọc chữ trên trang. Ảnh để trong thư mục tạm, không đưa
