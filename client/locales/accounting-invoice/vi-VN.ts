@@ -11,7 +11,7 @@ export const messages = {
       debitNote: 'Điều chỉnh tăng mới',
     },
     partyColumn: 'Khách hàng',
-    searchPlaceholder: 'Tìm theo số hoá đơn, khách hàng…',
+    searchPlaceholder: 'Số HĐ, khách hàng',
     emptyTitle: 'Chưa có hoá đơn bán nào',
     emptyText:
       'Lập hoá đơn bán đầu tiên: chọn khách hàng, thêm dòng hàng, lưu nháp rồi duyệt để ghi sổ.',
@@ -38,7 +38,7 @@ export const messages = {
       debitNote: 'Điều chỉnh tăng mới',
     },
     partyColumn: 'Nhà cung cấp',
-    searchPlaceholder: 'Tìm theo số hoá đơn, nhà cung cấp…',
+    searchPlaceholder: 'Số HĐ, nhà cung cấp',
     emptyTitle: 'Chưa có hoá đơn mua nào',
     emptyText:
       'Nhập hoá đơn mua đầu tiên: chọn nhà cung cấp, thêm dòng hàng, lưu nháp rồi duyệt để ghi sổ.',

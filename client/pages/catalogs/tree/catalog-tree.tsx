@@ -1012,7 +1012,7 @@ function EmptyTree({
       }
       action={
         account ? (
-          <Button render={<Link to='/accounting/chart' />}>
+          <Button render={<Link to='/accounting/chart' />} nativeButton={false}>
             {t('catalogs.tree.loadChart')}
           </Button>
         ) : undefined

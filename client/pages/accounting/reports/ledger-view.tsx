@@ -140,7 +140,7 @@ function RowText({ row }: { readonly row: LedgerRow }): ReactElement | null {
   if (!row.remarks && !row.billNo && !row.isCancelled) return null;
   return (
     <span className='flex flex-col gap-0.5'>
-      {row.remarks ? <span className='line-clamp-2 min-w-0 break-words whitespace-normal'>{row.remarks}</span> : null}
+      {row.remarks ? <span className='min-w-0 break-words whitespace-normal'>{row.remarks}</span> : null}
       {row.billNo ? (
         <span className='text-xs text-muted-foreground'>
           {t('accountingReports.columns.billNo', { number: row.billNo })}
@@ -159,7 +159,7 @@ function AccountText({ row }: { readonly row: LedgerRow }): ReactElement {
   return (
     <span className='flex gap-2'>
       <span className='font-medium tabular-nums'>{row.accountNumber}</span>
-      <span className='line-clamp-2 min-w-0 break-words whitespace-normal text-muted-foreground'>{row.accountName}</span>
+      <span className='min-w-0 break-words whitespace-normal text-muted-foreground'>{row.accountName}</span>
     </span>
   );
 }
@@ -361,7 +361,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
         },
         cell: ({ row }) =>
           row.original.partyName ? (
-            <span className='line-clamp-2 min-w-0 break-words whitespace-normal'>{row.original.partyName}</span>
+            <span className='min-w-0 break-words whitespace-normal'>{row.original.partyName}</span>
           ) : null,
       });
     if (kind === 'generalLedger')

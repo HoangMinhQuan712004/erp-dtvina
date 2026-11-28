@@ -344,7 +344,7 @@ function TaxResult({
         accessorFn: (row) => row.partyName ?? '',
         header: party,
         meta: { label: party, wrap: true, fitWidth: 200, minWidth: 140, plain: true },
-        cell: ({ row }) => <span className='line-clamp-2 min-w-0 break-words whitespace-normal'>{row.original.partyName ?? ''}</span>,
+        cell: ({ row }) => <span className='min-w-0 break-words whitespace-normal'>{row.original.partyName ?? ''}</span>,
       },
       {
         id: 'taxId',
@@ -373,7 +373,7 @@ function TaxResult({
         header: head('note'),
         meta: { label: head('note'), wrap: true, autoHide: 1, fitWidth: 180, minWidth: 120, plain: true },
         cell: ({ row }) => (
-          <span className='line-clamp-2 min-w-0 break-words whitespace-normal'>
+          <span className='min-w-0 break-words whitespace-normal'>
             {row.original.isReturn ? (
               <span className='font-medium'>{t('accountingReports.tax.return')}</span>
             ) : null}

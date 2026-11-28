@@ -1158,7 +1158,11 @@ export function DataTable<TData, TValue = unknown>({
   // A heading found cut while its column has no width a person set means the measurement was wrong (a font that was
   // not there yet, a change nobody reported): measure again, at most twice.
   const [stale, setStale] = useState(0);
-  const measureKey = `${visibleIds.join('\u0000')}\u0001${placeWidth}\u0001${fontEpoch}\u0001${stale}`;
+  // A figure found cut in a body cell means the columns were measured on other rows (the first page, before a filter
+  // or a sort brought longer amounts): measure again on the rows now shown. Counted per set of rows, so a column that
+  // cannot be widened (no room) does not loop.
+  const [staleRows, setStaleRows] = useState(0);
+  const measureKey = `${visibleIds.join('\u0000')}\u0001${placeWidth}\u0001${fontEpoch}\u0001${stale}\u0001${staleRows}`;
   const [measured, setMeasured] = useState<{
     key: string;
     widths: Readonly<Record<string, number>>;
@@ -1243,7 +1247,17 @@ export function DataTable<TData, TValue = unknown>({
         if (own > 0) floors[id] = own;
       } else if (natural[id] > 0) floors[id] = natural[id];
     }
-    const fitted = { ...next, ...fitColumns(next, flexible, place, floors) };
+    // The gear cell at the end of the head takes 40px of the place too (`growColumns` below counts it): squeezing
+    // against the whole place left a table up to 40px wider than its box, with its last column under a scrollbar.
+    const fitted = {
+      ...next,
+      ...fitColumns(
+        next,
+        flexible,
+        place - (hasActionsColumn ? 0 : 40),
+        floors,
+      ),
+    };
     // Spare room goes to the columns before the filler cell does (owner, 2026-11-28; table.md, "Bề rộng dư"): the name
     // column first, up to a width that still reads as a name, then the other text columns up to half as much again.
     // The filler is what is left when every column is as wide as it reasonably gets.
@@ -1321,6 +1335,36 @@ export function DataTable<TData, TValue = unknown>({
     );
     if (cut) setStale((count) => count + 1);
   }, [fixedLayout, stale, selecting, widths, measured]);
+  // Owner 2026-11-28: "Còn nợ" showed "23.985…" after a filter, because the widths were measured on the first rows
+  // (all zeros). A column that does not wrap and has no width a person set must never cut its cell: when a body cell is
+  // cut, the columns are measured again on the rows now drawn (naturals only rise, the text columns give way first).
+  const rowsSeen = useRef<string | null>(null);
+  const rowsRetries = useRef(0);
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!fixedLayout || !body || selecting || cards) return;
+    const signature = rows.map((item) => item.id).join('\u0000');
+    if (rowsSeen.current !== signature) {
+      rowsSeen.current = signature;
+      rowsRetries.current = 0;
+    }
+    if (rowsRetries.current >= 3) return;
+    const cut = [...body.querySelectorAll<HTMLElement>('td[data-column]')].some(
+      (cell) => {
+        const id = cell.dataset.column ?? '';
+        return (
+          declared.includes(id) &&
+          widths[id] === undefined &&
+          !fitInfo.get(id)?.wrap &&
+          cell.scrollWidth > cell.clientWidth + 1
+        );
+      },
+    );
+    if (cut) {
+      rowsRetries.current += 1;
+      setStaleRows((count) => count + 1);
+    }
+  });
   const widthOf = (id: string): number | undefined =>
     widths[id] ?? (fixedLayout ? measured?.widths[id] : undefined);
   // The filler stands before the row actions column, which stays at the right edge, or before the gear cell.

@@ -151,6 +151,19 @@ export type CatalogRefs = Readonly<
   >
 >;
 
+/**
+ * The fields named in a search box's hint, as many as fit a phone's box (about 22 characters) and at least one, then
+ * "…": a hint that runs past the box is cut mid-word with no mark (owner's review 2026-11-28, "Tìm theo Số, Số th").
+ */
+function searchHint(fields: readonly string[]): string {
+  const shown: string[] = [];
+  for (const field of fields) {
+    if (shown.length > 0 && [...shown, field].join(', ').length > 22) break;
+    shown.push(field);
+  }
+  return shown.join(', ') + (shown.length < fields.length ? '…' : '');
+}
+
 /** What a list's own view reads of the page, to build its columns and bodies. */
 export interface DocumentListContext {
   readonly description: DocumentTypeDescription;
@@ -609,6 +622,10 @@ export function DocumentListPage({
             ? 'end'
             : undefined,
         ...fit(field),
+        // The columns after the fourth leave, last first, while the place is too narrow, so a list of a dozen fields
+        // (the journal entries) does not scroll sideways with its last column cut at the edge. The number, status
+        // and the next two stay (owner's review 2026-11-28).
+        autoHide: index >= 4 ? index : undefined,
       },
       cell: ({ row }) =>
         index === 0 && recordHref ? (
@@ -843,7 +860,7 @@ export function DocumentListPage({
                   placeholder={
                     view?.searchPlaceholder ??
                     t('documents.list.searchBy', {
-                      fields: searchable.join(', '),
+                      fields: searchHint(searchable),
                     })
                   }
                 />

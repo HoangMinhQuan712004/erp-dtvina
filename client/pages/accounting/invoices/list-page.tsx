@@ -287,6 +287,10 @@ export function InvoiceListPage({
             className='relative flex flex-col gap-1.5 rounded-lg border border-border bg-card py-2 pr-1 pl-3 text-sm'
           >
             <div className='flex min-h-11 items-center gap-2'>
+              {/* In the title row, so the box centres on the number (it hung above it in the corner slot). */}
+              {card.select ? (
+                <span className='relative z-10 flex'>{card.select}</span>
+              ) : null}
               <RecordLink
                 to={{ pathname: recordHref(record), search: context.search }}
                 className='tabular-nums after:absolute after:inset-0 after:rounded-lg'

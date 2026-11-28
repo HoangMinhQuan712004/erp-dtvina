@@ -986,8 +986,10 @@ function LoadedRecordPage({
       className={cn(
         'grid gap-x-3 gap-y-2 px-4 pt-3 pb-2 @xl/record:px-6',
         drawerStart
-          ? 'grid-cols-[auto_minmax(0,1fr)_auto] @xl/record:grid-cols-[auto_auto_minmax(0,1fr)_auto]'
-          : 'grid-cols-[minmax(0,1fr)_auto] @xl/record:grid-cols-[auto_minmax(0,1fr)_auto]',
+          ? // On a phone the title keeps 10rem (a number such as HDB-2026-00003 is never broken into three lines) and the
+            // actions wrap inside what is left (owner's review 2026-11-28, invoice drawer at 390).
+            'grid-cols-[auto_minmax(10rem,1fr)_minmax(0,auto)] @xl/record:grid-cols-[auto_auto_minmax(0,1fr)_auto]'
+          : 'grid-cols-[minmax(10rem,1fr)_minmax(0,auto)] @xl/record:grid-cols-[auto_minmax(0,1fr)_auto]',
       )}
     >
       {drawerStart ? <div className='self-start'>{drawerStart}</div> : null}
@@ -1016,7 +1018,13 @@ function LoadedRecordPage({
           )}
         </p>
         <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-          <h1 className='min-w-0 font-heading text-xl font-semibold tracking-[-0.02em] break-words @xl/record:text-2xl'>
+          <h1
+            className={cn(
+              'min-w-0 font-heading text-xl font-semibold tracking-[-0.02em] break-words @xl/record:text-2xl',
+              // A number such as HDB-2026-00003 is one word: never broken at its hyphens.
+              typeof title === 'string' && !/\s/u.test(title) && 'whitespace-nowrap',
+            )}
+          >
             {title}
           </h1>
           <StatusPath status={status} process={process} />

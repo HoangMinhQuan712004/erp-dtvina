@@ -51,6 +51,7 @@ export function JournalListPage(): ReactElement {
           <Button
             className='pointer-coarse:min-h-11'
             render={<Link to={{ pathname: `${listPath}/new`, search }} />}
+            nativeButton={false}
           >
             <Plus aria-hidden />
             {t('accountingDocument.journal.new')}

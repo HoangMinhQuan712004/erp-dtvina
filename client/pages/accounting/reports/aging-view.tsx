@@ -162,7 +162,7 @@ function Remarks({
         <span>{t('accountingReports.columns.billNo', { number: row.billNo })}</span>
       ) : null}
       {show && row.remarks ? (
-        <span className='line-clamp-2 min-w-0 break-words whitespace-normal'>{row.remarks}</span>
+        <span className='min-w-0 break-words whitespace-normal'>{row.remarks}</span>
       ) : null}
     </span>
   );
@@ -231,7 +231,7 @@ function sliceColumns<R extends AmountFields>(
     header: () => (
       <span
         data-slice-head={slice}
-        className={cn(props.slice === slice && '-mx-1 rounded-sm bg-accent px-1')}
+        className={cn(props.slice === slice && 'rounded-sm bg-accent ring-4 ring-accent')}
       >
         {text}
       </span>
@@ -356,7 +356,7 @@ export function AgingDetail({
         header: head('party'),
         meta: { label: head('party'), wrap: true, fitWidth: 180, minWidth: 130, plain: true },
         cell: ({ row }) => (
-          <span className='line-clamp-2 min-w-0 break-words whitespace-normal'>{row.original.partyName ?? row.original.party}</span>
+          <span className='min-w-0 break-words whitespace-normal'>{row.original.partyName ?? row.original.party}</span>
         ),
       },
       {
@@ -581,7 +581,7 @@ function PartyButton({
       data-slot='aging-party'
       aria-label={t('accountingReports.aging.openParty', { name })}
       className={cn(
-        'line-clamp-2 min-w-0 break-words whitespace-normal text-left font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'min-w-0 break-words whitespace-normal text-left font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         stretched && 'after:absolute after:inset-0 after:content-[""]',
       )}
       onClick={(event) => {

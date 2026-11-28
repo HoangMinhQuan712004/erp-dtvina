@@ -215,7 +215,7 @@ function AccountLink({
       // The row's own click goes to the same ledger; the link must not go there twice.
       onClick={(event) => event.stopPropagation()}
       className={cn(
-        'line-clamp-2 min-w-0 break-words whitespace-normal underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'min-w-0 break-words whitespace-normal underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         row.isGroup ? 'font-semibold' : 'font-medium',
       )}
     >

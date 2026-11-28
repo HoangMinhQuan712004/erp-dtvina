@@ -826,7 +826,7 @@ export function ReconciliationPage(): ReactElement {
                 size='sm'
                 aria-selected={tab === key}
                 variant={tab === key ? 'secondary' : 'outline'}
-                className='min-h-11 flex-1'
+                className='h-auto min-h-11 min-w-0 flex-1 px-1.5 py-1.5 leading-tight whitespace-normal'
                 onClick={() => setTab(key)}
               >
                 {label} ({count})

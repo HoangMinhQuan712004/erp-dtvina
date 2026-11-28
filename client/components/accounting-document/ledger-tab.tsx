@@ -117,7 +117,7 @@ function Lines({
         cell: ({ row }) => (
           <span
             className={cn(
-              'line-clamp-2 min-w-0 break-words whitespace-normal',
+              'min-w-0 break-words whitespace-normal',
               dim(row.original),
             )}
           >
@@ -133,7 +133,7 @@ function Lines({
         cell: ({ row }) => (
           <span
             className={cn(
-              'line-clamp-2 min-w-0 break-words whitespace-normal',
+              'min-w-0 break-words whitespace-normal',
               dim(row.original),
             )}
           >
@@ -149,7 +149,7 @@ function Lines({
         cell: ({ row }) => (
           <span
             className={cn(
-              'line-clamp-2 min-w-0 break-words whitespace-normal',
+              'min-w-0 break-words whitespace-normal',
               dim(row.original),
             )}
           >
@@ -167,7 +167,7 @@ function Lines({
         cell: ({ row }) => (
           <span
             className={cn(
-              'line-clamp-2 min-w-0 break-words whitespace-normal',
+              'min-w-0 break-words whitespace-normal',
               dim(row.original),
             )}
           >
