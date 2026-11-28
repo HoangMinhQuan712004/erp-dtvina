@@ -73,11 +73,28 @@ Số thiếu UI 9 = 8 ô lọc/đầu vào của công cụ đối trừ + 1 ô 
 - Hoá đơn đầu kỳ: dòng đủ ghi Nợ 131 / Có 33882, `is_opening=1`, ngày đến hạn đúng; số lượng 3 với 50.000 chia không tròn giữ qty 1 và ghi "Original Quantity: 3" (đúng ERPNext); thiếu số tiền và thiếu đối tượng báo riêng từng dòng.
 - Báo cáo: cân đối số phát sinh đầu kỳ/phát sinh/cuối kỳ của 111, 131, 1121 khớp SQL từng số; 3 cặp Nợ Có cân (tổng 962 / 471,578 / 1.286,196 triệu). Sổ cái 131 từ 2026-03-01: đầu kỳ 12 triệu, phát sinh 206,22 / 109,003 triệu khớp SQL. Tuổi nợ phải thu 8 hoá đơn, tổng 109.217.000, trùng số dư 131 của cân đối và PLE tính tay; cột "chưa đến hạn" tương ứng `range0` của ERPNext (`accounts_receivable.py:829`), công thức khoảng `age <= days` đúng `:850`.
 
+## 4b. Đã sửa (A1, 2026-11-29)
+
+Server: `0cdbb19`. Giao diện: `2abdb06`, `6f333d7`, `a387c02`. Chi tiết và chỗ còn lệch ERPNext ở `.agents/rules/accounting.md`, mục "Sửa thiếu sót phiên rà B (A1)".
+
+| Mục | Việc | Tình trạng | Commit |
+| --- | --- | --- | --- |
+| 3.1 | `voucher_detail_no` luôn null | Đã sửa: `typedLines` giữ `id` dòng; test server cho hoá đơn, phiếu thanh toán, phiếu kế toán; lệnh `app dev repost-ledger-details` ghi lại sổ dev (20 chứng từ đã ghi lại) | `0cdbb19` |
+| 3.2, 3.3 | Công cụ đối trừ cắt 50 dòng không báo; thiếu bộ lọc | Đã sửa: `invoiceLimit`, `paymentLimit`, ghi chú "Đang hiện N trên M" kèm nút tăng giới hạn, bộ lọc phụ trong "Lọc" kèm chip | `0cdbb19`, `2abdb06` |
+| 3.4 | Ô ngày giấy báo có/nợ | Đã sửa: ô "Ngày giấy báo", mặc định hôm nay, cảnh báo ngày khoá sổ | `2abdb06` |
+| 3.5 | `default_advance_account` trên màn đối trừ | Vẫn là lệch có ghi (nguồn lấy từ công ty, đối tượng) | |
+| 3.6 | Công tắc trả trước vào tài khoản riêng | Đã sửa, có test bút toán | `0cdbb19` |
+| 3.7 | Ba bộ lọc báo cáo | Đã sửa: Số chứng từ đối ứng, Hiện tài khoản nhóm, Tính tuổi đến ngày; sửa luôn lỗi bảng cân đối ẩn hết dòng khi tắt tài khoản nhóm | `2abdb06`, `a387c02` |
+| 3.8 | Số còn nợ của dòng tham chiếu | Đúng ERPNext (ảnh chụp lúc lập phiếu); cột đổi tên "Còn nợ lúc lập phiếu"; test server | `0cdbb19`, `2abdb06` |
+| 4.1 | Hạn mức công nợ trên phiếu kế toán | Đã sửa, có test | `0cdbb19` |
+| 4.2 | Sửa sau khi duyệt | Đã sửa: PATCH nhận trường `allow_on_submit`, ghi lại sổ khi đổi bộ phận hoặc tài khoản; thẻ "Sửa sau khi duyệt" (đóng sẵn) ở ngăn chứng từ | `0cdbb19`, `2abdb06`, `6f333d7` |
+| 4.3 | Phiếu kế toán lưu nháp khi lệch | Giữ nguyên, giống ERPNext | |
+
 ## 5. Lệch có ghi (liệt kê để chủ app thấy)
 
 1. Một công ty: không có cột `company` ở mọi bảng.
 2. Một tiền tệ, tỷ giá 1, ngoại tệ chỉ lưu cột; không có phiếu chênh lệch tỷ giá.
-3. Trả trước vào tài khoản riêng chỉ lưu cột, không hạch toán; không có `default_advance_account`.
+3. ~~Trả trước vào tài khoản riêng chỉ lưu cột, không hạch toán; không có `default_advance_account`.~~ Đã làm ở A1 (0cdbb19): tài khoản trả trước mặc định, bút toán lúc thu/chi và cặp bút toán chuyển lúc đối trừ.
 4. Không có `project`, chiều kế toán, sổ tài chính (GĐ2, GĐ3).
 5. `reference_no`, `reference_date` của phiếu thanh toán đổi tên thành `chequeNo`, `chequeDate`.
 6. Phiếu kế toán và phiếu thanh toán duyệt luôn (không có bước chờ), phiếu kế toán chặn lệch ở bước duyệt thay vì lưu.
