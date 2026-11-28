@@ -23,6 +23,8 @@ export interface DatePickerProps {
   readonly id?: string;
   readonly className?: string;
   readonly disabled?: boolean;
+  /** A picked day can be cleared from the field; false for a required day. */
+  readonly clearable?: boolean;
 }
 
 function parse(value: string): Date | undefined {
@@ -44,6 +46,7 @@ export function DatePicker({
   id,
   className,
   disabled,
+  clearable = true,
 }: DatePickerProps): ReactElement {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -74,7 +77,7 @@ export function DatePicker({
               // A field, not a pill: the shape and padding of an input, so it sits in a row of filters.
               className={cn(
                 'h-8 w-full justify-start gap-2 rounded-lg border-input bg-transparent px-2.5 font-normal pointer-coarse:h-11',
-                selected && !disabled && 'pr-8',
+                selected && !disabled && clearable && 'pr-8',
               )}
             />
           }
@@ -102,7 +105,7 @@ export function DatePicker({
           />
         </PopoverContent>
       </Popover>
-      {selected && !disabled ? (
+      {selected && !disabled && clearable ? (
         <Button
           variant='ghost'
           size='icon-xs'

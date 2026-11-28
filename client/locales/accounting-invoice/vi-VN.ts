@@ -77,6 +77,9 @@ export const messages = {
   },
   tabs: { details: 'Chi tiết' },
   columns: {
+    unit: 'Đơn vị',
+    schedulePaid: 'Đã trả (VND)',
+    taxRate: 'Thuế suất',
     postingDate: 'Ngày hạch toán',
     dueDate: 'Hạn thanh toán',
     billNo: 'Số hoá đơn NCC',
@@ -93,6 +96,7 @@ export const messages = {
     allocatedAmount: 'Cấn vào hoá đơn (VND)',
     taxAmount: 'Tiền thuế (VND)',
   },
+  viewTotal: 'Tổng',
   itemsTitle: 'Dòng hàng',
   discountTitle: 'Chiết khấu cả hoá đơn',
   discountHint:
@@ -147,6 +151,7 @@ export const messages = {
     advance: 'Đã cấn trả trước',
     writeOff: 'Xoá số lẻ',
     paid: 'Đã trả ngay',
+    settled: 'Đã thanh toán',
     outstanding: 'Còn nợ',
   },
   frozen: {

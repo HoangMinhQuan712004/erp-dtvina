@@ -77,6 +77,9 @@ export const messages = {
   },
   tabs: { details: 'Details' },
   columns: {
+    unit: 'Unit',
+    schedulePaid: 'Paid (VND)',
+    taxRate: 'Tax rate',
     postingDate: 'Posting date',
     dueDate: 'Due date',
     billNo: 'Supplier bill no.',
@@ -93,6 +96,7 @@ export const messages = {
     allocatedAmount: 'Allocated (VND)',
     taxAmount: 'Tax (VND)',
   },
+  viewTotal: 'Total',
   itemsTitle: 'Item rows',
   discountTitle: 'Discount on the whole invoice',
   discountHint:
@@ -146,6 +150,7 @@ export const messages = {
     advance: 'Advances allocated',
     writeOff: 'Write-off',
     paid: 'Paid at once',
+    settled: 'Paid so far',
     outstanding: 'Outstanding',
   },
   frozen: {

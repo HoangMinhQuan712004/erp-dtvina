@@ -136,6 +136,8 @@ export interface CatalogConfig {
    */
   readonly depends?: Readonly<Record<string, Rule>>;
   readonly mandatory?: Readonly<Record<string, Rule>>;
+  /** Asked for by the field table but filled by the server before it refuses (`LineRules.expected`): drawn as required only. */
+  readonly expected?: Readonly<Record<string, Rule>>;
   readonly readOnlyWhen?: Readonly<Record<string, Rule>>;
   /** Fields that cannot be changed once the record exists (`set_only_once`, `read_only_depends_on: !__islocal`). */
   readonly lockedOnEdit?: readonly string[];

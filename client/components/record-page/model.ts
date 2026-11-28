@@ -385,6 +385,12 @@ const ACTIVITY_SENTENCES: ReadonlySet<string> = new Set([
   'work.escalate',
 ]);
 
+/** A stored day (`yyyy-mm-dd`) as dd/mm/yyyy. */
+function dayOf(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(value);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
+}
+
 export interface ActivityLine {
   /** Stable within one row: the changed field, or the action for a row told in one sentence. */
   readonly key: string;
@@ -454,6 +460,28 @@ export function activityLines(
           }),
         },
       ];
+  }
+  if (
+    activity.action === 'accounting.invoiceHold' ||
+    activity.action === 'accounting.invoiceRelease'
+  ) {
+    // The hold of a purchase invoice: who and when are the row's own; the date it is held until and the reason are its details.
+    const details = activity.changes?.details ?? {};
+    const date = typeof details.releaseDate === 'string' ? details.releaseDate : '';
+    const reason = typeof details.reason === 'string' ? details.reason : '';
+    const day = date ? dayOf(date) : '';
+    const key =
+      activity.action === 'accounting.invoiceRelease'
+        ? day
+          ? 'invoiceReleaseWas'
+          : 'invoiceRelease'
+        : `invoiceHold${day ? 'Until' : ''}${reason ? 'Reason' : ''}`;
+    return [
+      {
+        key: activity.action,
+        text: t(`recordPage.activity.${key}`, { date: day, reason }),
+      },
+    ];
   }
   return [
     {

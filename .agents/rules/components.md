@@ -1153,3 +1153,11 @@ summary })`; "Ở lại" is first and focused (Enter never loses or sends anythi
 long name chosen at 390; two fields edited (row, index, bar), "Bỏ thay đổi"; a tab change with something unsaved (three
 buttons); `/` and a search that crosses tabs; a catalog form with a linked field (customer) and a line table (sales tax
 template) at 1440 and 390.
+
+## Accounting document chips and required cells (U6 fixes, 2026-11-28)
+
+1. **The head of an accounting document draws three chips at most, from `AccountingDocumentBadges`** (`client/components/accounting-document/document-badges.tsx`, used by invoices and journal entries): the document's status; the payment chip only once the document is approved; the posting chip ("Đã ghi sổ") only while posting is pending or failed. A posting that went through is the normal state and says nothing. Never draw a second posting badge on a page.
+2. **A required cell has no "không bắt buộc" and no clear button.** `DatePicker` takes `clearable={false}` and the catalog picker and line cells pass it whenever the field is required by the field table, `mandatory` or `expected`. A cell the field table requires but the server fills in before refusing goes in `expected` (drawn as required, never blocks a draft).
+3. **A read-only list of lines is one table** (`LinesSpec.view`): the main columns, a foot row of totals, a click on the row opens the other cells below it; at 390 it stays cards. A shared change here is checked on the journal entry too.
+
+**States to open:** an approved partly paid invoice at 1440, 1024, 768 and 390 in both themes; a draft with the posting date switch on and off; a journal entry drawer.

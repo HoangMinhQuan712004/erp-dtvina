@@ -18,7 +18,7 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
   `client/components/record-page/record-drawer.tsx` with the same props as `RecordPage`. A click on a row opens it,
   keeping the list's query; Ctrl or Cmd + click and a middle click open it in a new tab. `RecordPage` lays itself out by
   its own width (`@container/record`), so the narrow drawer shows the phone header and the summary fold, and dragging it
-  wide brings the side column back. See [components.md](components.md#route-drawer-resizing-full-size-record-drawers-2026-11-22).
+  wide brings the side column back (`sideFromPx`, default 768, lets a page ask for more: the invoice drawer passes 1100 so its table keeps the width). See [components.md](components.md#route-drawer-resizing-full-size-record-drawers-2026-11-22).
 - A type may shape the page without replacing it (2026-11-25, for catalogs): `icon`, `badges` (beside the title and in
   the summary), `blocks` (which side blocks show; all by default), `comments={false}` (no feed, no request),
   `stateActions` (header buttons for the record's state), `onDelete` (replaces the page's delete confirmation), `watch`

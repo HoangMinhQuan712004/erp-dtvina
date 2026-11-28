@@ -16,11 +16,9 @@ import {
 } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
-import { InvoiceStatusBadge } from '#components/accounting-document/payment-status';
+import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
-import { PostingStatusBadge } from '#components/accounting-document/posting-status';
-import { useLedgerEntries } from '#components/accounting-document/ledger';
 import type { SubmitGate } from '#components/approval/submit-actions';
 import { DatePicker } from '#components/date-picker';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -86,6 +84,17 @@ const money = (language: string, value: unknown): string =>
   new Intl.NumberFormat(language, { maximumFractionDigits: 6 }).format(
     Number(value ?? 0),
   );
+
+/** A stored day (`yyyy-mm-dd`) as the viewer's language writes it. */
+function dayText(value: string, language: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(value);
+  if (!match) return value;
+  return new Intl.DateTimeFormat(language, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+}
 
 function InfoTab({
   kind,
@@ -292,25 +301,6 @@ function HoldDialog({
   );
 }
 
-function PostingBadge({
-  kind,
-  recordId,
-  bundle,
-}: {
-  readonly kind: InvoiceKind;
-  readonly recordId: string;
-  readonly bundle: RecordPageBundle;
-}): ReactElement | null {
-  const status = textOf(bundle.record.status);
-  const read = useLedgerEntries(kind.type, recordId, {
-    active: status !== 'draft' && status !== 'returned',
-    version: Date.parse(textOf(bundle.record.updatedAt)) || 0,
-  });
-  return (
-    <PostingStatusBadge status={read.data?.data.postingStatus ?? undefined} />
-  );
-}
-
 /** Hands the record the page read to the drawer, which lives above the page. */
 function BundleReport({
   bundle,
@@ -492,7 +482,7 @@ function InvoiceRecord({
             textOf(heldRecord.releaseDate)
               ? 'accountingInvoice.hold.heldUntil'
               : 'accountingInvoice.hold.heldOpen',
-            { date: textOf(heldRecord.releaseDate) },
+            { date: dayText(textOf(heldRecord.releaseDate), i18n.language) },
           )}
         </AlertTitle>
         {textOf(heldRecord.holdComment) ? (
@@ -563,7 +553,9 @@ function InvoiceRecord({
       <DocumentRecordDrawer
         type={kind.type}
         recordId={id}
-        width={DRAWER_WIDTH.record}
+        width={DRAWER_WIDTH.invoice}
+        // The reading table of the item rows needs about 700px: the side column stands beside the fields only from 1100px.
+        sideFromPx={1100}
         icon={kind.icon}
         list={{ label: t(`${kind.copy}.title`), to: listTo }}
         recordHref={(other) =>
@@ -573,16 +565,19 @@ function InvoiceRecord({
         badges={(current) => (
           <>
             <BundleReport bundle={current} onBundle={setBundle} />
-            {/* A draft's own status is the page's status control; the payment status shows once approved. */}
-            {current.record.status === 'approved' ? (
-              <InvoiceStatusBadge record={current.record} size='sm' />
-            ) : null}
-            {current.record.onHold === true ? (
-              <span className='text-xs font-semibold whitespace-nowrap text-muted-foreground'>
-                {t('accountingInvoice.holdMark')}
-              </span>
-            ) : null}
-            <PostingBadge kind={kind} recordId={id} bundle={current} />
+            {/* The chips follow one rule for every accounting document (`AccountingDocumentBadges`). */}
+            <AccountingDocumentBadges
+              type={kind.type}
+              recordId={id}
+              record={current.record}
+              payment
+            >
+              {current.record.onHold === true ? (
+                <span className='text-xs font-semibold whitespace-nowrap text-muted-foreground'>
+                  {t('accountingInvoice.holdMark')}
+                </span>
+              ) : null}
+            </AccountingDocumentBadges>
           </>
         )}
         blocks={[

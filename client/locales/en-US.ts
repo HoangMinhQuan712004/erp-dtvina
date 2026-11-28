@@ -416,6 +416,8 @@ const enUS = {
         accountMerge: 'Merge accounts',
         reconcile: 'Reconciled a payment with invoices',
         unreconcile: 'Unreconciled a payment',
+        invoiceHold: 'Held a purchase invoice from payment',
+        invoiceRelease: 'Released a purchase invoice for payment',
       },
       notification: {
         scenarioSwitch: 'Switch a notice channel',
@@ -704,6 +706,7 @@ const enUS = {
       pending: 'Posting',
       posted: 'Posted',
       reversed: 'Reversed',
+      failed: 'Posting failed',
     },
     lines: {
       debit: 'Debit (VND)',
@@ -3096,7 +3099,7 @@ const enUS = {
         salesInvoiceItem: 'Original invoice row',
         sellingPriceList: 'Price list',
         setByItemTaxTemplate: 'Set by item tax template',
-        setPostingTime: 'Edit posting date and time',
+        setPostingTime: 'Allow editing posting date and time',
         stockQty: 'Quantity in stock unit',
         stockUom: 'Stock unit',
         stockUomRate: 'Rate in stock unit',
@@ -5877,6 +5880,14 @@ const enUS = {
     activity: {
       title: 'Activity',
       loadFailed: 'Activity could not be loaded.',
+      invoiceHold: 'held the invoice from payment',
+      invoiceHoldUntil: 'held the invoice from payment until {{date}}',
+      invoiceHoldReason: 'held the invoice from payment, reason: {{reason}}',
+      invoiceHoldUntilReason:
+        'held the invoice from payment until {{date}}, reason: {{reason}}',
+      invoiceRelease: 'released the invoice for payment',
+      invoiceReleaseWas:
+        'released the invoice for payment (it was held until {{date}})',
       empty: 'Nothing has happened yet.',
       more: 'Show older activity',
       system: 'System',

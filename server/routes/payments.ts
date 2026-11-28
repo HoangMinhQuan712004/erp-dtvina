@@ -18,6 +18,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { setPurchaseHold } from '../accounting/invoices.js';
+import { auditServiceToken } from '../audit/service.js';
 import { storedInvoice } from '../accounting/invoice-store.js';
 import { specOfType } from '../accounting/invoice-types.js';
 import { advanceEntries } from '../accounting/payments.js';
@@ -213,7 +214,16 @@ export const paymentRoutes: AppApiRouteContribution<Application> =
               input: body,
               authorize: may,
             }),
-            (tx) => setPurchaseHold(tx, id, body),
+            (tx) =>
+              setPurchaseHold(
+                tx,
+                id,
+                body,
+                undefined,
+                app.container.has(auditServiceToken)
+                  ? app.container.resolve(auditServiceToken)
+                  : undefined,
+              ),
           ),
         );
         markReplayed(context, receipt);

@@ -65,6 +65,11 @@ export interface LineRules {
   readonly depends?: Readonly<Record<string, Rule>>;
   /** The field is required only while this holds. */
   readonly mandatory?: Readonly<Record<string, Rule>>;
+  /**
+   * The table asks for the field but the server fills it from the item or the company before refusing it, so the form does not
+   * stop a draft for it: the cell is drawn as required (no "không bắt buộc", no clear button) and nothing more.
+   */
+  readonly expected?: Readonly<Record<string, Rule>>;
   /** The field cannot be typed in while this holds. */
   readonly readOnly?: Readonly<Record<string, Rule>>;
 }

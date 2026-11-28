@@ -417,6 +417,8 @@ const viVN: AppResource = {
         accountMerge: 'Gộp tài khoản',
         reconcile: 'Đối chiếu thanh toán với hoá đơn',
         unreconcile: 'Bỏ đối chiếu thanh toán',
+        invoiceHold: 'Giữ thanh toán hoá đơn mua',
+        invoiceRelease: 'Bỏ giữ thanh toán hoá đơn mua',
       },
       notification: {
         scenarioSwitch: 'Bật tắt kênh của một loại thông báo',
@@ -706,6 +708,7 @@ const viVN: AppResource = {
       pending: 'Đang ghi sổ',
       posted: 'Đã ghi sổ',
       reversed: 'Đã đảo sổ',
+      failed: 'Ghi sổ lỗi',
     },
     lines: {
       debit: 'Nợ (VND)',
@@ -1689,9 +1692,9 @@ const viVN: AppResource = {
       ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: 'Vai trò này không tồn tại.',
       ACCOUNTING_SETTINGS_AGEING_RANGE:
         'Khoảng tuổi nợ là các số ngày tăng dần, ví dụ 30, 60, 90, 120.',
-      ACCOUNTING_GL_POSTING_DATE: 'Chứng từ chưa có ngày ghi sổ.',
+      ACCOUNTING_GL_POSTING_DATE: 'Chứng từ chưa có ngày hạch toán.',
       ACCOUNTING_GL_NO_FISCAL_YEAR:
-        'Không có năm tài chính nào chứa ngày ghi sổ.',
+        'Không có năm tài chính nào chứa ngày hạch toán.',
       ACCOUNTING_GL_ACCOUNT_NOT_FOUND:
         'Tài khoản của bút toán không còn tồn tại.',
       ACCOUNTING_GL_ACCOUNT_DISABLED:
@@ -1773,7 +1776,7 @@ const viVN: AppResource = {
       ACCOUNTING_PE_RECEIVED_EXCEEDS_PAID:
         'Số tiền nhận vào không được lớn hơn số tiền chi ra.',
       ACCOUNTING_PE_NO_FISCAL_YEAR:
-        'Ngày ghi sổ không thuộc năm tài chính nào.',
+        'Ngày hạch toán không thuộc năm tài chính nào.',
       ACCOUNTING_PE_CHEQUE_REQUIRED:
         'Giao dịch ngân hàng cần số và ngày chứng từ ngân hàng.',
       ACCOUNTING_PE_NEGATIVE_OUTSTANDING_RECEIVE:
@@ -1865,11 +1868,11 @@ const viVN: AppResource = {
       ACCOUNTING_SI_PARTY_BLOCKED:
         'Khách hàng này đang bị chặn lập hoá đơn bán.',
       ACCOUNTING_SI_NO_FISCAL_YEAR:
-        'Ngày ghi sổ không thuộc năm tài chính nào.',
+        'Ngày hạch toán không thuộc năm tài chính nào.',
       ACCOUNTING_SI_DEBIT_NOTE_AND_RETURN:
         'Một hoá đơn bán không thể vừa là trả hàng vừa là điều chỉnh tăng giá.',
       ACCOUNTING_SI_DUE_DATE_BEFORE_POSTING:
-        'Hạn thanh toán không được trước ngày ghi sổ.',
+        'Hạn thanh toán không được trước ngày hạch toán.',
       ACCOUNTING_SI_NEGATIVE_TOTAL:
         'Tổng của hoá đơn bán không được âm; hãy lập thành hoá đơn trả hàng.',
       ACCOUNTING_SI_ACCOUNT_REQUIRED: 'Hãy chọn tài khoản phải thu.',
@@ -1896,7 +1899,7 @@ const viVN: AppResource = {
       ACCOUNTING_SI_PAYMENT_SCHEDULE_DISCOUNT_DATE:
         'Hạn hưởng chiết khấu không được sau ngày đến hạn.',
       ACCOUNTING_SI_PAYMENT_SCHEDULE_DUE_BEFORE_DATE:
-        'Ngày đến hạn không được trước ngày ghi sổ.',
+        'Ngày đến hạn không được trước ngày hạch toán.',
       ACCOUNTING_SI_PAYMENT_TERMS_PORTION_TOTAL:
         'Tỷ lệ các điều khoản thanh toán phải cộng đúng 100.',
       ACCOUNTING_SI_ADVANCE_REFERENCE_REQUIRED:
@@ -1961,11 +1964,11 @@ const viVN: AppResource = {
       ACCOUNTING_PI_PARTY_BLOCKED:
         'Nhà cung cấp này đang bị chặn lập hoá đơn mua.',
       ACCOUNTING_PI_NO_FISCAL_YEAR:
-        'Ngày ghi sổ không thuộc năm tài chính nào.',
+        'Ngày hạch toán không thuộc năm tài chính nào.',
       ACCOUNTING_PI_DEBIT_NOTE_AND_RETURN:
         'Một hoá đơn mua không thể vừa là trả hàng vừa là điều chỉnh tăng giá.',
       ACCOUNTING_PI_DUE_DATE_BEFORE_POSTING:
-        'Hạn thanh toán không được trước ngày ghi sổ.',
+        'Hạn thanh toán không được trước ngày hạch toán.',
       ACCOUNTING_PI_NEGATIVE_TOTAL:
         'Tổng của hoá đơn mua không được âm; hãy lập thành hoá đơn trả hàng.',
       ACCOUNTING_PI_ACCOUNT_REQUIRED: 'Hãy chọn tài khoản phải trả.',
@@ -1992,7 +1995,7 @@ const viVN: AppResource = {
       ACCOUNTING_PI_PAYMENT_SCHEDULE_DISCOUNT_DATE:
         'Hạn hưởng chiết khấu không được sau ngày đến hạn.',
       ACCOUNTING_PI_PAYMENT_SCHEDULE_DUE_BEFORE_DATE:
-        'Ngày đến hạn không được trước ngày ghi sổ.',
+        'Ngày đến hạn không được trước ngày hạch toán.',
       ACCOUNTING_PI_PAYMENT_TERMS_PORTION_TOTAL:
         'Tỷ lệ các điều khoản thanh toán phải cộng đúng 100.',
       ACCOUNTING_PI_ADVANCE_REFERENCE_REQUIRED:
@@ -3061,8 +3064,8 @@ const viVN: AppResource = {
         plcConversionRate: 'Tỷ giá bảng giá',
         poDate: 'Ngày đơn đặt hàng khách',
         poNo: 'Số đơn đặt hàng khách',
-        postingDate: 'Ngày ghi sổ',
-        postingTime: 'Giờ ghi sổ',
+        postingDate: 'Ngày hạch toán',
+        postingTime: 'Giờ hạch toán',
         priceListCurrency: 'Tiền tệ bảng giá',
         priceListRate: 'Đơn giá bảng giá',
         purchaseInvoiceItem: 'Dòng hoá đơn gốc',
@@ -3081,7 +3084,7 @@ const viVN: AppResource = {
         salesInvoiceItem: 'Dòng hoá đơn gốc',
         sellingPriceList: 'Bảng giá',
         setByItemTaxTemplate: 'Do mẫu thuế mặt hàng đặt',
-        setPostingTime: 'Sửa ngày giờ ghi sổ',
+        setPostingTime: 'Cho sửa ngày giờ hạch toán',
         stockQty: 'Số lượng theo đơn vị kho',
         stockUom: 'Đơn vị kho',
         stockUomRate: 'Đơn giá theo đơn vị kho',
@@ -3173,7 +3176,7 @@ const viVN: AppResource = {
       },
       fields: {
         paymentType: 'Loại thanh toán',
-        postingDate: 'Ngày ghi sổ',
+        postingDate: 'Ngày hạch toán',
         costCenter: 'Trung tâm chi phí',
         modeOfPayment: 'Hình thức thanh toán',
         partyType: 'Loại đối tượng',
@@ -5847,6 +5850,14 @@ const viVN: AppResource = {
     activity: {
       title: 'Hoạt động',
       loadFailed: 'Không tải được hoạt động.',
+      invoiceHold: 'đã giữ thanh toán hoá đơn',
+      invoiceHoldUntil: 'đã giữ thanh toán hoá đơn tới ngày {{date}}',
+      invoiceHoldReason: 'đã giữ thanh toán hoá đơn, lý do: {{reason}}',
+      invoiceHoldUntilReason:
+        'đã giữ thanh toán hoá đơn tới ngày {{date}}, lý do: {{reason}}',
+      invoiceRelease: 'đã bỏ giữ thanh toán hoá đơn',
+      invoiceReleaseWas:
+        'đã bỏ giữ thanh toán hoá đơn (đang giữ tới ngày {{date}})',
       empty: 'Chưa có hoạt động nào.',
       more: 'Xem hoạt động cũ hơn',
       system: 'Hệ thống',

@@ -37,7 +37,7 @@ export interface LedgerPreview {
 }
 
 export interface LedgerEntriesView {
-  readonly postingStatus: 'pending' | 'posted' | 'reversed' | null;
+  readonly postingStatus: 'pending' | 'posted' | 'reversed' | 'failed' | null;
   readonly lines: readonly LedgerLineView[];
   readonly totalDebit: number;
   readonly totalCredit: number;

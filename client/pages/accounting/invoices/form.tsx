@@ -1,4 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
+import { moneyInWords } from '@erp2/accounting-calc';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronDown, CircleAlert, Info } from 'lucide-react';
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
@@ -149,9 +150,12 @@ function Fold({
 export function InvoiceTotals({
   kind,
   values,
+  approved = false,
 }: {
   readonly kind: InvoiceKind;
   readonly values: Readonly<Record<string, string>>;
+  /** The invoice is approved: what has been settled and what is still owed always show, even when nothing was paid yet. */
+  readonly approved?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const money = useMoney();
@@ -220,11 +224,30 @@ export function InvoiceTotals({
       show: values.isPaid === 'true' && n('paidAmount') !== 0,
     },
     {
+      // What was settled by payments after approval (advances and the write-off have their own rows above).
+      key: 'settled',
+      label: 'settled',
+      value: -(
+        (n('roundedTotal') || n('grandTotal')) -
+        n('totalAdvance') -
+        n('writeOffAmount') -
+        n('outstandingAmount')
+      ),
+      show:
+        approved &&
+        (n('roundedTotal') || n('grandTotal')) -
+          n('totalAdvance') -
+          n('writeOffAmount') -
+          n('outstandingAmount') >
+          0.0001,
+    },
+    {
       key: 'outstanding',
       label: 'outstanding',
       value: n('outstandingAmount'),
       strong: true,
       show:
+        approved ||
         n('totalAdvance') !== 0 ||
         n('writeOffAmount') !== 0 ||
         (values.isPaid === 'true' && n('paidAmount') !== 0),
@@ -393,7 +416,7 @@ export function InvoiceFields({
   recordId,
   saved,
 }: InvoiceFieldsProps): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const api = useApiClient();
   const { settings, company } = useInvoiceSettings();
   const engine = useInvoiceEngine({ kind, draft, onChange, settings, company });
@@ -401,7 +424,11 @@ export function InvoiceFields({
   const [advanceBusy, setAdvanceBusy] = useState(false);
   const [advanceNote, setAdvanceNote] = useState<string>();
   const values = draft.values;
-  const head = kind.key === 'sales' ? SALES_HEAD : PURCHASE_HEAD;
+  const baseHead = kind.key === 'sales' ? SALES_HEAD : PURCHASE_HEAD;
+  // "Cho sửa ngày giờ hạch toán" is a draft's switch (hoa-don.md 1.1, `depends_on: eval:doc.docstatus==0`): the reading view has none.
+  const head: CatalogConfig = onChange
+    ? baseHead
+    : { ...baseHead, depends: { ...baseHead.depends, setPostingTime: { oneOf: [] } } };
   const accounting =
     kind.key === 'sales' ? SALES_ACCOUNTING : PURCHASE_ACCOUNTING;
   const more = kind.key === 'sales' ? SALES_MORE : PURCHASE_MORE;
@@ -492,6 +519,13 @@ export function InvoiceFields({
     }
   }
 
+  // "Bằng chữ" follows the total as it is typed: the function the server stores `inWords` with, over the figure the form shows.
+  const printedTotal = amountOf(values.roundedTotal) || amountOf(values.grandTotal);
+  const inWords =
+    printedTotal !== 0 || itemRows.length
+      ? moneyInWords(Math.abs(printedTotal), values.currency || 'VND')
+      : '';
+
   const refusalText = engine.refusal
     ? t(`accountingInvoice.calcRefusal.${engine.refusal.code}`, {
         defaultValue: t('accountingInvoice.calcRefusal.default'),
@@ -569,7 +603,7 @@ export function InvoiceFields({
       >
         {itemLine ? (
           <LinesEditor
-            spec={itemsSpec(kind)}
+            spec={itemsSpec(kind, wise, i18n.language)}
             place={MODULE}
             catalog={kind.type}
             line={itemLine}
@@ -585,7 +619,7 @@ export function InvoiceFields({
             }
             problems={subset(problems, 'lines.items.')}
             refs={refs}
-            rules={itemRules()}
+            rules={itemRules(kind)}
             parent={parent}
           />
         ) : null}
@@ -668,13 +702,17 @@ export function InvoiceFields({
       </Group>
 
       <div className='flex flex-col gap-1.5'>
-        <InvoiceTotals kind={kind} values={values} />
-        {typeof saved?.inWords === 'string' && saved.inWords ? (
+        <InvoiceTotals
+          kind={kind}
+          values={values}
+          approved={saved?.status === 'approved' && !onChange}
+        />
+        {inWords ? (
           <p
             data-slot='in-words'
             className='ml-auto max-w-sm text-right text-[13px] text-muted-foreground'
           >
-            {saved.inWords}
+            {inWords}
           </p>
         ) : null}
       </div>

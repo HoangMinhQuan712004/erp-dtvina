@@ -203,6 +203,8 @@ export const AUDIT_ACTIONS = {
     'accounting.accountMerge',
     'accounting.reconcile',
     'accounting.unreconcile',
+    'accounting.invoiceHold',
+    'accounting.invoiceRelease',
   ],
   numbering: [
     'numbering.seriesCreate',

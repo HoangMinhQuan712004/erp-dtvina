@@ -143,6 +143,12 @@ export interface RecordCreateItem {
 }
 
 export interface RecordPageProps {
+  /**
+   * The page width (px) from which the side column stands beside the fields; narrower, it folds under them (the summary
+   * first, then files and comments). A page whose fields hold a wide table asks for more (the invoices: 1100), so the table
+   * keeps the room its columns need. Default 768.
+   */
+  readonly sideFromPx?: number;
   /** The registered type's key. */
   readonly type: string;
   readonly recordId: string;
@@ -266,7 +272,7 @@ function useCreateLinks(): (type: string) => string | undefined {
  * height of the scroller the page sits in (the shell's `main`), so the column fits under the header and scrolls on
  * its own. Also reports whether the page is wide enough for the side column.
  */
-function usePageFrame(): {
+function usePageFrame(sideFromPx: number): {
   readonly attachRoot: (node: HTMLDivElement | null) => void;
   readonly attachSticky: (node: HTMLDivElement | null) => void;
   readonly wide: boolean;
@@ -298,14 +304,14 @@ function usePageFrame(): {
     if (typeof ResizeObserver === 'undefined') return;
     // The observer reports every size once when it starts, before the first paint, so `wide` is right on screen.
     const observer = new ResizeObserver(() => {
-      setWide(root.clientWidth >= WIDE_PX);
+      setWide(root.clientWidth >= sideFromPx);
       lengths();
     });
     observer.observe(root);
     if (sticky) observer.observe(sticky);
     if (scroller) observer.observe(scroller);
     return () => observer.disconnect();
-  }, [root, sticky]);
+  }, [root, sticky, sideFromPx]);
   return { attachRoot: setRoot, attachSticky: setSticky, wide };
 }
 
@@ -523,6 +529,7 @@ function LoadedRecordPage({
   badges: badgesOf,
   blocks,
   comments = true,
+  sideFromPx = WIDE_PX,
   stateActions,
   onDelete,
   watch,
@@ -545,7 +552,7 @@ function LoadedRecordPage({
   const [searchParams, setSearchParams] = useSearchParams();
   const linkTo = useLinkTo();
   const createPath = useCreateLinks();
-  const { attachRoot, attachSticky, wide } = usePageFrame();
+  const { attachRoot, attachSticky, wide } = usePageFrame(sideFromPx);
   const [refreshKey, setRefreshKey] = useState(0);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [saving, setSaving] = useState(false);

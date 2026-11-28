@@ -10,6 +10,8 @@ export const DRAWER_WIDTH = {
   processDefinition: 'sm:max-w-3xl xl:max-w-6xl',
   processRun: 'sm:max-w-3xl lg:max-w-5xl',
   record: 'sm:max-w-3xl xl:max-w-5xl',
+  // The invoices: a reading table of seven columns beside the 20rem side column needs about 780px of its own.
+  invoice: 'sm:max-w-3xl xl:max-w-6xl',
   // The catalogs that hold only a code, a name and an address (docs/design/catalogs.md).
   catalogSimple: 'sm:max-w-2xl',
 } as const;
@@ -45,6 +47,10 @@ const BY_ROUTE: Readonly<Record<string, string>> = {
   settingsOrganizationUser: DRAWER_WIDTH.userProfile,
   processDefinition: DRAWER_WIDTH.processDefinition,
   processRun: DRAWER_WIDTH.processRun,
+  salesInvoicesRecord: DRAWER_WIDTH.invoice,
+  salesInvoicesNew: DRAWER_WIDTH.invoice,
+  purchaseInvoicesRecord: DRAWER_WIDTH.invoice,
+  purchaseInvoicesNew: DRAWER_WIDTH.invoice,
 };
 
 /** Widths pages configured in this session, for routes not listed above, such as a document type's record drawer. */

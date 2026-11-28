@@ -67,6 +67,9 @@ export const messages = {
   },
   tabs: { details: '详情' },
   columns: {
+    unit: '单位',
+    schedulePaid: '已付 (VND)',
+    taxRate: '税率',
     postingDate: '记账日期',
     dueDate: '到期日',
     billNo: '供应商发票号',
@@ -83,6 +86,7 @@ export const messages = {
     allocatedAmount: '核销金额（VND）',
     taxAmount: '税额（VND）',
   },
+  viewTotal: '合计',
   itemsTitle: '商品行',
   discountTitle: '整单折扣',
   discountHint: '各行相加后再给整张发票的额外折扣，没有就留空。',
@@ -126,6 +130,7 @@ export const messages = {
     advance: '已核销预付款',
     writeOff: '尾数核销',
     paid: '当场已付',
+    settled: '已收付款',
     outstanding: '未付金额',
   },
   frozen: {

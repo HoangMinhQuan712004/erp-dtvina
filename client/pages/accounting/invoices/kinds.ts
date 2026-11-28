@@ -6,7 +6,9 @@ import type { CatalogConfig, CatalogKey } from '../../catalogs/config.js';
 import { CATALOG_CONFIGS } from '../../catalogs/config.js';
 import type { CatalogModuleKey } from '../../catalogs/config.js';
 import type { LineRules } from '../../catalogs/conditions.js';
+import type { LineDraft } from '../../catalogs/form-model.js';
 import type { LinesSpec } from '../../catalogs/lines-editor.js';
+import { amountOf } from './calc.js';
 import {
   PURCHASE_TAXES_SPEC,
   SALES_TAXES_SPEC,
@@ -158,8 +160,15 @@ export const SALES_HEAD: CatalogConfig = {
       },
     ],
   },
-  mandatory: { customer: { field: 'postingDate' } },
-  readOnlyWhen: { postingTime: { field: 'setPostingTime', filled: false } },
+  // hoa-don.md 1.1: `customer` and `posting_date` are required; `selling_price_list` is too, but the party's price list fills it
+  // (`fillParty`) and the server refuses an empty one, so it is only drawn as required (`expected`).
+  mandatory: { customer: {}, postingDate: {} },
+  expected: { sellingPriceList: {} },
+  // ERPNext (stock_controller.js): the date and time are locked unless "Cho sửa ngày giờ hạch toán" is on.
+  readOnlyWhen: {
+    postingDate: { field: 'setPostingTime', filled: false },
+    postingTime: { field: 'setPostingTime', filled: false },
+  },
   lockedOnEdit: [],
 };
 
@@ -178,7 +187,8 @@ export const PURCHASE_HEAD: CatalogConfig = {
       ],
     },
   ],
-  mandatory: {},
+  mandatory: { supplier: {}, postingDate: {} },
+  expected: {},
 };
 
 /** Paid at once (purchase): the cash or bank cells, and the write-off group. */
@@ -367,7 +377,7 @@ export function checkConfigOf(kind: InvoiceKind): CatalogConfig {
     mandatory: merged('mandatory'),
     readOnlyWhen: merged('readOnlyWhen'),
     lineRules: {
-      items: itemRules(),
+      items: itemRules(kind),
       taxes: taxRules(kind),
       paymentSchedule: SCHEDULE_RULES,
       advances: ADVANCE_RULES,
@@ -384,7 +394,7 @@ const money = () => 'money' as const;
 const percent = () => 'percent' as const;
 
 /** The rules of the item rows (`depends_on` of Sales and Purchase Invoice Item). */
-export function itemRules(): LineRules {
+export function itemRules(kind: InvoiceKind): LineRules {
   return {
     depends: {
       stockUom: { field: 'uomDiffers', filled: true },
@@ -421,6 +431,17 @@ export function itemRules(): LineRules {
     // Only the item is asked for here: the unit, the account and the cost centre fill themselves from the item, and the
     // server says which of them is still missing (ACCOUNTING_*_ITEM_ACCOUNT_REQUIRED) at the cell.
     mandatory: { itemCode: {} },
+    // hoa-don.md 1.2 and 1.8 ask for these too: the item, the party and the company fill them in, so a draft is not stopped
+    // for them here, but no cell says "không bắt buộc" (`LineRules.expected`).
+    expected: {
+      itemName: {},
+      uom: {},
+      conversionFactor: {},
+      rate: {},
+      ...(kind.key === 'sales'
+        ? { incomeAccount: {}, costCenter: {} }
+        : { qty: {} }),
+    },
     readOnly: {
       stockUom: {},
       stockQty: {},
@@ -446,6 +467,11 @@ export function taxRules(kind: InvoiceKind): LineRules {
   return {
     depends: base.depends,
     mandatory: { ...base.mandatory, accountHead: {}, description: {} },
+    // hoa-don.md 1.3 and 1.9.
+    expected: {
+      chargeType: {},
+      ...(kind.key === 'purchase' ? { category: {}, addDeductTax: {} } : {}),
+    },
     readOnly: {
       ...base.readOnly,
       total: {},
@@ -503,9 +529,91 @@ export const ITEM_WISE_RULES: LineRules = {
   readOnly: { itemRow: {}, taxRow: {}, rate: {}, amount: {}, taxableAmount: {} },
 };
 
-export function itemsSpec(kind: InvoiceKind): LinesSpec {
+const sumOf = (rows: readonly LineDraft[], field: string): number =>
+  rows.reduce((sum, row) => sum + amountOf(row.values[field]), 0);
+
+/**
+ * An item row's tax rate for the reading table: the rates of the tax rows that fell on it, from the item-wise detail the server
+ * saves (`itemWiseTaxDetails`: one row per item row and tax row; `itemRow` is the row's number from 1, as text). A row with no
+ * tax says "–".
+ */
+export function itemTaxRateText(
+  rowNumber: number,
+  wise: readonly LineDraft[],
+  language: string,
+): string {
+  const rates = wise
+    .filter((row) => row.values.itemRow === String(rowNumber))
+    .map((row) => Number(row.values.rate ?? 0))
+    .filter((rate) => Number.isFinite(rate) && rate !== 0);
+  if (!rates.length) return '–';
+  const sum = rates.reduce((total, rate) => total + rate, 0);
+  return `${new Intl.NumberFormat(language, { maximumFractionDigits: 4 }).format(sum)}%`;
+}
+
+export function itemsSpec(
+  kind: InvoiceKind,
+  wise: readonly LineDraft[] = [],
+  language = 'vi-VN',
+): LinesSpec {
   return {
     tableFrom: 840,
+    // The reading table of an approved invoice (accounting-ui.md 5, "Dòng hàng khi xem"): the seven columns the person
+    // compares between rows, a foot row, and a click on a row for the rest of its cells.
+    view: {
+      from: 560,
+      totalLabel: 'accountingInvoice.viewTotal',
+      totals: (rows) => ({
+        qty: sumOf(rows, 'qty'),
+        amount: sumOf(rows, 'amount'),
+      }),
+      // Sized so the seven columns fit the 720px of a tablet's drawer: the name takes what is left and wraps, every heading
+      // may wrap onto two lines (`need` counts the widest figure, not the heading).
+      cells: [
+        { fields: ['itemCode'], width: 'minmax(0,1fr)', need: 7 },
+        { fields: ['qty'], width: '3.5rem', need: 3.5 },
+        {
+          fields: ['uom'],
+          width: '3.25rem',
+          need: 3.25,
+          drop: 2,
+          heading: 'accountingInvoice.columns.unit',
+        },
+        {
+          fields: ['rate'],
+          width: '6.25rem',
+          need: 6.25,
+          heading: 'accountingInvoice.columns.rate',
+          unit: money,
+          noSuffix: true,
+        },
+        {
+          fields: ['discountPercentage'],
+          width: '4.5rem',
+          need: 4.5,
+          drop: 3,
+          heading: 'accountingInvoice.columns.discountPercentage',
+          unit: percent,
+        },
+        {
+          fields: ['@taxRate'],
+          width: '4rem',
+          need: 4,
+          drop: 1,
+          heading: 'accountingInvoice.columns.taxRate',
+          number: true,
+          read: (_row, index) => itemTaxRateText(index + 1, wise, language),
+        },
+        {
+          fields: ['amount'],
+          width: '6.5rem',
+          need: 6.5,
+          heading: 'accountingInvoice.columns.amount',
+          unit: money,
+          noSuffix: true,
+        },
+      ],
+    },
     collapse: true,
     copy: 'accountingInvoice.itemsEditor',
     ownCopy: ['add', 'emptyTitle', 'emptyText'],
@@ -591,11 +699,43 @@ export function taxesSpec(kind: InvoiceKind): LinesSpec {
     newLine: base.newLine,
     afterChange: base.afterChange,
     fetchOnPick: base.fetchOnPick,
+    view: {
+      from: 560,
+      totalLabel: 'accountingInvoice.viewTotal',
+      totals: (rows) => ({ taxAmount: sumOf(rows, 'taxAmount') }),
+      cells: [
+        { fields: ['description'], width: 'minmax(0,1.2fr)', need: 7 },
+        { fields: ['accountHead'], width: 'minmax(0,1.2fr)', need: 7 },
+        { fields: ['chargeType'], width: '9rem', need: 8, drop: 1 },
+        {
+          fields: ['rate'],
+          width: '5rem',
+          need: 4,
+          unit: percent,
+          heading: 'accountingInvoice.columns.taxRate',
+        },
+        {
+          fields: ['taxAmount'],
+          width: '7.5rem',
+          need: 6.5,
+          unit: money,
+          noSuffix: true,
+          heading: 'accountingInvoice.columns.taxAmount',
+        },
+      ],
+    },
     cells: [
       { fields: ['chargeType'], width: '15rem', need: 15, main: true },
       { fields: ['rowId'], width: '7rem', need: 7, drop: 2 },
       { fields: ['accountHead'], width: 'minmax(0,1fr)', need: 12, main: true },
-      { fields: ['rate'], width: '6.5rem', need: 6.5, unit: percent, main: true },
+      {
+        fields: ['rate'],
+        width: '6.5rem',
+        need: 6.5,
+        unit: percent,
+        main: true,
+        heading: 'accountingInvoice.columns.taxRate',
+      },
       {
         fields: ['taxAmount'],
         width: '9rem',
@@ -625,6 +765,51 @@ export const SCHEDULE_SPEC: LinesSpec = {
   ownCopy: ['add', 'emptyTitle', 'emptyText'],
   rowSlot: 'invoice-schedule',
   emptyIcon: Receipt,
+  view: {
+    from: 560,
+    totalLabel: 'accountingInvoice.viewTotal',
+    totals: (rows) => ({
+      paymentAmount: sumOf(rows, 'paymentAmount'),
+      paidAmount: sumOf(rows, 'paidAmount'),
+      outstanding: sumOf(rows, 'outstanding'),
+    }),
+    cells: [
+      { fields: ['paymentTerm'], width: 'minmax(0,1fr)', need: 6, drop: 1 },
+      { fields: ['dueDate'], width: '7rem', need: 6.5 },
+      {
+        fields: ['invoicePortion'],
+        width: '4.5rem',
+        need: 3.5,
+        unit: percent,
+        heading: 'accountingInvoice.columns.portion',
+        drop: 2,
+      },
+      {
+        fields: ['paymentAmount'],
+        width: '7rem',
+        need: 6.5,
+        unit: money,
+        noSuffix: true,
+        heading: 'accountingInvoice.columns.scheduleAmount',
+      },
+      {
+        fields: ['paidAmount'],
+        width: '7rem',
+        need: 6.5,
+        unit: money,
+        noSuffix: true,
+        heading: 'accountingInvoice.columns.schedulePaid',
+      },
+      {
+        fields: ['outstanding'],
+        width: '7rem',
+        need: 6.5,
+        unit: money,
+        noSuffix: true,
+        heading: 'accountingInvoice.columns.outstanding',
+      },
+    ],
+  },
   newLine: { discountType: 'percentage', discountValidityBasedOn: 'daysAfterInvoiceDate' },
   cells: [
     { fields: ['paymentTerm'], width: 'minmax(0,1fr)', need: 11, drop: 1 },
@@ -676,6 +861,38 @@ export const ADVANCES_SPEC: LinesSpec = {
   ownCopy: ['emptyTitle', 'emptyText'],
   rowSlot: 'invoice-advance',
   emptyIcon: Receipt,
+  view: {
+    from: 560,
+    totalLabel: 'accountingInvoice.viewTotal',
+    totals: (rows) => ({
+      advanceAmount: sumOf(rows, 'advanceAmount'),
+      allocatedAmount: sumOf(rows, 'allocatedAmount'),
+    }),
+    cells: [
+      {
+        fields: ['remarks'],
+        width: 'minmax(0,1fr)',
+        need: 8,
+        heading: 'accountingInvoice.columns.advanceVoucher',
+      },
+      {
+        fields: ['advanceAmount'],
+        width: '9rem',
+        need: 8,
+        unit: money,
+        noSuffix: true,
+        heading: 'accountingInvoice.columns.advanceAmount',
+      },
+      {
+        fields: ['allocatedAmount'],
+        width: '9rem',
+        need: 8,
+        unit: money,
+        noSuffix: true,
+        heading: 'accountingInvoice.columns.allocatedAmount',
+      },
+    ],
+  },
   cells: [
     // The voucher is told by its number (or what its maker wrote), which "Lấy tiền trả trước" puts in `remarks`; the id it
     // points to stays in the details, as nobody should read or retype a UUID.

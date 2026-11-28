@@ -97,6 +97,26 @@ export interface LineCell {
   readonly main?: boolean;
   /** An amount whose column heading already says the currency ("Nợ (VND)"): no "VND" beside the box or the value. */
   readonly noSuffix?: boolean;
+  /** A column of the reading table that is no field of the line but worked out from it (an item's tax rate). */
+  readonly read?: (row: LineDraft, index: number) => string;
+  /** A computed column is a number: right-aligned. */
+  readonly number?: boolean;
+}
+
+/**
+ * How a line table reads when it cannot be edited (an approved invoice): from `from` px of the table's own width, one dense
+ * table of the main columns with a row of totals; a click on a row opens every other cell of the line under it. Narrower, the
+ * cards of `LinesSpec.cells` stay. Every cell of `LinesSpec.cells` that is not a column here is in the row's details.
+ */
+export interface LinesView {
+  readonly from: number;
+  readonly cells: readonly LineCell[];
+  /** The foot row: a figure under each column named here (by its first field), the first column says "Tổng". */
+  readonly totals?: (
+    rows: readonly LineDraft[],
+  ) => Readonly<Record<string, number>>;
+  /** The word of the first column of the foot row. */
+  readonly totalLabel?: string;
 }
 
 export interface AddManyProps {
@@ -126,6 +146,8 @@ export interface LinesSpec {
   /** The `data-slot` of a line. */
   readonly rowSlot?: string;
   readonly emptyIcon?: LucideIcon;
+  /** The dense table this line table reads as once it cannot be edited. */
+  readonly view?: LinesView;
   /** The field Enter moves down, adding a line at the last. */
   readonly enterField?: string;
   /**
@@ -215,6 +237,57 @@ type Label = Omit<CatalogOption, 'id'>;
 
 const REM = 16;
 
+/** The foot row of the reading table: a figure under each column that has one, the label in the first. */
+function ReadingTotals({
+  rows,
+  cells,
+  totals,
+  label,
+  columns,
+  language,
+  numeric,
+}: {
+  readonly rows: readonly LineDraft[];
+  readonly cells: readonly LineCell[];
+  readonly totals: NonNullable<LinesView['totals']>;
+  readonly label?: string;
+  readonly columns: string;
+  readonly language: string;
+  readonly numeric: (cell: LineCell) => boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  const sums = totals(rows.filter((row) => !isBlankLine(row)));
+  return (
+    <div
+      data-slot='lines-totals'
+      data-column-grid='actions'
+      className='grid min-w-0 items-center gap-2 border-t bg-muted/40 py-1 pr-1 text-sm font-medium'
+      style={{ gridTemplateColumns: columns }}
+    >
+      <span />
+      {cells.map((cell, index) => {
+        const value = sums[cell.fields[0] ?? ''];
+        return (
+          <span
+            key={cell.fields.join()}
+            className={cn(
+              'flex min-h-8 min-w-0 items-center px-2 tabular-nums',
+              numeric(cell) && 'justify-end',
+            )}
+          >
+            {index === 0 && label
+              ? t(label)
+              : value === undefined
+                ? null
+                : formatAmount(String(value), language)}
+          </span>
+        );
+      })}
+      <span />
+    </div>
+  );
+}
+
 /** The width of the box in px, kept up to date; 0 before it is measured (a test without layout). */
 function useWidth(ref: React.RefObject<HTMLElement | null>): number {
   const [width, setWidth] = useState(0);
@@ -257,8 +330,13 @@ export function LinesEditor({
   const pageSearch = usePageSearch();
   const rootRef = useRef<HTMLElement>(null);
   const width = useWidth(rootRef);
+  const editable = Boolean(onChange);
   // Before it is measured (and where nothing is laid out, as in a test) the table is drawn.
-  const wide = width === 0 || width >= spec.tableFrom;
+  const viewing = !editable && spec.view !== undefined;
+  const wide =
+    width === 0 || width >= (viewing ? spec.view.from : spec.tableFrom);
+  // The reading table: the view's columns, a chevron per row, a foot row (`LinesView`).
+  const reading = viewing && wide;
   const copy = spec.copy ?? 'catalogs.linesEditor';
   // The words around the table: the catalog's own where it has them, else the shared ones.
   const w = (name: string, options?: Record<string, unknown>): string =>
@@ -284,7 +362,6 @@ export function LinesEditor({
   }, [rows]);
 
   const fields = new Map(line.fields.map((field) => [field.name, field]));
-  const editable = Boolean(onChange);
   const problemAt = (index: number, field: string) =>
     problems[`lines.${line.key}.${index}.${field}`];
   const tableProblem = problems[`lines.${line.key}`];
@@ -295,7 +372,8 @@ export function LinesEditor({
     holds(rules?.readOnly?.[field], scopeOf(values));
   const requiredBy = (field: string, values: Values) =>
     Boolean(fields.get(field)?.required) ||
-    holds(rules?.mandatory?.[field], scopeOf(values));
+    holds(rules?.mandatory?.[field], scopeOf(values)) ||
+    holds(rules?.expected?.[field], scopeOf(values));
   const fieldLabel = (field: string) => t(fields.get(field)?.title ?? field);
   /** What an empty cell takes from elsewhere, said in words; none when the cell is filled in. */
   const inheritedText = (field: string): string | undefined =>
@@ -313,19 +391,25 @@ export function LinesEditor({
   };
 
   const isNumberCell = (cell: LineCell): boolean => {
+    if (cell.number) return true;
     const field = fields.get(cell.fields[0] ?? '');
     return field?.type === 'decimal' || field?.type === 'integer';
   };
   // The columns the table has room for: a cell that does not fit moves to the line's details, the one with the highest `drop`
   // first, so no value is cut and no heading wraps.
-  const listed = spec.cells.filter((cell) => cell.width);
+  const sourceCells = reading ? spec.view.cells : spec.cells;
+  const listed = sourceCells.filter((cell) => cell.width);
   const tableCells = [...listed];
   if (width > 0) {
     const room = (cells: readonly LineCell[]) =>
       cells.reduce((sum, cell) => sum + (cell.need ?? 0), 0) +
       // The number, the line's buttons and the gaps between columns.
       2.5 +
-      (editable ? 2.75 * (1 + (spec.quickRemove ? 1 : 0) + 1) : 0) +
+      (editable
+        ? 2.75 * (1 + (spec.quickRemove ? 1 : 0) + 1)
+        : reading
+          ? 2.75
+          : 0) +
       0.5 * (cells.length + 2);
     while (tableCells.length > 1 && room(tableCells) * REM > width) {
       const out = tableCells.reduce<LineCell | undefined>(
@@ -340,10 +424,19 @@ export function LinesEditor({
       tableCells.splice(tableCells.indexOf(out), 1);
     }
   }
-  const detailCells = [
-    ...listed.filter((cell) => !tableCells.includes(cell)),
-    ...spec.cells.filter((cell) => !cell.width),
-  ];
+  const viewFields = new Set(reading ? spec.view.cells.flatMap((cell) => cell.fields) : []);
+  const detailCells = reading
+    ? [
+        ...listed.filter((cell) => !tableCells.includes(cell)),
+        // Every cell of the card spec the table does not show: the line's full set of cells.
+        ...spec.cells.filter(
+          (cell) => !cell.fields.some((field) => viewFields.has(field)),
+        ),
+      ]
+    : [
+        ...listed.filter((cell) => !tableCells.includes(cell)),
+        ...spec.cells.filter((cell) => !cell.width),
+      ];
   const cellField = (cell: LineCell, values: Values) =>
     cell.fields.find((name) => shown(name, values));
   const filled = rows.filter((row) => !isBlankLine(row)).length;
@@ -624,8 +717,30 @@ export function LinesEditor({
       return t(
         value === 'true' ? 'dataTable.filter.yes' : 'dataTable.filter.no',
       );
+    // A day reads as the viewer's language writes it (the pickers do the same), never as the stored yyyy-mm-dd.
+    if (field.type === 'date' && /^\d{4}-\d{2}-\d{2}$/u.test(value))
+      return (
+        <span className='tabular-nums'>
+          {new Intl.DateTimeFormat(i18n.language, {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          }).format(
+            new Date(
+              Number(value.slice(0, 4)),
+              Number(value.slice(5, 7)) - 1,
+              Number(value.slice(8, 10)),
+            ),
+          )}
+        </span>
+      );
     if (field.type === 'decimal' || field.type === 'integer') {
-      const cell = spec.cells.find((item) => item.fields.includes(field.name));
+      const named = (item: LineCell) => item.fields.includes(field.name);
+      // In the reading table the view's own column decides the unit (its heading already says "VND"); a cell in the details
+      // is a card cell.
+      const cell =
+        (reading ? spec.view?.cells.find(named) : undefined) ??
+        spec.cells.find(named);
       const unit = cell?.unit?.(values);
       const number = formatAmount(value, i18n.language);
       return (
@@ -804,6 +919,7 @@ export function LinesEditor({
           placeholder={inTable ? t('catalogs.common.pickDate') : undefined}
           value={value}
           disabled={locked}
+          clearable={!requiredBy(name, values)}
           onChange={(next) => setValue(row.key, name, next)}
         />
       );
@@ -850,6 +966,7 @@ export function LinesEditor({
     cell: LineCell,
     inTable: boolean,
   ): ReactNode => {
+    if (cell.read) return <span className='tabular-nums'>{cell.read(row, index)}</span>;
     const name = cellField(cell, row.values);
     if (!name) return null;
     const field = fields.get(name);
@@ -997,7 +1114,11 @@ export function LinesEditor({
       : cell.width;
   const gridColumns = (extra: string) =>
     `2.5rem ${tableCells.map(track).join(' ')} ${extra}`;
-  const actionsWidth = `${(spec.quickRemove ? 2.75 : 0) + (detailCells.length ? 2.75 : 0) + 2.75}rem`;
+  const actionsWidth = reading
+    ? '2.75rem'
+    : `${(spec.quickRemove ? 2.75 : 0) + (detailCells.length ? 2.75 : 0) + 2.75}rem`;
+  // A column after the cells: the line's buttons while editing, the chevron of the reading table.
+  const hasActions = editable || reading;
 
   const footer = spec.footer?.(rows, t);
 
@@ -1125,10 +1246,10 @@ export function LinesEditor({
         {wide ? (
           <div
             aria-hidden
-            data-column-grid={editable ? 'actions' : 'plain'}
+            data-column-grid={hasActions ? 'actions' : 'plain'}
             className='grid min-h-[30px] items-center gap-2 rounded-t-lg bg-muted py-1 pr-1 text-sm leading-4 text-muted-foreground'
             style={{
-              gridTemplateColumns: gridColumns(editable ? actionsWidth : '0px'),
+              gridTemplateColumns: gridColumns(hasActions ? actionsWidth : '0px'),
             }}
           >
             <span className='text-center'>#</span>
@@ -1137,8 +1258,9 @@ export function LinesEditor({
                 key={cell.fields.join()}
                 // A heading stays on one line: the column's `need` includes it.
                 className={cn(
-                  'min-w-0 whitespace-nowrap',
-                  editable && 'px-2.5',
+                  // A reading table's headings may take two lines; an editing table's never wrap.
+                  reading ? 'min-w-0 px-2 break-words' : 'min-w-0 whitespace-nowrap',
+                  !reading && hasActions && 'px-2.5',
                   isNumberCell(cell) && 'text-right',
                 )}
               >
@@ -1188,13 +1310,30 @@ export function LinesEditor({
                   className='min-w-0'
                 >
                   <div
-                    data-column-grid={editable ? 'actions' : 'plain'}
-                    className='grid min-w-0 items-start gap-2 py-1 pr-1'
+                    data-column-grid={hasActions ? 'actions' : 'plain'}
+                    className={cn(
+                      'grid min-w-0 items-start gap-2 py-1 pr-1',
+                      reading && 'cursor-pointer hover:bg-muted/40',
+                    )}
                     style={{
                       gridTemplateColumns: gridColumns(
-                        editable ? actionsWidth : '0px',
+                        hasActions ? actionsWidth : '0px',
                       ),
                     }}
+                    // A click anywhere on a reading row opens its details, but not one on a link or button inside it.
+                    onClick={
+                      reading && detailCells.length
+                        ? (event) => {
+                            if (
+                              (event.target as HTMLElement).closest(
+                                'a,button',
+                              )
+                            )
+                              return;
+                            toggleDetails(row.key);
+                          }
+                        : undefined
+                    }
                   >
                     <div className='flex min-h-8 items-center justify-center pointer-coarse:min-h-11'>
                       {numberText}
@@ -1208,10 +1347,13 @@ export function LinesEditor({
                           className={cn(
                             'min-w-0',
                             !editable &&
-                              'flex min-h-8 items-center px-2.5 text-sm',
+                              (reading
+                                ? 'flex min-h-8 items-center px-2 text-sm'
+                                : 'flex min-h-8 items-center px-2.5 text-sm'),
+                            reading && isNumberCell(cell) && 'justify-end',
                           )}
                         >
-                          {name || !spec.dashWhenHidden ? (
+                          {name || !(spec.dashWhenHidden || reading) ? (
                             cellBody(row, index, cell, true)
                           ) : (
                             <span
@@ -1261,6 +1403,27 @@ export function LinesEditor({
                           </Button>
                         ) : null}
                         {rowMenu(row, index)}
+                      </div>
+                    ) : reading ? (
+                      <div className='flex items-center justify-end'>
+                        {detailCells.length ? (
+                          <Button
+                            type='button'
+                            variant='ghost'
+                            size='icon'
+                            aria-expanded={details.has(row.key)}
+                            className='size-8 pointer-coarse:size-11'
+                            aria-label={w('detailsOf', { line: number })}
+                            title={w('detailsOf', { line: number })}
+                            onClick={() => toggleDetails(row.key)}
+                          >
+                            {details.has(row.key) ? (
+                              <ChevronUp />
+                            ) : (
+                              <ChevronDown />
+                            )}
+                          </Button>
+                        ) : null}
                       </div>
                     ) : (
                       <span />
@@ -1345,6 +1508,17 @@ export function LinesEditor({
             );
           })}
         </ul>
+        {reading && spec.view?.totals ? (
+          <ReadingTotals
+            rows={rows}
+            cells={tableCells}
+            totals={spec.view.totals}
+            label={spec.view.totalLabel}
+            columns={gridColumns(actionsWidth)}
+            language={i18n.language}
+            numeric={isNumberCell}
+          />
+        ) : null}
         {searching && !visible.length ? (
           <p className='px-3 py-4 text-center text-sm break-words text-muted-foreground'>
             {w('noMatch', { q: query.trim() })}

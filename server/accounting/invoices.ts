@@ -1,5 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { diffFields, type AuditService } from '../audit/service.js';
 import { readCompany } from './company.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import { invoicePostingHooks, todayOf } from './invoice-build.js';
@@ -277,6 +278,7 @@ export async function setPurchaseHold(
   id: string,
   input: HoldInput,
   today: string = todayOf(),
+  audit?: Pick<AuditService, 'record'>,
 ): Promise<void> {
   const spec = INVOICE_SPECS.find((item) => item.kind === 'purchase');
   if (!spec) return;
@@ -316,22 +318,70 @@ export async function setPurchaseHold(
         'The release date must be after today.',
         'releaseDate',
       );
+    const after = {
+      onHold: true,
+      releaseDate: release,
+      holdComment: input.holdComment ?? null,
+    };
     await tx.query
       .updateTable(spec.collection)
-      .set({
-        onHold: true,
-        releaseDate: release,
-        holdComment: input.holdComment ?? null,
-      })
+      .set(after)
       .where('id', '=', id)
       .execute();
+    await recordHold(tx, audit, id, record, after);
     return;
   }
+  const after = { onHold: false, releaseDate: null, holdComment: null };
   await tx.query
     .updateTable(spec.collection)
-    .set({ onHold: false, releaseDate: null, holdComment: null })
+    .set(after)
     .where('id', '=', id)
     .execute();
+  await recordHold(tx, audit, id, record, after);
+}
+
+/**
+ * The hold and its release are actions on an audited document, so each leaves a row in the same transaction (audit.md): the
+ * person and the time are the row's own; the date it is held until and the reason are its details, which the record's Nhật ký
+ * tab reads as "đã giữ thanh toán tới ngày … , lý do: …" (`accounting.invoiceHold`) or "đã bỏ giữ thanh toán"
+ * (`accounting.invoiceRelease`, with what the hold said before). The changed fields come along, so the audit page shows the
+ * same change as a field change.
+ */
+async function recordHold(
+  tx: DatabaseConnection,
+  audit: Pick<AuditService, 'record'> | undefined,
+  id: string,
+  record: Row,
+  after: {
+    readonly onHold: boolean;
+    readonly releaseDate: string | null;
+    readonly holdComment: string | null;
+  },
+): Promise<void> {
+  const before = {
+    onHold: flag(record.onHold),
+    releaseDate: dateText(record.releaseDate) || null,
+    holdComment: text(record.holdComment) || null,
+  };
+  const fields = diffFields(before, after);
+  if (!Object.keys(fields).length) return;
+  const holding = after.onHold;
+  // A release says what was being held until, and why: the reader of the log needs it more than the empty "after".
+  const named = holding ? after : before;
+  await audit?.record(tx, {
+    category: 'data',
+    action: holding ? 'accounting.invoiceHold' : 'accounting.invoiceRelease',
+    objectType: 'purchaseInvoice',
+    objectId: id,
+    objectLabel: text(record.number) || undefined,
+    changes: {
+      fields,
+      details: {
+        releaseDate: named.releaseDate,
+        reason: named.holdComment,
+      },
+    },
+  });
 }
 
 /**

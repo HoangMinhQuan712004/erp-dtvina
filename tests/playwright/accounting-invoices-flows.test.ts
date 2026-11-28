@@ -92,6 +92,18 @@ const fillCell = async (cell: Locator, value: string, page: Page) => {
   await page.waitForTimeout(900);
 };
 
+/**
+ * Every document a flow makes says so in its remarks (`.agents/rules/accounting.md`, "Luồng thử chạy trên dev"): a cancelled
+ * invoice cannot be deleted, so what a run leaves in the dev data must be told from the real thing at a glance.
+ */
+const E2E_MARK = '[e2e]';
+async function mark(page: Page, flow: string): Promise<void> {
+  const dlg = drawer(page);
+  const fold = dlg.getByRole('button', { name: 'Kế toán', exact: true });
+  if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
+  await dlg.locator('[data-field=remarks] textarea').fill(`${E2E_MARK} ${flow}`);
+}
+
 const CUSTOMER = 'Công ty TNHH Thương mại An Phát';
 async function pickCustomer(page: Page): Promise<void> {
   const dlg = drawer(page);
@@ -156,10 +168,11 @@ test('flow A: a sales draft of two lines, saved, previewed, approved, cancelled'
   await addItem(page, /Chuột không dây/u);
   const first = drawer(page).locator('[data-slot=invoice-item]').first();
   const before = await figure(page, 'Tổng tiền hàng');
-  await fillCell(first.locator('input').nth(1), '2', page);
+  await fillCell(first.locator('[data-part=qty] input'), '2', page);
   const after = await figure(page, 'Tổng tiền hàng');
   expect(after).not.toBe(before);
   await shot(page, 'flow-a-form');
+  await mark(page, 'flow A');
 
   await save(page);
   salesId = idOfUrl(page);
@@ -191,6 +204,7 @@ test('flow C: a return from the approved sales invoice has a negative total and 
   await expect(drawer(page).locator('[data-slot=against-note]')).toBeVisible();
   expect(await figure(page, 'Tổng thanh toán')).toBe(-original);
   await shot(page, 'flow-c-return-form');
+  await mark(page, 'flow C return');
   await save(page);
   made.push({ type: 'salesInvoice', id: idOfUrl(page) });
   await expect(drawer(page).getByText('Trả hàng').first()).toBeVisible();
@@ -230,9 +244,10 @@ test('flow B: a purchase invoice with a two-term schedule is approved, held and 
   await dlg.getByRole('button', { name: 'Thêm dòng hàng' }).first().click();
   await page.getByRole('option').first().click();
   await page.waitForTimeout(1800);
-  const cells = dlg.locator('[data-slot=invoice-item]').first().locator('input');
-  await fillCell(cells.nth(1), '4', page);
-  await fillCell(cells.nth(2), '1000000', page);
+  // By the cell's name: the same row is a table from 840px (the wide drawer) and a card below, with the inputs in another order.
+  const row = dlg.locator('[data-slot=invoice-item]').first();
+  await fillCell(row.locator('[data-part=qty] input'), '4', page);
+  await fillCell(row.locator('[data-part=rate] input'), '1000000', page);
   const rows = dlg.locator('[data-slot=invoice-schedule]');
   await expect(rows).toHaveCount(2);
   const amounts = await rows.evaluateAll((els) =>
@@ -242,6 +257,7 @@ test('flow B: a purchase invoice with a two-term schedule is approved, held and 
   );
   expect(amounts).toHaveLength(2);
   await shot(page, 'flow-b-form');
+  await mark(page, 'flow B');
   await save(page);
   made.push({ type: 'purchaseInvoice', id: idOfUrl(page) });
   await approve(page);
@@ -293,6 +309,7 @@ test('flow D: an advance the customer paid ahead is taken by a new invoice', asy
           partyType: 'customer',
           party: customer!.id,
           paidTo: company.defaultCashAccount,
+          remarks: `${E2E_MARK} flow D advance`,
         },
         lines: { references: [], deductions: [] },
       },
@@ -310,6 +327,7 @@ test('flow D: an advance the customer paid ahead is taken by a new invoice', asy
   await page.goto(`${applicationUrl}/sales/sales-invoices/new`);
   await pickCustomer(page);
   await addItem(page, /Laptop Dell/u);
+  await mark(page, 'flow D');
   await save(page);
   made.push({ type: 'salesInvoice', id: idOfUrl(page) });
 

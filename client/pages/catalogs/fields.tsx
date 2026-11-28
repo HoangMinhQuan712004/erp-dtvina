@@ -203,7 +203,8 @@ export function CatalogFields({
     const code = name === 'code';
     const needed =
       Boolean(field.required) ||
-      holds(config.mandatory?.[name], { values: draft.values });
+      holds(config.mandatory?.[name], { values: draft.values }) ||
+      holds(config.expected?.[name], { values: draft.values });
     const lockedByRule =
       holds(config.readOnlyWhen?.[name], { values: draft.values }) ||
       (mode === 'edit' && Boolean(config.lockedOnEdit?.includes(name)));
@@ -296,7 +297,7 @@ export function CatalogFields({
           onChange={(next) => set(name, next ?? '')}
           icon={CATALOG_ICONS[target]}
           tone={catalogModule(CATALOG_SUBSYSTEM[target]).tone}
-          clearable={!field.required}
+          clearable={!needed}
           invalid={Boolean(error)}
           describedBy={describedBy}
         />
@@ -382,6 +383,7 @@ export function CatalogFields({
           label={label}
           value={value}
           disabled={lockedByRule}
+          clearable={!needed}
           onChange={shared.onChange}
         />
       );

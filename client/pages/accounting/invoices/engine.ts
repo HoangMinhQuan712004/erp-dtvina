@@ -17,6 +17,7 @@ import { useListData } from '#hooks/use-list-data';
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import { NO_CONTEXT, recalculate, type CalcContext } from './calc.js';
+import { today } from './draft.js';
 import type { InvoiceKind } from './kinds.js';
 
 /**
@@ -429,6 +430,14 @@ export function useInvoiceEngine({
         }
         manualNow = false;
       }
+      // ERPNext (stock_controller.js, `setup_posting_date_time_check`): the posting date is locked to today unless "Cho sửa ngày
+      // giờ hạch toán" is on, so turning it off puts today back (transaction.js `confirm_posting_date_change`).
+      if (
+        before.values.setPostingTime === 'true' &&
+        values.setPostingTime !== 'true' &&
+        values.postingDate !== today()
+      )
+        values = { ...values, postingDate: today(), postingTime: '' };
       const templateChanged =
         values.paymentTermsTemplate !== before.values.paymentTermsTemplate;
       if (templateChanged) {

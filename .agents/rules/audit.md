@@ -43,6 +43,8 @@ from `server/audit/http-middleware.ts`.
 - A new plugin route to audit: add it to the middleware's tables so it gets a provisional row; never write its row only
   after `next()`. The app's own routes keep writing in their own transaction with `audit.record(tx, …)`.
 
+Holding and releasing a purchase invoice's payment writes `accounting.invoiceHold` / `accounting.invoiceRelease` (object type `purchaseInvoice`) in the route's own transaction, with `details.releaseDate` and `details.reason`; a release also records the values it removed. The record page's Nhật ký tab words them in `activityLines`.
+
 ## Reading
 
 - `GET /api/audit/events` pages by keyset. A sort is one of `AUDIT_SORTS`; rows are ordered by (column, time, id) in

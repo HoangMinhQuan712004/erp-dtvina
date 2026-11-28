@@ -14,8 +14,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
-import { PostingStatusBadge } from '#components/accounting-document/posting-status';
-import { useLedgerEntries } from '#components/accounting-document/ledger';
+import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { DatePicker } from '#components/date-picker';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import {
@@ -278,24 +277,6 @@ function ReverseDialog({
   );
 }
 
-/** The posting state beside the status of a document that is no longer a draft. */
-function PostingBadge({
-  recordId,
-  bundle,
-}: {
-  readonly recordId: string;
-  readonly bundle: RecordPageBundle;
-}): ReactElement | null {
-  const status = textOf(bundle.record.status);
-  const read = useLedgerEntries(JOURNAL_KEY, recordId, {
-    active: status !== 'draft' && status !== 'returned',
-    version: Date.parse(textOf(bundle.record.updatedAt)) || 0,
-  });
-  return (
-    <PostingStatusBadge status={read.data?.data.postingStatus ?? undefined} />
-  );
-}
-
 function JournalRecord({ id }: { readonly id: string }): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
@@ -499,12 +480,17 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
         badges={(current) => (
           <>
             <BundleReport bundle={current} onBundle={setBundle} />
-            <PostingBadge recordId={id} bundle={current} />
-            {current.record.reversalOf ? (
-              <StatusBadge tone='neutral' size='sm'>
-                {t('accountingDocument.journal.reversalBadge')}
-              </StatusBadge>
-            ) : null}
+            <AccountingDocumentBadges
+              type={JOURNAL_KEY}
+              recordId={id}
+              record={current.record}
+            >
+              {current.record.reversalOf ? (
+                <StatusBadge tone='neutral' size='sm'>
+                  {t('accountingDocument.journal.reversalBadge')}
+                </StatusBadge>
+              ) : null}
+            </AccountingDocumentBadges>
           </>
         )}
         blocks={[

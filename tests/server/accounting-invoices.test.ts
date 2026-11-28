@@ -1234,6 +1234,45 @@ test('the hold route holds an approved purchase invoice and releases it, and ref
   expect(released.status).toBe(200);
   expect(await blocked()).toBeNull();
 
+  // Who held it and who released it is in the audit trail, in the same transaction: the date and the reason are the changes.
+  const trail = (
+    await connectionOf(app)
+      .query.selectFrom('auditEvents')
+      .select(['action', 'actorId', 'changes', 'objectLabel'])
+      .where('objectType', '=', 'purchaseInvoice')
+      .where('objectId', '=', id)
+      .where('action', 'in', ['accounting.invoiceHold', 'accounting.invoiceRelease'])
+      .execute<Row>()
+  ).map((row) => ({
+    action: row.action,
+    actorId: row.actorId,
+    changes:
+      typeof row.changes === 'string' ? JSON.parse(row.changes) : row.changes,
+  }));
+  const fieldsOf = (row: (typeof trail)[number]) =>
+    (row.changes as { fields?: Record<string, { from: unknown; to: unknown }> })
+      .fields ?? {};
+  const detailsOf = (row: (typeof trail)[number]) =>
+    (row.changes as { details?: Record<string, unknown> }).details ?? {};
+  const heldRow = trail.find((row) => row.action === 'accounting.invoiceHold');
+  expect(heldRow, 'the hold left a row').toBeDefined();
+  expect(heldRow!.actorId).toBeTruthy();
+  expect(detailsOf(heldRow!)).toEqual({ releaseDate: until, reason: 'đối chiếu' });
+  expect(fieldsOf(heldRow!).releaseDate?.to).toBe(until);
+  expect(fieldsOf(heldRow!).holdComment?.to).toBe('đối chiếu');
+  const releasedRow = trail.find(
+    (row) => row.action === 'accounting.invoiceRelease',
+  );
+  expect(releasedRow, 'the release left a row').toBeDefined();
+  expect(releasedRow!.actorId).toBeTruthy();
+  // A release says what was held, and until when.
+  expect(detailsOf(releasedRow!)).toEqual({ releaseDate: until, reason: 'đối chiếu' });
+  expect(fieldsOf(releasedRow!).releaseDate).toEqual({ from: until, to: null });
+  expect(fieldsOf(releasedRow!).holdComment).toEqual({
+    from: 'đối chiếu',
+    to: null,
+  });
+
   // A release date that is not after today is refused on its own cell.
   const past = await call(
     w.admin,

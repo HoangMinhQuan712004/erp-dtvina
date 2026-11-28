@@ -21,6 +21,7 @@ export {
   toNumber,
   type RoundingMethod,
 } from './rounding.ts';
+export { moneyInWords, wholeNumberInWords } from './money-words.ts';
 export { calculateInvoice, getItemTaxMap, VND_PRECISION } from './totals.ts';
 export {
   AccountingCalcError,

@@ -229,7 +229,7 @@ function CreateForm({
       bare
       expandable
       resizeKey={`documents.${kind.type}`}
-      className={DRAWER_WIDTH.record}
+      className={DRAWER_WIDTH.invoice}
     >
       <div
         className='flex min-h-full flex-col'
