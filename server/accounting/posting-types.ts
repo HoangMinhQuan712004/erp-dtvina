@@ -97,6 +97,10 @@ export interface PostingLine {
   readonly postNetValue?: boolean;
   /** Never merge this line, even when merging is on (`_skip_merge`). */
   readonly skipMerge?: boolean;
+  /** The day of this line when it is not the voucher's (an advance moved to an invoice on the day the reconciliation takes effect). */
+  readonly postingDate?: string | null;
+  /** One of the two lines that move an advance from its own account to the invoice: written when the reference is reconciled. */
+  readonly transfer?: boolean;
 }
 
 /** What a builder reads. Reads go through `connection`, which is the step's transaction. */
@@ -229,6 +233,8 @@ export interface LedgerLine {
   advanceVoucherNo: string | null;
   postNetValue: boolean;
   skipMerge: boolean;
+  postingDate: string | null;
+  transfer: boolean;
   /** The line the path itself added to round the voucher off. */
   roundOff?: boolean;
   /** The 1-based place of the line in what the builder returned, for the issues of a preview. */

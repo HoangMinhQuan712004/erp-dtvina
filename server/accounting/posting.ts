@@ -25,6 +25,7 @@ import {
   liveAdvanceOf,
   type AdvanceRow,
   glRow,
+  ADVANCE_TABLE,
   GL_TABLE,
   insertGl,
   insertPle,
@@ -152,7 +153,11 @@ export class PostingService implements PostingGate {
   /** The clock of "today" for a reversal in an immutable ledger; the tests set it. */
   now: () => Date = () => new Date();
 
-  constructor(private readonly deps: PostingDeps) {}
+  constructor(private readonly deps: PostingDeps) {
+    // The one service of the application, for the hooks that run outside a request (`postingInUse`).
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- registration of the singleton
+    activePosting = this;
+  }
 
   /** Installs the checks of B8 and the later phases; returns the way back. */
   useGuards(guards: PostingGuards): () => void {
@@ -450,6 +455,300 @@ export class PostingService implements PostingGate {
     );
     await this.recomputeOutstanding(tx, touched);
     return { paymentLedger: ple.length };
+  }
+
+  /**
+   * `make_advance_gl_entries` (payment_entry.py:1525): a payment booked in the party's advance account (`book_advance_payments_in_
+   * separate_party_account`) that is allocated to an invoice afterwards moves the allocated amount, in the general ledger, from the
+   * advance account to the invoice's receivable or payable account, on the day the reconciliation takes effect. The builder marks the
+   * two lines of each reference `transfer` and names the reference row in `voucherDetailNo`; the ones the ledger does not hold yet are
+   * written here, with their payment ledger rows, and the vouchers they pay are read back. Nothing else of the voucher changes.
+   */
+  async postAdvanceTransfers(
+    tx: DatabaseConnection,
+    request: {
+      readonly type: string;
+      readonly id: string;
+      readonly actorId?: string | null;
+      readonly plan?: PostingPlan | undefined;
+    },
+  ): Promise<{ readonly entries: number }> {
+    const type = this.deps.registry.get(request.type);
+    if (!type?.accounting)
+      throw new Error(`The document type ${request.type} posts nothing.`);
+    const def = type.accounting;
+    await lockEntries(tx, [docKey(type.key, request.id)]);
+    const record = await this.readRecord(tx, type, request.id);
+    if (text(record.postingStatus) !== 'posted') return { entries: 0 };
+    const voucherDate = dayOf(record[def.postingDate]);
+    if (!voucherDate) return { entries: 0 };
+    const { company, settings } = request.plan ?? (await this.declarations(tx));
+    const precision = precisionOf(company.defaultCurrency);
+    const round = roundWith(settings.roundingMethod);
+    const built = await def.build({
+      connection: tx,
+      type: type.key,
+      record,
+      lines: await this.readLines(tx, type, request.id),
+      company,
+      settings,
+    });
+    const defaults = {
+      party: def.party?.(record) ?? null,
+      dueDate: def.dueDate ? dayOf(record[def.dueDate]) : null,
+      isOpening: def.isOpening ? flag(record[def.isOpening]) : false,
+      remarks: def.remarks ? text(record[def.remarks]) : null,
+    };
+    const lines = built
+      .map((line, index) =>
+        normalize(line, index + 1, company, settings, defaults, precision, round),
+      )
+      .map(toggleNegative);
+    const live = await liveGlOf(tx, type.key, request.id, true);
+    const written = new Set(
+      live.map((row) => text(row.voucher_detail_no)).filter(Boolean),
+    );
+    const fresh = lines.filter(
+      (line) =>
+        line.transfer && line.voucherDetailNo && !written.has(line.voucherDetailNo),
+    );
+    if (!fresh.length) return { entries: 0 };
+    const context: GuardContext = {
+      connection: tx,
+      type: type.key,
+      voucherId: request.id,
+      record,
+      cancelling: false,
+      actorId: request.actorId ?? null,
+      bypassFrozen: request.plan?.bypassFrozen ?? false,
+      company,
+      settings,
+    };
+    const years = new Map<string, string>();
+    for (const day of new Set(fresh.map((line) => line.postingDate ?? voucherDate))) {
+      await this.guards.validateFrozenDate(context, day);
+      const year = await this.fiscalYearOf(tx, day);
+      if (!year)
+        throw new AccountingError(
+          'ACCOUNTING_GL_NO_FISCAL_YEAR',
+          `No fiscal year contains ${day}.`,
+        );
+      years.set(day, year);
+    }
+    const accounts = await this.readAccounts(
+      tx,
+      fresh.map((line) => line.account),
+    );
+    const ple = this.paymentLedgerRows(fresh, accounts, {
+      round,
+      type: type.key,
+      id: request.id,
+      postingDate: voucherDate,
+      remarksLength: settings.receivablePayableRemarksLength,
+    });
+    const touched = outstandingKeys(this.deps.registry, ple);
+    await lockEntries(
+      tx,
+      touched.map((key) => docKey(key.type, key.id)),
+    );
+    const createdAt = this.now();
+    await insertPle(
+      tx,
+      ple.map((row) => ({ ...row, created_at: createdAt })),
+    );
+    const base = live.reduce((max, row) => Math.max(max, numberOf(row.sort)), -1) + 1;
+    await insertGl(
+      tx,
+      fresh.map((line, index) => {
+        const day = line.postingDate ?? voucherDate;
+        return glRow({
+          line,
+          postingDate: day,
+          fiscalYear: years.get(day) ?? null,
+          voucherType: type.key,
+          voucherNo: request.id,
+          voucherNumber: text(record.number),
+          voucherSubtype:
+            typeof def.subtype === 'function'
+              ? (def.subtype(record) ?? null)
+              : def.subtype
+                ? text(record[def.subtype])
+                : null,
+          isCancelled: false,
+          sort: base + index,
+          createdAt,
+        });
+      }),
+    );
+    await this.recomputeOutstanding(tx, touched);
+    return { entries: fresh.length };
+  }
+
+  /**
+   * The other half (`make_advance_gl_entries(cancel=1)`, a partial cancel): the lines that moved the advance to one reference are
+   * reversed, and the payment ledger rows of the reference let go, when the reference is taken away again.
+   */
+  async reverseAdvanceTransfers(
+    tx: DatabaseConnection,
+    request: {
+      readonly type: string;
+      readonly id: string;
+      readonly detailNos: readonly string[];
+      readonly actorId?: string | null;
+      readonly plan?: PostingPlan | undefined;
+    },
+  ): Promise<{ readonly entries: number }> {
+    if (!request.detailNos.length) return { entries: 0 };
+    const type = this.deps.registry.get(request.type);
+    if (!type?.accounting)
+      throw new Error(`The document type ${request.type} posts nothing.`);
+    await lockEntries(tx, [docKey(type.key, request.id)]);
+    const record = await this.readRecord(tx, type, request.id);
+    const { company, settings } = request.plan ?? (await this.declarations(tx));
+    const live = (await liveGlOf(tx, type.key, request.id, true)).filter((row) =>
+      request.detailNos.includes(String(row.voucher_detail_no)),
+    );
+    const knex = await tx.client<Knex>();
+    const oldPle = (await livePleOf(tx, type.key, request.id)).filter(
+      (row) => request.detailNos.includes(String(row.voucher_detail_no)),
+    );
+    if (!live.length && !oldPle.length) return { entries: 0 };
+    const immutable = settings.enableImmutableLedger;
+    const today = this.today();
+    const context: GuardContext = {
+      connection: tx,
+      type: type.key,
+      voucherId: request.id,
+      record,
+      cancelling: true,
+      actorId: request.actorId ?? null,
+      bypassFrozen: request.plan?.bypassFrozen ?? false,
+      company,
+      settings,
+    };
+    const precision = precisionOf(company.defaultCurrency);
+    const round = roundWith(settings.roundingMethod);
+    const dates = new Set(
+      live.map((row) => (immutable ? today : (dayOf(row.posting_date) ?? today))),
+    );
+    for (const day of dates) await this.guards.validateFrozenDate(context, day);
+    const createdAt = this.now();
+    const touched = outstandingKeys(this.deps.registry, oldPle);
+    await lockEntries(
+      tx,
+      touched.map((key) => docKey(key.type, key.id)),
+    );
+    if (!immutable) {
+      await knex(GL_TABLE)
+        .whereIn(
+          'id',
+          live.map((row) => String(row.id)),
+        )
+        .update({ is_cancelled: true });
+      await knex(PLE_TABLE)
+        .whereIn(
+          'id',
+          oldPle.map((row) => String(row.id)),
+        )
+        .update({ delinked: true });
+    }
+    const number = text(record.number) ?? request.id;
+    const base = live.reduce((max, row) => Math.max(max, numberOf(row.sort)), -1) + 1;
+    const fiscalYear = immutable ? await this.fiscalYearOf(tx, today) : null;
+    await insertPle(
+      tx,
+      oldPle.map((row) => ({
+        ...row,
+        id: newId(),
+        posting_date: immutable ? today : row.posting_date,
+        amount: -numberOf(row.amount),
+        amount_in_account_currency: -numberOf(row.amount_in_account_currency),
+        delinked: !immutable,
+        created_at: createdAt,
+      })),
+    );
+    await insertGl(
+      tx,
+      live
+        .map((row) => reversed(row))
+        .filter(
+          (row) =>
+            round(numberOf(row.debit), precision) !== 0 ||
+            round(numberOf(row.credit), precision) !== 0,
+        )
+        .map((row, index) => ({
+          ...row,
+          id: newId(),
+          remarks: `On cancellation of ${number}`,
+          is_cancelled: !immutable,
+          posting_date: immutable ? today : row.posting_date,
+          fiscal_year: immutable ? fiscalYear : row.fiscal_year,
+          sort: base + index,
+          created_at: createdAt,
+        })),
+    );
+    await this.recomputeOutstanding(tx, touched);
+    return { entries: live.length };
+  }
+
+  /**
+   * `Repost Accounting Ledger` for one voucher (accounts/doctype/repost_accounting_ledger, called by `repost_accounting_entries`
+   * after an edit of an approved voucher, accounts_controller.py:1596): the entries the voucher made are written again from what
+   * it now says. A ledger that may be changed has its entries and its payment ledger rows deleted and made again (the vouchers
+   * they pointed at are read back); an immutable ledger (`enableImmutableLedger`) reverses them and writes new ones. The
+   * posting date, the freezing date and every check of a posting apply to the new entries, so a voucher in a closed period is
+   * refused, and the whole edit with it.
+   */
+  async repost(
+    tx: DatabaseConnection,
+    request: {
+      readonly type: string;
+      readonly id: string;
+      readonly actorId?: string | null;
+    },
+  ): Promise<PostingOutcome> {
+    const type = this.deps.registry.get(request.type);
+    if (!type?.accounting)
+      throw new Error(`The document type ${request.type} posts nothing.`);
+    await lockEntries(tx, [docKey(type.key, request.id)]);
+    const record = await this.readRecord(tx, type, request.id);
+    if (text(record.postingStatus) !== 'posted' || record.status !== 'approved')
+      return { status: 'unposted', entries: 0, paymentLedger: 0 };
+    const { settings } = await this.declarations(tx);
+    if (settings.enableImmutableLedger) {
+      await this.reverse(tx, {
+        type: type.key,
+        id: request.id,
+        actorId: request.actorId ?? null,
+      });
+    } else {
+      const oldPle = await livePleOf(tx, type.key, request.id);
+      const touched = outstandingKeys(this.deps.registry, oldPle);
+      await lockEntries(
+        tx,
+        touched.map((key) => docKey(key.type, key.id)),
+      );
+      const knex = await tx.client<Knex>();
+      await knex(GL_TABLE)
+        .where({ voucher_type: type.key, voucher_no: request.id })
+        .where('is_cancelled', false)
+        .delete();
+      await knex(PLE_TABLE)
+        .where({ voucher_type: type.key, voucher_no: request.id })
+        .where('delinked', false)
+        .delete();
+      await knex(ADVANCE_TABLE)
+        .where({ voucher_type: type.key, voucher_no: request.id })
+        .where('delinked', false)
+        .delete();
+      await this.recomputeOutstanding(tx, touched);
+    }
+    await this.setStatus(tx, type, request.id, 'pending');
+    return this.post(
+      tx,
+      { type: type.key, id: request.id, actorId: request.actorId ?? null },
+      { force: true },
+    );
   }
 
   /** The preview of a draft (or any voucher): the lines the path would write and the reasons it would refuse. Writes nothing. */
@@ -926,7 +1225,7 @@ export class PostingService implements PostingGate {
           : line.remarks;
       const row: PleRow = {
         id: newId(),
-        posting_date: voucher.postingDate,
+        posting_date: line.postingDate ?? voucher.postingDate,
         account_type: kind,
         account: line.account,
         party_type: line.partyType,
@@ -1189,7 +1488,9 @@ export class PostingService implements PostingGate {
         );
       // validate_party: the party is there, on, not frozen; only receivable and payable accounts take one.
       if (line.partyType && line.party) {
-        if (!partyAccount)
+        // validate_account_party_type (party.py:950): an account with no type, or an equity one, takes a party too; the advance
+        // account of "book advance payments in a separate party account" is such an account.
+        if (account.accountType && !partyAccount && account.accountType !== 'equity')
           await refuse(
             'ACCOUNTING_GL_PARTY_ACCOUNT_TYPE',
             `A party can only be set on a receivable or payable account; ${who} is neither.`,
@@ -1595,6 +1896,8 @@ function normalize(
     advanceVoucherNo: line.advanceVoucherNo ?? null,
     postNetValue: line.postNetValue ?? false,
     skipMerge: line.skipMerge ?? false,
+    postingDate: line.postingDate ?? null,
+    transfer: line.transfer ?? false,
     ...(sourceLine ? { sourceLine } : {}),
   };
 }
@@ -1615,6 +1918,7 @@ function mergeSimilar(
       line.party,
       line.partyType,
       line.voucherDetailNo,
+      line.postingDate,
       line.againstVoucher,
       line.againstVoucherType,
       line.project,
@@ -1724,6 +2028,13 @@ function reversed(row: GlRow): GlRow {
   }
   return copy;
 }
+
+/** The posting service the application runs, for the types that ask for their entries to be written again after an edit. */
+let activePosting: PostingService | undefined;
+export const postingInUse = (): PostingService => {
+  if (!activePosting) throw new Error('The posting service is not running.');
+  return activePosting;
+};
 
 export const postingServiceToken: ServiceToken<PostingService> =
   createServiceToken<PostingService>('erp2.postingService');

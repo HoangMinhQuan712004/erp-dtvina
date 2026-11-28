@@ -411,6 +411,10 @@ test('a receipt pays an invoice in full: numbered PT, posted to both ledgers, th
   expect(ple).toHaveLength(1);
   expect(amount(ple[0].amount)).toBe(-1_000_000);
   expect(ple[0].againstVoucherNo).toBe(inv);
+  // `voucher_detail_no`: the reference row a ledger line pays is the one it names; the cash line names none.
+  expect(gl[0].voucherDetailNo).toBe(refs[0].id);
+  expect(gl[1].voucherDetailNo).toBeNull();
+  expect(ple[0].voucherDetailNo).toBe(refs[0].id);
   const after = await row(app, 'salesInvoices', inv);
   expect(amount(after.outstandingAmount)).toBe(0);
   expect(after.paymentStatus).toBe('paid');
@@ -822,3 +826,180 @@ test('the advances route needs a session and the right to view the invoice type'
   expect((await call(w.admin, url)).status).toBe(200);
   expect(TABLES.salesInvoice).toBe('salesInvoices');
 });
+
+test('book advance payments in a separate party account: the receipt lands on the advance account; the invoice takes it with a transfer pair on the allocation day; cancelling the invoice reverses the pair', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const connection = connectionOf(app);
+  const advanceAccount = await create(w.admin, 'account', {
+    name: 'Khách ứng trước',
+    accountNumber: '25',
+    parentAccount: w.acc['2'],
+  });
+  const setFlag = (on: boolean) =>
+    connection.query
+      .updateTable('companies')
+      .set({
+        bookAdvancePaymentsInSeparatePartyAccount: on,
+        defaultAdvanceReceivedAccount: on ? advanceAccount : null,
+      })
+      .where('id', '=', 'main')
+      .execute();
+  await setFlag(true);
+  try {
+    const fresh = await create(w.admin, 'customer', { name: 'Khách ứng riêng' });
+    const advance = await payment(w, {
+      paymentType: 'receive',
+      amount: 300_000,
+      values: { party: fresh },
+    });
+    // The receipt: Dr cash 300,000, Cr the advance account (not the receivable) 300,000.
+    const head = await row(app, 'paymentEntries', advance);
+    expect(head.bookAdvancePaymentsInSeparatePartyAccount).toBeTruthy();
+    expect(head.paidFrom).toBe(advanceAccount);
+    const booked = await glOf(app, advance);
+    expect(net(booked)).toBe(0);
+    expect(
+      booked.filter((r) => r.account === advanceAccount).map((r) => amount(r.credit)),
+    ).toEqual([300_000]);
+    expect(booked.some((r) => r.account === w.acc['113'])).toBe(false);
+
+    // The invoice of 500,000 takes the advance: 300,000 moves from the advance account to the receivable.
+    const inv = await invoice(w, 'salesInvoice', 500_000, {
+      customer: fresh,
+      allocateAdvancesAutomatically: true,
+    });
+    expect(amount((await row(app, 'salesInvoices', inv)).outstandingAmount)).toBe(
+      200_000,
+    );
+    const after = await glOf(app, advance);
+    expect(net(after)).toBe(0);
+    const moved = after.filter((r) => !booked.some((b) => b.id === r.id));
+    expect(
+      moved
+        .filter((r) => r.account === advanceAccount)
+        .map((r) => [amount(r.debit), amount(r.credit)]),
+    ).toEqual([[300_000, 0]]);
+    expect(
+      moved
+        .filter((r) => r.account === w.acc['113'])
+        .map((r) => [amount(r.debit), amount(r.credit)]),
+    ).toEqual([[0, 300_000]]);
+    expect(moved.every((r) => r.againstVoucher === inv || r.againstVoucherType)).toBe(true);
+    // Cancelling the invoice gives the payment back as an advance and takes the pair out of the ledger.
+    ok(await step(w, 'salesInvoice', inv, 'cancel'));
+    const reverted = (await glOf(app, advance)).filter((r) => !r.isCancelled);
+    expect(net(reverted)).toBe(0);
+    expect(
+      reverted.filter((r) => r.account === w.acc['113']).length,
+    ).toBe(0);
+    expect(
+      reverted
+        .filter((r) => r.account === advanceAccount)
+        .reduce((sum, r) => sum + amount(r.credit) - amount(r.debit), 0),
+    ).toBe(300_000);
+  } finally {
+    await setFlag(false);
+  }
+}, 120_000);
+
+test('edit after approval: only the fields ERPNext marks allow_on_submit change on an approved document, and a cost centre change reposts the ledger', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const connection = connectionOf(app);
+  const centres = await connection.query
+    .selectFrom('costCenters')
+    .select(['id', 'isGroup'])
+    .execute<{ id: string; isGroup: boolean }>();
+  const root = centres.find((c) => c.isGroup);
+  const main = centres.find((c) => !c.isGroup);
+  expect(root && main).toBeTruthy();
+  const west = await create(w.admin, 'costCenter', {
+    name: `West ${randomUUID().slice(0, 4)}`,
+    parentCostCenter: root!.id,
+  });
+  const patchOf = (type: string, id: string, body: Row) =>
+    call(w.admin, `/documents/${type}/records/${id}`, send(body, 'PATCH'));
+
+  // A sales invoice: the cost centre and the PO number are open; the customer and the dates are not.
+  const inv = await invoice(w, 'salesInvoice', 120_000);
+  const head = await row(app, 'salesInvoices', inv);
+  const refused = await patchOf('salesInvoice', inv, {
+    values: { customer: w.customer, postingDate: `${YEAR}-06-16` },
+  });
+  expect(refused.status).toBe(400);
+  expect(reasonOf(refused)).toBe('NOT_EDITABLE');
+  const changed = await patchOf('salesInvoice', inv, {
+    values: { poNo: 'PO-77', costCenter: west },
+  });
+  ok(changed);
+  const after = await row(app, 'salesInvoices', inv);
+  expect(after.poNo).toBe('PO-77');
+  expect(after.status).toBe('approved');
+  expect(amount(after.outstandingAmount)).toBe(amount(head.outstandingAmount));
+  // The ledger is posted again; the totals do not move.
+  const gl = (await glOf(app, inv)).filter((r) => !r.isCancelled);
+  expect(net(gl)).toBe(0);
+
+  // A line column open after approval: the quantity of an item row is not; its cost centre is.
+  const items = await linesOf(app, 'salesInvoiceItems', inv);
+  const lineRefused = await patchOf('salesInvoice', inv, {
+    lines: { items: [{ values: { id: items[0].id, qty: 5 } }] },
+  });
+  expect(reasonOf(lineRefused)).toBe('NOT_EDITABLE');
+  ok(
+    await patchOf('salesInvoice', inv, {
+      lines: { items: [{ values: { id: items[0].id, costCenter: main!.id } }] },
+    }),
+  );
+  expect(
+    (await glOf(app, inv))
+      .filter((r) => !r.isCancelled && r.account === w.acc['31'])
+      .map((r) => r.costCenter),
+  ).toEqual([main!.id]);
+
+  // A payment entry: the party name is open, the amount is not.
+  const pe = await payment(w, { paymentType: 'receive', amount: 50_000 });
+  expect(
+    reasonOf(await patchOf('paymentEntry', pe, { values: { paidAmount: 60_000 } })),
+  ).toBe('NOT_EDITABLE');
+  ok(await patchOf('paymentEntry', pe, { values: { partyName: 'Khách A (đổi tên)' } }));
+  expect((await row(app, 'paymentEntries', pe)).partyName).toBe('Khách A (đổi tên)');
+
+  // A cancelled document is not editable at all.
+  ok(await step(w, 'paymentEntry', pe, 'cancel'));
+  expect(
+    reasonOf(await patchOf('paymentEntry', pe, { values: { partyName: 'x' } })),
+  ).toBe('NOT_EDITABLE');
+}, 120_000);
+
+test('a payment reference keeps the outstanding of the day the entry was made, as ERPNext does; the invoice holds the current one', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const inv = await invoice(w, 'salesInvoice', 100_000);
+  const first = await payment(w, {
+    paymentType: 'receive',
+    amount: 40_000,
+    refs: [ref('salesInvoice', inv, 40_000)],
+  });
+  const second = await payment(w, {
+    paymentType: 'receive',
+    amount: 30_000,
+    refs: [ref('salesInvoice', inv, 30_000)],
+  });
+  // The first entry's row still says 100,000 (what was owed when it was made); the second says 60,000.
+  expect(
+    (await linesOf(app, 'paymentEntryReferences', first)).map((r) => amount(r.outstandingAmount)),
+  ).toEqual([100_000]);
+  expect(
+    (await linesOf(app, 'paymentEntryReferences', second)).map((r) => amount(r.outstandingAmount)),
+  ).toEqual([60_000]);
+  // The invoice holds the figure that is true now.
+  expect(amount((await row(app, 'salesInvoices', inv)).outstandingAmount)).toBe(30_000);
+}, 120_000);

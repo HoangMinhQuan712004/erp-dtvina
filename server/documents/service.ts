@@ -2947,11 +2947,14 @@ export class DocumentService {
         if (
           type.kind === 'document' &&
           !isStatus(before.status, EDITABLE_STATUSES)
-        )
+        ) {
+          if (type.afterApproval && before.status === 'approved')
+            return this.updateApproved(tx, caller, type, id, before, values, lines);
           throw new DocumentError(
             'NOT_EDITABLE',
             'Only a draft or returned document can be edited.',
           );
+        }
         if (type.kind === 'catalog' && before.active === false)
           throw new DocumentError(
             'NOT_EDITABLE',
@@ -3058,6 +3061,148 @@ export class DocumentService {
         return saved;
       }),
     );
+  }
+
+  /**
+   * An approved document edited in what `afterApproval` allows (ERPNext's `allow_on_submit`, `on_update_after_submit`): the
+   * header fields it names and the named columns of its existing line rows; nothing else. The type's own rules do not run again (the
+   * totals, the schedule and the entries are not recomputed from what was sent); what the change does to the ledgers is the type's
+   * `onChange`, in this transaction.
+   */
+  private async updateApproved(
+    tx: DatabaseConnection,
+    caller: DocumentCaller,
+    type: DocumentType,
+    id: string,
+    before: DocumentRecord,
+    values: Record<string, unknown>,
+    lines: DocumentLinesInput | undefined,
+  ): Promise<DocumentRecord> {
+    const allowed = type.afterApproval!;
+    const outside = Object.keys(values).filter(
+      (name) => !allowed.fields.includes(name),
+    );
+    if (outside.length)
+      throw new DocumentError(
+        'NOT_EDITABLE',
+        `${outside[0]} cannot be edited after approval; only ${allowed.fields.join(', ')} can.`,
+        outside[0],
+      );
+    const same = (a: unknown, b: unknown): boolean =>
+      (a ?? null) === (b ?? null) ||
+      (a instanceof Date && String(b).slice(0, 10) === a.toISOString().slice(0, 10));
+    const changed: string[] = Object.keys(values).filter(
+      (name) => !same(before[name], values[name]),
+    );
+    await this.assertCatalogRefs(tx, type, values, undefined, { values: before });
+    const patches: {
+      readonly collection: string;
+      readonly rowId: string;
+      readonly set: Record<string, unknown>;
+    }[] = [];
+    for (const [key, rows] of Object.entries(lines ?? {})) {
+      const columns = allowed.lines?.[key];
+      const definition = type.lines.find((line) => line.key === key);
+      if (!columns || !definition)
+        throw new DocumentError(
+          'NOT_EDITABLE',
+          `The lines ${key} cannot be edited after approval.`,
+          `lines.${key}`,
+        );
+      const stored = await tx.query
+        .selectFrom(definition.collection)
+        .selectAll()
+        .where('documentId', '=', id)
+        .execute<Record<string, unknown>>();
+      for (const [index, row] of rows.entries()) {
+        const rowId = typeof row.values.id === 'string' ? row.values.id : '';
+        const current = stored.find((item) => String(item.id) === rowId);
+        if (!current)
+          throw new DocumentError(
+            'INVALID_VALUE',
+            `Line ${index + 1} of ${key} is not a line of this document.`,
+            `lines.${key}.${index}.id`,
+          );
+        const set: Record<string, unknown> = {};
+        for (const [name, raw] of Object.entries(row.values)) {
+          if (name === 'id') continue;
+          const field = definition.fields[name];
+          if (!columns.includes(name) || !field)
+            throw new DocumentError(
+              'NOT_EDITABLE',
+              `${name} of the lines ${key} cannot be edited after approval.`,
+              `lines.${key}.${index}.${name}`,
+            );
+          const value = coerce(field, name, raw);
+          if (field.catalog && typeof value === 'string' && value) {
+            const target = this.type(field.catalog);
+            const found = await tx.query
+              .selectFrom(target.collection)
+              .select(['id'])
+              .where('id', '=', value)
+              .executeTakeFirst<Record<string, unknown>>();
+            if (!found)
+              throw new DocumentError(
+                'INVALID_VALUE',
+                `${value} does not exist.`,
+                `lines.${key}.${index}.${name}`,
+              );
+          }
+          if (!same(current[name], value)) {
+            set[name] = value;
+            changed.push(`lines.${key}.${name}`);
+          }
+        }
+        if (Object.keys(set).length)
+          patches.push({ collection: definition.collection, rowId, set });
+      }
+    }
+    if (!changed.length) return this.stripInternal({ ...before });
+    for (const patch of patches)
+      await tx.query
+        .updateTable(patch.collection)
+        .set(patch.set)
+        .where('id', '=', patch.rowId)
+        .execute();
+    const now = new Date();
+    const result = await tx.query
+      .updateTable(type.collection)
+      .set({
+        ...values,
+        searchText: searchTextOf(type, { ...before, ...values }),
+        updatedById: caller.userId,
+        updatedAt: now,
+      })
+      .where('id', '=', id)
+      .where('status', '=', 'approved')
+      .execute();
+    if (!updated(result))
+      throw new DocumentError(
+        'CONFLICT',
+        'The record changed meanwhile; reload it.',
+      );
+    await allowed.onChange?.(tx, {
+      id,
+      changed: [...new Set(changed)],
+      actorId: caller.userId,
+    });
+    await this.audit()?.record(tx, {
+      category: 'data',
+      action: 'record.update',
+      objectType: type.key,
+      objectId: id,
+      objectLabel: typeof before.number === 'string' ? before.number : undefined,
+      changes: {
+        fields: diffFields(before, { ...before, ...values }, Object.keys(values)),
+        details: { afterApproval: [...new Set(changed)] },
+      },
+    });
+    return this.stripInternal({
+      ...before,
+      ...values,
+      updatedById: caller.userId,
+      updatedAt: now,
+    });
   }
 
   /**

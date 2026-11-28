@@ -19,7 +19,7 @@ import {
 } from './journal-advances.js';
 import { JOURNAL_COLLECTION, JOURNAL_TYPE } from './journal-types.js';
 import { specOfType } from './invoice-types.js';
-import { allocateToReference } from './payments.js';
+import { allocateToReference, paymentAccountsOf } from './payments.js';
 import { PAYMENT_TYPE } from './payment-types.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import type { PostingService } from './posting.js';
@@ -139,6 +139,15 @@ export interface ReconcileResult {
 }
 
 const DEFAULT_LIMIT = 50;
+/** Counting is capped (`.agents/rules/architecture.md`): at most this many are counted, read as one more. */
+const TOTAL_CAP = 1000;
+
+const pageOf = <T>(all: T[], limit: number): EntriesPage<T> => ({
+  rows: all.slice(0, limit),
+  total: Math.min(all.length, TOTAL_CAP),
+  totalCapped: all.length > TOTAL_CAP,
+  limit,
+});
 const TOLERANCE = 0.009;
 
 const fail = (
@@ -199,12 +208,21 @@ export async function unreconciled(
 ): Promise<{
   payments: UnreconciledPayment[];
   invoices: OutstandingInvoice[];
+  paymentsPage: Omit<EntriesPage<never>, 'rows'>;
+  invoicesPage: Omit<EntriesPage<never>, 'rows'>;
 }> {
   assertParty(query);
   await assertAccount(tx, query.partyType, query.receivablePayableAccount);
-  const payments = await unreconciledPayments(tx, query);
-  const invoices = await outstandingInvoices(tx, query);
-  return { payments, invoices };
+  const payments = await unreconciledPaymentsPage(tx, query);
+  const invoices = await outstandingInvoicesPage(tx, query);
+  const { rows: paymentRows, ...paymentsPage } = payments;
+  const { rows: invoiceRows, ...invoicesPage } = invoices;
+  return {
+    payments: paymentRows,
+    invoices: invoiceRows,
+    paymentsPage,
+    invoicesPage,
+  };
 }
 
 const byDate = <T extends { postingDate: string | null }>(a: T, b: T): number =>
@@ -215,7 +233,25 @@ export async function unreconciledPayments(
   tx: DatabaseConnection,
   query: ReconcileQuery,
 ): Promise<UnreconciledPayment[]> {
+  return (await unreconciledPaymentsPage(tx, query)).rows;
+}
+
+/** One side of the tool: the rows cut to the limit, and how many there were (counted up to `TOTAL_CAP`, read as `TOTAL_CAP + 1`). */
+export interface EntriesPage<T> {
+  readonly rows: T[];
+  /** What matched the filters, at most `TOTAL_CAP`; the rows shown are the first `limit` of them. */
+  readonly total: number;
+  /** True when more than `TOTAL_CAP` matched: the total is then "1 000+". */
+  readonly totalCapped: boolean;
+  readonly limit: number;
+}
+
+async function unreconciledPaymentsPage(
+  tx: DatabaseConnection,
+  query: ReconcileQuery,
+): Promise<EntriesPage<UnreconciledPayment>> {
   const limit = query.paymentLimit ?? DEFAULT_LIMIT;
+  const read = TOTAL_CAP + 1;
   const customer = query.partyType === 'customer';
   const knex = await tx.client<Knex>();
   const entries = knex('payment_entries')
@@ -233,12 +269,20 @@ export async function unreconciledPayments(
     .where('party_type', query.partyType)
     .where('party', query.party)
     .where('payment_type', customer ? 'receive' : 'pay')
-    .where(customer ? 'paid_from' : 'paid_to', query.receivablePayableAccount)
+    .whereIn(
+      customer ? 'paid_from' : 'paid_to',
+      await paymentAccountsOf(
+        tx,
+        specOfType(customer ? 'salesInvoice' : 'purchaseInvoice')!,
+        query.party,
+        query.receivablePayableAccount,
+      ),
+    )
     .where('unallocated_amount', '>', 0)
     .orderBy('posting_date')
     .orderBy('created_at')
     .orderBy('id')
-    .limit(limit);
+    .limit(read);
   if (query.fromPaymentDate)
     void entries.where('posting_date', '>=', query.fromPaymentDate);
   if (query.toPaymentDate)
@@ -273,7 +317,7 @@ export async function unreconciledPayments(
     minimumTotal: query.minimumPaymentAmount,
     maximumTotal: query.maximumPaymentAmount,
     numberLike: query.paymentName,
-    limit,
+    limit: read,
   }))
     out.push({
       referenceType: 'journalEntry',
@@ -298,7 +342,7 @@ export async function unreconciledPayments(
     .where('outstanding_amount', '<', 0)
     .orderBy('posting_date')
     .orderBy('id')
-    .limit(limit);
+    .limit(read);
   if (query.fromPaymentDate)
     void returns.where('posting_date', '>=', query.fromPaymentDate);
   if (query.toPaymentDate)
@@ -322,7 +366,8 @@ export async function unreconciledPayments(
       costCenter: text(row.cost_center),
       remarks: text(row.remarks),
     });
-  return out.sort(byDate).slice(0, limit);
+  const all = out.sort(byDate);
+  return pageOf(all, limit);
 }
 
 /** `get_invoice_entries` (:374), `get_outstanding_invoices` (utils.py:1273): invoices and journal entries still owed, return invoices left out. */
@@ -330,7 +375,15 @@ export async function outstandingInvoices(
   tx: DatabaseConnection,
   query: ReconcileQuery,
 ): Promise<OutstandingInvoice[]> {
+  return (await outstandingInvoicesPage(tx, query)).rows;
+}
+
+async function outstandingInvoicesPage(
+  tx: DatabaseConnection,
+  query: ReconcileQuery,
+): Promise<EntriesPage<OutstandingInvoice>> {
   const limit = query.invoiceLimit ?? DEFAULT_LIMIT;
+  const read = TOTAL_CAP + 1;
   const customer = query.partyType === 'customer';
   const knex = await tx.client<Knex>();
   const table = tableOf(customer ? 'salesInvoice' : 'purchaseInvoice');
@@ -354,7 +407,7 @@ export async function outstandingInvoices(
     .orderBy('posting_date')
     .orderBy('created_at')
     .orderBy('id')
-    .limit(limit);
+    .limit(read);
   if (query.fromInvoiceDate)
     void invoices.where('posting_date', '>=', query.fromInvoiceDate);
   if (query.toInvoiceDate)
@@ -427,11 +480,12 @@ export async function outstandingInvoices(
       });
     }
   }
-  return out
-    .sort((a, b) =>
+  return pageOf(
+    out.sort((a, b) =>
       (a.invoiceDate ?? '9999-12-31').localeCompare(b.invoiceDate ?? '9999-12-31'),
-    )
-    .slice(0, limit);
+    ),
+    limit,
+  );
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -881,8 +935,14 @@ export class ReconciliationService {
           );
         if (
           text(payment.payment_type) !== (customer ? 'receive' : 'pay') ||
-          text(customer ? payment.paid_from : payment.paid_to) !==
-            input.receivablePayableAccount
+          !(
+            await paymentAccountsOf(
+              tx,
+              specOfType(customer ? 'salesInvoice' : 'purchaseInvoice')!,
+              input.party,
+              input.receivablePayableAccount,
+            )
+          ).includes(String(customer ? payment.paid_from : payment.paid_to))
         )
           return fail(
             'ACCOUNTING_RECON_SOURCE_DIRECTION',

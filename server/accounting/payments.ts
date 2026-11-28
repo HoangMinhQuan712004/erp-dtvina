@@ -4,7 +4,11 @@ import { docKey } from '../documents/registry.js';
 import { lockEntries } from '../process/progress.js';
 import { AccountingError } from './errors.js';
 import { newId } from './ledger-sql.js';
-import { storedInvoice } from './invoice-store.js';
+import {
+  readParty,
+  readPartyAdvanceAccount,
+  storedInvoice,
+} from './invoice-store.js';
 import { INVOICE_SPECS, type InvoiceSpec } from './invoice-types.js';
 import {
   PAYMENT_LINE_TABLES,
@@ -19,7 +23,30 @@ import {
 } from './journal-advances.js';
 import { numberOf, roundTo } from './posting-math.js';
 import type { PostingService } from './posting.js';
-import { dateText, text } from './records.js';
+import { readCompany } from './company.js';
+import { dateText, flag, text } from './records.js';
+
+/**
+ * `get_reconciliation_effect_date` (utils.py:826): the day an advance booked in the party's own advance account moves to the invoice.
+ * `advancePaymentDate` is the payment's own day; `oldestOfInvoiceOrAdvance` the later of the invoice's and the payment's;
+ * `reconciliationDate` today.
+ */
+const todayOf = (): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
+    new Date(),
+  );
+
+export function reconciliationEffectDate(
+  takesEffectOn: string,
+  invoiceDate: string | null,
+  paymentDate: string,
+  today: string,
+): string {
+  if (takesEffectOn === 'oldestOfInvoiceOrAdvance')
+    return invoiceDate && invoiceDate >= paymentDate ? invoiceDate : paymentDate;
+  if (takesEffectOn === 'reconciliationDate') return today;
+  return paymentDate;
+}
 
 /**
  * What the payment entry does to the invoices and what the invoices do to it (docs/design/accounting-fields/so-va-thanh-toan.md,
@@ -32,6 +59,33 @@ import { dateText, text } from './records.js';
  * - a payment that is cancelled: the advance rows of invoices that took it are deleted.
  * The reconciliation tool of B7b calls the same two moves, `allocateToReference` and `releaseReference`.
  */
+
+/**
+ * The accounts a payment of this party may stand on to pay its invoices: the receivable or payable account itself and, when the
+ * company books advances in a separate account, the party's advance account (`get_party_account(include_advance=True)`, the
+ * `default_advance_account` of the reconciliation tool).
+ */
+export async function paymentAccountsOf(
+  tx: DatabaseConnection,
+  spec: InvoiceSpec,
+  party: string,
+  partyAccount: string,
+): Promise<string[]> {
+  const company = await readCompany(tx);
+  if (!company.bookAdvancePaymentsInSeparatePartyAccount) return [partyAccount];
+  const row = await readParty(tx, spec, party);
+  const own = row
+    ? await readPartyAdvanceAccount(tx, spec, party, row.groupId ?? null)
+    : null;
+  const advance =
+    own ??
+    (spec.kind === 'sales'
+      ? company.defaultAdvanceReceivedAccount
+      : company.defaultAdvancePaidAccount);
+  return advance && advance !== partyAccount
+    ? [partyAccount, advance]
+    : [partyAccount];
+}
 
 /** One approved payment of the party with something left unallocated. */
 export interface AdvanceEntry {
@@ -57,6 +111,7 @@ export async function advanceEntries(
   party: string,
   partyAccount: string,
 ): Promise<AdvanceEntry[]> {
+  const accounts = await paymentAccountsOf(tx, spec, party, partyAccount);
   const rows = await tx.query
     .selectFrom(PAYMENT_COLLECTION)
     .select([
@@ -72,7 +127,7 @@ export async function advanceEntries(
     .where('partyType', '=', spec.party)
     .where('party', '=', party)
     .where('paymentType', '=', spec.kind === 'sales' ? 'receive' : 'pay')
-    .where(spec.kind === 'sales' ? 'paidFrom' : 'paidTo', '=', partyAccount)
+    .where(spec.kind === 'sales' ? 'paidFrom' : 'paidTo', 'in', accounts)
     .where('unallocatedAmount', '>', 0)
     .orderBy('postingDate')
     .orderBy('createdAt')
@@ -242,7 +297,14 @@ export async function allocateToReference(
         account: input.details.account,
         accountType: input.details.accountType,
         paymentType: text(row.paymentType),
-        reconcileEffectOn: input.details.postingDate,
+        reconcileEffectOn: flag(row.bookAdvancePaymentsInSeparatePartyAccount)
+          ? reconciliationEffectDate(
+              (await readCompany(tx)).reconciliationTakesEffectOn,
+              input.details.postingDate,
+              dateText(row.postingDate) ?? todayOf(),
+              todayOf(),
+            )
+          : input.details.postingDate,
         paymentTermDiscount: 0,
       })
       .execute();
@@ -257,10 +319,18 @@ export async function allocateToReference(
     })
     .where('id', '=', input.paymentEntryId)
     .execute();
-  await posting.rebuildPaymentLedger(tx, {
-    type: PAYMENT_TYPE,
-    id: input.paymentEntryId,
-  });
+  // A payment booked in the advance account does not rebuild its ledgers: the allocated amount moves from the advance account to the
+  // invoice's, on the day the reconciliation takes effect (`make_advance_gl_entries`, payment_entry.py:1525).
+  if (flag(row.bookAdvancePaymentsInSeparatePartyAccount))
+    await posting.postAdvanceTransfers(tx, {
+      type: PAYMENT_TYPE,
+      id: input.paymentEntryId,
+    });
+  else
+    await posting.rebuildPaymentLedger(tx, {
+      type: PAYMENT_TYPE,
+      id: input.paymentEntryId,
+    });
 }
 
 /**
@@ -320,7 +390,13 @@ export async function releaseReference(
       })
       .where('id', '=', id)
       .execute();
-    await posting.rebuildPaymentLedger(tx, { type: PAYMENT_TYPE, id });
+    if (flag(payment.bookAdvancePaymentsInSeparatePartyAccount))
+      await posting.reverseAdvanceTransfers(tx, {
+        type: PAYMENT_TYPE,
+        id,
+        detailNos: own.map((row) => String(row.id)),
+      });
+    else await posting.rebuildPaymentLedger(tx, { type: PAYMENT_TYPE, id });
     changed.push(id);
   }
   // The journal entry lines that name the invoice stop naming it (`remove_ref_doc_link_from_jv`).

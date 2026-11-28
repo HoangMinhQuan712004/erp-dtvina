@@ -34,6 +34,7 @@ import {
 } from './payment-types.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import type { PostingBuildContext, PostingLine } from './posting-types.js';
+import { AFTER_APPROVAL, afterApprovalOf } from './after-approval.js';
 import { dateText, flag, text } from './records.js';
 import { readSettings } from './settings.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
@@ -127,7 +128,11 @@ async function storedPaymentLines(
 const typedLines = (lines: Readonly<Record<string, Row[]>>): PaymentLines => {
   const out = emptyLines();
   for (const key of PAYMENT_LINE_KEYS)
-    out[key] = (lines[key] ?? []).map((row) => typedRow(LINE_FIELDS[key], row));
+    // The row's own id stays: it is the `voucher_detail_no` of the ledger lines the row makes.
+    out[key] = (lines[key] ?? []).map((row) => ({
+      ...typedRow(LINE_FIELDS[key], row),
+      ...(row.id === undefined ? {} : { id: row.id }),
+    }));
   return out;
 };
 
@@ -276,6 +281,8 @@ async function buildPaymentLines(
   const partyType = text(header.partyType) as 'customer' | 'supplier' | null;
   const party = text(header.party);
   const out: PostingLine[] = [];
+  // Booked in the party's advance account (set at save: `set_liability_account`).
+  const booked = flag(header.bookAdvancePaymentsInSeparatePartyAccount);
 
   // 1. The party.
   const partyAccount = transfer
@@ -322,12 +329,47 @@ async function buildPaymentLines(
               advanceVoucherType: type,
               advanceVoucherNo: String(row.referenceName),
             }
-          : {
-              againstVoucherType: type,
-              againstVoucher: String(row.referenceName),
-            }),
+          : booked
+            ? // `elif doc.book_advance_payments_in_separate_party_account`: the line stays against the payment itself.
+              { againstVoucherType: 'paymentEntry', againstVoucher: id }
+            : {
+                againstVoucherType: type,
+                againstVoucher: String(row.referenceName),
+              }),
         voucherDetailNo: text(row.id),
       });
+      // `add_advance_gl_for_reference` (payment_entry.py:1575): the allocated amount moves from the advance account to the account
+      // of the invoice, on the day the reconciliation takes effect: the invoice's account on the paid side of its own kind, the
+      // advance account on the other, against the payment.
+      if (booked && !order && !(flipped || allocated < 0)) {
+        const invoiceSide = type === 'salesInvoice' || (type === 'journalEntry' && partyType === 'customer' && receive);
+        const movedOn = dateText(row.reconcileEffectOn) ?? dateText(header.postingDate);
+        const moved = {
+          partyType,
+          party,
+          costCenter: cost,
+          remarks,
+          voucherDetailNo: text(row.id),
+          postingDate: movedOn,
+          transfer: true,
+        } as const;
+        out.push(
+          {
+            ...moved,
+            account: text(row.account) ?? partyAccount,
+            ...side(invoiceSide, allocated),
+            againstVoucherType: type,
+            againstVoucher: String(row.referenceName),
+          },
+          {
+            ...moved,
+            account: partyAccount,
+            ...side(!invoiceSide, allocated),
+            againstVoucherType: 'paymentEntry',
+            againstVoucher: id,
+          },
+        );
+      }
     }
     const unallocated = money(header.unallocatedAmount);
     if (unallocated)
@@ -416,6 +458,7 @@ export function createPaymentEntryType(
       fields: LINE_FIELDS[key],
     })),
     process: { rules: { submit: submitRule } },
+    afterApproval: afterApprovalOf(PAYMENT_TYPE, AFTER_APPROVAL.paymentEntry),
     accounting: {
       postingDate: 'postingDate',
       party: (record) => {

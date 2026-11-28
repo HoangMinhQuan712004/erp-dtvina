@@ -147,6 +147,33 @@ export async function readPartyAccount(
   return text(row?.account);
 }
 
+/**
+ * `get_party_advance_account` (party.py:567): the advance account of the party's own row, else its group's row, else null (the
+ * company's default is the caller's to add).
+ */
+export async function readPartyAdvanceAccount(
+  tx: DatabaseConnection,
+  spec: InvoiceSpec,
+  id: string,
+  groupId: string | null,
+): Promise<string | null> {
+  const own = await tx.query
+    .selectFrom(spec.partyAccountsTable)
+    .select(['advanceAccount'])
+    .where('documentId', '=', id)
+    .orderBy('sort')
+    .executeTakeFirst<Row>();
+  if (text(own?.advanceAccount)) return text(own?.advanceAccount);
+  if (!groupId) return null;
+  const group = await tx.query
+    .selectFrom(spec.partyGroupAccountsTable)
+    .select(['advanceAccount'])
+    .where('documentId', '=', groupId)
+    .orderBy('sort')
+    .executeTakeFirst<Row>();
+  return text(group?.advanceAccount);
+}
+
 /** The rows of a payment terms template, in order, with what each term holds. */
 export async function readTermsTemplate(
   tx: DatabaseConnection,

@@ -411,6 +411,15 @@ test('a sales invoice is saved with its totals, tax, schedule and words, then ap
     },
   );
   const posted = await ledgerOf(app, id);
+  // `voucher_detail_no`: each income line carries the id of the item row it came from; the receivable and the tax have none.
+  expect(
+    posted
+      .filter((row) => row.account === w.acc['31'])
+      .map((row) => row.voucherDetailNo),
+  ).toEqual(items.map((row) => row.id));
+  expect(
+    posted.find((row) => row.account === w.acc['113'])?.voucherDetailNo,
+  ).toBeNull();
   expect(net(posted)).toBe(0);
   const receivable = posted.find((row) => row.account === w.acc['113']);
   expect(amount(receivable?.debit)).toBe(452_221);

@@ -87,6 +87,7 @@ export function glRow(values: {
     readonly isAdvance: boolean;
     readonly dueDate: string | null;
     readonly financeBook: string | null;
+    readonly postingDate?: string | null;
   };
   readonly postingDate: string;
   readonly fiscalYear: string | null;
@@ -101,7 +102,7 @@ export function glRow(values: {
   const { line } = values;
   const row: GlRow = {
     id: newId(),
-    posting_date: values.postingDate,
+    posting_date: line.postingDate ?? values.postingDate,
     transaction_date: null,
     account: line.account,
     party_type: line.partyType,

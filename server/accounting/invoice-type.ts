@@ -21,6 +21,7 @@ import {
   SALES_INVOICE,
   type InvoiceSpec,
 } from './invoice-types.js';
+import { AFTER_APPROVAL, afterApprovalOf } from './after-approval.js';
 import { afterOutstandingOf, afterStepOf } from './invoices.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
 import { flag, text } from './records.js';
@@ -98,6 +99,7 @@ function invoiceType(
         fields: ITEM_WISE_TAX_FIELDS,
       },
     ],
+    afterApproval: afterApprovalOf(spec.type, AFTER_APPROVAL[spec.type]),
     accounting: {
       postingDate: 'postingDate',
       party: (record) => {

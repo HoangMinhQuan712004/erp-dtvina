@@ -315,6 +315,25 @@ export interface DocumentTypeDefinition {
    */
   readonly accounting?: DocumentAccountingDefinition;
   /**
+   * What an approved document may still be edited in (ERPNext's `allow_on_submit`): header `fields`, and for each line table the
+   * columns of its existing rows (a row is named by its `id`; rows are never added or taken away). Anything else is refused with
+   * `NOT_EDITABLE`. `onChange` runs in the same transaction after the columns are written, told which of them really changed
+   * (`field` or `lines.<key>.<field>`): the posting types ask the ledgers to be written again from it (`on_update_after_submit`).
+   * Documents only.
+   */
+  readonly afterApproval?: {
+    readonly fields: readonly string[];
+    readonly lines?: Readonly<Record<string, readonly string[]>>;
+    readonly onChange?: (
+      tx: DatabaseConnection,
+      change: {
+        readonly id: string;
+        readonly changed: readonly string[];
+        readonly actorId: string;
+      },
+    ) => Promise<void>;
+  };
+  /**
    * What the document does when a step has moved it, in the transaction of the step, after the history, approval and posting
    * hooks have run (docs/design/accounting-fields/so-va-thanh-toan.md 6.1: Unreconcile Payment's `on_submit` has no ledger
    * lines to post, so it has no `accounting` part). A refusal (a thrown `DocumentError`) rolls the step back. Documents only.

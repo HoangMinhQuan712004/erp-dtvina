@@ -7,6 +7,7 @@ import { AccountingError, type AccountingErrorReason } from './errors.js';
 import {
   readParty,
   readPartyAccount,
+  readPartyAdvanceAccount,
   readPartyGroup,
   readTaxTemplate,
   storedInvoice,
@@ -527,6 +528,53 @@ async function ledgerAccount(
 const typedNumber = (value: unknown): number | null =>
   value === null || value === undefined || value === '' ? null : numberOf(value);
 
+/**
+ * `set_liability_account` (payment_entry.py:300): when the company books advances in a separate party account, a payment whose
+ * references are only orders (or none) goes to the party's advance account (the party's row, its group's, the company's default
+ * received/paid account) instead of its receivable or payable account. Null: the payment is a normal one. A payment against a
+ * customer on a payable account (or a supplier on a receivable one) is a normal one as well; ERPNext leaves its flag on there, which
+ * books nothing differently, so erp2 turns it off.
+ */
+async function liabilityAccount(
+  ctx: PaymentContext,
+  input: {
+    readonly spec: InvoiceSpec;
+    readonly partyId: string;
+    readonly groupId: string | null;
+    readonly partyType: PaymentPartyType;
+    readonly partyAccount: string | null;
+    readonly references: readonly Row[];
+  },
+): Promise<string | null> {
+  const { tx, company } = ctx;
+  if (!company.bookAdvancePaymentsInSeparatePartyAccount) return null;
+  const account = input.partyAccount
+    ? await readAccount(tx, input.partyAccount)
+    : undefined;
+  if (
+    (account?.accountType === 'payable' && input.partyType === 'customer') ||
+    (account?.accountType === 'receivable' && input.partyType === 'supplier')
+  )
+    return null;
+  const allowed = new Set(['salesOrder', 'purchaseOrder']);
+  if (input.references.some((row) => !allowed.has(String(row.referenceDoctype))))
+    return null;
+  const found =
+    (await readPartyAdvanceAccount(tx, input.spec, input.partyId, input.groupId)) ??
+    (input.partyType === 'customer'
+      ? company.defaultAdvanceReceivedAccount
+      : company.defaultAdvancePaidAccount);
+  if (!found)
+    refuse(
+      'ADVANCE_ACCOUNT_REQUIRED',
+      input.partyType === 'customer'
+        ? 'Please set the default advance received account in the company.'
+        : 'Please set the default advance paid account in the company.',
+      input.partyType === 'customer' ? 'paidFrom' : 'paidTo',
+    );
+  return found;
+}
+
 export async function checkPayment(
   ctx: PaymentContext,
   input: PaymentCheckInput,
@@ -588,6 +636,7 @@ export async function checkPayment(
   let partyType: PaymentPartyType | null = null;
   let party: string | null = null;
   let partyAccountId: string | null = null;
+  let bookedInAdvanceAccount = flag(header.bookAdvancePaymentsInSeparatePartyAccount);
   if (transfer) {
     for (const name of ['partyType', 'party', 'partyName', 'partyBankAccount'])
       set(name, null);
@@ -640,6 +689,23 @@ export async function checkPayment(
     // A receipt takes the party account from `paidFrom`, a payment from `paidTo`; the other side is the bank or the cash.
     partyAccountId = text(header[side]) ?? own;
     set(side, partyAccountId);
+    // `set_liability_account` (payment_entry.py:300): only a draft is changed, once the person's own save reaches here.
+    if (ctx.mode === 'save') {
+      const kindOfAccount = await liabilityAccount(ctx, {
+        spec,
+        partyId: row.id,
+        groupId: row.groupId ?? null,
+        partyType,
+        partyAccount: partyAccountId,
+        references: input.lines.references,
+      });
+      set('bookAdvancePaymentsInSeparatePartyAccount', kindOfAccount !== null);
+      bookedInAdvanceAccount = kindOfAccount !== null;
+      if (kindOfAccount) {
+        set(side, kindOfAccount);
+        partyAccountId = kindOfAccount;
+      }
+    }
   }
 
   // ---- The accounts -------------------------------------------------------------------------------------------------------
@@ -691,7 +757,8 @@ export async function checkPayment(
     const partySideId = partySide(type) as 'paidFrom' | 'paidTo';
     const account = partySideId === 'paidFrom' ? from : to;
     const wanted = partyType === 'customer' ? 'receivable' : 'payable';
-    if (account.accountType !== wanted)
+    // payment_entry.py:748: a payment booked in the party's advance account is exempt from the type check.
+    if (account.accountType !== wanted && !bookedInAdvanceAccount)
       refuse(
         'ACCOUNT_PARTY_TYPE',
         `Account ${account.name} is not a ${wanted} account, which a ${partyType} needs.`,

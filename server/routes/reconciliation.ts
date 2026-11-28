@@ -95,9 +95,17 @@ const InvoiceSchema = z.object({
   outstandingAmount: z.number(),
   costCenter: z.string().nullable(),
 });
+/** How many matched a side of the tool (counted up to 1 000), how many it was cut to. */
+const PageSchema = z.object({
+  total: z.number(),
+  totalCapped: z.boolean(),
+  limit: z.number(),
+});
 const EntriesSchema = z.object({
   payments: z.array(PaymentSchema),
   invoices: z.array(InvoiceSchema),
+  paymentsPage: PageSchema,
+  invoicesPage: PageSchema,
 });
 const AllocationBody = z
   .object({
@@ -215,7 +223,7 @@ export const reconciliationRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Unreconciled payments and outstanding invoices of a party',
         description:
-          'The tool\'s "Lấy các khoản chưa đối trừ": the payments of the party that hold an unallocated amount (receipts or payments, journal entry lines on the party account that name no voucher, return invoices still holding a credit) and the invoices and journal entries it still owes, oldest first, each cut to its limit (default 50). Filters: dates, amounts, cost centre, bank or cash account, number. 400 `ACCOUNTING_RECON_*` when the party or account is missing or the account is not a receivable (customer) or payable (supplier) account. Needs `accounting.reconciliation` reconcile.',
+          'The tool\'s "Lấy các khoản chưa đối trừ": the payments of the party that hold an unallocated amount (receipts or payments, journal entry lines on the party account that name no voucher, return invoices still holding a credit) and the invoices and journal entries it still owes, oldest first, each cut to its limit (default 50, at most 500); `paymentsPage` and `invoicesPage` say how many matched (counted up to 1 000, `totalCapped` when more) so the screen can say "showing 50 of N". Filters: dates, amounts, cost centre, bank or cash account, number. 400 `ACCOUNTING_RECON_*` when the party or account is missing or the account is not a receivable (customer) or payable (supplier) account. Needs `accounting.reconciliation` reconcile.',
         operationId: 'listUnreconciledEntries',
         responses: { '200': dataResponse(EntriesSchema), ...errors },
       }),

@@ -58,8 +58,14 @@ function typedLines(type: DocumentType, lines: InvoiceLines): InvoiceLines {
   const out = {} as InvoiceLines;
   for (const key of INVOICE_LINE_KEYS) {
     const definition = type.lines.find((line) => line.key === key);
+    // The row's own id stays: it is the `voucher_detail_no` of the ledger lines the row makes.
     out[key] = (lines[key] ?? []).map((row) =>
-      definition ? typedRow(definition.fields, row) : row,
+      definition
+        ? {
+            ...typedRow(definition.fields, row),
+            ...(row.id === undefined ? {} : { id: row.id }),
+          }
+        : row,
     );
   }
   return out;

@@ -1297,3 +1297,69 @@ test('U8: the controls say what the viewer may do, the credit check tells the co
     await settings(w, { creditController: null });
   }
 }, 120_000);
+
+test('a journal entry that debits a customer is held to the credit limit on approval, as `JournalEntry.check_credit_limit` does; the credit controller and a credit line pass', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const entry = async (party: string, debit: number, credit = 0) => {
+    const made = await call(
+      w.admin,
+      '/documents/journalEntry/records',
+      send({
+        values: { voucherType: 'journalEntry', postingDate: `${YEAR}-06-15` },
+        lines: {
+          accounts: [
+            {
+              values: {
+                account: w.acc['113'],
+                partyType: 'customer',
+                party,
+                debitInAccountCurrency: debit,
+                creditInAccountCurrency: credit,
+              },
+            },
+            {
+              values: {
+                account: w.acc['111'],
+                debitInAccountCurrency: credit,
+                creditInAccountCurrency: debit,
+              },
+            },
+          ],
+        },
+      }),
+    );
+    expect({ status: made.status, error: made.body.error }).toEqual({
+      status: 201,
+      error: undefined,
+    });
+    return made.body.data!.id;
+  };
+  const limited = await customer(w, {}, [{ creditLimit: 1_000_000 }]);
+  // Under the limit: approved. Over it: refused with the customer and the figures, and the approval is undone.
+  ok(await step(w.admin, 'journalEntry', await entry(limited, 800_000), 'submit'));
+  const over = await entry(limited, 500_000);
+  const refused = await step(w.admin, 'journalEntry', over, 'submit');
+  expect(reasonOf(refused)).toBe('ACCOUNTING_CREDIT_LIMIT_EXCEEDED');
+  expect(refused.body.error?.metadata).toMatchObject({
+    customer: limited,
+    outstanding: 1_300_000,
+    limit: 1_000_000,
+  });
+  expect((await row(app, 'journalEntries', over)).status).toBe('draft');
+  expect(await glOf(app, over)).toHaveLength(0);
+  // A line that credits the customer is not checked: it only lowers the debt.
+  const paying = await entry(limited, 0, 100_000);
+  ok(await step(w.admin, 'journalEntry', paying, 'submit'));
+  // The credit controller role goes through.
+  expect(
+    (await settings(w, { creditController: 'creditControllerB8' })).status,
+  ).toBe(200);
+  try {
+    ok(await step(w.controller, 'journalEntry', over, 'submit'));
+  } finally {
+    await settings(w, { creditController: null });
+  }
+}, 120_000);

@@ -168,6 +168,7 @@ interface Entry {
   referenceType?: string;
   referenceName?: string;
   isAdvance?: string;
+  referenceDetailNo?: string;
 }
 const pair = (w: World, amount = 1000): Entry[] => [
   { account: w.acc['111'], debit: amount },
@@ -187,6 +188,9 @@ const toLine = (entry: Entry) => ({
         }
       : {}),
     ...(entry.isAdvance ? { isAdvance: entry.isAdvance } : {}),
+    ...(entry.referenceDetailNo
+      ? { referenceDetailNo: entry.referenceDetailNo }
+      : {}),
   },
 });
 
@@ -259,7 +263,7 @@ test('a journal entry is made with its totals, title and words, approved into th
 }) => {
   const w = await world(app, testApp);
   const made = await make(w, [
-    { account: w.acc['111'], debit: 1_200_000 },
+    { account: w.acc['111'], debit: 1_200_000, referenceDetailNo: 'ROW-7' },
     { account: w.acc['31'], credit: 1_200_000, costCenter: w.costCenter },
   ]);
   expect(made.status).toBe(201);
@@ -294,6 +298,8 @@ test('a journal entry is made with its totals, title and words, approved into th
     voucherSubtype: 'journalEntry',
   });
   expect(net(posted)).toBe(0);
+  // `voucher_detail_no` of a journal line is its `referenceDetailNo` (journal_entry gl_composer).
+  expect(posted.map((line) => line.voucherDetailNo)).toEqual(['ROW-7', null]);
   expect((await header(app, id)).postingStatus).toBe('posted');
   expect((await step(w, id, 'cancel', { reason: 'sai' })).status).toBe(200);
   const after = await ledgerOf(app, id);

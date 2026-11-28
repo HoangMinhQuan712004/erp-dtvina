@@ -12,6 +12,7 @@ import type {
 import { defineDocumentType } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
 import type { ProcessRule } from '../process/declaration.js';
+import { AFTER_APPROVAL, afterApprovalOf } from './after-approval.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
 import { buildJournalLines, journalEntryRules } from './journal-build.js';
 import type { JournalReferences } from './journal-references.js';
@@ -30,7 +31,9 @@ import {
 import { forgetAdvanceRows } from './payments.js';
 import { postingServiceToken } from './posting.js';
 import { assertNoteWithinOutstanding } from './reconciliation-note.js';
-import { numberOf } from './posting-math.js';
+import { creditCrossing, creditLimitError } from './credit-limit.js';
+import { readCompany } from './company.js';
+import { numberOf, precisionOf } from './posting-math.js';
 import { flag, text } from './records.js';
 
 /**
@@ -268,6 +271,7 @@ export function createJournalEntryType(
         },
       ],
     },
+    afterApproval: afterApprovalOf(JOURNAL_TYPE, AFTER_APPROVAL.journalEntry),
     accounting: {
       postingDate: 'postingDate',
       subtype: 'voucherType',
@@ -289,7 +293,10 @@ export function createJournalEntryType(
           referenceType: JOURNAL_TYPE,
           referenceName: step.id,
         });
-        else await assertNoteWithinOutstanding(tx, step.id);
+        else {
+          await assertNoteWithinOutstanding(tx, step.id);
+          await checkJournalCreditLimit(tx, step.id, step.plan?.bypassCredit === true);
+        }
       },
     },
   };
@@ -302,4 +309,43 @@ export function createJournalEntryRules(deps: {
   readonly references: () => JournalReferences;
 }): DocumentRules {
   return journalEntryRules(deps);
+}
+
+/**
+ * `JournalEntry.check_credit_limit` (journal_entry.py:530), run on approval after the entries are written (`on_submit`, :248): every
+ * customer with a Nợ line is held to the credit limit, the person who holds Accounts Settings `credit_controller` excepted
+ * (`check_credit_limit` of customer.py:624). The customer's balance already holds this entry, so nothing is added to it.
+ */
+async function checkJournalCreditLimit(
+  tx: DatabaseConnection,
+  id: string,
+  bypass: boolean,
+): Promise<void> {
+  if (bypass) return;
+  const rows = await tx.query
+    .selectFrom(JOURNAL_LINES_COLLECTION)
+    .select(['party', 'debit'])
+    .where('documentId', '=', id)
+    .where('partyType', '=', 'customer')
+    .orderBy('sort')
+    .execute<Record<string, unknown>>();
+  const customers = [
+    ...new Set(
+      rows
+        .filter((row) => text(row.party) && numberOf(row.debit) > 0)
+        .map((row) => String(row.party)),
+    ),
+  ];
+  if (!customers.length) return;
+  const precision = precisionOf((await readCompany(tx)).defaultCurrency);
+  for (const customer of customers) {
+    const crossing = await creditCrossing(tx, customer, precision);
+    if (!crossing) continue;
+    const named = await tx.query
+      .selectFrom('customers')
+      .select(['name'])
+      .where('id', '=', customer)
+      .executeTakeFirst<Record<string, unknown>>();
+    throw creditLimitError(text(named?.name) ?? customer, crossing);
+  }
 }
