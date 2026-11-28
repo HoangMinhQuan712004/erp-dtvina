@@ -62,3 +62,4 @@ trên "một tiền tệ" hoặc "chưa có kết chuyển" hết lý do tồn t
 
 - 2026-11-28: lập kế hoạch. A0 đang chạy, song song với phiên sửa giao diện sau lượt kiểm trình duyệt.
 - 2026-11-28: S4a xong: bảng trường GĐ2 phần 1 (kỳ, kết chuyển, chiều, phân bổ bộ phận, thuế, ghi lại sổ, gộp tài khoản, đối trừ tự động, sổ bất biến) ở [accounting-fields/gd2-so-ky-chieu.md](accounting-fields/gd2-so-ky-chieu.md).
+- 2026-11-28: S4b xong: bảng trường GĐ2 phần 2 (ngân hàng, nhắc nợ, yêu cầu thanh toán, mẫu phiếu, lặp định kỳ, thuê bao, khuôn báo cáo tài chính) ở [accounting-fields/gd2-ngan-hang.md](accounting-fields/gd2-ngan-hang.md) và [accounting-fields/gd2-nhac-no-lap-lai-bao-cao.md](accounting-fields/gd2-nhac-no-lap-lai-bao-cao.md).
