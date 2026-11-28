@@ -606,7 +606,10 @@ function QueueTable({
           description={t('assignment.inbox.empty.queue.description')}
         />
       ) : (
-        <table className='w-full table-fixed border-separate border-spacing-0 text-sm'>
+        <table
+          data-column-lines
+          className='w-full table-fixed border-separate border-spacing-0 text-sm'
+        >
           <caption className='sr-only'>
             {t('assignment.inbox.view.queue')}
           </caption>
@@ -622,12 +625,12 @@ function QueueTable({
                   }
                 />
               </th>
-              <th scope='col' className='border-b py-1.5 font-medium'>
+              <th scope='col' className='border-b px-2 py-1.5 font-medium'>
                 {t('assignment.queue.columns.work')}
               </th>
               <th
                 scope='col'
-                className='w-28 border-b py-1.5 pe-1 text-right font-medium'
+                className='w-28 border-b py-1.5 ps-2 pe-1 text-right font-medium'
               >
                 {t('assignment.queue.columns.due')}
               </th>
@@ -667,7 +670,7 @@ function QueueTable({
                       />
                     ) : null}
                   </td>
-                  <td className='min-w-0 border-b py-2'>
+                  <td className='min-w-0 border-b px-2 py-2'>
                     <button
                       type='button'
                       className='grid w-full min-w-0 gap-0.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11'
@@ -712,7 +715,7 @@ function QueueTable({
                       </Button>
                     ) : null}
                   </td>
-                  <td className='border-b py-2 pe-1 text-right text-xs'>
+                  <td className='border-b py-2 ps-2 pe-1 text-right text-xs'>
                     <span className='grid justify-items-end gap-0.5'>
                       <time
                         dateTime={item.arrivedAt}

@@ -2,6 +2,7 @@ import { renderWithApp } from '@nocobase/app-testing/client';
 import type { ColumnDef, PaginationState } from '@tanstack/react-table';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
 import { useState } from 'react';
 import { describe, it, expect } from 'vitest';
 import {
@@ -148,5 +149,38 @@ describe('standard DataTable', () => {
     expect(
       screen.queryByRole('button', { name: zhCN.dataTable.nextPage }),
     ).not.toBeInTheDocument();
+  });
+
+  // Column lines (owner, 2026-11-28): every cell carries the data-slot the shared rule in client/styles.css draws the
+  // 1px --border line from; a table never switches it off.
+  it('gives every head and cell the slot the shared column-line rule draws from', async () => {
+    await renderWithApp(
+      <DataTable
+        tableId={null}
+        columns={columns}
+        data={rows}
+        getRowId={(row) => row.id}
+        showSelectedCount={false}
+      />,
+      { namespace, namespaces },
+    );
+    const table = screen.getByRole('table');
+    const heads = table.querySelectorAll('th');
+    expect(heads.length).toBeGreaterThan(1);
+    for (const head of heads) {
+      expect(head).toHaveAttribute('data-slot', 'table-head');
+    }
+    const cells = table.querySelectorAll('tbody td');
+    expect(cells.length).toBeGreaterThan(1);
+    for (const cell of cells) {
+      expect(cell).toHaveAttribute('data-slot', 'table-cell');
+    }
+    const css = readFileSync(
+      new URL('../../client/styles.css', import.meta.url),
+      'utf8',
+    );
+    expect(css).toMatch(
+      /\[data-slot='table-head'\],\s*\[data-slot='table-cell'\][^{]*\):not\(:last-child\)::after \{[^}]*var\(--border\)/u,
+    );
   });
 });

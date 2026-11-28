@@ -68,7 +68,7 @@ const measure = (page: Page) =>
 const PATHS = [
   { path: '/accounting/accounts', open: 'Mở hết', wide: true },
   { path: '/sales/customers', wide: true },
-  { path: '/stock/items', wide: true },
+  { path: '/sales/items', wide: true },
 ];
 
 for (const width of [1440, 1024, 768]) {
@@ -132,7 +132,7 @@ test('a table wider than its place still scrolls sideways and its heads stay in 
 }) => {
   await page.setViewportSize({ width: 768, height: 700 });
   await signIn(page);
-  await page.goto(`${applicationUrl}/stock/items`);
+  await page.goto(`${applicationUrl}/sales/items`);
   await page.waitForSelector('table thead th[data-column]');
   await page.waitForTimeout(1500);
   const container = page.locator(
@@ -154,3 +154,57 @@ test('a table wider than its place still scrolls sideways and its heads stay in 
   expect(seen.headTop).toBeGreaterThanOrEqual(boxTop - 1);
   expect(seen.headTop).toBeLessThan(boxTop + 120);
 });
+
+// Column lines (owner, 2026-11-28): a head's right edge lines up with its body cells' right edge, and nothing is drawn at
+// the table's outer left and right edges. Measured on the ::after each cell draws, scrolled down and sideways.
+for (const { path, width } of [
+  { path: '/sales/customers', width: 1440 },
+  { path: '/sales/items', width: 1024 },
+  { path: '/sales/items', width: 768 },
+]) {
+  test(`column lines are level from head to body and absent at the outer edges: ${path} at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await signIn(page);
+    await page.goto(`${applicationUrl}${path}`);
+    await page.waitForSelector('table thead th[data-column]');
+    await page.waitForTimeout(1200);
+    const read = () =>
+      page.evaluate(() => {
+        const line = (cell: Element) => {
+          const style = getComputedStyle(cell, '::after');
+          return style.content === 'none' ? null : style.width;
+        };
+        const heads = [...document.querySelectorAll('thead th')];
+        const row = document.querySelector('tbody tr');
+        const cells = row ? [...row.querySelectorAll('td')] : [];
+        const rightOf = (cell: Element) => cell.getBoundingClientRect().right;
+        const level = heads.every((head, index) => {
+          const cell = cells[index];
+          return !cell || Math.abs(rightOf(head) - rightOf(cell)) <= 1;
+        });
+        const last = cells.at(-1);
+        return {
+          level,
+          width: line(cells[0]!),
+          lastCell: last ? line(last) : null,
+          borderRight: getComputedStyle(cells[0]!).borderRightWidth,
+        };
+      });
+    const before = await read();
+    expect(before.level).toBe(true);
+    expect(before.width).toBe('1px');
+    expect(before.lastCell).toBeNull();
+    // Scroll down and sideways: the head's line must still be level with the body's.
+    await page.mouse.wheel(0, 300);
+    await page.evaluate(() => {
+      const box = document.querySelector(
+        '[data-slot="data-table"] [data-slot="table-container"][data-scroll-x]',
+      );
+      if (box) box.scrollLeft = 120;
+    });
+    await page.waitForTimeout(400);
+    expect((await read()).level).toBe(true);
+  });
+}

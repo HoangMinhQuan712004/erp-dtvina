@@ -67,7 +67,7 @@ function Lines({
     <div data-slot='ledger-lines' className='@container/ledger min-w-0'>
       {/* Wide: one table. Narrow: a card per line, the amounts under the account. */}
       <div className='hidden overflow-x-auto rounded-lg border @xl/ledger:block'>
-        <table className='w-full min-w-[40rem] text-sm'>
+        <table data-column-lines className='w-full min-w-[40rem] text-sm'>
           <thead className='bg-muted text-left text-muted-foreground'>
             <tr>
               <th className='px-3 py-2 font-normal whitespace-nowrap'>

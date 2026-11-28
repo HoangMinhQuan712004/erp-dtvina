@@ -9,26 +9,30 @@ app (`client/components/data-table/`, dùng chung cho mọi trang danh sách) th
 
 Đo trên Đơn hàng bán, Khách hàng và Mặt hàng. Ba trang dùng chung một khuôn.
 
-| Phần              | Số đo                                                                                                                                                             |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Header trang      | cao 48px: tiêu đề bên trái; bên phải là chọn kiểu xem, nút làm mới 28×28, nút "…", rồi nút chính "+ Thêm Đơn hàng bán" cao 28px                                   |
-| Hàng lọc          | các ô lọc chuẩn của doctype bày sẵn: cao 28px, rộng ~140px, nền xám `#f3f3f3`, không viền, bo 8px, placeholder là tên trường. Không đủ chỗ thì xuống hàng thứ hai |
-| Lọc nâng cao      | nút "Lọc" (có số đếm và nút × khi đang lọc) mở popup "Ở đâu [trường] [phép so] [giá trị]", chọn trường có ô tìm                                                   |
-| Sắp xếp           | nút ghép hai nửa: nửa trái đảo chiều, nửa phải chọn trường ("Được tạo vào ngày")                                                                                  |
-| Bảng              | không có khung viền bao ngoài; không có đường kẻ dọc                                                                                                              |
-| Hàng tiêu đề      | cao 30px, nền `#f3f3f3` bo 8px như một thanh; chữ 14px đậm thường (400), màu `#525252`. Cột cuối là "20 trong số 30"                                              |
-| Dòng dữ liệu      | cao 41px (40 + kẻ ngang 1px `#ededed`); đệm ngang 7px, khe giữa cột 15px; chữ 14px màu `#525252`                                                                  |
-| Cột đầu           | ô chọn 14px bo 4px, rồi tên bản ghi đậm 600 màu `#171717`, cắt "…" khi dài                                                                                        |
-| Trạng thái        | nhãn nhỏ 12px, nền nhạt cùng tông màu chữ (đỏ: Bản nháp, Quá hạn; vàng: Cần thanh toán; xanh lá: Đã hoàn thành; xanh dương: Đã bật), bo tròn                      |
-| Số tiền           | căn phải, kèm đơn vị tiền; cột phần trăm vẽ thanh tiến độ cao 10px, rãnh `#ededed`, phần đầy xanh lá                                                              |
-| Cột cuối (dính)   | luôn hiện khi cuộn ngang: thời gian sửa tương đối ("1 giờ"), số bình luận, nút thích                                                                              |
-| Rê chuột          | cả dòng nền `#f8f8f8`, bo 8px                                                                                                                                     |
-| Đang chọn         | hàng tiêu đề đổi thành "2 mục đã chọn"; nút chính đổi thành menu "Chức năng" cho các mục đã chọn                                                                  |
-| Phân trang        | góc trái dưới: nhóm nút cỡ trang 20 / 100 / 500 / 2500 (nút đang chọn nền trắng); góc phải dưới: "Tải thêm". Không có số trang                                    |
-| Bấm vào giá trị ô | thêm bộ lọc theo giá trị đó                                                                                                                                       |
+| Phần              | Số đo                                                                                                                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Header trang      | cao 48px: tiêu đề bên trái; bên phải là chọn kiểu xem, nút làm mới 28×28, nút "…", rồi nút chính "+ Thêm Đơn hàng bán" cao 28px                                                  |
+| Hàng lọc          | các ô lọc chuẩn của doctype bày sẵn: cao 28px, rộng ~140px, nền xám `#f3f3f3`, không viền, bo 8px, placeholder là tên trường. Không đủ chỗ thì xuống hàng thứ hai                |
+| Lọc nâng cao      | nút "Lọc" (có số đếm và nút × khi đang lọc) mở popup "Ở đâu [trường] [phép so] [giá trị]", chọn trường có ô tìm                                                                  |
+| Sắp xếp           | nút ghép hai nửa: nửa trái đảo chiều, nửa phải chọn trường ("Được tạo vào ngày")                                                                                                 |
+| Bảng              | không có khung viền bao ngoài; có đường kẻ dọc mảnh 1px `--border` giữa mọi cột (chủ app yêu cầu 2026-11-28, đảo luật cũ "không kẻ dọc"); không kẻ ở mép trái và phải ngoài cùng |
+| Hàng tiêu đề      | cao 30px, nền `#f3f3f3` bo 8px như một thanh; chữ 14px đậm thường (400), màu `#525252`. Cột cuối là "20 trong số 30"                                                             |
+| Dòng dữ liệu      | cao 41px (40 + kẻ ngang 1px `#ededed`); đệm ngang 7px, khe giữa cột 15px; chữ 14px màu `#525252`                                                                                 |
+| Cột đầu           | ô chọn 14px bo 4px, rồi tên bản ghi đậm 600 màu `#171717`, cắt "…" khi dài                                                                                                       |
+| Trạng thái        | nhãn nhỏ 12px, nền nhạt cùng tông màu chữ (đỏ: Bản nháp, Quá hạn; vàng: Cần thanh toán; xanh lá: Đã hoàn thành; xanh dương: Đã bật), bo tròn                                     |
+| Số tiền           | căn phải, kèm đơn vị tiền; cột phần trăm vẽ thanh tiến độ cao 10px, rãnh `#ededed`, phần đầy xanh lá                                                                             |
+| Cột cuối (dính)   | luôn hiện khi cuộn ngang: thời gian sửa tương đối ("1 giờ"), số bình luận, nút thích                                                                                             |
+| Rê chuột          | cả dòng nền `#f8f8f8`, bo 8px                                                                                                                                                    |
+| Đang chọn         | hàng tiêu đề đổi thành "2 mục đã chọn"; nút chính đổi thành menu "Chức năng" cho các mục đã chọn                                                                                 |
+| Phân trang        | góc trái dưới: nhóm nút cỡ trang 20 / 100 / 500 / 2500 (nút đang chọn nền trắng); góc phải dưới: "Tải thêm". Không có số trang                                                   |
+| Bấm vào giá trị ô | thêm bộ lọc theo giá trị đó                                                                                                                                                      |
 
-Điểm chung: mọi chữ trong bảng cùng cỡ 14px, chỉ tên bản ghi đậm; màu chỉ dành cho trạng thái; không khung, không kẻ
-dọc, nên bảng dày mà vẫn nhẹ.
+Điểm chung: mọi chữ trong bảng cùng cỡ 14px, chỉ tên bản ghi đậm; màu chỉ dành cho trạng thái; không khung bao ngoài, nên bảng dày mà vẫn nhẹ.
+
+**Kẻ cột (2026-11-28, chủ app yêu cầu: "tất cả table phải có đường kẻ cột").** Luật cũ "không kẻ dọc" ở trên bị đảo. Mọi bảng có
+một đường mảnh 1px màu `--border` giữa hai cột liền nhau, chạy suốt từ hàng tiêu đề qua các dòng tới dòng tổng; không kẻ ở mép
+ngoài cùng trái và phải. Vẽ ở một chỗ duy nhất, `client/styles.css` ("Column lines"), bằng `::after` ở mép cuối của ô, nên nằm
+trên nền ô ghim, dính theo ô khi cuộn ngang và thẳng hàng với đường của tiêu đề dính. Bảng nào cũng nhận, bảng mới không tự tắt.
 
 ## Tương tác của bảng (kiểm bằng thao tác thật, 2026-11-20)
 

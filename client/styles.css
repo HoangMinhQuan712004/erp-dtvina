@@ -1297,6 +1297,54 @@ label:has(> .sr-only:focus-visible),
   background: var(--border);
 }
 
+/* Column lines (owner, 2026-11-28: "tất cả table phải có đường kẻ cột"): a thin --border line between every two columns,
+   from the head bar through the rows to the totals row, none at the table's outer left and right edges. Drawn in one
+   place for every table, as a 1px ::after on the cell's inline-end edge, so it sits on a pinned (sticky) cell's own
+   ground and moves with it, and stays level with the head's line while the head is stuck or shifted. A table built from
+   raw <th>/<td> opts in with `data-column-lines` on the <table>; one that draws its own grid (the permission matrix)
+   does not. A new table gets it for free and never switches it off (components.md, "Column lines"). */
+:where(
+    [data-slot='table-head'],
+    [data-slot='table-cell'],
+    table[data-column-lines] > :is(thead, tbody, tfoot) > tr > :is(th, td)
+  ):not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+:where(
+    [data-slot='table-head'],
+    [data-slot='table-cell'],
+    table[data-column-lines] > :is(thead, tbody, tfoot) > tr > :is(th, td)
+  ):not([data-pinned], .sticky, .absolute, .fixed) {
+  position: relative;
+}
+
+/* The line table of `LinesEditor` is a grid of divs, not a <table>: its head and every row carry `data-column-grid`, and
+   each child but the last draws the same 1px --border line, in the middle of the 0.5rem gap and as tall as the row
+   (the 0.25rem row padding included), so it meets the rules between rows. The last child is the actions column; a
+   read-only table has it at 0px, so its neighbour draws none (`plain`), keeping the outer edge clean. */
+[data-column-grid] > :not(:last-child) {
+  position: relative;
+  align-self: stretch;
+}
+[data-column-grid] > :not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-block: -0.25rem;
+  inset-inline-end: -0.25rem;
+  width: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+[data-column-grid='plain'] > :nth-last-child(2)::after {
+  content: none;
+}
+
 /* A document's status (docs/design/table.md, item 4): a 12px pill on its colour mixed into the card, the text in the
    same hue, darker. `StatusBadge` sets the two colours of each status. */
 [data-slot='badge'][data-status] {

@@ -1125,6 +1125,7 @@ export function LinesEditor({
         {wide ? (
           <div
             aria-hidden
+            data-column-grid={editable ? 'actions' : 'plain'}
             className='grid min-h-[30px] items-center gap-2 rounded-t-lg bg-muted py-1 pr-1 text-sm leading-4 text-muted-foreground'
             style={{
               gridTemplateColumns: gridColumns(editable ? actionsWidth : '0px'),
@@ -1187,6 +1188,7 @@ export function LinesEditor({
                   className='min-w-0'
                 >
                   <div
+                    data-column-grid={editable ? 'actions' : 'plain'}
                     className='grid min-w-0 items-start gap-2 py-1 pr-1'
                     style={{
                       gridTemplateColumns: gridColumns(
