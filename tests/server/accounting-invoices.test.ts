@@ -1193,6 +1193,58 @@ test('the checks of an invoice refuse with their own reason and name the cell', 
   ).toBe(200);
 });
 
+test('the hold route holds an approved purchase invoice and releases it, and refuses the signed-out and the person with no grant', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const w = await world(app, testApp);
+  const id = await approved(
+    w,
+    'purchaseInvoice',
+    { taxesAndCharges: w.purchaseTax, billNo: 'HD-HOLD', billDate: TODAY, postingDate: TODAY },
+    [itemRow(w.itemA, 1, 50_000)],
+  );
+  const url = `/accounting/invoices/purchaseInvoice/${id}/hold`;
+  const blocked = async (): Promise<unknown> =>
+    (
+      (await app.container
+        .resolve(journalReferencesToken)
+        .get('purchaseInvoice')!
+        .read(connectionOf(app), id)) as Row
+    ).blockedUntil;
+
+  // Signed out: 401. A person with no grant on the type: 403, and nothing is held.
+  expect(
+    (await request(url, send({ onHold: true }))).status,
+  ).toBe(401);
+  expect((await call(w.stranger, url, send({ onHold: true }))).status).toBe(403);
+  expect(await blocked()).toBeNull();
+
+  // Held until a later date, then released.
+  const until = `${YEAR + 1}-01-31`;
+  const held = await call(
+    w.admin,
+    url,
+    send({ onHold: true, releaseDate: until, holdComment: 'đối chiếu' }),
+  );
+  expect(held.status).toBe(200);
+  expect(await blocked()).toBe(until);
+  const released = await call(w.admin, url, send({ onHold: false }));
+  expect(released.status).toBe(200);
+  expect(await blocked()).toBeNull();
+
+  // A release date that is not after today is refused on its own cell.
+  const past = await call(
+    w.admin,
+    url,
+    send({ onHold: true, releaseDate: shift(TODAY, -1) }),
+  );
+  expect(past.status).toBe(400);
+  expect(past.body.error?.metadata?.location?.field).toBe('releaseDate');
+  expect(await blocked()).toBeNull();
+});
+
 test('the invoice API needs a signed-in person with the permission', async ({
   app,
   testApp,
