@@ -19,6 +19,21 @@ import { BookOpenText, CalendarClock, Landmark } from 'lucide-react';
 
 const NONE = '__none__';
 
+/**
+ * The setting id of a field from the id of its control (`company-defaultIncomeAccount`, `settings-previewMode`): what
+ * `#<id>` in the address and the settings search reach. The rows of the rebuilt tabs (`SettingRow`) name it themselves.
+ */
+const SETTING_IDS: Readonly<Record<string, string>> = {
+  bookAdvance: 'bookAdvancePaymentsInSeparatePartyAccount',
+  reconcileOnAdvance: 'reconcileOnAdvancePaymentDate',
+  reconciliation: 'reconciliationTakesEffectOn',
+  ageing: 'defaultAgeingRange',
+};
+const settingId = (id: string): string => {
+  const name = id.replace(/^(company|settings)-/u, '');
+  return SETTING_IDS[name] ?? name;
+};
+
 export function Field({
   id,
   label,
@@ -33,7 +48,11 @@ export function Field({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <div className='flex min-w-0 flex-col gap-1.5'>
+    <div
+      data-setting-id={settingId(id)}
+      data-setting-control
+      className='flex min-w-0 flex-col gap-1.5'
+    >
       <Label htmlFor={id}>{label}</Label>
       {children}
       {error ? (
@@ -106,7 +125,11 @@ export function SwitchRow({
   const { t } = useTranslation();
   const hintId = `${id}-hint`;
   return (
-    <div className='flex min-w-0 items-start justify-between gap-4 rounded-lg border p-3'>
+    <div
+      data-setting-id={settingId(id)}
+      data-setting-control
+      className='flex min-w-0 items-start justify-between gap-4 rounded-lg border p-3'
+    >
       <div className='flex min-w-0 flex-col gap-1'>
         <Label htmlFor={id}>{label}</Label>
         {hint ? (

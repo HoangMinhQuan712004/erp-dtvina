@@ -15,10 +15,17 @@ import {
 } from '#components/ui/alert-dialog';
 
 import { useSettingsData } from '../hooks.js';
-import { SettingsModulePage } from '../settings-module-page.js';
+import { AccountingSettingsPage } from './frame.js';
 import { useRoles, useTitle } from '../permissions/data.js';
 import { formatDate } from '../user-admin/model.js';
-import { DateField, Field, RoleField, Section } from './form.js';
+import { History, LockKeyhole } from 'lucide-react';
+import {
+  ReadOnlyValue,
+  SettingRow,
+  SettingsGroup,
+  SettingsLayout,
+} from '#components/settings-form';
+import { DateField, RoleField } from './form.js';
 import { FormFrame } from './form-frame.js';
 import { asText, useAccountingForm } from './use-form.js';
 
@@ -105,69 +112,90 @@ export default function AccountingClosingPage(): ReactElement {
   };
 
   return (
-    <SettingsModulePage
-      title={t('accounting.closing.title')}
-      description={t('accounting.closing.description')}
-    >
+    <AccountingSettingsPage>
       <FormFrame form={form} confirm={confirm}>
         {current ? (
-          <>
-            <Section title={t('accounting.closing.section')}>
-              <Field
-                id='company-frozenTill'
+          <SettingsLayout>
+            <SettingsGroup
+              id='closing'
+              tone='violet'
+              icon={LockKeyhole}
+              title={t('accounting.closing.section')}
+              description={t('accounting.closing.description')}
+            >
+              <SettingRow
+                id='accountsFrozenTillDate'
+                controlId='company-frozenTill'
                 label={label('accountsFrozenTillDate')}
                 hint={t('accounting.closing.dateHint')}
+                changed={form.changed('accountsFrozenTillDate')}
+                previous={showDate(form.previous('accountsFrozenTillDate'))}
                 error={error('accountsFrozenTillDate')}
-              >
-                <DateField
-                  id='company-frozenTill'
-                  label={label('accountsFrozenTillDate')}
-                  value={asText(value('accountsFrozenTillDate'))}
-                  disabled={!canUpdate}
-                  onChange={(next) => set('accountsFrozenTillDate', next)}
-                />
-              </Field>
+                control={
+                  canUpdate ? (
+                    <DateField
+                      id='company-frozenTill'
+                      label={label('accountsFrozenTillDate')}
+                      value={asText(value('accountsFrozenTillDate'))}
+                      onChange={(next) => set('accountsFrozenTillDate', next)}
+                    />
+                  ) : (
+                    <ReadOnlyValue empty={t('accounting.closing.none')}>
+                      {asText(current.accountsFrozenTillDate)
+                        ? showDate(current.accountsFrozenTillDate)
+                        : undefined}
+                    </ReadOnlyValue>
+                  )
+                }
+              />
               {/* A reader sees the date only (docs/design/accounting-ui.md, "Trạng thái"). */}
               {canUpdate ? (
-                <Field
-                  id='company-frozenRole'
+                <SettingRow
+                  id='roleAllowedForFrozenEntries'
+                  controlId='company-frozenRole'
                   label={label('roleAllowedForFrozenEntries')}
                   hint={t('accounting.closing.roleHint')}
+                  changed={form.changed('roleAllowedForFrozenEntries')}
+                  previous={showRole(
+                    form.previous('roleAllowedForFrozenEntries'),
+                  )}
                   error={error('roleAllowedForFrozenEntries')}
-                >
-                  <RoleField
-                    id='company-frozenRole'
-                    label={label('roleAllowedForFrozenEntries')}
-                    value={asText(value('roleAllowedForFrozenEntries'))}
-                    disabled={!canUpdate}
-                    onChange={(next) =>
-                      set('roleAllowedForFrozenEntries', next)
-                    }
-                  />
-                </Field>
+                  control={
+                    <RoleField
+                      id='company-frozenRole'
+                      label={label('roleAllowedForFrozenEntries')}
+                      value={asText(value('roleAllowedForFrozenEntries'))}
+                      onChange={(next) =>
+                        set('roleAllowedForFrozenEntries', next)
+                      }
+                    />
+                  }
+                />
               ) : null}
-            </Section>
+            </SettingsGroup>
             {canReadAudit ? (
-              <section className='flex flex-col gap-3'>
-                <div className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1'>
-                  <h2 className='text-base font-semibold'>
-                    {t('accounting.closing.recent')}
-                  </h2>
+              <SettingsGroup
+                id='closing-recent'
+                tone='slate'
+                icon={History}
+                title={t('accounting.closing.recent')}
+                footer={
                   <Link
                     to='/settings/audit/events?module=accounting'
                     className='text-sm text-primary underline-offset-4 hover:underline'
                   >
                     {t('accounting.closing.openLog')}
                   </Link>
-                </div>
+                }
+              >
                 {recent.length === 0 ? (
-                  <p className='text-sm text-muted-foreground'>
+                  <p className='px-4 pb-4 text-sm text-muted-foreground'>
                     {audit.data
                       ? t('accounting.closing.noChanges')
                       : t('accounting.closing.loading')}
                   </p>
                 ) : (
-                  <ul className='flex flex-col divide-y rounded-lg border'>
+                  <ul className='flex flex-col'>
                     {recent.map((row) => {
                       const date = row.changes?.fields?.accountsFrozenTillDate;
                       const role =
@@ -175,7 +203,7 @@ export default function AccountingClosingPage(): ReactElement {
                       return (
                         <li
                           key={row.id}
-                          className='flex flex-col gap-0.5 p-3 text-sm'
+                          className='flex flex-col gap-0.5 border-t px-4 py-3 text-sm @[640px]/settings:px-5'
                         >
                           {date ? (
                             <span>
@@ -195,7 +223,7 @@ export default function AccountingClosingPage(): ReactElement {
                           ) : null}
                           <span className='text-muted-foreground'>
                             {row.actorName ?? t('accounting.closing.system')}
-                            {' - '}
+                            {', '}
                             {formatDate(row.occurredAt, i18n.language, true)}
                           </span>
                         </li>
@@ -203,9 +231,9 @@ export default function AccountingClosingPage(): ReactElement {
                     })}
                   </ul>
                 )}
-              </section>
+              </SettingsGroup>
             ) : null}
-          </>
+          </SettingsLayout>
         ) : null}
       </FormFrame>
       <AlertDialog
@@ -237,6 +265,6 @@ export default function AccountingClosingPage(): ReactElement {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </SettingsModulePage>
+    </AccountingSettingsPage>
   );
 }

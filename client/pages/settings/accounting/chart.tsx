@@ -24,7 +24,7 @@ import { cn } from 'cn';
 
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { useSettingsData } from '../hooks.js';
-import { SettingsModulePage } from '../settings-module-page.js';
+import { AccountingSettingsPage } from './frame.js';
 import { SettingsError } from '../shared.js';
 import { ChartPreviewTree, type PreviewAccount } from './chart-preview-tree.js';
 import { ChoiceField } from './form.js';
@@ -242,10 +242,7 @@ export default function AccountingChartPage(): ReactElement {
   const column = (name: string) => t(`accounting.company.fields.${name}`);
 
   return (
-    <SettingsModulePage
-      title={t('accounting.chart.title')}
-      description={t('accounting.chart.description')}
-    >
+    <AccountingSettingsPage>
       <SettingsError
         error={templatesRequest.error ?? statusRequest.error}
         retry={() => {
@@ -519,7 +516,7 @@ export default function AccountingChartPage(): ReactElement {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </SettingsModulePage>
+    </AccountingSettingsPage>
   );
 }
 

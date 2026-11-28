@@ -5,7 +5,16 @@ import { useTranslation } from '@nocobase/i18n/client';
 export function useErrorWords(): (error: unknown) => string {
   const { t, i18n } = useTranslation();
   return (error) => {
-    const reason = error instanceof ApiClientError ? error.reason : undefined;
+    // A field violation carries a reason of its own, so a plain `{ reason }` is read like an error.
+    const reason =
+      error instanceof ApiClientError
+        ? error.reason
+        : typeof error === 'object' &&
+            error !== null &&
+            'reason' in error &&
+            typeof error.reason === 'string'
+          ? error.reason
+          : undefined;
     const key = reason ? `docs.errors.${reason}` : undefined;
     if (key && i18n.exists(key)) return t(key);
     return t('accounting.errors.generic');

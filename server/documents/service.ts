@@ -267,6 +267,8 @@ export interface CatalogLabel {
   readonly active: boolean;
   /** An account's or cost centre's number: such a record is read as "112 Tiền gửi không kỳ hạn", number first. */
   readonly number?: string | null;
+  /** An account's root (`asset`, `liability`, …): the picker colours its number by it. */
+  readonly rootType?: string | null;
 }
 
 /** One choice of a person or unit field's picker (build-plan.md, phase 6i). */
@@ -280,6 +282,8 @@ export interface DocumentRefOption {
   readonly active?: boolean;
   /** An account or cost centre's own number (131, 3331): the picker draws it in a column left of the name. */
   readonly number?: string | null;
+  /** An account's root type: the picker colours the number by it. */
+  readonly rootType?: string | null;
 }
 
 /** The field that holds the number a ledger catalog is called by (docs/design/accounting-ui.md, "Tài khoản trong ô chọn"). */
@@ -1452,6 +1456,7 @@ export class DocumentService {
             'name',
             'active',
             ...(numberField ? [numberField] : []),
+            ...(key === 'account' ? ['rootType'] : []),
           ])
           .where('id', 'in', ids.slice(at, at + 500))
           .execute<Record<string, unknown>>())
@@ -1460,6 +1465,9 @@ export class DocumentService {
             name: textOrNull(row.name),
             active: isOn(row.active),
             ...(numberField ? { number: textOrNull(row[numberField]) } : {}),
+            ...(key === 'account'
+              ? { rootType: textOrNull(row.rootType) || null }
+              : {}),
           };
       result[key] = labels;
     }
@@ -1488,6 +1496,7 @@ export class DocumentService {
           'active',
           'searchText',
           ...(NUMBER_FIELD[target.key] ? [NUMBER_FIELD[target.key]] : []),
+          ...(target.key === 'account' ? ['rootType'] : []),
           ...(pick?.fields ?? []),
         ]),
       );
@@ -1530,6 +1539,9 @@ export class DocumentService {
       code: textOrNull(row.code),
       active: isOn(row.active),
       ...(numberField ? { number: textOrNull(row[numberField]) || null } : {}),
+      ...(target.key === 'account'
+        ? { rootType: textOrNull(row.rootType) || null }
+        : {}),
     }));
   }
 

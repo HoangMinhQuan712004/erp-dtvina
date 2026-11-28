@@ -143,6 +143,8 @@ export type CatalogRefs = Readonly<
           readonly active: boolean;
           /** An account's or cost centre's number; the record reads "112 Tiền gửi", number first. */
           readonly number?: string | null;
+          /** An account's root (`asset`, `liability`…): the picker colours the number by it. */
+          readonly rootType?: string | null;
         }
       >
     >

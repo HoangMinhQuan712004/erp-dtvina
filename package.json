@@ -210,7 +210,8 @@
     "#pages/*": "./client/pages/*.js",
     "#components/data-table": "./client/components/data-table/index.js",
     "#components/overlay": "./client/components/overlay/index.js",
-    "#components/list-detail": "./client/components/list-detail/index.js"
+    "#components/list-detail": "./client/components/list-detail/index.js",
+    "#components/settings-form": "./client/components/settings-form/index.js"
   },
   "scripts": {
     "postinstall": "nocobase skills sync",

@@ -10,6 +10,16 @@ import {
   type ReactElement,
 } from 'react';
 import { useLocation } from 'react-router';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
+import { Button } from '#components/ui/button';
 import { OwnDiscardQuestion } from '../components/route-overlay.js';
 import { ConfirmAction } from '../pages/settings/shared.js';
 
@@ -40,6 +50,8 @@ class LeaveController {
   title = '';
   description = '';
   onDiscard?: () => void;
+  /** Saves what is unsaved; true when it went through. Present only on a form that offers "Lưu rồi đi". */
+  save?: () => Promise<boolean>;
 
   update(
     dirty: boolean,
@@ -47,12 +59,14 @@ class LeaveController {
     onDiscard: (() => void) | undefined,
     title: string,
     description: string,
+    save?: () => Promise<boolean>,
   ): void {
     this.dirty = dirty;
     this.busy = busy;
     this.onDiscard = onDiscard;
     this.title = title;
     this.description = description;
+    this.save = save;
   }
 
   guard = (): Decision => {
@@ -74,8 +88,9 @@ class LeaveController {
     return this.pending.promise;
   };
 
-  decide(value: boolean): void {
-    if (value) this.onDiscard?.();
+  /** `saved`: the way out was "Lưu rồi đi", so there is nothing left to discard. */
+  decide(value: boolean, saved = false): void {
+    if (value && !saved) this.onDiscard?.();
     this.allowed = value;
     this.pending?.resolve(value);
     this.pending = undefined;
@@ -188,6 +203,57 @@ function promptDialog(prompt: Prompt | undefined): ReactElement | null {
  */
 function LeavePrompt({ prompt }: { readonly prompt: Prompt }): ReactElement {
   const { t } = useTranslation();
+  const [saving, setSaving] = useState(false);
+  const save = prompt.owner.save;
+  // Application change (docs/design/accounting-ui.md, "Rời trang khi chưa lưu"): a form that can save itself offers a third
+  // way out, "Lưu rồi đi". A refused save keeps the person on the page, where the form shows what was refused. "Ở lại" is
+  // the default, so Enter never loses or sends anything by accident.
+  if (save)
+    return (
+      <AlertDialog
+        open
+        onOpenChange={(open) => {
+          if (!open && !saving) prompt.owner.decide(false);
+        }}
+      >
+        <AlertDialogContent data-slot='leave-prompt'>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{prompt.title}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {prompt.description}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {/* Three ways out do not fit one row on a phone (the footer rule in styles.css puts two there): they stack, the
+              primary on top, "Ở lại" under the thumb. */}
+          <AlertDialogFooter className='max-sm:flex-col-reverse! max-sm:*:flex-none! max-sm:*:self-stretch!'>
+            <AlertDialogCancel autoFocus disabled={saving}>
+              {t('settingsForm.leave.stay')}
+            </AlertDialogCancel>
+            <Button
+              variant='outline'
+              disabled={saving}
+              onClick={() => prompt.owner.decide(true)}
+            >
+              {t('settingsForm.leave.discard')}
+            </Button>
+            <Button
+              disabled={saving}
+              onClick={() => {
+                setSaving(true);
+                void save().then(
+                  (saved) => prompt.owner.decide(saved, saved),
+                  () => prompt.owner.decide(false),
+                );
+              }}
+            >
+              {saving
+                ? t('settingsForm.save.saving')
+                : t('settingsForm.leave.saveAndLeave')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    );
   return (
     <ConfirmAction
       open
@@ -237,6 +303,14 @@ export function usePageLeave(
   dirty: boolean,
   busy: boolean,
   onDiscard?: () => void,
+  /**
+   * `save` adds the third button "Lưu rồi đi" to the question; `summary` is the question itself ("Còn 3 ô chưa lưu ở …").
+   * Without `save` the question is the two-button one every other form has.
+   */
+  options?: {
+    readonly save?: () => Promise<boolean>;
+    readonly summary?: string;
+  },
 ) {
   const boundary = useContext(Context);
   const { t } = useTranslation();
@@ -252,11 +326,23 @@ export function usePageLeave(
       dirty,
       busy,
       onDiscard,
-      t('settings.discardTitle'),
-      t('settings.discardHint'),
+      options?.save && options.summary
+        ? options.summary
+        : t('settings.discardTitle'),
+      options?.save ? t('settingsForm.leave.hint') : t('settings.discardHint'),
+      options?.save,
     );
     boundary?.scope.changed();
-  }, [controller, dirty, busy, onDiscard, boundary, t]);
+  }, [
+    controller,
+    dirty,
+    busy,
+    onDiscard,
+    boundary,
+    t,
+    options?.save,
+    options?.summary,
+  ]);
   useLayoutEffect(() => {
     controller.reset();
   }, [controller, location.key]);

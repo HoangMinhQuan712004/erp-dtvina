@@ -150,6 +150,7 @@ const OptionSchema = z.object({
   name: z.string(),
   active: z.boolean(),
   number: z.string().nullable().optional(),
+  rootType: z.string().nullable().optional(),
 });
 const CompanySchema = z.record(z.string(), z.unknown());
 const SettingsSchema = z.record(z.string(), z.unknown());

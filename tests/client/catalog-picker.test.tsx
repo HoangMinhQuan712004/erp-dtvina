@@ -31,9 +31,10 @@ const api = vi.fn((call: ApiCall) => {
         {
           id: 'a1',
           code: 'TK1',
-          name: 'Phải thu',
+          name: 'Phải thu khách hàng, tên rất dài để phải xuống dòng ở màn hẹp',
           active: true,
           number: '131',
+          rootType: 'asset',
         },
         {
           id: 'a2',
@@ -41,6 +42,7 @@ const api = vi.fn((call: ApiCall) => {
           name: 'Tiền mặt',
           active: true,
           number: '111',
+          rootType: 'liability',
         },
       ],
     };
@@ -101,7 +103,55 @@ describe('CatalogPicker', () => {
     for (const item of numbers)
       expect(item.getAttribute('data-slot')).toBe('picker-number');
     // The name is a separate element, after the number.
-    expect(await screen.findByText('Phải thu')).toBeTruthy();
+    expect(await screen.findByText(/^Phải thu khách hàng/u)).toBeTruthy();
+  });
+
+  it('colours the number by the root type, never cuts a name, and counts the matches', async () => {
+    numbered = true;
+    const user = await renderPicker();
+    await user.click(field());
+    const assets = (await screen.findAllByText('131'))[0]!;
+    expect(assets.className).toContain('text-(--root-asset-fg)');
+    expect(assets.className).toContain('font-semibold');
+    const liability = screen.getByText('111');
+    expect(liability.className).toContain('text-(--root-liability-fg)');
+    const name = screen.getByText(/^Phải thu khách hàng/u);
+    expect(name.className).not.toContain('truncate');
+    expect(name.className).toContain('break-words');
+    expect(
+      document.querySelector('[data-slot="picker-footer"]')?.textContent,
+    ).toBe('2 unit');
+  });
+
+  it('puts the × inside the box as a sibling of the open button, in the same frame with or without a value', async () => {
+    const user = await renderPicker();
+    const frame = field().parentElement!;
+    const before = frame.className;
+    expect(screen.queryByRole('button', { name: /^Clear/u })).toBeNull();
+    await user.click(field());
+    await user.click(await screen.findByRole('option', { name: /^Box$/u }));
+    const clear = screen.getByRole('button', {
+      name: copy.clear.replace('{{noun}}', 'unit'),
+    });
+    // Inside the frame, beside the open button and not in it; the frame's own classes do not change with the value.
+    expect(frame.contains(clear)).toBe(true);
+    expect(field().contains(clear)).toBe(false);
+    expect(clear.parentElement).toBe(frame);
+    expect(field().parentElement!.className).toBe(before);
+    // Delete on the closed field clears it, as the × does.
+    field().focus();
+    await user.keyboard('{Delete}');
+    expect(screen.getByTestId('value').textContent).toBe('');
+  });
+
+  it('says what the list is filtered by on its first line', async () => {
+    const user = await renderPicker();
+    // The line is the caller's `filterNote`; here the plain field has none.
+    await user.click(field());
+    await screen.findByRole('option', { name: /^Box$/u });
+    expect(
+      document.querySelector('[data-slot="picker-filter-note"]'),
+    ).toBeNull();
   });
 
   it('asks the server as the person types, takes a record and clears it', async () => {

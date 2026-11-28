@@ -1,7 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
-import { SettingsModulePage } from '../settings-module-page.js';
+import { AccountingSettingsPage } from './frame.js';
 import { ageingRangeIsValid } from './ageing.js';
 import { Field, RoleField, Section, SwitchRow, TextInput } from './form.js';
 import { FormFrame } from './form-frame.js';
@@ -50,7 +50,7 @@ const EXCLUSIVE: Readonly<Record<string, string>> = {
 };
 
 /** System settings → Kế toán → Thiết lập (Accounts Settings, stage 1). */
-export default function AccountingSettingsPage(): ReactElement {
+export default function AccountingAccountsSettingsPage(): ReactElement {
   const { t } = useTranslation();
   const form = useAccountingForm('accounting/settings', (draft) => {
     const json: Record<string, unknown> = {};
@@ -121,10 +121,7 @@ export default function AccountingSettingsPage(): ReactElement {
   );
 
   return (
-    <SettingsModulePage
-      title={t('accounting.settings.title')}
-      description={t('accounting.settings.description')}
-    >
+    <AccountingSettingsPage>
       <FormFrame form={form} disabled={ageingBad}>
         {current ? (
           <>
@@ -169,6 +166,6 @@ export default function AccountingSettingsPage(): ReactElement {
           </>
         ) : null}
       </FormFrame>
-    </SettingsModulePage>
+    </AccountingSettingsPage>
   );
 }

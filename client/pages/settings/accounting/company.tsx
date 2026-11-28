@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { Button } from '#components/ui/button';
 
 import { useSettingsData } from '../hooks.js';
-import { SettingsModulePage } from '../settings-module-page.js';
+import { AccountingSettingsPage } from './frame.js';
 import {
   AccountPicker,
   ChoiceField,
@@ -134,10 +134,7 @@ export default function AccountingCompanyPage(): ReactElement {
   const separate = value('bookAdvancePaymentsInSeparatePartyAccount') === true;
 
   return (
-    <SettingsModulePage
-      title={t('accounting.company.title')}
-      description={t('accounting.company.description')}
-    >
+    <AccountingSettingsPage>
       <FormFrame form={form}>
         {current ? (
           <>
@@ -282,6 +279,6 @@ export default function AccountingCompanyPage(): ReactElement {
           </>
         ) : null}
       </FormFrame>
-    </SettingsModulePage>
+    </AccountingSettingsPage>
   );
 }

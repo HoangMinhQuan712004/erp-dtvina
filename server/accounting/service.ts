@@ -211,6 +211,8 @@ export class AccountingService {
       name: string;
       active: boolean;
       number?: string | null;
+      /** An account's root (`asset`, `liability`, …), so the picker colours its number. */
+      rootType?: string | null;
     }[]
   > {
     const connection = this.connection;
@@ -224,7 +226,7 @@ export class AccountingService {
       .selectFrom(table)
       .select(
         kind === 'account'
-          ? ['id', 'code', 'name', 'active', 'accountNumber']
+          ? ['id', 'code', 'name', 'active', 'accountNumber', 'rootType']
           : kind === 'costCenter'
             ? ['id', 'code', 'name', 'active', 'costCenterNumber']
             : ['id', 'code', 'name', 'active'],
@@ -268,6 +270,9 @@ export class AccountingService {
                 ? row.accountNumber
                 : row.costCenterNumber) as string | null) || null,
           }
+        : {}),
+      ...(kind === 'account'
+        ? { rootType: (row.rootType as string | null) || null }
         : {}),
     }));
   }

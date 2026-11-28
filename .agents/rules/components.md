@@ -1064,3 +1064,56 @@ Each item is a defect found in screenshots; none may ship again.
 **States to open for this section:** every accounting form and catalog form that has an account or catalog picker with a
 long name chosen, at 1440, 1024, 768 and 390; a record drawer's side column with and without quick actions; the cards of every
 accounting list at 390 (no raw key, no raw date); the chart preview with a broken parent.
+
+## Settings forms and the linked-record field (accounting settings redo, 2026-11-28, `docs/design/accounting-ui.md` "Làm lại")
+
+Sessions A and B. The kit is `client/components/settings-form/` (import `#components/settings-form`); the page frame is
+`SettingsModulePage layout='form'`.
+
+1. **A settings page made of a form uses `layout='form'`.** The header, the tab row and the content share one column,
+   `mx-auto max-w-[70rem]`, which is also the container (`@container/settings`) every row measures: widths are asked of the
+   frame (`@[640px]/settings:`, `@[960px]/settings:`), never of the screen. `full`, the default, is unchanged. A tab never
+   names the page: the head says the module's name and one sentence; a tab hint (`tabHints`, a short muted word after the tab's
+   name) is for a state worth knowing, never a count or a dot.
+2. **The row is the unit of rhythm.** `SettingRow`: label (14px, 500) and a hint left, the control in a **fixed 26rem
+   column** right, so account numbers stand in one column down the page; below 640px of the frame the label and hint sit
+   above and the control takes the width. A yes/no setting is `SwitchSettingRow` (switch and Có/Không at the right edge of the
+   same row, no frame of its own); one of a few long choices is `ChoiceSettingRow` (round radios, a sentence each); a field that
+   shows only because another is on sits in `RevealRows` (a muted band with a line saying why). A reader gets `ReadOnlyValue`,
+   text where the control would be. `id` of a row is the setting's id (the field's name): `#<id>` in the address and the
+   settings search reach it through `data-setting-id`.
+3. **A group is a card** (`SettingsGroup`): thin border on all four sides, radius 12px, the group's tone on its 32px icon tile
+   only (never on the card's ground or text), a title and one sentence on what the group is for. The index (`GroupIndex`,
+   from 960px of the frame, sticky) says per group, in this order, "lỗi N", "đã sửa N", "thiếu N", then the count.
+4. **A changed row says so.** Accent ground, "Đã sửa" after the label, and under the control "Trước khi sửa: <old value>"
+   struck through. The save bar (`SaveBar` inside the frame, sticky 16px above the foot) says "Đã sửa N ô", the groups with
+   changes, and, after a refused save, a text button "N ô cần sửa trước khi lưu" that walks through the refused fields; Lưu shows
+   its shortcut (`Ctrl S`) in the button. The page keeps the bar's height free at its foot (measured, not guessed), so the last row
+   is never covered. The bar never separates its words with a dot.
+5. **A refused save names every field.** `useAccountingForm` keeps all violations, not the first: each goes under its own row,
+   the page scrolls the first one to the middle of the screen and puts the caret in its control (`focusSetting`), and the
+   message goes as soon as the value changes. A network failure is "Không gửi được…" in the bar and loses nothing.
+6. **Leaving with a change asks with three buttons when the form can save itself**: `usePageLeave(dirty, busy, discard, { save,
+summary })`; "Ở lại" is first and focused (Enter never loses or sends anything), then "Bỏ thay đổi", then "Lưu rồi đi"
+   (primary). A refused save keeps the person on the page, where the form shows what was refused. Without `save` the question
+   is the two-button one every other form has.
+7. **After a save, say what it did and give the way back.** The toast (10 seconds) says "Đã lưu N ô của tab …", one sentence of
+   consequence in plain words, the link "Xem Nhật ký" and the button "Hoàn tác", which sends the values from before in one save
+   of its own (the server checks it again, the log records it). It goes on working after the person has moved to another tab.
+8. **The settings search** (`SettingsSearch`): `/` from anywhere that is not a field puts the caret in it (a `/` typed in a
+   field, a combobox or a contenteditable is a character); accent-blind, every word must appear in the label, synonyms, hint,
+   explanation, group name or the value held now; results group by tab; Esc closes the list, a second Esc clears; a pick goes to
+   `<tab path>#<id>` and the row is outlined for 4 seconds with "Kết quả tìm “…”", caret in its control (`useSettingTarget`,
+   called by the form frame once data is in). On a phone the box opens a full-screen sheet with the search on top.
+9. **The linked-record field (`CatalogPicker`).** The × is **inside** the box, a sibling of the open button (a button holds no
+   button), before the arrow; the field is the same width with and without a value; Delete on the closed field clears it. The
+   chosen value and every list row are a two-column grid aligned on the **first line**: the number (bold, tabular, coloured by
+   the account's root type through `--root-asset|liability|equity|income|expense-fg`) and the name, which wraps and is never
+   cut (no `truncate`). The list may open with the filter's own sentence (`filterNote`), says how many match at its foot
+   (`footerNote` adds a sentence), and shows "thuộc …" under a name while searching when the option carries `parentLabel`.
+   Options carry `rootType` for accounts (`/accounting/options/account`, `/documents/:type/options/:field`, `refs.catalogs`).
+
+**States to open for this section:** the Kế toán tabs at 1440, 1024, 768, 390 and 1850, both modes; an account field open, with a
+long name chosen at 390; two fields edited (row, index, bar), "Bỏ thay đổi"; a tab change with something unsaved (three
+buttons); `/` and a search that crosses tabs; a catalog form with a linked field (customer) and a line table (sales tax
+template) at 1440 and 390.

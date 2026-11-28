@@ -45,7 +45,25 @@ export interface CatalogOption {
    * accountants call these by number (docs/design/accounting-ui.md, "Tài khoản trong ô chọn").
    */
   readonly number?: string | null;
+  /** An account's root (`asset`, `liability`, `equity`, `income`, `expense`): its number is coloured by it. */
+  readonly rootType?: string | null;
+  /** The record's parent, shown under the name while searching ("thuộc 511 Doanh thu…"), when the API names it. */
+  readonly parentLabel?: string | null;
 }
+
+/**
+ * The number's text colour by root type (the `--root-*` tokens of the theme). Literal class names, so Tailwind finds
+ * them; a record with no root type keeps the body colour.
+ */
+const ROOT_COLOUR: Readonly<Record<string, string>> = {
+  asset: 'text-(--root-asset-fg)',
+  liability: 'text-(--root-liability-fg)',
+  equity: 'text-(--root-equity-fg)',
+  income: 'text-(--root-income-fg)',
+  expense: 'text-(--root-expense-fg)',
+};
+const rootColour = (rootType?: string | null): string =>
+  (rootType ? ROOT_COLOUR[rootType] : undefined) ?? 'text-foreground';
 
 const SEARCH_DELAY_MS = 200;
 /** The id of the last row, "Tạo nhóm hàng “abc”": a row of the list so the arrows and Enter reach it. */
@@ -104,6 +122,10 @@ export interface CatalogPickerProps {
    * 5111 Doanh thu"), in the same muted type as the placeholder.
    */
   readonly emptyText?: string;
+  /** The list's first line: what it is filtered by ("Doanh thu, chỉ tài khoản chi tiết"). */
+  readonly filterNote?: string;
+  /** Said under the count at the foot of the list ("Tài khoản nhóm không chọn được."). */
+  readonly footerNote?: string;
 }
 
 interface Found {
@@ -140,6 +162,8 @@ export function CatalogPicker({
   className,
   triggerClassName,
   emptyText,
+  filterNote,
+  footerNote,
 }: CatalogPickerProps): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -287,23 +311,38 @@ export function CatalogPicker({
     (bare
       ? t('catalogs.common.choosePlaceholder')
       : t('catalogs.picker.placeholder', { noun }));
+  const hasClear = clearable && value !== null && !disabled;
+  // The number and the name are two columns of a grid aligned on the first line: when the name takes a second line,
+  // the number stays beside its first one (docs/design/accounting-ui.md, "Ô chọn liên kết"). A name is never cut.
   const shown = current ? (
     <span
-      className='flex min-w-0 flex-1 items-center gap-2 text-left'
+      className={cn(
+        'grid min-w-0 flex-1 items-start gap-x-2 text-left',
+        current.number
+          ? 'grid-cols-[auto_minmax(0,1fr)]'
+          : 'grid-cols-[minmax(0,1fr)]',
+      )}
       title={text}
     >
       {current.number ? (
-        <span className='shrink-0 text-muted-foreground tabular-nums'>
+        <span
+          data-slot='picker-number'
+          className={cn(
+            'min-w-[4.2ch] font-semibold tabular-nums',
+            rootColour(current.rootType),
+          )}
+        >
           {current.number}
         </span>
       ) : null}
-      {/* A chosen value is never cut, in a form or in a table cell: a long name takes a second line. */}
-      <span className='min-w-0 break-words'>{current.name}</span>
-      {!current.active ? (
-        <StatusBadge tone='neutral' size='sm' className='shrink-0'>
-          {t('catalogs.common.inactive')}
-        </StatusBadge>
-      ) : null}
+      <span className='min-w-0 break-words'>
+        {current.name}
+        {!current.active ? (
+          <StatusBadge tone='neutral' size='sm' className='ml-2 align-middle'>
+            {t('catalogs.common.inactive')}
+          </StatusBadge>
+        ) : null}
+      </span>
     </span>
   ) : (
     <span
@@ -325,6 +364,12 @@ export function CatalogPicker({
     'data-slot': 'catalog-picker',
     disabled,
     onKeyDown: (event: KeyboardEvent) => {
+      // Delete on the closed field takes the value away, as the × does.
+      if (!open && hasClear && event.key === 'Delete') {
+        event.preventDefault();
+        onChange(null);
+        return;
+      }
       // A character typed on the closed field opens it with that character already searched.
       if (
         open ||
@@ -346,10 +391,12 @@ export function CatalogPicker({
       variant='outline'
       className={cn(
         // The box grows with the chosen value (h-auto) instead of cutting it with an ellipsis.
-        'h-auto min-h-8 w-full min-w-0 flex-1 justify-between py-1 font-normal whitespace-normal pointer-coarse:min-h-11',
+        // The arrow, and the × when there is one, sit inside the box at its right edge: the text leaves room for them.
+        '[&>svg]:absolute [&>svg]:top-2 [&>svg]:right-2.5 pointer-coarse:[&>svg]:top-3.5 relative h-auto min-h-8 w-full min-w-0 flex-1 justify-between py-1.5 pr-9 font-normal whitespace-normal pointer-coarse:min-h-11 pointer-coarse:py-3',
+        hasClear && 'pr-[3.75rem] pointer-coarse:pr-[4.5rem]',
         bare &&
-          'h-auto min-h-8 border-transparent bg-transparent py-1 whitespace-normal hover:border-input focus-visible:border-ring aria-invalid:border-destructive pointer-coarse:min-h-11',
-        emptyText && !current && 'h-auto min-h-9 py-1.5 whitespace-normal',
+          'border-transparent bg-transparent hover:border-input focus-visible:border-ring aria-invalid:border-destructive',
+        emptyText && !current && 'min-h-9',
         triggerClassName,
       )}
     />
@@ -409,6 +456,14 @@ export function CatalogPicker({
           {createError}
         </p>
       ) : null}
+      {filterNote ? (
+        <p
+          data-slot='picker-filter-note'
+          className='px-2 pt-1 text-xs break-words text-muted-foreground'
+        >
+          {filterNote}
+        </p>
+      ) : null}
       <ComboboxList className={phone ? 'max-h-[60dvh]' : 'max-h-80'}>
         {(item: string) => {
           if (item === CREATE_ROW)
@@ -443,47 +498,83 @@ export function CatalogPicker({
               value={item}
               disabled={Boolean(reason)}
               title={line}
-              className={cn('pointer-coarse:min-h-11', phone && 'min-h-11')}
+              className={cn(
+                'items-start pointer-coarse:min-h-11',
+                phone && 'min-h-11',
+              )}
             >
-              <span className='flex w-full min-w-0 flex-col'>
-                <span className='flex min-w-0 items-baseline gap-2'>
-                  {numbered ? (
-                    <span
-                      className='w-14 shrink-0 text-muted-foreground tabular-nums'
-                      data-slot='picker-number'
-                    >
-                      {option.number}
-                    </span>
-                  ) : null}
-                  <span className='min-w-0 truncate'>{option.name}</span>
-                </span>
-                {reason ? (
-                  <span className='truncate text-xs text-muted-foreground'>
-                    {reason}
+              <span
+                className={cn(
+                  'grid w-full min-w-0 items-start gap-x-2',
+                  numbered
+                    ? 'grid-cols-[auto_minmax(0,1fr)]'
+                    : 'grid-cols-[minmax(0,1fr)]',
+                )}
+              >
+                {numbered ? (
+                  <span
+                    className={cn(
+                      'min-w-[5ch] font-semibold tabular-nums',
+                      rootColour(option.rootType),
+                    )}
+                    data-slot='picker-number'
+                  >
+                    {option.number}
                   </span>
                 ) : null}
+                <span className='flex min-w-0 flex-col'>
+                  <span className='min-w-0 break-words'>{option.name}</span>
+                  {search.trim() && option.parentLabel ? (
+                    <span className='text-xs break-words text-muted-foreground'>
+                      {t('catalogs.picker.parent', {
+                        parent: option.parentLabel,
+                      })}
+                    </span>
+                  ) : null}
+                  {reason ? (
+                    <span className='text-xs break-words text-muted-foreground'>
+                      {reason}
+                    </span>
+                  ) : null}
+                </span>
               </span>
             </ComboboxItem>
           );
         }}
       </ComboboxList>
+      {!loading && !failed && items.length > 0 ? (
+        <p
+          data-slot='picker-footer'
+          className='px-2 pb-1 text-xs break-words text-muted-foreground'
+        >
+          {search.trim()
+            ? t('catalogs.picker.matches', { count: items.length, noun })
+            : t('catalogs.picker.count', { count: items.length, noun })}
+          {footerNote ? ` ${footerNote}` : ''}
+        </p>
+      ) : null}
     </>
   );
 
-  const clear =
-    clearable && value !== null && !disabled ? (
-      <Button
-        type='button'
-        variant='ghost'
-        size='icon'
-        className='shrink-0 pointer-coarse:size-11'
-        aria-label={t('catalogs.picker.clear', { noun })}
-        title={t('catalogs.picker.clear', { noun })}
-        onClick={() => onChange(null)}
-      >
-        <XIcon />
-      </Button>
-    ) : null;
+  // A sibling of the open button, not inside it (a button holds no button), laid over the box's right edge.
+  const clear = hasClear ? (
+    <button
+      type='button'
+      data-slot='picker-clear'
+      className='absolute top-1.25 right-7.5 z-10 flex size-5.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:top-2 pointer-coarse:size-7'
+      aria-label={t('catalogs.picker.clear', { noun })}
+      title={t('catalogs.picker.clear', { noun })}
+      onClick={() => onChange(null)}
+    >
+      <XIcon aria-hidden className='size-3.5 pointer-coarse:size-4' />
+    </button>
+  ) : null;
+  const chevron = (
+    <ChevronDownIcon
+      aria-hidden
+      className='pointer-events-none size-4 text-muted-foreground'
+    />
+  );
 
   const rootProps = {
     items: [
@@ -508,7 +599,7 @@ export function CatalogPicker({
   } as const;
 
   return (
-    <div className={cn('flex min-w-0 items-center gap-1', className)}>
+    <div className={cn('relative flex min-w-0 items-center', className)}>
       {phone ? (
         <Sheet open={open} onOpenChange={change}>
           {/* The combobox role keeps the field's neutral frame: the theme draws other labelled outline buttons blue. */}
@@ -519,10 +610,7 @@ export function CatalogPicker({
             aria-expanded={open}
           >
             {shown}
-            <ChevronDownIcon
-              aria-hidden
-              className='size-4 text-muted-foreground'
-            />
+            {chevron}
           </SheetTrigger>
           <SheetContent
             ref={sheetRef}

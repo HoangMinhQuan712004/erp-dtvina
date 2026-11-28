@@ -202,6 +202,19 @@
   );
   --tone-slate-foreground: #334155;
   --tone-slate-border: color-mix(in srgb, var(--tone-slate) 30%, var(--card));
+  /* The root type of a ledger account (docs/design/accounting-ui.md, "Ô chọn liên kết"): the number of an account in a
+     picker is coloured by it, so 131 (blue, assets) and 331 (orange, liabilities) tell apart at a glance. Names for
+     identity tones, not status colours; -fg is the text colour held at 6:1 by the tone palette test. */
+  --root-asset: var(--tone-blue);
+  --root-asset-fg: var(--tone-blue-foreground);
+  --root-liability: var(--tone-orange);
+  --root-liability-fg: var(--tone-orange-foreground);
+  --root-equity: var(--tone-violet);
+  --root-equity-fg: var(--tone-violet-foreground);
+  --root-income: var(--tone-green);
+  --root-income-fg: var(--tone-green-foreground);
+  --root-expense: var(--tone-rose);
+  --root-expense-fg: var(--tone-rose-foreground);
   /* The audit trail's action types (docs/design/audit.md, build-plan.md 6k), now names for identity tones
      (visual-language.md): data cyan, export magenta, security violet, administration lime. */
   --audit-data: var(--tone-cyan);
@@ -387,6 +400,19 @@
   );
   --tone-slate-foreground: #cbd5e1;
   --tone-slate-border: color-mix(in srgb, var(--tone-slate) 30%, var(--card));
+  /* The root type of a ledger account (docs/design/accounting-ui.md, "Ô chọn liên kết"): the number of an account in a
+     picker is coloured by it, so 131 (blue, assets) and 331 (orange, liabilities) tell apart at a glance. Names for
+     identity tones, not status colours; -fg is the text colour held at 6:1 by the tone palette test. */
+  --root-asset: var(--tone-blue);
+  --root-asset-fg: var(--tone-blue-foreground);
+  --root-liability: var(--tone-orange);
+  --root-liability-fg: var(--tone-orange-foreground);
+  --root-equity: var(--tone-violet);
+  --root-equity-fg: var(--tone-violet-foreground);
+  --root-income: var(--tone-green);
+  --root-income-fg: var(--tone-green-foreground);
+  --root-expense: var(--tone-rose);
+  --root-expense-fg: var(--tone-rose-foreground);
   --audit-data: var(--tone-cyan);
   --audit-data-foreground: var(--tone-cyan-foreground);
   --audit-export: var(--tone-magenta);

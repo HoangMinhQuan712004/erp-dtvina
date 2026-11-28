@@ -17,6 +17,7 @@ import {
 } from '#components/page-header';
 import type { Tone } from '#components/tone';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { cn } from 'cn';
 import { declaredTone } from '#lib/module-tone';
 import { settingsHomeRoute } from '#lib/navigation-transform';
 
@@ -78,6 +79,9 @@ export function SettingsModulePage({
   primaryAction,
   icon,
   tone,
+  layout = 'full',
+  tabHints,
+  headerEnd,
   children,
 }: {
   /** Defaults to the module group's navigation title. */
@@ -90,6 +94,16 @@ export function SettingsModulePage({
   readonly icon?: ComponentType<{ readonly className?: string }>;
   /** Overrides the module's tone from `SETTINGS_MODULE_TONES`. */
   readonly tone?: Tone;
+  /**
+   * `form` is the frame of a settings page made of a form (docs/design/accounting-ui.md, "Khung trang"): the header, the
+   * tab row and the content share one centred column at most 70rem wide, which is also the container the settings rows
+   * measure (`@container/settings`). `full`, the default, changes nothing.
+   */
+  readonly layout?: 'full' | 'form';
+  /** A short muted word after a tab's name, by route name: a state worth knowing ("đến 31/10"). Form layout only. */
+  readonly tabHints?: Readonly<Record<string, string>>;
+  /** Beside the header's actions, before them: the settings search. Form layout only. */
+  readonly headerEnd?: ReactNode;
   readonly children: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
@@ -141,11 +155,21 @@ export function SettingsModulePage({
       return () => cancelAnimationFrame(frame);
     }
   }, [location.state, tabs]);
+  const form = layout === 'form';
   const header = (
     <PageHeader
       title={heading}
       description={description}
-      actions={actions}
+      actions={
+        form && headerEnd ? (
+          <>
+            {headerEnd}
+            {actions}
+          </>
+        ) : (
+          actions
+        )
+      }
       primaryAction={primaryAction}
       icon={moduleTone ? moduleIcon : undefined}
       tone={moduleTone}
@@ -155,41 +179,54 @@ export function SettingsModulePage({
   const value = active ? routeKey(active) : 'settings-content';
   return (
     <PageContainer>
-      {header}
-      <Tabs
-        className='gap-6'
-        value={value}
-        onValueChange={(next) => {
-          const tab = tabs.find((candidate) => routeKey(candidate) === next);
-          if (tab && tab !== active)
-            void navigate(tab.path, { state: { [TAB_NAVIGATION]: true } });
-        }}
+      <div
+        data-slot={form ? 'settings-form-frame' : undefined}
+        className={cn(
+          form &&
+            '@container/settings mx-auto w-full max-w-[70rem] space-y-4 sm:space-y-6',
+        )}
       >
-        {/* Many tabs scroll sideways on a narrow screen instead of widening the page. */}
-        {showTabs ? (
-          <div className='-mx-1 max-w-full overflow-x-auto px-1'>
-            <TabsList variant='line' aria-label={heading}>
-              {tabs.map((tab) => (
-                <TabsTrigger
-                  key={routeKey(tab)}
-                  ref={tab === active ? activeRef : undefined}
-                  value={routeKey(tab)}
-                >
-                  {tab.navigation
-                    ? t(tab.navigation.title, {
-                        ns: tab.packageName,
-                        defaultValue: tab.navigation.title,
-                      })
-                    : null}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-        ) : null}
-        <TabsContent value={value} className='space-y-6'>
-          {children}
-        </TabsContent>
-      </Tabs>
+        {header}
+        <Tabs
+          className='gap-6'
+          value={value}
+          onValueChange={(next) => {
+            const tab = tabs.find((candidate) => routeKey(candidate) === next);
+            if (tab && tab !== active)
+              void navigate(tab.path, { state: { [TAB_NAVIGATION]: true } });
+          }}
+        >
+          {/* Many tabs scroll sideways on a narrow screen instead of widening the page. */}
+          {showTabs ? (
+            <div className='-mx-1 max-w-full overflow-x-auto px-1'>
+              <TabsList variant='line' aria-label={heading}>
+                {tabs.map((tab) => (
+                  <TabsTrigger
+                    key={routeKey(tab)}
+                    ref={tab === active ? activeRef : undefined}
+                    value={routeKey(tab)}
+                  >
+                    {tab.navigation
+                      ? t(tab.navigation.title, {
+                          ns: tab.packageName,
+                          defaultValue: tab.navigation.title,
+                        })
+                      : null}
+                    {form && tabHints?.[tab.name] ? (
+                      <span className='text-xs font-normal text-muted-foreground'>
+                        {tabHints[tab.name]}
+                      </span>
+                    ) : null}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+          ) : null}
+          <TabsContent value={value} className='space-y-6'>
+            {children}
+          </TabsContent>
+        </Tabs>
+      </div>
     </PageContainer>
   );
 }
