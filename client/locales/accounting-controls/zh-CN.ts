@@ -1,6 +1,7 @@
 /** B8 控制项的中文：冻结日期、信用额度与逾期额度、期初发票工具；见 `vi-VN.ts`。 */
 
 export const errors = {
+  ACCOUNTING_PE_ACCOUNT_MONEY_TYPE: '收付款科目必须是现金或银行科目，这个科目不是。',
   ACCOUNTING_FROZEN_POSTING:
     '账簿已冻结至该日期，不能新增或修改该日期及以前的分录。',
   ACCOUNTING_FROZEN_CANCEL: '账簿已冻结至该日期，不能作废该日期及以前的分录。',

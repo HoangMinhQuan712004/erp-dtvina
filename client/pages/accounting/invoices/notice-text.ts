@@ -1,9 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
 
-/** Whether a posting date falls on or before the day the books are closed up to (`accountsFrozenTillDate`). */
-export const isFrozen = (posting: string, frozenTill: string): boolean =>
-  Boolean(frozenTill) && Boolean(posting) && posting <= frozenTill;
-
 export interface CreditWarning {
   readonly reason: string;
   readonly message?: string;

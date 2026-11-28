@@ -156,10 +156,6 @@ export const messages = {
     settled: 'Đã thanh toán',
     outstanding: 'Còn nợ',
   },
-  frozen: {
-    title: 'Sổ đã khoá đến ngày {{date}}',
-    text: 'Ngày hạch toán này nằm trong kỳ đã khoá: lưu nháp được, nhưng duyệt (ghi sổ) sẽ bị từ chối. Chọn ngày sau ngày khoá, hoặc nhờ người có quyền mở khoá.',
-  },
   errors: {
     many: '{{count}} chỗ cần sửa',
     next: 'Tới chỗ tiếp theo',

@@ -1,6 +1,8 @@
 /** English words of the controls of B8: the frozen date, the credit and overdue limits, the opening invoice tool; see `vi-VN.ts`. */
 
 export const errors = {
+  ACCOUNTING_PE_ACCOUNT_MONEY_TYPE:
+    'The money account must be a cash or bank account. This one is not.',
   ACCOUNTING_FROZEN_POSTING:
     'The books are frozen up to this date. You may not add or change entries dated on or before it.',
   ACCOUNTING_FROZEN_CANCEL:

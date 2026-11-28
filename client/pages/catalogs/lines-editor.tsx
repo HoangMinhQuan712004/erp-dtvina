@@ -148,6 +148,13 @@ export interface LinesSpec {
   readonly emptyIcon?: LucideIcon;
   /** The dense table this line table reads as once it cannot be edited. */
   readonly view?: LinesView;
+  /**
+   * Where a catalog cell lists its choices, by field, for a table that belongs to no document type of its own (the opening
+   * invoice tool borrows the pickers of an invoice). Left out, `documents/<type>/options/<line>.<field>`.
+   */
+  readonly source?: (field: string) => string | undefined;
+  /** Extra query of a catalog cell's options, by field (`accountType` narrows an account cell to one kind of account). */
+  readonly pickQuery?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /** The field Enter moves down, adding a line at the last. */
   readonly enterField?: string;
   /**
@@ -825,7 +832,11 @@ export function LinesEditor({
           id={id}
           label={label}
           noun={noun(target)}
-          source={`documents/${catalog}/options/${line.key}.${name}`}
+          source={
+            spec.source?.(name) ??
+            `documents/${catalog}/options/${line.key}.${name}`
+          }
+          query={spec.pickQuery?.[name]}
           noCreate
           emptyText={inheritedText(name)}
           value={value || null}

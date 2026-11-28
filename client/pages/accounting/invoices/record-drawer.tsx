@@ -75,9 +75,15 @@ import {
   useRouteCan,
 } from '../../../routing/document-view-access.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
+import { useRoutePaths } from '../home/use-route-paths.js';
 import { PAYMENT_PATH, PAYMENT_TYPE } from '../payments/kinds.js';
 import { withPseudo } from './draft.js';
 import { useInvoiceSettings } from './engine.js';
+import { CreditApprovalDialog } from '#components/accounting-document/credit-dialog';
+import {
+  creditCrossed,
+  type CreditCheck,
+} from '#components/accounting-document/credit-check';
 import { CreditStrip } from './notices.js';
 import { useCreditText, type CreditWarning } from './notice-text.js';
 import { InvoiceFields } from './form.js';
@@ -470,6 +476,13 @@ function InvoiceRecord({
     [bundle, description, edits, problems, setSearchParams],
   );
 
+  const [creditAsk, setCreditAsk] = useState<{
+    readonly check: CreditCheck;
+    readonly go: () => Promise<void>;
+  }>();
+  const ageingPath = useRoutePaths(['accountingAgingReceivable']).get(
+    'accountingAgingReceivable',
+  );
   const gate: SubmitGate = {
     before: (go) => {
       void (async () => {
@@ -486,6 +499,20 @@ function InvoiceRecord({
           }
         }
         setRefused(undefined);
+        // A sales invoice asks first what approving would do to the customer's credit; the person is told before the server refuses.
+        if (kind.key === 'sales') {
+          try {
+            const { data } = await api.request<{ data: CreditCheck }>({
+              path: `accounting/invoices/salesInvoice/${encodeURIComponent(id)}/creditCheck`,
+            });
+            if (creditCrossed(data)) {
+              setCreditAsk({ check: data, go });
+              return;
+            }
+          } catch {
+            // The check is a courtesy: when it cannot be read the ordinary question follows and the server still decides.
+          }
+        }
         setConfirm({ go });
       })();
     },
@@ -788,6 +815,28 @@ function InvoiceRecord({
           await pending?.go();
         }}
         onClose={() => setConfirm(undefined)}
+      />
+      <CreditApprovalDialog
+        open={creditAsk !== undefined}
+        check={creditAsk?.check ?? null}
+        number={number}
+        onOpenAgeing={
+          ageingPath && creditAsk?.check.customer
+            ? () => {
+                const customer = creditAsk.check.customer ?? '';
+                setCreditAsk(undefined);
+                void navigate(
+                  `${ageingPath}?parties=${encodeURIComponent(customer)}`,
+                );
+              }
+            : undefined
+        }
+        onApprove={async () => {
+          const pending = creditAsk;
+          setCreditAsk(undefined);
+          await pending?.go();
+        }}
+        onClose={() => setCreditAsk(undefined)}
       />
       <HoldDialog
         key={String(bundle?.record.onHold === true)}

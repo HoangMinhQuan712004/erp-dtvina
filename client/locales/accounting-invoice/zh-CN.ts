@@ -135,10 +135,6 @@ export const messages = {
     settled: '已收付款',
     outstanding: '未付金额',
   },
-  frozen: {
-    title: '账簿已结账至 {{date}}',
-    text: '该记账日期在已结账期间内：草稿可保存，但审核（记账）会被拒绝。请选择更晚的日期，或请有权限的人重新开账。',
-  },
   errors: {
     many: '有 {{count}} 处需要修改',
     next: '跳到下一处',

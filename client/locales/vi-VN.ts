@@ -6,6 +6,7 @@ import orgChart from './org-chart/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
+import * as accountingOpening from './accounting-opening/vi-VN.js';
 import * as accountingPayment from './accounting-payment/vi-VN.js';
 import * as accountingReports from './accounting-reports/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
@@ -671,6 +672,8 @@ const viVN: AppResource = {
   },
   // The Sales and Stock catalogs (server/catalogs/types.ts).
   accountingInvoice: accountingInvoice.messages,
+  accountingOpening: accountingOpening.messages,
+  accountingGuards: accountingOpening.guards,
   accountingPayment: accountingPayment.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingReports: accountingReports.messages,

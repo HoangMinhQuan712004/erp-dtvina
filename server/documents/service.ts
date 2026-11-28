@@ -1673,6 +1673,8 @@ export class DocumentService {
       readonly exclude?: string;
       /** `filter`: a list filter, which may pick any node of a tree. Anything else is a form field. */
       readonly purpose?: 'edit' | 'filter';
+      /** An account field only: the types of account the picker offers (the money side of a payment is cash or bank). */
+      readonly accountType?: readonly string[];
     },
   ): Promise<DocumentRefOption[]> {
     const type = this.type(typeKey);
@@ -1707,9 +1709,14 @@ export class DocumentService {
         search,
         ids,
         wherePick(
-          await this.treePick(type, field, definition, target, input),
-          input.purpose === 'filter' ? undefined : definition.pickWhere,
-          input.purpose === 'filter' ? undefined : definition.pickWhereAny,
+          wherePick(
+            await this.treePick(type, field, definition, target, input),
+            input.purpose === 'filter' ? undefined : definition.pickWhere,
+            input.purpose === 'filter' ? undefined : definition.pickWhereAny,
+          ),
+          target.key === 'account' && input.accountType?.length
+            ? { accountType: input.accountType }
+            : undefined,
         ),
       );
     }

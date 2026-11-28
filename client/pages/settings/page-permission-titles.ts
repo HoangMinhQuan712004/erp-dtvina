@@ -14,6 +14,9 @@ export const pagePermissionTitles: PagePermissionTitles = {
   // A payment entry's add form and drawer share their list's grant.
   accountingPaymentEntriesNew: 'accountingPayment.title',
   accountingPaymentEntriesRecord: 'accountingPayment.title',
+  // The invoices the opening tool made open as drawers over it and share its grant (`accounting.openingInvoices`).
+  accountingOpeningInvoicesSalesInvoice: 'accountingOpening.title',
+  accountingOpeningInvoicesPurchaseInvoice: 'accountingOpening.title',
   salesInvoicesNew: 'accountingInvoice.sales.title',
   salesInvoicesRecord: 'accountingInvoice.sales.title',
   purchaseInvoicesNew: 'accountingInvoice.purchase.title',

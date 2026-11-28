@@ -155,10 +155,6 @@ export const messages = {
     settled: 'Paid so far',
     outstanding: 'Outstanding',
   },
-  frozen: {
-    title: 'The books are closed up to {{date}}',
-    text: 'This posting date is in a closed period: the draft can be saved, but approving (posting) will be refused. Pick a later date or ask someone who may reopen the books.',
-  },
   errors: {
     many: '{{count}} places to fix',
     next: 'Go to the next one',

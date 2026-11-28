@@ -1,5 +1,4 @@
-// What the invoice says above its fields (docs/design/accounting-ui.md section 5): the books are closed up to a day, the
-// customer would go over the credit limit, and which payment status an approved invoice wears.
+// What the invoice says above its fields (docs/design/accounting-ui.md section 5): the customer would go over the credit limit, and which payment status an approved invoice wears.
 import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
 import {
   AuthorizationClient,
@@ -13,10 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { InvoiceStatusBadge } from '#components/accounting-document/payment-status';
 
 import enUS from '../../client/locales/en-US.js';
-import {
-  CreditStrip,
-  FrozenNotice,
-} from '../../client/pages/accounting/invoices/notices.js';
+import { CreditStrip } from '../../client/pages/accounting/invoices/notices.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
 const namespace = packageMetadata.name;
@@ -37,23 +33,6 @@ const show = (element: React.ReactElement) =>
     services,
     fetch: answerApi(() => new Response(null, { status: 404 })),
   });
-
-describe('the frozen-books notice', () => {
-  it('names the closing day when the posting date is inside the closed period', async () => {
-    await show(<FrozenNotice posting='2026-11-10' frozenTill='2026-11-30' />);
-    expect(
-      await screen.findByText(/The books are closed up to .*2026/u),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/approving \(posting\) will be refused/u)).toBeVisible();
-  });
-
-  it('stays away after the closing day and when nothing is closed', async () => {
-    const view = await show(
-      <FrozenNotice posting='2026-12-01' frozenTill='2026-11-30' />,
-    );
-    expect(view.container.querySelector('[data-slot="frozen-notice"]')).toBeNull();
-  });
-});
 
 describe('the credit-limit strip', () => {
   const warning = {

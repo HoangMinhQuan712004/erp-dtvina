@@ -194,6 +194,12 @@ const OptionQuery = z
     exclude: recordId.optional(),
     /** `filter`: a list filter, which may pick any node of a tree catalog. */
     purpose: z.enum(['edit', 'filter']).optional(),
+    /** An account picker: only accounts of these types (`receivable,payable`, `cash,bank`), as ERPNext's `set_query` narrows them. */
+    accountType: z
+      .string()
+      .max(200)
+      .regex(/^[A-Za-z]+(,[A-Za-z]+)*$/u)
+      .optional(),
   })
   .strict();
 const TreeChildrenQuery = z
@@ -532,12 +538,14 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       apiValidator('query', OptionQuery),
       async (context) => {
         const { type, field } = context.req.valid('param');
-        const { search, ids, exclude, purpose } = context.req.valid('query');
+        const { search, ids, exclude, purpose, accountType } =
+          context.req.valid('query');
         const options = await translate(() =>
           documents().refOptions(callerOf(context), type, field, {
             search,
             ...(exclude ? { exclude } : {}),
             ...(purpose ? { purpose } : {}),
+            ...(accountType ? { accountType: accountType.split(',') } : {}),
             ids: ids
               ?.split(',')
               .map((item) => item.trim())

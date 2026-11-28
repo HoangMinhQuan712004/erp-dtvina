@@ -699,6 +699,22 @@ export async function checkPayment(
       );
     partyAccountId = account.id;
   }
+  // The money side is cash or bank: `payment_entry.js` offers only those (the receipt's `paid_to`, the payment's `paid_from`, both
+  // sides of a transfer). The picker narrows to them; a request that names another account is refused here as well.
+  for (const [account, side] of transfer
+    ? ([
+        [from, 'paidFrom'],
+        [to, 'paidTo'],
+      ] as const)
+    : ([
+        [type === 'receive' ? to : from, bankSide(type)],
+      ] as const))
+    if (account.accountType !== 'cash' && account.accountType !== 'bank')
+      refuse(
+        'ACCOUNT_MONEY_TYPE',
+        `Account ${account.name} is not a cash or bank account, which the money of a payment goes through.`,
+        side,
+      );
   // `set_internal_transfer_bank_accounts` and the bank's own details.
   if (transfer) {
     for (const side of ['paidFrom', 'paidTo'] as const) {

@@ -1174,3 +1174,126 @@ test('opening invoices: two requests with one key at the same time make one set;
   expect(last.body.data).toEqual(again.body.data);
   expect(await countOf()).toBe(4);
 }, 120_000);
+
+test('U8: the controls say what the viewer may do, the credit check tells the controller from the rest, the account pickers narrow by type and the server holds the money side', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const w = await world(app, testApp);
+  expect(
+    (
+      await company(w, {
+        accountsFrozenTillDate: `${YEAR}-04-30`,
+        roleAllowedForFrozenEntries: 'frozenOkB8',
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (await settings(w, { creditController: 'creditControllerB8' })).status,
+  ).toBe(200);
+  try {
+    // /accounting/controls: the day, and what this person holds. A person who may view nothing is refused.
+    const read = async (session: Session) =>
+      (await call(session, '/accounting/controls')).body.data;
+    expect(await read(w.admin)).toMatchObject({
+      frozenTillDate: `${YEAR}-04-30`,
+      mayWriteFrozen: false,
+      isCreditController: false,
+    });
+    expect(await read(w.exempt)).toMatchObject({
+      frozenTillDate: `${YEAR}-04-30`,
+      mayWriteFrozen: true,
+      isCreditController: false,
+    });
+    expect(await read(w.controller)).toMatchObject({
+      mayWriteFrozen: false,
+      isCreditController: true,
+    });
+    const refused = await call(w.stranger, '/accounting/controls');
+    expect(refused.status).toBe(403);
+    expect((await request('/accounting/controls')).status).toBe(401);
+
+    // creditCheck: nothing when the limit holds; the figures when it would be crossed, and who may get through.
+    const capped = await customer(w, {}, [{ creditLimit: 1_000_000 }]);
+    const fine = await draft(w, capped, 800_000);
+    const clear = await call(
+      w.admin,
+      `/accounting/invoices/salesInvoice/${fine}/creditCheck`,
+    );
+    ok(clear);
+    expect(clear.body.data).toMatchObject({ credit: null, overdue: null });
+    const big = await draft(w, capped, 1_800_000);
+    const asAdmin = await call(
+      w.admin,
+      `/accounting/invoices/salesInvoice/${big}/creditCheck`,
+    );
+    ok(asAdmin);
+    expect(asAdmin.body.data).toMatchObject({
+      isCreditController: false,
+      customer: capped,
+      credit: { limit: 1_000_000, after: 1_800_000, excess: 800_000 },
+    });
+    const asController = await call(
+      w.controller,
+      `/accounting/invoices/salesInvoice/${big}/creditCheck`,
+    );
+    ok(asController);
+    expect(asController.body.data).toMatchObject({
+      isCreditController: true,
+      credit: { limit: 1_000_000 },
+    });
+    expect(
+      (
+        await call(
+          w.stranger,
+          `/accounting/invoices/salesInvoice/${big}/creditCheck`,
+        )
+      ).status,
+    ).toBe(403);
+
+    // The pickers: cash and bank only for the money side, receivable only for a customer's account.
+    const names = async (query: string) =>
+      (
+        (await call(w.admin, `/documents/paymentEntry/options/paidTo?${query}`))
+          .body.data as unknown as { id: string }[]
+      ).map((item) => item.id);
+    const money = await names('accountType=cash,bank');
+    expect(money).toEqual(
+      expect.arrayContaining([w.acc['111']!, w.acc['112']!]),
+    );
+    expect(money).not.toContain(w.acc['113']);
+    expect(money).not.toContain(w.acc['51']);
+    const receivable = await names('accountType=receivable');
+    expect(receivable).toContain(w.acc['113']);
+    expect(receivable).not.toContain(w.acc['111']);
+
+    // The server holds the money side whatever the picker did: a receipt into a revenue account is refused, into cash it is made.
+    const customerId = await customer(w);
+    const receive = (paidTo: string) =>
+      call(
+        w.admin,
+        '/documents/paymentEntry/records',
+        send({
+          values: {
+            paymentType: 'receive',
+            postingDate: `${YEAR}-06-15`,
+            partyType: 'customer',
+            party: customerId,
+            paidTo,
+            paidAmount: 100_000,
+          },
+        }),
+      );
+    const wrong = await receive(w.acc['51']!);
+    expect(wrong.status).toBeGreaterThanOrEqual(400);
+    expect(reasonOf(wrong)).toBe('ACCOUNTING_PE_ACCOUNT_MONEY_TYPE');
+    ok(await receive(w.acc['111']!));
+  } finally {
+    await company(w, {
+      accountsFrozenTillDate: null,
+      roleAllowedForFrozenEntries: null,
+    });
+    await settings(w, { creditController: null });
+  }
+}, 120_000);

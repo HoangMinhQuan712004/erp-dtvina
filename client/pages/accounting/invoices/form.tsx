@@ -21,7 +21,8 @@ import { LinesEditor } from '../../catalogs/lines-editor.js';
 import type { CatalogConfig } from '../../catalogs/config.js';
 import { amountOf, plain } from './calc.js';
 import { useInvoiceEngine, useInvoiceSettings } from './engine.js';
-import { FrozenNotice } from './notices.js';
+import { useAccountingControls } from '#components/accounting-document/frozen-controls';
+import { frozenNotes } from '#components/accounting-document/frozen-notes';
 import {
   ADVANCE_BLOCK,
   ADVANCE_RULES,
@@ -442,7 +443,7 @@ export function InvoiceFields({
     (line) => line.key === 'itemWiseTaxDetails',
   );
   const scheduled = hasSchedule(kind, values);
-  const frozen = company.accountsFrozenTillDate ?? '';
+  const controls = useAccountingControls();
   const parent = {
     ...values,
     discountsAndMargin: settings.enableDiscountsAndMargin ? 'true' : '',
@@ -547,7 +548,6 @@ export function InvoiceFields({
 
   return (
     <div data-slot='invoice-fields' className='flex min-w-0 flex-col gap-5'>
-      <FrozenNotice posting={values.postingDate ?? ''} frozenTill={frozen} />
       <ErrorStepper count={Object.keys(problems).length} />
       {refusalText ? (
         <Alert variant='destructive' data-slot='calc-refusal'>
@@ -566,6 +566,7 @@ export function InvoiceFields({
         mode='edit'
         idPrefix={`${idPrefix}-head`}
         autoFocus={autoFocus}
+        notes={frozenNotes(values.postingDate, controls)}
       />
       <AgainstLine kind={kind} values={values} />
       {values[kind.partyName] ? (

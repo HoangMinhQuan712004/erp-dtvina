@@ -9,6 +9,8 @@ import type {
 } from '#components/document-list';
 import { useListData } from '#hooks/use-list-data';
 
+import { useAccountingControls } from '#components/accounting-document/frozen-controls';
+import { frozenNotes } from '#components/accounting-document/frozen-notes';
 import { CatalogFields } from '../../catalogs/fields.js';
 import type { CatalogDraft } from '../../catalogs/form-model.js';
 import { LinesEditor } from '../../catalogs/lines-editor.js';
@@ -136,6 +138,7 @@ export function JournalFields({
 }: JournalFieldsProps): ReactElement {
   const { t } = useTranslation();
   const accounts = useCompanyAccounts();
+  const controls = useAccountingControls();
   const line = description.lines.find((item) => item.key === 'accounts');
   const rows = draft.lines.accounts ?? [];
   const billFilled = BILL_FIELDS.some((name) => draft.values[name]);
@@ -196,6 +199,7 @@ export function JournalFields({
         idPrefix={`${idPrefix}-head`}
         autoFocus={autoFocus}
         recordId={recordId}
+        notes={frozenNotes(draft.values.postingDate, controls)}
       />
       {line ? (
         <section

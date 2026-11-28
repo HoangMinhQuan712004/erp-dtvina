@@ -22,7 +22,8 @@ import {
 import { LinesEditor } from '../../catalogs/lines-editor.js';
 import type { CatalogConfig } from '../../catalogs/config.js';
 import { today } from '../invoices/draft.js';
-import { FrozenNotice } from '../invoices/notices.js';
+import { useAccountingControls } from '#components/accounting-document/frozen-controls';
+import { frozenNotes } from '#components/accounting-document/frozen-notes';
 import { allocateOldestFirst, amountOf, plain, referenceRow } from './calc.js';
 import { usePaymentEngine, usePaymentSettings } from './engine.js';
 import { Fold, Group } from './layout.js';
@@ -214,7 +215,7 @@ export function PaymentFields({
     (line) => line.key === 'deductions',
   );
   const taxesLine = description.lines.find((line) => line.key === 'taxes');
-  const frozen = (company.accountsFrozenTillDate as string | undefined) ?? '';
+  const controls = useAccountingControls();
   const party = Boolean(values.partyType && values.party);
   const transfer = kind === 'internalTransfer';
   const [taking, setTaking] = useState(false);
@@ -343,6 +344,20 @@ export function PaymentFields({
     (name) => values[name],
   );
 
+  // The account fields offer only the types that belong on that side (payment_entry.js `set_query`): the money side is cash or bank,
+  // the party's side is a receivable account for a customer and a payable one for a supplier.
+  const partyAccountType =
+    values.partyType === 'supplier' ? 'payable' : 'receivable';
+  const pickQuery = {
+    paidFrom: {
+      accountType:
+        kind === 'receive' ? partyAccountType : 'cash,bank',
+    },
+    paidTo: {
+      accountType:
+        kind === 'pay' ? partyAccountType : 'cash,bank',
+    },
+  };
   const fields = (
     config: CatalogConfig,
     id: string,
@@ -359,12 +374,13 @@ export function PaymentFields({
       mode='edit'
       idPrefix={`${idPrefix}-${id}`}
       autoFocus={focus}
+      pickQuery={pickQuery}
+      notes={frozenNotes(values.postingDate, controls)}
     />
   );
 
   return (
     <div data-slot='payment-fields' className='flex min-w-0 flex-col gap-5'>
-      <FrozenNotice posting={values.postingDate ?? ''} frozenTill={frozen} />
       {refusalText ? (
         <Alert variant='destructive' data-slot='calc-refusal'>
           <CircleAlert />

@@ -74,6 +74,10 @@ export interface CatalogFieldsProps {
   readonly recordId?: string;
   /** Catalog-link fields shown as fixed text, such as the parent of a child added from a row's menu. */
   readonly locked?: readonly string[];
+  /** A line under a field in the place of its hint (a posting date inside a closed period says so), by field name. */
+  readonly notes?: Readonly<Record<string, ReactNode>>;
+  /** Extra query of a catalog picker's options, by field name (a payment's account fields narrow to types of account). */
+  readonly pickQuery?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
 /**
@@ -93,6 +97,8 @@ export function CatalogFields({
   autoFocus,
   recordId,
   locked,
+  notes,
+  pickQuery,
 }: CatalogFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const accountLine = useAccountLine(
@@ -289,7 +295,7 @@ export function CatalogFields({
           query={
             recordId && field.catalog === config.key
               ? { exclude: recordId }
-              : undefined
+              : pickQuery?.[name]
           }
           emptyText={inherited.texts[name]}
           value={value || null}
@@ -458,7 +464,7 @@ export function CatalogFields({
                   )
                 )
           }
-          hint={hint}
+          hint={notes?.[name] ?? hint}
           error={error}
         >
           {input}

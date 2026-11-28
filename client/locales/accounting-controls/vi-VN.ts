@@ -1,6 +1,8 @@
 /** Lời Việt của các kiểm soát B8: ngày khoá sổ, hạn mức công nợ và quá hạn, công cụ hoá đơn đầu kỳ. */
 
 export const errors = {
+  ACCOUNTING_PE_ACCOUNT_MONEY_TYPE:
+    'Tài khoản tiền phải là tiền mặt hoặc ngân hàng. Tài khoản này không phải.',
   ACCOUNTING_FROZEN_POSTING:
     'Sổ đã khoá đến ngày này. Bạn không được thêm hay sửa bút toán có ngày từ ngày đó trở về trước.',
   ACCOUNTING_FROZEN_CANCEL:

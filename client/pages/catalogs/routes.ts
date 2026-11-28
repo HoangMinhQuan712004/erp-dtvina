@@ -13,6 +13,7 @@ import {
 } from '../accounting/invoices/routes.js';
 import { JOURNAL_ROUTE } from '../accounting/journal/routes.js';
 import { PAYMENT_ROUTE } from '../accounting/payments/routes.js';
+import { OPENING_ROUTE } from '../accounting/opening/routes.js';
 import { RECONCILIATION_ROUTE } from '../accounting/reconciliation/routes.js';
 import { ACCOUNTING_REPORTS_GROUP } from '../accounting/reports/routes.js';
 
@@ -116,7 +117,12 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
             {
               name: 'accountingDocuments',
               navigation: { title: 'catalogs.groups.accountingDocuments' },
-              children: [JOURNAL_ROUTE, PAYMENT_ROUTE, RECONCILIATION_ROUTE],
+              children: [
+                JOURNAL_ROUTE,
+                PAYMENT_ROUTE,
+                RECONCILIATION_ROUTE,
+                OPENING_ROUTE,
+              ],
             },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.
             ACCOUNTING_REPORTS_GROUP,

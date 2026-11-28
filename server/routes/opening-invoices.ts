@@ -21,7 +21,9 @@ import { readCompany } from '../accounting/company.js';
 import {
   creditCrossing,
   creditLimitError,
+  overdueCrossing,
 } from '../accounting/credit-limit.js';
+import { todayOf } from '../accounting/invoice-build.js';
 import { storedInvoice } from '../accounting/invoice-store.js';
 import {
   OPENING_ACCESS,
@@ -129,6 +131,35 @@ const WarningsSchema = z.object({
   ),
 });
 const InvoiceParams = z.object({ id }).strict();
+const ControlsSchema = z.object({
+  frozenTillDate: z.string().nullable(),
+  mayWriteFrozen: z.boolean(),
+  isCreditController: z.boolean(),
+});
+const CreditCheckSchema = z.object({
+  isCreditController: z.boolean(),
+  canBypassOverdue: z.boolean(),
+  customer: z.string().nullable(),
+  customerName: z.string().nullable(),
+  credit: z
+    .object({
+      limit: z.number(),
+      current: z.number(),
+      after: z.number(),
+      excess: z.number(),
+    })
+    .nullable(),
+  overdue: z
+    .object({ overdue: z.number(), threshold: z.number() })
+    .nullable(),
+});
+/** The document types whose forms show the frozen date: whoever may view one of them may read what it says about them. */
+const CONTROLLED_TYPES = [
+  'salesInvoice',
+  'purchaseInvoice',
+  'paymentEntry',
+  'journalEntry',
+] as const;
 
 const authzOf = (context: Context) =>
   (context.var as unknown as { authz: AuthorizationContext }).authz;
@@ -359,6 +390,173 @@ export const openingInvoiceRoutes: AppApiRouteContribution<Application> =
           }
         }
         return context.json({ data: { warnings } });
+      },
+    );
+
+    router.get(
+      '/accounting/controls',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'What the books are closed up to, and what the viewer may do about it',
+        description:
+          'For the date fields of the accounting forms: `frozenTillDate` (`accountsFrozenTillDate`, or null), whether the person holds the role allowed to write frozen entries (`mayWriteFrozen`) and whether they hold the credit controller role. To anyone who may view an invoice, a payment or a journal entry, or use the opening invoice tool; the answer is about the person asking, nothing else. Writing still checks on the server.',
+        operationId: 'accountingControls',
+        responses: { '200': dataResponse(ControlsSchema), ...errors },
+      }),
+      async (context) => {
+        const caller = callerOf(context);
+        const registry = app.container.resolve(documentRegistryToken);
+        let allowed = await authzOf(context).can({
+          resource: { type: 'settings', id: OPENING_ACCESS.id },
+          action: 'create',
+        });
+        for (const type of CONTROLLED_TYPES) {
+          if (allowed) break;
+          const registered = registry.get(type);
+          if (!registered) continue;
+          const decision = await authzOf(context).authorize({
+            resource: { type: 'composite', id: registered.compositeId },
+            action: 'view',
+          });
+          allowed = decision.effect !== 'deny';
+        }
+        if (!allowed)
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: 'accounting',
+            message: 'You may not view an accounting document.',
+          });
+        const connection = app.container
+          .resolve(databaseManagerToken)
+          .connection();
+        const [company, settings] = await Promise.all([
+          readCompany(connection),
+          readSettings(connection),
+        ]);
+        const service = app.container.resolve(accountingServiceToken);
+        const holds = async (role: string | null): Promise<boolean> =>
+          role ? service.holdsRole(caller.userId, role) : false;
+        return context.json({
+          data: {
+            frozenTillDate: company.accountsFrozenTillDate ?? null,
+            mayWriteFrozen: await holds(company.roleAllowedForFrozenEntries),
+            isCreditController: await holds(settings.creditController),
+          },
+        });
+      },
+    );
+
+    router.get(
+      '/accounting/invoices/salesInvoice/:id/creditCheck',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'What approving a draft sales invoice would do to the credit of its customer',
+        description:
+          'Asked when the person presses Duyệt, whatever `previewMode` says: the credit limit of the customer, what they owe now, what they would owe once this invoice is posted and the excess (`credit`, null when the limit is not crossed or the invoice is not checked: a return, an opening invoice, one already approved), and the overdue amount against its threshold (`overdue`, only when Accounts Settings turn the overdue limit on). `isCreditController` and `canBypassOverdue` say whether the person would get through the refusal. Nothing is written. Needs view on the invoice type and a right to read this invoice.',
+        operationId: 'salesInvoiceCreditCheck',
+        responses: { '200': dataResponse(CreditCheckSchema), ...errors },
+      }),
+      apiValidator('param', InvoiceParams),
+      async (context) => {
+        const { id: invoiceId } = context.req.valid('param');
+        const caller = callerOf(context);
+        const registered = app.container
+          .resolve(documentRegistryToken)
+          .get('salesInvoice');
+        if (!registered)
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'TYPE_NOT_FOUND',
+            domain: 'accounting',
+            message: 'The document type salesInvoice is not registered.',
+          });
+        const decision = await authzOf(context).authorize({
+          resource: { type: 'composite', id: registered.compositeId },
+          action: 'view',
+        });
+        if (decision.effect === 'deny')
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: 'accounting',
+            message: 'You may not view salesInvoice.',
+          });
+        await translate(() =>
+          app.container
+            .resolve(documentServiceToken)
+            .get(caller, 'salesInvoice', invoiceId),
+        );
+        const connection = app.container
+          .resolve(databaseManagerToken)
+          .connection();
+        const invoice = await storedInvoice(connection, SALES_INVOICE, invoiceId);
+        if (!invoice)
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'RECORD_NOT_FOUND',
+            domain: 'accounting',
+            message: `The invoice ${invoiceId} does not exist.`,
+          });
+        const settings = await readSettings(connection);
+        const service = app.container.resolve(accountingServiceToken);
+        const holds = async (role: string | null): Promise<boolean> =>
+          role ? service.holdsRole(caller.userId, role) : false;
+        const isCreditController = await holds(settings.creditController);
+        const canBypassOverdue = await holds(
+          settings.roleAllowedToBypassOverdueBilling,
+        );
+        const customer = text(invoice.customer);
+        const checked =
+          Boolean(customer) &&
+          text(invoice.status) === 'draft' &&
+          !flag(invoice.isReturn) &&
+          !flag(invoice.isOpening);
+        let credit: {
+          limit: number;
+          current: number;
+          after: number;
+          excess: number;
+        } | null = null;
+        let overdue: { overdue: number; threshold: number } | null = null;
+        if (checked && customer) {
+          const company = await readCompany(connection);
+          const total = numberOf(invoice.baseGrandTotal);
+          const crossing = await creditCrossing(
+            connection,
+            customer,
+            precisionOf(company.defaultCurrency),
+            total,
+          );
+          if (crossing)
+            credit = {
+              limit: crossing.limit,
+              current: Math.round((crossing.outstanding - total) * 1e6) / 1e6,
+              after: crossing.outstanding,
+              excess:
+                Math.round((crossing.outstanding - crossing.limit) * 1e6) / 1e6,
+            };
+          overdue = await overdueCrossing(
+            connection,
+            customer,
+            todayOf(),
+            settings.enableOverdueBillingThreshold,
+          );
+        }
+        return context.json({
+          data: {
+            isCreditController,
+            canBypassOverdue,
+            customer: customer ?? null,
+            customerName: text(invoice.customerName) ?? customer ?? null,
+            credit,
+            overdue,
+          },
+        });
       },
     );
 
