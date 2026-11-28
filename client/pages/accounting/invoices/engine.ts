@@ -91,7 +91,15 @@ export interface InvoiceEngineOptions {
   readonly kind: InvoiceKind;
   readonly draft: CatalogDraft;
   /** Left out, the invoice reads only and nothing is worked out. */
-  readonly onChange?: (draft: CatalogDraft) => void;
+  /**
+   * `work.before` is the draft as it stood before the form's own work on this step (the figures, the due date, the party's
+   * details, an item's price): the cells that moved between it and the handed draft are not the person's typing, so the edited
+   * count leaves them out.
+   */
+  readonly onChange?: (
+    draft: CatalogDraft,
+    work: { readonly before: CatalogDraft },
+  ) => void;
   readonly settings: SettingsData;
   readonly company: CompanyData;
 }
@@ -186,11 +194,17 @@ export function useInvoiceEngine({
 
   /** Works the figures out for a draft and hands it to the form; a draft the package refuses is handed as typed. */
   const finish = useCallback(
-    (next: CatalogDraft, context: CalcContext = ctxRef.current) => {
+    (
+      next: CatalogDraft,
+      context: CalcContext = ctxRef.current,
+      work = false,
+    ) => {
+      // A step the person typed is worked on from what they typed; a step of the form's own, from what stood.
+      const before = work ? draftRef.current : next;
       const result = recalculate(next, context);
       setRefusal(result.refusal);
       draftRef.current = result.draft;
-      changeRef.current?.(result.draft);
+      changeRef.current?.(result.draft, { before });
     },
     [],
   );
@@ -277,7 +291,7 @@ export function useInvoiceEngine({
     )
       return;
     draftRef.current = result.draft;
-    changeRef.current(result.draft);
+    changeRef.current(result.draft, { before: current });
   }, [readyKey]);
 
   /** What a party brings: its name, its account, its terms, its price list. */
@@ -306,6 +320,7 @@ export function useInvoiceEngine({
       finish(
         { ...draftRef.current, values },
         { ...ctxRef.current, manualSchedule: false },
+        true,
       );
     },
     [kind, company, record, finish],
@@ -363,10 +378,14 @@ export function useInvoiceEngine({
         values.itemTaxTemplate = text(taxRow?.itemTaxTemplate);
         return { ...row, values };
       });
-      finish({
-        ...draftRef.current,
-        lines: { ...draftRef.current.lines, items: itemsNow },
-      });
+      finish(
+        {
+          ...draftRef.current,
+          lines: { ...draftRef.current.lines, items: itemsNow },
+        },
+        undefined,
+        true,
+      );
     },
     [kind, company, record, finish],
   );
@@ -399,10 +418,14 @@ export function useInvoiceEngine({
             ]),
         ),
       }));
-      finish({
-        ...draftRef.current,
-        lines: { ...draftRef.current.lines, taxes },
-      });
+      finish(
+        {
+          ...draftRef.current,
+          lines: { ...draftRef.current.lines, taxes },
+        },
+        undefined,
+        true,
+      );
     },
     [kind, record, finish],
   );

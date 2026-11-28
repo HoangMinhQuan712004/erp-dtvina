@@ -232,12 +232,17 @@ function PayDialogBody({
         data-slot='pay-dialog'
       >
         <p className='text-sm text-muted-foreground'>
-          {t('accountingInvoice.payDialog.owed', {
-            number,
-            amount: new Intl.NumberFormat(i18n.language, {
-              maximumFractionDigits: 6,
-            }).format(owed),
-          })}
+          {t(
+            refund
+              ? 'accountingInvoice.payDialog.owedBack'
+              : 'accountingInvoice.payDialog.owed',
+            {
+              number,
+              amount: new Intl.NumberFormat(i18n.language, {
+                maximumFractionDigits: 6,
+              }).format(owed),
+            },
+          )}
         </p>
         {prefill.failed ? (
           <p role='alert' className='text-sm text-destructive'>

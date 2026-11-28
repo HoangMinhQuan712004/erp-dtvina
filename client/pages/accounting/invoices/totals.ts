@@ -39,7 +39,10 @@ export function invoiceTotals(
   const n = (name: string): number => amountOf(values[name]);
   const printed = n('roundedTotal') || n('grandTotal');
   const lines: TotalsLine[] = [];
-  lines.push({ key: 'total', label: 'total', value: n('total') });
+  // The goods line is left out when it is the figure the card's head already says (no discount, tax or rounding): a number
+  // appears once ("a total is drawn once", components.md).
+  if (n('total') !== printed)
+    lines.push({ key: 'total', label: 'total', value: n('total') });
   if (n('netTotal') !== n('total'))
     lines.push({ key: 'netTotal', label: 'netTotal', value: n('netTotal') });
   if (n('discountAmount') !== 0)
@@ -91,6 +94,13 @@ export function invoiceTotals(
     options.approved || advance !== 0 || writeOff !== 0 || paidNow !== 0;
   if (options.approved && settled > 0.0001)
     lines.push({ key: 'settled', label: 'settled', value: -settled });
+  // What is owed is drawn only when it is not the total (a part was paid, an advance or write-off took some off); an
+  // unpaid invoice says it in the status label and a settled one says "Đã trả", so a repeat adds nothing.
+  const owed = n('outstandingAmount');
+  const share =
+    options.approved && printed !== 0
+      ? Math.min(1, Math.max(0, 1 - owed / printed))
+      : undefined;
   return {
     head: flag(values.isReturn)
       ? 'returned'
@@ -99,10 +109,8 @@ export function invoiceTotals(
         : 'payable',
     total: printed,
     lines,
-    outstanding: owes ? n('outstandingAmount') : undefined,
-    progress:
-      options.approved && printed !== 0
-        ? Math.min(1, Math.max(0, 1 - n('outstandingAmount') / printed))
-        : undefined,
+    outstanding: owes && owed !== printed && owed !== 0 ? owed : undefined,
+    // The bar says something only between nothing paid and all paid.
+    progress: share !== undefined && share > 0 && share < 1 ? share : undefined,
   };
 }

@@ -61,6 +61,8 @@ export const doc = {
   terms: {
     title: 'Terms and advances',
   },
+  saveApprove: 'Save and approve',
+  progressPaid: 'Paid {{percent}}%',
   save: 'Save invoice',
   yes: 'Yes',
   cancelled:
@@ -90,6 +92,7 @@ export const payDialog = {
   amountRequired: 'Enter an amount above 0.',
   tooMuch: 'More than what is owed.',
   note: 'Creates a draft, not yet posted.',
+  owedBack: '{{number}} is to be paid back {{amount}}.',
   owed: '{{number}} still owes {{amount}}.',
   open: 'Open payment',
 };

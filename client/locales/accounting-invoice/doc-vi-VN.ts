@@ -61,6 +61,8 @@ export const doc = {
   terms: {
     title: 'Điều khoản và tiền trả trước',
   },
+  saveApprove: 'Lưu và duyệt',
+  progressPaid: 'Đã trả {{percent}}%',
   save: 'Lưu hoá đơn',
   yes: 'Có',
   cancelled: 'Hoá đơn đã huỷ: không còn ghi sổ. Nhân bản để lập lại.',
@@ -89,6 +91,7 @@ export const payDialog = {
   amountRequired: 'Nhập số tiền lớn hơn 0.',
   tooMuch: 'Nhiều hơn số còn nợ.',
   note: 'Tạo phiếu nháp, chưa ghi sổ.',
+  owedBack: '{{number}} cần hoàn lại {{amount}}.',
   owed: '{{number}} còn nợ {{amount}}.',
   open: 'Mở phiếu',
 };

@@ -116,6 +116,11 @@ export interface CatalogPickerProps {
   readonly defaultOpen?: boolean;
   /** Extra classes of the closed field. */
   readonly triggerClassName?: string;
+  /**
+   * The chosen record on at most this many lines, cut with an ellipsis and the whole text in the tooltip: a cell of a compact
+   * table ("511 Doanh thu bán hàng…"). Everywhere else a name wraps and is never cut.
+   */
+  readonly clamp?: 1 | 2;
   readonly className?: string;
   /**
    * What the empty field says instead of "Chọn …": the value it will take when left empty ("Thừa hưởng từ nhóm hàng Cà phê:
@@ -161,6 +166,7 @@ export function CatalogPicker({
   creator,
   className,
   triggerClassName,
+  clamp,
   emptyText,
   filterNote,
   footerNote,
@@ -335,7 +341,14 @@ export function CatalogPicker({
           {current.number}
         </span>
       ) : null}
-      <span className='min-w-0 break-words'>
+      <span
+        className={cn(
+          'min-w-0',
+          clamp === 1 && 'truncate',
+          clamp === 2 && 'line-clamp-2 break-words',
+          !clamp && 'break-words',
+        )}
+      >
         {current.name}
         {!current.active ? (
           <StatusBadge tone='neutral' size='sm' className='ml-2 align-middle'>
@@ -394,6 +407,7 @@ export function CatalogPicker({
         // The arrow, and the × when there is one, sit inside the box at its right edge: the text leaves room for them.
         '[&>svg]:absolute [&>svg]:top-2 [&>svg]:right-2.5 pointer-coarse:[&>svg]:top-3.5 relative h-auto min-h-8 w-full min-w-0 flex-1 justify-between py-1.5 pr-9 font-normal whitespace-normal pointer-coarse:min-h-11 pointer-coarse:py-3',
         hasClear && 'pr-[3.75rem] pointer-coarse:pr-[4.5rem]',
+        clamp === 1 && 'whitespace-nowrap',
         bare &&
           'border-transparent bg-transparent hover:border-input focus-visible:border-ring aria-invalid:border-destructive',
         emptyText && !current && 'min-h-9',
@@ -561,7 +575,7 @@ export function CatalogPicker({
     <button
       type='button'
       data-slot='picker-clear'
-      className='absolute top-1.25 right-7.5 z-10 flex size-5.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:top-2 pointer-coarse:size-7'
+      className='absolute top-1.25 right-7.5 z-10 flex size-5.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:top-2 pointer-coarse:size-7 pointer-coarse:after:absolute pointer-coarse:after:-inset-2'
       aria-label={t('catalogs.picker.clear', { noun })}
       title={t('catalogs.picker.clear', { noun })}
       onClick={() => onChange(null)}

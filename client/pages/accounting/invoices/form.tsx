@@ -3,6 +3,7 @@ import { moneyInWords } from '@erp2/accounting-calc';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Info } from 'lucide-react';
 import {
+  useEffect,
   useLayoutEffect,
   useMemo,
   useState,
@@ -64,7 +65,10 @@ export interface InvoiceFormProps {
   readonly kind: InvoiceKind;
   readonly description: DocumentTypeDescription;
   readonly draft: CatalogDraft;
-  readonly onChange: (draft: CatalogDraft) => void;
+  readonly onChange: (
+    draft: CatalogDraft,
+    work: { readonly before: CatalogDraft },
+  ) => void;
   readonly problems: Readonly<Record<string, string>>;
   readonly refs?: CatalogRefs;
   readonly idPrefix: string;
@@ -158,6 +162,82 @@ function useColumnWidth(): {
   };
 }
 
+/** The links the form only reads (the party's territory and group): a new form holds their ids, never shown as a code. */
+const READ_LINKS = ['territory', 'customerGroup', 'supplierGroup', 'company'];
+
+/**
+ * The names of the links a form holds as ids (a new invoice has no bundle of names): read once each, and added to the refs
+ * the rest of the form reads. Until a name arrives the cell is left out (rule "no raw code"), never drawn as the id.
+ */
+function useNamedLinks(
+  description: DocumentTypeDescription,
+  values: Readonly<Record<string, string>>,
+  refs: CatalogRefs | undefined,
+  names: readonly string[],
+): CatalogRefs | undefined {
+  const api = useApiClient();
+  const [found, setFound] = useState<
+    Record<string, Record<string, CatalogRefs[string][string]>>
+  >({});
+  const wanted = names
+    .flatMap((name) => {
+      const field = description.fields.find((item) => item.name === name);
+      const value = values[name];
+      return field?.type === 'catalog' &&
+        field.catalog &&
+        value &&
+        !refs?.[field.catalog]?.[value] &&
+        !found[field.catalog]?.[value]
+        ? [`${field.catalog}/${value}`]
+        : [];
+    })
+    .join(',');
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    for (const key of wanted.split(',')) {
+      const at = key.indexOf('/');
+      const catalog = key.slice(0, at);
+      const id = key.slice(at + 1);
+      void api
+        .request<{ data: Record<string, unknown> }>({
+          path: `documents/${catalog}/records/${encodeURIComponent(id)}`,
+        })
+        .then((answer) => {
+          if (!live) return;
+          const row = answer.data;
+          const name = typeof row.name === 'string' ? row.name : '';
+          if (!name) return;
+          setFound((held) => ({
+            ...held,
+            [catalog]: {
+              ...held[catalog],
+              [id]: {
+                code: typeof row.code === 'string' ? row.code : '',
+                name,
+                active: row.active !== false,
+              },
+            },
+          }));
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      live = false;
+    };
+  }, [wanted, api]);
+  return useMemo(() => {
+    if (!Object.keys(found).length) return refs;
+    const merged: Record<string, Record<string, CatalogRefs[string][string]>> =
+      {};
+    for (const [catalog, rows] of Object.entries(refs ?? {}))
+      merged[catalog] = { ...rows };
+    for (const [catalog, rows] of Object.entries(found))
+      merged[catalog] = { ...rows, ...merged[catalog] };
+    return merged;
+  }, [refs, found]);
+}
+
 const rowKey = (): string =>
   `new-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -198,7 +278,7 @@ export function InvoiceForm({
   draft,
   onChange,
   problems,
-  refs,
+  refs: known,
   idPrefix,
   recordId,
   saved,
@@ -209,6 +289,7 @@ export function InvoiceForm({
 }: InvoiceFormProps): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
+  const refs = useNamedLinks(description, draft.values, known, READ_LINKS);
   const money = useMoney();
   const { settings, company } = useInvoiceSettings();
   const engine = useInvoiceEngine({ kind, draft, onChange, settings, company });
@@ -353,8 +434,8 @@ export function InvoiceForm({
       header: t('accountingInvoice.doc.columns.qty'),
       // `rate`, not `quantity`: a card gives the quantity 5.5rem, too little for the number and its unit side by side.
       role: 'rate',
-      // The quantity and its unit share the cell.
-      width: '10.5rem',
+      // The quantity and its unit share the cell: 4rem of unit and a number of five digits; the rest goes to the item.
+      width: '10rem',
     },
     {
       key: 'rate',
@@ -629,7 +710,7 @@ export function InvoiceForm({
                 <span className='min-w-0 flex-1'>
                   {kit.cell('items', row, 'qty', index)}
                 </span>
-                <span className='w-20 shrink-0'>
+                <span className='w-[4.75rem] shrink-0'>
                   {kit.cell('items', row, 'uom', index, {
                     bare: columnWidth.layoutFor(740) === 'table',
                   })}

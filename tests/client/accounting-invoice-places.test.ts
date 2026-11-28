@@ -8,7 +8,10 @@ import {
   SALES_PLACES,
   type Cell,
 } from '../../client/pages/accounting/invoices/places.js';
-import { editedCells } from '../../client/pages/accounting/invoices/edited.js';
+import {
+  editedCells,
+  rebase,
+} from '../../client/pages/accounting/invoices/edited.js';
 import {
   cellUnit,
   itemDiffShown,
@@ -227,6 +230,105 @@ describe('the totals card follows the figures', () => {
     expect(purchase.lines.find((line) => line.key === 'tax-d')?.value).toBe(
       -15,
     );
+  });
+});
+
+describe('a number stands once in the totals card', () => {
+  const sales = INVOICE_KINDS.sales;
+  const draft = (values: Record<string, string>) =>
+    invoiceTotals(sales, values, [], { approved: true, view: true });
+
+  it('leaves out the goods line, the owed line and the bar when nothing sets them apart from the total', () => {
+    const unpaid = draft({
+      total: '1000',
+      netTotal: '1000',
+      grandTotal: '1000',
+      roundedTotal: '1000',
+      outstandingAmount: '1000',
+    });
+    expect(unpaid.lines).toEqual([]);
+    expect(unpaid.outstanding).toBeUndefined();
+    expect(unpaid.progress).toBeUndefined();
+  });
+
+  it('draws the goods line once a discount, tax or rounding makes it differ from the total', () => {
+    const view = draft({
+      total: '1000',
+      netTotal: '900',
+      grandTotal: '900',
+      roundedTotal: '900',
+      discountAmount: '100',
+      outstandingAmount: '900',
+    });
+    expect(view.lines.map((line) => line.key)).toEqual([
+      'total',
+      'netTotal',
+      'discount',
+    ]);
+  });
+
+  it('draws the owed line and the bar only for a part paid, not for nothing paid or all paid', () => {
+    const base = {
+      total: '1000',
+      netTotal: '1000',
+      grandTotal: '1000',
+      roundedTotal: '1000',
+    };
+    const part = draft({ ...base, outstandingAmount: '600' });
+    expect(part.outstanding).toBe(600);
+    expect(part.progress).toBeCloseTo(0.4);
+    const paid = draft({ ...base, outstandingAmount: '0' });
+    expect(paid.outstanding).toBeUndefined();
+    expect(paid.progress).toBeUndefined();
+  });
+});
+
+describe('the cells a work step moved are not the person’s edits', () => {
+  const base = {
+    values: { customer: '', territory: '', total: '0' },
+    lines: {
+      items: [{ key: 'a', values: { itemCode: '', qty: '1' } }],
+      taxes: [],
+    },
+  };
+  it('rebases what the form brought in, so only the typed cell counts', () => {
+    // The person picks a customer (typed); the form brings the territory and a tax row (its own work).
+    const typed = {
+      values: { customer: 'c1', territory: '', total: '0' },
+      lines: base.lines,
+    };
+    const brought = {
+      values: { customer: 'c1', territory: 'north', total: '0' },
+      lines: {
+        items: base.lines.items,
+        taxes: [{ key: 't', values: { description: 'VAT' } }],
+      },
+    };
+    const moved = rebase(base, typed, brought);
+    // Only the customer the person picked counts: the territory and the tax row are in the baseline now.
+    expect(editedCells(moved, brought)).toBe(1);
+    expect(editedCells(base, brought)).toBe(3);
+  });
+
+  it('keeps a row the person added as theirs even when the form works on it', () => {
+    const typed = {
+      ...base,
+      lines: {
+        ...base.lines,
+        items: [...base.lines.items, { key: 'b', values: { qty: '' } }],
+      },
+    };
+    const worked = {
+      ...typed,
+      lines: {
+        ...typed.lines,
+        items: [
+          ...base.lines.items,
+          { key: 'b', values: { qty: '1', conversionFactor: '1' } },
+        ],
+      },
+    };
+    expect(editedCells(rebase(base, typed, worked), worked)).toBe(1);
   });
 });
 

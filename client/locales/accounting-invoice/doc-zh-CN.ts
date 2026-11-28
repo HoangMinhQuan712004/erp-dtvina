@@ -61,6 +61,8 @@ export const doc = {
   terms: {
     title: '条款与预付款',
   },
+  saveApprove: '保存并审核',
+  progressPaid: '已付 {{percent}}%',
   save: '保存发票',
   yes: '是',
   cancelled: '此发票已作废，不再过账。可复制后重新开具。',
@@ -89,6 +91,7 @@ export const payDialog = {
   amountRequired: '请输入大于 0 的金额。',
   tooMuch: '超过未付金额。',
   note: '创建草稿，尚未过账。',
+  owedBack: '{{number}} 需退还 {{amount}}。',
   owed: '{{number}} 仍欠 {{amount}}。',
   open: '打开付款单',
 };

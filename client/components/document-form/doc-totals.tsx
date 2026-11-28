@@ -26,6 +26,7 @@ export function DocTotals({
   lines = [],
   extra,
   progress,
+  progressLabel,
   outstanding,
   words,
   footer,
@@ -39,6 +40,8 @@ export function DocTotals({
   readonly extra?: ReactNode;
   /** The paid share (0 to 1) of a posted document. */
   readonly progress?: number;
+  /** What the bar says beside it ("Đã trả 40%"); the bar alone is a figure without words. */
+  readonly progressLabel?: ReactNode;
   readonly outstanding?: {
     readonly label: ReactNode;
     readonly value: ReactNode;
@@ -94,6 +97,11 @@ export function DocTotals({
               </dd>
             </div>
           ))}
+          {share !== undefined && progressLabel ? (
+            <div className='text-xs text-muted-foreground'>
+              {progressLabel}
+            </div>
+          ) : null}
           {share !== undefined ? (
             <div
               role='progressbar'

@@ -42,7 +42,7 @@ import {
   type InvoiceForm,
 } from './draft.js';
 import { useInvoiceSettings } from './engine.js';
-import { editedCells } from './edited.js';
+import { editedCells, landingOf, rebase } from './edited.js';
 import { InvoiceForm as InvoiceFormView } from './form.js';
 import { INVOICE_KINDS, checkConfigOf, type InvoiceKind } from './kinds.js';
 
@@ -142,28 +142,43 @@ function CreateForm({
         }),
       )
     : undefined;
-  const initial = against ? fromOriginal : fresh;
+  const start = against ? fromOriginal : fresh;
+  // What the form worked out or brought in on its own (the figures, the due date, the customer's details, an item's price)
+  // moves the baseline too, so only what the person typed counts as "đã sửa".
+  const [brought, setBrought] = useState<CatalogDraft>();
+  const initial = brought ?? start;
   const draft = typed ?? initial;
 
   const edited = draft && initial ? editedCells(initial, draft) : 0;
   const dirty = typed !== undefined && edited > 0;
   const submitRef = useRef<() => Promise<void>>(async () => undefined);
-  const leave = usePageLeave(dirty && !busy, busy, () => setTyped(undefined), {
-    save: async () => {
-      await submitRef.current();
-      return savedRef.current;
+  const leave = usePageLeave(
+    dirty && !busy,
+    busy,
+    () => {
+      setTyped(undefined);
+      setBrought(undefined);
     },
-    summary: t('doc.leave.title', { count: edited }),
-  });
+    {
+      save: async () => {
+        await submitRef.current();
+        return savedRef.current;
+      },
+      summary: t('doc.leave.title', { count: edited }),
+    },
+  );
 
-  function edit(next: CatalogDraft): void {
+  function edit(next: CatalogDraft, work: { before: CatalogDraft }): void {
+    if (work.before !== next && start)
+      setBrought((held) => rebase(held ?? start, work.before, next));
     setTyped(next);
     setProblems((held) =>
       draft ? untouchedProblems(held, draft, next) : held,
     );
   }
 
-  async function submit(): Promise<void> {
+  /** `approve`: "Lưu và duyệt" saves the draft and goes to its page, which approves it through the usual questions. */
+  async function submit(approve = false): Promise<void> {
     if (!description || !draft || busy) return;
     setFailure(undefined);
     savedRef.current = false;
@@ -222,10 +237,9 @@ function CreateForm({
       type: 'success',
       title: t(`${kind.copy}.created`, { number: created.number ?? '' }),
     });
-    await navigate(
-      { pathname: `${listPath}/${encodeURIComponent(created.id)}`, search },
-      { replace: true },
-    );
+    await navigate(landingOf(listPath, created.id, search, approve), {
+      replace: true,
+    });
   }
 
   useEffect(() => {
@@ -293,11 +307,22 @@ function CreateForm({
                 primary: {
                   label: t(`${kind.copy}.save`),
                   onSelect: () => void submit(),
+                  shortcut: 'Ctrl S',
                 },
+                // The second action of the split button: the draft is saved, then approved on its own page.
+                menu: [
+                  {
+                    key: 'approve',
+                    label: t('accountingInvoice.doc.saveApprove'),
+                    shortcut: 'Ctrl Shift S',
+                    onSelect: () => void submit(true),
+                  },
+                ],
                 busy,
                 edited,
                 onDiscard: () => {
                   setTyped(undefined);
+                  setBrought(undefined);
                   setProblems({});
                   setFailure(undefined);
                 },

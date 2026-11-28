@@ -546,6 +546,8 @@ export function DocLines<Row extends DocLineRow>({
                   ALIGN[column.role],
                   column.role === 'amount' &&
                     'justify-end font-semibold whitespace-nowrap tabular-nums',
+                  // A control in the name cell (the item picker) takes the whole cell, not the width of what it shows.
+                  column.role === 'name' && '[&>*]:w-full',
                   column.role !== 'name' &&
                     column.role !== 'amount' &&
                     'tabular-nums',

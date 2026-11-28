@@ -5,6 +5,7 @@ import {
   FileDiff,
   Hand,
   HandCoins,
+  PencilIcon,
   Undo2,
   Unlink,
 } from 'lucide-react';
@@ -86,7 +87,7 @@ import {
   useCreditText,
   type CreditWarning,
 } from './notice-text.js';
-import { editedCells } from './edited.js';
+import { editedCells, rebase } from './edited.js';
 import { InvoiceForm as InvoiceFormView } from './form.js';
 import { InvoiceView } from './view.js';
 import { PayDialog } from './pay-dialog.js';
@@ -117,6 +118,8 @@ function InfoTab({
   description,
   edits,
   onEdit,
+  afterOpen,
+  onAfterOpen,
   strip,
 }: {
   readonly kind: InvoiceKind;
@@ -125,6 +128,9 @@ function InfoTab({
   readonly description: DocumentTypeDescription | undefined;
   readonly edits: Edits | undefined;
   readonly onEdit: (edits: Edits | undefined) => void;
+  /** "Sửa sau khi duyệt" is open: the trigger is in the header bar, the card is here. */
+  readonly afterOpen: boolean;
+  readonly onAfterOpen: (open: boolean) => void;
   readonly strip: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
@@ -153,10 +159,14 @@ function InfoTab({
       ? edits
       : undefined;
   const draft = kept?.draft ?? stored;
-  const edit = (next: CatalogDraft) => {
+  const edit = (next: CatalogDraft, work?: { before: CatalogDraft }) => {
     onEdit({
       stamp: kept?.stamp ?? stamp,
-      base: kept?.base ?? stored,
+      // What the form worked out or brought in (the figures, a party's details) is not the person's typing.
+      base:
+        work && work.before !== next
+          ? rebase(kept?.base ?? stored, work.before, next)
+          : (kept?.base ?? stored),
       draft: next,
     });
     const found = problemsOf(
@@ -200,6 +210,8 @@ function InfoTab({
         id={String(record.id)}
         record={record}
         label={label}
+        open={afterOpen}
+        onOpenChange={onAfterOpen}
         rows={[
           {
             table: 'items',
@@ -452,7 +464,7 @@ function InvoiceRecord({
   const toaster = useToaster();
   const navigate = useNavigate();
   const search = usePageSearch();
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${kind.type}`,
   );
@@ -474,6 +486,7 @@ function InvoiceRecord({
   const [unreconciling, setUnreconciling] = useState(false);
   const [paying, setPaying] = useState<{ readonly refund: boolean }>();
   const [edits, setEdits] = useState<Edits>();
+  const [afterOpen, setAfterOpen] = useState(false);
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const dirty =
@@ -589,7 +602,26 @@ function InvoiceRecord({
   const ageingPath = useRoutePaths(['accountingAgingReceivable']).get(
     'accountingAgingReceivable',
   );
+  // "Lưu và duyệt" of the add form lands here with `?approve=1`: the draft is approved through the same questions as a click.
+  const wantsApprove = searchParams.get('approve') === '1';
+  const dropApprove = useCallback(
+    () =>
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete('approve');
+          return next;
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  );
+  useEffect(() => {
+    if (wantsApprove && bundle && !isDraft) dropApprove();
+  }, [wantsApprove, bundle, isDraft, dropApprove]);
   const gate: SubmitGate = {
+    autoStart: wantsApprove && isDraft,
+    onAutoStarted: dropApprove,
     before: (go) => {
       void (async () => {
         if (dirty) {
@@ -778,6 +810,8 @@ function InvoiceRecord({
                   description={description}
                   edits={edits}
                   onEdit={setEdits}
+                  afterOpen={afterOpen}
+                  onAfterOpen={setAfterOpen}
                   strip={strip}
                 />
               );
@@ -853,25 +887,32 @@ function InvoiceRecord({
         }}
         stateActions={({ bundle: current }) => {
           const record = current.record;
+          if (record.status !== 'approved') return null;
           const owed = Number(record.outstandingAmount ?? 0);
-          if (record.status !== 'approved' || !canPay || owed === 0)
-            return null;
           // A return is paid back: "Hoàn tiền". The payment form starts from this invoice and comes back here once approved.
           const refund = record.isReturn === true || owed < 0;
           return (
-            <Button
-              variant='outline'
-              data-action='record-payment'
-              className='pointer-coarse:min-h-11'
-              onClick={() => setPaying({ refund })}
-            >
-              <Banknote aria-hidden />
-              {t(
-                refund
-                  ? 'accountingInvoice.refund'
-                  : 'accountingInvoice.recordPayment',
+            <>
+              {/* Third tier (ghost): the rare fix of an approved invoice sits with the buttons, not on a row of its own. */}
+              {afterOpen ? null : (
+                <AfterApprovalTrigger onOpen={() => setAfterOpen(true)} />
               )}
-            </Button>
+              {canPay && owed !== 0 ? (
+                // First tier: the one thing to do with an approved invoice that is still owed.
+                <Button
+                  data-action='record-payment'
+                  className='pointer-coarse:min-h-11'
+                  onClick={() => setPaying({ refund })}
+                >
+                  <Banknote aria-hidden />
+                  {t(
+                    refund
+                      ? 'accountingInvoice.refund'
+                      : 'accountingInvoice.recordPayment',
+                  )}
+                </Button>
+              ) : null}
+            </>
           );
         }}
         submitGate={gate}
@@ -972,6 +1013,35 @@ function InvoiceRecord({
         }}
       />
     </>
+  );
+}
+
+/** "Sửa sau khi duyệt" in the header bar: it brings the details tab (where the card is) forward and opens the card. */
+function AfterApprovalTrigger({
+  onOpen,
+}: {
+  readonly onOpen: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  return (
+    <Button
+      type='button'
+      variant='ghost'
+      data-action='after-approval-open'
+      className='pointer-coarse:min-h-11'
+      onClick={() => {
+        if (params.has('detailTab')) {
+          const next = new URLSearchParams(params);
+          next.delete('detailTab');
+          setParams(next, { replace: true });
+        }
+        onOpen();
+      }}
+    >
+      <PencilIcon aria-hidden />
+      {t('accountingPayment.afterApproval.title')}
+    </Button>
   );
 }
 

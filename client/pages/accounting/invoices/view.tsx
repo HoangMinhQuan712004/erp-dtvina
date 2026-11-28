@@ -353,6 +353,13 @@ export function InvoiceView({
         tone: line.tone,
       }))}
       progress={view.progress}
+      progressLabel={
+        view.progress === undefined
+          ? undefined
+          : t('accountingInvoice.doc.progressPaid', {
+              percent: Math.round(view.progress * 100),
+            })
+      }
       outstanding={
         view.outstanding === undefined
           ? undefined
@@ -471,44 +478,56 @@ export function InvoiceView({
   ) : null;
 
   const termsMeta = metaOf(places.terms ?? []);
+  // One term is the template's name and the due date the head already says; a table of one row only repeats them. From two
+  // terms the table says what each one is due and for how much. A column no row fills is left out.
+  const scheduleShown = scheduleRows.length > 1;
+  const scheduleColumns = (
+    [
+      {
+        key: 'paymentTerm',
+        header: t('accountingInvoice.doc.columns.term'),
+        role: 'name',
+      },
+      {
+        key: 'dueDate',
+        header: t('accountingInvoice.columns.dueDate'),
+        role: 'text',
+        width: '8rem',
+      },
+      {
+        key: 'invoicePortion',
+        header: t('accountingInvoice.columns.portion'),
+        role: 'percent',
+        width: '6rem',
+      },
+      {
+        key: 'paymentAmount',
+        header: t('accountingInvoice.doc.columns.scheduleAmount'),
+        role: 'amount',
+      },
+      {
+        key: 'outstanding',
+        header: t('accountingInvoice.doc.columns.left'),
+        role: 'amount',
+      },
+    ] satisfies DocLineColumn[]
+  ).filter(
+    (column) =>
+      column.key !== 'paymentTerm' ||
+      scheduleRows.some((row) =>
+        cellText('paymentSchedule', row, 'paymentTerm'),
+      ),
+  );
   const termsFold =
-    scheduleRows.length || advanceRows.length || termsMeta.length ? (
+    scheduleShown || advanceRows.length || termsMeta.length ? (
       <DocFold key='terms' view title={t('accountingInvoice.doc.terms.title')}>
         <div className='grid gap-3'>
           <DocMeta items={termsMeta} />
-          {scheduleRows.length ? (
+          {scheduleShown ? (
             <DocLines<LineDraft & { readonly id: string }>
               mode='view'
               rows={scheduleRows.map((row) => ({ ...row, id: row.key }))}
-              columns={[
-                {
-                  key: 'paymentTerm',
-                  header: t('accountingInvoice.doc.columns.term'),
-                  role: 'name',
-                },
-                {
-                  key: 'dueDate',
-                  header: t('accountingInvoice.columns.dueDate'),
-                  role: 'text',
-                  width: '8rem',
-                },
-                {
-                  key: 'invoicePortion',
-                  header: t('accountingInvoice.columns.portion'),
-                  role: 'percent',
-                  width: '6rem',
-                },
-                {
-                  key: 'paymentAmount',
-                  header: t('accountingInvoice.doc.columns.scheduleAmount'),
-                  role: 'amount',
-                },
-                {
-                  key: 'outstanding',
-                  header: t('accountingInvoice.doc.columns.left'),
-                  role: 'amount',
-                },
-              ]}
+              columns={scheduleColumns}
               renderCell={(row, column) =>
                 cellText('paymentSchedule', row, column.key)
               }

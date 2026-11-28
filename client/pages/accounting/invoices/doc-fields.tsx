@@ -253,6 +253,10 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       readonly last?: boolean;
       readonly autoFocus?: boolean;
       readonly describedBy?: string;
+      /** A link cell of a table: its closed box shows at most this many lines (the rest is the tooltip). */
+      readonly clamp?: 1 | 2;
+      /** A narrow box (a unit): little padding, the arrow close to the edge. */
+      readonly narrow?: boolean;
       /** A cell of a table: the column heading says the unit, so the box does not repeat "VND". */
       readonly compact?: boolean;
     },
@@ -291,6 +295,12 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
           invalid={invalid}
           describedBy={options2.describedBy}
           bare={bare}
+          clamp={options2.clamp}
+          triggerClassName={
+            options2.narrow
+              ? 'px-1.5 pr-5 [&>svg]:right-1 pointer-coarse:pr-8'
+              : undefined
+          }
           defaultOpen={options2.autoFocus}
         />
       );
@@ -495,6 +505,8 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
         noCreate: true,
         compact: true,
         bare: extra.bare ?? false,
+        clamp: name === 'uom' ? 1 : 2,
+        narrow: name === 'uom' && extra.bare === true,
         label,
         last: extra.last,
         describedBy: problem ? `${id}-error` : undefined,

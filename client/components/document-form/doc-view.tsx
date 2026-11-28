@@ -52,7 +52,7 @@ export function DocMeta({
           <dt className='text-xs text-muted-foreground'>{item.label}</dt>
           <dd
             className={cn(
-              'text-sm',
+              'text-sm [overflow-wrap:anywhere]',
               item.strong && 'font-semibold',
               item.tone === 'danger' && 'font-semibold text-destructive',
             )}

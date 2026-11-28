@@ -290,6 +290,140 @@ describe('the invoice in view', () => {
   });
 });
 
+describe('the invoice in view: nothing is said twice', () => {
+  const approved = (
+    over: Record<string, string>,
+    schedule: Record<string, string>[],
+  ) => {
+    const draft = start(salesDescription, { status: 'approved' });
+    return {
+      ...draft,
+      values: {
+        ...draft.values,
+        total: '2000',
+        netTotal: '2000',
+        grandTotal: '2000',
+        roundedTotal: '2000',
+        outstandingAmount: '2000',
+        ...over,
+      },
+      lines: {
+        ...draft.lines,
+        paymentSchedule: schedule.map((values, index) => ({
+          key: `p${index}`,
+          values,
+        })),
+      },
+    };
+  };
+  const view = (draft: CatalogDraft) =>
+    show(
+      <InvoiceView
+        kind={INVOICE_KINDS.sales}
+        description={salesDescription}
+        draft={draft}
+        record={{ status: 'approved', outstandingAmount: 2000 }}
+        status='approved'
+      />,
+    );
+  const tables = () =>
+    document.querySelectorAll('[data-slot="doc-lines"]').length;
+
+  it('draws one payment term as the template’s name only, and two or more as a table', async () => {
+    await view(
+      approved({ paymentTermsTemplate: 'tpl' }, [
+        {
+          dueDate: '2026-12-29',
+          invoicePortion: '100',
+          paymentAmount: '2000',
+          outstanding: '2000',
+        },
+      ]),
+    );
+    // The item table only: the one-row schedule would have been a second table.
+    expect(tables()).toBe(1);
+  });
+
+  it('draws the schedule table from two terms, without the term column when no row names a term', async () => {
+    await view(
+      approved({ paymentTermsTemplate: 'tpl' }, [
+        {
+          dueDate: '2026-12-01',
+          invoicePortion: '50',
+          paymentAmount: '1000',
+          outstanding: '1000',
+        },
+        {
+          dueDate: '2026-12-29',
+          invoicePortion: '50',
+          paymentAmount: '1000',
+          outstanding: '1000',
+        },
+      ]),
+    );
+    expect(tables()).toBe(2);
+    expect(screen.queryByRole('columnheader', { name: 'Term' })).toBeNull();
+    expect(
+      screen.getByRole('columnheader', { name: /Due date/u }),
+    ).toBeInTheDocument();
+  });
+
+  it('draws the total once for an unpaid invoice: no goods line, no owed line, no empty bar', async () => {
+    await view(approved({}, []));
+    const card = document.querySelector<HTMLElement>(
+      '[data-slot="doc-totals"]',
+    )!;
+    expect(card.textContent?.match(/2,000/gu)).toHaveLength(1);
+    expect(card.querySelector('[role="progressbar"]')).toBeNull();
+  });
+
+  it('says "Paid 40%" over the bar for a part paid, and the owed amount once', async () => {
+    await view(approved({ outstandingAmount: '1200' }, []));
+    const card = document.querySelector<HTMLElement>(
+      '[data-slot="doc-totals"]',
+    )!;
+    expect(card.textContent).toContain('Paid 40%');
+    expect(card.querySelector('[role="progressbar"]')).not.toBeNull();
+    expect(card.textContent?.match(/1,200/gu)).toHaveLength(1);
+  });
+});
+
+describe('the form never draws a raw code', () => {
+  it('reads the names of the territory and the group, and leaves out a link whose name is not there yet', async () => {
+    api.mockClear();
+    settings = {};
+    const lookup = vi.fn(({ path }: ApiCall) => {
+      if (path === 'documents/territory/records/t-id')
+        return { data: { id: 't-id', name: 'Miền Nam', code: 'MN' } };
+      return api({ path } as ApiCall);
+    });
+    await renderWithApp(
+      <Harness
+        kind='sales'
+        description={salesDescription}
+        initial={start(salesDescription, {
+          territory: 't-id',
+          customerGroup: 'g-id-not-found',
+        })}
+      />,
+      {
+        namespace: packageMetadata.name,
+        namespaces: { [packageMetadata.name]: enUS },
+        fetch: answerApi(lookup),
+        services: authorizationServices,
+      },
+    );
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slot="invoice-reads"]')?.textContent,
+      ).toContain('Miền Nam'),
+    );
+    const reads = document.querySelector('[data-slot="invoice-reads"]')!;
+    expect(reads.textContent).not.toContain('t-id');
+    expect(reads.textContent).not.toContain('g-id-not-found');
+  });
+});
+
 // ---- "Ghi nhận thanh toán" ----
 
 import { PayDialog } from '../../client/pages/accounting/invoices/pay-dialog.js';
@@ -392,6 +526,14 @@ describe('"Ghi nhận thanh toán" as a dialog', () => {
     expect(reference?.referenceName).toBe('inv1');
     expect(Number(reference?.allocatedAmount)).toBe(1000);
     void fn;
+  });
+
+  it('writes what is still owed in the same number format as the amount box', async () => {
+    await open('sales', invoiceRecord({ outstandingAmount: '27480000' }), false);
+    const text = await screen.findByText(/still owes/u);
+    await waitFor(() => expect(text.textContent).toContain('27,480,000'));
+    expect(text.textContent).not.toMatch(/27480000|27\.480\.000/u);
+    await waitFor(() => expect(amountBox().value).toBe('27,480,000'));
   });
 
   it('takes the amount the person typed, not more than the invoice owes', async () => {

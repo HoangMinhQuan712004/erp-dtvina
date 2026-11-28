@@ -50,6 +50,8 @@ export function AfterApprovalEditor({
   label,
   rows = [],
   onSaved,
+  open: openProp,
+  onOpenChange,
 }: {
   readonly type: string;
   readonly id: string;
@@ -59,6 +61,12 @@ export function AfterApprovalEditor({
   /** The line tables that may be edited too; the cells go in the same save as the head's. */
   readonly rows?: readonly AfterApprovalRows[];
   readonly onSaved?: () => void;
+  /**
+   * Whether the card is open, when the page holds that (a trigger in its header bar, so the closed editor takes no row of
+   * its own). Left out, the editor keeps it and draws its own "Sửa sau khi duyệt" button while closed.
+   */
+  readonly open?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -73,7 +81,13 @@ export function AfterApprovalEditor({
   const [seen, setSeen] = useState(record);
   const [problem, setProblem] = useState('');
   const [saving, setSaving] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [openOwn, setOpenOwn] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openOwn;
+  const setOpen = (next: boolean): void => {
+    setOpenOwn(next);
+    onOpenChange?.(next);
+  };
   // The record was read again (a save, a reload): the card starts from it.
   if (seen !== record) {
     setSeen(record);
@@ -83,7 +97,7 @@ export function AfterApprovalEditor({
   if (!fields.length && !rows.length) return null;
   // Closed, the voucher shows its fields once, where they always were; the card opens on the person's ask.
   if (!open)
-    return (
+    return controlled ? null : (
       <div className='flex justify-end'>
         <Button
           type='button'
@@ -191,7 +205,7 @@ export function AfterApprovalEditor({
     <section
       data-slot='after-approval'
       aria-labelledby={`${baseId}-title`}
-      className='flex flex-col gap-3 rounded-lg border bg-card p-4'
+      className='@container/after flex flex-col gap-3 rounded-lg border bg-card p-4'
     >
       <div className='flex flex-col gap-0.5'>
         <h3
@@ -229,6 +243,7 @@ export function AfterApprovalEditor({
                   ) : field.kind === 'date' ? (
                     <DatePicker
                       label={name}
+                      placeholder={t('datePicker.placeholder')}
                       value={String(value)}
                       onChange={(next) => set(field.key, next)}
                     />
@@ -259,27 +274,49 @@ export function AfterApprovalEditor({
           <div
             key={table.table}
             data-slot='after-approval-rows'
-            className='flex flex-col gap-2'
+            className='flex flex-col gap-1.5'
           >
             <h4 className='text-xs font-medium text-muted-foreground'>
               {table.title}
             </h4>
-            <ul className='flex flex-col gap-2'>
+            {/* A compact table: the name, then a one-line box per column. Under 34rem a row stacks its boxes. */}
+            <div
+              role='table'
+              aria-label={table.title}
+              className='overflow-hidden rounded-lg border'
+              style={{ '--cols': table.columns.length } as CSSProperties}
+            >
+              <div
+                role='row'
+                className='hidden bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground @min-[34rem]/after:grid @min-[34rem]/after:grid-cols-[minmax(0,1fr)_repeat(var(--cols),minmax(0,1.2fr))] @min-[34rem]/after:gap-3'
+              >
+                <span role='columnheader'>{table.title}</span>
+                {table.columns.map((column) => (
+                  <span key={column.key} role='columnheader'>
+                    {column.label}
+                  </span>
+                ))}
+              </div>
               {table.rows.map((row) => (
-                <li
+                <div
                   key={row.id}
-                  className='grid gap-2 rounded-lg border p-2.5 sm:grid-cols-[minmax(0,1fr)_repeat(var(--cols),minmax(0,1fr))] sm:items-end'
-                  style={{ '--cols': table.columns.length } as CSSProperties}
+                  role='row'
+                  className='grid gap-2 border-t px-3 py-2 first:border-t-0 @min-[34rem]/after:grid-cols-[minmax(0,1fr)_repeat(var(--cols),minmax(0,1.2fr))] @min-[34rem]/after:items-center @min-[34rem]/after:gap-3 @min-[34rem]/after:first:border-t'
                 >
-                  <span className='min-w-0 text-sm font-medium break-words'>
+                  <span
+                    role='cell'
+                    title={row.name}
+                    className='min-w-0 text-sm font-medium break-words'
+                  >
                     {row.name}
                   </span>
                   {table.columns.map((column) => (
                     <div
                       key={column.key}
+                      role='cell'
                       className='flex min-w-0 flex-col gap-1'
                     >
-                      <span className='text-xs text-muted-foreground'>
+                      <span className='text-xs text-muted-foreground @min-[34rem]/after:sr-only'>
                         {column.label}
                       </span>
                       <PickField
@@ -292,6 +329,7 @@ export function AfterApprovalEditor({
                         }
                         value={cellValue(table, row, column.key)}
                         className='w-full'
+                        clamp={1}
                         onChange={(next) =>
                           setCells((held) => ({
                             ...held,
@@ -303,9 +341,9 @@ export function AfterApprovalEditor({
                       />
                     </div>
                   ))}
-                </li>
+                </div>
               ))}
-            </ul>
+            </div>
           </div>
         ) : null,
       )}

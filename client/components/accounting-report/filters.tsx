@@ -229,6 +229,8 @@ export interface PickFieldProps {
   /** What the empty field says: "Mọi nhóm". */
   readonly emptyText: string;
   readonly className?: string;
+  /** The chosen record on at most this many lines, the whole text in the tooltip (a cell of a compact table). */
+  readonly clamp?: 1 | 2;
 }
 
 /** One record of a catalog, as a filter: empty means "any", and a × lets go of the choice. */
@@ -242,6 +244,7 @@ export function PickField({
   icon,
   emptyText,
   className,
+  clamp,
 }: PickFieldProps): ReactElement {
   return (
     <CatalogPicker
@@ -254,6 +257,7 @@ export function PickField({
       icon={icon}
       tone='green'
       clearable
+      clamp={clamp}
       triggerClassName={cn('w-full sm:w-auto sm:min-w-44', className)}
       onChange={(id, option) => {
         if (id && option) known.set(`${source}|${id}`, option);

@@ -1081,7 +1081,7 @@ function LoadedRecordPage({
           {list ? (
             <Link
               to={list.to}
-              className='hover:text-foreground hover:underline underline-offset-4'
+              className='hover:text-foreground hover:underline underline-offset-4 pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-3.5'
             >
               {t(data.type.title, { defaultValue: list.label })}
             </Link>
