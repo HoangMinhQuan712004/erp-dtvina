@@ -349,7 +349,9 @@ popover, menu and select opened with the longest real names; the empty state and
 well as read mode; a selection of several rows; and production-sized data (a history holding one bulk change of 40+
 people, a unit path three levels deep, an activity line about a transfer); every drawer normal, expanded, collapsed
 back, and expanded with the sidebar collapsed, checking that expanded it still covers the header, keeps the dim
-backdrop and starts at the sidebar's right edge (Route drawer above). Use the real dev data, not a fixture with short
+backdrop and starts at the sidebar's right edge (Route drawer above); a report's filter panel open with secondary filters
+ON, so their chips stand on the line (one, then three accounts of the longest real name, panel closed and open; owner,
+2026-11-28). Use the real dev data, not a fixture with short
 names.
 
 1. **Pickers fit their content.** A popover that lists names is at least 280px wide (a unit picker about 320–360px).
@@ -1169,10 +1171,10 @@ Every accounting report stands in `ReportPage` (`#components/accounting-report/r
 - Filters live on the URL (`usePageSearchParams`); a screen reads them with `read*Filters` in `client/pages/accounting/reports/model.ts` and every change reads the report again. A link from one report to another carries `from`, `to` and the choice (trial balance account → general ledger of that account).
 - `ReportState` owns the states: loading skeleton, "taking long" after 2 s with a Dừng button, stopped, 413 (says how many lines, advises narrowing or exporting, offers the export), 403, other error with retry, empty with "Xoá bộ lọc". A new report must not invent its own.
 - A long report is read a page at a time with `useKeysetReport`; the running balance is the server's and is never summed on the client. Group totals appear only once the group is whole; the period figures above the table come from the server's `summary`.
-- Table or cards is chosen from the width of the report's own container (`useElementWidth`), never the window, because the same screen sits beside a drawer. Table heads are sticky, with the wrapper's `overflow-x-clip` so they stay so.
+- Table or cards is `DataTable`'s own choice (`renderCard`, from the width of its place, never the window, because the same screen sits beside a drawer); the report supplies a card per row and the table's fixed lines supply their card too. Heads are sticky through `DataTable` ("A long list keeps its toolbar and column heads in view").
 - A line opens its voucher as a child route of the report (a drawer), keeping the search; closing returns to the report with the same filters. Without view permission on the voucher type the click shows a toast instead.
 - Export posts to `accounting/reports/export` through `useReportExport` (operation key, progress dialog, auto-download); the Excel history names the report from the file name prefix (`typeTitle` in `client/pages/excel/hooks.ts`).
-- Folded filters (below `lg`) must still show what is chosen: the `ChipList` line under the bar.
+- The filter area is `ReportFilterBar` ("The report filter frame" below): what is chosen in the panel always shows on the line as chips.
 - Test it from `tests/client/accounting-reports.test.tsx`; flows in `tests/playwright/accounting-reports-flows.test.ts`.
 
 ### Ageing, tax statement and the module home (U10, 2026-11-28, `docs/design/accounting-ui.md` 8.3, 8.5 and 9)
@@ -1184,7 +1186,42 @@ Every accounting report stands in `ReportPage` (`#components/accounting-report/r
 - **Trial balance nets by default** (`showNetValues` on, as ERPNext's "Show net values in opening and closing columns"); the URL carries `showNetValues=false` only when it is turned off, on client and server alike.
 - The Kế toán home (`client/pages/accounting/home/`) is a separate component from the catalog homes: a card, a StatStrip tile or a whole area shows only if `useRoutePaths` finds the target route registered and not denied (`useRouteAccess`). No `accounting.reports` means no StatStrip and no Reports area; an empty book means no StatStrip. A tile opens its report already filtered.
 - The customer and supplier drawers carry "Sổ chi tiết công nợ" and "Tuổi nợ" in their "…" menu, filtered to that party, only when the viewer may open those reports.
-- **Owner rule (2026-11-28, from the review of U9):** a report table, and any read-only table in a document view, is a business table and must be a `DataTable` (sort by heading, resize, reorder, "Cấu hình cột", sticky columns, measured headings), not a hand-written `Table`. The only exception is the line editor (`LinesEditor` while editing). The U9 and U10 report frame (`client/components/accounting-report/`, `client/pages/accounting/reports/`) was built on the `Table` primitive before this rule and is still on it: converting it needs `DataTable` to learn a pinned total row and group rows once for every table, and is a separate job (see `docs/design/accounting-plan.md`, U10 line).
+- **Owner rule (2026-11-28, from the review of U9):** a report table, and any read-only table in a document view, is a business table and must be a `DataTable` (sort by heading, resize, reorder, "Cấu hình cột", sticky columns, measured headings), not a hand-written `Table`. The only exception is the line editor (`LinesEditor` while editing). The six reports are on `DataTable` since 2026-11-28 ("Report tables on DataTable" below).
+
+## Report tables on `DataTable` (2026-11-28, `docs/design/table.md` "Bảng báo cáo")
+
+The six accounting reports (general ledger, party ledger, trial balance, receivable and payable ageing each in Chi tiết and Tổng hợp, tax statement) are `DataTable`s with a fixed `tableId` (`accounting.reports.generalLedger`, `...partyLedger`, `...trialBalance`, `...agingReceivableDetail`/`Summary` and the payable pair, `...taxStatementSales`/`Purchase`), so a person's columns, widths and order are saved per table. Every column declares `autoHide`, `fitWidth` and `minWidth`; a heading that is a word group ("91–120 ngày", "Chưa đến hạn") gets a `fitWidth` from its own length, never a fixed 110.
+
+**What `DataTable` learned for them, once for every table** (`client/components/data-table/report-lines.ts`, `data-table.tsx`):
+
+- `topLines` and `bottomLines` (`DataTableLine`): fixed lines above the rows and in a `<tfoot>` under them. A line has a `key`, a `tone` (`plain`, `group`, `total`, `grand`), a `label` that spans the leading columns up to the first column that has a figure (`labelSpan`), `cells` keyed by column id, an optional `card` for the phone, and `data` that becomes `data-*` on the row (`data-line="total"`, used by tests). A line is never sorted, never selected, and a card list draws it as its own card.
+- `groups` (`DataTableGroups`): rows are cut into runs by `by(row)`; each run gets `head` lines before it and `foot` lines after it (a group's subtotal). A group's foot is drawn only when the run is whole (a report read a page at a time says so by returning no foot).
+- Two-tier heads: a column def with `columns` makes a group heading over its leaves (the trial balance's "Dư đầu kỳ / Phát sinh / Dư cuối kỳ" over Nợ and Có). Leaves with no group span both rows (`rowSpan`); measuring, sorting and the settings dialog read `th[data-leaf]` only; the second row sticks 30px under the first (`[data-head-row='1']` in `styles.css`).
+- `rowClickable(row)` makes only some rows clickable (a voucher the viewer may not open is not).
+- Tree mode: "Mở hết / Gập hết" in the tree props make a toolbar by themselves; the rows read the tree's open state from the `tree` prop of the same render (a screen memoises that prop on what it opens), never from a ref filled after render, which left the toggled row one step behind.
+- A cell of long text (`meta.wrap`) must say how it wraps itself: `line-clamp-2 min-w-0 break-words whitespace-normal` on its own element, as the catalog tables do. `break-words` alone does nothing inside a `whitespace-nowrap` cell and the text runs under the next column.
+- A link in a cell of a clickable row stops the row's own click (`onClick={(e) => e.stopPropagation()}`); otherwise one press navigates twice.
+
+**How the ledgers sort with a running balance.** Both ledgers sort on the server by keyset: the cursor holds the sort value and the ledger key, and the next page is `value > v OR (value = v AND key > k)`. The default order (date, voucher, line) is the order the running balance is true in. Under any other sort the balance column is hidden and `BalanceNote` says so with a "Về thứ tự theo ngày" button, because a balance after a line is only right when the lines before it are the ones above it. The opening and closing balance lines and the group subtotals stay, since they do not depend on the order. The sort is `sortBy` and `sortDir` on the URL next to the filters; "Xoá bộ lọc" keeps it. Ageing, tax statement and trial balance sort on the client (the whole report is in); the trial balance sorts inside each level, a parent always above its children (`sortTrialRows`).
+
+**Ageing columns (accounting-ui.md 8.3).** Chi tiết: Ngày, Đối tượng, Loại chứng từ, Số chứng từ, Hạn, Số tiền hoá đơn, Đã trả, Giảm trừ, Còn nợ, Chưa đến hạn, the ranges, Tuổi (ngày), Trung tâm chi phí. Tổng hợp: Đối tượng, Trả trước, Số tiền hoá đơn, Đã trả, Giảm trừ, Còn nợ, Chưa đến hạn, the ranges, then (receivable only) Hạn mức, Nhóm, Khu vực as real columns. "Chưa đến hạn" comes before the first range in both modes, so a row's slices add up to its "Còn nợ".
+
+**Route names on the Kế toán home.** The "Công nợ đầu kỳ" card points at the route `accountingOpeningInvoices` (also in `.agents/rules/accounting.md`).
+
+## The report filter frame: one main line, a panel, chips (owner, 2026-11-28)
+
+`ReportFilterBar` (`#components/accounting-report/filter-bar`) is the filter area of every report. The first version let every filter stand on the line while the page was wide: boxes without borders pressed into one strip, a cost-centre picker on two lines, a bare "30, 60, 90, 120" with no name, two long switches wrapping beside the boxes (owner screenshot of Tuổi nợ phải thu at 1440). The rule now:
+
+1. **The line holds only the two or three filters the report is read by**, all one height and one kind of box (the day or days, the party or the accounts, "Tính tuổi nợ theo"), then "Lọc" with the number of secondary filters that are on. A phone stacks them full width; `SelectField` is 44px under a finger.
+2. **Everything else is in the panel** opened from "Lọc": a popover on a tablet and a desktop, a bottom sheet at phone width. One filter to a row, its plain name over its control ("Khoảng tuổi nợ (ngày)", "Nhóm khách hàng", "Khu vực"), the control boxed like any form field (`fill`, `className='sm:w-full'`), a line of help under a name when the control alone is unclear (the age ranges). Switches go in their own block under a rule, with a short label ("Diễn giải") and the long sentence as help text. The footer ("Xoá bộ lọc", "Xong") sticks at the panel's bottom. The panel mounts only while open.
+3. **A secondary filter that is on shows on the line as a chip**: "Nhóm: Đại lý cấp 1 ×", "Khoảng tuổi: 15, 45, 75, 105 ×", a switch as its short label. A press on the chip's text opens the panel again; its × lets go of that filter alone. Chips come after "Lọc" and wrap to the next line as whole chips.
+4. A report writes its filters as a list of `ReportFilter` (`key`, `label`, `hint`, `control`, `kind: 'switch'`, `on`, `chips`) and gives `main`, `filtered` and `onClearSecondary`; it never lays out its own panel. A switch whose first value is "on" (the trial balance's "Số ròng") is "on" for the chip when it is OFF.
+
+**A chip never shrinks under its own text** (owner, 2026-11-28: a chip "112 Tiền gửi không kỳ hạn" squeezed to one letter wide, the text running down it, the bar 450px high). A chip is `shrink-0 max-w-80 h-8` (`pointer-coarse:h-11`), one line, text `truncate` with the full text as `title` and as the accessible name; when the row has no room the whole chip goes to the next line. `ChipPicker` on the line is `display: contents`, so its chips and its picker are items of the line itself; the picker's group (`role='group'`) stays only as the accessible name. In the panel (`fill`) the chips are on their own lines above a full-width picker. Test: `tests/client/accounting-report-filter-bar.test.tsx` (chip classes, panel, ×) and `tests/playwright/accounting-reports-filters.test.ts` (measures: every chip at most 46px high, wider than its ×, inside the viewport; the bar under 260px with three chips; control heights on the line within 4px; no table heading cut with "…").
+
+**"Cách đọc báo cáo này"** is a small link right under the description, inside `PageHeader`'s description (which is a `div` when it holds more than text), not a floating row between the header and the filters.
+
+**States to open for the report filters:** the panel open with secondary filters on and their chips on the line; one account and three accounts of the longest real name (`112`, `131`, `511`), panel closed and open; Tuổi nợ phải thu with the age ranges typed and "Diễn giải" on; at 1440, 1024, 768 (touch) and 390 (touch), light and dark; a chip's text pressed, its × pressed.
 
 ## A two-table matching tool (reconciliation, U7, 2026-11-28, `docs/design/accounting-ui.md` 7.3)
 

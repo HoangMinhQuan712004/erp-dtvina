@@ -38,6 +38,8 @@ export type LedgerItem =
 
 export interface LedgerView {
   readonly items: readonly LedgerItem[];
+  /** Every row read so far, including those of a folded group (the table needs them to keep the group's heading). */
+  readonly allRows: readonly LedgerRow[];
   readonly groupBy: GroupBy;
   readonly rows: number;
   readonly hasMore: boolean;
@@ -88,6 +90,7 @@ export function buildLedgerItems(
   if (!first)
     return {
       items: [],
+      allRows: [],
       groupBy: 'none',
       rows: 0,
       hasMore: false,
@@ -118,6 +121,7 @@ export function buildLedgerItems(
     }
     return {
       items,
+      allRows: rows,
       groupBy,
       rows: rows.length,
       hasMore,
@@ -170,10 +174,60 @@ export function buildLedgerItems(
   }
   return {
     items,
+    allRows: rows,
     groupBy,
     rows: rows.length,
     hasMore,
     summary: first.summary,
     openingCounted: first.openingCounted,
   };
+}
+
+/** What the table draws around the rows, taken from `items`: one group's lines, and the lines at the head and foot. */
+export interface LedgerGroupLines {
+  readonly group: Extract<LedgerItem, { kind: 'group' }>;
+  readonly opening: DrCr | null;
+  readonly total: DrCr | null;
+  readonly closing: DrCr | null;
+}
+export interface LedgerParts {
+  readonly groups: ReadonlyMap<string, LedgerGroupLines>;
+  /** The opening balance above an ungrouped ledger. */
+  readonly opening: DrCr | null;
+  /** The totals under an ungrouped ledger, once every page is in. */
+  readonly total: DrCr | null;
+  readonly closing: DrCr | null;
+  /** The whole report's figures under a grouped one. */
+  readonly grand: Extract<LedgerItem, { kind: 'grand' }> | null;
+}
+
+export function ledgerParts(view: LedgerView): LedgerParts {
+  const groups = new Map<string, LedgerGroupLines>();
+  let opening: DrCr | null = null;
+  let total: DrCr | null = null;
+  let closing: DrCr | null = null;
+  let grand: LedgerParts['grand'] = null;
+  const grouped = view.items.some((item) => item.kind === 'group');
+  for (const item of view.items) {
+    if (item.kind === 'group')
+      groups.set(item.key, {
+        group: item,
+        opening: null,
+        total: null,
+        closing: null,
+      });
+    else if (item.kind === 'grand') grand = item;
+    else if (item.kind === 'row') continue;
+    else if (grouped) {
+      const own = groups.get(item.key);
+      if (own)
+        groups.set(item.key, {
+          ...own,
+          [item.kind]: item.amount,
+        });
+    } else if (item.kind === 'opening') opening = item.amount;
+    else if (item.kind === 'total') total = item.amount;
+    else closing = item.amount;
+  }
+  return { groups, opening, total, closing, grand };
 }

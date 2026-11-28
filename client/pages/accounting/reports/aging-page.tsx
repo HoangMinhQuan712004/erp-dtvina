@@ -9,13 +9,9 @@ import {
   ReportPage,
   ReportState,
 } from '#components/accounting-report/report-frame';
-import {
-  useElementWidth,
-  useReportExport,
-} from '#components/accounting-report/report-hooks';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 import { Button } from '#components/ui/button';
 
-import { agingLayout } from './aging-layout.js';
 import { AgingFilterBar, ModeSwitch } from './aging-filters.js';
 import { rangeLabels, slicesOf, type AgingKind } from './aging-model.js';
 import {
@@ -32,7 +28,6 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
   const screen = useAgingScreen(kind);
-  const [ref, width] = useElementWidth<HTMLDivElement>();
   const { filters, first, read } = screen;
   const key = kind === 'receivable' ? 'agingReceivable' : 'agingPayable';
   const title = t(`accountingReports.${key}.title`);
@@ -44,12 +39,6 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
   const ranges = first?.ranges ?? filters.ranges;
   const labels = rangeLabels(ranges);
   const empty = read.status === 'ready' && screen.all === 0;
-  const layout = agingLayout(
-    width,
-    filters.mode,
-    ranges.length,
-    filters.showGlBalance,
-  );
   const sliceLabel = (slice: 'notDue' | number): string =>
     slice === 'notDue'
       ? t('accountingReports.aging.notDue')
@@ -57,8 +46,8 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
   const viewProps: AgingViewProps = {
     kind,
     ranges,
-    width,
     slice: filters.slice,
+    groupByParty: filters.groupByParty,
     totals: screen.totals,
     showRemarks: filters.showRemarks,
     showGlBalance: filters.showGlBalance,
@@ -112,7 +101,7 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
         </div>
       }
     >
-      <div ref={ref} data-slot='aging-body' className='flex min-w-0 flex-col gap-4'>
+      <div data-slot='aging-body' className='flex min-w-0 flex-col gap-4'>
         <ReportState
           report={read}
           empty={empty}
@@ -173,12 +162,11 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
               })}
             </p>
           ) : filters.mode === 'detail' ? (
-            <AgingDetail items={screen.items} props={viewProps} layout={layout} />
+            <AgingDetail rows={screen.items} props={viewProps} />
           ) : (
             <AgingSummary
               rows={screen.summaryRows}
               props={viewProps}
-              layout={layout}
               onOpen={screen.openParty}
             />
           )}

@@ -1,4 +1,9 @@
-import type { ComponentType, ReactElement, ReactNode } from 'react';
+import {
+  createElement,
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { cn } from 'cn';
 
 import { IconTile } from '#components/icon-tile';
@@ -101,14 +106,18 @@ export function PageHeader({
         </h1>
       </div>
       {description ? (
-        <p
-          className={cn(
-            'col-span-full row-start-2 max-w-2xl text-sm leading-6 text-pretty text-muted-foreground',
-            icon && 'sm:col-[2/-1]',
-          )}
-        >
-          {description}
-        </p>
+        // Text is a paragraph; a node that holds blocks of its own (a report's "Cách đọc báo cáo này" under the
+        // description) cannot sit inside one, so it gets a div with the same look.
+        createElement(
+          typeof description === 'string' ? 'p' : 'div',
+          {
+            className: cn(
+              'col-span-full row-start-2 max-w-2xl text-sm leading-6 text-pretty text-muted-foreground',
+              icon && 'sm:col-[2/-1]',
+            ),
+          },
+          description,
+        )
       ) : null}
       {hasActions ? (
         <div

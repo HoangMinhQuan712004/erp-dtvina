@@ -632,6 +632,19 @@ Chọn A: không lồng thanh cuộn, bảng vừa chỗ (đa số) dùng `stick
 4. Bảng trong ngăn kéo hoặc hộp thoại dính vào khung cuộn của ngăn kéo/hộp thoại, cùng một luật. Bảng dòng của `LinesEditor` không dùng `DataTable`, không đổi.
 5. Mã: `client/components/data-table/sticky-head.ts`, quy tắc "A long list keeps its toolbar and column heads in view" trong `.agents/rules/components.md`, CSS ở `client/styles.css` (cạnh "Pinned cells"). Test `tests/playwright/table-sticky-head.test.ts`.
 
+## Bảng báo cáo: dòng cố định, nhóm, đầu hai tầng (2026-11-28)
+
+Sáu báo cáo kế toán (sổ cái, sổ chi tiết công nợ, bảng cân đối số phát sinh, tuổi nợ phải thu và phải trả, bảng kê thuế) chạy trên `DataTable` dùng chung, mỗi bảng có `tableId` cố định (`accounting.reports.generalLedger`…) nên cột, độ rộng và thứ tự lưu theo từng người. `DataTable` học thêm bốn thứ, dùng chung cho mọi bảng:
+
+1. **Dòng cố định trên và dưới** (`topLines`, `bottomLines`): dòng "Số dư đầu kỳ", "Cộng phát sinh", "Số dư cuối kỳ", "Tổng cộng". Nhãn trải qua các cột đầu tới cột đầu tiên có số; dòng không sắp, không chọn; ở điện thoại mỗi dòng là một thẻ riêng. Đường kẻ cột chạy thẳng xuống tận dòng tổng.
+2. **Nhóm dòng** (`groups`): dòng đầu nhóm và dòng cộng của nhóm (nhóm đối tượng, nhóm thuế suất). Dòng cộng chỉ vẽ khi nhóm đã đủ dòng.
+3. **Đầu hai tầng**: tên nhóm cột (Dư đầu kỳ, Phát sinh, Dư cuối kỳ) phủ trên cặp Nợ và Có; cột không thuộc nhóm trải cả hai hàng. Hàng thứ hai dính ngay dưới hàng thứ nhất. Đo độ rộng, sắp và hộp "Cấu hình cột" chỉ làm việc trên cột lá.
+4. **Cây có nút "Mở hết / Gập hết"** tự thành thanh công cụ (bảng cân đối không có ô tìm).
+
+Sắp xếp: bảng cân đối, tuổi nợ và bảng kê sắp ở phía máy khách (cả báo cáo đã có đủ); bảng cân đối sắp trong từng cấp, cha luôn đứng trên con. Hai sổ cái sắp ở máy chủ theo keyset (con trỏ giữ giá trị sắp và khoá của sổ cái). Số dư luỹ kế chỉ đúng khi các dòng nằm theo ngày, nên đổi sang cách sắp khác thì ẩn cột Số dư kèm một dòng giải thích và nút "Về thứ tự theo ngày"; các dòng số dư đầu kỳ, cuối kỳ và cộng của nhóm vẫn đúng và vẫn hiện.
+
+Khung lọc của báo cáo (mục 5 "Hàng lọc" áp cho báo cáo như sau): hàng lọc chính chỉ giữ hai hoặc ba lọc hay dùng, cùng chiều cao, cùng kiểu ô, rồi nút "Lọc" có số đếm; lọc phụ và công tắc nằm trong popover (ở 390 là ngăn kéo từ đáy), mỗi lọc một dòng có tên rõ, ô có viền như ô form; lọc phụ đang áp hiện thành chip trên hàng lọc, bấm chip mở lại popover, × bỏ lọc đó. Chip không bao giờ co hẹp hơn chữ của nó. Chi tiết và phép đo: `.agents/rules/components.md`, "The report filter frame".
+
 ## Ngoài phạm vi lần này
 
 - Chọn kiểu xem (Báo cáo, Kanban, Lịch…).

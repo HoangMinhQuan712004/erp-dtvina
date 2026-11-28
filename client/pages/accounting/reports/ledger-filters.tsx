@@ -3,6 +3,11 @@ import { BookOpenTextIcon, Landmark, UsersIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import {
+  FilterChip,
+  ReportFilterBar,
+  type ReportFilter,
+} from '#components/accounting-report/filter-bar';
+import {
   ChipList,
   ChipPicker,
   Segmented,
@@ -12,7 +17,6 @@ import {
 } from '#components/accounting-report/filters';
 import { usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
-import { FoldingFilterBar } from '#components/list-detail/filter-bar';
 
 import type { LedgerPatch, LedgerScreenKind } from './use-ledger-screen.js';
 import {
@@ -22,10 +26,10 @@ import {
 } from './model.js';
 
 /**
- * The filter bar of the general ledger and the party ledger (docs/design/accounting-ui.md 8.1, 8.4). The days and the
- * accounts are always on the line (the party ledger puts its receivable/payable choice there too); the rest stand on
- * the line while it is wide and fold behind "Lọc (n)" when it is not, a bottom sheet on a phone. Each change applies at
- * once and is a history entry, so Back undoes it.
+ * The filter bar of the general ledger and the party ledger (docs/design/accounting-ui.md 8.1, 8.4, components.md "Khung
+ * báo cáo"). On the line: the days and the accounts (the party ledger: receivable or payable, the days and the party).
+ * Behind "Lọc (n)": the party kind, the voucher, the cost centres and the two switches, each on that line as a chip
+ * while it is on. Each change applies at once and is a history entry, so Back undoes it.
  */
 export function LedgerFilterBar({
   kind,
@@ -45,101 +49,176 @@ export function LedgerFilterBar({
     party === 'supplier'
       ? t('accountingReports.filters.supplierNoun')
       : t('accountingReports.filters.customerNoun');
+  const partyPicker = (fill: boolean, named: boolean) =>
+    party ? (
+      <ChipPicker
+        label={t('accountingReports.filters.parties')}
+        noun={partyNoun}
+        source={PARTY_SOURCE[party]}
+        ids={filters.parties}
+        onChange={(parties) => onChange({ parties })}
+        icon={UsersIcon}
+        fill={fill}
+        named={named}
+        addText={
+          party === 'supplier'
+            ? t('accountingReports.filters.addSupplier')
+            : t('accountingReports.filters.addCustomer')
+        }
+      />
+    ) : null;
 
-  const partyFilter = (
-    <span className='flex min-w-0 flex-wrap items-center gap-2'>
-      {kind === 'generalLedger' ? (
-        <SelectField
-          label={t('accountingReports.filters.partyType')}
-          value={party || 'any'}
-          options={[
-            { value: 'any', label: t('accountingReports.filters.partyAny') },
-            { value: 'customer', label: t('accountingReports.filters.customer') },
-            { value: 'supplier', label: t('accountingReports.filters.supplier') },
-          ]}
-          onChange={(value) =>
-            onChange({
-              partyType: value === 'any' ? '' : (value as PartyType),
-              parties: [],
-            })
-          }
+  const secondary: ReportFilter[] = [];
+  if (kind === 'generalLedger')
+    secondary.push({
+      key: 'party',
+      label: t('accountingReports.filters.party'),
+      control: (
+        <div className='flex flex-col gap-2'>
+          <SelectField
+            label={t('accountingReports.filters.partyType')}
+            value={party || 'any'}
+            className='sm:w-full'
+            options={[
+              { value: 'any', label: t('accountingReports.filters.partyAny') },
+              { value: 'customer', label: t('accountingReports.filters.customer') },
+              { value: 'supplier', label: t('accountingReports.filters.supplier') },
+            ]}
+            onChange={(value) =>
+              onChange({
+                partyType: value === 'any' ? '' : (value as PartyType),
+                parties: [],
+              })
+            }
+          />
+          {partyPicker(true, false)}
+        </div>
+      ),
+      on: Boolean(party),
+      chips: (
+        <>
+          <FilterChip
+            label={t('accountingReports.filters.partyType')}
+            text={t(
+              party === 'supplier'
+                ? 'accountingReports.filters.supplier'
+                : 'accountingReports.filters.customer',
+            )}
+            onRemove={() => onChange({ partyType: '', parties: [] })}
+          />
+          <ChipList
+            label={t('accountingReports.filters.party')}
+            named
+            source={party ? PARTY_SOURCE[party] : ''}
+            ids={filters.parties}
+            onChange={(parties) => onChange({ parties })}
+            className='contents'
+          />
+        </>
+      ),
+    });
+  secondary.push(
+    {
+      key: 'voucher',
+      label: t('accountingReports.filters.voucher'),
+      control: (
+        <TextFilter
+          label={t('accountingReports.filters.voucher')}
+          value={filters.voucher}
+          placeholder={t('accountingReports.filters.voucherHint')}
+          className='sm:w-full'
+          onCommit={(voucherNo) => onChange({ voucher: voucherNo })}
         />
-      ) : null}
-      {party ? (
+      ),
+      on: Boolean(filters.voucher),
+      chips: (
+        <FilterChip
+          label={t('accountingReports.filters.voucher')}
+          text={filters.voucher}
+          onRemove={() => onChange({ voucher: '' })}
+        />
+      ),
+    },
+    {
+      key: 'costCenters',
+      label: t('accountingReports.filters.costCenters'),
+      control: (
         <ChipPicker
-          label={t('accountingReports.filters.parties')}
-          noun={partyNoun}
-          source={PARTY_SOURCE[party]}
-          ids={filters.parties}
-          onChange={(parties) => onChange({ parties })}
-          icon={UsersIcon}
-          addText={
-            party === 'supplier'
-              ? t('accountingReports.filters.addSupplier')
-              : t('accountingReports.filters.addCustomer')
-          }
+          label={t('accountingReports.filters.costCenters')}
+          noun={t('accountingReports.filters.costCenterNoun')}
+          source='accounting/options/costCenter'
+          ids={filters.costCenters}
+          onChange={(ids) => onChange({ costCenters: ids })}
+          icon={Landmark}
+          fill
+          addText={t('accountingReports.filters.addCostCenter')}
         />
-      ) : null}
-    </span>
+      ),
+      on: filters.costCenters.length > 0,
+      chips: (
+        <ChipList
+          label={t('accountingReports.filters.costCenters')}
+          named
+          source='accounting/options/costCenter'
+          ids={filters.costCenters}
+          onChange={(ids) => onChange({ costCenters: ids })}
+          className='contents'
+        />
+      ),
+    },
+    {
+      key: 'showCancelled',
+      kind: 'switch',
+      label: t('accountingReports.filters.showCancelledTitle'),
+      hint: t('accountingReports.filters.showCancelled'),
+      control: (
+        <SwitchFilter
+          label={t('accountingReports.filters.showCancelledTitle')}
+          checked={filters.showCancelled}
+          onChange={(showCancelled) => onChange({ showCancelled })}
+        />
+      ),
+      on: filters.showCancelled,
+      chips: (
+        <FilterChip
+          label=''
+          text={t('accountingReports.filters.showCancelledTitle')}
+          onRemove={() => onChange({ showCancelled: false })}
+        />
+      ),
+    },
+    {
+      key: 'showOpening',
+      kind: 'switch',
+      label: t('accountingReports.filters.showOpeningTitle'),
+      hint: t('accountingReports.filters.showOpening'),
+      control: (
+        <SwitchFilter
+          label={t('accountingReports.filters.showOpeningTitle')}
+          checked={filters.showOpeningEntries}
+          onChange={(showOpeningEntries) => onChange({ showOpeningEntries })}
+        />
+      ),
+      on: filters.showOpeningEntries,
+      chips: (
+        <FilterChip
+          label=''
+          text={t('accountingReports.filters.showOpeningTitle')}
+          onRemove={() => onChange({ showOpeningEntries: false })}
+        />
+      ),
+    },
   );
-  const voucher = (
-    <TextFilter
-      label={t('accountingReports.filters.voucher')}
-      value={filters.voucher}
-      placeholder={t('accountingReports.filters.voucherHint')}
-      onCommit={(voucherNo) => onChange({ voucher: voucherNo })}
-    />
-  );
-  const costCenters = (
-    <ChipPicker
-      label={t('accountingReports.filters.costCenters')}
-      noun={t('accountingReports.filters.costCenterNoun')}
-      source='accounting/options/costCenter'
-      ids={filters.costCenters}
-      onChange={(ids) => onChange({ costCenters: ids })}
-      icon={Landmark}
-      addText={t('accountingReports.filters.addCostCenter')}
-    />
-  );
-  const cancelled = (
-    <SwitchFilter
-      label={t('accountingReports.filters.showCancelled')}
-      checked={filters.showCancelled}
-      onChange={(showCancelled) => onChange({ showCancelled })}
-    />
-  );
-  const opening = (
-    <SwitchFilter
-      label={t('accountingReports.filters.showOpening')}
-      checked={filters.showOpeningEntries}
-      onChange={(showOpeningEntries) => onChange({ showOpeningEntries })}
-    />
-  );
-  const folded = [
-    ...(kind === 'generalLedger' || party
-      ? [
-          {
-            key: 'party',
-            label: t('accountingReports.filters.party'),
-            inline: partyFilter,
-            panel: partyFilter,
-            on: filters.parties.length > 0 || (kind === 'generalLedger' && Boolean(party)),
-          },
-        ]
-      : []),
-    { key: 'voucher', label: t('accountingReports.filters.voucher'), inline: voucher, panel: voucher, on: Boolean(filters.voucher) },
-    { key: 'costCenters', label: t('accountingReports.filters.costCenters'), inline: costCenters, panel: costCenters, on: filters.costCenters.length > 0 },
-    { key: 'showCancelled', label: t('accountingReports.filters.showCancelledTitle'), inline: cancelled, panel: cancelled, on: filters.showCancelled },
-    { key: 'showOpening', label: t('accountingReports.filters.showOpeningTitle'), inline: opening, panel: opening, on: filters.showOpeningEntries },
-  ];
-  const active = folded.filter((item) => item.on).length;
+  const active = secondary.filter((item) => item.on).length;
   const filtered =
-    active > 0 || filters.accounts.length > 0 || filters.groupBy !== 'none';
+    active > 0 ||
+    filters.accounts.length > 0 ||
+    (kind === 'partyLedger' && filters.parties.length > 0) ||
+    filters.groupBy !== 'none';
   return (
-    <FoldingFilterBar
-      unfoldAt='lg'
-      range={
-        <span className='flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1'>
+    <ReportFilterBar
+      main={
+        <>
           {kind === 'partyLedger' ? (
             <Segmented
               label={t('accountingReports.filters.partyType')}
@@ -171,37 +250,16 @@ export function LedgerFilterBar({
               icon={BookOpenTextIcon}
               addText={t('accountingReports.filters.addAccount')}
             />
-          ) : null}
-          {/* While the other filters are folded behind "Lọc", what they hold stays in view as chips. */}
-          {(party && filters.parties.length) || filters.costCenters.length ? (
-            <span
-              data-slot='report-folded-chips'
-              className='flex w-full flex-wrap gap-1.5 @min-[66rem]/log:hidden'
-            >
-              {party ? (
-                <ChipList
-                  label={t('accountingReports.filters.parties')}
-                  source={PARTY_SOURCE[party]}
-                  ids={filters.parties}
-                  onChange={(parties) => onChange({ parties })}
-                />
-              ) : null}
-              <ChipList
-                label={t('accountingReports.filters.costCenters')}
-                source='accounting/options/costCenter'
-                ids={filters.costCenters}
-                onChange={(ids) => onChange({ costCenters: ids })}
-              />
-            </span>
-          ) : null}
-        </span>
+          ) : (
+            partyPicker(false, false)
+          )}
+        </>
       }
-      filters={folded.map(({ key, label, inline, panel }) => ({ key, label, inline, panel }))}
-      active={active}
+      filters={secondary}
       filtered={filtered}
-      onClearFolded={() =>
+      onClearSecondary={() =>
         onChange({
-          parties: [],
+          parties: kind === 'generalLedger' ? [] : filters.parties,
           voucher: '',
           costCenters: [],
           showCancelled: false,

@@ -12,10 +12,7 @@ import {
   ReportPage,
   ReportState,
 } from '#components/accounting-report/report-frame';
-import {
-  useElementWidth,
-  useReportExport,
-} from '#components/accounting-report/report-hooks';
+import { useReportExport } from '#components/accounting-report/report-hooks';
 
 import { LedgerFilterBar } from './ledger-filters.js';
 import { LedgerResult, type LedgerKind } from './ledger-view.js';
@@ -88,7 +85,6 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
   const screen = useLedgerScreen(kind);
-  const [ref, width] = useElementWidth<HTMLDivElement>();
   const { filters } = screen;
   const exporter = useReportExport(kind, screen.exporting, t(`accountingReports.${kind}.title`));
   const empty = screen.read.status === 'ready' && screen.view.rows === 0;
@@ -117,7 +113,7 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
         />
       }
     >
-      <div ref={ref} data-slot='ledger-body' className='flex min-w-0 flex-col gap-4'>
+      <div data-slot='ledger-body' className='flex min-w-0 flex-col gap-4'>
         {screen.read.status === 'ready' && !empty ? (
           <Summary view={screen.view} format={format} />
         ) : null}
@@ -150,9 +146,10 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
           <LedgerResult
             view={screen.view}
             kind={kind}
-            width={width}
             collapsed={screen.collapsed}
             onToggle={screen.toggle}
+            sort={screen.sort}
+            onSort={screen.setSort}
             more={{
               loading: screen.read.loadingMore,
               failure: screen.read.moreFailure,

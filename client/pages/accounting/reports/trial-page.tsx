@@ -6,8 +6,20 @@ import {
   Landmark,
   ScaleIcon,
 } from 'lucide-react';
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
-import { Link, Outlet, useResolvedPath } from 'react-router';
+import type {
+  ColumnDef,
+  OnChangeFn,
+  Row,
+  SortingState,
+} from '@tanstack/react-table';
+import {
+  useCallback,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { Link, Outlet, useNavigate, useResolvedPath } from 'react-router';
 import { cn } from 'cn';
 
 import {
@@ -24,41 +36,36 @@ import {
   ReportState,
 } from '#components/accounting-report/report-frame';
 import {
-  useElementWidth,
-  useReportExport,
-} from '#components/accounting-report/report-hooks';
-import { usePeriodPresets } from '#components/data-table';
+  FilterChip,
+  ReportFilterBar,
+  type ReportFilter,
+} from '#components/accounting-report/filter-bar';
+import { useReportExport } from '#components/accounting-report/report-hooks';
+import {
+  DataTable,
+  usePeriodPresets,
+  type DataTableLine,
+  type DataTableTree,
+} from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
-import { FoldingFilterBar } from '#components/list-detail/filter-bar';
 import { TouchSwitch } from '#components/touch-switch';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
-import { Button } from '#components/ui/button';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '#components/ui/table';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
 import {
   defaultOpen,
   exportFilters,
   readTrialFilters,
+  sortTrialRows,
   visibleRows,
   trialQuery,
   type TrialFilters,
+  type TrialSort,
   type TrialResult,
   type TrialRow,
   type TrialTotal,
 } from './model.js';
 import { useKeysetReport } from './use-report.js';
-
-/** The width from which the six amount columns and the name fit side by side; narrower, each account is a card. */
-const TABLE_MIN_WIDTH = 900;
 
 const FLAGS = [
   'showZeroValues',
@@ -193,6 +200,33 @@ function AccountName({
   );
 }
 
+/** The account in the tree column: its number and name, a link to the ledger of that account. */
+function AccountLink({
+  row,
+  href,
+}: {
+  readonly row: TrialRow;
+  readonly href: string;
+}): ReactElement {
+  return row.number ? (
+    <Link
+      to={href}
+      data-slot='account-link'
+      // The row's own click goes to the same ledger; the link must not go there twice.
+      onClick={(event) => event.stopPropagation()}
+      className={cn(
+        'line-clamp-2 min-w-0 break-words whitespace-normal underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        row.isGroup ? 'font-semibold' : 'font-medium',
+      )}
+    >
+      <span className='tabular-nums'>{row.number}</span>{' '}
+      <span className={cn(!row.isGroup && 'font-normal')}>{row.name}</span>
+    </Link>
+  ) : (
+    <span className='font-semibold'>{row.name}</span>
+  );
+}
+
 function Money({
   value,
   format,
@@ -215,8 +249,19 @@ interface TreeProps {
   readonly unbalanced: TrialResult['unbalanced'];
   readonly open: ReadonlySet<string>;
   readonly onToggle: (id: string) => void;
+  readonly onOpenAll: () => void;
+  readonly onCloseAll: () => void;
   readonly hrefOf: (row: TrialRow) => string;
+  readonly sort: TrialSort | null;
+  readonly onSort: (sort: TrialSort | null) => void;
 }
+
+/** The six amount columns, in the order of the two-tier head: a group's name over its Nợ and Có. */
+const TRIAL_GROUPS = [
+  { id: 'opening', debit: 'openingDebit', credit: 'openingCredit' },
+  { id: 'period', debit: 'debit', credit: 'credit' },
+  { id: 'closing', debit: 'closingDebit', credit: 'closingCredit' },
+] as const;
 
 function TrialTable({
   rows,
@@ -224,105 +269,179 @@ function TrialTable({
   unbalanced,
   open,
   onToggle,
+  onOpenAll,
+  onCloseAll,
   hrefOf,
+  sort,
+  onSort,
 }: TreeProps): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
-  const head = 'sticky top-0 z-[2]';
-  const num = `${head} text-right`;
   const warn = t('accountingReports.trial.unbalancedCell');
-  const totals = [
-    [total.openingDebit, unbalanced.opening],
-    [total.openingCredit, unbalanced.opening],
-    [total.debit, unbalanced.period],
-    [total.credit, unbalanced.period],
-    [total.closingDebit, unbalanced.closing],
-    [total.closingCredit, unbalanced.closing],
-  ] as const;
+  const navigate = useNavigate();
+
+  const columns = useMemo<ColumnDef<TrialRow>[]>(() => {
+    const amount = (
+      group: (typeof TRIAL_GROUPS)[number]['id'],
+      side: 'debit' | 'credit',
+      id: keyof TrialTotal,
+    ): ColumnDef<TrialRow> => {
+      const label = `${t(`accountingReports.trial.${group}`)}: ${t(`accountingReports.${side}`)}`;
+      return {
+        id,
+        accessorFn: (row) => row[id],
+        header: t(`accountingReports.${side}`),
+        meta: { label, align: 'end', fitWidth: 130, minWidth: 100 },
+        cell: ({ row }) => (
+          <Money value={row.original[id]} format={format} strong={row.original.isGroup} />
+        ),
+      };
+    };
+    return [
+      {
+        id: 'account',
+        accessorFn: (row) => row.number ?? row.name,
+        header: t('accountingReports.trial.account'),
+        meta: { label: t('accountingReports.trial.account'), wrap: true, fitWidth: 260, minWidth: 220 },
+        cell: ({ row }) => <AccountLink row={row.original} href={hrefOf(row.original)} />,
+      },
+      ...TRIAL_GROUPS.map(
+        (group): ColumnDef<TrialRow> => ({
+          id: group.id,
+          header: t(`accountingReports.trial.${group.id}`),
+          columns: [
+            amount(group.id, 'debit', group.debit),
+            amount(group.id, 'credit', group.credit),
+          ],
+        }),
+      ),
+    ];
+  }, [t, format, hrefOf]);
+
+  const flags: Readonly<Partial<Record<keyof TrialTotal, boolean>>> = {
+    openingDebit: unbalanced.opening,
+    openingCredit: unbalanced.opening,
+    debit: unbalanced.period,
+    credit: unbalanced.period,
+    closingDebit: unbalanced.closing,
+    closingCredit: unbalanced.closing,
+  };
+  const bottom = useMemo<DataTableLine[]>(
+    () => [
+      {
+        key: 'total',
+        tone: 'grand',
+        label: t('accountingReports.trial.total'),
+        cells: Object.fromEntries(
+          (Object.keys(flags) as (keyof TrialTotal)[]).map((id) => [
+            id,
+            <span key={id} className='tabular-nums' data-unbalanced={flags[id] || undefined}>
+              {flags[id] ? <Warn label={warn} /> : null}
+              {format.money(total[id])}
+            </span>,
+          ]),
+        ),
+        card: (
+          <span data-slot='trial-total' className='font-semibold'>
+            {t('accountingReports.trial.total')}
+            <AmountGrid figures={total} bad={unbalanced} />
+          </span>
+        ),
+        data: { line: 'total' },
+      },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `flags` is made from `unbalanced`
+    [t, total, unbalanced, warn, format],
+  );
+
+  const sorting = useMemo<SortingState>(
+    () => (sort ? [{ id: sort.by, desc: sort.dir === 'desc' }] : []),
+    [sort],
+  );
+  const onSortingChange = useCallback<OnChangeFn<SortingState>>(
+    (updater) => {
+      const next = typeof updater === 'function' ? updater(sorting) : updater;
+      const first = next[0];
+      onSort(
+        first
+          ? { by: first.id as TrialSort['by'], dir: first.desc ? 'desc' : 'asc' }
+          : null,
+      );
+    },
+    [sorting, onSort],
+  );
+
+  const renderCard = useCallback(
+    (tableRow: Row<TrialRow>): ReactNode => {
+      const row = tableRow.original;
+      return (
+        <div
+          data-slot='trial-row'
+          data-account={row.number ?? ''}
+          className='rounded-lg border bg-card p-3'
+          style={{ marginInlineStart: `${row.indent * 12}px` }}
+        >
+          <AccountName
+            row={row}
+            indent={0}
+            open={open.has(row.account)}
+            onToggle={() => onToggle(row.account)}
+            href={hrefOf(row)}
+          />
+          <AmountGrid
+            figures={{
+              openingDebit: row.openingDebit,
+              openingCredit: row.openingCredit,
+              debit: row.debit,
+              credit: row.credit,
+              closingDebit: row.closingDebit,
+              closingCredit: row.closingCredit,
+            }}
+          />
+        </div>
+      );
+    },
+    [open, onToggle, hrefOf],
+  );
+
+  const tree = useMemo<DataTableTree<TrialRow>>(
+    () => ({
+      column: 'account',
+      label: t('accountingReports.trialBalance.title'),
+      row: (row) => ({
+        depth: row.indent,
+        hasChildren: row.isGroup,
+        open: open.has(row.account),
+        label: [row.number, row.name].filter(Boolean).join(' '),
+      }),
+      onToggle: (row) => onToggle(row.account),
+      onOpenAll,
+      onCloseAll,
+    }),
+    [t, open, onToggle, onOpenAll, onCloseAll],
+  );
+
   return (
-    <div
-      data-slot='trial-table'
-      className='[&_[data-slot=table-container]]:overflow-x-clip'
-    >
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead rowSpan={2} className={`${head} align-bottom`}>
-              {t('accountingReports.trial.account')}
-            </TableHead>
-            <TableHead colSpan={2} className={`${head} text-center`}>
-              {t('accountingReports.trial.opening')}
-            </TableHead>
-            <TableHead colSpan={2} className={`${head} text-center`}>
-              {t('accountingReports.trial.period')}
-            </TableHead>
-            <TableHead colSpan={2} className={`${head} text-center`}>
-              {t('accountingReports.trial.closing')}
-            </TableHead>
-          </TableRow>
-          <TableRow>
-            {(['a', 'b', 'c'] as const).flatMap((group) => [
-              <TableHead key={`d${group}`} className={`${num} top-[30px]`}>
-                {t('accountingReports.debit')}
-              </TableHead>,
-              <TableHead key={`c${group}`} className={`${num} top-[30px]`}>
-                {t('accountingReports.credit')}
-              </TableHead>,
-            ])}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow
-              key={row.account}
-              data-slot='trial-row'
-              data-account={row.number ?? ''}
-            >
-              <TableCell className='whitespace-normal'>
-                <AccountName
-                  row={row}
-                  indent={row.indent}
-                  open={open.has(row.account)}
-                  onToggle={() => onToggle(row.account)}
-                  href={hrefOf(row)}
-                />
-              </TableCell>
-              {[
-                row.openingDebit,
-                row.openingCredit,
-                row.debit,
-                row.credit,
-                row.closingDebit,
-                row.closingCredit,
-              ].map((value, index) => (
-                // eslint-disable-next-line @eslint-react/no-array-index-key -- six fixed columns, never reordered
-                <TableCell key={index} className='text-right'>
-                  <Money value={value} format={format} strong={row.isGroup} />
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-        <TableFooter>
-          <TableRow
-            data-slot='trial-total'
-            className='border-t-2 bg-muted/50 font-semibold'
-          >
-            <TableCell>{t('accountingReports.trial.total')}</TableCell>
-            {totals.map(([value, bad], index) => (
-              <TableCell
-                // eslint-disable-next-line @eslint-react/no-array-index-key -- six fixed columns, never reordered
-                key={index}
-                className='text-right tabular-nums'
-                data-unbalanced={bad || undefined}
-              >
-                {bad ? <Warn label={warn} /> : null}
-                {format.money(value)}
-              </TableCell>
-            ))}
-          </TableRow>
-        </TableFooter>
-      </Table>
+    <div data-slot='trial-table'>
+      <DataTable
+        tableId='accounting.reports.trialBalance'
+        columns={columns}
+        data={rows}
+        pagination={false}
+        getRowId={(row) => row.account}
+        manualSorting
+        sortingState={sorting}
+        onSortingChange={onSortingChange}
+        getColumnLabel={(column) =>
+          (column.columnDef.meta?.label) ?? column.id
+        }
+        tree={tree}
+        bottomLines={bottom}
+        renderCard={renderCard}
+        actionsColumnId={null}
+        rowClickable={(row) => row.original.number !== null}
+        onRowClick={(row) => void navigate(hrefOf(row.original))}
+      />
     </div>
   );
 }
@@ -367,55 +486,6 @@ function AmountGrid({
         </div>
       ))}
     </div>
-  );
-}
-
-function TrialCards({
-  rows,
-  total,
-  unbalanced,
-  open,
-  onToggle,
-  hrefOf,
-}: TreeProps): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <ul data-slot='trial-cards' className='flex flex-col gap-2'>
-      {rows.map((row) => (
-        <li
-          key={row.account}
-          data-slot='trial-row'
-          data-account={row.number ?? ''}
-          className='rounded-lg border bg-card p-3'
-          style={{ marginInlineStart: `${row.indent * 12}px` }}
-        >
-          <AccountName
-            row={row}
-            indent={0}
-            open={open.has(row.account)}
-            onToggle={() => onToggle(row.account)}
-            href={hrefOf(row)}
-          />
-          <AmountGrid
-            figures={{
-              openingDebit: row.openingDebit,
-              openingCredit: row.openingCredit,
-              debit: row.debit,
-              credit: row.credit,
-              closingDebit: row.closingDebit,
-              closingCredit: row.closingCredit,
-            }}
-          />
-        </li>
-      ))}
-      <li
-        data-slot='trial-total'
-        className='rounded-lg bg-muted/60 p-3 font-semibold'
-      >
-        {t('accountingReports.trial.total')}
-        <AmountGrid figures={total} bad={unbalanced} />
-      </li>
-    </ul>
   );
 }
 
@@ -465,7 +535,6 @@ export function TrialBalancePage(): ReactElement {
   const screen = useTrialScreen();
   const { filters } = screen;
   const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
-  const [ref, width] = useElementWidth<HTMLDivElement>();
   const exporter = useReportExport(
     'trialBalance',
     screen.exporting,
@@ -477,9 +546,11 @@ export function TrialBalancePage(): ReactElement {
     () => chosen ?? (result ? defaultOpen(result.rows) : new Set<string>()),
     [chosen, result],
   );
+  // A person's sort of the columns (client side: the whole tree is here), inside each level, a parent above its children.
+  const [sort, setSort] = useState<TrialSort | null>(null);
   const shown = useMemo(
-    () => (result ? visibleRows(result.rows, open) : []),
-    [result, open],
+    () => (result ? visibleRows(sortTrialRows(result.rows, sort), open) : []),
+    [result, open, sort],
   );
   const here = useResolvedPath('.').pathname;
   const hrefOf = (row: TrialRow): string =>
@@ -499,7 +570,6 @@ export function TrialBalancePage(): ReactElement {
     result?.rows.filter((row) => row.isGroup).map((row) => row.account) ?? [];
   const empty =
     screen.read.status === 'ready' && (result?.rows.length ?? 0) === 0;
-  const cards = width > 0 && width < TABLE_MIN_WIDTH;
   const active =
     [
       filters.showZeroValues,
@@ -507,38 +577,89 @@ export function TrialBalancePage(): ReactElement {
       !filters.showNetValues,
       filters.showOpeningEntries,
     ].filter(Boolean).length + (filters.costCenters.length ? 1 : 0);
-  const costCenters = (
-    <ChipPicker
-      label={t('accountingReports.filters.costCenters')}
-      noun={t('accountingReports.filters.costCenterNoun')}
-      source='accounting/options/costCenter'
-      ids={filters.costCenters}
-      onChange={(ids) => screen.update({ costCenters: ids })}
-      icon={Landmark}
-      addText={t('accountingReports.filters.addCostCenter')}
-    />
-  );
-  const zero = (
-    <SwitchFilter
-      label={t('accountingReports.filters.showZero')}
-      checked={filters.showZeroValues}
-      onChange={(showZeroValues) => screen.update({ showZeroValues })}
-    />
-  );
-  const net = (
-    <SwitchFilter
-      label={t('accountingReports.filters.showNet')}
-      checked={filters.showNetValues}
-      onChange={(showNetValues) => screen.update({ showNetValues })}
-    />
-  );
-  const opening = (
-    <SwitchFilter
-      label={t('accountingReports.filters.showOpeningTrial')}
-      checked={filters.showOpeningEntries}
-      onChange={(showOpeningEntries) => screen.update({ showOpeningEntries })}
-    />
-  );
+  const switchFilter = (
+    key: string,
+    title: string,
+    hint: string,
+    checked: boolean,
+    on: boolean,
+    apply: (next: boolean) => void,
+    off: boolean,
+  ): ReportFilter => ({
+    key,
+    kind: 'switch',
+    label: title,
+    hint,
+    control: <SwitchFilter label={title} checked={checked} onChange={apply} />,
+    on,
+    chips: <FilterChip label='' text={title} onRemove={() => apply(off)} />,
+  });
+  const secondary: ReportFilter[] = [
+    {
+      key: 'costCenters',
+      label: t('accountingReports.filters.costCenters'),
+      control: (
+        <ChipPicker
+          label={t('accountingReports.filters.costCenters')}
+          noun={t('accountingReports.filters.costCenterNoun')}
+          source='accounting/options/costCenter'
+          ids={filters.costCenters}
+          onChange={(ids) => screen.update({ costCenters: ids })}
+          icon={Landmark}
+          fill
+          addText={t('accountingReports.filters.addCostCenter')}
+        />
+      ),
+      on: filters.costCenters.length > 0,
+      chips: (
+        <ChipList
+          label={t('accountingReports.filters.costCenters')}
+          named
+          source='accounting/options/costCenter'
+          ids={filters.costCenters}
+          onChange={(ids) => screen.update({ costCenters: ids })}
+          className='contents'
+        />
+      ),
+    },
+    switchFilter(
+      'zero',
+      t('accountingReports.filters.showZeroTitle'),
+      t('accountingReports.filters.showZero'),
+      filters.showZeroValues,
+      filters.showZeroValues,
+      (showZeroValues) => screen.update({ showZeroValues }),
+      false,
+    ),
+    // Net is the first value: its chip shows while it is off, and the chip's × turns it back on.
+    {
+      ...switchFilter(
+        'net',
+        t('accountingReports.filters.showNetTitle'),
+        t('accountingReports.filters.showNet'),
+        filters.showNetValues,
+        !filters.showNetValues,
+        (showNetValues) => screen.update({ showNetValues }),
+        true,
+      ),
+      chips: (
+        <FilterChip
+          label=''
+          text={t('accountingReports.filters.showNetOff')}
+          onRemove={() => screen.update({ showNetValues: true })}
+        />
+      ),
+    },
+    switchFilter(
+      'opening',
+      t('accountingReports.filters.showOpeningTitle'),
+      t('accountingReports.filters.showOpeningTrial'),
+      filters.showOpeningEntries,
+      filters.showOpeningEntries,
+      (showOpeningEntries) => screen.update({ showOpeningEntries }),
+      false,
+    ),
+  ];
   return (
     <ReportPage
       title={t('accountingReports.trialBalance.title')}
@@ -568,63 +689,20 @@ export function TrialBalancePage(): ReactElement {
       ]}
       exporting={exporter.button}
       filterBar={
-        <FoldingFilterBar
-          unfoldAt='lg'
-          range={
-            <span className='flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1'>
-              <DateRangeField
-                className='w-full sm:w-72'
-                label={t('accountingReports.filters.range')}
-                from={filters.from}
-                to={filters.to}
-                presets={presets}
-                onChange={(from, to) => screen.update({ from, to })}
-              />
-              {/* While the cost centres are folded behind "Lọc", they stay in view as chips. */}
-              {filters.costCenters.length ? (
-                <span
-                  data-slot='report-folded-chips'
-                  className='flex w-full flex-wrap gap-1.5 @min-[66rem]/log:hidden'
-                >
-                  <ChipList
-                    label={t('accountingReports.filters.costCenters')}
-                    source='accounting/options/costCenter'
-                    ids={filters.costCenters}
-                    onChange={(ids) => screen.update({ costCenters: ids })}
-                  />
-                </span>
-              ) : null}
-            </span>
+        <ReportFilterBar
+          main={
+            <DateRangeField
+              className='w-full sm:w-72'
+              label={t('accountingReports.filters.range')}
+              from={filters.from}
+              to={filters.to}
+              presets={presets}
+              onChange={(from, to) => screen.update({ from, to })}
+            />
           }
-          filters={[
-            {
-              key: 'costCenters',
-              label: t('accountingReports.filters.costCenters'),
-              inline: costCenters,
-              panel: costCenters,
-            },
-            {
-              key: 'zero',
-              label: t('accountingReports.filters.showZeroTitle'),
-              inline: zero,
-              panel: zero,
-            },
-            {
-              key: 'net',
-              label: t('accountingReports.filters.showNetTitle'),
-              inline: net,
-              panel: net,
-            },
-            {
-              key: 'opening',
-              label: t('accountingReports.filters.showOpeningTitle'),
-              inline: opening,
-              panel: opening,
-            },
-          ]}
-          active={active}
+          filters={secondary}
           filtered={active > 0 || filters.showUnclosedProfitLoss}
-          onClearFolded={() =>
+          onClearSecondary={() =>
             screen.update({
               costCenters: [],
               showZeroValues: false,
@@ -636,11 +714,7 @@ export function TrialBalancePage(): ReactElement {
         />
       }
     >
-      <div
-        ref={ref}
-        data-slot='trial-body'
-        className='flex min-w-0 flex-col gap-4'
-      >
+      <div data-slot='trial-body' className='flex min-w-0 flex-col gap-4'>
         {result ? (
           <p data-slot='trial-year' className='text-sm text-muted-foreground'>
             {t('accountingReports.trial.year', {
@@ -660,26 +734,6 @@ export function TrialBalancePage(): ReactElement {
             }
           />
         ) : null}
-        {result && !empty ? (
-          <div className='flex flex-wrap gap-2'>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              onClick={() => setChosen(new Set(groups))}
-            >
-              {t('accountingReports.trial.expandAll')}
-            </Button>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              onClick={() => setChosen(new Set())}
-            >
-              {t('accountingReports.trial.collapseAll')}
-            </Button>
-          </div>
-        ) : null}
         <ReportState
           report={screen.read}
           empty={empty}
@@ -689,25 +743,18 @@ export function TrialBalancePage(): ReactElement {
           onExport={exporter.start}
         >
           {result ? (
-            cards ? (
-              <TrialCards
-                rows={shown}
-                total={result.total}
-                unbalanced={result.unbalanced}
-                open={open}
-                onToggle={toggle}
-                hrefOf={hrefOf}
-              />
-            ) : (
-              <TrialTable
-                rows={shown}
-                total={result.total}
-                unbalanced={result.unbalanced}
-                open={open}
-                onToggle={toggle}
-                hrefOf={hrefOf}
-              />
-            )
+            <TrialTable
+              rows={shown}
+              total={result.total}
+              unbalanced={result.unbalanced}
+              open={open}
+              onToggle={toggle}
+              onOpenAll={() => setChosen(new Set(groups))}
+              onCloseAll={() => setChosen(new Set())}
+              hrefOf={hrefOf}
+              sort={sort}
+              onSort={setSort}
+            />
           ) : null}
         </ReportState>
       </div>

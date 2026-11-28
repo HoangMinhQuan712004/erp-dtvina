@@ -352,24 +352,47 @@ beforeEach(() => {
 });
 
 describe('the trial balance screen', () => {
-  it('opens a branch on a click and closes it again, the total row staying put', async () => {
+  it('opens a branch on a click and closes it again, the total line staying put', async () => {
     const user = userEvent.setup();
     await renderReport('/accounting/reports/trial-balance');
     const total = await screen.findByText(enUS.accountingReports.trial.total);
     expect(total).toBeInTheDocument();
-    expect(document.querySelector('[data-slot=trial-total]')).not.toBeNull();
+    const totalLine = () => document.querySelector('[data-line-key=total]');
+    expect(totalLine()).not.toBeNull();
     expect(document.querySelector('[data-unbalanced]')).toBeNull();
-    expect(document.querySelector('[data-account="111"]')).toBeNull();
+    const child = () => screen.queryByRole('link', { name: /^111 / });
+    expect(child()).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: /^Open 11 /u }));
-    await waitFor(() =>
-      expect(document.querySelector('[data-account="111"]')).not.toBeNull(),
+    await user.click(screen.getByRole('button', { name: /^Expand 11 /u }));
+    await waitFor(() => expect(child()).not.toBeNull());
+    await user.click(screen.getByRole('button', { name: /^Collapse 11 /u }));
+    await waitFor(() => expect(child()).toBeNull());
+    expect(totalLine()).not.toBeNull();
+  });
+
+  it('sorts the accounts inside each level, a parent staying above its children', async () => {
+    const user = userEvent.setup();
+    await renderReport('/accounting/reports/trial-balance');
+    await screen.findByText(enUS.accountingReports.trial.total);
+    await settle();
+    const order = () =>
+      [...document.querySelectorAll('tbody tr[data-line-key] , tbody tr')]
+        .map((tr) => tr.querySelector('a[data-slot=account-link]')?.textContent?.split(' ')[0])
+        .filter(Boolean);
+    expect(order()).toEqual(['1', '11', '5', '511']);
+    const head = document.querySelector(
+      'th[data-column=debit] [data-slot=data-table-sort]',
+    ) as HTMLElement;
+    // Account 5 carries no period debit, account 1 does: ascending puts 5 first, then the second press puts 1 first; each
+    // branch keeps its child right under it.
+    await user.click(head);
+    await waitFor(() => expect(order()).toEqual(['5', '511', '1', '11']));
+    await user.click(
+      document.querySelector(
+        'th[data-column=debit] [data-slot=data-table-sort]',
+      ) as HTMLElement,
     );
-    await user.click(screen.getByRole('button', { name: /^Close 11 /u }));
-    await waitFor(() =>
-      expect(document.querySelector('[data-account="111"]')).toBeNull(),
-    );
-    expect(document.querySelector('[data-slot=trial-total]')).not.toBeNull();
+    await waitFor(() => expect(order()).toEqual(['1', '11', '5', '511']));
   });
 
   it('warns when debit differs from credit, and the switch turns the profit-or-loss on in the URL', async () => {
@@ -411,6 +434,9 @@ describe('the trial balance screen', () => {
   });
 });
 
+/** Lets the table finish its first measuring, which redraws the rows, before a test clicks inside one. */
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 300));
+
 describe('the general ledger screen', () => {
   it('says what to do when the report is too large (413)', async () => {
     ledger = Response.json(
@@ -443,8 +469,12 @@ describe('the general ledger screen', () => {
     await renderReport(
       '/accounting/reports/general-ledger?from=2026-11-01&to=2026-11-30&accounts=acc131',
     );
-    const link = (await screen.findAllByText('HDB-2026-00002'))[0]!;
-    await user.click(link);
+    await screen.findAllByText('HDB-2026-00002');
+    // The table measures its columns and redraws its rows once; click only after that settled.
+    await settle();
+    await user.click(
+      (await screen.findAllByRole('link', { name: 'HDB-2026-00002' }))[0]!,
+    );
     await waitFor(() =>
       expect(screen.getByTestId('where').textContent).toMatch(
         /\/accounting\/reports\/general-ledger\/sales-invoices\/v2\?.*accounts=acc131/u,
@@ -453,6 +483,45 @@ describe('the general ledger screen', () => {
     expect(
       await screen.findByText('drawer of a sales invoice'),
     ).toBeInTheDocument();
+  });
+
+  it('sorts by a column on the server, hides the running balance, and goes back to the date order', async () => {
+    const user = userEvent.setup();
+    await renderReport(
+      '/accounting/reports/general-ledger?from=2026-11-01&to=2026-11-30&accounts=acc131',
+    );
+    await screen.findAllByText('HDB-2026-00002');
+    await settle();
+    expect(
+      screen.queryByText(/running balance is hidden/u),
+    ).not.toBeInTheDocument();
+    const head = document.querySelector(
+      'th[data-column=debit] [data-slot=data-table-sort]',
+    ) as HTMLElement;
+    await user.click(head);
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent(
+        'sortBy=debit&sortDir=asc',
+      ),
+    );
+    // The server is asked for that order, and the balance (right only in date order) gives way to the explanation.
+    await waitFor(() =>
+      expect(
+        JSON.stringify(
+          calls.filter((call) => call.path.endsWith('generalLedger')).at(-1),
+        ),
+      ).toContain('"sortBy":"debit"'),
+    );
+    expect(await screen.findByText(/running balance is hidden/u)).toBeVisible();
+    expect(document.querySelector('th[data-column=balance]')).toBeNull();
+
+    await user.click(
+      screen.getByRole('button', { name: enUS.accountingReports.sort.backToDate }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('where').textContent).not.toContain('sortBy'),
+    );
+    expect(document.querySelector('th[data-column=balance]')).not.toBeNull();
   });
 
   it("sends the export the screen's own filters with an operation key", async () => {

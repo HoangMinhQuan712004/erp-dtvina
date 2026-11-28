@@ -57,28 +57,33 @@ export function ReportPage({
     <PageContainer data-slot='report-page'>
       <PageHeader
         title={title}
-        description={description}
+        description={
+          <>
+            {description}
+            {/* Right under the description, a small link: it opens the terms of the report in place. */}
+            <details
+              data-slot='report-reading'
+              className='group mt-1 block text-sm text-muted-foreground'
+            >
+              <summary className='inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-md font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden'>
+                <BookOpenTextIcon className='size-4' aria-hidden />
+                {t('accountingReports.reading.title')}
+              </summary>
+              <dl className='mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2'>
+                {readings.map((item) => (
+                  <div key={item.term}>
+                    <dt className='font-medium text-foreground'>{item.term}</dt>
+                    <dd>{item.meaning}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          </>
+        }
         icon={icon}
         tone='green'
         actions={exporting}
       />
-      <details
-        data-slot='report-reading'
-        className='group -mt-2 rounded-lg text-sm text-muted-foreground sm:-mt-4'
-      >
-        <summary className='inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-md px-1 font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden'>
-          <BookOpenTextIcon className='size-4' aria-hidden />
-          {t('accountingReports.reading.title')}
-        </summary>
-        <dl className='mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2'>
-          {readings.map((item) => (
-            <div key={item.term}>
-              <dt className='font-medium text-foreground'>{item.term}</dt>
-              <dd>{item.meaning}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
       {filterBar}
       {children}
     </PageContainer>

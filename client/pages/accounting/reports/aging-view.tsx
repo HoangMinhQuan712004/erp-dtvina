@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import type { ColumnDef, Row } from '@tanstack/react-table';
 import { CheckIcon } from 'lucide-react';
-import { type ReactElement } from 'react';
+import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
@@ -8,46 +9,39 @@ import {
   useReportFormat,
   type ReportFormat,
 } from '#components/accounting-report/format';
+import { DataTable, type DataTableLine } from '#components/data-table';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '#components/ui/table';
 
 import {
   rangeLabels,
-  type AgingItem,
   type AgingKind,
   type AgingRow,
   type AgingSummaryRow,
   type AgingTotals,
 } from './aging-model.js';
-import type { AgingLayout } from './aging-layout.js';
 import type { ReportFailure } from './use-report.js';
 import { useVoucherOpener, type VoucherOpener } from './voucher.js';
 
 /**
- * The rows of the ageing reports (docs/design/accounting-ui.md 8.3): the invoices (Chi tiết) or the parties (Tổng hợp), as
- * a table where every column fits and as cards where it does not. As with the ledgers the choice is made from the width the
- * report itself has, and nothing scrolls sideways. Three widths of table: the essential columns, then the amounts of the
- * invoice (invoiced, paid, credit notes) and the ledger comparison when the width allows, then cards.
+ * The rows of the ageing reports (docs/design/accounting-ui.md 8.3): the invoices (Chi tiết) or the parties (Tổng hợp)
+ * as a `DataTable` (sort by the heading, widths, order and "Cấu hình cột" saved per person, sticky heads), with the
+ * report's total as a line at the foot, and cards on a phone. Every column of 8.3 is a real column, the amounts that
+ * make "Còn nợ" included: "Chưa đến hạn" and each age range, so a row adds up across the table.
+ *
+ * All rows are on the screen (the report reads them a thousand at a time), so the table sorts them itself.
  */
 
 export interface AgingViewProps {
   readonly kind: AgingKind;
   readonly ranges: readonly number[];
-  readonly width: number;
   /** The age range the table is cut to, to light its column. */
   readonly slice: 'notDue' | number | null;
   readonly totals: AgingTotals | undefined;
   readonly showRemarks: boolean;
   readonly showGlBalance: boolean;
+  /** Detail rows grouped under their party (`groupByParty`). */
+  readonly groupByParty: boolean;
   readonly more: {
     readonly loading: boolean;
     readonly failure: ReportFailure | undefined;
@@ -115,6 +109,8 @@ function DocumentNumber({
       <Link
         to={href}
         data-slot='voucher-link'
+        // The row's own click opens the same drawer; the link must not open it twice.
+        onClick={(event) => event.stopPropagation()}
         className={cn(
           'font-medium whitespace-nowrap underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           stretch,
@@ -131,7 +127,10 @@ function DocumentNumber({
           'font-medium whitespace-nowrap underline-offset-4 hover:underline',
           stretch,
         )}
-        onClick={() => opener.open(row)}
+        onClick={(event) => {
+          event.stopPropagation();
+          opener.open(row);
+        }}
       >
         {label}
       </button>
@@ -163,7 +162,7 @@ function Remarks({
         <span>{t('accountingReports.columns.billNo', { number: row.billNo })}</span>
       ) : null}
       {show && row.remarks ? (
-        <span className='break-words'>{row.remarks}</span>
+        <span className='line-clamp-2 min-w-0 break-words whitespace-normal'>{row.remarks}</span>
       ) : null}
     </span>
   );
@@ -173,212 +172,24 @@ const Money = ({
   value,
   format,
   strong,
+  lit,
 }: {
   readonly value: number;
   readonly format: ReportFormat;
   readonly strong?: boolean;
+  /** The column of the age range the table is cut to. */
+  readonly lit?: boolean;
 }): ReactElement => (
-  <span className={cn('tabular-nums', strong && 'font-medium')}>
+  <span
+    className={cn(
+      'tabular-nums',
+      strong && 'font-medium',
+      lit && '-mx-1 rounded-sm bg-accent px-1',
+    )}
+  >
     {format.moneyOrDash(value)}
   </span>
 );
-
-const HEAD = 'sticky top-0 z-[2]';
-const NUMBER_HEAD = `${HEAD} text-right`;
-
-function SliceHeads({
-  labels,
-  slice,
-}: {
-  readonly labels: readonly string[];
-  readonly slice: 'notDue' | number | null;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <>
-      <TableHead
-        data-slice-head='notDue'
-        className={cn(NUMBER_HEAD, slice === 'notDue' && 'bg-accent')}
-      >
-        {t('accountingReports.aging.notDue')}
-      </TableHead>
-      {labels.map((label, index) => (
-        <TableHead
-          key={label}
-          data-slice-head={index}
-          className={cn(NUMBER_HEAD, slice === index && 'bg-accent')}
-        >
-          {t('accountingReports.aging.daysRange', { range: label })}
-        </TableHead>
-      ))}
-    </>
-  );
-}
-
-export function AgingDetail({
-  items,
-  props,
-  layout,
-}: {
-  readonly items: readonly AgingItem<AgingRow>[];
-  readonly props: AgingViewProps;
-  readonly layout: AgingLayout;
-}): ReactElement {
-  return (
-    <div
-      data-slot='aging-result'
-      data-layout={layout.cards ? 'cards' : 'table'}
-      className='flex flex-col gap-3'
-    >
-      {layout.cards ? (
-        <DetailCards items={items} props={props} />
-      ) : (
-        <DetailTable items={items} props={props} layout={layout} />
-      )}
-      <LoadMore more={props.more} />
-    </div>
-  );
-}
-
-function DetailTable({
-  items,
-  props,
-  layout,
-}: {
-  readonly items: readonly AgingItem<AgingRow>[];
-  readonly props: AgingViewProps;
-  readonly layout: AgingLayout;
-}): ReactElement {
-  const { t } = useTranslation();
-  const format = useReportFormat();
-  const opener = useVoucherOpener();
-  const labels = rangeLabels(props.ranges);
-  const lead = 4;
-  const columns =
-    lead + (layout.full ? 3 : 0) + 1 + 1 + labels.length + 1 + (layout.full ? 1 : 0);
-  const { totals } = props;
-  return (
-    <div
-      data-slot='aging-table'
-      className='[&_[data-slot=table-container]]:overflow-x-clip'
-    >
-      <Table className='table-auto'>
-        <TableHeader>
-          <TableRow>
-            <TableHead className={HEAD}>{t('accountingReports.aging.cols.date')}</TableHead>
-            <TableHead className={HEAD}>{t('accountingReports.aging.cols.voucher')}</TableHead>
-            <TableHead className={HEAD}>{t('accountingReports.aging.cols.party')}</TableHead>
-            <TableHead className={HEAD}>{t('accountingReports.aging.cols.due')}</TableHead>
-            {layout.full ? (
-              <>
-                <TableHead className={NUMBER_HEAD}>{t('accountingReports.aging.cols.invoiced')}</TableHead>
-                <TableHead className={NUMBER_HEAD}>{t('accountingReports.aging.cols.paid')}</TableHead>
-                <TableHead className={NUMBER_HEAD}>{t('accountingReports.aging.cols.creditNote')}</TableHead>
-              </>
-            ) : null}
-            <TableHead className={NUMBER_HEAD}>{t('accountingReports.aging.cols.outstanding')}</TableHead>
-            <SliceHeads labels={labels} slice={props.slice} />
-            <TableHead className={NUMBER_HEAD}>{t('accountingReports.aging.cols.age')}</TableHead>
-            {layout.full ? (
-              <TableHead className={HEAD}>{t('accountingReports.aging.cols.costCenter')}</TableHead>
-            ) : null}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.map((item) => {
-            if (item.kind === 'group')
-              return (
-                <TableRow key={item.key} data-slot='aging-group' className='bg-muted/50'>
-                  <TableCell colSpan={columns - 1} className='font-medium whitespace-normal'>
-                    {item.label}
-                    <span className='ml-2 text-xs font-normal text-muted-foreground'>
-                      {t('accountingReports.aging.groupInvoices', { count: item.rows })}
-                    </span>
-                  </TableCell>
-                  <TableCell className='text-right font-medium tabular-nums'>
-                    {format.money(item.outstanding)}
-                  </TableCell>
-                </TableRow>
-              );
-            const { row } = item;
-            const linked = opener.access(row) !== 'none';
-            return (
-              <TableRow
-                key={item.key}
-                data-slot='aging-row'
-                data-voucher-type={row.voucherType}
-                className={cn(linked && 'cursor-pointer')}
-                onClick={(event) => {
-                  if (!linked || (event.target as HTMLElement).closest('a,button')) return;
-                  opener.open(row);
-                }}
-              >
-                <TableCell className='tabular-nums'>{row.postingDate ? format.date(row.postingDate) : ''}</TableCell>
-                <TableCell className='min-w-28 whitespace-normal'>
-                  <span className='flex flex-col'>
-                    <DocumentNumber row={row} opener={opener} />
-                    <span className='text-xs text-muted-foreground'>{opener.typeName(row.voucherType)}</span>
-                    <Remarks row={row} show={props.showRemarks} />
-                  </span>
-                </TableCell>
-                <TableCell className='min-w-32 whitespace-normal'>{row.partyName ?? row.party}</TableCell>
-                <TableCell className='tabular-nums'>{row.dueDate ? format.date(row.dueDate) : ''}</TableCell>
-                {layout.full ? (
-                  <>
-                    <TableCell className='text-right'><Money value={row.invoiced} format={format} /></TableCell>
-                    <TableCell className='text-right'><Money value={row.paid} format={format} /></TableCell>
-                    <TableCell className='text-right'><Money value={row.creditNote} format={format} /></TableCell>
-                  </>
-                ) : null}
-                <TableCell className='text-right'><Money value={row.outstanding} format={format} strong /></TableCell>
-                <TableCell className={cn('text-right', props.slice === 'notDue' && 'bg-accent/50')}>
-                  <Money value={row.notDue} format={format} />
-                </TableCell>
-                <TableCell className={cn('text-right', props.slice === 'notDue' && 'bg-accent/50')}>
-                <Money value={row.notDue} format={format} />
-              </TableCell>
-              {row.buckets.map((value, index) => (
-                  <TableCell key={index} className={cn('text-right', props.slice === index && 'bg-accent/50')}>
-                    <Money value={value} format={format} />
-                  </TableCell>
-                ))}
-                <TableCell
-                  className={cn('text-right whitespace-normal tabular-nums', row.notDue !== 0 && 'text-muted-foreground')}
-                >
-                  {ageText(row, t)}
-                </TableCell>
-                {layout.full ? (
-                  <TableCell className='min-w-24 whitespace-normal'>{row.costCenter ?? ''}</TableCell>
-                ) : null}
-              </TableRow>
-            );
-          })}
-        </TableBody>
-        {totals ? (
-          <TableFooter>
-            <TableRow data-slot='aging-total'>
-              <TableCell colSpan={lead} className='font-semibold'>{t('accountingReports.aging.cols.total')}</TableCell>
-              {layout.full ? (
-                <>
-                  <TableCell className='text-right'><Money value={totals.invoiced} format={format} strong /></TableCell>
-                  <TableCell className='text-right'><Money value={totals.paid} format={format} strong /></TableCell>
-                  <TableCell className='text-right'><Money value={totals.creditNote} format={format} strong /></TableCell>
-                </>
-              ) : null}
-              <TableCell className='text-right'><Money value={totals.outstanding} format={format} strong /></TableCell>
-              <TableCell className='text-right'><Money value={totals.notDue} format={format} strong /></TableCell>
-              {totals.buckets.map((value, index) => (
-                <TableCell key={index} className='text-right'><Money value={value} format={format} strong /></TableCell>
-              ))}
-              <TableCell />
-              {layout.full ? <TableCell /> : null}
-            </TableRow>
-          </TableFooter>
-        ) : null}
-      </Table>
-    </div>
-  );
-}
 
 /** The one range an invoice sits in, "31–60 ngày", or "Chưa đến hạn". */
 function sliceNote(
@@ -393,110 +204,365 @@ function sliceNote(
     : t('accountingReports.aging.daysRange', { range: labels[index] ?? '' });
 }
 
-function DetailCards({
-  items,
+interface AmountFields {
+  readonly notDue: number;
+  readonly buckets: readonly number[];
+}
+
+/**
+ * "Chưa đến hạn" and the age ranges, in this order, as columns. They sit together so a row's amounts add up to "Còn nợ";
+ * the one the table is cut to is lit in its head and its cells.
+ */
+function sliceColumns<R extends AmountFields>(
+  props: Pick<AgingViewProps, 'ranges' | 'slice'>,
+  t: Translate,
+  format: ReportFormat,
+  amountId: (key: string) => string,
+): ColumnDef<R>[] {
+  const labels = rangeLabels(props.ranges);
+  const column = (
+    id: string,
+    slice: 'notDue' | number,
+    text: string,
+    read: (row: R) => number,
+  ): ColumnDef<R> => ({
+    id,
+    accessorFn: read,
+    header: () => (
+      <span
+        data-slice-head={slice}
+        className={cn(props.slice === slice && '-mx-1 rounded-sm bg-accent px-1')}
+      >
+        {text}
+      </span>
+    ),
+    // The heading is a whole word group ("91–120 ngày", "Chưa đến hạn") with the sort arrow: the column is at least as
+    // wide as it needs, or the table cuts it with "…" while it still has room (owner, 2026-11-28).
+    meta: {
+      label: text,
+      align: 'end',
+      autoHide: 1,
+      fitWidth: Math.max(110, 44 + text.length * 8),
+      minWidth: Math.max(90, 44 + text.length * 8),
+    },
+    cell: ({ row }) => (
+      <Money value={read(row.original)} format={format} lit={props.slice === slice} />
+    ),
+  });
+  return [
+    column(
+      amountId('notDue'),
+      'notDue',
+      t('accountingReports.aging.notDue'),
+      (row) => row.notDue,
+    ),
+    ...labels.map((label, index) =>
+      column(
+        amountId(`range${index}`),
+        index,
+        t('accountingReports.aging.daysRange', { range: label }),
+        (row) => row.buckets[index] ?? 0,
+      ),
+    ),
+  ];
+}
+
+function totalLine(
+  totals: AgingTotals,
+  format: ReportFormat,
+  label: string,
+  ids: {
+    readonly invoiced?: string;
+    readonly paid?: string;
+    readonly creditNote?: string;
+    readonly outstanding: string;
+    readonly slice: (key: string) => string;
+  },
+  card: ReactNode,
+): DataTableLine {
+  const money = (value: number) => (
+    <span className='font-medium tabular-nums'>{format.moneyOrDash(value)}</span>
+  );
+  const cells: Record<string, ReactNode> = {
+    [ids.outstanding]: money(totals.outstanding),
+    [ids.slice('notDue')]: money(totals.notDue),
+  };
+  if (ids.invoiced) cells[ids.invoiced] = money(totals.invoiced);
+  if (ids.paid) cells[ids.paid] = money(totals.paid);
+  if (ids.creditNote) cells[ids.creditNote] = money(totals.creditNote);
+  totals.buckets.forEach((value, index) => {
+    cells[ids.slice(`range${index}`)] = money(value);
+  });
+  return {
+    key: 'total',
+    tone: 'grand',
+    label,
+    cells,
+    card,
+    data: { line: 'total' },
+  };
+}
+
+function totalCard(totals: AgingTotals, format: ReportFormat, label: string): ReactNode {
+  return (
+    <div data-slot='aging-total' className='flex items-baseline justify-between gap-3'>
+      <span>{label}</span>
+      <span className='tabular-nums'>{format.money(totals.outstanding)}</span>
+    </div>
+  );
+}
+
+// ---- Chi tiết ----
+
+export function AgingDetail({
+  rows,
   props,
 }: {
-  readonly items: readonly AgingItem<AgingRow>[];
+  readonly rows: readonly AgingRow[];
   readonly props: AgingViewProps;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
   const opener = useVoucherOpener();
   const labels = rangeLabels(props.ranges);
-  return (
-    <ul data-slot='aging-cards' className='flex flex-col gap-2'>
-      {items.map((item) => {
-        if (item.kind === 'group')
-          return (
-            <li
-              key={item.key}
-              data-slot='aging-group'
-              className='mt-2 flex items-baseline justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2 text-sm font-medium'
-            >
-              <span className='min-w-0 break-words'>{item.label}</span>
-              <span className='tabular-nums'>{format.money(item.outstanding)}</span>
-            </li>
-          );
-        const { row } = item;
-        const linked = opener.access(row) !== 'none';
-        return (
-          <li
-            key={item.key}
-            data-slot='aging-row'
-            data-voucher-type={row.voucherType}
+  const { totals } = props;
+  const head = (key: string) => t(`accountingReports.aging.cols.${key}`);
+
+  const columns = useMemo<ColumnDef<AgingRow>[]>(() => {
+    const amount = (
+      id: 'invoiced' | 'paid' | 'creditNote',
+    ): ColumnDef<AgingRow> => ({
+      id,
+      accessorFn: (row) => row[id],
+      header: head(id),
+      meta: { label: head(id), align: 'end', autoHide: 6, fitWidth: 120, minWidth: 100 },
+      cell: ({ row }) => <Money value={row.original[id]} format={format} />,
+    });
+    return [
+      {
+        id: 'date',
+        accessorFn: (row) => row.postingDate ?? '',
+        header: head('date'),
+        meta: { label: head('date'), autoHide: 3, fitWidth: 104, plain: true },
+        cell: ({ row }) => (
+          <span className='tabular-nums'>
+            {row.original.postingDate ? format.date(row.original.postingDate) : ''}
+          </span>
+        ),
+      },
+      {
+        id: 'party',
+        accessorFn: (row) => row.partyName ?? row.party,
+        header: head('party'),
+        meta: { label: head('party'), wrap: true, fitWidth: 180, minWidth: 130, plain: true },
+        cell: ({ row }) => (
+          <span className='line-clamp-2 min-w-0 break-words whitespace-normal'>{row.original.partyName ?? row.original.party}</span>
+        ),
+      },
+      {
+        id: 'type',
+        accessorFn: (row) => opener.typeName(row.voucherType),
+        header: head('type'),
+        meta: { label: head('type'), autoHide: 5, fitWidth: 130, plain: true },
+        cell: ({ row }) => <span>{opener.typeName(row.original.voucherType)}</span>,
+      },
+      {
+        id: 'voucher',
+        accessorFn: (row) => row.voucherNumber ?? row.voucherNo,
+        header: head('voucher'),
+        meta: { label: head('voucher'), fitWidth: 150, plain: true },
+        cell: ({ row }) => (
+          <span className='flex flex-col'>
+            <DocumentNumber row={row.original} opener={opener} />
+            <Remarks row={row.original} show={props.showRemarks} />
+          </span>
+        ),
+      },
+      {
+        id: 'due',
+        accessorFn: (row) => row.dueDate ?? '',
+        header: head('due'),
+        meta: { label: head('due'), autoHide: 2, fitWidth: 104, plain: true },
+        cell: ({ row }) => (
+          <span className='tabular-nums'>
+            {row.original.dueDate ? format.date(row.original.dueDate) : ''}
+          </span>
+        ),
+      },
+      amount('invoiced'),
+      amount('paid'),
+      amount('creditNote'),
+      {
+        id: 'outstanding',
+        accessorFn: (row) => row.outstanding,
+        header: head('outstanding'),
+        meta: { label: head('outstanding'), align: 'end', fitWidth: 130, minWidth: 100 },
+        cell: ({ row }) => <Money value={row.original.outstanding} format={format} strong />,
+      },
+      ...sliceColumns<AgingRow>(props, t, format, (key) => key),
+      {
+        id: 'age',
+        accessorFn: (row) => row.age,
+        header: head('age'),
+        meta: { label: head('age'), align: 'end', autoHide: 4, fitWidth: 150, minWidth: 110 },
+        cell: ({ row }) => (
+          <span
             className={cn(
-              'relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 rounded-lg border bg-card p-3 text-sm',
-              linked && 'hover:bg-muted/40',
+              'tabular-nums',
+              row.original.notDue !== 0 && 'text-muted-foreground',
             )}
           >
-            <span className='flex min-w-0 flex-col gap-0.5'>
-              <span className='flex flex-wrap items-baseline gap-x-2'>
-                <DocumentNumber row={row} opener={opener} stretched />
-                <span className='text-xs text-muted-foreground'>{opener.typeName(row.voucherType)}</span>
-              </span>
-              <span className='break-words'>{row.partyName ?? row.party}</span>
-              <span className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>
-                {row.postingDate ? (
-                  <span className='tabular-nums'>{format.date(row.postingDate)}</span>
-                ) : null}
-                {row.dueDate ? (
-                  <span className='tabular-nums'>
-                    {t('accountingReports.columns.dueOn', { date: format.date(row.dueDate) })}
-                  </span>
-                ) : null}
-              </span>
-              <Remarks row={row} show={props.showRemarks} />
-            </span>
-            <span className='flex min-w-28 flex-col items-end gap-0.5'>
-              <span className='font-medium tabular-nums'>{format.money(row.outstanding)}</span>
-              <span className='text-xs text-muted-foreground'>{ageText(row, t)}</span>
-              <span className='rounded-md bg-accent px-1.5 text-xs leading-5'>{sliceNote(row, labels, t)}</span>
-            </span>
-          </li>
-        );
-      })}
-      {props.totals ? (
-        <li
-          data-slot='aging-total'
-          className='flex items-baseline justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2 text-sm font-semibold'
-        >
-          <span>{t('accountingReports.aging.cols.total')}</span>
-          <span className='tabular-nums'>{format.money(props.totals.outstanding)}</span>
-        </li>
-      ) : null}
-    </ul>
+            {ageText(row.original, t)}
+          </span>
+        ),
+      },
+      {
+        id: 'costCenter',
+        accessorFn: (row) => row.costCenter ?? '',
+        header: head('costCenter'),
+        meta: { label: head('costCenter'), wrap: true, autoHide: 7, fitWidth: 140, minWidth: 100, plain: true },
+        cell: ({ row }) => <span>{row.original.costCenter ?? ''}</span>,
+      },
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `head` only reads `t`
+  }, [t, format, opener, props.ranges, props.slice, props.showRemarks]);
+
+  const bottom = useMemo<DataTableLine[]>(
+    () =>
+      totals
+        ? [
+            totalLine(
+              totals,
+              format,
+              head('total'),
+              {
+                invoiced: 'invoiced',
+                paid: 'paid',
+                creditNote: 'creditNote',
+                outstanding: 'outstanding',
+                slice: (key) => key,
+              },
+              totalCard(totals, format, head('total')),
+            ),
+          ]
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `head` only reads `t`
+    [totals, format, t],
   );
-}
 
-// ---- Tổng hợp ----
+  const groups = useMemo(
+    () =>
+      props.groupByParty
+        ? {
+            by: (row: AgingRow) => `${row.partyType}:${row.party}`,
+            head: (key: string, own: readonly AgingRow[]): DataTableLine[] => {
+              const first = own[0];
+              const sum =
+                Math.round(own.reduce((total, row) => total + row.outstanding, 0) * 100) /
+                100;
+              const name = first?.partyName ?? first?.party ?? '';
+              const count = t('accountingReports.aging.groupInvoices', { count: own.length });
+              return [
+                {
+                  key: `group:${key}`,
+                  tone: 'group',
+                  label: (
+                    <span>
+                      {name}
+                      <span className='ml-2 text-xs font-normal text-muted-foreground'>
+                        {count}
+                      </span>
+                    </span>
+                  ),
+                  cells: {
+                    outstanding: (
+                      <span className='font-medium tabular-nums'>{format.money(sum)}</span>
+                    ),
+                  },
+                  card: (
+                    <div className='flex items-baseline justify-between gap-3'>
+                      <span className='min-w-0 break-words'>{name}</span>
+                      <span className='tabular-nums'>{format.money(sum)}</span>
+                    </div>
+                  ),
+                  data: { line: 'group' },
+                },
+              ];
+            },
+          }
+        : undefined,
+    [props.groupByParty, t, format],
+  );
 
-export function AgingSummary({
-  rows,
-  props,
-  layout,
-  onOpen,
-}: {
-  readonly rows: readonly AgingSummaryRow[];
-  readonly props: AgingViewProps;
-  readonly layout: AgingLayout;
-  readonly onOpen: (party: string) => void;
-}): ReactElement {
+  const renderCard = useCallback(
+    (tableRow: Row<AgingRow>): ReactNode => {
+      const row = tableRow.original;
+      return (
+        <div
+          data-slot='aging-row'
+          data-voucher-type={row.voucherType}
+          className={cn(
+            'relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 rounded-lg border bg-card p-3 text-sm',
+            opener.access(row) !== 'none' && 'hover:bg-muted/40',
+          )}
+        >
+          <span className='flex min-w-0 flex-col gap-0.5'>
+            <span className='flex flex-wrap items-baseline gap-x-2'>
+              <DocumentNumber row={row} opener={opener} stretched />
+              <span className='text-xs text-muted-foreground'>{opener.typeName(row.voucherType)}</span>
+            </span>
+            <span className='break-words'>{row.partyName ?? row.party}</span>
+            <span className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>
+              {row.postingDate ? (
+                <span className='tabular-nums'>{format.date(row.postingDate)}</span>
+              ) : null}
+              {row.dueDate ? (
+                <span className='tabular-nums'>
+                  {t('accountingReports.columns.dueOn', { date: format.date(row.dueDate) })}
+                </span>
+              ) : null}
+            </span>
+            <Remarks row={row} show={props.showRemarks} />
+          </span>
+          <span className='flex min-w-28 flex-col items-end gap-0.5'>
+            <span className='font-medium tabular-nums'>{format.money(row.outstanding)}</span>
+            <span className='text-xs text-muted-foreground'>{ageText(row, t)}</span>
+            <span className='rounded-md bg-accent px-1.5 text-xs leading-5'>
+              {sliceNote(row, labels, t)}
+            </span>
+          </span>
+        </div>
+      );
+    },
+    [opener, format, t, labels, props.showRemarks],
+  );
+
   return (
-    <div
-      data-slot='aging-result'
-      data-layout={layout.cards ? 'cards' : 'table'}
-      className='flex flex-col gap-3'
-    >
-      {layout.cards ? (
-        <SummaryCards rows={rows} props={props} onOpen={onOpen} />
-      ) : (
-        <SummaryTable rows={rows} props={props} layout={layout} onOpen={onOpen} />
-      )}
+    <div data-slot='aging-result' className='flex flex-col gap-3'>
+      <DataTable
+        tableId={`accounting.reports.aging${props.kind === 'receivable' ? 'Receivable' : 'Payable'}Detail`}
+        columns={columns}
+        data={rows}
+        pagination={false}
+        getRowId={(row, index) =>
+          `${row.voucherType}:${row.voucherNo}:${row.account}:${row.party}:${index}`
+        }
+        getColumnLabel={(column) =>
+          (column.columnDef.meta?.label) ?? column.id
+        }
+        bottomLines={bottom}
+        groups={groups}
+        renderCard={renderCard}
+        actionsColumnId={null}
+        rowClickable={(row) => opener.access(row.original) !== 'none'}
+        onRowClick={(row) => opener.open(row.original)}
+      />
       <LoadMore more={props.more} />
     </div>
   );
 }
+
+// ---- Tổng hợp ----
 
 function PartyButton({
   row,
@@ -515,25 +581,27 @@ function PartyButton({
       data-slot='aging-party'
       aria-label={t('accountingReports.aging.openParty', { name })}
       className={cn(
-        'text-left font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'line-clamp-2 min-w-0 break-words whitespace-normal text-left font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         stretched && 'after:absolute after:inset-0 after:content-[""]',
       )}
-      onClick={() => onOpen(row.party)}
+      onClick={(event) => {
+        // The row's own click opens the same party.
+        event.stopPropagation();
+        onOpen(row.party);
+      }}
     >
       {name}
     </button>
   );
 }
 
-function SummaryTable({
+export function AgingSummary({
   rows,
   props,
-  layout,
   onOpen,
 }: {
   readonly rows: readonly AgingSummaryRow[];
   readonly props: AgingViewProps;
-  readonly layout: AgingLayout;
   readonly onOpen: (party: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -541,189 +609,186 @@ function SummaryTable({
   const labels = rangeLabels(props.ranges);
   const receivable = props.kind === 'receivable';
   const { totals } = props;
-  return (
-    <div
-      data-slot='aging-table'
-      className='[&_[data-slot=table-container]]:overflow-x-clip'
-    >
-      <Table className='table-auto'>
-        <TableHeader>
-          <TableRow>
-            <TableHead className={HEAD}>{t('accountingReports.aging.cols.party')}</TableHead>
-            <TableHead className={NUMBER_HEAD}>{t('accountingReports.aging.cols.advance')}</TableHead>
-            {layout.full ? (
-              <>
-                <TableHead className={NUMBER_HEAD}>{t('accountingReports.aging.cols.invoiced')}</TableHead>
-                <TableHead className={NUMBER_HEAD}>{t('accountingReports.aging.cols.paid')}</TableHead>
-                <TableHead className={NUMBER_HEAD}>{t('accountingReports.aging.cols.creditNote')}</TableHead>
-              </>
-            ) : null}
-            <TableHead className={NUMBER_HEAD}>{t('accountingReports.aging.cols.outstanding')}</TableHead>
-            <SliceHeads labels={labels} slice={props.slice} />
-            {layout.full && receivable ? (
-              <TableHead className={NUMBER_HEAD}>{t('accountingReports.aging.cols.creditLimit')}</TableHead>
-            ) : null}
-            {props.showGlBalance ? (
-              <>
-                <TableHead className={NUMBER_HEAD}>{t('accountingReports.aging.cols.glBalance')}</TableHead>
-                <TableHead className={NUMBER_HEAD}>{t('accountingReports.aging.cols.difference')}</TableHead>
-              </>
-            ) : null}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow
-              key={`${row.partyType}:${row.party}`}
-              data-slot='aging-row'
-              className='cursor-pointer'
-              onClick={(event) => {
-                if ((event.target as HTMLElement).closest('a,button')) return;
-                onOpen(row.party);
-              }}
-            >
-              <TableCell className='min-w-40 whitespace-normal'>
-                <span className='flex flex-col'>
-                  <PartyButton row={row} onOpen={onOpen} />
-                  {row.groupName || row.territoryName ? (
-                    <span className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>
-                      {row.groupName ? <span>{row.groupName}</span> : null}
-                      {row.territoryName ? <span>{row.territoryName}</span> : null}
-                    </span>
-                  ) : null}
-                </span>
-              </TableCell>
-              <TableCell className='text-right'><Money value={row.advance} format={format} /></TableCell>
-              {layout.full ? (
-                <>
-                  <TableCell className='text-right'><Money value={row.invoiced} format={format} /></TableCell>
-                  <TableCell className='text-right'><Money value={row.paid} format={format} /></TableCell>
-                  <TableCell className='text-right'><Money value={row.creditNote} format={format} /></TableCell>
-                </>
-              ) : null}
-              <TableCell className='text-right'><Money value={row.outstanding} format={format} strong /></TableCell>
-              {row.buckets.map((value, index) => (
-                <TableCell key={index} className={cn('text-right', props.slice === index && 'bg-accent/50')}>
-                  <Money value={value} format={format} />
-                </TableCell>
-              ))}
-              {layout.full && receivable ? (
-                <TableCell className='text-right'>
-                  {row.creditLimit === null ? '' : <Money value={row.creditLimit} format={format} />}
-                </TableCell>
-              ) : null}
-              {props.showGlBalance ? (
-                <>
-                  <TableCell className='text-right'><Money value={row.glBalance} format={format} /></TableCell>
-                  <TableCell className={cn('text-right', Math.abs(row.difference) >= 0.5 && 'font-medium text-destructive')}>
-                    <Money value={row.difference} format={format} />
-                  </TableCell>
-                </>
-              ) : null}
-            </TableRow>
-          ))}
-        </TableBody>
-        {totals ? (
-          <TableFooter>
-            <TableRow data-slot='aging-total'>
-              <TableCell className='font-semibold'>{t('accountingReports.aging.cols.total')}</TableCell>
-              <TableCell />
-              {layout.full ? (
-                <>
-                  <TableCell className='text-right'><Money value={totals.invoiced} format={format} strong /></TableCell>
-                  <TableCell className='text-right'><Money value={totals.paid} format={format} strong /></TableCell>
-                  <TableCell className='text-right'><Money value={totals.creditNote} format={format} strong /></TableCell>
-                </>
-              ) : null}
-              <TableCell className='text-right'><Money value={totals.outstanding} format={format} strong /></TableCell>
-              <TableCell className='text-right'><Money value={totals.notDue} format={format} strong /></TableCell>
-              {totals.buckets.map((value, index) => (
-                <TableCell key={index} className='text-right'><Money value={value} format={format} strong /></TableCell>
-              ))}
-              {layout.full && receivable ? <TableCell /> : null}
-              {props.showGlBalance ? (
-                <>
-                  <TableCell />
-                  <TableCell />
-                </>
-              ) : null}
-            </TableRow>
-          </TableFooter>
-        ) : null}
-      </Table>
-    </div>
-  );
-}
+  const head = (key: string) => t(`accountingReports.aging.cols.${key}`);
 
-function SummaryCards({
-  rows,
-  props,
-  onOpen,
-}: {
-  readonly rows: readonly AgingSummaryRow[];
-  readonly props: AgingViewProps;
-  readonly onOpen: (party: string) => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const format = useReportFormat();
-  const labels = rangeLabels(props.ranges);
-  return (
-    <ul data-slot='aging-cards' className='flex flex-col gap-2'>
-      {rows.map((row) => {
-        const shown = row.buckets
-          .map((value, index) => ({ value, label: labels[index] ?? '' }))
-          .filter((slice) => slice.value !== 0);
-        return (
-          <li
-            key={`${row.partyType}:${row.party}`}
-            data-slot='aging-row'
-            className='relative flex flex-col gap-1.5 rounded-lg border bg-card p-3 text-sm hover:bg-muted/40'
-          >
-            <span className='flex items-baseline justify-between gap-3'>
-              <PartyButton row={row} onOpen={onOpen} stretched />
-              <span className='font-medium tabular-nums'>{format.money(row.outstanding)}</span>
+  const columns = useMemo<ColumnDef<AgingSummaryRow>[]>(() => {
+    const amount = (
+      id: 'advance' | 'invoiced' | 'paid' | 'creditNote',
+      autoHide: number,
+    ): ColumnDef<AgingSummaryRow> => ({
+      id,
+      accessorFn: (row) => row[id],
+      header: head(id),
+      meta: { label: head(id), align: 'end', autoHide, fitWidth: 120, minWidth: 100 },
+      cell: ({ row }) => <Money value={row.original[id]} format={format} />,
+    });
+    const list: ColumnDef<AgingSummaryRow>[] = [
+      {
+        id: 'party',
+        accessorFn: (row) => row.partyName ?? row.party,
+        header: head('party'),
+        meta: { label: head('party'), wrap: true, fitWidth: 200, minWidth: 140, plain: true },
+        cell: ({ row }) => <PartyButton row={row.original} onOpen={onOpen} />,
+      },
+      amount('advance', 5),
+      amount('invoiced', 6),
+      amount('paid', 6),
+      amount('creditNote', 6),
+      {
+        id: 'outstanding',
+        accessorFn: (row) => row.outstanding,
+        header: head('outstanding'),
+        meta: { label: head('outstanding'), align: 'end', fitWidth: 130, minWidth: 100 },
+        cell: ({ row }) => <Money value={row.original.outstanding} format={format} strong />,
+      },
+      ...sliceColumns<AgingSummaryRow>(props, t, format, (key) => key),
+    ];
+    if (receivable)
+      list.push({
+        id: 'creditLimit',
+        accessorFn: (row) => row.creditLimit ?? -1,
+        header: head('creditLimit'),
+        meta: { label: head('creditLimit'), align: 'end', autoHide: 4, fitWidth: 130, minWidth: 100 },
+        cell: ({ row }) =>
+          row.original.creditLimit === null ? null : (
+            <Money value={row.original.creditLimit} format={format} />
+          ),
+      });
+    list.push({
+      id: 'group',
+      accessorFn: (row) => row.groupName ?? '',
+      header: head('group'),
+      meta: { label: head('group'), wrap: true, autoHide: 7, fitWidth: 140, minWidth: 100, plain: true },
+      cell: ({ row }) => <span>{row.original.groupName ?? ''}</span>,
+    });
+    if (receivable)
+      list.push({
+        id: 'territory',
+        accessorFn: (row) => row.territoryName ?? '',
+        header: head('territory'),
+        meta: { label: head('territory'), wrap: true, autoHide: 8, fitWidth: 140, minWidth: 100, plain: true },
+        cell: ({ row }) => <span>{row.original.territoryName ?? ''}</span>,
+      });
+    if (props.showGlBalance)
+      list.push(
+        {
+          id: 'glBalance',
+          accessorFn: (row) => row.glBalance,
+          header: head('glBalance'),
+          meta: { label: head('glBalance'), align: 'end', fitWidth: 130, minWidth: 100 },
+          cell: ({ row }) => <Money value={row.original.glBalance} format={format} />,
+        },
+        {
+          id: 'difference',
+          accessorFn: (row) => row.difference,
+          header: head('difference'),
+          meta: { label: head('difference'), align: 'end', fitWidth: 130, minWidth: 100 },
+          cell: ({ row }) => (
+            <span
+              className={cn(
+                'tabular-nums',
+                Math.abs(row.original.difference) >= 0.5 && 'font-medium text-destructive',
+              )}
+            >
+              {format.moneyOrDash(row.original.difference)}
             </span>
-            {row.notDue !== 0 || shown.length ? (
-              <span className='flex flex-wrap gap-1.5'>
-                {row.notDue !== 0 ? (
-                  <span className='rounded-md bg-accent px-1.5 text-xs leading-5 tabular-nums'>
-                    {t('accountingReports.aging.notDue')} {format.money(row.notDue)}
-                  </span>
-                ) : null}
-                {shown.map((slice) => (
-                  <span key={slice.label} className='rounded-md bg-accent px-1.5 text-xs leading-5 tabular-nums'>
-                    {t('accountingReports.aging.daysRange', { range: slice.label })} {format.money(slice.value)}
-                  </span>
-                ))}
-              </span>
-            ) : null}
-            {props.showGlBalance ? (
-              <span className='flex flex-wrap gap-x-4 text-xs text-muted-foreground'>
-                <span>{t('accountingReports.aging.cols.glBalance')} {format.money(row.glBalance)}</span>
-                <span className={cn(Math.abs(row.difference) >= 0.5 && 'font-medium text-destructive')}>
-                  {t('accountingReports.aging.cols.difference')} {format.money(row.difference)}
-                </span>
-              </span>
-            ) : null}
-            {row.groupName || row.territoryName ? (
-              <span className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>
-                {row.groupName ? <span>{row.groupName}</span> : null}
-                {row.territoryName ? <span>{row.territoryName}</span> : null}
-              </span>
-            ) : null}
-          </li>
-        );
-      })}
-      {props.totals ? (
-        <li
-          data-slot='aging-total'
-          className='flex items-baseline justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2 text-sm font-semibold'
+          ),
+        },
+      );
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `head` only reads `t`
+  }, [t, format, onOpen, props.ranges, props.slice, props.showGlBalance, receivable]);
+
+  const bottom = useMemo<DataTableLine[]>(
+    () =>
+      totals
+        ? [
+            totalLine(
+              totals,
+              format,
+              head('total'),
+              {
+                invoiced: 'invoiced',
+                paid: 'paid',
+                creditNote: 'creditNote',
+                outstanding: 'outstanding',
+                slice: (key) => key,
+              },
+              totalCard(totals, format, head('total')),
+            ),
+          ]
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `head` only reads `t`
+    [totals, format, t],
+  );
+
+  const renderCard = useCallback(
+    (tableRow: Row<AgingSummaryRow>): ReactNode => {
+      const row = tableRow.original;
+      const shown = row.buckets
+        .map((value, index) => ({ value, label: labels[index] ?? '' }))
+        .filter((slice) => slice.value !== 0);
+      return (
+        <div
+          data-slot='aging-row'
+          className='relative flex flex-col gap-1.5 rounded-lg border bg-card p-3 text-sm hover:bg-muted/40'
         >
-          <span>{t('accountingReports.aging.cols.total')}</span>
-          <span className='tabular-nums'>{format.money(props.totals.outstanding)}</span>
-        </li>
-      ) : null}
-    </ul>
+          <span className='flex items-baseline justify-between gap-3'>
+            <PartyButton row={row} onOpen={onOpen} stretched />
+            <span className='font-medium tabular-nums'>{format.money(row.outstanding)}</span>
+          </span>
+          {row.notDue !== 0 || shown.length ? (
+            <span className='flex flex-wrap gap-1.5'>
+              {row.notDue !== 0 ? (
+                <span className='rounded-md bg-accent px-1.5 text-xs leading-5 tabular-nums'>
+                  {t('accountingReports.aging.notDue')} {format.money(row.notDue)}
+                </span>
+              ) : null}
+              {shown.map((slice) => (
+                <span key={slice.label} className='rounded-md bg-accent px-1.5 text-xs leading-5 tabular-nums'>
+                  {t('accountingReports.aging.daysRange', { range: slice.label })} {format.money(slice.value)}
+                </span>
+              ))}
+            </span>
+          ) : null}
+          {props.showGlBalance ? (
+            <span className='flex flex-wrap gap-x-4 text-xs text-muted-foreground'>
+              <span>{t('accountingReports.aging.cols.glBalance')} {format.money(row.glBalance)}</span>
+              <span className={cn(Math.abs(row.difference) >= 0.5 && 'font-medium text-destructive')}>
+                {t('accountingReports.aging.cols.difference')} {format.money(row.difference)}
+              </span>
+            </span>
+          ) : null}
+          {row.groupName || row.territoryName ? (
+            <span className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>
+              {row.groupName ? <span>{row.groupName}</span> : null}
+              {row.territoryName ? <span>{row.territoryName}</span> : null}
+            </span>
+          ) : null}
+        </div>
+      );
+    },
+    [labels, format, t, onOpen, props.showGlBalance],
+  );
+
+  return (
+    <div data-slot='aging-result' className='flex flex-col gap-3'>
+      <DataTable
+        tableId={`accounting.reports.aging${receivable ? 'Receivable' : 'Payable'}Summary`}
+        columns={columns}
+        data={rows}
+        pagination={false}
+        getRowId={(row) => `${row.partyType}:${row.party}`}
+        getColumnLabel={(column) =>
+          (column.columnDef.meta?.label) ?? column.id
+        }
+        bottomLines={bottom}
+        renderCard={renderCard}
+        actionsColumnId={null}
+        onRowClick={(row) => onOpen(row.original.party)}
+      />
+      <LoadMore more={props.more} />
+    </div>
   );
 }
 

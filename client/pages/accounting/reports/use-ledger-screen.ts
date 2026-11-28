@@ -7,8 +7,10 @@ import {
   exportFilters,
   ledgerQuery,
   readLedgerFilters,
+  readLedgerSort,
   type LedgerFilters,
   type LedgerPage,
+  type LedgerSort,
 } from './model.js';
 import { useKeysetReport } from './use-report.js';
 
@@ -33,10 +35,22 @@ export function useLedgerScreen(kind: LedgerScreenKind) {
     [search, kind],
   );
   const query = useMemo(() => ledgerQuery(filters, kind), [filters, kind]);
+  // The sort is the person's view of the lines, on the URL with the filters; the server sorts and pages it by keyset.
+  const sort = useMemo(
+    () => readLedgerSort(new URLSearchParams(search), filters.groupBy),
+    [search, filters.groupBy],
+  );
+  const readQuery = useMemo(
+    () => ({
+      ...query,
+      ...(sort ? { sortBy: sort.by, sortDir: sort.dir } : {}),
+    }),
+    [query, sort],
+  );
   const read = useKeysetReport<LedgerPage>(
     `accounting/reports/${kind}`,
     // Party ledger needs its party type; the URL always has one by default.
-    query,
+    readQuery,
   );
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -64,10 +78,32 @@ export function useLedgerScreen(kind: LedgerScreenKind) {
     },
     [setParams],
   );
+  const setSort = useCallback(
+    (next: LedgerSort | null) => {
+      setParams((current) => {
+        const params = new URLSearchParams(current);
+        if (next) {
+          params.set('sortBy', next.by);
+          params.set('sortDir', next.dir);
+        } else {
+          params.delete('sortBy');
+          params.delete('sortDir');
+        }
+        return params;
+      });
+      setCollapsed(new Set());
+    },
+    [setParams],
+  );
   /** Every filter back to its first value, the dates included. */
   const clear = useCallback(() => {
     setParams((current) => {
       const next = new URLSearchParams();
+      // The sort is not a filter.
+      for (const name of ['sortBy', 'sortDir']) {
+        const value = current.get(name);
+        if (value) next.set(name, value);
+      }
       // The party type of the party ledger is a choice of the screen, not a filter to drop.
       if (kind === 'partyLedger' && current.get('partyType'))
         next.set('partyType', current.get('partyType')!);
@@ -90,5 +126,17 @@ export function useLedgerScreen(kind: LedgerScreenKind) {
     [],
   );
   const exporting = useMemo(() => exportFilters(query), [query]);
-  return { filters, query, read, view, collapsed, toggle, update, clear, exporting };
+  return {
+    filters,
+    query,
+    read,
+    view,
+    collapsed,
+    toggle,
+    update,
+    clear,
+    exporting,
+    sort,
+    setSort,
+  };
 }

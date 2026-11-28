@@ -4,15 +4,20 @@ import { useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
 import {
+  FilterChip,
+  ReportFilterBar,
+  type ReportFilter,
+} from '#components/accounting-report/filter-bar';
+import {
   ChipList,
   ChipPicker,
+  PickChip,
   PickField,
   Segmented,
   SelectField,
   SwitchFilter,
 } from '#components/accounting-report/filters';
 import { DatePicker } from '#components/date-picker';
-import { FoldingFilterBar } from '#components/list-detail/filter-bar';
 import { Input } from '#components/ui/input';
 
 import { foldedCount, parseRanges, type AgingFilters } from './aging-model.js';
@@ -64,7 +69,7 @@ function RangesField({
         value={draft}
         inputMode='numeric'
         placeholder={t('accountingReports.aging.filters.rangesHint')}
-        className={cn('w-full sm:w-48', bad && 'border-destructive')}
+        className={cn('w-full', bad && 'border-destructive')}
         onChange={(event) => {
           setDraft(event.target.value);
           setBad(false);
@@ -85,8 +90,8 @@ function RangesField({
 
 /**
  * The filter bar of the two ageing reports (docs/design/accounting-ui.md 8.3). The report day, the parties and the date the
- * age counts from are always on the line; the rest stand on the line while it is wide and fold behind "Lọc (n)" when it is
- * not, a bottom sheet on a phone. Each change applies at once and is a history entry, so Back undoes it.
+ * age counts from are on the line; the rest are behind "Lọc (n)", each on the line as a chip while it is on (components.md,
+ * "Khung báo cáo"). Each change applies at once and is a history entry, so Back undoes it.
  */
 export function AgingFilterBar({
   filters,
@@ -125,6 +130,7 @@ export function AgingFilterBar({
       ids={filters.costCenters}
       onChange={(ids) => onChange({ costCenters: ids })}
       icon={Landmark}
+      fill
       addText={t('accountingReports.filters.addCostCenter')}
     />
   );
@@ -138,6 +144,7 @@ export function AgingFilterBar({
       )}
       source={`accounting/options/${receivable ? 'customerGroup' : 'supplierGroup'}`}
       value={filters.group}
+      className='sm:w-full'
       onChange={(next) => onChange({ group: next })}
       icon={UsersRoundIcon}
       emptyText={t('accountingReports.aging.filters.anyGroup')}
@@ -149,6 +156,7 @@ export function AgingFilterBar({
       noun={t('accountingReports.aging.filters.territoryNoun')}
       source='accounting/options/territory'
       value={filters.territory}
+      className='sm:w-full'
       onChange={(next) => onChange({ territory: next })}
       icon={MapPinIcon}
       emptyText={t('accountingReports.aging.filters.anyTerritory')}
@@ -160,6 +168,7 @@ export function AgingFilterBar({
       noun={t('accountingReports.aging.filters.termsNoun')}
       source='accounting/options/paymentTermsTemplate'
       value={filters.paymentTermsTemplate}
+      className='sm:w-full'
       onChange={(next) => onChange({ paymentTermsTemplate: next })}
       icon={Landmark}
       emptyText={t('accountingReports.aging.filters.anyTerms')}
@@ -172,6 +181,7 @@ export function AgingFilterBar({
       source='accounting/options/account'
       query={{ accountType: receivable ? 'receivable' : 'payable' }}
       value={filters.partyAccount}
+      className='sm:w-full'
       onChange={(next) => onChange({ partyAccount: next })}
       icon={Landmark}
       emptyText={t('accountingReports.aging.filters.anyAccount')}
@@ -184,82 +194,129 @@ export function AgingFilterBar({
     />
   );
   const detail = filters.mode === 'detail';
-  const folded = [
+  const switchFilter = (
+    key: string,
+    title: string,
+    hint: string,
+    checked: boolean,
+    apply: (next: boolean) => void,
+  ): ReportFilter => ({
+    key,
+    kind: 'switch',
+    label: title,
+    hint,
+    control: <SwitchFilter label={title} checked={checked} onChange={apply} />,
+    on: checked,
+    chips: <FilterChip label='' text={title} onRemove={() => apply(false)} />,
+  });
+  const pickFilter = (
+    key: string,
+    label: string,
+    source: string,
+    id: string,
+    control: ReactElement,
+    clear: AgingPatch,
+  ): ReportFilter => ({
+    key,
+    label,
+    control,
+    on: id !== '',
+    chips: (
+      <PickChip label={label} source={source} id={id} onRemove={() => onChange(clear)} />
+    ),
+  });
+  const secondary: ReportFilter[] = [
     {
       key: 'ranges',
       label: t('accountingReports.aging.filters.ranges'),
+      hint: t('accountingReports.aging.filters.rangesHelp'),
       control: ranges,
       on: filters.ranges.length > 0,
+      chips: (
+        <FilterChip
+          label={t('accountingReports.aging.filters.rangesShort')}
+          text={filters.ranges.join(', ')}
+          onRemove={() => onChange({ ranges: [] })}
+        />
+      ),
     },
     {
       key: 'costCenters',
       label: t('accountingReports.filters.costCenters'),
       control: costCenters,
       on: filters.costCenters.length > 0,
+      chips: (
+        <ChipList
+          label={t('accountingReports.filters.costCenters')}
+          named
+          source='accounting/options/costCenter'
+          ids={filters.costCenters}
+          onChange={(ids) => onChange({ costCenters: ids })}
+          className='contents'
+        />
+      ),
     },
-    { key: 'group', label: groupLabel, control: group, on: filters.group !== '' },
+    pickFilter(
+      'group',
+      groupLabel,
+      `accounting/options/${receivable ? 'customerGroup' : 'supplierGroup'}`,
+      filters.group,
+      group,
+      { group: '' },
+    ),
     ...(receivable
       ? [
-          {
-            key: 'territory',
-            label: t('accountingReports.aging.filters.territory'),
-            control: territory,
-            on: filters.territory !== '',
-          },
+          pickFilter(
+            'territory',
+            t('accountingReports.aging.filters.territory'),
+            'accounting/options/territory',
+            filters.territory,
+            territory,
+            { territory: '' },
+          ),
         ]
       : []),
-    {
-      key: 'terms',
-      label: t('accountingReports.aging.filters.terms'),
-      control: terms,
-      on: filters.paymentTermsTemplate !== '',
-    },
-    {
-      key: 'account',
-      label: accountLabel,
-      control: account,
-      on: filters.partyAccount !== '',
-    },
+    pickFilter(
+      'terms',
+      t('accountingReports.aging.filters.terms'),
+      'accounting/options/paymentTermsTemplate',
+      filters.paymentTermsTemplate,
+      terms,
+      { paymentTermsTemplate: '' },
+    ),
+    pickFilter(
+      'account',
+      accountLabel,
+      'accounting/options/account',
+      filters.partyAccount,
+      account,
+      { partyAccount: '' },
+    ),
     ...(detail
       ? [
-          {
-            key: 'groupByParty',
-            label: t('accountingReports.aging.filters.groupByPartyTitle'),
-            control: (
-              <SwitchFilter
-                label={t('accountingReports.aging.filters.groupByParty')}
-                checked={filters.groupByParty}
-                onChange={(groupByParty) => onChange({ groupByParty })}
-              />
-            ),
-            on: filters.groupByParty,
-          },
-          {
-            key: 'showRemarks',
-            label: t('accountingReports.aging.filters.showRemarksTitle'),
-            control: (
-              <SwitchFilter
-                label={t('accountingReports.aging.filters.showRemarks')}
-                checked={filters.showRemarks}
-                onChange={(showRemarks) => onChange({ showRemarks })}
-              />
-            ),
-            on: filters.showRemarks,
-          },
+          switchFilter(
+            'groupByParty',
+            t('accountingReports.aging.filters.groupByPartyTitle'),
+            t('accountingReports.aging.filters.groupByParty'),
+            filters.groupByParty,
+            (groupByParty) => onChange({ groupByParty }),
+          ),
+          switchFilter(
+            'showRemarks',
+            t('accountingReports.aging.filters.showRemarksTitle'),
+            t('accountingReports.aging.filters.showRemarks'),
+            filters.showRemarks,
+            (showRemarks) => onChange({ showRemarks }),
+          ),
         ]
       : [
-          {
-            key: 'showGlBalance',
-            label: t('accountingReports.aging.filters.showGlTitle'),
-            control: (
-              <SwitchFilter
-                label={t('accountingReports.aging.filters.showGl')}
-                checked={filters.showGlBalance}
-                onChange={(showGlBalance) => onChange({ showGlBalance })}
-              />
-            ),
-            on: filters.showGlBalance,
-          },
+          switchFilter(
+            'showGlBalance',
+            t('accountingReports.aging.filters.showGlTitle'),
+            t('accountingReports.aging.filters.showGl'),
+            filters.showGlBalance,
+            (showGlBalance) => onChange({ showGlBalance }),
+          ),
         ]),
   ];
   // What is on the line counts as a filter only when it is not its first value.
@@ -269,10 +326,9 @@ export function AgingFilterBar({
     filters.ageingBasedOn !== 'dueDate' ||
     filters.slice !== null;
   return (
-    <FoldingFilterBar
-      unfoldAt='lg'
-      range={
-        <span className='flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1'>
+    <ReportFilterBar
+      main={
+        <>
           <DatePicker
             className='w-full sm:w-44'
             label={t('accountingReports.aging.filters.reportDate')}
@@ -309,31 +365,11 @@ export function AgingFilterBar({
               })
             }
           />
-          {/* While the other filters are folded behind "Lọc", what the cost centres hold stays in view as chips. */}
-          {filters.costCenters.length ? (
-            <span
-              data-slot='report-folded-chips'
-              className='flex w-full flex-wrap gap-1.5 @min-[66rem]/log:hidden'
-            >
-              <ChipList
-                label={t('accountingReports.filters.costCenters')}
-                source='accounting/options/costCenter'
-                ids={filters.costCenters}
-                onChange={(ids) => onChange({ costCenters: ids })}
-              />
-            </span>
-          ) : null}
-        </span>
+        </>
       }
-      filters={folded.map(({ key, label, control }) => ({
-        key,
-        label,
-        inline: control,
-        panel: control,
-      }))}
-      active={folded.filter((item) => item.on).length}
+      filters={secondary}
       filtered={filtered}
-      onClearFolded={() =>
+      onClearSecondary={() =>
         onChange({
           ranges: [],
           costCenters: [],

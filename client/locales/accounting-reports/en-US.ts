@@ -5,6 +5,11 @@ export const messages = {
   debit: 'Debit',
   credit: 'Credit',
   export: 'Export to Excel',
+  sort: {
+    balanceHidden:
+      'Sorted by {{column}}, so the running balance is hidden: it is only right when the lines are in date order.',
+    backToDate: 'Back to date order',
+  },
   generalLedger: {
     title: 'General ledger',
     description:
@@ -61,6 +66,9 @@ export const messages = {
     whichReceivable: 'owed to you',
     whichPayable: 'owed by you',
     cols: {
+      type: 'Voucher type',
+      group: 'Group',
+      territory: 'Territory',
       date: 'Date',
       voucher: 'Voucher',
       party: 'Party',
@@ -69,7 +77,7 @@ export const messages = {
       paid: 'Paid',
       creditNote: 'Returns and discounts',
       outstanding: 'Still owed',
-      age: 'Age',
+      age: 'Age (days)',
       costCenter: 'Cost centre',
       total: 'Total',
       advance: 'Paid in advance',
@@ -87,6 +95,8 @@ export const messages = {
       bySupplierInvoiceDate: "Age by supplier's invoice date",
       ranges: 'Age ranges (days)',
       rangesHint: '30, 60, 90, 120',
+      rangesHelp: 'The day marks that split the age groups, rising, separated by commas.',
+      rangesShort: 'Age ranges',
       rangesBad: 'Write days that grow, such as 30, 60, 90, 120.',
       customerGroup: 'Customer group',
       customerGroupNoun: 'customer group',
@@ -335,6 +345,7 @@ export const messages = {
     showZeroTitle: 'Accounts with no figures',
     showZero: 'Show accounts with no figures too',
     showNetTitle: 'Net figures',
+    showNetOff: 'Both debit and credit shown',
     showNet: 'One side per column: debit minus credit, written on the larger side',
     showUnclosed: "Add last year's profit or loss to the opening balance",
     remove: 'Remove {{name}}',

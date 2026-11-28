@@ -15,6 +15,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 //   5  Tax statement, sales then purchases: this month, a total line under every rate group, the grand total equal to the
 //      figure at the head, then the switch to "Mua vào".
 //   6  Trial balance: account 111 shows one side by default; with the switch off both sides show; total Nợ equals total Có.
+//   7  General ledger, 1440 only (a phone has cards, no heads): a click on the Nợ head sorts by it on the server and hides
+//      Số dư; the Diễn giải column is widened by its handle; the gear hides Số dư (TK đối ứng is left out by itself at this width, and widening a column drops Đối tượng too) and "Cập nhật" saves it; after a
+//      reload the width and the hidden column are still there; "Về mặc định" brings them back.
 // Each flow runs at 1440 with the mouse and at 390 with touch, in the light and the dark scheme. Run with
 // APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… [SHOTS_DIR=…] pnpm exec playwright test
 // tests/playwright/accounting-reports-flows.test.ts
@@ -117,27 +120,31 @@ for (const profile of profiles) {
       await expect(
         page.locator('[data-slot=ledger-summary] [data-figure=opening]'),
       ).toContainText(/Nợ|Có|0/u);
-      await expect(page.locator('[data-slot=ledger-opening]').first()).toContainText(
+      // The opening, total and closing lines are fixed lines of the table (cards on a phone): their labels.
+      await expect(page.locator('[data-line=opening]').first()).toContainText(
         'Số dư đầu kỳ',
       );
-      const rows = page.locator('[data-slot=ledger-row]');
+      // A table row (at 1440) or a card (at 390) per line of the ledger.
+      const rows = page.locator(
+        '[data-slot=ledger-row], tbody tr:has([data-slot=voucher-link])',
+      );
       await expect(rows.first()).toBeVisible();
       expect(await rows.count()).toBeGreaterThan(0);
-      await expect(page.locator('[data-slot=ledger-total]').first()).toContainText(
+      await expect(page.locator('[data-line=total]').first()).toContainText(
         'Cộng phát sinh',
       );
-      await expect(page.locator('[data-slot=ledger-closing]').first()).toContainText(
+      await expect(page.locator('[data-line=closing]').first()).toContainText(
         'Số dư cuối kỳ',
       );
       await shot(page, 'flow1-ledger');
 
       // An invoice line opens its drawer; closing it keeps the filters.
       const invoice = page
-        .locator('[data-slot=ledger-row][data-voucher-type=salesInvoice]')
+        .locator('a[data-slot=voucher-link][href*="sales-invoices"]')
         .first();
-      const number = (await invoice.locator('[data-slot=voucher-link]').innerText()).trim();
+      const number = (await invoice.innerText()).trim();
       const before = new URL(page.url()).search;
-      await press(invoice.locator('[data-slot=voucher-link]'));
+      await press(invoice);
       const drawer = page
         .locator('[role=dialog]')
         .filter({ hasText: number })
@@ -161,7 +168,10 @@ for (const profile of profiles) {
         page.getByRole('heading', { name: 'Bảng cân đối số phát sinh' }),
       ).toBeVisible();
       const days = await pickThisMonth(page);
-      const total = page.locator('[data-slot=trial-total]').first();
+      // The total is a fixed line of the table, a card on a phone.
+      const total = page
+        .locator('[data-line=total], [data-slot=trial-total]')
+        .first();
       await expect(total).toBeVisible();
       // Debit equals credit in each pair of columns: the cells of the total row, read as numbers.
       const figures = async (): Promise<number[]> => {
@@ -178,26 +188,23 @@ for (const profile of profiles) {
       await expect(page.locator('[data-unbalanced]')).toHaveCount(0);
 
       // A closed branch opens: 333 hides 3331 until it is opened.
-      const branch = page.getByRole('button', { name: /Mở 333/u }).first();
-      await expect(
-        page.locator('[data-slot=trial-row][data-account="3331"]'),
-      ).toHaveCount(0);
+      const branch = page.getByRole('button', { name: /^Mở 333 /u }).first();
+      const child = page.locator('a:visible').filter({ hasText: /^3331 / });
+      await expect(child).toHaveCount(0);
       await press(branch);
-      await expect(
-        page.locator('[data-slot=trial-row][data-account="3331"]'),
-      ).toBeVisible();
+      await expect(child.first()).toBeVisible();
       await shot(page, 'flow2-trial');
 
       // 511 opens the ledger of 511 for the same days.
-      await press(
-        page
-          .locator('[data-slot=trial-row][data-account="511"] [data-slot=account-link]')
-          .first(),
-      );
+      await press(page.locator('a:visible').filter({ hasText: /^511 / }).first());
       await expect(page).toHaveURL(/general-ledger\?/u);
       await expect(page.locator('[data-slot=report-chip]:visible').first()).toContainText('511');
       expect((await rangeText(page)).replace(/\s+/gu, ' ')).toBe(days);
-      await expect(page.locator('[data-slot=ledger-row]').first()).toBeVisible();
+      await expect(
+        page
+          .locator('[data-slot=ledger-row], tbody tr:has([data-slot=voucher-link])')
+          .first(),
+      ).toBeVisible();
       await shot(page, 'flow2-ledger-511');
     });
 
@@ -218,7 +225,7 @@ for (const profile of profiles) {
       await expect(page.locator('[data-slot=report-chip]:visible').first()).toContainText('Minh Phát');
       if (await page.getByRole('button', { name: 'Xong' }).isVisible())
         await press(page.getByRole('button', { name: 'Xong' }));
-      await expect(page.locator('[data-slot=ledger-group]').first()).toContainText(
+      await expect(page.locator('[data-line=group]').first()).toContainText(
         'Minh Phát',
       );
       await shot(page, 'flow3-party');
@@ -292,12 +299,12 @@ for (const profile of profiles) {
       await expect(page).toHaveURL(new RegExp(`slice=${key}(&|$)`, 'u'));
       await expect(range).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('[data-slot=aging-slice-chip]')).toBeVisible();
-      await expect(page.locator('[data-slot=aging-row]').first()).toBeVisible();
+      await expect(page.locator('[data-slot=aging-party]:visible').first()).toBeVisible();
       await shot(page, 'flow4-slice');
 
       // A party opens its invoices in Detail; the way back is offered and the report date stays on the URL.
       const reportDate = new URL(page.url()).searchParams.get('reportDate');
-      await press(page.locator('[data-slot=aging-party]').first());
+      await press(page.locator('[data-slot=aging-party]:visible').first());
       await expect(page).toHaveURL(/parties=/u);
       await expect(page).not.toHaveURL(/mode=summary/u);
       await expect(page.locator('[data-slot=aging-back]')).toBeVisible();
@@ -329,12 +336,12 @@ for (const profile of profiles) {
       ).toBeVisible();
       await press(page.getByRole('radio', { name: 'Bán ra' }));
       await pickThisMonth(page);
-      await expect(page.locator('[data-slot=tax-group]').first()).toBeVisible();
+      await expect(page.locator('[data-line=group]').first()).toBeVisible();
       // Every group that has rows ends in its own total line; the grand total closes the table.
-      const groups = await page.locator('[data-slot=tax-group]').count();
+      const groups = await page.locator('[data-line=group]').count();
       expect(groups).toBeGreaterThan(0);
-      await expect(page.locator('[data-slot=tax-subtotal]')).toHaveCount(groups);
-      await expect(page.locator('[data-slot=tax-total]')).toHaveCount(1);
+      await expect(page.locator('[data-line=subtotal]')).toHaveCount(groups);
+      await expect(page.locator('[data-line=total]')).toHaveCount(1);
       const numbers = async (locator: Locator) =>
         (await locator.innerText())
           .split(/\s+/u)
@@ -342,9 +349,9 @@ for (const profile of profiles) {
           .map((word) => Number(word.replaceAll('.', '')));
       // The grand total is the sum of the group lines, and equals the figures at the head of the page.
       const subs = await Promise.all(
-        (await page.locator('[data-slot=tax-subtotal]').all()).map(numbers),
+        (await page.locator('[data-line=subtotal]').all()).map(numbers),
       );
-      const grand = await numbers(page.locator('[data-slot=tax-total]'));
+      const grand = await numbers(page.locator('[data-line=total]'));
       expect(grand).toHaveLength(2);
       expect(subs.reduce((sum, line) => sum + (line.at(-2) ?? 0), 0)).toBe(grand[0]);
       expect(subs.reduce((sum, line) => sum + (line.at(-1) ?? 0), 0)).toBe(grand[1]);
@@ -369,16 +376,21 @@ for (const profile of profiles) {
       await expect(
         page.getByRole('heading', { name: 'Bảng cân đối số phát sinh' }),
       ).toBeVisible();
-      const row = page.locator('[data-slot=trial-row][data-account="111"]').first();
+      // A table row (1440) holding the link of 111, or its card (390).
+      const row = page
+        .locator(
+          'tr:has(a[data-slot=account-link]:text-matches("^111 ")), [data-slot=trial-row][data-account="111"]',
+        )
+        .first();
       const sides = async () => {
-        // A table row has cells; at 390 the row is a card whose figures are the numbers of its grid.
-        const cells =
+        // A table row has its closing cells by column; at 390 the row is a card whose figures are the numbers of its grid.
+        const all =
           (await row.locator('td').count()) > 0
-            ? row.locator('td')
+            ? row.locator('td[data-column=closingDebit], td[data-column=closingCredit]')
             : row.locator('span.tabular-nums');
-        const count = await cells.count();
+        const count = await all.count();
         const filled = async (at: number) =>
-          /\d/u.test(await cells.nth(at).innerText());
+          /\d/u.test(await all.nth(at).innerText());
         // The last two cells are the closing Nợ and Có.
         return [await filled(count - 2), await filled(count - 1)];
       };
@@ -395,7 +407,9 @@ for (const profile of profiles) {
       if (await page.getByRole('button', { name: 'Xong' }).isVisible())
         await press(page.getByRole('button', { name: 'Xong' }));
       await expect.poll(sides).toEqual([true, true]);
-      const total = page.locator('[data-slot=trial-total]').first();
+      const total = page
+        .locator('[data-line=total], [data-slot=trial-total]')
+        .first();
       const text = await total.innerText();
       const sums = [...text.matchAll(/\d{1,3}(?:\.\d{3})*/gu)].map((m) =>
         Number(m[0].replaceAll('.', '')),
@@ -403,6 +417,99 @@ for (const profile of profiles) {
       expect(sums[4]).toBe(sums[5]);
       await expect(page.locator('[data-unbalanced]')).toHaveCount(0);
       await shot(page, 'flow6-gross');
+    });
+
+    test('flow 7: ledger, sort by Nợ, widen Diễn giải, hide Số dư, it persists, reset', async ({
+      page,
+    }) => {
+      // A phone draws cards, which have neither heads nor a gear: the flow is the table's.
+      test.skip(profile.touch, 'The column heads and the gear are the table at tablet widths and up.');
+      // Start from the default view: what an earlier run (or a person) saved for this table is let go of first.
+      await page.request.delete(
+        `${applicationUrl}/api/me/tableSettings/accounting.reports.generalLedger`,
+        {
+          headers: {
+            origin: origin(),
+            'Idempotency-Key': crypto.randomUUID(),
+          },
+        },
+      );
+      await page.goto(`${applicationUrl}/accounting/reports/general-ledger`);
+      await expect(
+        page.getByRole('heading', { name: 'Sổ cái chi tiết' }),
+      ).toBeVisible();
+      await pickThisMonth(page);
+      const head = (column: string) => page.locator(`th[data-column=${column}]`);
+      await expect(head('debit')).toBeVisible();
+      await expect(head('balance')).toBeVisible();
+
+      // Sorting by Nợ goes to the server and is kept on the URL; the balance (right only in date order) gives way.
+      const sorted = page.waitForResponse(
+        (response) =>
+          response.url().includes('/accounting/reports/generalLedger') &&
+          response.url().includes('sortBy=debit'),
+      );
+      await head('debit').locator('[data-slot=data-table-sort]').click();
+      await sorted;
+      await expect(page).toHaveURL(/sortBy=debit&sortDir=asc/u);
+      await expect(head('balance')).toHaveCount(0);
+      await expect(page.locator('[data-slot=ledger-balance-note]')).toBeVisible();
+      await shot(page, 'flow7-sorted');
+      await page.getByRole('button', { name: 'Về thứ tự theo ngày' }).click();
+      await expect(page).not.toHaveURL(/sortBy=/u);
+      await expect(head('balance')).toBeVisible();
+
+      // Widen Diễn giải by dragging the handle at its right edge.
+      const remarks = head('remarks');
+      const widthBefore = (await remarks.boundingBox())!.width;
+      const handle = remarks.locator('[data-slot=data-table-resize]');
+      const box = (await handle.boundingBox())!;
+      // The handle straddles the edge; its half over the next heading is under that heading, so take the half inside.
+      const grip = { x: box.x + 2, y: box.y + box.height / 2 };
+      await page.mouse.move(grip.x, grip.y);
+      await page.mouse.down();
+      await page.mouse.move(grip.x + 140, grip.y, { steps: 8 });
+      await page.mouse.up();
+      await expect
+        .poll(async () => (await remarks.boundingBox())!.width)
+        .toBeGreaterThan(widthBefore + 60);
+      const widened = (await remarks.boundingBox())!.width;
+
+      // The gear: hide Số dư and press Cập nhật.
+      await expect(head('balance')).toBeVisible();
+      await page.locator('[data-slot=data-table-settings]').click();
+      const dialog = page.getByRole('dialog').filter({ hasText: 'Cấu hình cột' });
+      await expect(dialog).toBeVisible();
+      await dialog
+        .getByText('Số dư', { exact: true })
+        .locator('xpath=..')
+        .getByRole('checkbox', { name: 'Hiện cột' })
+        .click();
+      await shot(page, 'flow7-settings');
+      const saved = page.waitForResponse(
+        (response) =>
+          response.url().includes('/me/tableSettings/') &&
+          response.request().method() === 'PUT',
+      );
+      await dialog.getByRole('button', { name: 'Cập nhật' }).click();
+      expect((await saved).status()).toBe(204);
+      await expect(dialog).toBeHidden();
+      await expect(head('balance')).toHaveCount(0);
+
+      // After a reload the saved view is still there: the column is gone and Diễn giải keeps its width.
+      await page.reload();
+      await expect(head('debit')).toBeVisible();
+      await expect(head('balance')).toHaveCount(0);
+      expect(
+        Math.abs((await head('remarks').boundingBox())!.width - widened),
+      ).toBeLessThan(24);
+      await shot(page, 'flow7-reloaded');
+
+      // Back to the default: the column returns.
+      await page.locator('[data-slot=data-table-settings]').click();
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Về mặc định' }).click();
+      await expect(head('balance')).toBeVisible();
     });
   });
 }

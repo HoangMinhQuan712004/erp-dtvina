@@ -5,6 +5,10 @@ export const messages = {
   debit: '借',
   credit: '贷',
   export: '导出 Excel',
+  sort: {
+    balanceHidden: '当前按“{{column}}”排序，累计余额已隐藏：只有按日期排列时余额才正确。',
+    backToDate: '恢复按日期排序',
+  },
   generalLedger: {
     title: '明细分类账',
     description:
@@ -58,6 +62,9 @@ export const messages = {
     whichReceivable: '客户欠我们',
     whichPayable: '我们欠供应商',
     cols: {
+      type: '凭证类型',
+      group: '分组',
+      territory: '区域',
       date: '日期',
       voucher: '凭证',
       party: '往来对象',
@@ -66,7 +73,7 @@ export const messages = {
       paid: '已付',
       creditNote: '退货及折让',
       outstanding: '欠款',
-      age: '账龄',
+      age: '账龄（天）',
       costCenter: '成本中心',
       total: '合计',
       advance: '预付',
@@ -84,6 +91,8 @@ export const messages = {
       bySupplierInvoiceDate: '按供应商发票日期',
       ranges: '账龄段（天）',
       rangesHint: '30, 60, 90, 120',
+      rangesHelp: '划分账龄区间的天数，从小到大，用逗号分隔。',
+      rangesShort: '账龄区间',
       rangesBad: '请填递增的天数，例如 30, 60, 90, 120。',
       customerGroup: '客户组',
       customerGroupNoun: '客户组',
@@ -328,6 +337,7 @@ export const messages = {
     showZeroTitle: '无数据的科目',
     showZero: '同时显示无数据的科目',
     showNetTitle: '净额',
+    showNetOff: '借贷两方都显示',
     showNet: '每列只显示一方：借减贷，写在较大的一方',
     showUnclosed: '把上年的盈亏计入期初余额',
     remove: '移除 {{name}}',

@@ -750,7 +750,7 @@ const zhCN: AppResource = {
       },
       accounting: {
         title: '会计',
-        description: '科目表、成本中心和会计年度。',
+        description: '会计凭证、应收应付、报表，以及科目表、成本中心和会计年度等目录。',
       },
       purchasing: {
         title: '采购',

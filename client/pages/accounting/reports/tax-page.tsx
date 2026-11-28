@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Landmark, ReceiptTextIcon, UsersIcon } from 'lucide-react';
-import { useCallback, useMemo, type ReactElement } from 'react';
+import type { ColumnDef, Row } from '@tanstack/react-table';
+import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link, Outlet } from 'react-router';
 import { cn } from 'cn';
 
@@ -18,22 +19,14 @@ import {
   ReportState,
 } from '#components/accounting-report/report-frame';
 import {
-  useElementWidth,
-  useReportExport,
-} from '#components/accounting-report/report-hooks';
+  ReportFilterBar,
+  type ReportFilter,
+} from '#components/accounting-report/filter-bar';
+import { useReportExport } from '#components/accounting-report/report-hooks';
+import { DataTable, type DataTableLine } from '#components/data-table';
 import { DateRangeField, type DateRangePresetGroup } from '#components/date-range-panel';
-import { FoldingFilterBar } from '#components/list-detail/filter-bar';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '#components/ui/table';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
 import { PARTY_SOURCE } from './model.js';
@@ -53,9 +46,6 @@ import {
 } from './tax-model.js';
 import { useKeysetReport } from './use-report.js';
 import { useVoucherOpener, type VoucherOpener } from './voucher.js';
-
-/** The width from which the eight columns sit side by side; narrower, each invoice is a card. */
-const TABLE_MIN_WIDTH = 820;
 
 type TaxPatch = Partial<TaxFilters>;
 
@@ -170,17 +160,35 @@ function FilterBar({
   const { t } = useTranslation();
   const periods = usePeriods();
   const sales = filters.kind === 'sales';
-  const costCenters = (
-    <ChipPicker
-      label={t('accountingReports.filters.costCenters')}
-      noun={t('accountingReports.filters.costCenterNoun')}
-      source='accounting/options/costCenter'
-      ids={filters.costCenters}
-      onChange={(ids) => onChange({ costCenters: ids })}
-      icon={Landmark}
-      addText={t('accountingReports.filters.addCostCenter')}
-    />
-  );
+  const secondary: ReportFilter[] = [
+    {
+      key: 'costCenters',
+      label: t('accountingReports.filters.costCenters'),
+      control: (
+        <ChipPicker
+          label={t('accountingReports.filters.costCenters')}
+          noun={t('accountingReports.filters.costCenterNoun')}
+          source='accounting/options/costCenter'
+          ids={filters.costCenters}
+          onChange={(ids) => onChange({ costCenters: ids })}
+          icon={Landmark}
+          fill
+          addText={t('accountingReports.filters.addCostCenter')}
+        />
+      ),
+      on: filters.costCenters.length > 0,
+      chips: (
+        <ChipList
+          label={t('accountingReports.filters.costCenters')}
+          named
+          source='accounting/options/costCenter'
+          ids={filters.costCenters}
+          onChange={(ids) => onChange({ costCenters: ids })}
+          className='contents'
+        />
+      ),
+    },
+  ];
   const monthStart = monthPeriod(new Date(), 0);
   const filtered =
     filters.parties.length > 0 ||
@@ -188,10 +196,9 @@ function FilterBar({
     filters.from !== monthStart.from ||
     filters.to !== monthStart.to;
   return (
-    <FoldingFilterBar
-      unfoldAt='md'
-      range={
-        <span className='flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1'>
+    <ReportFilterBar
+      main={
+        <>
           <DateRangeField
             className='w-full sm:w-72'
             label={t('accountingReports.tax.period')}
@@ -211,38 +218,15 @@ function FilterBar({
             icon={UsersIcon}
             addText={t(sales ? 'accountingReports.filters.addCustomer' : 'accountingReports.filters.addSupplier')}
           />
-          {filters.costCenters.length ? (
-            <span
-              data-slot='report-folded-chips'
-              className='flex w-full flex-wrap gap-1.5 @min-[50rem]/log:hidden'
-            >
-              <ChipList
-                label={t('accountingReports.filters.costCenters')}
-                source='accounting/options/costCenter'
-                ids={filters.costCenters}
-                onChange={(ids) => onChange({ costCenters: ids })}
-              />
-            </span>
-          ) : null}
-        </span>
+        </>
       }
-      filters={[
-        {
-          key: 'costCenters',
-          label: t('accountingReports.filters.costCenters'),
-          inline: costCenters,
-          panel: costCenters,
-        },
-      ]}
-      active={filters.costCenters.length > 0 ? 1 : 0}
+      filters={secondary}
       filtered={filtered}
-      onClearFolded={() => onChange({ costCenters: [] })}
+      onClearSecondary={() => onChange({ costCenters: [] })}
       onClear={onClear}
     />
   );
 }
-
-const NUMBER = 'text-right tabular-nums';
 
 function InvoiceCell({
   row,
@@ -262,6 +246,8 @@ function InvoiceCell({
       <Link
         to={href}
         data-slot='voucher-link'
+        // The row's own click opens the same drawer; the link must not open it twice.
+        onClick={(event) => event.stopPropagation()}
         className={cn(
           'font-medium whitespace-nowrap underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           stretch,
@@ -275,7 +261,10 @@ function InvoiceCell({
       <button
         type='button'
         className={cn('font-medium whitespace-nowrap underline-offset-4 hover:underline', stretch)}
-        onClick={() => opener.open(ref)}
+        onClick={(event) => {
+          event.stopPropagation();
+          opener.open(ref);
+        }}
       >
         {label}
       </button>
@@ -292,7 +281,7 @@ function useGroupName(): (section: TaxSection) => string {
   return (section) => t(`accountingReports.tax.groups.${section.group}`);
 }
 
-function TaxTable({
+function TaxResult({
   kind,
   sections,
   more,
@@ -308,186 +297,219 @@ function TaxTable({
   const opener = useVoucherOpener();
   const name = useGroupName();
   const party = t(kind === 'sales' ? 'accountingReports.tax.cols.buyer' : 'accountingReports.tax.cols.seller');
-  const head = 'sticky top-0 z-[2]';
-  return (
-    <div data-slot='tax-table' className='[&_[data-slot=table-container]]:overflow-x-clip'>
-      <Table className='table-auto'>
-        <TableHeader>
-          <TableRow>
-            <TableHead className={`${head} w-12 text-right`}>{t('accountingReports.tax.cols.seq')}</TableHead>
-            <TableHead className={head}>{t('accountingReports.tax.cols.invoice')}</TableHead>
-            <TableHead className={head}>{t('accountingReports.tax.cols.date')}</TableHead>
-            <TableHead className={head}>{party}</TableHead>
-            <TableHead className={head}>{t('accountingReports.tax.cols.taxId')}</TableHead>
-            <TableHead className={`${head} text-right`}>{t('accountingReports.tax.cols.taxable')}</TableHead>
-            <TableHead className={`${head} text-right`}>{t('accountingReports.tax.cols.tax')}</TableHead>
-            <TableHead className={head}>{t('accountingReports.tax.cols.note')}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {sections.flatMap((section) => [
-            <TableRow key={`g:${section.group}`} data-slot='tax-group' data-group={section.group} className='bg-muted/50'>
-              <TableCell colSpan={8} className='font-medium whitespace-normal'>
-                {name(section)}
-                <span className='ml-2 text-xs font-normal text-muted-foreground'>
-                  {t('accountingReports.tax.groupInvoices', { count: section.summary.invoices })}
-                </span>
-              </TableCell>
-            </TableRow>,
-            ...section.rows.map((row) => {
-              const linked = opener.access({ voucherType: row.invoiceType, voucherNo: row.invoiceId }) !== 'none';
-              return (
-                <TableRow
-                  key={`${section.group}:${row.invoiceId}`}
-                  data-slot='tax-row'
-                  className={cn(linked && 'cursor-pointer')}
-                  onClick={(event) => {
-                    if (!linked || (event.target as HTMLElement).closest('a,button')) return;
-                    opener.open({ voucherType: row.invoiceType, voucherNo: row.invoiceId });
-                  }}
-                >
-                  <TableCell className={NUMBER}>{row.seq}</TableCell>
-                  <TableCell className='whitespace-normal'>
-                    <span className='flex flex-col'>
-                      <InvoiceCell row={row} opener={opener} />
-                      {row.billNo ? (
-                        <span className='text-xs text-muted-foreground'>
-                          {t('accountingReports.columns.billNo', { number: row.billNo })}
-                        </span>
-                      ) : null}
-                    </span>
-                  </TableCell>
-                  <TableCell className='tabular-nums'>{format.date(dateOf(row, kind))}</TableCell>
-                  <TableCell className='min-w-36 whitespace-normal'>{row.partyName ?? ''}</TableCell>
-                  <TableCell className='tabular-nums'>{row.taxId ?? ''}</TableCell>
-                  <TableCell className={NUMBER}>{format.money(row.taxable)}</TableCell>
-                  <TableCell className={NUMBER}>{format.money(row.tax)}</TableCell>
-                  <TableCell className='min-w-28 whitespace-normal'>
-                    {row.isReturn ? <span className='font-medium'>{t('accountingReports.tax.return')}</span> : null}
-                    {row.isReturn && row.note ? ' ' : null}
-                    {row.note ?? ''}
-                  </TableCell>
-                </TableRow>
-              );
-            }),
-            section.whole ? (
-              <TableRow key={`s:${section.group}`} data-slot='tax-subtotal' data-group={section.group} className='border-t'>
-                <TableCell colSpan={5} className='font-medium'>
-                  {t('accountingReports.tax.groupTotal', { group: name(section) })}
-                </TableCell>
-                <TableCell className={`${NUMBER} font-medium`}>{format.money(section.summary.taxable)}</TableCell>
-                <TableCell className={`${NUMBER} font-medium`}>{format.money(section.summary.tax)}</TableCell>
-                <TableCell />
-              </TableRow>
-            ) : null,
-          ])}
-        </TableBody>
-        {!more ? (
-          <TableFooter>
-            <TableRow data-slot='tax-total'>
-              <TableCell colSpan={5} className='font-semibold'>
-                {t('accountingReports.tax.total')}
-              </TableCell>
-              <TableCell className={`${NUMBER} font-semibold`}>{format.money(total.taxable)}</TableCell>
-              <TableCell className={`${NUMBER} font-semibold`}>{format.money(total.tax)}</TableCell>
-              <TableCell />
-            </TableRow>
-          </TableFooter>
-        ) : null}
-      </Table>
-    </div>
+  const rows = useMemo(() => sections.flatMap((section) => section.rows), [sections]);
+  const byGroup = useMemo(
+    () => new Map(sections.map((section) => [section.group, section])),
+    [sections],
   );
-}
+  const refOf = (row: TaxStatementRow) => ({ voucherType: row.invoiceType, voucherNo: row.invoiceId });
 
-function TaxCards({
-  kind,
-  sections,
-  more,
-  total,
-}: {
-  readonly kind: StatementKind;
-  readonly sections: readonly TaxSection[];
-  readonly more: boolean;
-  readonly total: TaxStatementPage['total'];
-}): ReactElement {
-  const { t } = useTranslation();
-  const format = useReportFormat();
-  const opener = useVoucherOpener();
-  const name = useGroupName();
-  return (
-    <ul data-slot='tax-cards' className='flex flex-col gap-2'>
-      {sections.flatMap((section) => [
-        <li key={`g:${section.group}`} data-slot='tax-group' data-group={section.group} className='mt-2 flex items-baseline justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2 text-sm font-medium'>
-          <span className='min-w-0 break-words'>{name(section)}</span>
-          <span className='text-xs font-normal text-muted-foreground'>
-            {t('accountingReports.tax.groupInvoices', { count: section.summary.invoices })}
-          </span>
-        </li>,
-        ...section.rows.map((row) => (
-          <li
-            key={`${section.group}:${row.invoiceId}`}
-            data-slot='tax-row'
-            className='relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 rounded-lg border bg-card p-3 text-sm hover:bg-muted/40'
-          >
-            <span className='flex min-w-0 flex-col gap-0.5'>
-              <span className='flex flex-wrap items-baseline gap-x-2'>
-                <InvoiceCell row={row} opener={opener} stretched />
-                <span className='text-xs tabular-nums text-muted-foreground'>{format.date(dateOf(row, kind))}</span>
-              </span>
-              <span className='break-words'>{row.partyName ?? ''}</span>
-              {row.taxId ? (
-                <span className='text-xs tabular-nums text-muted-foreground'>
-                  {t('accountingReports.tax.cols.taxId')} {row.taxId}
-                </span>
-              ) : null}
-              {row.billNo ? (
-                <span className='text-xs text-muted-foreground'>
-                  {t('accountingReports.columns.billNo', { number: row.billNo })}
-                </span>
-              ) : null}
-              {row.isReturn || row.note ? (
-                <span className='text-xs text-muted-foreground'>
-                  {row.isReturn ? <strong className='font-medium'>{t('accountingReports.tax.return')} </strong> : null}
-                  {row.note}
-                </span>
-              ) : null}
-            </span>
-            <span className='flex min-w-28 flex-col items-end gap-0.5 tabular-nums'>
-              <span className='font-medium'>{format.money(row.taxable)}</span>
+  const columns = useMemo<ColumnDef<TaxStatementRow>[]>(() => {
+    const head = (key: string) => t(`accountingReports.tax.cols.${key}`);
+    return [
+      {
+        id: 'seq',
+        accessorFn: (row) => row.seq,
+        header: head('seq'),
+        meta: { label: head('seq'), align: 'end', fitWidth: 70, minWidth: 56, plain: true },
+        cell: ({ row }) => <span className='tabular-nums'>{row.original.seq}</span>,
+      },
+      {
+        id: 'invoice',
+        accessorFn: (row) => row.invoiceNumber ?? row.invoiceId,
+        header: head('invoice'),
+        meta: { label: head('invoice'), fitWidth: 150, plain: true },
+        cell: ({ row }) => (
+          <span className='flex flex-col'>
+            <InvoiceCell row={row.original} opener={opener} />
+            {row.original.billNo ? (
               <span className='text-xs text-muted-foreground'>
-                {t('accountingReports.tax.cols.tax')} {format.money(row.tax)}
+                {t('accountingReports.columns.billNo', { number: row.original.billNo })}
               </span>
-            </span>
-          </li>
-        )),
-        section.whole ? (
-          <li key={`s:${section.group}`} data-slot='tax-subtotal' data-group={section.group} className='flex flex-col gap-0.5 border-t px-3 py-2 text-sm font-medium'>
-            <span>{t('accountingReports.tax.groupTotal', { group: name(section) })}</span>
-            <span className='flex items-baseline justify-between gap-3 tabular-nums'>
-              <span className='text-xs font-normal text-muted-foreground'>{t('accountingReports.tax.cols.taxable')}</span>
-              {format.money(section.summary.taxable)}
-            </span>
-            <span className='flex items-baseline justify-between gap-3 tabular-nums'>
-              <span className='text-xs font-normal text-muted-foreground'>{t('accountingReports.tax.cols.tax')}</span>
-              {format.money(section.summary.tax)}
-            </span>
-          </li>
-        ) : null,
-      ])}
-      {!more ? (
-        <li data-slot='tax-total' className='mt-2 flex flex-col gap-0.5 rounded-lg bg-muted/60 px-3 py-2 text-sm font-semibold'>
-          <span>{t('accountingReports.tax.total')}</span>
-          <span className='flex items-baseline justify-between gap-3 tabular-nums'>
-            <span className='text-xs font-normal text-muted-foreground'>{t('accountingReports.tax.cols.taxable')}</span>
-            {format.money(total.taxable)}
+            ) : null}
           </span>
-          <span className='flex items-baseline justify-between gap-3 tabular-nums'>
-            <span className='text-xs font-normal text-muted-foreground'>{t('accountingReports.tax.cols.tax')}</span>
-            {format.money(total.tax)}
+        ),
+      },
+      {
+        id: 'date',
+        accessorFn: (row) => dateOf(row, kind),
+        header: head('date'),
+        meta: { label: head('date'), autoHide: 2, fitWidth: 104, plain: true },
+        cell: ({ row }) => (
+          <span className='tabular-nums'>{format.date(dateOf(row.original, kind))}</span>
+        ),
+      },
+      {
+        id: 'party',
+        accessorFn: (row) => row.partyName ?? '',
+        header: party,
+        meta: { label: party, wrap: true, fitWidth: 200, minWidth: 140, plain: true },
+        cell: ({ row }) => <span className='line-clamp-2 min-w-0 break-words whitespace-normal'>{row.original.partyName ?? ''}</span>,
+      },
+      {
+        id: 'taxId',
+        accessorFn: (row) => row.taxId ?? '',
+        header: head('taxId'),
+        meta: { label: head('taxId'), autoHide: 3, fitWidth: 130, plain: true },
+        cell: ({ row }) => <span className='tabular-nums'>{row.original.taxId ?? ''}</span>,
+      },
+      {
+        id: 'taxable',
+        accessorFn: (row) => row.taxable,
+        header: head('taxable'),
+        meta: { label: head('taxable'), align: 'end', fitWidth: 150, minWidth: 110 },
+        cell: ({ row }) => format.money(row.original.taxable),
+      },
+      {
+        id: 'tax',
+        accessorFn: (row) => row.tax,
+        header: head('tax'),
+        meta: { label: head('tax'), align: 'end', fitWidth: 130, minWidth: 100 },
+        cell: ({ row }) => format.money(row.original.tax),
+      },
+      {
+        id: 'note',
+        accessorFn: (row) => `${row.isReturn ? t('accountingReports.tax.return') : ''} ${row.note ?? ''}`.trim(),
+        header: head('note'),
+        meta: { label: head('note'), wrap: true, autoHide: 1, fitWidth: 180, minWidth: 120, plain: true },
+        cell: ({ row }) => (
+          <span className='line-clamp-2 min-w-0 break-words whitespace-normal'>
+            {row.original.isReturn ? (
+              <span className='font-medium'>{t('accountingReports.tax.return')}</span>
+            ) : null}
+            {row.original.isReturn && row.original.note ? ' ' : null}
+            {row.original.note ?? ''}
           </span>
-        </li>
-      ) : null}
-    </ul>
+        ),
+      },
+    ];
+  }, [t, format, opener, kind, party]);
+
+  const groups = useMemo(
+    () => ({
+      by: (row: TaxStatementRow) => row.group,
+      head: (key: string): DataTableLine[] => {
+        const section = byGroup.get(key as TaxStatementRow['group']);
+        if (!section) return [];
+        const label = name(section);
+        const count = t('accountingReports.tax.groupInvoices', { count: section.summary.invoices });
+        return [
+          {
+            key: `group:${key}`,
+            tone: 'group',
+            label: (
+              <span>
+                {label}
+                <span className='ml-2 text-xs font-normal text-muted-foreground'>{count}</span>
+              </span>
+            ),
+            card: (
+              <div className='flex items-baseline justify-between gap-3'>
+                <span className='min-w-0 break-words'>{label}</span>
+                <span className='text-xs font-normal text-muted-foreground'>{count}</span>
+              </div>
+            ),
+            data: { line: 'group', group: key },
+          },
+        ];
+      },
+      foot: (key: string): DataTableLine[] => {
+        const section = byGroup.get(key as TaxStatementRow['group']);
+        if (!section?.whole) return [];
+        const label = t('accountingReports.tax.groupTotal', { group: name(section) });
+        return [
+          {
+            key: `subtotal:${key}`,
+            tone: 'total',
+            label,
+            cells: {
+              taxable: format.money(section.summary.taxable),
+              tax: format.money(section.summary.tax),
+            },
+            data: { line: 'subtotal', group: key },
+          },
+        ];
+      },
+    }),
+    [byGroup, name, t, format],
+  );
+
+  const bottom = useMemo<DataTableLine[]>(
+    () =>
+      more
+        ? []
+        : [
+            {
+              key: 'total',
+              tone: 'grand',
+              label: t('accountingReports.tax.total'),
+              cells: { taxable: format.money(total.taxable), tax: format.money(total.tax) },
+              data: { line: 'total' },
+            },
+          ],
+    [more, total, t, format],
+  );
+
+  const renderCard = useCallback(
+    (tableRow: Row<TaxStatementRow>): ReactNode => {
+      const row = tableRow.original;
+      return (
+        <div
+          data-slot='tax-row'
+          className='relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 rounded-lg border bg-card p-3 text-sm hover:bg-muted/40'
+        >
+          <span className='flex min-w-0 flex-col gap-0.5'>
+            <span className='flex flex-wrap items-baseline gap-x-2'>
+              <InvoiceCell row={row} opener={opener} stretched />
+              <span className='text-xs tabular-nums text-muted-foreground'>{format.date(dateOf(row, kind))}</span>
+            </span>
+            <span className='break-words'>{row.partyName ?? ''}</span>
+            {row.taxId ? (
+              <span className='text-xs tabular-nums text-muted-foreground'>
+                {t('accountingReports.tax.cols.taxId')} {row.taxId}
+              </span>
+            ) : null}
+            {row.billNo ? (
+              <span className='text-xs text-muted-foreground'>
+                {t('accountingReports.columns.billNo', { number: row.billNo })}
+              </span>
+            ) : null}
+            {row.isReturn || row.note ? (
+              <span className='text-xs text-muted-foreground'>
+                {row.isReturn ? <strong className='font-medium'>{t('accountingReports.tax.return')} </strong> : null}
+                {row.note}
+              </span>
+            ) : null}
+          </span>
+          <span className='flex min-w-28 flex-col items-end gap-0.5 tabular-nums'>
+            <span className='font-medium'>{format.money(row.taxable)}</span>
+            <span className='text-xs text-muted-foreground'>
+              {t('accountingReports.tax.cols.tax')} {format.money(row.tax)}
+            </span>
+          </span>
+        </div>
+      );
+    },
+    [opener, format, t, kind],
+  );
+
+  return (
+    <DataTable
+      tableId={`accounting.reports.taxStatement${kind === 'sales' ? 'Sales' : 'Purchase'}`}
+      columns={columns}
+      data={rows}
+      pagination={false}
+      getRowId={(row) => `${row.group}:${row.invoiceId}`}
+      getColumnLabel={(column) =>
+        (column.columnDef.meta?.label) ?? column.id
+      }
+      groups={groups}
+      bottomLines={bottom}
+      renderCard={renderCard}
+      actionsColumnId={null}
+      rowClickable={(row) => opener.access(refOf(row.original)) !== 'none'}
+      onRowClick={(row) => opener.open(refOf(row.original))}
+    />
   );
 }
 
@@ -524,7 +546,6 @@ function TaxStatementScreen(): ReactElement {
   const { t, i18n } = useTranslation();
   const format = useReportFormat();
   const screen = useTaxScreen();
-  const [ref, width] = useElementWidth<HTMLDivElement>();
   const { filters, first, read } = screen;
   const title = t('accountingReports.taxStatement.title');
   const exporter = useReportExport('taxStatement', screen.exporting, title);
@@ -533,7 +554,6 @@ function TaxStatementScreen(): ReactElement {
   const shown = screen.rows.length;
   const all = first?.count ?? 0;
   const more = shown < all;
-  const cards = width > 0 && width < TABLE_MIN_WIDTH;
   const number = new Intl.NumberFormat(i18n.language);
   return (
     <ReportPage
@@ -560,7 +580,7 @@ function TaxStatementScreen(): ReactElement {
         </div>
       }
     >
-      <div ref={ref} data-slot='tax-body' className='flex min-w-0 flex-col gap-4'>
+      <div data-slot='tax-body' className='flex min-w-0 flex-col gap-4'>
         <ReportState
           report={read}
           empty={empty}
@@ -577,12 +597,8 @@ function TaxStatementScreen(): ReactElement {
           {first ? (
             <>
               <Summary total={first.total} format={format} />
-              <div data-slot='tax-result' data-layout={cards ? 'cards' : 'table'} className='flex flex-col gap-3'>
-                {cards ? (
-                  <TaxCards kind={filters.kind} sections={screen.sections} more={more} total={first.total} />
-                ) : (
-                  <TaxTable kind={filters.kind} sections={screen.sections} more={more} total={first.total} />
-                )}
+              <div data-slot='tax-result' className='flex flex-col gap-3'>
+                <TaxResult kind={filters.kind} sections={screen.sections} more={more} total={first.total} />
                 {more || read.moreFailure ? (
                   <div data-slot='tax-more' className='flex flex-col items-center gap-2 py-2 text-sm text-muted-foreground'>
                     <span role='status'>

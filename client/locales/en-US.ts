@@ -770,7 +770,7 @@ const enUS = {
       },
       accounting: {
         title: 'Accounting',
-        description: 'Chart of accounts, cost centers and fiscal years.',
+        description: 'Accounting documents, receivables and payables, reports, and the catalogs: chart of accounts, cost centers and fiscal years.',
       },
       purchasing: {
         title: 'Buying',

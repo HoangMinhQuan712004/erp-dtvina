@@ -5,15 +5,12 @@ import { usePageSearchParams } from '#hooks/use-page-search';
 import {
   agingExportFilters,
   agingQuery,
-  groupedByParty,
   inSlice,
   nextAgingPage,
-  plainRows,
   readAgingFilters,
   totalsOf,
   type AgingDetailPage,
   type AgingFilters,
-  type AgingItem,
   type AgingKind,
   type AgingPage,
   type AgingRow,
@@ -181,8 +178,15 @@ export function useAgingScreen(kind: AgingKind) {
     () => (cut ? summaries.filter((row) => inSlice(row, slice)) : summaries),
     [cut, summaries, slice],
   );
-  const items = useMemo<readonly AgingItem<AgingRow>[]>(
-    () => (filters.groupByParty ? groupedByParty(detailRows) : plainRows(detailRows)),
+  // Grouped under their party, the invoices come in the order of the parties' names (the table keeps groups in the
+  // order their first row has) and each party's own order stays.
+  const items = useMemo<readonly AgingRow[]>(
+    () =>
+      filters.groupByParty
+        ? [...detailRows].sort((a, b) =>
+            (a.partyName ?? a.party).localeCompare(b.partyName ?? b.party),
+          )
+        : detailRows,
     [filters.groupByParty, detailRows],
   );
   /** The report's totals, or those of the rows left when an age range cuts them (all of them are in by then). */

@@ -5,6 +5,11 @@ export const messages = {
   debit: 'Nợ',
   credit: 'Có',
   export: 'Xuất Excel',
+  sort: {
+    balanceHidden:
+      'Đang sắp theo {{column}} nên số dư luỹ kế được ẩn: số dư chỉ đúng khi các dòng nằm theo ngày.',
+    backToDate: 'Về thứ tự theo ngày',
+  },
   generalLedger: {
     title: 'Sổ cái chi tiết',
     description:
@@ -61,6 +66,9 @@ export const messages = {
     whichReceivable: 'khách nợ mình',
     whichPayable: 'mình nợ nhà cung cấp',
     cols: {
+      type: 'Loại chứng từ',
+      group: 'Nhóm',
+      territory: 'Khu vực',
       date: 'Ngày',
       voucher: 'Chứng từ',
       party: 'Đối tượng',
@@ -69,7 +77,7 @@ export const messages = {
       paid: 'Đã trả',
       creditNote: 'Trả hàng, giảm trừ',
       outstanding: 'Còn nợ',
-      age: 'Tuổi',
+      age: 'Tuổi (ngày)',
       costCenter: 'Trung tâm chi phí',
       total: 'Tổng cộng',
       advance: 'Trả trước',
@@ -87,6 +95,8 @@ export const messages = {
       bySupplierInvoiceDate: 'Theo ngày hoá đơn nhà cung cấp',
       ranges: 'Khoảng tuổi nợ (ngày)',
       rangesHint: '30, 60, 90, 120',
+      rangesHelp: 'Các mốc số ngày chia nhóm tuổi nợ, tăng dần, cách nhau bằng dấu phẩy.',
+      rangesShort: 'Khoảng tuổi',
       rangesBad: 'Gõ các số ngày tăng dần, ví dụ 30, 60, 90, 120.',
       customerGroup: 'Nhóm khách hàng',
       customerGroupNoun: 'nhóm khách hàng',
@@ -337,6 +347,7 @@ export const messages = {
     showZeroTitle: 'Tài khoản không có số',
     showZero: 'Hiện cả tài khoản không có số',
     showNetTitle: 'Số ròng',
+    showNetOff: 'Hiện cả hai bên Nợ và Có',
     showNet: 'Mỗi cột chỉ một bên: Nợ trừ Có, rồi ghi vào bên lớn hơn',
     showUnclosed: 'Tính lãi lỗ năm trước vào số dư đầu kỳ',
     remove: 'Bỏ {{name}}',

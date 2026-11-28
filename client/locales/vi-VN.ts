@@ -771,7 +771,7 @@ const viVN: AppResource = {
       },
       accounting: {
         title: 'Kế toán',
-        description: 'Sơ đồ tài khoản, trung tâm chi phí và năm tài chính.',
+        description: 'Chứng từ kế toán, công nợ phải thu và phải trả, báo cáo, cùng danh mục sơ đồ tài khoản, trung tâm chi phí và năm tài chính.',
       },
       purchasing: {
         title: 'Mua hàng',

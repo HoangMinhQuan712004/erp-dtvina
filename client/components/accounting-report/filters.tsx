@@ -26,6 +26,8 @@ import {
 } from '#components/ui/select';
 import { TouchSwitch } from '#components/touch-switch';
 
+import { FilterChip } from './filter-bar.js';
+
 /**
  * The pieces a report's filter bar is made of (docs/design/accounting-ui.md section 8): a choice of several records
  * (accounts, parties, cost centres) shown as chips with a picker that adds one, a one-of choice, a text, a switch.
@@ -72,6 +74,8 @@ function useOptionNames(
 export interface ChipListProps {
   /** The field's accessible name, "Tài khoản". */
   readonly label: string;
+  /** Names the filter in each chip, "Trung tâm chi phí: 100 Chung": the chip stands on the line away from its picker. */
+  readonly named?: boolean;
   readonly source: string;
   readonly ids: readonly string[];
   readonly onChange: (ids: readonly string[]) => void;
@@ -81,6 +85,7 @@ export interface ChipListProps {
 /** The chosen records as chips that each have a × (a 44px target under a finger). Nothing when none is chosen. */
 export function ChipList({
   label,
+  named,
   source,
   ids,
   onChange,
@@ -94,24 +99,33 @@ export function ChipList({
       role='group'
       aria-label={label}
       data-slot='report-chip-list'
-      className={cn('flex min-w-0 flex-wrap items-center gap-1.5', className)}
+      className={cn('flex min-w-0 flex-wrap items-center gap-2', className)}
     >
       {ids.map((id) => {
         const option = names.get(id);
         const text = option
           ? [option.number, option.name].filter(Boolean).join(' ')
           : '…';
+        const full = named ? `${label}: ${text}` : text;
+        // One line, never narrower than its own text: when the row has no room the whole chip goes to the next line,
+        // and a name longer than 20rem is cut with "…" (its full name is the tooltip and the accessible name).
         return (
           <span
             key={id}
             data-slot='report-chip'
-            className='inline-flex min-h-7 max-w-full items-center gap-1 rounded-md bg-accent pr-1 pl-2 text-[13px]'
+            title={full}
+            className='inline-flex h-8 max-w-80 shrink-0 items-center gap-1 rounded-md bg-accent pr-1 pl-2 text-[13px] pointer-coarse:h-11'
           >
-            <span className='min-w-0 break-words'>{text}</span>
+            <span className='min-w-0 truncate'>
+              {named ? (
+                <span className='text-muted-foreground'>{label}: </span>
+              ) : null}
+              {text}
+            </span>
             <button
               type='button'
-              aria-label={t('accountingReports.filters.remove', { name: text })}
-              className='relative inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:after:absolute pointer-coarse:after:-inset-3 pointer-coarse:after:content-[""]'
+              aria-label={t('accountingReports.filters.remove', { name: full })}
+              className='relative inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:size-8 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-[""]'
               onClick={() => onChange(ids.filter((other) => other !== id))}
             >
               <XIcon className='size-3.5' aria-hidden />
@@ -135,6 +149,10 @@ export interface ChipPickerProps {
   readonly icon: ComponentType<{ readonly className?: string }>;
   /** What the closed picker says: "Thêm tài khoản…". */
   readonly addText: string;
+  /** Names the filter in each chip (a chip that stands on the line away from its picker). */
+  readonly named?: boolean;
+  /** In the filter panel: the chips on their own lines and the picker as wide as the panel, boxed like a form field. */
+  readonly fill?: boolean;
   readonly className?: string;
 }
 
@@ -151,6 +169,8 @@ export function ChipPicker({
   onChange,
   icon,
   addText,
+  named,
+  fill,
   className,
 }: ChipPickerProps): ReactElement {
   return (
@@ -158,9 +178,21 @@ export function ChipPicker({
       role='group'
       aria-label={label}
       data-slot='report-chip-picker'
-      className={cn('flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto', className)}
+      // On the line it is only a name for the group: the chips and the picker are items of the line itself, each
+      // whole, so a long chip wraps to the next line instead of being squeezed (owner, 2026-11-28).
+      className={cn(
+        fill ? 'flex w-full min-w-0 flex-col gap-2' : 'contents',
+        className,
+      )}
     >
-      <ChipList label={label} source={source} ids={ids} onChange={onChange} className='contents' />
+      <ChipList
+        label={label}
+        source={source}
+        ids={ids}
+        named={Boolean(named)}
+        onChange={onChange}
+        className={fill ? undefined : 'contents'}
+      />
       <CatalogPicker
         // Remade after each pick: the picker holds no value, it only adds.
         key={ids.length}
@@ -172,7 +204,7 @@ export function ChipPicker({
         emptyText={addText}
         icon={icon}
         tone='green'
-        triggerClassName='w-full sm:w-auto sm:min-w-44'
+        triggerClassName={fill ? 'w-full' : 'w-full sm:w-auto sm:min-w-44'}
         onChange={(id, option) => {
           if (!id) return;
           if (option) known.set(`${source}|${id}`, option);
@@ -231,6 +263,24 @@ export function PickField({
   );
 }
 
+/** The chip of one chosen record on the line, "Nhóm: Đại lý cấp 1 ×"; the name is read from the options endpoint. */
+export function PickChip({
+  label,
+  source,
+  id,
+  onRemove,
+}: {
+  readonly label: string;
+  readonly source: string;
+  readonly id: string;
+  readonly onRemove: () => void;
+}): ReactElement {
+  const names = useOptionNames(source, [id]);
+  const option = names.get(id);
+  const text = option ? [option.number, option.name].filter(Boolean).join(' ') : '…';
+  return <FilterChip label={label} text={text} onRemove={onRemove} />;
+}
+
 export interface ChoiceOption {
   readonly value: string;
   readonly label: string;
@@ -260,7 +310,8 @@ export function SelectField({
     >
       <SelectTrigger
         aria-label={label}
-        className={cn('w-full sm:w-auto sm:min-w-40', className)}
+        className={cn('w-full data-[size=default]:pointer-coarse:h-11 sm:w-auto sm:min-w-40', className)}
+        data-slot='report-select'
       >
         <SelectValue />
       </SelectTrigger>

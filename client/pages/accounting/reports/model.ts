@@ -54,6 +54,56 @@ export interface LedgerGroup {
   readonly closing: DrCr;
 }
 
+/** The columns the server sorts a ledger by (`sortBy`); `date` ascending is the ledger's own order. */
+export type LedgerSortKey =
+  | 'date'
+  | 'voucher'
+  | 'remarks'
+  | 'account'
+  | 'party'
+  | 'against'
+  | 'due'
+  | 'debit'
+  | 'credit';
+export interface LedgerSort {
+  readonly by: LedgerSortKey;
+  readonly dir: 'asc' | 'desc';
+}
+export const LEDGER_SORT_KEYS: readonly LedgerSortKey[] = [
+  'date',
+  'voucher',
+  'remarks',
+  'account',
+  'party',
+  'against',
+  'due',
+  'debit',
+  'credit',
+];
+/** What a voucher grouping can sort by: the columns its consolidated rows have. */
+export const VOUCHER_SORT_KEYS: readonly LedgerSortKey[] = [
+  'date',
+  'voucher',
+  'account',
+  'debit',
+  'credit',
+];
+
+/** The sort on the URL (`sortBy`, `sortDir`), or none; a sort the grouping cannot do is dropped. */
+export function readLedgerSort(
+  params: URLSearchParams,
+  groupBy: GroupBy,
+): LedgerSort | null {
+  const by = params.get('sortBy') as LedgerSortKey | null;
+  if (!by || !LEDGER_SORT_KEYS.includes(by)) return null;
+  if (groupBy === 'voucher' && !VOUCHER_SORT_KEYS.includes(by)) return null;
+  return { by, dir: params.get('sortDir') === 'desc' ? 'desc' : 'asc' };
+}
+
+/** Whether a sort leaves the ledger's own order (date, ascending), so the running balance stops meaning anything. */
+export const breaksBalance = (sort: LedgerSort | null): boolean =>
+  sort !== null && !(sort.by === 'date' && sort.dir === 'asc');
+
 export interface LedgerPage {
   readonly from: string;
   readonly to: string;
@@ -67,6 +117,8 @@ export interface LedgerPage {
   readonly groups: readonly LedgerGroup[];
   readonly rows: readonly LedgerRow[];
   readonly nextCursor: string | null;
+  /** The sort the page was read in; null for the ledger's own order. */
+  readonly sort?: LedgerSort | null;
 }
 
 export interface TrialRow {
@@ -301,18 +353,6 @@ export const PARTY_SOURCE: Record<PartyType, string> = {
   supplier: 'accounting/options/supplier',
 };
 
-/**
- * The narrowest width of a ledger at which the table shows every column it must (date, voucher, text, three amounts and
- * the account, party and due columns the report has); narrower, the lines are cards.
- */
-export function neededWidth(columns: {
-  /** The account and party column: the account over the party's name. */
-  readonly who: boolean;
-  readonly due: boolean;
-}): number {
-  return 700 + (columns.who ? 180 : 0) + (columns.due ? 80 : 0);
-}
-
 /** The accounts a person sees in the trial balance: a row shows when every group above it is open. */
 export function visibleRows(
   rows: readonly TrialRow[],
@@ -334,3 +374,56 @@ export const defaultOpen = (rows: readonly TrialRow[]): ReadonlySet<string> =>
       .filter((row) => row.isGroup && row.indent === 0)
       .map((row) => row.account),
   );
+
+/** The columns of the trial balance and which way it is sorted; the tree sorts inside each level. */
+export interface TrialSort {
+  readonly by:
+    | 'account'
+    | 'openingDebit'
+    | 'openingCredit'
+    | 'debit'
+    | 'credit'
+    | 'closingDebit'
+    | 'closingCredit';
+  readonly dir: 'asc' | 'desc';
+}
+
+/**
+ * The trial balance in the order a sort gives it, a parent always above its children: the accounts below each parent
+ * (the roots included) are sorted among themselves by the column, and each one is followed by its own branch. Without a
+ * sort the rows stay as the server wrote them (the chart's order).
+ */
+export function sortTrialRows(
+  rows: readonly TrialRow[],
+  sort: TrialSort | null,
+): readonly TrialRow[] {
+  if (!sort) return rows;
+  const children = new Map<string | null, TrialRow[]>();
+  for (const row of rows) {
+    const own = children.get(row.parent);
+    if (own) own.push(row);
+    else children.set(row.parent, [row]);
+  }
+  const sign = sort.dir === 'desc' ? -1 : 1;
+  const compare = (a: TrialRow, b: TrialRow): number => {
+    if (sort.by === 'account')
+      return (
+        sign *
+        (a.number ?? a.name).localeCompare(b.number ?? b.name, 'vi', {
+          numeric: true,
+        })
+      );
+    return sign * (a[sort.by] - b[sort.by]);
+  };
+  const out: TrialRow[] = [];
+  const walk = (parent: string | null) => {
+    const own = [...(children.get(parent) ?? [])].sort(compare);
+    for (const row of own) {
+      out.push(row);
+      walk(row.account);
+    }
+  };
+  walk(null);
+  // A row whose parent is not in the list (a cut tree) would be lost: keep it where the server had it.
+  return out.length === rows.length ? out : rows;
+}

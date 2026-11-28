@@ -389,6 +389,37 @@ describe('the receivable ageing screen', () => {
     expect((await screen.findAllByText('HDB-2026-00001')).length).toBeGreaterThan(0);
   });
 
+  it('has the full columns in the detail, "Not yet due" before the ranges, and the amounts add up to the total line', async () => {
+    await renderScreen('/accounting/reports/aging-receivable?mode=detail');
+    await screen.findAllByText('HDB-2026-00001');
+    const heads = [...document.querySelectorAll('thead th[data-leaf]')].map(
+      (th) => th.textContent?.trim(),
+    );
+    const notDue = heads.findIndex((text) => text === 'Not yet due');
+    const first = heads.findIndex((text) => text?.startsWith('0–30') ?? false);
+    expect(notDue).toBeGreaterThan(-1);
+    expect(first).toBe(notDue + 1);
+    for (const text of ['Voucher type', 'Age (days)', 'Cost centre'])
+      expect(heads).toContain(text);
+
+    // The columns after "Still owed" are the slices: they add up to it on the total line. The label cell spans the
+    // first columns, so the figures are lined up with the heads through its span.
+    const total = document.querySelector('[data-line-key=total]') as HTMLElement;
+    const [label, ...figures] = [...total.querySelectorAll('td')];
+    const span = Number(label!.getAttribute('colspan') ?? 1);
+    const at = (head: string) =>
+      Number(
+        (figures[heads.indexOf(head) - span]?.textContent ?? '').replace(
+          /[^\d.-]/gu,
+          '',
+        ),
+      ) || 0;
+    const owed = at('Still owed');
+    const slices = ['Not yet due', '0–30 days', '31–60 days', '61–90 days', '91–120 days', '121+ days'];
+    expect(owed).toBe(600);
+    expect(slices.reduce((sum, head) => sum + at(head), 0)).toBe(owed);
+  });
+
   it('opens one party from the summary with the report date and ranges kept, and the way back restores the summary', async () => {
     const user = userEvent.setup();
     await renderScreen(
