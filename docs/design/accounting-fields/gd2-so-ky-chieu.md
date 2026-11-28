@@ -1205,3 +1205,16 @@ Các guard slot đã có trong `PostingGuards` (`posting-types.ts:267`), hiện 
 7. **Huỷ bản phân bổ bộ phận** (3.1): không tìm thấy kiểm riêng trong mã; giả định hiệu lực chỉ mất với dòng ghi sau; chưa chạy thử.
 8. **Số dòng trích `file:dòng`** lấy từ bản ERPNext ở `/root/jobs/erpnext`; tôi **chỉ đọc mã, không chạy ERPNext** nên các ví dụ số là số tính tay theo luật ở mã, chưa đối chiếu với kết quả ERPNext chạy thật. Nếu bản ERPNext được nâng cấp, dòng sẽ lệch.
 9. **Quyền kỳ kế toán:** ERPNext cho Accounts User tạo, sửa, xoá kỳ (tức đóng hoặc mở kỳ). Đề xuất erp2 hạ xuống vai trò quản lý; nếu chủ dự án muốn bám ERPNext tuyệt đối thì giữ như ERPNext.
+
+### Quyết định của điều phối (2026-11-28)
+
+Chủ dự án đã ra lệnh "bám theo erpnext", nên mỗi mục trên được chốt theo ERPNext. Chỗ nào lệch thì do erp2 không làm giống được, và lý do ghi ngay tại mục đó. Không mục nào là chủ dự án chọn cắt.
+
+1. **Kết chuyển.** Làm đường không-cũ của ERPNext: duyệt phiếu, rồi chạy một việc nền chia theo ngày; `process_period_closing_voucher` dùng làm sổ tiến trình, mỗi ngày một dòng. Công tắc `use_legacy_controller_for_pcv` không làm. Hai đường ra cùng một kết quả sổ, và luật nhiều tiến trình ở `.agents/rules/architecture.md` buộc việc dài phải chạy nền. Đây là lệch có ghi: phiên B10 ghi vào `.agents/rules/accounting.md`.
+2. **Chiều kế toán.** Giữ năm khe cố định. Erp2 không tạo cột lúc chạy được, nên khi cần hơn năm khe thì viết một migration mới. Lệch có ghi.
+3. **`item` và `item_group` của luật thuế.** Giữ cột và giữ hành vi như ERPNext: không dùng khi chọn thuế ở hoá đơn.
+4. **Dự án.** B11 làm danh mục `projects` gồm các trường định danh của ERPNext Project dùng cho kế toán. Mọi ô `project` là liên kết tới danh mục này, như ERPNext. Phân hệ Dự án đầy đủ (công việc, chấm công, tính giá) nằm ngoài phạm vi kế toán, như Kho.
+5. **`default_advance_account`.** A1 đang làm `book_advance_payments_in_separate_party_account` đúng như ERPNext. Đối trừ tự động dùng lại kết quả đó.
+6. **Sổ bất biến.** (a) Khi bật sổ bất biến, erp2 không cho xoá hẳn dòng sổ, mà ghi lệch có ghi. ERPNext tự mâu thuẫn ở chỗ này. (b) Cho tắt sổ bất biến như ERPNext.
+7. **Huỷ bản phân bổ bộ phận.** B11 thử thật trên ERPNext ở :8090 (chỉ đọc), rồi làm giống.
+8. **Quyền.** Giữ như ERPNext: người dùng kế toán được tạo, sửa và xoá kỳ kế toán.
