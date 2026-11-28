@@ -9,16 +9,23 @@ import {
   Trash2,
   UserRound,
 } from 'lucide-react';
-import { useCallback, useRef, useState, type ReactElement } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
+import {
+  useCallback,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { cn } from 'cn';
 
 import { CatalogPicker, type CatalogOption } from '#components/catalog-picker';
+import { DataTable } from '#components/data-table';
 import { DatePicker } from '#components/date-picker';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import { Checkbox } from '#components/ui/checkbox';
 import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
@@ -112,26 +119,36 @@ function reasonOf(error: unknown): {
   return { reason, metadata };
 }
 
-function EntryTable({
+/**
+ * One of the two lists of what is open for the party, as the shared `DataTable`: the checkbox column and "select this page"
+ * are the table's own, the columns sort by their heading, and what is ticked comes back through `onPick`. Under 768px each
+ * row is a card with its checkbox, as the lists were before. Not a line editor: nothing in it is typed.
+ */
+function PickTable<Row>({
+  tableId,
+  slot,
   title,
   empty,
-  children,
-  count,
-  all,
-  onAll,
-  slot,
-  headers,
+  rows,
+  columns,
+  rowKey,
+  card,
+  onPick,
 }: {
+  readonly tableId: string;
+  readonly slot: string;
   readonly title: string;
   readonly empty: string;
-  readonly children: ReactElement[];
-  readonly count: number;
-  readonly all: boolean;
-  readonly onAll: (next: boolean) => void;
-  readonly slot: string;
-  readonly headers: readonly string[];
+  readonly rows: readonly Row[];
+  readonly columns: ColumnDef<Row>[];
+  readonly rowKey: (row: Row) => string;
+  readonly card: (row: Row, select: ReactNode, toggle: () => void) => ReactNode;
+  readonly onPick: (rows: readonly Row[]) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const rowData = useCallback(
+    () => ({ 'line-slot': slot.replace('-table', '-row') }),
+    [slot],
+  );
   return (
     <section
       data-slot={slot}
@@ -139,9 +156,11 @@ function EntryTable({
     >
       <h3 className='text-sm font-semibold'>
         {title}{' '}
-        <span className='font-normal text-muted-foreground'>({count})</span>
+        <span className='font-normal text-muted-foreground'>
+          ({rows.length})
+        </span>
       </h3>
-      {count === 0 ? (
+      {rows.length === 0 ? (
         <p
           data-slot='entries-empty'
           className='rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground'
@@ -149,21 +168,25 @@ function EntryTable({
           {empty}
         </p>
       ) : (
-        <div className='flex min-w-0 flex-col'>
-          <label className='flex min-h-11 cursor-pointer items-center gap-3 border-b px-2 text-[13px] font-medium'>
-            <Checkbox
-              checked={all}
-              onCheckedChange={(next) => onAll(Boolean(next))}
-              aria-label={t('accountingReconciliation.all')}
-            />
-            <span className='min-w-0 flex-1'>{headers[0]}</span>
-            <span className='hidden w-24 text-right xl:block'>
-              {headers[1]}
-            </span>
-            <span className='w-32 text-right'>{headers[2]}</span>
-          </label>
-          {children}
-        </div>
+        <DataTable
+          tableId={tableId}
+          columns={columns}
+          data={rows}
+          pagination={false}
+          getRowId={rowKey}
+          getColumnLabel={(column) => column.columnDef.meta?.label ?? column.id}
+          actionsColumnId={null}
+          bulkActions={() => []}
+          onSelectionChange={onPick}
+          quietSelection
+          // A press anywhere on a row ticks it, as the lists did when each row was a label.
+          onRowClick={(row) => row.toggleSelected()}
+          rowKeyboard
+          rowData={rowData}
+          renderCard={(row, parts) =>
+            card(row.original, parts.select, () => row.toggleSelected())
+          }
+        />
       )}
     </section>
   );
@@ -312,17 +335,6 @@ export function ReconciliationPage(): ReactElement {
     setFailure(undefined);
   }
 
-  const toggle = (
-    set: ReadonlySet<string>,
-    update: (next: ReadonlySet<string>) => void,
-    key: string,
-  ) => {
-    const next = new Set(set);
-    if (!next.delete(key)) next.add(key);
-    update(next);
-    setPairs([]);
-  };
-
   const payments = entries?.payments ?? [];
   const invoices = entries?.invoices ?? [];
   const pickedPayments = payments.filter((row) =>
@@ -450,6 +462,170 @@ export function ReconciliationPage(): ReactElement {
       setApplying(false);
     }
   }
+
+  const invoiceColumns: ColumnDef<InvoiceRow>[] = [
+    {
+      id: 'document',
+      accessorFn: (row) => row.invoiceLabel ?? row.invoiceNumber,
+      header: t('accountingReconciliation.columns.document'),
+      meta: {
+        label: t('accountingReconciliation.columns.document'),
+        fitWidth: 160,
+        minWidth: 110,
+        wrap: true,
+      },
+      cell: ({ row }) => (
+        <span className='font-medium tabular-nums'>
+          {row.original.invoiceLabel ?? row.original.invoiceNumber}
+        </span>
+      ),
+    },
+    {
+      id: 'due',
+      accessorFn: (row) => row.dueDate ?? '',
+      header: t('accountingReconciliation.columns.due'),
+      meta: {
+        label: t('accountingReconciliation.columns.due'),
+        plain: true,
+        autoHide: 1,
+        fitWidth: 110,
+      },
+      cell: ({ row }) => (
+        <span className='tabular-nums'>
+          {dateOf(row.original.dueDate, i18n.language)}
+        </span>
+      ),
+    },
+    {
+      id: 'outstanding',
+      accessorFn: (row) => row.outstandingAmount,
+      header: t('accountingReconciliation.columns.outstanding'),
+      meta: {
+        label: t('accountingReconciliation.columns.outstanding'),
+        align: 'end',
+        fitWidth: 140,
+        minWidth: 110,
+      },
+      cell: ({ row }) => (
+        <span className='tabular-nums'>{money(row.original.outstandingAmount)}</span>
+      ),
+    },
+  ];
+  const paymentColumns: ColumnDef<PaymentRow>[] = [
+    {
+      id: 'document',
+      accessorFn: (row) => row.referenceNumber ?? row.referenceName,
+      header: t('accountingReconciliation.columns.document'),
+      meta: {
+        label: t('accountingReconciliation.columns.document'),
+        fitWidth: 190,
+        minWidth: 120,
+        wrap: true,
+      },
+      cell: ({ row }) => (
+        <span className='flex min-w-0 flex-col'>
+          <span className='font-medium tabular-nums'>
+            {row.original.referenceNumber ?? row.original.referenceName}
+          </span>
+          <span className='text-xs text-muted-foreground'>
+            {t(`accountingReconciliation.sources.${row.original.referenceType}`, {
+              defaultValue: row.original.referenceType,
+            })}
+            {row.original.isAdvance ? (
+              <span className='ml-1.5 rounded-md border px-1.5 text-[11px]'>
+                {t('accountingReconciliation.advance')}
+              </span>
+            ) : null}
+          </span>
+        </span>
+      ),
+    },
+    {
+      id: 'date',
+      accessorFn: (row) => row.postingDate ?? '',
+      header: t('accountingReconciliation.columns.date'),
+      meta: {
+        label: t('accountingReconciliation.columns.date'),
+        plain: true,
+        autoHide: 1,
+        fitWidth: 110,
+      },
+      cell: ({ row }) => (
+        <span className='tabular-nums'>
+          {dateOf(row.original.postingDate, i18n.language)}
+        </span>
+      ),
+    },
+    {
+      id: 'unreconciled',
+      accessorFn: (row) => row.amount,
+      header: t('accountingReconciliation.columns.unreconciled'),
+      meta: {
+        label: t('accountingReconciliation.columns.unreconciled'),
+        align: 'end',
+        fitWidth: 140,
+        minWidth: 110,
+      },
+      cell: ({ row }) => (
+        <span className='tabular-nums'>{money(row.original.amount)}</span>
+      ),
+    },
+  ];
+  // Under 768px a row is a card: the tick, the document and its date, the amount at the right.
+  const invoiceCard = (
+    row: InvoiceRow,
+    select: ReactNode,
+    toggle: () => void,
+  ): ReactElement => (
+    <div
+      data-line-slot='invoice-row'
+      onClick={toggle}
+      className='flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm'
+    >
+      {select}
+      <span className='flex min-w-0 flex-1 flex-col'>
+        <span className='font-medium tabular-nums'>
+          {row.invoiceLabel ?? row.invoiceNumber}
+        </span>
+        <span className='text-xs text-muted-foreground'>
+          {dateOf(row.dueDate, i18n.language)}
+        </span>
+      </span>
+      <span className='tabular-nums'>{money(row.outstandingAmount)}</span>
+    </div>
+  );
+  const paymentCard = (
+    row: PaymentRow,
+    select: ReactNode,
+    toggle: () => void,
+  ): ReactElement => (
+    <div
+      data-line-slot='payment-row'
+      onClick={toggle}
+      className='flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm'
+    >
+      {select}
+      <span className='flex min-w-0 flex-1 flex-col'>
+        <span className='font-medium tabular-nums'>
+          {row.referenceNumber ?? row.referenceName}
+        </span>
+        <span className='text-xs text-muted-foreground'>
+          {t(`accountingReconciliation.sources.${row.referenceType}`, {
+            defaultValue: row.referenceType,
+          })}
+          {row.isAdvance ? (
+            <span className='ml-1.5 rounded-md border px-1.5 text-[11px]'>
+              {t('accountingReconciliation.advance')}
+            </span>
+          ) : null}
+        </span>
+        <span className='text-xs text-muted-foreground'>
+          {dateOf(row.postingDate, i18n.language)}
+        </span>
+      </span>
+      <span className='tabular-nums'>{money(row.amount)}</span>
+    </div>
+  );
 
   const ready = Boolean(party && account);
   const stage: 'fetch' | 'pair' | 'apply' = pairs.length
@@ -662,135 +838,42 @@ export function ReconciliationPage(): ReactElement {
             <div
               className={cn('min-w-0', tab !== 'invoices' && 'max-md:hidden')}
             >
-              <EntryTable
+              <PickTable
                 slot='invoice-table'
+                tableId='accounting.reconciliation.invoices'
                 title={t('accountingReconciliation.invoices')}
                 empty={t('accountingReconciliation.emptyInvoices', {
                   party: party?.name ?? '',
                 })}
-                count={invoices.length}
-                all={
-                  invoices.length > 0 &&
-                  pickedInvoices.length === invoices.length
-                }
-                onAll={(next) => {
-                  setInvPicked(
-                    next ? new Set(invoices.map(invoiceKey)) : new Set(),
-                  );
+                rows={invoices}
+                columns={invoiceColumns}
+                rowKey={invoiceKey}
+                card={invoiceCard}
+                onPick={(rows) => {
+                  setInvPicked(new Set(rows.map(invoiceKey)));
                   setPairs([]);
                 }}
-                headers={[
-                  t('accountingReconciliation.columns.document'),
-                  t('accountingReconciliation.columns.due'),
-                  t('accountingReconciliation.columns.outstanding'),
-                ]}
-              >
-                {invoices.map((row) => (
-                  <label
-                    key={invoiceKey(row)}
-                    data-slot='invoice-row'
-                    className={cn(
-                      'flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-hover',
-                      invPicked.has(invoiceKey(row)) && 'bg-accent/50',
-                    )}
-                  >
-                    <Checkbox
-                      checked={invPicked.has(invoiceKey(row))}
-                      onCheckedChange={() =>
-                        toggle(invPicked, setInvPicked, invoiceKey(row))
-                      }
-                      aria-label={row.invoiceLabel ?? row.invoiceNumber}
-                    />
-                    <span className='flex min-w-0 flex-1 flex-col'>
-                      <span className='font-medium tabular-nums'>
-                        {row.invoiceLabel ?? row.invoiceNumber}
-                      </span>
-                      <span className='text-xs text-muted-foreground xl:hidden'>
-                        {dateOf(row.dueDate, i18n.language)}
-                      </span>
-                    </span>
-                    <span className='hidden w-24 text-right tabular-nums xl:block'>
-                      {dateOf(row.dueDate, i18n.language)}
-                    </span>
-                    <span className='w-32 text-right tabular-nums'>
-                      {money(row.outstandingAmount)}
-                    </span>
-                  </label>
-                ))}
-              </EntryTable>
+              />
             </div>
             <div
               className={cn('min-w-0', tab !== 'payments' && 'max-md:hidden')}
             >
-              <EntryTable
+              <PickTable
                 slot='payment-table'
+                tableId='accounting.reconciliation.payments'
                 title={t('accountingReconciliation.payments')}
                 empty={t('accountingReconciliation.emptyPayments', {
                   party: party?.name ?? '',
                 })}
-                count={payments.length}
-                all={
-                  payments.length > 0 &&
-                  pickedPayments.length === payments.length
-                }
-                onAll={(next) => {
-                  setPayPicked(
-                    next ? new Set(payments.map(paymentKey)) : new Set(),
-                  );
+                rows={payments}
+                columns={paymentColumns}
+                rowKey={paymentKey}
+                card={paymentCard}
+                onPick={(rows) => {
+                  setPayPicked(new Set(rows.map(paymentKey)));
                   setPairs([]);
                 }}
-                headers={[
-                  t('accountingReconciliation.columns.document'),
-                  t('accountingReconciliation.columns.date'),
-                  t('accountingReconciliation.columns.unreconciled'),
-                ]}
-              >
-                {payments.map((row) => (
-                  <label
-                    key={paymentKey(row)}
-                    data-slot='payment-row'
-                    className={cn(
-                      'flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-hover',
-                      payPicked.has(paymentKey(row)) && 'bg-accent/50',
-                    )}
-                  >
-                    <Checkbox
-                      checked={payPicked.has(paymentKey(row))}
-                      onCheckedChange={() =>
-                        toggle(payPicked, setPayPicked, paymentKey(row))
-                      }
-                      aria-label={row.referenceNumber ?? row.referenceName}
-                    />
-                    <span className='flex min-w-0 flex-1 flex-col'>
-                      <span className='font-medium tabular-nums'>
-                        {row.referenceNumber ?? row.referenceName}
-                      </span>
-                      <span className='text-xs text-muted-foreground'>
-                        {t(
-                          `accountingReconciliation.sources.${row.referenceType}`,
-                          {
-                            defaultValue: row.referenceType,
-                          },
-                        )}
-                        {row.isAdvance ? (
-                          <span className='ml-1.5 rounded-md border px-1.5 text-[11px]'>
-                            {t('accountingReconciliation.advance')}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className='text-xs text-muted-foreground xl:hidden'>
-                        {dateOf(row.postingDate, i18n.language)}
-                      </span>
-                    </span>
-                    <span className='hidden w-24 text-right tabular-nums xl:block'>
-                      {dateOf(row.postingDate, i18n.language)}
-                    </span>
-                    <span className='w-32 text-right tabular-nums'>
-                      {money(row.amount)}
-                    </span>
-                  </label>
-                ))}
-              </EntryTable>
+              />
             </div>
           </div>
 

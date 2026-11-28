@@ -118,3 +118,37 @@ describe('the report filter bar', () => {
     expect(chip.querySelector('.truncate')).not.toBeNull();
   });
 });
+
+describe('the filter sheet on a phone', () => {
+  it('ends in a foot the whole width of the sheet, with "Clear filters" beside "Done"', async () => {
+    const user = userEvent.setup();
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    try {
+      await render(<Bar on />);
+      await user.click(await screen.findByRole('button', { name: /^Filter|^Lọc/u }));
+      const foot = await waitFor(() => {
+        const found = document.querySelector<HTMLElement>('[data-slot=report-filter-foot]');
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      // Not inside the scrolling part of the sheet, so nothing shows at its sides; own background and a line on top.
+      expect(foot.closest('[data-slot=report-filter-panel]')).toBeNull();
+      expect(foot.className).toContain('border-t');
+      expect(foot.className).toContain('bg-popover');
+      expect(within(foot).getByRole('button', { name: enUS.filterBar.clear })).toBeVisible();
+      expect(within(foot).getByRole('button', { name: enUS.filterBar.done })).toBeVisible();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+});

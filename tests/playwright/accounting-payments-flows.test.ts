@@ -466,7 +466,7 @@ for (const profile of profiles) {
       await page.waitForTimeout(1500);
       await page.locator('[data-action=fetch]').click();
       const invoiceRow = page
-        .locator('[data-slot=invoice-row]')
+        .locator('[data-line-slot=invoice-row]')
         .filter({ hasText: invoiceNumber });
       await expect(invoiceRow).toBeVisible({ timeout: 15_000 });
       await shot(page, 'flow2-tables');
@@ -477,7 +477,7 @@ for (const profile of profiles) {
       });
       if (await paymentsTab.count()) await paymentsTab.click();
       const paymentRow = page
-        .locator('[data-slot=payment-row]')
+        .locator('[data-line-slot=payment-row]')
         .filter({ hasText: prepaidNumber });
       await expect(paymentRow).toBeVisible();
       await paymentRow.click();

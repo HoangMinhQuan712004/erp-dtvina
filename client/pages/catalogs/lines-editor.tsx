@@ -38,6 +38,12 @@ import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '#components/ui/dialog';
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -66,6 +72,8 @@ import {
 } from './inputs.js';
 import { DynamicLinkPicker, DynamicLinkText } from './dynamic-link.js';
 import { LinkPicker } from './link-picker.js';
+import { readingColumnId } from './lines-reading-id.js';
+import { LinesReadingTable, type ReadingRow } from './lines-reading-table.js';
 import { useCatalogLinks } from './links.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 import { useCatalogNoun } from './noun.js';
@@ -249,57 +257,6 @@ type Label = Omit<CatalogOption, 'id'>;
 
 const REM = 16;
 
-/** The foot row of the reading table: a figure under each column that has one, the label in the first. */
-function ReadingTotals({
-  rows,
-  cells,
-  totals,
-  label,
-  columns,
-  language,
-  numeric,
-}: {
-  readonly rows: readonly LineDraft[];
-  readonly cells: readonly LineCell[];
-  readonly totals: NonNullable<LinesView['totals']>;
-  readonly label?: string;
-  readonly columns: string;
-  readonly language: string;
-  readonly numeric: (cell: LineCell) => boolean;
-}): ReactElement {
-  const { t } = useTranslation();
-  const sums = totals(rows.filter((row) => !isBlankLine(row)));
-  return (
-    <div
-      data-slot='lines-totals'
-      data-column-grid='actions'
-      className='grid min-w-0 items-center gap-2 border-t bg-muted/40 py-1 pr-1 text-sm font-medium'
-      style={{ gridTemplateColumns: columns }}
-    >
-      <span />
-      {cells.map((cell, index) => {
-        const value = sums[cell.fields[0] ?? ''];
-        return (
-          <span
-            key={cell.fields.join()}
-            className={cn(
-              'flex min-h-8 min-w-0 items-center px-2 tabular-nums',
-              numeric(cell) && 'justify-end',
-            )}
-          >
-            {index === 0 && label
-              ? t(label)
-              : value === undefined
-                ? null
-                : formatAmount(String(value), language)}
-          </span>
-        );
-      })}
-      <span />
-    </div>
-  );
-}
-
 /** The width of the box in px, kept up to date; 0 before it is measured (a test without layout). */
 function useWidth(ref: React.RefObject<HTMLElement | null>): number {
   const [width, setWidth] = useState(0);
@@ -344,9 +301,41 @@ export function LinesEditor({
   const width = useWidth(rootRef);
   const editable = Boolean(onChange);
   // Before it is measured (and where nothing is laid out, as in a test) the table is drawn.
-  const viewing = !editable && spec.view !== undefined;
-  const wide =
-    width === 0 || width >= (viewing ? spec.view.from : spec.tableFrom);
+  const viewing = !editable && !spec.single;
+  /** What a sort by a column of the reading table compares: a number as a number, a record by its name, a choice by its words. */
+  const sortValueOf = (entry: ReadingRow, cell: LineCell): string | number => {
+    if (cell.read) {
+      const text = cell.read(entry.line, entry.index);
+      const number = Number(text.replace(/[^\d.,-]/gu, '').replace(',', '.'));
+      return cell.number && Number.isFinite(number) && /\d/u.test(text)
+        ? number
+        : text;
+    }
+    const name = cellField(cell, entry.line.values);
+    const field = name ? fields.get(name) : undefined;
+    const value = name ? (entry.line.values[name] ?? '') : '';
+    if (!field || !value) return isNumberCell(cell) ? Number.NEGATIVE_INFINITY : '';
+    if (field.type === 'decimal' || field.type === 'integer') {
+      const number = Number(value);
+      return Number.isFinite(number) ? number : 0;
+    }
+    if (field.type === 'catalog' && field.catalog) {
+      const known = labelOf(field.catalog, value);
+      return known ? `${known.number ?? known.code ?? ''} ${known.name}` : value;
+    }
+    if (field.type === 'choice') {
+      const option = field.options?.find((item) => item.value === value);
+      return option ? t(option.title) : value;
+    }
+    return value;
+  };
+
+  // The table a record's view reads: the spec's own `view`, or its cells that have a column.
+  const viewSpec: LinesView = spec.view ?? {
+    from: spec.tableFrom,
+    cells: spec.cells.filter((cell) => cell.width),
+  };
+  const wide = width === 0 || width >= (viewing ? viewSpec.from : spec.tableFrom);
   // The reading table: the view's columns, a chevron per row, a foot row (`LinesView`).
   const reading = viewing && wide;
   const copy = spec.copy ?? 'catalogs.linesEditor';
@@ -362,6 +351,8 @@ export function LinesEditor({
   const [query, setQuery] = useState('');
   const [adding, setAdding] = useState(false);
   const [opening, setOpening] = useState<string>();
+  // The line whose cells the reading table's click opens, all of them, in a dialog.
+  const [lineOpen, setLineOpen] = useState<string>();
   const [details, setDetails] = useState<ReadonlySet<string>>(() => new Set());
   // The cards of saved lines that were opened (`LinesSpec.collapse`).
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
@@ -409,10 +400,10 @@ export function LinesEditor({
   };
   // The columns the table has room for: a cell that does not fit moves to the line's details, the one with the highest `drop`
   // first, so no value is cut and no heading wraps.
-  const sourceCells = reading ? spec.view.cells : spec.cells;
+  const sourceCells = reading ? viewSpec.cells : spec.cells;
   const listed = sourceCells.filter((cell) => cell.width);
   const tableCells = [...listed];
-  if (width > 0) {
+  if (width > 0 && !reading) {
     const room = (cells: readonly LineCell[]) =>
       cells.reduce((sum, cell) => sum + (cell.need ?? 0), 0) +
       // The number, the line's buttons and the gaps between columns.
@@ -436,7 +427,7 @@ export function LinesEditor({
       tableCells.splice(tableCells.indexOf(out), 1);
     }
   }
-  const viewFields = new Set(reading ? spec.view.cells.flatMap((cell) => cell.fields) : []);
+  const viewFields = new Set(reading ? viewSpec.cells.flatMap((cell) => cell.fields) : []);
   const detailCells = reading
     ? [
         ...listed.filter((cell) => !tableCells.includes(cell)),
@@ -751,7 +742,7 @@ export function LinesEditor({
       // In the reading table the view's own column decides the unit (its heading already says "VND"); a cell in the details
       // is a card cell.
       const cell =
-        (reading ? spec.view?.cells.find(named) : undefined) ??
+        (reading ? viewSpec.cells.find(named) : undefined) ??
         spec.cells.find(named);
       const unit = cell?.unit?.(values);
       const number = formatAmount(value, i18n.language);
@@ -1224,6 +1215,60 @@ export function LinesEditor({
       </div>
     ) : null;
 
+  // The table a record's view reads: the shared DataTable of the columns, and a click on a line for the rest of its cells.
+  const readingTable = reading ? (
+    <LinesReadingTable
+      tableId={`${place.module}.${catalog}.view.${line.key}`}
+      rowSlot={rowSlot}
+      rows={visible.map(({ row, index }): ReadingRow => ({ line: row, index }))}
+      cells={viewSpec.cells}
+      headingOf={(cell) =>
+        cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0])
+      }
+      isNumber={isNumberCell}
+      render={(entry, cell) =>
+        cell.read || cellField(cell, entry.line.values) || !spec.dashWhenHidden ? (
+          <span
+            data-part={cellField(cell, entry.line.values)}
+            className='line-clamp-3 min-w-0 break-words whitespace-normal'
+          >
+            {cellBody(entry.line, entry.index, cell, true)}
+          </span>
+        ) : (
+          <span data-slot='lines-dash' className='text-muted-foreground'>
+            –
+          </span>
+        )
+      }
+      sortValue={(entry, cell) => sortValueOf(entry, cell)}
+      total={
+        viewSpec.totals
+          ? {
+              label: viewSpec.totalLabel ? t(viewSpec.totalLabel) : null,
+              figures: Object.fromEntries(
+                Object.entries(
+                  viewSpec.totals(rows.filter((row) => !isBlankLine(row))),
+                ).flatMap(([field, value]) => {
+                  const cell = viewSpec.cells.find(
+                    (item) => item.fields[0] === field,
+                  );
+                  return cell
+                    ? [
+                        [
+                          readingColumnId(cell),
+                          formatAmount(String(value), i18n.language),
+                        ],
+                      ]
+                    : [];
+                }),
+              ),
+            }
+          : undefined
+      }
+      onOpen={(entry) => setLineOpen(entry.line.key)}
+    />
+  ) : null;
+
   const body = !rows.length ? (
     <div
       data-slot='lines-empty'
@@ -1262,6 +1307,9 @@ export function LinesEditor({
     </div>
   ) : (
     <>
+      {reading ? (
+        readingTable
+      ) : (
       <div
         className={cn('min-w-0', wide && 'overflow-hidden rounded-lg border')}
       >
@@ -1530,23 +1578,18 @@ export function LinesEditor({
             );
           })}
         </ul>
-        {reading && spec.view?.totals ? (
-          <ReadingTotals
-            rows={rows}
-            cells={tableCells}
-            totals={spec.view.totals}
-            label={spec.view.totalLabel}
-            columns={gridColumns(actionsWidth)}
-            language={i18n.language}
-            numeric={isNumberCell}
-          />
-        ) : null}
         {searching && !visible.length ? (
           <p className='px-3 py-4 text-center text-sm break-words text-muted-foreground'>
             {w('noMatch', { q: query.trim() })}
           </p>
         ) : null}
       </div>
+      )}
+      {reading && searching && !visible.length ? (
+        <p className='px-3 py-4 text-center text-sm break-words text-muted-foreground'>
+          {w('noMatch', { q: query.trim() })}
+        </p>
+      ) : null}
       {tableProblem ? (
         <FieldError id={`lines-${line.key}-error`}>{tableProblem}</FieldError>
       ) : null}
@@ -1616,6 +1659,37 @@ export function LinesEditor({
         ) : null}
       </div>
       {body}
+      {reading && lineOpen
+        ? (() => {
+            const index = rows.findIndex((row) => row.key === lineOpen);
+            const row = rows[index];
+            return row ? (
+              <Dialog
+                open
+                onOpenChange={(next) => {
+                  if (!next) setLineOpen(undefined);
+                }}
+              >
+                <DialogContent
+                  data-slot='lines-line-dialog'
+                  className='max-h-[85dvh] overflow-y-auto sm:max-w-lg'
+                >
+                  <DialogHeader>
+                    <DialogTitle>
+                      {t(line.title)} {index + 1}
+                    </DialogTitle>
+                  </DialogHeader>
+                  <div
+                    data-slot='lines-details'
+                    className='grid min-w-0 gap-4 @[28rem]/lines:grid-cols-2'
+                  >
+                    {spec.cells.map((cell) => labelled(row, index, cell))}
+                  </div>
+                </DialogContent>
+              </Dialog>
+            ) : null;
+          })()
+        : null}
       {tableProblem && !rows.length ? (
         <FieldError id={`lines-${line.key}-error`}>{tableProblem}</FieldError>
       ) : null}

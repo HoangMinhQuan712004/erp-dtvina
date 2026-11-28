@@ -83,7 +83,7 @@ const PARTY_OF: Readonly<Record<string, string>> = {
   payable: 'supplier',
 };
 
-export const JOURNAL_LINES_SPEC: LinesSpec = {
+const BASE_LINES_SPEC: LinesSpec = {
   tableFrom: 560,
   collapse: true,
   dashWhenHidden: true,
@@ -163,5 +163,32 @@ export const JOURNAL_LINES_SPEC: LinesSpec = {
         return next;
       },
     },
+  },
+};
+
+/**
+ * The same table read in a record's view: the columns that have a width, and a foot line with the sum of each side
+ * (the form's own strip under the table says the difference).
+ */
+export const JOURNAL_LINES_SPEC: LinesSpec = {
+  ...BASE_LINES_SPEC,
+  view: {
+    from: BASE_LINES_SPEC.tableFrom,
+    cells: BASE_LINES_SPEC.cells.filter((cell) => cell.width),
+    totalLabel: 'accountingDocument.ledger.total',
+    totals: (rows) => ({
+      debitInAccountCurrency: round(
+        rows.reduce(
+          (sum, row) => sum + amountOf(row.values.debitInAccountCurrency),
+          0,
+        ),
+      ),
+      creditInAccountCurrency: round(
+        rows.reduce(
+          (sum, row) => sum + amountOf(row.values.creditInAccountCurrency),
+          0,
+        ),
+      ),
+    }),
   },
 };

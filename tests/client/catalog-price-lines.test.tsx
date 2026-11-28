@@ -120,7 +120,10 @@ async function render(
 const price = (n: number) =>
   screen.getByRole('textbox', { name: text(copy.priceOf, n) });
 const lines = () => [
-  ...document.querySelectorAll<HTMLElement>('[data-slot="price-line"]'),
+  // An editing line is a `price-line` slot; a line of the reading table is a row of the DataTable that carries its slot.
+  ...document.querySelectorAll<HTMLElement>(
+    '[data-slot="price-line"], [data-line-slot="price-line"]',
+  ),
 ];
 
 beforeEach(() => {
@@ -222,6 +225,9 @@ describe('PriceLinesEditor', () => {
     expect(lines()[0]!.textContent).not.toContain('MH00001');
     expect(lines()[0]!.textContent).toContain('3,500');
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.queryByRole('button')).toBeNull();
+    // It is the shared table: its headings sort and its gear is there, but nothing edits, adds or moves a line.
+    expect(document.querySelector('[data-slot="data-table"]')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: copy.add })).toBeNull();
+    expect(document.querySelector('[data-part="menu"]')).toBeNull();
   });
 });

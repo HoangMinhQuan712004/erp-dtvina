@@ -106,32 +106,49 @@ async function renderTable(onChange?: () => void) {
 }
 
 describe('the reading table of the item rows', () => {
-  it('is one table of the main columns with a foot row, and a click on a row opens the rest of its cells', async () => {
+  it('is the shared DataTable of the main columns with a foot row, and a click on a row opens every cell of the line', async () => {
     const user = await renderTable();
     const slot = document.querySelector<HTMLElement>('[data-slot="lines-editor"]')!;
-    // One grid for the head, one per row, one for the totals; no cards.
-    expect(slot.querySelectorAll('[data-slot="invoice-item"]')).toHaveLength(2);
-    expect(slot.querySelector('[data-slot="lines-totals"]')).not.toBeNull();
-    const totals = slot.querySelector<HTMLElement>('[data-slot="lines-totals"]')!;
-    // Quantity 3 + 1 and amount 3.000 + 500, under their own columns.
+    // The shared table, one row per line, no cards and no frame of its own.
+    expect(slot.querySelector('[data-slot="data-table"]')).not.toBeNull();
+    const rowsEls = slot.querySelectorAll<HTMLElement>('[data-line-slot="invoice-item"]');
+    expect(rowsEls).toHaveLength(2);
+    // The foot row: quantity 3 + 1 and amount 3.000 + 500, under their own columns.
+    const totals = slot.querySelector<HTMLElement>('[data-line="total"]')!;
+    expect(totals).not.toBeNull();
     expect(totals.textContent).toContain('4');
     expect(totals.textContent).toContain('3,500');
     // The tax rate is worked out from the item-wise detail: 10 % and 5 % on row 1, none on row 2.
-    const rowsEls = slot.querySelectorAll<HTMLElement>('[data-slot="invoice-item"]');
     expect(rowsEls[0]!.textContent).toContain('15%');
     expect(rowsEls[1]!.textContent).toContain('–');
     // The details of a line stay shut until its row is pressed, and a read-only table has no editing controls.
-    expect(slot.querySelector('[data-slot="lines-details"]')).toBeNull();
+    expect(document.querySelector('[data-slot="lines-details"]')).toBeNull();
     expect(within(slot).queryByRole('textbox')).toBeNull();
     await user.click(rowsEls[0]!.querySelector('[data-part="qty"]')!);
-    const details = slot.querySelector<HTMLElement>('[data-slot="lines-details"]');
+    const details = document.querySelector<HTMLElement>('[data-slot="lines-details"]');
     expect(details).not.toBeNull();
     expect(details!.textContent).toContain('Mô tả 1');
-    // The chevron is the keyboard's way to the same details.
-    const chevrons = within(slot).getAllByRole('button', { expanded: true });
-    expect(chevrons).toHaveLength(1);
-    await user.click(chevrons[0]!);
-    expect(slot.querySelector('[data-slot="lines-details"]')).toBeNull();
+    // The keyboard reaches the same details: the row is a tab stop and Enter opens it.
+    await user.keyboard('{Escape}');
+    expect(document.querySelector('[data-slot="lines-details"]')).toBeNull();
+    rowsEls[1]!.focus();
+    await user.keyboard('{Enter}');
+    expect(document.querySelector('[data-slot="lines-details"]')!.textContent).toContain('Mô tả 2');
+  });
+
+  it('sorts a column from its heading on the screen, never touching the saved order', async () => {
+    const user = await renderTable();
+    const slot = document.querySelector<HTMLElement>('[data-slot="lines-editor"]')!;
+    const order = () =>
+      [...slot.querySelectorAll<HTMLElement>('[data-line-slot="invoice-item"]')].map(
+        (row) => row.getAttribute('data-line-key'),
+      );
+    expect(order()).toEqual(['row-1', 'row-2']);
+    // Amount 3.000 then 500: the first press sorts up, so the smaller one comes first.
+    await user.click(within(slot).getByRole('button', { name: /^Amount/u }));
+    expect(order()).toEqual(['row-2', 'row-1']);
+    await user.click(within(slot).getByRole('button', { name: /^Amount/u }));
+    expect(order()).toEqual(['row-1', 'row-2']);
   });
 
   it('names the tax rate of a row by its number, and says nothing for a row with no tax', () => {

@@ -35,6 +35,7 @@ import {
   type LedgerSortKey,
 } from './model.js';
 import type { ReportFailure } from './use-report.js';
+import { distinguishingRanks } from './ledger-ranks.js';
 import { useVoucherOpener, type VoucherOpener } from './voucher.js';
 
 /**
@@ -57,6 +58,11 @@ export interface LedgerViewProps {
   readonly onToggle: (key: string) => void;
   readonly sort: LedgerSort | null;
   readonly onSort: (sort: LedgerSort | null) => void;
+  /**
+   * How many accounts and parties the filters name. A column that tells the rows apart (the account of a general ledger,
+   * the party of a party ledger) must not leave by width unless the filter names exactly one, or no row says whose it is.
+   */
+  readonly chosen?: { readonly accounts: number; readonly parties: number };
   readonly more: {
     readonly loading: boolean;
     readonly failure: ReportFailure | undefined;
@@ -276,6 +282,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
   const opener = useVoucherOpener();
   const parts = useMemo(() => ledgerParts(view), [view]);
   const hideBalance = breaksBalance(sort);
+  const ranks = distinguishingRanks(kind, props.chosen);
 
   const columns = useMemo<ColumnDef<LedgerRow>[]>(() => {
     const rows = view.allRows;
@@ -319,7 +326,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
         id: 'remarks',
         accessorFn: (row) => row.remarks ?? '',
         header: head('remarks'),
-        meta: { label: head('remarks'), wrap: true, autoHide: 1, fitWidth: 220, minWidth: 160, plain: true },
+        meta: { label: head('remarks'), wrap: true, autoHide: 1, fitWidth: 220, minWidth: 120, plain: true },
         cell: ({ row }) => <RowText row={row.original} />,
       },
     ];
@@ -328,7 +335,15 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
         id: 'account',
         accessorFn: (row) => row.accountNumber ?? '',
         header: head('account'),
-        meta: { label: head('account'), wrap: true, autoHide: 3, fitWidth: 200, minWidth: 140, plain: true },
+        meta: {
+          label: head('account'),
+          wrap: true,
+          // Under several accounts it is what says which row is whose: it stays and the remarks shrink first.
+          autoHide: ranks.account,
+          fitWidth: 200,
+          minWidth: 140,
+          plain: true,
+        },
         cell: ({ row }) => <AccountText row={row.original} />,
       });
     if (party)
@@ -336,7 +351,14 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
         id: 'party',
         accessorFn: (row) => row.partyName ?? '',
         header: head('party'),
-        meta: { label: head('party'), wrap: true, autoHide: 2, fitWidth: 180, minWidth: 130, plain: true },
+        meta: {
+          label: head('party'),
+          wrap: true,
+          autoHide: ranks.party,
+          fitWidth: 180,
+          minWidth: 130,
+          plain: true,
+        },
         cell: ({ row }) =>
           row.original.partyName ? (
             <span className='line-clamp-2 min-w-0 break-words whitespace-normal'>{row.original.partyName}</span>
@@ -375,7 +397,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
         cell: ({ row }) => <Balance value={row.original.balance} format={format} />,
       });
     return list;
-  }, [view.allRows, view.groupBy, kind, hideBalance, t, format, opener]);
+  }, [view.allRows, view.groupBy, kind, hideBalance, ranks.account, ranks.party, t, format, opener]);
 
   const sortable = view.groupBy === 'voucher' ? VOUCHER_SORT_KEYS : LEDGER_SORT_KEYS;
   const allowed = useMemo(

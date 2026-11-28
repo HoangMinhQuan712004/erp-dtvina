@@ -144,6 +144,34 @@ export function ReportFilterBar({
   const fields = filters.filter((filter) => filter.kind !== 'switch');
   const switches = filters.filter((filter) => filter.kind === 'switch');
 
+  // The foot of the panel. On a phone it is the sheet's own foot (full width, its own background and top line), outside
+  // the scrolling part, so the fields never show at its sides; it clears what the panel holds, or everything when only
+  // the line's own filters are on.
+  const clearHere = count ? onClearSecondary : filtered ? onClear : undefined;
+  const footer = (
+    <div
+      data-slot='report-filter-foot'
+      className={cn(
+        'flex justify-end gap-2',
+        phone
+          ? 'border-t bg-popover px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+          : 'sticky bottom-0 -mx-1 bg-popover px-1 pt-1',
+      )}
+    >
+      {clearHere ? (
+        <Button
+          variant='ghost'
+          className='pointer-coarse:min-h-11'
+          onClick={clearHere}
+        >
+          {t('filterBar.clear')}
+        </Button>
+      ) : null}
+      <Button className='pointer-coarse:min-h-11' onClick={() => setOpen(false)}>
+        {t('filterBar.done')}
+      </Button>
+    </div>
+  );
   const panel = (
     <div data-slot='report-filter-panel' className='flex flex-col gap-3.5'>
       {fields.map((filter) => (
@@ -176,14 +204,7 @@ export function ReportFilterBar({
           ))}
         </div>
       ) : null}
-      <div className='sticky bottom-0 -mx-1 flex justify-end gap-2 bg-popover px-1 pt-1 max-md:bg-background'>
-        {count ? (
-          <Button variant='ghost' onClick={onClearSecondary}>
-            {t('filterBar.clear')}
-          </Button>
-        ) : null}
-        <Button onClick={() => setOpen(false)}>{t('filterBar.done')}</Button>
-      </div>
+      {phone ? null : footer}
     </div>
   );
   const label = count
@@ -221,12 +242,15 @@ export function ReportFilterBar({
               <SheetTrigger render={button}>{buttonContent}</SheetTrigger>
               <SheetContent
                 side='bottom'
-                className='max-h-[85dvh] gap-0 overflow-y-auto rounded-t-xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))]'
+                className='max-h-[85dvh] gap-0 overflow-hidden rounded-t-xl p-0'
               >
-                <SheetHeader className='p-0 pb-4'>
+                <SheetHeader className='p-4 pb-3'>
                   <SheetTitle>{t('filterBar.filters')}</SheetTitle>
                 </SheetHeader>
-                {open ? panel : null}
+                <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-4'>
+                  {open ? panel : null}
+                </div>
+                {open ? footer : null}
               </SheetContent>
             </Sheet>
           ) : (

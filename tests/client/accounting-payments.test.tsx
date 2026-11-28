@@ -525,15 +525,34 @@ describe('the reconciliation tool', () => {
     });
     await user.click(fetch);
     const invoice = await waitFor(() => {
-      const row = document.querySelector('[data-slot="invoice-row"]');
+      const row = document.querySelector('[data-line-slot="invoice-row"]');
       expect(row).not.toBeNull();
       return row as HTMLElement;
     });
+    // The two lists are the shared DataTable: ticking a row counts it in "Selected", and the strip follows the ticks.
+    expect(
+      document.querySelectorAll(
+        '[data-slot="invoice-table"] [data-slot="data-table"], [data-slot="payment-table"] [data-slot="data-table"]',
+      ),
+    ).toHaveLength(2);
+    expect(document.querySelector('[data-total="difference"]')!.textContent).toBe(
+      '0',
+    );
     await user.click(within(invoice).getByRole('checkbox'));
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-total="invoices"]')!.textContent,
+      ).not.toBe('0'),
+    );
     const payment = document.querySelector(
-      '[data-slot="payment-row"]',
+      '[data-line-slot="payment-row"]',
     ) as HTMLElement;
     await user.click(within(payment).getByRole('checkbox'));
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-total="payments"]')!.textContent,
+      ).not.toBe('0'),
+    );
     await user.click(
       document.querySelector('[data-action="pair"]') as HTMLElement,
     );

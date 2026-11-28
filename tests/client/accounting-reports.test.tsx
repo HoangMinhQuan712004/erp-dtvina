@@ -32,6 +32,7 @@ import {
   type TrialResult,
   type TrialRow,
 } from '../../client/pages/accounting/reports/model.js';
+import { distinguishingRanks } from '../../client/pages/accounting/reports/ledger-ranks.js';
 import { TrialBalancePage } from '../../client/pages/accounting/reports/trial-page.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
@@ -544,5 +545,21 @@ describe('the general ledger screen', () => {
         accounts: ['acc131'],
       },
     });
+  });
+});
+
+describe('the columns that say whose a ledger line is', () => {
+  it('never leave by width unless the filter names exactly one account or party', () => {
+    // General ledger: no account or several → the account column stays; one account → it may leave (the heading says it).
+    expect(distinguishingRanks('generalLedger', { accounts: 0, parties: 0 }).account).toBeUndefined();
+    expect(distinguishingRanks('generalLedger', { accounts: 3, parties: 0 }).account).toBeUndefined();
+    expect(distinguishingRanks('generalLedger', { accounts: 1, parties: 0 }).account).toBe(3);
+    // Party ledger: the party column, in the same way.
+    expect(distinguishingRanks('partyLedger', { accounts: 0, parties: 0 }).party).toBeUndefined();
+    expect(distinguishingRanks('partyLedger', { accounts: 0, parties: 2 }).party).toBeUndefined();
+    expect(distinguishingRanks('partyLedger', { accounts: 0, parties: 1 }).party).toBe(2);
+    // The other ledger's column keeps its rank: a general ledger's party and a party ledger's account may still leave.
+    expect(distinguishingRanks('generalLedger', { accounts: 3, parties: 3 }).party).toBe(2);
+    expect(distinguishingRanks('partyLedger', { accounts: 3, parties: 3 }).account).toBe(3);
   });
 });

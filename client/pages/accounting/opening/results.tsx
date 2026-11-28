@@ -1,9 +1,8 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { CheckCircle2, CircleAlert } from 'lucide-react';
 import type { ReactElement } from 'react';
-import { Link } from 'react-router';
 
-import { formatAmount } from '../../catalogs/form-model.js';
+import { CreatedTable } from './created-table.js';
 import type { Created, Failed } from './model.js';
 
 /** A refused row with the place it has in the table now: rows that were made have left it, so the sent number no longer fits. */
@@ -28,7 +27,7 @@ export function Results({
   /** Scrolls to the refused row and puts the cursor on its cell with the error. */
   readonly onGo?: (key: string) => void;
 }): ReactElement | null {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   if (!created.length && !failed.length) return null;
   return (
     <section
@@ -89,33 +88,7 @@ export function Results({
             />
             {t('accountingOpening.results.created', { count: created.length })}
           </h2>
-          <ul className='flex flex-col divide-y'>
-            {created.map((item) => (
-              <li
-                key={item.id}
-                className='flex min-w-0 items-center justify-between gap-3 py-1.5 text-sm'
-              >
-                {ownPath ? (
-                  <Link
-                    to={`${ownPath}/${item.kind === 'purchase' ? 'purchase-invoices' : 'sales-invoices'}/${encodeURIComponent(item.id)}`}
-                    className='min-w-0 truncate rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:py-2'
-                    data-slot='created-link'
-                  >
-                    {item.number ?? item.id}
-                  </Link>
-                ) : (
-                  <span className='min-w-0 truncate font-medium'>
-                    {item.number ?? item.id}
-                  </span>
-                )}
-                <span className='shrink-0 tabular-nums text-muted-foreground'>
-                  {item.amount === null
-                    ? ''
-                    : formatAmount(String(item.amount), i18n.language)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <CreatedTable created={created} ownPath={ownPath} />
         </div>
       ) : null}
     </section>

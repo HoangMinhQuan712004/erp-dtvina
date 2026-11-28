@@ -150,6 +150,7 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
             onToggle={screen.toggle}
             sort={screen.sort}
             onSort={screen.setSort}
+            chosen={{ accounts: filters.accounts.length, parties: filters.parties.length }}
             more={{
               loading: screen.read.loadingMore,
               failure: screen.read.moreFailure,

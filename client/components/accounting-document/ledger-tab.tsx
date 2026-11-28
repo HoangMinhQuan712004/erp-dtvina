@@ -1,8 +1,19 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { cn } from 'cn';
 
+import { DataTable, type DataTableLine } from '#components/data-table';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
 
@@ -51,6 +62,24 @@ function Amount({
   );
 }
 
+/** The width of the box in px, kept up to date; 0 before it is measured (a test without layout). */
+function useBoxWidth(ref: RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    setWidth(node.clientWidth);
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setWidth(node.clientWidth));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
+
+/** The table is drawn from this width of its own (px); narrower, each line is a card. */
+const TABLE_FROM = 576;
+
 function Lines({
   lines,
   totalDebit,
@@ -63,76 +92,137 @@ function Lines({
   const { t } = useTranslation();
   const money = useMoney();
   const level = totalDebit === totalCredit;
+  const boxRef = useRef<HTMLDivElement>(null);
+  const width = useBoxWidth(boxRef);
+  // Before it is measured (and where nothing is laid out, as in a test) the table is drawn.
+  const wide = width === 0 || width >= TABLE_FROM;
+  const columns = useMemo<ColumnDef<LedgerLineView>[]>(() => {
+    const head = (key: string) => t(`accountingDocument.ledger.${key}`);
+    const dim = (line: LedgerLineView) => line.reversal && 'text-muted-foreground';
+    const side = (key: 'debit' | 'credit'): ColumnDef<LedgerLineView> => ({
+      id: key,
+      accessorFn: (line) => line[key],
+      header: head(key),
+      meta: { label: head(key), align: 'end', fitWidth: 130, minWidth: 100 },
+      cell: ({ row }) => (
+        <Amount value={row.original[key]} className={cn(dim(row.original))} />
+      ),
+    });
+    return [
+      {
+        id: 'account',
+        accessorFn: (line) => accountText(line),
+        header: head('account'),
+        meta: { label: head('account'), wrap: true, fitWidth: 220, minWidth: 150 },
+        cell: ({ row }) => (
+          <span
+            className={cn(
+              'line-clamp-2 min-w-0 break-words whitespace-normal',
+              dim(row.original),
+            )}
+          >
+            {accountText(row.original)}
+          </span>
+        ),
+      },
+      {
+        id: 'party',
+        accessorFn: (line) => line.partyName ?? '',
+        header: head('party'),
+        meta: { label: head('party'), plain: true, wrap: true, autoHide: 2, fitWidth: 160, minWidth: 110 },
+        cell: ({ row }) => (
+          <span
+            className={cn(
+              'line-clamp-2 min-w-0 break-words whitespace-normal',
+              dim(row.original),
+            )}
+          >
+            {row.original.partyName ?? '–'}
+          </span>
+        ),
+      },
+      {
+        id: 'costCenter',
+        accessorFn: (line) => line.costCenterName ?? '',
+        header: head('costCenter'),
+        meta: { label: head('costCenter'), plain: true, wrap: true, autoHide: 3, fitWidth: 150, minWidth: 110 },
+        cell: ({ row }) => (
+          <span
+            className={cn(
+              'line-clamp-2 min-w-0 break-words whitespace-normal',
+              dim(row.original),
+            )}
+          >
+            {row.original.costCenterName ?? '–'}
+          </span>
+        ),
+      },
+      side('debit'),
+      side('credit'),
+      {
+        id: 'remark',
+        accessorFn: (line) => line.remarks ?? '',
+        header: head('remark'),
+        meta: { label: head('remark'), plain: true, wrap: true, autoHide: 1, fitWidth: 200, minWidth: 120 },
+        cell: ({ row }) => (
+          <span
+            className={cn(
+              'line-clamp-2 min-w-0 break-words whitespace-normal',
+              dim(row.original),
+            )}
+          >
+            {row.original.remarks ?? '–'}
+          </span>
+        ),
+      },
+    ];
+  }, [t]);
+  const bottom = useMemo<DataTableLine[]>(
+    () => [
+      {
+        key: 'total',
+        tone: 'grand',
+        label: t('accountingDocument.ledger.total'),
+        cells: {
+          debit: <Amount value={totalDebit} />,
+          credit: <Amount value={totalCredit} />,
+          ...(level
+            ? {
+                remark: (
+                  <span className='font-normal text-muted-foreground'>
+                    {t('accountingDocument.ledger.level')}
+                  </span>
+                ),
+              }
+            : {}),
+        },
+        data: { line: 'total' },
+      },
+    ],
+    [t, totalDebit, totalCredit, level],
+  );
+  const rowData = useCallback(
+    (line: LedgerLineView) => ({ reversal: line.reversal ? '' : undefined }),
+    [],
+  );
   return (
-    <div data-slot='ledger-lines' className='@container/ledger min-w-0'>
-      {/* Wide: one table. Narrow: a card per line, the amounts under the account. */}
-      <div className='hidden overflow-x-auto rounded-lg border @xl/ledger:block'>
-        <table data-column-lines className='w-full min-w-[40rem] text-sm'>
-          <thead className='bg-muted text-left text-muted-foreground'>
-            <tr>
-              <th className='px-3 py-2 font-normal whitespace-nowrap'>
-                {t('accountingDocument.ledger.account')}
-              </th>
-              <th className='px-3 py-2 font-normal whitespace-nowrap'>
-                {t('accountingDocument.ledger.party')}
-              </th>
-              <th className='px-3 py-2 font-normal whitespace-nowrap'>
-                {t('accountingDocument.ledger.costCenter')}
-              </th>
-              <th className='px-3 py-2 text-right font-normal whitespace-nowrap'>
-                {t('accountingDocument.ledger.debit')}
-              </th>
-              <th className='px-3 py-2 text-right font-normal whitespace-nowrap'>
-                {t('accountingDocument.ledger.credit')}
-              </th>
-              <th className='px-3 py-2 font-normal whitespace-nowrap'>
-                {t('accountingDocument.ledger.remark')}
-              </th>
-            </tr>
-          </thead>
-          <tbody className='divide-y'>
-            {lines.map((line, index) => (
-              <tr
-                key={index}
-                data-reversal={line.reversal ? '' : undefined}
-                className={cn(line.reversal && 'text-muted-foreground')}
-              >
-                <td className='px-3 py-2 align-top'>{accountText(line)}</td>
-                <td className='px-3 py-2 align-top'>{line.partyName ?? '–'}</td>
-                <td className='px-3 py-2 align-top'>
-                  {line.costCenterName ?? '–'}
-                </td>
-                <td className='px-3 py-2 align-top'>
-                  <Amount value={line.debit} />
-                </td>
-                <td className='px-3 py-2 align-top'>
-                  <Amount value={line.credit} />
-                </td>
-                <td className='px-3 py-2 align-top break-words'>
-                  {line.remarks ?? '–'}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot className='border-t bg-muted/40 font-medium'>
-            <tr>
-              <td colSpan={3} className='px-3 py-2'>
-                {t('accountingDocument.ledger.total')}
-              </td>
-              <td className='px-3 py-2'>
-                <Amount value={totalDebit} />
-              </td>
-              <td className='px-3 py-2'>
-                <Amount value={totalCredit} />
-              </td>
-              <td className='px-3 py-2 text-muted-foreground'>
-                {level ? t('accountingDocument.ledger.level') : null}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-      <ul className='flex flex-col gap-2 @xl/ledger:hidden'>
+    <div ref={boxRef} data-slot='ledger-lines' className='min-w-0'>
+      {/* Wide: the shared table (sort, widths and the gear are the person's). Narrow: a card per line, the amounts under the account. */}
+      {wide ? (
+        <DataTable
+          tableId='accounting.document.ledger'
+          columns={columns}
+          data={lines}
+          pagination={false}
+          getRowId={(_line, index) => String(index)}
+          getColumnLabel={(column) => column.columnDef.meta?.label ?? column.id}
+          actionsColumnId={null}
+          bottomLines={bottom}
+          rowData={rowData}
+        />
+      ) : null}
+      {wide ? null : (
+      <ul className='flex flex-col gap-2'>
         {lines.map((line, index) => (
           <li
             key={index}
@@ -179,6 +269,7 @@ function Lines({
           </span>
         </li>
       </ul>
+      )}
     </div>
   );
 }

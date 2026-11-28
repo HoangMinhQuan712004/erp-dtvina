@@ -239,6 +239,16 @@ export interface DataTableProps<TData, TValue = unknown> {
    */
   readonly rowClickable?: (row: Row<TData>) => boolean;
   /**
+   * `data-*` attributes (without the prefix) a record's row carries, such as a line's own slot name for tests and styling.
+   * Read from the record alone, so a row still draws again only when its record changes.
+   */
+  readonly rowData?: (original: TData) => Readonly<Record<string, string | undefined>>;
+  /**
+   * A clickable row takes the keyboard too: it is a tab stop, and Enter or Space does what a click does. For a row that
+   * has no link of its own to open it by (a document's line, which opens its details).
+   */
+  readonly rowKeyboard?: boolean;
+  /**
    * Renders one row as a compact card. When given, screens narrower than the
    * `md` breakpoint (768px) show the rows as a list of these cards instead of
    * table rows, keeping the same states, selection and pagination. Sorting has
@@ -299,6 +309,14 @@ export interface DataTableProps<TData, TValue = unknown> {
   readonly bulkActions?: (
     rows: readonly Row<TData>[],
   ) => readonly DataTableBulkAction<TData>[];
+  /**
+   * Tells the host which records are selected, each time the selection changes (a person ticks, clears, or the rows
+   * are replaced and the selection with them). For a table that is a picker, such as the two lists of the debt
+   * reconciliation, whose totals follow what is ticked. Use with `bulkActions`, which gives the table its checkboxes.
+   */
+  readonly onSelectionChange?: (rows: readonly TData[]) => void;
+  /** With `bulkActions` for the checkboxes only: no "N selected" bar, in the header or docked under the cards. */
+  readonly quietSelection?: boolean;
   /**
    * Draws the rows as a tree: the column the prop names is indented by each row's depth and carries the open and close
    * arrow, a row can be a placeholder for a branch being read, and the toolbar gets "Open all" and "Close all". Every
@@ -439,6 +457,10 @@ export function DataTable<TData, TValue = unknown>({
   getRowId,
   onRowClick,
   rowClickable,
+  rowData,
+  rowKeyboard,
+  onSelectionChange,
+  quietSelection,
   manualPagination = false,
   rowCount,
   paginationState,
@@ -858,11 +880,29 @@ export function DataTable<TData, TValue = unknown>({
     if (Object.keys(rowSelection).length) setRowSelection({});
   }
   const selectedRows = selectable ? table.getSelectedRowModel().rows : [];
+  // The host hears of a selection when it changes, not on every draw.
+  const selectionChangeRef = useRef(onSelectionChange);
+  useLayoutEffect(() => {
+    selectionChangeRef.current = onSelectionChange;
+  });
+  const selectedKey = selectedRows.map((row) => row.id).join('\u0000');
+  const reportedRef = useRef('');
+  const selectedRowsRef = useRef(selectedRows);
+  useLayoutEffect(() => {
+    selectedRowsRef.current = selectedRows;
+  });
+  useEffect(() => {
+    if (reportedRef.current === selectedKey) return;
+    reportedRef.current = selectedKey;
+    selectionChangeRef.current?.(
+      selectedRowsRef.current.map((row) => row.original),
+    );
+  }, [selectedKey]);
   // The docked bulk bar of cards reports its height; the table then ends with a spacer as tall.
   const [cardBarHeight, setCardBarHeight] = useState(0);
-  const actions = selectedRows.length
-    ? (bulkActions?.(selectedRows) ?? [])
-    : [];
+  // A picker (`quietSelection`) has no bar: the host shows what is ticked.
+  const barRows = quietSelection ? [] : selectedRows;
+  const actions = barRows.length ? (bulkActions?.(barRows) ?? []) : [];
   const pinnedIds = resolved.order.filter(
     (id) => resolved.pinned.has(id) && table.getColumn(id)?.getIsVisible(),
   );
@@ -1000,7 +1040,7 @@ export function DataTable<TData, TValue = unknown>({
   const pinnedKey = [selectable ? selectionColumnId : '', ...pinnedIds].join(
     '\u0000',
   );
-  const selecting = selectedRows.length > 0;
+  const selecting = barRows.length > 0;
   const [pinnedLeft, setPinnedLeft] = useState<
     Readonly<Record<string, number>>
   >({});
@@ -1608,13 +1648,13 @@ export function DataTable<TData, TValue = unknown>({
               ))}
             </ul>
           ) : null}
-          {showRows && selectedRows.length ? (
+          {showRows && barRows.length ? (
             <CardSelectionBar phone={phone} onHeight={setCardBarHeight}>
               <SelectionBar
                 stacked={phone}
-                count={selectedRows.length}
+                count={barRows.length}
                 actions={actions}
-                rows={selectedRows}
+                rows={barRows}
                 onDone={() => table.resetRowSelection()}
               />
             </CardSelectionBar>
@@ -1671,7 +1711,7 @@ export function DataTable<TData, TValue = unknown>({
               >
                 {colgroup}
                 <TableHeader ref={headerRef}>
-                  {selectedRows.length ? (
+                  {barRows.length ? (
                     <TableRow data-slot='data-table-selection-bar'>
                       {table
                         .getHeaderGroups()
@@ -1694,9 +1734,9 @@ export function DataTable<TData, TValue = unknown>({
                         ))}
                       <TableHead colSpan={columnSpan - 1}>
                         <SelectionBar
-                          count={selectedRows.length}
+                          count={barRows.length}
                           actions={actions}
-                          rows={selectedRows}
+                          rows={barRows}
                           onDone={() => table.resetRowSelection()}
                         />
                       </TableHead>
@@ -1865,6 +1905,8 @@ export function DataTable<TData, TValue = unknown>({
                             layout={rowLayout}
                             onRowClick={rowClick}
                             canClick={canClick}
+                            rowData={rowData}
+                            keyboard={rowKeyboard}
                             tree={treeBridge}
                           />
                         ),
@@ -1922,7 +1964,7 @@ export function DataTable<TData, TValue = unknown>({
           />
         </div>
       ) : null}
-      {cards && showRows && selectedRows.length > 0 && cardBarHeight ? (
+      {cards && showRows && barRows.length > 0 && cardBarHeight ? (
         // The last thing of the list, after the pagination: as tall as the docked bulk bar (its safe-area padding
         // included) and a gap, so the last card and the pagination scroll up clear of it.
         <div
@@ -1986,6 +2028,8 @@ interface DataTableRowProps<TData> extends RowIdentity<TData> {
   readonly onRowClick?: (row: Row<TData>) => void;
   /** Which rows `onRowClick` applies to (`DataTable`'s `rowClickable`, kept stable). */
   readonly canClick?: (row: Row<TData>) => boolean;
+  readonly rowData?: DataTableProps<TData>['rowData'];
+  readonly keyboard?: boolean;
   /** Set in a tree table (`DataTable`'s `tree`). */
   readonly tree?: TreeBridge<TData>;
 }
@@ -2001,6 +2045,8 @@ function DataTableRowImpl<TData>({
   layout,
   onRowClick,
   canClick,
+  rowData,
+  keyboard,
   tree,
 }: DataTableRowProps<TData>): ReactElement {
   const filler = (
@@ -2019,6 +2065,25 @@ function DataTableRowImpl<TData>({
         tree && !placeholder && 'outline-none focus-visible:bg-muted/60',
       )}
       onClick={clickable ? () => onRowClick(row) : undefined}
+      {...(clickable && keyboard && !tree
+        ? {
+            tabIndex: 0,
+            onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => {
+              // A control inside the row (a link, a button) keeps its own keys.
+              if (event.target !== event.currentTarget) return;
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onRowClick(row);
+              }
+            },
+          }
+        : {})}
+      {...Object.fromEntries(
+        Object.entries(rowData?.(row.original) ?? {}).map(([name, value]) => [
+          `data-${name}`,
+          value,
+        ]),
+      )}
       {...(tree && info
         ? {
             'data-tree-row': row.id,
@@ -2129,6 +2194,8 @@ const DataTableRow = memo(
     previous.layout === next.layout &&
     previous.onRowClick === next.onRowClick &&
     previous.canClick === next.canClick &&
+    previous.rowData === next.rowData &&
+    previous.keyboard === next.keyboard &&
     previous.tree === next.tree,
 ) as typeof DataTableRowImpl;
 
