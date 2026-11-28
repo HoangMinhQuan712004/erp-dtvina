@@ -1224,6 +1224,51 @@ label:has(> .sr-only:focus-visible),
   [data-pinned='end'] {
   box-shadow: inset 1px 0 0 var(--border);
 }
+/* A long list keeps its toolbar and its column heads in view while the page scrolls (docs/design/table.md, "Thanh công
+   cụ và hàng tiêu đề dính"). The container was `overflow-x: auto`, which also makes it a vertical scroll box, so a
+   sticky head bound to it and never moved. While the table fits it is `overflow-x: clip` (no scroll box), and the heads
+   stick to the page's scroll box right under the toolbar (`--data-table-sticky-top`, set by `useStickyHead`). A table
+   wider than its place is marked `data-scroll-x`, scrolls sideways again, and its heads are translated by hand the
+   distance the page scrolled (`--data-table-head-shift`). */
+[data-slot='data-table'] [data-slot='table-container'] {
+  overflow-x: clip;
+}
+[data-slot='data-table'] [data-slot='table-container'][data-scroll-x] {
+  overflow-x: auto;
+}
+[data-slot='data-table-toolbar'] {
+  margin-block: -6px -12px;
+  padding-block: 6px 12px;
+}
+[data-slot='data-table-toolbar'][data-sticky='true'] {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--background);
+}
+[data-slot='card'] [data-slot='data-table-toolbar'][data-sticky='true'],
+[data-slot='sheet-content'] [data-slot='data-table-toolbar'][data-sticky='true'],
+[data-slot='dialog-content'] [data-slot='data-table-toolbar'][data-sticky='true'] {
+  background: var(--card);
+}
+[data-slot='data-table'] [data-slot='table-header'] [data-slot='table-head'],
+[data-slot='data-table']
+  [data-slot='table-header']
+  [data-slot='data-table-filler'] {
+  position: sticky;
+  top: var(--data-table-sticky-top, 0px);
+  z-index: 2;
+}
+[data-slot='data-table'] [data-slot='table-header'] [data-pinned] {
+  z-index: 3;
+}
+[data-slot='data-table']
+  [data-slot='table-container'][data-scroll-x]
+  [data-slot='table-header']
+  :is([data-slot='table-head'], [data-slot='data-table-filler']) {
+  top: auto;
+  transform: translateY(var(--data-table-head-shift, 0px));
+}
 [data-slot='data-table'] [data-slot='table-head'][data-movable] {
   cursor: grab;
 }

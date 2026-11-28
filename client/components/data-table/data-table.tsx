@@ -86,6 +86,7 @@ import {
 import { DataTablePagination, type DataTablePageBounds } from './pagination.js';
 import { DataTableSortMenu } from './sort-menu.js';
 import { useFontEpoch, useIsPhone } from './viewport.js';
+import { useStickyHead } from './sticky-head.js';
 import { moveFocus } from './tree-focus.js';
 import {
   TreeCell,
@@ -1032,6 +1033,12 @@ export function DataTable<TData, TValue = unknown>({
       container.removeEventListener('scroll', mark);
     };
   }, [showRows]);
+  // The toolbar and the column heads stay in view while the page scrolls (sticky-head.ts, styles.css).
+  const rootRef = useRef<HTMLDivElement>(null);
+  useStickyHead(
+    rootRef,
+    `${emptyBlock}-${cards ? 'cards' : 'rows'}-${hasToolbar}`,
+  );
   const pinnedStyle = (id: string): CSSProperties | undefined =>
     pinnedIds.length && (pinnedIds.includes(id) || id === selectionColumnId)
       ? { left: pinnedLeft[id] ?? 0 }
@@ -1368,7 +1375,7 @@ export function DataTable<TData, TValue = unknown>({
   return (
     // 12px between the toolbar, the chips of the applied conditions and the table (docs/design/table.md, "Khoảng cách
     // thanh công cụ và bảng", 2026-11-22).
-    <div className={cn('flex flex-col gap-3', className)}>
+    <div ref={rootRef} className={cn('flex flex-col gap-3', className)}>
       {hasToolbar ? (
         // One row on every width (mobile.md M4.1): the search box, "Filter", the phone's Sort button and the host's
         // extras, then the chips of the applied conditions; the row wraps when they do not fit, each new line flush

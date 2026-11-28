@@ -606,6 +606,28 @@ câu trên dòng kênh); Primer Notification messaging, Progressive disclosure, 
 trang); Carbon Dashboards (tách bảng điều khiển trình bày với khám phá, giới hạn số chỉ số) và Status indicators; NN/g
 về dashboard (tách loại vận hành và phân tích). Không xem được: ba trang Polaris và Primer Saved queries, Filtering (bị chuyển về mục lục), Stripe (404).
 
+## Thanh công cụ và hàng tiêu đề dính (chủ dự án 2026-11-28)
+
+Lỗi: ở cây Tài khoản kế toán, "Mở hết" ra 196 dòng; cuộn xuống cuối thì thanh công cụ (tìm, Lọc, Cây | Bảng, Mở hết/Gập hết) và hàng tiêu đề trôi khỏi màn hình (đo được: tiêu đề ở y = -7003 px), người dùng không biết cột nào là cột nào và không bấm được "Gập hết" nếu không cuộn tay lên đầu.
+
+Nguyên nhân: khung bảng (`Table`) là `overflow-x: auto`, trình duyệt coi nó là khung cuộn của cả hai chiều, nên `position: sticky` của tiêu đề bám vào khung ấy (không cuộn dọc) thay vì khung cuộn của trang.
+
+Đã chốt: danh sách dài thì thanh công cụ và hàng tiêu đề luôn dính ở trên khi cuộn, ở mọi danh sách `DataTable`, cả Cây lẫn Bảng, mọi độ rộng.
+
+Ba hướng đã cân nhắc:
+
+- A. Khung bảng `overflow-x: clip` khi bảng vừa chỗ (không phải khung cuộn, nên tiêu đề dính vào trang), chuyển lại `auto` khi bảng rộng hơn chỗ, lúc đó tiêu đề được dịch tay theo lượng trang đã cuộn.
+- B. Nhân đôi tiêu đề ra ngoài khung và đồng bộ `scrollLeft`. Hai bản tiêu đề lệch nhau khi cột đổi độ rộng, cột ghim phải vẽ hai lần.
+- C. Cho bảng thanh cuộn dọc riêng với chiều cao cố định. Hai thanh cuộn dọc lồng nhau; bị cấm.
+
+Chọn A: không lồng thanh cuộn, bảng vừa chỗ (đa số) dùng `sticky` gốc của trình duyệt nên không giật, bảng rộng vẫn cuộn ngang được và cột ghim trái/phải vẫn chạy.
+
+1. Thanh công cụ dính ở đầu khung cuộn của trang (`data-table-toolbar`, nền `--background`; trong thẻ, ngăn kéo, hộp thoại là `--card`). Chỉ dính khi gọn: cao tối đa 128 px và không quá một phần năm khung cuộn. Ở 390 px, thanh công cụ xuống bốn dòng bộ lọc thì cuộn đi, không chiếm một phần ba màn hình.
+2. Hàng tiêu đề dính ngay dưới thanh công cụ (hoặc ở đầu khung nếu thanh công cụ không dính). Cột ghim: ô tiêu đề ghim nằm trên ô thân ghim.
+3. Dạng thẻ (điện thoại) không có hàng tiêu đề; chỉ thanh công cụ gọn mới dính.
+4. Bảng trong ngăn kéo hoặc hộp thoại dính vào khung cuộn của ngăn kéo/hộp thoại, cùng một luật. Bảng dòng của `LinesEditor` không dùng `DataTable`, không đổi.
+5. Mã: `client/components/data-table/sticky-head.ts`, quy tắc "A long list keeps its toolbar and column heads in view" trong `.agents/rules/components.md`, CSS ở `client/styles.css` (cạnh "Pinned cells"). Test `tests/playwright/table-sticky-head.test.ts`.
+
 ## Ngoài phạm vi lần này
 
 - Chọn kiểu xem (Báo cáo, Kanban, Lịch…).
