@@ -207,6 +207,10 @@ export class PostingService implements PostingGate {
         generalLedgerRemarksLength: settings.generalLedgerRemarksLength,
         receivablePayableRemarksLength: settings.receivablePayableRemarksLength,
         roundingMethod: settings.roundingMethod,
+        creditController: settings.creditController,
+        enableOverdueBillingThreshold: settings.enableOverdueBillingThreshold,
+        roleAllowedToBypassOverdueBilling:
+          settings.roleAllowedToBypassOverdueBilling,
       },
     };
     this.cached = next;
@@ -223,13 +227,14 @@ export class PostingService implements PostingGate {
     const type = this.deps.registry.get(input.type);
     if (!type?.accounting) return undefined;
     const { company, settings } = await this.declarations(this.connection);
-    const role = company.roleAllowedForFrozenEntries;
+    const holds = async (role: string | null): Promise<boolean> =>
+      role ? this.deps.holdsRole(input.userId, role) : false;
     const plan: PostingPlan = {
       company,
       settings,
-      bypassFrozen: role
-        ? await this.deps.holdsRole(input.userId, role)
-        : false,
+      bypassFrozen: await holds(company.roleAllowedForFrozenEntries),
+      bypassCredit: await holds(settings.creditController),
+      bypassOverdue: await holds(settings.roleAllowedToBypassOverdueBilling),
     };
     return { [POSTING_INPUT]: plan as unknown as JsonObject };
   }
@@ -257,10 +262,17 @@ export class PostingService implements PostingGate {
       await type.accounting.afterStep?.(tx, {
         id: step.id,
         cancelling: false,
+        actorId: request.actorId,
+        plan,
       });
     } else if (step.to === 'cancelled' && step.transition === 'cancel') {
       await this.reverse(tx, request);
-      await type.accounting.afterStep?.(tx, { id: step.id, cancelling: true });
+      await type.accounting.afterStep?.(tx, {
+        id: step.id,
+        cancelling: true,
+        actorId: request.actorId,
+        plan,
+      });
     }
   }
 

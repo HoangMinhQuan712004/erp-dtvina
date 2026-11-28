@@ -2,6 +2,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentRuleContext, DocumentRules } from '../documents/rules.js';
 import { assertNoBankAccountOf } from './banking.js';
+import { customerOutstanding } from './credit-limit.js';
 import { AccountingError } from './errors.js';
 import { DISCOUNT_TYPES } from './types.js';
 import { flag, readAccount, readCompanyRow, text } from './records.js';
@@ -210,8 +211,8 @@ async function checkAccounts(
 }
 
 /**
- * The credit limit table: one row (customer.py 500 to 505, customer_group.py 52 to 56). That a new limit is not below what
- * the customer still owes (customer.py 507 to 538) needs the ledger: TODO(B8), with the check at invoicing.
+ * The credit limit table: one row (customer.py 500 to 505, customer_group.py 52 to 56). That a new limit is not below what the
+ * customer still owes (customer.py 507 to 538) is `checkLimitAgainstOutstanding`.
  */
 function checkCreditLimits(rows: readonly Record<string, unknown>[]): void {
   if (rows.length > 1)
@@ -220,6 +221,40 @@ function checkCreditLimits(rows: readonly Record<string, unknown>[]): void {
       'A credit limit is already defined for the company.',
       'lines.creditLimits.1',
     );
+}
+
+/**
+ * `validate_credit_limit_on_change` (customer.py 507 to 538): a customer already made whose limits change cannot be given a limit
+ * below what it owes now (the outstanding amount of the ledger). A new customer, an edit that leaves the limits as they were, and a
+ * limit of 0 (no limit) are not checked. A customer group has no such check.
+ */
+async function checkLimitAgainstOutstanding(
+  tx: DatabaseConnection,
+  customerId: string,
+  rows: readonly Record<string, unknown>[],
+): Promise<void> {
+  const past = (
+    await tx.query
+      .selectFrom('customerCreditLimits')
+      .select(['creditLimit'])
+      .where('documentId', '=', customerId)
+      .execute<Record<string, unknown>>()
+  ).map((row) => Number(row.creditLimit ?? 0));
+  const current = rows.map((row) => Number(row.creditLimit ?? 0));
+  if (past.length === current.length && past.every((v, i) => v === current[i]))
+    return;
+  for (const [index, row] of rows.entries()) {
+    const limit = Number(row.creditLimit ?? 0);
+    if (!limit) continue;
+    const outstanding = await customerOutstanding(tx, customerId);
+    if (limit < outstanding)
+      throw new AccountingError(
+        'ACCOUNTING_CREDIT_LIMIT_BELOW_OUTSTANDING',
+        `The new credit limit is less than the customer's current outstanding amount; it has to be at least ${outstanding}.`,
+        `lines.creditLimits.${index}.creditLimit`,
+        { outstanding },
+      );
+  }
 }
 
 /** The rules of a customer, customer group, supplier or supplier group. */
@@ -232,10 +267,13 @@ export function partyRules(type: PartyType): DocumentRules {
     beforeUpdate: async ({ tx }: DocumentRuleContext, { before, values }) => {
       await checkHeader(tx, kind, before, values);
     },
-    lines: async ({ tx }: DocumentRuleContext, { lines }) => {
+    lines: async ({ tx }: DocumentRuleContext, { id, lines }) => {
       if (lines?.accounts) await checkAccounts(tx, kind, lines.accounts);
-      if (kind.creditLimits && lines?.creditLimits)
+      if (kind.creditLimits && lines?.creditLimits) {
         checkCreditLimits(lines.creditLimits);
+        if (type === 'customer' && id)
+          await checkLimitAgainstOutstanding(tx, id, lines.creditLimits);
+      }
     },
     // A bank account names its party by a dynamic link, which Frappe's delete check follows (bank_account.json `party`).
     ...(type === 'customer' || type === 'supplier'

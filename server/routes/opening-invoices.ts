@@ -1,0 +1,347 @@
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import {
+  authorizationToken,
+  type AuthorizationContext,
+} from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import { databaseManagerToken } from '@nocobase/db';
+import {
+  ApiError,
+  apiErrorResponse,
+  apiValidator,
+  dataResponse,
+  defineApiRoutes,
+  describeRoute,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { Hono, type Context } from 'hono';
+import { z } from 'zod';
+
+import { readCompany } from '../accounting/company.js';
+import {
+  creditCrossing,
+  creditLimitError,
+} from '../accounting/credit-limit.js';
+import { storedInvoice } from '../accounting/invoice-store.js';
+import {
+  OPENING_ACCESS,
+  OPENING_BACKGROUND_FROM,
+  OPENING_MAX_ROWS,
+  openingInvoiceServiceToken,
+  type OpeningInput,
+} from '../accounting/opening-invoices.js';
+import { numberOf, precisionOf } from '../accounting/posting-math.js';
+import { flag, text } from '../accounting/records.js';
+import { accountingServiceToken } from '../accounting/service.js';
+import { readSettings } from '../accounting/settings.js';
+import { SALES_INVOICE } from '../accounting/invoice-types.js';
+import { documentRegistryToken } from '../documents/registry.js';
+import { documentServiceToken } from '../documents/service.js';
+import { callerOf, translate } from './documents.js';
+
+const tags = ['Accounting'];
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
+const id = z.string().min(1).max(64);
+const errors = {
+  '400': apiErrorResponse(400),
+  '401': apiErrorResponse(401),
+  '403': apiErrorResponse(403),
+  '404': apiErrorResponse(404),
+};
+
+const RowBody = z
+  .object({
+    party: id.nullish(),
+    partyName: z.string().max(140).nullish(),
+    temporaryOpeningAccount: id.nullish(),
+    postingDate: day.nullish(),
+    dueDate: day.nullish(),
+    itemName: z.string().max(140).nullish(),
+    outstandingAmount: z.number().finite().nullish(),
+    qty: z.number().finite().nullish(),
+    costCenter: id.nullish(),
+    invoiceNumber: z.string().max(140).nullish(),
+    supplierInvoiceDate: day.nullish(),
+  })
+  .strict();
+const Body = z
+  .object({
+    invoiceType: z.enum(['sales', 'purchase']),
+    createMissingParty: z.boolean().optional(),
+    costCenter: id.nullish(),
+    supplierGroup: id.nullish(),
+    invoices: z.array(RowBody).min(1).max(OPENING_MAX_ROWS),
+  })
+  .strict();
+const ResultSchema = z.object({
+  row: z.number(),
+  ok: z.boolean(),
+  id: z.string().optional(),
+  number: z.string().nullable().optional(),
+  reason: z.string().optional(),
+  message: z.string().optional(),
+  location: z
+    .object({
+      field: z.string(),
+      line: z.string().optional(),
+      row: z.number().optional(),
+    })
+    .optional(),
+  draftId: z.string().optional(),
+});
+const MadeSchema = z.object({
+  mode: z.enum(['now', 'background']),
+  total: z.number(),
+  created: z.number().optional(),
+  failed: z.number().optional(),
+  results: z.array(ResultSchema).optional(),
+  runId: z.string().optional(),
+});
+const RunSchema = z.object({
+  id: z.string(),
+  status: z.enum(['queued', 'running', 'done']),
+  invoiceType: z.enum(['sales', 'purchase']),
+  total: z.number(),
+  done: z.number(),
+  failed: z.number(),
+  results: z.array(ResultSchema),
+});
+const SummarySchema = z.object({
+  temporaryOpeningAccount: z
+    .object({ id: z.string(), number: z.string().nullable(), name: z.string() })
+    .nullable(),
+  sales: z.object({ invoices: z.number(), outstanding: z.number() }),
+  purchase: z.object({ invoices: z.number(), outstanding: z.number() }),
+});
+const WarningsSchema = z.object({
+  warnings: z.array(
+    z.object({
+      reason: z.string(),
+      message: z.string(),
+      metadata: z.record(z.string(), z.unknown()).optional(),
+    }),
+  ),
+});
+const InvoiceParams = z.object({ id }).strict();
+
+const authzOf = (context: Context) =>
+  (context.var as unknown as { authz: AuthorizationContext }).authz;
+
+/**
+ * The opening invoice tool and the credit warning of a draft sales invoice. Mounting authenticates nothing: each route installs
+ * `auth.required()` and its own check.
+ *
+ * - `GET /api/accounting/openingInvoices/summary`, `POST /api/accounting/openingInvoices` and `GET .../runs/:id` are the tool
+ *   (`accounting.openingInvoices` create, also create and submit on the invoice type it makes: the document service checks those
+ *   as it makes each invoice).
+ * - `GET /api/accounting/invoices/salesInvoice/:id/warnings` is the warning of `pre_submit_validation`: saving a draft only warns.
+ */
+export const openingInvoiceRoutes: AppApiRouteContribution<Application> =
+  defineApiRoutes((app) => {
+    const router = new Hono();
+    const auth = app.container.resolve(authenticationToken);
+    const authz = app.container.resolve(authorizationToken);
+    const service = () => app.container.resolve(openingInvoiceServiceToken);
+    const may = async (context: Context) => {
+      if (
+        !(await authzOf(context).can({
+          resource: { type: 'settings', id: OPENING_ACCESS.id },
+          action: 'create',
+        }))
+      )
+        throw new ApiError({
+          status: 'PERMISSION_DENIED',
+          reason: 'ACCOUNTING_OPENING_FORBIDDEN',
+          domain: 'accounting',
+          message: `Needs ${OPENING_ACCESS.id} create.`,
+        });
+    };
+
+    router.get(
+      '/accounting/openingInvoices/summary',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'What the opening invoice tool shows when it opens',
+        description:
+          'The temporary opening account the tool would use (the first ledger account of type Temporary, or null) and how many approved opening invoices there are, with what they still owe, for sales and for purchases (`onload` of the ERPNext tool). Needs `accounting.openingInvoices` create.',
+        operationId: 'openingInvoicesSummary',
+        responses: { '200': dataResponse(SummarySchema), ...errors },
+      }),
+      async (context) => {
+        await may(context);
+        return context.json({ data: await translate(() => service().summary()) });
+      },
+    );
+
+    router.post(
+      '/accounting/openingInvoices',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'Create opening invoices',
+        description:
+          `Makes one sales or purchase invoice with \`isOpening\` on for each row (one item row on the temporary opening account, the whole amount as rate; a row whose amount does not divide by its quantity gets quantity 1) and approves it, which posts it. Nothing is stored for the tool itself. Fewer than ${OPENING_BACKGROUND_FROM} rows are made in the request and answered with \`mode: now\` and the outcome of each row (\`ok\`, the invoice \`id\` and \`number\`, or the \`reason\` and \`message\` of its refusal with the cell \`location\`); a row that fails does not undo the others, and a draft that cannot be approved is deleted again. ${OPENING_BACKGROUND_FROM} rows or more are queued (202, \`mode: background\`, \`runId\`) and read from \`GET /accounting/openingInvoices/runs/{id}\`. At most ${OPENING_MAX_ROWS} rows. Needs \`accounting.openingInvoices\` create, and create and submit on the invoice type.`,
+        operationId: 'createOpeningInvoices',
+        responses: {
+          '200': dataResponse(MadeSchema),
+          '202': dataResponse(MadeSchema),
+          ...errors,
+        },
+      }),
+      apiValidator('json', Body),
+      async (context) => {
+        await may(context);
+        const body = context.req.valid('json');
+        const caller = callerOf(context);
+        const made = await translate(() =>
+          service().create(caller, body as OpeningInput),
+        );
+        if (made.mode === 'background')
+          return context.json(
+            {
+              data: {
+                mode: 'background' as const,
+                total: made.total,
+                runId: made.runId,
+              },
+            },
+            202,
+          );
+        return context.json({
+          data: {
+            mode: 'now' as const,
+            total: made.outcome.total,
+            created: made.outcome.created,
+            failed: made.outcome.failed,
+            results: made.outcome.results,
+          },
+        });
+      },
+    );
+
+    router.get(
+      '/accounting/openingInvoices/runs/:id',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The progress and result of a queued opening invoice run',
+        description:
+          'The status (`queued`, `running`, `done`), how many rows are done and failed, and the outcome of each row finished so far. Only the person who started the run reads it. 400 `ACCOUNTING_OPENING_RUN_NOT_FOUND`. Needs `accounting.openingInvoices` create.',
+        operationId: 'openingInvoicesRun',
+        responses: { '200': dataResponse(RunSchema), ...errors },
+      }),
+      apiValidator('param', InvoiceParams),
+      async (context) => {
+        await may(context);
+        const { id: runId } = context.req.valid('param');
+        const caller = callerOf(context);
+        return context.json({
+          data: await translate(() => service().run(caller.userId, runId)),
+        });
+      },
+    );
+
+    router.get(
+      '/accounting/invoices/salesInvoice/:id/warnings',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The warnings of a draft sales invoice',
+        description:
+          'What saving a draft only warns about, as ERPNext\'s pre-submit warning does (`pre_submit_validation`, accounts/utils.py): when Accounts Settings turn `previewMode` on and the invoice is a draft that is not a return, the credit limit of its customer counted with the grand total of this invoice. Each warning is `{ reason, message, metadata }` (`ACCOUNTING_CREDIT_LIMIT_EXCEEDED` with the customer, `outstanding` and `limit`). Empty when the setting is off, when the person holds the credit controller role, or when there is nothing to say. Approving the invoice refuses instead. Needs view on the invoice type and a right to read this invoice.',
+        operationId: 'salesInvoiceWarnings',
+        responses: { '200': dataResponse(WarningsSchema), ...errors },
+      }),
+      apiValidator('param', InvoiceParams),
+      async (context) => {
+        const { id: invoiceId } = context.req.valid('param');
+        const caller = callerOf(context);
+        const registered = app.container
+          .resolve(documentRegistryToken)
+          .get('salesInvoice');
+        if (!registered)
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'TYPE_NOT_FOUND',
+            domain: 'accounting',
+            message: 'The document type salesInvoice is not registered.',
+          });
+        const decision = await authzOf(context).authorize({
+          resource: { type: 'composite', id: registered.compositeId },
+          action: 'view',
+        });
+        if (decision.effect === 'deny')
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: 'accounting',
+            message: 'You may not view salesInvoice.',
+          });
+        // Reading the invoice is the check of the person's record scope.
+        await translate(() =>
+          app.container
+            .resolve(documentServiceToken)
+            .get(caller, 'salesInvoice', invoiceId),
+        );
+        const connection = app.container
+          .resolve(databaseManagerToken)
+          .connection();
+        const invoice = await storedInvoice(connection, SALES_INVOICE, invoiceId);
+        if (!invoice)
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'RECORD_NOT_FOUND',
+            domain: 'accounting',
+            message: `The invoice ${invoiceId} does not exist.`,
+          });
+        const warnings: {
+          reason: string;
+          message: string;
+          metadata?: Record<string, unknown>;
+        }[] = [];
+        const settings = await readSettings(connection);
+        const customer = text(invoice.customer);
+        if (
+          settings.previewMode &&
+          customer &&
+          text(invoice.status) === 'draft' &&
+          !flag(invoice.isReturn) &&
+          !flag(invoice.isOpening)
+        ) {
+          const controller = settings.creditController
+            ? await app.container
+                .resolve(accountingServiceToken)
+                .holdsRole(caller.userId, settings.creditController)
+            : false;
+          if (!controller) {
+            const company = await readCompany(connection);
+            const crossing = await creditCrossing(
+              connection,
+              customer,
+              precisionOf(company.defaultCurrency),
+              numberOf(invoice.baseGrandTotal),
+            );
+            if (crossing) {
+              const error = creditLimitError(
+                text(invoice.customerName) ?? customer,
+                crossing,
+              );
+              warnings.push({
+                reason: error.reason,
+                message: error.message,
+                ...(error.metadata ? { metadata: { ...error.metadata } } : {}),
+              });
+            }
+          }
+        }
+        return context.json({ data: { warnings } });
+      },
+    );
+
+    return router;
+  });

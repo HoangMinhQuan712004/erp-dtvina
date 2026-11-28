@@ -1,4 +1,5 @@
 import permissionAdmin from './permission-admin/en-US.js';
+import * as accountingControls from './accounting-controls/en-US.js';
 import permissionMatrix from './permission-matrix/en-US.js';
 import orgChart from './org-chart/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
@@ -1859,6 +1860,7 @@ const enUS = {
       ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED: 'The voucher is no longer linked to this invoice.',
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: 'You are not allowed to unreconcile.',
       ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: 'An Unreconcile Payment cannot be cancelled.',
+      ...accountingControls.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'The payment has less unallocated than the amount taken.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Choose the customer.',
@@ -3385,7 +3387,9 @@ const enUS = {
       section: 'Accounting',
       settings: 'Accounting settings',
       reconciliation: 'Payment reconciliation',
+      ...accountingControls.permissions,
       actions: {
+        create: 'Create',
         read: 'View',
         update: 'Change',
         reconcile: 'Reconcile',

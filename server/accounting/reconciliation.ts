@@ -9,6 +9,7 @@ import { lockEntries } from '../process/progress.js';
 import { transactionUnder, type ReceiptCall } from '../shared/operation-receipt.js';
 import { readCompany } from './company.js';
 import { AccountingError } from './errors.js';
+import { frozenDateError } from './frozen.js';
 import { DocumentError } from '../documents/values.js';
 import { today } from './journal-build.js';
 import {
@@ -693,6 +694,13 @@ export interface ReconciliationDeps {
   readonly posting: () => PostingService;
   readonly documents: () => DocumentService;
   readonly audit: () => AuditService | undefined;
+  /**
+   * The company's frozen date and whether the person may write on or before it (holds the role allowed for frozen entries), for the
+   * check made before a return invoice's note is applied. Left out, nothing is frozen.
+   */
+  readonly frozen?: (
+    userId: string,
+  ) => Promise<{ readonly till: string | null; readonly bypass: boolean }>;
 }
 
 export class ReconciliationService {
@@ -725,6 +733,9 @@ export class ReconciliationService {
     );
     // Look first: nothing is written until every pair is known to be right.
     await this.check(connection, input, input.allocations);
+    // The notes the return invoices become are made after the payments are applied, in transactions of their own, so what can stop
+    // them is looked for now: the payments must not be left applied with the notes refused (B8).
+    await this.checkNotes(caller, input, returns);
     const vouchers = new Map<string, { type: string; id: string; number: string | null }>();
     if (sources.length) {
       const sub: ReconcileInput = { ...input, allocations: sources };
@@ -762,6 +773,42 @@ export class ReconciliationService {
       notes,
       vouchers: [...vouchers.values()],
     };
+  }
+
+  /**
+   * What would stop the credit or debit notes of the return invoices, read before anything is applied: the person must hold create
+   * and approve on the journal entry type, and the date of each note must not fall in the frozen period the person cannot write
+   * to (the posting path refuses it too, at the approval; this is the same test made early).
+   */
+  private async checkNotes(
+    caller: DocumentCaller,
+    input: ReconcileInput,
+    returns: readonly AllocationInput[],
+  ): Promise<void> {
+    if (!returns.length) return;
+    const documents = this.deps.documents();
+    const type = documents.type(JOURNAL_TYPE);
+    const first = input.allocations.indexOf(returns[0]);
+    for (const action of ['create', 'submit'] as const)
+      if ((await documents.roleScope(caller, type, action)) === false)
+        fail(
+          'ACCOUNTING_RECON_NOTE_FORBIDDEN',
+          `A return invoice becomes a journal entry that needs ${action} on it, which you do not hold.`,
+          cell(first, 'referenceName'),
+          { action },
+        );
+    const frozen = await this.deps.frozen?.(caller.userId);
+    if (!frozen?.till || frozen.bypass) return;
+    for (const row of returns) {
+      const date = row.debitOrCreditNotePostingDate || today();
+      if (date <= frozen.till)
+        throw frozenDateError(
+          { cancelling: false, type: JOURNAL_TYPE },
+          frozen.till,
+          date,
+          cell(input.allocations.indexOf(row), 'debitOrCreditNotePostingDate'),
+        );
+    }
   }
 
   /**

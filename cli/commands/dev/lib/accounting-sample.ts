@@ -10,6 +10,10 @@ import {
 } from '../../../../server/accounting/service.js';
 import { listChartTemplates } from '../../../../server/accounting/chart.js';
 import {
+  openingInvoiceServiceToken,
+  type OpeningInvoiceService,
+} from '../../../../server/accounting/opening-invoices.js';
+import {
   reconciliationServiceToken,
   type ReconcileInput,
   type ReconciliationService,
@@ -53,6 +57,7 @@ import {
 } from './accounting-sample-data.js';
 import {
   INVOICES,
+  OPENING_INVOICES,
   ADVANCE_RECONCILIATION,
   PARTIAL_RECEIPT,
   PAYMENTS,
@@ -360,6 +365,45 @@ class Seeder {
   ): Promise<void> {
     if (this.dryRun) return;
     await service.reconcile(this.caller, input);
+  }
+
+  /**
+   * An opening invoice made through the opening invoice tool when no invoice carries its number in the remarks. One that exists is
+   * left alone whatever its state. Nothing is written in a dry run.
+   */
+  async ensureOpeningInvoice(
+    service: OpeningInvoiceService,
+    kind: 'sales' | 'purchase',
+    row: {
+      party: string;
+      invoiceNumber: string;
+      outstandingAmount: number;
+      postingDate: string;
+      dueDate?: string;
+    },
+  ): Promise<void> {
+    const type = kind === 'sales' ? 'salesInvoice' : 'purchaseInvoice';
+    const found = [...(await this.records(type, 'remarks')).keys()].some(
+      (remarks) => remarks.includes(row.invoiceNumber),
+    );
+    const count = this.count(type);
+    if (found) {
+      count.existing += 1;
+      return;
+    }
+    count.created += 1;
+    if (this.dryRun) return;
+    const done = await service.create(this.caller, {
+      invoiceType: kind,
+      invoices: [row],
+    });
+    const failure =
+      done.mode === 'now'
+        ? done.outcome.results.find((result) => !result.ok)
+        : undefined;
+    if (failure && !failure.ok)
+      throw new Error(`Opening invoice ${row.invoiceNumber}: ${failure.message}`);
+    this.cache.clear();
   }
 
   /** Makes a branch under a node that exists; a group has children, a leaf none. Returns the ids of the leaves by name. */
@@ -1160,5 +1204,28 @@ async function work(
       seeder.report.reconciliation ??= { created: 0, existing: 0 };
       seeder.report.reconciliation.created += 1;
     } else seeder.skip('reconciliation');
+  }
+
+  // B8: an opening sales invoice and an opening purchase invoice, made through the opening invoice tool (the debt the books start
+  // with, against the temporary opening account).
+  const openingService = app.container.resolve(openingInvoiceServiceToken);
+  for (const opening of OPENING_INVOICES) {
+    const sales = opening.kind === 'sales';
+    const party = (sales ? customers : suppliers).get(
+      partyName(sales ? 'salesInvoice' : 'purchaseInvoice', opening.party),
+    );
+    if (!party) {
+      seeder.notes.push(
+        `Opening invoice "${opening.invoiceNumber}" skipped: the party is missing.`,
+      );
+      continue;
+    }
+    await seeder.ensureOpeningInvoice(openingService, opening.kind, {
+      party: String(party.id),
+      invoiceNumber: opening.invoiceNumber,
+      outstandingAmount: opening.outstandingAmount,
+      postingDate: opening.postingDate,
+      ...(opening.dueDate ? { dueDate: opening.dueDate } : {}),
+    });
   }
 }

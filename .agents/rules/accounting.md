@@ -154,7 +154,7 @@ tiến trình chạy cùng lúc chỉ tạo một năm. Ngày là chuỗi `YYYY-
   "Công nợ N ngày" (migration chạy lại ngược được). `creditLimit` của **công ty** là ô khác, giữ nguyên.
 - Dòng mẫu điều khoản lấy ô từ điều khoản nó chọn (`fetch_from`), ghi đè giá trị gõ vào; tổng tỷ lệ phải 100 %.
 - Móc `lines` của `DocumentRules` và `pickWhere` của ô chọn: xem [documents.md](documents.md#rules-that-see-lines-and-filter-a-picker-accounting-planmd-b3a).
-- Chưa làm, có đánh dấu: `TODO(B8)` hạn mức mới không được thấp hơn công nợ còn, kiểm hạn mức khi ghi hoá đơn; chặn nhà
+- Hạn mức mới không được thấp hơn công nợ còn: đã làm ở B8 (`checkLimitAgainstOutstanding`, mục B8 dưới). Chưa làm: chặn nhà
   cung cấp (`onHold`) mới chỉ lưu và kiểm khi lưu, chặn thật ở B6, B7. Khách chưa có ô nhập hạn mức, số ngày trên form,
   chỉ qua API. Màn hình của các danh mục B3a có từ B3b (xem dưới), form chỉ có ô đầu, dòng con để bước U.
 
@@ -282,7 +282,7 @@ hình sau gắn vào). Resolver cho phiếu kế toán: `registerInvoiceReferenc
 mãi nếu không có ngày).
 
 **Điểm cắm cho bước sau.** `useInvoicePostingHooks` ở `invoice-build.ts`: B7 cấn tạm ứng vào bảng `advances` (bảng và cột đã có,
-chưa có logic cấn), B8 kiểm hạn mức tín dụng trước khi duyệt. Chưa làm: đơn hàng, phiếu giao, kho, POS, các trường "Không làm".
+chưa có logic cấn), B8 kiểm hạn mức tín dụng và hạn mức quá hạn ngay sau khi ghi sổ hoá đơn bán (cùng giao dịch, xem mục B8). Chưa làm: đơn hàng, phiếu giao, kho, POS, các trường "Không làm".
 
 **Lệch ERPNext (có chủ ý, theo quyết định của điều phối).**
 1. **Dòng cuối của lịch thanh toán nhận phần lệch làm tròn** (`absorbRoundingInLastRow: true`): VND không có số lẻ, chia 50/50 một
@@ -334,6 +334,26 @@ Công cụ đối trừ (`Payment Reconciliation`) là API không lưu bản ghi
 
 Lệch ERPNext (có chủ đích): một tiền tệ nên không có bút toán lãi/lỗ tỷ giá; không có `default_advance_account`, `project` và tài khoản trả trước riêng; không tự huỷ phiếu kế toán đổi trả kiểu cũ (`return_exchange`); giao dịch phiếu ghi công nợ trả hàng tách làm hai bước (mục 5); danh sách giới hạn mặc định 50 dòng mỗi bên, tối đa 500; cờ `isAdvance` của phiếu thanh toán luôn `false` trong danh sách (ERPNext dùng cờ tài khoản riêng); quyền là một mục cài đặt riêng, không theo phiếu; chứng từ gỡ không huỷ được; sổ cái của phiếu thanh toán giữ nguyên lúc đối trừ.
 
+## Kiểm soát: ngày khoá sổ, hạn mức công nợ, hoá đơn đầu kỳ (B8, server)
+
+Provider `erp2/accounting-controls` (`server/providers/accounting-controls.ts`), đứng sau provider thanh toán.
+
+**Ngày khoá sổ** (`frozen.ts`). Guard `validateFrozenDate` của `PostingService.useGuards`: chặn mọi dòng sổ có ngày <= `accountsFrozenTillDate`, khi duyệt (`ACCOUNTING_FROZEN_POSTING`) và khi huỷ (`ACCOUNTING_FROZEN_CANCEL`), cho hoá đơn, phiếu kế toán, phiếu thanh toán, phiếu kế toán giấy báo có/nợ do đối trừ tạo, chứng từ gỡ đối trừ. Lỗi chỉ vào ô `postingDate`; `metadata` có `frozenTillDate`, `postingDate`. Vai `roleAllowedForFrozenEntries` được miễn; **admin không có ngoại lệ**: `holdsRole` dùng gán vai thật, admin không tự có vai nên chỉ ai được gán đúng vai đó mới qua. Cờ miễn (`bypassFrozen`, `bypassCredit`, `bypassOverdue`) đọc một lần trong `PostingGate.prepare` trước giao dịch (đọc vai trong giao dịch sẽ nghẽn SQLite) và nằm trong `PostingPlan`. Bước hệ thống không có người (engine duyệt) không có plan nên không được miễn. Lưu bản nháp không bị chặn (ERPNext cũng chỉ kiểm khi ghi sổ).
+
+**Hạn mức công nợ** (`credit-limit.ts`). Thứ tự khách, nhóm khách, công ty (`creditLimit`, 0 là không giới hạn). Công nợ = Σ nợ - Σ có của khách trên `gl_entries` chưa huỷ. Kiểm trong `afterPost` của hoá đơn bán, **sau khi ghi sổ, cùng giao dịch** như ERPNext (`sales_invoice.on_submit`), nên số công nợ đã gồm hoá đơn này; vượt thì `ACCOUNTING_CREDIT_LIMIT_EXCEEDED` (ô `customer`, `metadata` có `outstanding`, `limit`) và cả bước duyệt lùi lại. Không kiểm hoá đơn trả hàng và hoá đơn đầu kỳ (`isCreditChecked`). Vai `creditController` (Thiết lập kế toán) qua được. Hạn mức quá hạn: bật bởi `enableOverdueBillingThreshold`, ngưỡng `overdueBillingThreshold` của khách (hoặc nhóm), tính theo `get_overdue_portion`; vai `roleAllowedToBypassOverdueBilling` qua được. Khi lưu khách, hạn mức mới khác 0 mà thấp hơn công nợ còn thì từ chối `ACCOUNTING_CREDIT_LIMIT_BELOW_OUTSTANDING` (ô `lines.creditLimits.<i>.creditLimit`). Khi lưu hoá đơn chỉ cảnh báo: `GET /api/accounting/invoices/salesInvoice/:id/warnings` trả `{ warnings: [{ reason, message, metadata }] }`, chỉ khi `previewMode` bật, hoá đơn còn nháp, không phải trả hàng/đầu kỳ, người xem không phải `creditController`.
+
+**Công cụ hoá đơn đầu kỳ** (`opening-invoices.ts`, `server/routes/opening-invoices.ts`). API không lưu bản ghi công cụ; tạo hoá đơn bán/mua `isOpening` qua `DocumentService` rồi duyệt, ghi lên tài khoản tạm (lá đầu tiên loại `temporary`, hoặc tài khoản trên dòng), không có lịch thanh toán, không kiểm hạn mức. `GET /accounting/openingInvoices/summary`, `POST /accounting/openingInvoices` (dưới 50 dòng chạy ngay, 200 kèm kết quả từng dòng; từ 50 dòng nhận 202 + `runId`, chạy nền qua `@nocobase/jobs` executor `erp2.opening-invoices`, lưu ở bảng `openingInvoiceRuns`, lưu tiến độ mỗi 25 dòng, chạy lại tiếp được nhờ dấu `[OIC:<runId>:<dòng>]` trong `remarks`), `GET /accounting/openingInvoices/runs/:id` (chỉ người tạo đọc). Cần mục quyền `accounting.openingInvoices` (action `create`), **không cấp cho ai**; thiếu quyền trả 403 `ACCOUNTING_OPENING_FORBIDDEN`. Số lượng mặc định 1; không chia hết thì số lượng thành 1, đơn giá bằng cả số tiền (ghi số lượng gốc ở mô tả).
+
+**Vá B7b.** `ReconciliationService.reconcile` gọi `checkNotes` ngay sau `check`, trước khi áp bất cứ gì: người gọi phải có quyền tạo và duyệt phiếu kế toán (`ACCOUNTING_RECON_NOTE_FORBIDDEN`) và ngày giấy báo không bị khoá (`ACCOUNTING_FROZEN_POSTING`, ô `lines.allocations.<i>.debitOrCreditNotePostingDate`).
+
+**Lệch ERPNext (có chủ đích):**
+- Không làm cờ "bỏ qua kiểm hạn mức theo khách" (`bypass_credit_limit_check`): bảng trường ghi "Không làm" và trong ERPNext nó chỉ ảnh hưởng đơn bán hàng, chưa có ở giai đoạn 1.
+- Công nợ không cộng phần đơn bán hàng và phiếu giao (chưa có).
+- Hoá đơn đầu kỳ: mỗi dòng lỗi được báo riêng và các dòng khác vẫn chạy (ERPNext ném lỗi ở dòng sai đầu tiên, trước khi tạo gì); `invoiceNumber` không chọn được số hoá đơn (đánh số là của loại chứng từ), đi vào `remarks` và, với hoá đơn mua, vào `billNo`; tạo nhà cung cấp còn thiếu phải kèm `supplierGroup`; tối đa 5000 dòng; POST chưa dùng khoá thao tác (operation key).
+- Chặn ghi sổ vào kỳ khoá còn áp cho chứng từ gỡ đối trừ (`ACCOUNTING_FROZEN_UNRECONCILE`, ô `voucherNo`, theo ngày của chứng từ gốc): ERPNext không kiểm chỗ này.
+- Vai trùng tên `root` là vai quản trị: ai giữ vai đó thì qua, khác ERPNext (chặn cả Administrator dù có vai).
+- Cảnh báo khi lưu chỉ hiện khi `previewMode` bật và bỏ qua hoá đơn đầu kỳ.
+
 ## Dữ liệu mẫu cho dev
 
 `pnpm nocobase app dev seed-accounting --confirm-dev` (thêm `--dry-run` để đếm trước, `--user <username>` để chọn người ghi; mặc định là tài khoản cũ nhất, không tạo tài khoản) nạp cây trung tâm chi phí, năm tài chính, ngân hàng, hình thức và điều khoản thanh toán, các cây nhóm khách, khu vực, nhóm nhà cung cấp, nhóm hàng, khoảng 40 khách, 20 nhà cung cấp, 44 mặt hàng và 3 bảng giá. Lệnh ghi qua `DocumentService` (đủ luật, số hiệu, `lft`/`rgt`, nhật ký), tìm theo tên nên chạy lại không tạo trùng, chỉ thêm cái còn thiếu, từ chối khi `NODE_ENV=production` hoặc thiếu `--confirm-dev`. Dữ liệu ở `cli/commands/dev/lib/accounting-sample-data.ts`, logic ở `accounting-sample.ts`; test `tests/cli/seed-accounting.test.ts`. Nó không đổi nút đang có (nên cây mẫu dùng khu vực "Bắc Bộ/Trung Bộ/Nam Bộ", không dùng "Miền Bắc/Nam" đã là lá), chỉ điền mã số thuế công ty khi trống, nạp sơ đồ TT99 khi sổ chưa có tài khoản nào, và thêm hai tài khoản ngân hàng 1121, 1122 vì sơ đồ chỉ có một tài khoản lá loại Ngân hàng (112) mà mỗi tài khoản ngân hàng của công ty cần tài khoản sổ cái riêng.
@@ -370,3 +390,5 @@ B4: `tests/server/accounting-ledger.test.ts` (loại thử GJ/INV đăng ký tro
 `AccountingService.useChartsDirectory`); mẫu thật `vn_tt99_2025` chỉ được kiểm là đọc được và đủ điều kiện nạp.
 
 The ledger suite on PostgreSQL (the row lock and the two partial indexes do nothing on SQLite): start `postgres:16` on a free port, then `NOCOBASE_TEST_DB_DIALECT=postgres POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=<port> POSTGRES_USER=nocobase POSTGRES_PASSWORD=nocobase POSTGRES_DATABASE=nocobase_collection_builder flock /tmp/erp2-heavy.lock pnpm exec vitest run tests/server/accounting-ledger.test.ts tests/database/accounting-ledger-migration.test.ts --maxWorkers=1`, and remove the container afterwards. Two tests there run only on PostgreSQL (waiting on the lock; key-order locking without deadlock). `writeOutstanding` casts its amounts to `NUMERIC` on PostgreSQL, which types a bound parameter in a `CASE` result as text.
+
+Từ B8 lệnh còn tạo 2 hoá đơn đầu kỳ (một bán `DK-MAU-BAN-01`, một mua `DK-MAU-MUA-01`) qua `OpeningInvoiceService`, tìm theo số hoá đơn trong `remarks` nên chạy lại không trùng; hạn mức công nợ của khách mẫu đã có sẵn trong `CUSTOMERS` (`creditLimit`). Không đặt ngày khoá sổ trên dev.

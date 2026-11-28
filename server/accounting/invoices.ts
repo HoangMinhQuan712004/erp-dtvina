@@ -17,6 +17,7 @@ import {
 } from './invoice-types.js';
 import type { JournalReferences } from './journal-references.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
+import type { PostingPlan } from './posting-types.js';
 import { dateText, flag, text } from './records.js';
 
 /**
@@ -179,14 +180,23 @@ export const afterStepOf =
   (spec: InvoiceSpec) =>
   async (
     tx: DatabaseConnection,
-    step: { readonly id: string; readonly cancelling: boolean },
+    step: {
+      readonly id: string;
+      readonly cancelling: boolean;
+      readonly actorId?: string | null;
+      readonly plan?: PostingPlan | undefined;
+    },
   ): Promise<void> => {
     const record = await storedInvoice(tx, spec, step.id);
     if (!record) return;
     // The payments the invoice takes or lets go of (B7a): before its status is read, so the status sees them.
     for (const hook of invoicePostingHooks())
       if (step.cancelling) await hook.afterCancel?.(tx, record, spec);
-      else await hook.afterPost?.(tx, record, spec);
+      else
+        await hook.afterPost?.(tx, record, spec, {
+          actorId: step.actorId ?? null,
+          plan: step.plan,
+        });
     await refreshInvoices(tx, spec, [step.id]);
     const against = text(record.returnAgainst);
     if (flag(record.isReturn) && against)

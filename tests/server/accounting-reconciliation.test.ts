@@ -7,6 +7,7 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import { expect } from 'vitest';
@@ -801,4 +802,91 @@ test('the reconciliation routes need a session and the permission item', async (
     `${ENTRIES}?${queryOf(w, { receivablePayableAccount: w.acc['111'] })}`,
   );
   expect(reasonOf(noAccount)).toBe('ACCOUNTING_RECON_ACCOUNT_INVALID');
+});
+
+test('a return invoice that cannot become a note stops the whole reconciliation before anything is applied (B8)', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const inv = await invoice(w, 'salesInvoice', 2_000_000);
+  const returned = await invoice(
+    w,
+    'salesInvoice',
+    0,
+    { isReturn: true, returnAgainst: inv },
+    { items: [{ values: { itemCode: w.item, qty: -1, rate: 400_000 } }] },
+  );
+  const receipt = await advance(w, 1_000_000);
+  const pairs = [
+    pair(receipt, inv, 1_000_000),
+    pair(returned, inv, 400_000, { referenceType: 'salesInvoice' }),
+  ];
+  const untouched = async () => {
+    expect(await unallocatedOf(app, receipt)).toBe(1_000_000);
+    expect(await outstandingOf(app, inv)).toBe(2_000_000);
+  };
+
+  // A person who may reconcile but may not make and approve a journal entry: the return's note cannot be made, so the
+  // receipt is not applied either.
+  const authz = app.container.resolve(authorizationToken);
+  await authz.permissionSets.create({
+    key: 'reconcilerOnlyB8',
+    grants: [
+      {
+        resource: { type: 'settings', id: 'accounting.reconciliation' },
+        actions: [{ action: 'reconcile' }],
+      },
+    ] as never,
+  });
+  const username = `recon${randomUUID().replaceAll('-', '').slice(0, 6)}`;
+  const created = await w.admin.fetch(
+    '/users',
+    send({
+      name: 'reconciler',
+      username,
+      email: `${username}@example.test`,
+      password: PASSWORD,
+    }),
+  );
+  expect(created.status).toBe(201);
+  const userId = ((await created.json()) as { data: { id: string } }).data.id;
+  await authz.permissionSets.assign({
+    permissionSet: 'reconcilerOnlyB8',
+    subject: { type: 'user', id: userId },
+  });
+  const limited = await signIn(testApp, { username, password: PASSWORD });
+  const body = {
+    partyType: 'customer',
+    party: w.customer,
+    receivablePayableAccount: w.acc['113'],
+    allocations: pairs,
+  };
+  const forbidden = await call(limited, RECONCILE, send(body));
+  expect(forbidden.status).toBeGreaterThanOrEqual(400);
+  expect(reasonOf(forbidden)).toBe('ACCOUNTING_RECON_NOTE_FORBIDDEN');
+  expect(forbidden.body.error?.fieldViolations?.[0]?.field).toBe(
+    'lines.allocations.1.referenceName',
+  );
+  await untouched();
+
+  // The note's date falls in the frozen period nobody here may write to: refused before the receipt is applied.
+  const company = (body: Row) =>
+    call(w.admin, '/accounting/company', send(body, 'PUT'));
+  expect((await company({ accountsFrozenTillDate: TODAY })).status).toBe(200);
+  try {
+    const frozen = await call(w.admin, RECONCILE, send(body));
+    expect(reasonOf(frozen)).toBe('ACCOUNTING_FROZEN_POSTING');
+    expect(frozen.body.error?.fieldViolations?.[0]?.field).toBe(
+      'lines.allocations.1.debitOrCreditNotePostingDate',
+    );
+    await untouched();
+  } finally {
+    expect((await company({ accountsFrozenTillDate: null })).status).toBe(200);
+  }
+
+  // Nothing wrong: the same pairs apply together.
+  ok(await call(w.admin, RECONCILE, send(body)));
+  expect(await unallocatedOf(app, receipt)).toBe(0);
+  expect(await outstandingOf(app, inv)).toBe(600_000);
 });

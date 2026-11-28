@@ -19,7 +19,7 @@ import { PAYMENT_TYPE } from './payment-types.js';
 import { numberOf, precisionOf } from './posting-math.js';
 import type { PostingService } from './posting.js';
 import type { ReconciliationReason } from './reconciliation-errors.js';
-import { text } from './records.js';
+import { dateText, text } from './records.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
 
 /**
@@ -192,7 +192,7 @@ async function readVoucher(
     );
   const knex = await tx.client<Knex>();
   const row = (await knex(TABLE_OF[type])
-    .select('id', 'number', 'status', 'posting_status')
+    .select('id', 'number', 'status', 'posting_status', 'posting_date')
     .where('id', id)
     .first()) as Row | undefined;
   if (!row)
@@ -218,8 +218,16 @@ export function unreconcileRules(deps: {
   readonly mayUnreconcile: (
     caller: Parameters<NonNullable<DocumentRules['beforeCreate']>>[0]['caller'],
   ) => Promise<boolean>;
+  /**
+   * Whether the person may write on or before the company's frozen date (holds the role allowed for frozen entries): read before
+   * the transaction, because it needs the roles of the organisation. Left out, nobody may.
+   */
+  readonly frozenBypass?: (userId: string) => Promise<boolean>;
 }): DocumentRules {
   return {
+    prepare: async (caller) => ({
+      bypassFrozen: (await deps.frozenBypass?.(caller.userId)) ?? false,
+    }),
     beforeCreate: async (context) => {
       if (!(await deps.mayUnreconcile(context.caller)))
         refuse(
@@ -234,7 +242,19 @@ export function unreconcileRules(deps: {
       const type =
         typeof header.voucherType === 'string' ? header.voucherType : '';
       const id = typeof header.voucherNo === 'string' ? header.voucherNo : '';
-      await readVoucher(context.tx, type, id);
+      const voucher = await readVoucher(context.tx, type, id);
+      // The ledgers of the voucher are written again, so it is held to the frozen date as a posting is (B8; ERPNext checks nothing
+      // here, but a payment of a frozen period must not change what it pays).
+      const frozenTill = (await readCompany(context.tx)).accountsFrozenTillDate;
+      const date = dateText(voucher.posting_date);
+      const prepared = context.prepared as { bypassFrozen?: boolean } | undefined;
+      if (frozenTill && date && date <= frozenTill && !prepared?.bypassFrozen)
+        throw new AccountingError(
+          'ACCOUNTING_FROZEN_UNRECONCILE',
+          `You are not authorized to change entries dated on or before ${frozenTill}; the voucher is dated ${date}.`,
+          'voucherNo',
+          { frozenTillDate: frozenTill, postingDate: date },
+        );
       const linked = await linkedVouchers(context.tx, type, id);
       const made: Record<string, unknown>[] = [];
       for (const [index, row] of rows.entries()) {

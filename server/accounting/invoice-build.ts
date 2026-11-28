@@ -16,7 +16,11 @@ import {
   type InvoiceSpec,
 } from './invoice-types.js';
 import { numberOf, roundTo, precisionOf } from './posting-math.js';
-import type { PostingBuildContext, PostingLine } from './posting-types.js';
+import type {
+  PostingBuildContext,
+  PostingLine,
+  PostingPlan,
+} from './posting-types.js';
 import { dateText, flag, text } from './records.js';
 import { readSettings } from './settings.js';
 
@@ -211,11 +215,16 @@ export interface InvoicePostingHooks {
     invoice: Row,
     spec: InvoiceSpec,
   ): Promise<void> | void;
-  /** After the invoice was approved and posted, in the same transaction: it takes the advances its rows name. */
+  /**
+   * After the invoice was approved and posted, in the same transaction: it takes the advances its rows name, and a sales invoice
+   * is held to the credit limit of its customer (ERPNext checks after `make_gl_entries`, sales_invoice.py:483-497, so the
+   * outstanding amount already holds this invoice). A refusal rolls the approval back. `step` says who approved it.
+   */
   afterPost?(
     tx: DatabaseConnection,
     invoice: Row,
     spec: InvoiceSpec,
+    step?: InvoiceStepContext,
   ): Promise<void> | void;
   /** After the invoice was cancelled and its entries reversed, in the same transaction: the payments allocated to it let go. */
   afterCancel?(
@@ -231,6 +240,12 @@ const hooks = new Set<InvoicePostingHooks>();
 export const invoicePostingHooks = (): readonly InvoicePostingHooks[] => [
   ...hooks,
 ];
+
+/** What a hook after the posting is told about the step: the person who took it and what the gate read about them. */
+export interface InvoiceStepContext {
+  readonly actorId: string | null;
+  readonly plan: PostingPlan | undefined;
+}
 
 /** Registers a hook of the posting of invoices; the returned function removes it. */
 export function useInvoicePostingHooks(hook: InvoicePostingHooks): () => void {

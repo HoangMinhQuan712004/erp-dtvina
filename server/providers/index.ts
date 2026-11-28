@@ -12,6 +12,7 @@ import PermissionsProvider from './permissions.js';
 import ProcessProvider from './process.js';
 import InvoicesProvider from './invoices.js';
 import PaymentsProvider from './payments.js';
+import AccountingControlsProvider from './accounting-controls.js';
 import PurchasingProvider from './purchasing.js';
 import RecordAttachmentsProvider from './record-attachments.js';
 import RecordPageProvider from './record-page.js';
@@ -36,6 +37,8 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   InvoicesProvider,
   // The payment entry names the invoices, so it comes right after them.
   PaymentsProvider,
+  // The frozen date, the credit limit and the opening invoice tool plug into the posting path and the invoices above.
+  AccountingControlsProvider,
   RecordAttachmentsProvider,
   ProcessProvider,
   ApprovalProvider,

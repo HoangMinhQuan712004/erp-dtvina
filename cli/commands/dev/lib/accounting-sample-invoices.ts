@@ -200,3 +200,37 @@ export const ADVANCE_RECONCILIATION = {
 export const partyName = (kind: InvoiceSeed['kind'], index: number): string =>
   (kind === 'salesInvoice' ? CUSTOMERS : SUPPLIERS)[index].name;
 export const itemName = (index: number): string => ITEMS[index].name;
+
+/**
+ * B8: two opening invoices made through the opening invoice tool (`OpeningInvoiceService`), one sales and one purchase. The tool
+ * writes the invoice number into the remarks, which is the key that finds one again, so a rerun adds nothing. They post against the
+ * temporary opening account of the sample chart, on the first day of the sample fiscal year.
+ */
+export interface OpeningInvoiceSeed {
+  readonly kind: 'sales' | 'purchase';
+  /** Index into CUSTOMERS or SUPPLIERS. */
+  readonly party: number;
+  readonly invoiceNumber: string;
+  readonly outstandingAmount: number;
+  readonly postingDate: string;
+  readonly dueDate?: string;
+}
+
+export const OPENING_INVOICES: readonly OpeningInvoiceSeed[] = [
+  {
+    kind: 'sales',
+    party: 3,
+    invoiceNumber: 'DK-MAU-BAN-01',
+    outstandingAmount: 12_000_000,
+    postingDate: '2026-01-01',
+    dueDate: '2026-02-15',
+  },
+  {
+    kind: 'purchase',
+    party: 2,
+    invoiceNumber: 'DK-MAU-MUA-01',
+    outstandingAmount: 7_500_000,
+    postingDate: '2026-01-01',
+    dueDate: '2026-02-15',
+  },
+];

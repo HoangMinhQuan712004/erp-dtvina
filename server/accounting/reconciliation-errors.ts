@@ -35,6 +35,8 @@ const NAMES = {
   INVOICE_EXCEEDS: 'FAILED_PRECONDITION',
   // A credit or debit note that came out larger than what the invoice owed (two reconciliations at once).
   NOTE_OUTSTANDING: 'FAILED_PRECONDITION',
+  // The person cannot make and approve the journal entry a return invoice becomes: checked before anything is applied (B8).
+  NOTE_FORBIDDEN: 'FAILED_PRECONDITION',
   // Unreconcile Payment.
   UNRECONCILE_VOUCHER_TYPE: 'INVALID_ARGUMENT',
   UNRECONCILE_VOUCHER_NOT_FOUND: 'INVALID_ARGUMENT',

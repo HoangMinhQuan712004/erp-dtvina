@@ -1,4 +1,5 @@
 import { registerGuideDictionary } from '@nocobase/app-plugin-foundation/capability-guide';
+import * as accountingControls from './accounting-controls/vi-VN.js';
 
 import permissionAdmin from './permission-admin/vi-VN.js';
 import permissionMatrix from './permission-matrix/vi-VN.js';
@@ -1851,6 +1852,7 @@ const viVN: AppResource = {
       ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED: 'Chứng từ không còn gắn với hoá đơn này.',
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: 'Bạn không có quyền bỏ đối chiếu.',
       ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: 'Chứng từ bỏ đối chiếu không huỷ được.',
+      ...accountingControls.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'Chứng từ thanh toán không còn đủ tiền chưa phân bổ.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Hãy chọn khách hàng.',
@@ -3370,7 +3372,9 @@ const viVN: AppResource = {
       section: 'Kế toán',
       settings: 'Thiết lập kế toán',
       reconciliation: 'Đối chiếu thanh toán',
+      ...accountingControls.permissions,
       actions: {
+        create: 'Tạo',
         read: 'Xem',
         update: 'Sửa',
         reconcile: 'Đối chiếu',

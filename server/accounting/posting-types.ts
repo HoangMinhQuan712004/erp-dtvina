@@ -24,14 +24,25 @@ export type PostingSettings = Pick<
   | 'generalLedgerRemarksLength'
   | 'receivablePayableRemarksLength'
   | 'roundingMethod'
+  | 'creditController'
+  | 'enableOverdueBillingThreshold'
+  | 'roleAllowedToBypassOverdueBilling'
 >;
 
 /** What `PostingGate.prepare` reads before the step's transaction. */
 export interface PostingPlan {
   readonly company: PostingCompany;
   readonly settings: PostingSettings;
-  /** The person may write to frozen accounts and parties (the role `role_allowed_for_frozen_entries`). */
+  /**
+   * The person holds the role of the company's `role_allowed_for_frozen_entries`: they may write to frozen accounts and
+   * parties and to entries dated on or before `accountsFrozenTillDate`. Holding the role is the only way: an administrator
+   * with no such role is refused (gl_validator.py `check_freezing_date`).
+   */
   readonly bypassFrozen: boolean;
+  /** The person holds the role of Accounts Settings `credit_controller`: the credit limit of a customer does not stop them. */
+  readonly bypassCredit?: boolean;
+  /** The person holds `role_allowed_to_bypass_overdue_billing`: the overdue limit of a customer does not stop them. */
+  readonly bypassOverdue?: boolean;
 }
 
 /**
@@ -178,7 +189,13 @@ export interface DocumentAccountingDefinition {
    */
   readonly afterStep?: (
     tx: DatabaseConnection,
-    step: { readonly id: string; readonly cancelling: boolean },
+    step: {
+      readonly id: string;
+      readonly cancelling: boolean;
+      /** Who took the step (null for the approval engine's own step), and what `prepare` read about them. */
+      readonly actorId?: string | null;
+      readonly plan?: PostingPlan | undefined;
+    },
   ) => Promise<void>;
 }
 

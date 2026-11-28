@@ -21,6 +21,7 @@ import {
   ReconciliationService,
   reconciliationServiceToken,
 } from '../accounting/reconciliation.js';
+import { accountingServiceToken } from '../accounting/service.js';
 import { readSettings } from '../accounting/settings.js';
 import {
   createUnreconcilePaymentType,
@@ -56,6 +57,20 @@ export default class PaymentsProvider extends ServiceProvider<Application> {
             container.has(auditServiceToken)
               ? container.resolve(auditServiceToken)
               : undefined,
+          frozen: async (userId) => {
+            const company = await readCompany(
+              container.resolve(databaseManagerToken).connection(),
+            );
+            const role = company.roleAllowedForFrozenEntries;
+            return {
+              till: company.accountsFrozenTillDate,
+              bypass: role
+                ? await container
+                    .resolve(accountingServiceToken)
+                    .holdsRole(userId, role)
+                : false,
+            };
+          },
         }),
     );
   }
@@ -90,7 +105,18 @@ export default class PaymentsProvider extends ServiceProvider<Application> {
       ),
       documents.useRules(
         UNRECONCILE_TYPE,
-        unreconcileRules({ mayUnreconcile: may('unreconcile') }),
+        unreconcileRules({
+          mayUnreconcile: may('unreconcile'),
+          frozenBypass: async (userId) => {
+            const role = (await readCompany(database.connection()))
+              .roleAllowedForFrozenEntries;
+            return role
+              ? container
+                  .resolve(accountingServiceToken)
+                  .holdsRole(userId, role)
+              : false;
+          },
+        }),
       ),
       documents.useRules(
         PAYMENT_TYPE,

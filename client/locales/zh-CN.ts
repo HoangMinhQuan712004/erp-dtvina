@@ -1,4 +1,5 @@
 import permissionAdmin from './permission-admin/zh-CN.js';
+import * as accountingControls from './accounting-controls/zh-CN.js';
 import permissionMatrix from './permission-matrix/zh-CN.js';
 import orgChart from './org-chart/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
@@ -1771,6 +1772,7 @@ const zhCN: AppResource = {
       ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED: '凭证已不再关联该发票。',
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: '您无权取消核销。',
       ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: '取消核销单不能作废。',
+      ...accountingControls.errors,
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED: '付款单未分配金额不足。',
       ACCOUNTING_SI_PARTY_REQUIRED: '请选择客户。',
       ACCOUNTING_SI_PARTY_DISABLED: '该客户已停用。',
@@ -3146,7 +3148,9 @@ const zhCN: AppResource = {
       section: '会计',
       settings: '会计设置',
       reconciliation: '付款核销',
+      ...accountingControls.permissions,
       actions: {
+        create: '创建',
         read: '查看',
         update: '修改',
         reconcile: '核销',

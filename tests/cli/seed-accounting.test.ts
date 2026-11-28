@@ -33,6 +33,7 @@ import {
 import {
   ADVANCE_RECONCILIATION,
   INVOICES,
+  OPENING_INVOICES,
   PAYMENTS,
 } from '../../cli/commands/dev/lib/accounting-sample-invoices.js';
 import {
@@ -185,12 +186,14 @@ class Inspect extends AppCommand {
           status: i.status,
           paymentStatus: i.paymentStatus,
           isReturn: i.isReturn === true || i.isReturn === 1,
+          isOpening: i.isOpening === true || i.isOpening === 1,
           outstanding: Number(i.outstandingAmount),
         })),
         purchaseInvoices: (await all('purchaseInvoices')).map((i) => ({
           remarks: i.remarks,
           status: i.status,
           paymentStatus: i.paymentStatus,
+          isOpening: i.isOpening === true || i.isOpening === 1,
           outstanding: Number(i.outstandingAmount),
         })),
         payments: (await all('paymentEntries')).map((p) => ({
@@ -436,10 +439,10 @@ describe('app dev seed-accounting', () => {
       // The sample entries and the partial receipt of one invoice.
       expect(report.journalEntry!.created).toBe(JOURNAL_ENTRIES.length + 1);
       expect(report.salesInvoice!.created).toBe(
-        INVOICES.filter((i) => i.kind === 'salesInvoice').length,
+        INVOICES.filter((i) => i.kind === 'salesInvoice').length + OPENING_INVOICES.filter((i) => i.kind === 'sales').length,
       );
       expect(report.purchaseInvoice!.created).toBe(
-        INVOICES.filter((i) => i.kind === 'purchaseInvoice').length,
+        INVOICES.filter((i) => i.kind === 'purchaseInvoice').length + OPENING_INVOICES.filter((i) => i.kind === 'purchase').length,
       );
 
       // What the rules did: nested-set columns, leaf links, one-row tables, valid numbers.
@@ -512,11 +515,24 @@ describe('app dev seed-accounting', () => {
       const sales = seen.salesInvoices as Row[];
       const purchases = seen.purchaseInvoices as Row[];
       expect(sales).toHaveLength(
-        INVOICES.filter((i) => i.kind === 'salesInvoice').length,
+        INVOICES.filter((i) => i.kind === 'salesInvoice').length + OPENING_INVOICES.filter((i) => i.kind === 'sales').length,
       );
       expect(purchases).toHaveLength(
-        INVOICES.filter((i) => i.kind === 'purchaseInvoice').length,
+        INVOICES.filter((i) => i.kind === 'purchaseInvoice').length + OPENING_INVOICES.filter((i) => i.kind === 'purchase').length,
       );
+      // B8: the two opening invoices were made through the opening invoice tool, approved, with their number in the remarks.
+      for (const opening of OPENING_INVOICES) {
+        const list = opening.kind === 'sales' ? sales : purchases;
+        const found = list.filter((i) =>
+          String(i.remarks).includes(opening.invoiceNumber),
+        );
+        expect(found).toHaveLength(1);
+        expect(found[0]).toMatchObject({
+          isOpening: true,
+          status: 'approved',
+          outstanding: opening.outstandingAmount,
+        });
+      }
       expect(sales.filter((i) => i.isReturn)).toHaveLength(1);
       expect(sales.filter((i) => i.status === 'draft')).toHaveLength(
         INVOICES.filter((i) => i.kind === 'salesInvoice' && i.draft).length,
