@@ -7,6 +7,8 @@ export const messages = {
     approved: 'Approved',
     opening: 'Opening',
   },
+  more: 'More actions',
+  filterChanged: 'Differs from the default',
   tabsLabel: 'Quick views',
   toggles: {
     cancelledLabel: 'Cancelled',

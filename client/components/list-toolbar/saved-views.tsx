@@ -153,13 +153,21 @@ export function SaveViewButton({
 export function SavedViewsMenu({
   store,
   current,
+  controlled,
 }: {
   readonly store: SavedViewsStore;
   readonly current: DataTableSavedViews;
+  /** Opened and closed from outside (the "⋯" menu of a narrow toolbar); the menu then draws no button. */
+  readonly controlled?: {
+    readonly open: boolean;
+    readonly onOpenChange: (open: boolean) => void;
+  };
 }): ReactElement {
   const { t } = useTranslation();
   const toaster = useToaster();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlled ? controlled.open : ownOpen;
+  const setOpen = controlled ? controlled.onOpenChange : setOwnOpen;
   const [mode, setMode] = useState<
     { kind: 'list' } | { kind: 'save' } | { kind: 'rename'; view: SavedView }
   >({ kind: 'list' });
@@ -181,20 +189,25 @@ export function SavedViewsMenu({
       title={t('listToolbar.saved.title')}
       width='w-[min(18rem,calc(100vw-1rem))]'
       trigger={
-        <Button
-          type='button'
-          variant='ghost'
-          size='sm'
-          data-slot='saved-views'
-          aria-label={t('listToolbar.saved.button')}
-          title={t('listToolbar.saved.button')}
-          className='pointer-coarse:min-h-11 max-lg:px-2'
-        >
-          <BookmarkIcon aria-hidden />
-          <span className='max-lg:sr-only'>
-            {t('listToolbar.saved.button')}
-          </span>
-        </Button>
+        controlled ? (
+          // Opened from the "⋯" menu of a narrow toolbar, which has no room for a button of its own.
+          <span hidden aria-hidden />
+        ) : (
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            data-slot='saved-views'
+            aria-label={t('listToolbar.saved.button')}
+            title={t('listToolbar.saved.button')}
+            className='pointer-coarse:min-h-11 max-lg:px-2'
+          >
+            <BookmarkIcon aria-hidden />
+            <span className='max-lg:sr-only'>
+              {t('listToolbar.saved.button')}
+            </span>
+          </Button>
+        )
       }
     >
       {mode.kind === 'save' ? (

@@ -835,9 +835,7 @@ export function DocumentListPage({
               type='button'
               variant='secondary'
               className='pointer-coarse:min-h-11'
-              onClick={() =>
-                setConditions(filter.conditions.slice(0, -1))
-              }
+              onClick={() => setConditions(filter.conditions.slice(0, -1))}
             >
               {t('listToolbar.noMatch.dropCondition', { field: lastLabel })}
             </Button>
@@ -1056,6 +1054,27 @@ export function DocumentListPage({
               const field = shown.find((item) => item.name === column.id);
               return field ? t(field.title) : column.id;
             }}
+            moreMenu={
+              excelType?.export && !view?.toolbar
+                ? (instance) => (
+                    <ExcelExportMenu
+                      asItems
+                      type={type}
+                      typeTitle={title}
+                      query={exportQuery(
+                        instance
+                          .getVisibleLeafColumns()
+                          .map((column) => column.id)
+                          .filter((id) => id in titles),
+                      )}
+                      pageRows={current ? rows.length : 0}
+                      totalRows={shownCount?.total}
+                      canImport={excelType.import}
+                      start={excel.start}
+                    />
+                  )
+                : undefined
+            }
             toolbar={
               view?.toolbar || excelType?.export
                 ? (instance) => (

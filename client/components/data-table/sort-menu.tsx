@@ -51,7 +51,6 @@ export function DataTableSortMenu<TData>({
   const columns = table.getAllColumns().filter((column) => column.getCanSort());
   if (columns.length === 0) return null;
   const [current] = table.getState().sorting;
-  const value = current ? `${current.desc ? 'desc' : 'asc'}:${current.id}` : '';
 
   return (
     <DropdownMenu>
@@ -86,48 +85,69 @@ export function DataTableSortMenu<TData>({
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-auto min-w-40'>
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>
-            {t('dataTable.sortBy', { defaultValue: 'Sort by' })}
-          </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuRadioGroup
-            value={value}
-            onValueChange={(next: string) => {
-              const separator = next.indexOf(':');
-              table.setSorting([
-                {
-                  id: next.slice(separator + 1),
-                  desc: next.slice(0, separator) === 'desc',
-                },
-              ]);
-            }}
-          >
-            {columns.flatMap((column) => {
-              const label = getColumnLabel(column);
-              return (['asc', 'desc'] as const).map((direction) => (
-                <DropdownMenuRadioItem
-                  key={`${direction}:${column.id}`}
-                  value={`${direction}:${column.id}`}
-                >
-                  {/* Column and direction as separate pieces (owner rule 2026-11-20: no dot separators); the space
-                      between them names the item for assistive technology and collapses inside the flex row. */}
-                  <span className='flex items-center gap-2'>
-                    <span>{label}</span>{' '}
-                    <span className='text-muted-foreground'>
-                      {direction === 'asc'
-                        ? t('dataTable.sortAscending', { defaultValue: 'Asc' })
-                        : t('dataTable.sortDescending', {
-                            defaultValue: 'Desc',
-                          })}
-                    </span>
-                  </span>
-                </DropdownMenuRadioItem>
-              ));
-            })}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
+        <SortMenuItems table={table} getColumnLabel={getColumnLabel} />
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * The sort choices as menu content (column and direction, one radio each), for a menu that is not the "Sort" menu's: the
+ * list toolbar's "⋯" under 640px carries them beside the export.
+ */
+export function SortMenuItems<TData>({
+  table,
+  getColumnLabel,
+}: Pick<
+  DataTableSortMenuProps<TData>,
+  'table' | 'getColumnLabel'
+>): ReactElement | null {
+  const { t } = useTranslation();
+  const columns = table.getAllColumns().filter((column) => column.getCanSort());
+  if (columns.length === 0) return null;
+  const [current] = table.getState().sorting;
+  const value = current ? `${current.desc ? 'desc' : 'asc'}:${current.id}` : '';
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>
+        {t('dataTable.sortBy', { defaultValue: 'Sort by' })}
+      </DropdownMenuLabel>
+      <DropdownMenuSeparator />
+      <DropdownMenuRadioGroup
+        value={value}
+        onValueChange={(next: string) => {
+          const separator = next.indexOf(':');
+          table.setSorting([
+            {
+              id: next.slice(separator + 1),
+              desc: next.slice(0, separator) === 'desc',
+            },
+          ]);
+        }}
+      >
+        {columns.flatMap((column) => {
+          const label = getColumnLabel(column);
+          return (['asc', 'desc'] as const).map((direction) => (
+            <DropdownMenuRadioItem
+              key={`${direction}:${column.id}`}
+              value={`${direction}:${column.id}`}
+            >
+              {/* Column and direction as separate pieces (owner rule 2026-11-20: no dot separators); the space
+                      between them names the item for assistive technology and collapses inside the flex row. */}
+              <span className='flex items-center gap-2'>
+                <span>{label}</span>{' '}
+                <span className='text-muted-foreground'>
+                  {direction === 'asc'
+                    ? t('dataTable.sortAscending', { defaultValue: 'Asc' })
+                    : t('dataTable.sortDescending', {
+                        defaultValue: 'Desc',
+                      })}
+                </span>
+              </span>
+            </DropdownMenuRadioItem>
+          ));
+        })}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
   );
 }

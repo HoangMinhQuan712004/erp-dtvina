@@ -50,6 +50,7 @@ export function ExcelExportMenu({
   totalRows,
   canImport,
   start,
+  asItems = false,
 }: {
   readonly type: string;
   readonly typeTitle: string;
@@ -63,6 +64,11 @@ export function ExcelExportMenu({
     body: ExcelExportBody,
     label: string,
   ) => Promise<void>;
+  /**
+   * The menu's content alone, for a menu that is not this one's: under 640px the list toolbar puts the export in its
+   * "⋯" menu beside the sort, so the row keeps search, "Lọc" and "⋯" (docs/design/accounting-ui.md, "Làm lại 3").
+   */
+  readonly asItems?: boolean;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(i18n.language);
@@ -75,96 +81,101 @@ export function ExcelExportMenu({
     typeTitle,
     locale: i18n.language,
   };
+  const items = (
+    <>
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>{t('excel.export.asShown')}</DropdownMenuLabel>
+        <DropdownMenuItem
+          disabled={!pageRows}
+          onClick={() =>
+            void start(
+              path,
+              {
+                ...base,
+                mode: 'page',
+                offset: query.offset ?? 0,
+                limit: query.limit ?? pageRows,
+              },
+              t('excel.export.pageLabel', { title: typeTitle }),
+            )
+          }
+        >
+          <FileSpreadsheetIcon />
+          <span className='flex-1'>{t('excel.export.page')}</span>
+          <span className='text-xs text-muted-foreground tabular-nums'>
+            {number.format(pageRows)}
+          </span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={!totalRows}
+          onClick={() =>
+            void start(
+              path,
+              { ...base, mode: 'all' },
+              t('excel.export.allLabel', { title: typeTitle }),
+            )
+          }
+        >
+          <FileSpreadsheetIcon />
+          <span className='flex-1'>{t('excel.export.all')}</span>
+          {totalRows ? (
+            <span className='text-xs text-muted-foreground tabular-nums'>
+              {number.format(totalRows)}
+            </span>
+          ) : null}
+        </DropdownMenuItem>
+      </DropdownMenuGroup>
+      {canImport ? (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>
+              {t('excel.export.forEditGroup')}
+            </DropdownMenuLabel>
+            <DropdownMenuItem
+              disabled={!totalRows}
+              onClick={() =>
+                void start(
+                  path,
+                  {
+                    ...base,
+                    mode: 'all',
+                    forEdit: true,
+                    ...(query.titles ? { titles: query.titles } : {}),
+                  },
+                  t('excel.export.forEditLabel', { title: typeTitle }),
+                )
+              }
+            >
+              <PencilLineIcon />
+              <span className='flex flex-col'>
+                <span>{t('excel.export.forEdit')}</span>
+                <span className='text-xs text-muted-foreground'>
+                  {t('excel.export.forEditHint')}
+                </span>
+              </span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              render={<Link to={`/excel/import/${encodeURIComponent(type)}`} />}
+            >
+              <FileUpIcon />
+              {t('excel.import.open')}
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </>
+      ) : null}
+    </>
+  );
+  if (asItems) return items;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant='outline' />}>
+      {/* A secondary button, not the blue-outlined one (docs/design/accounting-ui.md, "Làm lại 3", button tiers). */}
+      <DropdownMenuTrigger render={<Button variant='secondary' />}>
         <DownloadIcon />
         <span className='max-md:sr-only'>{t('excel.export.menu')}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-72'>
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{t('excel.export.asShown')}</DropdownMenuLabel>
-          <DropdownMenuItem
-            disabled={!pageRows}
-            onClick={() =>
-              void start(
-                path,
-                {
-                  ...base,
-                  mode: 'page',
-                  offset: query.offset ?? 0,
-                  limit: query.limit ?? pageRows,
-                },
-                t('excel.export.pageLabel', { title: typeTitle }),
-              )
-            }
-          >
-            <FileSpreadsheetIcon />
-            <span className='flex-1'>{t('excel.export.page')}</span>
-            <span className='text-xs text-muted-foreground tabular-nums'>
-              {number.format(pageRows)}
-            </span>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={!totalRows}
-            onClick={() =>
-              void start(
-                path,
-                { ...base, mode: 'all' },
-                t('excel.export.allLabel', { title: typeTitle }),
-              )
-            }
-          >
-            <FileSpreadsheetIcon />
-            <span className='flex-1'>{t('excel.export.all')}</span>
-            {totalRows ? (
-              <span className='text-xs text-muted-foreground tabular-nums'>
-                {number.format(totalRows)}
-              </span>
-            ) : null}
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        {canImport ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>
-                {t('excel.export.forEditGroup')}
-              </DropdownMenuLabel>
-              <DropdownMenuItem
-                disabled={!totalRows}
-                onClick={() =>
-                  void start(
-                    path,
-                    {
-                      ...base,
-                      mode: 'all',
-                      forEdit: true,
-                      ...(query.titles ? { titles: query.titles } : {}),
-                    },
-                    t('excel.export.forEditLabel', { title: typeTitle }),
-                  )
-                }
-              >
-                <PencilLineIcon />
-                <span className='flex flex-col'>
-                  <span>{t('excel.export.forEdit')}</span>
-                  <span className='text-xs text-muted-foreground'>
-                    {t('excel.export.forEditHint')}
-                  </span>
-                </span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                render={
-                  <Link to={`/excel/import/${encodeURIComponent(type)}`} />
-                }
-              >
-                <FileUpIcon />
-                {t('excel.import.open')}
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-          </>
-        ) : null}
+        {items}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -63,8 +63,12 @@ import { SortIndicator } from './column-header.js';
 import { TablePlaceContext } from './table-place.js';
 import {
   ListToolbarApplied,
+  ListToolbarReset,
   ListToolbarTop,
 } from '../list-toolbar/list-toolbar.js';
+import { ToggleChips } from '../list-toolbar/quick-tabs.js';
+import { useNarrow } from '../list-toolbar/use-phone.js';
+import { ToolbarMoreMenu } from './more-menu.js';
 import type {
   DataTableQuickTabs,
   DataTableSavedViews,
@@ -251,6 +255,12 @@ export interface DataTableProps<TData, TValue = unknown> {
    * list controls such as `DataTableViewOptions`, an export, or bulk actions while rows are selected.
    */
   readonly toolbar?: (table: TableInstance<TData>) => ReactNode;
+  /**
+   * The host's `toolbar` as menu items, for a list with the list toolbar under 640px: there the export and the sort share
+   * one "⋯" menu, the toggle chips move into "Lọc", and the row stays search, "Lọc" and "⋯"
+   * (docs/design/accounting-ui.md, "Làm lại 3"). With it, `toolbar` is not drawn on a narrow screen.
+   */
+  readonly moreMenu?: (table: TableInstance<TData>) => ReactNode;
   /** Shown in the table body when no row survives filtering. */
   readonly emptyMessage?: ReactNode;
   /** Set to `false` to render every row and hide the pagination footer. */
@@ -484,6 +494,7 @@ export function DataTable<TData, TValue = unknown>({
   data,
   className,
   toolbar,
+  moreMenu,
   emptyMessage,
   pagination = true,
   pageSize = 10,
@@ -1008,6 +1019,8 @@ export function DataTable<TData, TValue = unknown>({
       ? flexRender(column.columnDef.header, header.getContext())
       : id;
   };
+  const narrow = useNarrow();
+  const [savedOpen, setSavedOpen] = useState(false);
   const phoneSort =
     cards && getColumnLabel !== undefined ? getColumnLabel : undefined;
   const selectionHeader = cards
@@ -1063,9 +1076,13 @@ export function DataTable<TData, TValue = unknown>({
     quickTabs !== undefined ||
     (toggles?.length ?? 0) > 0 ||
     savedViews !== undefined;
+  const foldedBar = bar && narrow;
   const barModified = savedViews
     ? savedViews.query !== ''
     : conditionController.count > 0;
+  // The row of condition chips exists only while there is a chip; otherwise "Về mặc định" ends the toolbar row.
+  const chipsShownInRow =
+    conditions !== undefined && conditionController.rows.length > 0;
   const emptyBlock = !showRows && state !== 'loading';
   // Nothing matches the applied filter: the message and its "Clear filters" stand on the page, with no frame or line
   // around them (owner, 2026-11-22).
@@ -1616,7 +1633,11 @@ export function DataTable<TData, TValue = unknown>({
             className={bar ? 'flex min-w-0 flex-1 flex-col gap-2' : 'contents'}
           >
             {bar ? (
-              <ListToolbarTop quickTabs={quickTabs} toggles={toggles} />
+              <ListToolbarTop
+                quickTabs={quickTabs}
+                // Under 640px the toggle chips are inside "Lọc": the tab row is not the place for a row of their own.
+                toggles={foldedBar ? undefined : toggles}
+              />
             ) : null}
             <div
               data-slot='data-table-toolbar-main'
@@ -1636,19 +1657,57 @@ export function DataTable<TData, TValue = unknown>({
                 </div>
               ) : null}
               {conditions === undefined ? null : (
-                <DataTableFilterButton controller={conditionController} />
+                <DataTableFilterButton
+                  controller={conditionController}
+                  extra={
+                    foldedBar && toggles?.length ? (
+                      <ToggleChips toggles={toggles} />
+                    ) : undefined
+                  }
+                  changed={foldedBar && toggles?.some((toggle) => toggle.on)}
+                />
               )}
               {savedViews && viewsStore ? (
-                <SavedViewsMenu store={viewsStore} current={savedViews} />
+                <SavedViewsMenu
+                  store={viewsStore}
+                  current={savedViews}
+                  controlled={
+                    foldedBar
+                      ? { open: savedOpen, onOpenChange: setSavedOpen }
+                      : undefined
+                  }
+                />
               ) : null}
-              {phoneSort ? (
+              {foldedBar && (moreMenu || getColumnLabel) ? (
+                <ToolbarMoreMenu
+                  table={table}
+                  items={moreMenu?.(table)}
+                  getColumnLabel={getColumnLabel}
+                  onReset={
+                    barModified && !chipsShownInRow
+                      ? () => savedViews?.reset()
+                      : undefined
+                  }
+                  onSaved={
+                    savedViews && viewsStore
+                      ? () => setSavedOpen(true)
+                      : undefined
+                  }
+                />
+              ) : phoneSort ? (
                 <DataTableSortMenu
                   table={table}
                   compact
                   getColumnLabel={phoneSort}
                 />
               ) : null}
-              {toolbar?.(table)}
+              {foldedBar && moreMenu ? null : toolbar?.(table)}
+              {bar && !foldedBar && !chipsShownInRow && barModified ? (
+                <ListToolbarReset
+                  modified
+                  onReset={() => savedViews?.reset()}
+                />
+              ) : null}
               {bar ? scrollButtons : null}
               {/* A tree's "Open all" and "Close all" stand right after the host's own controls (its view switch). */}
               {tree ? <TreeToolbarButtons tree={tree} /> : null}

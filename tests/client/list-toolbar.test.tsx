@@ -114,6 +114,19 @@ const api = vi.fn(({ method, path }: ApiCall) => {
         ],
       },
     };
+  if (path === 'excel/types')
+    return {
+      data: [
+        {
+          key: 'orders',
+          kind: 'document',
+          title: 'orders.title',
+          subsystem: 'sales',
+          export: true,
+          import: false,
+        },
+      ],
+    };
   if (path === 'me/tableSettings/documents.orders') {
     if (method === 'PUT') return new Response(null, { status: 204 });
     return { data: saved };
@@ -162,7 +175,8 @@ async function renderAt(route = '/orders', toolbar?: ListToolbarOptions) {
 /** The list has drawn its row (a table row and a phone card both carry the number). */
 const ready = () => screen.findAllByText('SO-1');
 const tab = (name: string) => screen.getByRole('tab', { name });
-const toggle = () => document.querySelector<HTMLElement>('[data-slot=toggle-chip]')!;
+const toggle = () =>
+  document.querySelector<HTMLElement>('[data-slot=toggle-chip]')!;
 const filterButton = () =>
   document.querySelector<HTMLElement>('[data-slot=data-table-filter-button]')!;
 
@@ -365,7 +379,11 @@ describe('"Lọc"', () => {
 
   it('is a plain list, with no groups, for a list that names no usual field', async () => {
     const user = userEvent.setup();
-    await renderAt('/orders', { ...options, common: undefined, suggestions: undefined });
+    await renderAt('/orders', {
+      ...options,
+      common: undefined,
+      suggestions: undefined,
+    });
     await ready();
     await user.click(filterButton());
     await screen.findByRole('dialog', { name: 'Add a filter' });
@@ -387,7 +405,14 @@ describe('"Lọc"', () => {
 describe('saved filters', () => {
   it('save what is applied under a name, kept with the table settings, and show the tick while it matches', async () => {
     const user = userEvent.setup();
-    await renderAt('/orders?tab=draft', options);
+    // "Lưu bộ lọc" stands in the applied row, which exists while a condition chip does.
+    const held = JSON.stringify([
+      { field: 'customerName', op: 'contains', value: 'Acme' },
+    ]);
+    await renderAt(
+      `/orders?tab=draft&filter=${encodeURIComponent(held)}`,
+      options,
+    );
     await ready();
     await user.click(
       await screen.findByRole('button', { name: 'Save filter' }),
@@ -399,34 +424,44 @@ describe('saved filters', () => {
         .find((call) => call.method === 'PUT');
       expect(put?.path).toBe('me/tableSettings/documents.orders');
       expect(put?.json).toMatchObject({
-        views: [{ name: 'My drafts', query: 'tab=draft' }],
+        views: [
+          { name: 'My drafts', query: expect.stringContaining('tab=draft') },
+        ],
       });
     });
     // It is saved now, so there is nothing more to save.
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Save filter' })).toBeNull(),
     );
-    await user.click(document.querySelector<HTMLElement>('[data-slot=saved-views]')!);
+    await user.click(
+      document.querySelector<HTMLElement>('[data-slot=saved-views]')!,
+    );
     const entry = await screen.findByRole('menuitem', {
       name: 'Apply My drafts',
     });
-    expect(
-      entry.querySelector('[aria-label="In use"]'),
-    ).not.toBeNull();
+    expect(entry.querySelector('[aria-label="In use"]')).not.toBeNull();
   });
 
   it('apply a saved filter: the tab, the toggle and the conditions come back from its query', async () => {
     const user = userEvent.setup();
     saved = {
       views: [
-        { id: 'v1', name: 'Approved and cancelled', query: 'tab=approved&cancelled=1' },
+        {
+          id: 'v1',
+          name: 'Approved and cancelled',
+          query: 'tab=approved&cancelled=1',
+        },
       ],
     };
     await renderAt('/orders?page=2', options);
     await ready();
-    await user.click(document.querySelector<HTMLElement>('[data-slot=saved-views]')!);
     await user.click(
-      await screen.findByRole('menuitem', { name: 'Apply Approved and cancelled' }),
+      document.querySelector<HTMLElement>('[data-slot=saved-views]')!,
+    );
+    await user.click(
+      await screen.findByRole('menuitem', {
+        name: 'Apply Approved and cancelled',
+      }),
     );
     await waitFor(() => {
       expect(url().get('tab')).toBe('approved');
@@ -437,7 +472,9 @@ describe('saved filters', () => {
     // Changing a piece ends the match: no hidden "editing view".
     await user.click(tab('Draft'));
     await waitFor(() => expect(url().get('tab')).toBe('draft'));
-    await user.click(document.querySelector<HTMLElement>('[data-slot=saved-views]')!);
+    await user.click(
+      document.querySelector<HTMLElement>('[data-slot=saved-views]')!,
+    );
     const entry = await screen.findByRole('menuitem', {
       name: 'Apply Approved and cancelled',
     });
@@ -452,8 +489,12 @@ describe('saved filters', () => {
     const user = userEvent.setup();
     await renderAt('/orders', options);
     await ready();
-    await user.click(document.querySelector<HTMLElement>('[data-slot=saved-views]')!);
-    await user.click(await screen.findByRole('button', { name: 'More for Mine' }));
+    await user.click(
+      document.querySelector<HTMLElement>('[data-slot=saved-views]')!,
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'More for Mine' }),
+    );
     await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     await waitFor(() => {
       const put = api.mock.calls
@@ -475,5 +516,87 @@ describe('the column gear', () => {
     expect(gear).toBeInTheDocument();
     const cells = [...document.querySelectorAll('thead th[data-leaf]')];
     expect(cells.at(-1)!.contains(gear)).toBe(true);
+  });
+});
+
+describe('the first row of the toolbar', () => {
+  const condition = JSON.stringify([
+    { field: 'customerName', op: 'contains', value: 'Acme' },
+  ]);
+
+  it('keeps "Xuất Excel" a secondary button, not the blue-outlined one', async () => {
+    await renderAt('/orders', options);
+    await ready();
+    const button = await screen.findByRole('button', {
+      name: 'Export to Excel',
+    });
+    expect(button.className).toContain('bg-secondary');
+    expect(button.className).not.toContain('border-border');
+  });
+
+  it('under 640px is search, "Lọc" and "⋯" in one row: the Đã huỷ chip is inside "Lọc", the export inside "⋯"', async () => {
+    stubViewport(true);
+    const user = userEvent.setup();
+    await renderAt('/orders', options);
+    await ready();
+    // No chip and no export button of their own on the row.
+    expect(document.querySelector('[data-slot=toggle-chip]')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Export to Excel' }),
+    ).toBeNull();
+    const more = document.querySelector<HTMLElement>(
+      '[data-slot=toolbar-more]',
+    );
+    expect(more).not.toBeNull();
+    await user.click(more!);
+    expect(await screen.findByText('As the table shows')).toBeVisible();
+    await user.keyboard('{Escape}');
+    // The chip is the first thing of the "Lọc" sheet; pressing it asks the server for cancelled documents.
+    await user.click(filterButton());
+    const sheet = await screen.findByRole('dialog', { name: 'Add a filter' });
+    const chip = within(sheet).getByRole('button', { name: /Cancelled/ });
+    expect(chip).toHaveAttribute('aria-pressed', 'false');
+    await user.click(chip);
+    await waitFor(() => expect(url().get('cancelled')).toBe('1'));
+  });
+
+  it('under 640px a chip turned on puts a mark on "Lọc"', async () => {
+    stubViewport(true);
+    await renderAt('/orders?cancelled=1', options);
+    await ready();
+    expect(
+      within(filterButton()).getByRole('img', {
+        name: /Differs from the default/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('has no row of its own for "Về mặc định" while no condition chip is applied', async () => {
+    await renderAt('/orders?tab=draft&cancelled=1', options);
+    await ready();
+    expect(document.querySelector('[data-slot=applied-row]')).toBeNull();
+    const reset = document.querySelector('[data-slot=reset-filters]');
+    expect(reset).not.toBeNull();
+    // It stands in the toolbar's own row, after "Lọc".
+    expect(
+      reset!.closest('[data-slot=data-table-toolbar-main]'),
+    ).not.toBeNull();
+  });
+
+  it('shows the applied row, with "Về mặc định", only when a condition chip is applied', async () => {
+    await renderAt(
+      `/orders?tab=draft&filter=${encodeURIComponent(condition)}`,
+      options,
+    );
+    await ready();
+    const row = await waitFor(() => {
+      const found = document.querySelector('[data-slot=applied-row]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(row.querySelector('[data-slot=reset-filters]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-slot=reset-filters]')).toHaveLength(
+      1,
+    );
   });
 });

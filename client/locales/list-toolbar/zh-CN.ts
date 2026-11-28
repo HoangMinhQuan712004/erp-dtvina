@@ -7,6 +7,8 @@ export const messages = {
     approved: '已审批',
     opening: '期初',
   },
+  more: '更多操作',
+  filterChanged: '与默认不同',
   tabsLabel: '快捷视图',
   toggles: {
     cancelledLabel: '已作废',

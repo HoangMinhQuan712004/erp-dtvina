@@ -90,6 +90,8 @@ function focusFor(controller: ConditionController) {
 export function DataTableFilterButton({
   controller,
   compact = false,
+  extra,
+  changed = false,
 }: {
   readonly controller: ConditionController;
   /**
@@ -97,6 +99,13 @@ export function DataTableFilterButton({
    * (docs/design/roles-page-ui.md, mục 4, `ListPane`).
    */
   readonly compact?: boolean;
+  /**
+   * Controls shown at the head of the popover or sheet: under 640px the list toolbar's toggle chips ("Đã huỷ") live here,
+   * so they take no row of their own.
+   */
+  readonly extra?: ReactNode;
+  /** A control in `extra` is away from its default: a dot on the button says so while the sheet is shut. */
+  readonly changed?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const active = controller.rows.length;
@@ -115,7 +124,7 @@ export function DataTableFilterButton({
       // (docs/design/accounting-ui.md, "Làm lại 3").
       variant='secondary'
       size={compact ? 'icon-sm' : 'default'}
-      className={cn('shrink-0', compact && 'relative size-8')}
+      className={cn('relative shrink-0', compact && 'size-8')}
       disabled={controller.rows.length >= MAX_CONDITIONS}
       data-slot='data-table-filter-button'
       aria-label={compact ? t('dataTable.filter.button') : undefined}
@@ -134,8 +143,29 @@ export function DataTableFilterButton({
       ) : (
         t('dataTable.filter.button')
       )}
+      {changed ? (
+        <span
+          role='img'
+          aria-label={t('listToolbar.filterChanged')}
+          className='absolute top-1 right-1 size-1.5 rounded-full bg-primary'
+        />
+      ) : null}
     </Button>
   );
+  const withExtra = (content: ReactElement): ReactElement =>
+    extra ? (
+      <>
+        <div
+          data-slot='filter-extra'
+          className='flex flex-wrap items-center gap-2 border-b border-border px-3 py-2'
+        >
+          {extra}
+        </div>
+        {content}
+      </>
+    ) : (
+      content
+    );
   const pick = (name: string) => {
     pickedRef.current = true;
     const id = controller.addField(name);
@@ -184,7 +214,7 @@ export function DataTableFilterButton({
           <div className='border-b border-border px-4 py-3 text-base font-medium'>
             {t('dataTable.filter.add')}
           </div>
-          {list}
+          {withExtra(list)}
         </SheetContent>
       </Sheet>
     );
@@ -210,7 +240,7 @@ export function DataTableFilterButton({
           controller.notePointer('keyboard');
         }}
       >
-        {list}
+        {withExtra(list)}
       </PopoverContent>
     </Popover>
   );

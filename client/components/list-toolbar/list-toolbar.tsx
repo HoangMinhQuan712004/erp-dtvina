@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 
-import { AppliedActions } from './applied-row.js';
+import { AppliedActions, ResetButton } from './applied-row.js';
 import type {
   DataTableQuickTabs,
   DataTableSavedViews,
@@ -34,6 +34,16 @@ export function ListToolbarTop({
  * The row of what applies: the condition chips (those no other control holds), then "Về mặc định" and "Lưu bộ lọc".
  * It is not there at all while nothing is applied, so no 28px of empty space stands under the toolbar.
  */
+export function ListToolbarReset({
+  modified,
+  onReset,
+}: {
+  readonly modified: boolean;
+  readonly onReset: () => void;
+}): ReactElement | null {
+  return modified ? <ResetButton onReset={onReset} /> : null;
+}
+
 export function ListToolbarApplied({
   chips,
   hasChips,
@@ -48,7 +58,9 @@ export function ListToolbarApplied({
   readonly savedViews?: DataTableSavedViews;
   readonly store?: SavedViewsStore;
 }): ReactElement | null {
-  if (!hasChips && !modified) return null;
+  // Without a condition chip there is no row: "Về mặc định" then stands at the end of the toolbar row
+  // (`ListToolbarReset`), so a changed tab or the "Đã huỷ" chip never adds a line.
+  if (!hasChips) return null;
   return (
     <div
       data-slot='applied-row'

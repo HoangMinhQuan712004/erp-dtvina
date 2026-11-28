@@ -7,6 +7,8 @@ export const messages = {
     approved: 'Đã duyệt',
     opening: 'Đầu kỳ',
   },
+  more: 'Thêm thao tác',
+  filterChanged: 'Có thay đổi so với mặc định',
   tabsLabel: 'Cách xem nhanh',
   toggles: {
     cancelledLabel: 'Đã huỷ',

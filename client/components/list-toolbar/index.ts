@@ -27,4 +27,4 @@ export {
   useToolbarUrlState,
   type ToolbarUrlState,
 } from './use-toolbar-state.js';
-export { usePhone } from './use-phone.js';
+export { useNarrow, usePhone } from './use-phone.js';
