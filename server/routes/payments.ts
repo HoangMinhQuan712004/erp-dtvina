@@ -17,12 +17,20 @@ import {
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
+import { setPurchaseHold } from '../accounting/invoices.js';
 import { storedInvoice } from '../accounting/invoice-store.js';
 import { specOfType } from '../accounting/invoice-types.js';
 import { advanceEntries } from '../accounting/payments.js';
 import { text } from '../accounting/records.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import {
+  markReplayed,
+  operationReceipt,
+  RECEIPT_NOTE,
+  receiptCall,
+  transactionUnder,
+} from '../shared/operation-receipt.js';
 import { callerOf, translate } from './documents.js';
 
 const tags = ['Accounting'];
@@ -44,6 +52,15 @@ const AdvancesSchema = z.array(
     unallocatedAmount: z.number(),
   }),
 );
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
+const HoldParams = z.object({ id: z.string().min(1).max(64) }).strict();
+const HoldBody = z
+  .object({
+    onHold: z.boolean(),
+    releaseDate: day.nullable().optional(),
+    holdComment: z.string().max(1000).nullable().optional(),
+  })
+  .strict();
 const errors = {
   '400': apiErrorResponse(400),
   '401': apiErrorResponse(401),
@@ -130,6 +147,77 @@ export const paymentRoutes: AppApiRouteContribution<Application> =
             ? await advanceEntries(connection, spec, party, account)
             : [];
         return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/accounting/invoices/purchaseInvoice/:id/hold',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'Hold a purchase invoice from payment, or release it',
+        description:
+          'Puts an approved purchase invoice that is not a return and still has something owed on hold (`block_invoice`), until `releaseDate` (after today; none holds it until someone releases it) with a `holdComment`, or releases it (`onHold: false`, `unblock_invoice`). An approved invoice is not edited, so the hold is its own write. 400 `ACCOUNTING_PI_HOLD_*` (`HOLD_RELEASE_DATE` names `releaseDate`, the others `onHold`). Needs update on the purchase invoice type and a right to read this invoice.' +
+          RECEIPT_NOTE,
+        operationId: 'holdPurchaseInvoice',
+        responses: {
+          '200': dataResponse(z.object({ id: z.string() })),
+          '409': apiErrorResponse(409),
+          ...errors,
+        },
+      }),
+      apiValidator('param', HoldParams),
+      apiValidator('json', HoldBody),
+      async (context) => {
+        const { id } = context.req.valid('param');
+        const body = context.req.valid('json');
+        const caller = callerOf(context);
+        const registered = app.container
+          .resolve(documentRegistryToken)
+          .get('purchaseInvoice');
+        if (!registered)
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'TYPE_NOT_FOUND',
+            domain: 'accounting',
+            message: 'The document type purchaseInvoice is not registered.',
+          });
+        const may = async () => {
+          const decision = await authzOf(context).authorize({
+            resource: { type: 'composite', id: registered.compositeId },
+            action: 'update',
+          });
+          if (decision.effect === 'deny')
+            throw new ApiError({
+              status: 'PERMISSION_DENIED',
+              reason: 'ACTION_DENIED',
+              domain: 'accounting',
+              message: 'You may not update purchaseInvoice.',
+            });
+        };
+        await may();
+        // Reading the invoice is the check of the person's record scope.
+        await translate(() =>
+          app.container.resolve(documentServiceToken).get(caller, 'purchaseInvoice', id),
+        );
+        const receipt = operationReceipt(context, app.appName, caller.userId);
+        const connection = app.container
+          .resolve(databaseManagerToken)
+          .connection();
+        await translate(() =>
+          transactionUnder(
+            connection,
+            receiptCall(receipt, {
+              operation: `accounting.purchaseInvoice.hold:${id}`,
+              input: body,
+              authorize: may,
+            }),
+            (tx) => setPurchaseHold(tx, id, body),
+          ),
+        );
+        markReplayed(context, receipt);
+        return context.json({ data: { id } });
       },
     );
 
