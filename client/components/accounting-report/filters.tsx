@@ -183,6 +183,54 @@ export function ChipPicker({
   );
 }
 
+export interface PickFieldProps {
+  /** The field's accessible name, "Nhóm khách hàng". */
+  readonly label: string;
+  /** The record's name inside a sentence, "nhóm khách hàng". */
+  readonly noun: string;
+  readonly source: string;
+  readonly query?: Readonly<Record<string, string>>;
+  /** The chosen record's id, or `''`. */
+  readonly value: string;
+  readonly onChange: (id: string) => void;
+  readonly icon: ComponentType<{ readonly className?: string }>;
+  /** What the empty field says: "Mọi nhóm". */
+  readonly emptyText: string;
+  readonly className?: string;
+}
+
+/** One record of a catalog, as a filter: empty means "any", and a × lets go of the choice. */
+export function PickField({
+  label,
+  noun,
+  source,
+  query,
+  value,
+  onChange,
+  icon,
+  emptyText,
+  className,
+}: PickFieldProps): ReactElement {
+  return (
+    <CatalogPicker
+      label={label}
+      noun={noun}
+      source={source}
+      {...(query ? { query } : {})}
+      value={value || null}
+      emptyText={emptyText}
+      icon={icon}
+      tone='green'
+      clearable
+      triggerClassName={cn('w-full sm:w-auto sm:min-w-44', className)}
+      onChange={(id, option) => {
+        if (id && option) known.set(`${source}|${id}`, option);
+        onChange(id ?? '');
+      }}
+    />
+  );
+}
+
 export interface ChoiceOption {
   readonly value: string;
   readonly label: string;

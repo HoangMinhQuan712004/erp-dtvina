@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { RotateCcw, CircleOff } from 'lucide-react';
+import { CircleOff, Hourglass, RotateCcw, UsersRound } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -27,6 +27,8 @@ import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
+
+import { useRoutePaths } from '../accounting/home/use-route-paths.js';
 
 import { subjectOf, useCatalogActions } from './actions.js';
 import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
@@ -223,6 +225,38 @@ function CatalogRecord({
     announceDataChange({ scopes: [`documents/${type}`] });
   }, [api, config, description, edits, id, problems, submission, t, type]);
 
+  // A customer's or supplier's ledger and ageing, filtered to that party (docs/design/accounting-ui.md 8.4): the entries
+  // show only to someone who may open the report, and the same address is what the report's own filters write.
+  const reportPaths = useRoutePaths([
+    'accountingPartyLedger',
+    'accountingAgingReceivable',
+    'accountingAgingPayable',
+  ]);
+  const partyKind =
+    type === 'customer' ? 'customer' : type === 'supplier' ? 'supplier' : null;
+  const partyReports = partyKind
+    ? [
+        {
+          key: 'partyLedger',
+          label: t('accountingReports.partyLedger.link'),
+          icon: UsersRound,
+          to: reportPaths.get('accountingPartyLedger'),
+          query: { partyType: partyKind } as Record<string, string>,
+        },
+        {
+          key: 'aging',
+          label: t('accountingReports.aging.link'),
+          icon: Hourglass,
+          to: reportPaths.get(
+            partyKind === 'customer'
+              ? 'accountingAgingReceivable'
+              : 'accountingAgingPayable',
+          ),
+          query: {} as Record<string, string>,
+        },
+      ].flatMap((item) => (item.to ? [{ ...item, to: item.to }] : []))
+    : [];
+
   const useSummary = CATALOG_PARTS[type]?.useSummary ?? noSummary;
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const summary = useSummary(bundle, place);
@@ -317,8 +351,17 @@ function CatalogRecord({
             </Button>
           ) : null
         }
-        menuItems={({ record, permissions: own }) =>
-          own.update
+        menuItems={({ record, permissions: own }) => [
+          ...partyReports.map((item) => ({
+            key: item.key,
+            label: item.label,
+            icon: item.icon,
+            onSelect: () =>
+              void navigate(
+                `${item.to}?${new URLSearchParams({ ...item.query, parties: String(record.id) })}`,
+              ),
+          })),
+          ...(own.update
             ? [
                 {
                   key: 'active',
@@ -337,8 +380,8 @@ function CatalogRecord({
                     ),
                 },
               ]
-            : []
-        }
+            : []),
+        ]}
         onDelete={({ record }) => actions.askDelete(subjectOf(record))}
         dirty={dirty}
         onSave={save}

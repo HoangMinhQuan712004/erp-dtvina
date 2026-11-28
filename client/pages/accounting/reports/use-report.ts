@@ -64,9 +64,22 @@ export type ReportRead = Pick<
 const cursorOf = (page: object | undefined): string | null | undefined =>
   (page as { readonly nextCursor?: string | null } | undefined)?.nextCursor;
 
+/** What a page of the next read adds to the query, or null when the last page read was the last. */
+export type NextPage<P> = (
+  pages: readonly P[],
+) => Readonly<Record<string, string>> | null;
+
+/** A ledger's pages follow each other by `cursor`. */
+const byCursor: NextPage<object> = (pages) => {
+  const cursor = cursorOf(pages.at(-1));
+  return cursor ? { cursor } : null;
+};
+
 export function useKeysetReport<P extends object>(
   path: string,
   query: Readonly<Record<string, string>> | null,
+  /** How the page after the last one is asked for; `cursor` from the last page by default (the aging report uses `offset`). */
+  next: NextPage<P> = byCursor,
 ): KeysetReport<P> {
   const api = useApiClient();
   const key = query ? `${path}?${JSON.stringify(query)}` : '';
@@ -126,9 +139,9 @@ export function useKeysetReport<P extends object>(
   }, [api, path, key, attempt]);
 
   const loadMore = useCallback(() => {
-    const cursor = cursorOf(state.pages.at(-1));
+    const more = next(state.pages);
     const current = queryRef.current;
-    if (!cursor || !current || state.loadingMore || state.status !== 'ready')
+    if (!more || !current || state.loadingMore || state.status !== 'ready')
       return;
     const controller = new AbortController();
     moreRef.current = controller;
@@ -141,7 +154,7 @@ export function useKeysetReport<P extends object>(
     void api
       .request<{ data: P }>({
         path,
-        query: { ...current, cursor },
+        query: { ...current, ...more },
         signal: controller.signal,
       })
       .then(
@@ -166,7 +179,7 @@ export function useKeysetReport<P extends object>(
           );
         },
       );
-  }, [api, path, state]);
+  }, [api, path, state, next]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
   const stop = useCallback(() => {

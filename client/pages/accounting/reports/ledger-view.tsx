@@ -416,7 +416,7 @@ function LedgerCards({
         switch (item.kind) {
           case 'group':
             return (
-              <li key={`g:${item.key}`} data-slot='ledger-group' className='-mx-1 mt-2 rounded-lg bg-muted/60 px-1'>
+              <li key={`g:${item.key}`} data-slot='ledger-group' className='mt-2 rounded-lg bg-muted/60 px-1'>
                 <button
                   type='button'
                   aria-expanded={!item.collapsed}

@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-// Flows 1 to 3 of the accounting report screens (docs/design/accounting-ui.md section 8), against the running
+// Flows 1 to 6 of the accounting report screens (docs/design/accounting-ui.md section 8), against the running
 // application, read-only (the only thing written is the Excel task of flow 3, which is not accounting data):
 //   1  General ledger: this month, account 131; the opening line, the running balance and the totals show; a click on
 //      an invoice line opens its drawer; closing it leaves the filters as they were.
@@ -9,6 +9,12 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 //      511 for the same days.
 //   3  Party ledger of a sample customer, then "Xuất Excel": the background job runs to the end, and the Excel history
 //      names the report, not `@report`.
+//   4  Home: the "Phải thu" tile opens the receivable ageing already in Summary; an age range cuts the table; a party opens
+//      its invoices in Detail (way back offered, date and ranges kept); an invoice opens its drawer; closing it leaves the
+//      range cut as it was.
+//   5  Tax statement, sales then purchases: this month, a total line under every rate group, the grand total equal to the
+//      figure at the head, then the switch to "Mua vào".
+//   6  Trial balance: account 111 shows one side by default; with the switch off both sides show; total Nợ equals total Có.
 // Each flow runs at 1440 with the mouse and at 390 with touch, in the light and the dark scheme. Run with
 // APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… [SHOTS_DIR=…] pnpm exec playwright test
 // tests/playwright/accounting-reports-flows.test.ts
@@ -250,6 +256,153 @@ for (const profile of profiles) {
       await expect(page.getByText('Sổ chi tiết công nợ').first()).toBeVisible();
       await expect(page.getByText('@report')).toHaveCount(0);
       await shot(page, 'flow3-history');
+    });
+    test('flow 4: home tile, receivable ageing, an age range, a party, an invoice drawer', async ({
+      page,
+    }) => {
+      await page.goto(`${applicationUrl}/accounting`);
+      const tile = page.locator('[data-stat=receivable]');
+      await expect(tile).toBeVisible();
+      await expect(tile).toContainText(/\d/u);
+      await shot(page, 'flow4-home');
+      await press(tile);
+      await expect(page).toHaveURL(/aging-receivable\?.*mode=summary/u);
+      await expect(
+        page.getByRole('heading', { name: 'Tuổi nợ phải thu' }),
+      ).toBeVisible();
+      await expect(page.locator('[data-slot=age-bar]')).toBeVisible();
+
+      // An age range that holds something: the first of the ranges (not "Chưa đến hạn") whose amount is not 0.
+      const legend = page.locator('[data-slot=age-bar-legend] button[data-slice]');
+      const count = await legend.count();
+      let chosen = -1;
+      for (let at = 0; at < count; at += 1) {
+        const key = await legend.nth(at).getAttribute('data-slice');
+        if (key === 'notDue') continue;
+        const text = (await legend.nth(at).innerText()).replace(/\s+/gu, ' ');
+        if (!/ 0$/u.test(text)) {
+          chosen = at;
+          break;
+        }
+      }
+      expect(chosen).toBeGreaterThanOrEqual(0);
+      const range = legend.nth(chosen);
+      const key = (await range.getAttribute('data-slice'))!;
+      await press(range);
+      await expect(page).toHaveURL(new RegExp(`slice=${key}(&|$)`, 'u'));
+      await expect(range).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('[data-slot=aging-slice-chip]')).toBeVisible();
+      await expect(page.locator('[data-slot=aging-row]').first()).toBeVisible();
+      await shot(page, 'flow4-slice');
+
+      // A party opens its invoices in Detail; the way back is offered and the report date stays on the URL.
+      const reportDate = new URL(page.url()).searchParams.get('reportDate');
+      await press(page.locator('[data-slot=aging-party]').first());
+      await expect(page).toHaveURL(/parties=/u);
+      await expect(page).not.toHaveURL(/mode=summary/u);
+      await expect(page.locator('[data-slot=aging-back]')).toBeVisible();
+      expect(new URL(page.url()).searchParams.get('reportDate')).toBe(reportDate);
+      await expect(page.locator('[data-slot=voucher-link]').first()).toBeVisible();
+      await shot(page, 'flow4-detail');
+
+      // An invoice opens its drawer; closing it leaves the range cut as it was.
+      const link = page.locator('[data-slot=voucher-link]').first();
+      const number = (await link.innerText()).trim();
+      const before = new URL(page.url()).search;
+      await press(link);
+      const drawer = page.locator('[role=dialog]').filter({ hasText: number }).first();
+      await expect(drawer).toBeVisible();
+      await shot(page, 'flow4-drawer');
+      await page.keyboard.press('Escape');
+      await expect(drawer).toBeHidden();
+      expect(new URL(page.url()).search).toBe(before);
+      await expect(page.locator('[data-slot=aging-slice-chip]')).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`slice=${key}(&|$)`, 'u'));
+    });
+
+    test('flow 5: tax statement, sales then purchases, total lines per rate group', async ({
+      page,
+    }) => {
+      await page.goto(`${applicationUrl}/accounting/reports/tax-statement`);
+      await expect(
+        page.getByRole('heading', { name: 'Bảng kê hoá đơn theo thuế suất' }),
+      ).toBeVisible();
+      await press(page.getByRole('radio', { name: 'Bán ra' }));
+      await pickThisMonth(page);
+      await expect(page.locator('[data-slot=tax-group]').first()).toBeVisible();
+      // Every group that has rows ends in its own total line; the grand total closes the table.
+      const groups = await page.locator('[data-slot=tax-group]').count();
+      expect(groups).toBeGreaterThan(0);
+      await expect(page.locator('[data-slot=tax-subtotal]')).toHaveCount(groups);
+      await expect(page.locator('[data-slot=tax-total]')).toHaveCount(1);
+      const numbers = async (locator: Locator) =>
+        (await locator.innerText())
+          .split(/\s+/u)
+          .filter((word) => /^-?\d{1,3}(\.\d{3})*$/u.test(word))
+          .map((word) => Number(word.replaceAll('.', '')));
+      // The grand total is the sum of the group lines, and equals the figures at the head of the page.
+      const subs = await Promise.all(
+        (await page.locator('[data-slot=tax-subtotal]').all()).map(numbers),
+      );
+      const grand = await numbers(page.locator('[data-slot=tax-total]'));
+      expect(grand).toHaveLength(2);
+      expect(subs.reduce((sum, line) => sum + (line.at(-2) ?? 0), 0)).toBe(grand[0]);
+      expect(subs.reduce((sum, line) => sum + (line.at(-1) ?? 0), 0)).toBe(grand[1]);
+      const head = await numbers(page.locator('[data-slot=tax-summary]'));
+      expect(head.at(-2)).toBe(grand[0]);
+      expect(head.at(-1)).toBe(grand[1]);
+      await shot(page, 'flow5-sales');
+
+      await press(page.getByRole('radio', { name: 'Mua vào' }));
+      await expect(page).toHaveURL(/kind=purchase/u);
+      await expect(page.locator('[data-slot=report-skeleton]')).toHaveCount(0);
+      await expect(
+        page.locator('[data-slot=tax-result], [data-slot=report-empty]').first(),
+      ).toBeVisible();
+      await shot(page, 'flow5-purchase');
+    });
+
+    test('flow 6: trial balance, 111 shows one side, the switch off shows both, Nợ equals Có', async ({
+      page,
+    }) => {
+      await page.goto(`${applicationUrl}/accounting/reports/trial-balance`);
+      await expect(
+        page.getByRole('heading', { name: 'Bảng cân đối số phát sinh' }),
+      ).toBeVisible();
+      const row = page.locator('[data-slot=trial-row][data-account="111"]').first();
+      const sides = async () => {
+        // A table row has cells; at 390 the row is a card whose figures are the numbers of its grid.
+        const cells =
+          (await row.locator('td').count()) > 0
+            ? row.locator('td')
+            : row.locator('span.tabular-nums');
+        const count = await cells.count();
+        const filled = async (at: number) =>
+          /\d/u.test(await cells.nth(at).innerText());
+        // The last two cells are the closing Nợ and Có.
+        return [await filled(count - 2), await filled(count - 1)];
+      };
+      await expect(row).toBeVisible();
+      const net = await sides();
+      expect(net.filter(Boolean)).toHaveLength(1);
+      await shot(page, 'flow6-net');
+
+      // Off: both sides show for 111, and the totals still agree.
+      const filter = page.getByRole('button', { name: /^Lọc/u }).first();
+      if (await filter.isVisible()) await press(filter);
+      await press(page.getByRole('switch', { name: /Mỗi cột chỉ một bên/u }));
+      await expect(page).toHaveURL(/showNetValues=false/u);
+      if (await page.getByRole('button', { name: 'Xong' }).isVisible())
+        await press(page.getByRole('button', { name: 'Xong' }));
+      await expect.poll(sides).toEqual([true, true]);
+      const total = page.locator('[data-slot=trial-total]').first();
+      const text = await total.innerText();
+      const sums = [...text.matchAll(/\d{1,3}(?:\.\d{3})*/gu)].map((m) =>
+        Number(m[0].replaceAll('.', '')),
+      );
+      expect(sums[4]).toBe(sums[5]);
+      await expect(page.locator('[data-unbalanced]')).toHaveCount(0);
+      await shot(page, 'flow6-gross');
     });
   });
 }

@@ -26,6 +26,7 @@ import {
   type AccountingService,
 } from '../accounting/service.js';
 import { ROUNDING_METHODS } from '../accounting/settings.js';
+import { REPORT_ACCESS } from '../accounting/reports/shared.js';
 import { ACCOUNTING_SETTINGS } from '../providers/accounting.js';
 import { receiveUpload } from '../shared/file-transfer.js';
 import {
@@ -144,6 +145,16 @@ const OptionsQuery = z
     rootType: list,
   })
   .strict();
+const OPTION_KINDS = [
+  'account',
+  'costCenter',
+  'paymentTermsTemplate',
+  'customer',
+  'supplier',
+  'customerGroup',
+  'supplierGroup',
+  'territory',
+] as const;
 const OptionSchema = z.object({
   id: z.string(),
   code: z.string(),
@@ -226,6 +237,29 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         await next();
       });
 
+    /**
+     * The read-only choice lists a report's filter bar uses are open to whoever may view the reports as well as to whoever may
+     * read the settings: a person who only reads reports must be able to pick the account, party or cost centre to filter by.
+     * Both checks are the viewer's own; nothing is granted to anyone, and the lists hold only what the settings screens show.
+     */
+    const readOrReport = createMiddleware(async (context, next) => {
+      const authz = authzOf(context);
+      const reads =
+        (await authz.can({ resource: SETTINGS, action: 'read' })) ||
+        (await authz.can({
+          resource: { type: 'settings', id: REPORT_ACCESS.id },
+          action: 'view',
+        }));
+      if (!reads)
+        throw new ApiError({
+          status: 'PERMISSION_DENIED',
+          reason: 'ACCOUNTING_SETTINGS_FORBIDDEN',
+          domain: 'accounting',
+          message: `Needs ${ACCOUNTING_SETTINGS.id} read or ${REPORT_ACCESS.id} view.`,
+        });
+      await next();
+    });
+
     router.use(`${BASE}/*`, auth.required(), authz.middleware());
 
     router.get(
@@ -303,12 +337,12 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
 
     router.get(
       `${BASE}/options/:kind`,
-      allowed('read'),
+      readOrReport,
       describeRoute({
         tags,
         summary: 'Accounts or cost centres for the company form',
         description:
-          'Ledger accounts (in the company currency or none), cost centres or payment terms templates in use, searched by number, name or code, twenty at a time; `ids` (comma-separated, at most 100) names the ones the form holds, in use or not. The shape of `GET /api/documents/:type/options/:field`. Needs `accounting.settings` read.',
+          'Ledger accounts (in the company currency or none), cost centres, payment terms templates, customers, suppliers, customer groups, supplier groups or territories in use, searched by number, name or code, twenty at a time; `ids` (comma-separated, at most 100) names the ones the form holds, in use or not. The shape of `GET /api/documents/:type/options/:field`. Needs `accounting.settings` read or `accounting.reports` view (the report filters read these).',
         operationId: 'listAccountingOptions',
         responses: { '200': dataResponse(z.array(OptionSchema)), ...errors },
       }),
@@ -316,7 +350,7 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         'param',
         z
           .object({
-            kind: z.enum(['account', 'costCenter', 'paymentTermsTemplate']),
+            kind: z.enum(OPTION_KINDS),
           })
           .strict(),
       ),

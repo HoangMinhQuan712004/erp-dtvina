@@ -89,6 +89,10 @@ function useTrialScreen() {
           if (name === 'from' || name === 'to') {
             if (typeof value === 'string' && value) next.set(name, value);
             else next.delete(name);
+          } else if (name === 'showNetValues') {
+            // On unless the URL says otherwise (ERPNext's default), so only "off" is written.
+            if (value) next.delete(name);
+            else next.set(name, 'false');
           } else if ((FLAGS as readonly string[]).includes(name)) {
             if (value) next.set(name, '1');
             else next.delete(name);
@@ -499,7 +503,8 @@ export function TrialBalancePage(): ReactElement {
   const active =
     [
       filters.showZeroValues,
-      filters.showNetValues,
+      // Net is the default: it counts as a change from the first view only when it is off.
+      !filters.showNetValues,
       filters.showOpeningEntries,
     ].filter(Boolean).length + (filters.costCenters.length ? 1 : 0);
   const costCenters = (
@@ -623,7 +628,7 @@ export function TrialBalancePage(): ReactElement {
             screen.update({
               costCenters: [],
               showZeroValues: false,
-              showNetValues: false,
+              showNetValues: true,
               showOpeningEntries: false,
             })
           }

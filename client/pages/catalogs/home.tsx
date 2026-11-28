@@ -28,6 +28,8 @@ import {
   type CatalogModuleKey,
 } from './config.js';
 import { textOf } from './form-model.js';
+import { AccountingHome } from '../accounting/home/index.js';
+import { PayableDueTile } from '../accounting/home/stats.js';
 import { INVOICE_KINDS } from '../accounting/invoices/kinds.js';
 import { REPORT_ENTRIES } from '../accounting/reports/entries.js';
 import { useCatalogLinks } from './links.js';
@@ -324,6 +326,8 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
                 to={open.get(stat.key)!}
               />
             ))}
+            {/* What is owed to suppliers and already due (docs/design/accounting-ui.md 9); alone in the book's rights. */}
+            {module.key === 'purchasing' ? <PayableDueTile /> : null}
           </StatStrip>
         ) : null}
         <div className='grid min-w-0 gap-6 @[680px]:grid-cols-[minmax(0,1fr)_360px]'>
@@ -526,5 +530,11 @@ export function CatalogModulePage({
   // empty there: the address itself says whether this is the home.
   const atHome = useMatch(`/${module}`) !== null;
   const child = useOutlet();
-  return atHome ? <Home module={catalogModule(module)} /> : <>{child}</>;
+  if (!atHome) return <>{child}</>;
+  // The Kế toán module has a home of its own (figures of the books, documents, tools, reports): `accounting/home`.
+  return module === 'accounting' ? (
+    <AccountingHome module={catalogModule(module)} />
+  ) : (
+    <Home module={catalogModule(module)} />
+  );
 }

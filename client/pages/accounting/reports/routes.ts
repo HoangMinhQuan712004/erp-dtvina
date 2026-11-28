@@ -2,7 +2,14 @@ import type {
   AppClientRouteDefinition,
   AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
-import { BookOpenText, Scale, UsersRound, type LucideIcon } from 'lucide-react';
+import {
+  BookOpenText,
+  Hourglass,
+  ReceiptText,
+  Scale,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
 
 type Loader = () => Promise<{ default: () => React.ReactElement }>;
 
@@ -26,6 +33,9 @@ export const REPORT_ROUTE_NAMES = {
   generalLedger: 'accountingGeneralLedger',
   partyLedger: 'accountingPartyLedger',
   trialBalance: 'accountingTrialBalance',
+  agingReceivable: 'accountingAgingReceivable',
+  agingPayable: 'accountingAgingPayable',
+  taxStatement: 'accountingTaxStatement',
 } as const;
 
 const vouchers = (
@@ -126,11 +136,55 @@ export const TRIAL_BALANCE_ROUTE = report(
   false,
 );
 
+export const AGING_RECEIVABLE_ROUTE = report(
+  REPORT_ROUTE_NAMES.agingReceivable,
+  'reports/aging-receivable',
+  'agingReceivable',
+  Hourglass,
+  () =>
+    import('./aging-page.js').then((page) => ({
+      default: page.AgingReceivablePage,
+    })),
+  true,
+);
+
+export const AGING_PAYABLE_ROUTE = report(
+  REPORT_ROUTE_NAMES.agingPayable,
+  'reports/aging-payable',
+  'agingPayable',
+  Hourglass,
+  () =>
+    import('./aging-page.js').then((page) => ({
+      default: page.AgingPayablePage,
+    })),
+  true,
+);
+
+export const TAX_STATEMENT_ROUTE = report(
+  REPORT_ROUTE_NAMES.taxStatement,
+  'reports/tax-statement',
+  'taxStatement',
+  ReceiptText,
+  () =>
+    import('./tax-page.js').then((page) => ({
+      default: page.TaxStatementReportPage,
+    })),
+  true,
+);
+
 /** The "Báo cáo" heading of the Kế toán module. */
 export const ACCOUNTING_REPORTS_GROUP: AppClientRouteDefinition = {
   name: 'accountingReports',
   navigation: { title: 'accountingReports.menu' },
-  children: [GENERAL_LEDGER_ROUTE, PARTY_LEDGER_ROUTE, TRIAL_BALANCE_ROUTE],
+  // The order of the module's home: the books, then the debts, then the tax.
+  children: [
+    GENERAL_LEDGER_ROUTE,
+    TRIAL_BALANCE_ROUTE,
+    AGING_RECEIVABLE_ROUTE,
+    AGING_PAYABLE_ROUTE,
+    PARTY_LEDGER_ROUTE,
+    TAX_STATEMENT_ROUTE,
+  ],
 };
 
 export type { AppClientRouteContribution };

@@ -29,6 +29,7 @@ export interface TrialBalanceInput {
   readonly to?: string | undefined;
   readonly costCenters?: readonly string[] | undefined;
   readonly showZeroValues?: boolean | undefined;
+  /** Default true, as ERPNext's `show_net_values`: one debit or one credit per balance; false shows both. */
   readonly showNetValues?: boolean | undefined;
   /** Default true; false leaves only the accounts that hold lines (`show_group_accounts`). */
   readonly showGroupAccounts?: boolean | undefined;
@@ -200,7 +201,8 @@ export async function trialBalance(
   };
   const rows: (TrialBalanceRow & { has: boolean })[] = chart.map((node) => {
     const raw = byId.get(node.id)!.values;
-    const values = input.showNetValues ? netted(raw) : raw;
+    // ERPNext's `show_net_values` defaults on (trial_balance.js, `default: 1`): left out, a balance shows on one side only.
+    const values = input.showNetValues === false ? raw : netted(raw);
     return {
       account: node.id,
       number: node.number,

@@ -601,6 +601,7 @@ test('the trial balance: debit equals credit in all three pairs, and a group is 
   const gross = await get(w.viewer, `${BASE}/trialBalance`, {
     from: at('01', '01'),
     to: at('12', '31'),
+    showNetValues: false,
   });
   const grossRows: Row[] = gross.rows;
   expect(grossRows.some((row) => row.isGroup)).toBe(true);
@@ -635,6 +636,71 @@ test('the trial balance: debit equals credit in all three pairs, and a group is 
   // The fiscal year can be named.
   const years = await call(w.viewer, `${BASE}/defaults`);
   expect(years.body.data.ageingRanges).toEqual([30, 60, 90, 120]);
+});
+
+test('the trial balance nets each balance by default, as ERPNext does: one side only; showNetValues=false shows both', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const range = { from: at('01', '01'), to: at('12', '31') };
+  const byDefault = await get(w.viewer, `${BASE}/trialBalance`, range);
+  const gross = await get(w.viewer, `${BASE}/trialBalance`, {
+    ...range,
+    showNetValues: false,
+  });
+  const oneSide = (row: Row, a: string, b: string) =>
+    Number(row[a]) === 0 || Number(row[b]) === 0;
+  for (const row of byDefault.rows as Row[]) {
+    expect(oneSide(row, 'openingDebit', 'openingCredit')).toBe(true);
+    expect(oneSide(row, 'closingDebit', 'closingCredit')).toBe(true);
+  }
+  // The cash account (111) takes receipts and payments, so its gross closing holds both sides and its net one only one.
+  const cash = (rows: Row[]) =>
+    rows.find((row) => row.account === w.acc['111'])!;
+  const cashGross = cash(gross.rows);
+  expect(cashGross.closingDebit).toBeGreaterThan(0);
+  expect(cashGross.closingCredit).toBeGreaterThan(0);
+  const cashNet = cash(byDefault.rows);
+  expect(oneSide(cashNet, 'closingDebit', 'closingCredit')).toBe(true);
+  expect(cashNet.closingDebit - cashNet.closingCredit).toBe(
+    cashGross.closingDebit - cashGross.closingCredit,
+  );
+  // An explicit true is the default.
+  const explicit = await get(w.viewer, `${BASE}/trialBalance`, {
+    ...range,
+    showNetValues: true,
+  });
+  expect(explicit.rows).toEqual(byDefault.rows);
+});
+
+test('the filter pick-lists open to a person who only views reports, and stay shut to a person with no right', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  for (const kind of [
+    'account',
+    'costCenter',
+    'customer',
+    'supplier',
+    'customerGroup',
+    'supplierGroup',
+    'territory',
+    'paymentTermsTemplate',
+  ]) {
+    const url = `/accounting/options/${kind}`;
+    expect((await call(w.viewer, url)).status).toBe(200);
+    const denied = await call(w.stranger, url);
+    expect(denied.status).toBe(403);
+    expect(denied.body.error?.reason).toBe('ACCOUNTING_SETTINGS_FORBIDDEN');
+  }
+  const customers = await get(w.viewer, '/accounting/options/customer');
+  expect((customers as Row[]).some((row) => row.id === w.customer)).toBe(true);
+  const suppliers = await get(w.viewer, '/accounting/options/supplier', {
+    ids: w.supplier,
+  });
+  expect((suppliers as Row[]).map((row) => row.id)).toEqual([w.supplier]);
 });
 
 test('the receivable ageing by the due date and by the posting date: each amount in its range', async ({

@@ -206,7 +206,8 @@ export function readTrialFilters(
     to: day(params.get('to'), todayKey(now)),
     costCenters: list(params.get('costCenters')),
     showZeroValues: flag(params.get('showZeroValues')),
-    showNetValues: flag(params.get('showNetValues')),
+    // Net (one side per balance) unless the URL turns it off, as ERPNext's `show_net_values` default.
+    showNetValues: params.get('showNetValues') !== 'false',
     showOpeningEntries: flag(params.get('showOpeningEntries')),
     showUnclosedProfitLoss: flag(params.get('showUnclosedProfitLoss')),
   };
@@ -245,7 +246,7 @@ export function trialQuery(filters: TrialFilters): Record<string, string> {
       ? { costCenters: filters.costCenters.join(',') }
       : {}),
     ...(filters.showZeroValues ? { showZeroValues: 'true' } : {}),
-    ...(filters.showNetValues ? { showNetValues: 'true' } : {}),
+    ...(filters.showNetValues ? {} : { showNetValues: 'false' }),
     ...(filters.showOpeningEntries ? { showOpeningEntries: 'true' } : {}),
     ...(filters.showUnclosedProfitLoss
       ? { showUnclosedProfitLoss: 'true' }
@@ -260,6 +261,7 @@ export function exportFilters(
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(query)) {
     if (value === 'true') out[name] = true;
+    else if (value === 'false') out[name] = false;
     else if (['accounts', 'parties', 'costCenters'].includes(name))
       out[name] = value.split(',').filter(Boolean);
     else out[name] = value;
@@ -290,10 +292,13 @@ export const isLinkedVoucher = (type: string): type is LinkedVoucherType =>
 /** Rows a page asks for: the server's default is 200; this many keep one page light on a phone. */
 export const PAGE_ROWS = 200;
 
-/** Where the choices of each party type come from (the same lists the invoices' party fields use). */
+/**
+ * Where the choices of each party type come from: the accounting options, open to whoever may view the reports (the lists
+ * the invoices' party fields use need the right to view invoices, which a person who only reads reports need not have).
+ */
 export const PARTY_SOURCE: Record<PartyType, string> = {
-  customer: 'documents/salesInvoice/options/customer',
-  supplier: 'documents/purchaseInvoice/options/supplier',
+  customer: 'accounting/options/customer',
+  supplier: 'accounting/options/supplier',
 };
 
 /**

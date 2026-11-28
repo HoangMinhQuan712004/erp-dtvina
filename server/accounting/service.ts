@@ -92,6 +92,28 @@ const todayIn = (at: Date): string =>
     at,
   );
 
+/** The lists the settings forms and the report filters pick from (`GET /api/accounting/options/:kind`). */
+export type AccountingOptionKind =
+  | 'account'
+  | 'costCenter'
+  | 'paymentTermsTemplate'
+  | 'customer'
+  | 'supplier'
+  | 'customerGroup'
+  | 'supplierGroup'
+  | 'territory';
+
+const OPTION_TABLES: Readonly<Record<AccountingOptionKind, string>> = {
+  account: 'accounts',
+  costCenter: 'costCenters',
+  paymentTermsTemplate: 'paymentTermsTemplates',
+  customer: 'customers',
+  supplier: 'suppliers',
+  customerGroup: 'customerGroups',
+  supplierGroup: 'supplierGroups',
+  territory: 'territories',
+};
+
 /** What the accounting module needs of the database, in one place: company, settings, chart loading, merge, schedule. */
 export class AccountingService {
   /** Where the charts are read from; the tests point it at a small fixture. */
@@ -196,7 +218,7 @@ export class AccountingService {
    * `validate_default_accounts` asks (company.py 364 to 418).
    */
   async options(
-    kind: 'account' | 'costCenter' | 'paymentTermsTemplate',
+    kind: AccountingOptionKind,
     input: {
       readonly search?: string;
       readonly ids?: readonly string[];
@@ -216,12 +238,7 @@ export class AccountingService {
     }[]
   > {
     const connection = this.connection;
-    const table =
-      kind === 'account'
-        ? 'accounts'
-        : kind === 'costCenter'
-          ? 'costCenters'
-          : 'paymentTermsTemplates';
+    const table = OPTION_TABLES[kind];
     let query = connection.query
       .selectFrom(table)
       .select(
@@ -234,7 +251,7 @@ export class AccountingService {
     if (input.ids?.length) query = query.where('id', 'in', [...input.ids]);
     else {
       query = query.where('active', '=', true);
-      if (kind !== 'paymentTermsTemplate')
+      if (kind === 'account' || kind === 'costCenter')
         query = query.where('isGroup', '=', false);
       if (kind === 'account') {
         const currency = (await this.company()).defaultCurrency;
@@ -252,9 +269,9 @@ export class AccountingService {
       for (const word of searchWords(input.search))
         query = query.where('searchText', 'like', `%${word}%`);
       query =
-        kind === 'paymentTermsTemplate'
-          ? query.orderBy('name').limit(20)
-          : query.orderBy('lft').limit(20);
+        kind === 'account' || kind === 'costCenter'
+          ? query.orderBy('lft').limit(20)
+          : query.orderBy('name').limit(20);
     }
     const rows = await query.execute<Record<string, unknown>>();
     return rows.map((row) => ({
@@ -263,7 +280,7 @@ export class AccountingService {
       name: String(row.name),
       active: row.active === true || row.active === 1 || row.active === '1',
       // The picker draws the number in a column of its own, left of the name.
-      ...(kind !== 'paymentTermsTemplate'
+      ...(kind === 'account' || kind === 'costCenter'
         ? {
             number:
               ((kind === 'account'
