@@ -2214,6 +2214,22 @@ Cách chung: trước khi sửa `FormField` đếm lượt dùng `optional` ở 
 - **Số liệu ở mockup là mẫu** (ví dụ "Phải thu 113.007.000"); không phải dữ liệu thật và không dùng làm nghiệm thu về số.
 - **Tên ảnh** ở `mockup-r4/`: `<màn>__<bề rộng><l|d>.png`, `l` là sáng, `d` là tối.
 
+### Điều phối rà mockup và chốt (2026-11-29)
+
+Điều phối chốt mười luật đề xuất ở trên, áp cùng thứ bậc nút bốn tầng của "Làm lại 2". Không chờ chủ dự án.
+
+Ba lỗi trong mockup, việc build 2 phải sửa:
+
+1. **Bảng giá ở 390 (ảnh `mockup-r4/price-list__390d.png`).**
+   - Nút "Sửa" dính dưới đè lên dòng giá. Thanh dính phải chừa chỗ ở cuối danh sách.
+   - Đang ở chế độ xem mà cột Giá lại hiện ô nhập. Chế độ xem chỉ hiện số, ô nhập chỉ có khi sửa.
+2. **Trùng thông tin trên Bảng giá.** "Số dòng giá 28" ở cuối lặp lại "Dòng giá 28" ở đầu bảng. Bỏ dòng cuối.
+3. **Trang chủ phân hệ.**
+   - "Cần chú ý" phải lấy số thật và có lọc.
+   - Nếu chưa có route thì thêm `GET /api/accounting/homeSummary`, theo `server-routes.md`: có `auth.required()`, có kiểm quyền, và đếm có trần như `architecture.md`.
+
+Thứ tự build: việc 1 sau R1-A (khung chứng từ), việc 3 sau R2-A (`ListToolbar`).
+
 ## Mẫu tham khảo
 
 Đã mở từng trang bằng trình duyệt không giao diện, chụp ảnh, đọc chữ trên trang. Ảnh để trong thư mục tạm, không đưa
