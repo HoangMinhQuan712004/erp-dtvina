@@ -1553,3 +1553,12 @@ Mỗi điểm dưới đây cần người có thẩm quyền quyết (chủ app
 12. **Cờ dòng đảo** của sổ bất biến (mục 8.1 điểm 3): chưa rõ B10 có thêm cột `reversal_of` hay không; nếu không, báo cáo kiểm suy từ cặp dòng đối xứng cùng chứng từ (chậm hơn).
 13. **Hiệu năng trên dữ liệu thật:** các ngưỡng p95 ở mục 10 là mục tiêu **chưa đo** (phần mềm chưa có); đo khi B16 làm, chỉnh `FINANCIAL_STATEMENT_GL_ROWS_MAX` theo kết quả.
 14. **Tài khoản `113` (tiền đang chuyển)** chưa có `account_type = Cash` trong chart; R3 và B03 cần; xác nhận sửa chart hay chỉ gán nhóm.
+
+### Quyết định của điều phối (2026-11-29)
+
+Các điểm cần quyết ở mục 12, điều phối chốt như sau. Không điểm nào là chủ dự án chọn.
+
+1. **`vatKind = outOfScope` và cột `vat_deductible` trên dòng thuế của hoá đơn mua: làm.** Tờ khai 01/GTGT bắt buộc tách thuế đầu vào được khấu trừ, và tách hàng không thuộc diện kê khai. Không có hai trường này thì không lập đúng tờ khai. Migration mới thêm cột; mặc định `vat_deductible = true` để giữ đúng số liệu cũ.
+2. **Cờ hàng nhập khẩu cho chỉ tiêu [23a], [24a]: làm.** Cờ đặt trên hoá đơn mua, mặc định tắt.
+3. **Quyền: không tách quyền xem.** Mọi báo cáo GĐ2 dùng quyền `accounting.reports.view` sẵn có. Như vậy người đang xem được báo cáo không mất quyền nào, kể cả tab đối chiếu công nợ. Chỉ thêm một action mới, `finalizeTaxReturn` (chốt tờ khai), vì đó là thao tác ghi. Action mới không cấp cho ai và không gắn vào `authenticated:*` hay `member`. Quản trị gán qua màn quyền.
+4. **Văn bản Thông tư 99 và công thức [27]:** phiên build B16 đối chiếu thêm một nguồn độc lập trước khi chốt. Màn B01, B02, B03 và 01/GTGT ghi dòng "Số liệu cần kế toán trưởng soát trước khi nộp" cho tới khi có người soát.
