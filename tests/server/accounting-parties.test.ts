@@ -312,12 +312,13 @@ test('a template needs terms that add to 100 %, takes its rows from their terms 
   expect(stored.lines!.terms).toHaveLength(2);
   expect(stored.lines!.terms![0]).toMatchObject({
     paymentTerm: termId,
-    invoicePortion: '40',
     dueDateBasedOn: 'daysAfterEndOfInvoiceMonth',
     creditDays: 10,
     creditMonths: 0,
     description: 'Đợt một',
   });
+  // PostgreSQL answers a decimal with its scale ('40.0000'), SQLite as it was written ('40'): compare the number.
+  expect(Number(stored.lines!.terms![0]!.invoicePortion)).toBe(40);
   // `fetch_if_empty`: a share or a day count the row already holds stays; the description comes from the term.
   const kept = await create(
     admin,
@@ -337,15 +338,14 @@ test('a template needs terms that add to 100 %, takes its rows from their terms 
       },
     },
   );
-  expect(
-    (await read(admin, 'paymentTermsTemplate', kept)).body.data!.lines!
-      .terms![0],
-  ).toMatchObject({
-    invoicePortion: '100',
+  const keptTerm = (await read(admin, 'paymentTermsTemplate', kept)).body.data!
+    .lines!.terms![0]!;
+  expect(keptTerm).toMatchObject({
     creditDays: 12,
     description: 'Đợt một',
     dueDateBasedOn: 'daysAfterEndOfInvoiceMonth',
   });
+  expect(Number(keptTerm.invoicePortion)).toBe(100);
   const half = await create(admin, 'paymentTerm', {
     name: `Net ${mark()}`,
     invoicePortion: 50,
@@ -638,10 +638,11 @@ test('a party keeps one account row of the right kind and a customer one credit 
       ],
     },
   });
-  expect((await read(admin, 'customer', id)).body.data!.lines).toMatchObject({
-    accounts: [{ account: receivable }],
-    creditLimits: [{ creditLimit: '5000000' }],
-  });
+  const customerLines = (await read(admin, 'customer', id)).body.data!.lines!;
+  expect(customerLines).toMatchObject({ accounts: [{ account: receivable }] });
+  // A decimal comes back as '5000000.00' on PostgreSQL and '5000000' on SQLite: compare the number.
+  expect(customerLines.creditLimits).toHaveLength(1);
+  expect(Number(customerLines.creditLimits![0]!.creditLimit)).toBe(5000000);
   refused(
     await patch(admin, 'customer', id, {
       lines: {

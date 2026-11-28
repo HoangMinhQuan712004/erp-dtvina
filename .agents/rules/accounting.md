@@ -349,7 +349,7 @@ Provider `erp2/accounting-controls` (`server/providers/accounting-controls.ts`),
 **Lệch ERPNext (có chủ đích):**
 - Không làm cờ "bỏ qua kiểm hạn mức theo khách" (`bypass_credit_limit_check`): bảng trường ghi "Không làm" và trong ERPNext nó chỉ ảnh hưởng đơn bán hàng, chưa có ở giai đoạn 1.
 - Công nợ không cộng phần đơn bán hàng và phiếu giao (chưa có).
-- Hoá đơn đầu kỳ: mỗi dòng lỗi được báo riêng và các dòng khác vẫn chạy (ERPNext ném lỗi ở dòng sai đầu tiên, trước khi tạo gì); `invoiceNumber` không chọn được số hoá đơn (đánh số là của loại chứng từ), đi vào `remarks` và, với hoá đơn mua, vào `billNo`; tạo nhà cung cấp còn thiếu phải kèm `supplierGroup`; tối đa 5000 dòng; POST chưa dùng khoá thao tác (operation key).
+- Hoá đơn đầu kỳ: mỗi dòng lỗi được báo riêng và các dòng khác vẫn chạy (ERPNext ném lỗi ở dòng sai đầu tiên, trước khi tạo gì); `invoiceNumber` không chọn được số hoá đơn (đánh số là của loại chứng từ), đi vào `remarks` và, với hoá đơn mua, vào `billNo`; tạo nhà cung cấp còn thiếu phải kèm `supplierGroup`; tối đa 5000 dòng; POST nhận `Idempotency-Key`: gửi lại cùng khoá trả đúng kết quả cũ (nhánh chạy ngay lẫn nhánh nền, nhánh nền không xếp thêm run). Nhánh chạy ngay tạo từng hoá đơn bằng giao dịch riêng của document service nên biên nhận được ghi sau cùng; hai lượt trùng khoá chạy đồng thời trong cùng tiến trình dùng chung một lần chạy.
 - Chặn ghi sổ vào kỳ khoá còn áp cho chứng từ gỡ đối trừ (`ACCOUNTING_FROZEN_UNRECONCILE`, ô `voucherNo`, theo ngày của chứng từ gốc): ERPNext không kiểm chỗ này.
 - Vai trùng tên `root` là vai quản trị: ai giữ vai đó thì qua, khác ERPNext (chặn cả Administrator dù có vai).
 - Cảnh báo khi lưu chỉ hiện khi `previewMode` bật và bỏ qua hoá đơn đầu kỳ.

@@ -20,6 +20,12 @@ import { AccountingError } from './errors.js';
 import { todayOf } from './invoice-build.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import { flag, text } from './records.js';
+import {
+  replayReceipt,
+  runReceipt,
+  transactionUnder,
+  type ReceiptCall,
+} from '../shared/operation-receipt.js';
 import { requestTelemetryStore } from '../telemetry/request-store.js';
 
 /**
@@ -176,7 +182,13 @@ const json = <T>(value: unknown, fallback: T): T => {
   }
 };
 
+type OpeningMade =
+  | { readonly mode: 'now'; readonly outcome: OpeningOutcome }
+  | { readonly mode: 'background'; readonly runId: string; readonly total: number };
+
 export class OpeningInvoiceService {
+  private readonly inflight = new Map<string, Promise<OpeningMade>>();
+
   constructor(private readonly deps: OpeningDeps) {}
 
   private get connection(): DatabaseConnection {
@@ -215,16 +227,41 @@ export class OpeningInvoiceService {
   async create(
     caller: DocumentCaller,
     input: OpeningInput,
+    call?: ReceiptCall,
   ): Promise<
     | { readonly mode: 'now'; readonly outcome: OpeningOutcome }
     | { readonly mode: 'background'; readonly runId: string; readonly total: number }
   > {
+    const earlier = await replayReceipt<OpeningMade>(this.connection, call);
+    if (earlier) return earlier.data;
     this.checkRequest(input);
-    if (input.invoices.length < OPENING_BACKGROUND_FROM)
-      return { mode: 'now', outcome: await this.runRows(caller, input) };
+    if (input.invoices.length < OPENING_BACKGROUND_FROM) {
+      // The invoices are made by the document service, each in its own transaction, so they cannot join the receipt's: the
+      // receipt is claimed after them with the outcome. A retry that arrives after that answers from it; two attempts
+      // racing in this process share one run (`inflight`).
+      const slot = call ? `${call.receipt.principal}|${call.operation}|${call.receipt.key}` : null;
+      const pending = slot ? this.inflight.get(slot) : undefined;
+      if (pending) return pending;
+      const work = (async (): Promise<OpeningMade> => {
+        const made: OpeningMade = {
+          mode: 'now',
+          outcome: await this.runRows(caller, input),
+        };
+        return runReceipt(this.connection, call, async () => made);
+      })();
+      if (slot) {
+        this.inflight.set(slot, work);
+        void work.then(
+          () => this.inflight.delete(slot),
+          () => this.inflight.delete(slot),
+        );
+      }
+      return work;
+    }
     const id = randomUUID();
     const now = new Date();
-    await this.connection.query
+    const made = await transactionUnder(this.connection, call, async (tx) => {
+      await tx.query
       .insertInto('openingInvoiceRuns')
       .values({
         id,
@@ -242,8 +279,15 @@ export class OpeningInvoiceService {
         updatedAt: now,
       })
       .execute();
-    await this.deps.dispatch(id);
-    return { mode: 'background', runId: id, total: input.invoices.length };
+      return {
+        mode: 'background' as const,
+        runId: id,
+        total: input.invoices.length,
+      };
+    });
+    // A replay answers the run the first attempt queued; it is not queued again.
+    if (!call?.receipt.replayed) await this.deps.dispatch(made.runId);
+    return made;
   }
 
   /** Who the job acts as: the principal and subjects of the request. A scoped API key cannot be kept for a background run. */

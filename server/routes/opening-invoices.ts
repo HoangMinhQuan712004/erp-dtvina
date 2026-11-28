@@ -37,6 +37,12 @@ import { readSettings } from '../accounting/settings.js';
 import { SALES_INVOICE } from '../accounting/invoice-types.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import {
+  markReplayed,
+  operationReceipt,
+  RECEIPT_NOTE,
+  receiptCall,
+} from '../shared/operation-receipt.js';
 import { callerOf, translate } from './documents.js';
 
 const tags = ['Accounting'];
@@ -183,11 +189,14 @@ export const openingInvoiceRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Create opening invoices',
         description:
-          `Makes one sales or purchase invoice with \`isOpening\` on for each row (one item row on the temporary opening account, the whole amount as rate; a row whose amount does not divide by its quantity gets quantity 1) and approves it, which posts it. Nothing is stored for the tool itself. Fewer than ${OPENING_BACKGROUND_FROM} rows are made in the request and answered with \`mode: now\` and the outcome of each row (\`ok\`, the invoice \`id\` and \`number\`, or the \`reason\` and \`message\` of its refusal with the cell \`location\`); a row that fails does not undo the others, and a draft that cannot be approved is deleted again. ${OPENING_BACKGROUND_FROM} rows or more are queued (202, \`mode: background\`, \`runId\`) and read from \`GET /accounting/openingInvoices/runs/{id}\`. At most ${OPENING_MAX_ROWS} rows. Needs \`accounting.openingInvoices\` create, and create and submit on the invoice type.`,
+          `Makes one sales or purchase invoice with \`isOpening\` on for each row (one item row on the temporary opening account, the whole amount as rate; a row whose amount does not divide by its quantity gets quantity 1) and approves it, which posts it. Fewer than ${OPENING_BACKGROUND_FROM} rows are made in the request and answered with \`mode: now\` and the outcome of each row (\`ok\`, the invoice \`id\` and \`number\`, or the \`reason\` and \`message\` of its refusal with the cell \`location\`); a row that fails does not undo the others, and a draft that cannot be approved is deleted again. ${OPENING_BACKGROUND_FROM} rows or more are queued (202, \`mode: background\`, \`runId\`) and read from \`GET /accounting/openingInvoices/runs/{id}\`. At most ${OPENING_MAX_ROWS} rows. Needs \`accounting.openingInvoices\` create, and create and submit on the invoice type.` +
+          ' Sending the same `Idempotency-Key` again answers the first outcome (a run id for the queued branch) and makes no more invoices.' +
+          RECEIPT_NOTE,
         operationId: 'createOpeningInvoices',
         responses: {
           '200': dataResponse(MadeSchema),
           '202': dataResponse(MadeSchema),
+          '409': apiErrorResponse(409),
           ...errors,
         },
       }),
@@ -196,9 +205,19 @@ export const openingInvoiceRoutes: AppApiRouteContribution<Application> =
         await may(context);
         const body = context.req.valid('json');
         const caller = callerOf(context);
+        const receipt = operationReceipt(context, app.appName, caller.userId);
         const made = await translate(() =>
-          service().create(caller, body as OpeningInput),
+          service().create(
+            caller,
+            body as OpeningInput,
+            receiptCall(receipt, {
+              operation: 'accounting.openingInvoices.create',
+              input: body,
+              authorize: () => may(context),
+            }),
+          ),
         );
+        markReplayed(context, receipt);
         if (made.mode === 'background')
           return context.json(
             {

@@ -1022,3 +1022,86 @@ test('the opening invoice routes need a session and the permission item', async 
       .execute(),
   ).toHaveLength(0);
 });
+
+test('opening invoices: the same operation key answers the first outcome and makes nothing more; another key makes new invoices', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const buyer = await customer(w);
+  const keyed = (body: Row, key: string) => {
+    const base = send(body);
+    return { ...base, headers: { ...base.headers, 'Idempotency-Key': key } };
+  };
+  const fresh = () => `${Date.now()}.${randomUUID()}`;
+  const countOf = async () =>
+    (
+      await connectionOf(app)
+        .query.selectFrom('salesInvoices')
+        .select(['id'])
+        .where('customer', '=', buyer)
+        .execute<Row>()
+    ).length;
+  const small = {
+    invoiceType: 'sales',
+    invoices: [
+      { party: buyer, outstandingAmount: 1_000_000 },
+      { party: buyer, outstandingAmount: 2_000_000 },
+    ],
+  };
+
+  // Branch "now": a second send with the same key is the first answer, with no new invoices.
+  const key = fresh();
+  const first = await call(w.admin, OPENING, keyed(small, key));
+  ok(first);
+  expect(first.body.data).toMatchObject({ mode: 'now', created: 2 });
+  expect(await countOf()).toBe(2);
+  const again = await call(w.admin, OPENING, keyed(small, key));
+  expect(again.status).toBe(200);
+  expect(again.body.data).toEqual(first.body.data);
+  expect(await countOf()).toBe(2);
+  // Another key is another operation.
+  ok(await call(w.admin, OPENING, keyed(small, fresh())));
+  expect(await countOf()).toBe(4);
+  // No key at all is refused before anything is made.
+  const bare = send(small);
+  delete (bare.headers as Record<string, string>)['Idempotency-Key'];
+  expect(reasonOf(await call(w.admin, OPENING, bare))).toBe(
+    'OPERATION_KEY_REQUIRED',
+  );
+  expect(await countOf()).toBe(4);
+
+  // Branch "background": the same key gives the same run id and queues no second run.
+  const big = {
+    invoiceType: 'sales',
+    invoices: Array.from({ length: 50 }, (_, index) => ({
+      party: buyer,
+      outstandingAmount: 1000 + index,
+    })),
+  };
+  const runCount = async () =>
+    (
+      await connectionOf(app)
+        .query.selectFrom('openingInvoiceRuns')
+        .select(['id'])
+        .execute<Row>()
+    ).length;
+  const runsBefore = await runCount();
+  const bigKey = fresh();
+  const started = await call(w.admin, OPENING, keyed(big, bigKey));
+  expect(started.status).toBe(202);
+  const restarted = await call(w.admin, OPENING, keyed(big, bigKey));
+  expect(restarted.status).toBe(202);
+  expect(restarted.body.data!.runId).toBe(started.body.data!.runId);
+  expect(await runCount()).toBe(runsBefore + 1);
+  const other = await call(w.admin, OPENING, keyed(big, fresh()));
+  expect(other.body.data!.runId).not.toBe(started.body.data!.runId);
+  // Let both runs finish so the database is not closed under them.
+  for (const runId of [started.body.data!.runId, other.body.data!.runId]) {
+    for (let attempt = 0; attempt < 240; attempt += 1) {
+      const run = await call(w.admin, `${OPENING}/runs/${String(runId)}`);
+      if (run.body.data?.status === 'done') break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+}, 300_000);
