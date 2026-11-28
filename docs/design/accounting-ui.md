@@ -710,6 +710,682 @@ tiêu đề và mô tả riêng từng tab (khoá locale `accounting.company.tit
 của `CatalogPicker`; cột số `w-14` và `truncate` của danh sách; bản vá "cho chữ xuống dòng" của ô chọn tài khoản được giữ ý
 nhưng thay bằng lưới (số hiệu căn dòng đầu). Ba khung số và danh sách thay đổi của tab Khoá sổ giữ dữ liệu, đổi cách vẽ.
 
+## Làm lại 2 (2026-11-28): màn chứng từ
+
+Chủ dự án xem các màn chứng từ kế toán và nói "khá nhiều ui/ux của kế toán tôi thấy chưa được lắm, kiểu bị tệ lắm ý", rồi bổ
+sung: "nhiều cái nhỏ nhỏ cũng khó chịu như nút bấm, popup, rồi có khi bị trùng lặp thông tin, rồi cái lọc nó cứ kiểu gì ấy".
+Lần làm lại này theo đúng cách của trang Cài đặt kế toán: làm lại từ đầu, không chắp vá; không chờ duyệt thiết kế; bố cục,
+mật độ và tương tác chọn theo mẫu đẹp nhất trong các tham khảo đã mở, **giao diện ERPNext không phải chuẩn**, ERPNext chỉ
+là nguồn trường và luật nghiệp vụ.
+
+Phạm vi: **hoá đơn bán và hoá đơn mua** (form lập và sửa, ngăn xem ba tab Chi tiết, Bút toán, Nhật ký, dòng hàng, hộp Ghi
+nhận thanh toán), **chứng từ thanh toán** (thu, chi, chuyển nội bộ: form, ngăn xem, hộp Lấy chứng từ còn nợ), **phiếu kế
+toán** (form, Nhập nhanh, các loại phiếu, Lấy tài khoản bảng cân đối, Lấy hoá đơn còn nợ, ngăn xem) và **khung chung** của
+mọi chứng từ (đầu form, nhóm ô, bảng dòng sửa được, khối tổng, thanh lưu, trạng thái, nút theo vòng đời). Ngoài phạm vi, phiên
+khác làm: báo cáo, đối trừ, công nợ đầu kỳ, trang chủ phân hệ, thanh bên, danh sách và bộ lọc của danh sách (phiên R2).
+
+Mục này **thay phần bố cục** của mục 4 "Khung chứng từ kế toán" (ngăn chứng từ, tab Bút toán chỉ giữ ý), mục 5 "Tab và nhóm
+ô" và "Bố cục điện thoại", mục 6 "Nhóm ô" và hộp "Lấy chứng từ còn nợ", mục 7.1 "Nhóm ô". **Giữ nguyên** các phần hành vi phía
+trình duyệt (tính tiền, điền tự động, bộ lọc ô chọn), luật chuyển trạng thái, Hạn mức công nợ, danh sách của U0, vì chúng nói
+việc trình duyệt làm chứ không nói cách xếp lên màn.
+
+Mockup: [documents.html](mockups/accounting-redo/documents.html), một tệp tự đủ, dùng đúng token của `compact.css`, nút
+**Sáng, tối** ở góc trái dưới. Tham số chọn màn `?screen=invoice-form|invoice-view|payment|journal`; tham số trạng thái
+`&state=empty` (trống), `editing` (đang sửa), `error` (lỗi khi lưu), `unbalanced` (lệch Nợ Có, chỉ phiếu kế toán), `approved`
+(đã duyệt), `cancelled` (đã huỷ); `&theme=dark`; `&expand` (một dòng đang mở rộng); `&tab=ledger|log` (ngăn xem hoá đơn);
+`&dialog=pay|fetch|quick` (hộp Ghi nhận thanh toán, Lấy chứng từ còn nợ, Nhập nhanh). Với `payment` và `journal`, trạng thái
+`approved` và `cancelled` vẽ ngăn xem, các trạng thái khác vẽ form. Ảnh chụp mockup ở
+`storage/ui-workflow/accounting-redo/mockup-docs/`, ảnh hiện trạng ở `/tmp/erp2-h2/shots/`, ảnh tham khảo ở
+`storage/ui-workflow/accounting-redo/refs/` tiền tố `doc-` (thư mục `storage/` bị ignore, không vào commit).
+
+### Hiện trạng đã chụp
+
+Điều phối đã chụp `02-hoa-don-ban-*`, `02-hoa-don-mua-*`, `03-chung-tu-thanh-toan-*`, `03-phieu-thu-*`, `04-phieu-ke-toan-*`
+(form, ngăn xem, hộp, mỗi ảnh đủ 1440, 1024, 768, 390, sáng và tối); phiên này xem lại ảnh 1440 và 390 của từng màn và đọc mã
+`client/pages/accounting/{invoices,payments,journal}` cùng `client/pages/catalogs/{fields,lines-editor}.tsx`.
+
+**Các chỗ trùng thông tin đang có** (chủ dự án nêu "trùng lặp"; đếm từ ảnh, mỗi dòng là một thông tin hiện từ hai lần trở lên
+trên cùng màn):
+
+1. Ngăn xem hoá đơn: tên khách ở ô Khách hàng và lại ở dòng "Công ty … MST …" ngay dưới (hai lần); ở 390 còn lặp một lần nữa
+   trong khối "Tóm tắt" đầu thân ngăn.
+2. "Dòng hàng" rồi "Mặt hàng 2" rồi tiêu đề cột "Mặt hàng": ba cấp tên cho một bảng.
+3. "Thuế và phí" ba lần: đầu nhóm, nhãn ô "Mẫu thuế và phí", tên bảng "Thuế và phí 1".
+4. Tổng tiền hai chỗ: cột phụ bên phải và dòng "Tổng" của bảng dòng hàng (con số khác nhau: 26.350.000 chưa thuế và 28.985.000
+   có thuế, không dòng nào giải thích), cộng hai chữ "Tổng thanh toán" và "Còn nợ" lại có ở nhãn trạng thái đầu ngăn.
+5. Nhãn trạng thái hoá đơn có hai nhãn cạnh nhau, "Đã duyệt" và "Trả một phần", cùng nói về một chứng từ.
+6. Hộp xem một dòng hàng: "Mặt hàng" và "Tên mặt hàng" cùng giá trị; "Đơn giá" và "Đơn giá thuần" bằng nhau; "Thành tiền" và
+   "Thành tiền thuần" bằng nhau; "Mô tả –" trống; toàn bộ hộp lặp lại điều bảng ngay sau lưng đã có.
+7. Ngăn xem phiếu thu: "Loại thanh toán Thu tiền" ở thân, "Thu tiền" ở đầu ngăn, nhóm "Thu của ai"; "Số tiền" ở cột phụ và
+   "Số tiền thu 2.000.000 VND" ở thân; bảy ô "Chưa đặt" ở chế độ xem.
+8. Ngăn xem phiếu kế toán: dòng "Tổng cộng", khối "Tổng Nợ, Tổng Có, Chênh lệch", và "Tổng số tiền" ở cột phụ: ba chỗ cho một
+   số; "Là bút toán đầu kỳ Không", "Diễn giải tự nhập Không" là hai dòng nói điều không có.
+9. Form: tiêu đề "Lập hoá đơn bán" rồi "Hoá đơn bán mới"; "Dòng hàng" rồi "Mặt hàng 0" rồi "Chưa có dòng hàng"; thanh lưu ghi
+   "Chưa có thay đổi" khi chưa có gì để lưu.
+
+### Nguyên nhân gốc
+
+Gom theo nguyên nhân, mỗi nguyên nhân ghi nó nằm ở component nào và vì sao.
+
+1. **Form chứng từ là form danh mục xếp dọc, không phải một khung chứng từ.** `CatalogFields` (`client/pages/catalogs/fields.tsx`,
+   dòng khoảng 495 đến 520) vẽ mọi nhóm bằng `FormSection` với ô một cột, hai cột từ `@[30rem]/overlay` và mỗi ô một nhãn trên
+   cùng hàng cao; không có khái niệm "ô rộng bao nhiêu phần hàng". Hoá đơn bán gọi nó năm lần (đầu, thuế, chiết khấu, điều
+   khoản, kế toán), mỗi lần là một khối dọc có câu dẫn (`Group` ở `invoices/form.tsx`, `hint`). Vì vậy Khách hàng chiếm nửa hàng,
+   công tắc `set_posting_time` chiếm cả một hàng (`YesNoField` là một ô, không phải thứ đi kèm ô ngày), "không bắt buộc" in ở mọi
+   ô (cách đánh dấu mặc định là chú thích ô tuỳ chọn thay vì đánh dấu ô bắt buộc).
+2. **Thứ quan trọng nhất nằm dưới mép màn hình.** Ba nguyên nhân cộng lại. (a) Thứ tự nhóm trong `invoices/form.tsx` là đầu,
+   mặt hàng, chiết khấu, thuế, tổng, trả ngay, thanh toán: tổng đứng gần cuối. (b) `InvoiceTotals` là một khối cuộn cùng nội dung,
+   không dính. (c) `LinesEditor` (`catalogs/lines-editor.tsx`) khi trống vẽ `EmptyState` cao khoảng 180px và, mỗi lần thêm dòng,
+   dòng mới nằm dưới nút. `SaveBar` thì chỉ ghi "Chưa có thay đổi", không mang con số nào.
+3. **`LinesEditor` dùng chung với danh mục nên không tối ưu cho chứng từ.** Một tệp 1.720 dòng phục vụ cả bảng giá, mẫu thuế
+   và chứng từ: cột do `LinesSpec` suy ra theo bề rộng, hộp "xem một dòng" là dialog tự động cho mọi dòng (nên chứng từ nhận nó),
+   chế độ xem (`readingTable`) là bảng cuộn ngang trong `overflow-hidden` với cột Thành tiền bị cắt ở ngăn hẹp (ảnh: "Thành tiền
+   (VN" bị cắt, phải bấm mũi tên). Bảng cuộn ngang vì cột mặc định rộng theo nội dung `whitespace-nowrap`, trong khi cột phụ bên
+   phải của `RecordPage` chiếm 20rem làm thân chỉ còn khoảng 780px ở 1440.
+4. **`RecordPage` giữ tổng và trạng thái ở cột phụ, không ở thân.** Cột phụ (`record-side.tsx`, "Tóm tắt") chỉ có `Tổng thanh
+   toán`, `Còn nợ`, `Người phụ trách`; thân (phần chính) không có khối tổng dưới bảng dòng nên chứng từ xem không giống một chứng
+   từ thật. Dưới 60rem cột phụ rơi xuống dưới và còn hiện lại "Tóm tắt" ở đầu thân (ảnh 390).
+5. **Nút: tầng theme làm mọi nút có nhãn thành viền xanh.** `client/theme/themes/compact.css` (khoảng dòng 566 đến 600) chủ dự án
+   đặt 2026-11-21: mọi `Button variant='outline'` có nhãn là "ghost xanh" (viền và chữ `--primary`). Vì mọi nút phụ của chứng từ
+   (Ghi nhận thanh toán, Lấy chứng từ còn nợ, Lọc, Thêm dòng hàng, Thêm dòng, nút trong `FoldingFilterBar`) đều dùng `outline`, tất cả
+   cùng một dáng với nút chính khi nó là chữ xanh, và khó phân biệt với chip lọc (cũng viền). Ở đây không có tầng "nút phụ" thật sự.
+   (Đây là quyết định cũ của chủ dự án; mục "Luật đề xuất" ghi cách giải quyết mà không đảo quyết định ấy.)
+6. **Hộp là cơ chế mặc định cho mọi thứ nhỏ.** `LinesEditor` mở `Dialog` cho một dòng; `FormDialog` cho Nhập nhanh và Lấy chứng từ
+   còn nợ; xác nhận huỷ, xác nhận ghi sổ, đổi ngày đều là hộp. Bề rộng, tiêu đề, vị trí nút của mỗi hộp do từng nơi tự đặt (hộp dòng
+   hàng cao hơn màn, hộp Lấy chứng từ có hai nút Lọc và Lấy). Hộp mở trên ngăn mở trên trang: ba lớp phủ.
+7. **Ô bị khoá vẽ như hộp xám chết.** `DatePicker` ở chế độ chỉ đọc dùng nền `--muted` và chữ `--muted-foreground`; không nói vì
+   sao khoá và cách mở (công tắc `set_posting_time` ở hàng riêng bên dưới là câu trả lời, nhưng cách xa).
+8. **Phiếu kế toán: số cân Nợ Có là một hộp nhạt.** `journal/form.tsx` vẽ ba số trong một thẻ `bg-muted/30`; lệch hay không đều
+   cùng màu (chỉ chữ "Chênh lệch" đổi màu khi khác 0). Bảng dòng trống dùng cùng `EmptyState` 180px.
+
+### Tham khảo đã mở
+
+Đã mở bằng trình duyệt không giao diện (Playwright), chụp lại vào `storage/ui-workflow/accounting-redo/refs/` (tên ảnh trong
+ngoặc). Chỉ ghi trang đã thực sự mở. Phần lớn trang sản phẩm công khai không cho xem trình soạn hoá đơn thật mà chỉ có ảnh
+minh hoạ; ghi rõ từng trang cho được gì.
+
+- **Odoo 19, trang sản phẩm Invoicing** (`doc-odoo-app-invoicing-full`): ảnh sản phẩm thật của form hoá đơn. Thanh trạng thái
+  Draft rồi Posted ở góc phải đầu form; hàng nút thao tác ngay dưới đầu (Print and Send, Pay, Preview, Credit Note, Reset to
+  Draft) là các nút xám cùng cỡ, chỉ một nút tô đậm; số hoá đơn lớn rồi khách hàng; bảng dòng có cột Disc.% và Taxes; dưới bảng
+  là hàng "Add a line, Add a section, Add a note"; **khối tổng Untaxed, Tax, Total nằm ngay dưới bảng, căn phải**, như một hoá
+  đơn giấy. Có bản điện thoại: dòng thành thẻ. **Lấy**: khối tổng căn phải dưới bảng, hàng "thêm dòng" nằm trong bảng, tiêu
+  đề số chứng từ lớn, dòng thành thẻ ở điện thoại. **Không lấy**: hàng nút thao tác xám cùng cỡ phía trên (đúng chỗ chủ dự án
+  chê), thanh trạng thái hình mũi tên.
+- **Midday, trang Invoicing** (`doc-midday-invoicing`, ảnh thêm `doc-midday-invoicing-page-img*`): hình xem trước trình soạn
+  hoá đơn ở dạng tờ giấy: Invoice, các dòng nhỏ nhãn và giá trị (Invoice NO, Issue date, Due date), hai cột From và To, bảng
+  Item, Quantity, Price, Total với "Add +" ngay dưới bảng. Bên trái là danh sách có ô số "Open, Overdue, Paid" lớn. **Lấy**:
+  các dòng meta nhỏ nhãn trên giá trị dưới thay cho ô nhập khi xem, "Add" là một dòng của bảng, ba ô số tổng quan đầu trang
+  danh sách. **Không lấy**: tiêu đề chữ có chân serif lớn, nền xám cho cả trang.
+- **Stripe Docs, Use the Dashboard** (`doc-stripe-docs-create`, ảnh sản phẩm `doc-stripe-docs-dashboard-img1`): trang tài liệu,
+  trong đó có ảnh thật của danh sách hoá đơn Stripe: **một** nút tô đậm "Create invoice" kèm phím tắt `N` ghi trong nút, hai nút
+  Filter và Export viền trung tính ở cạnh, tab All, Draft, Outstanding, Past due, Paid, nhãn trạng thái màu theo trạng thái, và
+  menu "…" của dòng có nhóm ACTIONS (Download PDF, Duplicate, Delete draft chữ đỏ) và nhóm CONNECTIONS. **Lấy**: thứ bậc nút
+  (một chính, còn lại trung tính), phím tắt ghi trong nút chính, menu ba chấm chia nhóm và để thao tác xoá ở cuối chữ đỏ.
+  Video tạo hoá đơn trong trang không phát được nên không thấy trình soạn.
+- **Stripe, trang Invoicing** (`doc-stripe-invoicing`): ảnh minh hoạ hoá đơn Stripe gửi cho khách: số tiền lớn nhất, "Due March
+  15" bên dưới, rồi To, From, Memo là các dòng nhãn nhỏ và giá trị. **Lấy**: thứ tự đọc "số tiền, hạn, đối tượng" cho đầu ngăn
+  xem và khối tổng. **Không lấy**: nút thanh toán của khách (không thuộc chứng từ nội bộ).
+- **Linear Docs, Display options** (`doc-linear-docs-views`): bảng nhỏ có dòng nhãn trái, điều khiển phải; mỗi lựa chọn bật tắt
+  vẽ bằng một ô chữ nhỏ có nền, khác hẳn nút có viền. **Lấy**: chip bật tắt (nền nhạt, không viền, chữ đậm khi bật) là một ngôn ngữ,
+  nút thao tác là ngôn ngữ khác, nên không thể nhầm. **Không lấy**: nền tối tím của ảnh minh hoạ.
+- **Dribbble, tìm "invoice editor" và "invoice form"** (`doc-dribbble-invoice-editor`, `doc-dribbble-invoice-form`): chỉ thấy ảnh
+  thu nhỏ của tác giả. **Lấy** một nhận xét chung: các mẫu trình soạn hoá đơn đẹp hầu hết là form bên trái, một dải tóm tắt tổng
+  tiền và nút chính bên phải (ba mẫu đầu lưới: Denys Sergushkin, Remote Office, Halal Lab). Ảnh quá nhỏ để lấy chi tiết hơn.
+- **Odoo 19 Docs, Customer invoices** (`doc-odoo-invoices-docs`) và **Odoo Docs, Payment terms**: trang tài liệu chữ, không có ảnh
+  giao diện. Chỉ củng cố luật nghiệp vụ: xác nhận hoá đơn là ghi sổ, điều khoản thanh toán và chiết khấu trả sớm. Không lấy gì về hình.
+- **Xero, trang Invoicing** (`doc-xero-invoicing`) và **Qonto, trang Invoicing** (`doc-qonto-invoicing`): chỉ là trang quảng
+  cáo (Xero: khuyến mãi và hình nút "Send invoice"; Qonto: hộp cookie che màn và ảnh điện thoại). Không có giao diện trình soạn
+  nên **không lấy gì**; ghi lại để không ai mở lại.
+
+Không mở được hoặc không dùng được: Zoho Books (cả ba đường dẫn trả về 404), Pennylane (404), FreshBooks (404), QuickBooks
+(quá 30 giây không tải xong, hai lần), Xero Central (chuyển sang trang đăng nhập), demo của Invoice Ninja (trang trống, 0 ảnh),
+Zoho Invoice (chỉ có biểu mẫu đăng ký và ảnh điện thoại), Mobbin (cần đăng nhập, đã ghi ở lần trước). Vì thế bộ tham khảo
+có **ba nguồn có ảnh sản phẩm thật** (Odoo, Stripe, Midday) và hai nguồn chỉ cho một nhận xét hình thức (Linear, Dribbble): đủ
+sáu mẫu mở được nhưng thiếu một trình soạn có phím tắt trong bảng dòng; phần phím tắt dưới đây dựa trên cách các bảng tính và
+trình soạn Odoo làm quen thuộc, không dựa trên ảnh đã mở, và ghi vậy.
+
+### Thiết kế
+
+#### Luật chung: mỗi thông tin chỉ hiện một lần trên một màn
+
+Chín chỗ trùng ở "Hiện trạng" gỡ như sau, và thành luật cho mọi chứng từ:
+
+1. **Một tên cho một thứ.** Bảng dòng hàng có đúng một tên: đầu phần "Mặt hàng 2" (tên và số dòng); không có "Dòng hàng" ở trên,
+   không có "Mặt hàng" ở tiêu đề cột nếu đã là đầu phần. Bảng thuế: đầu phần "Thuế và phí", mẫu thuế là ô trong thân của phần, không
+   có nhãn thứ hai.
+2. **Đối tượng một lần.** Tên khách ở ô Khách hàng (form) hoặc ở dòng đầu thân (xem); mã số thuế và địa chỉ là dòng phụ nhỏ dưới
+   tên, không có dòng "Công ty … MST …" riêng. Tên lấy từ `customer_name` chính là tên trong ô, không có ô thứ hai.
+3. **Tổng một lần.** Khối tổng là nơi duy nhất có số tiền tổng. Bảng dòng không có dòng "Tổng" (chỉ có số lượng, nếu cần, ở chân
+   đầu phần); cột phụ không lặp. Số liệu xuất hiện ở đầu ngăn (nhãn trạng thái) không kèm số tiền.
+4. **Một trạng thái một nhãn.** Hoá đơn đã duyệt hiện **nhãn trạng thái thanh toán thay chữ "Đã duyệt"** (Chưa trả, Trả một phần,
+   Đã trả, Trả hàng); "Quá hạn" là nhãn thứ hai chỉ khi quá hạn. Ở ô Hạn thanh toán chỉ tô màu ngày, không lặp chữ "Quá hạn".
+5. **Giá trị suy ra bằng nhau thì không hiện.** "Đơn giá thuần" chỉ hiện khi khác "Đơn giá"; "Thành tiền thuần" khi khác "Thành tiền";
+   "Tên mặt hàng" là tên trong ô mặt hàng nên không có ô riêng; "Số tiền thu" và "Số tiền phân bổ" lặp nhau không có (xem khối tổng
+   của phiếu thu).
+6. **Ô trống không hiện ở chế độ xem.** Không có "Chưa đặt", "–" cho ô không có giá trị; ô không áp dụng cho loại chứng từ cũng
+   không hiện. Công tắc tắt không hiện chữ "Không" (chỉ hiện chữ khi bật: "Bút toán đầu kỳ").
+7. **Không câu dẫn dưới tiêu đề phần.** Tiêu đề phần là một dòng. Giải nghĩa thuật ngữ đặt vào dấu `i` của nhãn (rê hoặc chạm) và
+   chữ phụ của ô khi thật sự cần quyết định.
+8. **Thanh lưu không nói "không có gì".** Khi chưa sửa gì, thanh ghi tổng tiền (hoá đơn), số chưa phân bổ (phiếu thu) hoặc Nợ và Có
+   (phiếu kế toán), thứ người dùng cần nhìn. Chữ "Đã sửa N ô, chưa lưu" chỉ hiện khi có sửa.
+9. **Tiêu đề đầu ngăn một lần.** Đầu form: chữ nhỏ loại chứng từ, dưới nó "Mới" và nhãn trạng thái; không có "Lập hoá đơn bán" rồi
+   "Hoá đơn bán mới".
+
+#### Khung chứng từ (`DocumentFrame`, thành phần chung mới)
+
+Một khung dùng cho cả ba loại và cho cả form lẫn xem; một mô tả phần tử, hai cách vẽ.
+
+```text
+1440, form (ngăn rộng 72rem; cột phải xuất hiện từ ngăn rộng 64rem)
+┌ [tile] Hoá đơn bán                                                         [⤢] [×] ┐
+│        Mới  (Nháp)                                                                  │
+├──────────────────────────────────────────────────────────────┬──────────────────────┤
+│ [Bán | Trả hàng | Điều chỉnh tăng]                           │ Tổng phải trả        │
+│ Khách hàng* ..............  Ngày hạch toán*   Hạn thanh toán │      29.876.000      │
+│ MST 0112953177. 12 Nguyễn Trãi                               │ Tổng tiền hàng       │
+│                                                              │ Thuế GTGT 10%        │
+│ Mặt hàng 3                                          [Phím tắt]│ Chiết khấu thêm …    │
+│ # Mặt hàng        Số lượng   Đơn giá   CK %   Thành tiền    │ Bằng chữ …           │
+│ 1 Máy tính …      1 Cái   16.900.000        16.900.000  ⌄ 🗑│ [Hạn mức công nợ …]  │
+│ + Thêm mặt hàng                                              │ (cột dính khi cuộn)  │
+│ ▸ Thuế và phí      ▸ Điều khoản và trả trước                 │                      │
+│ ▸ Kế toán          ▸ Thông tin thêm                          │                      │
+├──────────────────────────────────────────────────────────────┴──────────────────────┤
+│ Đã sửa 9 ô, chưa lưu                        [Bỏ thay đổi Esc] [Lưu nháp Ctrl S | ⌄] │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+
+1024 và 768, form (ngăn dưới 64rem: không có cột phải)
+  Đầu, lưới ô, bảng dòng (rộng hết thân), khối tổng căn phải dưới bảng, các phần gập, thanh lưu có tổng.
+  Thanh lưu dính đáy: "Tổng phải trả 29.876.000" bên trái, nút chính bên phải.
+
+390, form
+  Đầu gọn, chọn loại, ô (hai cột cho ngày; khách hàng và tài khoản một hàng), bảng dòng thành thẻ, tổng, thanh lưu dính đáy
+  một hàng: tổng bên trái, "Lưu nháp" và mũi tên bên phải (Bỏ thay đổi ở nút × đầu ngăn, có hỏi).
+```
+
+**Đầu ngăn** (dính khi cuộn). Hàng một: ô biểu tượng 40px màu theo loại (hoá đơn cam, thanh toán xanh ngọc, phiếu tím: lớp nhận
+diện `--tone-*`), chữ nhỏ loại chứng từ, số chứng từ cỡ 20px không xuống dòng (ở 390 giảm 18px), nhãn trạng thái ngay sau số, rồi
+nhóm nút bên phải. Xem: nút chính, ⋯, ngăn cách, trước, sau, mở rộng, đóng. Form: chỉ mở rộng và đóng (không có nút chính ở
+đầu vì nút chính nằm ở thanh lưu). Từ 640px trở xuống, nút chính của ngăn xem chuyển xuống thanh dưới (xem "Nút"), đầu chỉ còn số,
+nhãn, ⋯ và đóng, để số chứng từ không xuống dòng (hiện nay ở 390 số "HDB-2026-00003" bị cắt làm ba dòng).
+
+**Lưới ô của phần đầu.** Mỗi ô nói rõ rộng mấy phần của hàng bốn phần (container query của ngăn, không theo màn hình): từ 40rem
+bốn phần, dưới đó hai phần. Khách hàng hai phần, ngày hạch toán một, hạn thanh toán một: **một hàng**. Các hàng còn lại theo
+loại chứng từ ở các mục dưới. Chọn loại (Bán, Trả hàng, Điều chỉnh tăng; Thu, Chi, Chuyển nội bộ) là một điều khiển phân đoạn
+tự rộng bằng nội dung, đặt đầu thân, không phải ô chọn kéo hết hàng.
+
+**Ô và nhãn** (xử lý ba lời chê: "không bắt buộc" khắp nơi, công tắc chiếm hàng, ô khoá chết).
+
+- **Bắt buộc đánh dấu bằng một dấu sao nhỏ màu `--destructive` sau nhãn** (tooltip "Bắt buộc"); ô tuỳ chọn không ghi gì. Hết
+  "không bắt buộc". Màu dấu sao không là thông tin duy nhất: lỗi vẫn có chữ.
+- **Công tắc nằm trong một ô lưới** (cao bằng ô nhập, chữ ngay cạnh), không chiếm hàng; công tắc liên quan trực tiếp một ô thì đi vào
+  ô ấy: `set_posting_time` không còn là công tắc.
+- **Ô ngày hạch toán khoá**: khung nét đứt `--input` trên nền trang, chữ thường (không xám), ở cuối ô một nút khoá 26px (44px
+  khi chạm) có `aria-label` "Sửa ngày giờ hạch toán". Bấm: ô thành ô ngày thường kèm ô Giờ hạch toán cạnh nó, focus vào ngày
+  (đặt `set_posting_time` bật). Bấm lại khoá: về hôm nay. Không có hàng công tắc riêng.
+- Ô chỉ đọc có giá trị (tên đối tượng, MST): dòng phụ nhỏ dưới ô liên quan, không phải ô.
+- Ô liên kết dùng `CatalogPicker` của lần làm lại trước (số hiệu đậm màu theo gốc, × trong ô).
+
+**Phần và nhóm gập.** Phần là một dòng tiêu đề 14px đậm kèm số đếm (không câu dẫn, không viền trên). Nhóm ít dùng là một thẻ gập
+(viền đủ bốn cạnh, bo 12px) có tiêu đề bên trái và **một dòng tóm tắt nội dung bên phải khi gập** ("Phải thu 131, Trung tâm chi
+phí Chính"). Nhóm mở sẵn khi có giá trị, hoặc có ô bắt buộc đang trống hay có lỗi. Ở chế độ xem **không có nhóm gập**: nhóm không
+có nội dung thì không hiện, nhóm có nội dung thì mở sẵn không nút gập (sửa lời chê "Chiết khấu cả hoá đơn vẫn là nút gập
+dù đang xem").
+
+**Bảng dòng sửa tại chỗ** (`DocLines`, thành phần chung mới; **không sửa `LinesEditor` dùng chung với danh mục**, xem kế hoạch):
+
+- Lưới CSS cố định: cột số (`#`), cột tên co giãn xuống dòng, cột số lượng cộng đơn vị 128px, đơn giá 112px, chiết khấu 64px,
+  thành tiền 132px, hai nút 64px. Cột số căn phải, `tabular-nums`, không bao giờ cắt (cột rộng đủ cho 15 chữ số). Đường kẻ cột
+  mảnh `--column-line` giữa mọi cột (luật bảng của chủ dự án).
+- **Dòng trống không cao 180px**: bảng luôn có đầu bảng và một hàng "Thêm mặt hàng" cao 40px; hoá đơn mới có thể tự mở ô chọn mặt
+  hàng đầu tiên khi đã có khách. Chưa chọn khách: hàng ghi "Chọn khách hàng trước".
+- **Hàng thêm dòng nằm trong bảng**, ngay dưới dòng cuối, kèm gợi ý "Tab ở ô cuối cũng thêm dòng" (Odoo, Midday đều đặt "Add"
+  trong bảng).
+- **Sửa một dòng không dùng hộp: mở rộng tại chỗ.** Mũi tên ⌄ cuối dòng (hoặc `Ctrl Enter` khi focus ở dòng) mở một dải ngay
+  dưới dòng, nền `--muted`, lưới hai đến bốn cột chứa các ô ít dùng của dòng (bảng "Ô của từng dòng" dưới đây); ô chỉ đọc suy ra
+  chỉ hiện khi khác giá trị gốc ("Đơn giá thuần 15.210.000 sau chiết khấu 10%"). Một lúc chỉ một dải mở. Chân dải có "Nhân dòng"
+  và "Thu gọn". Không có lớp phủ. Ở xem: cùng dải, chỉ có cặp nhãn và giá trị cho ô có giá trị (không "Mô tả –").
+- **Phím tắt** (ghi ở nút "Phím tắt" đầu phần, và ở `title` của từng nút): `Tab` ô tiếp, `Shift Tab` ô trước; `Tab` ở ô cuối của dòng
+  cuối thêm dòng mới và đưa con trỏ vào ô mặt hàng; `Enter` trong ô mặt hàng mở danh sách (gõ để lọc, `Enter` nhận, `Esc` đóng
+  không đổi), trong ô số lượng và đơn giá thì sang ô kế (như bảng tính); `Ctrl Enter` mở rộng hoặc thu gọn dòng; `Ctrl D` nhân dòng;
+  `Alt Delete` xoá dòng (có hoàn tác 8 giây trong thông báo, không hộp hỏi); `Ctrl S` lưu. Các phím này dựa trên thói quen của bảng tính và
+  trình soạn Odoo, không dựa trên ảnh đã mở (xem phần Tham khảo).
+- **Điện thoại (dưới 48rem cho bảng sửa, 40rem cho bảng xem)**: mỗi dòng là một thẻ: số thứ tự, tên (xuống dòng), ⌄; ba ô số lượng,
+  đơn giá, chiết khấu một hàng; thành tiền ở chân thẻ; ⌄ mở rộng tại chỗ trong thẻ. Nút "Thêm mặt hàng" rộng hết thân, cao 44px.
+  Bàn phím số: ô số lượng, đơn giá, chiết khấu, tiền dùng `inputMode='decimal'` (đơn giá và tiền `inputMode='numeric'`); ô mặt hàng dùng
+  bàn phím chữ và mở danh sách tấm từ đáy có ô tìm.
+
+**Khối tổng** (`DocTotals`, chung). Một thẻ viền đủ bốn cạnh, hai tầng. Tầng trên nền `--accent`, chữ `--accent-foreground`: nhãn
+("Tổng phải trả" khi lập, "Tổng thanh toán" khi xem) và con số cỡ 24px đậm. Tầng dưới là các dòng nhãn và số: Tổng tiền hàng,
+Chiết khấu thêm (chỉ khi khác 0), từng loại thuế (mỗi dòng thuế một dòng), Chênh lệch làm tròn (chỉ khi có), khi xem: Đã thanh
+toán, thanh tiến độ, **Còn nợ** đậm cỡ 15px; "Bằng chữ" ở chân thẻ. Ở form, ô nhập Chiết khấu thêm (% và tiền, mỗi ô có đơn vị ở
+nhãn ô) nằm trong thẻ ở tầng giữa và chỉ hiện "Tính trên" và "Là chiết khấu thanh toán" khi đã nhập (thay cho nhóm gập "Chiết khấu
+cả hoá đơn"). Chỗ đặt: **cột phải dính khi ngăn rộng từ 64rem**, và **dưới bảng, căn phải, rộng tối đa 24rem khi ngăn hẹp hơn**;
+cùng một nội dung, chỉ vẽ ở một chỗ (container query). Ở thanh lưu dính đáy khi không có cột phải: nhãn nhỏ và con số tổng cỡ
+18px, chạm vào thì cuộn tới khối tổng.
+
+**Thanh lưu dưới** (`DocBar`, chung; `SaveBar` của màn khác giữ nguyên). Dính đáy ngăn. Trái: tình trạng (tổng, chưa phân bổ,
+Nợ và Có; chữ "Đã sửa N ô, chưa lưu"; khi có lỗi "N chỗ cần sửa trước khi lưu" màu `--destructive`, bấm tới lỗi kế). Phải: nút phụ
+"Bỏ thay đổi" (ghost, có `Esc` ghi trong nút, ẩn dưới 640px) và **nút chính tách đôi**: "Lưu nháp" và mũi tên mở menu "Lưu và
+duyệt" (`Ctrl Shift S`), "Lưu và tạo mới". Phím tắt ghi trong nút trên màn không cảm ứng, ẩn trên cảm ứng.
+
+**Trạng thái lỗi khi lưu**: một dải đầu thân viền `--destructive`, nền đỏ nhạt, ghi "Chưa lưu được, N chỗ cần sửa" và mỗi lỗi là một liên kết
+chữ (cuộn tới ô, đặt con trỏ); ô lỗi viền `--destructive` và có câu lỗi dưới ô; hàng lỗi nền đỏ rất nhạt, câu lỗi ngay dưới ô lỗi; nhóm gập chứa ô lỗi tự mở. Lỗi nghiệp vụ `ACCOUNTING_*`
+vẫn hiện trong hộp như quy ước chung (vì cần chữ dài và việc làm được).
+
+#### Ngăn xem (`DocumentView`)
+
+Trông như một chứng từ thật, theo thứ tự đọc của hoá đơn giấy (Odoo, Midday): đầu (số, trạng thái, nút), meta, dòng hàng, **khối tổng
+ngay dưới bảng**, thuế, lịch thanh toán, rồi phần phụ.
+
+- **Meta**: lưới `dl` bốn cột (nhãn nhỏ trên, giá trị dưới) chỉ cho ô có giá trị. Khách hàng hai phần, đậm, tên **không xuống dòng khi còn
+  chỗ** (ngăn từ 1024: tên dài vẫn một dòng; xuống dòng ở 390), MST và địa chỉ là dòng phụ nhỏ ngay dưới tên.
+- **Bảng dòng hàng không cuộn ngang ở 1024 trở lên**: cột Số lượng gộp đơn vị ("5 Cái"), cột Chiết khấu chỉ có khi có dòng chiết khấu, cột
+  Thuế suất chỉ có khi có mẫu thuế theo mặt hàng; chỉ còn năm cột (#, Mặt hàng, Số lượng, Đơn giá, Thành tiền), mặt hàng co giãn.
+  Ngăn 968px (1024) dành cho bảng 920px, đủ chỗ cho cột số rộng 132px. Dưới 40rem thành thẻ.
+- **Khối tổng dưới bảng, căn phải**, rộng tối đa 24rem (từ ngăn rộng 64rem thì khối chuyển lên cột phải, dính khi cuộn và có thêm "Các lần
+  thanh toán"). Hoá đơn đã duyệt: Đã thanh toán, thanh tiến độ, Còn nợ; mỗi lần thanh toán là một dòng liên kết mở ngăn chứng từ thanh toán.
+- Thuế và phí: một bảng, tên phần một lần. Lịch thanh toán, tiền trả trước đã cấn: phần riêng chỉ khi có dòng. Cột phải có Tệp đính kèm và Bình luận là hai thẻ gập một dòng ("Chưa có"), không còn khối to chiếm chỗ.
+- **Bút toán** là tab riêng: bảng tài khoản (số hiệu đậm màu gốc), đối tượng, Nợ, Có, dòng "Tổng cộng, cân" một lần; dưới 40rem ẩn cột Đối tượng.
+  **Nhật ký** là tab riêng (luật chung của app); trong Chi tiết không có "ba thay đổi gần nhất" vì hoá đơn chưa có Tổng quan.
+- Đã huỷ: một dải xám đỏ đầu thân ("Hoá đơn đã huỷ ngày …, bút toán gốc và đảo xem ở tab Bút toán, Nhân bản để lập lại"), số tiền giữ nguyên, nhãn Đã huỷ.
+
+#### Nút: thứ bậc, biến thể, cỡ, chú thích
+
+Bốn tầng, mỗi tầng một dáng, không tầng nào giống tầng khác:
+
+| Tầng | Dáng | Biến thể `Button` | Cỡ | Ở đâu |
+| --- | --- | --- | --- | --- |
+| Chính (đúng một nút mỗi chỗ) | nền `--primary`, chữ `--primary-foreground`, có biểu tượng khi là hành động nghiệp vụ | `default` | `default` (32px) cảm ứng 44px | đầu ngăn xem, thanh lưu dưới, chân hộp thoại |
+| Phụ | nền `--secondary` không viền, chữ `--secondary-foreground` | `secondary` | `sm` (28px), cảm ứng 44px | đầu phần ("Lấy chứng từ còn nợ", "Nhập nhanh"), chân dải mở rộng |
+| Nhẹ | không nền không viền, chữ thường; chữ xanh khi là liên kết hành động ("Xoá sổ phần chênh", "Thêm tệp") | `ghost` và `link` | `sm`, `icon` | "Bỏ thay đổi", "Huỷ" ở chân hộp, "Phím tắt", thao tác trong dải |
+| Biểu tượng | `ghost` vuông 32px (28px trong bảng), cảm ứng 44px, luôn có `aria-label` | `ghost` | `icon`, `icon-sm` | đầu ngăn (⋯, trước, sau, mở rộng, đóng), cuối dòng bảng |
+
+- **Chip lọc và nhãn trạng thái không phải nút**: chip bật tắt là ô chữ có nền `--muted`, không viền, bật lên thì nền `--accent` chữ
+  `--accent-foreground` (mẫu Linear); nhãn trạng thái là viên tròn có chấm màu (đây là chỗ duy nhất dùng viên, vì là nhãn không bấm được).
+  Nút thì không bao giờ là viên: bo `--radius-control`.
+- **Tooltip cho nút biểu tượng**: rê chuột hiện sau 400ms; chạm giữ 500ms hiện (cảm ứng); luôn kèm `aria-label`; phím tắt ghi ở cuối chú thích
+  ("Đóng (Esc)"). Nút có chữ thì không cần.
+- **Một nút chính duy nhất theo trạng thái** (bảng "Vòng đời" dưới đây); thao tác còn lại vào ⋯, nhóm theo Stripe: nhóm thao tác ở trên,
+  nhóm "Liên quan" ở giữa, thao tác nguy hiểm (Huỷ, Xoá nháp) cuối cùng, chữ `--destructive`, có đường kẻ ngăn.
+- **Cỡ chạm**: mọi nút, ô nhập, nút trong bảng ≥ 44px khi `pointer: coarse` (mockup đo ở 390: nút chính 44px, ô nhập 44px, nút biểu
+  tượng 44px, nút trong thẻ 44px); khoảng giữa hai nút ≥ 8px.
+- **Thanh dưới của ngăn xem ở 390** (chỉ khi có nút chính): trái "Còn nợ 23.985.000", phải nút chính; đầu ngăn không còn nút chính.
+
+#### Vòng đời: trạng thái và nút
+
+Màu mỗi trạng thái tươi và riêng (token `--status-*` của app; không thêm màu mới):
+
+| Trạng thái | Nhãn, màu | Nút chính | Vào ⋯ |
+| --- | --- | --- | --- |
+| Nháp (mới hoặc đã lưu) | Nháp, `--status-draft` xanh da trời | trong form: **Lưu nháp** (tách đôi: Lưu và duyệt); trong xem nháp: **Duyệt** (ghi sổ) hoặc **Gửi duyệt** nếu loại có luồng | Sửa, Nhân bản, Xoá nháp |
+| Chờ duyệt (loại có luồng) | Đang duyệt, `--status-review` vàng | người duyệt: **Duyệt**; người lập: không có (nút "Thu hồi" vào ⋯) | Trả lại (người duyệt), Thu hồi, Nhân bản |
+| Bị trả lại | Bị trả lại, `--status-returned` cam | **Sửa rồi gửi lại** | Nhân bản, Xoá nháp |
+| Đã duyệt, hoá đơn chưa trả | Chưa trả, `--status-pay-unpaid` xanh dương; thêm Quá hạn đỏ hồng khi quá hạn | **Ghi nhận thanh toán** (hoá đơn trả hàng: **Hoàn tiền**) | Tạo hoá đơn trả hàng, Tạo điều chỉnh tăng (bán), Tạm giữ (mua), Gỡ đối trừ, Nhân bản, Sửa (huỷ rồi nhân bản), Huỷ |
+| Trả một phần | Trả một phần, `--status-pay-partly` xanh lơ | **Ghi nhận thanh toán** | như trên |
+| Đã trả | Đã trả, `--status-pay-paid` xanh chanh | không có (không nút chính) | Tạo hoá đơn trả hàng, Gỡ đối trừ, Nhân bản, Huỷ |
+| Trả hàng | Trả hàng, `--status-pay-return` tím hồng | **Hoàn tiền** nếu còn | như trên |
+| Đã duyệt, chứng từ thanh toán và phiếu | Đã duyệt, `--status-approved` chàm | phiếu thu còn chưa phân bổ: **Phân bổ phần dư** (mở đối trừ); còn lại không có | Đảo bút toán (phiếu), Nhân bản, Sửa, Huỷ |
+| Đã huỷ | Đã huỷ, `--status-cancelled` đỏ | không có | Nhân bản |
+
+Quy tắc: một ngăn xem nháp không có hai nút đậm; "Ghi nhận thanh toán" là nút chính **chỉ khi** nó đúng là việc kế tiếp (đã duyệt, còn nợ),
+nên hết cảnh nhiều nút xanh giống nhau. Nút chính không bao giờ xám đi vì thiếu điều kiện: bấm vào khi chưa đủ thì cuộn tới và nói lý do (ví dụ phiếu
+lệch: tới khối cân, chữ "Lệch 1.250.000, Nợ nhiều hơn Có"), không có nút chết.
+
+#### Hộp thoại và lớp phủ: chuẩn chung
+
+Luật cũ của chủ dự án (không hộp trên hộp, ưu tiên ngăn) được giữ và chặt hơn.
+
+- **Ba cỡ**: `sm` 24rem (xác nhận, một đến hai ô), `md` 32rem (một biểu mẫu đến sáu ô, lưới hai cột), `lg` 44rem (chọn nhiều chứng từ: lọc cộng bảng).
+  Điện thoại (dưới 640px): tấm từ đáy, rộng hết, cao tối đa 92% màn, cuộn trong thân, chân dính.
+- **Cấu trúc**: đầu có dòng nhỏ loại chứng từ rồi tiêu đề (động từ: "Ghi nhận thanh toán", "Lấy chứng từ còn nợ"), nút × góc phải; thân cuộn; **chân một hàng**: trái là một dòng ghi
+  chú (kết quả sẽ xảy ra: "Tạo phiếu nháp hai dòng, chưa ghi sổ"; hoặc liên kết "Mở form đầy đủ"), phải là "Huỷ" (ghost, `Esc` ghi trong nút) rồi nút chính (có `Enter`
+  ghi trong nút). Nút chính luôn ở cực phải.
+- **Phím**: `Esc` đóng (hỏi nếu có thay đổi), `Enter` bấm nút chính trừ khi con trỏ ở ô nhiều dòng (khi đó `Ctrl Enter`), `Tab` chạy vòng trong hộp, đóng hộp trả focus về nút đã mở.
+- **Một lớp phủ trên ngăn, không hơn**: hộp mở được từ ngăn, **hộp không mở hộp**. Lọc của "Lấy chứng từ còn nợ" là hàng ô ngay trong hộp, tự áp sau 300ms (không nút Lọc),
+  "Mở form đầy đủ" thay ngăn chứ không mở thêm lớp. Xác nhận (Huỷ chứng từ, ghi sổ) là `sm`. Sửa dòng hàng, xem dòng hàng **không còn là hộp** (mở rộng tại chỗ).
+  Danh sách chọn (mặt hàng, tài khoản, khách) là popover gắn vào ô, không là lớp phủ.
+- **Hộp "Ghi nhận thanh toán"** (`md`): Số tiền (mặc định bằng còn nợ, chữ phụ "Còn nợ 23.985.000. Nhập ít hơn nếu trả một phần."), Ngày hạch toán, Hình thức thanh toán, Tiền vào tài khoản
+  (điền theo hình thức), Số chứng từ ngân hàng và Ngày (bắt buộc khi tài khoản là ngân hàng). Chân: liên kết "Mở form đầy đủ" (thay ngăn bằng chứng từ thanh toán mới điền sẵn như hiện nay),
+  Huỷ, **Ghi nhận**. "Ghi nhận" tạo chứng từ thanh toán và đi qua đúng cổng duyệt, ghi sổ của loại ấy (nếu loại có luồng duyệt thì chứng từ vào Đang duyệt và thông báo nói vậy); xong thì thông báo nổi có liên kết mở chứng từ.
+  Đây là **thay đổi luồng** so với hiện nay (nút mở form mới); cần chủ dự án để ý khi duyệt build.
+- **Hộp "Lấy chứng từ còn nợ"** (`lg`): hàng lọc (Ngày hạch toán từ và đến, Hạn trước ngày, Còn nợ từ) một hàng; bảng có ô chọn đầu hàng (Chứng từ, Hạn, Tổng, Còn nợ; dưới 640px chỉ Chứng từ và Còn nợ);
+  công tắc "Tự chia số tiền, hạn cũ trước"; chân: "Đã chọn 2 chứng từ, còn nợ 63.985.000", Huỷ, **Lấy 2 chứng từ**. Bảng rỗng: "Không có chứng từ còn nợ của {đối tượng} trong khoảng này" và giữ bộ lọc.
+- **Hộp "Nhập nhanh"** (`md`): Ngày, Số tiền, Tài khoản Nợ, Tài khoản Có, Diễn giải (lưới hai cột; gợi ý bên Nợ và bên Có thành nhãn ngắn trong ô trống "Bên nhận", "Bên đưa ra"). Chân: "Tạo phiếu nháp hai dòng, chưa ghi sổ", Huỷ, **Tạo phiếu**.
+- "Lấy tài khoản bảng cân đối" và "Lấy hoá đơn còn nợ" của phiếu kế toán: nút phụ đầu phần dòng, chỉ hiện khi loại phiếu cần (Mục mở, Xoá nợ). Cái trước là xác nhận `sm`
+  nói số tài khoản sẽ thêm ("Thêm 38 tài khoản bảng cân đối, số dư 0. Dòng đã có giữ nguyên."); cái sau dùng lại hộp `lg` như "Lấy chứng từ còn nợ".
+
+#### Ô của từng loại chứng từ
+
+Đủ mọi ô giai đoạn 1 của bảng trường; số đếm tính từ chính các tệp `accounting-fields/hoa-don.md` và `so-va-thanh-toan.md`
+(đếm bằng chương trình đọc bảng, xem "Bảng đếm" cuối mục). Thẻ: **nhập được** (có ô), **đọc** (chỉ đọc, luôn hiện), **khi khác**
+(chỉ đọc, hiện khi có giá trị hoặc khác giá trị gốc), **hệ thống ghi** (cột của bảng dữ liệu, không có ô trên màn: ô một tiền tệ `base_*` và ô nội bộ).
+
+**Hoá đơn bán** (thứ tự từ trên xuống):
+
+1. Chọn loại (đầu thân): Bán, Trả hàng, Điều chỉnh tăng (`is_return`, `is_debit_note`, loại trừ nhau).
+2. Lưới đầu: Khách hàng\* (hai phần; dưới ô: `tax_id` và `address_display` chỉ đọc, `customer_name` là tên trong ô), Ngày hạch toán\* (ô khoá có nút mở: `set_posting_time` và `posting_time`), Hạn thanh toán;
+   khi Trả hàng hoặc Điều chỉnh tăng: Hoá đơn gốc (`return_against`) hàng thêm, và công tắc `update_outstanding_for_self` (khi trả hàng có hoá đơn gốc) trong ô lưới kế bên.
+3. Mặt hàng (bảng `DocLines`; cột: STT, mặt hàng (`item_code`, `item_name`), số lượng và đơn vị, đơn giá, chiết khấu %, thành tiền; dải mở rộng như bảng "Ô của từng dòng").
+4. Thuế và phí (gập; mở sẵn khi có dòng): mẫu thuế bán, bảng thuế, dòng gập "Thuế theo từng dòng hàng" (chỉ đọc).
+5. Khối tổng (cột phải hoặc dưới bảng): Tổng, Tổng thuần khi khác, thuế, chiết khấu thêm (ba ô và công tắc làm tròn nằm trong thẻ), Tổng thanh toán, Bằng chữ, Tổng trả trước đã cấn khi có, Còn nợ.
+6. Điều khoản thanh toán và trả trước (gập): mẫu điều khoản, bảng lịch thanh toán, công tắc "Tự cấn tiền trả trước" và "Chỉ lấy khoản đã phân bổ cho hoá đơn" khi bật, nút "Lấy tiền trả trước" khi tắt tự cấn, bảng tiền trả trước.
+7. Kế toán (gập; mở sẵn nếu ô bắt buộc trống hoặc lỗi): Tài khoản phải thu\*, Trung tâm chi phí, công tắc dùng trung tâm làm tròn, Ghi chú, Là bút toán đầu kỳ, Tài khoản doanh thu đối ứng khi có.
+8. Thông tin thêm (gập; Bảng giá bán\* tự điền và mở nhóm khi trống): Số đơn đặt hàng, Ngày đơn, Bảng giá bán, Người liên hệ, SĐT, Email, Khu vực, Nhóm khách, Công ty, MST công ty, Địa chỉ công ty.
+
+**Hoá đơn mua** khác: lưới đầu có Nhà cung cấp\*, Số hoá đơn NCC và Ngày hoá đơn NCC ngay sau (kế toán nhập từ hoá đơn giấy), Ngày hạch toán, Hạn thanh toán; công tắc **Trả ngay** trong một ô lưới, bật thì
+một dải ngay dưới lưới hiện Hình thức thanh toán, Tài khoản tiền, Số tiền trả, Ngày thanh toán qua ngân hàng và tab điều khoản ẩn; Xoá nợ là nhóm gập (số tiền, tài khoản, trung tâm chi phí hiện khi khác 0);
+Tạm giữ không nằm trên form: ⋯ có "Tạm giữ thanh toán" mở hộp `md` hai ô (ngày mở, lý do), đang giữ thì đầu ngăn có nhãn "Tạm giữ đến 30/11/2026" màu `--tone-amber` (không thêm màu mới); khối tổng có Thuế cộng thêm và Thuế trừ bớt; cột tài khoản của dòng là Tài khoản chi phí; Kế toán có Tài khoản phải trả\*.
+
+**Chứng từ thanh toán**:
+
+1. Chọn kiểu (đầu thân): Thu tiền, Chi tiền, Chuyển nội bộ (`payment_type`).
+2. Lưới đầu (Thu, Chi): Khách hàng hoặc Nhà cung cấp\* hai phần, **chọn loại đối tượng là điều khiển nhỏ KH, NCC nằm trên đầu ô** (`party_type`; Thu mặc định KH, Chi mặc định NCC), Ngày hạch toán\* (ô khoá), Hình thức thanh toán;
+   hàng hai: **Tiền vào tài khoản** (Thu) hoặc **Tiền ra từ tài khoản** (Chi)\* hai phần, **Số tiền thu (chi)\*** hai phần cỡ chữ 18px đậm (đây là ô chính, không còn nằm dưới mép);
+   hàng ba: Số chứng từ ngân hàng, Ngày chứng từ ngân hàng (cả hai bắt buộc ngay khi một tài khoản là ngân hàng, dấu sao hiện ngay), Trung tâm chi phí.
+   Chuyển nội bộ: không có đối tượng; hai tài khoản "Từ tài khoản" và "Vào tài khoản", hai ô chỉ đọc tài khoản ngân hàng tương ứng khi có.
+3. Phân bổ vào chứng từ (bảng): Loại, Chứng từ, Hạn, Tổng, Còn nợ, Phân bổ (sửa được), ×; nút phụ "Lấy chứng từ còn nợ" ở đầu phần; mở rộng dòng cho Đợt thanh toán, Còn nợ của đợt, Số hoá đơn NCC, Tài khoản công nợ, chiết khấu trả sớm. Không có dòng nào: câu "Không phân bổ thì toàn bộ số tiền là tiền trả trước".
+4. Khối tổng (cột phải hoặc dưới bảng): Số tiền, Đã phân bổ, Chưa phân bổ (màu hổ phách kèm câu "thành tiền trả trước của khách khi ghi sổ"), Chênh lệch (đỏ và đậm khi khác 0).
+5. Khấu trừ (gập): bảng, nút "Xoá sổ phần chênh". Thuế trên chứng từ (gập, khi có đối tượng): mẫu thuế bán hay mua, bảng thuế. Kế toán (gập): Tài khoản công nợ\*, Tài khoản ngân hàng của công ty, của khách, ba công tắc (ghi trả trước vào tài khoản riêng, đối trừ theo ngày trả trước, đầu kỳ), Ngân hàng và Số tài khoản (chỉ đọc khi có).
+   Diễn giải (gập): công tắc "Tự nhập diễn giải"; khi tắt, diễn giải tự sinh chỉ đọc kèm Bằng chữ.
+
+**Phiếu kế toán**:
+
+1. Đầu: Loại phiếu\* (hai phần) và Ngày hạch toán\* (ô khoá) một hàng; Trả cho hoặc nhận từ và Hình thức thanh toán một hàng; khi Bút toán ngân hàng: Số và Ngày chứng từ ngân hàng (bắt buộc) hiện ngay dưới; khi Xoá nợ: "Xoá nợ theo" và Số tiền xoá nợ.
+   `is_opening` không còn là hàng: nằm trong ô lưới của nhóm "Thông tin thêm", và loại phiếu "Mục mở" tự đặt nó.
+2. Dòng bút toán (bảng): STT, Tài khoản (số hiệu đậm màu gốc), Đối tượng (**tự động theo tài khoản**: tài khoản phải thu hoặc phải trả thì ô đối tượng mở và bắt buộc, loại đối tượng tự đặt KH hoặc NCC; tài khoản khác thì ô ghi "Không áp dụng"), Nợ, Có, hai nút; mở rộng dòng: Trung tâm chi phí (bắt buộc với tài khoản doanh thu, chi phí), Ghi chú dòng, Tài khoản ngân hàng, Chứng từ tham chiếu (loại, số, hạn), Là khoản trả trước, Loại đối tượng (sửa khi tự đặt không hợp).
+   Đầu phần: nút phụ "Nhập nhanh" luôn có, "Lấy tài khoản bảng cân đối" khi Mục mở, "Lấy hoá đơn còn nợ" khi Xoá nợ.
+3. **Khối cân Nợ Có**: dưới bảng một dải một hàng "Tổng Nợ, Tổng Có" và **trạng thái**: cân thì chữ xanh "Cân" có dấu tích; **lệch thì cả dải đổi sang nền đỏ nhạt, viền `--destructive`, chữ đỏ, ghi "Lệch 1.250.000, Nợ nhiều hơn Có. Cân bằng thì mới ghi sổ được." kèm nút phụ "Thêm dòng cân 1.250.000"**
+   (dòng mới điền sẵn đúng phần chênh); thanh lưu dưới cũng đổi sang "Chênh lệch" đỏ. Ở cột phải: thẻ tổng có tầng trên đổi màu theo trạng thái (đỏ khi lệch, xanh khi cân).
+4. Thông tin thêm (gập): Số hoá đơn, Ngày hoá đơn, Hạn thanh toán, Là bút toán đầu kỳ, Ghi chú, Tự nhập diễn giải, Diễn giải tự sinh, Đảo của phiếu, Do máy sinh, Công ty (chỉ đọc khi có).
+
+**Danh sách trường theo nhóm** (mỗi trường đúng một nhóm; hậu tố `/r` là chỉ đọc luôn hiện, `/d` là chỉ đọc hiện khi khác hoặc có giá trị, `/s` là hệ thống ghi, không có ô; không hậu tố là nhập được):
+
+#### 1.1 Hoá đơn bán, đầu hoá đơn
+- Đầu (12): `customer`, `customer_name/r`, `tax_id/r`, `is_return`, `posting_date`, `posting_time`, `set_posting_time`, `due_date`, `return_against`, `address_display/r`, `is_debit_note`, `update_outstanding_for_self`
+- Thông tin thêm (gập) (11): `company/d`, `po_no`, `po_date`, `contact_display/d`, `contact_mobile/d`, `contact_email/d`, `territory/d`, `company_address_display/d`, `selling_price_list`, `customer_group/d`, `company_tax_id/d`
+- Kế toán (gập) (6): `cost_center`, `debit_to`, `is_opening`, `remarks`, `against_income_account/d`, `use_company_roundoff_cost_center`
+- Mặt hàng (2): `items`, `total_qty/r`
+- Khối tổng (15): `total/r`, `net_total/d`, `total_taxes_and_charges/d`, `apply_discount_on`, `additional_discount_percentage`, `discount_amount`, `grand_total/r`, `rounding_adjustment/d`, `rounded_total/d`, `in_words/r`, `total_advance/d`, `outstanding_amount/r`, `disable_rounded_total`, `additional_discount_account`, `is_cash_or_non_trade_discount`
+- Thuế và phí (4): `taxes_and_charges`, `taxes`, `other_charges_calculation/d`, `item_wise_tax_details/d`
+- Điều khoản và trả trước (6): `allocate_advances_automatically`, `advances`, `payment_terms_template`, `payment_schedule`, `ignore_default_payment_terms_template`, `only_include_allocated_payments`
+- Đầu ngăn (1): `status/r`
+
+#### 1.7 Hoá đơn mua, đầu hoá đơn
+- Đầu (13): `supplier`, `supplier_name/r`, `tax_id/r`, `due_date`, `is_return`, `posting_date`, `posting_time`, `set_posting_time`, `bill_no`, `bill_date`, `return_against`, `billing_address_display/r`, `update_outstanding_for_self`
+- Trả ngay (5): `is_paid`, `mode_of_payment`, `cash_bank_account`, `clearance_date`, `paid_amount`
+- Thông tin thêm (gập) (7): `company/d`, `address_display/d`, `contact_display/d`, `contact_mobile/d`, `contact_email/d`, `buying_price_list`, `supplier_group/d`
+- Kế toán (gập) (6): `cost_center`, `credit_to`, `is_opening`, `against_expense_account/d`, `remarks`, `use_company_roundoff_cost_center`
+- Tạm giữ (hộp từ menu ba chấm) (3): `on_hold`, `release_date`, `hold_comment`
+- Mặt hàng (2): `items`, `total_qty/r`
+- Khối tổng (15): `total/r`, `net_total/d`, `taxes_and_charges_added/d`, `taxes_and_charges_deducted/d`, `total_taxes_and_charges/d`, `apply_discount_on`, `additional_discount_percentage`, `discount_amount`, `grand_total/r`, `rounding_adjustment/d`, `rounded_total/d`, `in_words/r`, `total_advance/d`, `outstanding_amount/r`, `disable_rounded_total`
+- Thuế và phí (4): `taxes_and_charges`, `taxes`, `other_charges_calculation/d`, `item_wise_tax_details/d`
+- Xoá nợ (gập) (3): `write_off_amount`, `write_off_account`, `write_off_cost_center`
+- Điều khoản và trả trước (6): `allocate_advances_automatically`, `advances`, `payment_terms_template`, `payment_schedule`, `ignore_default_payment_terms_template`, `only_include_allocated_payments`
+- Đầu ngăn (1): `status/r`
+
+#### 1.2 Hoá đơn bán, dòng hàng
+- Cột của bảng (7): `item_code`, `item_name/r`, `qty`, `uom`, `discount_percentage`, `rate`, `amount/r`
+- Mở rộng dòng (sửa được) (9): `description`, `conversion_factor`, `margin_type`, `margin_rate_or_amount`, `discount_amount`, `income_account`, `item_tax_template`, `cost_center`, `discount_account`
+- Mở rộng dòng (chỉ đọc, hiện khi khác) (9): `stock_uom/d`, `stock_qty/d`, `price_list_rate/d`, `rate_with_margin/d`, `net_rate/d`, `net_amount/d`, `item_group/d`, `stock_uom_rate/d`, `distributed_discount_amount/d`
+- Hệ thống ghi (2): `item_tax_rate/s`, `sales_invoice_item/s`
+
+#### 1.8 Hoá đơn mua, dòng hàng
+- Cột của bảng (7): `item_code`, `item_name/r`, `qty`, `uom`, `discount_percentage`, `rate`, `amount/r`
+- Mở rộng dòng (sửa được) (8): `description`, `conversion_factor`, `discount_amount`, `expense_account`, `item_tax_template`, `cost_center`, `margin_type`, `margin_rate_or_amount`
+- Mở rộng dòng (chỉ đọc, hiện khi khác) (9): `stock_uom/d`, `stock_qty/d`, `price_list_rate/d`, `net_rate/d`, `net_amount/d`, `item_group/d`, `stock_uom_rate/d`, `rate_with_margin/d`, `distributed_discount_amount/d`
+- Hệ thống ghi (2): `item_tax_rate/s`, `purchase_invoice_item/s`
+
+#### 1.3 Hoá đơn bán, dòng thuế
+- Cột của bảng (5): `charge_type`, `account_head`, `rate`, `tax_amount/r`, `net_amount/r`
+- Mở rộng dòng (sửa được) (5): `row_id`, `cost_center`, `description`, `included_in_print_rate`, `dont_recompute_tax`
+- Mở rộng dòng (chỉ đọc, hiện khi khác) (3): `total/d`, `tax_amount_after_discount_amount/d`, `set_by_item_tax_template/d`
+
+#### 1.9 Hoá đơn mua, dòng thuế
+- Mở rộng dòng (sửa được) (6): `category`, `row_id`, `included_in_print_rate`, `cost_center`, `description`, `dont_recompute_tax`
+- Cột của bảng (6): `add_deduct_tax`, `charge_type`, `account_head`, `rate`, `tax_amount/r`, `net_amount/r`
+- Mở rộng dòng (chỉ đọc, hiện khi khác) (3): `tax_amount_after_discount_amount/d`, `total/d`, `set_by_item_tax_template/d`
+
+#### 1.4 Hoá đơn bán, tiền trả trước đã cấn
+- Cột của bảng (4): `reference_type/r`, `reference_name/r`, `advance_amount/r`, `allocated_amount`
+- Mở rộng dòng (2): `remarks/d`, `reference_row/d`
+
+#### 1.5 Lịch thanh toán (dùng chung)
+- Cột của bảng (7): `payment_term`, `due_date`, `invoice_portion`, `payment_amount`, `mode_of_payment`, `paid_amount/r`, `outstanding/r`
+- Mở rộng dòng (sửa được) (9): `description`, `discount_date`, `discount_type`, `discount`, `due_date_based_on`, `credit_days`, `credit_months`, `discount_validity_based_on`, `discount_validity`
+- Mở rộng dòng (chỉ đọc, hiện khi khác) (1): `discounted_amount/d`
+
+#### 1.6 Thuế theo từng dòng hàng (dùng chung)
+- Dòng gập "Thuế theo từng dòng hàng" (5): `item_row/d`, `tax_row/d`, `rate/d`, `amount/d`, `taxable_amount/d`
+
+#### 3.1 Chứng từ thanh toán, đầu
+- Đầu (6): `payment_type`, `posting_date`, `mode_of_payment`, `party_type`, `party`, `party_name/r`
+- Thông tin thêm (1): `company/d`
+- Tiền (11): `cost_center`, `paid_from`, `paid_from_bank_account/d`, `paid_to`, `paid_to_bank_account/d`, `paid_amount`, `received_amount/d`, `reference_no`, `reference_date`, `bank_account`, `party_bank_account`
+- Hệ thống ghi (11): `base_paid_amount/s`, `base_received_amount/s`, `base_total_allocated_amount/s`, `title/s`, `base_total_taxes_and_charges/s`, `base_paid_amount_after_tax/s`, `base_received_amount_after_tax/s`, `paid_from_account_type/s`, `paid_to_account_type/s`, `base_in_words/s`, `payment_term_discounts_calculated/s`
+- Phân bổ (4): `references`, `total_allocated_amount/r`, `unallocated_amount/r`, `difference_amount/r`
+- Khấu trừ (gập) (1): `deductions`
+- Diễn giải (gập) (3): `remarks/r`, `custom_remarks`, `in_words/r`
+- Kế toán (gập) (5): `bank/d`, `bank_account_no/d`, `book_advance_payments_in_separate_party_account`, `reconcile_on_advance_payment_date`, `is_opening`
+- Thuế (gập) (6): `purchase_taxes_and_charges_template`, `sales_taxes_and_charges_template`, `taxes`, `total_taxes_and_charges/d`, `paid_amount_after_tax/d`, `received_amount_after_tax/d`
+
+#### 3.2 Chứng từ thanh toán, dòng phân bổ
+- Cột của bảng (6): `reference_doctype`, `reference_name`, `due_date/r`, `total_amount/r`, `outstanding_amount/r`, `allocated_amount`
+- Mở rộng dòng (chỉ đọc, hiện khi khác) (4): `bill_no/d`, `account/d`, `payment_term_outstanding/d`, `payment_term_discount/d`
+- Mở rộng dòng (sửa được) (1): `payment_term`
+- Hệ thống ghi (5): `account_type/s`, `payment_type/s`, `reconcile_effect_on/s`, `advance_voucher_type/s`, `advance_voucher_no/s`
+
+#### 3.3 Chứng từ thanh toán, dòng khấu trừ
+- Cột của bảng (4): `account`, `cost_center`, `amount`, `description`
+
+#### 3.4 Chứng từ thanh toán, dòng thuế
+- Cột của bảng (5): `charge_type`, `account_head`, `rate`, `tax_amount/r`, `add_deduct_tax`
+- Mở rộng dòng (sửa được) (4): `row_id`, `description`, `cost_center`, `included_in_paid_amount`
+- Mở rộng dòng (chỉ đọc, hiện khi khác) (2): `total/d`, `net_amount/d`
+- Hệ thống ghi (3): `base_tax_amount/s`, `base_total/s`, `base_net_amount/s`
+
+#### 4.1 Phiếu kế toán, đầu
+- Hệ thống ghi (2): `title/s`, `total_amount_currency/s`
+- Đầu (8): `voucher_type`, `posting_date`, `cheque_no`, `cheque_date`, `write_off_based_on`, `write_off_amount`, `pay_to_recd_from`, `mode_of_payment`
+- Thông tin thêm (gập) (10): `company/d`, `user_remark`, `remark/d`, `bill_no`, `bill_date`, `due_date`, `is_opening`, `reversal_of/d`, `is_system_generated/d`, `custom_remark`
+- Dòng bút toán (1): `accounts`
+- Khối cân Nợ Có (5): `total_debit/r`, `total_credit/r`, `difference/r`, `total_amount/d`, `total_amount_in_words/d`
+
+#### 4.2 Phiếu kế toán, dòng bút toán
+- Cột của bảng (5): `account`, `party_type`, `party`, `debit_in_account_currency`, `credit_in_account_currency`
+- Mở rộng dòng (chỉ đọc, hiện khi khác) (3): `account_type/d`, `reference_due_date/d`, `against_account/d`
+- Mở rộng dòng (sửa được) (6): `cost_center`, `reference_type`, `reference_name`, `is_advance`, `user_remark`, `bank_account`
+- Hệ thống ghi (5): `debit/s`, `credit/s`, `reference_detail_no/s`, `advance_voucher_type/s`, `advance_voucher_no/s`
+
+**Bảng đếm ô khớp bảng trường** (đếm bằng chương trình đọc các bảng GĐ1 của hai tệp trường, đã kiểm mỗi trường được đặt vào đúng một nhóm; chạy lại khi bảng trường đổi):
+
+| Bảng trường | Tên | Tổng GĐ1 | Nhập được | Chỉ đọc, luôn hiện | Chỉ đọc, hiện khi khác hoặc có giá trị | Hệ thống ghi, không có ô |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| hoa-don 1.1 | Hoá đơn bán, đầu hoá đơn | 57 | 32 | 9 | 16 | 0 |
+| hoa-don 1.7 | Hoá đơn mua, đầu hoá đơn | 65 | 40 | 9 | 16 | 0 |
+| hoa-don 1.2 | Hoá đơn bán, dòng hàng | 27 | 14 | 2 | 9 | 2 |
+| hoa-don 1.8 | Hoá đơn mua, dòng hàng | 26 | 13 | 2 | 9 | 2 |
+| hoa-don 1.3 | Hoá đơn bán, dòng thuế | 13 | 8 | 2 | 3 | 0 |
+| hoa-don 1.9 | Hoá đơn mua, dòng thuế | 15 | 10 | 2 | 3 | 0 |
+| hoa-don 1.4 | Hoá đơn bán, tiền trả trước đã cấn | 6 | 1 | 3 | 2 | 0 |
+| hoa-don 1.10 | Hoá đơn mua, tiền trả trước đã cấn | 6 | 1 | 3 | 2 | 0 |
+| hoa-don 1.5 | Lịch thanh toán (dùng chung) | 17 | 14 | 2 | 1 | 0 |
+| hoa-don 1.6 | Thuế theo từng dòng hàng (dùng chung) | 5 | 0 | 0 | 5 | 0 |
+| so-va-thanh-toan 3.1 | Chứng từ thanh toán, đầu | 48 | 22 | 6 | 9 | 11 |
+| so-va-thanh-toan 3.2 | Chứng từ thanh toán, dòng phân bổ | 16 | 4 | 3 | 4 | 5 |
+| so-va-thanh-toan 3.3 | Chứng từ thanh toán, dòng khấu trừ | 4 | 4 | 0 | 0 | 0 |
+| so-va-thanh-toan 3.4 | Chứng từ thanh toán, dòng thuế | 14 | 8 | 1 | 2 | 3 |
+| so-va-thanh-toan 4.1 | Phiếu kế toán, đầu | 26 | 15 | 3 | 6 | 2 |
+| so-va-thanh-toan 4.2 | Phiếu kế toán, dòng bút toán | 19 | 11 | 0 | 3 | 5 |
+| **Cộng** |  | **364** | **197** | **47** | **90** | **30** |
+
+Đọc bảng: cột "hệ thống ghi" của chứng từ thanh toán 3.1 (11) và dòng phân bổ 3.2 (5), dòng thuế 3.4 (3), phiếu 4.1 (2) và 4.2 (5) là các cột `base_*` theo tiền công ty, tên nội bộ (`title`,
+`paid_from_account_type`…) và mã nối chứng từ nguồn: cột trong bảng dữ liệu nhưng không có ô, vì giai đoạn 1 một tiền tệ (đã quyết ở "Quy ước chung", Số tiền); không ô nào bị bỏ trong số các ô người dùng nhập hay đọc.
+Ô "chỉ đọc, hiện khi khác" là các ô gom trong dải mở rộng hoặc dòng gập, vẫn có chỗ và hiện khi có giá trị.
+
+#### Ô của từng dòng (dải mở rộng)
+
+Hiện cùng một khuôn trong form và xem: lưới ba cột ở bề rộng thân từ 56rem (bốn cột), hai cột dưới đó. Ô tài khoản chiếm hai phần. Ví dụ dòng hàng hoá đơn bán: Mô tả (cả hàng), Tài khoản doanh thu\* (hai phần),
+Trung tâm chi phí\*, Mẫu thuế mặt hàng, Chiết khấu (tiền), Loại cộng thêm, rồi **chỉ khi khác** Đơn giá thuần, Thành tiền thuần, Đơn giá theo bảng giá, Đơn vị kho và Số lượng theo kho (khác đơn vị bán), Chiết khấu thêm đã phân bổ.
+Chi tiết từng ô, nhóm theo bảng trường, nằm ở danh sách phía trên (các nhóm "Mở rộng dòng").
+
+#### 768 và 390: thứ tự, phần dính, bàn phím số
+
+- **Thứ tự ở 390, form hoá đơn**: đầu ngăn gọn (một hàng: tile, loại và số, ×) rồi chọn loại, Khách hàng, Ngày và Hạn (hai ô một hàng, mỗi ô 170px), **Mặt hàng (thẻ đầu tiên đã nằm trong màn thứ nhất: khoảng 370px từ mép trên)**,
+  khối tổng, các phần gập, thanh lưu. Hiện nay phải cuộn hai màn mới tới dòng hàng; trong mockup dòng hàng đầu tiên hiện ngay ở màn thứ nhất (844px).
+- **Phần dính**: đầu ngăn (không dính ở 390 để lấy chỗ; số chứng từ vẫn thấy vì ô tile và × ở hàng đầu), thanh dưới (dính, 64px, có tổng), tab của ngăn xem (dính dưới đầu). Thanh dưới che dòng cuối? Không: thân có
+  đệm dưới bằng chiều cao thanh cộng 16px (luật của trang Cài đặt, giữ).
+- **768**: ngăn trọn màn (768px), không cột phải; bảng sửa là thẻ (dưới 48rem tính theo ngăn); bảng xem còn là bảng đến khi ngăn dưới 40rem. Khối tổng dưới bảng căn phải.
+- **Bàn phím số**: số lượng, đơn giá, tiền: `inputMode='decimal'`/`'numeric'`, `enterKeyHint='next'` (dòng kế), `'done'` ở ô cuối của dòng cuối; không bật bàn phím khi chạm nút ⌄. Ô ngày dùng bộ chọn riêng của `DatePicker` (không để bàn phím ngăn).
+- Nút trong dòng của thẻ: 44px; khoảng giữa hai ô của thẻ 8px; ô trong thẻ rộng bằng nhau (ba ô số lượng, đơn giá, chiết khấu mỗi ô 108px ở 390).
+
+#### Màu, chữ, khoảng cách (hai nền, token có sẵn)
+
+- **Nền và viền**: thân `--background`; thẻ, ô nhập `--card`; viền `--border` mảnh (nét đứt `--input` cho ô khoá); dải mở rộng và đầu bảng `--muted`; khối tổng tầng trên `--accent` và `--accent-foreground` (ở nền tối `#1f2a38` và `#6ab4ff`, tỷ lệ tương phản 6,63).
+  Đường kẻ cột bảng `--column-line` (`color-mix(in oklab, var(--border) 60%, transparent)`).
+- **Số hiệu tài khoản đậm, màu gốc**: lớp `--tone-*` đã có (Tài sản xanh dương, Nợ phải trả cam, Doanh thu xanh lá, Chi phí hồng); ở mockup dùng đúng `--tone-*-foreground` để nền tối đủ độ sáng.
+- **Màu trạng thái**: đúng `--status-*` và `--status-pay-*` ở bảng "Vòng đời". Chênh lệch khác 0 và lỗi dùng `--destructive` (viền, chữ) và `--destructive` pha 6 đến 10% với `--card` làm nền; cân đúng dùng `--tone-green`; Chưa phân bổ dùng `--tone-amber`.
+- **Chữ**: nền cỡ 14px; nhãn ô 13px đậm vừa `--secondary-foreground`; dòng phụ 12,5px `--muted-foreground`; tiêu đề phần 14px đậm; số chứng từ 20px (18px ở 390); số tổng 24px đậm (18px trong thanh dưới); số `tabular-nums`, căn phải.
+- **Khoảng cách**: giữa hai ô cùng hàng 16px, giữa hai hàng 14px; giữa hai phần 22px; trong thẻ 14 đến 16px; thân ngăn lề 24px (12px ở 390); dải mở rộng lề 16px. Khác lần trước: khoảng giữa hai phần lớn hơn rõ khoảng giữa hai ô (22px so với 14px), để nhịp đọc rõ mà không cần viền.
+- **Hai nền**: mọi giá trị ở trên là token nên đổi theo nền; ở mockup đã chụp đủ 4 bề rộng, sáng và tối (xem "Mockup" ở đầu mục).
+
+#### Luật đề xuất cho `.agents/rules/components.md` (chưa sửa tệp ấy, chờ chủ dự án)
+
+1. **Mỗi thông tin một lần trên một màn** (chín điểm ở "Luật chung"); giá trị suy ra bằng nhau chỉ hiện khi khác; ô trống không hiện ở chế độ xem.
+2. **Thứ bậc nút bốn tầng** (bảng ở mục Nút): đúng một nút chính; nút phụ là `secondary`; nút nhẹ `ghost`; nút biểu tượng có tooltip và `aria-label`, ≥ 44px khi chạm.
+   **Cần chủ dự án chốt vì đảo một quyết định cũ**: quyết định 2026-11-21 làm mọi `outline` có nhãn thành "ghost xanh" (`compact.css`). Đề xuất giữ nguyên quy tắc theme đó **cho đúng một nút** là nút phụ quan trọng nhất cạnh nút chính (nếu có), và mọi nút phụ khác của chứng từ dùng `secondary` (không viền).
+   Không đổi `compact.css` trong lần build này; chứng từ dùng `secondary`. Chip lọc và nhãn trạng thái không phải nút (mục Nút).
+3. **Chuẩn hộp thoại** (ba cỡ, đầu có loại và tiêu đề, chân một hàng, `Esc` và `Enter`, không hộp trên hộp, lọc trong hộp tự áp).
+4. **Sửa một dòng của bảng không mở hộp** mà mở rộng tại chỗ (dải `--muted`, một lúc một dải); điện thoại cũng mở trong thẻ.
+5. **Ô bắt buộc đánh dấu bằng dấu sao nhỏ; không ghi "không bắt buộc"**; công tắc nằm trong ô lưới, không chiếm hàng; ô khoá không xám: khung nét đứt, chữ thường, nút khoá cuối ô.
+6. **Cột tổng tiền luôn thấy**: cột phải dính khi ngăn rộng từ 64rem, thanh dưới có tổng khi hẹp hơn.
+7. **Trạng thái lệch hay lỗi đổi màu cả khối** (đỏ nhạt, viền đỏ, chữ nói lệch bao nhiêu và việc làm được), không chỉ đổi màu một chữ.
+
+### Luồng thao tác
+
+"Bấm" là một lần bấm chuột hoặc chạm; gõ chữ và phím tắt không tính. "Hiện nay" là cách app đang chạy theo ảnh và mã đã đọc.
+
+| Luồng | Hiện nay | Sau khi làm lại |
+| --- | --- | --- |
+| 1. Lập hoá đơn bán 3 dòng bằng bàn phím tới duyệt | tới 14 bấm chuột và cuộn hai màn tới dòng hàng | 0 bấm chuột, 3 phím tắt ngoài phím gõ |
+| 2. Sửa một dòng có chiết khấu | bấm mở hộp, đọc 14 ô dọc, sửa, đóng hộp | 1 bấm (hoặc `Ctrl Enter`), sửa tại chỗ |
+| 3. Hoá đơn trả hàng | mở form, chọn loại, tìm hoá đơn gốc trong ô cuộn | 3 bấm từ ngăn xem (hoặc chọn Trả hàng ở form) |
+| 4. Phiếu thu lấy chứng từ còn nợ rồi phân bổ | hộp có nút Lọc rồi Lấy; số tiền nằm dưới mép | 5 bấm, hộp tự lọc, số tiền ở màn đầu |
+| 5. Phiếu kế toán lệch Nợ Có rồi sửa | thấy ba số nhạt, không biết lệch hay không | dải đỏ nói lệch bao nhiêu, 1 bấm "Thêm dòng cân" |
+| 6. Xem hoá đơn đã duyệt rồi ghi nhận thanh toán | bấm nút, ngăn đổi sang form dài | 2 bấm, hộp `md` năm ô, không rời ngăn |
+| 7. Lỗi khi lưu | tự tìm ô lỗi ngoài màn hình | dải lỗi đầu thân, 1 bấm tới ô lỗi |
+| 8. Rời form khi chưa lưu | hộp hai nút | hộp ba nút nói số ô, "Lưu nháp rồi đi" |
+
+#### Luồng 1: lập hoá đơn bán 3 dòng bằng bàn phím, từ đầu tới duyệt
+
+Giả sử đang ở danh sách Hoá đơn bán. Dòng đầu mỗi bước ghi gõ gì, dòng sau ghi thấy gì.
+
+1. Nhấn `N` (phím tắt của nút Tạo hoá đơn, ghi trong nút, như Stripe). Ngăn mở bên phải, form trống: con trỏ ở ô Khách hàng, đầu ngăn "Mới" và nhãn Nháp, chọn loại "Bán" đang bật.
+   Thanh dưới: tổng 0 (hẹp) hoặc cột phải "Tổng phải trả 0". Bảng có một hàng "Chọn khách hàng trước".
+2. Gõ "Sao Mai". Danh sách mở dưới ô, lọc theo từng phím (150ms), dòng đầu được chọn; nhấn `Enter`. Ô hiện tên; dưới ô hiện "MST 0112953177. 12 Nguyễn Trãi…". Ngày hạch toán là hôm nay (ô khoá); Hạn thanh toán tự điền theo điều khoản của khách. Con trỏ nhảy sang ô Hạn.
+3. Nhấn `Tab` để giữ hạn, `Tab` nữa: con trỏ vào ô Mặt hàng của dòng 1 (đã được thêm). Gõ "asus": danh sách mặt hàng; `Enter`. Dòng điền tên, ĐVT "Cái", số lượng 1, đơn giá từ bảng giá; con trỏ ở ô Số lượng. Cột phải: Tổng phải trả 18.590.000.
+4. Gõ "1", `Tab`, đơn giá giữ, `Tab`, chiết khấu bỏ trống, `Tab`: con trỏ xuống ô Mặt hàng của **dòng 2 mới** (Tab ở ô cuối thêm dòng). Gõ "keychron", `Enter`, gõ "5". Dòng 3: tương tự "chuột logitech", số lượng 2; đơn giá 450.000.
+5. Tới ô Chiết khấu của dòng 3 gõ "10". Thành tiền 810.000; Tổng phải trả 29.876.000 (đã cộng thuế GTGT 10% từ mẫu thuế của khách). Số này luôn thấy: cột phải (1440) hoặc thanh dưới (1024, 768, 390).
+6. Nhấn `Ctrl S`. Nút "Lưu nháp" thành "Đang lưu…", rồi ngăn **chuyển sang dạng xem** với số HDB-2026-00xxx, nhãn Nháp, nút chính **Duyệt**. (Không rời ngăn, không mất tổng.)
+7. Nhấn `Ctrl Shift S` từ form (hoặc bấm Duyệt ở dạng xem): hộp `sm` "Ghi sổ hoá đơn này? Sau khi ghi, muốn sửa phải huỷ rồi nhân bản." Huỷ, **Ghi sổ**. Nhấn `Enter`. Nhãn thành Chưa trả, nút chính thành "Ghi nhận thanh toán", tab Bút toán có bốn dòng cân.
+- **Lỗi và lối lui**: Hết 0 bấm chuột là cả luồng; bấm × giữa chừng hỏi giữ hay bỏ (luồng 8). Đổi khách khi đã có dòng: hỏi "Lấy lại đơn giá theo bảng giá của khách mới?".
+- **Tính được**: chuột tối đa 3 bấm thay cho phím (khách, mặt hàng, Lưu). Hiện nay ít nhất 14 bấm chuột (khách 2, ngày hạch toán công tắc 1, thêm dòng 3, chọn mặt hàng 6, lưu 1, duyệt 1) và cuộn hai màn ở 390.
+
+#### Luồng 2: sửa một dòng có chiết khấu
+
+1. Ở form hoặc xem nháp, bấm ⌄ cuối dòng 3 "Chuột không dây Logitech M331" (hoặc `Ctrl Enter` khi con trỏ ở dòng). Một dải `--muted` mở ngay dưới dòng đó; các dòng dưới đẩy xuống, không có lớp phủ.
+2. Dải có Mô tả, Tài khoản doanh thu\* (511 xanh lá), Trung tâm chi phí\*, Mẫu thuế mặt hàng, Chiết khấu (tiền) = 90.000, Loại cộng thêm; và chữ "Đơn giá thuần 405.000 sau chiết khấu 10%" **chỉ vì đang có chiết khấu**.
+3. Gõ "15" ở ô Chiết khấu % của dòng (ô nằm ngay trong dòng, không cần mở dải để sửa %). Chiết khấu (tiền) trong dải đổi thành 135.000, thành tiền 765.000, tổng 29.831.500 → 29.829.250 sau thuế (trình duyệt tính ngay, không đợi server).
+4. Sửa tiền thay cho %: gõ "100.000" ở Chiết khấu (tiền): ô % thành 22,2 (tự suy ra). Hai ô không cùng đúng: ô vừa sửa thắng.
+5. Nhấn `Ctrl Enter` hoặc bấm "Thu gọn": dải đóng, dòng 3 còn nguyên giá trị mới.
+- **Lỗi**: tài khoản doanh thu bị trống (mặt hàng chưa khai): dải tự mở khi lưu và ô viền đỏ, câu "Mặt hàng này chưa có tài khoản doanh thu".
+- **Điện thoại**: cùng luồng, dải mở trong thẻ, nút ⌄ cao 44px.
+
+#### Luồng 3: hoá đơn trả hàng
+
+1. Ở ngăn xem hoá đơn đã duyệt HDB-2026-00003, bấm ⋯ (một nút chính "Ghi nhận thanh toán" vẫn nằm đầu ngăn). Menu có nhóm thao tác: "Tạo hoá đơn trả hàng", "Tạo điều chỉnh tăng"; nhóm cuối: "Huỷ" chữ đỏ.
+2. Bấm "Tạo hoá đơn trả hàng". Ngăn **thay** bằng form Hoá đơn bán mới, chọn loại tự đặt "Trả hàng", Hoá đơn gốc điền và khoá (chỉ đọc, ô khoá nét đứt), dòng hàng chép với số lượng **âm**, khoá cột mặt hàng.
+3. Gõ số lượng "-1" ở dòng cần trả (hoặc bấm × bỏ dòng không trả). Khối tổng đổi nhãn thành "Tổng trả lại" và số âm hiện dấu trừ; công tắc "Tự giữ số còn nợ" hiện trong ô lưới cạnh Hoá đơn gốc khi trả hàng có hoá đơn gốc.
+4. `Ctrl S` rồi Duyệt như luồng 1. Hoá đơn gốc nhận nhãn "Đã có trả hàng" ở khối Liên quan; hoá đơn trả hàng có nhãn Trả hàng và nút chính **Hoàn tiền** nếu còn.
+- **Lối lui**: × đầu ngăn (hỏi). Hoá đơn gốc đã trả hết: menu vẫn có, hộp xác nhận nói "Hoá đơn đã trả; trả hàng sẽ tạo khoản hoàn".
+
+#### Luồng 4: phiếu thu lấy chứng từ còn nợ rồi phân bổ
+
+1. Ở danh sách Chứng từ thanh toán bấm "Tạo" (menu ba kiểu: chọn Thu tiền). Form hiện: chọn Thu tiền bật; con trỏ ở Khách hàng.
+2. Gõ "An Phát", `Enter`. Ô Tiền vào tài khoản tự điền "1121 Tiền gửi ngân hàng Vietcombank" theo hình thức mặc định; Số chứng từ ngân hàng và Ngày hiện dấu sao (bắt buộc) vì có tài khoản ngân hàng.
+3. Bấm "Lấy chứng từ còn nợ" (nút phụ, đầu phần Phân bổ). Hộp `lg` mở: lọc đã áp sẵn 30 ngày; bảng có HDB-2026-00003, HDB-2026-00007, HDB-2026-00011, hai dòng đầu được chọn sẵn khi tự chia. Chân "Đã chọn 2 chứng từ, còn nợ 63.985.000".
+4. Bỏ dòng 3 nếu đã chọn (ô chọn); đổi "Còn nợ từ" gõ "20000000": bảng lọc sau 300ms, không bấm Lọc. Nhấn `Enter`: hộp đóng, **bảng phân bổ có hai dòng**, Phân bổ mặc định bằng còn nợ theo hạn cũ trước, tổng ghi ở cột phải.
+5. Gõ "50.000.000" ở Số tiền thu: dòng 1 Phân bổ 23.985.000, dòng 2 Phân bổ 26.015.000 (đã chia theo hạn). Cột phải: Số tiền thu 50.000.000, Đã phân bổ 50.000.000, Chênh lệch 0.
+6. Sửa tay dòng 2 thành 20.000.000: Chưa phân bổ 6.015.000 màu hổ phách, câu "thành tiền trả trước của khách khi ghi sổ". Bấm Lưu nháp. Duyệt: hộp xác nhận nhắc phần chưa phân bổ.
+- **Lỗi**: Phân bổ vượt Còn nợ: ô viền đỏ, câu "Vượt còn nợ 40.000.000"; server đọc lại còn nợ khi lưu, báo dòng nào thay đổi bằng dải lỗi đầu thân.
+
+#### Luồng 5: phiếu kế toán lệch Nợ Có rồi sửa
+
+1. Tạo phiếu kế toán mới, loại Phiếu kế toán; bấm "Thêm dòng đầu tiên" (hoặc Tab). Dòng 1: gõ "642", `Enter` nhận 642 Chi phí quản lý doanh nghiệp (số hiệu hồng đậm), gõ "5000000" ở Nợ. Ô Đối tượng ghi "Không áp dụng".
+2. `Tab` tới dòng 2, gõ "111" nhận Tiền mặt, ô Có gõ "3750000". Dải dưới bảng **đổi nền đỏ nhạt**: "Tổng Nợ 5.000.000, Tổng Có 3.750.000, Lệch 1.250.000, Nợ nhiều hơn Có. Cân bằng thì mới ghi sổ được." Thanh dưới: "Chênh lệch 1.250.000" đỏ. Cột phải (1440): tầng trên thẻ đỏ "Chênh lệch 1.250.000".
+3. Bấm "Thêm dòng cân 1.250.000": dòng 3 thêm, con trỏ ở ô tài khoản, ô Có đã điền 1.250.000; gõ "3388" nhận Phải trả khác. Dải thành xanh "Cân", thanh dưới "Nợ và Có Cân 5.000.000".
+   (Hoặc sửa Có dòng 2 lên 5.000.000; dải thành xanh.)
+4. `Ctrl S` lưu nháp; Duyệt khi cần.
+- **Lỗi**: bấm Duyệt khi còn lệch: cuộn tới dải và nháy, không hộp lỗi (người dùng đã thấy dải).
+
+#### Luồng 6: xem hoá đơn đã duyệt rồi ghi nhận thanh toán
+
+1. Từ danh sách bấm hàng HDB-2026-00003. Ngăn mở: đầu "Hoá đơn bán, HDB-2026-00003, Trả một phần, Quá hạn 3 ngày", nút chính "Ghi nhận thanh toán", tab Chi tiết. Meta, bảng dòng hàng (năm cột, không cuộn ngang), khối tổng (cột phải 1440, dưới bảng ở 1024) với Còn nợ 23.985.000.
+2. Bấm "Ghi nhận thanh toán". Hộp `md`: Số tiền đã điền 23.985.000 (có thể sửa), Ngày hôm nay, Hình thức Chuyển khoản, Tiền vào 1121; gõ Số chứng từ ngân hàng "0458" (bắt buộc), Ngày đã điền.
+3. `Enter` hoặc bấm Ghi nhận. Hộp đóng, thông báo "Đã ghi nhận 23.985.000, mở PT-2026-00009"; trong ngăn, nhãn đổi Đã trả, nút chính biến mất, khối tổng Còn nợ 0, "Các lần thanh toán" thêm một dòng.
+- **Lối lui**: `Esc` đóng không đổi gì; "Mở form đầy đủ" thay ngăn bằng form (nút quay lại về chứng từ cũ).
+
+#### Luồng 7: lỗi khi lưu
+
+1. Lưu hoá đơn thiếu khách, dòng 2 chưa có tài khoản doanh thu, hạn trước ngày hạch toán. Con trỏ không nhảy lung tung: dải đầu thân hiện "Chưa lưu được, 3 chỗ cần sửa" và ba liên kết; ba ô viền đỏ và có câu dưới ô; dòng 2 nền đỏ rất nhạt; thanh dưới "3 chỗ cần sửa trước khi lưu" đỏ.
+2. Bấm liên kết đầu: thân cuộn tới ô Khách hàng, con trỏ vào ô. Chọn khách: dòng lỗi này biến khỏi dải (còn hai). Bấm "2 chỗ cần sửa" ở thanh dưới tới lỗi kế (dòng 2: dải mở rộng tự mở).
+3. Hết lỗi, `Ctrl S` lưu. Dữ liệu đang sửa không mất ở mọi bước; lỗi mạng thì dải ghi "Không nối được máy chủ, dữ liệu vẫn còn" và nút Thử lại.
+
+#### Luồng 8: rời form khi chưa lưu
+
+1. Đã sửa 9 ô; bấm × hoặc `Esc`. Hộp `sm`: "Còn 9 ô chưa lưu ở hoá đơn này" với ba nút: **Lưu nháp rồi đóng** (chính), "Bỏ thay đổi", "Ở lại" (có focus).
+2. "Lưu nháp rồi đóng": lưu; thành công thì đóng ngăn; bị từ chối (lỗi) thì ở lại, đóng hộp và hiện dải lỗi như luồng 7.
+3. Chưa sửa gì (mới mở): × đóng ngay, không hộp.
+- Đóng tab trình duyệt vẫn dùng hộp của trình duyệt như hiện nay.
+
+### Ghi chú ngoài phạm vi (để phiên khác dùng)
+
+- **Danh sách và lọc (phiên R2)**: nút "Lọc" viền xanh và chip lọc cùng dáng nút (cùng nguyên nhân 5); `FoldingFilterBar` nên dùng chip bật tắt (ngôn ngữ Linear) và nút "Lọc" là nút phụ. Ảnh `02-hoa-don-ban-loc-panel-*` cho thấy bảng lọc là hộp riêng.
+- **Danh sách hoá đơn**: ở ảnh 1440, cột Trạng thái mang nhãn thanh toán đúng; nhãn "Quá hạn" nên là nhãn thứ hai như ở ngăn (cùng luật một trạng thái một nhãn).
+- **Ngăn xem danh mục** (mặt hàng, khách hàng): vẫn dùng `LinesEditor` và `CatalogFields`; các luật "không câu dẫn", "dấu sao bắt buộc", "ô khoá không xám" nên áp luôn, nhưng việc đổi `CatalogFields` chung phải qua kiểm danh mục (xem kế hoạch).
+- **Báo cáo, đối trừ**: các hộp của chúng (lọc báo cáo, hộp đối trừ) nên theo chuẩn hộp ở đây.
+
+### Kế hoạch build
+
+Bốn việc build, mỗi việc một ngữ cảnh mới (Sonnet, mức vừa; việc A cần cẩn thận hơn nên đọc kỹ). A chạy trước và phải commit; B, C, D chạy sau A, có thể song song nhưng
+**tsc, eslint, vitest và Playwright chạy lần lượt trong `flock /tmp/erp2-heavy.lock`**, eslint chỉ trên tệp vừa sửa. Mỗi việc: chỉ `git add` tệp của mình, commit tiếng Anh, không push.
+
+**Nguyên tắc để không vỡ màn khác**: **không sửa `CatalogFields` và `LinesEditor` dùng chung** với danh mục (mặt hàng, khách hàng, mẫu thuế, bảng giá, Users, vai trò). Khung mới nằm trong thư mục mới
+`client/components/document-form/`; màn chứng từ chuyển sang dùng nó, màn khác giữ nguyên. Những chỗ phải đổi component dùng chung ghi ở bảng dưới; mỗi chỗ có tuỳ chọn mới (mặc định không đổi hành vi).
+
+| Việc | Nội dung | Tệp | Tầng |
+| --- | --- | --- | --- |
+| A | Khung chung | `client/components/document-form/` (mới): `document-form.tsx` (lưới ô và `Field` có dấu sao bắt buộc, `LockedDate`), `doc-lines.tsx` (bảng sửa tại chỗ, dải mở rộng, thẻ, phím tắt), `doc-totals.tsx`, `doc-bar.tsx` (thanh lưu nút tách đôi), `doc-fold.tsx` (nhóm gập có tóm tắt), `doc-view.tsx` (meta `dl`, bảng xem, dải huỷ), `doc-dialog.tsx` (ba cỡ), `doc-errors.tsx` (dải lỗi, cuộn tới ô); `client/components/record-page/record-page.tsx` (tuỳ chọn `frame='document'`: cột phải chỉ từ `@min-[64rem]`, khối tổng nhận từ props, không "Tóm tắt" ở đầu thân); `client/routing/route-leave-boundary.tsx` (tuỳ chọn `save` đã có từ lần trước, dùng lại); `client/theme/themes/compact.css` và `default.css` **không đổi**; locale `client/locales/accounting-doc/` (khoá chung `doc.required`, `doc.shortcuts`, `doc.leave.*`); tests `tests/client/document-form.test.tsx` | chung, mới |
+| B | Hoá đơn bán và mua | `client/pages/accounting/invoices/form.tsx` (dựng lại bằng khung A; `calc.ts`, `engine.ts`, `kinds.ts` giữ), `record-drawer.tsx` (ngăn xem), thêm `pay-dialog.tsx` (hộp Ghi nhận thanh toán), `list-page.tsx` không đổi; `client/components/accounting-document/document-badges.tsx` (một nhãn trạng thái); locale `accounting-invoice/*`; tests `tests/client/accounting-invoice-form.test.tsx` (từ `page-harness`), test server cho luồng tạo thanh toán từ hộp | riêng |
+| C | Chứng từ thanh toán | `client/pages/accounting/payments/form.tsx`, `record-drawer.tsx`, `outstanding-dialog.tsx` (thành hộp `lg` tự lọc), `layout.tsx`; locale `accounting-payment/*`; tests | riêng |
+| D | Phiếu kế toán | `client/pages/accounting/journal/form.tsx`, `fill-bar.tsx`, `quick-entry.tsx`, `record-drawer.tsx`; khối cân Nợ Có trong `client/components/document-form/` (thêm hàm `DocBalance` ở A); locale; tests | riêng |
+
+**Chỗ chung bị đổi và ảnh hưởng**:
+
+- `RecordPage` (`frame='document'` là tuỳ chọn mới): ảnh hưởng nhẹ mọi ngăn bản ghi (danh mục, người dùng, vai trò, đơn vị) nếu không truyền; chạy lại `tests/client/record-page*.test.tsx` và kiểm một ngăn danh mục (khách hàng) và ngăn Users ở 1440 và 390 để thấy không đổi.
+- Locale chung: chỉ thêm khoá mới, không đổi khoá cũ; `client/locales/system/` không đụng.
+- Nút: không đổi `button.tsx` hay `compact.css`; màn chứng từ dùng `secondary` và `ghost` có sẵn. Nếu chủ dự án đồng ý đổi quyết định "outline xanh", làm riêng một việc nhỏ sau D.
+- `DatePicker` (nút khoá): thêm prop tuỳ chọn `lockable`; mặc định tắt, nên các ô ngày khác không đổi. Test `tests/client/date-picker*.test.tsx`.
+- Phím tắt `N` ở danh sách (tạo mới): thuộc phiên danh sách R2; việc B chỉ thêm khi phiên đó đã đưa vào.
+
+**Test**: mỗi việc có test trong `tests/` (không để cạnh mã): A: `DocLines` (Tab ở ô cuối thêm dòng; `Ctrl Enter` mở rộng; `Alt Delete` xoá; cột số không cắt; thẻ dưới 48rem), `DocTotals` (không có dòng Tổng; chiết khấu thêm), `DocBar` (có tổng khi chưa sửa; split menu), `LockedDate` (bấm khoá bật ô giờ), `Field` (dấu sao, không chữ "không bắt buộc"), dải lỗi (liên kết cuộn tới ô). B: ghi nhận thanh toán gửi đúng chứng từ, Hoàn tiền cho hoá đơn trả hàng, tổng cập nhật khi sửa dòng, mọi ô GĐ1 của hoá đơn có chỗ (đếm theo `kinds.ts` đối chiếu bảng đếm). C: Lấy chứng từ tự lọc, phân bổ tự chia, chênh lệch. D: lệch Nợ Có đổi dải, "Thêm dòng cân" điền đúng, đối tượng tự mở theo tài khoản phải thu.
+`tests/client/page-permission-titles.test.ts` chạy lại nếu có route mới.
+
+**Kiểm trình duyệt** (mọi việc có giao diện): đăng nhập tài khoản kiểm (`/root/.config/erp2-e2e.env`, không in ra); mở form và ngăn xem của từng loại ở 1440, 1024, 768 (cảm ứng), 390 (cảm ứng), mỗi bề rộng cả nền sáng và tối; so từng ảnh với ảnh mockup cùng màn và bề rộng
+(`storage/ui-workflow/accounting-redo/mockup-docs/`). Trạng thái phải mở: form trống; đang sửa với một dòng mở rộng; lỗi khi lưu (dải, hàng đỏ); phiếu lệch Nợ Có; ngăn xem đã duyệt, đã huỷ; từng hộp (Ghi nhận thanh toán, Lấy chứng từ còn nợ, Nhập nhanh) ở 390 và 1440; hoá đơn có chiết khấu dòng;
+tên khách dài ở 390; số 15 chữ số trong cột tiền; kiểm cỡ chạm ≥ 44px ở 390 (đo chiều cao nút và ô); đo cuộn ngang bằng `scrollWidth` của ngăn; dòng hàng đầu hiện trong màn đầu (844px) ở 390. Không lưu dữ liệu thật; nếu buộc lưu để kiểm thì dùng bản nháp rồi xoá nháp và ghi vào báo cáo.
+Thứ tự luồng Playwright: các luồng 1 đến 8 của mục này, viết vào `tests/playwright/accounting-document-flows.test.ts` (1440 chuột và bàn phím, 390 chạm, sáng và tối), chạy trong `flock`.
+
 ## Mẫu tham khảo
 
 Đã mở từng trang bằng trình duyệt không giao diện, chụp ảnh, đọc chữ trên trang. Ảnh để trong thư mục tạm, không đưa
