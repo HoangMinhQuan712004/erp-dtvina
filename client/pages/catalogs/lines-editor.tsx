@@ -159,6 +159,11 @@ export interface LinesSpec {
   readonly dashWhenHidden?: boolean;
   /** A × on every line of the wide table beside the menu. */
   readonly quickRemove?: boolean;
+  /**
+   * No "Thêm dòng", insert or duplicate: the rows come from somewhere else (the payment entry's allocations come from the box
+   * "Lấy chứng từ còn nợ"), and the person only changes or removes them.
+   */
+  readonly noAdd?: boolean;
   /** The search box over the lines appears from this many; it looks at the label of this catalog field. */
   readonly search?: { readonly from: number; readonly field: string };
   readonly addMany?: {
@@ -643,7 +648,7 @@ export function LinesEditor({
     const at = visible.findIndex((entry) => entry.index === index);
     const next = visible[at + (event.shiftKey ? -1 : 1)];
     if (next) element(next.row.key, spec.enterField)?.focus();
-    else if (!event.shiftKey) {
+    else if (!event.shiftKey && !spec.noAdd) {
       addLine();
       focusRef.current = undefined;
     }
@@ -1149,20 +1154,24 @@ export function LinesEditor({
               {details.has(row.key) ? w('hideDetails') : w('showDetails')}
             </DropdownMenuItem>
           ) : null}
-          <DropdownMenuItem
-            className='pointer-coarse:min-h-11'
-            onClick={() => addLine(index)}
-          >
-            <Plus aria-hidden />
-            {w('insertAbove')}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            className='pointer-coarse:min-h-11'
-            onClick={() => duplicate(index)}
-          >
-            <Copy aria-hidden />
-            {w('duplicateLineAction')}
-          </DropdownMenuItem>
+          {spec.noAdd ? null : (
+            <>
+              <DropdownMenuItem
+                className='pointer-coarse:min-h-11'
+                onClick={() => addLine(index)}
+              >
+                <Plus aria-hidden />
+                {w('insertAbove')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className='pointer-coarse:min-h-11'
+                onClick={() => duplicate(index)}
+              >
+                <Copy aria-hidden />
+                {w('duplicateLineAction')}
+              </DropdownMenuItem>
+            </>
+          )}
           <DropdownMenuItem
             className='pointer-coarse:min-h-11'
             disabled={index === 0}
@@ -1222,19 +1231,21 @@ export function LinesEditor({
           <p className='max-w-sm text-sm text-muted-foreground'>
             {w('emptyText')}
           </p>
-          <div className='mt-1 flex flex-wrap justify-center gap-2'>
-            <Button
-              type='button'
-              variant='outline'
-              data-part='add'
-              className='pointer-coarse:min-h-11'
-              onClick={() => addLine()}
-            >
-              <Plus aria-hidden />
-              {w('add')}
-            </Button>
-            {addMenu}
-          </div>
+          {spec.noAdd ? null : (
+            <div className='mt-1 flex flex-wrap justify-center gap-2'>
+              <Button
+                type='button'
+                variant='outline'
+                data-part='add'
+                className='pointer-coarse:min-h-11'
+                onClick={() => addLine()}
+              >
+                <Plus aria-hidden />
+                {w('add')}
+              </Button>
+              {addMenu}
+            </div>
+          )}
         </>
       ) : null}
     </div>
@@ -1541,7 +1552,7 @@ export function LinesEditor({
           {footer.text}
         </p>
       ) : null}
-      {editable ? (
+      {editable && !spec.noAdd ? (
         <Button
           type='button'
           variant='ghost'

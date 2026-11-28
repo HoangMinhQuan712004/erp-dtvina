@@ -64,6 +64,8 @@ export const messages = {
   },
   overdue: 'Overdue',
   holdMark: 'On hold',
+  recordPayment: 'Record payment',
+  refund: 'Refund',
   noCreate: 'You may not make invoices. Ask an administrator for access.',
   owedOn: 'Owed {{amount}}, due {{date}}',
   returnAgainst: 'Return against invoice',

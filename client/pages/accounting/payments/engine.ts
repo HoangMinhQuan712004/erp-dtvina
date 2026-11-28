@@ -1,0 +1,391 @@
+import { useApiClient } from '@nocobase/app-client';
+import type { RoundingMethod } from '@erp2/accounting-calc';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+
+import { useListData } from '#hooks/use-list-data';
+
+import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
+import { recalculate, type Refusal } from './calc.js';
+
+/**
+ * What the form does when something is typed (docs/design/accounting-ui.md 6, "Hành vi phía trình duyệt", after
+ * `payment_entry.js`): the kind decides the party and the accounts, a mode of payment brings its account, a party brings its
+ * name and its receivable or payable account, a bank account brings the account of the books, and every change works the
+ * figures out again (`calc.ts`). The server has no "details of this party" call, so the form reads the catalog records the way
+ * the line editor does (`documents/<type>/records/<id>`).
+ */
+
+type Record_ = Record<string, unknown>;
+
+const text = (value: unknown): string => {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean')
+    return String(value);
+  return '';
+};
+
+const firstLine = (record: Record_, key: string): Record_ | undefined => {
+  const lines = (record.lines ?? {}) as Record<string, Record_[] | undefined>;
+  return lines[key]?.[0];
+};
+
+export interface SettingsData {
+  readonly roundingMethod?: RoundingMethod;
+}
+
+export interface CompanyData {
+  readonly [name: string]: string | null | undefined;
+}
+
+/** The accounting settings and the company, the two things the payment screens ask. */
+export function usePaymentSettings(): {
+  readonly settings: SettingsData;
+  readonly company: CompanyData;
+  readonly ready: boolean;
+} {
+  const settings = useListData<{ data: SettingsData }>('accounting/settings');
+  const company = useListData<{ data: CompanyData }>('accounting/company');
+  return {
+    settings: settings.data?.data ?? {},
+    company: company.data?.data ?? {},
+    ready: Boolean(settings.data && company.data),
+  };
+}
+
+/** The money side and the party side of a kind: the field of each account. */
+export const sidesOf = (
+  kind: string,
+): {
+  readonly party?: 'paidFrom' | 'paidTo';
+  readonly money: readonly ('paidFrom' | 'paidTo')[];
+} =>
+  kind === 'receive'
+    ? { party: 'paidFrom', money: ['paidTo'] }
+    : kind === 'pay'
+      ? { party: 'paidTo', money: ['paidFrom'] }
+      : { money: ['paidFrom', 'paidTo'] };
+
+export interface PaymentEngine {
+  /** Every change the person makes goes through here: the figures follow, and what the change implies is brought in. */
+  readonly change: (next: CatalogDraft) => void;
+  /** Puts a draft the screen built (the rows of "Lấy chứng từ còn nợ") into the form and works the figures again. */
+  readonly commit: (next: CatalogDraft) => void;
+  readonly refusal: Refusal | undefined;
+  /** The record of a catalog, read once. */
+  readonly record: (
+    catalog: string,
+    id: string,
+  ) => Promise<Record_ | undefined>;
+}
+
+export function usePaymentEngine({
+  draft,
+  onChange,
+  settings,
+  company,
+}: {
+  readonly draft: CatalogDraft;
+  /** Left out, the payment reads only and nothing is worked out. */
+  readonly onChange?: (draft: CatalogDraft) => void;
+  readonly settings: SettingsData;
+  readonly company: CompanyData;
+}): PaymentEngine {
+  const api = useApiClient();
+  const draftRef = useRef(draft);
+  const changeRef = useRef(onChange);
+  const contextRef = useRef({
+    roundingMethod: settings.roundingMethod ?? 'bankers',
+    bankChargesAccount: text(company.bankChargesAccount),
+    costCenter: text(company.costCenter),
+  });
+  useLayoutEffect(() => {
+    draftRef.current = draft;
+    changeRef.current = onChange;
+    contextRef.current = {
+      roundingMethod: settings.roundingMethod ?? 'bankers',
+      bankChargesAccount: text(company.bankChargesAccount),
+      costCenter: text(company.costCenter),
+    };
+  });
+  const cacheRef = useRef(new Map<string, Promise<Record_ | undefined>>());
+  const [refusal, setRefusal] = useState<Refusal>();
+
+  const record = useCallback(
+    (catalog: string, id: string): Promise<Record_ | undefined> => {
+      const key = `${catalog}:${id}`;
+      const held = cacheRef.current.get(key);
+      if (held) return held;
+      const asked = api
+        .request<{ data: Record_ }>({
+          path: `documents/${catalog}/records/${encodeURIComponent(id)}`,
+        })
+        .then((answer) => answer.data)
+        .catch(() => undefined);
+      cacheRef.current.set(key, asked);
+      return asked;
+    },
+    [api],
+  );
+
+  /** Works the figures out for a draft and hands it to the form. */
+  const finish = useCallback((next: CatalogDraft) => {
+    const result = recalculate(next, contextRef.current);
+    setRefusal(result.refusal);
+    draftRef.current = result.draft;
+    changeRef.current?.(result.draft);
+  }, []);
+
+  const withValues = useCallback(
+    (values: Record<string, string>): CatalogDraft => ({
+      ...draftRef.current,
+      values: { ...draftRef.current.values, ...values },
+    }),
+    [],
+  );
+
+  /** What the account is: its use (a bank account asks for the bank's reference). */
+  const fillAccountTypes = useCallback(
+    async (fields: readonly ('paidFrom' | 'paidTo')[]) => {
+      const values: Record<string, string> = {};
+      for (const field of fields) {
+        const id = draftRef.current.values[field];
+        values[`${field}AccountType`] = id
+          ? text((await record('account', id))?.accountType)
+          : '';
+      }
+      finish(withValues(values));
+    },
+    [record, finish, withValues],
+  );
+
+  const fillMode = useCallback(
+    async (id: string) => {
+      const found = id ? await record('modeOfPayment', id) : undefined;
+      if (draftRef.current.values.modeOfPayment !== id) return;
+      const account = text(firstLine(found ?? {}, 'accounts')?.defaultAccount);
+      const kind = draftRef.current.values.paymentType;
+      const side = sidesOf(kind).money[0];
+      if (!account || !side) return;
+      finish(withValues({ [side]: account }));
+      void fillAccountTypes([side]);
+    },
+    [record, finish, withValues, fillAccountTypes],
+  );
+
+  const fillParty = useCallback(
+    async (id: string) => {
+      const type = draftRef.current.values.partyType;
+      if (!id || !type) return;
+      const found = await record(type, id);
+      if (!found || draftRef.current.values.party !== id) return;
+      const sides = sidesOf(draftRef.current.values.paymentType);
+      const own = text(firstLine(found, 'accounts')?.account);
+      const fallback = text(
+        company[
+          type === 'customer'
+            ? 'defaultReceivableAccount'
+            : 'defaultPayableAccount'
+        ],
+      );
+      const values: Record<string, string> = {
+        partyName: text(found.name),
+        partyBankAccount: '',
+      };
+      if (sides.party) values[sides.party] = own || fallback;
+      // The company's own bank, and the account of the books behind it, when nothing is chosen yet.
+      const money = sides.money[0];
+      if (money && !draftRef.current.values[money])
+        values[money] = text(company.defaultBankAccount);
+      const touched: ('paidFrom' | 'paidTo')[] = [
+        ...(sides.party ? [sides.party] : []),
+        ...(money && values[money] ? [money] : []),
+      ];
+      finish({
+        ...withValues(values),
+        lines: { ...draftRef.current.lines, references: [] },
+      });
+      void fillAccountTypes(touched);
+    },
+    [record, company, finish, withValues, fillAccountTypes],
+  );
+
+  const fillBank = useCallback(
+    async (id: string) => {
+      if (!id) return finish(withValues({ bank: '', bankAccountNo: '' }));
+      const found = await record('bankAccount', id);
+      if (!found || draftRef.current.values.bankAccount !== id) return;
+      const side = sidesOf(draftRef.current.values.paymentType).money[0];
+      const values: Record<string, string> = {
+        bankAccountNo: text(found.bankAccountNo),
+        bank: text(found.bank),
+      };
+      if (side && text(found.companyAccount))
+        values[side] = text(found.companyAccount);
+      finish(withValues(values));
+      if (side) void fillAccountTypes([side]);
+    },
+    [record, finish, withValues, fillAccountTypes],
+  );
+
+  const fillTaxes = useCallback(
+    async (catalog: string, id: string) => {
+      if (!id) {
+        finish({
+          ...draftRef.current,
+          lines: { ...draftRef.current.lines, taxes: [] },
+        });
+        return;
+      }
+      const found = await record(catalog, id);
+      if (!found) return;
+      const rows =
+        ((found.lines ?? {}) as Record<string, Record_[]>).taxes ?? [];
+      const lines: LineDraft[] = rows.map((row, index) => ({
+        key: `template-tax-${index}`,
+        values: {
+          chargeType: [
+            'actual',
+            'onPreviousRowAmount',
+            'onPreviousRowTotal',
+          ].includes(text(row.chargeType))
+            ? text(row.chargeType)
+            : 'onPaidAmount',
+          rowId: text(row.rowId),
+          accountHead: text(row.accountHead),
+          description: text(row.description),
+          costCenter: text(row.costCenter),
+          rate: text(row.rate),
+          taxAmount: text(row.taxAmount),
+          addDeductTax: text(row.addDeductTax) === 'deduct' ? 'deduct' : 'add',
+          includedInPaidAmount:
+            text(row.includedInPrintRate) === 'true' ? 'true' : '',
+        },
+      }));
+      finish({
+        ...draftRef.current,
+        lines: { ...draftRef.current.lines, taxes: lines },
+      });
+    },
+    [record, finish],
+  );
+
+  const change = useCallback(
+    (next: CatalogDraft) => {
+      const before = draftRef.current;
+      const changed = (name: string) =>
+        (before.values[name] ?? '') !== (next.values[name] ?? '');
+      const values: Record<string, string> = { ...next.values };
+      const lines: Record<string, readonly LineDraft[]> = { ...next.lines };
+
+      // A new kind: who pays whom, and which accounts are whose.
+      if (changed('paymentType')) {
+        const kind = values.paymentType;
+        const was = before.values.paymentType;
+        if (kind === 'internalTransfer') {
+          Object.assign(values, {
+            partyType: '',
+            party: '',
+            partyName: '',
+            partyBankAccount: '',
+            paidFrom: '',
+            paidTo: '',
+            paidFromAccountType: '',
+            paidToAccountType: '',
+            bankAccount: '',
+            salesTaxesAndChargesTemplate: '',
+            purchaseTaxesAndChargesTemplate: '',
+          });
+          lines.references = [];
+          lines.taxes = [];
+        } else {
+          const partyType = kind === 'receive' ? 'customer' : 'supplier';
+          if (values.partyType !== partyType || was === 'internalTransfer') {
+            Object.assign(values, {
+              partyType,
+              party: '',
+              partyName: '',
+              partyBankAccount: '',
+              salesTaxesAndChargesTemplate: '',
+              purchaseTaxesAndChargesTemplate: '',
+            });
+            lines.references = [];
+            lines.taxes = [];
+          }
+          // The accounts of the old kind are on the wrong sides: start them again.
+          const sides = sidesOf(kind);
+          values.paidFrom = '';
+          values.paidTo = '';
+          values.paidFromAccountType = '';
+          values.paidToAccountType = '';
+          if (sides.party)
+            values[sides.party] = text(
+              company[
+                partyType === 'customer'
+                  ? 'defaultReceivableAccount'
+                  : 'defaultPayableAccount'
+              ],
+            );
+          const money = sides.money[0];
+          if (money) values[money] = text(company.defaultBankAccount);
+          values.bankAccount = '';
+        }
+        finish({ values, lines });
+        const touched = (['paidFrom', 'paidTo'] as const).filter(
+          (field) => values[field],
+        );
+        void fillAccountTypes(touched);
+        if (values.modeOfPayment) void fillMode(values.modeOfPayment);
+        return;
+      }
+
+      // A new kind of party (the segmented control) starts the party and its accounts over.
+      if (changed('partyType')) {
+        Object.assign(values, {
+          party: '',
+          partyName: '',
+          partyBankAccount: '',
+          salesTaxesAndChargesTemplate: '',
+          purchaseTaxesAndChargesTemplate: '',
+        });
+        lines.references = [];
+        lines.taxes = [];
+        const sides = sidesOf(values.paymentType);
+        if (sides.party)
+          values[sides.party] = text(
+            company[
+              values.partyType === 'customer'
+                ? 'defaultReceivableAccount'
+                : 'defaultPayableAccount'
+            ],
+          );
+      }
+      finish({ values, lines });
+      if (changed('party')) void fillParty(values.party);
+      if (changed('modeOfPayment')) void fillMode(values.modeOfPayment);
+      if (changed('bankAccount')) void fillBank(values.bankAccount);
+      const moved = (['paidFrom', 'paidTo'] as const).filter(changed);
+      if (moved.length) void fillAccountTypes(moved);
+      if (changed('salesTaxesAndChargesTemplate'))
+        void fillTaxes(
+          'salesTaxesAndChargesTemplate',
+          values.salesTaxesAndChargesTemplate,
+        );
+      if (changed('purchaseTaxesAndChargesTemplate'))
+        void fillTaxes(
+          'purchaseTaxesAndChargesTemplate',
+          values.purchaseTaxesAndChargesTemplate,
+        );
+    },
+    [
+      company,
+      finish,
+      fillParty,
+      fillMode,
+      fillBank,
+      fillAccountTypes,
+      fillTaxes,
+    ],
+  );
+
+  return { change, commit: finish, refusal, record };
+}

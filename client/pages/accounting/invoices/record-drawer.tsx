@@ -1,10 +1,12 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  Banknote,
   FileDiff,
   Hand,
   HandCoins,
   Undo2,
+  Unlink,
 } from 'lucide-react';
 import {
   useCallback,
@@ -14,11 +16,18 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router';
 
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { PostingConfirmDialog } from '#components/accounting-document/posting-confirm';
+import { UnreconcileDialog } from '#components/accounting-document/unreconcile-dialog';
 import type { SubmitGate } from '#components/approval/submit-actions';
 import { DatePicker } from '#components/date-picker';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -39,6 +48,7 @@ import {
 } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
+import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
@@ -60,8 +70,12 @@ import {
   textOf,
   type CatalogDraft,
 } from '../../catalogs/form-model.js';
-import { useDocumentCan } from '../../../routing/document-view-access.js';
+import {
+  useDocumentCan,
+  useRouteCan,
+} from '../../../routing/document-view-access.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
+import { PAYMENT_PATH, PAYMENT_TYPE } from '../payments/kinds.js';
 import { withPseudo } from './draft.js';
 import { useInvoiceSettings } from './engine.js';
 import { CreditStrip } from './notices.js';
@@ -338,6 +352,14 @@ function InvoiceRecord({
   const { settings } = useInvoiceSettings();
   // The hold is its own write on an approved invoice, so it follows the type's update right, not the page's edit right.
   const canHold = useDocumentCan(kind.type, 'update').can;
+  // "Ghi nhận thanh toán" makes a payment entry; "Gỡ đối trừ" is the reconciliation tool's own permission.
+  const canPay = useDocumentCan(PAYMENT_TYPE, 'create').can;
+  const canUnreconcile = useRouteCan({
+    resource: { type: 'settings', id: 'accounting.reconciliation' },
+    action: 'unreconcile',
+  }).can;
+  const location = useLocation();
+  const [unreconciling, setUnreconciling] = useState(false);
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
@@ -690,7 +712,46 @@ function InvoiceRecord({
               icon: record.onHold === true ? HandCoins : Hand,
               onSelect: () => setHolding(true),
             });
+          if (
+            canUnreconcile &&
+            Math.abs(Number(record.outstandingAmount ?? 0)) !==
+              Math.abs(Number(record.roundedTotal || record.grandTotal || 0))
+          )
+            items.push({
+              key: 'unreconcile',
+              label: t('accountingPayment.menu.unreconcile'),
+              icon: Unlink,
+              onSelect: () => setUnreconciling(true),
+            });
           return items;
+        }}
+        stateActions={({ bundle: current }) => {
+          const record = current.record;
+          const owed = Number(record.outstandingAmount ?? 0);
+          if (record.status !== 'approved' || !canPay || owed === 0) return null;
+          // A return is paid back: "Hoàn tiền". The payment form starts from this invoice and comes back here once approved.
+          const refund = record.isReturn === true || owed < 0;
+          return (
+            <Button
+              variant='outline'
+              nativeButton={false}
+              data-action='record-payment'
+              className='pointer-coarse:min-h-11'
+              render={
+                <Link
+                  to={{
+                    pathname: `/accounting${PAYMENT_PATH}/new`,
+                    search: `?fromInvoice=${kind.type}:${encodeURIComponent(id)}&back=${encodeURIComponent(
+                      `${location.pathname}${location.search}`,
+                    )}`,
+                  }}
+                />
+              }
+            >
+              <Banknote aria-hidden />
+              {t(refund ? 'accountingInvoice.refund' : 'accountingInvoice.recordPayment')}
+            </Button>
+          );
         }}
         submitGate={gate}
         cancelNote={({ record }) =>
@@ -735,6 +796,26 @@ function InvoiceRecord({
         holding={bundle?.record.onHold === true}
         onClose={() => setHolding(false)}
         onDone={hold}
+      />
+      <UnreconcileDialog
+        open={unreconciling && approved}
+        invoice={{
+          type: kind.type,
+          id,
+          number,
+          partyType: kind.key === 'sales' ? 'customer' : 'supplier',
+          party: bundle ? textOf(bundle.record[kind.party]) : '',
+        }}
+        onClose={() => setUnreconciling(false)}
+        onDone={(made) => {
+          setUnreconciling(false);
+          toaster.show({
+            type: 'success',
+            title: t('accountingPayment.unreconcile.done', {
+              number: made.join(', '),
+            }),
+          });
+        }}
       />
     </>
   );

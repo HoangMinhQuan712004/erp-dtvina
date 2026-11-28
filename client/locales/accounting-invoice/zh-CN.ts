@@ -54,6 +54,8 @@ export const messages = {
   },
   overdue: '已逾期',
   holdMark: '暂挂',
+  recordPayment: '登记付款',
+  refund: '退款',
   noCreate: '您无权开具发票，请联系管理员。',
   owedOn: '未付 {{amount}}，到期 {{date}}',
   returnAgainst: '针对发票的退货：',

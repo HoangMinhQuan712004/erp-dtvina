@@ -47,7 +47,10 @@ const str = (
   } = {},
 ) => field(name, { type: 'string', maxLength, ...options });
 const txt = (name: string) => field(name, { type: 'text' });
-const num = (name: string) => field(name, { type: 'decimal', digits: MONEY });
+const num = (
+  name: string,
+  options: { readonly filterable?: boolean } = {},
+) => field(name, { type: 'decimal', digits: MONEY, ...options });
 const int = (name: string) => field(name, { type: 'integer' });
 const date = (name: string, options: { readonly filterable?: boolean } = {}) =>
   field(name, { type: 'date', ...options });
@@ -83,7 +86,15 @@ export const PAYMENT_HEADER_FIELDS: Readonly<
   costCenter: cat('costCenter', 'costCenter'),
   modeOfPayment: cat('modeOfPayment', 'modeOfPayment'),
   partyType: choice('partyType', PAYMENT_PARTY_TYPES),
-  party: str('party', 64),
+  // The id of a customer or a supplier by `partyType` (ERPNext's Dynamic Link): the form's picker reads its choices from
+  // `GET /documents/paymentEntry/options/party/linked?target=`.
+  party: field('party', {
+    type: 'string',
+    maxLength: 64,
+    dynamicLink: { typeField: 'partyType', targets: PAYMENT_PARTY_TYPES },
+    // Filterable: the invoice's "Gỡ đối trừ" box reads the payments of one party.
+    filterable: true,
+  }),
   partyName: txt('partyName'),
   paidFrom: cat('paidFrom', 'account'),
   paidFromAccountCurrency: str('paidFromAccountCurrency', 8),
@@ -97,7 +108,8 @@ export const PAYMENT_HEADER_FIELDS: Readonly<
   receivedAmount: num('receivedAmount'),
   targetExchangeRate: num('targetExchangeRate'),
   baseReceivedAmount: num('baseReceivedAmount'),
-  totalAllocatedAmount: num('totalAllocatedAmount'),
+  // Filterable: the invoice's "Gỡ đối trừ" box looks for the party's payments that were charged to invoices.
+  totalAllocatedAmount: num('totalAllocatedAmount', { filterable: true }),
   baseTotalAllocatedAmount: num('baseTotalAllocatedAmount'),
   unallocatedAmount: num('unallocatedAmount'),
   differenceAmount: num('differenceAmount'),

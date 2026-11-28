@@ -45,3 +45,13 @@ export {
   type Precision,
   type TaxCategory,
 } from './types.ts';
+export {
+  calculatePayment,
+  PaymentCalcError,
+  type CalcDeduction,
+  type CalcedTax,
+  type CalcTax,
+  type PaymentCalcInput,
+  type PaymentCalcOutput,
+  type PaymentKind as PaymentCalcKind,
+} from './payment-calc.ts';

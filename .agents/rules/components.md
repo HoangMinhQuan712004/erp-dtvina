@@ -1186,3 +1186,23 @@ Every accounting report stands in `ReportPage` (`#components/accounting-report/r
 - The customer and supplier drawers carry "Sổ chi tiết công nợ" and "Tuổi nợ" in their "…" menu, filtered to that party, only when the viewer may open those reports.
 - **Owner rule (2026-11-28, from the review of U9):** a report table, and any read-only table in a document view, is a business table and must be a `DataTable` (sort by heading, resize, reorder, "Cấu hình cột", sticky columns, measured headings), not a hand-written `Table`. The only exception is the line editor (`LinesEditor` while editing). The U9 and U10 report frame (`client/components/accounting-report/`, `client/pages/accounting/reports/`) was built on the `Table` primitive before this rule and is still on it: converting it needs `DataTable` to learn a pinned total row and group rows once for every table, and is a separate job (see `docs/design/accounting-plan.md`, U10 line).
 
+## A two-table matching tool (reconciliation, U7, 2026-11-28, `docs/design/accounting-ui.md` 7.3)
+
+`client/pages/accounting/reconciliation/page.tsx` is the first tool page that matches the rows of one table against the rows of another. Reuse its shape for the next one (stock reconciliation, bank matching):
+
+- **Four stages on one page, never a wizard**: the filters (what to match), "Lấy chứng từ" (two tables side by side), "Ghép" (ticked rows become pair rows with an editable amount), "Đối trừ" (one write). The stage buttons carry `data-action=fetch|pair|apply`, the rows `data-slot=invoice-row|payment-row|pair-row`. A button the viewer may not use is not drawn (`useRouteCan` on the settings permission), it is not disabled.
+- **Both tables are read afresh after every write**, also after a refusal. The server may have applied part of the pairs; the refusal then carries `metadata { applied, notes }` (read at `payload.error.metadata`) and the page says how many went through and why the rest did not, above the tables, before reloading. Never show "failed" when part succeeded.
+- **The write is one POST with an `Idempotency-Key` through `useSubmission`**, its body built from the pair rows as they stand (amounts as typed), so a retry after a lost answer does not apply twice.
+- **Pair amounts are checked against both sides** (never above what is unreconciled and what is owed) and the pair row says so in a line under its heading; the amount input is the only editable cell.
+- **A table row drops its date column below `xl`** and shows the date under the number instead: two tables sit side by side from `md`, and at 768 each has about 300px. Dropping the column is a layout rule, not a width estimate; check at 1024, 768 and 390.
+- **At 390 the three blocks (invoices, payments, pairs) are tabs** with a sticky strip of what is selected and the "Ghép" button; the strip is one line, never a second row of chips.
+- A fixed choice with two or three values (the party type) is `ChoiceField` (joined buttons, the chosen one tinted), not two `Button`s: `secondary` against `outline` reads as one button being focused, not chosen.
+- A "tag" beside a name (an advance) is a small bordered span with its own word, never text after a `·`.
+
+### Rows a person adds by another way than the "Add" button
+
+`LinesSpec.noAdd` turns off "Thêm dòng", the insert and duplicate menu items and Enter-on-the-last-row; the payment entry's allocation rows come from the box "Lấy chứng từ còn nợ" and the person only changes or removes them. A row made by the screen (not the editor) gets a key starting `new-line-`: the phone card keeps such a row open (its inputs are in the card) while a saved row collapses behind "Mở đủ ô". A screen that builds rows for the person (allocation, deduction, write-off) must use that prefix or the amount cell is not on screen at 390 and a test or a person cannot type it.
+
+### "Gỡ đối trừ" box (`#components/accounting-document/unreconcile-dialog`)
+
+One dialog for a payment, a journal entry or an invoice: it lists the linked rows, the person ticks them, and a warning (`data-slot=unreconcile-warning`) says before anything is sent that the document it makes cannot be cancelled. Opened from an invoice it reads the approved payments of the party and lists only the rows that name the invoice. The body mounts only while the dialog is open, so each opening reads afresh and starts with nothing ticked.

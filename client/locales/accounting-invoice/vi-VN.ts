@@ -64,6 +64,8 @@ export const messages = {
   },
   overdue: 'Quá hạn',
   holdMark: 'Tạm giữ',
+  recordPayment: 'Ghi nhận thanh toán',
+  refund: 'Hoàn tiền',
   noCreate: 'Bạn chưa có quyền lập hoá đơn. Nhờ quản trị viên cấp quyền.',
   owedOn: 'Còn nợ {{amount}}, hạn {{date}}',
   returnAgainst: 'Trả hàng cho hoá đơn',

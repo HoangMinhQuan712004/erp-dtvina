@@ -6,6 +6,7 @@ import orgChart from './org-chart/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
+import * as accountingPayment from './accounting-payment/vi-VN.js';
 import * as accountingReports from './accounting-reports/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
@@ -416,8 +417,8 @@ const viVN: AppResource = {
         settingsUpdate: 'Sửa cài đặt kế toán',
         chartLoad: 'Nạp sơ đồ tài khoản',
         accountMerge: 'Gộp tài khoản',
-        reconcile: 'Đối chiếu thanh toán với hoá đơn',
-        unreconcile: 'Bỏ đối chiếu thanh toán',
+        reconcile: 'Đối trừ thanh toán với hoá đơn',
+        unreconcile: 'Gỡ đối trừ thanh toán',
         invoiceHold: 'Giữ thanh toán hoá đơn mua',
         invoiceRelease: 'Bỏ giữ thanh toán hoá đơn mua',
       },
@@ -670,6 +671,8 @@ const viVN: AppResource = {
   },
   // The Sales and Stock catalogs (server/catalogs/types.ts).
   accountingInvoice: accountingInvoice.messages,
+  accountingPayment: accountingPayment.messages,
+  accountingReconciliation: accountingPayment.reconciliation,
   accountingReports: accountingReports.messages,
   accountingDocument: {
     ledger: {
@@ -3143,8 +3146,8 @@ const viVN: AppResource = {
     salesInvoice: { title: 'Hoá đơn bán' },
     purchaseInvoice: { title: 'Hoá đơn mua' },
     unreconcilePayment: {
-      title: 'Bỏ đối chiếu thanh toán',
-      lines: { allocations: 'Dòng đã đối chiếu' },
+      title: 'Gỡ đối trừ',
+      lines: { allocations: 'Dòng đã đối trừ' },
       fields: {
         voucherType: 'Loại chứng từ',
         voucherNo: 'Chứng từ',
@@ -3385,14 +3388,14 @@ const viVN: AppResource = {
     permissions: {
       section: 'Kế toán',
       settings: 'Thiết lập kế toán',
-      reconciliation: 'Đối chiếu thanh toán',
+      reconciliation: 'Đối trừ công nợ',
       ...accountingControls.permissions,
       actions: {
         create: 'Tạo',
         read: 'Xem',
         update: 'Sửa',
-        reconcile: 'Đối chiếu',
-        unreconcile: 'Bỏ đối chiếu',
+        reconcile: 'Đối trừ',
+        unreconcile: 'Gỡ đối trừ',
       },
     },
     company: {

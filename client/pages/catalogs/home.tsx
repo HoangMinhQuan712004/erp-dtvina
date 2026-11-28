@@ -31,6 +31,11 @@ import { textOf } from './form-model.js';
 import { AccountingHome } from '../accounting/home/index.js';
 import { PayableDueTile } from '../accounting/home/stats.js';
 import { INVOICE_KINDS } from '../accounting/invoices/kinds.js';
+import {
+  PAYMENT_ICON,
+  PAYMENT_ROUTE_NAME,
+  PAYMENT_TYPE,
+} from '../accounting/payments/kinds.js';
 import { REPORT_ENTRIES } from '../accounting/reports/entries.js';
 import { useCatalogLinks } from './links.js';
 import {
@@ -255,6 +260,15 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
             type: 'journalEntry',
             key: 'accountingDocument.journal',
             icon: BookOpenText,
+            heading: 'catalogs.groups.accountingDocuments',
+          }
+        : undefined,
+      module.key === 'accounting'
+        ? {
+            route: PAYMENT_ROUTE_NAME,
+            type: PAYMENT_TYPE,
+            key: 'accountingPayment',
+            icon: PAYMENT_ICON,
             heading: 'catalogs.groups.accountingDocuments',
           }
         : undefined,
