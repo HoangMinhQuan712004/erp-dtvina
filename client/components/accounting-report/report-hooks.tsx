@@ -36,9 +36,17 @@ export function useReportExport(
       );
   };
   const button = (
-    <Button type='button' variant='outline' disabled={!filters} onClick={start}>
+    // A secondary button (no blue outline); on a phone only the icon, named for a screen reader, so the head stays one row.
+    <Button
+      type='button'
+      variant='secondary'
+      disabled={!filters}
+      className='max-sm:size-11 max-sm:px-0'
+      aria-label={t('accountingReports.export')}
+      onClick={start}
+    >
       <FileSpreadsheetIcon aria-hidden />
-      {t('accountingReports.export')}
+      <span className='max-sm:sr-only'>{t('accountingReports.export')}</span>
     </Button>
   );
   return { button, dialog: exporter.dialog, start };

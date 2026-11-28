@@ -49,6 +49,7 @@ export const messages = {
     barTitle: 'Nợ theo tuổi',
     barTotal: 'Tổng còn nợ',
     barHint: 'Bấm một khoảng tuổi để chỉ xem các dòng trong khoảng đó; bấm lại để xem tất cả.',
+    allRanges: 'Tất cả',
     notDue: 'Chưa đến hạn',
     daysRange: '{{range}} ngày',
     slice: 'Đang chỉ xem: {{label}}',
@@ -56,8 +57,6 @@ export const messages = {
     sliceCountDetail: '{{count}} hoá đơn trong khoảng này',
     sliceCountSummary: '{{count}} đối tượng trong khoảng này',
     noneInSlice: 'Không có dòng nào thuộc {{label}} với các bộ lọc này.',
-    filling: 'Đang đọc nốt các dòng còn lại để lọc trên toàn báo cáo: {{shown}} trên {{all}}…',
-    shown: 'Đang hiện {{shown}} trên {{all}} dòng, còn nữa.',
     groupInvoices: '{{count}} hoá đơn',
     openParty: 'Mở các hoá đơn của {{name}}',
     backToSummary: 'Về tổng hợp mọi đối tượng',
@@ -175,7 +174,6 @@ export const messages = {
     groupTotal: 'Cộng: {{group}}',
     total: 'Tổng cộng',
     return: 'Trả hàng.',
-    shown: 'Đang hiện {{shown}} trên {{all}} dòng, còn nữa.',
     emptyTitle: 'Không có hoá đơn trong kỳ này',
     emptyTextSales: 'Không có hoá đơn bán đã duyệt trong {{range}} với các bộ lọc này.',
     emptyTextPurchase: 'Không có hoá đơn mua đã duyệt trong {{range}} với các bộ lọc này.',
@@ -183,6 +181,7 @@ export const messages = {
       invoices: 'Số hoá đơn',
       taxable: 'Doanh số chưa thuế (VND)',
       tax: 'Thuế GTGT (VND)',
+      gross: 'Tổng giá trị (VND)',
     },
     reading: {
       vat: 'Thuế GTGT',
@@ -306,14 +305,10 @@ export const messages = {
     credit: 'Phát sinh Có (VND)',
   },
   group: {
+    continued: '(tiếp)',
     expand: 'Mở {{name}}',
     collapse: 'Gập {{name}}',
     lines: '{{count}} dòng đang ẩn',
-  },
-  more: {
-    shown: 'Đã hiển thị {{rows}} dòng, còn nữa.',
-    load: 'Tải thêm',
-    failed: 'Không tải được trang tiếp theo. Các dòng đã có vẫn giữ nguyên.',
   },
   filters: {
     range: 'Khoảng ngày',

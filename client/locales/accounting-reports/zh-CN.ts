@@ -45,6 +45,7 @@ export const messages = {
     barTitle: '按账龄的欠款',
     barTotal: '欠款合计',
     barHint: '点一个账龄段只看该段的行；再点一次看全部。',
+    allRanges: '全部',
     notDue: '未到期',
     daysRange: '{{range}} 天',
     slice: '当前只看：{{label}}',
@@ -52,8 +53,6 @@ export const messages = {
     sliceCountDetail: '该段有 {{count}} 张发票',
     sliceCountSummary: '该段有 {{count}} 个往来对象',
     noneInSlice: '在当前筛选下，{{label}} 没有任何行。',
-    filling: '正在读取其余行，以便对整份报表筛选：{{shown}} / {{all}}…',
-    shown: '已显示 {{shown}} / {{all}} 行，还有更多。',
     groupInvoices: '{{count}} 张发票',
     openParty: '打开 {{name}} 的发票',
     backToSummary: '返回所有往来对象的汇总',
@@ -170,7 +169,6 @@ export const messages = {
     groupTotal: '小计：{{group}}',
     total: '总计',
     return: '退货。',
-    shown: '已显示 {{shown}} / {{all}} 行，还有更多。',
     emptyTitle: '该期间没有发票',
     emptyTextSales: '在当前筛选下，{{range}} 没有已审核的销售发票。',
     emptyTextPurchase: '在当前筛选下，{{range}} 没有已审核的采购发票。',
@@ -178,6 +176,7 @@ export const messages = {
       invoices: '发票数',
       taxable: '不含税销售额（VND）',
       tax: '增值税（VND）',
+      gross: '合计金额（VND）',
     },
     reading: {
       vat: '增值税',
@@ -297,14 +296,10 @@ export const messages = {
     credit: '本期贷方 (VND)',
   },
   group: {
+    continued: '（续）',
     expand: '展开 {{name}}',
     collapse: '收起 {{name}}',
     lines: '已隐藏 {{count}} 行',
-  },
-  more: {
-    shown: '已显示 {{rows}} 行，还有更多。',
-    load: '加载更多',
-    failed: '无法加载下一页，已有的行保持不变。',
   },
   filters: {
     range: '日期范围',

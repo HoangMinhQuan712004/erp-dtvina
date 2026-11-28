@@ -52,6 +52,8 @@ export interface LedgerGroup {
   readonly opening: DrCr;
   readonly total: DrCr;
   readonly closing: DrCr;
+  /** The page opens in the middle of this group: its head is drawn again with "(tiếp)" and has no opening line. */
+  readonly continued?: boolean;
 }
 
 /** The columns the server sorts a ledger by (`sortBy`); `date` ascending is the ledger's own order. */
@@ -117,6 +119,12 @@ export interface LedgerPage {
   readonly groups: readonly LedgerGroup[];
   readonly rows: readonly LedgerRow[];
   readonly nextCursor: string | null;
+  readonly prevCursor?: string | null;
+  /** The page this is, from 1. */
+  readonly page: number;
+  /** How many rows the report has, counted up to 5 000 (`totalCapped`). */
+  readonly total: number;
+  readonly totalCapped: boolean;
   /** The sort the page was read in; null for the ledger's own order. */
   readonly sort?: LedgerSort | null;
 }
@@ -350,9 +358,6 @@ export const isLinkedVoucher = (type: string): type is LinkedVoucherType =>
   Object.prototype.hasOwnProperty.call(VOUCHER_ROUTES, type);
 
 // ---- Amounts ----
-
-/** Rows a page asks for: the server's default is 200; this many keep one page light on a phone. */
-export const PAGE_ROWS = 200;
 
 /**
  * Where the choices of each party type come from: the accounting options, open to whoever may view the reports (the lists

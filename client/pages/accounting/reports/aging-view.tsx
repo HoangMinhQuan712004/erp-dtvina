@@ -1,5 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ColumnDef, Row } from '@tanstack/react-table';
+import type {
+  ColumnDef,
+  OnChangeFn,
+  PaginationState,
+  Row,
+} from '@tanstack/react-table';
 import { CheckIcon } from 'lucide-react';
 import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -10,8 +15,6 @@ import {
   type ReportFormat,
 } from '#components/accounting-report/format';
 import { DataTable, type DataTableLine } from '#components/data-table';
-import { Button } from '#components/ui/button';
-import { Spinner } from '#components/ui/spinner';
 
 import {
   rangeLabels,
@@ -20,7 +23,8 @@ import {
   type AgingSummaryRow,
   type AgingTotals,
 } from './aging-model.js';
-import type { ReportFailure } from './use-report.js';
+import { REPORT_PAGE_SIZES } from './use-report-paging.js';
+import type { AgingPageGroup } from './aging-model.js';
 import { useVoucherOpener, type VoucherOpener } from './voucher.js';
 
 /**
@@ -42,54 +46,36 @@ export interface AgingViewProps {
   readonly showGlBalance: boolean;
   /** Detail rows grouped under their party (`groupByParty`). */
   readonly groupByParty: boolean;
-  readonly more: {
-    readonly loading: boolean;
-    readonly failure: ReportFailure | undefined;
-    readonly load: () => void;
-    readonly shown: number;
-    readonly all: number;
-    readonly filling: boolean;
+  /** The page of the report on the URL, the rows the range has and the pages there are. */
+  readonly paging: {
+    readonly page: number;
+    readonly pageSize: number;
+    readonly total: number;
+    readonly pageCount: number;
+    readonly onChange: (next: { page?: number; pageSize?: number }) => void;
   };
+  /** The groups of the page (with `groupBy=party`): the head of each carries the figures of the whole group. */
+  readonly groups: readonly AgingPageGroup[];
 }
 
-function LoadMore({ more }: Pick<AgingViewProps, 'more'>): ReactElement | null {
-  const { t, i18n } = useTranslation();
-  const number = new Intl.NumberFormat(i18n.language);
-  if (more.shown >= more.all && !more.failure) return null;
-  return (
-    <div
-      data-slot='aging-more'
-      className='flex flex-col items-center gap-2 py-2 text-sm text-muted-foreground'
-    >
-      <span role='status'>
-        {more.filling
-          ? t('accountingReports.aging.filling', {
-              shown: number.format(more.shown),
-              all: number.format(more.all),
-            })
-          : t('accountingReports.aging.shown', {
-              shown: number.format(more.shown),
-              all: number.format(more.all),
-            })}
-      </span>
-      {more.failure ? (
-        <span role='alert' className='text-destructive'>
-          {t('accountingReports.more.failed')}
-        </span>
-      ) : null}
-      <Button
-        type='button'
-        variant='outline'
-        disabled={more.loading}
-        onClick={more.load}
-      >
-        {more.loading ? <Spinner aria-hidden /> : null}
-        {more.failure
-          ? t('accountingReports.states.retry')
-          : t('accountingReports.more.load')}
-      </Button>
-    </div>
-  );
+/** The manual pagination props of the table: the page is the server's, the table only asks for another. */
+function pagingProps(paging: AgingViewProps['paging']) {
+  const paginationState: PaginationState = {
+    pageIndex: paging.page - 1,
+    pageSize: paging.pageSize,
+  };
+  return {
+    manualPagination: true as const,
+    rowCount: paging.total,
+    paginationState,
+    onPaginationChange: ((updater) => {
+      const next = typeof updater === 'function' ? updater(paginationState) : updater;
+      if (next.pageSize !== paging.pageSize) paging.onChange({ pageSize: next.pageSize });
+      else paging.onChange({ page: next.pageIndex + 1 });
+    }) as OnChangeFn<PaginationState>,
+    pageSizeOptions: REPORT_PAGE_SIZES,
+    showSelectedCount: false as const,
+  };
 }
 
 function DocumentNumber({
@@ -457,11 +443,15 @@ export function AgingDetail({
             by: (row: AgingRow) => `${row.partyType}:${row.party}`,
             head: (key: string, own: readonly AgingRow[]): DataTableLine[] => {
               const first = own[0];
+              const whole = props.groups.find((group) => group.key === key);
               const sum =
+                whole?.outstanding ??
                 Math.round(own.reduce((total, row) => total + row.outstanding, 0) * 100) /
-                100;
+                  100;
               const name = first?.partyName ?? first?.party ?? '';
-              const count = t('accountingReports.aging.groupInvoices', { count: own.length });
+              const count =
+                t('accountingReports.aging.groupInvoices', { count: whole?.rows ?? own.length }) +
+                (whole?.continued ? ` ${t('accountingReports.group.continued')}` : '');
               return [
                 {
                   key: `group:${key}`,
@@ -491,7 +481,7 @@ export function AgingDetail({
             },
           }
         : undefined,
-    [props.groupByParty, t, format],
+    [props.groupByParty, props.groups, t, format],
   );
 
   const renderCard = useCallback(
@@ -543,7 +533,7 @@ export function AgingDetail({
         tableId={`accounting.reports.aging${props.kind === 'receivable' ? 'Receivable' : 'Payable'}Detail`}
         columns={columns}
         data={rows}
-        pagination={false}
+        {...pagingProps(props.paging)}
         getRowId={(row, index) =>
           `${row.voucherType}:${row.voucherNo}:${row.account}:${row.party}:${index}`
         }
@@ -557,7 +547,6 @@ export function AgingDetail({
         rowClickable={(row) => opener.access(row.original) !== 'none'}
         onRowClick={(row) => opener.open(row.original)}
       />
-      <LoadMore more={props.more} />
     </div>
   );
 }
@@ -777,7 +766,7 @@ export function AgingSummary({
         tableId={`accounting.reports.aging${receivable ? 'Receivable' : 'Payable'}Summary`}
         columns={columns}
         data={rows}
-        pagination={false}
+        {...pagingProps(props.paging)}
         getRowId={(row) => `${row.partyType}:${row.party}`}
         getColumnLabel={(column) =>
           (column.columnDef.meta?.label) ?? column.id
@@ -787,7 +776,6 @@ export function AgingSummary({
         actionsColumnId={null}
         onRowClick={(row) => onOpen(row.original.party)}
       />
-      <LoadMore more={props.more} />
     </div>
   );
 }

@@ -311,6 +311,34 @@ test('the reports on a ledger of a hundred thousand lines: time, statements, pla
         cursor: first.nextCursor ?? undefined,
       });
     },
+    // The pages by number (docs/design/accounting-ui.md, "Phân trang báo cáo bằng số trang"): a person who asks for page 190
+    // gets it with no cursor, so the server finds where the page starts with one indexed OFFSET on the key, and the
+    // answer must not need a sequential scan nor more than 300 ms at p95 ("deep").
+    'generalLedger deep: no filter, page 190 of 100': () =>
+      service.generalLedger({
+        filters: { from, to },
+        limit: 100,
+        page: 190,
+      }),
+    'generalLedger deep: account, page 120 of 100': () =>
+      service.generalLedger({
+        filters: { from, to, accounts: [receivable] },
+        limit: 100,
+        page: 120,
+      }),
+    'generalLedger deep: a party, sorted by debit, page 40 of 50': () =>
+      service.generalLedger({
+        filters: { from, to, partyType: 'customer', parties: [customers[0]] },
+        limit: 50,
+        page: 40,
+        sort: { by: 'debit', dir: 'desc' },
+      }),
+    'generalLedger: grouped by account, page 3 of 100': () =>
+      service.generalLedger({
+        filters: { from, to, groupBy: 'account' },
+        limit: 100,
+        page: 3,
+      }),
     'generalLedger: no filter, first page of 200': () =>
       service.generalLedger({ filters: { from, to }, limit: 200 }),
     'generalLedger: party, first page of 200': () =>
@@ -409,6 +437,14 @@ test('the reports on a ledger of a hundred thousand lines: time, statements, pla
   }
   console.info(JSON.stringify(report, null, 2));
   expect(failures).toEqual([]);
+  if (POSTGRES)
+    for (const [name, value] of Object.entries(report)) {
+      if (!name.includes(' deep: ')) continue;
+      expect(
+        (value as { p95: number }).p95,
+        `${name}: p95 in milliseconds`,
+      ).toBeLessThan(300);
+    }
   if (POSTGRES)
     for (const [name, value] of Object.entries(report)) {
       if (typeof value !== 'object' || !value) continue;

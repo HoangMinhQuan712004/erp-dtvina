@@ -350,3 +350,101 @@ export async function rowsOf(query: PromiseLike<unknown>): Promise<Row[]> {
 
 export const text = (value: unknown): string | null =>
   value === null || value === undefined || value === '' ? null : str(value);
+
+/** One run of rows of a group that stands on a page. */
+export interface GroupSegment {
+  readonly key: string;
+  /** Where the run starts and ends in the sorted rows (`end` is exclusive). */
+  readonly start: number;
+  readonly end: number;
+  /** How many rows the whole group has, on every page it stands on. */
+  readonly size: number;
+  /** The run does not start at the group's first row: the page opens with the group's head again, "(tiếp)". */
+  readonly continued: boolean;
+  /** The run ends at the group's last row, so the group's total line belongs to this page. */
+  readonly complete: boolean;
+}
+
+export interface GroupPage {
+  /** The page, from 1, after it was held to the pages there are. */
+  readonly page: number;
+  readonly pageCount: number;
+  /** The rows of the page are `rows.slice(start, end)` of the sorted rows. */
+  readonly start: number;
+  readonly end: number;
+  readonly segments: readonly GroupSegment[];
+}
+
+/**
+ * Cuts sorted rows into pages that never cut a group across (docs/design/accounting-ui.md, "Cắt trang không cắt ngang một
+ * nhóm"): whole groups are added until the page holds `limit` rows, so a page may run past `limit` to the end of its last
+ * group, at most `limit * 1.5`; a group larger than that is cut into pages of `limit` rows, the next page opening with the head
+ * of the group again. The boundaries are worked out once on the whole sorted result, so page N is the same page every time.
+ * `rows` must hold each group's rows together.
+ */
+export function pageByGroups<T>(
+  rows: readonly T[],
+  keyOf: (row: T) => string,
+  page: number,
+  limit: number,
+): GroupPage {
+  const max = Math.max(limit, Math.floor(limit * 1.5));
+  const pages: GroupSegment[][] = [];
+  let current: GroupSegment[] = [];
+  let size = 0;
+  const close = () => {
+    if (current.length) pages.push(current);
+    current = [];
+    size = 0;
+  };
+  let at = 0;
+  while (at < rows.length) {
+    const key = keyOf(rows[at]);
+    let end = at + 1;
+    while (end < rows.length && keyOf(rows[end]) === key) end += 1;
+    const total = end - at;
+    if (total > max) {
+      // A group too large for any page: pages of `limit` rows, the last one joining the groups that follow.
+      close();
+      for (let from = at; from < end; from += limit) {
+        const to = Math.min(from + limit, end);
+        const segment: GroupSegment = {
+          key,
+          start: from,
+          end: to,
+          size: total,
+          continued: from > at,
+          complete: to === end,
+        };
+        if (to === end && to - from < limit) {
+          current = [segment];
+          size = to - from;
+        } else pages.push([segment]);
+      }
+    } else {
+      if (size > 0 && size + total > max) close();
+      current.push({
+        key,
+        start: at,
+        end,
+        size: total,
+        continued: false,
+        complete: true,
+      });
+      size += total;
+      if (size >= limit) close();
+    }
+    at = end;
+  }
+  close();
+  const pageCount = Math.max(1, pages.length);
+  const shown = Math.min(Math.max(1, Math.trunc(page)), pageCount);
+  const segments = pages[shown - 1] ?? [];
+  return {
+    page: shown,
+    pageCount,
+    start: segments[0]?.start ?? 0,
+    end: segments.at(-1)?.end ?? 0,
+    segments,
+  };
+}

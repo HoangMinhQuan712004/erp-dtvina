@@ -64,6 +64,13 @@ const id = z.string().min(1).max(64);
 const cursor = z.string().max(2000);
 const limit = z.coerce.number().int().min(1).max(1000);
 const offset = z.coerce.number().int().min(0).max(1_000_000);
+const pageNumber = z.coerce.number().int().min(1).max(100_000);
+const AgeSlice = z
+  .string()
+  .regex(/^(notDue|\d{1,2})$/)
+  .transform((value): 'notDue' | number =>
+    value === 'notDue' ? value : Number(value),
+  );
 const locale = z.enum(['vi-VN', 'en-US', 'zh-CN']).optional();
 
 const GroupBy = z.enum(['none', 'account', 'party', 'voucher']);
@@ -85,9 +92,10 @@ const sortFields = {
     .optional(),
   sortDir: z.enum(['asc', 'desc']).optional(),
 };
-const sortOf = (
-  input: { sortBy?: LedgerSortKey | undefined; sortDir?: 'asc' | 'desc' | undefined },
-): LedgerSort | undefined =>
+const sortOf = (input: {
+  sortBy?: LedgerSortKey | undefined;
+  sortDir?: 'asc' | 'desc' | undefined;
+}): LedgerSort | undefined =>
   input.sortBy ? { by: input.sortBy, dir: input.sortDir ?? 'asc' } : undefined;
 
 const LedgerQuery = z
@@ -104,6 +112,7 @@ const LedgerQuery = z
     showCancelled: flag.optional(),
     showOpeningEntries: flag.optional(),
     cursor: cursor.optional(),
+    page: pageNumber.optional(),
     limit: limit.optional(),
     ...sortFields,
   })
@@ -121,6 +130,7 @@ const PartyLedgerQuery = z
     showCancelled: flag.optional(),
     showOpeningEntries: flag.optional(),
     cursor: cursor.optional(),
+    page: pageNumber.optional(),
     limit: limit.optional(),
     ...sortFields,
   })
@@ -155,7 +165,9 @@ const AgingQuery = z
     territory: id.optional(),
     supplierGroup: id.optional(),
     paymentTermsTemplate: id.optional(),
-    offset: offset.optional(),
+    page: pageNumber.optional(),
+    slice: AgeSlice.optional(),
+    groupBy: z.enum(['party']).optional(),
     limit: limit.optional(),
   })
   .strict();
@@ -167,7 +179,7 @@ const TaxQuery = z
     to: day,
     parties: list.optional(),
     costCenters: list.optional(),
-    offset: offset.optional(),
+    page: pageNumber.optional(),
     limit: limit.optional(),
   })
   .strict();
@@ -216,6 +228,7 @@ const AgingBody = z
     territory: id.optional(),
     supplierGroup: id.optional(),
     paymentTermsTemplate: id.optional(),
+    slice: AgeSlice.optional(),
   })
   .strict();
 const ExportBody = z.discriminatedUnion('report', [
@@ -425,18 +438,19 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'General ledger',
         description:
-          'The lines of `gl_entries` for a period, keyset-paged: `cursor` is the `nextCursor` of the page before; `limit` 1 to 1 000 (200). `accounts` (a group means its branch), `partyType`, `parties`, `voucher` (id or number), `againstVoucher`, `costCenters` (a group means its branch), `groupBy` (`none`, `account`, `party`, `voucher`), `showCancelled`, `showOpeningEntries`, `sortBy` (`date`, `voucher`, `remarks`, `account`, `party`, `against`, `due`, `debit`, `credit`) with `sortDir` (`asc`, `desc`; the cursor keeps the sort, a voucher grouping sorts by `date`, `voucher`, `account`, `debit` or `credit` only). Each line carries `voucherType` and `voucherId`; the running balance restarts for each group and is right across pages, in the date order; under another sort every `balance` is 0 and the `sort` of the answer says so. `summary` is on the first page only. Needs `accounting.reports` view.',
+          'The lines of `gl_entries` for a period, paged by number: `page` (from 1; with `cursor`, the `nextCursor` of the page before, it is one indexed statement, without it the server finds that cursor itself, up to 20 000 lines deep, else 400 `ACCOUNTING_REPORT_PAGE_TOO_DEEP`); `limit` 1 to 1 000 (200). The answer has `page`, `prevCursor`, `nextCursor`, `total` (counted up to 5 000) and `totalCapped`. `accounts` (a group means its branch), `partyType`, `parties`, `voucher` (id or number), `againstVoucher`, `costCenters` (a group means its branch), `groupBy` (`none`, `account`, `party`, `voucher`), `showCancelled`, `showOpeningEntries`, `sortBy` (`date`, `voucher`, `remarks`, `account`, `party`, `against`, `due`, `debit`, `credit`) with `sortDir` (`asc`, `desc`; the cursor keeps the sort, a voucher grouping sorts by `date`, `voucher`, `account`, `debit` or `credit` only). Each line carries `voucherType` and `voucherId`; the running balance restarts for each group and is right across pages, in the date order; under another sort every `balance` is 0 and the `sort` of the answer says so. `summary` is of the whole report, on every page. Needs `accounting.reports` view.',
         operationId: 'getAccountingGeneralLedger',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
       apiValidator('query', LedgerQuery),
       async (context) => {
-        const { cursor, limit, sortBy, sortDir, ...filters } =
+        const { cursor, page, limit, sortBy, sortDir, ...filters } =
           context.req.valid('query');
         const data = await translate(() =>
           reports().generalLedger({
             filters: clean(filters),
             cursor,
+            page,
             limit,
             sort: sortOf({ sortBy, sortDir }),
           }),
@@ -457,11 +471,12 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
       }),
       apiValidator('query', PartyLedgerQuery),
       async (context) => {
-        const { cursor, limit, sortBy, sortDir, ...filters } =
+        const { cursor, page, limit, sortBy, sortDir, ...filters } =
           context.req.valid('query');
         const data = await translate(() =>
           reports().partyLedger(clean(filters), {
             cursor,
+            page,
             limit,
             sort: sortOf({ sortBy, sortDir }),
           }),
@@ -495,14 +510,21 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Receivable or payable ageing',
         description:
-          'What is still owed on `reportDate`, by invoice (`mode=detail`, the default) or by party (`mode=summary`), in the ranges of the setting or `ranges` (upper bounds in days), by the due date, the posting date or the supplier invoice date (`ageingBasedOn`). `ageAsOn=today` ages from today. More than 50 000 rows is 413 `ACCOUNTING_REPORT_TOO_LARGE`: narrow it or export it. Needs `accounting.reports` view.',
+          'What is still owed on `reportDate`, by invoice (`mode=detail`, the default) or by party (`mode=summary`), in the ranges of the setting or `ranges` (upper bounds in days), by the due date, the posting date or the supplier invoice date (`ageingBasedOn`). `ageAsOn=today` ages from today. `page` and `limit` cut the rows (`groupBy=party` keeps a party whole on one page, a party larger than 1.5 times `limit` is cut and its head repeated); `slice` (`notDue` or the index of an age range) keeps only the rows with something in that range before the cut; `totals` and `sliceTotals` are those of the whole result, `total` is the rows in the range, `pageCount` the pages. More than 50 000 rows is 413 `ACCOUNTING_REPORT_TOO_LARGE`: narrow it or export it. Needs `accounting.reports` view.',
         operationId: 'getAccountingAging',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
       apiValidator('query', AgingQuery),
       async (context) => {
-        const { mode, offset, limit, ...filters } = context.req.valid('query');
-        const page = clean({ offset, limit });
+        const {
+          mode,
+          page: number,
+          slice,
+          groupBy,
+          limit,
+          ...filters
+        } = context.req.valid('query');
+        const page = clean({ page: number, slice, groupBy, limit });
         const data = await translate<unknown>(() =>
           mode === 'summary'
             ? reports().agingSummary(clean(filters), page)
@@ -518,15 +540,15 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Invoice list by VAT rate',
         description:
-          'The approved sales or purchase invoices of a period split by the rate of each line: not taxed, not declared, 0, 5, 8, 10 % and other. A return is negative. `rows` are cut by `offset` and `limit`; `groups` and `total` cover everything. Needs `accounting.reports` view.',
+          'The approved sales or purchase invoices of a period split by the rate of each line: not taxed, not declared, 0, 5, 8, 10 % and other. A return is negative. `rows` are the `page` (from 1) of `limit` rows, never cutting a rate group across (a group larger than 1.5 times `limit` is cut into pages, `pageGroups` says which part stands on the page); `groups` and `total` cover everything, `pageCount` is the pages there are. Needs `accounting.reports` view.',
         operationId: 'getAccountingTaxStatement',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
       apiValidator('query', TaxQuery),
       async (context) => {
-        const { offset, limit, ...filters } = context.req.valid('query');
+        const { page, limit, ...filters } = context.req.valid('query');
         const data = await translate(() =>
-          reports().taxStatement(clean(filters), clean({ offset, limit })),
+          reports().taxStatement(clean(filters), clean({ page, limit })),
         );
         return context.json({ data });
       },

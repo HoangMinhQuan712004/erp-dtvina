@@ -151,35 +151,45 @@ const ledgerPage = (
   nextCursor,
 });
 
-describe('the lines of a ledger across pages', () => {
-  const first = ledgerPage([row(1, 200, 0, 300), row(2, 0, 50, 250)], 'next');
-  const second = ledgerPage([row(3, 150, 0, 400)], null);
+describe('the lines of one ledger page', () => {
+  const page2 = {
+    ...ledgerPage([row(3, 150, 0, 400)], null),
+    page: 2,
+    total: 3,
+    totalCapped: false,
+    prevCursor: 'prev',
+  } as LedgerPage;
+  const first = {
+    ...ledgerPage([row(1, 200, 0, 300), row(2, 0, 50, 250)], 'next'),
+    page: 1,
+    total: 3,
+    totalCapped: false,
+    prevCursor: null,
+  } as LedgerPage;
 
-  it('shows the opening line and the lines, but no totals until the last page is in', () => {
+  it('shows the opening line on page 1 only, and says whether a page comes before and after', () => {
     const view = buildLedgerItems([first], new Set());
-    expect(view.hasMore).toBe(true);
+    expect(view.hasNext).toBe(true);
+    expect(view.hasPrevious).toBe(false);
+    expect(view.total).toBe(3);
     expect(view.items.map((item) => item.kind)).toEqual([
       'opening',
       'row',
       'row',
     ]);
+    const next = buildLedgerItems([page2], new Set());
+    expect(next.hasNext).toBe(false);
+    expect(next.hasPrevious).toBe(true);
+    expect(next.items.map((item) => item.kind)).toEqual(['row']);
   });
 
-  it("carries the server's running balance over the page break and closes with the totals", () => {
-    const view = buildLedgerItems([first, second], new Set());
+  it("keeps the server's running balance on the page it asked for and repeats no total under the table", () => {
+    const view = buildLedgerItems([page2], new Set());
     const balances = view.items.flatMap((item) =>
       item.kind === 'row' ? [item.row.balance] : [],
     );
-    // 100 opening + 200 = 300, -50 = 250, +150 = 400: the third line continues from the second.
-    expect(balances).toEqual([300, 250, 400]);
-    expect(view.items.map((item) => item.kind)).toEqual([
-      'opening',
-      'row',
-      'row',
-      'row',
-      'total',
-      'closing',
-    ]);
+    // The balance is the server's, so page 2 continues from page 1 without the screen adding anything.
+    expect(balances).toEqual([400]);
     expect(view.summary?.closing).toEqual({ debit: 400, credit: 0 });
   });
 });

@@ -107,7 +107,9 @@ export class AccountingReportService {
     filters: PartyLedgerFilters,
     page: {
       cursor?: string | undefined;
+      page?: number | undefined;
       limit?: number | undefined;
+      skipCount?: boolean | undefined;
       sort?: LedgerSort | undefined;
     } = {},
   ): Promise<LedgerResult> {
@@ -132,6 +134,10 @@ export class AccountingReportService {
         groups: [],
         rows: [],
         nextCursor: null,
+        prevCursor: null,
+        page: 1,
+        total: 0,
+        totalCapped: false,
         sort: null,
       };
     const ledger: LedgerFilters = {
@@ -171,7 +177,7 @@ export class AccountingReportService {
 
   async taxStatement(
     filters: TaxStatementFilters,
-    page?: { offset?: number; limit?: number; unlimited?: boolean },
+    page?: { page?: number; limit?: number; unlimited?: boolean },
   ): Promise<TaxStatement> {
     return taxStatement(await this.context(), filters, page);
   }

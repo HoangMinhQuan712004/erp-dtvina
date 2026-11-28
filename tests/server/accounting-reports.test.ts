@@ -927,10 +927,11 @@ test('the invoice list by VAT rate: approved invoices only, a return negative', 
     kind: 'sales',
     ...range,
     limit: 1,
-    offset: 1,
+    page: 2,
   });
   expect(paged.rows).toHaveLength(1);
   expect(paged.count).toBe(3);
+  expect(paged.page).toBe(2);
 });
 
 test('the check of the general ledger against the payment ledger: quiet on correct books, loud on a made-up difference', async ({
@@ -1043,4 +1044,168 @@ test('a report is exported to Excel in the background: the file holds the report
   expect(
     (await call(w.stranger, `/excel/tasks/${id}/file`)).status,
   ).toBeGreaterThanOrEqual(400);
+});
+
+test('the ledgers are read by page number: page N is the page the cursor walk reaches, with the same running balance, a count and the strip of the whole report on every page', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const filters = {
+    from: at('01', '01'),
+    to: at('12', '31'),
+    accounts: [w.acc['113']],
+    showCancelled: true,
+  };
+  const whole = await get(w.viewer, `${BASE}/generalLedger`, {
+    ...filters,
+    limit: 1000,
+  });
+  expect(whole.total).toBe(7);
+  expect(whole.totalCapped).toBe(false);
+  expect(whole.page).toBe(1);
+  expect(whole.prevCursor).toBeNull();
+  for (const size of [1, 2, 3]) {
+    const pages = Math.ceil(whole.rows.length / size);
+    for (let number = 1; number <= pages; number += 1) {
+      // By number alone: the server finds the cursor.
+      const page = await get(w.viewer, `${BASE}/generalLedger`, {
+        ...filters,
+        limit: size,
+        page: number,
+      });
+      const expected = whole.rows.slice((number - 1) * size, number * size);
+      expect(page.rows.map((row: Row) => row.id)).toEqual(
+        expected.map((row: Row) => row.id),
+      );
+      expect(page.rows.map((row: Row) => row.balance)).toEqual(
+        expected.map((row: Row) => row.balance),
+      );
+      expect(page.page).toBe(number);
+      expect(page.total).toBe(7);
+      // The strip is the report's, not the page's.
+      expect(page.summary).toEqual(whole.summary);
+      // `prevCursor` opens the page before this one.
+      if (number >= 3) {
+        const viaPrev = await get(w.viewer, `${BASE}/generalLedger`, {
+          ...filters,
+          limit: size,
+          cursor: page.prevCursor,
+        });
+        expect(viaPrev.rows.map((row: Row) => row.id)).toEqual(
+          whole.rows
+            .slice((number - 2) * size, (number - 1) * size)
+            .map((row: Row) => row.id),
+        );
+      }
+    }
+  }
+  // Past the last page: no rows, the report's figures still there.
+  const past = await get(w.viewer, `${BASE}/generalLedger`, {
+    ...filters,
+    limit: 3,
+    page: 9,
+  });
+  expect(past.rows).toEqual([]);
+  expect(past.summary).toEqual(whole.summary);
+  // A page deeper than the server will search for is refused with its reason.
+  const deep = await call(
+    w.viewer,
+    `${BASE}/generalLedger?${query({ ...filters, limit: 1000, page: 30 })}`,
+  );
+  expect(deep.status).toBe(400);
+  expect(deep.body.error?.reason).toBe('ACCOUNTING_REPORT_PAGE_TOO_DEEP');
+});
+
+test('page numbers hold in a grouping and under a sort: the page by number is the page by cursor', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const base = {
+    from: at('01', '01'),
+    to: at('12', '31'),
+    showCancelled: true,
+  };
+  for (const extra of [
+    { groupBy: 'account' },
+    { groupBy: 'party' },
+    { groupBy: 'voucher' },
+    { sortBy: 'debit', sortDir: 'desc' },
+    { groupBy: 'account', sortBy: 'voucher', sortDir: 'desc' },
+  ] as Row[]) {
+    const walked: Row[][] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await get(w.viewer, `${BASE}/generalLedger`, {
+        ...base,
+        ...extra,
+        limit: 2,
+        cursor,
+      });
+      walked.push(page.rows);
+      cursor = page.nextCursor ?? undefined;
+      expect(walked.length).toBeLessThan(80);
+    } while (cursor);
+    for (let index = 0; index < walked.length; index += 1) {
+      const page = await get(w.viewer, `${BASE}/generalLedger`, {
+        ...base,
+        ...extra,
+        limit: 2,
+        page: index + 1,
+      });
+      expect(
+        page.rows.map((row: Row) => `${row.id}:${row.balance}`),
+        `${JSON.stringify(extra)} page ${index + 1}`,
+      ).toEqual(walked[index].map((row) => `${row.id}:${row.balance}`));
+    }
+  }
+});
+
+test('the ageing cuts by age range on the server and by page without cutting a party: totals and the tabs keep the whole result', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const read = (extra: Row) =>
+    get(w.viewer, `${BASE}/aging`, {
+      accountType: 'receivable',
+      mode: 'detail',
+      reportDate: REPORT,
+      ...extra,
+    });
+  const whole = await read({});
+  expect(whole.page).toBe(1);
+  expect(whole.pageCount).toBe(1);
+  expect(whole.sliceTotals).toHaveLength(whole.ranges.length + 2);
+  // One range keeps the rows with something in it; totals and the tabs stay the whole result's.
+  const notDue = await read({ slice: 'notDue' });
+  expect(notDue.rows.length).toBeGreaterThan(0);
+  expect(notDue.total).toBe(notDue.rows.length);
+  expect(
+    notDue.rows.every((row: Row) => Math.abs(Number(row.notDue)) > 0),
+  ).toBe(true);
+  expect(notDue.totals).toEqual(whole.totals);
+  expect(notDue.sliceTotals).toEqual(whole.sliceTotals);
+  const third = await read({ slice: 2 });
+  expect(
+    third.rows.every((row: Row) => Math.abs((row.buckets as number[])[2]) > 0),
+  ).toBe(true);
+  // Grouped by party in pages of one row: no page holds two parties, and the pages join into the whole.
+  const rows: Row[] = [];
+  const pageCount = (await read({ groupBy: 'party', limit: 1 })).pageCount;
+  for (let number = 1; number <= pageCount; number += 1) {
+    const page = await read({ groupBy: 'party', limit: 1, page: number });
+    expect(
+      new Set(page.rows.map((row: Row) => row.party)).size,
+    ).toBeLessThanOrEqual(1);
+    rows.push(...page.rows);
+  }
+  expect(rows).toHaveLength(whole.rows.length);
+  // Ungrouped, a page is the plain cut.
+  const first = await read({ limit: 2, page: 1 });
+  const second = await read({ limit: 2, page: 2 });
+  expect(
+    [...first.rows, ...second.rows].map((row: Row) => row.voucherNo),
+  ).toEqual(whole.rows.slice(0, 4).map((row: Row) => row.voucherNo));
 });

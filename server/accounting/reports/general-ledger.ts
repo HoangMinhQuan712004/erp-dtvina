@@ -79,8 +79,21 @@ export interface LedgerPageInput {
   readonly filters: LedgerFilters;
   readonly cursor?: string | undefined;
   readonly limit?: number | undefined;
+  /**
+   * The page by number, from 1. With `cursor` (the `nextCursor` of the page before) the page is one indexed statement; without,
+   * the server finds the cursor of page `page` itself with one `OFFSET` on the ledger's key (docs/design/accounting-ui.md,
+   * "Phân trang báo cáo bằng số trang"), up to `LEDGER_SKIP_MAX` lines deep.
+   */
+  readonly page?: number | undefined;
+  /** Leave the count out (`total` 0): the export reads page after page and needs none. */
+  readonly skipCount?: boolean | undefined;
   readonly sort?: LedgerSort | undefined;
 }
+
+/** How many lines the answer counts before it says "more than that" (`totalCapped`). */
+export const LEDGER_TOTAL_CAP = 5000;
+/** The deepest a page may start without a cursor: a page past it is `ACCOUNTING_REPORT_PAGE_TOO_DEEP`. */
+export const LEDGER_SKIP_MAX = 20_000;
 
 export interface Side {
   readonly debit: number;
@@ -134,6 +147,8 @@ export interface LedgerGroup {
   readonly opening: Side;
   readonly total: Side;
   readonly closing: Side;
+  /** The page opens in the middle of this group: its head is drawn again with "(tiếp)" and has no opening line. */
+  readonly continued: boolean;
 }
 
 export interface LedgerResult {
@@ -142,11 +157,19 @@ export interface LedgerResult {
   readonly groupBy: LedgerGroupBy;
   /** Whether the opening was counted (the report is about an account or a party, or grouped by one). */
   readonly openingCounted: boolean;
-  /** Of the whole report, not of the page. Sent with the first page only. */
+  /** Of the whole report, not of the page: the same on every page, so the strip above the table never moves. */
   readonly summary: { opening: Side; total: Side; closing: Side } | null;
   readonly groups: readonly LedgerGroup[];
   readonly rows: readonly LedgerRow[];
   readonly nextCursor: string | null;
+  /** The cursor of the page before (null on page 1 and 2: page 1 has none). */
+  readonly prevCursor: string | null;
+  /** The page this is, from 1. */
+  readonly page: number;
+  /** How many lines (rows, in a voucher grouping) the report has, up to `LEDGER_TOTAL_CAP`. */
+  readonly total: number;
+  /** The report has more than `total`: the footer then says "Trang N" with no "/ M". */
+  readonly totalCapped: boolean;
   /**
    * The sort the page was read in, or null for the ledger's own order (date, ascending). Under any other sort the
    * running balance is not worked out (every row's `balance` is 0): it only means something in the date order.
@@ -258,7 +281,9 @@ function afterSorted(
 function sortValueOf(sort: LedgerSort, row: Record<string, unknown>): unknown {
   if (NUMERIC_SORTS.includes(sort.by)) return numberOf(row.sortv);
   // PostgreSQL answers a date as a local `Date`; the keyset compares the day text.
-  return sort.by === 'date' ? (day(row.sortv) ?? str(row.sortv)) : str(row.sortv);
+  return sort.by === 'date'
+    ? (day(row.sortv) ?? str(row.sortv))
+    : str(row.sortv);
 }
 
 const accountKeyOf = (account: string): string => `a:${account}`;
@@ -751,6 +776,11 @@ function groupOnly(group: GroupInfo) {
   };
 }
 
+type LedgerCore = Omit<
+  LedgerResult,
+  'page' | 'prevCursor' | 'total' | 'totalCapped'
+>;
+
 /** One page of the general ledger. */
 export async function generalLedger(
   ctx: ReportContext,
@@ -758,17 +788,311 @@ export async function generalLedger(
 ): Promise<LedgerResult> {
   const plan = await planLedger(ctx, input.filters);
   const limit = clampLimit(input.limit);
-  if (plan.groupBy === 'voucher') return consolidated(plan, input, limit);
-  if (plan.groupBy === 'none') return ungrouped(plan, input, limit);
-  return grouped(plan, input, limit);
+  const page = Math.max(1, Math.trunc(input.page ?? 1));
+  const sort = customSortOf(input.sort);
+  // A cursor in hand is the cheap way to the page; without one the server finds where page N starts.
+  let cursor = input.cursor;
+  // The cursor of the page before is only worked out for a jump (a link, a typed page number): a person turning pages has it
+  // already, from the answers before this one, and a locate is a sort of the whole period.
+  let prevCursor: string | null = null;
+  if (!cursor && page > 1) {
+    if (plan.groupBy === 'none' && page >= 3) {
+      const both = await locateTwo(plan, sort, (page - 2) * limit, limit);
+      if (both.page === null) return emptyPage(plan, sort, page);
+      cursor = both.page;
+      prevCursor = both.previous;
+    } else {
+      const found = await locate(plan, sort, (page - 1) * limit);
+      if (found === null) return emptyPage(plan, sort, page);
+      cursor = found;
+      prevCursor =
+        page >= 3 ? await locate(plan, sort, (page - 2) * limit) : null;
+    }
+  }
+  const run = { ...input, cursor };
+  const core: LedgerCore =
+    plan.groupBy === 'voucher'
+      ? await consolidated(plan, run, limit)
+      : plan.groupBy === 'none'
+        ? await ungrouped(plan, run, limit)
+        : await grouped(plan, run, limit);
+  const counted = input.skipCount
+    ? { total: 0, totalCapped: false }
+    : await countRows(plan);
+  return { ...core, page, prevCursor, ...counted };
+}
+
+/** The page asked for is past the last line: no rows, but the figures of the report still stand. */
+async function emptyPage(
+  plan: Plan,
+  sort: LedgerSort | null,
+  page: number,
+): Promise<LedgerResult> {
+  const whole = (await sumsOf(plan, { group: [] })).get('') ?? emptySums();
+  const all = split(whole, plan);
+  return {
+    from: plan.from,
+    to: plan.to,
+    groupBy: plan.groupBy,
+    openingCounted: plan.scope,
+    summary: { opening: all.opening, total: all.total, closing: all.closing },
+    groups: [],
+    rows: [],
+    nextCursor: null,
+    prevCursor: null,
+    page,
+    total: 0,
+    totalCapped: false,
+    sort,
+  };
+}
+
+/** The lines of the period in the ledger's key order (or the sort's), without a limit: a page, a locate and a count share it. */
+function lineQuery(
+  plan: Plan,
+  sort: LedgerSort | null,
+  lean = false,
+): { query: Knex.QueryBuilder; expression: string | null } {
+  const { knex } = plan.ctx;
+  const query = inPeriod(applyBase(knex(GL), plan), plan).select(
+    lean
+      ? [
+          knex.raw(`${dateOf(plan.ctx, 'posting_date')} as posting_date`),
+          knex.raw(`${VSORT} as vsort`),
+          'sort',
+          'id',
+        ]
+      : lineSelect(plan),
+  );
+  const expression = sort ? sortExpression(plan.ctx, sort.by, false) : null;
+  if (sort && expression)
+    query
+      .select(knex.raw(`${expression} as sortv`))
+      .orderByRaw(`${expression} ${sort.dir}`);
+  query.orderByRaw(PDATE).orderByRaw(VSORT).orderBy('sort').orderBy('id');
+  if (!plan.showOpening) query.where('is_opening', false);
+  return { query, expression };
+}
+
+/** The voucher-consolidated rows of the period, in the key order (or the sort's), without a limit. */
+function voucherQuery(
+  plan: Plan,
+  sort: LedgerSort | null,
+  lean = false,
+): { query: Knex.QueryBuilder; expression: string | null } {
+  const { knex } = plan.ctx;
+  const query = inPeriod(applyBase(knex(GL), plan), plan).select(
+    knex.raw(`${dateOf(plan.ctx, 'posting_date')} as posting_date`),
+    knex.raw(`${VSORT} as vsort`),
+    'voucher_type',
+    'voucher_no',
+    'account',
+    knex.raw("COALESCE(party_type, '') as party_type"),
+    knex.raw("COALESCE(party, '') as party"),
+  );
+  if (!lean)
+    query
+      .min({ voucher_number: 'voucher_number' })
+      .sum({ debit: 'debit', credit: 'credit' })
+      .count({ lines: '*' });
+  query.groupBy(
+    'posting_date',
+    knex.raw(VSORT),
+    'voucher_type',
+    'voucher_no',
+    'account',
+    knex.raw("COALESCE(party_type, '')"),
+    knex.raw("COALESCE(party, '')"),
+  );
+  const expression = sort ? sortExpression(plan.ctx, sort.by, true) : null;
+  if (sort && expression)
+    query
+      .select(knex.raw(`${expression} as sortv`))
+      .orderByRaw(`${expression} ${sort.dir}`);
+  query
+    .orderByRaw(PDATE)
+    .orderByRaw(VSORT)
+    .orderBy('voucher_type')
+    .orderBy('voucher_no')
+    .orderBy('account')
+    .orderByRaw("COALESCE(party_type, '')")
+    .orderByRaw("COALESCE(party, '')");
+  if (!plan.showOpening) query.where('is_opening', false);
+  return { query, expression };
+}
+
+const voucherKeyOf = (row: Record<string, unknown>): unknown[] => [
+  str(row.posting_date),
+  str(row.vsort),
+  str(row.voucher_type),
+  str(row.voucher_no),
+  str(row.account),
+  str(row.party_type),
+  str(row.party),
+];
+
+/**
+ * The cursor that opens the page after the first `skip` rows: the key of row number `skip` (the last row of the page before),
+ * found with one `OFFSET skip-1 LIMIT 1` on the key columns alone, in the order of the page. `null` when the report has no such
+ * row; `ACCOUNTING_REPORT_PAGE_TOO_DEEP` past `LEDGER_SKIP_MAX`.
+ */
+async function locate(
+  plan: Plan,
+  sort: LedgerSort | null,
+  skip: number,
+): Promise<string | null> {
+  if (skip <= 0) return null;
+  if (skip > LEDGER_SKIP_MAX)
+    throw new ReportError(
+      'ACCOUNTING_REPORT_PAGE_TOO_DEEP',
+      'The page is too deep. Narrow the period or export the report.',
+      400,
+      'page',
+      { max: LEDGER_SKIP_MAX },
+    );
+  const { knex } = plan.ctx;
+  if (plan.groupBy === 'voucher') {
+    if (sort && !CONSOLIDATED_SORTS.includes(sort.by)) return null;
+    const { query } = voucherQuery(plan, sort, true);
+    const [row] = (await query.offset(skip - 1).limit(1)) as Record<
+      string,
+      unknown
+    >[];
+    return row
+      ? encodeCursor({
+          k: voucherKeyOf(row),
+          ...(sort ? { s: sortValueOf(sort, row) } : {}),
+        })
+      : null;
+  }
+  if (plan.groupBy === 'none') {
+    const { query } = lineQuery(plan, sort, true);
+    const [row] = (await query.offset(skip - 1).limit(1)) as Record<
+      string,
+      unknown
+    >[];
+    return row
+      ? encodeCursor({
+          k: lineKeyOf(row),
+          ...(sort ? { s: sortValueOf(sort, row) } : {}),
+        })
+      : null;
+  }
+  // Grouped: the lines of each group in the order of the groups, so the count of each group says which one holds the row.
+  const byAccount = plan.groupBy === 'account';
+  const columns = byAccount ? ['account'] : ['party_type', 'party'];
+  const counting = inPeriod(applyBase(knex(GL), plan), plan)
+    .select(columns)
+    .count({ n: '*' })
+    .groupBy(columns);
+  if (!plan.showOpening) counting.where('is_opening', false);
+  const counts = new Map<string, number>();
+  for (const row of await rowsOf(counting))
+    counts.set(
+      byAccount
+        ? accountKeyOf(str(row.account))
+        : partyKeyOf(str(row.party_type), str(row.party)),
+      numberOf(row.n),
+    );
+  let before = 0;
+  for (const group of await groupsOf(plan)) {
+    const lines = counts.get(group.key) ?? 0;
+    if (skip <= before + lines) {
+      const { query } = lineQuery(plan, sort, true);
+      groupOnly(group)(query);
+      const [row] = (await query.offset(skip - before - 1).limit(1)) as Record<
+        string,
+        unknown
+      >[];
+      return row
+        ? encodeCursor({
+            g: group.key,
+            k: lineKeyOf(row),
+            ...(sort ? { s: sortValueOf(sort, row) } : {}),
+          })
+        : null;
+    }
+    before += lines;
+  }
+  return null;
+}
+
+/**
+ * The cursors of two pages in one statement, for an ungrouped ledger: the key of row number `skip` and of row `skip + limit`
+ * (the last rows of the page before the one asked for and of the page before that), one `OFFSET` and `limit + 1` keys, so the
+ * period is sorted once and not twice.
+ */
+async function locateTwo(
+  plan: Plan,
+  sort: LedgerSort | null,
+  skip: number,
+  limit: number,
+): Promise<{ previous: string | null; page: string | null }> {
+  if (skip + limit > LEDGER_SKIP_MAX)
+    throw new ReportError(
+      'ACCOUNTING_REPORT_PAGE_TOO_DEEP',
+      'The page is too deep. Narrow the period or export the report.',
+      400,
+      'page',
+      { max: LEDGER_SKIP_MAX },
+    );
+  const { query } = lineQuery(plan, sort, true);
+  const rows = (await query.offset(skip - 1).limit(limit + 1)) as Record<
+    string,
+    unknown
+  >[];
+  const cursorOf = (row: Record<string, unknown> | undefined): string | null =>
+    row
+      ? encodeCursor({
+          k: lineKeyOf(row),
+          ...(sort ? { s: sortValueOf(sort, row) } : {}),
+        })
+      : null;
+  return { previous: cursorOf(rows[0]), page: cursorOf(rows[limit]) };
+}
+
+/** How many rows the report has, counting no further than `LEDGER_TOTAL_CAP` (the page's own footer needs no more). */
+async function countRows(
+  plan: Plan,
+): Promise<{ total: number; totalCapped: boolean }> {
+  const { knex } = plan.ctx;
+  let inner: Knex.QueryBuilder;
+  if (plan.groupBy === 'voucher') {
+    inner = inPeriod(applyBase(knex(GL), plan), plan)
+      .select(knex.raw('1 as one'))
+      .groupBy(
+        'posting_date',
+        knex.raw(VSORT),
+        'voucher_type',
+        'voucher_no',
+        'account',
+        knex.raw("COALESCE(party_type, '')"),
+        knex.raw("COALESCE(party, '')"),
+      );
+  } else {
+    // Ordered by the date so the count stops early on an index in key order, and not on a sequential scan that happens to meet
+    // its first 5 001 lines (which it would, until the table grows past the part of it the period covers).
+    inner = inPeriod(applyBase(knex(GL), plan), plan)
+      .select(knex.raw('1 as one'))
+      .orderByRaw(PDATE);
+  }
+  if (!plan.showOpening) inner.where('is_opening', false);
+  inner.limit(LEDGER_TOTAL_CAP + 1);
+  const [row] = (await knex
+    .count({ n: '*' })
+    .from(inner.as('capped'))) as Record<string, unknown>[];
+  const n = numberOf(row?.n);
+  return {
+    total: Math.min(n, LEDGER_TOTAL_CAP),
+    totalCapped: n > LEDGER_TOTAL_CAP,
+  };
 }
 
 async function ungrouped(
   plan: Plan,
   input: LedgerPageInput,
   limit: number,
-): Promise<LedgerResult> {
-  const { knex } = plan.ctx;
+): Promise<LedgerCore> {
   const cursor = decodeCursor<LineCursor>(input.cursor);
   // Opening and the period of the whole report: one total when the report is not grouped.
   const whole = (await sumsOf(plan, { group: [] })).get('') ?? emptySums();
@@ -790,19 +1114,8 @@ async function ungrouped(
       running += upTo.perD - moved.d - (upTo.perC - moved.c);
     }
   }
-  const query = inPeriod(applyBase(knex(GL), plan), plan).select(
-    lineSelect(plan),
-  );
-  const expression = sort ? sortExpression(plan.ctx, sort.by, false) : null;
-  if (sort && expression)
-    query.select(knex.raw(`${expression} as sortv`)).orderByRaw(`${expression} ${sort.dir}`);
-  query
-    .orderByRaw(PDATE)
-    .orderByRaw(VSORT)
-    .orderBy('sort')
-    .orderBy('id')
-    .limit(limit + 1);
-  if (!plan.showOpening) query.where('is_opening', false);
+  const { query, expression } = lineQuery(plan, sort);
+  query.limit(limit + 1);
   if (cursor) {
     const cond =
       sort && expression
@@ -824,9 +1137,7 @@ async function ungrouped(
     to: plan.to,
     groupBy: 'none',
     openingCounted: plan.scope,
-    summary: cursor
-      ? null
-      : { opening: all.opening, total: all.total, closing: all.closing },
+    summary: { opening: all.opening, total: all.total, closing: all.closing },
     groups: [],
     rows: lines,
     nextCursor:
@@ -844,8 +1155,7 @@ async function grouped(
   plan: Plan,
   input: LedgerPageInput,
   limit: number,
-): Promise<LedgerResult> {
-  const { knex } = plan.ctx;
+): Promise<LedgerCore> {
   const cursor = decodeCursor<LineCursor>(input.cursor);
   const groups = await groupsOf(plan);
   const whole = (await sumsOf(plan, { group: [] })).get('') ?? emptySums();
@@ -862,6 +1172,7 @@ async function grouped(
   const rows: LedgerRow[] = [];
   const raw: Record<string, unknown>[] = [];
   const shown = new Map<string, GroupInfo>();
+  const resumedKeys = new Set<string>();
   const owners: string[] = [];
   const balances: number[] = [];
   let lastKey: unknown[] | null = null;
@@ -890,22 +1201,10 @@ async function grouped(
       }
     }
     const remaining = limit + 1 - raw.length;
-    const query = inPeriod(applyBase(knex(GL), plan), plan).select(
-      lineSelect(plan),
-    );
     // Sorted, the lines of each group are in the sort's order; the groups themselves keep theirs.
-    if (sort && expression)
-      query
-        .select(knex.raw(`${expression} as sortv`))
-        .orderByRaw(`${expression} ${sort.dir}`);
-    query
-      .orderByRaw(PDATE)
-      .orderByRaw(VSORT)
-      .orderBy('sort')
-      .orderBy('id')
-      .limit(remaining);
+    const { query } = lineQuery(plan, sort);
+    query.limit(remaining);
     groupOnly(group)(query);
-    if (!plan.showOpening) query.where('is_opening', false);
     if (resumed) {
       const cond =
         sort && expression
@@ -923,6 +1222,7 @@ async function grouped(
       owners.push(group.key);
       balances.push(running);
       shown.set(group.key, group);
+      if (resumed) resumedKeys.add(group.key);
       lastKey = lineKeyOf(row);
       lastSort = sort ? sortValueOf(sort, row) : null;
       lastGroup = group.key;
@@ -945,9 +1245,7 @@ async function grouped(
     to: plan.to,
     groupBy: plan.groupBy,
     openingCounted: plan.scope,
-    summary: cursor
-      ? null
-      : { opening: all.opening, total: all.total, closing: all.closing },
+    summary: { opening: all.opening, total: all.total, closing: all.closing },
     groups: [...shown.values()].map((group) => {
       const account = group.account
         ? named.accounts.get(group.account)
@@ -963,6 +1261,7 @@ async function grouped(
         opening: group.opening,
         total: group.total,
         closing: group.closing,
+        continued: resumedKeys.has(group.key),
       };
     }),
     rows,
@@ -983,8 +1282,7 @@ async function consolidated(
   plan: Plan,
   input: LedgerPageInput,
   limit: number,
-): Promise<LedgerResult> {
-  const { knex } = plan.ctx;
+): Promise<LedgerCore> {
   const cursor = decodeCursor<LineCursor>(input.cursor);
   const whole = (await sumsOf(plan, { group: [] })).get('') ?? emptySums();
   const all = split(whole, plan);
@@ -1012,42 +1310,8 @@ async function consolidated(
       running += upTo.perD - moved.d - (upTo.perC - moved.c);
     }
   }
-  const query = inPeriod(applyBase(knex(GL), plan), plan)
-    .select(
-      knex.raw(`${dateOf(plan.ctx, 'posting_date')} as posting_date`),
-      knex.raw(`${VSORT} as vsort`),
-      'voucher_type',
-      'voucher_no',
-      'account',
-      knex.raw("COALESCE(party_type, '') as party_type"),
-      knex.raw("COALESCE(party, '') as party"),
-    )
-    .min({ voucher_number: 'voucher_number' })
-    .sum({ debit: 'debit', credit: 'credit' })
-    .count({ lines: '*' })
-    .groupBy(
-      'posting_date',
-      knex.raw(VSORT),
-      'voucher_type',
-      'voucher_no',
-      'account',
-      knex.raw("COALESCE(party_type, '')"),
-      knex.raw("COALESCE(party, '')"),
-    )
-    .limit(limit + 1);
-  if (sort && expression)
-    query
-      .select(knex.raw(`${expression} as sortv`))
-      .orderByRaw(`${expression} ${sort.dir}`);
-  query
-    .orderByRaw(PDATE)
-    .orderByRaw(VSORT)
-    .orderBy('voucher_type')
-    .orderBy('voucher_no')
-    .orderBy('account')
-    .orderByRaw("COALESCE(party_type, '')")
-    .orderByRaw("COALESCE(party, '')");
-  if (!plan.showOpening) query.where('is_opening', false);
+  const { query } = voucherQuery(plan, sort);
+  query.limit(limit + 1);
   if (cursor) {
     const cond =
       sort && expression
@@ -1083,23 +1347,13 @@ async function consolidated(
     to: plan.to,
     groupBy: 'voucher',
     openingCounted: plan.scope,
-    summary: cursor
-      ? null
-      : { opening: all.opening, total: all.total, closing: all.closing },
+    summary: { opening: all.opening, total: all.total, closing: all.closing },
     groups: [],
     rows,
     nextCursor:
       more && last
         ? encodeCursor({
-            k: [
-              str(last.posting_date),
-              str(last.vsort),
-              str(last.voucher_type),
-              str(last.voucher_no),
-              str(last.account),
-              str(last.party_type),
-              str(last.party),
-            ],
+            k: voucherKeyOf(last),
             ...(sort ? { s: sortValueOf(sort, last) } : {}),
           })
         : null,

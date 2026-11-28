@@ -2,6 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   AlertTriangleIcon,
   BookOpenTextIcon,
+  CircleHelpIcon,
   FileSpreadsheetIcon,
   RefreshCwIcon,
 } from 'lucide-react';
@@ -18,6 +19,11 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '#components/ui/popover';
 import { Skeleton } from '#components/ui/skeleton';
 
 import type { ReportFailure, ReportRead } from '../../pages/accounting/reports/use-report.js';
@@ -41,50 +47,69 @@ export function ReportPage({
   readings,
   exporting,
   filterBar,
+  strip,
   children,
 }: {
   readonly title: string;
+  /** What the report says: not under the title (the head is 40px) but at the top of the `?` box. */
   readonly description: string;
   readonly icon: ComponentType<{ readonly className?: string }>;
-  /** Terms the screen uses and what they mean, under "Cách đọc báo cáo này". */
+  /** Terms the screen uses and what they mean, in the `?` box. */
   readonly readings: readonly Reading[];
   readonly exporting: ReactNode;
+  /** The parameter row (the report's filters). */
   readonly filterBar: ReactNode;
+  /** The row of four figures that is the report's answer, under the parameters. */
+  readonly strip?: ReactNode;
   readonly children: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   return (
     <PageContainer data-slot='report-page'>
       <PageHeader
+        compact
+        inlineActions
         title={title}
-        description={
-          <>
-            {description}
-            {/* Right under the description, a small link: it opens the terms of the report in place. */}
-            <details
-              data-slot='report-reading'
-              className='group mt-1 block text-sm text-muted-foreground'
-            >
-              <summary className='inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-md font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden'>
-                <BookOpenTextIcon className='size-4' aria-hidden />
-                {t('accountingReports.reading.title')}
-              </summary>
-              <dl className='mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2'>
-                {readings.map((item) => (
-                  <div key={item.term}>
-                    <dt className='font-medium text-foreground'>{item.term}</dt>
-                    <dd>{item.meaning}</dd>
-                  </div>
-                ))}
-              </dl>
-            </details>
-          </>
-        }
         icon={icon}
         tone='green'
         actions={exporting}
+        help={
+          <Popover>
+            <PopoverTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon'
+                  className='pointer-coarse:size-11'
+                  data-slot='report-help'
+                  aria-label={t('accountingReports.reading.title')}
+                  title={t('accountingReports.reading.title')}
+                />
+              }
+            >
+              <CircleHelpIcon aria-hidden />
+            </PopoverTrigger>
+            <PopoverContent
+              align='start'
+              data-slot='report-reading'
+              className='max-h-[70dvh] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto text-sm'
+            >
+              <p className='text-muted-foreground'>{description}</p>
+              <dl className='mt-3 grid gap-2'>
+                {readings.map((item) => (
+                  <div key={item.term}>
+                    <dt className='font-medium text-foreground'>{item.term}</dt>
+                    <dd className='text-muted-foreground'>{item.meaning}</dd>
+                  </div>
+                ))}
+              </dl>
+            </PopoverContent>
+          </Popover>
+        }
       />
       {filterBar}
+      {strip}
       {children}
     </PageContainer>
   );
@@ -192,9 +217,15 @@ export function ReportState({
   onClearFilters,
   onExport,
   waiting,
+  showing = false,
   children,
 }: {
   readonly report: ReportRead;
+  /**
+   * A page of this report is already on the screen: while the next one is read it stays (dimmed) instead of giving way to the
+   * skeleton, so the tabs, the sort and the page buttons do not blink out from under the hand that pressed them.
+   */
+  readonly showing?: boolean;
   readonly empty: boolean;
   readonly emptyTitle: string;
   readonly summary: string;
@@ -211,6 +242,16 @@ export function ReportState({
       <p data-slot='report-waiting' className='py-10 text-center text-sm text-muted-foreground'>
         {waiting}
       </p>
+    );
+  if (showing && report.status === 'loading')
+    return (
+      <div
+        data-slot='report-refreshing'
+        aria-busy
+        className='min-w-0 opacity-60 transition-opacity'
+      >
+        {children}
+      </div>
     );
   switch (report.status) {
     case 'loading':

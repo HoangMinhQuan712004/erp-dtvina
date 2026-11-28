@@ -71,6 +71,25 @@ interface AgingPageBase {
   /** How many rows the whole report has (a page holds some of them). */
   readonly total: number;
   readonly totals: AgingTotals;
+  /** Of the whole result (before an age range cuts it): the amount and rows of each range, for the tabs. */
+  readonly sliceTotals: readonly {
+    readonly slice: 'notDue' | number;
+    readonly amount: number;
+    readonly rows: number;
+  }[];
+  readonly page: number;
+  readonly pageCount: number;
+  /** With `groupBy=party`: the groups on the page, each head carrying the figures of the whole group. */
+  readonly groups: readonly AgingPageGroup[];
+}
+export interface AgingPageGroup {
+  readonly key: string;
+  readonly label: string;
+  readonly rows: number;
+  readonly outstanding: number;
+  /** The page opens with the middle of this group: its head is drawn again with "(tiếp)". */
+  readonly continued: boolean;
+  readonly complete: boolean;
 }
 export interface AgingDetailPage extends AgingPageBase {
   readonly rows: readonly AgingRow[];
@@ -281,7 +300,10 @@ export function agingQuery(filters: AgingFilters): Record<string, string> {
     ...(filters.paymentTermsTemplate
       ? { paymentTermsTemplate: filters.paymentTermsTemplate }
       : {}),
-    limit: String(AGING_PAGE_ROWS),
+    ...(filters.slice !== null ? { slice: String(filters.slice) } : {}),
+    ...(filters.groupByParty && filters.mode === 'detail'
+      ? { groupBy: 'party' }
+      : {}),
   };
 }
 
@@ -291,23 +313,13 @@ export function agingExportFilters(
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(query)) {
-    if (name === 'mode' || name === 'limit' || name === 'offset') continue;
+    if (['mode', 'limit', 'offset', 'page', 'groupBy'].includes(name)) continue;
     if (name === 'ranges') out[name] = value.split(',').map(Number);
     else if (name === 'parties' || name === 'costCenters')
       out[name] = value.split(',').filter(Boolean);
     else out[name] = value;
   }
   return out;
-}
-
-/** The next page of the ageing report: the rows after the ones already read, until all `total` are in. */
-export function nextAgingPage(
-  pages: readonly AgingPage[],
-): Record<string, string> | null {
-  const first = pages[0];
-  if (!first) return null;
-  const read = pages.reduce((sum, page) => sum + page.rows.length, 0);
-  return read < first.total ? { offset: String(read) } : null;
 }
 
 /** How many of the filters the folded part of the bar holds are on (the number on "Lọc"). */

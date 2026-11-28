@@ -19,6 +19,7 @@ import { LedgerResult, type LedgerKind } from './ledger-view.js';
 import type { LedgerView } from './ledger-items.js';
 import { netOf, type GroupBy } from './model.js';
 import { useLedgerScreen } from './use-ledger-screen.js';
+import { useReportPaging } from './use-report-paging.js';
 
 /**
  * The figures of the whole period above the lines (the server's `summary`, for every page at once), so the answer to
@@ -34,16 +35,13 @@ function Summary({
   const { t } = useTranslation();
   const { summary } = view;
   if (!summary) return null;
+  // Always four figures in one row (a ledger without an opening line shows the opening as nothing, "–").
   const figures = [
-    ...(view.openingCounted
-      ? [
-          {
-            key: 'opening',
-            label: t('accountingReports.rows.opening'),
-            text: format.balanceText(netOf(summary.opening)),
-          },
-        ]
-      : []),
+    {
+      key: 'opening',
+      label: t('accountingReports.rows.opening'),
+      text: view.openingCounted ? format.balanceText(netOf(summary.opening)) : '–',
+    },
     {
       key: 'debit',
       label: t('accountingReports.summary.debit'),
@@ -54,25 +52,21 @@ function Summary({
       label: t('accountingReports.summary.credit'),
       text: format.money(summary.total.credit),
     },
-    ...(view.openingCounted
-      ? [
-          {
-            key: 'closing',
-            label: t('accountingReports.rows.closing'),
-            text: format.balanceText(netOf(summary.closing)),
-          },
-        ]
-      : []),
+    {
+      key: 'closing',
+      label: t('accountingReports.rows.closing'),
+      text: view.openingCounted ? format.balanceText(netOf(summary.closing)) : '–',
+    },
   ];
   return (
     <dl
       data-slot='ledger-summary'
-      className='grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border bg-card p-3 sm:grid-cols-4'
+      className='grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-2 sm:grid-cols-4 sm:gap-x-6'
     >
       {figures.map((figure) => (
         <div key={figure.key} data-figure={figure.key} className='flex min-w-0 flex-col'>
-          <dt className='text-xs text-muted-foreground'>{figure.label}</dt>
-          <dd className='text-base font-semibold break-words tabular-nums'>
+          <dt className='truncate text-xs text-muted-foreground'>{figure.label}</dt>
+          <dd className='truncate text-sm font-semibold tabular-nums sm:text-base' title={figure.text}>
             {figure.text}
           </dd>
         </div>
@@ -85,6 +79,7 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
   const screen = useLedgerScreen(kind);
+  const paging = useReportPaging();
   const { filters } = screen;
   const exporter = useReportExport(kind, screen.exporting, t(`accountingReports.${kind}.title`));
   const empty = screen.read.status === 'ready' && screen.view.rows === 0;
@@ -137,6 +132,7 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
         ) : null}
         <ReportState
           report={screen.read}
+          showing={screen.read.pages.length > 0}
           empty={empty}
           emptyTitle={t('accountingReports.empty.title')}
           summary={t('accountingReports.empty.text', { range })}
@@ -151,10 +147,10 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
             sort={screen.sort}
             onSort={screen.setSort}
             chosen={{ accounts: filters.accounts.length, parties: filters.parties.length }}
-            more={{
-              loading: screen.read.loadingMore,
-              failure: screen.read.moreFailure,
-              load: screen.read.loadMore,
+            paging={{
+              page: screen.page,
+              pageSize: screen.pageSize,
+              onChange: paging.setPaging,
             }}
           />
         </ReportState>

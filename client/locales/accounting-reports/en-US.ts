@@ -49,6 +49,7 @@ export const messages = {
     barTitle: 'Debts by age',
     barTotal: 'Total still owed',
     barHint: 'Press an age range to see only the lines in it; press it again to see all.',
+    allRanges: 'All',
     notDue: 'Not yet due',
     daysRange: '{{range}} days',
     slice: 'Showing only: {{label}}',
@@ -56,8 +57,6 @@ export const messages = {
     sliceCountDetail: '{{count}} invoices in this range',
     sliceCountSummary: '{{count}} parties in this range',
     noneInSlice: 'Nothing falls in {{label}} with these filters.',
-    filling: 'Reading the other lines so the cut covers the whole report: {{shown}} of {{all}}…',
-    shown: '{{shown}} of {{all}} lines shown, more to come.',
     groupInvoices: '{{count}} invoices',
     openParty: 'Open the invoices of {{name}}',
     backToSummary: 'Back to the summary of all parties',
@@ -175,7 +174,6 @@ export const messages = {
     groupTotal: 'Total: {{group}}',
     total: 'Grand total',
     return: 'Return.',
-    shown: '{{shown}} of {{all}} lines shown, more to come.',
     emptyTitle: 'No invoices in this period',
     emptyTextSales: 'There are no approved sales invoices from {{range}} with the filters on.',
     emptyTextPurchase: 'There are no approved purchase invoices from {{range}} with the filters on.',
@@ -183,6 +181,7 @@ export const messages = {
       invoices: 'Invoices',
       taxable: 'Sales before tax (VND)',
       tax: 'VAT (VND)',
+      gross: 'Total value (VND)',
     },
     reading: {
       vat: 'VAT',
@@ -305,14 +304,10 @@ export const messages = {
     credit: 'Credit in period (VND)',
   },
   group: {
+    continued: '(continued)',
     expand: 'Open {{name}}',
     collapse: 'Close {{name}}',
     lines: '{{count}} lines hidden',
-  },
-  more: {
-    shown: '{{rows}} lines shown, more to come.',
-    load: 'Load more',
-    failed: 'The next page could not be loaded. The lines you have stay as they are.',
   },
   filters: {
     range: 'Days',

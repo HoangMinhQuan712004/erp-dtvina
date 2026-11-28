@@ -136,6 +136,17 @@ const base = {
     notDue: 0,
     buckets: [100, 500, 0, 0, 0],
   },
+  sliceTotals: [
+    { slice: 'notDue' as const, amount: 0, rows: 0 },
+    { slice: 0, amount: 100, rows: 1 },
+    { slice: 1, amount: 500, rows: 2 },
+    { slice: 2, amount: 0, rows: 0 },
+    { slice: 3, amount: 0, rows: 0 },
+    { slice: 4, amount: 0, rows: 0 },
+  ],
+  page: 1,
+  pageCount: 1,
+  groups: [],
 };
 const detailPage: AgingDetailPage = { ...base, total: 3, rows: detailRows };
 const summaryPage: AgingSummaryPage = {
@@ -277,8 +288,15 @@ beforeEach(() => {
   api.mockClear();
   calls.length = 0;
   permissions = { unrestricted: true, permissions: [] };
-  aging = (sent) =>
-    sent.includes('summary') ? { data: summaryPage } : { data: detailPage };
+  aging = (sent) => {
+    if (sent.includes('summary')) return { data: summaryPage };
+    // The server cuts the rows to the age range asked for.
+    const asked = /"slice":"(\d+|notDue)"/u.exec(sent)?.[1];
+    if (asked === undefined) return { data: detailPage };
+    const slice = asked === 'notDue' ? 'notDue' : Number(asked);
+    const rows = detailPage.rows.filter((row) => inSlice(row, slice));
+    return { data: { ...detailPage, rows, total: rows.length } };
+  };
   tax = { data: taxPage };
 });
 
@@ -363,13 +381,13 @@ describe('the receivable ageing screen', () => {
     const user = userEvent.setup();
     await renderScreen('/accounting/reports/aging-receivable?mode=detail');
     expect(await screen.findAllByText('HDB-2026-00001')).not.toHaveLength(0);
-    const bar = document.querySelector('[data-slot=age-bar]') as HTMLElement;
+    const bar = document.querySelector('[data-slot=age-tabs]') as HTMLElement;
     expect(bar).toHaveTextContent('600');
     // "0–30" holds 100, "31–60" holds 500: the three invoices are all in the table before any press.
     expect(screen.getAllByText(/HDB-2026-0000\d/u).length).toBeGreaterThanOrEqual(3);
 
     await user.click(
-      within(bar).getByRole('button', { name: /31–60/u, pressed: false }),
+      within(bar).getByRole('tab', { name: /31–60/u, selected: false }),
     );
     await waitFor(() =>
       expect(screen.getByTestId('where')).toHaveTextContent('slice=1'),
@@ -380,8 +398,10 @@ describe('the receivable ageing screen', () => {
     expect(screen.getAllByText('HDB-2026-00002').length).toBeGreaterThan(0);
     expect(screen.getAllByText('HDB-2026-00003').length).toBeGreaterThan(0);
 
+    // The tabs are drawn again with the page that comes: take them from the page, not from the first draw.
+    const again = document.querySelector('[data-slot=age-tabs]') as HTMLElement;
     await user.click(
-      within(bar).getByRole('button', { name: /31–60/u, pressed: true }),
+      await within(again).findByRole('tab', { name: /31–60/u, selected: true }),
     );
     await waitFor(() =>
       expect(screen.getByTestId('where').textContent).not.toContain('slice='),

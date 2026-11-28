@@ -54,10 +54,9 @@ export interface TaxStatementPage {
   readonly rows: readonly TaxStatementRow[];
   /** The rows of every group together, before the paging cut. */
   readonly count: number;
+  readonly page: number;
+  readonly pageCount: number;
 }
-
-/** The rows a request asks for (the API's ceiling). */
-export const TAX_PAGE_ROWS = 1000;
 
 export interface TaxFilters {
   readonly kind: StatementKind;
@@ -132,7 +131,6 @@ export function taxQuery(filters: TaxFilters): Record<string, string> {
     ...(filters.costCenters.length
       ? { costCenters: filters.costCenters.join(',') }
       : {}),
-    limit: String(TAX_PAGE_ROWS),
   };
 }
 
@@ -141,22 +139,12 @@ export function taxExportFilters(
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(query)) {
-    if (name === 'limit' || name === 'offset') continue;
+    if (['limit', 'offset', 'page'].includes(name)) continue;
     if (name === 'parties' || name === 'costCenters')
       out[name] = value.split(',').filter(Boolean);
     else out[name] = value;
   }
   return out;
-}
-
-/** The next page: the rows after those already read, until all `count` are in. */
-export function nextTaxPage(
-  pages: readonly TaxStatementPage[],
-): Record<string, string> | null {
-  const first = pages[0];
-  if (!first) return null;
-  const read = pages.reduce((sum, page) => sum + page.rows.length, 0);
-  return read < first.count ? { offset: String(read) } : null;
 }
 
 /** A group of the page with the rows read so far and whether they are all of it. */
@@ -176,7 +164,8 @@ export function sectionsOf(
   const by = new Map<RateGroup, TaxStatementRow[]>();
   for (const row of rows) by.set(row.group, [...(by.get(row.group) ?? []), row]);
   return groups
-    .filter((group) => group.invoices > 0)
+    // Of a page: the groups that have rows on it (the server never cuts across a group, but a page holds several).
+    .filter((group) => group.invoices > 0 && by.has(group.group))
     .map((summary) => {
       const own = by.get(summary.group) ?? [];
       return {

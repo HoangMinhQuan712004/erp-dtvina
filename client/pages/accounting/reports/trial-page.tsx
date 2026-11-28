@@ -66,7 +66,7 @@ import {
   type TrialRow,
   type TrialTotal,
 } from './model.js';
-import { useKeysetReport } from './use-report.js';
+import { usePagedReport } from './use-report.js';
 
 const FLAGS = [
   'showZeroValues',
@@ -85,9 +85,10 @@ function useTrialScreen() {
     [search],
   );
   const query = useMemo(() => trialQuery(filters), [filters]);
-  const read = useKeysetReport<TrialResult>(
+  const read = usePagedReport<TrialResult>(
     'accounting/reports/trialBalance',
     query,
+    1,
   );
   const update = useCallback(
     (patch: TrialPatch) =>

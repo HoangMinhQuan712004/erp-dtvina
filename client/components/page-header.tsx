@@ -55,6 +55,8 @@ export interface PageHeaderProps {
   readonly compact?: boolean;
   /** Right after the name in a compact head: the `?` button that opens the page's glossary. */
   readonly help?: ReactNode;
+  /** A compact head keeps its actions in the title row on a phone too (one icon button): the report heads do. */
+  readonly inlineActions?: boolean;
 }
 
 /**
@@ -76,6 +78,7 @@ export function PageHeader({
   tone = 'slate',
   compact = false,
   help,
+  inlineActions = false,
 }: PageHeaderProps): ReactElement {
   // One grid for every width (owner review 2026-11-21: on a phone and a tablet the description wrapped beside a
   // floating action, or was cut): row 1 holds the tile, the title and the actions; the description has a row of its
@@ -146,6 +149,8 @@ export function PageHeader({
             'sm:col-[-2/-1] sm:row-start-1 sm:flex-nowrap sm:justify-end sm:pt-0',
             // A phone shows only the compact primary action, in the title row: an empty row would only add a gap.
             !actions && 'max-sm:hidden',
+            // A compact head stays one row on a phone: its actions (one icon button) sit in the title row.
+            inlineActions && 'max-sm:col-[-2/-1] max-sm:row-start-1 max-sm:justify-end max-sm:pt-0',
           )}
         >
           {actions}

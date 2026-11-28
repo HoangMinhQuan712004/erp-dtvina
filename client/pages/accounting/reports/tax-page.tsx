@@ -1,6 +1,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Landmark, ReceiptTextIcon, UsersIcon } from 'lucide-react';
-import type { ColumnDef, Row } from '@tanstack/react-table';
+import type {
+  ColumnDef,
+  OnChangeFn,
+  PaginationState,
+  Row,
+} from '@tanstack/react-table';
 import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link, Outlet } from 'react-router';
 import { cn } from 'cn';
@@ -25,14 +30,11 @@ import {
 import { useReportExport } from '#components/accounting-report/report-hooks';
 import { DataTable, type DataTableLine } from '#components/data-table';
 import { DateRangeField, type DateRangePresetGroup } from '#components/date-range-panel';
-import { Button } from '#components/ui/button';
-import { Spinner } from '#components/ui/spinner';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
 import { PARTY_SOURCE } from './model.js';
 import {
   monthPeriod,
-  nextTaxPage,
   quarterPeriod,
   readTaxFilters,
   sectionsOf,
@@ -44,7 +46,13 @@ import {
   type TaxStatementPage,
   type TaxStatementRow,
 } from './tax-model.js';
-import { useKeysetReport } from './use-report.js';
+import { usePagedReport } from './use-report.js';
+import {
+  backToFirstPage,
+  readPaging,
+  REPORT_PAGE_SIZES,
+  useReportPaging,
+} from './use-report-paging.js';
 import { useVoucherOpener, type VoucherOpener } from './voucher.js';
 
 type TaxPatch = Partial<TaxFilters>;
@@ -57,15 +65,24 @@ function useTaxScreen() {
     [search],
   );
   const query = useMemo(() => taxQuery(filters), [filters]);
-  const read = useKeysetReport<TaxStatementPage>(
+  const { page, pageSize } = useMemo(
+    () => readPaging(new URLSearchParams(search)),
+    [search],
+  );
+  const readQuery = useMemo(
+    () => ({ ...query, limit: String(pageSize) }),
+    [query, pageSize],
+  );
+  const read = usePagedReport<TaxStatementPage>(
     'accounting/reports/taxStatement',
-    query,
-    nextTaxPage,
+    readQuery,
+    page,
   );
   const update = useCallback(
     (patch: TaxPatch) =>
       setParams((current) => {
         const next = new URLSearchParams(current);
+        backToFirstPage(next);
         for (const [name, value] of Object.entries(patch)) {
           if (name === 'kind') {
             if (value === 'purchase') next.set('kind', 'purchase');
@@ -90,6 +107,8 @@ function useTaxScreen() {
       setParams((current) => {
         const next = new URLSearchParams();
         if (current.get('kind') === 'purchase') next.set('kind', 'purchase');
+        const size = current.get('pageSize');
+        if (size) next.set('pageSize', size);
         return next;
       }),
     [setParams],
@@ -113,6 +132,8 @@ function useTaxScreen() {
     update,
     clear,
     exporting: taxExportFilters(query),
+    page,
+    pageSize,
   };
 }
 
@@ -286,11 +307,19 @@ function TaxResult({
   sections,
   more,
   total,
+  paging,
 }: {
   readonly kind: StatementKind;
   readonly sections: readonly TaxSection[];
+  /** Pages are still to come: the grand total line stands on the last page only. */
   readonly more: boolean;
   readonly total: TaxStatementPage['total'];
+  readonly paging: {
+    readonly page: number;
+    readonly pageSize: number;
+    readonly count: number;
+    readonly onChange: (next: { page?: number; pageSize?: number }) => void;
+  };
 }): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
@@ -493,12 +522,27 @@ function TaxResult({
     [opener, format, t, kind],
   );
 
+  const paginationState: PaginationState = {
+    pageIndex: paging.page - 1,
+    pageSize: paging.pageSize,
+  };
+  const onPaginationChange: OnChangeFn<PaginationState> = (updater) => {
+    const next = typeof updater === 'function' ? updater(paginationState) : updater;
+    if (next.pageSize !== paging.pageSize) paging.onChange({ pageSize: next.pageSize });
+    else paging.onChange({ page: next.pageIndex + 1 });
+  };
+
   return (
     <DataTable
       tableId={`accounting.reports.taxStatement${kind === 'sales' ? 'Sales' : 'Purchase'}`}
       columns={columns}
       data={rows}
-      pagination={false}
+      manualPagination
+      rowCount={paging.count}
+      paginationState={paginationState}
+      onPaginationChange={onPaginationChange}
+      pageSizeOptions={REPORT_PAGE_SIZES}
+      showSelectedCount={false}
       getRowId={(row) => `${row.group}:${row.invoiceId}`}
       getColumnLabel={(column) =>
         (column.columnDef.meta?.label) ?? column.id
@@ -526,16 +570,23 @@ function Summary({
     { key: 'invoices', label: t('accountingReports.tax.summary.invoices'), text: String(total.invoices) },
     { key: 'taxable', label: t('accountingReports.tax.summary.taxable'), text: format.money(total.taxable) },
     { key: 'tax', label: t('accountingReports.tax.summary.tax'), text: format.money(total.tax) },
+    {
+      key: 'gross',
+      label: t('accountingReports.tax.summary.gross'),
+      text: format.money(Math.round((total.taxable + total.tax) * 100) / 100),
+    },
   ];
   return (
     <dl
       data-slot='tax-summary'
-      className='grid grid-cols-1 gap-x-6 gap-y-3 rounded-lg border bg-card p-3 sm:grid-cols-3'
+      className='grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-2 sm:grid-cols-4 sm:gap-x-6'
     >
       {figures.map((figure) => (
         <div key={figure.key} data-figure={figure.key} className='flex min-w-0 flex-col'>
-          <dt className='text-xs text-muted-foreground'>{figure.label}</dt>
-          <dd className='text-base font-semibold break-words tabular-nums'>{figure.text}</dd>
+          <dt className='truncate text-xs text-muted-foreground'>{figure.label}</dt>
+          <dd className='truncate text-sm font-semibold tabular-nums sm:text-base' title={figure.text}>
+            {figure.text}
+          </dd>
         </div>
       ))}
     </dl>
@@ -543,18 +594,16 @@ function Summary({
 }
 
 function TaxStatementScreen(): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const format = useReportFormat();
   const screen = useTaxScreen();
   const { filters, first, read } = screen;
   const title = t('accountingReports.taxStatement.title');
   const exporter = useReportExport('taxStatement', screen.exporting, title);
+  const paging = useReportPaging();
   const empty = read.status === 'ready' && (first?.count ?? 0) === 0;
   const range = `${format.date(filters.from)} – ${format.date(filters.to)}`;
-  const shown = screen.rows.length;
-  const all = first?.count ?? 0;
-  const more = shown < all;
-  const number = new Intl.NumberFormat(i18n.language);
+  const more = screen.page < (first?.pageCount ?? 1);
   return (
     <ReportPage
       title={title}
@@ -583,6 +632,7 @@ function TaxStatementScreen(): ReactElement {
       <div data-slot='tax-body' className='flex min-w-0 flex-col gap-4'>
         <ReportState
           report={read}
+          showing={read.pages.length > 0}
           empty={empty}
           emptyTitle={t('accountingReports.tax.emptyTitle')}
           summary={t(
@@ -598,23 +648,18 @@ function TaxStatementScreen(): ReactElement {
             <>
               <Summary total={first.total} format={format} />
               <div data-slot='tax-result' className='flex flex-col gap-3'>
-                <TaxResult kind={filters.kind} sections={screen.sections} more={more} total={first.total} />
-                {more || read.moreFailure ? (
-                  <div data-slot='tax-more' className='flex flex-col items-center gap-2 py-2 text-sm text-muted-foreground'>
-                    <span role='status'>
-                      {t('accountingReports.tax.shown', { shown: number.format(shown), all: number.format(all) })}
-                    </span>
-                    {read.moreFailure ? (
-                      <span role='alert' className='text-destructive'>
-                        {t('accountingReports.more.failed')}
-                      </span>
-                    ) : null}
-                    <Button type='button' variant='outline' disabled={read.loadingMore} onClick={read.loadMore}>
-                      {read.loadingMore ? <Spinner aria-hidden /> : null}
-                      {read.moreFailure ? t('accountingReports.states.retry') : t('accountingReports.more.load')}
-                    </Button>
-                  </div>
-                ) : null}
+                <TaxResult
+                  kind={filters.kind}
+                  sections={screen.sections}
+                  more={more}
+                  total={first.total}
+                  paging={{
+                    page: screen.page,
+                    pageSize: screen.pageSize,
+                    count: first.count,
+                    onChange: paging.setPaging,
+                  }}
+                />
               </div>
             </>
           ) : null}

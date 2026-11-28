@@ -12,7 +12,8 @@ import {
   type LedgerPage,
   type LedgerSort,
 } from './model.js';
-import { useKeysetReport } from './use-report.js';
+import { usePagedReport } from './use-report.js';
+import { backToFirstPage, readPaging } from './use-report-paging.js';
 
 export type LedgerScreenKind = 'generalLedger' | 'partyLedger';
 
@@ -40,17 +41,23 @@ export function useLedgerScreen(kind: LedgerScreenKind) {
     () => readLedgerSort(new URLSearchParams(search), filters.groupBy),
     [search, filters.groupBy],
   );
+  const { page, pageSize } = useMemo(
+    () => readPaging(new URLSearchParams(search)),
+    [search],
+  );
   const readQuery = useMemo(
     () => ({
       ...query,
+      limit: String(pageSize),
       ...(sort ? { sortBy: sort.by, sortDir: sort.dir } : {}),
     }),
-    [query, sort],
+    [query, sort, pageSize],
   );
-  const read = useKeysetReport<LedgerPage>(
+  const read = usePagedReport<LedgerPage>(
     `accounting/reports/${kind}`,
     // Party ledger needs its party type; the URL always has one by default.
     readQuery,
+    page,
   );
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -58,6 +65,7 @@ export function useLedgerScreen(kind: LedgerScreenKind) {
     (patch: LedgerPatch) => {
       setParams((current) => {
         const next = new URLSearchParams(current);
+        backToFirstPage(next);
         for (const [name, value] of Object.entries(patch)) {
           if (name === 'from' || name === 'to') {
             if (typeof value === 'string' && value) next.set(name, value);
@@ -82,6 +90,7 @@ export function useLedgerScreen(kind: LedgerScreenKind) {
     (next: LedgerSort | null) => {
       setParams((current) => {
         const params = new URLSearchParams(current);
+        backToFirstPage(params);
         if (next) {
           params.set('sortBy', next.by);
           params.set('sortDir', next.dir);
@@ -100,7 +109,7 @@ export function useLedgerScreen(kind: LedgerScreenKind) {
     setParams((current) => {
       const next = new URLSearchParams();
       // The sort is not a filter.
-      for (const name of ['sortBy', 'sortDir']) {
+      for (const name of ['sortBy', 'sortDir', 'pageSize']) {
         const value = current.get(name);
         if (value) next.set(name, value);
       }
@@ -138,5 +147,7 @@ export function useLedgerScreen(kind: LedgerScreenKind) {
     exporting,
     sort,
     setSort,
+    page,
+    pageSize,
   };
 }

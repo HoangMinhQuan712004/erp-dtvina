@@ -3,7 +3,7 @@ import { ArrowLeftIcon, HourglassIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Outlet } from 'react-router';
 
-import { AgeBar } from '#components/accounting-report/age-bar';
+import { AgeTabs } from '#components/accounting-report/age-bar';
 import { useReportFormat } from '#components/accounting-report/format';
 import {
   ReportPage,
@@ -13,14 +13,14 @@ import { useReportExport } from '#components/accounting-report/report-hooks';
 import { Button } from '#components/ui/button';
 
 import { AgingFilterBar, ModeSwitch } from './aging-filters.js';
-import { rangeLabels, slicesOf, type AgingKind } from './aging-model.js';
+import { rangeLabels, type AgingKind } from './aging-model.js';
 import {
   AgingDetail,
   AgingSummary,
-  SliceChip,
   type AgingViewProps,
 } from './aging-view.js';
 import { useAgingScreen } from './use-aging-screen.js';
+import { useReportPaging } from './use-report-paging.js';
 
 const READINGS = ['ageing', 'outstanding', 'notDue', 'advance'] as const;
 
@@ -28,6 +28,7 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
   const screen = useAgingScreen(kind);
+  const paging = useReportPaging();
   const { filters, first, read } = screen;
   const key = kind === 'receivable' ? 'agingReceivable' : 'agingPayable';
   const title = t(`accountingReports.${key}.title`);
@@ -38,7 +39,10 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
   );
   const ranges = first?.ranges ?? filters.ranges;
   const labels = rangeLabels(ranges);
-  const empty = read.status === 'ready' && screen.all === 0;
+  const wholeRows = screen.sliceTotals.length
+    ? screen.sliceTotals.reduce((max, tab) => Math.max(max, tab.rows), 0)
+    : screen.all;
+  const empty = read.status === 'ready' && screen.all === 0 && filters.slice === null;
   const sliceLabel = (slice: 'notDue' | number): string =>
     slice === 'notDue'
       ? t('accountingReports.aging.notDue')
@@ -51,14 +55,14 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
     totals: screen.totals,
     showRemarks: filters.showRemarks,
     showGlBalance: filters.showGlBalance,
-    more: {
-      loading: read.loadingMore,
-      failure: read.moreFailure,
-      load: read.loadMore,
-      shown: screen.readRows,
-      all: screen.all,
-      filling: screen.filling,
+    paging: {
+      page: screen.page,
+      pageSize: screen.pageSize,
+      total: screen.rowCount,
+      pageCount: first?.pageCount ?? 1,
+      onChange: paging.setPaging,
     },
+    groups: screen.groups,
   };
   return (
     <ReportPage
@@ -104,6 +108,7 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
       <div data-slot='aging-body' className='flex min-w-0 flex-col gap-4'>
         <ReportState
           report={read}
+          showing={read.pages.length > 0}
           empty={empty}
           emptyTitle={t('accountingReports.aging.emptyTitle')}
           summary={t('accountingReports.aging.emptyText', {
@@ -113,11 +118,11 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
           onExport={exporter.start}
         >
           {first ? (
-            <AgeBar
+            <AgeTabs
               title={t('accountingReports.aging.barTitle')}
-              total={format.money(first.totals.outstanding)}
-              hint={t('accountingReports.aging.barHint')}
-              aged={ranges.length + 1}
+              allLabel={t('accountingReports.aging.allRanges')}
+              allText={format.money(first.totals.outstanding)}
+              allRows={wholeRows}
               pressed={filters.slice === null ? null : String(filters.slice)}
               onPress={(next) =>
                 screen.update({
@@ -125,34 +130,16 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
                     next === null ? null : next === 'notDue' ? 'notDue' : Number(next),
                 })
               }
-              slices={slicesOf(first.totals).map((slice) => ({
-                key: String(slice.key),
-                index: slice.key,
+              tabs={screen.sliceTotals.map((slice) => ({
+                key: String(slice.slice),
+                label: sliceLabel(slice.slice),
                 amount: slice.amount,
-                label: sliceLabel(slice.key),
                 text: format.money(slice.amount),
+                rows: slice.rows,
               }))}
             />
           ) : null}
-          {filters.slice !== null ? (
-            <div className='flex flex-wrap items-center gap-3'>
-              <SliceChip
-                label={sliceLabel(filters.slice)}
-                onClear={() => screen.update({ slice: null })}
-              />
-              {screen.filling ? null : (
-                <span role='status' className='text-sm text-muted-foreground'>
-                  {t(
-                    filters.mode === 'detail'
-                      ? 'accountingReports.aging.sliceCountDetail'
-                      : 'accountingReports.aging.sliceCountSummary',
-                    { count: screen.rowCount },
-                  )}
-                </span>
-              )}
-            </div>
-          ) : null}
-          {screen.rowCount === 0 && !screen.filling ? (
+          {screen.rowCount === 0 ? (
             <p
               data-slot='aging-none'
               className='py-8 text-center text-sm text-muted-foreground'

@@ -21,6 +21,7 @@ import {
   str,
   rowsOf,
   type Row,
+  pageByGroups,
 } from './shared.js';
 
 /**
@@ -52,11 +53,20 @@ export interface AgingFilters {
   readonly territory?: string | undefined;
   readonly supplierGroup?: string | undefined;
   readonly paymentTermsTemplate?: string | undefined;
+  /** Only for the export: the age range the screen had chosen. */
+  readonly slice?: AgingSlice | undefined;
 }
 
+export type AgingSlice = 'notDue' | number;
+
 export interface AgingPage {
-  readonly offset?: number | undefined;
+  /** The page by number, from 1 (docs/design/accounting-ui.md, "Phân trang báo cáo bằng số trang"). */
+  readonly page?: number | undefined;
   readonly limit?: number | undefined;
+  /** Only the rows that hold something in this age range (`notDue`, or the index of the range), cut before the paging. */
+  readonly slice?: AgingSlice | undefined;
+  /** The detail grouped by party: the rows come in the order of the parties and no page cuts a party across. */
+  readonly groupBy?: 'party' | undefined;
   /** Without a cap (the export). */
   readonly unlimited?: boolean | undefined;
 }
@@ -96,13 +106,39 @@ export interface AgingTotals {
   readonly buckets: readonly number[];
 }
 
+/** One range of the ageing as the tabs show it: the amount and how many rows hold something in it. */
+export interface AgingSliceTotal {
+  readonly slice: AgingSlice;
+  readonly amount: number;
+  readonly rows: number;
+}
+
+/** A group of the page: its head carries the totals of the whole group, whatever part of it stands on the page. */
+export interface AgingPageGroup {
+  readonly key: string;
+  readonly label: string;
+  /** How many rows the whole group has. */
+  readonly rows: number;
+  readonly outstanding: number;
+  /** The page opens with the middle of this group: its head is drawn again with "(tiếp)". */
+  readonly continued: boolean;
+  /** The page holds the group's last row. */
+  readonly complete: boolean;
+}
+
 export interface AgingDetail {
   readonly reportDate: string;
   readonly ageAt: string;
   readonly ageingBasedOn: AgeingBasis;
   readonly ranges: readonly number[];
+  /** How many rows the report has in the chosen range (all of them with no range). */
   readonly total: number;
+  /** Of the whole result, before the range cuts it, so the tabs keep their figures when one is chosen. */
   readonly totals: AgingTotals;
+  readonly sliceTotals: readonly AgingSliceTotal[];
+  readonly page: number;
+  readonly pageCount: number;
+  readonly groups: readonly AgingPageGroup[];
   readonly rows: readonly AgingRow[];
 }
 
@@ -135,6 +171,10 @@ export interface AgingSummary {
   readonly ranges: readonly number[];
   readonly total: number;
   readonly totals: AgingTotals;
+  readonly sliceTotals: readonly AgingSliceTotal[];
+  readonly page: number;
+  readonly pageCount: number;
+  readonly groups: readonly AgingPageGroup[];
   readonly rows: readonly AgingSummaryRow[];
 }
 
@@ -492,18 +532,137 @@ export async function agingDetail(
       undefined,
       { rows: rows.length, max: AGING_ROWS_MAX },
     );
-  const offset = Math.max(0, page.offset ?? 0);
-  const limit = page.unlimited
-    ? rows.length
-    : Math.min(Math.max(page.limit ?? 200, 1), 1000);
+  const ordered =
+    page.groupBy === 'party'
+      ? [...rows].sort(
+          (a, b) =>
+            str(a.partyName ?? a.party).localeCompare(
+              str(b.partyName ?? b.party),
+              'vi',
+            ) ||
+            str(a.party).localeCompare(str(b.party)) ||
+            str(a.postingDate).localeCompare(str(b.postingDate)),
+        )
+      : rows;
+  const cut = paged(
+    plan,
+    ordered,
+    page,
+    page.groupBy === 'party'
+      ? {
+          keyOf: (row) => `${row.partyType}:${row.party}`,
+          labelOf: (row) => row.partyName ?? row.party,
+        }
+      : undefined,
+  );
   return {
     reportDate: filters.reportDate,
     ageAt: plan.ageAt,
     ageingBasedOn: plan.basis,
     ranges: plan.ranges,
-    total: rows.length,
-    totals: totalsOf(plan, rows),
-    rows: rows.slice(offset, offset + limit),
+    ...cut,
+  };
+}
+
+/** Whether a row holds something in an age range. */
+export function inSlice(
+  row: { readonly notDue: number; readonly buckets: readonly number[] },
+  slice: AgingSlice,
+): boolean {
+  return slice === 'notDue'
+    ? Math.abs(row.notDue) >= 0.005
+    : Math.abs(row.buckets[slice] ?? 0) >= 0.005;
+}
+
+/**
+ * The part of an answer that follows the paging, shared by the detail and the summary: the range cuts the rows first, then the
+ * page is taken (never across a group), while `totals` and `sliceTotals` stay those of the whole result so the tabs above the
+ * table do not move when one is chosen. The rows are worked out once for the filters; each page is a cut of that result.
+ */
+function paged<
+  R extends {
+    readonly outstanding: number;
+    readonly notDue: number;
+    readonly buckets: readonly number[];
+    readonly invoiced: number;
+    readonly paid: number;
+    readonly creditNote: number;
+  },
+>(
+  plan: Settled,
+  rows: readonly R[],
+  page: AgingPage,
+  groups?: {
+    readonly keyOf: (row: R) => string;
+    readonly labelOf: (row: R) => string;
+  },
+): {
+  total: number;
+  totals: AgingTotals;
+  sliceTotals: AgingSliceTotal[];
+  page: number;
+  pageCount: number;
+  groups: AgingPageGroup[];
+  rows: R[];
+} {
+  const totals = totalsOf(plan, rows);
+  const sliceTotals: AgingSliceTotal[] = [
+    {
+      slice: 'notDue',
+      amount: totals.notDue,
+      rows: rows.filter((row) => inSlice(row, 'notDue')).length,
+    },
+    ...totals.buckets.map((amount, index) => ({
+      slice: index as AgingSlice,
+      amount,
+      rows: rows.filter((row) => inSlice(row, index)).length,
+    })),
+  ];
+  const shown =
+    page.slice === undefined
+      ? rows
+      : rows.filter((row) => inSlice(row, page.slice!));
+  if (page.unlimited)
+    return {
+      total: shown.length,
+      totals,
+      sliceTotals,
+      page: 1,
+      pageCount: 1,
+      groups: [],
+      rows: [...shown],
+    };
+  const limit = Math.min(Math.max(Math.trunc(page.limit ?? 100), 1), 1000);
+  const cut = pageByGroups(
+    shown,
+    groups ? groups.keyOf : () => '',
+    page.page ?? 1,
+    limit,
+  );
+  const window = shown.slice(cut.start, cut.end);
+  const heads: AgingPageGroup[] = groups
+    ? cut.segments.map((segment) => {
+        const whole = shown.filter((row) => groups.keyOf(row) === segment.key);
+        return {
+          key: segment.key,
+          label: groups.labelOf(whole[0]),
+          rows: segment.size,
+          outstanding: money(
+            whole.reduce((sum, row) => sum + row.outstanding, 0),
+          ),
+          continued: segment.continued,
+          complete: segment.complete,
+        };
+      })
+    : [];
+  return {
+    total: shown.length,
+    totals,
+    sliceTotals,
+    page: cut.page,
+    pageCount: cut.pageCount,
+    groups: heads,
+    rows: window,
   };
 }
 
@@ -822,18 +981,12 @@ export async function agingSummary(
         'vi',
       ),
     );
-  const offset = Math.max(0, page.offset ?? 0);
-  const limit = page.unlimited
-    ? rows.length
-    : Math.min(Math.max(page.limit ?? 200, 1), 1000);
   return {
     reportDate: filters.reportDate,
     ageAt: plan.ageAt,
     ageingBasedOn: plan.basis,
     ranges: plan.ranges,
-    total: rows.length,
-    totals: totalsOf(plan, rows),
-    rows: rows.slice(offset, offset + limit),
+    ...paged(plan, rows, { ...page, groupBy: undefined }),
   };
 }
 

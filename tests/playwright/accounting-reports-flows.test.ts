@@ -130,12 +130,13 @@ for (const profile of profiles) {
       );
       await expect(rows.first()).toBeVisible();
       expect(await rows.count()).toBeGreaterThan(0);
-      await expect(page.locator('[data-line=total]').first()).toContainText(
-        'Cộng phát sinh',
-      );
-      await expect(page.locator('[data-line=closing]').first()).toContainText(
-        'Số dư cuối kỳ',
-      );
+      // The totals and the closing balance are the strip's four figures (the same on every page), not lines under the table.
+      await expect(
+        page.locator('[data-slot=ledger-summary] [data-figure=closing]'),
+      ).toContainText('Số dư cuối kỳ');
+      await expect(
+        page.locator('[data-slot=ledger-summary] [data-figure=debit]'),
+      ).toContainText(/\d/u);
       await shot(page, 'flow1-ledger');
 
       // An invoice line opens its drawer; closing it keeps the filters.
@@ -278,17 +279,18 @@ for (const profile of profiles) {
       await expect(
         page.getByRole('heading', { name: 'Tuổi nợ phải thu' }),
       ).toBeVisible();
-      await expect(page.locator('[data-slot=age-bar]')).toBeVisible();
+      await expect(page.locator('[data-slot=age-tabs]')).toBeVisible();
 
       // An age range that holds something: the first of the ranges (not "Chưa đến hạn") whose amount is not 0.
-      const legend = page.locator('[data-slot=age-bar-legend] button[data-slice]');
+      const legend = page.locator('[data-slot=age-tabs] [role=tab][data-slice]');
       const count = await legend.count();
       let chosen = -1;
       for (let at = 0; at < count; at += 1) {
         const key = await legend.nth(at).getAttribute('data-slice');
-        if (key === 'notDue') continue;
+        if (key === 'notDue' || key === 'all') continue;
         const text = (await legend.nth(at).innerText()).replace(/\s+/gu, ' ');
-        if (!/ 0$/u.test(text)) {
+        // A tab reads "31–60 ngày 2 500.000": a range with no row ends in "0 0".
+        if (!/ 0 0$/u.test(text)) {
           chosen = at;
           break;
         }
@@ -298,8 +300,7 @@ for (const profile of profiles) {
       const key = (await range.getAttribute('data-slice'))!;
       await press(range);
       await expect(page).toHaveURL(new RegExp(`slice=${key}(&|$)`, 'u'));
-      await expect(range).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.locator('[data-slot=aging-slice-chip]')).toBeVisible();
+      await expect(page.locator(`[data-slot=age-tabs] [data-slice="${key}"]`)).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator('[data-slot=aging-party]:visible').first()).toBeVisible();
       await shot(page, 'flow4-slice');
 
@@ -324,7 +325,6 @@ for (const profile of profiles) {
       await page.keyboard.press('Escape');
       await expect(drawer).toBeHidden();
       expect(new URL(page.url()).search).toBe(before);
-      await expect(page.locator('[data-slot=aging-slice-chip]')).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`slice=${key}(&|$)`, 'u'));
     });
 
@@ -356,9 +356,11 @@ for (const profile of profiles) {
       expect(grand).toHaveLength(2);
       expect(subs.reduce((sum, line) => sum + (line.at(-2) ?? 0), 0)).toBe(grand[0]);
       expect(subs.reduce((sum, line) => sum + (line.at(-1) ?? 0), 0)).toBe(grand[1]);
-      const head = await numbers(page.locator('[data-slot=tax-summary]'));
-      expect(head.at(-2)).toBe(grand[0]);
-      expect(head.at(-1)).toBe(grand[1]);
+      // The strip has four figures (invoices, taxable, tax, total value): the taxable and the tax are the grand total's two.
+      const taxable = await numbers(page.locator('[data-slot=tax-summary] [data-figure=taxable]'));
+      const taxed = await numbers(page.locator('[data-slot=tax-summary] [data-figure=tax]'));
+      expect(taxable.at(-1)).toBe(grand[0]);
+      expect(taxed.at(-1)).toBe(grand[1]);
       await shot(page, 'flow5-sales');
 
       await press(page.getByRole('radio', { name: 'Mua vào' }));

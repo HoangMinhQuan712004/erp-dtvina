@@ -212,10 +212,10 @@ export function ReportFilterBar({
     : t('filterBar.filter');
   const button = (
     <Button
-      variant='outline'
+      variant='secondary'
       aria-label={label}
       data-slot='report-filter-button'
-      className={cn(count && 'border-primary/40 text-primary')}
+      className={cn(count && 'text-primary')}
     />
   );
   const buttonContent = (

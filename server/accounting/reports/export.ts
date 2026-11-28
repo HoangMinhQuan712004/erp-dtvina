@@ -146,6 +146,7 @@ export class AccountingReportExporter implements ReportExporter {
               filters: request.filters,
               cursor,
               limit: PAGE,
+              skipCount: true,
             }),
           false,
         );
@@ -156,7 +157,11 @@ export class AccountingReportExporter implements ReportExporter {
           tick,
           title,
           (cursor) =>
-            service.partyLedger(request.filters, { cursor, limit: PAGE }),
+            service.partyLedger(request.filters, {
+              cursor,
+              limit: PAGE,
+              skipCount: true,
+            }),
           true,
         );
       case 'trialBalance':
@@ -173,7 +178,10 @@ export class AccountingReportExporter implements ReportExporter {
           t,
           tick,
           title,
-          await service.agingDetail(request.filters, { unlimited: true }),
+          await service.agingDetail(request.filters, {
+            unlimited: true,
+            slice: request.filters.slice,
+          }),
         );
       case 'agingSummary':
         return this.agingSummary(
@@ -181,7 +189,10 @@ export class AccountingReportExporter implements ReportExporter {
           t,
           tick,
           title,
-          await service.agingSummary(request.filters, { unlimited: true }),
+          await service.agingSummary(request.filters, {
+            unlimited: true,
+            slice: request.filters.slice,
+          }),
         );
       case 'taxStatement':
         return this.taxes(

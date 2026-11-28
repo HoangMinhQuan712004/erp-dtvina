@@ -86,7 +86,7 @@ for (const scheme of ['light', 'dark'] as const) {
         const bar = page.locator('[data-slot=report-filter-bar]');
         await expect(bar).toBeVisible();
         // The report has been read and the table drawn (its first measuring redraws the rows once); measure after that.
-        await expect(page.locator('[data-slot=age-bar]')).toBeVisible();
+        await expect(page.locator('[data-slot=age-tabs]')).toBeVisible();
         await page.waitForLoadState('networkidle');
         // The line is the main filters and "Lọc": every control in it is one height (a phone stacks them full width).
         const heights = await bar
@@ -126,7 +126,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await press(switchRemarks);
         await expect(page).toHaveURL(/showRemarks=1|showRemarks=true/u);
         await shot(page, 'aging-panel-applied');
-        await press(panel.getByRole('button', { name: 'Xong' }));
+        // On a phone the panel is a bottom sheet whose foot ("Xong") sits outside the scrolling panel.
+        await press((profile.touch ? page : panel).getByRole('button', { name: 'Xong' }));
         await expect(panel).toBeHidden();
         const button = page.locator('[data-slot=report-filter-button]');
         await expect(button).toContainText('2');
@@ -142,7 +143,8 @@ for (const scheme of ['light', 'dark'] as const) {
         );
         await expect(panel).toBeVisible();
         await shot(page, 'aging-panel-from-chip');
-        await press(panel.getByRole('button', { name: 'Xong' }));
+        // On a phone the panel is a bottom sheet whose foot ("Xong") sits outside the scrolling panel.
+        await press((profile.touch ? page : panel).getByRole('button', { name: 'Xong' }));
         await press(
           page
             .locator('[data-slot=report-chip]:visible')
@@ -193,7 +195,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await press(panel.getByRole('switch', { name: 'Số ròng' }));
         await expect(page).toHaveURL(/showNetValues=false/u);
         await shot(page, 'trial-panel');
-        await press(panel.getByRole('button', { name: 'Xong' }));
+        // On a phone the panel is a bottom sheet whose foot ("Xong") sits outside the scrolling panel.
+        await press((profile.touch ? page : panel).getByRole('button', { name: 'Xong' }));
         await expectChipsWhole(page, 1);
         await expect(page.locator('[data-slot=report-chip]:visible').first()).toContainText(
           'Hiện cả hai bên Nợ và Có',

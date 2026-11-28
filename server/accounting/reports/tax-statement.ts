@@ -10,6 +10,7 @@ import {
   type ReportContext,
   str,
   rowsOf,
+  pageByGroups,
 } from './shared.js';
 
 /**
@@ -79,9 +80,20 @@ export interface TaxStatement {
   readonly to: string;
   readonly groups: readonly TaxStatementGroup[];
   readonly total: { taxable: number; tax: number; invoices: number };
-  /** The rows of every group, in the order of the groups, cut by `offset` and `limit`. */
+  /** The rows of the page: whole rate groups, a group larger than `limit * 1.5` cut into pages. */
   readonly rows: readonly TaxStatementRow[];
+  /** How many rows the report has. */
   readonly count: number;
+  readonly page: number;
+  readonly pageCount: number;
+  /** The groups that stand on the page; their figures are those of the whole group. */
+  readonly pageGroups: readonly {
+    readonly group: RateGroup;
+    /** The page opens with the middle of this group: its head is drawn again with "(tiếp)". */
+    readonly continued: boolean;
+    /** The page holds the group's last row. */
+    readonly complete: boolean;
+  }[];
 }
 
 const TABLES = {
@@ -115,7 +127,7 @@ const groupOf = (rate: number): { group: RateGroup; rate: number | null } => {
 export async function taxStatement(
   ctx: ReportContext,
   filters: TaxStatementFilters,
-  page: { offset?: number; limit?: number; unlimited?: boolean } = {},
+  page: { page?: number; limit?: number; unlimited?: boolean } = {},
 ): Promise<TaxStatement> {
   if (filters.from > filters.to)
     throw new ReportError(
@@ -253,10 +265,10 @@ export async function taxStatement(
     };
   });
   const flat = RATE_GROUPS.flatMap((group) => byGroup.get(group)!);
-  const offset = Math.max(0, page.offset ?? 0);
   const limit = page.unlimited
-    ? flat.length
-    : Math.min(Math.max(page.limit ?? 200, 1), 1000);
+    ? Math.max(flat.length, 1)
+    : Math.min(Math.max(Math.trunc(page.limit ?? 100), 1), 1000);
+  const cut = pageByGroups(flat, (row) => row.group, page.page ?? 1, limit);
   return {
     kind: filters.kind,
     from: filters.from,
@@ -267,7 +279,14 @@ export async function taxStatement(
       tax: money(groups.reduce((sum, g) => sum + g.tax, 0)),
       invoices: invoices.length,
     },
-    rows: flat.slice(offset, offset + limit),
+    rows: flat.slice(cut.start, cut.end),
     count: flat.length,
+    page: cut.page,
+    pageCount: cut.pageCount,
+    pageGroups: cut.segments.map((segment) => ({
+      group: segment.key as RateGroup,
+      continued: segment.continued,
+      complete: segment.complete,
+    })),
   };
 }
