@@ -282,6 +282,8 @@ const ListQuery = z
     count: z.enum(['true', 'false']).optional(),
     /** Add `commentCounts`: the comments of each row's record, one grouped read for the page. */
     comments: z.enum(['true', 'false']).optional(),
+    /** `true` lists the cancelled documents too; by default they are left out (a catalog has none). */
+    includeCancelled: z.enum(['true', 'false']).optional(),
   })
   .strict();
 const values = z.record(z.string().max(64), z.unknown());
@@ -617,7 +619,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
         tags: ['Documents'],
         summary: 'List the records of a document type the caller may view',
         description:
-          "Records within the view scope of the caller's roles, or reached through approval, assignment or coordination. Fields of hidden information groups are absent and cannot be filtered or sorted on. `filter` is a JSON array of conditions joined with AND: `{ field, op, value }`, `op` one of eq, ne, contains, gt, gte, lt, lte, empty, notEmpty, in, notIn (a list of at most 100). Only fields the type declares filterable (and the common status, number, createdAt, ownerId, unitId; code and active on catalogs) are accepted, otherwise 400 `FIELD_NOT_FILTERABLE`. `<line>.<field>` matches records with at least one such line. `@me` on a person field is the caller; `descendants: true` on a unit field includes the units below, and on a field naming a tree catalog (item group, customer group, territory) with `eq`, `ne`, `in` or `notIn` it takes the whole branch, each given record and everything below it (the `descendants of (inclusive)` filter of ERPNext; a branch of more than 2 000 records is 400 `INVALID_VALUE`). `q` searches the number and reference (code on catalogs) and the fields the type declares searchable, without accents or case; every word must appear. Without `sort`, a search lists the exact number first, then records with a searched field starting with `q`, then the rest. `refs` names the people, units and catalog records the page's id fields hold (a catalog record by code and name, also without view on that catalog). `hasMore` says whether a record follows the page. `total` (up to 1 000, `totalCapped` past it) is counted only when `count=true`, or on the first page when `count` is left out; a list keeps it while it turns pages.",
+          "Records within the view scope of the caller's roles, or reached through approval, assignment or coordination. Fields of hidden information groups are absent and cannot be filtered or sorted on. `filter` is a JSON array of conditions joined with AND: `{ field, op, value }`, `op` one of eq, ne, contains, gt, gte, lt, lte, empty, notEmpty, in, notIn (a list of at most 100). Only fields the type declares filterable (and the common status, number, createdAt, ownerId, unitId; code and active on catalogs) are accepted, otherwise 400 `FIELD_NOT_FILTERABLE`. `<line>.<field>` matches records with at least one such line. `@me` on a person field is the caller; `descendants: true` on a unit field includes the units below, and on a field naming a tree catalog (item group, customer group, territory) with `eq`, `ne`, `in` or `notIn` it takes the whole branch, each given record and everything below it (the `descendants of (inclusive)` filter of ERPNext; a branch of more than 2 000 records is 400 `INVALID_VALUE`). `q` searches the number and reference (code on catalogs) and the fields the type declares searchable, without accents or case; every word must appear. Without `sort`, a search lists the exact number first, then records with a searched field starting with `q`, then the rest. `refs` names the people, units and catalog records the page's id fields hold (a catalog record by code and name, also without view on that catalog). `hasMore` says whether a record follows the page. `total` (up to 1 000, `totalCapped` past it) is counted only when `count=true`, or on the first page when `count` is left out; a list keeps it while it turns pages. Cancelled documents are left out unless `includeCancelled=true` (a catalog has none); the view scope is the same either way.",
         operationId: 'listDocuments',
         responses: {
           '200': dataResponse(
@@ -651,6 +653,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
             count: query.count
               ? query.count === 'true'
               : (query.offset ?? 0) === 0,
+            includeCancelled: query.includeCancelled === 'true',
           }),
         );
         // Opt-in: the rows' comment counts in one grouped read, never one per row.

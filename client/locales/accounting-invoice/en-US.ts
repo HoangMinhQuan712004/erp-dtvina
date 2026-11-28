@@ -75,7 +75,12 @@ export const messages = {
     label: 'Quick filters',
     unpaid: 'Unpaid',
     overdue: 'Overdue',
-    draft: 'Draft',
+    paid: 'Paid',
+    onHold: 'On hold',
+  },
+  suggest: {
+    thisMonth: 'Posted this month',
+    owedFrom: 'Owing 10,000,000 ₫ or more',
   },
   tabs: { details: 'Details' },
   columns: {

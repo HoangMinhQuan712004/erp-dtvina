@@ -6,7 +6,6 @@ import { cn } from 'cn';
 import type { ComponentProps } from 'react';
 import { Link } from 'react-router';
 
-import type { FilterCondition } from '#components/data-table';
 import {
   DocumentListPage,
   type DocumentListContext,
@@ -28,105 +27,10 @@ type BadgeStatus = ComponentProps<typeof StatusBadge>['status'];
 
 /**
  * The payment entries (docs/design/accounting-ui.md 6): number, status, kind (Thu, Chi, Chuyển nội bộ), date, party, amount, what
- * is not yet allocated and the bank's reference. Two rows of chips filter by status and by kind.
+ * is not yet allocated and the bank's reference. Quick tabs read the list by kind and by what is left to allocate; the "Đã huỷ" chip shows the cancelled ones.
  */
 
 const LIST_PATH = `/accounting${PAYMENT_PATH}`;
-
-interface Chip {
-  readonly key: string;
-  readonly field: 'status' | 'paymentType';
-  readonly values: readonly string[];
-}
-
-const STATUS_CHIPS: readonly Chip[] = [
-  { key: 'draft', field: 'status', values: ['draft', 'returned'] },
-  { key: 'approved', field: 'status', values: ['approved'] },
-  { key: 'cancelled', field: 'status', values: ['cancelled'] },
-];
-const KIND_CHIPS: readonly Chip[] = [
-  { key: 'receive', field: 'paymentType', values: ['receive'] },
-  { key: 'pay', field: 'paymentType', values: ['pay'] },
-  {
-    key: 'internalTransfer',
-    field: 'paymentType',
-    values: ['internalTransfer'],
-  },
-];
-
-const same = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((value) => b.includes(value));
-
-const isOn = (conditions: readonly FilterCondition[], chip: Chip): boolean =>
-  conditions.some(
-    (condition) =>
-      condition.field === chip.field &&
-      condition.op === 'in' &&
-      Array.isArray(condition.value) &&
-      same(condition.value as readonly string[], chip.values),
-  );
-
-function Chips({
-  context,
-}: {
-  readonly context: DocumentListContext;
-}): ReactElement {
-  const { t } = useTranslation();
-  const draw = (chip: Chip, label: string) => {
-    const on = isOn(context.conditions, chip);
-    return (
-      <Button
-        key={`${chip.field}-${chip.key}`}
-        type='button'
-        size='sm'
-        variant={on ? 'secondary' : 'outline'}
-        aria-pressed={on}
-        data-chip={chip.key}
-        className='pointer-coarse:min-h-11'
-        onClick={() => {
-          const others = context.conditions.filter(
-            (condition) => condition.field !== chip.field,
-          );
-          context.setConditions(
-            on
-              ? others
-              : [
-                  ...others,
-                  { field: chip.field, op: 'in', value: [...chip.values] },
-                ],
-          );
-        }}
-      >
-        {label}
-      </Button>
-    );
-  };
-  return (
-    <div
-      data-slot='payment-chips'
-      className='flex flex-wrap items-center gap-x-4 gap-y-1.5'
-    >
-      <div
-        role='group'
-        aria-label={t('accountingPayment.chips.statusLabel')}
-        className='flex flex-wrap items-center gap-1.5'
-      >
-        {STATUS_CHIPS.map((chip) =>
-          draw(chip, t(`accountingPayment.chips.${chip.key}`)),
-        )}
-      </div>
-      <div
-        role='group'
-        aria-label={t('accountingPayment.chips.kindLabel')}
-        className='flex flex-wrap items-center gap-1.5'
-      >
-        {KIND_CHIPS.map((chip) =>
-          draw(chip, t(`accountingPayment.kinds.${chip.key}`)),
-        )}
-      </div>
-    </div>
-  );
-}
 
 function useDate(): (value: string) => string {
   const { i18n } = useTranslation();
@@ -338,7 +242,7 @@ export function PaymentListPage(): ReactElement {
     header: (
       <PageHeader
         title={t('accountingPayment.title')}
-        description={t('accountingPayment.description')}
+        compact
         icon={PAYMENT_ICON}
         tone='green'
         primaryAction={
@@ -354,7 +258,57 @@ export function PaymentListPage(): ReactElement {
     ),
     searchPlaceholder: t('accountingPayment.searchPlaceholder'),
     defaultSorting: [{ id: 'postingDate', desc: true }],
-    toolbar: (_table, context) => <Chips context={context} />,
+    // Quick tabs: delete this declaration to turn them off (components.md, "client/components/list-toolbar/").
+    quickTabs: {
+      label: t('listToolbar.tabsLabel'),
+      tabs: [
+        { value: 'all', label: t('accountingPayment.tabs.all') },
+        {
+          value: 'receive',
+          label: t('accountingPayment.kinds.receive'),
+          conditions: [{ field: 'paymentType', op: 'in', value: ['receive'] }],
+        },
+        {
+          value: 'pay',
+          label: t('accountingPayment.kinds.pay'),
+          conditions: [{ field: 'paymentType', op: 'in', value: ['pay'] }],
+        },
+        {
+          value: 'internalTransfer',
+          label: t('accountingPayment.kinds.internalTransfer'),
+          conditions: [
+            { field: 'paymentType', op: 'in', value: ['internalTransfer'] },
+          ],
+        },
+        {
+          value: 'unallocated',
+          label: t('accountingPayment.tabs.unallocated'),
+          title: t('accountingPayment.tabs.unallocatedTitle'),
+          conditions: [
+            { field: 'status', op: 'in', value: ['approved'] },
+            { field: 'unallocatedAmount', op: 'gt', value: '0' },
+          ],
+        },
+      ],
+    },
+    hideByDefault: 'cancelled',
+    savedViews: true,
+    common: [
+      'party',
+      'postingDate',
+      'paidAmount',
+      'unallocatedAmount',
+      'ownerId',
+    ],
+    suggestions: [
+      {
+        key: 'month',
+        label: t('accountingPayment.suggest.thisMonth'),
+        conditions: [
+          { field: 'postingDate', op: 'period', value: 'thisMonth' },
+        ],
+      },
+    ],
     columns,
     // A choice filters by the several values the chips name only when it has its choices: without them the "in" condition of
     // a chip is dropped and the list never changes (the same as the invoices' payment status).

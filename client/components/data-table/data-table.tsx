@@ -61,6 +61,21 @@ import {
 
 import { SortIndicator } from './column-header.js';
 import { TablePlaceContext } from './table-place.js';
+import {
+  ListToolbarApplied,
+  ListToolbarTop,
+} from '../list-toolbar/list-toolbar.js';
+import type {
+  DataTableQuickTabs,
+  DataTableSavedViews,
+  DataTableToggle,
+  SavedView,
+} from '../list-toolbar/model.js';
+import {
+  SavedViewsMenu,
+  type SavedViewsStore,
+} from '../list-toolbar/saved-views.js';
+import { MAX_SAVED_VIEWS } from '../list-toolbar/model.js';
 import { ColumnSettingsDialog } from './column-settings-dialog.js';
 import {
   clampWidth,
@@ -73,6 +88,7 @@ import {
   resolveColumns,
   selectionRange,
   toSettings,
+  type TableSettings,
   type ResolvedColumns,
 } from './column-settings.js';
 import {
@@ -192,6 +208,20 @@ export interface DataTableProps<TData, TValue = unknown> {
    */
   readonly conditions?: DataTableConditions;
   /**
+   * Quick tabs (docs/design/accounting-ui.md, "Làm lại 3"): underlined words above the toolbar, one value of one field
+   * (Tình trạng thanh toán). The host keeps the chosen tab on the URL (`useToolbarUrlState`); a tab holds its condition,
+   * so it never also shows as a condition chip. Off unless given.
+   */
+  readonly quickTabs?: DataTableQuickTabs;
+  /** Toggle chips at the end of the tab row, such as "Đã huỷ" (hidden by default). Off unless given. */
+  readonly toggles?: readonly DataTableToggle[];
+  /**
+   * Saved filters: "Bộ lọc đã lưu" on the toolbar and, while the tab, a toggle or a condition is off its default, "Về mặc
+   * định" and "Lưu bộ lọc" after the condition chips. The views are the person's own, kept with the table's column
+   * settings under `tableId`. Off unless given; it needs a `tableId`.
+   */
+  readonly savedViews?: DataTableSavedViews;
+  /**
    * What the body says when a search or filter matched nothing, such as naming the search text, in place of the plain
    * "No results"; `noResultsAction` follows it, such as "Clear search and filters" (table.md, "Tìm trong danh sách",
    * item 7).
@@ -242,7 +272,9 @@ export interface DataTableProps<TData, TValue = unknown> {
    * `data-*` attributes (without the prefix) a record's row carries, such as a line's own slot name for tests and styling.
    * Read from the record alone, so a row still draws again only when its record changes.
    */
-  readonly rowData?: (original: TData) => Readonly<Record<string, string | undefined>>;
+  readonly rowData?: (
+    original: TData,
+  ) => Readonly<Record<string, string | undefined>>;
   /**
    * A clickable row takes the keyboard too: it is a tab stop, and Enter or Space does what a click does. For a row that
    * has no link of its own to open it by (a document's line, which opens its details).
@@ -408,6 +440,8 @@ declare module '@tanstack/react-table' {
   }
 }
 /** The widest a table's name column grows to with spare room, and the widest another wrapping text column does. */
+/** `fillerBefore` of a table without row actions: its filler cell stands after the last column. */
+const END_FILLER = '#end';
 const NAME_MAX_WIDTH = 480;
 const TEXT_MAX_WIDTH = 320;
 /** The cell padding (`px-2` on both sides) and the room of the resize handle, added to a heading's own width. */
@@ -479,6 +513,9 @@ export function DataTable<TData, TValue = unknown>({
   search,
   pageBounds,
   conditions,
+  quickTabs,
+  toggles,
+  savedViews,
   noResults,
   noResultsAction,
   emptyState,
@@ -758,13 +795,20 @@ export function DataTable<TData, TValue = unknown>({
     hasActionsColumn,
     actionsColumnId,
   ]);
+  // The saved filters live in the same per-person record as the columns, so every write of either keeps the other.
+  const views = settings?.views;
+  const saveKeepingViews = useCallback(
+    (next: TableSettings | null) =>
+      save(views?.length ? { ...(next ?? {}), views } : next),
+    [save, views],
+  );
   const persist = useCallback(
     (next: ResolvedColumns) => {
       // A hidden set left as the table showed it keeps the width rule at work: only a change saves it.
       const same =
         next.hidden.size === resolved.hidden.size &&
         [...next.hidden].every((id) => resolved.hidden.has(id));
-      save(
+      saveKeepingViews(
         toSettings(
           declared,
           same ? { ...next, hidden: baseResolved.hidden } : next,
@@ -772,8 +816,41 @@ export function DataTable<TData, TValue = unknown>({
         ),
       );
     },
-    [declared, save, defaultHidden, resolved.hidden, baseResolved.hidden],
+    [
+      declared,
+      saveKeepingViews,
+      defaultHidden,
+      resolved.hidden,
+      baseResolved.hidden,
+    ],
   );
+  const viewsStore = useMemo<SavedViewsStore | undefined>(() => {
+    if (savedViews === undefined || tableId === null) return undefined;
+    const write = (next: readonly SavedView[]) =>
+      save({ ...(settings ?? {}), views: next.length ? next : undefined });
+    return {
+      views: views ?? [],
+      add: (name, query) => {
+        if ((views?.length ?? 0) >= MAX_SAVED_VIEWS) return false;
+        write([
+          ...(views ?? []),
+          {
+            id: `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+            name,
+            query,
+          },
+        ]);
+        return true;
+      },
+      rename: (id, name) =>
+        write(
+          (views ?? []).map((view) =>
+            view.id === id ? { ...view, name } : view,
+          ),
+        ),
+      remove: (id) => write((views ?? []).filter((view) => view.id !== id)),
+    };
+  }, [savedViews, tableId, views, save, settings]);
   // A width being dragged shows at once and is saved when the drag ends.
   const [dragWidth, setDragWidth] = useState<{ id: string; width: number }>();
   const widths = useMemo(
@@ -981,11 +1058,20 @@ export function DataTable<TData, TValue = unknown>({
   const showRows =
     rows.length > 0 && (state === 'ready' || state === 'refresh-failed');
   const chipsShown = conditions !== undefined && conditionController.count > 0;
+  // A list with quick tabs, toggle chips or saved filters has the list toolbar: the tabs row above, the applied row below.
+  const bar =
+    quickTabs !== undefined ||
+    (toggles?.length ?? 0) > 0 ||
+    savedViews !== undefined;
+  const barModified = savedViews
+    ? savedViews.query !== ''
+    : conditionController.count > 0;
   const emptyBlock = !showRows && state !== 'loading';
   // Nothing matches the applied filter: the message and its "Clear filters" stand on the page, with no frame or line
   // around them (owner, 2026-11-22).
   const filteredEmpty = emptyBlock && (state === 'no-results' || chipsShown);
   const hasToolbar = Boolean(
+    bar ||
     toolbar ||
     hasStateActions ||
     search !== undefined ||
@@ -998,9 +1084,7 @@ export function DataTable<TData, TValue = unknown>({
   );
   const showFeedback = !showRows || state === 'refresh-failed';
   // Every visible column, and the trailing gear cell of a table without a row actions column.
-  const headerColumnCount =
-    Math.max(1, table.getVisibleLeafColumns().length) +
-    (hasActionsColumn ? 0 : 1);
+  const headerColumnCount = Math.max(1, table.getVisibleLeafColumns().length);
   const showPagination =
     pagination &&
     (state === 'ready' || (state === 'refresh-failed' && rows.length > 0));
@@ -1153,6 +1237,7 @@ export function DataTable<TData, TValue = unknown>({
   // wrap. Only widths a person set by dragging can make it scroll (responsive review 2026-11-21: the Users table
   // measured 1116px in a 1094px place at 1440).
   const visibleIds = table.getVisibleLeafColumns().map((column) => column.id);
+  const lastVisibleId = visibleIds[visibleIds.length - 1];
   // The font is part of the key: columns measured in the fallback font are too narrow once the real one has loaded.
   const fontEpoch = useFontEpoch();
   // A heading found cut while its column has no width a person set means the measurement was wrong (a font that was
@@ -1251,20 +1336,16 @@ export function DataTable<TData, TValue = unknown>({
     // against the whole place left a table up to 40px wider than its box, with its last column under a scrollbar.
     const fitted = {
       ...next,
-      ...fitColumns(
-        next,
-        flexible,
-        place - (hasActionsColumn ? 0 : 40),
-        floors,
-      ),
+      ...fitColumns(next, flexible, place, floors),
     };
     // Spare room goes to the columns before the filler cell does (owner, 2026-11-28; table.md, "Bề rộng dư"): the name
     // column first, up to a width that still reads as a name, then the other text columns up to half as much again.
     // The filler is what is left when every column is as wide as it reasonably gets.
     if (place > 0) {
-      const total =
-        Object.values(fitted).reduce((sum, width) => sum + width, 0) +
-        (hasActionsColumn ? 0 : 40);
+      const total = Object.values(fitted).reduce(
+        (sum, width) => sum + width,
+        0,
+      );
       const eligible = flexible.filter((id) => !fitInfo.get(id)?.end);
       const wrapIds = eligible
         .filter((id) => fitInfo.get(id)?.wrap)
@@ -1368,7 +1449,9 @@ export function DataTable<TData, TValue = unknown>({
   const widthOf = (id: string): number | undefined =>
     widths[id] ?? (fixedLayout ? measured?.widths[id] : undefined);
   // The filler stands before the row actions column, which stays at the right edge, or before the gear cell.
-  const fillerBefore = hasActionsColumn ? actionsColumnId : 'settings';
+  // The gear no longer has a column of its own (Làm lại 3): it sits over the head's last cell, so without row actions
+  // the filler stands last (`END_FILLER`).
+  const fillerBefore = hasActionsColumn ? actionsColumnId : END_FILLER;
   const filler = fixedLayout ? (
     <TableHead aria-hidden data-slot='data-table-filler' className='p-0' />
   ) : null;
@@ -1447,18 +1530,11 @@ export function DataTable<TData, TValue = unknown>({
   const columnSpan = headerColumnCount + (fixedLayout ? 1 : 0);
   const colgroup = fixedLayout ? (
     <colgroup>
-      {[...visibleIds, ...(hasActionsColumn ? [] : ['settings'])].flatMap(
-        (id) => [
-          ...(id === fillerBefore ? [<col key='data-table-filler' />] : []),
-          <col
-            key={id}
-            style={{
-              width:
-                id === 'settings' ? (measured?.widths[id] ?? 40) : widthOf(id),
-            }}
-          />,
-        ],
-      )}
+      {visibleIds.flatMap((id) => [
+        ...(id === fillerBefore ? [<col key='data-table-filler' />] : []),
+        <col key={id} style={{ width: widthOf(id) }} />,
+      ])}
+      {fillerBefore === END_FILLER ? <col key='data-table-filler' /> : null}
     </colgroup>
   ) : null;
 
@@ -1516,6 +1592,15 @@ export function DataTable<TData, TValue = unknown>({
     </Button>
   );
 
+  const scrollButtons =
+    !cards && !emptyBlock && (scrollable.back || scrollable.forward) ? (
+      <ScrollButtons
+        className={cn('h-9 shrink-0 items-center', bar && 'ml-auto')}
+        back={scrollable.back}
+        forward={scrollable.forward}
+        onScroll={scrollColumns}
+      />
+    ) : null;
   return (
     // 12px between the toolbar, the chips of the applied conditions and the table (docs/design/table.md, "Khoảng cách
     // thanh công cụ và bảng", 2026-11-22).
@@ -1527,78 +1612,98 @@ export function DataTable<TData, TValue = unknown>({
         // (owner, 2026-11-22: light chips on the toolbar's row, docs/design/table.md "Lọc nâng cao").
         <div data-slot='data-table-toolbar' className='flex items-start gap-2'>
           <div
-            data-slot='data-table-toolbar-main'
-            // Chips 6px apart; under a finger 16px between lines, so the 44px presses of two lines do not overlap.
-            className='flex min-w-0 flex-1 flex-wrap items-center gap-1.5 pointer-coarse:gap-y-4'
+            // With the list toolbar the rows stack (tabs, toolbar, applied); otherwise the wrapper adds no box.
+            className={bar ? 'flex min-w-0 flex-1 flex-col gap-2' : 'contents'}
           >
-            {search !== undefined ? (
-              <div
-                className={cn(
-                  'flex min-w-0 flex-1 basis-40 md:max-w-sm',
-                  // With conditions the box keeps one width on a desktop, so the chips do not resize it.
-                  (conditions !== undefined || tree !== undefined) &&
-                    'md:w-60 md:flex-none',
-                )}
-              >
-                {search}
-              </div>
+            {bar ? (
+              <ListToolbarTop quickTabs={quickTabs} toggles={toggles} />
             ) : null}
-            {conditions === undefined ? null : (
-              <DataTableFilterButton controller={conditionController} />
-            )}
-            {phoneSort ? (
-              <DataTableSortMenu
-                table={table}
-                compact
-                getColumnLabel={phoneSort}
+            <div
+              data-slot='data-table-toolbar-main'
+              // Chips 6px apart; under a finger 16px between lines, so the 44px presses of two lines do not overlap.
+              className='flex min-w-0 flex-1 flex-wrap items-center gap-1.5 pointer-coarse:gap-y-4'
+            >
+              {search !== undefined ? (
+                <div
+                  className={cn(
+                    'flex min-w-0 flex-1 basis-40 md:max-w-sm',
+                    // With conditions the box keeps one width on a desktop, so the chips do not resize it.
+                    (conditions !== undefined || tree !== undefined) &&
+                      'md:w-60 md:flex-none',
+                  )}
+                >
+                  {search}
+                </div>
+              ) : null}
+              {conditions === undefined ? null : (
+                <DataTableFilterButton controller={conditionController} />
+              )}
+              {savedViews && viewsStore ? (
+                <SavedViewsMenu store={viewsStore} current={savedViews} />
+              ) : null}
+              {phoneSort ? (
+                <DataTableSortMenu
+                  table={table}
+                  compact
+                  getColumnLabel={phoneSort}
+                />
+              ) : null}
+              {toolbar?.(table)}
+              {bar ? scrollButtons : null}
+              {/* A tree's "Open all" and "Close all" stand right after the host's own controls (its view switch). */}
+              {tree ? <TreeToolbarButtons tree={tree} /> : null}
+              {conditions === undefined || bar ? null : (
+                <DataTableFilterChips
+                  controller={conditionController}
+                  // The host's own "clear" covers its search and conditions together; without one, the conditions go
+                  // here.
+                  onClear={() => {
+                    clearFilters();
+                    if (!onClearFilters) conditionController.clear();
+                  }}
+                />
+              )}
+              {summary != null ? (
+                <span
+                  data-slot='data-table-summary'
+                  className='ml-auto hidden text-sm text-muted-foreground md:inline'
+                >
+                  {summary}
+                </span>
+              ) : null}
+              <ListFeedbackActions
+                state={state}
+                // With chips on show, × and their "Clear filters" are the page's way to clear (owner, 2026-11-22: three
+                // clear buttons for one job); the empty state keeps its own.
+                onClear={
+                  !chipsShown && (columnFilters.length > 0 || onClearFilters)
+                    ? clearFilters
+                    : undefined
+                }
+                filtered={clearsWithResults}
+                onRetry={onRetry}
+                busy={loading}
+              />
+            </div>
+            {bar && conditions !== undefined ? (
+              <ListToolbarApplied
+                chips={
+                  <DataTableFilterChips
+                    controller={conditionController}
+                    showClear={false}
+                  />
+                }
+                hasChips={conditionController.rows.length > 0}
+                modified={barModified}
+                savedViews={savedViews}
+                store={viewsStore}
               />
             ) : null}
-            {toolbar?.(table)}
-            {/* A tree's "Open all" and "Close all" stand right after the host's own controls (its view switch). */}
-            {tree ? <TreeToolbarButtons tree={tree} /> : null}
-            {conditions === undefined ? null : (
-              <DataTableFilterChips
-                controller={conditionController}
-                // The host's own "clear" covers its search and conditions together; without one, the conditions go
-                // here.
-                onClear={() => {
-                  clearFilters();
-                  if (!onClearFilters) conditionController.clear();
-                }}
-              />
-            )}
-            {summary != null ? (
-              <span
-                data-slot='data-table-summary'
-                className='ml-auto hidden text-sm text-muted-foreground md:inline'
-              >
-                {summary}
-              </span>
-            ) : null}
-            <ListFeedbackActions
-              state={state}
-              // With chips on show, × and their "Clear filters" are the page's way to clear (owner, 2026-11-22: three
-              // clear buttons for one job); the empty state keeps its own.
-              onClear={
-                !chipsShown && (columnFilters.length > 0 || onClearFilters)
-                  ? clearFilters
-                  : undefined
-              }
-              filtered={clearsWithResults}
-              onRetry={onRetry}
-              busy={loading}
-            />
           </div>
           {/* Moving the columns of a table wider than its place sits at the end of the toolbar's first line, not on a
-              row of its own above the table (owner, 2026-11-22). */}
-          {!cards && !emptyBlock && (scrollable.back || scrollable.forward) ? (
-            <ScrollButtons
-              className='h-9 shrink-0 items-center'
-              back={scrollable.back}
-              forward={scrollable.forward}
-              onScroll={scrollColumns}
-            />
-          ) : null}
+              row of its own above the table (owner, 2026-11-22). With the list toolbar the first line is the tabs, so
+              the buttons go to the end of the search line instead. */}
+          {!bar ? scrollButtons : null}
         </div>
       ) : null}
       {cards ? (
@@ -1868,6 +1973,13 @@ export function DataTable<TData, TValue = unknown>({
                                       ? settingsButton
                                       : undefined
                                   }
+                                  overlay={
+                                    leaf &&
+                                    !hasActionsColumn &&
+                                    id === lastVisibleId
+                                      ? settingsButton
+                                      : undefined
+                                  }
                                 />
                               </Fragment>
                             );
@@ -1875,16 +1987,6 @@ export function DataTable<TData, TValue = unknown>({
                           {!hasActionsColumn && groupIndex === all.length - 1
                             ? filler
                             : null}
-                          {!hasActionsColumn &&
-                          groupIndex === all.length - 1 ? (
-                            <TableHead
-                              data-column='settings'
-                              data-pinned='end'
-                              className='w-10'
-                            >
-                              {settingsButton}
-                            </TableHead>
-                          ) : null}
                         </TableRow>
                       ))
                   )}
@@ -1986,7 +2088,7 @@ export function DataTable<TData, TValue = unknown>({
               }}
               onReset={() => {
                 setColumnVisibility({});
-                save(null);
+                saveKeepingViews(null);
               }}
             />
           </TablePlaceContext.Provider>
@@ -2221,12 +2323,7 @@ function DataTableRowImpl<TData>({
           </Fragment>
         );
       })}
-      {layout.settingsCell ? (
-        <>
-          {layout.fillerBefore === null ? null : filler}
-          <TableCell data-column='settings' data-pinned='end' />
-        </>
-      ) : null}
+      {layout.settingsCell && layout.fillerBefore !== null ? filler : null}
     </TableRow>
   );
 }
@@ -2322,12 +2419,7 @@ function DataTableLineRow<TData>({
           </Fragment>
         );
       })}
-      {layout.settingsCell ? (
-        <>
-          {layout.fillerBefore === null ? null : filler}
-          <TableCell data-column='settings' data-pinned='end' />
-        </>
-      ) : null}
+      {layout.settingsCell && layout.fillerBefore !== null ? filler : null}
     </TableRow>
   );
 }
@@ -2367,7 +2459,10 @@ function DataTableLineCard({
         <div className='flex flex-col gap-0.5'>
           {line.label !== undefined ? <span>{line.label}</span> : null}
           {cells.map(([id, value]) => (
-            <span key={id} className='flex items-baseline justify-between gap-3'>
+            <span
+              key={id}
+              className='flex items-baseline justify-between gap-3'
+            >
               <span className='text-xs font-normal text-muted-foreground'>
                 {labelOf(id)}
               </span>
@@ -2507,6 +2602,7 @@ function HeaderCell<TData>({
   onResize,
   onResizeEnd,
   settings,
+  overlay,
 }: {
   readonly header: Header<TData, unknown>;
   /** A column without a group of a two-tier head spans both rows. */
@@ -2527,6 +2623,11 @@ function HeaderCell<TData>({
   readonly onResize: (width: number) => void;
   readonly onResizeEnd: (width: number | undefined) => void;
   readonly settings: ReactNode;
+  /**
+   * The column-settings gear of a table with no row actions column, drawn over this (the last) cell's right end, which
+   * keeps 28px free for it: the gear has no column of its own (docs/design/accounting-ui.md, "Làm lại 3").
+   */
+  readonly overlay?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const column = header.column;
@@ -2612,6 +2713,7 @@ function HeaderCell<TData>({
         grouped && 'text-center',
         movable && 'cursor-grab active:cursor-grabbing',
       )}
+      data-gear={overlay ? '' : undefined}
       style={{ ...widthStyle(width), ...style }}
       onPointerDown={startMove}
     >
@@ -2648,6 +2750,15 @@ function HeaderCell<TData>({
       ) : (
         <span data-slot='data-table-heading'>{content}</span>
       )}
+      {overlay ? (
+        <span
+          data-slot='data-table-settings-overlay'
+          className='absolute top-1/2 right-0.5 z-20 -translate-y-1/2'
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          {overlay}
+        </span>
+      ) : null}
       {configurable ? (
         // Pointer only and hidden from assistive technology, so the header's name stays the column's name; the
         // keyboard sets a width in "Column settings".

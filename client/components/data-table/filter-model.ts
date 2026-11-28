@@ -55,6 +55,11 @@ export interface DataTableFilterField {
   readonly maxChoices?: number;
   /** The groups of ready-made ranges a date field offers, such as `past` and `current` for a log; all by default. */
   readonly periodGroups?: readonly PeriodGroup[];
+  /**
+   * "Hay dùng": the field is listed first in "Lọc", in the order of these numbers (lowest first), the rest under "Thêm N
+   * trường" (docs/design/accounting-ui.md, "Làm lại 3"). Without it on any field the list is the plain one.
+   */
+  readonly common?: number;
 }
 
 /**

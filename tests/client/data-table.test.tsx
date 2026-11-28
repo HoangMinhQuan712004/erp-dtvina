@@ -84,9 +84,9 @@ describe('standard DataTable', () => {
         exact: true,
       }),
     );
-    // ID and the gear cell that ends the header row.
+    // Only ID: the gear has no header cell of its own, it sits over the last one (accounting-ui.md, "Làm lại 3").
     expect(screen.getAllByRole('columnheader', { hidden: true })).toHaveLength(
-      2,
+      1,
     );
     await user.click(
       await screen.findByRole('menuitemcheckbox', {

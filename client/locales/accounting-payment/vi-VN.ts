@@ -29,14 +29,13 @@ export const messages = {
   fromNote: 'Lập từ hoá đơn {{number}}. Duyệt xong sẽ quay lại hoá đơn.',
   unallocatedOn: 'Còn {{amount}} chưa phân bổ vào hoá đơn',
   kinds: kindLabels('Thu tiền', 'Chi tiền', 'Chuyển nội bộ'),
-  chips: {
-    statusLabel: 'Lọc theo trạng thái',
-    kindLabel: 'Lọc theo kiểu',
-    draft: 'Nháp',
-    approved: 'Đã duyệt',
-    cancelled: 'Đã huỷ',
+  tabs: {
+    details: 'Chi tiết',
+    all: 'Tất cả',
+    unallocated: 'Chưa phân bổ hết',
+    unallocatedTitle: 'Chứng từ đã duyệt còn tiền chưa phân bổ',
   },
-  tabs: { details: 'Chi tiết' },
+  suggest: { thisMonth: 'Hạch toán trong tháng này' },
   afterApproval: {
     title: 'Sửa sau khi duyệt',
     hint: 'Chứng từ đã duyệt chỉ cho sửa vài ô này. Đổi bộ phận hay tài khoản sẽ ghi lại sổ cái; các ô còn lại chỉ đổi trên chứng từ.',

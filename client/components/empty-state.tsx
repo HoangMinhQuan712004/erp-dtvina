@@ -44,6 +44,11 @@ export interface EmptyStateFilteredProps extends EmptyStateBaseProps {
   readonly onClearFilters: () => void;
   /** Names what the action does when "Clear filters" would not, such as "Show retired records too". */
   readonly actionLabel?: ReactNode;
+  /**
+   * Buttons of the list's own in place of the one "Clear filters" (a secondary "Bỏ điều kiện …" and a light "Về mặc
+   * định": docs/design/accounting-ui.md, "Trạng thái của danh sách"); `onClearFilters` is then not drawn.
+   */
+  readonly actions?: ReactNode;
 }
 
 export type EmptyStateProps = EmptyStateEmptyProps | EmptyStateFilteredProps;
@@ -76,7 +81,11 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
           {props.description}
         </EmptyDescription>
       </EmptyHeader>
-      {filtered ? (
+      {filtered && props.actions ? (
+        <EmptyContent className='flex-row flex-wrap justify-center'>
+          {props.actions}
+        </EmptyContent>
+      ) : filtered ? (
         <EmptyContent>
           <Button
             type='button'

@@ -1082,6 +1082,10 @@ label:has(> .sr-only:focus-visible),
   height: 30px;
   background: var(--muted);
 }
+/* The head cell that carries the column gear keeps room for it; a utility class cannot, the unlayered padding above wins. */
+[data-slot='table-head'][data-gear] {
+  padding-inline-end: calc(var(--spacing) * 9);
+}
 [data-slot='table-head']:first-child {
   border-start-start-radius: 8px;
   border-end-start-radius: 8px;

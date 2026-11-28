@@ -21,6 +21,20 @@ export const TableSettings = z
     widths: z.record(columnId, z.number().int().min(64).max(2000)).optional(),
     hidden: z.array(columnId).max(200).optional(),
     pinned: z.array(columnId).max(200).optional(),
+    // Saved filters of a list (docs/design/accounting-ui.md, "Lưu và chọn lại"): a name for a query string of the list's
+    // URL (tab, toggles, conditions), the person's own, at most 20.
+    views: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1).max(40),
+            name: z.string().trim().min(1).max(60),
+            query: z.string().max(4000),
+          })
+          .strict(),
+      )
+      .max(20)
+      .optional(),
     // A drawer's width and full-size mode, kept under the table id `drawer.<key>` (docs/design/drawer.md, "Co giãn"
     // item 6): the same per-person store as a table's columns.
     drawer: z

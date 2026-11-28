@@ -151,9 +151,10 @@ export function FoldingFilterBar({
     : t('filterBar.filter');
   const button = (
     <Button
-      variant='outline'
+      // `secondary`, not the blue-outlined button that looked like every other action (accounting-ui.md, "Làm lại 3").
+      variant='secondary'
       aria-label={label}
-      className={cn(count && 'border-primary/40 text-primary')}
+      className={cn(count && 'text-primary')}
     />
   );
   const buttonContent = (

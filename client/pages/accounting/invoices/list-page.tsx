@@ -6,7 +6,6 @@ import { cn } from 'cn';
 import { Link } from 'react-router';
 
 import { InvoiceStatusBadge } from '#components/accounting-document/payment-status';
-import type { FilterCondition } from '#components/data-table';
 import {
   DocumentListPage,
   type DocumentListContext,
@@ -27,83 +26,10 @@ import { INVOICE_KINDS, type InvoiceKind } from './kinds.js';
 
 /**
  * The invoices of one kind (docs/design/accounting-ui.md 5, "Danh sách"): number, status with "Quá hạn", date, party, due
- * date, total and what is still owed; the purchase invoice adds the supplier's bill number and "Tạm giữ". Three quick chips
- * filter by payment (Chưa trả, Quá hạn, Nháp). The list has no footer of totals (not approved by the project owner).
+ * date, total and what is still owed; the purchase invoice adds the supplier's bill number and "Tạm giữ". Quick tabs read
+ * the list by payment (Làm lại 3), the "Đã huỷ" chip shows the cancelled ones, which are hidden until then. The list has no
+ * footer of totals (not approved by the project owner).
  */
-
-interface Chip {
-  readonly key: 'unpaid' | 'overdue' | 'draft';
-  readonly field: 'paymentStatus' | 'status';
-  readonly values: readonly string[];
-}
-
-const CHIPS: readonly Chip[] = [
-  {
-    key: 'unpaid',
-    field: 'paymentStatus',
-    values: ['unpaid', 'partlyPaid', 'overdue'],
-  },
-  { key: 'overdue', field: 'paymentStatus', values: ['overdue'] },
-  { key: 'draft', field: 'status', values: ['draft'] },
-];
-
-const same = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((value) => b.includes(value));
-
-const isOn = (conditions: readonly FilterCondition[], chip: Chip): boolean =>
-  conditions.some(
-    (condition) =>
-      condition.field === chip.field &&
-      condition.op === 'in' &&
-      Array.isArray(condition.value) &&
-      same(condition.value as readonly string[], chip.values),
-  );
-
-function Chips({
-  context,
-}: {
-  readonly context: DocumentListContext;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <div
-      role='group'
-      aria-label={t('accountingInvoice.chips.label')}
-      data-slot='invoice-chips'
-      className='flex flex-wrap items-center gap-1.5'
-    >
-      {CHIPS.map((chip) => {
-        const on = isOn(context.conditions, chip);
-        return (
-          <Button
-            key={chip.key}
-            type='button'
-            size='sm'
-            variant={on ? 'secondary' : 'outline'}
-            aria-pressed={on}
-            data-chip={chip.key}
-            className='pointer-coarse:min-h-11'
-            onClick={() => {
-              const others = context.conditions.filter(
-                (condition) => condition.field !== chip.field,
-              );
-              context.setConditions(
-                on
-                  ? others
-                  : [
-                      ...others,
-                      { field: chip.field, op: 'in', value: [...chip.values] },
-                    ],
-              );
-            }}
-          >
-            {t(`accountingInvoice.chips.${chip.key}`)}
-          </Button>
-        );
-      })}
-    </div>
-  );
-}
 
 function useDate(): (value: string) => string {
   const { i18n } = useTranslation();
@@ -264,7 +190,10 @@ export function InvoiceListPage({
           { fitWidth: 120, minWidth: 108, autoHide: 2 },
         ),
         money('grandTotal', t('accountingInvoice.columns.grandTotal')),
-        money('outstandingAmount', t('accountingInvoice.columns.outstandingAmount')),
+        money(
+          'outstandingAmount',
+          t('accountingInvoice.columns.outstandingAmount'),
+        ),
       ];
     },
     [t, i18n.language, kind, recordHref, date],
@@ -333,7 +262,7 @@ export function InvoiceListPage({
     header: (
       <PageHeader
         title={t(`${kind.copy}.title`)}
-        description={t(`${kind.copy}.description`)}
+        compact
         icon={kind.icon}
         tone={tone}
         primaryAction={
@@ -349,7 +278,79 @@ export function InvoiceListPage({
     ),
     searchPlaceholder: t(`${kind.copy}.searchPlaceholder`),
     defaultSorting: [{ id: 'postingDate', desc: true }],
-    toolbar: (_table, context) => <Chips context={context} />,
+    // Quick tabs: delete this declaration to turn them off (components.md, "client/components/list-toolbar/").
+    quickTabs: {
+      label: t('listToolbar.tabsLabel'),
+      tabs: [
+        { value: 'all', label: t('accountingInvoice.tabs.all') },
+        {
+          value: 'draft',
+          label: t('accountingInvoice.tabs.draft'),
+          conditions: [{ field: 'status', op: 'in', value: ['draft'] }],
+        },
+        {
+          value: 'unpaid',
+          label: t('accountingInvoice.tabs.unpaid'),
+          title: t('accountingInvoice.tabs.unpaidTitle'),
+          conditions: [
+            {
+              field: 'paymentStatus',
+              op: 'in',
+              value: ['unpaid', 'partlyPaid', 'overdue'],
+            },
+          ],
+        },
+        {
+          value: 'overdue',
+          label: t('accountingInvoice.tabs.overdue'),
+          conditions: [
+            { field: 'paymentStatus', op: 'in', value: ['overdue'] },
+          ],
+        },
+        {
+          value: 'paid',
+          label: t('accountingInvoice.tabs.paid'),
+          conditions: [{ field: 'paymentStatus', op: 'in', value: ['paid'] }],
+        },
+        ...(kind.key === 'purchase'
+          ? [
+              {
+                value: 'onHold',
+                label: t('accountingInvoice.tabs.onHold'),
+                conditions: [
+                  { field: 'onHold', op: 'eq' as const, value: true },
+                ],
+              },
+            ]
+          : []),
+      ],
+    },
+    hideByDefault: 'cancelled',
+    savedViews: true,
+    common: [
+      kind.party,
+      'postingDate',
+      'dueDate',
+      'grandTotal',
+      'outstandingAmount',
+      'ownerId',
+    ],
+    suggestions: [
+      {
+        key: 'month',
+        label: t('accountingInvoice.suggest.thisMonth'),
+        conditions: [
+          { field: 'postingDate', op: 'period', value: 'thisMonth' },
+        ],
+      },
+      {
+        key: 'owed',
+        label: t('accountingInvoice.suggest.owedFrom'),
+        conditions: [
+          { field: 'outstandingAmount', op: 'gte', value: '10000000' },
+        ],
+      },
+    ],
     columns,
     // A choice filters by the several values the chips and the filter panel name only when it has its choices:
     // without them the "in" condition of a chip is dropped and the list never changes.

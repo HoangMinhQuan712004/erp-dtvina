@@ -1,0 +1,133 @@
+import { EyeIcon, EyeOffIcon } from 'lucide-react';
+import { useRef, type KeyboardEvent, type ReactElement } from 'react';
+import { cn } from 'cn';
+
+import type { DataTableQuickTabs, DataTableToggle } from './model.js';
+
+/**
+ * The quick tabs of a list (docs/design/accounting-ui.md, "Mô hình lọc chung"): words with a 2px line under the chosen
+ * one, no border and no ground, so they are not mistaken for buttons or chips. One value of one field; no count on a
+ * tab (the list never writes how many). A row of tabs scrolls sideways on a phone, each 44px under a finger.
+ *
+ * To turn the tabs off, delete the `quickTabs` declaration of the list (see components.md, "client/components/list-toolbar/").
+ */
+export function QuickTabs({
+  tabs,
+  trailing,
+}: {
+  readonly tabs: DataTableQuickTabs;
+  /** The toggle chips: they end the row of the tabs. */
+  readonly trailing?: ReactElement | null;
+}): ReactElement {
+  const listRef = useRef<HTMLDivElement>(null);
+  const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const step =
+      event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!step && event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    const count = tabs.tabs.length;
+    const next =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? count - 1
+          : (index + step + count) % count;
+    const buttons =
+      listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    buttons?.[next]?.focus();
+    tabs.onChange(tabs.tabs[next].value);
+  };
+  return (
+    <div
+      data-slot='quick-tabs-row'
+      // Under 640px the toggle chips drop under the tabs, so they never cover a tab that scrolls past them.
+      className='flex items-end justify-between gap-3 sm:border-b sm:border-border max-sm:flex-col max-sm:items-stretch max-sm:gap-1'
+    >
+      <div
+        ref={listRef}
+        role='tablist'
+        aria-label={tabs.label}
+        data-slot='quick-tabs'
+        className='flex min-w-0 gap-0.5 overflow-x-auto sm:-mb-px pointer-coarse:gap-1 max-sm:border-b max-sm:border-border'
+      >
+        {tabs.tabs.map((tab, index) => {
+          const selected = tab.value === tabs.value;
+          return (
+            <button
+              key={tab.value}
+              type='button'
+              role='tab'
+              aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
+              title={tab.title}
+              data-slot='quick-tab'
+              data-value={tab.value}
+              className={cn(
+                'relative shrink-0 cursor-pointer border-b-2 px-3 py-1.5 text-sm whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:px-4 pointer-coarse:py-2.5',
+                selected
+                  ? 'border-primary font-medium text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground',
+              )}
+              onClick={() => tabs.onChange(tab.value)}
+              onKeyDown={(event) => move(event, index)}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+      {trailing}
+    </div>
+  );
+}
+
+/**
+ * A toggle chip ("Đã huỷ", "Đầu kỳ"): a light ground, no border, an eye that is struck through while the chip is off.
+ * On, the ground is `--accent` and the eye opens. Not a button: it has no verb, only a state (`aria-pressed`).
+ */
+export function ToggleChip({
+  toggle,
+}: {
+  readonly toggle: DataTableToggle;
+}): ReactElement {
+  const Icon = toggle.on ? EyeIcon : EyeOffIcon;
+  return (
+    <button
+      type='button'
+      aria-pressed={toggle.on}
+      title={toggle.title}
+      data-slot='toggle-chip'
+      data-toggle={toggle.key}
+      data-state={toggle.on ? 'on' : 'off'}
+      className={cn(
+        'relative mb-1 inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-[13px] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2',
+        toggle.on
+          ? 'bg-accent font-medium text-accent-foreground'
+          : 'bg-muted text-muted-foreground hover:text-foreground',
+      )}
+      onClick={() => toggle.onChange(!toggle.on)}
+    >
+      <Icon aria-hidden className='size-3.5' />
+      {toggle.label}
+    </button>
+  );
+}
+
+/** The toggle chips as one group, for the end of the tab row (or alone when a list has toggles but no tabs). */
+export function ToggleChips({
+  toggles,
+}: {
+  readonly toggles: readonly DataTableToggle[];
+}): ReactElement | null {
+  if (!toggles.length) return null;
+  return (
+    <div
+      data-slot='toggle-chips'
+      className='flex shrink-0 items-center gap-1.5 max-sm:self-end'
+    >
+      {toggles.map((toggle) => (
+        <ToggleChip key={toggle.key} toggle={toggle} />
+      ))}
+    </div>
+  );
+}

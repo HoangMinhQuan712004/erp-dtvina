@@ -47,6 +47,14 @@ export interface PageHeaderProps {
   readonly icon?: IconComponent;
   /** The module's identity tone for `icon`; `slate` when the module has none yet. */
   readonly tone?: Tone;
+  /**
+   * The 40px head of a list or a report (docs/design/accounting-ui.md, "Làm lại 3"): a 36px tile, a 20px name, the
+   * actions on the right, and no description (the name and the main button say it; a report's longer words go in a `?`
+   * box, the `help` slot). Off by default, so other pages keep their head.
+   */
+  readonly compact?: boolean;
+  /** Right after the name in a compact head: the `?` button that opens the page's glossary. */
+  readonly help?: ReactNode;
 }
 
 /**
@@ -66,6 +74,8 @@ export function PageHeader({
   primaryAction,
   icon,
   tone = 'slate',
+  compact = false,
+  help,
 }: PageHeaderProps): ReactElement {
   // One grid for every width (owner review 2026-11-21: on a phone and a tablet the description wrapped beside a
   // floating action, or was cut): row 1 holds the tile, the title and the actions; the description has a row of its
@@ -75,6 +85,7 @@ export function PageHeader({
   return (
     <header
       data-slot='page-header'
+      data-compact={compact || undefined}
       className={cn(
         'grid items-center gap-x-3 gap-y-1 sm:gap-x-4',
         icon
@@ -86,7 +97,7 @@ export function PageHeader({
         <IconTile
           icon={icon}
           tone={tone}
-          size={40}
+          size={compact ? 32 : 40}
           className='col-start-1 row-start-1'
         />
       ) : null}
@@ -101,11 +112,19 @@ export function PageHeader({
             {eyebrow}
           </div>
         ) : null}
-        <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em] break-words'>
-          {title}
-        </h1>
+        <div className='flex items-center gap-1.5'>
+          <h1
+            className={cn(
+              'font-heading font-semibold tracking-[-0.035em] break-words',
+              compact ? 'text-xl' : 'text-2xl',
+            )}
+          >
+            {title}
+          </h1>
+          {compact ? help : null}
+        </div>
       </div>
-      {description ? (
+      {description && !compact ? (
         // Text is a paragraph; a node that holds blocks of its own (a report's "Cách đọc báo cáo này" under the
         // description) cannot sit inside one, so it gets a div with the same look.
         createElement(

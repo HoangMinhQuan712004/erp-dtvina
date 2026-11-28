@@ -75,7 +75,12 @@ export const messages = {
     label: 'Lọc nhanh',
     unpaid: 'Chưa trả',
     overdue: 'Quá hạn',
-    draft: 'Nháp',
+    paid: 'Đã trả',
+    onHold: 'Đang tạm giữ',
+  },
+  suggest: {
+    thisMonth: 'Hạch toán trong tháng này',
+    owedFrom: 'Còn nợ từ 10.000.000 ₫',
   },
   tabs: { details: 'Chi tiết' },
   columns: {

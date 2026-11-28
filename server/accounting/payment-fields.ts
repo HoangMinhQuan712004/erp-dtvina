@@ -111,7 +111,8 @@ export const PAYMENT_HEADER_FIELDS: Readonly<
   // Filterable: the invoice's "Gỡ đối trừ" box looks for the party's payments that were charged to invoices.
   totalAllocatedAmount: num('totalAllocatedAmount', { filterable: true }),
   baseTotalAllocatedAmount: num('baseTotalAllocatedAmount'),
-  unallocatedAmount: num('unallocatedAmount'),
+  // Filterable: the list's "Chưa phân bổ hết" tab keeps the vouchers with something still unallocated.
+  unallocatedAmount: num('unallocatedAmount', { filterable: true }),
   differenceAmount: num('differenceAmount'),
   chequeNo: str('chequeNo', 140, { searchable: true }),
   chequeDate: date('chequeDate'),

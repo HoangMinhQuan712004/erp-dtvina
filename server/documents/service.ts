@@ -174,6 +174,12 @@ export interface DocumentListQuery {
   readonly count?: boolean;
   /** Server callers only: records among these ids (the run history's "failed follow-ups", at most 200). */
   readonly ids?: readonly string[];
+  /**
+   * `false` leaves the cancelled documents out (`status` is not `cancelled`), as the lists of accounting documents do
+   * until a person turns on "Đã huỷ" (docs/design/accounting-ui.md, "Làm lại 3"). Omitted (a server caller) lists them
+   * as before; a catalog has no cancelled status and ignores it. The view scope applies the same either way.
+   */
+  readonly includeCancelled?: boolean;
 }
 
 export type DocumentRecord = Record<string, unknown>;
@@ -1151,6 +1157,8 @@ export class DocumentService {
       branches: await this.branches(type, conditions, targets),
     };
     const words = searchWords(query.q);
+    const hidesCancelled =
+      query.includeCancelled === false && type.kind === 'document';
     /** The filter, the search words and, for a ranking partition, its extra conditions; all joined with AND. */
     const where = (extra?: (f: FilterBuilder) => FilterNode[]) => {
       const nodes = (f: FilterBuilder) => [
@@ -1158,6 +1166,7 @@ export class DocumentService {
           this.condition(f, targets[index], item, context),
         ),
         ...words.map((word) => f.string('searchText').includes(word)),
+        ...(hidesCancelled ? [f.string('status').ne('cancelled')] : []),
         ...(query.ids
           ? [f.or(query.ids.slice(0, 200).map((id) => f.string('id').eq(id)))]
           : []),
@@ -1173,14 +1182,20 @@ export class DocumentService {
         refs: { users: {}, units: {}, catalogs: {} },
       };
     const filtered =
-      conditions.length > 0 || words.length > 0 || query.ids !== undefined;
+      conditions.length > 0 ||
+      words.length > 0 ||
+      hidesCancelled ||
+      query.ids !== undefined;
     // Approvers see every group of their document; catalogs have no approval.
     const needsApprover =
       type.kind === 'document' &&
       type.fieldGroups.some((group) => levels.get(group.key) === 'hidden');
     const connection = options.connection ?? this.database.connection();
     // The filter's and the search's columns must be readable for the repository to filter on them.
-    const searchColumns = words.length ? ['searchText'] : [];
+    const searchColumns = [
+      ...(words.length ? ['searchText'] : []),
+      ...(hidesCancelled ? ['status'] : []),
+    ];
     const repository = connection
       .repository(type.collection)
       .withPolicy(

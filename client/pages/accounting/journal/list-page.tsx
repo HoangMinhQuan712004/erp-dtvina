@@ -46,6 +46,35 @@ export function JournalListPage(): ReactElement {
       type={JOURNAL_KEY}
       columns={COLUMNS}
       recordHref={recordHref}
+      listToolbar={{
+        // Quick tabs: delete this declaration to turn them off (components.md, "client/components/list-toolbar/").
+        quickTabs: {
+          label: t('listToolbar.tabsLabel'),
+          tabs: [
+            { value: 'all', label: t('listToolbar.tabs.all') },
+            {
+              value: 'draft',
+              label: t('listToolbar.tabs.draft'),
+              conditions: [{ field: 'status', op: 'in', value: ['draft'] }],
+            },
+            {
+              value: 'approved',
+              label: t('listToolbar.tabs.approved'),
+              conditions: [{ field: 'status', op: 'in', value: ['approved'] }],
+            },
+            {
+              value: 'opening',
+              label: t('listToolbar.tabs.opening'),
+              conditions: [
+                { field: 'voucherType', op: 'eq', value: 'openingEntry' },
+              ],
+            },
+          ],
+        },
+        hideByDefault: 'cancelled',
+        savedViews: true,
+        common: ['postingDate', 'voucherType', 'totalDebit', 'ownerId'],
+      }}
       actions={
         create ? (
           <Button

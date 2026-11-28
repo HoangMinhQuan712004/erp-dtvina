@@ -105,6 +105,8 @@ export function SearchTypeResults({
   const listBase = `documents/${encodeURIComponent(type)}/records`;
   const listQuery = {
     q,
+    // A search finds a cancelled document too: someone looking for a number must not be told it does not exist.
+    includeCancelled: 'true',
     sort: table.sortingState
       .map((sort) => `${sort.desc ? '-' : ''}${sort.id}`)
       .join(','),

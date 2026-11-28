@@ -7,6 +7,7 @@ import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
 import * as accountingOpening from './accounting-opening/zh-CN.js';
 import * as accountingPayment from './accounting-payment/zh-CN.js';
+import * as listToolbar from './list-toolbar/zh-CN.js';
 import * as accountingReports from './accounting-reports/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
@@ -663,6 +664,7 @@ const zhCN: AppResource = {
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,
   accountingPayment: accountingPayment.messages,
+  listToolbar: listToolbar.messages,
   accountingReconciliation: accountingPayment.reconciliation,
   accountingReports: accountingReports.messages,
   accountingDocument: {

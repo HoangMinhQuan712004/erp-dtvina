@@ -565,6 +565,8 @@ Phím chỉ ghi trên giao diện ở máy có chuột (`<kbd>` ẩn khi `pointe
 
 ### Kế hoạch build
 
+**Trạng thái (2026-11-29): việc A đã build** (commit ghi ở `git log`, tiêu đề "Accounting R2-A"). Có: `client/components/list-toolbar/` (tab nhanh tắt được, chip bật tắt, thêm điều kiện, bộ lọc đã lưu, về mặc định), `DataTable` nhận `quickTabs`, `toggles`, `savedViews`; ba danh sách chứng từ (hoá đơn bán và mua, chứng từ thanh toán, phiếu kế toán) dùng nó; server `includeCancelled`; bánh răng cột đè lên đầu ô cuối thay cho cột 40px riêng. Khác thiết kế: ô biểu tượng của đầu trang gọn là 32px (IconTile không có cỡ 36); nút cuộn cột nằm cuối hàng tìm kiếm khi có tab; dưới 640px chip công tắc rơi xuống dưới hàng tab. Cách tắt tab nhanh và luật: `.agents/rules/components.md`, mục "The list toolbar". B, C, D chưa làm.
+
 Chia bốn phiên build, mỗi phiên một ngữ cảnh mới (Sonnet, mức vừa). Phiên A và B chạy song song; C và D chạy sau khi A
 và B đã commit. Mỗi phiên: chỉ `git add` tệp của mình, commit tiếng Anh, không push; `tsc`, eslint, vitest và Playwright
 chạy lần lượt trong `flock /tmp/erp2-heavy.lock`, eslint chỉ trên tệp vừa sửa.

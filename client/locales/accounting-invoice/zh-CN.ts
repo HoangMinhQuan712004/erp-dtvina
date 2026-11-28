@@ -65,7 +65,12 @@ export const messages = {
     label: '快速筛选',
     unpaid: '未付款',
     overdue: '已逾期',
-    draft: '草稿',
+    paid: '已付款',
+    onHold: '暂扣中',
+  },
+  suggest: {
+    thisMonth: '本月记账',
+    owedFrom: '欠款 10,000,000 ₫ 以上',
   },
   tabs: { details: '详情' },
   columns: {

@@ -8,6 +8,12 @@ export interface TableSettings {
   readonly widths?: Readonly<Record<string, number>>;
   readonly hidden?: readonly string[];
   readonly pinned?: readonly string[];
+  /** Saved filters of a list with `savedViews`: the person's own, at most 20, kept beside the column settings. */
+  readonly views?: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly query: string;
+  }[];
 }
 
 /** The narrowest a column can be dragged or typed. */

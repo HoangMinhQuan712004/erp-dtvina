@@ -20,6 +20,12 @@ export interface DataTableConditions {
   readonly onChange: (conditions: FilterCondition[]) => void;
   /** The field picker's group for fields without a `group`, such as "Document". */
   readonly mainGroup?: string;
+  /** One-click conditions listed first in "Lọc", such as "Quá hạn trên 30 ngày": 0 to 3 of them, each adds all it names. */
+  readonly suggestions?: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly conditions: readonly FilterCondition[];
+  }[];
 }
 
 let lastRowId = 0;
@@ -141,6 +147,17 @@ export function useConditionController(conditions?: DataTableConditions) {
     },
     [commit],
   );
+  /** A suggestion's conditions, added whole, after the ones already there. */
+  const addConditions = useCallback(
+    (added: readonly FilterCondition[]) =>
+      commit(
+        [
+          ...rowsRef.current,
+          ...added.map((condition) => ({ id: newRowId(), ...condition })),
+        ].slice(0, MAX_CONDITIONS),
+      ),
+    [commit],
+  );
   const remove = useCallback(
     (id: string) => commit(rowsRef.current.filter((row) => row.id !== id)),
     [commit],
@@ -165,6 +182,7 @@ export function useConditionController(conditions?: DataTableConditions) {
     enabled: conditions !== undefined,
     fields,
     mainGroup: conditions?.mainGroup,
+    suggestions: conditions?.suggestions,
     rows: current.rows,
     count: applied.length,
     open,
@@ -174,6 +192,7 @@ export function useConditionController(conditions?: DataTableConditions) {
     notePointer,
     lastPointer,
     addField,
+    addConditions,
     update,
     remove,
     clear,

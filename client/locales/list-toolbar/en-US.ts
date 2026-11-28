@@ -1,0 +1,66 @@
+/** English words of the shared list toolbar (docs/design/accounting-ui.md, "Làm lại 3"). */
+
+export const messages = {
+  tabs: {
+    all: 'All',
+    draft: 'Draft',
+    approved: 'Approved',
+    opening: 'Opening',
+  },
+  tabsLabel: 'Quick views',
+  toggles: {
+    cancelledLabel: 'Cancelled',
+    cancelledTitle: 'Show cancelled documents too',
+    cancelledHiddenTitle:
+      'Cancelled documents are hidden. Turn on to show them.',
+  },
+  applied: {
+    label: 'Applied conditions',
+    reset: 'Back to default',
+    save: 'Save filter',
+  },
+  add: {
+    suggestions: 'Suggestions',
+    common: 'Often used',
+    more_one: 'Add {{count}} more field',
+    more_other: 'Add {{count}} more fields',
+    less: 'Show fewer fields',
+    search: 'Find a condition',
+    kind: {
+      text: 'text',
+      number: 'number',
+      boolean: 'yes or no',
+      date: 'date range',
+      choice: 'choose',
+    },
+  },
+  saved: {
+    button: 'Saved filters',
+    title: 'Saved filters (only you see them)',
+    none: 'Default, no filter',
+    saveCurrent: 'Save current filter…',
+    nameLabel: 'Name',
+    namePlaceholder: 'For example: Unpaid of one customer',
+    onlyYou: 'Only you see this filter.',
+    save: 'Save',
+    cancel: 'Cancel',
+    rename: 'Rename',
+    renameTitle: 'Rename filter',
+    delete: 'Delete',
+    more: 'More for {{name}}',
+    saved: 'Filter saved',
+    renamed: 'Filter renamed',
+    deleted: 'Filter deleted',
+    full: 'At most 20 filters can be saved. Delete one first.',
+    failed: 'The filter could not be saved. Try again.',
+    apply: 'Apply {{name}}',
+    current: 'In use',
+  },
+  sheet: { close: 'Close' },
+  noMatch: {
+    tab: 'No {{what}} match this view.',
+    showCancelled: 'Show cancelled documents',
+    dropCondition: 'Remove condition {{field}}',
+    reset: 'Back to default',
+  },
+};

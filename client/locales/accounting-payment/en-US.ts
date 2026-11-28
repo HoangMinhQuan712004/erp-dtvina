@@ -32,14 +32,13 @@ export const messages = {
     'Made from invoice {{number}}. After approval you return to the invoice.',
   unallocatedOn: '{{amount}} not allocated to an invoice',
   kinds: kindLabels('Receipt', 'Payment', 'Internal transfer'),
-  chips: {
-    statusLabel: 'Filter by status',
-    kindLabel: 'Filter by kind',
-    draft: 'Draft',
-    approved: 'Approved',
-    cancelled: 'Cancelled',
+  tabs: {
+    details: 'Details',
+    all: 'All',
+    unallocated: 'Not fully allocated',
+    unallocatedTitle: 'Approved vouchers with money still unallocated',
   },
-  tabs: { details: 'Details' },
+  suggest: { thisMonth: 'Posted this month' },
   afterApproval: {
     title: 'Edit after approval',
     hint: 'An approved voucher can change only these fields. A cost centre or an account writes the ledger again; the others change the voucher only.',

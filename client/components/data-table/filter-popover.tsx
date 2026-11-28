@@ -4,13 +4,14 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactElement,
   type ReactNode,
 } from 'react';
 
 import { Button } from '#components/ui/button';
-import { Sheet, SheetContent } from '#components/ui/sheet';
+import { Sheet, SheetContent, SheetTrigger } from '#components/ui/sheet';
+import { AddConditionList } from '../list-toolbar/add-condition.js';
+import { usePhone } from '../list-toolbar/use-phone.js';
 import {
   Popover,
   PopoverContent,
@@ -46,24 +47,6 @@ function editorClass(wide: boolean): string {
     wide
       ? 'w-[min(46rem,calc(100vw-1rem))]'
       : 'w-[min(22rem,calc(100vw-1rem))]',
-  );
-}
-
-/** A phone's width, as the cards of `DataTable` read it; false where the browser cannot say (a test without one). */
-const PHONE = '(max-width: 767px)';
-const hasMedia = () =>
-  typeof window !== 'undefined' && typeof window.matchMedia === 'function';
-function subscribePhone(onChange: () => void): () => void {
-  if (!hasMedia()) return () => {};
-  const media = window.matchMedia(PHONE);
-  media.addEventListener('change', onChange);
-  return () => media.removeEventListener('change', onChange);
-}
-function usePhone(): boolean {
-  return useSyncExternalStore(
-    subscribePhone,
-    () => hasMedia() && window.matchMedia(PHONE).matches,
-    () => false,
   );
 }
 
@@ -119,6 +102,92 @@ export function DataTableFilterButton({
   const active = controller.rows.length;
   // A pick hands the focus to the new chip's editor; otherwise closing returns it to "Filter".
   const pickedRef = useRef(false);
+  const phone = usePhone();
+  // A list that names its usual fields or gives suggestions lists them first (docs/design/accounting-ui.md, "Bấm Lọc");
+  // on a phone that list rises from the bottom. Every other list keeps its plain list in a popover.
+  const suggestions = controller.suggestions ?? [];
+  const rich =
+    suggestions.length > 0 ||
+    controller.fields.some((field) => field.common !== undefined);
+  const trigger = (
+    <Button
+      // A "Lọc" is a secondary button, not the blue-outlined one that looked like every other action
+      // (docs/design/accounting-ui.md, "Làm lại 3").
+      variant='secondary'
+      size={compact ? 'icon-sm' : 'default'}
+      className={cn('shrink-0', compact && 'relative size-8')}
+      disabled={controller.rows.length >= MAX_CONDITIONS}
+      data-slot='data-table-filter-button'
+      aria-label={compact ? t('dataTable.filter.button') : undefined}
+      title={compact ? t('dataTable.filter.button') : undefined}
+    >
+      <ListFilterIcon />
+      {compact ? (
+        active ? (
+          <span
+            aria-hidden='true'
+            className='absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground tabular-nums'
+          >
+            {active}
+          </span>
+        ) : null
+      ) : (
+        t('dataTable.filter.button')
+      )}
+    </Button>
+  );
+  const pick = (name: string) => {
+    pickedRef.current = true;
+    const id = controller.addField(name);
+    controller.setEditing(id);
+    controller.setOpen(false);
+  };
+  const list = rich ? (
+    <AddConditionList
+      fields={controller.fields}
+      mainGroup={controller.mainGroup ?? t('dataTable.filter.fields')}
+      suggestions={suggestions}
+      onPick={pick}
+      onSuggest={(conditions) => {
+        controller.addConditions(conditions);
+        controller.setOpen(false);
+      }}
+    />
+  ) : (
+    <FieldList
+      fields={controller.fields}
+      mainGroup={controller.mainGroup ?? t('dataTable.filter.fields')}
+      onPick={pick}
+    />
+  );
+  if (rich && phone)
+    return (
+      <Sheet
+        open={controller.open}
+        onOpenChange={(next) => {
+          if (next) pickedRef.current = false;
+          controller.setOpen(next);
+        }}
+      >
+        <SheetTrigger render={trigger} />
+        <SheetContent
+          side='bottom'
+          showCloseButton
+          aria-label={t('dataTable.filter.add')}
+          initialFocus={focusFor(controller)}
+          finalFocus={() => !pickedRef.current}
+          className='max-h-[85dvh] gap-0 overflow-hidden rounded-t-xl p-0'
+          onPointerDownCapture={(event) => {
+            controller.notePointer(event.pointerType);
+          }}
+        >
+          <div className='border-b border-border px-4 py-3 text-base font-medium'>
+            {t('dataTable.filter.add')}
+          </div>
+          {list}
+        </SheetContent>
+      </Sheet>
+    );
   return (
     <Popover
       open={controller.open}
@@ -127,33 +196,7 @@ export function DataTableFilterButton({
         controller.setOpen(next);
       }}
     >
-      <PopoverTrigger
-        render={
-          <Button
-            variant='outline'
-            size={compact ? 'icon-sm' : 'default'}
-            className={cn('shrink-0', compact && 'relative size-8')}
-            disabled={controller.rows.length >= MAX_CONDITIONS}
-            data-slot='data-table-filter-button'
-            aria-label={compact ? t('dataTable.filter.button') : undefined}
-            title={compact ? t('dataTable.filter.button') : undefined}
-          />
-        }
-      >
-        <ListFilterIcon />
-        {compact ? (
-          active ? (
-            <span
-              aria-hidden='true'
-              className='absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground tabular-nums'
-            >
-              {active}
-            </span>
-          ) : null
-        ) : (
-          t('dataTable.filter.button')
-        )}
-      </PopoverTrigger>
+      <PopoverTrigger render={trigger} />
       <PopoverContent
         align='start'
         initialFocus={focusFor(controller)}
@@ -167,16 +210,7 @@ export function DataTableFilterButton({
           controller.notePointer('keyboard');
         }}
       >
-        <FieldList
-          fields={controller.fields}
-          mainGroup={controller.mainGroup ?? t('dataTable.filter.fields')}
-          onPick={(name) => {
-            pickedRef.current = true;
-            const id = controller.addField(name);
-            controller.setEditing(id);
-            controller.setOpen(false);
-          }}
-        />
+        {list}
       </PopoverContent>
     </Popover>
   );
@@ -374,7 +408,13 @@ function ConditionChip({
               next ??
               list?.parentElement?.querySelector<HTMLElement>(
                 '[data-slot="data-table-filter-button"]',
-              );
+              ) ??
+              // The applied row of a list with the list toolbar stands under the toolbar, not beside "Lọc".
+              list
+                ?.closest('[data-slot="data-table-toolbar"]')
+                ?.querySelector<HTMLElement>(
+                  '[data-slot="data-table-filter-button"]',
+                );
             if (open) controller.setEditing(undefined);
             controller.remove(row.id);
             target?.focus();
@@ -397,9 +437,12 @@ function ConditionChip({
 export function DataTableFilterChips({
   controller,
   onClear,
+  showClear = true,
 }: {
   readonly controller: ConditionController;
   readonly onClear?: () => void;
+  /** False in the list toolbar's applied row, where "Về mặc định" is the one way back. */
+  readonly showClear?: boolean;
 }): ReactElement | null {
   const { t } = useTranslation();
   const fieldOf = (name: string | undefined) =>
@@ -425,7 +468,7 @@ export function DataTableFilterChips({
     isComplete(row, fieldOf(row.field)),
   ).length;
   const clear =
-    applied >= 2 ? (
+    showClear && applied >= 2 ? (
       <Button
         variant='ghost'
         size='sm'

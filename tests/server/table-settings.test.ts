@@ -148,3 +148,38 @@ test('a drawer keeps its width and full-size mode in the same store (docs/design
   ])
     expect((await admin.fetch(path, send(body))).status).toBe(400);
 });
+
+test('saved filters are the person own, kept beside the columns, at most 20', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const path = '/me/tableSettings/accounting.salesInvoice';
+  const view = (index: number) => ({
+    id: `v${index}`,
+    name: `Bộ lọc ${index}`,
+    query: 'tab=unpaid&cancelled=1',
+  });
+  const mine = { hidden: ['dueDate'], views: [view(1), view(2)] };
+  expect((await admin.fetch(path, send(mine))).status).toBe(204);
+  const read = async () =>
+    ((await (await admin.fetch(path)).json()) as { data: unknown }).data;
+  expect(await read()).toEqual(mine);
+
+  // Twenty are kept, a twenty-first, an unnamed one and a view with a stray key are not.
+  const twenty = Array.from({ length: 20 }, (_, index) => view(index));
+  expect((await admin.fetch(path, send({ views: twenty }))).status).toBe(204);
+  for (const body of [
+    { views: [...twenty, view(20)] },
+    { views: [{ id: 'v', name: ' ', query: '' }] },
+    { views: [{ id: 'v', name: 'x', query: '', owner: 'someone' }] },
+    { views: 'tab=unpaid' },
+  ])
+    expect((await admin.fetch(path, send(body))).status).toBe(400);
+  expect(await read()).toEqual({ views: twenty });
+
+  // Signed out: nothing is read or written.
+  expect((await testApp.request(path)).status).toBe(401);
+  expect(
+    (await testApp.request(path, send({ views: [view(1)] }))).status,
+  ).toBe(401);
+});

@@ -27,14 +27,13 @@ export const messages = {
   fromNote: '由发票 {{number}} 创建。审批后返回该发票。',
   unallocatedOn: '{{amount}} 未分配到发票',
   kinds: kindLabels('收款', '付款', '内部转账'),
-  chips: {
-    statusLabel: '按状态筛选',
-    kindLabel: '按类型筛选',
-    draft: '草稿',
-    approved: '已审批',
-    cancelled: '已作废',
+  tabs: {
+    details: '详情',
+    all: '全部',
+    unallocated: '未完全分配',
+    unallocatedTitle: '已审批且仍有未分配金额的凭证',
   },
-  tabs: { details: '详情' },
+  suggest: { thisMonth: '本月记账' },
   afterApproval: {
     title: '审批后修改',
     hint: '已审批的单据只能修改这几项。修改成本中心或科目会重新记账；其余只改单据本身。',
