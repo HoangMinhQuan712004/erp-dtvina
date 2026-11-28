@@ -1302,7 +1302,12 @@ label:has(> .sr-only:focus-visible),
    place for every table, as a 1px ::after on the cell's inline-end edge, so it sits on a pinned (sticky) cell's own
    ground and moves with it, and stays level with the head's line while the head is stuck or shifted. A table built from
    raw <th>/<td> opts in with `data-column-lines` on the <table>; one that draws its own grid (the permission matrix)
-   does not. A new table gets it for free and never switches it off (components.md, "Column lines"). */
+   does not. A new table gets it for free and never switches it off (components.md, "Column lines").
+   The line is --border at 60% (owner, 2026-11-28: "hơi đậm, cho nhạt thêm tí"), lighter than the row rules, in both
+   themes since it is mixed from the theme's own --border. */
+:root {
+  --column-line: color-mix(in oklab, var(--border) 60%, transparent);
+}
 :where(
     [data-slot='table-head'],
     [data-slot='table-cell'],
@@ -1313,7 +1318,7 @@ label:has(> .sr-only:focus-visible),
   inset-block: 0;
   inset-inline-end: 0;
   width: 1px;
-  background: var(--border);
+  background: var(--column-line);
   pointer-events: none;
 }
 :where(
@@ -1338,7 +1343,7 @@ label:has(> .sr-only:focus-visible),
   inset-block: -0.25rem;
   inset-inline-end: -0.25rem;
   width: 1px;
-  background: var(--border);
+  background: var(--column-line);
   pointer-events: none;
 }
 [data-column-grid='plain'] > :nth-last-child(2)::after {
