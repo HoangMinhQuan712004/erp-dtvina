@@ -21,10 +21,13 @@ import {
   readAgingFilters,
 } from '../../client/pages/accounting/reports/aging-model.js';
 import {
+  leavesAsRoots,
   ledgerQuery,
   readLedgerFilters,
   readTrialFilters,
   trialQuery,
+  visibleRows,
+  type TrialRow,
 } from '../../client/pages/accounting/reports/model.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
@@ -81,6 +84,13 @@ describe('the three report filters the server already took', () => {
     const off = readTrialFilters(new URLSearchParams('showGroupAccounts=false'), NOW);
     expect(off.showGroupAccounts).toBe(false);
     expect(trialQuery(off).showGroupAccounts).toBe('false');
+  });
+
+  it('with the group accounts hidden the leaves are all shown, not hidden under a parent that is not there', () => {
+    const leaf = { account: 'a111', parent: 'g11', isGroup: false, indent: 0 } as TrialRow;
+    // A leaf that still names its parent is lost: its parent is not in the answer.
+    expect(visibleRows([leaf], new Set())).toEqual([]);
+    expect(visibleRows(leavesAsRoots([leaf]), new Set())).toHaveLength(1);
   });
 
   it('the ageing report counts the age to the report day, or to today when asked', () => {

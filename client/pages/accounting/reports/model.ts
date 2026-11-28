@@ -377,6 +377,13 @@ export function visibleRows(
   });
 }
 
+/**
+ * Without the group accounts the server still names each leaf's parent, which the answer no longer holds: on the screen the
+ * leaves are all roots, or `visibleRows` would hide every one of them.
+ */
+export const leavesAsRoots = (rows: readonly TrialRow[]): readonly TrialRow[] =>
+  rows.map((row) => ({ ...row, parent: null }));
+
 /** First sight of the trial balance: the roots are open, so the accounts of the first level show. */
 export const defaultOpen = (rows: readonly TrialRow[]): ReadonlySet<string> =>
   new Set(

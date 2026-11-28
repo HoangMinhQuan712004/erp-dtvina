@@ -54,6 +54,7 @@ import { usePageSearchParams } from '#hooks/use-page-search';
 
 import {
   defaultOpen,
+  leavesAsRoots,
   exportFilters,
   readTrialFilters,
   sortTrialRows,
@@ -549,8 +550,15 @@ export function TrialBalancePage(): ReactElement {
   // A person's sort of the columns (client side: the whole tree is here), inside each level, a parent above its children.
   const [sort, setSort] = useState<TrialSort | null>(null);
   const shown = useMemo(
-    () => (result ? visibleRows(sortTrialRows(result.rows, sort), open) : []),
-    [result, open, sort],
+    () => {
+      if (!result) return [];
+      // Without the group accounts the leaves have no parent on the screen: they are all roots (the server keeps their parent's id).
+      const rows = filters.showGroupAccounts
+        ? result.rows
+        : leavesAsRoots(result.rows);
+      return visibleRows(sortTrialRows(rows, sort), open);
+    },
+    [result, open, sort, filters.showGroupAccounts],
   );
   const here = useResolvedPath('.').pathname;
   const hrefOf = (row: TrialRow): string =>
