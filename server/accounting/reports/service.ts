@@ -1,0 +1,182 @@
+import type { DatabaseConnection } from '@nocobase/db';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
+
+import { parseAgeingRange } from '../settings.js';
+import {
+  agingDetail,
+  agingSummary,
+  type AgingDetail,
+  type AgingFilters,
+  type AgingPage,
+  type AgingSummary,
+} from './aging.js';
+import {
+  generalLedger,
+  type LedgerFilters,
+  type LedgerPageInput,
+  type LedgerResult,
+} from './general-ledger.js';
+import {
+  ledgerCheck,
+  type LedgerCheck,
+  type LedgerCheckFilters,
+} from './ledger-check.js';
+import {
+  reportContext,
+  loadAccounts,
+  fiscalYearAt,
+  type FiscalYear,
+  type ReportContext,
+  str,
+  rowsOf,
+  type Row,
+} from './shared.js';
+import {
+  taxStatement,
+  type TaxStatement,
+  type TaxStatementFilters,
+} from './tax-statement.js';
+import {
+  trialBalance,
+  type TrialBalanceInput,
+  type TrialBalanceResult,
+} from './trial-balance.js';
+
+export interface PartyLedgerFilters {
+  readonly partyType: 'customer' | 'supplier';
+  readonly from: string;
+  readonly to: string;
+  readonly parties?: readonly string[] | undefined;
+  /** The party accounts; the receivable (customer) or payable (supplier) accounts when absent. */
+  readonly accounts?: readonly string[] | undefined;
+  readonly costCenters?: readonly string[] | undefined;
+  readonly voucher?: string | undefined;
+  readonly showCancelled?: boolean | undefined;
+  readonly showOpeningEntries?: boolean | undefined;
+}
+
+export interface ReportDefaults {
+  readonly ageingRanges: readonly number[];
+  readonly fiscalYear: FiscalYear | null;
+  readonly currency: string;
+}
+
+/**
+ * The accounting reports of stage 1 (accounting-plan.md, B9): one method for each report, each a read of the ledgers that answers
+ * the figures of its screen. Authorization is the route's (`accounting.reports` view); a report reads every line, whatever
+ * the scope of the voucher it came from, and the screen opens the voucher only as far as the viewer's own scope allows.
+ */
+export class AccountingReportService {
+  constructor(private readonly database: () => DatabaseConnection) {}
+
+  private context(): Promise<ReportContext> {
+    return reportContext(this.database());
+  }
+
+  /** What a screen shows before the person chooses anything. */
+  async defaults(): Promise<ReportDefaults> {
+    const ctx = await this.context();
+    const settings: Row | undefined = (
+      await rowsOf(
+        ctx.knex('account_settings').select('default_ageing_range').limit(1),
+      )
+    )[0];
+    const company: Row | undefined = (
+      await rowsOf(ctx.knex('companies').select('default_currency').limit(1))
+    )[0];
+    const today = new Date().toISOString().slice(0, 10);
+    return {
+      ageingRanges: parseAgeingRange(
+        str(settings?.default_ageing_range ?? ''),
+      ) ?? [30, 60, 90, 120],
+      fiscalYear: await fiscalYearAt(ctx, today),
+      currency: str(company?.default_currency ?? 'VND'),
+    };
+  }
+
+  async generalLedger(input: LedgerPageInput): Promise<LedgerResult> {
+    return generalLedger(await this.context(), input);
+  }
+
+  /** "Sổ chi tiết công nợ": the ledger of the party accounts, grouped by party. */
+  async partyLedger(
+    filters: PartyLedgerFilters,
+    page: { cursor?: string | undefined; limit?: number | undefined } = {},
+  ): Promise<LedgerResult> {
+    const ctx = await this.context();
+    const type = filters.partyType === 'customer' ? 'receivable' : 'payable';
+    const accounts = filters.accounts?.length
+      ? [...filters.accounts]
+      : (await loadAccounts(ctx))
+          .filter((node) => node.accountType === type && !node.isGroup)
+          .map((node) => node.id);
+    if (!accounts.length)
+      return {
+        from: filters.from,
+        to: filters.to,
+        groupBy: 'party',
+        openingCounted: true,
+        summary: {
+          opening: { debit: 0, credit: 0 },
+          total: { debit: 0, credit: 0 },
+          closing: { debit: 0, credit: 0 },
+        },
+        groups: [],
+        rows: [],
+        nextCursor: null,
+      };
+    const ledger: LedgerFilters = {
+      from: filters.from,
+      to: filters.to,
+      accounts,
+      partyType: filters.partyType,
+      ...(filters.parties?.length ? { parties: filters.parties } : {}),
+      ...(filters.costCenters?.length
+        ? { costCenters: filters.costCenters }
+        : {}),
+      ...(filters.voucher ? { voucher: filters.voucher } : {}),
+      groupBy: 'party',
+      showCancelled: filters.showCancelled === true,
+      showOpeningEntries: filters.showOpeningEntries === true,
+    };
+    return generalLedger(ctx, { filters: ledger, ...page });
+  }
+
+  async trialBalance(input: TrialBalanceInput): Promise<TrialBalanceResult> {
+    return trialBalance(await this.context(), input);
+  }
+
+  async agingDetail(
+    filters: AgingFilters,
+    page?: AgingPage,
+  ): Promise<AgingDetail> {
+    return agingDetail(await this.context(), filters, page);
+  }
+
+  async agingSummary(
+    filters: AgingFilters,
+    page?: AgingPage,
+  ): Promise<AgingSummary> {
+    return agingSummary(await this.context(), filters, page);
+  }
+
+  async taxStatement(
+    filters: TaxStatementFilters,
+    page?: { offset?: number; limit?: number; unlimited?: boolean },
+  ): Promise<TaxStatement> {
+    return taxStatement(await this.context(), filters, page);
+  }
+
+  async ledgerCheck(
+    filters: LedgerCheckFilters,
+    page?: { offset?: number; limit?: number; unlimited?: boolean },
+  ): Promise<LedgerCheck> {
+    return ledgerCheck(await this.context(), filters, page);
+  }
+}
+
+export const accountingReportServiceToken: ServiceToken<AccountingReportService> =
+  createServiceToken<AccountingReportService>('erp2.accounting-reports');

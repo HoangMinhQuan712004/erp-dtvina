@@ -67,6 +67,7 @@ The design is [docs/design/permissions.md](../../docs/design/permissions.md) sec
   `source: 'import'` and `importId` (`withAuditOrigin`); `excel.export` / `audit.export` once per export (category
   `export`); `excel.settingsUpdate`. A new action code goes in `client/pages/settings/audit/model.ts` and the three
   locales (`tests/client/app-locale-coverage.test.ts`).
+- Accounting reports (B9): `POST /api/accounting/reports/export` queues an export of typeKey `@report` (`ExcelService.startReportExport`, needs `accounting.reports` view, not a document type); its options carry `request {report, filters, locale}` and `AccountingReportExporter` writes the sheet a page at a time (`.agents/rules/accounting.md`, B9). History shows the raw `@report` until the screen names it.
 - Settings item `erp.excel`: `read` (everyone's history), `undo` (anyone's import), `update` (the row limit). The hourly
   sweep removes unconfirmed previews after a day and files after 7 days; the task stays in the history.
 

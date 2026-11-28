@@ -1,3 +1,7 @@
+import type {
+  ReportExporter,
+  ReportExportRequest,
+} from '../accounting/reports/export.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { PassThrough } from 'node:stream';
 
@@ -78,6 +82,8 @@ export const DEFAULT_MAX_ROWS = 5000;
 export const MAX_ROWS_LIMIT = 50_000;
 /** The `typeKey` of an export of the audit trail. */
 export const AUDIT_EXPORT = '@audit';
+/** The `typeKey` of an export of an accounting report (`server/accounting/reports/export.ts`). */
+export const REPORT_EXPORT = '@report';
 /** A preview nobody confirmed is removed after a day; files of finished tasks after this many days. */
 const PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
 export const FILE_TTL_DAYS = 7;
@@ -312,6 +318,8 @@ export interface ExcelDependencies {
   readonly users: () => UserAdministrationService | undefined;
   readonly organization: () => OrganizationService;
   readonly numbering: () => NumberingService | undefined;
+  /** Writes the accounting reports (B9); without it a report export fails. */
+  readonly reports?: () => ReportExporter | undefined;
   /** The drive disk the files live on. */
   readonly disk: () => {
     put(key: string, contents: string | Uint8Array): Promise<void>;
@@ -926,6 +934,49 @@ export class ExcelService {
     return this.toTask((await this.row(id))!);
   }
 
+  /** "Xuất Excel" of an accounting report: the filters of the screen, every row, in the background. */
+  async startReportExport(
+    actor: ExcelActor,
+    request: ReportExportRequest,
+    receipt?: OperationReceipt,
+  ): Promise<ExcelTask> {
+    await actor.authz.require({
+      resource: { type: 'settings', id: 'accounting.reports' },
+      action: 'view',
+    });
+    // One click queues one export, as a list's export does.
+    const call = receiptCall(receipt, {
+      operation: `excel.export:${REPORT_EXPORT}:${request.report}`,
+      input: request,
+    });
+    const prior = await replayReceipt<ExcelTask>(this.connection, call);
+    if (prior) {
+      await this.ensureDispatched(prior.data.id);
+      return prior.data;
+    }
+    const now = new Date();
+    const locale = this.locale(request.locale);
+    const { t } = await this.words(locale);
+    return this.queueTask(call, async (connection) =>
+      this.createTask(
+        'export',
+        REPORT_EXPORT,
+        actor,
+        {
+          status: 'queued',
+          fileName: `${request.report}-${stamp(now)}.xlsx`,
+          options: {
+            mode: 'all',
+            forEdit: false,
+            typeTitle: t(`accountingReports.reports.${request.report}`),
+            request: { ...request, locale },
+          },
+        },
+        connection,
+      ),
+    );
+  }
+
   private async assertAction(
     actor: ExcelActor,
     type: DocumentType,
@@ -1009,6 +1060,7 @@ export class ExcelService {
       },
     );
     const request = options.request;
+    const isReport = row.typeKey === REPORT_EXPORT;
     await this.patch(id, {
       status: 'running',
       startedAt: new Date(),
@@ -1024,8 +1076,15 @@ export class ExcelService {
     });
     let rows: number;
     try {
-      rows =
-        row.typeKey === AUDIT_EXPORT
+      rows = isReport
+        ? await this.writeReport(
+            workbook,
+            id,
+            actor,
+            request as unknown as ReportExportRequest,
+            report,
+          )
+        : row.typeKey === AUDIT_EXPORT
           ? await this.writeAudit(workbook, id, actor, request, report)
           : await this.writeDocuments(
               workbook,
@@ -1057,7 +1116,11 @@ export class ExcelService {
         category: 'export',
         action: row.typeKey === AUDIT_EXPORT ? 'audit.export' : 'excel.export',
         objectType:
-          row.typeKey === AUDIT_EXPORT ? 'audit.events' : String(row.typeKey),
+          row.typeKey === AUDIT_EXPORT
+            ? 'audit.events'
+            : isReport
+              ? 'accounting.reports'
+              : String(row.typeKey),
         objectId: id,
         objectLabel: textOf(row.fileName),
         changes: {
@@ -1402,6 +1465,30 @@ export class ExcelService {
       for (const user of page.items)
         known.set(user.id, user.username || user.email);
     }
+  }
+
+  private async writeReport(
+    workbook: ExcelJS.stream.xlsx.WorkbookWriter,
+    id: string,
+    actor: ExcelActor,
+    request: ReportExportRequest,
+    report?: (percent: number) => Promise<void>,
+  ): Promise<number> {
+    const exporter = this.deps.reports?.();
+    if (!exporter) throw new Error('The accounting reports are not available.');
+    // Read again when the task runs: a grant taken away since the request stops the file.
+    await actor.authz.require({
+      resource: { type: 'settings', id: 'accounting.reports' },
+      action: 'view',
+    });
+    const { t } = await this.words(this.locale(request.locale));
+    const tick = this.progress(id, () => null, report);
+    return exporter.write({
+      workbook,
+      request,
+      t,
+      tick: (rows) => tick(rows),
+    });
   }
 
   private async writeAudit(

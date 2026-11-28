@@ -1,0 +1,273 @@
+import { numberOf } from '../posting-math.js';
+import {
+  ReportError,
+  STATEMENT_ROWS_MAX,
+  costCentersWithChildren,
+  dateOf,
+  money,
+  sumOf,
+  text,
+  type ReportContext,
+  str,
+  rowsOf,
+} from './shared.js';
+
+/**
+ * The invoice list by VAT rate (docs/design/accounting-ui.md, 8.5): the approved sales or purchase invoices of a period, split by
+ * the rate each line was taxed at, so a return shows as a negative amount and an invoice with two rates appears under both. ERPNext
+ * has the same figures in its sales and purchase registers; the grouping by rate and the two "not taxed" groups are the Vietnamese
+ * part (accounting.md, section 12): a line whose item tax template is "không chịu thuế" or "không kê khai, tính nộp" is told from
+ * a 0 % line by the template's `vatKind`.
+ *
+ * Reads: one statement for the invoices of the period, then for each 500 of them one for the lines and one for the tax
+ * detail of the lines, so the cost grows with the invoices, not with the ledger.
+ */
+export type StatementKind = 'sales' | 'purchase';
+export type RateGroup =
+  'exempt' | 'notDeclared' | 'rate0' | 'rate5' | 'rate8' | 'rate10' | 'other';
+
+export const RATE_GROUPS: readonly RateGroup[] = [
+  'exempt',
+  'notDeclared',
+  'rate0',
+  'rate5',
+  'rate8',
+  'rate10',
+  'other',
+];
+
+export interface TaxStatementFilters {
+  readonly kind: StatementKind;
+  readonly from: string;
+  readonly to: string;
+  readonly parties?: readonly string[] | undefined;
+  readonly costCenters?: readonly string[] | undefined;
+}
+
+export interface TaxStatementRow {
+  readonly group: RateGroup;
+  /** The number of the row inside its group, from 1. */
+  readonly seq: number;
+  readonly invoiceType: 'salesInvoice' | 'purchaseInvoice';
+  readonly invoiceId: string;
+  readonly invoiceNumber: string | null;
+  readonly invoiceDate: string;
+  readonly party: string | null;
+  readonly partyName: string | null;
+  readonly taxId: string | null;
+  /** The supplier's own number and date, on a purchase invoice. */
+  readonly billNo: string | null;
+  readonly billDate: string | null;
+  readonly isReturn: boolean;
+  /** The rate of the group, as a percentage (null for the two not taxed groups and for "other"). */
+  readonly rate: number | null;
+  readonly taxable: number;
+  readonly tax: number;
+  readonly note: string | null;
+}
+
+export interface TaxStatementGroup {
+  readonly group: RateGroup;
+  readonly invoices: number;
+  readonly taxable: number;
+  readonly tax: number;
+}
+
+export interface TaxStatement {
+  readonly kind: StatementKind;
+  readonly from: string;
+  readonly to: string;
+  readonly groups: readonly TaxStatementGroup[];
+  readonly total: { taxable: number; tax: number; invoices: number };
+  /** The rows of every group, in the order of the groups, cut by `offset` and `limit`. */
+  readonly rows: readonly TaxStatementRow[];
+  readonly count: number;
+}
+
+const TABLES = {
+  sales: {
+    type: 'salesInvoice' as const,
+    header: 'sales_invoices',
+    items: 'sales_invoice_items',
+    details: 'sales_invoice_item_wise_tax_details',
+    party: 'customer',
+    name: 'customer_name',
+  },
+  purchase: {
+    type: 'purchaseInvoice' as const,
+    header: 'purchase_invoices',
+    items: 'purchase_invoice_items',
+    details: 'purchase_invoice_item_wise_tax_details',
+    party: 'supplier',
+    name: 'supplier_name',
+  },
+};
+
+const groupOf = (rate: number): { group: RateGroup; rate: number | null } => {
+  const rounded = Math.round(rate * 10000) / 10000;
+  if (rounded === 0) return { group: 'rate0', rate: 0 };
+  if (rounded === 5) return { group: 'rate5', rate: 5 };
+  if (rounded === 8) return { group: 'rate8', rate: 8 };
+  if (rounded === 10) return { group: 'rate10', rate: 10 };
+  return { group: 'other', rate: null };
+};
+
+export async function taxStatement(
+  ctx: ReportContext,
+  filters: TaxStatementFilters,
+  page: { offset?: number; limit?: number; unlimited?: boolean } = {},
+): Promise<TaxStatement> {
+  if (filters.from > filters.to)
+    throw new ReportError(
+      'ACCOUNTING_REPORT_DATE_ORDER',
+      'The start date is after the end date.',
+      400,
+      'from',
+    );
+  const tables = TABLES[filters.kind];
+  const { knex } = ctx;
+  const costIds = filters.costCenters?.length
+    ? await costCentersWithChildren(ctx, filters.costCenters)
+    : null;
+  const headers = knex(tables.header)
+    .select(
+      'id',
+      'number',
+      tables.party,
+      tables.name,
+      'tax_id',
+      'is_return',
+      'remarks',
+      knex.raw(`${dateOf(ctx, 'posting_date')} as posting_date`),
+      ...(filters.kind === 'purchase'
+        ? ['bill_no', knex.raw(`${dateOf(ctx, 'bill_date')} as bill_date`)]
+        : []),
+    )
+    .where('status', 'approved')
+    .where('is_opening', false)
+    .where('posting_date', '>=', filters.from)
+    .where('posting_date', '<=', filters.to)
+    .orderBy('posting_date')
+    .orderBy('number')
+    .orderBy('id');
+  if (filters.parties?.length)
+    headers.whereIn(tables.party, [...filters.parties]);
+  if (costIds) headers.whereIn('cost_center', costIds);
+  const invoices = await rowsOf(
+    headers.limit(page.unlimited ? 2_000_000 : STATEMENT_ROWS_MAX + 1),
+  );
+  if (!page.unlimited && invoices.length > STATEMENT_ROWS_MAX)
+    throw new ReportError(
+      'ACCOUNTING_REPORT_TOO_LARGE',
+      'The report has too many rows to show. Narrow the filters or export it.',
+      413,
+      undefined,
+      { rows: invoices.length, max: STATEMENT_ROWS_MAX },
+    );
+  const kinds = new Map<string, string>(
+    (await rowsOf(knex('item_tax_templates').select('id', 'vat_kind'))).map(
+      (row) => [str(row.id), str(row.vat_kind ?? 'byRate')],
+    ),
+  );
+  const byGroup = new Map<RateGroup, TaxStatementRow[]>(
+    RATE_GROUPS.map((group) => [group, []]),
+  );
+  for (let at = 0; at < invoices.length; at += 500) {
+    const chunk = invoices.slice(at, at + 500);
+    const ids = chunk.map((invoice) => str(invoice.id));
+    const items = await rowsOf(
+      knex(tables.items)
+        .select('id', 'document_id', 'base_net_amount', 'item_tax_template')
+        .whereIn('document_id', ids),
+    );
+    const details = await rowsOf(
+      knex(tables.details)
+        .select('item_row')
+        .sum({ rate: 'rate', amount: 'amount' })
+        .whereIn('document_id', ids)
+        .groupBy('item_row'),
+    );
+    const detailOf = new Map(
+      details.map((row) => [
+        str(row.item_row),
+        { rate: numberOf(row.rate), amount: sumOf(row.amount) },
+      ]),
+    );
+    const linesOf = new Map<string, Record<string, unknown>[]>();
+    for (const item of items) {
+      const list = linesOf.get(str(item.document_id));
+      if (list) list.push(item);
+      else linesOf.set(str(item.document_id), [item]);
+    }
+    for (const invoice of chunk) {
+      const split = new Map<
+        RateGroup,
+        { taxable: number; tax: number; rate: number | null }
+      >();
+      for (const item of linesOf.get(str(invoice.id)) ?? []) {
+        const detail = detailOf.get(str(item.id));
+        const kind = item.item_tax_template
+          ? kinds.get(str(item.item_tax_template))
+          : undefined;
+        const { group, rate } =
+          kind === 'exempt'
+            ? { group: 'exempt' as RateGroup, rate: null }
+            : kind === 'notDeclared'
+              ? { group: 'notDeclared' as RateGroup, rate: null }
+              : groupOf(detail?.rate ?? 0);
+        const part = split.get(group) ?? { taxable: 0, tax: 0, rate };
+        part.taxable += sumOf(item.base_net_amount);
+        part.tax += detail?.amount ?? 0;
+        split.set(group, part);
+      }
+      for (const [group, part] of split) {
+        const list = byGroup.get(group)!;
+        list.push({
+          group,
+          seq: list.length + 1,
+          invoiceType: tables.type,
+          invoiceId: str(invoice.id),
+          invoiceNumber: text(invoice.number),
+          invoiceDate: str(invoice.posting_date),
+          party: text(invoice[tables.party]),
+          partyName: text(invoice[tables.name]),
+          taxId: text(invoice.tax_id),
+          billNo: text(invoice.bill_no),
+          billDate: text(invoice.bill_date),
+          isReturn: Boolean(invoice.is_return) && invoice.is_return !== '0',
+          rate: part.rate,
+          taxable: money(part.taxable),
+          tax: money(part.tax),
+          note: text(invoice.remarks)?.slice(0, 200) ?? null,
+        });
+      }
+    }
+  }
+  const groups: TaxStatementGroup[] = RATE_GROUPS.map((group) => {
+    const rows = byGroup.get(group)!;
+    return {
+      group,
+      invoices: rows.length,
+      taxable: money(rows.reduce((sum, row) => sum + row.taxable, 0)),
+      tax: money(rows.reduce((sum, row) => sum + row.tax, 0)),
+    };
+  });
+  const flat = RATE_GROUPS.flatMap((group) => byGroup.get(group)!);
+  const offset = Math.max(0, page.offset ?? 0);
+  const limit = page.unlimited
+    ? flat.length
+    : Math.min(Math.max(page.limit ?? 200, 1), 1000);
+  return {
+    kind: filters.kind,
+    from: filters.from,
+    to: filters.to,
+    groups,
+    total: {
+      taxable: money(groups.reduce((sum, g) => sum + g.taxable, 0)),
+      tax: money(groups.reduce((sum, g) => sum + g.tax, 0)),
+      invoices: invoices.length,
+    },
+    rows: flat.slice(offset, offset + limit),
+    count: flat.length,
+  };
+}

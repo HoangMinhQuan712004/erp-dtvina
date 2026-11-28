@@ -20,6 +20,8 @@ import {
 } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { AccountingReportExporter } from '../accounting/reports/export.js';
+import { accountingReportServiceToken } from '../accounting/reports/service.js';
 import { channelsOf } from '../approval/notify.js';
 import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
 import { auditServiceToken } from '../audit/service.js';
@@ -116,6 +118,12 @@ export default class ExcelProvider extends ServiceProvider<Application> {
             ? container.resolve(userAdministrationServiceToken)
             : undefined,
         organization: () => container.resolve(organizationServiceToken),
+        reports: () =>
+          container.has(accountingReportServiceToken)
+            ? new AccountingReportExporter(() =>
+                container.resolve(accountingReportServiceToken),
+              )
+            : undefined,
         numbering: () =>
           container.has(numberingServiceToken)
             ? container.resolve(numberingServiceToken)

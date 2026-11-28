@@ -1,0 +1,944 @@
+import type { Knex } from 'knex';
+
+import { numberOf } from '../posting-math.js';
+import {
+  GL,
+  ReportError,
+  clampLimit,
+  costCentersWithChildren,
+  dateOf,
+  decodeCursor,
+  encodeCursor,
+  fiscalYearAt,
+  lexical,
+  loadAccounts,
+  money,
+  namesOf,
+  partyNames,
+  sumOf,
+  text,
+  withChildren,
+  type AccountNode,
+  type ReportContext,
+  str,
+  rowsOf,
+} from './shared.js';
+
+/**
+ * The general ledger (`accounts/report/general_ledger/general_ledger.py`) over `gl_entries`, made to run on a ledger of millions of
+ * lines: a page is one statement with a keyset (never an offset), the balance at the top of a page is one indexed sum, and the
+ * totals are sums grouped on the indexes of the ledger, never a read of the rows.
+ *
+ * What it keeps from ERPNext: the three kinds of line (opening, the period, closing), the opening only when the report is
+ * about one account or party (or grouped by them), the Profit and Loss accounts starting again at the fiscal year, opening-flag
+ * lines counted into the opening unless "show opening entries", the opening and closing shown net on one side, the four
+ * groupings (none, account, party, voucher consolidated), and a running balance that starts again at each group.
+ * Deviations are in `.agents/rules/accounting.md`, "Báo cáo (B9)".
+ */
+export type LedgerGroupBy = 'none' | 'account' | 'party' | 'voucher';
+
+export interface LedgerFilters {
+  readonly from: string;
+  readonly to: string;
+  /** Account ids; a group account means its whole branch. */
+  readonly accounts?: readonly string[];
+  readonly partyType?: string;
+  readonly parties?: readonly string[];
+  /** A voucher by id or by the number it shows. */
+  readonly voucher?: string;
+  readonly againstVoucher?: string;
+  readonly costCenters?: readonly string[];
+  readonly groupBy?: LedgerGroupBy;
+  readonly showCancelled?: boolean;
+  readonly showOpeningEntries?: boolean;
+}
+
+export interface LedgerPageInput {
+  readonly filters: LedgerFilters;
+  readonly cursor?: string | undefined;
+  readonly limit?: number | undefined;
+}
+
+export interface Side {
+  readonly debit: number;
+  readonly credit: number;
+}
+
+export interface LedgerRow {
+  readonly id: string;
+  readonly postingDate: string;
+  readonly account: string;
+  readonly accountNumber: string | null;
+  readonly accountName: string | null;
+  readonly partyType: string | null;
+  readonly party: string | null;
+  readonly partyName: string | null;
+  readonly voucherType: string;
+  readonly voucherNo: string;
+  readonly voucherNumber: string | null;
+  readonly voucherSubtype: string | null;
+  readonly costCenter: string | null;
+  readonly costCenterName: string | null;
+  /** The numbers of the other accounts of the voucher. */
+  readonly against: string | null;
+  readonly againstVoucherType: string | null;
+  readonly againstVoucher: string | null;
+  readonly againstVoucherNumber: string | null;
+  /** The supplier's invoice number of the purchase invoice the line is for. */
+  readonly billNo: string | null;
+  readonly dueDate: string | null;
+  readonly remarks: string | null;
+  readonly isOpening: boolean;
+  readonly isCancelled: boolean;
+  readonly debit: number;
+  readonly credit: number;
+  /** Debit minus credit so far in the group (the whole report when it is not grouped), the opening included. */
+  readonly balance: number;
+  /** The group the row belongs to (`LedgerGroup.key`), null when the report is not grouped. */
+  readonly group: string | null;
+  /** How many ledger lines a consolidated row stands for. */
+  readonly lines: number;
+}
+
+export interface LedgerGroup {
+  readonly key: string;
+  readonly account: string | null;
+  readonly accountNumber: string | null;
+  readonly accountName: string | null;
+  readonly partyType: string | null;
+  readonly party: string | null;
+  readonly partyName: string | null;
+  readonly opening: Side;
+  readonly total: Side;
+  readonly closing: Side;
+}
+
+export interface LedgerResult {
+  readonly from: string;
+  readonly to: string;
+  readonly groupBy: LedgerGroupBy;
+  /** Whether the opening was counted (the report is about an account or a party, or grouped by one). */
+  readonly openingCounted: boolean;
+  /** Of the whole report, not of the page. Sent with the first page only. */
+  readonly summary: { opening: Side; total: Side; closing: Side } | null;
+  readonly groups: readonly LedgerGroup[];
+  readonly rows: readonly LedgerRow[];
+  readonly nextCursor: string | null;
+}
+
+export interface Plan {
+  readonly ctx: ReportContext;
+  readonly from: string;
+  readonly to: string;
+  readonly accounts: readonly string[] | null;
+  readonly partyType: string | null;
+  readonly parties: readonly string[];
+  readonly voucher: string | null;
+  readonly againstVoucher: string | null;
+  readonly costCenters: readonly string[] | null;
+  readonly groupBy: LedgerGroupBy;
+  readonly showCancelled: boolean;
+  readonly showOpening: boolean;
+  /** The opening is counted for every line before `from` (an account or a party is chosen, or grouped by one). */
+  readonly scope: boolean;
+  readonly yearStart: string | null;
+  readonly profitLoss: readonly string[];
+  readonly chart: readonly AccountNode[];
+}
+
+/** The order of a page: by day, then by the number the voucher shows, then in the order its lines were written. */
+const VSORT = 'COALESCE(voucher_number, voucher_no)';
+/**
+ * The date of a line qualified by its table: the select list names the date `posting_date` as text, and ORDER BY and the keyset
+ * would read that output column, not the date, and sort with no help from the index.
+ */
+const PDATE = 'gl_entries.posting_date';
+const LINE_KEY = [PDATE, VSORT, 'sort', 'id'] as const;
+const VOUCHER_KEY = [
+  PDATE,
+  VSORT,
+  'voucher_type',
+  'voucher_no',
+  'account',
+  "COALESCE(party_type, '')",
+  "COALESCE(party, '')",
+] as const;
+
+const accountKeyOf = (account: string): string => `a:${account}`;
+const partyKeyOf = (type: string, party: string): string =>
+  `p:${type}:${party}`;
+
+/** What a caller that is not the ledger itself (the trial balance) sets by hand. */
+export interface PlanOverrides {
+  /** Count every line before the start into the opening, whatever the filters. */
+  readonly scope?: boolean;
+  /** Leave the Profit and Loss lines of an earlier year in the opening (`show_unclosed_fy_pl_balances`). */
+  readonly keepEarlierProfitLoss?: boolean;
+  /** The start of the fiscal year the report is for, when it is not the one that holds `from`. */
+  readonly yearStart?: string;
+}
+
+export async function planLedger(
+  ctx: ReportContext,
+  filters: LedgerFilters,
+  overrides: PlanOverrides = {},
+): Promise<Plan> {
+  if (filters.from > filters.to)
+    throw new ReportError(
+      'ACCOUNTING_REPORT_DATE_ORDER',
+      'The start date is after the end date.',
+      400,
+      'from',
+    );
+  const chart = await loadAccounts(ctx);
+  let accounts: string[] | null = null;
+  if (filters.accounts?.length) {
+    for (const id of filters.accounts)
+      if (!chart.some((node) => node.id === id))
+        throw new ReportError(
+          'ACCOUNTING_REPORT_ACCOUNT_NOT_FOUND',
+          `The account ${id} does not exist.`,
+          400,
+          'accounts',
+        );
+    accounts = withChildren(chart, filters.accounts);
+  }
+  const costCenters = filters.costCenters?.length
+    ? await costCentersWithChildren(ctx, filters.costCenters)
+    : null;
+  const groupBy = filters.groupBy ?? 'none';
+  const parties = [...(filters.parties ?? [])];
+  const year = await fiscalYearAt(ctx, filters.from);
+  return {
+    ctx,
+    from: filters.from,
+    to: filters.to,
+    accounts,
+    partyType: filters.partyType ?? null,
+    parties,
+    voucher: filters.voucher?.trim() || null,
+    againstVoucher: filters.againstVoucher?.trim() || null,
+    costCenters,
+    groupBy,
+    showCancelled: filters.showCancelled === true,
+    showOpening: filters.showOpeningEntries === true,
+    scope:
+      overrides.scope ??
+      (accounts !== null ||
+        parties.length > 0 ||
+        groupBy === 'account' ||
+        groupBy === 'party'),
+    yearStart: overrides.yearStart ?? year?.start ?? null,
+    profitLoss: overrides.keepEarlierProfitLoss
+      ? []
+      : chart
+          .filter((node) => node.reportType === 'profitAndLoss')
+          .map((node) => node.id),
+    chart,
+  };
+}
+
+/** The filters of the report that hold for every line, before the date. */
+function applyBase(query: Knex.QueryBuilder, plan: Plan): Knex.QueryBuilder {
+  if (!plan.showCancelled) query.where('is_cancelled', false);
+  if (plan.accounts) query.whereIn('account', [...plan.accounts]);
+  if (plan.partyType) query.where('party_type', plan.partyType);
+  if (plan.parties.length) query.whereIn('party', [...plan.parties]);
+  if (plan.costCenters) query.whereIn('cost_center', [...plan.costCenters]);
+  if (plan.voucher) {
+    const value = plan.voucher;
+    query.where(function () {
+      this.where('voucher_no', value).orWhere('voucher_number', value);
+    });
+  }
+  if (plan.againstVoucher) {
+    const value = plan.againstVoucher;
+    query.where(function () {
+      this.where('against_voucher', value);
+    });
+  }
+  if (plan.groupBy === 'party') {
+    query.whereNotNull('party');
+    if (!plan.partyType) query.whereIn('party_type', ['customer', 'supplier']);
+  }
+  return query;
+}
+
+/** The lines of the period, by the day (an opening-flag line is in it unless it moves to the opening). */
+function inPeriod(query: Knex.QueryBuilder, plan: Plan): Knex.QueryBuilder {
+  return query
+    .where('posting_date', '>=', plan.from)
+    .where('posting_date', '<=', plan.to);
+}
+
+export interface Sums {
+  preD: number;
+  preC: number;
+  perD: number;
+  perC: number;
+  perN: number;
+  flD: number;
+  flC: number;
+  flN: number;
+}
+const emptySums = (): Sums => ({
+  preD: 0,
+  preC: 0,
+  perD: 0,
+  perC: 0,
+  perN: 0,
+  flD: 0,
+  flC: 0,
+  flN: 0,
+});
+
+interface SumOptions {
+  /** Group the sums by these columns; none for one total. */
+  readonly group: readonly string[];
+  /** Only the lines of one group. */
+  readonly only?: (query: Knex.QueryBuilder) => void;
+  /** Only the period lines up to and including this key (the top of a page). */
+  readonly upTo?: { columns: readonly string[]; values: readonly unknown[] };
+}
+
+const keyOf = (row: Record<string, unknown>, group: readonly string[]) =>
+  group.map((column) => str(row[column] ?? '')).join('\u0001');
+
+/**
+ * The three sums that make the opening and the period (`get_accountwise_gle`): the lines before the start (all of them when the
+ * report is about an account or a party, the opening-flag ones otherwise, never a Profit and Loss line of an earlier year), the
+ * lines of the period, and the opening-flag lines of the period, which move into the opening unless they are shown. Each is one
+ * grouped statement on the date indexes; the PostgreSQL covering index answers them without reading the table.
+ */
+export async function sumsOf(
+  plan: Plan,
+  options: SumOptions,
+): Promise<Map<string, Sums>> {
+  const { knex } = plan.ctx;
+  const group = options.group;
+  const select = (query: Knex.QueryBuilder) => {
+    for (const column of group) query.select(column).groupBy(column);
+    return query.sum({ d: 'debit', c: 'credit' }).count({ n: '*' });
+  };
+  const start = (): Knex.QueryBuilder => {
+    const query = applyBase(knex(GL), plan);
+    options.only?.(query);
+    return select(query);
+  };
+  const result = new Map<string, Sums>();
+  const at = (row: Record<string, unknown>): Sums => {
+    const key = keyOf(row, group);
+    let found = result.get(key);
+    if (!found) result.set(key, (found = emptySums()));
+    return found;
+  };
+  const limit = (query: Knex.QueryBuilder) => {
+    if (options.upTo) {
+      const cond = lexical(options.upTo.columns, options.upTo.values, false);
+      query.whereRaw(cond.sql, cond.bindings as Knex.RawBinding[]);
+    }
+    return query;
+  };
+
+  const pre = start().where('posting_date', '<', plan.from);
+  if (plan.yearStart && plan.profitLoss.length) {
+    const { yearStart, profitLoss } = plan;
+    // A Profit and Loss line of an earlier year was closed with its year: it is not an opening (`pl_accounts`).
+    pre.whereNot(function () {
+      this.where('posting_date', '<', yearStart).whereIn('account', [
+        ...profitLoss,
+      ]);
+    });
+  }
+  if (!plan.scope) pre.where('is_opening', true);
+  // The opening is the same whatever page is on top, so the sum up to a key leaves it out.
+  if (!options.upTo)
+    for (const row of (await pre) as Record<string, unknown>[]) {
+      const sums = at(row);
+      sums.preD += sumOf(row.d);
+      sums.preC += sumOf(row.c);
+    }
+  for (const row of (await limit(inPeriod(start(), plan))) as Record<
+    string,
+    unknown
+  >[]) {
+    const sums = at(row);
+    sums.perD += sumOf(row.d);
+    sums.perC += sumOf(row.c);
+    sums.perN += numberOf(row.n);
+  }
+  if (!plan.showOpening)
+    for (const row of (await limit(
+      inPeriod(start(), plan).where('is_opening', true),
+    )) as Record<string, unknown>[]) {
+      const sums = at(row);
+      sums.flD += sumOf(row.d);
+      sums.flC += sumOf(row.c);
+      sums.flN += numberOf(row.n);
+    }
+  return result;
+}
+
+export const net = (debit: number, credit: number): Side => {
+  const balance = money(debit - credit);
+  return balance >= 0
+    ? { debit: balance, credit: 0 }
+    : { debit: 0, credit: money(-balance) };
+};
+
+/** An opening line is shown net on one side, as ERPNext's (`update_value_in_dict(..., show_net_values=True)`). */
+export function split(sums: Sums, plan: Plan) {
+  const moved = plan.showOpening
+    ? { d: 0, c: 0 }
+    : { d: sums.flD, c: sums.flC };
+  const openingDebit = sums.preD + moved.d;
+  const openingCredit = sums.preC + moved.c;
+  const total = {
+    debit: money(sums.perD - moved.d),
+    credit: money(sums.perC - moved.c),
+  };
+  const periodLines = sums.perN - (plan.showOpening ? 0 : sums.flN);
+  const opening = net(openingDebit, openingCredit);
+  const closing = net(openingDebit + total.debit, openingCredit + total.credit);
+  return { opening, total, closing, periodLines };
+}
+
+const SELECT = [
+  'id',
+  'account',
+  'party_type',
+  'party',
+  'cost_center',
+  'voucher_type',
+  'voucher_no',
+  'voucher_number',
+  'voucher_subtype',
+  'against',
+  'against_voucher_type',
+  'against_voucher',
+  'remarks',
+  'is_opening',
+  'is_cancelled',
+  'debit',
+  'credit',
+  'sort',
+] as const;
+
+interface Enriched {
+  readonly accounts: Map<string, AccountNode>;
+  readonly parties: Map<string, string>;
+  readonly costCenters: Map<string, Record<string, unknown>>;
+  readonly againstNumbers: Map<string, string>;
+  readonly billNos: Map<string, string>;
+}
+
+/** Everything a page needs to name its lines, in one statement for each kind of name. */
+async function enrich(
+  plan: Plan,
+  rows: readonly Record<string, unknown>[],
+): Promise<Enriched> {
+  const { ctx } = plan;
+  const accounts = new Map(plan.chart.map((node) => [node.id, node]));
+  const parties = await partyNames(
+    ctx,
+    rows.map((row) => ({
+      partyType: text(row.party_type),
+      party: text(row.party),
+    })),
+  );
+  const costCenters = await namesOf(
+    ctx,
+    'cost_centers',
+    rows.map((row) => text(row.cost_center)),
+  );
+  const against = [
+    ...new Set(
+      rows.flatMap((row) =>
+        row.against_voucher ? [str(row.against_voucher)] : [],
+      ),
+    ),
+  ];
+  const againstNumbers = new Map<string, string>();
+  const billNos = new Map<string, string>();
+  for (let at = 0; at < against.length; at += 500) {
+    const chunk = against.slice(at, at + 500);
+    const numbers = await rowsOf(
+      ctx
+        .knex(GL)
+        .select('voucher_no')
+        .min({ number: 'voucher_number' })
+        .whereIn('voucher_no', chunk)
+        .groupBy('voucher_no'),
+    );
+    for (const row of numbers)
+      if (row.number) againstNumbers.set(str(row.voucher_no), str(row.number));
+  }
+  const purchaseIds = [
+    ...new Set([
+      ...against,
+      ...rows.flatMap((row) =>
+        row.voucher_type === 'purchaseInvoice' ? [str(row.voucher_no)] : [],
+      ),
+    ]),
+  ];
+  for (let at = 0; at < purchaseIds.length; at += 500) {
+    const bills = await rowsOf(
+      ctx
+        .knex('purchase_invoices')
+        .select('id', 'bill_no')
+        .whereIn('id', purchaseIds.slice(at, at + 500))
+        .whereNotNull('bill_no'),
+    );
+    for (const row of bills)
+      if (row.bill_no) billNos.set(str(row.id), str(row.bill_no));
+  }
+  return { accounts, parties, costCenters, againstNumbers, billNos };
+}
+
+function lineOf(
+  row: Record<string, unknown>,
+  named: Enriched,
+  balance: number,
+  group: string | null,
+  dueDate: string | null,
+): LedgerRow {
+  const account = named.accounts.get(str(row.account));
+  const partyType = text(row.party_type);
+  const party = text(row.party);
+  const cost = row.cost_center
+    ? named.costCenters.get(str(row.cost_center))
+    : undefined;
+  const againstVoucher = text(row.against_voucher);
+  const voucherNo = str(row.voucher_no);
+  const against = text(row.against)
+    ? str(row.against)
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .map((id) => named.accounts.get(id)?.number ?? id)
+        .join(', ')
+    : null;
+  return {
+    id: str(row.id),
+    postingDate: str(row.posting_date),
+    account: str(row.account),
+    accountNumber: account?.number ?? null,
+    accountName: account?.name ?? null,
+    partyType,
+    party,
+    partyName:
+      partyType && party
+        ? (named.parties.get(`${partyType}:${party}`) ?? null)
+        : null,
+    voucherType: str(row.voucher_type),
+    voucherNo,
+    voucherNumber: text(row.voucher_number),
+    voucherSubtype: text(row.voucher_subtype),
+    costCenter: text(row.cost_center),
+    costCenterName: cost ? str(cost.name) : null,
+    against,
+    againstVoucherType: text(row.against_voucher_type),
+    againstVoucher,
+    againstVoucherNumber: againstVoucher
+      ? (named.againstNumbers.get(againstVoucher) ?? null)
+      : null,
+    billNo:
+      (againstVoucher ? named.billNos.get(againstVoucher) : undefined) ??
+      (row.voucher_type === 'purchaseInvoice'
+        ? named.billNos.get(voucherNo)
+        : undefined) ??
+      null,
+    dueDate,
+    remarks: row.remarks ? str(row.remarks).slice(0, 500) : null,
+    isOpening: Boolean(row.is_opening) && row.is_opening !== '0',
+    isCancelled: Boolean(row.is_cancelled) && row.is_cancelled !== '0',
+    debit: sumOf(row.debit),
+    credit: sumOf(row.credit),
+    balance: money(balance),
+    group,
+    lines: numberOf(row.lines ?? 1),
+  };
+}
+
+/** The columns of a page of lines; the date is text. */
+function lineSelect(plan: Plan): (string | Knex.Raw)[] {
+  const { knex } = plan.ctx;
+  return [
+    ...SELECT,
+    knex.raw(`${dateOf(plan.ctx, 'posting_date')} as posting_date`),
+    knex.raw(`${dateOf(plan.ctx, 'due_date')} as due_date`),
+    knex.raw(`${VSORT} as vsort`),
+  ];
+}
+
+interface LineCursor {
+  /** The group the last row of the previous page was in. */
+  g?: string;
+  k: unknown[];
+}
+
+const lineKeyOf = (row: Record<string, unknown>): unknown[] => [
+  str(row.posting_date),
+  str(row.vsort),
+  numberOf(row.sort),
+  str(row.id),
+];
+
+interface GroupInfo {
+  readonly key: string;
+  readonly account: string | null;
+  readonly partyType: string | null;
+  readonly party: string | null;
+  readonly opening: Side;
+  readonly total: Side;
+  readonly closing: Side;
+  readonly label: string;
+  readonly order: number;
+}
+
+/** The groups that have a line in the period, in the order they are shown (accounts as the chart, parties by name). */
+async function groupsOf(plan: Plan): Promise<GroupInfo[]> {
+  const byAccount = plan.groupBy === 'account';
+  const columns = byAccount ? ['account'] : ['party_type', 'party'];
+  const sums = await sumsOf(plan, { group: columns });
+  const order = new Map(plan.chart.map((node, index) => [node.id, index]));
+  const labels = new Map<string, string>();
+  const shown: GroupInfo[] = [];
+  const pairs: { partyType: string | null; party: string | null }[] = [];
+  for (const [key] of sums)
+    if (!byAccount) {
+      const [partyType, party] = key.split('\u0001');
+      pairs.push({ partyType, party });
+    }
+  const names = byAccount
+    ? new Map<string, string>()
+    : await partyNames(plan.ctx, pairs);
+  for (const [key, value] of sums) {
+    const parts = key.split('\u0001');
+    const made = split(value, plan);
+    if (made.periodLines <= 0) continue;
+    const account = byAccount ? parts[0] : null;
+    const partyType = byAccount ? null : parts[0];
+    const party = byAccount ? null : parts[1];
+    const label = byAccount
+      ? (plan.chart.find((node) => node.id === account)?.number ?? parts[0])
+      : (names.get(`${partyType}:${party}`) ?? str(party));
+    labels.set(key, label);
+    shown.push({
+      key: byAccount ? accountKeyOf(parts[0]) : partyKeyOf(parts[0], parts[1]),
+      account,
+      partyType,
+      party,
+      opening: made.opening,
+      total: made.total,
+      closing: made.closing,
+      label,
+      order: byAccount ? (order.get(parts[0]) ?? 0) : 0,
+    });
+  }
+  return shown.sort((a, b) =>
+    plan.groupBy === 'account'
+      ? a.order - b.order
+      : `${a.partyType}`.localeCompare(`${b.partyType}`) ||
+        a.label.localeCompare(b.label, 'vi') ||
+        str(a.party).localeCompare(str(b.party)),
+  );
+}
+
+function groupOnly(group: GroupInfo) {
+  return (query: Knex.QueryBuilder) => {
+    if (group.account) query.where('account', group.account);
+    else query.where('party_type', group.partyType).where('party', group.party);
+  };
+}
+
+/** One page of the general ledger. */
+export async function generalLedger(
+  ctx: ReportContext,
+  input: LedgerPageInput,
+): Promise<LedgerResult> {
+  const plan = await planLedger(ctx, input.filters);
+  const limit = clampLimit(input.limit);
+  if (plan.groupBy === 'voucher') return consolidated(plan, input, limit);
+  if (plan.groupBy === 'none') return ungrouped(plan, input, limit);
+  return grouped(plan, input, limit);
+}
+
+async function ungrouped(
+  plan: Plan,
+  input: LedgerPageInput,
+  limit: number,
+): Promise<LedgerResult> {
+  const { knex } = plan.ctx;
+  const cursor = decodeCursor<LineCursor>(input.cursor);
+  // Opening and the period of the whole report: one total when the report is not grouped.
+  const whole = (await sumsOf(plan, { group: [] })).get('') ?? emptySums();
+  const all = split(whole, plan);
+  let running = all.opening.debit - all.opening.credit;
+  if (cursor) {
+    const upTo = (
+      await sumsOf(plan, {
+        group: [],
+        upTo: { columns: LINE_KEY, values: cursor.k },
+      })
+    ).get('');
+    if (upTo) {
+      const moved = plan.showOpening
+        ? { d: 0, c: 0 }
+        : { d: upTo.flD, c: upTo.flC };
+      running += upTo.perD - moved.d - (upTo.perC - moved.c);
+    }
+  }
+  const query = inPeriod(applyBase(knex(GL), plan), plan)
+    .select(lineSelect(plan))
+    .orderByRaw(PDATE)
+    .orderByRaw(VSORT)
+    .orderBy('sort')
+    .orderBy('id')
+    .limit(limit + 1);
+  if (!plan.showOpening) query.where('is_opening', false);
+  if (cursor) {
+    const cond = lexical(LINE_KEY, cursor.k, true);
+    query.whereRaw(cond.sql, cond.bindings as Knex.RawBinding[]);
+  }
+  const fetched = (await query) as Record<string, unknown>[];
+  const more = fetched.length > limit;
+  const rows = fetched.slice(0, limit);
+  const named = await enrich(plan, rows);
+  const lines = rows.map((row) => {
+    running += numberOf(row.debit) - numberOf(row.credit);
+    return lineOf(row, named, running, null, text(row.due_date));
+  });
+  return {
+    from: plan.from,
+    to: plan.to,
+    groupBy: 'none',
+    openingCounted: plan.scope,
+    summary: cursor
+      ? null
+      : { opening: all.opening, total: all.total, closing: all.closing },
+    groups: [],
+    rows: lines,
+    nextCursor: more
+      ? encodeCursor({ k: lineKeyOf(rows[rows.length - 1]) })
+      : null,
+  };
+}
+
+async function grouped(
+  plan: Plan,
+  input: LedgerPageInput,
+  limit: number,
+): Promise<LedgerResult> {
+  const { knex } = plan.ctx;
+  const cursor = decodeCursor<LineCursor>(input.cursor);
+  const groups = await groupsOf(plan);
+  const whole = (await sumsOf(plan, { group: [] })).get('') ?? emptySums();
+  const all = split(whole, plan);
+  let at = 0;
+  if (cursor?.g) {
+    at = groups.findIndex((group) => group.key === cursor.g);
+    if (at < 0)
+      throw new ReportError(
+        'ACCOUNTING_REPORT_CURSOR_INVALID',
+        'The page marker is not valid. Start from the first page.',
+      );
+  }
+  const rows: LedgerRow[] = [];
+  const raw: Record<string, unknown>[] = [];
+  const shown = new Map<string, GroupInfo>();
+  const owners: string[] = [];
+  const balances: number[] = [];
+  let lastKey: unknown[] | null = null;
+  let lastGroup: string | null = null;
+  let more = false;
+  for (let index = at; index < groups.length && !more; index += 1) {
+    const group = groups[index];
+    let running = group.opening.debit - group.opening.credit;
+    const resumed = index === at && cursor?.g === group.key;
+    if (resumed) {
+      const upTo = (
+        await sumsOf(plan, {
+          group: [],
+          only: groupOnly(group),
+          upTo: { columns: LINE_KEY, values: cursor.k },
+        })
+      ).get('');
+      if (upTo) {
+        const moved = plan.showOpening
+          ? { d: 0, c: 0 }
+          : { d: upTo.flD, c: upTo.flC };
+        running += upTo.perD - moved.d - (upTo.perC - moved.c);
+      }
+    }
+    const remaining = limit + 1 - raw.length;
+    const query = inPeriod(applyBase(knex(GL), plan), plan)
+      .select(lineSelect(plan))
+      .orderByRaw(PDATE)
+      .orderByRaw(VSORT)
+      .orderBy('sort')
+      .orderBy('id')
+      .limit(remaining);
+    groupOnly(group)(query);
+    if (!plan.showOpening) query.where('is_opening', false);
+    if (resumed) {
+      const cond = lexical(LINE_KEY, cursor.k, true);
+      query.whereRaw(cond.sql, cond.bindings as Knex.RawBinding[]);
+    }
+    for (const row of (await query) as Record<string, unknown>[]) {
+      if (raw.length === limit) {
+        more = true;
+        break;
+      }
+      running += numberOf(row.debit) - numberOf(row.credit);
+      raw.push(row);
+      owners.push(group.key);
+      balances.push(running);
+      shown.set(group.key, group);
+      lastKey = lineKeyOf(row);
+      lastGroup = group.key;
+    }
+  }
+  const named = await enrich(plan, raw);
+  raw.forEach((row, index) =>
+    rows.push(
+      lineOf(row, named, balances[index], owners[index], text(row.due_date)),
+    ),
+  );
+  return {
+    from: plan.from,
+    to: plan.to,
+    groupBy: plan.groupBy,
+    openingCounted: plan.scope,
+    summary: cursor
+      ? null
+      : { opening: all.opening, total: all.total, closing: all.closing },
+    groups: [...shown.values()].map((group) => {
+      const account = group.account
+        ? named.accounts.get(group.account)
+        : undefined;
+      return {
+        key: group.key,
+        account: group.account,
+        accountNumber: account?.number ?? null,
+        accountName: account?.name ?? null,
+        partyType: group.partyType,
+        party: group.party,
+        partyName: group.party ? group.label : null,
+        opening: group.opening,
+        total: group.total,
+        closing: group.closing,
+      };
+    }),
+    rows,
+    nextCursor:
+      more && lastKey ? encodeCursor({ g: lastGroup, k: lastKey }) : null,
+  };
+}
+
+/** "Categorize by Voucher (Consolidated)": the lines of one voucher on one account and party are one row. */
+async function consolidated(
+  plan: Plan,
+  input: LedgerPageInput,
+  limit: number,
+): Promise<LedgerResult> {
+  const { knex } = plan.ctx;
+  const cursor = decodeCursor<LineCursor>(input.cursor);
+  const whole = (await sumsOf(plan, { group: [] })).get('') ?? emptySums();
+  const all = split(whole, plan);
+  let running = all.opening.debit - all.opening.credit;
+  if (cursor) {
+    const upTo = (
+      await sumsOf(plan, {
+        group: [],
+        upTo: { columns: VOUCHER_KEY, values: cursor.k },
+      })
+    ).get('');
+    if (upTo) {
+      const moved = plan.showOpening
+        ? { d: 0, c: 0 }
+        : { d: upTo.flD, c: upTo.flC };
+      running += upTo.perD - moved.d - (upTo.perC - moved.c);
+    }
+  }
+  const query = inPeriod(applyBase(knex(GL), plan), plan)
+    .select(
+      knex.raw(`${dateOf(plan.ctx, 'posting_date')} as posting_date`),
+      knex.raw(`${VSORT} as vsort`),
+      'voucher_type',
+      'voucher_no',
+      'account',
+      knex.raw("COALESCE(party_type, '') as party_type"),
+      knex.raw("COALESCE(party, '') as party"),
+    )
+    .min({ voucher_number: 'voucher_number' })
+    .sum({ debit: 'debit', credit: 'credit' })
+    .count({ lines: '*' })
+    .groupBy(
+      'posting_date',
+      knex.raw(VSORT),
+      'voucher_type',
+      'voucher_no',
+      'account',
+      knex.raw("COALESCE(party_type, '')"),
+      knex.raw("COALESCE(party, '')"),
+    )
+    .orderByRaw(PDATE)
+    .orderByRaw(VSORT)
+    .orderBy('voucher_type')
+    .orderBy('voucher_no')
+    .orderBy('account')
+    .orderByRaw("COALESCE(party_type, '')")
+    .orderByRaw("COALESCE(party, '')")
+    .limit(limit + 1);
+  if (!plan.showOpening) query.where('is_opening', false);
+  if (cursor) {
+    const cond = lexical(VOUCHER_KEY, cursor.k, true);
+    query.whereRaw(cond.sql, cond.bindings as Knex.RawBinding[]);
+  }
+  const fetched = (await query) as Record<string, unknown>[];
+  const more = fetched.length > limit;
+  const page = fetched.slice(0, limit);
+  const prepared: Record<string, unknown>[] = page.map((row) => ({
+    ...row,
+    id: [row.voucher_no, row.account, row.party_type, row.party]
+      .map(str)
+      .join(':'),
+    party_type: row.party_type || null,
+    party: row.party || null,
+    is_opening: false,
+    is_cancelled: false,
+    sort: 0,
+  }));
+  const named = await enrich(plan, prepared);
+  const rows = prepared.map((row) => {
+    running += numberOf(row.debit) - numberOf(row.credit);
+    return lineOf(row, named, running, null, null);
+  });
+  const last = page[page.length - 1];
+  return {
+    from: plan.from,
+    to: plan.to,
+    groupBy: 'voucher',
+    openingCounted: plan.scope,
+    summary: cursor
+      ? null
+      : { opening: all.opening, total: all.total, closing: all.closing },
+    groups: [],
+    rows,
+    nextCursor:
+      more && last
+        ? encodeCursor({
+            k: [
+              str(last.posting_date),
+              str(last.vsort),
+              str(last.voucher_type),
+              str(last.voucher_no),
+              str(last.account),
+              str(last.party_type),
+              str(last.party),
+            ],
+          })
+        : null,
+  };
+}

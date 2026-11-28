@@ -1,0 +1,552 @@
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import {
+  authorizationToken,
+  type AuthorizationContext,
+} from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import {
+  ApiError,
+  apiErrorResponse,
+  apiValidator,
+  dataResponse,
+  defineApiRoutes,
+  describeRoute,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { Hono, type Context } from 'hono';
+import { z } from 'zod';
+
+import { REPORT_ACCESS, ReportError } from '../accounting/reports/shared.js';
+import type { ReportExportRequest } from '../accounting/reports/export.js';
+import { accountingReportServiceToken } from '../accounting/reports/service.js';
+import {
+  excelServiceToken,
+  ExcelError,
+  type ExcelActor,
+} from '../excel/service.js';
+import {
+  markReplayed,
+  operationReceipt,
+  RECEIPT_NOTE,
+} from '../shared/operation-receipt.js';
+
+const tags = ['Accounting reports'];
+const DOMAIN = 'accounting';
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
+const flag = z
+  .union([z.boolean(), z.enum(['true', 'false'])])
+  .transform((value) => value === true || value === 'true');
+/** A list as `a,b` or as a repeated parameter. */
+const list = z
+  .union([z.string(), z.array(z.string())])
+  .transform((value) =>
+    (Array.isArray(value) ? value : value.split(','))
+      .flatMap((item) => item.split(','))
+      .map((item) => item.trim())
+      .filter(Boolean),
+  )
+  .pipe(z.array(z.string().max(64)).max(200));
+const numbers = z
+  .union([z.string(), z.array(z.string())])
+  .transform((value) =>
+    (Array.isArray(value) ? value : [value])
+      .flatMap((item) => item.split(','))
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .map(Number),
+  )
+  .pipe(z.array(z.number().int().min(1).max(100_000)).max(10));
+const id = z.string().min(1).max(64);
+const cursor = z.string().max(2000);
+const limit = z.coerce.number().int().min(1).max(1000);
+const offset = z.coerce.number().int().min(0).max(1_000_000);
+const locale = z.enum(['vi-VN', 'en-US', 'zh-CN']).optional();
+
+const GroupBy = z.enum(['none', 'account', 'party', 'voucher']);
+const AgeBasis = z.enum(['dueDate', 'postingDate', 'supplierInvoiceDate']);
+
+const LedgerQuery = z
+  .object({
+    from: day,
+    to: day,
+    accounts: list.optional(),
+    partyType: z.enum(['customer', 'supplier']).optional(),
+    parties: list.optional(),
+    voucher: id.optional(),
+    againstVoucher: id.optional(),
+    costCenters: list.optional(),
+    groupBy: GroupBy.optional(),
+    showCancelled: flag.optional(),
+    showOpeningEntries: flag.optional(),
+    cursor: cursor.optional(),
+    limit: limit.optional(),
+  })
+  .strict();
+
+const PartyLedgerQuery = z
+  .object({
+    partyType: z.enum(['customer', 'supplier']),
+    from: day,
+    to: day,
+    parties: list.optional(),
+    accounts: list.optional(),
+    costCenters: list.optional(),
+    voucher: id.optional(),
+    showCancelled: flag.optional(),
+    showOpeningEntries: flag.optional(),
+    cursor: cursor.optional(),
+    limit: limit.optional(),
+  })
+  .strict();
+
+const TrialBalanceQuery = z
+  .object({
+    fiscalYear: id.optional(),
+    from: day.optional(),
+    to: day.optional(),
+    costCenters: list.optional(),
+    showZeroValues: flag.optional(),
+    showNetValues: flag.optional(),
+    showGroupAccounts: flag.optional(),
+    showOpeningEntries: flag.optional(),
+    showUnclosedProfitLoss: flag.optional(),
+  })
+  .strict();
+
+const AgingQuery = z
+  .object({
+    accountType: z.enum(['receivable', 'payable']),
+    mode: z.enum(['detail', 'summary']).optional(),
+    reportDate: day,
+    ageingBasedOn: AgeBasis.optional(),
+    ageAsOn: z.enum(['reportDate', 'today']).optional(),
+    ranges: numbers.optional(),
+    parties: list.optional(),
+    partyAccount: id.optional(),
+    costCenters: list.optional(),
+    customerGroup: id.optional(),
+    territory: id.optional(),
+    supplierGroup: id.optional(),
+    paymentTermsTemplate: id.optional(),
+    offset: offset.optional(),
+    limit: limit.optional(),
+  })
+  .strict();
+
+const TaxQuery = z
+  .object({
+    kind: z.enum(['sales', 'purchase']),
+    from: day,
+    to: day,
+    parties: list.optional(),
+    costCenters: list.optional(),
+    offset: offset.optional(),
+    limit: limit.optional(),
+  })
+  .strict();
+
+const CheckQuery = z
+  .object({
+    from: day.optional(),
+    to: day.optional(),
+    partyType: z.enum(['customer', 'supplier']).optional(),
+    parties: list.optional(),
+    accounts: list.optional(),
+    voucher: id.optional(),
+    offset: offset.optional(),
+    limit: limit.optional(),
+  })
+  .strict();
+
+// What the export carries is the same filters as the screen's, in a body.
+const arr = z.array(z.string().max(64)).max(200);
+const LedgerBody = z
+  .object({
+    from: day,
+    to: day,
+    accounts: arr.optional(),
+    partyType: z.string().max(32).optional(),
+    parties: arr.optional(),
+    voucher: id.optional(),
+    againstVoucher: id.optional(),
+    costCenters: arr.optional(),
+    groupBy: GroupBy.optional(),
+    showCancelled: z.boolean().optional(),
+    showOpeningEntries: z.boolean().optional(),
+  })
+  .strict();
+const AgingBody = z
+  .object({
+    accountType: z.enum(['receivable', 'payable']),
+    reportDate: day,
+    ageingBasedOn: AgeBasis.optional(),
+    ageAsOn: z.enum(['reportDate', 'today']).optional(),
+    ranges: z.array(z.number().int().min(1).max(100_000)).max(10).optional(),
+    parties: arr.optional(),
+    partyAccount: id.optional(),
+    costCenters: arr.optional(),
+    customerGroup: id.optional(),
+    territory: id.optional(),
+    supplierGroup: id.optional(),
+    paymentTermsTemplate: id.optional(),
+  })
+  .strict();
+const ExportBody = z.discriminatedUnion('report', [
+  z
+    .object({ report: z.literal('generalLedger'), filters: LedgerBody, locale })
+    .strict(),
+  z
+    .object({
+      report: z.literal('partyLedger'),
+      filters: z
+        .object({
+          partyType: z.enum(['customer', 'supplier']),
+          from: day,
+          to: day,
+          parties: arr.optional(),
+          accounts: arr.optional(),
+          costCenters: arr.optional(),
+          voucher: id.optional(),
+          showCancelled: z.boolean().optional(),
+          showOpeningEntries: z.boolean().optional(),
+        })
+        .strict(),
+      locale,
+    })
+    .strict(),
+  z
+    .object({
+      report: z.literal('trialBalance'),
+      filters: z
+        .object({
+          fiscalYear: id.optional(),
+          from: day.optional(),
+          to: day.optional(),
+          costCenters: arr.optional(),
+          showZeroValues: z.boolean().optional(),
+          showNetValues: z.boolean().optional(),
+          showGroupAccounts: z.boolean().optional(),
+          showOpeningEntries: z.boolean().optional(),
+          showUnclosedProfitLoss: z.boolean().optional(),
+        })
+        .strict(),
+      locale,
+    })
+    .strict(),
+  z
+    .object({ report: z.literal('agingDetail'), filters: AgingBody, locale })
+    .strict(),
+  z
+    .object({ report: z.literal('agingSummary'), filters: AgingBody, locale })
+    .strict(),
+  z
+    .object({
+      report: z.literal('taxStatement'),
+      filters: z
+        .object({
+          kind: z.enum(['sales', 'purchase']),
+          from: day,
+          to: day,
+          parties: arr.optional(),
+          costCenters: arr.optional(),
+        })
+        .strict(),
+      locale,
+    })
+    .strict(),
+  z
+    .object({
+      report: z.literal('ledgerCheck'),
+      filters: z
+        .object({
+          from: day.optional(),
+          to: day.optional(),
+          partyType: z.string().max(32).optional(),
+          parties: arr.optional(),
+          accounts: arr.optional(),
+          voucher: id.optional(),
+        })
+        .strict(),
+      locale,
+    })
+    .strict(),
+]);
+
+const errors = {
+  '400': apiErrorResponse(400),
+  '401': apiErrorResponse(401),
+  '403': apiErrorResponse(403),
+  '404': apiErrorResponse(404),
+  '413': apiErrorResponse(413),
+  '500': apiErrorResponse(500),
+};
+const anyData = z.record(z.string(), z.unknown());
+
+const authzOf = (context: Context) =>
+  (context.var as unknown as { authz: AuthorizationContext }).authz;
+
+/** Without the keys a filter leaves unset (`exactOptionalPropertyTypes`). */
+const clean = <T extends Record<string, unknown>>(value: T): T =>
+  Object.fromEntries(
+    Object.entries(value).filter(([, item]) => item !== undefined),
+  ) as T;
+
+function actorOf(context: Context): ExcelActor {
+  const authz = authzOf(context);
+  const user = (
+    context.var as {
+      auth?: {
+        user?: {
+          name?: string;
+          username?: string | null;
+          email?: string;
+        };
+      };
+    }
+  ).auth?.user;
+  return {
+    authz,
+    userId: authz.identity.principal.id,
+    ...(user?.name ? { userName: user.name } : {}),
+    ...(user?.username || user?.email
+      ? { account: (user.username || user.email)! }
+      : {}),
+  };
+}
+
+/** The reports' refusals as API errors whose `reason` the client translates (`accounting.errors.<reason>`). */
+async function translate<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (caught) {
+    if (caught instanceof ReportError)
+      throw new ApiError({
+        status: caught.status === 404 ? 'NOT_FOUND' : 'INVALID_ARGUMENT',
+        reason: caught.reason,
+        domain: DOMAIN,
+        message: caught.message,
+        ...(caught.status === 413 ? { httpStatus: 413 } : {}),
+        ...(caught.field
+          ? {
+              fieldViolations: [
+                { field: caught.field, description: caught.message },
+              ],
+            }
+          : {}),
+        ...(caught.metadata ? { metadata: caught.metadata } : {}),
+      });
+    if (caught instanceof ExcelError)
+      throw new ApiError({
+        status:
+          caught.reason === 'ACTION_DENIED'
+            ? 'PERMISSION_DENIED'
+            : 'INVALID_ARGUMENT',
+        reason: caught.reason,
+        domain: 'excel',
+        message: caught.message,
+      });
+    throw caught;
+  }
+}
+
+/**
+ * `/api/accounting/reports/*`: the figures of the stage-1 accounting reports (accounting-plan.md, B9;
+ * `.agents/rules/accounting.md`, "B9"). Every route needs `accounting.reports` › `view`; none writes. The Excel export is a
+ * background job (`POST .../export`).
+ */
+export const accountingReportRoutes: AppApiRouteContribution<Application> =
+  defineApiRoutes((app) => {
+    const router = new Hono();
+    const auth = app.container.resolve(authenticationToken);
+    const authz = app.container.resolve(authorizationToken);
+    const reports = () => app.container.resolve(accountingReportServiceToken);
+
+    router.use('/accounting/reports/*', auth.required(), authz.middleware());
+    router.use('/accounting/reports/*', async (context: Context, next) => {
+      if (
+        !(await authzOf(context).can({
+          resource: { type: 'settings', id: REPORT_ACCESS.id },
+          action: 'view',
+        }))
+      )
+        throw new ApiError({
+          status: 'PERMISSION_DENIED',
+          reason: 'ACCOUNTING_REPORTS_FORBIDDEN',
+          domain: DOMAIN,
+          message: `Needs ${REPORT_ACCESS.id} view.`,
+        });
+      await next();
+    });
+
+    router.get(
+      '/accounting/reports/defaults',
+      describeRoute({
+        tags,
+        summary: 'What a report screen shows before anything is chosen',
+        description:
+          "The ageing ranges of the Accounts Settings, the fiscal year that holds today and the company's currency. Needs `accounting.reports` view.",
+        operationId: 'getAccountingReportDefaults',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      async (context) =>
+        context.json({ data: await translate(() => reports().defaults()) }),
+    );
+
+    router.get(
+      '/accounting/reports/generalLedger',
+      describeRoute({
+        tags,
+        summary: 'General ledger',
+        description:
+          'The lines of `gl_entries` for a period, keyset-paged: `cursor` is the `nextCursor` of the page before; `limit` 1 to 1 000 (200). `accounts` (a group means its branch), `partyType`, `parties`, `voucher` (id or number), `againstVoucher`, `costCenters` (a group means its branch), `groupBy` (`none`, `account`, `party`, `voucher`), `showCancelled`, `showOpeningEntries`. Each line carries `voucherType` and `voucherId`; the running balance restarts for each group and is right across pages. `summary` is on the first page only. Needs `accounting.reports` view.',
+        operationId: 'getAccountingGeneralLedger',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      apiValidator('query', LedgerQuery),
+      async (context) => {
+        const { cursor, limit, ...filters } = context.req.valid('query');
+        const data = await translate(() =>
+          reports().generalLedger({
+            filters: clean(filters),
+            cursor,
+            limit,
+          }),
+        );
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/accounting/reports/partyLedger',
+      describeRoute({
+        tags,
+        summary: 'Customer or supplier ledger',
+        description:
+          'The general ledger of the receivable (`partyType=customer`) or payable (`supplier`) accounts, grouped by party, with the same paging and lines. `accounts` narrows the party accounts. Needs `accounting.reports` view.',
+        operationId: 'getAccountingPartyLedger',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      apiValidator('query', PartyLedgerQuery),
+      async (context) => {
+        const { cursor, limit, ...filters } = context.req.valid('query');
+        const data = await translate(() =>
+          reports().partyLedger(clean(filters), { cursor, limit }),
+        );
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/accounting/reports/trialBalance',
+      describeRoute({
+        tags,
+        summary: 'Trial balance',
+        description:
+          'The account tree with opening, period and closing debit and credit, group accounts summed from the accounts below them. The fiscal year is `fiscalYear`, or the one that holds `from`, or today; `from` and `to` are held inside it. `showZeroValues`, `showNetValues`, `showGroupAccounts`, `showOpeningEntries`, `showUnclosedProfitLoss`; `costCenters`. Needs `accounting.reports` view.',
+        operationId: 'getAccountingTrialBalance',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      apiValidator('query', TrialBalanceQuery),
+      async (context) => {
+        const data = await translate(() =>
+          reports().trialBalance(clean(context.req.valid('query'))),
+        );
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/accounting/reports/aging',
+      describeRoute({
+        tags,
+        summary: 'Receivable or payable ageing',
+        description:
+          'What is still owed on `reportDate`, by invoice (`mode=detail`, the default) or by party (`mode=summary`), in the ranges of the setting or `ranges` (upper bounds in days), by the due date, the posting date or the supplier invoice date (`ageingBasedOn`). `ageAsOn=today` ages from today. More than 50 000 rows is 413 `ACCOUNTING_REPORT_TOO_LARGE`: narrow it or export it. Needs `accounting.reports` view.',
+        operationId: 'getAccountingAging',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      apiValidator('query', AgingQuery),
+      async (context) => {
+        const { mode, offset, limit, ...filters } = context.req.valid('query');
+        const page = clean({ offset, limit });
+        const data = await translate<unknown>(() =>
+          mode === 'summary'
+            ? reports().agingSummary(clean(filters), page)
+            : reports().agingDetail(clean(filters), page),
+        );
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/accounting/reports/taxStatement',
+      describeRoute({
+        tags,
+        summary: 'Invoice list by VAT rate',
+        description:
+          'The approved sales or purchase invoices of a period split by the rate of each line: not taxed, not declared, 0, 5, 8, 10 % and other. A return is negative. `rows` are cut by `offset` and `limit`; `groups` and `total` cover everything. Needs `accounting.reports` view.',
+        operationId: 'getAccountingTaxStatement',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      apiValidator('query', TaxQuery),
+      async (context) => {
+        const { offset, limit, ...filters } = context.req.valid('query');
+        const data = await translate(() =>
+          reports().taxStatement(clean(filters), clean({ offset, limit })),
+        );
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/accounting/reports/ledgerCheck',
+      describeRoute({
+        tags,
+        summary: 'General ledger against payment ledger',
+        description:
+          'For each receivable and payable account and party, the balance in the general ledger against the one in the payment ledger; for the parties that differ, the vouchers that differ. `consistent` is true when nothing differs. Needs `accounting.reports` view.',
+        operationId: 'getAccountingLedgerCheck',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      apiValidator('query', CheckQuery),
+      async (context) => {
+        const { offset, limit, ...filters } = context.req.valid('query');
+        const data = await translate(() =>
+          reports().ledgerCheck(clean(filters), clean({ offset, limit })),
+        );
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/accounting/reports/export',
+      describeRoute({
+        tags,
+        summary: 'Export a report to Excel',
+        description:
+          'Queues the export of a report with the same filters as its screen (`report` and `filters`) and answers 202 with the Excel task; poll `GET /api/excel/tasks/:id`, then download its file. Written in the background, a page at a time. Needs `accounting.reports` view.' +
+          RECEIPT_NOTE,
+        operationId: 'startAccountingReportExport',
+        responses: { '202': dataResponse(anyData), ...errors },
+      }),
+      apiValidator('json', ExportBody),
+      async (context) => {
+        const input = context.req.valid('json');
+        const actor = actorOf(context);
+        const receipt = operationReceipt(context, app.appName, actor.userId);
+        const task = await translate(() =>
+          app.container
+            .resolve(excelServiceToken)
+            .startReportExport(
+              actor,
+              clean(input) as unknown as ReportExportRequest,
+              receipt,
+            ),
+        );
+        markReplayed(context, receipt);
+        return context.json({ data: task }, 202);
+      },
+    );
+
+    return router;
+  });

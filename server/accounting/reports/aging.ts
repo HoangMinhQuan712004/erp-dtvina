@@ -1,0 +1,840 @@
+import type { Knex } from 'knex';
+
+import { numberOf, precisionOf } from '../posting-math.js';
+import { parseAgeingRange } from '../settings.js';
+import {
+  AGING_ROWS_MAX,
+  GL,
+  PLE,
+  ReportError,
+  addDays,
+  costCentersWithChildren,
+  dateOf,
+  diffDays,
+  money,
+  namesOf,
+  partyNames,
+  sumOf,
+  text,
+  treeIds,
+  type ReportContext,
+  str,
+  rowsOf,
+  type Row,
+} from './shared.js';
+
+/**
+ * Accounts receivable and payable, in detail and as a summary by party (`accounts_receivable.py`, `accounts_receivable_summary.py`,
+ * `accounts_payable*`): built on the payment ledger, as ERPNext's, so a row is a voucher with what it invoiced, what was paid
+ * against it, what credit notes took off it, and what is left, aged by its due date, its posting date or the supplier's invoice
+ * date.
+ *
+ * Scale: the vouchers that still have something outstanding are found by one grouped statement on the ledger (`HAVING` the net
+ * is not zero), and only the lines of those vouchers are read, grouped by voucher and by the voucher they are against. A ledger
+ * with millions of settled lines costs the grouped read of the index, not a pass over every voucher in memory. What the API
+ * returns is cut from the sorted result; a report over `AGING_ROWS_MAX` open vouchers must be exported.
+ */
+export type AccountType = 'receivable' | 'payable';
+export type AgeingBasis = 'dueDate' | 'postingDate' | 'supplierInvoiceDate';
+
+export interface AgingFilters {
+  readonly accountType: AccountType;
+  readonly reportDate: string;
+  readonly ageingBasedOn?: AgeingBasis | undefined;
+  /** Age from the report date (default) or from today. */
+  readonly ageAsOn?: 'reportDate' | 'today' | undefined;
+  /** Upper bounds of the ageing columns in days; the setting's when absent. */
+  readonly ranges?: readonly number[] | undefined;
+  readonly parties?: readonly string[] | undefined;
+  readonly partyAccount?: string | undefined;
+  readonly costCenters?: readonly string[] | undefined;
+  readonly customerGroup?: string | undefined;
+  readonly territory?: string | undefined;
+  readonly supplierGroup?: string | undefined;
+  readonly paymentTermsTemplate?: string | undefined;
+}
+
+export interface AgingPage {
+  readonly offset?: number | undefined;
+  readonly limit?: number | undefined;
+  /** Without a cap (the export). */
+  readonly unlimited?: boolean | undefined;
+}
+
+export interface AgingRow {
+  readonly partyType: string;
+  readonly party: string;
+  readonly partyName: string | null;
+  readonly account: string;
+  readonly voucherType: string;
+  readonly voucherNo: string;
+  readonly voucherNumber: string | null;
+  readonly postingDate: string | null;
+  readonly dueDate: string | null;
+  readonly billNo: string | null;
+  readonly billDate: string | null;
+  readonly costCenter: string | null;
+  readonly remarks: string | null;
+  readonly invoiced: number;
+  readonly paid: number;
+  readonly creditNote: number;
+  readonly outstanding: number;
+  /** Days from the date the ageing is based on to the date it is aged at (negative: not yet). */
+  readonly age: number;
+  /** Not yet due or dated after the day the ageing is at. */
+  readonly notDue: number;
+  /** One amount for each range, then the last open one: `ranges.length + 1` of them. */
+  readonly buckets: readonly number[];
+}
+
+export interface AgingTotals {
+  readonly invoiced: number;
+  readonly paid: number;
+  readonly creditNote: number;
+  readonly outstanding: number;
+  readonly notDue: number;
+  readonly buckets: readonly number[];
+}
+
+export interface AgingDetail {
+  readonly reportDate: string;
+  readonly ageAt: string;
+  readonly ageingBasedOn: AgeingBasis;
+  readonly ranges: readonly number[];
+  readonly total: number;
+  readonly totals: AgingTotals;
+  readonly rows: readonly AgingRow[];
+}
+
+export interface AgingSummaryRow {
+  readonly partyType: string;
+  readonly party: string;
+  readonly partyName: string | null;
+  readonly group: string | null;
+  readonly groupName: string | null;
+  readonly territory: string | null;
+  readonly territoryName: string | null;
+  readonly creditLimit: number | null;
+  /** The unallocated credit on payments and journal entries (paid is shown without it). */
+  readonly advance: number;
+  readonly invoiced: number;
+  readonly paid: number;
+  readonly creditNote: number;
+  readonly outstanding: number;
+  readonly notDue: number;
+  readonly buckets: readonly number[];
+  /** What the general ledger says the party owes, and the difference. */
+  readonly glBalance: number;
+  readonly difference: number;
+}
+
+export interface AgingSummary {
+  readonly reportDate: string;
+  readonly ageAt: string;
+  readonly ageingBasedOn: AgeingBasis;
+  readonly ranges: readonly number[];
+  readonly total: number;
+  readonly totals: AgingTotals;
+  readonly rows: readonly AgingSummaryRow[];
+}
+
+const INVOICE_TYPES = ['salesInvoice', 'purchaseInvoice'] as const;
+const INVOICE_TABLES: Readonly<Record<string, string>> = {
+  salesInvoice: 'sales_invoices',
+  purchaseInvoice: 'purchase_invoices',
+};
+
+interface Settled {
+  readonly ctx: ReportContext;
+  readonly filters: AgingFilters;
+  readonly basis: AgeingBasis;
+  readonly ranges: readonly number[];
+  readonly ageAt: string;
+  readonly cutoff: number;
+  readonly accounts: readonly string[];
+  readonly partyType: 'customer' | 'supplier';
+}
+
+async function settle(
+  ctx: ReportContext,
+  filters: AgingFilters,
+): Promise<Settled> {
+  const row: Row | undefined = (
+    await rowsOf(
+      ctx.knex('account_settings').select('default_ageing_range').limit(1),
+    )
+  )[0];
+  const company: Row | undefined = (
+    await rowsOf(ctx.knex('companies').select('default_currency').limit(1))
+  )[0];
+  const ranges =
+    filters.ranges && filters.ranges.length
+      ? [...filters.ranges]
+      : (parseAgeingRange(str(row?.default_ageing_range ?? '')) ?? [
+          30, 60, 90, 120,
+        ]);
+  for (let at = 1; at < ranges.length; at += 1)
+    if (!(ranges[at] > ranges[at - 1]) || !(ranges[0] >= 1))
+      throw new ReportError(
+        'ACCOUNTING_REPORT_AGEING_RANGE',
+        'The ageing ranges are days that grow, such as 30, 60, 90, 120.',
+        400,
+        'ranges',
+      );
+  const accounts = await rowsOf(
+    ctx
+      .knex('accounts')
+      .select('id')
+      .where('account_type', filters.accountType)
+      .where('is_group', false),
+  );
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    ctx,
+    filters,
+    basis: filters.ageingBasedOn ?? 'dueDate',
+    ranges,
+    ageAt: filters.ageAsOn === 'today' ? today : filters.reportDate,
+    cutoff: 0.5 / 10 ** precisionOf(str(company?.default_currency ?? 'VND')),
+    accounts: filters.partyAccount
+      ? [filters.partyAccount]
+      : accounts.map((account) => str(account.id)),
+    partyType: filters.accountType === 'receivable' ? 'customer' : 'supplier',
+  };
+}
+
+/** The conditions every payment ledger read of one report shares. */
+async function conditions(
+  plan: Settled,
+): Promise<(query: Knex.QueryBuilder) => Knex.QueryBuilder> {
+  const { ctx, filters } = plan;
+  const costIds = filters.costCenters?.length
+    ? await costCentersWithChildren(ctx, filters.costCenters)
+    : null;
+  const groupTable =
+    plan.partyType === 'customer' ? 'customer_groups' : 'supplier_groups';
+  const groupId = filters.customerGroup ?? filters.supplierGroup;
+  const groups = groupId ? await treeIds(ctx, groupTable, [groupId]) : null;
+  const territories =
+    plan.partyType === 'customer' && filters.territory
+      ? await treeIds(ctx, 'territories', [filters.territory])
+      : null;
+  const partyTable = plan.partyType === 'customer' ? 'customers' : 'suppliers';
+  const groupColumn =
+    plan.partyType === 'customer' ? 'customer_group' : 'supplier_group';
+  return (query) => {
+    query
+      .where('delinked', false)
+      .where('party_type', plan.partyType)
+      .whereIn('account', [...plan.accounts])
+      .where('posting_date', '<=', filters.reportDate);
+    if (filters.parties?.length) query.whereIn('party', [...filters.parties]);
+    if (costIds) query.whereIn('cost_center', costIds);
+    if (groups)
+      query.whereIn(
+        'party',
+        ctx.knex(partyTable).select('id').whereIn(groupColumn, groups),
+      );
+    if (territories)
+      query.whereIn(
+        'party',
+        ctx.knex('customers').select('id').whereIn('territory', territories),
+      );
+    if (filters.paymentTermsTemplate) {
+      const template = filters.paymentTermsTemplate;
+      const invoices =
+        INVOICE_TABLES[
+          plan.partyType === 'customer' ? 'salesInvoice' : 'purchaseInvoice'
+        ];
+      query.where(function () {
+        this.whereIn(
+          'party',
+          ctx.knex(partyTable).select('id').where('payment_terms', template),
+        ).orWhereIn(
+          'against_voucher_no',
+          ctx
+            .knex(invoices)
+            .select('id')
+            .where('payment_terms_template', template),
+        );
+      });
+    }
+    return query;
+  };
+}
+
+interface Entry {
+  account: string;
+  party: string;
+  voucherType: string;
+  voucherNo: string;
+  againstType: string;
+  againstNo: string;
+  positive: number;
+  negative: number;
+  postingDate: string | null;
+  dueDate: string | null;
+  costCenter: string | null;
+  remarks: string | null;
+}
+
+interface Voucher {
+  account: string;
+  party: string;
+  voucherType: string;
+  voucherNo: string;
+  postingDate: string | null;
+  dueDate: string | null;
+  costCenter: string | null;
+  remarks: string | null;
+  invoiced: number;
+  paid: number;
+  creditNote: number;
+}
+
+/**
+ * The vouchers of the party ledger with their amounts as `update_voucher_balance` classifies them. Returns all of them (settled
+ * ones are dropped by the grouped statement), unordered.
+ */
+async function openVouchers(plan: Settled): Promise<Voucher[]> {
+  const { knex } = plan.ctx;
+  const apply = await conditions(plan);
+  // The vouchers with something outstanding: the net of the lines against each is not zero.
+  const open = apply(knex(PLE))
+    .select('account', 'against_voucher_type', 'against_voucher_no', 'party')
+    .groupBy('account', 'against_voucher_type', 'against_voucher_no', 'party')
+    .havingRaw('ABS(SUM(amount)) >= ?', [plan.cutoff]);
+  const query = apply(knex(PLE))
+    .select(
+      'account',
+      'party',
+      'voucher_type',
+      'voucher_no',
+      'against_voucher_type',
+      'against_voucher_no',
+    )
+    .select(
+      knex.raw(`${dateOf(plan.ctx, 'MIN(posting_date)')} as posting_date`),
+      knex.raw(`${dateOf(plan.ctx, 'MIN(due_date)')} as due_date`),
+    )
+    .min({ cost_center: 'cost_center' })
+    .min({ remarks: 'remarks' })
+    .select(
+      knex.raw('SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) as positive'),
+      knex.raw('SUM(CASE WHEN amount > 0 THEN 0 ELSE amount END) as negative'),
+    )
+    .groupBy(
+      'account',
+      'party',
+      'voucher_type',
+      'voucher_no',
+      'against_voucher_type',
+      'against_voucher_no',
+    );
+  query.whereRaw(
+    '(account, against_voucher_type, against_voucher_no, party) IN ?',
+    [open],
+  );
+  const entries: Entry[] = ((await query) as Record<string, unknown>[]).map(
+    (row) => ({
+      account: str(row.account),
+      party: str(row.party),
+      voucherType: str(row.voucher_type),
+      voucherNo: str(row.voucher_no),
+      againstType: str(row.against_voucher_type),
+      againstNo: str(row.against_voucher_no),
+      positive: sumOf(row.positive),
+      negative: sumOf(row.negative),
+      postingDate: text(row.posting_date),
+      dueDate: text(row.due_date),
+      costCenter: text(row.cost_center),
+      remarks: text(row.remarks),
+    }),
+  );
+  // A negative self line of an invoice is a return unless it is the invoice cancelling itself: `is_return`.
+  const maybeReturn = entries.filter(
+    (entry) =>
+      INVOICE_TYPES.includes(entry.voucherType as never) &&
+      entry.voucherNo === entry.againstNo &&
+      entry.negative !== 0,
+  );
+  const returns = new Set<string>();
+  for (const type of INVOICE_TYPES) {
+    const ids = [
+      ...new Set(
+        maybeReturn
+          .filter((entry) => entry.voucherType === type)
+          .map((entry) => entry.voucherNo),
+      ),
+    ];
+    for (let at = 0; at < ids.length; at += 500) {
+      const found = await rowsOf(
+        knex(INVOICE_TABLES[type])
+          .select('id')
+          .whereIn('id', ids.slice(at, at + 500))
+          .where('is_return', true),
+      );
+      for (const row of found) returns.add(str(row.id));
+    }
+  }
+  const selfOf = (entry: Entry) =>
+    entry.voucherType === entry.againstType &&
+    entry.voucherNo === entry.againstNo;
+  const byTarget = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    const key = [
+      entry.account,
+      entry.party,
+      entry.againstType,
+      entry.againstNo,
+    ].join('\u0001');
+    const list = byTarget.get(key);
+    if (list) list.push(entry);
+    else byTarget.set(key, [entry]);
+  }
+  const vouchers: Voucher[] = [];
+  for (const group of byTarget.values()) {
+    const hasSelf = group.some(selfOf);
+    // The voucher a line settles is its row; with no row of its own (a filter cut it), the line is a row of its own voucher.
+    const parts = hasSelf ? [group] : splitByVoucher(group);
+    for (const part of parts) {
+      const head = hasSelf ? part.find(selfOf)! : part[0];
+      const voucher: Voucher = {
+        account: head.account,
+        party: head.party,
+        voucherType: hasSelf ? head.againstType : head.voucherType,
+        voucherNo: hasSelf ? head.againstNo : head.voucherNo,
+        postingDate: minOf(
+          part.filter((e) => !hasSelf || selfOf(e)).map((e) => e.postingDate),
+        ),
+        dueDate: minOf(
+          part.filter((e) => !hasSelf || selfOf(e)).map((e) => e.dueDate),
+        ),
+        costCenter: head.costCenter,
+        remarks: head.remarks,
+        invoiced: 0,
+        paid: 0,
+        creditNote: 0,
+      };
+      for (const entry of part) {
+        const invoice = INVOICE_TYPES.includes(entry.voucherType as never);
+        const payment =
+          (entry.voucherType === 'journalEntry' ||
+            entry.voucherType === 'paymentEntry') &&
+          entry.voucherNo !== entry.againstNo;
+        if (entry.positive !== 0) {
+          if (payment) voucher.paid -= entry.positive;
+          else voucher.invoiced += entry.positive;
+        }
+        if (entry.negative !== 0) {
+          if (invoice) {
+            if (
+              voucher.voucherNo === entry.voucherNo &&
+              entry.voucherNo === entry.againstNo &&
+              !returns.has(entry.voucherNo)
+            )
+              voucher.paid -= entry.negative;
+            else voucher.creditNote -= entry.negative;
+          } else voucher.paid -= entry.negative;
+        }
+      }
+      vouchers.push(voucher);
+    }
+  }
+  return vouchers;
+}
+
+function splitByVoucher(group: readonly Entry[]): Entry[][] {
+  const parts = new Map<string, Entry[]>();
+  for (const entry of group) {
+    const key = `${entry.voucherType}\u0001${entry.voucherNo}`;
+    const list = parts.get(key);
+    if (list) list.push(entry);
+    else parts.set(key, [entry]);
+  }
+  return [...parts.values()];
+}
+
+function minOf(values: readonly (string | null)[]): string | null {
+  let best: string | null = null;
+  for (const value of values)
+    if (value && (!best || value < best)) best = value;
+  return best;
+}
+
+/** `set_ageing` and `get_ageing_data`: the amount goes in the first range whose days it does not pass. */
+function age(
+  plan: Settled,
+  outstanding: number,
+  entryDate: string,
+): { age: number; notDue: number; buckets: number[] } {
+  const buckets = plan.ranges.map(() => 0).concat(0);
+  const days = diffDays(plan.ageAt, entryDate);
+  if (entryDate > plan.ageAt)
+    return { age: days, notDue: outstanding, buckets };
+  const index = plan.ranges.findIndex((upper) => days <= upper);
+  buckets[index < 0 ? plan.ranges.length : index] = outstanding;
+  return { age: days, notDue: 0, buckets };
+}
+
+export async function agingDetail(
+  ctx: ReportContext,
+  filters: AgingFilters,
+  page: AgingPage = {},
+): Promise<AgingDetail> {
+  const plan = await settle(ctx, filters);
+  const rows = await detailRows(plan);
+  if (!page.unlimited && rows.length > AGING_ROWS_MAX)
+    throw new ReportError(
+      'ACCOUNTING_REPORT_TOO_LARGE',
+      'The report has too many rows to show. Narrow the filters or export it.',
+      413,
+      undefined,
+      { rows: rows.length, max: AGING_ROWS_MAX },
+    );
+  const offset = Math.max(0, page.offset ?? 0);
+  const limit = page.unlimited
+    ? rows.length
+    : Math.min(Math.max(page.limit ?? 200, 1), 1000);
+  return {
+    reportDate: filters.reportDate,
+    ageAt: plan.ageAt,
+    ageingBasedOn: plan.basis,
+    ranges: plan.ranges,
+    total: rows.length,
+    totals: totalsOf(plan, rows),
+    rows: rows.slice(offset, offset + limit),
+  };
+}
+
+function totalsOf(
+  plan: Settled,
+  rows: readonly {
+    invoiced: number;
+    paid: number;
+    creditNote: number;
+    outstanding: number;
+    notDue: number;
+    buckets: readonly number[];
+  }[],
+): AgingTotals {
+  const buckets = plan.ranges.map(() => 0).concat(0);
+  let invoiced = 0;
+  let paid = 0;
+  let creditNote = 0;
+  let outstanding = 0;
+  let notDue = 0;
+  for (const row of rows) {
+    invoiced += row.invoiced;
+    paid += row.paid;
+    creditNote += row.creditNote;
+    outstanding += row.outstanding;
+    notDue += row.notDue;
+    row.buckets.forEach((value, index) => (buckets[index] += value));
+  }
+  return {
+    invoiced: money(invoiced),
+    paid: money(paid),
+    creditNote: money(creditNote),
+    outstanding: money(outstanding),
+    notDue: money(notDue),
+    buckets: buckets.map(money),
+  };
+}
+
+/** The open vouchers, named, dated and aged, in the order of the report: by posting date then party. */
+/** `withNumbers` false leaves the voucher numbers out (the summary shows none), saving a statement for each 500 vouchers. */
+async function detailRows(
+  plan: Settled,
+  withNumbers = true,
+): Promise<AgingRow[]> {
+  const { ctx } = plan;
+  const vouchers = (await openVouchers(plan))
+    .map((voucher) => ({
+      ...voucher,
+      outstanding: money(voucher.invoiced - voucher.paid - voucher.creditNote),
+    }))
+    .filter((voucher) => Math.abs(voucher.outstanding) >= plan.cutoff);
+  const names = await partyNames(
+    ctx,
+    vouchers.map((voucher) => ({
+      partyType: plan.partyType,
+      party: voucher.party,
+    })),
+  );
+  const numbers = new Map<string, string>();
+  const ids = [...new Set(vouchers.map((voucher) => voucher.voucherNo))];
+  for (let at = 0; withNumbers && at < ids.length; at += 500) {
+    const found = await rowsOf(
+      ctx
+        .knex(GL)
+        .select('voucher_no')
+        .min({ number: 'voucher_number' })
+        .whereIn('voucher_no', ids.slice(at, at + 500))
+        .groupBy('voucher_no'),
+    );
+    for (const row of found)
+      if (row.number) numbers.set(str(row.voucher_no), str(row.number));
+  }
+  const bills = new Map<
+    string,
+    { billNo: string | null; billDate: string | null }
+  >();
+  if (plan.partyType === 'supplier') {
+    const purchase = vouchers
+      .filter((voucher) => voucher.voucherType === 'purchaseInvoice')
+      .map((voucher) => voucher.voucherNo);
+    for (let at = 0; at < purchase.length; at += 500) {
+      const found = await rowsOf(
+        ctx
+          .knex('purchase_invoices')
+          .select(
+            'id',
+            'bill_no',
+            ctx.knex.raw(`${dateOf(ctx, 'bill_date')} as bill_date`),
+          )
+          .whereIn('id', purchase.slice(at, at + 500)),
+      );
+      for (const row of found)
+        bills.set(str(row.id), {
+          billNo: text(row.bill_no),
+          billDate: text(row.bill_date),
+        });
+    }
+  }
+  const rows: AgingRow[] = vouchers.map((voucher) => {
+    const bill = bills.get(voucher.voucherNo);
+    const posting = voucher.postingDate;
+    const entryDate =
+      plan.basis === 'dueDate'
+        ? (voucher.dueDate ?? posting)
+        : plan.basis === 'supplierInvoiceDate'
+          ? (bill?.billDate ?? posting)
+          : posting;
+    const aged = age(plan, voucher.outstanding, entryDate ?? plan.ageAt);
+    return {
+      partyType: plan.partyType,
+      party: voucher.party,
+      partyName: names.get(`${plan.partyType}:${voucher.party}`) ?? null,
+      account: voucher.account,
+      voucherType: voucher.voucherType,
+      voucherNo: voucher.voucherNo,
+      voucherNumber: numbers.get(voucher.voucherNo) ?? null,
+      postingDate: posting,
+      dueDate: voucher.dueDate,
+      billNo: bill?.billNo ?? null,
+      billDate: bill?.billDate ?? null,
+      costCenter: voucher.costCenter,
+      remarks: voucher.remarks ? voucher.remarks.slice(0, 500) : null,
+      invoiced: money(voucher.invoiced),
+      paid: money(voucher.paid),
+      creditNote: money(voucher.creditNote),
+      outstanding: voucher.outstanding,
+      age: aged.age,
+      notDue: money(aged.notDue),
+      buckets: aged.buckets.map(money),
+    };
+  });
+  return rows.sort(
+    (a, b) =>
+      str(a.postingDate).localeCompare(str(b.postingDate)) ||
+      str(a.partyName ?? a.party).localeCompare(
+        str(b.partyName ?? b.party),
+        'vi',
+      ) ||
+      str(a.voucherNumber ?? a.voucherNo).localeCompare(
+        str(b.voucherNumber ?? b.voucherNo),
+      ),
+  );
+}
+
+/** The summary by party: the detail added up for each party, without the parties that owe nothing. */
+export async function agingSummary(
+  ctx: ReportContext,
+  filters: AgingFilters,
+  page: AgingPage = {},
+): Promise<AgingSummary> {
+  const plan = await settle(ctx, filters);
+  const detail = await detailRows(plan, false);
+  if (!page.unlimited && detail.length > AGING_ROWS_MAX)
+    throw new ReportError(
+      'ACCOUNTING_REPORT_TOO_LARGE',
+      'The report has too many rows to show. Narrow the filters or export it.',
+      413,
+      undefined,
+      { rows: detail.length, max: AGING_ROWS_MAX },
+    );
+  const parties = new Map<string, AgingSummaryRow & { buckets: number[] }>();
+  const advance = new Map<string, number>();
+  for (const row of detail) {
+    let party = parties.get(row.party);
+    if (!party) {
+      party = {
+        partyType: row.partyType,
+        party: row.party,
+        partyName: row.partyName,
+        group: null,
+        groupName: null,
+        territory: null,
+        territoryName: null,
+        creditLimit: null,
+        advance: 0,
+        invoiced: 0,
+        paid: 0,
+        creditNote: 0,
+        outstanding: 0,
+        notDue: 0,
+        buckets: plan.ranges.map(() => 0).concat(0),
+        glBalance: 0,
+        difference: 0,
+      };
+      parties.set(row.party, party);
+    }
+    const target = party as unknown as Record<string, number>;
+    target.invoiced = money(target.invoiced + row.invoiced);
+    target.paid = money(target.paid + row.paid);
+    target.creditNote = money(target.creditNote + row.creditNote);
+    target.outstanding = money(target.outstanding + row.outstanding);
+    target.notDue = money(target.notDue + row.notDue);
+    row.buckets.forEach(
+      (value, index) =>
+        (party.buckets[index] = money(party.buckets[index] + value)),
+    );
+    // An advance is what a payment or journal entry holds that settled nothing (`get_unallocated_credit`).
+    if (!INVOICE_TYPES.includes(row.voucherType as never))
+      advance.set(
+        row.party,
+        money(
+          (advance.get(row.party) ?? 0) + Math.max(row.paid - row.invoiced, 0),
+        ),
+      );
+  }
+  const live = [...parties.values()].filter(
+    (party) => Math.abs(party.outstanding) >= plan.cutoff,
+  );
+  const { knex } = ctx;
+  const table = plan.partyType === 'customer' ? 'customers' : 'suppliers';
+  const groupColumn =
+    plan.partyType === 'customer' ? 'customer_group' : 'supplier_group';
+  const groupTable =
+    plan.partyType === 'customer' ? 'customer_groups' : 'supplier_groups';
+  const detailsOf = await namesOf(
+    ctx,
+    table,
+    live.map((party) => party.party),
+    plan.partyType === 'customer' ? [groupColumn, 'territory'] : [groupColumn],
+  );
+  const groups = await namesOf(
+    ctx,
+    groupTable,
+    [...detailsOf.values()].map((row) => text(row[groupColumn])),
+  );
+  const territories = await namesOf(
+    ctx,
+    'territories',
+    [...detailsOf.values()].map((row) => text(row.territory)),
+  );
+  const limits = new Map<string, number>();
+  if (plan.partyType === 'customer') {
+    const ids = live.map((party) => party.party);
+    for (let at = 0; at < ids.length; at += 500) {
+      const found = await rowsOf(
+        knex('customer_credit_limits')
+          .select('document_id', 'credit_limit')
+          .whereIn('document_id', ids.slice(at, at + 500)),
+      );
+      for (const row of found)
+        limits.set(str(row.document_id), sumOf(row.credit_limit));
+    }
+    const missing = live.filter((party) => !limits.has(party.party));
+    const groupIds = [
+      ...new Set(
+        missing.flatMap((party) => {
+          const id = text(detailsOf.get(party.party)?.[groupColumn]);
+          return id ? [id] : [];
+        }),
+      ),
+    ];
+    const byGroup = new Map<string, number>();
+    for (let at = 0; at < groupIds.length; at += 500) {
+      const found = await rowsOf(
+        knex('customer_group_credit_limits')
+          .select('document_id', 'credit_limit')
+          .whereIn('document_id', groupIds.slice(at, at + 500)),
+      );
+      for (const row of found)
+        byGroup.set(str(row.document_id), sumOf(row.credit_limit));
+    }
+    for (const party of missing) {
+      const id = text(detailsOf.get(party.party)?.[groupColumn]);
+      if (id && byGroup.has(id)) limits.set(party.party, byGroup.get(id)!);
+    }
+  }
+  // What the general ledger holds for each party on the party accounts, to show a difference (`show_gl_balance`).
+  const glBalances = new Map<string, number>();
+  const ids = live.map((party) => party.party);
+  const sign = plan.partyType === 'customer' ? 1 : -1;
+  for (let at = 0; at < ids.length; at += 500) {
+    const found = await rowsOf(
+      knex(GL)
+        .select('party')
+        .sum({ debit: 'debit', credit: 'credit' })
+        .where('is_cancelled', false)
+        .where('party_type', plan.partyType)
+        .whereIn('account', [...plan.accounts])
+        .where('posting_date', '<=', filters.reportDate)
+        .whereIn('party', ids.slice(at, at + 500))
+        .groupBy('party'),
+    );
+    for (const row of found)
+      glBalances.set(
+        str(row.party),
+        money(sign * (numberOf(row.debit) - numberOf(row.credit))),
+      );
+  }
+  const rows = live
+    .map((party): AgingSummaryRow => {
+      const details = detailsOf.get(party.party);
+      const groupId = text(details?.[groupColumn]);
+      const territoryId = text(details?.territory);
+      const given = advance.get(party.party) ?? 0;
+      const glBalance = glBalances.get(party.party) ?? 0;
+      return {
+        ...party,
+        group: groupId,
+        groupName: groupId
+          ? str(groups.get(groupId)?.name ?? '') || null
+          : null,
+        territory: territoryId,
+        territoryName: territoryId
+          ? str(territories.get(territoryId)?.name ?? '') || null
+          : null,
+        creditLimit: limits.get(party.party) ?? null,
+        advance: given,
+        paid: money(party.paid - given),
+        glBalance,
+        difference: money(party.outstanding - glBalance),
+      };
+    })
+    .sort((a, b) =>
+      str(a.partyName ?? a.party).localeCompare(
+        str(b.partyName ?? b.party),
+        'vi',
+      ),
+    );
+  const offset = Math.max(0, page.offset ?? 0);
+  const limit = page.unlimited
+    ? rows.length
+    : Math.min(Math.max(page.limit ?? 200, 1), 1000);
+  return {
+    reportDate: filters.reportDate,
+    ageAt: plan.ageAt,
+    ageingBasedOn: plan.basis,
+    ranges: plan.ranges,
+    total: rows.length,
+    totals: totalsOf(plan, rows),
+    rows: rows.slice(offset, offset + limit),
+  };
+}
+
+export { addDays };

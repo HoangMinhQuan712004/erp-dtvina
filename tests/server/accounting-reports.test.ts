@@ -1,0 +1,865 @@
+// @vitest-environment node
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+
+import { createAppTest } from '@nocobase/app-testing/server';
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
+import ExcelJS from 'exceljs';
+import { expect } from 'vitest';
+
+import { accountingServiceToken } from '../../server/accounting/service.js';
+import { createStandaloneServer } from '../../server/standalone.js';
+
+/**
+ * The stage-1 accounting reports (accounting-plan.md, B9) on a small ledger whose figures are known: a prior-year sales
+ * invoice, two sales invoices of the year (one cancelled), a part payment, a sales return, a journal entry that pays on
+ * account, a purchase invoice and its payment. Every report is read through the API as a person with only the right to
+ * view the reports, and a stranger and a signed-out caller are refused.
+ */
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+  },
+});
+const FIXTURES = path.resolve(
+  import.meta.dirname,
+  '../fixtures/accounting-charts',
+);
+const PASSWORD = 'Member-test-123!';
+const YEAR = Number(
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
+    .format(new Date())
+    .slice(0, 4),
+);
+const at = (month: string, dayOfMonth: string, year = YEAR) =>
+  `${year}-${month}-${dayOfMonth}`;
+const REPORT = `${YEAR}-04-30`;
+const daysBetween = (from: string, to: string) =>
+  Math.round(
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+      86_400_000,
+  );
+
+type Session = Awaited<ReturnType<typeof signIn>>;
+interface Row {
+  [key: string]: unknown;
+}
+interface Reply {
+  status: number;
+  body: { data?: any; error?: { reason: string; metadata?: Row } };
+}
+const send = (body: unknown, method = 'POST') => ({
+  method,
+  headers: {
+    'content-type': 'application/json',
+    origin: 'http://localhost',
+    'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+  },
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+async function call(
+  session: Pick<Session, 'fetch'>,
+  url: string,
+  init?: Parameters<Session['fetch']>[1],
+): Promise<Reply> {
+  const response = await session.fetch(url, init);
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: text ? (JSON.parse(text) as Reply['body']) : {},
+  };
+}
+const connectionOf = (app: Application): DatabaseConnection =>
+  app.container.resolve(databaseManagerToken).connection();
+const query = (params: Record<string, unknown>) =>
+  new URLSearchParams(
+    Object.entries(params).flatMap(([key, value]) =>
+      value === undefined
+        ? []
+        : [[key, Array.isArray(value) ? value.join(',') : String(value)]],
+    ),
+  ).toString();
+const get = async (session: Session, url: string, params: Row = {}) => {
+  const reply = await call(session, `${url}?${query(params)}`);
+  expect({ status: reply.status, error: reply.body.error }).toEqual({
+    status: 200,
+    error: undefined,
+  });
+  return reply.body.data;
+};
+
+interface World {
+  admin: Session;
+  viewer: Session;
+  stranger: Session;
+  acc: Record<string, string>;
+  customer: string;
+  supplier: string;
+  ids: Record<string, string>;
+}
+let built: Promise<World> | undefined;
+const create = async (
+  admin: Session,
+  type: string,
+  values: Row,
+  extra: Row = {},
+): Promise<string> => {
+  const reply = await call(
+    admin,
+    `/documents/${type}/records`,
+    send({ values, ...extra }),
+  );
+  if (reply.status !== 201)
+    throw new Error(
+      `${type}: ${reply.status} ${JSON.stringify(reply.body.error)}`,
+    );
+  return reply.body.data.id;
+};
+const step = async (
+  admin: Session,
+  type: string,
+  id: string,
+  name: string,
+  body: unknown = name === 'cancel' ? { reason: 'test' } : {},
+) => {
+  const reply = await call(
+    admin,
+    `/documents/${type}/records/${id}/transitions/${name}`,
+    send(body),
+  );
+  expect({ status: reply.status, error: reply.body.error }).toEqual({
+    status: 200,
+    error: undefined,
+  });
+};
+
+function world(
+  app: Application,
+  testApp: Parameters<typeof signIn>[0],
+): Promise<World> {
+  built ??= (async () => {
+    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    app.container.resolve(accountingServiceToken).useChartsDirectory(FIXTURES);
+    expect(
+      (await call(admin, '/accounting/charts/load', send({ template: 'mini' })))
+        .status,
+    ).toBe(200);
+    for (const year of [YEAR - 1, YEAR])
+      await create(admin, 'fiscalYear', {
+        name: String(year),
+        yearStartDate: `${year}-01-01`,
+        yearEndDate: `${year}-12-31`,
+      });
+    const rows = await connectionOf(app)
+      .query.selectFrom('accounts')
+      .select(['id', 'accountNumber'])
+      .execute<{ id: string; accountNumber: string | null }>();
+    const acc = Object.fromEntries(
+      rows.flatMap((row) =>
+        row.accountNumber ? [[row.accountNumber, row.id]] : [],
+      ),
+    );
+    const customer = await create(admin, 'customer', { name: 'Khách A' });
+    const supplier = await create(admin, 'supplier', {
+      name: 'Nhà cung cấp B',
+    });
+    const mark = randomUUID().slice(0, 6);
+    const uom = await create(admin, 'uom', { name: `Cái ${mark}` });
+    const itemGroup = await create(admin, 'itemGroup', {
+      name: `Nhóm ${mark}`,
+    });
+    const item = await create(admin, 'item', {
+      name: `Bút ${mark}`,
+      uom,
+      itemGroup,
+    });
+
+    const invoice = async (
+      kind: 'salesInvoice' | 'purchaseInvoice',
+      values: Row,
+      qty: number,
+      rate: number,
+    ) => {
+      const id = await create(
+        admin,
+        kind,
+        {
+          ...(kind === 'salesInvoice' ? { customer } : { supplier }),
+          ...values,
+        },
+        { lines: { items: [{ values: { itemCode: item, qty, rate } }] } },
+      );
+      await step(admin, kind, id, 'submit');
+      return id;
+    };
+    const ids: Record<string, string> = {};
+    // The prior year's invoice is the opening of this year.
+    ids.s1 = await invoice(
+      'salesInvoice',
+      {
+        postingDate: at('12', '10', YEAR - 1),
+        dueDate: at('12', '31', YEAR - 1),
+      },
+      1,
+      1_000_000,
+    );
+    ids.s2 = await invoice(
+      'salesInvoice',
+      { postingDate: at('02', '10'), dueDate: at('03', '10') },
+      1,
+      2_000_000,
+    );
+    ids.s3 = await invoice(
+      'salesInvoice',
+      { postingDate: at('03', '05'), dueDate: at('03', '05') },
+      1,
+      500_000,
+    );
+    await step(admin, 'salesInvoice', ids.s3, 'cancel');
+    ids.s4 = await invoice(
+      'salesInvoice',
+      { postingDate: at('04', '20'), dueDate: at('05', '20') },
+      1,
+      300_000,
+    );
+    ids.r1 = await invoice(
+      'salesInvoice',
+      {
+        postingDate: at('03', '01'),
+        isReturn: true,
+        returnAgainst: ids.s2,
+      },
+      -1,
+      200_000,
+    );
+    ids.p1 = await create(
+      admin,
+      'paymentEntry',
+      {
+        paymentType: 'receive',
+        postingDate: at('02', '20'),
+        paidAmount: 600_000,
+        partyType: 'customer',
+        party: customer,
+        paidTo: acc['111'],
+      },
+      {
+        lines: {
+          references: [
+            {
+              values: {
+                referenceDoctype: 'salesInvoice',
+                referenceName: ids.s1,
+                allocatedAmount: 600_000,
+              },
+            },
+          ],
+          deductions: [],
+        },
+      },
+    );
+    await step(admin, 'paymentEntry', ids.p1, 'submit');
+    ids.j1 = await create(
+      admin,
+      'journalEntry',
+      { postingDate: at('03', '15') },
+      {
+        lines: {
+          accounts: [
+            {
+              values: {
+                account: acc['111'],
+                debitInAccountCurrency: 100_000,
+                creditInAccountCurrency: 0,
+              },
+            },
+            {
+              values: {
+                account: acc['113'],
+                debitInAccountCurrency: 0,
+                creditInAccountCurrency: 100_000,
+                partyType: 'customer',
+                party: customer,
+              },
+            },
+          ],
+        },
+      },
+    );
+    await step(admin, 'journalEntry', ids.j1, 'submit');
+    ids.b1 = await invoice(
+      'purchaseInvoice',
+      { postingDate: at('02', '15'), dueDate: at('03', '15') },
+      1,
+      3_000_000,
+    );
+    ids.p2 = await create(
+      admin,
+      'paymentEntry',
+      {
+        paymentType: 'pay',
+        postingDate: at('02', '28'),
+        paidAmount: 1_000_000,
+        partyType: 'supplier',
+        party: supplier,
+        paidFrom: acc['111'],
+      },
+      {
+        lines: {
+          references: [
+            {
+              values: {
+                referenceDoctype: 'purchaseInvoice',
+                referenceName: ids.b1,
+                allocatedAmount: 1_000_000,
+              },
+            },
+          ],
+          deductions: [],
+        },
+      },
+    );
+    await step(admin, 'paymentEntry', ids.p2, 'submit');
+
+    const authz = app.container.resolve(authorizationToken);
+    await authz.permissionSets.create({
+      key: 'reportViewerB9',
+      grants: [
+        {
+          resource: { type: 'settings', id: 'accounting.reports' },
+          actions: [{ action: 'view' }],
+        },
+      ] as never,
+    });
+    const person = async (name: string, roles: string[]) => {
+      const username = `${name}${randomUUID().replaceAll('-', '').slice(0, 6)}`;
+      const response = await admin.fetch(
+        '/users',
+        send({
+          name,
+          username,
+          email: `${username}@example.test`,
+          password: PASSWORD,
+        }),
+      );
+      expect(response.status).toBe(201);
+      const { data } = (await response.json()) as { data: { id: string } };
+      for (const role of roles)
+        await authz.permissionSets.assign({
+          permissionSet: role,
+          subject: { type: 'user', id: data.id },
+        });
+      return signIn(testApp, { username, password: PASSWORD });
+    };
+    return {
+      admin,
+      viewer: await person('viewer', ['reportViewerB9']),
+      stranger: await person('stranger', []),
+      acc,
+      customer,
+      supplier,
+      ids,
+    };
+  })();
+  return built;
+}
+
+const BASE = '/accounting/reports';
+
+test('the reports are refused to a signed-out caller and to a person without the right; the right alone opens them', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const w = await world(app, testApp);
+  const range = { from: at('01', '01'), to: at('12', '31') };
+  const url = `${BASE}/generalLedger?${query(range)}`;
+  const signedOut = await request(url);
+  expect(signedOut.status).toBe(401);
+  const denied = await call(w.stranger, url);
+  expect(denied.status).toBe(403);
+  expect(denied.body.error?.reason).toBe('ACCOUNTING_REPORTS_FORBIDDEN');
+  expect((await call(w.stranger, `${BASE}/trialBalance`)).status).toBe(403);
+  expect(
+    (
+      await call(
+        w.stranger,
+        `${BASE}/export`,
+        send({
+          report: 'trialBalance',
+          filters: {},
+        }),
+      )
+    ).status,
+  ).toBe(403);
+  expect((await call(w.viewer, url)).status).toBe(200);
+  expect((await call(w.viewer, `${BASE}/defaults`)).status).toBe(200);
+  // A date out of order is a refusal with its reason, not a server error.
+  const reversed = await call(
+    w.viewer,
+    `${BASE}/generalLedger?${query({ from: range.to, to: range.from })}`,
+  );
+  expect(reversed.status).toBe(400);
+  expect(reversed.body.error?.reason).toBe('ACCOUNTING_REPORT_DATE_ORDER');
+  const bad = await call(
+    w.viewer,
+    `${BASE}/generalLedger?${query({ ...range, cursor: 'nonsense' })}`,
+  );
+  expect(bad.status).toBe(400);
+  expect(bad.body.error?.reason).toBe('ACCOUNTING_REPORT_CURSOR_INVALID');
+});
+
+test('the party ledger of the customer: opening, period and closing, cancelled documents hidden or shown, every line with its voucher', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const range = { from: at('01', '01'), to: at('12', '31') };
+  const ledger = await get(w.viewer, `${BASE}/partyLedger`, {
+    partyType: 'customer',
+    ...range,
+  });
+  // Opening: the prior year's invoice. Period debit: S2 2 000 000 and S4 300 000; credit: the part payment 600 000, the return
+  // 200 000 and the journal entry 100 000. The cancelled S3 and its reversal are out.
+  expect(ledger.summary.opening).toEqual({ debit: 1_000_000, credit: 0 });
+  expect(ledger.summary.total).toEqual({ debit: 2_300_000, credit: 900_000 });
+  expect(ledger.summary.closing).toEqual({ debit: 2_400_000, credit: 0 });
+  expect(ledger.rows).toHaveLength(5);
+  for (const row of ledger.rows) {
+    expect(row.voucherType).toMatch(
+      /^(salesInvoice|paymentEntry|journalEntry)$/u,
+    );
+    expect(row.voucherNo).toBeTruthy();
+    expect(row.isCancelled).toBe(false);
+  }
+  expect(ledger.rows.at(-1).balance).toBe(2_400_000);
+  const types = Object.fromEntries(
+    ledger.rows.map((row: Row) => [row.voucherNo, row.voucherType]),
+  );
+  expect(types[w.ids.s2]).toBe('salesInvoice');
+  expect(types[w.ids.p1]).toBe('paymentEntry');
+  expect(types[w.ids.j1]).toBe('journalEntry');
+
+  const withCancelled = await get(w.viewer, `${BASE}/partyLedger`, {
+    partyType: 'customer',
+    ...range,
+    showCancelled: true,
+  });
+  expect(withCancelled.rows).toHaveLength(7);
+  expect(withCancelled.summary.closing).toEqual({
+    debit: 2_400_000,
+    credit: 0,
+  });
+  expect(withCancelled.rows.filter((row: Row) => row.isCancelled)).toHaveLength(
+    2,
+  );
+
+  // The supplier's side: the purchase invoice less its payment, shown as a credit balance.
+  const payable = await get(w.viewer, `${BASE}/partyLedger`, {
+    partyType: 'supplier',
+    ...range,
+  });
+  expect(payable.summary.total).toEqual({
+    debit: 1_000_000,
+    credit: 3_000_000,
+  });
+  expect(payable.summary.closing).toEqual({ debit: 0, credit: 2_000_000 });
+});
+
+test('the general ledger runs the same through every page size: the running balance is right across the pages', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const filters = {
+    from: at('01', '01'),
+    to: at('12', '31'),
+    accounts: [w.acc['113']],
+    showCancelled: true,
+  };
+  const whole = await get(w.viewer, `${BASE}/generalLedger`, {
+    ...filters,
+    limit: 1000,
+  });
+  expect(whole.nextCursor).toBeNull();
+  expect(whole.rows).toHaveLength(7);
+  for (const size of [1, 2, 3]) {
+    const rows: Row[] = [];
+    let cursor: string | undefined;
+    let pages = 0;
+    do {
+      const page = await get(w.viewer, `${BASE}/generalLedger`, {
+        ...filters,
+        limit: size,
+        cursor,
+      });
+      rows.push(...page.rows);
+      cursor = page.nextCursor ?? undefined;
+      pages += 1;
+      expect(pages).toBeLessThan(20);
+    } while (cursor);
+    expect(rows.map((row) => row.id)).toEqual(
+      whole.rows.map((row: Row) => row.id),
+    );
+    expect(rows.map((row) => row.balance)).toEqual(
+      whole.rows.map((row: Row) => row.balance),
+    );
+  }
+  // The balance of each row is the opening plus what came before, whatever the page it is on.
+  let running = 1_000_000;
+  for (const row of whole.rows) {
+    running += Number(row.debit) - Number(row.credit);
+    expect(row.balance).toBe(running);
+  }
+
+  const grouped = await get(w.viewer, `${BASE}/generalLedger`, {
+    from: at('01', '01'),
+    to: at('12', '31'),
+    groupBy: 'account',
+    limit: 1000,
+  });
+  expect(grouped.groups.length).toBeGreaterThan(2);
+  for (const group of grouped.groups)
+    expect(
+      group.opening.debit -
+        group.opening.credit +
+        group.total.debit -
+        group.total.credit,
+    ).toBe(group.closing.debit - group.closing.credit);
+
+  // Filtered by a voucher, by its number or its id.
+  const one = await get(w.viewer, `${BASE}/generalLedger`, {
+    from: at('01', '01'),
+    to: at('12', '31'),
+    voucher: w.ids.s2,
+  });
+  expect(one.rows.length).toBeGreaterThanOrEqual(2);
+  expect(new Set(one.rows.map((row: Row) => row.voucherNo))).toEqual(
+    new Set([w.ids.s2]),
+  );
+});
+
+test('the trial balance: debit equals credit in all three pairs, and a group is the sum of what is below it', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const result = await get(w.viewer, `${BASE}/trialBalance`, {
+    from: at('01', '01'),
+    to: at('12', '31'),
+    showNetValues: true,
+  });
+  // Last year's income is not closed into the retained earnings, so the opening and the closing do not balance and say so.
+  expect(result.unbalanced).toEqual({
+    opening: true,
+    period: false,
+    closing: true,
+  });
+  const open = await get(w.viewer, `${BASE}/trialBalance`, {
+    from: at('01', '01'),
+    to: at('12', '31'),
+    showNetValues: true,
+    showUnclosedProfitLoss: true,
+  });
+  expect(open.unbalanced).toEqual({
+    opening: false,
+    period: false,
+    closing: false,
+  });
+  expect(open.total.openingDebit).toBe(open.total.openingCredit);
+  const total = open.total;
+  expect(total.openingDebit).toBe(total.openingCredit);
+  expect(total.debit).toBe(total.credit);
+  expect(total.closingDebit).toBe(total.closingCredit);
+  const rows: Row[] = result.rows;
+  const of = (id: string) => rows.find((row) => row.account === id)!;
+  const receivable = of(w.acc['113']);
+  expect(receivable).toMatchObject({
+    openingDebit: 1_000_000,
+    openingCredit: 0,
+    debit: 2_300_000,
+    credit: 900_000,
+    closingDebit: 2_400_000,
+    closingCredit: 0,
+  });
+  expect(of(w.acc['21'])).toMatchObject({
+    debit: 1_000_000,
+    credit: 3_000_000,
+    closingCredit: 2_000_000,
+  });
+  // The last year's income does not open this year (it is closed into the retained earnings).
+  expect(of(w.acc['31']).openingCredit).toBe(0);
+  // Each group is the sum of its children (in gross columns; net columns are netted again at each level).
+  const gross = await get(w.viewer, `${BASE}/trialBalance`, {
+    from: at('01', '01'),
+    to: at('12', '31'),
+  });
+  const grossRows: Row[] = gross.rows;
+  expect(grossRows.some((row) => row.isGroup)).toBe(true);
+  for (const group of grossRows.filter((row) => row.isGroup)) {
+    const children = grossRows.filter((row) => row.parent === group.account);
+    for (const key of [
+      'openingDebit',
+      'openingCredit',
+      'debit',
+      'credit',
+      'closingDebit',
+      'closingCredit',
+    ])
+      expect(group[key]).toBe(
+        children.reduce((sum, child) => sum + Number(child[key]), 0),
+      );
+  }
+  // Zero rows are hidden unless asked for.
+  const withZero = await get(w.viewer, `${BASE}/trialBalance`, {
+    from: at('01', '01'),
+    to: at('12', '31'),
+    showZeroValues: true,
+  });
+  expect(withZero.rows.length).toBeGreaterThan(rows.length);
+  expect(
+    rows.every((row) =>
+      ['openingDebit', 'openingCredit', 'debit', 'credit'].some(
+        (key) => Number(row[key]) !== 0,
+      ),
+    ),
+  ).toBe(true);
+  // The fiscal year can be named.
+  const years = await call(w.viewer, `${BASE}/defaults`);
+  expect(years.body.data.ageingRanges).toEqual([30, 60, 90, 120]);
+});
+
+test('the receivable ageing by the due date and by the posting date: each amount in its range', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const detail = (extra: Row) =>
+    get(w.viewer, `${BASE}/aging`, {
+      accountType: 'receivable',
+      mode: 'detail',
+      reportDate: REPORT,
+      ...extra,
+    });
+  const byDue = await detail({});
+  expect(byDue.ranges).toEqual([30, 60, 90, 120]);
+  expect(byDue.totals.outstanding).toBe(2_400_000);
+  const rowOf = (result: Row & { rows: Row[] }, id: string) =>
+    result.rows.find((row) => row.voucherNo === id)!;
+  // S1 still owes 400 000, 120 days after its due date (the 91 to 120 range).
+  const s1 = rowOf(byDue, w.ids.s1);
+  expect(s1.outstanding).toBe(400_000);
+  expect(s1.age).toBe(daysBetween(at('12', '31', YEAR - 1), REPORT));
+  expect(s1.buckets).toEqual([0, 0, 0, 400_000, 0]);
+  const s2 = rowOf(byDue, w.ids.s2);
+  expect(s2.outstanding).toBe(2_000_000);
+  expect(s2.age).toBe(daysBetween(at('03', '10'), REPORT));
+  expect(s2.buckets).toEqual([0, 2_000_000, 0, 0, 0]);
+  // S4 is due after the report date.
+  const s4 = rowOf(byDue, w.ids.s4);
+  expect(s4.notDue).toBe(300_000);
+  expect(s4.buckets).toEqual([0, 0, 0, 0, 0]);
+  // The return and the payment made by journal entry stay as negative rows.
+  expect(rowOf(byDue, w.ids.r1).outstanding).toBe(-200_000);
+  expect(rowOf(byDue, w.ids.j1).outstanding).toBe(-100_000);
+  // The columns add up to the total.
+  const columns = (row: Row) =>
+    Number(row.notDue) + (row.buckets as number[]).reduce((a, b) => a + b, 0);
+  for (const row of byDue.rows as Row[])
+    expect(columns(row)).toBe(row.outstanding);
+  expect(columns(byDue.totals)).toBe(2_400_000);
+
+  const byPosting = await detail({ ageingBasedOn: 'postingDate' });
+  expect(rowOf(byPosting, w.ids.s1).age).toBe(
+    daysBetween(at('12', '10', YEAR - 1), REPORT),
+  );
+  expect(rowOf(byPosting, w.ids.s1).buckets).toEqual([0, 0, 0, 0, 400_000]);
+  expect(rowOf(byPosting, w.ids.s2).buckets).toEqual([0, 0, 2_000_000, 0, 0]);
+  expect(rowOf(byPosting, w.ids.s4).buckets).toEqual([300_000, 0, 0, 0, 0]);
+  expect(byPosting.totals.outstanding).toBe(2_400_000);
+
+  // Own ranges.
+  const ranges = await detail({ ranges: [10, 20] });
+  expect(ranges.ranges).toEqual([10, 20]);
+  expect(rowOf(ranges, w.ids.s2).buckets).toEqual([0, 0, 2_000_000]);
+
+  // The summary, one row for the customer, agrees with the ledger.
+  const summary = await get(w.viewer, `${BASE}/aging`, {
+    accountType: 'receivable',
+    mode: 'summary',
+    reportDate: REPORT,
+  });
+  expect(summary.rows).toHaveLength(1);
+  expect(summary.rows[0]).toMatchObject({
+    party: w.customer,
+    outstanding: 2_400_000,
+    notDue: 300_000,
+    advance: 100_000,
+    difference: 0,
+  });
+  // Payable side.
+  const payable = await get(w.viewer, `${BASE}/aging`, {
+    accountType: 'payable',
+    mode: 'detail',
+    reportDate: REPORT,
+  });
+  expect(payable.totals.outstanding).toBe(2_000_000);
+  expect(rowOf(payable, w.ids.b1).buckets).toEqual([0, 2_000_000, 0, 0, 0]);
+});
+
+test('the invoice list by VAT rate: approved invoices only, a return negative', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const range = { from: at('01', '01'), to: at('12', '31') };
+  const sales = await get(w.viewer, `${BASE}/taxStatement`, {
+    kind: 'sales',
+    ...range,
+  });
+  // S2, S4 and the return; the cancelled S3 and the prior year's S1 are out.
+  expect(sales.total).toMatchObject({
+    invoices: 3,
+    taxable: 2_100_000,
+    tax: 0,
+  });
+  const rate0 = sales.groups.find((group: Row) => group.group === 'rate0');
+  expect(rate0).toMatchObject({ invoices: 3, taxable: 2_100_000 });
+  expect(sales.rows).toHaveLength(3);
+  expect(
+    sales.rows.find((row: Row) => row.invoiceId === w.ids.r1),
+  ).toMatchObject({ taxable: -200_000, isReturn: true, group: 'rate0' });
+  const purchases = await get(w.viewer, `${BASE}/taxStatement`, {
+    kind: 'purchase',
+    ...range,
+  });
+  expect(purchases.total).toMatchObject({ invoices: 1, taxable: 3_000_000 });
+  const paged = await get(w.viewer, `${BASE}/taxStatement`, {
+    kind: 'sales',
+    ...range,
+    limit: 1,
+    offset: 1,
+  });
+  expect(paged.rows).toHaveLength(1);
+  expect(paged.count).toBe(3);
+});
+
+test('the check of the general ledger against the payment ledger: quiet on correct books, loud on a made-up difference', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const clean = await get(w.viewer, `${BASE}/ledgerCheck`, {});
+  expect(clean).toMatchObject({ consistent: true, parties: [], vouchers: [] });
+  expect(clean.checked.parties).toBeGreaterThanOrEqual(2);
+
+  const connection = connectionOf(app);
+  const entry = await connection.query
+    .selectFrom('paymentLedgerEntries')
+    .select(['id', 'amount'])
+    .where('voucherNo', '=', w.ids.s2)
+    .where('delinked', '=', false)
+    .executeTakeFirstOrThrow<{ id: string; amount: unknown }>();
+  await connection.query
+    .updateTable('paymentLedgerEntries')
+    .set({ amount: Number(entry.amount) + 777 })
+    .where('id', '=', entry.id)
+    .execute();
+  try {
+    const broken = await get(w.viewer, `${BASE}/ledgerCheck`, {});
+    expect(broken.consistent).toBe(false);
+    expect(broken.parties).toHaveLength(1);
+    expect(broken.parties[0]).toMatchObject({
+      party: w.customer,
+      accountType: 'receivable',
+      difference: -777,
+    });
+    expect(broken.vouchers.some((row: Row) => row.voucherNo === w.ids.s2)).toBe(
+      true,
+    );
+  } finally {
+    await connection.query
+      .updateTable('paymentLedgerEntries')
+      .set({ amount: Number(entry.amount) })
+      .where('id', '=', entry.id)
+      .execute();
+  }
+  expect((await get(w.viewer, `${BASE}/ledgerCheck`, {})).consistent).toBe(
+    true,
+  );
+});
+
+test('a report is exported to Excel in the background: the file holds the report as the screen shows it', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const key = send({}).headers['Idempotency-Key'];
+  const request = {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+      'Idempotency-Key': key,
+    },
+    body: JSON.stringify({
+      report: 'partyLedger',
+      locale: 'en-US',
+      filters: {
+        partyType: 'customer',
+        from: at('01', '01'),
+        to: at('12', '31'),
+      },
+    }),
+  };
+  const started = await call(w.viewer, `${BASE}/export`, request);
+  expect(started.status).toBe(202);
+  // The same click again answers the same task.
+  const again = await call(w.viewer, `${BASE}/export`, request);
+  expect(again.body.data.id).toBe(started.body.data.id);
+  const id = started.body.data.id as string;
+  let task: Row | undefined;
+  const begun = Date.now();
+  for (;;) {
+    const reply = await call(w.viewer, `/excel/tasks/${id}`);
+    expect(reply.status).toBe(200);
+    task = reply.body.data;
+    if (!['queued', 'running'].includes(String(task!.status))) break;
+    if (Date.now() - begun > 60_000) throw new Error('The export did not end.');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  expect(task?.status).toBe('completed');
+  const file = await w.viewer.fetch(`/excel/tasks/${id}/file`);
+  expect(file.status).toBe(200);
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(
+    Buffer.from(await file.arrayBuffer()) as unknown as ExcelJS.Buffer,
+  );
+  const sheet = workbook.worksheets[0]!;
+  const text: string[] = [];
+  sheet.eachRow((row) =>
+    text.push(
+      (row.values as unknown[])
+        .slice(1)
+        .map((value) => (value == null ? '' : String(value)))
+        .join('|'),
+    ),
+  );
+  const all = text.join('\n');
+  expect(all).toContain('Opening balance');
+  expect(all).toContain('Closing balance');
+  expect(all).toContain('Khách A');
+  expect(all).toContain('2400000');
+  // The stranger cannot read the viewer's task (the list of tasks is the owner's own).
+  expect(
+    (await call(w.stranger, `/excel/tasks/${id}/file`)).status,
+  ).toBeGreaterThanOrEqual(400);
+});
