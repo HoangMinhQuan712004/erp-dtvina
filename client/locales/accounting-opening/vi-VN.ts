@@ -106,8 +106,9 @@ export const messages = {
     title: 'Kết quả',
     failed: '{{count}} dòng chưa tạo được',
     failedHint:
-      'Các dòng này vẫn nằm trong bảng, lý do ghi ở ô bị lỗi. Sửa rồi bấm tạo tiếp; các dòng đã tạo xong không bị tạo lại.',
-    row: 'Dòng {{row}}',
+      'Các dòng này vẫn nằm trong bảng, lý do ghi ở ô bị lỗi. Số dòng ở đây là số dòng đang hiện trên bảng; bấm vào một dòng để đến ngay ô lỗi. Sửa rồi bấm tạo tiếp; các dòng đã tạo xong không bị tạo lại.',
+    row: 'Dòng {{row}} trên bảng',
+    go: 'Đến ô lỗi của dòng {{row}}',
     created: 'Đã tạo {{count}} hoá đơn',
     announce: 'Đã tạo {{count}} hoá đơn.',
   },

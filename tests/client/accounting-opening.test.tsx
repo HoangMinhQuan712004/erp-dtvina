@@ -406,6 +406,63 @@ describe('the Opening balances screen', () => {
     );
     expect(screen.getByDisplayValue('OB-2')).toBeVisible();
     expect(screen.queryByDisplayValue('OB-1')).toBeNull();
+    // The frame names the row by the place it has in the table now (the made row left, so the server's "row 2" is row 1 here),
+    // and pressing it moves the cursor to the cell that holds the reason.
+    const frame = document.querySelector('[data-slot="opening-failed"]');
+    expect(frame?.textContent).toContain('Row 1 of the table');
+    expect(frame?.textContent).not.toContain('Row 2');
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Go to the cell with the error in row 1',
+      }),
+    );
+    expect(document.activeElement).toHaveAttribute('aria-invalid', 'true');
+    expect(
+      document
+        .querySelector('[data-slot="opening-row"]')
+        ?.contains(document.activeElement),
+    ).toBe(true);
+  });
+
+  it('numbers the refused rows by the table when a row above them is removed', async () => {
+    const user = userEvent.setup();
+    makeAnswer = () => ({
+      data: {
+        mode: 'now',
+        results: [
+          {
+            row: 1,
+            ok: false,
+            reason: 'ACCOUNTING_OPENING_ROW_PARTY_REQUIRED',
+            message: 'Choose the customer or supplier.',
+            location: { field: 'lines.invoices.0.party' },
+          },
+          {
+            row: 2,
+            ok: false,
+            reason: 'ACCOUNTING_OPENING_ROW_PARTY_REQUIRED',
+            message: 'Choose the customer or supplier.',
+            location: { field: 'lines.invoices.1.party' },
+          },
+        ],
+      },
+    });
+    options(<OpeningInvoicesPage />);
+    await heading('Customer');
+    await fillTwoRows(user);
+    await user.click(
+      document.querySelector('[data-action="create-opening"]') as HTMLElement,
+    );
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slot="opening-failed"]'),
+      ).not.toBeNull(),
+    );
+    const listed = () =>
+      [...document.querySelectorAll('[data-action="go-to-row"]')].map(
+        (item) => item.textContent,
+      );
+    expect(listed()).toEqual(['Row 1 of the table', 'Row 2 of the table']);
   });
 });
 

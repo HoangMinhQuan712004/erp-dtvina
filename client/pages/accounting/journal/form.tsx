@@ -23,6 +23,7 @@ import {
   JOURNAL_LINE_RULES,
   JOURNAL_REMARK,
 } from './config.js';
+import { JournalFillBar } from './fill-bar.js';
 import { JOURNAL_LINES_SPEC, totalsOf } from './lines-spec.js';
 
 /** The module's tone and where a link goes: the journal entry is an accounting document. */
@@ -206,6 +207,20 @@ export function JournalFields({
           data-slot='journal-lines'
           className='flex min-w-0 flex-col gap-3'
         >
+          {onChange ? (
+            <JournalFillBar
+              voucherType={draft.values.voucherType ?? ''}
+              writeOffBasedOn={draft.values.writeOffBasedOn ?? ''}
+              writeOffAmount={draft.values.writeOffAmount ?? ''}
+              rows={rows}
+              onRows={(next) =>
+                onChange({
+                  ...draft,
+                  lines: { ...draft.lines, accounts: next },
+                })
+              }
+            />
+          ) : null}
           <LinesEditor
             spec={JOURNAL_LINES_SPEC}
             place={JOURNAL_PLACE}

@@ -176,6 +176,29 @@ export function OpeningInvoicesPage(): ReactElement {
     return problems;
   }, [failed, head.createMissingParty, rows, t]);
 
+  // The frame numbers a refused row by the place it has in the table now (the rows that were made have left it, so the number
+  // the server answered with is not the one the person counts); a row the person deleted is not listed.
+  const placedFailures = useMemo(
+    () =>
+      failed.flatMap((item) => {
+        const index = rows.findIndex((row) => row.key === item.key);
+        return index < 0 ? [] : [{ ...item, position: index + 1 }];
+      }),
+    [failed, rows],
+  );
+  /** Brings the refused row into view and puts the cursor on the cell that holds the reason. */
+  function goToRow(key: string): void {
+    const row = document.querySelector<HTMLElement>(
+      `[data-slot="opening-row"][data-line-key="${CSS.escape(key)}"]`,
+    );
+    if (!row) return;
+    row.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    const cell =
+      row.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+      row.querySelector<HTMLElement>('input, button');
+    cell?.focus({ preventScroll: true });
+  }
+
   const dirty = typed.length > 0;
   usePageLeave(dirty && !busy, busy, () => {
     setRows([]);
@@ -552,7 +575,12 @@ export function OpeningInvoicesPage(): ReactElement {
           </Alert>
         ) : null}
 
-        <Results created={created} failed={failed} ownPath={ownPath} />
+        <Results
+          created={created}
+          failed={placedFailures}
+          ownPath={ownPath}
+          onGo={goToRow}
+        />
         <Outlet />
       </div>
 

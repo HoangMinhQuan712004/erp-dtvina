@@ -118,11 +118,7 @@ export function CreditApprovalDialog({
           primary={primary}
           hideCancel={blocked && !onOpenAgeing}
           cancelLabel={t('accountingGuards.credit.close')}
-          cleanText={t(
-            blocked
-              ? 'accountingGuards.credit.blockedNote'
-              : 'accountingGuards.credit.allowedNote',
-          )}
+          cleanText=' '
         />
       }
     >
@@ -166,6 +162,17 @@ export function CreditApprovalDialog({
               })}
             </p>
           ) : null}
+          {/* The sentence about what the person may do is body text: in the footer's narrow left column it ran to ten lines. */}
+          <p
+            data-slot='credit-note'
+            className='text-[13px] leading-5 text-muted-foreground'
+          >
+            {t(
+              blocked
+                ? 'accountingGuards.credit.blockedNote'
+                : 'accountingGuards.credit.allowedNote',
+            )}
+          </p>
         </div>
       </FormSection>
     </FormDialog>

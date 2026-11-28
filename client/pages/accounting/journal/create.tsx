@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { BookOpenText, CircleAlert } from 'lucide-react';
+import { BookOpenText, CircleAlert, EllipsisVertical, Zap } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
@@ -11,6 +11,13 @@ import { IconTile } from '#components/icon-tile';
 import { OverlayFooter } from '#components/overlay';
 import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
+import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
@@ -32,6 +39,7 @@ import { useCatalogLinks } from '../../catalogs/links.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { JOURNAL_HEAD, JOURNAL_KEY } from './config.js';
 import { JournalFields } from './form.js';
+import { QuickEntryDialog, type QuickEntryCreated } from './quick-entry.js';
 
 /** Today as the posting date starts: the person's own calendar day, not UTC's. */
 function today(): string {
@@ -70,6 +78,7 @@ function CreateForm({
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
   const dirtyRef = useRef(false);
+  const [quick, setQuick] = useState(false);
 
   const initial = description
     ? draftOf(description, undefined, start)
@@ -131,6 +140,11 @@ function CreateForm({
     }
     setBusy(false);
     if (!created) return;
+    await finish(created);
+  }
+
+  /** The entry is saved: tell the lists, say so, and open it. */
+  async function finish(created: Created): Promise<void> {
     announceDataChange({ scopes: [`documents/${JOURNAL_KEY}`] });
     dirtyRef.current = false;
     toaster.show({
@@ -175,6 +189,33 @@ function CreateForm({
           tone={tone}
           eyebrow={t('accountingDocument.journal.new')}
           title={t('accountingDocument.journal.newTitle')}
+          menu={
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant='ghost'
+                    size='icon-sm'
+                    aria-label={t('accountingDocument.journal.moreActions')}
+                    data-action='journal-more'
+                    className='pointer-coarse:size-11'
+                  />
+                }
+              >
+                <EllipsisVertical />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end' className='w-auto min-w-48'>
+                <DropdownMenuItem
+                  disabled={!description || busy}
+                  onClick={() => setQuick(true)}
+                  className='pointer-coarse:min-h-11'
+                >
+                  <Zap />
+                  {t('accountingDocument.journal.quick.menu')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          }
         />
         <div className='flex-1 px-4 py-5 sm:px-6'>
           <fieldset
@@ -214,6 +255,14 @@ function CreateForm({
           errorCount={Object.keys(problems).length}
         />
       </div>
+      {quick ? (
+        <QuickEntryDialog
+          open
+          postingDate={draft?.values.postingDate || today()}
+          onClose={() => setQuick(false)}
+          onCreated={(created: QuickEntryCreated) => finish(created)}
+        />
+      ) : null}
     </RouteDrawer>
   );
 }
@@ -222,7 +271,9 @@ function CreateHead({
   tone,
   eyebrow,
   title,
+  menu,
 }: {
+  readonly menu?: ReactElement;
   readonly tone: ReturnType<typeof catalogModule>['tone'];
   readonly eyebrow: string;
   readonly title: string;
@@ -238,6 +289,7 @@ function CreateHead({
           {title}
         </h2>
       </div>
+      {menu}
       {controls?.end}
     </header>
   );

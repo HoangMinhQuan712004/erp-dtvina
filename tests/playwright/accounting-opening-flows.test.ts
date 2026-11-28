@@ -74,6 +74,18 @@ async function recordOf(
 
 const profiles = [
   {
+    name: '1024 mouse light',
+    viewport: { width: 1024, height: 900 },
+    touch: false,
+    scheme: 'light' as const,
+  },
+  {
+    name: '768 touch light',
+    viewport: { width: 768, height: 1024 },
+    touch: true,
+    scheme: 'light' as const,
+  },
+  {
     name: '1440 mouse light',
     viewport: { width: 1440, height: 1100 },
     touch: false,
@@ -246,6 +258,17 @@ for (const profile of profiles) {
       );
       await expect(page.locator('[data-slot=opening-row]')).toHaveCount(1);
       await expect(rowCell(page, 'Số hoá đơn', 1)).toHaveValue(numbers[2]!);
+      // The frame counts the row as the table does (it was the 3rd sent, it is the 1st now), and pressing it goes to the cell.
+      await expect(page.locator('[data-slot=opening-failed]')).toContainText(
+        'Dòng 1 trên bảng',
+      );
+      await expect(
+        page.locator('[data-slot=opening-failed]'),
+      ).not.toContainText('Dòng 3');
+      await page.getByRole('button', { name: 'Đến ô lỗi của dòng 1' }).click();
+      await expect(
+        page.locator('[data-slot=opening-row] [aria-invalid=true]').first(),
+      ).toBeFocused();
       await shot(page, 'flow1-refused');
       for (const id of await idsOfLinks(page))
         made.push({ type: 'salesInvoice', id });

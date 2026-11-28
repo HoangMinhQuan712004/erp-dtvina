@@ -408,6 +408,14 @@ Mã ở `client/pages/accounting/opening/` (trang, hộp dán, kết quả, `mod
 - **Thẻ trang chủ** "Công nợ đầu kỳ" và "Đối trừ công nợ" đã có ở `client/pages/accounting/home/index.tsx` (U10); U8 không thêm thẻ nào.
 - **Test**: client `tests/client/accounting-opening.test.tsx` (đọc dán, thân gửi lên, dòng lỗi ở lại, công tắc đổi cột, cột Mua, hộp hỏi đổi loại, nút khoá, ghi chú khoá sổ theo vai trò, hộp hạn mức theo vai trò); server `tests/server/accounting-controls.test.ts` (ca U8: controls, creditCheck, lọc ô chọn, từ chối bên tiền); Playwright `tests/playwright/accounting-opening-flows.test.ts` (bốn luồng ở 1440 chuột và 390 cảm ứng, sáng và tối; dữ liệu đánh dấu `[e2e]` và huỷ ở cuối; luồng 3 giả lập `accounting/controls` bằng `page.route` vì dev chưa có ngày khoá sổ).
 
+## Phiếu kế toán: nút lấy dòng và Nhập nhanh (U5b)
+
+Mã ở `client/pages/accounting/journal/` (`fill-bar.tsx`, `fill-lines.ts`, `quick-entry.tsx`, menu ⋯ ở `create.tsx`) và `server/accounting/journal-fill.ts`.
+
+- **Hai nút lấy dòng** nằm trên bảng dòng, chỉ khi sửa: "Lấy tài khoản bảng cân đối" ở loại `openingEntry`, "Lấy hoá đơn còn nợ" ở loại `writeOffEntry` (chưa chọn "Xoá nợ theo" thì báo ngay tại chỗ, không gọi server). Bảng đã có dòng người dùng gõ thì hỏi Thêm vào (chọn sẵn, bỏ qua tài khoản hoặc hoá đơn đã có) hay Thay; sau khi đặt dòng, thông báo có "Hoàn tác" trả bảng cũ. Hai nút gọi `GET accounting/journalEntries/balanceSheetAccounts` và `outstandingInvoices` (quyền tạo phiếu); dòng hoá đơn có tiền ở bên tất toán, thêm một dòng cân đối không tài khoản mang tổng ở bên kia, người dùng chọn tài khoản (ERPNext cũng để trống).
+- **Nhập nhanh** (`QuickEntryDialog`, hộp `sm`): chỉ nhận tài khoản không cần đối tượng; tài khoản phải thu/phải trả bị server từ chối thiếu đối tượng thì hộp nói vì sao và bảo nhập ở bảng dòng. Tài khoản doanh thu/chi phí lấy trung tâm chi phí mặc định của công ty. Diễn giải đặt `customRemark` và `remark`.
+- **Khung lỗi Công nợ đầu kỳ** đánh số theo vị trí hiện trên bảng (`placedFailures`), dòng đã bị xoá thì rời khung, bấm tên dòng thì cuộn và focus ô lỗi.
+
 ## Báo cáo kế toán: số liệu và API (B9, server)
 
 Mã ở `server/accounting/reports/` (một file một báo cáo, `service.ts` là cửa chung), route `server/routes/accounting-reports.ts` (`/api/accounting/reports/*`), provider `server/providers/accounting-reports.ts`, xuất Excel `server/accounting/reports/export.ts` nối vào `server/excel/service.ts` (`startReportExport`, loại task `@report`). Chưa có màn hình; `export.ts` ghi đúng chữ ba ngôn ngữ ở `server/locales/*` nhánh `accountingReports`.

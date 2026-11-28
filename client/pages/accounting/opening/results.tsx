@@ -6,6 +6,11 @@ import { Link } from 'react-router';
 import { formatAmount } from '../../catalogs/form-model.js';
 import type { Created, Failed } from './model.js';
 
+/** A refused row with the place it has in the table now: rows that were made have left it, so the sent number no longer fits. */
+export interface PlacedFailure extends Failed {
+  readonly position: number;
+}
+
 /**
  * What the tool has made and what it could not make, under the table. A made invoice opens as a drawer over the page; a refused
  * row is named by its number in the table and says why in plain words (the row itself stays in the table with the reason on its
@@ -15,10 +20,13 @@ export function Results({
   created,
   failed,
   ownPath,
+  onGo,
 }: {
   readonly created: readonly Created[];
-  readonly failed: readonly Failed[];
+  readonly failed: readonly PlacedFailure[];
   readonly ownPath: string | undefined;
+  /** Scrolls to the refused row and puts the cursor on its cell with the error. */
+  readonly onGo?: (key: string) => void;
 }): ReactElement | null {
   const { t, i18n } = useTranslation();
   if (!created.length && !failed.length) return null;
@@ -45,12 +53,20 @@ export function Results({
             {failed.map((item) => (
               <li
                 key={item.key}
-                data-row={item.row}
+                data-row={item.position}
                 className='flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1.5 text-sm'
               >
-                <span className='shrink-0 font-medium tabular-nums'>
-                  {t('accountingOpening.results.row', { row: item.row })}
-                </span>
+                <button
+                  type='button'
+                  data-action='go-to-row'
+                  aria-label={t('accountingOpening.results.go', {
+                    row: item.position,
+                  })}
+                  onClick={() => onGo?.(item.key)}
+                  className='shrink-0 cursor-pointer rounded-sm font-medium text-primary tabular-nums underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 pointer-coarse:py-2'
+                >
+                  {t('accountingOpening.results.row', { row: item.position })}
+                </button>
                 <span className='min-w-0 flex-1 break-words'>
                   {t(`docs.errors.${item.reason}`, {
                     defaultValue: item.message,

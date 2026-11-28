@@ -19,6 +19,10 @@ import { z } from 'zod';
 
 import { readCompany } from '../accounting/company.js';
 import { reversalInput } from '../accounting/journal-build.js';
+import {
+  balanceSheetAccounts,
+  outstandingForWriteOff,
+} from '../accounting/journal-fill.js';
 import { journalWarnings } from '../accounting/journal-rules.js';
 import {
   JOURNAL_COLLECTION,
@@ -48,6 +52,38 @@ const errors = {
 const LinkSchema = z
   .object({ id: z.string(), number: z.string().nullable(), status: z.string() })
   .nullable();
+const BalanceSheetSchema = z.object({
+  accounts: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      accountNumber: z.string().nullable(),
+      accountType: z.string().nullable(),
+      rootType: z.string().nullable(),
+    }),
+  ),
+});
+const OutstandingQuery = z
+  .object({
+    basedOn: z.enum(['receivable', 'payable']),
+    writeOffAmount: z.coerce.number().finite().min(0).optional(),
+  })
+  .strict();
+const OutstandingSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.string(),
+      number: z.string().nullable(),
+      postingDate: z.string().nullable(),
+      party: z.string(),
+      partyName: z.string().nullable(),
+      account: z.string(),
+      outstanding: z.number(),
+    }),
+  ),
+  /** More invoices matched than the 500 returned. */
+  truncated: z.boolean(),
+});
 const ReversalSchema = z.object({
   /** The entry this one reverses. */
   reversalOf: LinkSchema,
@@ -82,14 +118,17 @@ export const journalEntryRoutes: AppApiRouteContribution<Application> =
     const router = new Hono();
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
-    const type = () => app.container.resolve(documentRegistryToken).get(JOURNAL_TYPE);
+    const type = () =>
+      app.container.resolve(documentRegistryToken).get(JOURNAL_TYPE);
     const database = () => app.container.resolve(databaseManagerToken);
 
     /** The saved entry and its lines, read by someone who may see it. */
     const read = async (context: Context, id: string) => {
       const caller = callerOf(context);
       await translate(() =>
-        app.container.resolve(documentServiceToken).get(caller, JOURNAL_TYPE, id),
+        app.container
+          .resolve(documentServiceToken)
+          .get(caller, JOURNAL_TYPE, id),
       );
       const connection = database().connection();
       const header = await connection.query
@@ -144,7 +183,7 @@ export const journalEntryRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Reverse a journal entry',
         description:
-          'Makes a new draft journal entry that reverses an approved one: Nợ and Có of every line swapped, `reversalOf` pointing back at it, the posting date the original\'s unless `postingDate` is sent. 400 `ACCOUNTING_JE_REVERSAL_*` when the entry is not approved, is itself a reversal, or already has one (one reversal for each entry). Needs create on the journal entry type and view of this entry.' +
+          "Makes a new draft journal entry that reverses an approved one: Nợ and Có of every line swapped, `reversalOf` pointing back at it, the posting date the original's unless `postingDate` is sent. 400 `ACCOUNTING_JE_REVERSAL_*` when the entry is not approved, is itself a reversal, or already has one (one reversal for each entry). Needs create on the journal entry type and view of this entry." +
           RECEIPT_NOTE,
         operationId: 'reverseJournalEntry',
         responses: {
@@ -182,6 +221,54 @@ export const journalEntryRoutes: AppApiRouteContribution<Application> =
     );
 
     router.get(
+      '/accounting/journalEntries/balanceSheetAccounts',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The balance sheet accounts for an opening entry',
+        description:
+          'Every leaf account in use whose root type is asset, liability or equity, by account number: what the journal entry\'s "Lấy tài khoản bảng cân đối" puts in an opening entry so the opening balances can be typed. Needs create on the journal entry type.',
+        operationId: 'listJournalBalanceSheetAccounts',
+        responses: { '200': dataResponse(BalanceSheetSchema), ...errors },
+      }),
+      async (context) => {
+        await may(context, 'create');
+        return context.json({
+          data: {
+            accounts: await balanceSheetAccounts(database().connection()),
+          },
+        });
+      },
+    );
+
+    router.get(
+      '/accounting/journalEntries/outstandingInvoices',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The invoices a write-off entry settles',
+        description:
+          'The approved invoices that still owe something (`get_outstanding_invoices`): sales invoices when `basedOn` is `receivable`, purchase invoices when `payable`, each with at most `writeOffAmount` outstanding when that is above 0, the oldest first, up to 500 (`truncated` says there were more). Needs create on the journal entry type.',
+        operationId: 'listJournalOutstandingInvoices',
+        responses: { '200': dataResponse(OutstandingSchema), ...errors },
+      }),
+      apiValidator('query', OutstandingQuery),
+      async (context) => {
+        const { basedOn, writeOffAmount } = context.req.valid('query');
+        await may(context, 'create');
+        return context.json({
+          data: await outstandingForWriteOff(
+            database().connection(),
+            basedOn,
+            writeOffAmount ?? 0,
+          ),
+        });
+      },
+    );
+
+    router.get(
       '/accounting/journalEntries/:id/warnings',
       auth.required(),
       authz.middleware(),
@@ -189,7 +276,7 @@ export const journalEntryRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The cautions on a journal entry',
         description:
-          'What ERPNext shows as a message and does not refuse: a customer credited or a supplier debited with no invoice or entry named and `isAdvance` left at No (`ADVANCE_NOT_MARKED`, with the 1-based `line`), and the use of the company\'s default advance accounts, whose entries cannot be reconciled (`ADVANCE_ACCOUNT`). Needs view of the entry.',
+          "What ERPNext shows as a message and does not refuse: a customer credited or a supplier debited with no invoice or entry named and `isAdvance` left at No (`ADVANCE_NOT_MARKED`, with the 1-based `line`), and the use of the company's default advance accounts, whose entries cannot be reconciled (`ADVANCE_ACCOUNT`). Needs view of the entry.",
         operationId: 'getJournalEntryWarnings',
         responses: { '200': dataResponse(WarningsSchema), ...errors },
       }),

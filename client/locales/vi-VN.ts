@@ -760,6 +760,66 @@ const viVN: AppResource = {
       cancelNote:
         'Huỷ phiếu đã ghi sổ sẽ ghi bút toán đảo vào sổ cái; phiếu không còn dùng được.',
       saveFirstFailed: 'Không lưu được các thay đổi nên chưa xác nhận.',
+      moreActions: 'Thêm thao tác',
+      quick: {
+        menu: 'Nhập nhanh',
+        eyebrow: 'Nhập nhanh',
+        title: 'Nhập nhanh phiếu kế toán',
+        description:
+          'Điền năm ô là có ngay phiếu nháp hai dòng: một tài khoản ghi Nợ, một tài khoản ghi Có, cùng một số tiền. Nợ và Có là hai bên của một bút toán.',
+        date: 'Ngày',
+        debit: 'Tài khoản Nợ',
+        debitHint: 'Bên nhận: tiền vào quỹ, hàng nhập kho, chi phí phát sinh',
+        credit: 'Tài khoản Có',
+        creditHint:
+          'Bên đưa ra: tiền ra khỏi quỹ, doanh thu, khoản phải trả phát sinh',
+        accountNoun: 'tài khoản',
+        amount: 'Số tiền',
+        amountHint: 'Một số tiền, dùng cho cả hai bên',
+        remark: 'Diễn giải',
+        action: 'Tạo phiếu nháp',
+        note: 'Lưu thành phiếu nháp, chưa ghi sổ',
+        needDate: 'Chọn ngày',
+        needAccount: 'Chọn một tài khoản',
+        sameAccount: 'Tài khoản Nợ và Có phải khác nhau',
+        needAmount: 'Nhập số tiền lớn hơn 0',
+        needsParty:
+          'Tài khoản phải thu hoặc phải trả cần ghi rõ khách hàng hay nhà cung cấp, hộp này không hỏi. Đóng hộp và nhập ở bảng dòng của phiếu.',
+        failed: 'Không tạo được phiếu',
+      },
+      fill: {
+        balanceSheet: 'Lấy tài khoản bảng cân đối',
+        balanceSheetHint:
+          'Điền sẵn mọi tài khoản chi tiết thuộc tài sản, nợ phải trả và vốn chủ sở hữu để bạn nhập số dư đầu kỳ. Tài khoản nào không có số dư thì xoá dòng đó.',
+        outstanding: 'Lấy hoá đơn còn nợ',
+        outstandingHint:
+          'Điền mỗi hoá đơn đã duyệt còn nợ thành một dòng, kèm một dòng cân đối ở cuối để bạn chọn tài khoản ghi nhận khoản xoá. “Xoá nợ theo” và số tiền giới hạn ở trên giúp thu hẹp danh sách.',
+        needBasis:
+          'Chọn “Xoá nợ theo” (phải thu hay phải trả) ở trên trước, rồi mới lấy hoá đơn.',
+        failed: 'Không đọc được dữ liệu. Kiểm tra kết nối rồi bấm lại nút.',
+        noAccounts: 'Công ty chưa có tài khoản bảng cân đối nào.',
+        noInvoices: 'Không có hoá đơn đã duyệt nào còn nợ.',
+        noInvoicesUpTo:
+          'Không có hoá đơn đã duyệt nào còn nợ từ {{amount}} trở xuống. Xoá số tiền xoá nợ để xem tất cả.',
+        truncated:
+          'Số hoá đơn còn nợ nhiều hơn mức lấy một lần, đã lấy {{count}} hoá đơn đầu. Nhập số tiền xoá nợ để thu hẹp danh sách.',
+        doneAccounts: 'Đã thêm {{count}} tài khoản vào bảng',
+        nextAccounts:
+          'Nhập số dư đầu kỳ vào cột Nợ hoặc Có của từng tài khoản, tài khoản không có số dư thì xoá dòng.',
+        doneInvoices: 'Đã thêm {{count}} hoá đơn vào bảng',
+        nextInvoices:
+          'Chọn tài khoản cho dòng cuối, nơi ghi tổng số tiền xoá nợ.',
+        undo: 'Hoàn tác',
+        askTitle: 'Bảng đã có dòng. Thêm vào hay thay thế?',
+        askFound: 'Tìm được {{count}} mục; bảng đang có {{held}} dòng.',
+        append: 'Thêm vào các dòng',
+        appendHint: 'Giữ nguyên các dòng của bạn, bỏ qua phần đã có.',
+        appendAction: 'Thêm vào',
+        replace: 'Thay các dòng',
+        replaceHint: 'Xoá các dòng bạn đã nhập và đặt các dòng vừa lấy.',
+        replaceAction: 'Thay các dòng',
+        replaceNote: 'Bấm Hoàn tác ở thông báo sau đó để lấy lại các dòng cũ',
+      },
     },
   },
   catalogs: {

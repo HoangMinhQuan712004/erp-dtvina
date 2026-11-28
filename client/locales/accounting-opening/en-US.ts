@@ -107,8 +107,9 @@ export const messages = {
     title: 'Result',
     failed: '{{count}} rows could not be made',
     failedHint:
-      'These rows stay in the table with the reason on the cell. Fix them and make again; rows already made are not made twice.',
-    row: 'Row {{row}}',
+      'These rows stay in the table with the reason on the cell. The row numbers here are the ones the table shows now; press a row to go straight to its cell. Fix them and make again; rows already made are not made twice.',
+    row: 'Row {{row}} of the table',
+    go: 'Go to the cell with the error in row {{row}}',
     created: '{{count}} invoices made',
     announce: '{{count}} invoices made.',
   },
