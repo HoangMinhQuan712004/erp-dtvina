@@ -29,7 +29,11 @@ export function FrozenNotice({
       <AlertTitle>
         {t('accountingInvoice.frozen.title', {
           date: day
-            ? new Intl.DateTimeFormat(i18n.language).format(day)
+            ? new Intl.DateTimeFormat(i18n.language, {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+              }).format(day)
             : frozenTill,
         })}
       </AlertTitle>

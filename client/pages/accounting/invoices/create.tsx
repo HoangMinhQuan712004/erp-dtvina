@@ -97,7 +97,7 @@ function CreateForm({
   const listPath = links.listPath(kind.type) ?? kind.path;
   const problemsText = useFormProblems(description);
   const submission = useSubmission();
-  const { settings, ready } = useInvoiceSettings();
+  const { settings, company, ready } = useInvoiceSettings();
   const rootRef = useRef<HTMLFieldSetElement>(null);
   const [typed, setTyped] = useState<CatalogDraft>();
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -128,7 +128,17 @@ function CreateForm({
         )
       : undefined;
   const fresh = description
-    ? withPseudo(draftOf(description, undefined, { postingDate: today() }))
+    ? withPseudo(
+        draftOf(description, undefined, {
+          postingDate: today(),
+          // The receivable or payable account starts as the company's, as the party's own replaces it when one is picked;
+          // left empty it would be a second thing to fix when a customer is missing.
+          [kind.accountField]:
+            (kind.key === 'sales'
+              ? company.defaultReceivableAccount
+              : company.defaultPayableAccount) ?? '',
+        }),
+      )
     : undefined;
   const initial = against ? fromOriginal : fresh;
   const draft = typed ?? initial;

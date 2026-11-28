@@ -107,7 +107,11 @@ function Chips({
 
 function useDate(): (value: string) => string {
   const { i18n } = useTranslation();
-  const format = new Intl.DateTimeFormat(i18n.language);
+  const format = new Intl.DateTimeFormat(i18n.language, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
   return (value) => {
     const [y, m, d] = value.slice(0, 10).split('-').map(Number);
     return y ? format.format(new Date(y, m - 1, d)) : '';
@@ -343,7 +347,27 @@ export function InvoiceListPage({
     defaultSorting: [{ id: 'postingDate', desc: true }],
     toolbar: (_table, context) => <Chips context={context} />,
     columns,
-    filterFields: (_description, built) => [...built],
+    // A choice filters by the several values the chips and the filter panel name only when it has its choices:
+    // without them the "in" condition of a chip is dropped and the list never changes.
+    filterFields: (description, built) =>
+      built.map((field) => {
+        if (field.name !== 'paymentStatus') return field;
+        const choices =
+          description.fields.find((item) => item.name === 'paymentStatus')
+            ?.options ?? [];
+        return {
+          ...field,
+          options: choices.map((choice) => ({
+            value: choice.value,
+            label:
+              choice.value === 'overdue'
+                ? t('accountingInvoice.overdue')
+                : t(`accountingInvoice.paymentStatus.${choice.value}`, {
+                    defaultValue: choice.value,
+                  }),
+          })),
+        };
+      }),
     serverConditions: (conditions) => conditions,
     renderCard,
     emptyState: () => (

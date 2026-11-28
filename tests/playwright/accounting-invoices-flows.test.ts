@@ -322,6 +322,26 @@ test('flow D: an advance the customer paid ahead is taken by a new invoice', asy
   await shot(page, 'flow-d-advance');
 });
 
+test('the "Quá hạn" chip narrows the list to the overdue invoices and the second press brings the rest back', async ({
+  page,
+}) => {
+  await page.goto(`${applicationUrl}/sales/sales-invoices`);
+  const rows = page.locator('tbody tr');
+  await expect(rows.first()).toBeVisible();
+  const all = await rows.count();
+  await page.getByRole('button', { name: 'Quá hạn' }).first().click();
+  await expect(async () => {
+    const texts = await rows.allInnerTexts();
+    expect(texts.length).toBeGreaterThan(0);
+    for (const text of texts) expect(text).toContain('Quá hạn');
+  }).toPass({ timeout: 10_000 });
+  await shot(page, 'chip-overdue');
+  await page.getByRole('button', { name: 'Quá hạn' }).first().click();
+  await expect(async () => {
+    expect(await rows.count()).toBe(all);
+  }).toPass({ timeout: 10_000 });
+});
+
 for (const [name, path] of [
   ['the sales list', '/sales/sales-invoices'],
   ['the new sales form', '/sales/sales-invoices/new'],
