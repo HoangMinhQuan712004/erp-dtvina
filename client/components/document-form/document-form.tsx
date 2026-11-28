@@ -1,0 +1,408 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { Info } from 'lucide-react';
+import { useId, type ReactElement, type ReactNode } from 'react';
+import { cn } from 'cn';
+
+import { DatePicker } from '#components/date-picker';
+import { FieldError, FieldHint } from '#components/overlay';
+import { Input } from '#components/ui/input';
+import { Switch } from '#components/ui/switch';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
+
+import { DOC_INVALID_CLASS } from './field-props.js';
+
+/**
+ * The frame every accounting document is drawn in, form and view alike (docs/design/accounting-ui.md, "Làm lại 2",
+ * "Khung chứng từ"). It is the pane's own container (`@container/doc`): every width rule below is the pane's width, never
+ * the screen's, so the same frame is right in a drawer, expanded, or a page.
+ *
+ * Four slots in reading order: `top` (the kind picker and the grid of fields), `lines`, `totals`, `after` (the folds).
+ * From 64rem the totals stand in a right column that sticks while the left scrolls; narrower they sit under the lines,
+ * right-aligned and at most 24rem wide. The totals are drawn once, in one place or the other, never twice.
+ * `bar` is the sticky bottom bar and `strip` the error strip above everything.
+ */
+export function DocumentFrame({
+  strip,
+  top,
+  lines,
+  totals,
+  after,
+  bar,
+  className,
+}: {
+  readonly strip?: ReactNode;
+  readonly top?: ReactNode;
+  readonly lines?: ReactNode;
+  readonly totals?: ReactNode;
+  readonly after?: ReactNode;
+  readonly bar?: ReactNode;
+  readonly className?: string;
+}): ReactElement {
+  return (
+    <div
+      data-slot='document-frame'
+      className={cn('@container/doc flex min-h-full flex-col', className)}
+    >
+      <div className='flex-1 px-3 py-3 @min-[40rem]/doc:px-6 @min-[40rem]/doc:py-5'>
+        {strip}
+        <div
+          data-slot='document-body'
+          className={cn(
+            'grid gap-x-8 gap-y-[22px]',
+            // The right column exists only from 64rem of pane; the rows are the left column's blocks.
+            '@min-[64rem]/doc:grid-cols-[minmax(0,1fr)_20rem] @min-[64rem]/doc:grid-rows-[auto_auto_1fr]',
+          )}
+        >
+          {top ? (
+            <div className='min-w-0 @min-[64rem]/doc:col-start-1'>{top}</div>
+          ) : null}
+          {lines ? (
+            <div className='min-w-0 @min-[64rem]/doc:col-start-1'>{lines}</div>
+          ) : null}
+          {totals ? (
+            <div
+              data-slot='document-totals-slot'
+              className='min-w-0 w-full max-w-[24rem] justify-self-end @min-[64rem]/doc:sticky @min-[64rem]/doc:top-4 @min-[64rem]/doc:col-start-2 @min-[64rem]/doc:row-span-3 @min-[64rem]/doc:row-start-1 @min-[64rem]/doc:max-w-none @min-[64rem]/doc:self-start'
+            >
+              {totals}
+            </div>
+          ) : null}
+          {after ? (
+            <div className='grid min-w-0 content-start gap-3 @min-[64rem]/doc:col-start-1'>
+              {after}
+            </div>
+          ) : null}
+        </div>
+      </div>
+      {bar}
+    </div>
+  );
+}
+
+/**
+ * The grid of the head's fields: four parts of a row from 40rem of pane, two below. A field says how many parts it
+ * takes (`DocField span`), so "Khách hàng" two parts, the date one, the due date one are a single row.
+ */
+export function DocGrid({
+  children,
+  className,
+}: {
+  readonly children: ReactNode;
+  readonly className?: string;
+}): ReactElement {
+  return (
+    <div
+      data-slot='doc-grid'
+      className={cn(
+        'grid grid-cols-2 gap-x-4 gap-y-3.5 @min-[40rem]/doc:grid-cols-4',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+const SPAN = {
+  1: 'col-span-1',
+  2: 'col-span-2',
+  // A whole row of the four-part grid, still the two columns of a narrow one.
+  4: 'col-span-2 @min-[40rem]/doc:col-span-4',
+} as const;
+
+/**
+ * One field of the grid: the label, the control, then the error, or else the hint, or the quiet line of what it names
+ * (a tax number under the customer). A required field carries a small red star after its label (tooltip "Bắt buộc");
+ * an optional field says nothing: there is no "không bắt buộc" anywhere (owner rule, "Làm lại 2"). The star is not the
+ * only signal: the error has words. `info` is the label's `i`, for the meaning of a term; `name` lets the error strip
+ * scroll to and focus this field.
+ */
+export function DocField({
+  name,
+  label,
+  required = false,
+  info,
+  hint,
+  sub,
+  error,
+  span = 1,
+  htmlFor,
+  trailing,
+  children,
+  className,
+}: {
+  readonly name?: string;
+  readonly label: ReactNode;
+  readonly required?: boolean;
+  readonly info?: ReactNode;
+  readonly hint?: ReactNode;
+  readonly sub?: ReactNode;
+  readonly error?: ReactNode;
+  readonly span?: 1 | 2 | 4;
+  /** The control's id, when the label should name it. */
+  readonly htmlFor?: string;
+  /** A small control at the label's end (the "KH, NCC" party type). */
+  readonly trailing?: ReactNode;
+  readonly children: ReactNode;
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const generatedId = useId();
+  const id = htmlFor ?? generatedId;
+  return (
+    <div
+      data-slot='doc-field'
+      data-doc-field={name}
+      data-invalid={error ? true : undefined}
+      className={cn(
+        'grid min-w-0 content-start gap-1.5',
+        SPAN[span],
+        className,
+      )}
+    >
+      <div className='flex min-h-5 items-center gap-1 text-[13px] leading-5 font-medium text-secondary-foreground'>
+        <label htmlFor={id}>{label}</label>
+        {required ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <span
+                  data-slot='doc-required'
+                  className='cursor-default font-semibold text-destructive'
+                />
+              }
+            >
+              <span aria-hidden>*</span>
+              <span className='sr-only'>{t('doc.required')}</span>
+            </TooltipTrigger>
+            <TooltipContent>{t('doc.required')}</TooltipContent>
+          </Tooltip>
+        ) : null}
+        {info ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <span
+                  tabIndex={0}
+                  className='inline-flex cursor-help text-muted-foreground'
+                />
+              }
+            >
+              <Info aria-hidden className='size-3.5' />
+              <span className='sr-only'>{info}</span>
+            </TooltipTrigger>
+            <TooltipContent>{info}</TooltipContent>
+          </Tooltip>
+        ) : null}
+        {trailing ? <span className='ml-auto'>{trailing}</span> : null}
+      </div>
+      {children}
+      {error ? (
+        <FieldError id={`${id}-error`}>{error}</FieldError>
+      ) : hint ? (
+        <FieldHint id={`${id}-hint`}>{hint}</FieldHint>
+      ) : null}
+      {sub ? (
+        <p
+          data-slot='doc-field-sub'
+          className='text-[12.5px] leading-4 text-muted-foreground'
+        >
+          {sub}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * A switch that lives in a cell of the grid: as tall as a text box, the words beside it, so it never takes a row of its
+ * own. A switch tied to one field belongs inside that field's cell.
+ */
+export function DocSwitchField({
+  label,
+  checked,
+  onCheckedChange,
+  span = 1,
+  name,
+  disabled,
+}: {
+  readonly label: ReactNode;
+  readonly checked: boolean;
+  readonly onCheckedChange: (checked: boolean) => void;
+  readonly span?: 1 | 2 | 4;
+  readonly name?: string;
+  readonly disabled?: boolean;
+}): ReactElement {
+  const id = useId();
+  return (
+    <div
+      data-slot='doc-field'
+      data-doc-field={name}
+      className={cn('flex min-w-0 items-end', SPAN[span])}
+    >
+      <label
+        htmlFor={id}
+        className='flex h-8 min-w-0 cursor-pointer items-center gap-2 text-sm pointer-coarse:h-11'
+      >
+        <Switch
+          id={id}
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={onCheckedChange}
+        />
+        <span className='min-w-0'>{label}</span>
+      </label>
+    </div>
+  );
+}
+
+/**
+ * A kind picker (Bán, Trả hàng, Điều chỉnh tăng; Thu, Chi, Chuyển nội bộ): a segmented control as wide as its words, at
+ * the head of the body, not a select stretched over a row.
+ */
+export function DocKindPicker<Value extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+}: {
+  readonly label: string;
+  readonly value: Value;
+  readonly options: readonly {
+    readonly value: Value;
+    readonly label: string;
+  }[];
+  readonly onChange: (value: Value) => void;
+  readonly disabled?: boolean;
+}): ReactElement {
+  return (
+    <div
+      role='radiogroup'
+      aria-label={label}
+      data-slot='doc-kind-picker'
+      className='inline-flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-lg bg-muted p-0.5'
+    >
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type='button'
+            role='radio'
+            aria-checked={on}
+            disabled={disabled}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              'inline-flex h-7 shrink-0 items-center rounded-md px-3 text-[13px] font-medium whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11',
+              on && 'bg-card text-foreground shadow-xs',
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * A section of the body: one line, 14px bold, with its count and, at the end, one action ("Phím tắt", "Lấy chứng từ
+ * còn nợ"). No lead sentence under it and no rule above it (the name of a table is said once, here).
+ */
+export function DocSection({
+  title,
+  count,
+  action,
+  children,
+  className,
+}: {
+  readonly title: ReactNode;
+  readonly count?: number;
+  readonly action?: ReactNode;
+  readonly children?: ReactNode;
+  readonly className?: string;
+}): ReactElement {
+  return (
+    <section
+      data-slot='doc-section'
+      className={cn('grid min-w-0 gap-2.5', className)}
+    >
+      <div className='flex min-h-8 items-center gap-2'>
+        <h3 className='text-sm font-semibold'>{title}</h3>
+        {count !== undefined ? (
+          <span className='text-[13px] text-muted-foreground tabular-nums'>
+            {count}
+          </span>
+        ) : null}
+        {action ? (
+          <div className='ml-auto flex items-center gap-2'>{action}</div>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * The posting date of a document: a locked day with a padlock at its end, no row of its own for a switch. The padlock
+ * unlocks it, as an ordinary day with the time beside it and the focus on the day (the caller sets `set_posting_time`
+ * from `onUnlockedChange`); the open padlock puts it back to today, which the caller does when it gets `false`.
+ */
+export function LockedDate({
+  label,
+  value,
+  onChange,
+  unlocked,
+  onUnlockedChange,
+  time,
+  onTimeChange,
+  invalid,
+  disabled,
+  id,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly unlocked: boolean;
+  readonly onUnlockedChange: (unlocked: boolean) => void;
+  readonly time?: string;
+  readonly onTimeChange?: (time: string) => void;
+  readonly invalid?: boolean;
+  readonly disabled?: boolean;
+  readonly id?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div data-slot='locked-date' className='flex min-w-0 gap-2'>
+      <DatePicker
+        id={id}
+        label={label}
+        value={value}
+        onChange={onChange}
+        clearable={false}
+        disabled={disabled}
+        lockable
+        locked={!unlocked}
+        onLockedChange={(locked) => onUnlockedChange(!locked)}
+        unlockLabel={t('doc.lock.edit')}
+        relockLabel={t('doc.lock.relock')}
+        className={cn('min-w-0 flex-1', invalid && DOC_INVALID_CLASS)}
+      />
+      {unlocked ? (
+        <Input
+          type='time'
+          aria-label={t('doc.lock.time')}
+          value={time ?? ''}
+          disabled={disabled}
+          onChange={(event) => onTimeChange?.(event.target.value)}
+          className='w-28 shrink-0 tabular-nums'
+        />
+      ) : null}
+    </div>
+  );
+}

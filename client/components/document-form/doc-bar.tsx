@@ -1,0 +1,214 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { ChevronDown, Loader2 } from 'lucide-react';
+import { useEffect, type ReactElement, type ReactNode } from 'react';
+import { cn } from 'cn';
+
+import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import { Kbd } from '#components/ui/kbd';
+
+export interface DocBarMenuItem {
+  readonly key: string;
+  readonly label: string;
+  /** Written after the label on a screen with a keyboard ("Ctrl Shift S"). */
+  readonly shortcut?: string;
+  readonly onSelect: () => void;
+  readonly disabled?: boolean;
+}
+
+/**
+ * The save bar at the foot of a document pane (docs/design/accounting-ui.md, "Thanh lưu dưới"), sticky to the bottom of
+ * the frame. It never says "nothing changed": untouched it shows what the person needs to see (the total, what is left
+ * to allocate, Debit and Credit: `summary`); the words "Đã sửa N ô, chưa lưu" appear only when something was edited; with
+ * errors it says how many and a click goes to the next. On the right the quiet "Bỏ thay đổi" (hidden under 40rem of
+ * pane) and the main button, split in two: the first action and an arrow that opens the others ("Lưu và duyệt").
+ * Shortcuts are written in the buttons on a screen with a keyboard and hidden under a finger. `Ctrl S` runs the main
+ * action and `Ctrl Shift S` the first of `menu`.
+ */
+export function DocBar({
+  summary,
+  edited = 0,
+  errors = 0,
+  onNextError,
+  onDiscard,
+  discardLabel,
+  primary,
+  menu = [],
+  busy = false,
+  total,
+  className,
+}: {
+  /** Untouched: the figure the person needs (the total, the unallocated amount, Nợ and Có). */
+  readonly summary?: ReactNode;
+  /** The number of cells edited since the last save. */
+  readonly edited?: number;
+  readonly errors?: number;
+  /** A click on the error text goes to the next error. */
+  readonly onNextError?: () => void;
+  readonly onDiscard?: () => void;
+  readonly discardLabel?: string;
+  readonly primary: {
+    readonly label: string;
+    readonly onSelect: () => void;
+    readonly shortcut?: string;
+    readonly disabled?: boolean;
+  };
+  readonly menu?: readonly DocBarMenuItem[];
+  readonly busy?: boolean;
+  /** Under 64rem the total stands in the bar: label small, figure 18px; a click scrolls to the totals. */
+  readonly total?: {
+    readonly label: ReactNode;
+    readonly value: ReactNode;
+    readonly onClick?: () => void;
+  };
+  readonly className?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  // Ctrl S runs the main action, Ctrl Shift S the first of the menu. The handler is set again after every render, so
+  // it always holds the latest handlers; nothing else on the page listens to these two keys.
+  const firstOf = menu[0];
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's')
+        return;
+      event.preventDefault();
+      if (busy) return;
+      if (event.shiftKey) firstOf?.onSelect();
+      else primary.onSelect();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [busy, firstOf, primary]);
+
+  const left = errors ? (
+    <button
+      type='button'
+      data-slot='doc-bar-errors'
+      className='text-left text-sm font-medium text-destructive underline-offset-2 hover:underline pointer-coarse:min-h-11'
+      onClick={onNextError}
+    >
+      {t('doc.bar.errors', { count: errors })}
+    </button>
+  ) : edited ? (
+    <span
+      data-slot='doc-bar-edited'
+      className={cn(
+        'text-sm text-muted-foreground',
+        // With the total in the bar a phone has no room for it; the bar is the total and the button then.
+        total && 'hidden @min-[40rem]/doc:inline',
+      )}
+    >
+      {t('doc.bar.edited', { count: edited })}
+    </span>
+  ) : (
+    summary
+  );
+
+  return (
+    <div
+      data-slot='doc-bar'
+      className={cn(
+        'sticky bottom-0 z-10 flex min-h-16 items-center gap-3 border-t bg-card px-3 py-2 @min-[40rem]/doc:px-6',
+        className,
+      )}
+    >
+      {total ? (
+        <button
+          type='button'
+          data-slot='doc-bar-total'
+          aria-label={t('doc.bar.goToTotal')}
+          onClick={total.onClick}
+          className='grid min-w-0 text-left @min-[64rem]/doc:hidden pointer-coarse:min-h-11'
+        >
+          <span className='text-xs text-muted-foreground'>{total.label}</span>
+          <span className='text-lg leading-6 font-bold whitespace-nowrap tabular-nums'>
+            {total.value}
+          </span>
+        </button>
+      ) : null}
+      <div className='min-w-0 flex-1 text-sm'>{left}</div>
+      <div className='flex shrink-0 items-center gap-2'>
+        {onDiscard ? (
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            className='hidden @min-[40rem]/doc:inline-flex pointer-coarse:h-11'
+            onClick={onDiscard}
+          >
+            {discardLabel ?? t('doc.bar.discard')}
+            <Kbd className='pointer-coarse:hidden'>Esc</Kbd>
+          </Button>
+        ) : null}
+        <div className='flex'>
+          <Button
+            type='button'
+            data-slot='doc-bar-primary'
+            disabled={primary.disabled || busy}
+            className='pointer-coarse:h-11'
+            // The theme sets every button's radius outside the utility layer, so the joined corners go inline.
+            style={
+              menu.length
+                ? { borderTopRightRadius: 0, borderBottomRightRadius: 0 }
+                : undefined
+            }
+            onClick={primary.onSelect}
+          >
+            {busy ? (
+              <Loader2 data-icon='inline-start' className='animate-spin' />
+            ) : null}
+            {busy ? t('doc.bar.saving') : primary.label}
+            {primary.shortcut && !busy ? (
+              <Kbd className='pointer-coarse:hidden hidden @min-[40rem]/doc:inline-flex bg-primary-foreground/20 text-primary-foreground'>
+                {primary.shortcut}
+              </Kbd>
+            ) : null}
+          </Button>
+          {menu.length ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type='button'
+                    aria-label={t('doc.bar.more')}
+                    disabled={busy}
+                    className='ml-px w-8 px-0 pointer-coarse:h-11 pointer-coarse:w-11'
+                    style={{
+                      borderWidth: 0,
+                      borderTopLeftRadius: 0,
+                      borderBottomLeftRadius: 0,
+                    }}
+                  />
+                }
+              >
+                <ChevronDown />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end' side='top'>
+                {menu.map((item) => (
+                  <DropdownMenuItem
+                    key={item.key}
+                    disabled={item.disabled}
+                    onClick={item.onSelect}
+                    className='min-h-9 justify-between gap-6 pointer-coarse:min-h-11'
+                  >
+                    {item.label}
+                    {item.shortcut ? (
+                      <Kbd className='pointer-coarse:hidden'>
+                        {item.shortcut}
+                      </Kbd>
+                    ) : null}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}

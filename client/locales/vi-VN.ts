@@ -5,6 +5,7 @@ import permissionMatrix from './permission-matrix/vi-VN.js';
 import orgChart from './org-chart/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
+import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
 import * as accountingOpening from './accounting-opening/vi-VN.js';
 import * as accountingPayment from './accounting-payment/vi-VN.js';
@@ -671,6 +672,8 @@ const viVN: AppResource = {
     },
   },
   // The Sales and Stock catalogs (server/catalogs/types.ts).
+  // The shared accounting document frame (client/components/document-form/).
+  doc: accountingDoc.messages,
   accountingInvoice: accountingInvoice.messages,
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,

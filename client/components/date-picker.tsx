@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { CalendarIcon, XIcon } from 'lucide-react';
-import { useMemo, useState, type ReactElement } from 'react';
+import { CalendarIcon, LockIcon, LockOpenIcon, XIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 
 import { DayPanel } from '#components/date-range-panel';
 import { Button } from '#components/ui/button';
@@ -25,6 +25,18 @@ export interface DatePickerProps {
   readonly disabled?: boolean;
   /** A picked day can be cleared from the field; false for a required day. */
   readonly clearable?: boolean;
+  /**
+   * A day the system fills in and a person rarely changes (an accounting document's posting date). While `locked`
+   * (the default for a lockable field) it shows the day as plain text in a dashed frame with a lock button at the end;
+   * the button's click calls `onLockedChange(false)` and the field becomes an ordinary picker with its focus on it.
+   * Off by default: a field without `lockable` is exactly as before.
+   */
+  readonly lockable?: boolean;
+  readonly locked?: boolean;
+  readonly onLockedChange?: (locked: boolean) => void;
+  /** The names of the two buttons, already translated: the lock ("Sửa ngày giờ hạch toán"), and the unlock back. */
+  readonly unlockLabel?: string;
+  readonly relockLabel?: string;
 }
 
 function parse(value: string): Date | undefined {
@@ -47,10 +59,23 @@ export function DatePicker({
   className,
   disabled,
   clearable = true,
+  lockable = false,
+  locked = true,
+  onLockedChange,
+  unlockLabel,
+  relockLabel,
 }: DatePickerProps): ReactElement {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const wasLockedRef = useRef(locked);
   const selected = parse(value);
+  // Unlocking puts the focus on the day, where the person is about to type or pick.
+  useEffect(() => {
+    if (lockable && wasLockedRef.current && !locked)
+      triggerRef.current?.focus();
+    wasLockedRef.current = locked;
+  }, [lockable, locked]);
   const language = i18n.language;
   const format = useMemo(
     () =>
@@ -61,6 +86,34 @@ export function DatePicker({
       }),
     [language],
   );
+  if (lockable && locked) {
+    return (
+      <div
+        data-slot='date-picker'
+        data-locked
+        className={cn(
+          'relative flex h-8 w-full items-center gap-2 rounded-lg border border-dashed border-input bg-background pr-9 pl-2.5 text-sm pointer-coarse:h-11',
+          className,
+        )}
+      >
+        {/* No calendar icon: the day is text here, and the room goes to the whole date in a one-part cell. */}
+        <span id={id} className='truncate tabular-nums' aria-label={label}>
+          {selected ? format.format(selected) : (placeholder ?? label)}
+        </span>
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon-xs'
+          className='absolute top-1/2 right-1 size-6.5 -translate-y-1/2 text-muted-foreground pointer-coarse:size-11'
+          aria-label={unlockLabel ?? label}
+          disabled={disabled}
+          onClick={() => onLockedChange?.(false)}
+        >
+          <LockIcon />
+        </Button>
+      </div>
+    );
+  }
   return (
     <div data-slot='date-picker' className={cn('relative', className)}>
       <Popover open={open} onOpenChange={setOpen}>
@@ -68,6 +121,7 @@ export function DatePicker({
           render={
             <Button
               id={id}
+              ref={triggerRef}
               variant='outline'
               size='sm'
               disabled={disabled}
@@ -78,6 +132,7 @@ export function DatePicker({
               className={cn(
                 'h-8 w-full justify-start gap-2 rounded-lg border-input bg-transparent px-2.5 font-normal pointer-coarse:h-11',
                 selected && !disabled && clearable && 'pr-8',
+                lockable && 'pr-9',
               )}
             />
           }
@@ -105,7 +160,19 @@ export function DatePicker({
           />
         </PopoverContent>
       </Popover>
-      {selected && !disabled && clearable ? (
+      {lockable ? (
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon-xs'
+          className='absolute top-1/2 right-1 size-6.5 -translate-y-1/2 text-muted-foreground pointer-coarse:size-11'
+          aria-label={relockLabel ?? label}
+          disabled={disabled}
+          onClick={() => onLockedChange?.(true)}
+        >
+          <LockOpenIcon />
+        </Button>
+      ) : selected && !disabled && clearable ? (
         <Button
           variant='ghost'
           size='icon-xs'

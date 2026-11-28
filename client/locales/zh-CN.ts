@@ -3,6 +3,7 @@ import permissionMatrix from './permission-matrix/zh-CN.js';
 import orgChart from './org-chart/zh-CN.js';
 import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
+import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
 import * as accountingOpening from './accounting-opening/zh-CN.js';
 import * as accountingPayment from './accounting-payment/zh-CN.js';
@@ -656,6 +657,8 @@ const zhCN: AppResource = {
     },
   },
   // The Sales and Stock catalogs (server/catalogs/types.ts).
+  // The shared accounting document frame (client/components/document-form/).
+  doc: accountingDoc.messages,
   accountingInvoice: accountingInvoice.messages,
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,

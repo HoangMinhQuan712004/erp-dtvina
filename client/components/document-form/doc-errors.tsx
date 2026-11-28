@@ -1,0 +1,59 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { CircleAlert } from 'lucide-react';
+import type { ReactElement } from 'react';
+import { cn } from 'cn';
+
+import { focusDocField } from './focus-field.js';
+
+export interface DocError {
+  /** The `name` of the `DocField` (or the id of the row) the error belongs to. */
+  readonly field: string;
+  /** What the link says ("Khách hàng: chọn khách hàng"). */
+  readonly label: string;
+  /** Opens the fold or the row strip that holds the field before it is scrolled to. */
+  readonly reveal?: () => void;
+}
+
+/**
+ * The error strip at the head of the body after a save is refused: "Chưa lưu được, N chỗ cần sửa" and each error a text
+ * link that scrolls to its field and puts the cursor there. A business error (`ACCOUNTING_*`) stays in a dialog: it needs
+ * words and something to do. The strip is framed on all four sides.
+ */
+export function DocErrorStrip({
+  errors,
+  className,
+}: {
+  readonly errors: readonly DocError[];
+  readonly className?: string;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (!errors.length) return null;
+  return (
+    <div
+      role='alert'
+      data-slot='doc-error-strip'
+      className={cn(
+        'mb-4 rounded-xl border border-destructive bg-destructive/6 px-4 py-3 text-sm',
+        className,
+      )}
+    >
+      <p className='flex items-center gap-2 font-semibold text-destructive'>
+        <CircleAlert aria-hidden className='size-4 shrink-0' />
+        {t('doc.errors.title', { count: errors.length })}
+      </p>
+      <ul className='mt-2 flex flex-wrap gap-x-4 gap-y-1'>
+        {errors.map((error) => (
+          <li key={error.field}>
+            <button
+              type='button'
+              className='min-h-6 rounded-sm text-left text-destructive underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+              onClick={() => focusDocField(error.field, error.reveal)}
+            >
+              {error.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

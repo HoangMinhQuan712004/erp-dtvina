@@ -210,7 +210,9 @@
     "#pages/*": "./client/pages/*.js",
     "#components/data-table": "./client/components/data-table/index.js",
     "#components/overlay": "./client/components/overlay/index.js",
+    "#components/document-form": "./client/components/document-form/index.js",
     "#components/list-detail": "./client/components/list-detail/index.js",
+    "#components/list-toolbar": "./client/components/list-toolbar/index.js",
     "#components/settings-form": "./client/components/settings-form/index.js"
   },
   "scripts": {

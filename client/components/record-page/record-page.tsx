@@ -144,6 +144,13 @@ export interface RecordCreateItem {
 
 export interface RecordPageProps {
   /**
+   * `document` draws the page as an accounting document (docs/design/accounting-ui.md, "Làm lại 2"): no side column
+   * and no "Tóm tắt" fold, because the tab's own `DocumentFrame` (`#components/document-form`) holds the totals, in its
+   * right column from 64rem of pane and under the lines below; the body has no padding of its own, since the frame pads
+   * itself; the files and the comments close the page. Default `record`: the page as every other record has it.
+   */
+  readonly frame?: 'record' | 'document';
+  /**
    * The page width (px) from which the side column stands beside the fields; narrower, it folds under them (the summary
    * first, then files and comments). A page whose fields hold a wide table asks for more (the invoices: 1100), so the table
    * keeps the room its columns need. Default 768.
@@ -313,6 +320,26 @@ function usePageFrame(sideFromPx: number): {
     return () => observer.disconnect();
   }, [root, sticky, sideFromPx]);
   return { attachRoot: setRoot, attachSticky: setSticky, wide };
+}
+
+/**
+ * The files and comments that close a narrow page. In a document frame they get the frame's side padding in a box of
+ * their own; in every other page they are the page grid's own items, as they always were.
+ */
+function PageFoot({
+  padded,
+  children,
+}: {
+  readonly padded: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
+  return padded ? (
+    <div className='grid min-w-0 content-start gap-6 px-3 pb-4 @xl/record:px-6 empty:hidden'>
+      {children}
+    </div>
+  ) : (
+    <>{children}</>
+  );
 }
 
 /** Asks for the reason Huỷ, Đóng and Tạm dừng keep (process.md, "Huỷ, đóng, xoá"). */
@@ -530,6 +557,7 @@ function LoadedRecordPage({
   blocks,
   comments = true,
   sideFromPx = WIDE_PX,
+  frame = 'record',
   stateActions,
   onDelete,
   watch,
@@ -552,7 +580,14 @@ function LoadedRecordPage({
   const [searchParams, setSearchParams] = useSearchParams();
   const linkTo = useLinkTo();
   const createPath = useCreateLinks();
-  const { attachRoot, attachSticky, wide } = usePageFrame(sideFromPx);
+  const {
+    attachRoot,
+    attachSticky,
+    wide: roomForSide,
+  } = usePageFrame(sideFromPx);
+  // A document frame keeps its totals in the tab's own frame, so the page has no side column to stand beside it.
+  const documentFrame = frame === 'document';
+  const wide = roomForSide && !documentFrame;
   const [refreshKey, setRefreshKey] = useState(0);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [saving, setSaving] = useState(false);
@@ -1022,7 +1057,9 @@ function LoadedRecordPage({
             className={cn(
               'min-w-0 font-heading text-xl font-semibold tracking-[-0.02em] break-words @xl/record:text-2xl',
               // A number such as HDB-2026-00003 is one word: never broken at its hyphens.
-              typeof title === 'string' && !/\s/u.test(title) && 'whitespace-nowrap',
+              typeof title === 'string' &&
+                !/\s/u.test(title) &&
+                'whitespace-nowrap',
             )}
           >
             {title}
@@ -1107,6 +1144,7 @@ function LoadedRecordPage({
         ref={attachRoot}
         data-slot='record-page'
         data-wide={wide || undefined}
+        data-frame={documentFrame ? 'document' : undefined}
         // Laid out by its own width (drawer.md, "Chứng từ và danh mục" item 2): in a narrow drawer on a wide screen the
         // header is the phone's, and dragging the drawer wider brings back the desktop one.
         className='@container/record min-h-full'
@@ -1154,8 +1192,13 @@ function LoadedRecordPage({
                 'grid-cols-[minmax(0,1fr)_18rem] @min-[60rem]/record:grid-cols-[minmax(0,1fr)_20rem]',
             )}
           >
-            <div className='grid min-w-0 content-start gap-6 p-4 @xl/record:p-6'>
-              {!wide ? <RecordSummaryFold /> : null}
+            <div
+              className={cn(
+                'grid min-w-0 content-start',
+                documentFrame ? 'gap-4' : 'gap-6 p-4 @xl/record:p-6',
+              )}
+            >
+              {!wide && !documentFrame ? <RecordSummaryFold /> : null}
               {isDocument &&
               !editable &&
               data.permissions.update &&
@@ -1182,7 +1225,13 @@ function LoadedRecordPage({
                   key={tab.value}
                   value={tab.value}
                   keepMounted
-                  className='min-w-0'
+                  className={cn(
+                    'min-w-0',
+                    // The frame pads its own tabs; the log is the page's, so it takes the page's padding.
+                    documentFrame &&
+                      tab.value === LOG_TAB &&
+                      'p-4 @xl/record:p-6',
+                  )}
                 >
                   {tab.value === LOG_TAB ? (
                     <RecordLogTab
@@ -1200,21 +1249,23 @@ function LoadedRecordPage({
                 </TabsContent>
               ))}
               {/* Narrow, the files and the comments close the fields; never under Nhật ký (owner, 2026-11-25). */}
-              {!wide &&
-              activeTab !== LOG_TAB &&
-              (!blocks || blocks.includes('attachments')) ? (
-                <AttachmentsBlock placement='main' />
-              ) : null}
-              {comments && !wide && activeTab !== LOG_TAB ? (
-                <RecordComments
-                  placement='main'
-                  type={type}
-                  recordId={recordId}
-                  canComment={data.permissions.comment}
-                  count={data.commentCount}
-                  first={feed}
-                />
-              ) : null}
+              <PageFoot padded={documentFrame}>
+                {!wide &&
+                activeTab !== LOG_TAB &&
+                (!blocks || blocks.includes('attachments')) ? (
+                  <AttachmentsBlock placement='main' />
+                ) : null}
+                {comments && !wide && activeTab !== LOG_TAB ? (
+                  <RecordComments
+                    placement='main'
+                    type={type}
+                    recordId={recordId}
+                    canComment={data.permissions.comment}
+                    count={data.commentCount}
+                    first={feed}
+                  />
+                ) : null}
+              </PageFoot>
             </div>
             {wide ? (
               <RecordSideColumn>

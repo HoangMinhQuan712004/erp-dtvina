@@ -144,6 +144,25 @@ export function createApplicationRoutes(
     // Application change: System settings → Kế toán, the company, Accounts Settings and the chart loader
     // (.agents/rules/accounting.md).
     accountingSettingsRoutes,
+    // Development only: the shared document frame on made-up data (pages/dev/document-frame.tsx, no menu entry). The
+    // whole branch, dynamic import included, is behind `import.meta.env.DEV`: Vite replaces it with `false` in a
+    // production build, so the page's module is not bundled and the route is not registered. Not served under Vitest, so
+    // the route tests see the application's real routes. Remove it once the invoice screens use the frame.
+    ...(import.meta.env.DEV &&
+    !(import.meta.env as Record<string, unknown>).VITEST
+      ? [
+          defineAppRoutes([
+            {
+              auth: 'required',
+              // A development server only, and nothing it shows is real data.
+              authz: 'skip',
+              componentLoader: () => import('./pages/dev/document-frame.js'),
+              name: 'devDocumentFrame',
+              path: '/dev/document-frame',
+            },
+          ]),
+        ]
+      : []),
   ];
 }
 

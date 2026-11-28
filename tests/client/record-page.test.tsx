@@ -244,8 +244,10 @@ function OrdersPage({
   notesTab = false,
   blocks,
   comments,
+  frame,
 }: {
   readonly save?: () => Promise<void>;
+  readonly frame?: ComponentProps<typeof RecordPage>['frame'];
   readonly notesTab?: boolean;
   readonly blocks?: ComponentProps<typeof RecordPage>['blocks'];
   readonly comments?: boolean;
@@ -265,6 +267,7 @@ function OrdersPage({
       }}
       onDiscard={() => setDirty(false)}
       summary={() => [{ label: 'Amount', value: '12,500' }]}
+      frame={frame}
       blocks={blocks}
       comments={comments}
       tabs={[
@@ -307,7 +310,7 @@ async function renderPage(
   notesTab = false,
   pageProps: Pick<
     ComponentProps<typeof OrdersPage>,
-    'blocks' | 'comments'
+    'blocks' | 'comments' | 'frame'
   > = {},
 ) {
   const view = await renderWithApp(
@@ -797,6 +800,37 @@ function widePage(width = 1000): void {
 
 describe('RecordPage side column (record-side.md)', () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it("frame='document' has no side column and no summary fold, however wide the page; by default both stay", async () => {
+    widePage(1400);
+    const view = await renderPage('/orders/r1', undefined, false, {
+      frame: 'document',
+    });
+    expect(
+      screen.queryByRole('complementary', { name: 'Record details' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Summary/ })).toBeNull();
+    expect(
+      view.container
+        .querySelector('[data-slot="record-page"]')
+        ?.getAttribute('data-frame'),
+    ).toBe('document');
+    // The tab's content is still there, with no page padding of its own around the frame.
+    expect(screen.getByLabelText('Note')).toBeInTheDocument();
+  });
+
+  it('without the frame option the page is exactly as before: the side column stands beside the fields', async () => {
+    widePage(1400);
+    const view = await renderPage();
+    expect(
+      await screen.findByRole('complementary', { name: 'Record details' }),
+    ).toBeInTheDocument();
+    expect(
+      view.container
+        .querySelector('[data-slot="record-page"]')
+        ?.getAttribute('data-frame'),
+    ).toBeNull();
+  });
 
   it('is one column: properties without the head repeated, files, then comments that alone scroll', async () => {
     widePage();

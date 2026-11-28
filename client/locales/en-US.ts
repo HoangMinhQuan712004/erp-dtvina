@@ -3,6 +3,7 @@ import permissionMatrix from './permission-matrix/en-US.js';
 import orgChart from './org-chart/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
+import * as accountingDoc from './accounting-doc/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
 import * as accountingOpening from './accounting-opening/en-US.js';
 import * as accountingPayment from './accounting-payment/en-US.js';
@@ -669,6 +670,8 @@ const enUS = {
     },
   },
   // The Sales and Stock catalogs (server/catalogs/types.ts).
+  // The shared accounting document frame (client/components/document-form/).
+  doc: accountingDoc.messages,
   accountingInvoice: accountingInvoice.messages,
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,
