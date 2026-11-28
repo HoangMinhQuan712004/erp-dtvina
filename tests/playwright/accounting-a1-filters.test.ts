@@ -9,6 +9,8 @@ import { expect, test, type Page } from '@playwright/test';
 //   2  Sổ cái chi tiết: "Lọc" holds "Số chứng từ đối ứng"; typed, it is a chip.
 //   3  Bảng cân đối số phát sinh: "Hiện tài khoản nhóm" off is a chip and its × turns it on again.
 //   4  Tuổi nợ phải thu: "Tính tuổi đến ngày" set to today is a chip.
+//   5  An approved sales invoice: its drawer holds "Sửa sau khi duyệt" closed; opened, the customer's order number is typed and
+//      saved (the card closes, the record has it), then put back as it was.
 // Nothing is written. Run with APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… [SHOTS_DIR=…] [PROFILE=…]
 // pnpm exec playwright test tests/playwright/accounting-a1-filters.test.ts
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
@@ -21,7 +23,8 @@ test.skip(
   'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.',
 );
 
-const CUSTOMER = 'Công ty TNHH Thương mại An Phát';
+// A customer with more than one open invoice makes the cut note appear when the limit is 1 (A1_CUSTOMER).
+const CUSTOMER = process.env.A1_CUSTOMER ?? 'Công ty TNHH Thương mại An Phát';
 const profiles = [
   { name: '1440 mouse light', viewport: { width: 1440, height: 1100 }, touch: false, scheme: 'light' as const },
   { name: '1440 mouse dark', viewport: { width: 1440, height: 1100 }, touch: false, scheme: 'dark' as const },
@@ -107,6 +110,7 @@ for (const profile of profiles) {
       await page.waitForTimeout(1500);
       await shot(page, 'recon-fetched');
       const cut = page.locator('[data-slot=invoices-cut]');
+      if (process.env.A1_CUSTOMER) await expect(cut).toBeVisible();
       if (await cut.count()) {
         await expect(cut).toContainText(/Đang hiện 1 trên/u);
         const raised = page.waitForRequest((sent) =>
@@ -179,6 +183,57 @@ for (const profile of profiles) {
         page.locator('[data-slot=report-chip]:visible').filter({ hasText: /Hôm nay/u }),
       ).toBeVisible();
       await shot(page, 'aging-chip');
+    });
+
+    test('an approved sales invoice: the card "Sửa sau khi duyệt" is closed until asked, saves the order number, closes', async ({
+      page,
+    }) => {
+      const list = await page.request.get(
+        `${applicationUrl}/api/documents/salesInvoice/records?limit=200`,
+      );
+      const items = ((await list.json()) as {
+        data: { items: { id: string; status: string; poNo?: string | null }[] };
+      }).data.items;
+      const target = items.find((item) => item.status === 'approved');
+      test.skip(!target, 'No approved sales invoice on this database.');
+      const before = target!.poNo ?? null;
+      const send = (poNo: string | null) =>
+        page.request.patch(
+          `${applicationUrl}/api/documents/salesInvoice/records/${target!.id}`,
+          {
+            data: { values: { poNo } },
+            headers: {
+              origin: new URL(applicationUrl!).origin,
+              'content-type': 'application/json',
+              'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}`,
+            },
+          },
+        );
+      try {
+        await page.goto(`${applicationUrl}/sales/sales-invoices/${target!.id}`);
+        const open = page.locator('[data-action=after-approval-open]');
+        await expect(open).toBeVisible({ timeout: 20_000 });
+        // Closed: the fields are not in the page twice.
+        await expect(page.locator('[data-slot=after-approval]')).toHaveCount(0);
+        await shot(page, 'drawer-closed');
+        await press(page, open);
+        const card = page.locator('[data-slot=after-approval]');
+        await expect(card).toBeVisible();
+        const box = card.getByRole('textbox').first();
+        await box.fill('PO-A1-[e2e]');
+        await shot(page, 'drawer-card');
+        await press(page, card.getByRole('button', { name: 'Lưu thay đổi' }));
+        await expect(card).toHaveCount(0, { timeout: 15_000 });
+        const after = await page.request.get(
+          `${applicationUrl}/api/documents/salesInvoice/records/${target!.id}`,
+        );
+        expect(
+          ((await after.json()) as { data: { poNo: string } }).data.poNo,
+        ).toBe('PO-A1-[e2e]');
+        await shot(page, 'drawer-saved');
+      } finally {
+        await send(before);
+      }
     });
   });
 }
