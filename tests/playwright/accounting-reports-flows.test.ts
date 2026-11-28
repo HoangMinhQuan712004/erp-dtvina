@@ -217,9 +217,10 @@ for (const profile of profiles) {
       ).toBeVisible();
       await pickThisMonth(page);
       // Folded behind "Lọc" below 1056px of bar, on the line above it: the party is in the panel or on the line.
+      const picker = page.getByRole('combobox', { name: 'Đối tượng đã chọn' }).first();
       const filter = page.getByRole('button', { name: /^Lọc/u }).first();
-      if (await filter.isVisible()) await press(filter);
-      await press(page.getByRole('combobox', { name: 'Đối tượng đã chọn' }).first());
+      if (!(await picker.isVisible()) && (await filter.isVisible())) await press(filter);
+      await press(picker);
       await page.getByPlaceholder('Gõ mã hoặc tên').last().fill('Minh Phát');
       await press(page.getByRole('option', { name: /Minh Phát/u }).first());
       await expect(page.locator('[data-slot=report-chip]:visible').first()).toContainText('Minh Phát');
@@ -402,7 +403,7 @@ for (const profile of profiles) {
       // Off: both sides show for 111, and the totals still agree.
       const filter = page.getByRole('button', { name: /^Lọc/u }).first();
       if (await filter.isVisible()) await press(filter);
-      await press(page.getByRole('switch', { name: /Mỗi cột chỉ một bên/u }));
+      await press(page.getByRole('switch', { name: /Số ròng|Mỗi cột chỉ một bên/u }));
       await expect(page).toHaveURL(/showNetValues=false/u);
       if (await page.getByRole('button', { name: 'Xong' }).isVisible())
         await press(page.getByRole('button', { name: 'Xong' }));
