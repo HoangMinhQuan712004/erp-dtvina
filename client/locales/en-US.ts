@@ -411,9 +411,9 @@ const enUS = {
         settingsUpdate: 'Change Accounts Settings',
         chartLoad: 'Load a chart of accounts',
         accountMerge: 'Merge accounts',
-      },
         reconcile: 'Reconciled a payment with invoices',
         unreconcile: 'Unreconciled a payment',
+      },
       notification: {
         scenarioSwitch: 'Switch a notice channel',
         channelSwitch: 'Switch a channel for every notice',
@@ -1819,6 +1819,17 @@ const enUS = {
       ACCOUNTING_PE_DEDUCTION_ACCOUNT_INVALID:
         'The deduction account must be a ledger account that is in use.',
       ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED:
+        'Choose the tax account.',
+      ACCOUNTING_PE_TAX_ACCOUNT_INVALID:
+        'The tax account must be a ledger account that is in use.',
+      ACCOUNTING_PE_TAX_ROW_REFERENCE_FIRST_ROW:
+        'The first tax row cannot be on a previous row.',
+      ACCOUNTING_PE_TAX_ROW_REFERENCE_FORWARD:
+        'A tax row can refer only to a row before it.',
+      ACCOUNTING_PE_TAX_INCLUDED_ACTUAL:
+        'A tax of type actual cannot be included in the paid amount.',
+      ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
+        'This invoice is paid by an approved payment: cancel the payment first.',
       ACCOUNTING_RECON_PARTY_REQUIRED: 'Choose the party to reconcile.',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED: 'Choose the receivable or payable account.',
       ACCOUNTING_RECON_ACCOUNT_INVALID: 'This account is not a receivable or payable account.',
@@ -1848,17 +1859,6 @@ const enUS = {
       ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED: 'The voucher is no longer linked to this invoice.',
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: 'You are not allowed to unreconcile.',
       ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: 'An Unreconcile Payment cannot be cancelled.',
-        'Choose the tax account.',
-      ACCOUNTING_PE_TAX_ACCOUNT_INVALID:
-        'The tax account must be a ledger account that is in use.',
-      ACCOUNTING_PE_TAX_ROW_REFERENCE_FIRST_ROW:
-        'The first tax row cannot be on a previous row.',
-      ACCOUNTING_PE_TAX_ROW_REFERENCE_FORWARD:
-        'A tax row can refer only to a row before it.',
-      ACCOUNTING_PE_TAX_INCLUDED_ACTUAL:
-        'A tax of type actual cannot be included in the paid amount.',
-      ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
-        'This invoice is paid by an approved payment: cancel the payment first.',
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'The payment has less unallocated than the amount taken.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Choose the customer.',
@@ -3133,6 +3133,14 @@ const enUS = {
           unpaid: 'Unpaid',
           creditNoteIssued: 'Credit note issued',
           debitNoteIssued: 'Debit note issued',
+          return: 'Return',
+          paid: 'Paid',
+          submitted: 'Submitted',
+        },
+      },
+    },
+    salesInvoice: { title: 'Sales invoice' },
+    purchaseInvoice: { title: 'Purchase invoice' },
     unreconcilePayment: {
       title: 'Unreconcile Payment',
       lines: { allocations: 'Reconciled rows' },
@@ -3160,14 +3168,6 @@ const enUS = {
         },
       },
     },
-          return: 'Return',
-          paid: 'Paid',
-          submitted: 'Submitted',
-        },
-      },
-    },
-    salesInvoice: { title: 'Sales invoice' },
-    purchaseInvoice: { title: 'Purchase invoice' },
     paymentEntry: {
       title: 'Payment entry',
       lines: {
@@ -3378,18 +3378,18 @@ const enUS = {
         isAdvance: {
           no: 'No',
           yes: 'Yes',
-      reconciliation: 'Payment reconciliation',
         },
       },
     },
-        reconcile: 'Reconcile',
-        unreconcile: 'Unreconcile',
     permissions: {
       section: 'Accounting',
       settings: 'Accounting settings',
+      reconciliation: 'Payment reconciliation',
       actions: {
         read: 'View',
         update: 'Change',
+        reconcile: 'Reconcile',
+        unreconcile: 'Unreconcile',
       },
     },
     company: {

@@ -412,9 +412,9 @@ const viVN: AppResource = {
         settingsUpdate: 'Sửa cài đặt kế toán',
         chartLoad: 'Nạp sơ đồ tài khoản',
         accountMerge: 'Gộp tài khoản',
-      },
         reconcile: 'Đối chiếu thanh toán với hoá đơn',
         unreconcile: 'Bỏ đối chiếu thanh toán',
+      },
       notification: {
         scenarioSwitch: 'Bật tắt kênh của một loại thông báo',
         channelSwitch: 'Bật tắt một kênh cho mọi thông báo',
@@ -1813,6 +1813,15 @@ const viVN: AppResource = {
       ACCOUNTING_PE_TAX_ACCOUNT_REQUIRED:
         'Chọn tài khoản thuế.',
       ACCOUNTING_PE_TAX_ACCOUNT_INVALID:
+        'Tài khoản thuế phải là tài khoản chi tiết đang sử dụng.',
+      ACCOUNTING_PE_TAX_ROW_REFERENCE_FIRST_ROW:
+        'Dòng thuế đầu tiên không thể tính trên dòng trước.',
+      ACCOUNTING_PE_TAX_ROW_REFERENCE_FORWARD:
+        'Dòng thuế chỉ tham chiếu được dòng đứng trước nó.',
+      ACCOUNTING_PE_TAX_INCLUDED_ACTUAL:
+        'Thuế loại số tiền cố định không thể gồm trong số tiền chi ra.',
+      ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
+        'Hoá đơn đã có chứng từ thanh toán được duyệt: huỷ chứng từ thanh toán trước.',
       ACCOUNTING_RECON_PARTY_REQUIRED: 'Chọn đối tượng cần đối chiếu.',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED: 'Chọn tài khoản công nợ.',
       ACCOUNTING_RECON_ACCOUNT_INVALID: 'Tài khoản này không phải tài khoản phải thu hoặc phải trả.',
@@ -1842,15 +1851,6 @@ const viVN: AppResource = {
       ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED: 'Chứng từ không còn gắn với hoá đơn này.',
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: 'Bạn không có quyền bỏ đối chiếu.',
       ACCOUNTING_RECON_UNRECONCILE_NO_CANCEL: 'Chứng từ bỏ đối chiếu không huỷ được.',
-        'Tài khoản thuế phải là tài khoản chi tiết đang sử dụng.',
-      ACCOUNTING_PE_TAX_ROW_REFERENCE_FIRST_ROW:
-        'Dòng thuế đầu tiên không thể tính trên dòng trước.',
-      ACCOUNTING_PE_TAX_ROW_REFERENCE_FORWARD:
-        'Dòng thuế chỉ tham chiếu được dòng đứng trước nó.',
-      ACCOUNTING_PE_TAX_INCLUDED_ACTUAL:
-        'Thuế loại số tiền cố định không thể gồm trong số tiền chi ra.',
-      ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
-        'Hoá đơn đã có chứng từ thanh toán được duyệt: huỷ chứng từ thanh toán trước.',
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'Chứng từ thanh toán không còn đủ tiền chưa phân bổ.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Hãy chọn khách hàng.',
@@ -3120,6 +3120,12 @@ const viVN: AppResource = {
           debitNoteIssued: 'Đã có hoá đơn trả hàng',
           return: 'Trả hàng',
           paid: 'Đã thanh toán',
+          submitted: 'Đã gửi duyệt',
+        },
+      },
+    },
+    salesInvoice: { title: 'Hoá đơn bán' },
+    purchaseInvoice: { title: 'Hoá đơn mua' },
     unreconcilePayment: {
       title: 'Bỏ đối chiếu thanh toán',
       lines: { allocations: 'Dòng đã đối chiếu' },
@@ -3147,12 +3153,6 @@ const viVN: AppResource = {
         },
       },
     },
-          submitted: 'Đã gửi duyệt',
-        },
-      },
-    },
-    salesInvoice: { title: 'Hoá đơn bán' },
-    purchaseInvoice: { title: 'Hoá đơn mua' },
     paymentEntry: {
       title: 'Chứng từ thanh toán',
       lines: {
@@ -3364,17 +3364,17 @@ const viVN: AppResource = {
           no: 'Không',
           yes: 'Có',
         },
-      reconciliation: 'Đối chiếu thanh toán',
       },
     },
     permissions: {
-        reconcile: 'Đối chiếu',
-        unreconcile: 'Bỏ đối chiếu',
       section: 'Kế toán',
       settings: 'Thiết lập kế toán',
+      reconciliation: 'Đối chiếu thanh toán',
       actions: {
         read: 'Xem',
         update: 'Sửa',
+        reconcile: 'Đối chiếu',
+        unreconcile: 'Bỏ đối chiếu',
       },
     },
     company: {

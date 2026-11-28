@@ -399,9 +399,9 @@ const zhCN: AppResource = {
         settingsUpdate: '修改会计设置',
         chartLoad: '加载科目表',
         accountMerge: '合并科目',
-      },
         reconcile: '将付款与发票核销',
         unreconcile: '取消付款核销',
+      },
       notification: {
         scenarioSwitch: '开关通知的渠道',
         channelSwitch: '为所有通知开关渠道',
@@ -2868,33 +2868,6 @@ const zhCN: AppResource = {
         totalTaxesAndCharges: '税费合计',
         uom: '计量单位',
         updateOutstandingForSelf: '更新自身未结金额',
-    unreconcilePayment: {
-      title: '取消付款核销',
-      lines: { allocations: '已核销行' },
-      fields: {
-        voucherType: '凭证类型',
-        voucherNo: '凭证',
-        referenceDoctype: '发票类型',
-        referenceName: '发票',
-        allocatedAmount: '已分配金额',
-        unlinked: '已取消核销',
-        account: '科目',
-        partyType: '往来单位类型',
-        party: '往来单位',
-        accountCurrency: '科目币种',
-      },
-      options: {
-        voucherType: {
-          paymentEntry: '付款凭证',
-          journalEntry: '记账凭证',
-        },
-        referenceDoctype: {
-          salesInvoice: '销售发票',
-          purchaseInvoice: '采购发票',
-          journalEntry: '记账凭证',
-        },
-      },
-    },
         useCompanyRoundoffCostCenter: '使用公司舍入成本中心',
         writeOffAccount: '核销科目',
         writeOffAmount: '核销金额',
@@ -2929,6 +2902,33 @@ const zhCN: AppResource = {
     },
     salesInvoice: { title: '销售发票' },
     purchaseInvoice: { title: '采购发票' },
+    unreconcilePayment: {
+      title: '取消付款核销',
+      lines: { allocations: '已核销行' },
+      fields: {
+        voucherType: '凭证类型',
+        voucherNo: '凭证',
+        referenceDoctype: '发票类型',
+        referenceName: '发票',
+        allocatedAmount: '已分配金额',
+        unlinked: '已取消核销',
+        account: '科目',
+        partyType: '往来单位类型',
+        party: '往来单位',
+        accountCurrency: '科目币种',
+      },
+      options: {
+        voucherType: {
+          paymentEntry: '付款凭证',
+          journalEntry: '记账凭证',
+        },
+        referenceDoctype: {
+          salesInvoice: '销售发票',
+          purchaseInvoice: '采购发票',
+          journalEntry: '记账凭证',
+        },
+      },
+    },
     paymentEntry: {
       title: '付款单',
       lines: {
@@ -3111,12 +3111,9 @@ const zhCN: AppResource = {
           contraEntry: '对转凭证',
           exciseEntry: '消费税凭证',
           writeOffEntry: '核销凭证',
-      reconciliation: '付款核销',
           openingEntry: '期初凭证',
           depreciationEntry: '折旧凭证',
           assetDisposal: '资产处置',
-        reconcile: '核销',
-        unreconcile: '取消核销',
           periodicAccountingEntry: '定期会计凭证',
           exchangeRateRevaluation: '汇率重估',
           exchangeGainOrLoss: '汇兑损益',
@@ -3148,9 +3145,12 @@ const zhCN: AppResource = {
     permissions: {
       section: '会计',
       settings: '会计设置',
+      reconciliation: '付款核销',
       actions: {
         read: '查看',
         update: '修改',
+        reconcile: '核销',
+        unreconcile: '取消核销',
       },
     },
     company: {
