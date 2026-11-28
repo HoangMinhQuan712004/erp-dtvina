@@ -99,10 +99,17 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
 } from '#components/ui/table';
+import {
+  labelSpan,
+  partitionByGroup,
+  type DataTableGroups,
+  type DataTableLine,
+} from './report-lines.js';
 import { cn } from 'cn';
 
 /**
@@ -227,6 +234,11 @@ export interface DataTableProps<TData, TValue = unknown> {
   ) => string;
   readonly onRowClick?: (row: Row<TData>) => void;
   /**
+   * Which rows `onRowClick` applies to, such as the report lines whose voucher has a screen. A row it refuses gets no
+   * pointer and no click; without it every row is clickable.
+   */
+  readonly rowClickable?: (row: Row<TData>) => boolean;
+  /**
    * Renders one row as a compact card. When given, screens narrower than the
    * `md` breakpoint (768px) show the rows as a list of these cards instead of
    * table rows, keeping the same states, selection and pagination. Sorting has
@@ -295,6 +307,15 @@ export interface DataTableProps<TData, TValue = unknown> {
    * `minWidth` (it takes the room the other columns leave).
    */
   readonly tree?: DataTableTree<TData>;
+  /**
+   * Lines drawn above the records and below them whatever the sort, such as a report's opening balance and its totals
+   * (docs/design/table.md, "Dòng cố định, dòng tổng và dòng nhóm"). They are not records: never sorted, selected or
+   * opened, and they keep the column lines. On cards they are cards too.
+   */
+  readonly topLines?: readonly DataTableLine[];
+  readonly bottomLines?: readonly DataTableLine[];
+  /** Records under heading and subtotal lines of their group; see `DataTableGroups`. */
+  readonly groups?: DataTableGroups<TData>;
 }
 
 export interface DataTableCardParts {
@@ -417,6 +438,7 @@ export function DataTable<TData, TValue = unknown>({
   pageSizeOptions,
   getRowId,
   onRowClick,
+  rowClickable,
   manualPagination = false,
   rowCount,
   paginationState,
@@ -448,24 +470,25 @@ export function DataTable<TData, TValue = unknown>({
   sortableColumns,
   bulkActions,
   tree,
+  topLines,
+  bottomLines,
+  groups,
 }: DataTableProps<TData, TValue>): ReactElement {
   const { t } = useTranslation();
-  // The tree mode's reading of a record is kept in a ref and handed to the rows as one object, so rows stay memoised.
-  const treeRef = useRef(tree);
-  useLayoutEffect(() => {
-    treeRef.current = tree;
-  });
+  // The tree mode's reading of a record is handed to the rows as one object. It changes with the `tree` prop (a screen
+  // memoises that on what it opens), so a row redraws with the open state of THIS render: reading it from a ref that a
+  // layout effect fills left the toggled row one step behind, an "Expand" label on a branch that was already open.
   const treeColumn = tree?.column;
   const treeBridge = useMemo<TreeBridge<TData> | undefined>(
     () =>
-      treeColumn === undefined
+      tree === undefined || treeColumn === undefined
         ? undefined
         : {
             column: treeColumn,
-            info: (original) => treeRef.current!.row(original),
-            toggle: (original) => treeRef.current?.onToggle(original),
+            info: (original) => tree.row(original),
+            toggle: (original) => tree.onToggle(original),
           },
-    [treeColumn],
+    [tree, treeColumn],
   );
   const phone = useIsPhone(
     renderCard !== undefined || conditions !== undefined,
@@ -804,6 +827,28 @@ export function DataTable<TData, TValue = unknown>({
   });
 
   const rows = table.getRowModel().rows;
+  // Records and the lines around them, in the order drawn: a group's head lines, its records (unless folded), its foot
+  // lines. Groups stand in the order their first record has in `data`; the records of a group follow the table's sort.
+  const entries: BodyEntry<TData>[] = [];
+  if (groups) {
+    for (const part of partitionByGroup(
+      rows,
+      (row) => groups.by(row.original),
+      (row) => row.index,
+    )) {
+      const originals = part.items.map((row) => row.original);
+      if (part.key === '') {
+        for (const row of part.items) entries.push({ kind: 'row', row });
+        continue;
+      }
+      for (const line of groups.head?.(part.key, originals) ?? [])
+        entries.push({ kind: 'line', line });
+      if (!groups.collapsed?.has(part.key))
+        for (const row of part.items) entries.push({ kind: 'row', row });
+      for (const line of groups.foot?.(part.key, originals) ?? [])
+        entries.push({ kind: 'line', line });
+    }
+  } else for (const row of rows) entries.push({ kind: 'row', row });
   // Another page of a client-paged table starts with nothing selected as well.
   const pageIndex = table.getState().pagination.pageIndex;
   const [selectionPage, setSelectionPage] = useState(pageIndex);
@@ -906,7 +951,10 @@ export function DataTable<TData, TValue = unknown>({
     search !== undefined ||
     conditions !== undefined ||
     summary != null ||
-    phoneSort,
+    phoneSort ||
+    // A tree with "Open all" and "Close all" has its toolbar even with no search (the trial balance).
+    tree?.onOpenAll ||
+    tree?.onCloseAll,
   );
   const showFeedback = !showRows || state === 'refresh-failed';
   // Every visible column, and the trailing gear cell of a table without a row actions column.
@@ -1079,9 +1127,8 @@ export function DataTable<TData, TValue = unknown>({
   useLayoutEffect(() => {
     const head = headerRef.current;
     if (!head || !showRows || selecting || cards || fixedLayout) return;
-    const cells = head.querySelectorAll<HTMLElement>(
-      'tr:last-child > th[data-column]',
-    );
+    // Every leaf heading, wherever its row is: under a two-tier head some stand in the first row, spanning both.
+    const cells = head.querySelectorAll<HTMLElement>('th[data-leaf]');
     const next: Record<string, number> = {};
     for (const cell of cells) next[cell.dataset.column!] = cell.offsetWidth;
     // A table not laid out yet (hidden, or a test document) measures zero; it keeps the automatic layout.
@@ -1246,6 +1293,10 @@ export function DataTable<TData, TValue = unknown>({
   // geometry is gathered into one plain object, kept by content: it changes, and every row draws again, only when a
   // width, a pin, the first column or the filler changes, as when a column is dragged or resized.
   const visibleColumns = table.getVisibleLeafColumns();
+  const reservedColumnIds = useMemo(
+    () => [selectionColumnId, actionsColumnId ?? ''],
+    [selectionColumnId, actionsColumnId],
+  );
   const layoutKey = JSON.stringify({
     cells: Object.fromEntries(
       visibleIds.map((id) => {
@@ -1284,6 +1335,15 @@ export function DataTable<TData, TValue = unknown>({
     [],
   );
   const rowClick = onRowClick ? stableRowClick : undefined;
+  const clickableRef = useRef(rowClickable);
+  useLayoutEffect(() => {
+    clickableRef.current = rowClickable;
+  });
+  const stableClickable = useCallback(
+    (row: Row<TData>) => clickableRef.current?.(row) ?? true,
+    [],
+  );
+  const canClick = rowClickable ? stableClickable : undefined;
   // A tree row asked for by id is brought into view once, when it is drawn (it may appear only after its branch
   // is read); a new nonce asks again.
   const scrolledRef = useRef<number>(undefined);
@@ -1511,17 +1571,39 @@ export function DataTable<TData, TValue = unknown>({
               aria-busy={loading}
               className={cn('flex flex-col gap-2', showFeedback && 'mt-2')}
             >
-              {rows.map((row) => (
-                <DataTableCard
-                  key={row.id}
-                  row={row}
-                  original={row.original}
-                  index={row.index}
-                  columns={visibleColumns}
-                  selected={row.getIsSelected()}
-                  render={cards}
-                  actionsColumnId={actionsColumnId}
-                  selectionColumnId={selectable ? selectionColumnId : null}
+              {(topLines ?? []).map((line) => (
+                <DataTableLineCard
+                  key={`top:${line.key}`}
+                  line={line}
+                  labelOf={labelOf}
+                />
+              ))}
+              {entries.map((entry) =>
+                entry.kind === 'line' ? (
+                  <DataTableLineCard
+                    key={`line:${entry.line.key}`}
+                    line={entry.line}
+                    labelOf={labelOf}
+                  />
+                ) : (
+                  <DataTableCard
+                    key={entry.row.id}
+                    row={entry.row}
+                    original={entry.row.original}
+                    index={entry.row.index}
+                    columns={visibleColumns}
+                    selected={entry.row.getIsSelected()}
+                    render={cards}
+                    actionsColumnId={actionsColumnId}
+                    selectionColumnId={selectable ? selectionColumnId : null}
+                  />
+                ),
+              )}
+              {(bottomLines ?? []).map((line) => (
+                <DataTableLineCard
+                  key={`bottom:${line.key}`}
+                  line={line}
+                  labelOf={labelOf}
                 />
               ))}
             </ul>
@@ -1626,13 +1708,44 @@ export function DataTable<TData, TValue = unknown>({
                         <TableRow key={headerGroup.id}>
                           {headerGroup.headers.map((header) => {
                             const id = header.column.id;
-                            const leaf = groupIndex === all.length - 1;
+                            const isLeafColumn =
+                              header.column.columns.length === 0;
+                            // Under a two-tier head (a group of columns over others) a column without a group stands
+                            // once, in the first row, spanning both; its placeholders and last-row cell draw nothing.
+                            let shown = header;
+                            let rowSpan: number | undefined;
+                            if (isLeafColumn && all.length > 1) {
+                              const lastRow = all[all.length - 1];
+                              const own = lastRow.headers.find(
+                                (item) =>
+                                  item.column.id === id && !item.isPlaceholder,
+                              );
+                              const above =
+                                groupIndex > 0 &&
+                                all[groupIndex - 1].headers.some(
+                                  (item) =>
+                                    item.column.id === id && item.isPlaceholder,
+                                );
+                              if (header.isPlaceholder && own) {
+                                if (above) return null;
+                                shown = own;
+                                rowSpan = all.length - groupIndex;
+                              } else if (
+                                groupIndex === all.length - 1 &&
+                                header.column.depth < all.length - 1
+                              )
+                                return null;
+                            }
+                            const leaf = isLeafColumn;
                             const configurable = leaf && declared.includes(id);
                             return (
                               <Fragment key={header.id}>
                                 {id === fillerBefore ? filler : null}
                                 <HeaderCell
-                                  header={header}
+                                  header={shown}
+                                  rowSpan={rowSpan}
+                                  headRow={groupIndex}
+                                  grouped={!isLeafColumn}
                                   configurable={configurable}
                                   width={widthOf(id)}
                                   pinned={pinnedOf(id)}
@@ -1721,21 +1834,56 @@ export function DataTable<TData, TValue = unknown>({
                     </TableRow>
                   ) : null}
                   {showRows
-                    ? rows.map((row) => (
-                        <DataTableRow
-                          key={row.id}
-                          row={row}
-                          original={row.original}
-                          index={row.index}
+                    ? (topLines ?? []).map((line) => (
+                        <DataTableLineRow
+                          key={`top:${line.key}`}
+                          line={line}
                           columns={visibleColumns}
-                          selected={row.getIsSelected()}
                           layout={rowLayout}
-                          onRowClick={rowClick}
-                          tree={treeBridge}
+                          reservedIds={reservedColumnIds}
                         />
                       ))
                     : null}
+                  {showRows
+                    ? entries.map((entry) =>
+                        entry.kind === 'line' ? (
+                          <DataTableLineRow
+                            key={`line:${entry.line.key}`}
+                            line={entry.line}
+                            columns={visibleColumns}
+                            layout={rowLayout}
+                            reservedIds={reservedColumnIds}
+                          />
+                        ) : (
+                          <DataTableRow
+                            key={entry.row.id}
+                            row={entry.row}
+                            original={entry.row.original}
+                            index={entry.row.index}
+                            columns={visibleColumns}
+                            selected={entry.row.getIsSelected()}
+                            layout={rowLayout}
+                            onRowClick={rowClick}
+                            canClick={canClick}
+                            tree={treeBridge}
+                          />
+                        ),
+                      )
+                    : null}
                 </TableBody>
+                {showRows && bottomLines?.length ? (
+                  <TableFooter data-slot='data-table-foot-lines'>
+                    {bottomLines.map((line) => (
+                      <DataTableLineRow
+                        key={line.key}
+                        line={line}
+                        columns={visibleColumns}
+                        layout={rowLayout}
+                        reservedIds={reservedColumnIds}
+                      />
+                    ))}
+                  </TableFooter>
+                ) : null}
               </Table>
             )}
             <ColumnSettingsDialog
@@ -1836,6 +1984,8 @@ function sameRow<TData>(
 interface DataTableRowProps<TData> extends RowIdentity<TData> {
   readonly layout: RowLayout;
   readonly onRowClick?: (row: Row<TData>) => void;
+  /** Which rows `onRowClick` applies to (`DataTable`'s `rowClickable`, kept stable). */
+  readonly canClick?: (row: Row<TData>) => boolean;
   /** Set in a tree table (`DataTable`'s `tree`). */
   readonly tree?: TreeBridge<TData>;
 }
@@ -1850,6 +2000,7 @@ function DataTableRowImpl<TData>({
   selected,
   layout,
   onRowClick,
+  canClick,
   tree,
 }: DataTableRowProps<TData>): ReactElement {
   const filler = (
@@ -1857,7 +2008,8 @@ function DataTableRowImpl<TData>({
   );
   const info = tree?.info(row.original);
   const placeholder = info !== undefined && info.kind && info.kind !== 'node';
-  const clickable = onRowClick !== undefined && !placeholder;
+  const clickable =
+    onRowClick !== undefined && !placeholder && (canClick?.(row) ?? true);
   return (
     <TableRow
       data-state={selected ? 'selected' : undefined}
@@ -1976,8 +2128,146 @@ const DataTableRow = memo(
     sameRow(previous, next) &&
     previous.layout === next.layout &&
     previous.onRowClick === next.onRowClick &&
+    previous.canClick === next.canClick &&
     previous.tree === next.tree,
 ) as typeof DataTableRowImpl;
+
+/** A record of the table or a line around the records (`DataTableLine`), in the order they are drawn. */
+type BodyEntry<TData> =
+  | { readonly kind: 'row'; readonly row: Row<TData> }
+  | { readonly kind: 'line'; readonly line: DataTableLine };
+
+const LINE_TONE: Record<NonNullable<DataTableLine['tone']>, string> = {
+  plain: 'font-medium hover:bg-transparent',
+  group: 'bg-muted/50 font-medium',
+  total: 'border-t font-medium hover:bg-transparent',
+  grand: 'border-t-2 bg-muted/50 font-semibold',
+};
+
+/**
+ * One line that is not a record, drawn with the table's own columns so the column lines and widths run straight through
+ * it. The label sits in the first data column and spans up to the first column that has an amount.
+ */
+function DataTableLineRow<TData>({
+  line,
+  columns,
+  layout,
+  reservedIds,
+}: {
+  readonly line: DataTableLine;
+  readonly columns: readonly Column<TData, unknown>[];
+  readonly layout: RowLayout;
+  readonly reservedIds: readonly string[];
+}): ReactElement {
+  const filler = (
+    <TableCell aria-hidden data-slot='data-table-filler' className='p-0' />
+  );
+  const ids = columns.map((column) => column.id);
+  const dataIds = ids.filter((id) => !reservedIds.includes(id));
+  const span = line.label === undefined ? 0 : labelSpan(dataIds, line.cells);
+  const covered = new Set(dataIds.slice(1, span));
+  const tone = line.tone ?? 'plain';
+  return (
+    <TableRow
+      data-line={tone}
+      data-line-key={line.key}
+      {...Object.fromEntries(
+        Object.entries(line.data ?? {}).map(([name, value]) => [
+          `data-${name}`,
+          value,
+        ]),
+      )}
+      className={cn(LINE_TONE[tone], line.onClick && 'cursor-pointer')}
+      onClick={line.onClick}
+    >
+      {columns.map((column) => {
+        const id = column.id;
+        if (covered.has(id)) return null;
+        const own = layout.cells[id] ?? {};
+        const reserved = reservedIds.includes(id);
+        const first = span > 0 && id === dataIds[0];
+        const align = metaOf(column as Column<unknown, unknown>).align;
+        return (
+          <Fragment key={id}>
+            {id === layout.fillerBefore ? filler : null}
+            <TableCell
+              data-column={id}
+              data-pinned={own.pinned}
+              colSpan={first && span > 1 ? span : undefined}
+              className={cn(
+                // A group's heading reads from the left; the label of a total sits against its figures.
+                align === 'end' &&
+                  !(first && tone === 'group') &&
+                  'text-right tabular-nums',
+                first && 'whitespace-normal text-foreground',
+              )}
+              style={{
+                ...(first && span > 1 ? {} : widthStyle(own.width)),
+                ...(own.left === undefined ? {} : { left: own.left }),
+              }}
+            >
+              {reserved ? null : first ? line.label : line.cells?.[id]}
+            </TableCell>
+          </Fragment>
+        );
+      })}
+      {layout.settingsCell ? (
+        <>
+          {layout.fillerBefore === null ? null : filler}
+          <TableCell data-column='settings' data-pinned='end' />
+        </>
+      ) : null}
+    </TableRow>
+  );
+}
+
+/** A line on a phone: the host's own card, or the label over each amount under its column's name. */
+function DataTableLineCard({
+  line,
+  labelOf,
+}: {
+  readonly line: DataTableLine;
+  readonly labelOf: (id: string) => ReactNode;
+}): ReactElement {
+  const tone = line.tone ?? 'plain';
+  const cells = Object.entries(line.cells ?? {}).filter(
+    ([, value]) => value !== undefined && value !== null && value !== '',
+  );
+  return (
+    <li
+      data-slot='data-table-card-line'
+      data-line={tone}
+      data-line-key={line.key}
+      {...Object.fromEntries(
+        Object.entries(line.data ?? {}).map(([name, value]) => [
+          `data-${name}`,
+          value,
+        ]),
+      )}
+      className={cn(
+        'rounded-lg px-3 py-2 text-sm',
+        tone === 'group' && 'mt-2 bg-muted/60 font-medium',
+        tone === 'grand' && 'bg-muted/60 font-semibold',
+        tone === 'total' && 'border-t font-medium',
+        tone === 'plain' && 'font-medium',
+      )}
+    >
+      {line.card ?? (
+        <div className='flex flex-col gap-0.5'>
+          {line.label !== undefined ? <span>{line.label}</span> : null}
+          {cells.map(([id, value]) => (
+            <span key={id} className='flex items-baseline justify-between gap-3'>
+              <span className='text-xs font-normal text-muted-foreground'>
+                {labelOf(id)}
+              </span>
+              <span className='tabular-nums'>{value}</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </li>
+  );
+}
 
 interface DataTableCardProps<TData> extends RowIdentity<TData> {
   readonly render: NonNullable<DataTableProps<TData>['renderCard']>;
@@ -2091,6 +2381,9 @@ function widthStyle(width: number | undefined): CSSProperties | undefined {
 /** One header cell: sorts on click, moves by drag, and resizes from its right edge by pointer or arrow keys. */
 function HeaderCell<TData>({
   header,
+  rowSpan,
+  headRow,
+  grouped,
   configurable,
   width,
   pinned,
@@ -2105,6 +2398,12 @@ function HeaderCell<TData>({
   settings,
 }: {
   readonly header: Header<TData, unknown>;
+  /** A column without a group of a two-tier head spans both rows. */
+  readonly rowSpan: number | undefined;
+  /** The row of the head the cell stands in, 0 for the first. */
+  readonly headRow: number;
+  /** A group of columns over others: its name centred over them, not sortable or movable. */
+  readonly grouped: boolean;
   readonly configurable: boolean;
   readonly width: number | undefined;
   readonly pinned: Pinned | undefined;
@@ -2178,7 +2477,11 @@ function HeaderCell<TData>({
     <TableHead
       ref={cellRef}
       colSpan={header.colSpan}
+      rowSpan={rowSpan}
       data-column={column.id}
+      data-leaf={grouped ? undefined : true}
+      data-group={grouped || undefined}
+      data-head-row={headRow}
       data-pinned={pinned}
       data-movable={movable || undefined}
       data-dragging={dragged || undefined}
@@ -2195,6 +2498,7 @@ function HeaderCell<TData>({
       className={cn(
         'group/head relative',
         align === 'end' && 'text-right',
+        grouped && 'text-center',
         movable && 'cursor-grab active:cursor-grabbing',
       )}
       style={{ ...widthStyle(width), ...style }}

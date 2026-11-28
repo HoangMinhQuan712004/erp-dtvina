@@ -1262,6 +1262,13 @@ label:has(> .sr-only:focus-visible),
 [data-slot='data-table'] [data-slot='table-header'] [data-pinned] {
   z-index: 3;
 }
+/* The second row of a two-tier head (a group such as "Dư đầu kỳ" over "Nợ" and "Có") sticks under the first, which is
+   as tall as every head bar. */
+[data-slot='data-table']
+  [data-slot='table-header']
+  [data-slot='table-head'][data-head-row='1'] {
+  top: calc(var(--data-table-sticky-top, 0px) + 30px);
+}
 [data-slot='data-table']
   [data-slot='table-container'][data-scroll-x]
   [data-slot='table-header']

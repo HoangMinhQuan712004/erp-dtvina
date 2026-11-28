@@ -5,6 +5,7 @@ export {
   type DataTableProps,
 } from './data-table.js';
 export type { DataTableTree, DataTableTreeRow } from './tree-mode.js';
+export type { DataTableGroups, DataTableLine } from './report-lines.js';
 export {
   DataTablePagination,
   type DataTablePageBounds,
