@@ -48,8 +48,7 @@ export function draftFromOriginal(
   roundingMethod: RoundingMethod | undefined,
 ): CatalogDraft {
   const base = draftOf(description, original);
-  const values: Record<string, string> = {
-    ...base.values,
+  const reset: Record<string, string> = {
     postingDate: today(),
     dueDate: '',
     returnAgainst: String(original.id),
@@ -65,6 +64,14 @@ export function draftFromOriginal(
     holdComment: '',
     allocateAdvancesAutomatically: 'false',
     paymentStatus: '',
+  };
+  // Only what this invoice type has: a sales invoice has no `isPaid` or `onHold`, and the server refuses a field it does not know.
+  const known = new Set(description.fields.map((field) => field.name));
+  const values: Record<string, string> = {
+    ...base.values,
+    ...Object.fromEntries(
+      Object.entries(reset).filter(([name]) => known.has(name)),
+    ),
   };
   const itemLink =
     kind.key === 'sales' ? 'salesInvoiceItem' : 'purchaseInvoiceItem';

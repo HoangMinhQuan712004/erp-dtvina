@@ -21,6 +21,7 @@ import {
   INVOICE_KINDS,
   checkConfigOf,
 } from '../../client/pages/accounting/invoices/kinds.js';
+import { draftFromOriginal } from '../../client/pages/accounting/invoices/draft.js';
 import { isFrozen } from '../../client/pages/accounting/invoices/notice-text.js';
 
 const sales: CalcContext = { ...NO_CONTEXT, kind: 'sales' };
@@ -157,5 +158,34 @@ describe('the frozen books', () => {
     expect(isFrozen('2026-11-01', '2026-11-30')).toBe(true);
     expect(isFrozen('2026-12-01', '2026-11-30')).toBe(false);
     expect(isFrozen('2026-11-01', '')).toBe(false);
+  });
+});
+
+describe('a return made from an invoice', () => {
+  const field = (name: string) => ({ name, type: 'string' });
+  const description = {
+    fields: ['customer', 'isReturn', 'isDebitNote', 'returnAgainst', 'postingDate', 'dueDate'].map(field),
+    lines: [
+      { key: 'items', fields: ['itemCode', 'qty', 'rate', 'salesInvoiceItem'].map(field) },
+      { key: 'taxes', fields: [] },
+    ],
+  } as never;
+  const original = {
+    id: 'inv-1',
+    customer: 'c1',
+    lines: { items: [{ id: 'row-1', itemCode: 'a', qty: '3', rate: '100000' }] },
+  };
+
+  it('negates the quantities and links each row to the row it returns', () => {
+    const draft = draftFromOriginal(INVOICE_KINDS.sales, description, original, 'return', 'bankers');
+    expect(draft.values.isReturn).toBe('true');
+    expect(draft.values.returnAgainst).toBe('inv-1');
+    expect(draft.lines.items?.[0]?.values).toMatchObject({ qty: '-3', salesInvoiceItem: 'row-1' });
+  });
+
+  it('carries only fields the invoice type has: a sales invoice has no isPaid or onHold, which the server refuses', () => {
+    const draft = draftFromOriginal(INVOICE_KINDS.sales, description, original, 'return', 'bankers');
+    for (const name of ['isPaid', 'onHold', 'releaseDate', 'holdComment', 'paidAmount'])
+      expect(name in draft.values).toBe(false);
   });
 });

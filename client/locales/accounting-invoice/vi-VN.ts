@@ -88,6 +88,7 @@ export const messages = {
     portion: 'Tỷ lệ',
     scheduleAmount: 'Số tiền (VND)',
     outstanding: 'Còn lại (VND)',
+    advanceVoucher: 'Chứng từ trả trước',
     advanceAmount: 'Tiền trả trước (VND)',
     allocatedAmount: 'Cấn vào hoá đơn (VND)',
     taxAmount: 'Tiền thuế (VND)',

@@ -677,8 +677,15 @@ export const ADVANCES_SPEC: LinesSpec = {
   rowSlot: 'invoice-advance',
   emptyIcon: Receipt,
   cells: [
-    { fields: ['referenceName'], width: 'minmax(0,1fr)', need: 12, main: true },
-    { fields: ['remarks'], width: 'minmax(0,1fr)', need: 10, drop: 1 },
+    // The voucher is told by its number (or what its maker wrote), which "Lấy tiền trả trước" puts in `remarks`; the id it
+    // points to stays in the details, as nobody should read or retype a UUID.
+    {
+      fields: ['remarks'],
+      width: 'minmax(0,1fr)',
+      need: 12,
+      main: true,
+      heading: 'accountingInvoice.columns.advanceVoucher',
+    },
     {
       fields: ['advanceAmount'],
       width: '10rem',
@@ -697,7 +704,7 @@ export const ADVANCES_SPEC: LinesSpec = {
       heading: 'accountingInvoice.columns.allocatedAmount',
       main: true,
     },
-    { fields: ['referenceType'] },
+    { fields: ['referenceType', 'referenceName'] },
   ],
 };
 

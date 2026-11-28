@@ -88,6 +88,7 @@ export const messages = {
     portion: 'Portion',
     scheduleAmount: 'Amount (VND)',
     outstanding: 'Outstanding (VND)',
+    advanceVoucher: 'Advance voucher',
     advanceAmount: 'Advance (VND)',
     allocatedAmount: 'Allocated (VND)',
     taxAmount: 'Tax (VND)',

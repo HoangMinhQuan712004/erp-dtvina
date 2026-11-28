@@ -468,7 +468,7 @@ export function InvoiceFields({
             referenceType: advance.referenceType,
             referenceName: advance.id,
             referenceRow: advance.referenceRow ?? '',
-            remarks: advance.remarks ?? advance.number ?? '',
+            remarks: advance.number ?? advance.remarks ?? '',
             advanceAmount: plain(advance.unallocatedAmount),
             allocatedAmount: plain(take),
           },

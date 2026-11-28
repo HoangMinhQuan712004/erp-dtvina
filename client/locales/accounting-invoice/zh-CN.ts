@@ -78,6 +78,7 @@ export const messages = {
     portion: '比例',
     scheduleAmount: '金额（VND）',
     outstanding: '未结（VND）',
+    advanceVoucher: '预付款单据',
     advanceAmount: '预付款（VND）',
     allocatedAmount: '核销金额（VND）',
     taxAmount: '税额（VND）',
