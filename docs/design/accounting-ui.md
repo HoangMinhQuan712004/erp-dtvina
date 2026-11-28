@@ -18,6 +18,10 @@ và [record-page.md](record-page.md); tài liệu này không chép lại.
 
 ## Làm lại (2026-11-28): trang Cài đặt hệ thống › Kế toán
 
+**Đã build 2026-11-28**: phiên A+B `2e61c8f`, D `670dd22`, C `dee6ba0`; luồng 1–5 chạy ở
+`tests/playwright/accounting-settings-flows.test.ts` (1440 chuột, 390 chạm, sáng và tối). Tab Công ty có 23 ô (bảng nhóm
+dưới đây đếm đúng 23; con số 26 ở tiêu đề mục là đếm nhầm).
+
 Chủ dự án xem trang Cài đặt kế toán và nói "mấy cái ui/ux chỗ kế toán này khá tệ, tôi cần làm lại không chắp vá"; sau
 đó giới hạn việc làm lại vào đúng trang này: **Cài đặt hệ thống › Kế toán, bốn tab Công ty, Thiết lập, Sơ đồ tài khoản,
 Khoá sổ**, cùng các component dùng chung mà trang dựa vào (ô chọn liên kết và ô tài khoản, thanh lưu, hàng tab, khung
