@@ -1,0 +1,479 @@
+// The accounting report screens (U9, docs/design/accounting-ui.md section 8): the filters live on the URL and read back,
+// the running balance goes right across pages, the trial balance is a tree whose branches open and close, an unbalanced
+// book shows its strip, a 413 says what to do, a line opens its own voucher, and "Xuất Excel" sends an operation key.
+import { apiClientToken } from '@nocobase/app-client';
+import {
+  AuthorizationClient,
+  authorizationClientToken,
+} from '@nocobase/app-plugin-authorization/client';
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes, useLocation } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import enUS from '../../client/locales/en-US.js';
+import { buildLedgerItems } from '../../client/pages/accounting/reports/ledger-items.js';
+import { GeneralLedgerPage } from '../../client/pages/accounting/reports/ledger-page.js';
+import {
+  defaultOpen,
+  exportFilters,
+  ledgerQuery,
+  readLedgerFilters,
+  readTrialFilters,
+  trialQuery,
+  visibleRows,
+  type LedgerPage,
+  type LedgerRow,
+  type TrialResult,
+  type TrialRow,
+} from '../../client/pages/accounting/reports/model.js';
+import { TrialBalancePage } from '../../client/pages/accounting/reports/trial-page.js';
+import packageMetadata from '../../package.json' with { type: 'json' };
+
+const NOW = new Date(2026, 10, 28);
+
+describe('the filters on the URL', () => {
+  it('reads what the URL holds, and writes back the same request', () => {
+    const params = new URLSearchParams(
+      'from=2026-11-01&to=2026-11-30&accounts=a1,a2&voucher=HDB-1&showCancelled=1&groupBy=account',
+    );
+    const filters = readLedgerFilters(params, 'generalLedger', NOW);
+    expect(filters).toMatchObject({
+      from: '2026-11-01',
+      to: '2026-11-30',
+      accounts: ['a1', 'a2'],
+      voucher: 'HDB-1',
+      showCancelled: true,
+      showOpeningEntries: false,
+      groupBy: 'account',
+    });
+    expect(ledgerQuery(filters, 'generalLedger')).toEqual({
+      from: '2026-11-01',
+      to: '2026-11-30',
+      accounts: 'a1,a2',
+      voucher: 'HDB-1',
+      groupBy: 'account',
+      showCancelled: 'true',
+    });
+  });
+
+  it('falls back to the first of last month and today, and ignores a bad day', () => {
+    const filters = readLedgerFilters(
+      new URLSearchParams('from=garbage'),
+      'generalLedger',
+      NOW,
+    );
+    expect(filters.from).toBe('2026-10-01');
+    expect(filters.to).toBe('2026-11-28');
+    expect(readTrialFilters(new URLSearchParams(), NOW).from).toBe(
+      '2026-01-01',
+    );
+  });
+
+  it('keeps the party ledger on a party type and always grouped by party', () => {
+    const filters = readLedgerFilters(
+      new URLSearchParams('groupBy=account'),
+      'partyLedger',
+      NOW,
+    );
+    expect(filters.partyType).toBe('customer');
+    expect(filters.groupBy).toBe('party');
+    expect(ledgerQuery(filters, 'partyLedger').partyType).toBe('customer');
+  });
+
+  it('sends the export the same filters, flags as booleans and lists as lists', () => {
+    const query = trialQuery(
+      readTrialFilters(
+        new URLSearchParams('showZeroValues=1&costCenters=c1,c2'),
+        NOW,
+      ),
+    );
+    expect(exportFilters(query)).toMatchObject({
+      showZeroValues: true,
+      costCenters: ['c1', 'c2'],
+    });
+  });
+});
+
+const row = (
+  n: number,
+  debit: number,
+  credit: number,
+  balance: number,
+  group: string | null = null,
+): LedgerRow => ({
+  id: `r${n}`,
+  postingDate: '2026-11-0' + n,
+  account: 'acc131',
+  accountNumber: '131',
+  accountName: 'Phải thu của khách hàng',
+  partyType: 'customer',
+  party: 'p1',
+  partyName: 'Minh Phát',
+  voucherType: 'salesInvoice',
+  voucherNo: `v${n}`,
+  voucherNumber: `HDB-2026-0000${n}`,
+  voucherSubtype: null,
+  costCenterName: null,
+  against: '511',
+  dueDate: null,
+  billNo: null,
+  remarks: null,
+  isCancelled: false,
+  debit,
+  credit,
+  balance,
+  group,
+});
+const summary = {
+  opening: { debit: 100, credit: 0 },
+  total: { debit: 350, credit: 50 },
+  closing: { debit: 400, credit: 0 },
+};
+const ledgerPage = (
+  rows: LedgerRow[],
+  nextCursor: string | null,
+  groupBy: LedgerPage['groupBy'] = 'none',
+): LedgerPage => ({
+  from: '2026-11-01',
+  to: '2026-11-30',
+  groupBy,
+  openingCounted: true,
+  summary,
+  groups: [],
+  rows,
+  nextCursor,
+});
+
+describe('the lines of a ledger across pages', () => {
+  const first = ledgerPage([row(1, 200, 0, 300), row(2, 0, 50, 250)], 'next');
+  const second = ledgerPage([row(3, 150, 0, 400)], null);
+
+  it('shows the opening line and the lines, but no totals until the last page is in', () => {
+    const view = buildLedgerItems([first], new Set());
+    expect(view.hasMore).toBe(true);
+    expect(view.items.map((item) => item.kind)).toEqual([
+      'opening',
+      'row',
+      'row',
+    ]);
+  });
+
+  it("carries the server's running balance over the page break and closes with the totals", () => {
+    const view = buildLedgerItems([first, second], new Set());
+    const balances = view.items.flatMap((item) =>
+      item.kind === 'row' ? [item.row.balance] : [],
+    );
+    // 100 opening + 200 = 300, -50 = 250, +150 = 400: the third line continues from the second.
+    expect(balances).toEqual([300, 250, 400]);
+    expect(view.items.map((item) => item.kind)).toEqual([
+      'opening',
+      'row',
+      'row',
+      'row',
+      'total',
+      'closing',
+    ]);
+    expect(view.summary?.closing).toEqual({ debit: 400, credit: 0 });
+  });
+});
+
+const tree = (
+  account: string,
+  parent: string | null,
+  indent: number,
+  isGroup: boolean,
+  debit = 0,
+  credit = 0,
+  more: Partial<TrialRow> = {},
+): TrialRow => ({
+  account,
+  number: account,
+  name: `Tài khoản ${account}`,
+  parent,
+  indent,
+  isGroup,
+  rootType: null,
+  openingDebit: 0,
+  openingCredit: 0,
+  debit,
+  credit,
+  closingDebit: debit,
+  closingCredit: credit,
+  ...more,
+});
+
+describe('the trial balance tree', () => {
+  const rows = [
+    tree('1', null, 0, true, 300, 0),
+    tree('11', '1', 1, true, 300, 0),
+    tree('111', '11', 2, false, 300, 0),
+    tree('5', null, 0, true, 0, 300),
+    tree('511', '5', 1, false, 0, 300),
+  ];
+
+  it('shows the first level, and a branch hides and shows its accounts', () => {
+    const open = defaultOpen(rows);
+    expect(visibleRows(rows, open).map((r) => r.account)).toEqual([
+      '1',
+      '11',
+      '5',
+      '511',
+    ]);
+    expect(
+      visibleRows(rows, new Set([...open, '11'])).map((r) => r.account),
+    ).toContain('111');
+    expect(visibleRows(rows, new Set<string>()).map((r) => r.account)).toEqual([
+      '1',
+      '5',
+    ]);
+  });
+});
+
+// ---- The screens, against a scripted API ----
+
+let ledger: unknown;
+let trial: unknown;
+let posted: { path: string; key: string | null; body: unknown }[] = [];
+const calls: ApiCall[] = [];
+const api = vi.fn((call: ApiCall) => {
+  calls.push(call);
+  const { method, path } = call;
+  if (path === 'authorization/permissions')
+    return { data: { unrestricted: true, permissions: [] } };
+  if (path === 'documents') return { data: [] };
+  if (method === 'GET' && path === 'accounting/reports/generalLedger')
+    return ledger;
+  if (method === 'GET' && path === 'accounting/reports/trialBalance')
+    return trial;
+  if (method === 'GET' && path.startsWith('me/')) return { data: null };
+  if (method === 'GET' && path.startsWith('excel/tasks/'))
+    return { data: { id: 't1', status: 'completed', progress: 100 } };
+  return { data: [] };
+});
+
+function Probe() {
+  const location = useLocation();
+  return <span data-testid='where'>{location.pathname + location.search}</span>;
+}
+
+async function renderReport(route: string) {
+  const answer = answerApi(api);
+  return renderWithApp(
+    <>
+      <Probe />
+      <Routes>
+        <Route
+          path='/accounting/reports/general-ledger'
+          element={<GeneralLedgerPage />}
+        >
+          <Route
+            path='sales-invoices/:voucherNo'
+            element={<p>drawer of a sales invoice</p>}
+          />
+        </Route>
+        <Route
+          path='/accounting/reports/trial-balance'
+          element={<TrialBalancePage />}
+        />
+      </Routes>
+    </>,
+    {
+      route,
+      namespace: packageMetadata.name,
+      namespaces: { [packageMetadata.name]: enUS },
+      fetch: async (request) => {
+        if (request.method === 'POST') {
+          posted.push({
+            path: new URL(request.url).pathname,
+            key: request.headers.get('Idempotency-Key'),
+            body: await request.clone().json(),
+          });
+          return Response.json(
+            { data: { id: 't1', status: 'queued', progress: 0 } },
+            { status: 202 },
+          );
+        }
+        return answer(request);
+      },
+      services(app) {
+        app.container.singleton(
+          authorizationClientToken,
+          (resolver) =>
+            new AuthorizationClient(resolver.resolve(apiClientToken)),
+        );
+      },
+    },
+  );
+}
+
+const trialResult = (over: Partial<TrialResult> = {}): TrialResult => ({
+  fiscalYear: {
+    id: 'fy',
+    name: '2026',
+    start: '2026-01-01',
+    end: '2026-12-31',
+  },
+  from: '2026-01-01',
+  to: '2026-11-28',
+  clamped: false,
+  rows: [
+    tree('1', null, 0, true, 300, 0, { closingDebit: 300 }),
+    tree('11', '1', 1, true, 300, 0),
+    tree('111', '11', 2, false, 300, 0),
+    tree('5', null, 0, true, 0, 300, { closingCredit: 300 }),
+    tree('511', '5', 1, false, 0, 300),
+  ],
+  total: {
+    openingDebit: 0,
+    openingCredit: 0,
+    debit: 300,
+    credit: 300,
+    closingDebit: 300,
+    closingCredit: 300,
+  },
+  unbalanced: { opening: false, period: false, closing: false },
+  ...over,
+});
+
+beforeEach(() => {
+  api.mockClear();
+  calls.length = 0;
+  posted = [];
+  ledger = {
+    data: ledgerPage([row(1, 200, 0, 300), row(2, 0, 50, 250)], null),
+  };
+  trial = { data: trialResult() };
+});
+
+describe('the trial balance screen', () => {
+  it('opens a branch on a click and closes it again, the total row staying put', async () => {
+    const user = userEvent.setup();
+    await renderReport('/accounting/reports/trial-balance');
+    const total = await screen.findByText(enUS.accountingReports.trial.total);
+    expect(total).toBeInTheDocument();
+    expect(document.querySelector('[data-slot=trial-total]')).not.toBeNull();
+    expect(document.querySelector('[data-unbalanced]')).toBeNull();
+    expect(document.querySelector('[data-account="111"]')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /^Open 11 /u }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-account="111"]')).not.toBeNull(),
+    );
+    await user.click(screen.getByRole('button', { name: /^Close 11 /u }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-account="111"]')).toBeNull(),
+    );
+    expect(document.querySelector('[data-slot=trial-total]')).not.toBeNull();
+  });
+
+  it('warns when debit differs from credit, and the switch turns the profit-or-loss on in the URL', async () => {
+    const user = userEvent.setup();
+    trial = {
+      data: trialResult({
+        total: {
+          openingDebit: 0,
+          openingCredit: 40,
+          debit: 300,
+          credit: 300,
+          closingDebit: 300,
+          closingCredit: 340,
+        },
+        unbalanced: { opening: true, period: false, closing: true },
+      }),
+    };
+    await renderReport('/accounting/reports/trial-balance');
+    expect(
+      await screen.findByText(enUS.accountingReports.trial.unbalancedTitle),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelectorAll('[data-unbalanced]').length,
+    ).toBeGreaterThan(0);
+    await user.click(
+      screen.getByRole('switch', {
+        name: enUS.accountingReports.filters.showUnclosed,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent(
+        'showUnclosedProfitLoss=1',
+      ),
+    );
+    const last = calls
+      .filter((call) => call.path.endsWith('trialBalance'))
+      .at(-1)!;
+    expect(JSON.stringify(last)).toContain('showUnclosedProfitLoss');
+  });
+});
+
+describe('the general ledger screen', () => {
+  it('says what to do when the report is too large (413)', async () => {
+    ledger = Response.json(
+      {
+        error: {
+          reason: 'ACCOUNTING_REPORT_TOO_LARGE',
+          message: 'Too large',
+          metadata: { rows: 250000, max: 100000 },
+        },
+      },
+      { status: 413 },
+    );
+    await renderReport(
+      '/accounting/reports/general-ledger?from=2026-11-01&to=2026-11-30',
+    );
+    const alert = await screen.findByText(
+      enUS.accountingReports.states.tooLargeTitle,
+    );
+    const box = alert.closest('[data-slot=report-too-large]') as HTMLElement;
+    expect(box).toHaveTextContent('250,000');
+    expect(box).toHaveTextContent('100,000');
+    // Advice to narrow, and a way out that has no limit: the export.
+    expect(
+      within(box).getByRole('button', { name: enUS.accountingReports.export }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens the voucher of the line that is clicked, and keeps the filters in the address', async () => {
+    const user = userEvent.setup();
+    await renderReport(
+      '/accounting/reports/general-ledger?from=2026-11-01&to=2026-11-30&accounts=acc131',
+    );
+    const link = (await screen.findAllByText('HDB-2026-00002'))[0]!;
+    await user.click(link);
+    await waitFor(() =>
+      expect(screen.getByTestId('where').textContent).toMatch(
+        /\/accounting\/reports\/general-ledger\/sales-invoices\/v2\?.*accounts=acc131/u,
+      ),
+    );
+    expect(
+      await screen.findByText('drawer of a sales invoice'),
+    ).toBeInTheDocument();
+  });
+
+  it("sends the export the screen's own filters with an operation key", async () => {
+    const user = userEvent.setup();
+    await renderReport(
+      '/accounting/reports/general-ledger?from=2026-11-01&to=2026-11-30&accounts=acc131',
+    );
+    await screen.findAllByText('HDB-2026-00001');
+    await user.click(
+      screen.getByRole('button', { name: enUS.accountingReports.export }),
+    );
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]!.path).toMatch(/accounting\/reports\/export$/u);
+    expect(posted[0]!.key).toBeTruthy();
+    expect(posted[0]!.body).toMatchObject({
+      report: 'generalLedger',
+      filters: {
+        from: '2026-11-01',
+        to: '2026-11-30',
+        accounts: ['acc131'],
+      },
+    });
+  });
+});

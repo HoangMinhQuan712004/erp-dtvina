@@ -1,0 +1,336 @@
+import { useApiClient } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { XIcon } from 'lucide-react';
+import {
+  useEffect,
+  useId,
+  useReducer,
+  useState,
+  type ComponentType,
+  type ReactElement,
+} from 'react';
+import { cn } from 'cn';
+
+import {
+  CatalogPicker,
+  type CatalogOption,
+} from '#components/catalog-picker';
+import { Input } from '#components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
+import { TouchSwitch } from '#components/touch-switch';
+
+/**
+ * The pieces a report's filter bar is made of (docs/design/accounting-ui.md section 8): a choice of several records
+ * (accounts, parties, cost centres) shown as chips with a picker that adds one, a one-of choice, a text, a switch.
+ */
+
+/** Names already read, so a chip shows its record's name at once after it is picked or the page is reopened. */
+const known = new Map<string, CatalogOption>();
+
+/** The records `ids` name, looked up from the options endpoint when a chip has no name yet. */
+function useOptionNames(
+  source: string,
+  ids: readonly string[],
+): ReadonlyMap<string, CatalogOption> {
+  const api = useApiClient();
+  const [, bump] = useReducer((count: number) => count + 1, 0);
+  const missing = ids.filter((id) => !known.has(`${source}|${id}`));
+  const missingKey = missing.join(',');
+  useEffect(() => {
+    if (!missingKey) return;
+    const controller = new AbortController();
+    void api
+      .request<{ data: CatalogOption[] }>({
+        path: source,
+        query: { ids: missingKey },
+        signal: controller.signal,
+      })
+      .then(
+        ({ data }) => {
+          for (const option of data) known.set(`${source}|${option.id}`, option);
+          bump();
+        },
+        () => undefined,
+      );
+    return () => controller.abort();
+  }, [api, source, missingKey]);
+  return new Map(
+    ids.flatMap((id) => {
+      const option = known.get(`${source}|${id}`);
+      return option ? [[id, option] as const] : [];
+    }),
+  );
+}
+
+export interface ChipListProps {
+  /** The field's accessible name, "Tài khoản". */
+  readonly label: string;
+  readonly source: string;
+  readonly ids: readonly string[];
+  readonly onChange: (ids: readonly string[]) => void;
+  readonly className?: string;
+}
+
+/** The chosen records as chips that each have a × (a 44px target under a finger). Nothing when none is chosen. */
+export function ChipList({
+  label,
+  source,
+  ids,
+  onChange,
+  className,
+}: ChipListProps): ReactElement | null {
+  const { t } = useTranslation();
+  const names = useOptionNames(source, ids);
+  if (!ids.length) return null;
+  return (
+    <span
+      role='group'
+      aria-label={label}
+      data-slot='report-chip-list'
+      className={cn('flex min-w-0 flex-wrap items-center gap-1.5', className)}
+    >
+      {ids.map((id) => {
+        const option = names.get(id);
+        const text = option
+          ? [option.number, option.name].filter(Boolean).join(' ')
+          : '…';
+        return (
+          <span
+            key={id}
+            data-slot='report-chip'
+            className='inline-flex min-h-7 max-w-full items-center gap-1 rounded-md bg-accent pr-1 pl-2 text-[13px]'
+          >
+            <span className='min-w-0 break-words'>{text}</span>
+            <button
+              type='button'
+              aria-label={t('accountingReports.filters.remove', { name: text })}
+              className='relative inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:after:absolute pointer-coarse:after:-inset-3 pointer-coarse:after:content-[""]'
+              onClick={() => onChange(ids.filter((other) => other !== id))}
+            >
+              <XIcon className='size-3.5' aria-hidden />
+            </button>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+export interface ChipPickerProps {
+  /** The field's accessible name, "Tài khoản". */
+  readonly label: string;
+  /** The record's name inside a sentence, "tài khoản". */
+  readonly noun: string;
+  readonly source: string;
+  readonly query?: Readonly<Record<string, string>>;
+  readonly ids: readonly string[];
+  readonly onChange: (ids: readonly string[]) => void;
+  readonly icon: ComponentType<{ readonly className?: string }>;
+  /** What the closed picker says: "Thêm tài khoản…". */
+  readonly addText: string;
+  readonly className?: string;
+}
+
+/**
+ * Several records of one catalog: the chosen ones as chips that each have a × (a 44px target under a finger), and a
+ * picker that adds one more. The picker is remade after each pick so it reads empty again.
+ */
+export function ChipPicker({
+  label,
+  noun,
+  source,
+  query,
+  ids,
+  onChange,
+  icon,
+  addText,
+  className,
+}: ChipPickerProps): ReactElement {
+  return (
+    <div
+      role='group'
+      aria-label={label}
+      data-slot='report-chip-picker'
+      className={cn('flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto', className)}
+    >
+      <ChipList label={label} source={source} ids={ids} onChange={onChange} className='contents' />
+      <CatalogPicker
+        // Remade after each pick: the picker holds no value, it only adds.
+        key={ids.length}
+        label={label}
+        noun={noun}
+        source={source}
+        {...(query ? { query } : {})}
+        value={null}
+        emptyText={addText}
+        icon={icon}
+        tone='green'
+        triggerClassName='w-full sm:w-auto sm:min-w-44'
+        onChange={(id, option) => {
+          if (!id) return;
+          if (option) known.set(`${source}|${id}`, option);
+          if (!ids.includes(id)) onChange([...ids, id]);
+        }}
+      />
+    </div>
+  );
+}
+
+export interface ChoiceOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+/** One of a few choices, as a select. */
+export function SelectField({
+  label,
+  value,
+  options,
+  onChange,
+  className,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly options: readonly ChoiceOption[];
+  readonly onChange: (value: string) => void;
+  readonly className?: string;
+}): ReactElement {
+  return (
+    <Select
+      items={options}
+      value={value}
+      onValueChange={(next) => {
+        if (next !== null) onChange(next);
+      }}
+    >
+      <SelectTrigger
+        aria-label={label}
+        className={cn('w-full sm:w-auto sm:min-w-40', className)}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className='w-auto min-w-(--anchor-width)'>
+        <SelectGroup>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** A text filter that applies on Enter and when the box is left, so a half-typed number never runs the report. */
+export function TextFilter({
+  label,
+  value,
+  onCommit,
+  placeholder,
+  className,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly onCommit: (value: string) => void;
+  readonly placeholder?: string;
+  readonly className?: string;
+}): ReactElement {
+  const [draft, setDraft] = useState(value);
+  // The URL changed from elsewhere (Xoá bộ lọc, back): the box follows.
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setDraft(value);
+  }
+  const commit = () => {
+    const next = draft.trim();
+    if (next !== value) onCommit(next);
+  };
+  return (
+    <Input
+      aria-label={label}
+      value={draft}
+      placeholder={placeholder ?? label}
+      className={cn('w-full sm:w-44', className)}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') commit();
+      }}
+    />
+  );
+}
+
+/** A yes/no filter: the whole row is the target. */
+export function SwitchFilter({
+  label,
+  checked,
+  onChange,
+}: {
+  readonly label: string;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}): ReactElement {
+  const id = useId();
+  return (
+    <TouchSwitch
+      id={id}
+      checked={checked}
+      onCheckedChange={onChange}
+      label={label}
+    />
+  );
+}
+
+/** A few exclusive choices side by side, each at least 44px under a finger: "Phải thu | Phải trả". */
+export function Segmented({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly options: readonly ChoiceOption[];
+  readonly onChange: (value: string) => void;
+}): ReactElement {
+  return (
+    <div
+      role='radiogroup'
+      aria-label={label}
+      data-slot='report-segmented'
+      className='inline-flex w-full rounded-lg bg-muted p-0.5 sm:w-auto'
+    >
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type='button'
+            role='radio'
+            aria-checked={on}
+            className={cn(
+              'min-h-8 flex-1 rounded-[calc(var(--radius-control)-3px)] px-3 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11 sm:flex-none',
+              on
+                ? 'bg-background text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+            onClick={() => {
+              if (!on) onChange(option.value);
+            }}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

@@ -4,6 +4,7 @@ import orgChart from './org-chart/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
+import * as accountingReports from './accounting-reports/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
@@ -667,6 +668,7 @@ const enUS = {
   },
   // The Sales and Stock catalogs (server/catalogs/types.ts).
   accountingInvoice: accountingInvoice.messages,
+  accountingReports: accountingReports.messages,
   accountingDocument: {
     ledger: {
       tab: 'Entries',

@@ -4,6 +4,7 @@ import orgChart from './org-chart/zh-CN.js';
 import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
+import * as accountingReports from './accounting-reports/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
@@ -654,6 +655,7 @@ const zhCN: AppResource = {
   },
   // The Sales and Stock catalogs (server/catalogs/types.ts).
   accountingInvoice: accountingInvoice.messages,
+  accountingReports: accountingReports.messages,
   accountingDocument: {
     ledger: {
       tab: '分录',

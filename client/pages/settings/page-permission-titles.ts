@@ -15,6 +15,18 @@ export const pagePermissionTitles: PagePermissionTitles = {
   salesInvoicesRecord: 'accountingInvoice.sales.title',
   purchaseInvoicesNew: 'accountingInvoice.purchase.title',
   purchaseInvoicesRecord: 'accountingInvoice.purchase.title',
+  // A report's voucher drawers share the report's grant (`accounting.reports`).
+  ...Object.fromEntries(
+    [
+      ['accountingGeneralLedger', 'accountingReports.generalLedger.title'],
+      ['accountingPartyLedger', 'accountingReports.partyLedger.title'],
+    ].flatMap(([name, title]) =>
+      ['SalesInvoice', 'PurchaseInvoice', 'JournalEntry'].map((voucher) => [
+        `${name}${voucher}`,
+        title,
+      ]),
+    ),
+  ),
   // A catalog's add form and record drawer share their list's grant.
   ...Object.fromEntries(
     CATALOG_PLACES.flatMap((place) =>

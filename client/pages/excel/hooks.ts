@@ -16,8 +16,30 @@ export function useTaskWords() {
     dateStyle: 'short',
     timeStyle: 'short',
   });
-  const typeTitle = (task: Pick<ExcelTask, 'typeKey' | 'options'>) => {
+  const typeTitle = (
+    task: Pick<ExcelTask, 'typeKey' | 'options'> & {
+      readonly fileName?: string | null;
+    },
+  ) => {
     if (task.typeKey === '@audit') return t('excel.auditTrail');
+    // An export of an accounting report: its screen's name in the viewer's language, never the raw `@report`. The
+    // task keeps no report key of its own; the file is named `<report>-<day>-<time>.xlsx` (`startReportExport`).
+    if (task.typeKey === '@report') {
+      const key = /^([A-Za-z]+)-\d{8}-\d{4}\.xlsx$/u.exec(
+        task.fileName ?? '',
+      )?.[1];
+      const given = (task.options as { typeTitle?: unknown }).typeTitle;
+      return key
+        ? t(`accountingReports.reportNames.${key}`, {
+            defaultValue:
+              typeof given === 'string' && given
+                ? given
+                : t('accountingReports.reportNames.report'),
+          })
+        : typeof given === 'string' && given
+          ? given
+          : t('accountingReports.reportNames.report');
+    }
     const known = types?.find((item) => item.key === task.typeKey);
     if (known) return t(known.title);
     const given =

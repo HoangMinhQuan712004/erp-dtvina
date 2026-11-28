@@ -1,0 +1,94 @@
+import { useCallback, useMemo, useState } from 'react';
+
+import { usePageSearchParams } from '#hooks/use-page-search';
+
+import { buildLedgerItems } from './ledger-items.js';
+import {
+  exportFilters,
+  ledgerQuery,
+  readLedgerFilters,
+  type LedgerFilters,
+  type LedgerPage,
+} from './model.js';
+import { useKeysetReport } from './use-report.js';
+
+export type LedgerScreenKind = 'generalLedger' | 'partyLedger';
+
+/** The filters of a ledger screen as they stand on the URL, and what changing them does. */
+export type LedgerPatch = Partial<LedgerFilters>;
+
+const FLAGS = ['showCancelled', 'showOpeningEntries'] as const;
+const LISTS = ['accounts', 'parties', 'costCenters'] as const;
+
+/**
+ * One ledger screen's state (general ledger and party ledger share it): the filters live on the URL so a reload and a
+ * link keep them, every change reads the report again, and the pages read so far feed the lines the screen draws.
+ */
+export function useLedgerScreen(kind: LedgerScreenKind) {
+  const [params, setParams] = usePageSearchParams();
+  const search = params.toString();
+  // Today's date is read once per URL, so a report left open overnight does not change under the person's hands.
+  const filters = useMemo(
+    () => readLedgerFilters(new URLSearchParams(search), kind),
+    [search, kind],
+  );
+  const query = useMemo(() => ledgerQuery(filters, kind), [filters, kind]);
+  const read = useKeysetReport<LedgerPage>(
+    `accounting/reports/${kind}`,
+    // Party ledger needs its party type; the URL always has one by default.
+    query,
+  );
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+
+  const update = useCallback(
+    (patch: LedgerPatch) => {
+      setParams((current) => {
+        const next = new URLSearchParams(current);
+        for (const [name, value] of Object.entries(patch)) {
+          if (name === 'from' || name === 'to') {
+            if (typeof value === 'string' && value) next.set(name, value);
+            else next.delete(name);
+          } else if ((FLAGS as readonly string[]).includes(name)) {
+            if (value) next.set(name, '1');
+            else next.delete(name);
+          } else if ((LISTS as readonly string[]).includes(name)) {
+            const list = value as readonly string[];
+            if (list.length) next.set(name, list.join(','));
+            else next.delete(name);
+          } else if (typeof value === 'string' && value) next.set(name, value);
+          else next.delete(name);
+        }
+        return next;
+      });
+      setCollapsed(new Set());
+    },
+    [setParams],
+  );
+  /** Every filter back to its first value, the dates included. */
+  const clear = useCallback(() => {
+    setParams((current) => {
+      const next = new URLSearchParams();
+      // The party type of the party ledger is a choice of the screen, not a filter to drop.
+      if (kind === 'partyLedger' && current.get('partyType'))
+        next.set('partyType', current.get('partyType')!);
+      return next;
+    });
+    setCollapsed(new Set());
+  }, [kind, setParams]);
+
+  const view = useMemo(
+    () => buildLedgerItems(read.pages, collapsed),
+    [read.pages, collapsed],
+  );
+  const toggle = useCallback(
+    (key: string) =>
+      setCollapsed((was) => {
+        const next = new Set(was);
+        if (!next.delete(key)) next.add(key);
+        return next;
+      }),
+    [],
+  );
+  const exporting = useMemo(() => exportFilters(query), [query]);
+  return { filters, query, read, view, collapsed, toggle, update, clear, exporting };
+}

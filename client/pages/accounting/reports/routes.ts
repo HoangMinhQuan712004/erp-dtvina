@@ -1,0 +1,136 @@
+import type {
+  AppClientRouteDefinition,
+  AppClientRouteContribution,
+} from '@nocobase/app-client/plugins';
+import { BookOpenText, Scale, UsersRound, type LucideIcon } from 'lucide-react';
+
+type Loader = () => Promise<{ default: () => React.ReactElement }>;
+
+/**
+ * The accounting reports under the Kế toán module's "Báo cáo" heading (docs/design/accounting-ui.md sections 8 and 9).
+ * Each page needs the settings item `accounting.reports` (view) and nothing else; the server checks the same item on
+ * every request. The ledgers open a voucher as a drawer over the report: the drawer is a child route of the report, so
+ * closing it returns to the report with its filters (they are on the URL) and its place. Each drawer shows the very
+ * page the voucher's own list shows, so what the viewer may do there is that page's own business.
+ *
+ * Route names: `<report>` and `<report><Voucher>` for the drawers (their page-permission names are in
+ * `client/pages/settings/page-permission-titles.ts`).
+ */
+
+const REPORTS_VIEW = {
+  resource: { type: 'settings', id: 'accounting.reports' },
+  action: 'view',
+} as const;
+
+export const REPORT_ROUTE_NAMES = {
+  generalLedger: 'accountingGeneralLedger',
+  partyLedger: 'accountingPartyLedger',
+  trialBalance: 'accountingTrialBalance',
+} as const;
+
+const vouchers = (
+  name: string,
+): readonly { name: string; path: string; titleKey: string; load: Loader }[] => [
+  {
+    name: `${name}SalesInvoice`,
+    path: 'sales-invoices/:id',
+    titleKey: 'accountingInvoice.sales.title',
+    load: () =>
+      import('../invoices/record-drawer.js').then((page) => ({
+        default: page.SalesInvoiceRecordPage,
+      })),
+  },
+  {
+    name: `${name}PurchaseInvoice`,
+    path: 'purchase-invoices/:id',
+    titleKey: 'accountingInvoice.purchase.title',
+    load: () =>
+      import('../invoices/record-drawer.js').then((page) => ({
+        default: page.PurchaseInvoiceRecordPage,
+      })),
+  },
+  {
+    name: `${name}JournalEntry`,
+    path: 'journal-entries/:id',
+    titleKey: 'accountingDocument.journal.title',
+    load: () =>
+      import('../journal/record-drawer.js').then((page) => ({
+        default: page.JournalRecordPage,
+      })),
+  },
+];
+
+function report(
+  name: string,
+  path: string,
+  key: string,
+  icon: LucideIcon,
+  load: Loader,
+  withVouchers: boolean,
+): AppClientRouteDefinition {
+  const title = `accountingReports.${key}.title`;
+  return {
+    name,
+    path,
+    auth: 'required',
+    authz: REPORTS_VIEW,
+    navigation: { title, icon },
+    breadcrumb: { title },
+    componentLoader: load,
+    ...(withVouchers
+      ? {
+          children: vouchers(name).map((voucher) => ({
+            name: voucher.name,
+            path: voucher.path,
+            presentation: { kind: 'drawer' as const, title: voucher.titleKey },
+            componentLoader: voucher.load,
+          })),
+        }
+      : {}),
+  };
+}
+
+export const GENERAL_LEDGER_ROUTE = report(
+  REPORT_ROUTE_NAMES.generalLedger,
+  'reports/general-ledger',
+  'generalLedger',
+  BookOpenText,
+  () =>
+    import('./ledger-page.js').then((page) => ({
+      default: page.GeneralLedgerPage,
+    })),
+  true,
+);
+
+export const PARTY_LEDGER_ROUTE = report(
+  REPORT_ROUTE_NAMES.partyLedger,
+  'reports/party-ledger',
+  'partyLedger',
+  UsersRound,
+  () =>
+    import('./ledger-page.js').then((page) => ({
+      default: page.PartyLedgerPage,
+    })),
+  true,
+);
+
+export const TRIAL_BALANCE_ROUTE = report(
+  REPORT_ROUTE_NAMES.trialBalance,
+  'reports/trial-balance',
+  'trialBalance',
+  Scale,
+  () =>
+    import('./trial-page.js').then((page) => ({
+      default: page.TrialBalancePage,
+    })),
+  false,
+);
+
+/** The "Báo cáo" heading of the Kế toán module. */
+export const ACCOUNTING_REPORTS_GROUP: AppClientRouteDefinition = {
+  name: 'accountingReports',
+  navigation: { title: 'accountingReports.menu' },
+  children: [GENERAL_LEDGER_ROUTE, PARTY_LEDGER_ROUTE, TRIAL_BALANCE_ROUTE],
+};
+
+export type { AppClientRouteContribution };

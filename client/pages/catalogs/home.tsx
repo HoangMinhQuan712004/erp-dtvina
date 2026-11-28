@@ -29,6 +29,7 @@ import {
 } from './config.js';
 import { textOf } from './form-model.js';
 import { INVOICE_KINDS } from '../accounting/invoices/kinds.js';
+import { REPORT_ENTRIES } from '../accounting/reports/entries.js';
 import { useCatalogLinks } from './links.js';
 import {
   catalogModule,
@@ -281,6 +282,11 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
         : undefined;
     return entry && path ? [{ ...entry, path }] : [];
   });
+  // The reports of the module (docs/design/accounting-ui.md 8, 9), to whoever may open each. The full home is U10's.
+  const reports =
+    module.key === 'accounting'
+      ? REPORT_ENTRIES.filter((entry) => links.opens(entry.route))
+      : [];
   const recent = useRecentChanges([...open.keys()]);
   const title = t(`catalogs.modules.${module.key}.title`);
   const header = (
@@ -291,7 +297,7 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
       tone={module.tone}
     />
   );
-  if (!groups.length && !documents.length)
+  if (!groups.length && !documents.length && !reports.length)
     return (
       <PageContainer>
         {header}
@@ -357,6 +363,42 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
                 </ul>
               </div>
             ))}
+            {reports.length ? (
+              <div
+                data-slot='catalog-home-reports'
+                className='flex min-w-0 flex-col gap-1'
+              >
+                <Heading>{t('accountingReports.menu')}</Heading>
+                <ul className='flex flex-col'>
+                  {reports.map((entry) => (
+                    <li key={entry.route}>
+                      <Link to={entry.path} className={ROW}>
+                        <IconTile
+                          icon={entry.icon}
+                          tone={module.tone}
+                          size={24}
+                        />
+                        <span className='flex min-w-0 flex-1 flex-col'>
+                          <span className='truncate font-medium'>
+                            {t(`accountingReports.${entry.key}.title`)}
+                          </span>
+                          <span
+                            className='truncate text-xs text-muted-foreground'
+                            title={t(`accountingReports.${entry.key}.description`)}
+                          >
+                            {t(`accountingReports.${entry.key}.description`)}
+                          </span>
+                        </span>
+                        <ChevronRight
+                          aria-hidden
+                          className='size-4 shrink-0 text-muted-foreground'
+                        />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             {groups.map(({ group, rows }) => (
               <div key={group.name} className='flex min-w-0 flex-col gap-1'>
                 <Heading>{t(group.title)}</Heading>

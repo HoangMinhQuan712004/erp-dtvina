@@ -1161,3 +1161,16 @@ template) at 1440 and 390.
 3. **A read-only list of lines is one table** (`LinesSpec.view`): the main columns, a foot row of totals, a click on the row opens the other cells below it; at 390 it stays cards. A shared change here is checked on the journal entry too.
 
 **States to open:** an approved partly paid invoice at 1440, 1024, 768 and 390 in both themes; a draft with the posting date switch on and off; a journal entry drawer.
+
+## Accounting report screens (U9, 2026-11-28, `docs/design/accounting-ui.md` section 8)
+
+Every accounting report stands in `ReportPage` (`#components/accounting-report/report-frame`): header with "Xuất Excel", a "Cách đọc báo cáo này" fold that glosses each term for people who have not studied accounting, then the filter bar, then `ReportState`. Do not draw a report without it.
+
+- Filters live on the URL (`usePageSearchParams`); a screen reads them with `read*Filters` in `client/pages/accounting/reports/model.ts` and every change reads the report again. A link from one report to another carries `from`, `to` and the choice (trial balance account → general ledger of that account).
+- `ReportState` owns the states: loading skeleton, "taking long" after 2 s with a Dừng button, stopped, 413 (says how many lines, advises narrowing or exporting, offers the export), 403, other error with retry, empty with "Xoá bộ lọc". A new report must not invent its own.
+- A long report is read a page at a time with `useKeysetReport`; the running balance is the server's and is never summed on the client. Group totals appear only once the group is whole; the period figures above the table come from the server's `summary`.
+- Table or cards is chosen from the width of the report's own container (`useElementWidth`), never the window, because the same screen sits beside a drawer. Table heads are sticky, with the wrapper's `overflow-x-clip` so they stay so.
+- A line opens its voucher as a child route of the report (a drawer), keeping the search; closing returns to the report with the same filters. Without view permission on the voucher type the click shows a toast instead.
+- Export posts to `accounting/reports/export` through `useReportExport` (operation key, progress dialog, auto-download); the Excel history names the report from the file name prefix (`typeTitle` in `client/pages/excel/hooks.ts`).
+- Folded filters (below `lg`) must still show what is chosen: the `ChipList` line under the bar.
+- Test it from `tests/client/accounting-reports.test.tsx`; flows in `tests/playwright/accounting-reports-flows.test.ts`.

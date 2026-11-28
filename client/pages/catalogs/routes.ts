@@ -12,6 +12,7 @@ import {
   SALES_INVOICE_ROUTE,
 } from '../accounting/invoices/routes.js';
 import { JOURNAL_ROUTE } from '../accounting/journal/routes.js';
+import { ACCOUNTING_REPORTS_GROUP } from '../accounting/reports/routes.js';
 
 import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
 import {
@@ -115,6 +116,8 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
               navigation: { title: 'catalogs.groups.accountingDocuments' },
               children: [JOURNAL_ROUTE],
             },
+            // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.
+            ACCOUNTING_REPORTS_GROUP,
           ]
         : []),
       // The invoices of the sales and the purchasing modules (docs/design/accounting-ui.md 5, 9).
