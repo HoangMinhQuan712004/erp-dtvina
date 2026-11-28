@@ -203,3 +203,124 @@ export function markReplayed(
 /** What the API document says of every route that joins the receipt. */
 export const RECEIPT_NOTE =
   ' Requires an `Idempotency-Key` header (400 `OPERATION_KEY_REQUIRED`): the same key answers the first result again with `Idempotency-Replayed: true` and runs nothing twice; a different request under it is 409 `OPERATION_CONFLICT`.';
+
+/**
+ * How long a claim that has not finished holds its key. The receipt table has no heartbeat or start column, only `expiresAt`,
+ * which the hourly prune already reads: an unfinished claim keeps `expiresAt` this far ahead, and a finished one moves it to
+ * the end of the retry window. A process that dies mid-run therefore frees its key by itself after this long (a retry
+ * after it runs again, a retry before it gets 409 `OPERATION_IN_PROGRESS`), and the prune deletes an abandoned claim too.
+ * Longer than any batch the claiming routes make in the request (opening invoices: under 50 rows, a few seconds).
+ */
+export const CLAIM_LEASE_MS = 5 * 60_000;
+
+const receiptId = (call: ReceiptCall) =>
+  mutationDigest([call.receipt.principal, call.operation, call.receipt.key]);
+
+const issuedAtOf = (key: string) => Number(key.slice(0, 13));
+
+/**
+ * Takes the key before the work, for an operation whose work cannot run inside the receipt's transaction (it goes through
+ * services that open their own). The claim is one `INSERT` on the receipt's primary key, committed at once in its own short
+ * transaction, so of two attempts (this process or another) exactly one inserts. The other reads the row: finished → its
+ * stored answer (`owned: false`); still running → 409 `OPERATION_IN_PROGRESS`; running but past its lease → the dead claim
+ * is deleted and the claim tried once more. The owner then runs the work and calls {@link finishReceipt} (in the
+ * transaction that makes the business rows, when it can) or {@link releaseReceipt} when the work failed.
+ */
+export async function claimReceipt<T>(
+  connection: DatabaseConnection,
+  call: ReceiptCall,
+): Promise<{ readonly owned: true } | { readonly owned: false; readonly value: T }> {
+  const { receipt } = call;
+  const id = receiptId(call);
+  const digest = mutationDigest(call.input);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await connection.transaction(async (tx) => {
+        await tx.query
+          .insertInto(mutationReceiptCollection)
+          .values({
+            id,
+            digest,
+            result: null,
+            expiresAt: new Date(Date.now() + CLAIM_LEASE_MS),
+          })
+          .execute();
+      });
+      return { owned: true };
+    } catch (error) {
+      const row = await connection.query
+        .selectFrom(mutationReceiptCollection)
+        .selectAll()
+        .where('id', '=', id)
+        .executeTakeFirst<Record<string, unknown>>();
+      if (!row) throw error;
+      if (row.digest !== digest)
+        throw new ApiError({
+          status: 'ALREADY_EXISTS',
+          reason: 'OPERATION_CONFLICT',
+          domain: 'app',
+          message: 'This operation key belongs to a different request.',
+        });
+      if (row.result !== null && row.result !== undefined) {
+        await call.authorize?.();
+        const data = (
+          typeof row.result === 'string' ? JSON.parse(row.result) : row.result
+        ) as Envelope<T>;
+        receipt.replayed = true;
+        return { owned: false, value: data.value };
+      }
+      if (new Date(row.expiresAt as string | Date).getTime() > Date.now())
+        throw new ApiError({
+          status: 'ABORTED',
+          reason: 'OPERATION_IN_PROGRESS',
+          domain: 'app',
+          message:
+            'This operation is still running. Wait a moment and send the same request again.',
+        });
+      // A claim whose process died: free it (only while it is still unfinished and past its lease) and claim again.
+      await connection.query
+        .deleteFrom(mutationReceiptCollection)
+        .where('id', '=', id)
+        .where('result', 'is', null)
+        .where('expiresAt', '<=', new Date())
+        .execute();
+    }
+  }
+  throw new ApiError({
+    status: 'ABORTED',
+    reason: 'OPERATION_IN_PROGRESS',
+    domain: 'app',
+    message:
+      'This operation is still running. Wait a moment and send the same request again.',
+  });
+}
+
+/** Stores the answer on a claim taken by {@link claimReceipt}, and holds the key for the whole retry window. */
+export async function finishReceipt<T>(
+  connection: DatabaseConnection,
+  call: ReceiptCall,
+  value: T,
+): Promise<T> {
+  const result = JSON.stringify({ value } satisfies Envelope<T>);
+  await connection.query
+    .updateTable(mutationReceiptCollection)
+    .set({
+      result,
+      expiresAt: new Date(issuedAtOf(call.receipt.key) + mutationRetryWindowMs),
+    })
+    .where('id', '=', receiptId(call))
+    .execute();
+  return (JSON.parse(result) as Envelope<T>).value;
+}
+
+/** Gives the key back after the work failed, so the same request can run again. */
+export async function releaseReceipt(
+  connection: DatabaseConnection,
+  call: ReceiptCall,
+): Promise<void> {
+  await connection.query
+    .deleteFrom(mutationReceiptCollection)
+    .where('id', '=', receiptId(call))
+    .where('result', 'is', null)
+    .execute();
+}

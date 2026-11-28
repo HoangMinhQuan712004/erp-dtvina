@@ -9,6 +9,7 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
+import { mutationDigest } from '@nocobase/app-server/router';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import { expect } from 'vitest';
 
@@ -1105,3 +1106,71 @@ test('opening invoices: the same operation key answers the first outcome and mak
     }
   }
 }, 300_000);
+
+test('opening invoices: two requests with one key at the same time make one set; a claim that is still running answers 409 until its lease is past', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const buyer = await customer(w);
+  const keyed = (body: Row, key: string) => {
+    const base = send(body);
+    return { ...base, headers: { ...base.headers, 'Idempotency-Key': key } };
+  };
+  const countOf = async () =>
+    (
+      await connectionOf(app)
+        .query.selectFrom('salesInvoices')
+        .select(['id'])
+        .where('customer', '=', buyer)
+        .execute<Row>()
+    ).length;
+  const body = {
+    invoiceType: 'sales',
+    invoices: [
+      { party: buyer, outstandingAmount: 1_000_000 },
+      { party: buyer, outstandingAmount: 2_000_000 },
+    ],
+  };
+  const key = `${Date.now()}.${randomUUID()}`;
+
+  // Two attempts at once (two pool connections, as two processes would be): one makes the set, the other either waits for
+  // it with 409 or, arriving after it finished, gets its answer.
+  const [one, two] = await Promise.all([
+    call(w.admin, OPENING, keyed(body, key)),
+    call(w.admin, OPENING, keyed(body, key)),
+  ]);
+  const statuses = [one.status, two.status].sort();
+  expect(statuses[0]).toBe(200);
+  if (statuses[1] === 409)
+    expect(reasonOf(one.status === 409 ? one : two)).toBe(
+      'OPERATION_IN_PROGRESS',
+    );
+  else expect(statuses[1]).toBe(200);
+  expect(await countOf()).toBe(2);
+
+  // The first attempt's process died: the claim is unfinished. Within its lease a retry gets 409 and makes nothing.
+  const digest = mutationDigest(body);
+  const receipts = () =>
+    connectionOf(app).query.updateTable('mutationReceipts').where('digest', '=', digest);
+  await receipts()
+    .set({ result: null, expiresAt: new Date(Date.now() + 60_000) })
+    .execute();
+  const waiting = await call(w.admin, OPENING, keyed(body, key));
+  expect(waiting.status).toBe(409);
+  expect(reasonOf(waiting)).toBe('OPERATION_IN_PROGRESS');
+  expect(await countOf()).toBe(2);
+
+  // Past its lease the claim is free again and the same request runs.
+  await receipts()
+    .set({ expiresAt: new Date(Date.now() - 1000) })
+    .execute();
+  const again = await call(w.admin, OPENING, keyed(body, key));
+  ok(again);
+  expect(again.body.data).toMatchObject({ mode: 'now', created: 2 });
+  expect(await countOf()).toBe(4);
+  // And now it is finished: another retry answers it and makes nothing.
+  const last = await call(w.admin, OPENING, keyed(body, key));
+  expect(last.body.data).toEqual(again.body.data);
+  expect(await countOf()).toBe(4);
+}, 120_000);

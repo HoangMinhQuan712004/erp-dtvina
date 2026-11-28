@@ -21,9 +21,9 @@ import { todayOf } from './invoice-build.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import { flag, text } from './records.js';
 import {
-  replayReceipt,
-  runReceipt,
-  transactionUnder,
+  claimReceipt,
+  finishReceipt,
+  releaseReceipt,
   type ReceiptCall,
 } from '../shared/operation-receipt.js';
 import { requestTelemetryStore } from '../telemetry/request-store.js';
@@ -187,8 +187,6 @@ type OpeningMade =
   | { readonly mode: 'background'; readonly runId: string; readonly total: number };
 
 export class OpeningInvoiceService {
-  private readonly inflight = new Map<string, Promise<OpeningMade>>();
-
   constructor(private readonly deps: OpeningDeps) {}
 
   private get connection(): DatabaseConnection {
@@ -232,61 +230,61 @@ export class OpeningInvoiceService {
     | { readonly mode: 'now'; readonly outcome: OpeningOutcome }
     | { readonly mode: 'background'; readonly runId: string; readonly total: number }
   > {
-    const earlier = await replayReceipt<OpeningMade>(this.connection, call);
-    if (earlier) return earlier.data;
     this.checkRequest(input);
-    if (input.invoices.length < OPENING_BACKGROUND_FROM) {
-      // The invoices are made by the document service, each in its own transaction, so they cannot join the receipt's: the
-      // receipt is claimed after them with the outcome. A retry that arrives after that answers from it; two attempts
-      // racing in this process share one run (`inflight`).
-      const slot = call ? `${call.receipt.principal}|${call.operation}|${call.receipt.key}` : null;
-      const pending = slot ? this.inflight.get(slot) : undefined;
-      if (pending) return pending;
-      const work = (async (): Promise<OpeningMade> => {
-        const made: OpeningMade = {
-          mode: 'now',
-          outcome: await this.runRows(caller, input),
-        };
-        return runReceipt(this.connection, call, async () => made);
-      })();
-      if (slot) {
-        this.inflight.set(slot, work);
-        void work.then(
-          () => this.inflight.delete(slot),
-          () => this.inflight.delete(slot),
-        );
-      }
-      return work;
+    if (!call) return this.make(caller, input);
+    // The key is taken before anything is made (claimReceipt), so two attempts in any number of processes make one set.
+    const claim = await claimReceipt<OpeningMade>(this.connection, call);
+    if (!claim.owned) return claim.value;
+    let made: OpeningMade;
+    try {
+      made = await this.make(caller, input, call);
+    } catch (error) {
+      await releaseReceipt(this.connection, call).catch(() => undefined);
+      throw error;
     }
+    if (made.mode === 'now')
+      made = await finishReceipt(this.connection, call, made);
+    // A queued run is dispatched once its receipt is finished (inside the transaction that stored the run).
+    if (made.mode === 'background') await this.deps.dispatch(made.runId);
+    return made;
+  }
+
+  private async make(
+    caller: DocumentCaller,
+    input: OpeningInput,
+    call?: ReceiptCall,
+  ): Promise<OpeningMade> {
+    if (input.invoices.length < OPENING_BACKGROUND_FROM)
+      return { mode: 'now', outcome: await this.runRows(caller, input) };
     const id = randomUUID();
     const now = new Date();
-    const made = await transactionUnder(this.connection, call, async (tx) => {
+    const made = await this.connection.transaction(async (tx) => {
       await tx.query
-      .insertInto('openingInvoiceRuns')
-      .values({
-        id,
-        ownerId: caller.userId,
-        invoiceType: input.invoiceType,
-        status: 'queued',
-        total: input.invoices.length,
-        done: 0,
-        failed: 0,
-        attempts: 0,
-        identity: JSON.stringify(this.identityOf(caller)),
-        input: JSON.stringify(input),
-        results: '[]',
-        createdAt: now,
-        updatedAt: now,
-      })
-      .execute();
-      return {
+        .insertInto('openingInvoiceRuns')
+        .values({
+          id,
+          ownerId: caller.userId,
+          invoiceType: input.invoiceType,
+          status: 'queued',
+          total: input.invoices.length,
+          done: 0,
+          failed: 0,
+          attempts: 0,
+          identity: JSON.stringify(this.identityOf(caller)),
+          input: JSON.stringify(input),
+          results: '[]',
+          createdAt: now,
+          updatedAt: now,
+        })
+        .execute();
+      const queued = {
         mode: 'background' as const,
         runId: id,
         total: input.invoices.length,
       };
+      return call ? finishReceipt(tx, call, queued) : queued;
     });
-    // A replay answers the run the first attempt queued; it is not queued again.
-    if (!call?.receipt.replayed) await this.deps.dispatch(made.runId);
+    if (!call) await this.deps.dispatch(id);
     return made;
   }
 
