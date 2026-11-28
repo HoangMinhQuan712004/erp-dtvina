@@ -3,6 +3,7 @@ import permissionMatrix from './permission-matrix/en-US.js';
 import orgChart from './org-chart/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
+import * as accountingInvoice from './accounting-invoice/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
@@ -663,6 +664,7 @@ const enUS = {
     },
   },
   // The Sales and Stock catalogs (server/catalogs/types.ts).
+  accountingInvoice: accountingInvoice.messages,
   accountingDocument: {
     ledger: {
       tab: 'Entries',
@@ -779,6 +781,8 @@ const enUS = {
       accountingBanking: 'Banks and payments',
       accountingTaxes: 'Taxes',
       accountingDocuments: 'Documents',
+      salesDocuments: 'Documents',
+      purchasingDocuments: 'Documents',
     },
     uom: {
       title: 'Units of measure',

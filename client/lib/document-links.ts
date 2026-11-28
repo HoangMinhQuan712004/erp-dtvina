@@ -48,6 +48,20 @@ export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
     create: 'accountingJournalEntriesNew',
     record: 'accountingJournalEntriesRecord',
   },
+  {
+    type: 'salesInvoice',
+    title: 'accountingInvoice.sales.new',
+    list: 'salesInvoices',
+    create: 'salesInvoicesNew',
+    record: 'salesInvoicesRecord',
+  },
+  {
+    type: 'purchaseInvoice',
+    title: 'accountingInvoice.purchase.new',
+    list: 'purchaseInvoices',
+    create: 'purchaseInvoicesNew',
+    record: 'purchaseInvoicesRecord',
+  },
 ];
 
 export interface DocumentLinks {

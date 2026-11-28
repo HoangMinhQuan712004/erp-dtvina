@@ -104,6 +104,18 @@
   --status-closed-foreground: #115e59;
   --status-cancelled: #ef4444;
   --status-cancelled-foreground: #991b1b;
+  /* Payment status of an approved invoice (docs/design/accounting-ui.md, "Chỗ cần chủ dự án chọn" 1): one bright colour each,
+     none shared with a document status above. */
+  --status-pay-unpaid: #3b82f6;
+  --status-pay-unpaid-foreground: #1e40af;
+  --status-pay-partly: #06b6d4;
+  --status-pay-partly-foreground: #155e75;
+  --status-pay-paid: #84cc16;
+  --status-pay-paid-foreground: #3f6212;
+  --status-pay-return: #d946ef;
+  --status-pay-return-foreground: #86198f;
+  --status-pay-noted: #f59e0b;
+  --status-pay-noted-foreground: #92400e;
   /* The identity layer (docs/design/visual-language.md): ten tones of the same lightness plus a neutral slate for
      modules, units, roles, people, document types and action types. A tone carries no good or bad meaning and never
      colours a button or a link. The base fills charts and data marks; -surface is the base mixed into the card at
@@ -307,6 +319,16 @@
   --status-closed-foreground: #5eead4;
   --status-cancelled: #ef4444;
   --status-cancelled-foreground: #fca5a5;
+  --status-pay-unpaid: #3b82f6;
+  --status-pay-unpaid-foreground: #93c5fd;
+  --status-pay-partly: #06b6d4;
+  --status-pay-partly-foreground: #67e8f9;
+  --status-pay-paid: #84cc16;
+  --status-pay-paid-foreground: #bef264;
+  --status-pay-return: #d946ef;
+  --status-pay-return-foreground: #f0abfc;
+  --status-pay-noted: #f59e0b;
+  --status-pay-noted-foreground: #fcd34d;
   --tone-mix: 22%;
   --tone-blue: #3b82f6;
   --tone-blue-surface: color-mix(

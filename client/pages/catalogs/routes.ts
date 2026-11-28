@@ -7,6 +7,10 @@ import { createElement, type ComponentType, type ReactElement } from 'react';
 
 import { withTone } from '#lib/module-tone';
 
+import {
+  PURCHASE_INVOICE_ROUTE,
+  SALES_INVOICE_ROUTE,
+} from '../accounting/invoices/routes.js';
 import { JOURNAL_ROUTE } from '../accounting/journal/routes.js';
 
 import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
@@ -110,6 +114,25 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
               name: 'accountingDocuments',
               navigation: { title: 'catalogs.groups.accountingDocuments' },
               children: [JOURNAL_ROUTE],
+            },
+          ]
+        : []),
+      // The invoices of the sales and the purchasing modules (docs/design/accounting-ui.md 5, 9).
+      ...(module.key === 'sales'
+        ? [
+            {
+              name: 'salesDocuments',
+              navigation: { title: 'catalogs.groups.salesDocuments' },
+              children: [SALES_INVOICE_ROUTE],
+            },
+          ]
+        : []),
+      ...(module.key === 'purchasing'
+        ? [
+            {
+              name: 'purchasingDocuments',
+              navigation: { title: 'catalogs.groups.purchasingDocuments' },
+              children: [PURCHASE_INVOICE_ROUTE],
             },
           ]
         : []),

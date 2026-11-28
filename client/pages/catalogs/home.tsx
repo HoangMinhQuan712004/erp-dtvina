@@ -28,6 +28,7 @@ import {
   type CatalogModuleKey,
 } from './config.js';
 import { textOf } from './form-model.js';
+import { INVOICE_KINDS } from '../accounting/invoices/kinds.js';
 import { useCatalogLinks } from './links.js';
 import {
   catalogModule,
@@ -242,11 +243,44 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
       group.rows.map((row) => [row.place.key, row.path] as const),
     ),
   );
-  // The module's documents (docs/design/accounting-ui.md 4): shown first, to whoever may open them.
-  const journal =
-    module.key === 'accounting' && links.opens('accountingJournalEntries')
-      ? links.listPath('journalEntry')
-      : undefined;
+  // The module's documents (docs/design/accounting-ui.md 4, 5): shown first, to whoever may open them.
+  const documents = (
+    [
+      module.key === 'accounting'
+        ? {
+            route: 'accountingJournalEntries',
+            type: 'journalEntry',
+            key: 'accountingDocument.journal',
+            icon: BookOpenText,
+            heading: 'catalogs.groups.accountingDocuments',
+          }
+        : undefined,
+      module.key === 'sales'
+        ? {
+            route: 'salesInvoices',
+            type: 'salesInvoice',
+            key: 'accountingInvoice.sales',
+            icon: INVOICE_KINDS.sales.icon,
+            heading: 'catalogs.groups.salesDocuments',
+          }
+        : undefined,
+      module.key === 'purchasing'
+        ? {
+            route: 'purchaseInvoices',
+            type: 'purchaseInvoice',
+            key: 'accountingInvoice.purchase',
+            icon: INVOICE_KINDS.purchase.icon,
+            heading: 'catalogs.groups.purchasingDocuments',
+          }
+        : undefined,
+    ] as const
+  ).flatMap((entry) => {
+    const path =
+      entry && links.opens(entry.route)
+        ? links.listPath(entry.type)
+        : undefined;
+    return entry && path ? [{ ...entry, path }] : [];
+  });
   const recent = useRecentChanges([...open.keys()]);
   const title = t(`catalogs.modules.${module.key}.title`);
   const header = (
@@ -257,7 +291,7 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
       tone={module.tone}
     />
   );
-  if (!groups.length && !journal)
+  if (!groups.length && !documents.length)
     return (
       <PageContainer>
         {header}
@@ -292,26 +326,26 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
             data-slot='catalog-home-catalogs'
             className='flex min-w-0 flex-col gap-4'
           >
-            {journal ? (
-              <div className='flex min-w-0 flex-col gap-1'>
-                <Heading>{t('catalogs.groups.accountingDocuments')}</Heading>
+            {documents.map((entry) => (
+              <div key={entry.type} className='flex min-w-0 flex-col gap-1'>
+                <Heading>{t(entry.heading)}</Heading>
                 <ul className='flex flex-col'>
                   <li>
-                    <Link to={journal} className={ROW}>
+                    <Link to={entry.path} className={ROW}>
                       <IconTile
-                        icon={BookOpenText}
+                        icon={entry.icon}
                         tone={module.tone}
                         size={24}
                       />
                       <span className='flex min-w-0 flex-1 flex-col'>
                         <span className='truncate font-medium'>
-                          {t('accountingDocument.journal.title')}
+                          {t(`${entry.key}.title`)}
                         </span>
                         <span
                           className='truncate text-xs text-muted-foreground'
-                          title={t('accountingDocument.journal.description')}
+                          title={t(`${entry.key}.description`)}
                         >
-                          {t('accountingDocument.journal.description')}
+                          {t(`${entry.key}.description`)}
                         </span>
                       </span>
                       <ChevronRight
@@ -322,7 +356,7 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
                   </li>
                 </ul>
               </div>
-            ) : null}
+            ))}
             {groups.map(({ group, rows }) => (
               <div key={group.name} className='flex min-w-0 flex-col gap-1'>
                 <Heading>{t(group.title)}</Heading>

@@ -11,6 +11,10 @@ export const pagePermissionTitles: PagePermissionTitles = {
   // A journal entry's add form and drawer share their list's grant.
   accountingJournalEntriesNew: 'accountingDocument.journal.title',
   accountingJournalEntriesRecord: 'accountingDocument.journal.title',
+  salesInvoicesNew: 'accountingInvoice.sales.title',
+  salesInvoicesRecord: 'accountingInvoice.sales.title',
+  purchaseInvoicesNew: 'accountingInvoice.purchase.title',
+  purchaseInvoicesRecord: 'accountingInvoice.purchase.title',
   // A catalog's add form and record drawer share their list's grant.
   ...Object.fromEntries(
     CATALOG_PLACES.flatMap((place) =>

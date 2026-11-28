@@ -5,6 +5,7 @@ import permissionMatrix from './permission-matrix/vi-VN.js';
 import orgChart from './org-chart/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
+import * as accountingInvoice from './accounting-invoice/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
@@ -665,6 +666,7 @@ const viVN: AppResource = {
     },
   },
   // The Sales and Stock catalogs (server/catalogs/types.ts).
+  accountingInvoice: accountingInvoice.messages,
   accountingDocument: {
     ledger: {
       tab: 'Bút toán',
@@ -780,6 +782,8 @@ const viVN: AppResource = {
       accountingBanking: 'Ngân hàng và thanh toán',
       accountingTaxes: 'Thuế',
       accountingDocuments: 'Chứng từ',
+      salesDocuments: 'Chứng từ',
+      purchasingDocuments: 'Chứng từ',
     },
     uom: {
       title: 'Đơn vị tính',

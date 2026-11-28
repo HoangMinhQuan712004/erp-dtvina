@@ -3,6 +3,7 @@ import permissionMatrix from './permission-matrix/zh-CN.js';
 import orgChart from './org-chart/zh-CN.js';
 import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
+import * as accountingInvoice from './accounting-invoice/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
@@ -650,6 +651,7 @@ const zhCN: AppResource = {
     },
   },
   // The Sales and Stock catalogs (server/catalogs/types.ts).
+  accountingInvoice: accountingInvoice.messages,
   accountingDocument: {
     ledger: {
       tab: '分录',
@@ -759,6 +761,8 @@ const zhCN: AppResource = {
       accountingBanking: '银行与付款',
       accountingTaxes: '税',
       accountingDocuments: '单据',
+      salesDocuments: '单据',
+      purchasingDocuments: '单据',
     },
     uom: {
       title: '计量单位',

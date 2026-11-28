@@ -1,0 +1,869 @@
+import { FileText, Receipt } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+
+import type { Rule } from '../../catalogs/conditions.js';
+import type { CatalogConfig, CatalogKey } from '../../catalogs/config.js';
+import { CATALOG_CONFIGS } from '../../catalogs/config.js';
+import type { CatalogModuleKey } from '../../catalogs/config.js';
+import type { LineRules } from '../../catalogs/conditions.js';
+import type { LinesSpec } from '../../catalogs/lines-editor.js';
+import {
+  PURCHASE_TAXES_SPEC,
+  SALES_TAXES_SPEC,
+} from '../../catalogs/line-specs.js';
+
+/**
+ * What differs between the sales and the purchase invoice (docs/design/accounting-ui.md 5, docs/design/accounting-fields/
+ * hoa-don.md), and what the two share: the form's groups, the rules that show, require or lock a cell (`depends_on`,
+ * `mandatory_depends_on`, `read_only_depends_on`) and the layout of the four line tables. The kind is the only thing the rest
+ * of the screen asks about.
+ */
+
+export type InvoiceKindKey = 'sales' | 'purchase';
+
+export interface InvoiceKind {
+  readonly key: InvoiceKindKey;
+  /** The document type's key: the API path and the permission's resource. */
+  readonly type: 'salesInvoice' | 'purchaseInvoice';
+  /** The module whose menu holds the list (docs/design/accounting-ui.md 9). */
+  readonly module: CatalogModuleKey;
+  readonly icon: LucideIcon;
+  /** The route of the list; `<routeName>New` and `<routeName>Record` are its children. */
+  readonly routeName: string;
+  readonly path: string;
+  /** The translation namespace of the screen's own words: `accountingInvoice.<key>`. */
+  readonly copy: string;
+  /** The party's field, its catalog and the field that holds its snapshot name. */
+  readonly party: 'customer' | 'supplier';
+  readonly partyCatalog: CatalogKey;
+  readonly partyName: 'customerName' | 'supplierName';
+  /** The receivable or payable account field. */
+  readonly accountField: 'debitTo' | 'creditTo';
+  readonly accountType: 'receivable' | 'payable';
+  /** The tax template field's catalog. */
+  readonly taxCatalog: CatalogKey;
+  readonly priceListField: 'sellingPriceList' | 'buyingPriceList';
+  /** The row's own account (income, expense). */
+  readonly itemAccount: 'incomeAccount' | 'expenseAccount';
+  readonly partyGroupField: 'customerGroup' | 'supplierGroup';
+  /** The words after "return" in the kind picker: the kinds of invoice this one can be. */
+  readonly forms: readonly ('regular' | 'return' | 'debitNote')[];
+  /** The advance's payment type that pays this invoice. */
+  readonly spec: 'sales' | 'purchase';
+}
+
+export const INVOICE_KINDS: Readonly<Record<InvoiceKindKey, InvoiceKind>> = {
+  sales: {
+    key: 'sales',
+    type: 'salesInvoice',
+    module: 'sales',
+    icon: Receipt,
+    routeName: 'salesInvoices',
+    path: '/sales-invoices',
+    copy: 'accountingInvoice.sales',
+    party: 'customer',
+    partyCatalog: 'customer',
+    partyName: 'customerName',
+    accountField: 'debitTo',
+    accountType: 'receivable',
+    taxCatalog: 'salesTaxesAndChargesTemplate',
+    priceListField: 'sellingPriceList',
+    itemAccount: 'incomeAccount',
+    partyGroupField: 'customerGroup',
+    forms: ['regular', 'return', 'debitNote'],
+    spec: 'sales',
+  },
+  purchase: {
+    key: 'purchase',
+    type: 'purchaseInvoice',
+    module: 'purchasing',
+    icon: FileText,
+    routeName: 'purchaseInvoices',
+    path: '/purchase-invoices',
+    copy: 'accountingInvoice.purchase',
+    party: 'supplier',
+    partyCatalog: 'supplier',
+    partyName: 'supplierName',
+    accountField: 'creditTo',
+    accountType: 'payable',
+    taxCatalog: 'purchaseTaxesAndChargesTemplate',
+    priceListField: 'buyingPriceList',
+    itemAccount: 'expenseAccount',
+    partyGroupField: 'supplierGroup',
+    forms: ['regular', 'return'],
+    spec: 'purchase',
+  },
+};
+
+export function kindOfType(type: string): InvoiceKind | undefined {
+  return Object.values(INVOICE_KINDS).find((kind) => kind.type === type);
+}
+
+// ---- Payment status (docs/design/accounting-ui.md, "Chỗ cần chủ dự án chọn" 1) ------------------------------------------
+
+/** The statuses the server computes after approval (`paymentStatus`), shown in place of "Đã duyệt". */
+export const PAYMENT_STATUSES = [
+  'unpaid',
+  'partlyPaid',
+  'paid',
+  'return',
+  'creditNoteIssued',
+  'debitNoteIssued',
+  'overdue',
+  'submitted',
+] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+// ---- Rules (hoa-don.md columns "Hiện / bắt buộc / chỉ đọc khi") ---------------------------------------------------------
+
+const RETURN_LIKE: Rule = [
+  { field: 'isReturn', filled: true },
+  { field: 'isDebitNote', filled: true },
+];
+/** `eval:(!doc.is_pos && !doc.is_return)` (sales) and `eval:(!doc.is_paid && !doc.is_return)` (purchase). */
+const SALES_HAS_TERMS: Rule = { field: 'isReturn', filled: false };
+const PURCHASE_HAS_TERMS: Rule = {
+  allOf: [
+    { field: 'isReturn', filled: false },
+    { field: 'isPaid', filled: false },
+  ],
+};
+
+/** The head of the sales invoice: the cells above the lines, one group each (accounting-ui.md 5, "Đầu hoá đơn"). */
+export const SALES_HEAD: CatalogConfig = {
+  key: 'salesInvoice' as unknown as CatalogKey,
+  icon: Receipt,
+  columns: [],
+  createAs: 'drawer',
+  drawer: 'record',
+  form: [
+    {
+      rows: [
+        ['customer', 'postingDate'],
+        ['setPostingTime', 'postingTime'],
+        'dueDate',
+        'updateOutstandingForSelf',
+      ],
+    },
+  ],
+  depends: {
+    postingTime: { field: 'setPostingTime', filled: true },
+    returnAgainst: RETURN_LIKE,
+    updateOutstandingForSelf: [
+      {
+        allOf: [
+          { field: 'isReturn', filled: true },
+          { field: 'returnAgainst', filled: true },
+        ],
+      },
+    ],
+  },
+  mandatory: { customer: { field: 'postingDate' } },
+  readOnlyWhen: { postingTime: { field: 'setPostingTime', filled: false } },
+  lockedOnEdit: [],
+};
+
+export const PURCHASE_HEAD: CatalogConfig = {
+  ...SALES_HEAD,
+  key: 'purchaseInvoice' as unknown as CatalogKey,
+  form: [
+    {
+      rows: [
+        ['supplier', 'postingDate'],
+        ['billNo', 'billDate'],
+        ['setPostingTime', 'postingTime'],
+        'dueDate',
+        'updateOutstandingForSelf',
+        'isPaid',
+      ],
+    },
+  ],
+  mandatory: {},
+};
+
+/** Paid at once (purchase): the cash or bank cells, and the write-off group. */
+export const PURCHASE_PAID: CatalogConfig = {
+  ...PURCHASE_HEAD,
+  form: [{ rows: [['modeOfPayment', 'cashBankAccount'], 'paidAmount'] }],
+  money: ['paidAmount'],
+  depends: {
+    modeOfPayment: { field: 'isPaid', filled: true },
+    cashBankAccount: { field: 'isPaid', filled: true },
+    paidAmount: { field: 'isPaid', filled: true },
+  },
+  mandatory: { cashBankAccount: { field: 'paidAmount', filled: true } },
+  readOnlyWhen: {},
+};
+
+export const PURCHASE_WRITE_OFF: CatalogConfig = {
+  ...PURCHASE_HEAD,
+  form: [
+    {
+      rows: [
+        'writeOffAmount',
+        ['writeOffAccount', 'writeOffCostCenter'],
+      ],
+    },
+  ],
+  money: ['writeOffAmount'],
+  depends: {
+    writeOffAccount: { field: 'writeOffAmount', filled: true },
+    writeOffCostCenter: { field: 'writeOffAmount', filled: true },
+  },
+  mandatory: { writeOffAccount: { field: 'writeOffAmount', filled: true } },
+  readOnlyWhen: {},
+};
+
+/** The discount that applies to the whole invoice: the three cells that can be typed (accounting-ui.md 5, "Tổng"). */
+export const DISCOUNT_BLOCK: CatalogConfig = {
+  ...SALES_HEAD,
+  form: [
+    {
+      rows: [
+        'applyDiscountOn',
+        ['additionalDiscountPercentage', 'discountAmount'],
+        'isCashOrNonTradeDiscount',
+        'disableRoundedTotal',
+      ],
+    },
+  ],
+  money: ['discountAmount'],
+  percent: ['additionalDiscountPercentage'],
+  depends: {
+    isCashOrNonTradeDiscount: { field: 'applyDiscountOn', oneOf: ['grandTotal'] },
+  },
+  mandatory: {},
+  readOnlyWhen: {},
+};
+
+/** The accounting group (folded while the invoice is a new draft). */
+export const SALES_ACCOUNTING: CatalogConfig = {
+  ...SALES_HEAD,
+  form: [
+    { rows: [['debitTo', 'costCenter'], 'useCompanyRoundoffCostCenter', 'remarks'] },
+  ],
+  money: [],
+  depends: {},
+  mandatory: { debitTo: { field: 'postingDate' } },
+  readOnlyWhen: {},
+};
+
+export const PURCHASE_ACCOUNTING: CatalogConfig = {
+  ...SALES_ACCOUNTING,
+  key: 'purchaseInvoice' as unknown as CatalogKey,
+  form: [
+    { rows: [['creditTo', 'costCenter'], 'useCompanyRoundoffCostCenter', 'remarks'] },
+  ],
+  mandatory: { creditTo: { field: 'postingDate' } },
+};
+
+/** The "Thông tin thêm" group: what is typed (the customer's order number) beside what is copied from the party. */
+export const SALES_MORE: CatalogConfig = {
+  ...SALES_HEAD,
+  form: [{ rows: [['poNo', 'poDate'], ['territory', 'sellingPriceList']] }],
+  depends: {},
+  mandatory: {},
+  readOnlyWhen: {},
+};
+
+export const PURCHASE_MORE: CatalogConfig = {
+  ...SALES_MORE,
+  key: 'purchaseInvoice' as unknown as CatalogKey,
+  form: [{ rows: ['buyingPriceList'] }],
+};
+
+export const TAX_BLOCK: Record<InvoiceKindKey, CatalogConfig> = {
+  sales: {
+    ...SALES_HEAD,
+    form: [{ rows: ['taxesAndCharges'] }],
+    depends: {},
+    mandatory: {},
+    readOnlyWhen: {},
+  },
+  purchase: {
+    ...PURCHASE_HEAD,
+    form: [{ rows: ['taxesAndCharges'] }],
+    depends: {},
+    mandatory: {},
+    readOnlyWhen: {},
+  },
+};
+
+/** The payment group of the Thanh toán tab. */
+export const TERMS_BLOCK: Record<InvoiceKindKey, CatalogConfig> = {
+  sales: {
+    ...SALES_HEAD,
+    form: [{ rows: ['paymentTermsTemplate'] }],
+    depends: { paymentTermsTemplate: SALES_HAS_TERMS },
+    mandatory: {},
+    readOnlyWhen: {},
+  },
+  purchase: {
+    ...PURCHASE_HEAD,
+    form: [{ rows: ['paymentTermsTemplate'] }],
+    depends: { paymentTermsTemplate: PURCHASE_HAS_TERMS },
+    mandatory: {},
+    readOnlyWhen: {},
+  },
+};
+
+export const ADVANCE_BLOCK: Record<InvoiceKindKey, CatalogConfig> = {
+  sales: {
+    ...SALES_HEAD,
+    form: [{ rows: ['allocateAdvancesAutomatically', 'onlyIncludeAllocatedPayments'] }],
+    depends: {
+      onlyIncludeAllocatedPayments: {
+        field: 'allocateAdvancesAutomatically',
+        filled: true,
+      },
+    },
+    mandatory: {},
+    readOnlyWhen: {},
+  },
+  purchase: {
+    ...PURCHASE_HEAD,
+    form: [{ rows: ['allocateAdvancesAutomatically', 'onlyIncludeAllocatedPayments'] }],
+    depends: {
+      onlyIncludeAllocatedPayments: {
+        field: 'allocateAdvancesAutomatically',
+        filled: true,
+      },
+    },
+    mandatory: {},
+    readOnlyWhen: {},
+  },
+};
+
+/**
+ * The rules of every block of the form in one place, for the check before saving (`problemsOf`): which field shows, which is
+ * required, and the rules of each line table.
+ */
+export function checkConfigOf(kind: InvoiceKind): CatalogConfig {
+  const blocks: CatalogConfig[] =
+    kind.key === 'sales'
+      ? [SALES_HEAD, SALES_ACCOUNTING, SALES_MORE, DISCOUNT_BLOCK, TAX_BLOCK.sales, TERMS_BLOCK.sales, ADVANCE_BLOCK.sales]
+      : [
+          PURCHASE_HEAD,
+          PURCHASE_PAID,
+          PURCHASE_WRITE_OFF,
+          PURCHASE_ACCOUNTING,
+          PURCHASE_MORE,
+          DISCOUNT_BLOCK,
+          TAX_BLOCK.purchase,
+          TERMS_BLOCK.purchase,
+          ADVANCE_BLOCK.purchase,
+        ];
+  const head = blocks[0] ?? SALES_HEAD;
+  const merged = <K extends 'depends' | 'mandatory' | 'readOnlyWhen'>(
+    key: K,
+  ): NonNullable<CatalogConfig[K]> =>
+    blocks.reduce<NonNullable<CatalogConfig[K]>>(
+      (all, block) => ({ ...all, ...(block[key] ?? {}) }),
+      {} as NonNullable<CatalogConfig[K]>,
+    );
+  return {
+    ...head,
+    depends: merged('depends'),
+    mandatory: merged('mandatory'),
+    readOnlyWhen: merged('readOnlyWhen'),
+    lineRules: {
+      items: itemRules(),
+      taxes: taxRules(kind),
+      paymentSchedule: SCHEDULE_RULES,
+      advances: ADVANCE_RULES,
+    },
+  };
+}
+
+export const hasSchedule = (kind: InvoiceKind, values: Record<string, string>): boolean =>
+  values.isReturn !== 'true' && !(kind.key === 'purchase' && values.isPaid === 'true');
+
+// ---- Line tables ---------------------------------------------------------------------------------------------------------
+
+const money = () => 'money' as const;
+const percent = () => 'percent' as const;
+
+/** The rules of the item rows (`depends_on` of Sales and Purchase Invoice Item). */
+export function itemRules(): LineRules {
+  return {
+    depends: {
+      stockUom: { field: 'uomDiffers', filled: true },
+      conversionFactor: { field: 'uomDiffers', filled: true },
+      stockQty: { field: 'uomDiffers', filled: true },
+      stockUomRate: { field: 'uomDiffers', filled: true },
+      discountPercentage: { field: 'priceListRate', filled: true },
+      discountAmount: { field: 'priceListRate', filled: true },
+      priceListRate: { field: 'priceListRate', filled: true },
+      marginType: {
+        allOf: [
+          { field: 'priceListRate', filled: true },
+          { field: 'discountsAndMargin', parent: true, filled: true },
+        ],
+      },
+      marginRateOrAmount: {
+        allOf: [
+          { field: 'priceListRate', filled: true },
+          { field: 'discountsAndMargin', parent: true, filled: true },
+          { field: 'marginType', filled: true },
+        ],
+      },
+      rateWithMargin: {
+        allOf: [
+          { field: 'marginType', filled: true },
+          { field: 'marginRateOrAmount', filled: true },
+        ],
+      },
+      distributedDiscountAmount: {
+        field: 'distributedDiscountAmount',
+        filled: true,
+      },
+    },
+    // Only the item is asked for here: the unit, the account and the cost centre fill themselves from the item, and the
+    // server says which of them is still missing (ACCOUNTING_*_ITEM_ACCOUNT_REQUIRED) at the cell.
+    mandatory: { itemCode: {} },
+    readOnly: {
+      stockUom: {},
+      stockQty: {},
+      stockUomRate: {},
+      priceListRate: {},
+      rateWithMargin: {},
+      amount: {},
+      netRate: {},
+      netAmount: {},
+      distributedDiscountAmount: {},
+    },
+  };
+}
+
+/** `taxes` rows of the invoice: the catalog template's rules plus the cells the package works out. */
+export function taxRules(kind: InvoiceKind): LineRules {
+  const base =
+    CATALOG_CONFIGS[
+      kind.key === 'sales'
+        ? 'salesTaxesAndChargesTemplate'
+        : 'purchaseTaxesAndChargesTemplate'
+    ]?.lineRules?.taxes ?? {};
+  return {
+    depends: base.depends,
+    mandatory: { ...base.mandatory, accountHead: {}, description: {} },
+    readOnly: {
+      ...base.readOnly,
+      total: {},
+      netAmount: {},
+      taxAmountAfterDiscountAmount: {},
+    },
+  };
+}
+
+/** `payment_schedule` rows (the schedule's rules are the payment term's, plus what the settling fills). */
+export const SCHEDULE_RULES: LineRules = {
+  depends: {
+    paidAmount: { field: 'paidAmount', filled: true },
+    discountedAmount: { field: 'discountedAmount', filled: true },
+    discountDate: { field: 'discount', filled: true },
+    creditDays: {
+      field: 'dueDateBasedOn',
+      oneOf: ['daysAfterInvoiceDate', 'daysAfterEndOfInvoiceMonth'],
+    },
+    creditMonths: {
+      field: 'dueDateBasedOn',
+      oneOf: ['monthsAfterEndOfInvoiceMonth'],
+    },
+    discountValidityBasedOn: { field: 'discount', filled: true },
+    discountValidity: { field: 'discountValidityBasedOn', filled: true },
+  },
+  mandatory: {
+    dueDate: {},
+    paymentAmount: {},
+    discountDate: { field: 'discount', filled: true },
+  },
+  readOnly: {
+    outstanding: {},
+    paidAmount: {},
+    discountedAmount: {},
+    dueDateBasedOn: {},
+    creditDays: {},
+    creditMonths: {},
+    discountValidityBasedOn: {},
+    discountValidity: {},
+  },
+};
+
+/** `advances`: the table has no hand-made rows; the number cells are read, only the amount to take off is typed. */
+export const ADVANCE_RULES: LineRules = {
+  readOnly: {
+    referenceType: {},
+    referenceName: {},
+    remarks: {},
+    advanceAmount: {},
+  },
+};
+
+export const ITEM_WISE_RULES: LineRules = {
+  readOnly: { itemRow: {}, taxRow: {}, rate: {}, amount: {}, taxableAmount: {} },
+};
+
+export function itemsSpec(kind: InvoiceKind): LinesSpec {
+  return {
+    tableFrom: 840,
+    collapse: true,
+    copy: 'accountingInvoice.itemsEditor',
+    ownCopy: ['add', 'emptyTitle', 'emptyText'],
+    rowSlot: 'invoice-item',
+    emptyIcon: kind.icon,
+    enterField: 'rate',
+    quickRemove: true,
+    newLine: (rows, parent) => ({
+      conversionFactor: '1',
+      // A new row starts with the first row's account and cost centre (purchase_invoice.js, `items_add`).
+      ...(kind.key === 'purchase' && rows[0]
+        ? {
+            expenseAccount: rows[0].values.expenseAccount ?? '',
+            costCenter: rows[0].values.costCenter ?? parent?.costCenter ?? '',
+          }
+        : { costCenter: parent?.costCenter ?? '' }),
+    }),
+    cells: [
+      { fields: ['itemCode'], width: 'minmax(0,1.5fr)', need: 14, main: true },
+      {
+        fields: ['qty'],
+        width: '7rem',
+        need: 7,
+        main: true,
+      },
+      { fields: ['uom'], width: '7rem', need: 7, drop: 2 },
+      {
+        fields: ['rate'],
+        width: '9.5rem',
+        need: 9.5,
+        heading: 'accountingInvoice.columns.rate',
+        unit: money,
+        noSuffix: true,
+        main: true,
+      },
+      {
+        fields: ['discountPercentage'],
+        width: '6.5rem',
+        need: 6.5,
+        drop: 3,
+        heading: 'accountingInvoice.columns.discountPercentage',
+        unit: percent,
+      },
+      {
+        fields: ['amount'],
+        width: '9.5rem',
+        need: 9.5,
+        heading: 'accountingInvoice.columns.amount',
+        unit: money,
+        noSuffix: true,
+        main: true,
+      },
+      { fields: ['itemName'] },
+      { fields: ['description'] },
+      { fields: ['conversionFactor'] },
+      { fields: ['stockUom'] },
+      { fields: ['stockQty'] },
+      { fields: ['stockUomRate'] },
+      { fields: ['priceListRate'], unit: money },
+      { fields: ['marginType'] },
+      { fields: ['marginRateOrAmount'] },
+      { fields: ['rateWithMargin'], unit: money },
+      { fields: ['discountAmount'], unit: money },
+      { fields: [kind.itemAccount] },
+      { fields: ['costCenter'] },
+      { fields: ['itemTaxTemplate'] },
+      { fields: ['netRate'], unit: money },
+      { fields: ['netAmount'], unit: money },
+      { fields: ['distributedDiscountAmount'], unit: money },
+    ],
+  };
+}
+
+export function taxesSpec(kind: InvoiceKind): LinesSpec {
+  const base = kind.key === 'sales' ? SALES_TAXES_SPEC : PURCHASE_TAXES_SPEC;
+  return {
+    tableFrom: 960,
+    collapse: true,
+    copy: 'accountingInvoice.taxesEditor',
+    ownCopy: ['add', 'emptyTitle', 'emptyText'],
+    rowSlot: 'invoice-tax',
+    emptyIcon: base.emptyIcon,
+    newLine: base.newLine,
+    afterChange: base.afterChange,
+    fetchOnPick: base.fetchOnPick,
+    cells: [
+      { fields: ['chargeType'], width: '15rem', need: 15, main: true },
+      { fields: ['rowId'], width: '7rem', need: 7, drop: 2 },
+      { fields: ['accountHead'], width: 'minmax(0,1fr)', need: 12, main: true },
+      { fields: ['rate'], width: '6.5rem', need: 6.5, unit: percent, main: true },
+      {
+        fields: ['taxAmount'],
+        width: '9rem',
+        need: 9,
+        unit: money,
+        noSuffix: true,
+        heading: 'accountingInvoice.columns.taxAmount',
+        main: true,
+      },
+      { fields: ['description'], width: 'minmax(0,1fr)', need: 10, drop: 1 },
+      ...(kind.key === 'purchase'
+        ? [{ fields: ['category'] }, { fields: ['addDeductTax'] }]
+        : []),
+      { fields: ['netAmount'], unit: money },
+      { fields: ['total'], unit: money },
+      { fields: ['taxAmountAfterDiscountAmount'], unit: money },
+      { fields: ['costCenter'] },
+      { fields: ['includedInPrintRate'] },
+    ],
+  };
+}
+
+export const SCHEDULE_SPEC: LinesSpec = {
+  tableFrom: 720,
+  collapse: true,
+  copy: 'accountingInvoice.scheduleEditor',
+  ownCopy: ['add', 'emptyTitle', 'emptyText'],
+  rowSlot: 'invoice-schedule',
+  emptyIcon: Receipt,
+  newLine: { discountType: 'percentage', discountValidityBasedOn: 'daysAfterInvoiceDate' },
+  cells: [
+    { fields: ['paymentTerm'], width: 'minmax(0,1fr)', need: 11, drop: 1 },
+    { fields: ['dueDate'], width: '11rem', need: 11, main: true },
+    {
+      fields: ['invoicePortion'],
+      width: '6.5rem',
+      need: 6.5,
+      unit: percent,
+      heading: 'accountingInvoice.columns.portion',
+      main: true,
+    },
+    {
+      fields: ['paymentAmount'],
+      width: '9.5rem',
+      need: 9.5,
+      unit: money,
+      noSuffix: true,
+      heading: 'accountingInvoice.columns.scheduleAmount',
+      main: true,
+    },
+    {
+      fields: ['outstanding'],
+      width: '9.5rem',
+      need: 9.5,
+      unit: money,
+      noSuffix: true,
+      heading: 'accountingInvoice.columns.outstanding',
+      drop: 2,
+    },
+    { fields: ['description'] },
+    { fields: ['modeOfPayment'] },
+    { fields: ['paidAmount'], unit: money },
+    { fields: ['discountedAmount'], unit: money },
+    { fields: ['discountType'] },
+    { fields: ['discount'] },
+    { fields: ['discountDate'] },
+    { fields: ['dueDateBasedOn'] },
+    { fields: ['creditDays'] },
+    { fields: ['creditMonths'] },
+    { fields: ['discountValidityBasedOn'] },
+    { fields: ['discountValidity'] },
+  ],
+};
+
+export const ADVANCES_SPEC: LinesSpec = {
+  tableFrom: 760,
+  copy: 'accountingInvoice.advancesEditor',
+  ownCopy: ['emptyTitle', 'emptyText'],
+  rowSlot: 'invoice-advance',
+  emptyIcon: Receipt,
+  cells: [
+    { fields: ['referenceName'], width: 'minmax(0,1fr)', need: 12, main: true },
+    { fields: ['remarks'], width: 'minmax(0,1fr)', need: 10, drop: 1 },
+    {
+      fields: ['advanceAmount'],
+      width: '10rem',
+      need: 10,
+      unit: money,
+      noSuffix: true,
+      heading: 'accountingInvoice.columns.advanceAmount',
+      main: true,
+    },
+    {
+      fields: ['allocatedAmount'],
+      width: '10rem',
+      need: 10,
+      unit: money,
+      noSuffix: true,
+      heading: 'accountingInvoice.columns.allocatedAmount',
+      main: true,
+    },
+    { fields: ['referenceType'] },
+  ],
+};
+
+export const ITEM_WISE_SPEC: LinesSpec = {
+  tableFrom: 560,
+  copy: 'accountingInvoice.itemWiseEditor',
+  ownCopy: ['emptyTitle', 'emptyText'],
+  rowSlot: 'invoice-item-wise',
+  emptyIcon: Receipt,
+  cells: [
+    { fields: ['itemRow'], width: '6rem', need: 6, main: true },
+    { fields: ['taxRow'], width: '6rem', need: 6, main: true },
+    { fields: ['rate'], width: '7rem', need: 7, unit: percent },
+    { fields: ['taxableAmount'], width: 'minmax(0,1fr)', need: 9, unit: money },
+    { fields: ['amount'], width: 'minmax(0,1fr)', need: 9, unit: money },
+  ],
+};
+
+// ---- What the screen does with every stage-1 field (docs/design/accounting-fields/hoa-don.md, tables 1.1 to 1.10) -----------
+
+/**
+ * The surface of every stage-1 field of the two invoices' heads: `form` is a cell the person types in or picks, `shown` is a
+ * figure or snapshot the form draws but cannot be typed in, `kept` is a system field the form carries unchanged (stored for
+ * stage 3 in the `base_*` columns, the flags ERPNext hides). `tests/client/accounting-invoice-fields.test.ts` compares this
+ * with the server's field list so a field added there cannot be forgotten here.
+ */
+export const HEAD_SURFACE = {
+  form: [
+    'customer',
+    'supplier',
+    'isReturn',
+    'isDebitNote',
+    'costCenter',
+    'postingDate',
+    'postingTime',
+    'setPostingTime',
+    'dueDate',
+    'returnAgainst',
+    'poNo',
+    'poDate',
+    'territory',
+    'sellingPriceList',
+    'buyingPriceList',
+    'taxesAndCharges',
+    'applyDiscountOn',
+    'additionalDiscountPercentage',
+    'discountAmount',
+    'allocateAdvancesAutomatically',
+    'paymentTermsTemplate',
+    'debitTo',
+    'creditTo',
+    'remarks',
+    'disableRoundedTotal',
+    'isCashOrNonTradeDiscount',
+    'onlyIncludeAllocatedPayments',
+    'useCompanyRoundoffCostCenter',
+    'updateOutstandingForSelf',
+    'isPaid',
+    'modeOfPayment',
+    'cashBankAccount',
+    'paidAmount',
+    'writeOffAmount',
+    'writeOffAccount',
+    'writeOffCostCenter',
+    'billNo',
+    'billDate',
+    'onHold',
+    'releaseDate',
+    'holdComment',
+  ],
+  shown: [
+    'customerName',
+    'supplierName',
+    'taxId',
+    'addressDisplay',
+    'contactDisplay',
+    'contactMobile',
+    'contactEmail',
+    'companyAddressDisplay',
+    'billingAddressDisplay',
+    'companyTaxId',
+    'customerGroup',
+    'supplierGroup',
+    'totalQty',
+    'total',
+    'netTotal',
+    'totalTaxesAndCharges',
+    'taxesAndChargesAdded',
+    'taxesAndChargesDeducted',
+    'grandTotal',
+    'roundingAdjustment',
+    'roundedTotal',
+    'inWords',
+    'totalAdvance',
+    'outstandingAmount',
+    'paymentStatus',
+    'againstIncomeAccount',
+    'againstExpenseAccount',
+    'clearanceDate',
+    'otherChargesCalculation',
+  ],
+  kept: [
+    'currency',
+    'conversionRate',
+    'priceListCurrency',
+    'plcConversionRate',
+    'partyAccountCurrency',
+    'isOpening',
+    'additionalDiscountAccount',
+    'ignoreDefaultPaymentTermsTemplate',
+    'baseTotal',
+    'baseNetTotal',
+    'baseTotalTaxesAndCharges',
+    'baseTaxesAndChargesAdded',
+    'baseTaxesAndChargesDeducted',
+    'baseDiscountAmount',
+    'baseGrandTotal',
+    'baseRoundingAdjustment',
+    'baseRoundedTotal',
+    'baseInWords',
+    'basePaidAmount',
+    'baseWriteOffAmount',
+  ],
+} as const;
+
+export const ITEM_SURFACE = {
+  /** In the table or in the row's details. */
+  form: [
+    'itemCode',
+    'itemName',
+    'description',
+    'qty',
+    'uom',
+    'conversionFactor',
+    'rate',
+    'discountPercentage',
+    'discountAmount',
+    'marginType',
+    'marginRateOrAmount',
+    'incomeAccount',
+    'expenseAccount',
+    'itemTaxTemplate',
+    'costCenter',
+  ],
+  shown: [
+    'stockUom',
+    'stockQty',
+    'stockUomRate',
+    'priceListRate',
+    'rateWithMargin',
+    'amount',
+    'netRate',
+    'netAmount',
+    'distributedDiscountAmount',
+  ],
+  kept: [
+    'itemGroup',
+    'itemTaxRate',
+    'salesInvoiceItem',
+    'purchaseInvoiceItem',
+    'discountAccount',
+    'basePriceListRate',
+    'baseRateWithMargin',
+    'baseRate',
+    'baseAmount',
+    'baseNetRate',
+    'baseNetAmount',
+  ],
+} as const;
