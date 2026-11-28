@@ -101,11 +101,6 @@ interface Edits {
   readonly draft: CatalogDraft;
 }
 
-const money = (language: string, value: unknown): string =>
-  new Intl.NumberFormat(language, { maximumFractionDigits: 6 }).format(
-    Number(value ?? 0),
-  );
-
 /** A stored day (`yyyy-mm-dd`) as the viewer's language writes it. */
 function dayText(value: string, language: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(value);
@@ -660,20 +655,6 @@ function InvoiceRecord({
             ? t(field.title)
             : t(`documents.columns.${name}`, { defaultValue: name });
         }}
-        summary={({ record }) => [
-          {
-            label: t('accountingInvoice.totals.grandTotal'),
-            value: money(i18n.language, record.roundedTotal || record.grandTotal),
-          },
-          ...(record.status === 'approved'
-            ? [
-                {
-                  label: t('accountingInvoice.totals.outstanding'),
-                  value: money(i18n.language, record.outstandingAmount),
-                },
-              ]
-            : []),
-        ]}
         tabs={[
           {
             value: 'info',

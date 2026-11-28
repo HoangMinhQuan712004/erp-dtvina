@@ -43,6 +43,7 @@ export const messages = {
     none: 'Chưa chọn',
     save: 'Lưu thay đổi',
     reset: 'Bỏ thay đổi',
+    close: 'Đóng',
     saved: 'Đã lưu. Sổ cái đã cập nhật nếu cần.',
     failed: 'Không lưu được',
   },

@@ -64,11 +64,6 @@ interface Edits {
   readonly draft: CatalogDraft;
 }
 
-const money = (language: string, value: unknown): string =>
-  new Intl.NumberFormat(language, { maximumFractionDigits: 6 }).format(
-    Number(value ?? 0),
-  );
-
 function InfoTab({
   page,
   description,
@@ -176,7 +171,7 @@ function BundleReport({
 }
 
 function PaymentRecord({ id }: { readonly id: string }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const navigate = useNavigate();
@@ -355,16 +350,6 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
             ? t(field.title)
             : t(`documents.columns.${name}`, { defaultValue: name });
         }}
-        summary={({ record }) => [
-          {
-            label: t('accountingPayment.summary.paid'),
-            value: money(i18n.language, record.paidAmount),
-          },
-          {
-            label: t('accountingPayment.summary.unallocated'),
-            value: money(i18n.language, record.unallocatedAmount),
-          },
-        ]}
         tabs={[
           {
             value: 'info',

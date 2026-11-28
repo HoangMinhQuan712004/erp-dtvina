@@ -129,9 +129,12 @@ describe('the card of an approved voucher', () => {
         fetch: answerApi(api),
       },
     );
+    const user = userEvent.setup();
+    // Closed by default: the voucher shows its fields once; the card opens on the person's ask.
+    expect(screen.queryByRole('textbox', { name: 'title' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Edit after approval' }));
     const save = screen.getByRole('button', { name: 'Save changes' });
     expect((save as HTMLButtonElement).disabled).toBe(true);
-    const user = userEvent.setup();
     const title = screen.getByRole('textbox', { name: 'title' });
     await user.clear(title);
     await user.type(title, 'Mới');
@@ -141,5 +144,7 @@ describe('the card of an approved voucher', () => {
     const patch = calls.find((call) => call.method === 'PATCH');
     expect(patch?.path).toBe('documents/journalEntry/records/je1');
     expect(patch?.json).toEqual({ values: { title: 'Mới' } });
+    // Saved: the card closes again.
+    expect(screen.queryByRole('textbox', { name: 'title' })).toBeNull();
   });
 });

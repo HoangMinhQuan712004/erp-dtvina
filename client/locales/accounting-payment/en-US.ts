@@ -46,6 +46,7 @@ export const messages = {
     none: 'None',
     save: 'Save changes',
     reset: 'Discard changes',
+    close: 'Close',
     saved: 'Saved. The ledger was updated where needed.',
     failed: 'Could not save',
   },

@@ -41,6 +41,7 @@ export const messages = {
     none: '未选择',
     save: '保存修改',
     reset: '放弃修改',
+    close: '关闭',
     saved: '已保存，必要时已更新总账。',
     failed: '无法保存',
   },

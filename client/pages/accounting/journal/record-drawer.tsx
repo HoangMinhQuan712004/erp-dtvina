@@ -292,7 +292,7 @@ function ReverseDialog({
 }
 
 function JournalRecord({ id }: { readonly id: string }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const navigate = useNavigate();
@@ -524,14 +524,6 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
             ? t(field.title)
             : t(`documents.columns.${name}`, { defaultValue: name });
         }}
-        summary={({ record }) => [
-          {
-            label: t('accountingDocument.journal.totalAmount'),
-            value: new Intl.NumberFormat(i18n.language, {
-              maximumFractionDigits: 6,
-            }).format(Number(record.totalDebit ?? 0)),
-          },
-        ]}
         tabs={[
           {
             value: 'info',

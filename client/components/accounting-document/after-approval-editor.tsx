@@ -50,12 +50,29 @@ export function AfterApprovalEditor({
   const [seen, setSeen] = useState(record);
   const [problem, setProblem] = useState('');
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState(false);
   // The record was read again (a save, a reload): the card starts from it.
   if (seen !== record) {
     setSeen(record);
     setDraft({});
   }
   if (!fields.length) return null;
+  // Closed, the voucher shows its fields once, where they always were; the card opens on the person's ask.
+  if (!open)
+    return (
+      <div className='flex justify-end'>
+        <Button
+          type='button'
+          size='sm'
+          variant='ghost'
+          data-action='after-approval-open'
+          onClick={() => setOpen(true)}
+        >
+          <PencilIcon aria-hidden />
+          {t('accountingPayment.afterApproval.title')}
+        </Button>
+      </div>
+    );
   const current = (field: AfterApprovalField) =>
     field.key in draft ? draft[field.key] : saved(field.key, field.kind);
   const changed = fields.filter(
@@ -90,6 +107,7 @@ export function AfterApprovalEditor({
       );
       if (!done) return;
       setDraft({});
+      setOpen(false);
       toaster.show({
         type: 'success',
         title: t('accountingPayment.afterApproval.saved'),
@@ -183,13 +201,14 @@ export function AfterApprovalEditor({
         <Button
           type='button'
           variant='ghost'
-          disabled={!changed.length || saving}
+          disabled={saving}
           onClick={() => {
             setDraft({});
             setProblem('');
+            setOpen(false);
           }}
         >
-          {t('accountingPayment.afterApproval.reset')}
+          {t('accountingPayment.afterApproval.close')}
         </Button>
         <Button
           type='button'
